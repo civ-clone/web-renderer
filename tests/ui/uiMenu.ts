@@ -865,8 +865,7 @@ const menuOf = (options: Partial<UiMenuOptions> = {}, ran: string[] = []) =>
       gameMenu = new GameMenu(
         holder,
         () => ({ civilization: { _: 'Roman' } } as any),
-        () => 1,
-        () => -4000,
+        { save: () => {} },
         {} as any,
         transport,
         false,
@@ -1028,8 +1027,7 @@ const menuOf = (options: Partial<UiMenuOptions> = {}, ran: string[] = []) =>
       gameMenu = new GameMenu(
         holder,
         () => player,
-        () => 1,
-        () => -4000,
+        { save: () => {} },
         {} as any,
         {
           send: (channel: string, data: unknown) => sent.push([channel, data]),
@@ -1168,8 +1166,7 @@ const menuOf = (options: Partial<UiMenuOptions> = {}, ran: string[] = []) =>
     const gameMenu = new GameMenu(
       holder,
       () => ({ civilization: { _: 'Roman' } } as any),
-      () => 1,
-      () => -4000,
+      { save: () => {} },
       {} as any,
       { send: () => {} } as any
     );

@@ -45,6 +45,7 @@ import { endAllProgress } from '@civ-clone/ui-platform/lib/progress';
 import { GameScope } from '@civ-clone/ui-platform/lib/registry';
 import { beforeEndTurn, onEndTurn } from '@civ-clone/ui-client/lib/endTurn';
 import GameCore from '@civ-clone/ui-client/game/GameCore';
+import GameSaves from '@civ-clone/ui-client/game/GameSaves';
 import { instance as dataChanges } from '@civ-clone/ui-client/lib/DataChanges';
 import ActiveUnitController from '@civ-clone/ui-client/game/ActiveUnitController';
 import unitOrderWindows from './lib/unitOrderWindows';
@@ -152,6 +153,8 @@ export class GameSession {
   // The map the game is shown on (`MapRenderer`): the 2D map, or the 3D map where it's chosen (`lib/map3d.ts`).
   #mapView!: MapRenderer;
   #gameMenuItem!: GameMenu;
+  #saves!: GameSaves;
+  #findCity!: () => void;
   #unitDetails!: ReturnType<ReturnType<typeof unitPanel.current>>;
   // The help as the game is played (#1295), for a game of the player's own: made with the interface.
   #tips: GameTips | null = null;
@@ -326,7 +329,7 @@ export class GameSession {
           this.#hud!.nextTurn()?.turnStarted();
           this.#hud!.nextTurn()?.waitingFor(null);
         },
-        autosave: (kind): void => this.#gameMenuItem.autosave(kind),
+        autosave: (kind): void => this.#saves.autosave(kind),
         openMapAt: (tile): void => this.#mapView.centre(tile),
         notification: (notification): void =>
           this.#gameNotification(notification),
@@ -673,16 +676,21 @@ export class GameSession {
           mapView.centre(tile)
         );
       },
+      saves = new GameSaves(
+        {
+          player: () => gameState.data().player,
+          turn: () => this.#core.turn(),
+          year: () => Number(gameState.data()?.year?.value ?? 0),
+        },
+        transport
+      ),
       gameMenuItem = new GameMenu(
         gameMenu,
         // `data` is replaced on a full rebuild, so this always
         // resolves to the current player rather than the turn-0
         // snapshot.
         () => gameState.data().player,
-        // Same reason: the turn a save is named after is the turn it
-        // was taken on.
-        (): number => this.#core.turn(),
-        () => Number(gameState.data()?.year?.value ?? 0),
+        saves,
         portal,
         transport,
         cheatsEnabled,
@@ -692,6 +700,8 @@ export class GameSession {
         this.#nobodys
       );
 
+    this.#saves = saves;
+    this.#findCity = findCity;
     this.#gameMenuItem = gameMenuItem;
     this.#unitDetails = unitDetails;
 
@@ -970,7 +980,11 @@ export class GameSession {
     this.#inputController = new InputController({
       actionArea,
       data: () => gameState.data(),
-      gameMenu: this.#gameMenuItem,
+      gameMenu: {
+        enableCheats: () => this.#gameMenuItem.enableCheats(),
+        findCity: this.#findCity,
+        saveGame: () => this.#saves.save(),
+      },
       mapView,
       nextTurn: () => hud.nextTurn(),
       nobodys: this.#nobodys,
