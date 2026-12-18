@@ -519,7 +519,7 @@ importers:
         version: https://codeload.github.com/civ-clone/models-realistic-by/tar.gz/08639461d896282da29b0dc56d9405ef4737add4
       '@civ-clone/models-realistic-cc0':
         specifier: github:civ-clone/models-realistic-cc0
-        version: https://codeload.github.com/civ-clone/models-realistic-cc0/tar.gz/fbc469d33d161351a1c07f7298905ffbd2b1d39e
+        version: https://codeload.github.com/civ-clone/models-realistic-cc0/tar.gz/c762fdcef408b3656472d74a38b1c88b90a36383
       '@civ-clone/natural-wonders':
         specifier: github:civ-clone/plugin-natural-wonders#3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0&path:/packages/natural-wonders
         version: https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/natural-wonders(3c5d512b26aaded7b92c5abe2ae6d712)
@@ -3467,8 +3467,8 @@ packages:
     resolution: {gitHosted: true, integrity: sha512-6XDG3iVbToQPgDM0GzEPlku5cQafXuxzr2R7SJF/j69Q0GC03L3hdI6EImk4+FJfgdYvI1qU2PjdgEeprDj0ZA==, tarball: https://codeload.github.com/civ-clone/models-realistic-by/tar.gz/08639461d896282da29b0dc56d9405ef4737add4}
     version: 0.1.0
 
-  '@civ-clone/models-realistic-cc0@https://codeload.github.com/civ-clone/models-realistic-cc0/tar.gz/fbc469d33d161351a1c07f7298905ffbd2b1d39e':
-    resolution: {gitHosted: true, integrity: sha512-vEGm5RGXAZx06ILlmESqJfRfqvpKP36KSDBYsXvyPQjmtMtzj0SEGKeWsLgQT4U6ig293nHqzHrKtqdmO/lXlw==, tarball: https://codeload.github.com/civ-clone/models-realistic-cc0/tar.gz/fbc469d33d161351a1c07f7298905ffbd2b1d39e}
+  '@civ-clone/models-realistic-cc0@https://codeload.github.com/civ-clone/models-realistic-cc0/tar.gz/c762fdcef408b3656472d74a38b1c88b90a36383':
+    resolution: {gitHosted: true, integrity: sha512-DwkZUgIw7YnxbTglQtZo0GF8LJvH8jUllBfpNA9Qg1JlBm7pNPN5/NbYD7VhbXdxr0Q5u4MXurd+ButiJt+KVA==, tarball: https://codeload.github.com/civ-clone/models-realistic-cc0/tar.gz/c762fdcef408b3656472d74a38b1c88b90a36383}
     version: 0.1.0
 
   '@civ-clone/natural-wonders-civ1-earth@https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/natural-wonders-civ1-earth':
@@ -10682,7 +10682,7 @@ snapshots:
 
   '@civ-clone/models-realistic-by@https://codeload.github.com/civ-clone/models-realistic-by/tar.gz/08639461d896282da29b0dc56d9405ef4737add4': {}
 
-  '@civ-clone/models-realistic-cc0@https://codeload.github.com/civ-clone/models-realistic-cc0/tar.gz/fbc469d33d161351a1c07f7298905ffbd2b1d39e': {}
+  '@civ-clone/models-realistic-cc0@https://codeload.github.com/civ-clone/models-realistic-cc0/tar.gz/c762fdcef408b3656472d74a38b1c88b90a36383': {}
 
   '@civ-clone/natural-wonders-civ1-earth@https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/natural-wonders-civ1-earth(64d193a5956ab797e4ae2b77a0abd59b)':
     dependencies:

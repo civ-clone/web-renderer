@@ -22,7 +22,10 @@ export type WonderShape =
   | 'wedge'
   // A plume of smoke rising from its foot, as high as `size`'s y, drifting with the wind, embers rising into it: moving
   //  as it's drawn, so its x and z, its turn and its tip go by nothing.
-  | 'plume';
+  | 'plume'
+  // A plume of steam rising from its foot, as high as `size`'s y, white, leaning a little with the wind: as a plume
+  //  of smoke, its x and z, its turn and its tip go by nothing.
+  | 'steam';
 
 /**
  * One part of a Wonder: its shape; where its foot's middle is, across (x), up from the ground (y) and towards its

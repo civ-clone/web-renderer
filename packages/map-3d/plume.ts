@@ -1,5 +1,6 @@
-// Smoke and fire on the 3D map (#1932, #1933, #1934): a plume of smoke rising from a city in civil disorder's fires and
-//  from Krakatoa's crater, and the flames of the fires, with embers rising from them into the smoke.
+// Smoke and fire on the 3D map (#1932, #1933, #1934): a plume of smoke rising from a city in civil disorder's fires,
+//  a factory's chimneys and Krakatoa's crater, a plume of steam from Old Faithful's vent, and the flames of the fires,
+//  with embers rising from them into the smoke.
 //
 // A plume is a stream of puffs, each a soft, lumpy billow on a quad turned to face the camera: born small and dark
 //  where it's laid, its foot, it rises, swells, drifts the way it leans (with the wind, and away from a city's units)
@@ -14,7 +15,7 @@
 //  its plume's foot: which corner of its puff it is goes by its place in the geometry (`gl_VertexID`), six to a quad,
 //  and its puff's own step and seed by which quad. What moves it is in its colour's four numbers:
 //  - smoke (`OverlayMesh#smoke`): its plume's scale, which way it leans along the ground (east, south) and how many
-//    times a cycle its puffs rise;
+//    times a cycle its puffs rise, less than 0 where it's steam (`Plume#steam`);
 //  - fire (`OverlayMesh#fire`): a flame's width and height, and 0; or an ember's plume's scale and lean, and 1.
 //
 // `puffAt` and `emberAt` are the shaders' motion in numbers, so what's laid can be checked for where it reaches
@@ -66,16 +67,21 @@ export const PLUME = {
   emberRate: 5,
   emberReach: 0.55,
   ember: 0.012,
+  // Steam (`Plume#steam`): how far through a puff's life it's thinned away, from when it starts to.
+  steamThins: [0.3, 0.85],
 } as const;
 
 /**
  * A plume of smoke: its foot, where its puffs are born (east, up, south); how big it is, the height its puffs rise to,
- *  in world units; and which way it leans along the ground (east, south), as far as its whole drift, no further.
+ *  in world units; and which way it leans along the ground (east, south), as far as its whole drift, no further. Or,
+ *  `steam`, a plume of steam, as from a geyser's vent: white from its foot, with no glow there, thinning away sooner.
+ *  It moves as smoke does.
  */
 export type Plume = {
   foot: readonly [number, number, number];
   scale: number;
   lean: readonly [number, number];
+  steam?: boolean;
 };
 
 /** How many puffs a plume `scale` big has (`PLUME.puffs`). */
@@ -432,7 +438,8 @@ float plumeSizeAt(float age, float scale) {
 /**
  * The smoke's material, for a stage to share between its chunks, clip at the poles and let go of, its puffs moving by
  *  the wind's `plumePhase` and billowing by `noise` (`plumeNoise`): see-through, after what's solid and the cloud,
- *  lit by nothing, its lumps shaded as if from above, darker as it's born and paler as it rises and thins.
+ *  lit by nothing, its lumps shaded as if from above, darker as it's born and paler as it rises and thins; or white,
+ *  where it's steam.
  */
 export const smokeMaterial = (
   wind: WindUniforms,
@@ -454,7 +461,7 @@ export const smokeMaterial = (
       shader.vertexShader,
       '#include <project_vertex>',
       `${OWN_GLSL}
-  float rate = color.a;
+  float rate = abs(color.a);
   float age = fract(plumeNow * rate + ownStep);
   float scale = color.r;
   float aside = scale * age * ((ownSeed - 0.5) * ${glslNumber(
@@ -474,7 +481,8 @@ export const smokeMaterial = (
   plumeUv = plumeCorner * 0.5 + 0.5;
   plumeAge = age;
   plumeSeed = ownSeed;
-  plumeKind = 0.0;`
+  // Steam's rate is less than 0.
+  plumeKind = color.a < 0.0 ? 1.0 : 0.0;`
     )}`;
     shader.fragmentShader = `${SHARED_GLSL}
 float plumeBillow(vec2 at) {
@@ -501,7 +509,18 @@ ${replaced(
   vec3 shade = mix(vec3(0.1, 0.095, 0.09), vec3(0.36, 0.36, 0.37), smoothstep(0.0, 0.8, plumeAge));
   vec3 light = mix(vec3(0.33, 0.31, 0.29), vec3(0.8, 0.8, 0.79), smoothstep(0.0, 0.8, plumeAge));
   vec3 smokeColour = mix(mix(shade, light, lit), vec3(1.0, 0.45, 0.12), (1.0 - smoothstep(0.0, 0.1, plumeAge)) * 0.6);
-  diffuseColor = vec4(pow(smokeColour, vec3(2.2)), thick * fade * mix(0.95, 0.5, plumeAge));`
+  float alpha = thick * fade * mix(0.95, 0.5, plumeAge);
+  // Steam: white from its foot, shaded a little under its lumps, with no glow, seen from nearer its foot, thinning
+  //  away sooner.
+  if (plumeKind > 0.5) {
+    smokeColour = mix(vec3(0.72, 0.75, 0.78), vec3(0.97, 0.98, 0.99), lit);
+    alpha = thick * smoothstep(0.0, 0.03, plumeAge) * (1.0 - smoothstep(${glslNumber(
+      PLUME.steamThins[0]
+    )}, ${glslNumber(
+    PLUME.steamThins[1]
+  )}, plumeAge)) * mix(0.9, 0.55, plumeAge);
+  }
+  diffuseColor = vec4(pow(smokeColour, vec3(2.2)), alpha);`
 )}`;
   };
   material.customProgramCacheKey = () => 'plume-smoke';
