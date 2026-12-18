@@ -1,0 +1,167 @@
+import { GameUpdatesPage, GameUpdatesPorts, GameUpdates } from './GameUpdates';
+import { GameFeed, GameFeedPage, GameFeedPorts } from './GameFeed';
+import { GameState, GameStateTiles } from './GameState';
+import { GameWaiting, WaitingCause } from './GameWaiting';
+import { EndTurnFlow, EndTurnTradeRates } from './EndTurnFlow';
+import { FrameScheduler, animationFrames } from './FrameScheduler';
+import { ObjectMap } from '@civ-clone/core-data-object/DataObject';
+import { AutoEndTurnOptions } from '../lib/autoEndTurn';
+import Dismissals from '../lib/dismissals';
+import RaisedActions from '../lib/raisedActions';
+import RenderPump from './RenderPump';
+import Transport from '../Transport';
+import { actionKey } from '../lib/nextTurnQueue';
+
+// One game as a UI plays it (#2176), drawing nothing: the data, the redraws, the end of the turn, waiting, what follows
+//  each update and what the worker sends, put together. A UI makes one from the game's data as it arrives, builds what
+//  it draws from `state`, and then starts it:
+//
+//   const core = new GameCore(objectMap, { transport, options, haltedUnits, tradeRates, page, ... });
+//   // ...build the map and the interface from `core.state.data()`...
+//   const stops = core.start(units);
+//
+// What it must do for itself is `page`, and the unit waiting for orders (`units`). Nothing of `page` is called before
+//  `start`, so it can be built in between.
+
+/** What a UI does as the game goes on, in its own way. */
+export type GameCorePage = GameFeedPage &
+  GameUpdatesPage & {
+    /** Where the map's tiles go, as the data changes them. */
+    tiles: GameStateTiles;
+    /** Draws the game as it is now, at most once a frame: `first` for the first time. */
+    render(first: boolean): void;
+    /** Shows why the game takes no orders, or, given null, that it does again. */
+    showWaiting(cause: WaitingCause | null): void;
+    /** End Turn is about to be sent for the player: whatever is open settles first (#1058). */
+    beforeEndTurn(): void;
+  };
+
+/** The trade rates, as the turn and waiting need them (#2177). */
+export type GameCoreTradeRates = EndTurnTradeRates & {
+  /** Told as the game stops or starts taking orders: see `GameWaitingPorts`. */
+  waiting(waiting: boolean, turnChanging: boolean): void;
+};
+
+/** The unit waiting for orders, and the orders and keys on their way. */
+export type GameCoreUnits = GameFeedPorts['units'] & GameUpdatesPorts['units'];
+
+export type GameCorePorts = {
+  transport: Pick<Transport, 'receive' | 'send'>;
+  options: AutoEndTurnOptions;
+  haltedUnits: GameFeedPorts['haltedUnits'];
+  tradeRates: GameCoreTradeRates;
+  page: GameCorePage;
+  /** Whether a save was loaded, rather than a new game started. */
+  loaded: boolean;
+  /** Whether the game is watched rather than played (#607). */
+  observing: boolean;
+  frames?: FrameScheduler;
+};
+
+export class GameCore {
+  /** The notifications dismissed this turn (#416), which no longer hold the turn back. */
+  readonly dismissals: Dismissals = new Dismissals();
+  readonly endTurn: EndTurnFlow;
+  readonly render: RenderPump;
+  readonly state: GameState;
+  readonly waiting: GameWaiting;
+  #ports: GameCorePorts;
+  // The player's actions raised since they last ended a turn, which auto end of turn may wait for (#2088).
+  #raisedActions: RaisedActions = new RaisedActions();
+
+  /** The game from `objectMap`, its data as it arrived: rebuilt here, once (#333). */
+  constructor(objectMap: ObjectMap, ports: GameCorePorts) {
+    const {
+      frames = animationFrames,
+      options,
+      page,
+      tradeRates,
+      transport,
+    } = ports;
+
+    this.#ports = ports;
+    this.state = new GameState(objectMap, { frames, tiles: page.tiles });
+    this.render = new RenderPump((first): void => page.render(first), frames);
+    this.endTurn = new EndTurnFlow({
+      player: () => this.state.data().player,
+      turn: (): number => this.turn(),
+      waiting: (): boolean => this.state.waiting(),
+      options,
+      dismissed: (action, turn): boolean =>
+        this.dismissals.has(actionKey(action), turn),
+      raised: (action): boolean => this.#raisedActions.has(action),
+      tradeRates,
+      sendEndTurn: (): void => {
+        page.beforeEndTurn();
+        transport.send('action', { name: 'EndTurn' });
+      },
+    });
+    this.waiting = new GameWaiting({
+      state: this.state,
+      show: (cause): void => page.showWaiting(cause),
+      tradeRates: (waiting, turnChanging): void =>
+        tradeRates.waiting(waiting, turnChanging),
+      endTurnPending: (): boolean => this.endTurn.pending(),
+      saveToCarryOver: (): void =>
+        transport.send('save', { name: 'hand-over', handOver: true }),
+    });
+  }
+
+  /** The turn the data is on. */
+  turn(): number {
+    return Number(this.state.data()?.turn?.value ?? 0);
+  }
+
+  /**
+   * Brings everything up to date with the data as it is, and follows the game from there. Every receiver is registered
+   *  before this returns, so nothing the worker sends is lost: a UI mustn't wait for anything between the data arriving
+   *  and this. Returns what stops each part, in the order they were started.
+   */
+  start(units: GameCoreUnits): (() => void)[] {
+    const { haltedUnits, loaded, observing, options, page, transport } =
+        this.#ports,
+      { endTurn, render, state, waiting } = this,
+      turn = (): number => this.turn(),
+      stopUpdates = new GameUpdates({
+        state,
+        units,
+        raisedActions: this.#raisedActions,
+        endTurn,
+        render,
+        page,
+        turn,
+        observing,
+      }).start();
+
+    return [
+      stopUpdates,
+      (): void => state.dispose(),
+      ...new GameFeed({
+        transport,
+        state,
+        endTurn,
+        waiting,
+        units,
+        haltedUnits,
+        render,
+        page,
+        turn,
+        autosaveChoice: (): string => options.get('autosave', '5'),
+        loaded,
+        observing,
+      }).start(),
+    ];
+  }
+
+  /**
+   * The game has gone: nothing more is drawn or sent for it, whatever of its own closes afterwards. What `start`
+   *  returned is the UI's to run.
+   */
+  dispose(): void {
+    this.render.dispose();
+    this.endTurn.dispose();
+    this.waiting.dispose();
+  }
+}
+
+export default GameCore;
