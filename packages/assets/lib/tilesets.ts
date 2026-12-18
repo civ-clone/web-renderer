@@ -430,6 +430,14 @@ export const ZOOM_STEP = 0.1;
 /** `zoom` to the nearest step (`ZOOM_STEP`), so arithmetic's 2.0000000001 is 2. */
 export const snapZoom = (zoom: number): number => Math.round(zoom * 10) / 10;
 
+/**
+ * The whole scale the map is drawn at for `zoom` (#1063): the zoom itself when it is whole, otherwise the next whole
+ *  scale up, shown smaller. Sprites scaled one by one to a fraction can't meet exactly, and the hexagonal grid's
+ *  27 px row step is a whole number of pixels only at whole scales; drawn whole and shrunk as one, the tiles meet.
+ */
+export const scaleOfZoom = (zoom: number): number =>
+  Math.max(1, Math.ceil(snapZoom(zoom)));
+
 /** The zooms `tileset` can be shown at (#1063): from its smallest scale to its largest. */
 export const zoomRange = ({
   scales,

@@ -73,6 +73,24 @@ expect(
   []
 );
 
+// What another map has to take from this one (#2185): its data and its geometry, never the 2D map's layers or canvas.
+expect(
+  "what a map renderer answers to, and the 3D map, take nothing from the 2D map's components",
+  [
+    ...['MapPortal.ts', 'MapRenderer.ts', 'MapView3DFactory.ts'].map((file) =>
+      join(packagesRoot, 'map', file)
+    ),
+    ...sourcesUnder(join(packagesRoot, 'map-3d')),
+  ]
+    .filter((file) =>
+      /from\s+'(?:@civ-clone\/ui-map|\.)\/components\//.test(
+        readFileSync(file, 'utf8')
+      )
+    )
+    .map((file) => relative(root, file)),
+  []
+);
+
 expect(
   'every package is named for its folder, private, says what it holds, and depends on its siblings as they are here',
   names.flatMap((name) => {

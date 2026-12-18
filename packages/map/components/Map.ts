@@ -8,7 +8,7 @@ import {
   wrapIndices,
 } from '../lib/viewport';
 import { getPreloadedImage } from '@civ-clone/ui-assets/lib/getPreloadedImage';
-import World from './World';
+import World from '@civ-clone/ui-client/lib/World';
 import { TilesetDescriptor } from '@civ-clone/ui-assets/tilesets/TilesetDescriptor';
 import {
   interfaceArt,

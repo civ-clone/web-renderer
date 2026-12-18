@@ -35,7 +35,7 @@ import {
 } from '@civ-clone/ui-map-3d/markers/drawMarker';
 import Land from '@civ-clone/ui-map-3d/Land';
 import { HARBOUR_CUT } from '@civ-clone/ui-map-3d/terrain/relief';
-import World from '@civ-clone/ui-map/components/World';
+import World from '@civ-clone/ui-client/lib/World';
 import { Era } from '@civ-clone/ui-protocol/types';
 import { TopologyId } from '@civ-clone/ui-protocol/topology';
 

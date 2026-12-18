@@ -29,7 +29,7 @@ import { Rect } from '@civ-clone/ui-map/lib/viewport';
 import { City, PlayerTile, Tile } from '@civ-clone/ui-protocol/types';
 import Units from '@civ-clone/ui-map/components/Map/Units';
 import Unworkable from '@civ-clone/ui-map/components/Map/Unworkable';
-import World from '@civ-clone/ui-map/components/World';
+import World from '@civ-clone/ui-client/lib/World';
 import topologyFor from '@civ-clone/ui-client/lib/topologyFor';
 import Yields from '@civ-clone/ui-map/components/Map/Yields';
 import cityMapLayout from '@civ-clone/ui-map/lib/cityMapLayout';

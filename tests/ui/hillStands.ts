@@ -7,7 +7,7 @@
 //  not up on its dunes (`DUNES.level`, #1366).
 
 import Land from '@civ-clone/ui-map-3d/Land';
-import World from '@civ-clone/ui-map/components/World';
+import World from '@civ-clone/ui-client/lib/World';
 import standHeight from '@civ-clone/ui-map-3d/markers/standHeight';
 import createRelief from '@civ-clone/ui-map-3d/terrain/relief';
 import { foamAt } from '@civ-clone/ui-map-3d/terrain/ribbons';

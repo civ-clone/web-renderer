@@ -1,6 +1,6 @@
 import type { Map as MapLayer } from '../components/Map';
 import type { Portal } from '../components/Portal';
-import type World from '../components/World';
+import type World from '@civ-clone/ui-client/lib/World';
 import type { Coordinate } from '@civ-clone/ui-protocol/types';
 import { TilesetDescriptor } from '@civ-clone/ui-assets/tilesets/TilesetDescriptor';
 import { TopologyId } from '@civ-clone/ui-client/lib/topologyFor';

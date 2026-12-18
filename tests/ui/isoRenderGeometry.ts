@@ -24,7 +24,7 @@ import { Projection } from '@civ-clone/ui-map/lib/projection';
 import projectionFor from '@civ-clone/ui-map/lib/projectionFor';
 import { Rect } from '@civ-clone/ui-map/lib/viewport';
 import { Tile } from '@civ-clone/ui-protocol/types';
-import World from '@civ-clone/ui-map/components/World';
+import World from '@civ-clone/ui-client/lib/World';
 import civ1Json from '@civ-clone/ui-tileset-civ1/civ1.json';
 import validateDescriptor from '@civ-clone/ui-assets/tilesets/TilesetDescriptor';
 

@@ -24,7 +24,7 @@ import {
   squareHolder,
 } from '@civ-clone/ui-map/lib/territory';
 import { Tile } from '@civ-clone/ui-protocol/types';
-import World from '@civ-clone/ui-map/components/World';
+import World from '@civ-clone/ui-client/lib/World';
 import { BORDER, borderOf, mergedBorders } from '@civ-clone/ui-map-3d/borders';
 import { bandOf } from '@civ-clone/ui-map-3d/highlight';
 import groundLayoutFor from '@civ-clone/ui-map-3d/layouts';

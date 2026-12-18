@@ -29,7 +29,7 @@ import { Stage } from '@civ-clone/ui-map-3d/stage';
 import { TopologyId } from '@civ-clone/ui-protocol/topology';
 import { REACH } from '@civ-clone/ui-map-3d/terrain/kernel';
 import Land from '@civ-clone/ui-map-3d/Land';
-import World from '@civ-clone/ui-map/components/World';
+import World from '@civ-clone/ui-client/lib/World';
 
 const failures: string[] = [];
 let checks = 0;

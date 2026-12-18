@@ -26,7 +26,7 @@ import {
   junctionOf,
 } from '@civ-clone/ui-map-3d/overlay/junctions';
 import { leavingWay } from '@civ-clone/ui-map-3d/ways';
-import World from '@civ-clone/ui-map/components/World';
+import World from '@civ-clone/ui-client/lib/World';
 import {
   ROUTE_SWAY,
   roadHalf,

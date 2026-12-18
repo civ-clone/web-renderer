@@ -35,7 +35,7 @@ import MapPortal3D from './MapPortal3D';
 import MapRenderer from '@civ-clone/ui-map/MapRenderer';
 import type { MapHeading } from '@civ-clone/ui-client/lib/unitActionKeys';
 import groundDirections from './layouts/directions';
-import World from '@civ-clone/ui-map/components/World';
+import World from '@civ-clone/ui-client/lib/World';
 import {
   FLASH_SIZE,
   SpecialSize,
@@ -90,7 +90,7 @@ import {
   nextTrial,
   pixelRatioFor,
 } from './quality';
-import { UnitMarkerMode } from '@civ-clone/ui-map/components/Map/UnitMarker';
+import { UnitMarkerMode } from '@civ-clone/ui-map/lib/unitMarkerMode';
 import CameraInput from './camera/CameraInput';
 import { framed, screenBox } from './camera/frame';
 import markerFor, { MarkerWords, TileMarker } from './markers/markerFor';

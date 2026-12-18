@@ -15,7 +15,7 @@ import CityBanners, {
   BannerStyle,
 } from '@civ-clone/ui-interface-modern/components/CityBanners';
 import { Tile } from '@civ-clone/ui-protocol/types';
-import World from '@civ-clone/ui-map/components/World';
+import World from '@civ-clone/ui-client/lib/World';
 import cityPlateBadges, {
   drawPlateBadge,
   plateBadgesFor,

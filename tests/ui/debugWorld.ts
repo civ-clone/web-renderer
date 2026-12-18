@@ -12,7 +12,7 @@ import { Stage } from '@civ-clone/ui-map-3d/stage';
 import { TopologyName } from '@civ-clone/ui-client/lib/topologyFor';
 import { terrainTable } from '@civ-clone/ui-models-builtin/terrain';
 import Land from '@civ-clone/ui-map-3d/Land';
-import World from '@civ-clone/ui-map/components/World';
+import World from '@civ-clone/ui-client/lib/World';
 import generateWorld from '@civ-clone/ui-map-3d/debug/generateWorld';
 import pageOptions from '@civ-clone/ui-map-3d/debug/pageOptions';
 import populate, {

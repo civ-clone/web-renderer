@@ -4,7 +4,7 @@ import {
 } from '@civ-clone/ui-map/lib/overviewFor';
 import { Map as MapLayer } from '@civ-clone/ui-map/components/Map';
 import Portal from '@civ-clone/ui-map/components/Portal';
-import World from '@civ-clone/ui-map/components/World';
+import World from '@civ-clone/ui-client/lib/World';
 import { on } from '@dom111/element';
 
 export class Minimap implements GridMinimap {

@@ -19,7 +19,7 @@ import { squareHolder } from '@civ-clone/ui-map/lib/territory';
 import squareTooltip from '@civ-clone/ui-hud/components/Map/squareTooltip';
 import { hasFeature } from '@civ-clone/ui-platform/lib/interfaceMode';
 import { instance as options } from '@civ-clone/ui-platform/GameOptionsRegistry';
-import World from '@civ-clone/ui-map/components/World';
+import World from '@civ-clone/ui-client/lib/World';
 import clickAnswers from '@civ-clone/ui-client/lib/tileClick';
 import {
   TooltipSubject,

@@ -3,7 +3,7 @@ import { Map as MapLayer } from './Map';
 import Portal from './Portal';
 import { Rect } from '../lib/viewport';
 import StaggeredOverviewProjection from '../lib/StaggeredOverviewProjection';
-import World from './World';
+import World from '@civ-clone/ui-client/lib/World';
 import { on } from '@dom111/element';
 
 const wrap = (value: number, size: number): number =>

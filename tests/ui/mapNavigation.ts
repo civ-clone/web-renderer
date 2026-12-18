@@ -15,7 +15,7 @@ import './lib/grids';
 import './lib/artPacks';
 
 import GamePortal from '@civ-clone/ui-game/GamePortal';
-import World from '@civ-clone/ui-map/components/World';
+import World from '@civ-clone/ui-client/lib/World';
 import {
   clampOrigin,
   isWithinView,

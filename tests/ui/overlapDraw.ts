@@ -72,7 +72,7 @@ import { Rect, mergeRects, rectArea } from '@civ-clone/ui-map/lib/viewport';
 import { Tile } from '@civ-clone/ui-protocol/types';
 import Units from '@civ-clone/ui-map/components/Map/Units';
 import Unworkable from '@civ-clone/ui-map/components/Map/Unworkable';
-import World from '@civ-clone/ui-map/components/World';
+import World from '@civ-clone/ui-client/lib/World';
 import Yields from '@civ-clone/ui-map/components/Map/Yields';
 import i18next from 'i18next';
 import { TilesetDescriptor } from '@civ-clone/ui-assets/tilesets/TilesetDescriptor';

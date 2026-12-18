@@ -18,6 +18,7 @@ import {
   zoomOption,
   zoomOptionFromMapScale,
   zoomRange,
+  scaleOfZoom,
 } from '@civ-clone/ui-assets/lib/tilesets';
 import GameOptionsRegistry, {
   OptionStorage,
@@ -47,8 +48,7 @@ import {
 } from '@civ-clone/ui-client/lib/tileIcons';
 import { forgetMap3dHere } from '@civ-clone/ui-client/lib/map3dChoice';
 import MapPortal from '@civ-clone/ui-map/MapPortal';
-import { scaleOfZoom } from '@civ-clone/ui-map/components/Portal';
-import World from '@civ-clone/ui-map/components/World';
+import World from '@civ-clone/ui-client/lib/World';
 import { applyInterface } from '@civ-clone/ui-platform/lib/interfaceMode';
 import { assetStore } from '@civ-clone/ui-assets/AssetStore';
 import civ1Json from '@civ-clone/ui-tileset-civ1/civ1.json';
