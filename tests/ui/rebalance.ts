@@ -99,6 +99,16 @@ expect(
   rebalance([share(10, 30), share(10, 30), share(30, 30)], 2),
   [30, 30, 30]
 );
+expect(
+  'one set over its maximum stops at it, and the others make up 100',
+  rebalance([share(80, 60), share(0), share(20)], 0),
+  [60, 10, 30]
+);
+expect(
+  'fractions are rounded, and it comes to an end',
+  rebalance([share(41.6), share(22.6), share(10.4)], 0),
+  [42, 36, 22]
+);
 expect('one on its own is all of it', rebalance([share(40)], 0), [100]);
 
 {

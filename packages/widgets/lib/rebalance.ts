@@ -1,11 +1,11 @@
 // Rates that come to 100 between them, as one is moved (#1058, #2177): what the others have to be, with nothing drawn.
 
-/** One of the rates, as it stands. */
+/** One of the rates, as it stands. Rates are whole numbers: anything between is rounded. */
 export type Share = {
   value: number;
   /** The most it may be. */
   max: number;
-  /** Held where it is, while the rates can come to 100 without moving it. */
+  /** Held where it is, while the rates can come to 100 without moving it. Not read for the one being moved. */
   locked: boolean;
 };
 
@@ -44,14 +44,20 @@ const spread = (
 };
 
 /**
- * The values that bring `shares` to 100 once the one at `moved` has been set to its new value, in the same order.
+ * The values that bring the shares to 100 once the one at `moved` has been set to its new value, in the same order.
  *
  * The difference is shared between the others that aren't locked. What they can't take goes back to the one moved, and
- *  failing that to the locked ones: one whose value changes here has to be unlocked, so that what's shown is what's
- *  held. Only maximums that come to less than 100 between them leave the total short.
+ *  failing that to the locked ones: one of those whose value changes has to be unlocked by the caller, so that what's
+ *  shown is what's held. A value set beyond its bounds is brought within them first. Only maximums that come to less than 100 between them leave the total short.
  */
-export const rebalance = (shares: Share[], moved: number): number[] => {
-  const values = shares.map(({ value }) => value),
+export const rebalance = (given: Share[], moved: number): number[] => {
+  // Whole, as a fraction too small to add to a value would never be shared out.
+  const shares = given.map(({ value, max, locked }) => ({
+      value: Math.round(value),
+      max: Math.floor(max),
+      locked,
+    })),
+    values = shares.map(({ value, max }) => Math.min(Math.max(value, 0), max)),
     others = shares.map((share, index) => index).filter((i) => i !== moved),
     unlocked = others.filter((index) => !shares[index]!.locked),
     locked = others.filter((index) => shares[index]!.locked);
