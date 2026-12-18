@@ -15,7 +15,7 @@ import UnitDetails from './components/UnitDetails';
 import UnitSelectionWindow from './components/UnitSelectionWindow';
 import WondersReport from './components/WondersReport';
 import { ListRow, choiceList } from '@civ-clone/ui-hud/components/choiceList';
-import listLines from '@civ-clone/ui-hud/components/lib/listLines';
+import { listIntro } from '@civ-clone/ui-hud/components/lib/listLines';
 import { choices } from '@civ-clone/ui-city/components/choices';
 import cityLabels from '@civ-clone/ui-map/components/Map/cityLabels';
 import classicCityLayout from './components/classicCityLayout';
@@ -90,7 +90,7 @@ choiceList.provide(
       title,
       rows.map((row) => ({ label: plainLabel(row), value: row.value })),
       onChoose,
-      Array.isArray(plainIntro) ? listLines(plainIntro) : plainIntro,
+      plainIntro === null ? null : listIntro(plainIntro),
       {
         canClose,
         displayAll: true,

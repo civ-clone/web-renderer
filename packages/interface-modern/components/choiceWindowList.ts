@@ -1,17 +1,8 @@
 import ChoiceWindow from '@civ-clone/ui-component-choice-window/ChoiceWindow';
 import { OpenChoice } from '@civ-clone/ui-hud/components/choiceList';
 import entryDetails from './choiceDetails';
-import listLines from '@civ-clone/ui-hud/components/lib/listLines';
-import { s } from '@dom111/element';
+import { listIntro } from '@civ-clone/ui-hud/components/lib/listLines';
 import { yieldIcon } from '@civ-clone/ui-city/components/lib/cityYields';
-
-const paragraph = (text: string): HTMLElement => {
-  const element = s('<p></p>');
-
-  element.textContent = text;
-
-  return element;
-};
 
 /** A list of plain rows in the choice window (#745): its pictures and the pane beside it drawn from what the list says. */
 export const choiceWindowList: OpenChoice = (
@@ -53,12 +44,7 @@ export const choiceWindowList: OpenChoice = (
                 ? null
                 : entryDetails(transport, name, kinds);
             },
-      intro:
-        intro === null || intro === ''
-          ? null
-          : typeof intro === 'string'
-          ? paragraph(intro)
-          : listLines(intro),
+      intro: intro === null || intro === '' ? null : listIntro(intro),
     }
   );
 
