@@ -1,28 +1,13 @@
-import { NeighbourDirection, Tile } from '@civ-clone/ui-protocol/types';
 import {
   CoastCorner,
   CoastStrip,
-  SpriteFamily,
-  TerrainPictures,
   TilesetDescriptor,
-  expandName,
 } from '@civ-clone/ui-assets/tilesets/TilesetDescriptor';
-import {
-  Route,
-  hasImprovement,
-  hasTerrainFeature,
-  isSeen,
-  routesOn,
-} from '@civ-clone/ui-client/lib/tileFacts';
+import { CoastQuartersArt, CoastStripArt, tileArt } from '../../lib/tileArt';
 import TerrainAbstract from './TerrainAbstract';
-import squareHash from '../../lib/squareHash';
-import tileMarksDrawn from '../../lib/tileMarksDrawn';
-import naturalWonderLooks from '../../lib/naturalWonderLooks';
+import { Tile } from '@civ-clone/ui-protocol/types';
 import { isDrawable } from '@civ-clone/ui-assets/lib/imageSize';
-import {
-  hasPreloadedImage,
-  onPreloadedImagesChanged,
-} from '@civ-clone/ui-assets/lib/getPreloadedImage';
+import { onPreloadedImagesChanged } from '@civ-clone/ui-assets/lib/getPreloadedImage';
 import { s } from '@dom111/element';
 
 // The composed coast tile is a pure function of the tileset and the 8-neighbour
@@ -144,19 +129,6 @@ const buildCornersTile = (
   return image;
 };
 
-// The improvements the map draws by its tileset's own families: any other is drawn from its pack's sprite, where it has
-//  one (`renderStructures`).
-const MAP_IMPROVEMENTS: ReadonlySet<string> = new Set([
-  'Airbase',
-  'Farmland',
-  'Fortress',
-  'Irrigation',
-  'Mine',
-  'Pollution',
-  'Railroad',
-  'Road',
-]);
-
 /**
  * The tile's own scenery: land/ocean, irrigation, terrain, improvements,
  * terrain features and goody huts.
@@ -173,481 +145,53 @@ export class Landscape extends TerrainAbstract {
     offsetX: number,
     offsetY: number
   ): void {
-    if (!isSeen(tile)) {
-      return;
-    }
-
-    [offsetX, offsetY] = this.anchored(offsetX, offsetY);
-
-    // Under the terrain, as Civ1's terrain leaves most of the land showing, unless the tileset's terrain covers it.
-    const irrigationOverTerrain =
-      this.tileset().families.irrigation.overTerrain === true;
-
-    this.renderLand(tile, offsetX, offsetY);
-
-    if (!irrigationOverTerrain) {
-      this.renderIrrigation(tile, offsetX, offsetY);
-    }
-
-    this.renderTerrain(tile, offsetX, offsetY);
-
-    if (irrigationOverTerrain) {
-      this.renderIrrigation(tile, offsetX, offsetY);
-    }
-
-    this.renderImprovements(tile, offsetX, offsetY);
-    this.renderFeatures(tile, offsetX, offsetY);
-    this.renderStructures(tile, offsetX, offsetY);
-    this.renderGoodyHut(tile, offsetX, offsetY);
+    this.drawArt(tileArt(tile, this.artView(tile)), offsetX, offsetY);
   }
 
-  protected renderLand(tile: Tile, offsetX: number, offsetY: number): void {
-    const tileset = this.tileset(),
-      { base, coast, riverMouth } = tileset.families;
-
-    if (tile.isLand) {
-      // A sprite per terrain (Civ2's), or one under all land (Civ1's, whose name has no `{terrain}`). A terrain drawn over
-      //  another's base, as Civ1's River is over Grassland's, is drawn on that one's.
-      const name = base.under?.[tile.terrain._] ?? tile.terrain._;
-
-      this.drawImage(
-        expandName(base.land, {
-          terrain: tileset.names.terrain[name] ?? name.toLowerCase(),
-        }),
-        offsetX,
-        offsetY
-      );
-
-      return;
-    }
-
-    if (!tile.isWater) {
-      return;
-    }
-
-    this.drawImage(base.ocean, offsetX, offsetY);
-
-    if (!tile.isCoast) {
-      return;
-    }
-
-    // A strip has its order, and named quarters their corners: `readDescriptor` says so.
-    if (coast.strip !== undefined) {
-      this.renderCoastStrip(tile, coast.strip, coast.order!, offsetX, offsetY);
-    } else {
-      this.renderCoastCorners(tile, offsetX, offsetY);
-    }
-
-    // By the edges with a river beside them: Civ1's River terrain, or Civ2's River feature on any land.
-    this.drawFamily(
-      riverMouth,
-      this.filterNeighbours(
-        tile,
-        (tile: Tile): boolean =>
-          this.isTerrain(tile, 'River', tileset.families.terrain.features),
-        this.familyDirections(riverMouth)
-      ),
-      {},
-      offsetX,
-      offsetY
-    );
-  }
-
-  /** Civ1's coast: a coast square cut from one strip, by a bitmask of all eight neighbours in the tileset's order. */
-  protected renderCoastStrip(
-    tile: Tile,
-    strip: CoastStrip,
-    order: string[],
+  protected override drawCoast(
+    art: CoastStripArt | CoastQuartersArt,
     offsetX: number,
     offsetY: number
   ): void {
-    const sprite = this.getPreloadedImage(strip.sprite),
-      // formula from: http://forums.civfanatics.com/showpost.php?p=13507808&postcount=40
-      // Build a bit mask of all 8 surrounding tiles, setting the bit if the tile is not an
-      // ocean tile, in the order the tileset gives, least significant first. Civ1's starts
-      // with the tile to the left and goes clockwise, as its coast sprite is laid out.
-      bitmask = order.reduce(
-        (bitmask: number, direction: string, bit: number): number =>
-          this.world().getNeighbour(tile, direction as NeighbourDirection)
-            .isLand
-            ? bitmask | (1 << bit)
-            : bitmask,
-        0
-      );
-
-    // There is at least one surrounding tile that is not ocean, so we need
-    // to render coast. The sprite check covers a strip that is missing, which
-    // would be an empty coast tile cached for the rest of the session.
-    if (bitmask > 0 && isDrawable(sprite)) {
-      this.putImage(
-        buildCoastTile(sprite, bitmask, this.tileset().id, strip),
-        offsetX,
-        offsetY
-      );
-    }
-  }
-
-  /**
-   * A coast of named quarters (Civ2's): each quarter's sprite named for the neighbours it touches, `1` for land, in its
-   *  own order, and drawn at its place in the tile. A quarter with no land beside it (Civ2's `n-000`) is drawn too, as
-   *  Civ1's coast square has its open-water quarters: a coast quarter's water is not the open ocean's, so a coast tile
-   *  is all coast water. Only a coast tile has them; the open ocean is its base alone.
-   */
-  protected renderCoastCorners(
-    tile: Tile,
-    offsetX: number,
-    offsetY: number
-  ): void {
-    const tileset = this.tileset(),
-      { sprite, corners } = tileset.families.coast,
-      quarters = Object.entries(corners!).map(
-        ([corner, { at, neighbours }]) => ({
-          corner,
-          at,
-          bits: neighbours
-            .map((direction) =>
-              this.world().getNeighbour(tile, direction as NeighbourDirection)
-                .isLand
-                ? '1'
-                : '0'
-            )
-            .join(''),
-        })
-      );
-
-    // A coast tile has land beside it, but the map may not have seen it (an unseen tile is not land to the map), or it
-    //  may be where no quarter looks: then there is no coast to draw, only the ocean's base.
-    if (quarters.every(({ bits }) => !bits.includes('1'))) {
-      return;
-    }
-
-    // The sprites are only looked up for a tile not already put together.
-    const key = `${tileset.id}:${quarters.map(({ bits }) => bits).join(':')}`,
-      image =
-        coastTileCache.get(key) ??
-        buildCornersTile(
-          quarters.map(({ corner, at, bits }) => ({
-            at,
-            sprite: this.getPreloadedImage(
-              expandName(sprite!, { corner, bits })
-            ),
-          })),
-          key,
-          tileset.tile
-        );
+    const image =
+      'strip' in art
+        ? this.stripCoast(art.strip)
+        : this.quartersCoast(art.quarters);
 
     if (image !== null) {
       this.putImage(image, offsetX, offsetY);
     }
   }
 
-  protected renderIrrigation(
-    tile: Tile,
-    offsetX: number,
-    offsetY: number
-  ): void {
-    const { farmland, irrigation } = this.tileset().families;
+  /** Civ1's coast tile for `bitmask`, or null while its strip is missing, as an empty tile would be kept for the session. */
+  protected stripCoast(bitmask: number): HTMLCanvasElement | null {
+    const { coast } = this.tileset().families,
+      sprite = this.getPreloadedImage(coast.strip!.sprite);
 
-    if (!hasImprovement(tile, 'Irrigation')) {
-      return;
-    }
-
-    // Farmland in place of the irrigation it's built on, for a tileset that draws it (Civ2's, #1243).
-    if (farmland !== undefined && hasImprovement(tile, 'Farmland')) {
-      this.drawOptionalFamily(farmland, 'Farmland', offsetX, offsetY);
-
-      return;
-    }
-
-    this.drawFamily(irrigation, [], {}, offsetX, offsetY);
+    return isDrawable(sprite)
+      ? buildCoastTile(sprite, bitmask, this.tileset().id, coast.strip!)
+      : null;
   }
 
-  /**
-   * One of the families only some tilesets have (#1243), at its `anchors` entry for `name` (Civ2's Fortress and
-   *  Airbase are taller than the tile, and lifted above it), at this layer's scale.
-   */
-  protected drawOptionalFamily(
-    family: SpriteFamily,
-    name: string,
-    offsetX: number,
-    offsetY: number
-  ): void {
-    const { x, y } = family.anchors?.[name] ?? { x: 0, y: 0 },
-      scale = this.scale();
+  /** Civ2's coast tile of `quarters`. */
+  protected quartersCoast(
+    quarters: CoastQuartersArt['quarters']
+  ): HTMLCanvasElement | null {
+    const tileset = this.tileset(),
+      key = `${tileset.id}:${quarters.map(({ bits }) => bits).join(':')}`;
 
-    this.drawFamily(family, [], {}, offsetX + x * scale, offsetY + y * scale);
-  }
-
-  /**
-   * A Fortress or an Airbase on the square, over the rest of its scenery, for a tileset that draws them (#388, #1243).
-   */
-  protected renderStructures(
-    tile: Tile,
-    offsetX: number,
-    offsetY: number
-  ): void {
-    const { airbase, fortress } = this.tileset().families;
-
-    (
-      [
-        [fortress, 'Fortress'],
-        [airbase, 'Airbase'],
-      ] as [SpriteFamily | undefined, string][]
-    ).forEach(([family, name]): void => {
-      if (family !== undefined && hasImprovement(tile, name)) {
-        this.drawOptionalFamily(family, name, offsetX, offsetY);
-      }
-    });
-
-    // An improvement the map doesn't draw itself, a game's plugin's (#1822) such as Religion's Holy Site: the pack's
-    //  sprite `improvements/<name>`, which the plugin brings for the packs it suits (`pluginArt`), over the square as a
-    //  mine is. Nothing on a pack without one.
-    tile.improvements.forEach(({ _: name }): void => {
-      if (MAP_IMPROVEMENTS.has(name)) {
-        return;
-      }
-
-      const path = `improvements/${name.toLowerCase()}`;
-
-      if (hasPreloadedImage(path, this.tileset())) {
-        this.drawImage(path, offsetX, offsetY);
-      }
-    });
-  }
-
-  protected renderTerrain(tile: Tile, offsetX: number, offsetY: number): void {
-    const { terrain } = this.tileset().families,
-      name = tile.terrain._;
-
-    // The terrains the base and the coast already draw (Civ1's Ocean): drawn again here, they would hide the coastline.
-    if (!terrain.skip?.includes(name)) {
-      this.renderTerrainNamed(tile, name, offsetX, offsetY);
-    }
-
-    // Then the features the tileset draws as terrain of their own, over the square's (Civ2's River, a feature on any
-    //  land: over its forest, hills or mountains, as Civ2 draws it).
-    terrain.features?.forEach((feature) => {
-      if (hasTerrainFeature(tile, feature)) {
-        this.renderTerrainNamed(tile, feature, offsetX, offsetY);
-      }
-    });
-  }
-
-  /** The terrain family's sprite for `name` on `tile`, joined to the neighbours that match it. */
-  protected renderTerrainNamed(
-    tile: Tile,
-    name: string,
-    offsetX: number,
-    offsetY: number
-  ): void {
-    const {
-      families: { terrain },
-      names,
-    } = this.tileset();
-
-    // What joins up with this terrain: the same terrain, unless the tileset says otherwise (`@water` is any water).
-    const matches = terrain.matches?.[name] ?? [name],
-      directions = this.familyDirections(terrain),
-      matched = this.filterNeighbours(
-        tile,
-        (adjoiningTile: Tile): boolean =>
-          matches.some((match) =>
-            match === '@water'
-              ? adjoiningTile.isWater
-              : this.isTerrain(adjoiningTile, match, terrain.features)
-          ),
-        directions
-      ),
-      values = { terrain: names.terrain[name] ?? name.toLowerCase() },
-      // Fully joined, a terrain may have other pictures (a set's `variants` and `flavour`), picked by the square's
-      //  position, so a stretch of it isn't one tile over and over.
-      joined = matched.length === directions.length,
-      variant = joined ? this.pictureOf(tile, name, terrain.variants, 1) : 0;
-
-    // A variant the art hasn't got (a sheet without it, or a count too high) leaves the usual sprite in its place.
-    const variantSprite =
-      variant > 0
-        ? expandName(terrain.variants!.sprite, {
-            ...values,
-            variant: String(variant),
-          })
-        : null;
-
-    if (
-      variantSprite !== null &&
-      hasPreloadedImage(variantSprite, this.tileset())
-    ) {
-      this.drawImage(variantSprite, offsetX, offsetY);
-    } else {
-      this.drawFamily(terrain, matched, values, offsetX, offsetY);
-    }
-
-    // Flavour is left off a tile with a special, a hut or a plugin's mark, which are what a player looks for there.
-    const flavour =
-      joined &&
-      terrain.flavour !== undefined &&
-      tile.goodyHut === null &&
-      (tile.terrain.features ?? []).every(({ _ }) =>
-        terrain.features?.includes(_)
-      ) &&
-      squareHash(...this.positionOf(tile), 3) < terrain.flavour.chance &&
-      tileMarksDrawn(tile, this.tileset()).sprite === null
-        ? this.pictureOf(tile, name, terrain.flavour, 4, false)
-        : 0;
-
-    if (flavour > 0) {
-      this.drawImage(
-        expandName(terrain.flavour!.sprite, {
-          ...values,
-          variant: String(flavour),
-        }),
-        offsetX,
-        offsetY
-      );
-    }
-  }
-
-  /** Where `tile` is in the world, for picking its pictures: the world's position of a city map's copy of it. */
-  protected positionOf(tile: Tile): [number, number] {
-    const { x, y } = tile.worldPosition ?? tile;
-
-    return [x, y];
-  }
-
-  /**
-   * Which of `pictures` a fully joined square of the terrain `name` is drawn with, by a stable hash of its position
-   *  (`seed` apart for each kind): 1 to their count, or 0 for none, as when the set has none for it. With `usual`, the
-   *  family's own sprite is one of the choices (0), as for `variants`; without, one of them is always picked.
-   */
-  protected pictureOf(
-    tile: Tile,
-    name: string,
-    pictures: TerrainPictures | undefined,
-    seed: number,
-    usual: boolean = true
-  ): number {
-    const count = pictures?.counts[name] ?? 0;
-
-    if (count < 1) {
-      return 0;
-    }
-
-    const pick = Math.floor(
-      squareHash(...this.positionOf(tile), seed) * (usual ? count + 1 : count)
-    );
-
-    return usual ? pick : pick + 1;
-  }
-
-  /**
-   * Whether `tile` is `name` to the terrain family: its terrain, or one of `features`, those the tileset draws as a
-   *  terrain (Civ2's River). Civ1's tileset draws no feature that way, so to it this is the terrain alone.
-   */
-  protected isTerrain(
-    tile: Tile,
-    name: string,
-    features: readonly string[] | undefined
-  ): boolean {
+    // The sprites are only looked up for a tile not already put together.
     return (
-      tile.terrain._ === name ||
-      (features?.includes(name) === true && hasTerrainFeature(tile, name))
+      coastTileCache.get(key) ??
+      buildCornersTile(
+        quarters.map(({ at, sprite }) => ({
+          at,
+          sprite: this.getPreloadedImage(sprite),
+        })),
+        key,
+        tileset.tile
+      )
     );
-  }
-
-  protected renderImprovements(
-    tile: Tile,
-    offsetX: number,
-    offsetY: number
-  ): void {
-    const { mine, pollution, road, railroad } = this.tileset().families;
-
-    if (hasImprovement(tile, 'Mine')) {
-      this.drawFamily(mine, [], {}, offsetX, offsetY);
-    }
-
-    if (hasImprovement(tile, 'Pollution')) {
-      this.drawFamily(pollution, [], {}, offsetX, offsetY);
-    }
-
-    // Each looks every way its family says, as the world's topology names them (#88).
-    const world = this.world(),
-      routes = routesOn(tile, (kind) =>
-        this.familyDirections(kind === 'road' ? road : railroad).map((way) => ({
-          way,
-          tile: world.getNeighbour(tile, way),
-        }))
-      );
-
-    (
-      [
-        [road, routes.road],
-        [railroad, routes.railroad],
-      ] as [SpriteFamily, Route<NeighbourDirection> | null][]
-    ).forEach(([family, route]): void => {
-      if (route !== null) {
-        this.drawFamily(family, route.joins, {}, offsetX, offsetY, route.alone);
-      }
-    });
-  }
-
-  protected renderFeatures(tile: Tile, offsetX: number, offsetY: number): void {
-    const {
-      families: { special, terrain },
-      names,
-    } = this.tileset();
-
-    // What a game's plugins mark the tile with that the pack has a sprite for, in place of any special it stands in for;
-    //  other marks are badges over the land (`TileMarks`).
-    const { sprite: mark } = tileMarksDrawn(tile, this.tileset());
-
-    tile.terrain.features.forEach((feature) => {
-      // A feature drawn as terrain (Civ2's River) is not a special.
-      if (
-        terrain.features?.includes(feature._) ||
-        mark?.insteadOf?.includes(feature._)
-      ) {
-        return;
-      }
-
-      // Civ1 gives Forest and Tundra the same special, Game, but draws it as a doe on Forest and an antlered beast on
-      //  Tundra (#69): the tileset names the ones not named after the feature, by `Terrain:Feature`.
-      const anchor = special.anchors?.[feature._],
-        values = {
-          special:
-            names.special[`${tile.terrain._}:${feature._}`] ??
-            feature._.toLowerCase(),
-        };
-
-      // A game's plugin's natural wonder (`naturalWonderLooks`) is drawn as a special is, from its pack's sprite by the
-      //  same name (`terrain/mountfuji` on Civ1's and Civ2's), which the plugin brings for the packs it suits
-      //  (`pluginArt`): nothing, and nothing said, on a pack without one.
-      if (
-        naturalWonderLooks.has(feature._) &&
-        !hasPreloadedImage(expandName(special.sprite, values), this.tileset())
-      ) {
-        return;
-      }
-
-      this.drawFamily(
-        special,
-        [],
-        values,
-        offsetX + (anchor?.x ?? 0) * this.scale(),
-        offsetY + (anchor?.y ?? 0) * this.scale()
-      );
-    });
-
-    if (mark !== null) {
-      this.drawImage(mark.name, offsetX, offsetY);
-    }
-  }
-
-  protected renderGoodyHut(tile: Tile, offsetX: number, offsetY: number): void {
-    if (tile.goodyHut === null) {
-      return;
-    }
-
-    this.drawFamily(this.tileset().families.hut, [], {}, offsetX, offsetY);
   }
 }
 

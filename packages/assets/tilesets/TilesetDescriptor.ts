@@ -440,7 +440,7 @@ export interface TilesetDescriptor {
 }
 
 // The placeholders the map fills in each map family's names besides the directions (`{dir}` for `edges`, `{dirs}` for
-//  `bitmask`): the families it draws with `drawFamily`, besides the base and the coast.
+//  `bitmask`): the families it draws with `familyArt`, besides the base and the coast.
 const familyValues: { [key in keyof TilesetFamilies]?: string[] } = {
   terrain: ['terrain'],
   riverMouth: [],

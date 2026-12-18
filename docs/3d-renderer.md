@@ -2973,7 +2973,7 @@ doesn't know, a cairn.
   address) its models are drawn instead.
 - **Read as each square is laid,** as `improvementLooks` are: a plugin registers its looks as its page part starts,
   before the map is made, and the map isn't laid again when one is registered later.
-- **On the 2D map,** it's drawn as a special is (`Landscape#renderFeatures`), from its pack's sprite by the special
+- **On the 2D map,** it's drawn as a special is (`map/lib/tileArt.ts`), from its pack's sprite by the special
   family's name for it, `terrain/<name in lower case>` on Civ1's and Civ2's packs, which the plugin brings
   (`pluginArt`); nothing, and no missing sprite said, on a pack without one.
 

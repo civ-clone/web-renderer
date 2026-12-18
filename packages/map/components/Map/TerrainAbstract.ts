@@ -1,9 +1,14 @@
-import { NeighbourDirection, Tile } from '@civ-clone/ui-protocol/types';
-import { Map, IMap } from '../Map';
 import {
-  SpriteFamily,
-  expandName,
-} from '@civ-clone/ui-assets/tilesets/TilesetDescriptor';
+  CoastQuartersArt,
+  CoastStripArt,
+  DotArt,
+  TileArt,
+  TileArtView,
+} from '../../lib/tileArt';
+import { Map, IMap } from '../Map';
+import { Tile } from '@civ-clone/ui-protocol/types';
+import { hasPreloadedImage } from '@civ-clone/ui-assets/lib/getPreloadedImage';
+import tileMarksDrawn from '../../lib/tileMarksDrawn';
 
 export class TerrainAbstract extends Map implements IMap {
   override update(tilesToUpdate: Tile[]): void {
@@ -38,62 +43,53 @@ export class TerrainAbstract extends Map implements IMap {
     return super.update(extendedTilesToUpdate);
   }
 
-  /**
-   * Draws `family` for a tile whose neighbours in the `matched` directions match, as the tileset puts it together
-   * (#92): one sprite named for all of them (`bitmask`), one for each (`edges`), or just the sprite (no method).
-   * `values` fill the sprite name's other placeholders. When a family that joins its neighbours has none matched, its
-   * `isolated` sprite or dot is drawn instead, unless `drawIsolated` is false.
-   */
-  protected drawFamily(
-    family: SpriteFamily,
-    matched: readonly NeighbourDirection[],
-    values: { [placeholder: string]: string },
-    offsetX: number,
-    offsetY: number,
-    drawIsolated: boolean = true
-  ): void {
-    if (family.method === 'edges') {
-      matched.forEach((dir) =>
-        this.drawImage(
-          expandName(family.sprite, { ...values, dir }),
-          offsetX,
-          offsetY
-        )
-      );
-    }
+  /** What the pictures of `tile` are chosen by (`tileArt`): this layer's tileset, and the world round it. */
+  protected artView(tile: Tile): TileArtView {
+    const world = this.world(),
+      topology = world.topology(),
+      tileset = this.tileset();
 
-    if (family.method === 'bitmask' && matched.length > 0) {
-      this.drawImage(
-        expandName(family.sprite, {
-          ...values,
-          dirs: matched.join(family.join ?? ''),
-        }),
-        offsetX,
-        offsetY
-      );
-    }
-
-    if (family.method === undefined) {
-      this.drawImage(expandName(family.sprite, values), offsetX, offsetY);
-    }
-
-    if (
-      family.method === undefined ||
-      matched.length > 0 ||
-      !drawIsolated ||
-      !family.isolated
-    ) {
-      return;
-    }
-
-    if (typeof family.isolated === 'string') {
-      this.drawImage(expandName(family.isolated, values), offsetX, offsetY);
-
-      return;
-    }
-
-    this.drawDot(family.isolated, offsetX, offsetY);
+    return {
+      tileset,
+      directions: topology.directions(),
+      edgeDirections: topology.edgeDirections(),
+      neighbour: (direction) => world.getNeighbour(tile, direction),
+      hasSprite: (name) => hasPreloadedImage(name, tileset),
+      mark: () => tileMarksDrawn(tile, tileset).sprite,
+    };
   }
+
+  /** Draws `art` for the tile whose box is at `offsetX`, `offsetY`, in its order. */
+  protected drawArt(
+    art: readonly TileArt[],
+    offsetX: number,
+    offsetY: number
+  ): void {
+    const scale = this.scale();
+
+    [offsetX, offsetY] = this.anchored(offsetX, offsetY);
+
+    art.forEach((piece): void => {
+      if ('sprite' in piece) {
+        this.drawImage(
+          piece.sprite,
+          offsetX + piece.x * scale,
+          offsetY + piece.y * scale
+        );
+      } else if ('dot' in piece) {
+        this.drawDot(piece, offsetX, offsetY);
+      } else {
+        this.drawCoast(piece, offsetX, offsetY);
+      }
+    });
+  }
+
+  /** Draws a coast put together from pieces: only the layer with the land has any. */
+  protected drawCoast(
+    _art: CoastStripArt | CoastQuartersArt,
+    _offsetX: number,
+    _offsetY: number
+  ): void {}
 
   /**
    * Where a tile-sized sprite's top-left corner goes for the tile whose box is at `offsetX`, `offsetY`: moved by the
@@ -110,7 +106,7 @@ export class TerrainAbstract extends Map implements IMap {
 
   /** A square of `dot`'s colour, `size` native px across, in the middle of the tile. */
   protected drawDot(
-    { dot, size }: { dot: string; size: number },
+    { dot, size }: DotArt,
     offsetX: number,
     offsetY: number
   ): void {
@@ -125,17 +121,6 @@ export class TerrainAbstract extends Map implements IMap {
     this.context().beginPath();
     this.context().rect(offsetX + centerX, offsetY + centerY, side, side);
     this.context().fill();
-  }
-
-  /** The directions `family` looks at, as the world's topology names them: the ones sharing an edge, or all of them. */
-  protected familyDirections({
-    neighbours,
-  }: SpriteFamily): readonly NeighbourDirection[] {
-    const topology = this.world().topology();
-
-    return neighbours === 'all'
-      ? topology.directions()
-      : topology.edgeDirections();
   }
 }
 

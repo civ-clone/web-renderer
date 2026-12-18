@@ -1,4 +1,4 @@
-import { City, NeighbourDirection, Tile } from '@civ-clone/ui-protocol/types';
+import { City, Tile } from '@civ-clone/ui-protocol/types';
 import { Placement, Projection, Reach, Size } from '../lib/projection';
 import {
   Rect,
@@ -316,20 +316,6 @@ export class Map implements IMap {
       options.augment ? options.augment(image) : image,
       offsetX + (options.offsetX ?? 0),
       offsetY + (options.offsetY ?? 0)
-    );
-  }
-
-  // The directions from `tile` whose neighbour passes `filter`, in the order given: by default the ones that share an
-  //  edge, as the world's topology lists them (#88).
-  protected filterNeighbours(
-    tile: Tile,
-    filter: (tile: Tile) => boolean,
-    directions: readonly NeighbourDirection[] = this.#world
-      .topology()
-      .edgeDirections()
-  ): NeighbourDirection[] {
-    return directions.filter((direction: NeighbourDirection): boolean =>
-      filter(this.#world.getNeighbour(tile, direction))
     );
   }
 

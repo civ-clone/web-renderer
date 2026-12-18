@@ -238,6 +238,7 @@
     "test:unit-details": "node tools/run-suite.js ui unitDetails",
     "test:unit-marks": "node tools/run-suite.js ui unitMarks",
     "test:tile-facts": "node tools/run-suite.js ui tileFacts",
+    "test:tile-art": "node tools/run-suite.js ui tileArt",
     "test:tile-marks": "node tools/run-suite.js ui tileMarks",
     "test:scaled-canvases": "node tools/run-suite.js ui scaledCanvases",
     "test:find-city": "node tools/run-suite.js ui findCity",

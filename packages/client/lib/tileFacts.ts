@@ -45,7 +45,8 @@ export type Routes<Way> = {
  *  railroad needs a road under it.
  *
  * `beside` gives the neighbours either may join, for a map that looks in different directions for each: it's only asked
- *  about a tile with a road.
+ *  about a tile with a road. The two lists' ways are compared as they are, so one that isn't a string has to be the same
+ *  object in both.
  */
 export const routesOn = <Way>(
   tile: { improvements?: readonly { _: string }[] | null },
