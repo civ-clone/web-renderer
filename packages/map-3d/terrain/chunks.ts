@@ -11,6 +11,9 @@ import { GroundLayout } from '../layouts/GroundLayout';
 import { ReliefMap } from './relief';
 import { PlacedCourse } from './rivers';
 import { RibbonMesh, WATER_REACH, ribbonOf, waterOf } from './ribbons';
+import { cellHeight, splitsDown } from './cells';
+
+export { SPLIT_NEAR_WATER, cellHeight, splitsDown } from './cells';
 
 /** How the ground is cut into chunks, and how finely each is sampled. */
 export type ChunkGrid = {
@@ -318,7 +321,8 @@ export function* chunkSteps(
     }
   }
 
-  // Two triangles a cell, wound to face up (anticlockwise seen from above, with `v` south as three.js's `z`).
+  // Two triangles a cell, wound to face up (anticlockwise seen from above, with `v` south as three.js's `z`), cut
+  //  along the diagonal `splitsDown` says.
   const indices = new Uint32Array(stepsU * stepsV * 6);
 
   for (let b = 0; b < stepsV; b++) {
@@ -330,7 +334,14 @@ export function* chunkSteps(
         cell = (b * stepsU + a) * 6;
 
       indices.set(
-        [topLeft, bottomLeft, topRight, topRight, bottomLeft, bottomRight],
+        splitsDown(
+          height(a, b),
+          height(a + 1, b),
+          height(a, b + 1),
+          height(a + 1, b + 1)
+        )
+          ? [topLeft, bottomLeft, bottomRight, topLeft, bottomRight, topRight]
+          : [topLeft, bottomLeft, topRight, topRight, bottomLeft, bottomRight],
         cell
       );
     }
@@ -339,7 +350,7 @@ export function* chunkSteps(
   const far = coarseIndices(stepsU, stepsV, COARSE_STRIDE);
 
   // The land as its mesh draws it at (`lu`, `lv`) from the chunk's corner: between the points of the triangle it's in,
-  //  two to a cell, as above. Each point as high as the chunk has it, or, past its edge, as the next chunk will.
+  //  two to a cell, as above (`cellHeight`). Each point as high as the chunk has it, or, past its edge, as the next chunk will.
   const past = new Map<string, number>(),
     pointHeight = (a: number, b: number): number => {
       if (a >= -1 && a <= stepsU + 1 && b >= -1 && b <= stepsV + 1) {
@@ -362,13 +373,14 @@ export function* chunkSteps(
         fu = lu / spacingU - a,
         fv = lv / spacingV - b;
 
-      return fu + fv <= 1
-        ? pointHeight(a, b) +
-            (pointHeight(a + 1, b) - pointHeight(a, b)) * fu +
-            (pointHeight(a, b + 1) - pointHeight(a, b)) * fv
-        : pointHeight(a + 1, b + 1) +
-            (pointHeight(a, b + 1) - pointHeight(a + 1, b + 1)) * (1 - fu) +
-            (pointHeight(a + 1, b) - pointHeight(a + 1, b + 1)) * (1 - fv);
+      return cellHeight(
+        pointHeight(a, b),
+        pointHeight(a + 1, b),
+        pointHeight(a, b + 1),
+        pointHeight(a + 1, b + 1),
+        fu,
+        fv
+      );
     };
 
   // The rivers' water: each course drawn by the chunk that carries its start, once, laid on the land as it's drawn.

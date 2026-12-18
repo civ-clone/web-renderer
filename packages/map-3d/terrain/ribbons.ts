@@ -5,6 +5,7 @@
 //  lift over the land everywhere. Where it falls steeply, it breaks white (`RAPIDS`). Pure: the land's chunks carry it
 //  (`chunks.ts`), and the stage draws it.
 
+import { splitsDown } from './cells';
 import {
   Course,
   MOUTH,
@@ -48,7 +49,7 @@ export const WATER_REACH = 1 + RIVER_WIDTH * MOUTH + 0.05;
 
 /**
  * The land the water's laid on: how high its mesh draws it at (`u`, `v`), and how far apart its points are, across and
- *  down, each cell split from its bottom left to its top right (`chunks.ts`), a point of it at (0, 0).
+ *  down, each cell split along a diagonal (`splitsDown` in `chunks.ts`), a point of it at (0, 0).
  */
 export type Ground = {
   at(u: number, v: number): number;
@@ -195,18 +196,31 @@ const cutAll = (
 
 /**
  * The convex shape `points`, flat, cut along the land's cells, `spacingU` across and `spacingV` down, and their
- *  diagonals (from each cell's bottom left to its top right, as its mesh splits them): pieces, each over one of the
- *  land's triangles and flat as it is, so a shape laid on the land through its pieces lies exactly on it. Each piece
- *  is wound as `points` are.
+ *  diagonals, as its mesh splits them (`splitsDown`, by the land's height at each cell's corners, `at`): pieces, each
+ *  over one of the land's triangles and flat as it is, so a shape laid on the land through its pieces lies exactly on
+ *  it. Each piece is wound as `points` are.
  */
 export const cutAlong = (
   points: readonly Point[],
   spacingU: number,
-  spacingV: number
+  spacingV: number,
+  at: (u: number, v: number) => number
 ): Point[][] =>
   cutAll(points, ([u]) => u / spacingU)
     .flatMap((part) => cutAll(part, ([, v]) => v / spacingV))
-    .flatMap((part) => cutAll(part, ([u, v]) => u / spacingU + v / spacingV));
+    .flatMap((part) => {
+      // The cell it's in, by its middle, and the diagonal it's cut along.
+      const middleU = part.reduce((sum, [u]) => sum + u, 0) / part.length,
+        middleV = part.reduce((sum, [, v]) => sum + v, 0) / part.length,
+        a = Math.floor(middleU / spacingU),
+        b = Math.floor(middleV / spacingV),
+        corner = (du: number, dv: number) =>
+          at((a + du) * spacingU, (b + dv) * spacingV);
+
+      return splitsDown(corner(0, 0), corner(1, 0), corner(0, 1), corner(1, 1))
+        ? cut(part, ([u, v]) => u / spacingU - v / spacingV, a - b)
+        : cut(part, ([u, v]) => u / spacingU + v / spacingV, a + b + 1);
+    });
 
 /**
  * Lays `shapes`, flat and each convex, on `ground`: each cut along the land's cells (across and down) and their
@@ -274,7 +288,7 @@ export const lay = (
     };
 
   shapes.forEach((flat) =>
-    cutAlong(flat, spacingU, spacingV).forEach((piece) => {
+    cutAlong(flat, spacingU, spacingV, ground.at).forEach((piece) => {
       const indices = piece.map(pointAt);
 
       for (let at = 1; at < indices.length - 1; at++) {

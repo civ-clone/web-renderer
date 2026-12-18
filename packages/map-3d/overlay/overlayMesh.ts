@@ -1034,7 +1034,7 @@ class Layer {
       pieces =
         spacing === undefined
           ? [corners]
-          : cutAlong(corners, spacing[0], spacing[1]);
+          : cutAlong(corners, spacing[0], spacing[1], this.place.heightAt);
 
     pieces.forEach((piece) => {
       for (let at = 1; at + 1 < piece.length; at++) {

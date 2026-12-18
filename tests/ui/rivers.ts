@@ -79,6 +79,7 @@ import {
   chunkGrid,
   coursesNear,
 } from '@civ-clone/ui-map-3d/terrain/chunks';
+import { cellHeight } from '@civ-clone/ui-map-3d/terrain/cells';
 
 const failures: string[] = [];
 let checks = 0;
@@ -1069,9 +1070,9 @@ const flatArea = (mesh: {
     );
   }
 
-  // Land whose mesh is creased: each point of it, an eighth apart, its own height, each cell split from its bottom left
-  //  to its top right. The water's cut along its cells and diagonals, so at any point in it, it's exactly its lift over
-  //  the land there.
+  // Land whose mesh is creased: each point of it, an eighth apart, its own height, near the sea's level, so each cell is
+  //  split along its lower diagonal (`cellHeight`). The water's cut along its cells and diagonals, so at any point in it,
+  //  it's exactly its lift over the land there.
   const spacing = 0.125,
     heightOf = (a: number, b: number) =>
       0.02 + 0.015 * Math.sin(a * 2.1 + b * 1.3) * Math.cos(a * 0.7 - b * 1.9),
@@ -1082,13 +1083,14 @@ const flatArea = (mesh: {
           fu = u / spacing - a,
           fv = v / spacing - b;
 
-        return fu + fv <= 1
-          ? heightOf(a, b) +
-              (heightOf(a + 1, b) - heightOf(a, b)) * fu +
-              (heightOf(a, b + 1) - heightOf(a, b)) * fv
-          : heightOf(a + 1, b + 1) +
-              (heightOf(a, b + 1) - heightOf(a + 1, b + 1)) * (1 - fu) +
-              (heightOf(a + 1, b) - heightOf(a + 1, b + 1)) * (1 - fv);
+        return cellHeight(
+          heightOf(a, b),
+          heightOf(a + 1, b),
+          heightOf(a, b + 1),
+          heightOf(a + 1, b + 1),
+          fu,
+          fv
+        );
       },
       spacingU: spacing,
       spacingV: spacing,

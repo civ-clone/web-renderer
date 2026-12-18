@@ -192,6 +192,7 @@ import * as Civ1Terrains from '@civ-clone/civ1-world/Terrains';
 import { vegetationTable } from '@civ-clone/ui-models-builtin/vegetation';
 import { seaFloor } from '@civ-clone/ui-models-builtin/terrain';
 import World from '@civ-clone/ui-map/components/World';
+import { cellHeight } from '@civ-clone/ui-map-3d/terrain/cells';
 
 // Whether a point is off a city's lanes (`CityLayout#lanes`), as they're paved: further than half a lane's width from
 //  each of their segments.
@@ -5883,7 +5884,7 @@ if (share(1)) {
     relief = (u: number, v: number) =>
       0.4 * Math.abs(Math.sin(2.7 * u + 1.3 * v)) +
       0.25 * Math.sin(4.1 * v - 0.7 * u),
-    // The land as its mesh draws it: the triangle by a cell's top-left corner, or the one by its bottom-right.
+    // The land as its mesh draws it, each cell split as it splits them (`cellHeight`).
     drawn = (u: number, v: number): number => {
       const a = Math.floor(u / spacing),
         b = Math.floor(v / spacing),
@@ -5891,13 +5892,14 @@ if (share(1)) {
         fv = v / spacing - b,
         at = (pa: number, pb: number) => relief(pa * spacing, pb * spacing);
 
-      return fu + fv <= 1
-        ? at(a, b) +
-            (at(a + 1, b) - at(a, b)) * fu +
-            (at(a, b + 1) - at(a, b)) * fv
-        : at(a + 1, b + 1) +
-            (at(a, b + 1) - at(a + 1, b + 1)) * (1 - fu) +
-            (at(a + 1, b) - at(a + 1, b + 1)) * (1 - fv);
+      return cellHeight(
+        at(a, b),
+        at(a + 1, b),
+        at(a, b + 1),
+        at(a + 1, b + 1),
+        fu,
+        fv
+      );
     },
     everyWay = (
       [
