@@ -26,7 +26,6 @@ import {
   toggleTileIcons,
 } from '@civ-clone/ui-client/lib/tileIcons';
 import Cities from '@civ-clone/ui-map/components/Map/Cities';
-import { unitMarkerMode } from '@civ-clone/ui-map/lib/unitMarkerMode';
 import { playerCityOpener } from '@civ-clone/ui-hud/lib/cityOpeners';
 import Transport from '@civ-clone/ui-client/Transport';
 import { applyInterface } from '@civ-clone/ui-platform/lib/interfaceMode';
@@ -744,56 +743,8 @@ expect(
 );
 expect('and, with no tile to draw, draws nothing', counted(), [0, 0]);
 
-// The mode: the player's choice, or the theme's for "the theme's way" (or a choice it doesn't know), or failing a theme
-//  that says, the blink.
-expect(
-  'the mode: chosen, or the theme’s, or the blink',
-  [
-    unitMarkerMode('both', () => 'ring'),
-    unitMarkerMode('theme', () => 'ring'),
-    unitMarkerMode('theme', () => 'both'),
-    unitMarkerMode('theme', () => ''),
-    unitMarkerMode('sparkle', () => 'nonsense'),
-  ],
-  ['both', 'ring', 'both', 'blink', 'blink']
-);
-
-// A player who has asked their system for less motion (#856): the ring where the theme would blink, and what they
-//  chose in Options as chosen.
-expect(
-  'less motion asked for: the ring in place of the theme’s blink, and a chosen blink kept',
-  [
-    unitMarkerMode(
-      'theme',
-      () => 'blink',
-      () => true
-    ),
-    unitMarkerMode(
-      'theme',
-      () => 'both',
-      () => true
-    ),
-    unitMarkerMode(
-      'theme',
-      () => '',
-      () => true
-    ),
-    unitMarkerMode(
-      'blink',
-      () => 'ring',
-      () => true
-    ),
-    unitMarkerMode(
-      'theme',
-      () => 'blink',
-      () => false
-    ),
-  ],
-  ['ring', 'ring', 'ring', 'blink', 'blink']
-);
-
-// How the unit is marked (#753). The test's page has no theme, so the theme's way is the blink, as above, with no
-//  ring. A ring alone: the unit is drawn throughout, nothing is drawn again for it, and the ring is round its square.
+// How the unit is marked (#753). The test's page has no theme, so the theme's way is the blink (`unitMarkerMode`), with
+//  no ring. A ring alone: the unit is drawn throughout, nothing is drawn again for it, and the ring is round its square.
 const rings = (): Array<[string, string, string, string]> =>
   mapView.marker().element().hidden
     ? []

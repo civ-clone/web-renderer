@@ -161,6 +161,7 @@
     "test:minimap": "node tools/run-suite.js ui minimap",
     "test:map-gestures": "node tools/run-suite.js ui mapGestures",
     "test:map-view": "node tools/run-suite.js ui mapView",
+    "test:unit-marker-mode": "node tools/run-suite.js ui unitMarkerMode",
     "test:figures": "node tools/run-suite.js ui figures",
     "test:badges-3d": "node tools/run-suite.js ui badges3d",
     "test:instances-3d": "node tools/run-suite.js ui instances3d",
