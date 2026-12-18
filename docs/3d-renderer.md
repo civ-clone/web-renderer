@@ -1208,9 +1208,13 @@ How plants are placed:
     whose place is in the sea isn't drawn. Horses are a bay, a chestnut and a grey (`coats`), so a herd shows
     on the plains' tan.
   - **Apart** (`spreadBeasts`, chosen on 2026-11-30): a special's several beasts or fish each stand on their own
-    round the square, not shoulder to shoulder in one corner: from a seeded angle, each the next of as many ways
-    round, 0.72 of the way out (`SPREAD_OUT`) or as near as there's room, clear of what's there as a special's room
-    is, a beast on the land and a fish in the sea, each turned its own way. Each is as big as it'd be in its herd in
+    round the square, not shoulder to shoulder in one corner. Each square groups them its own way, by its seed
+    (`spreadPlan`, `SPREAD_GROUPS`, 2026-12-18), so a wide stretch of them doesn't look alike: in one to three groups,
+    each its own way round and from 0.75 to 1.2 of 0.72 of the way out (`SPREAD_OUT`; the middle's kept for a unit's
+    stand), each of a group a little apart round and nearer or further. Each is where its plan asks or as near there
+    as there's room, else nearest it 0.72 out, clear of what's there as a special's room is, a beast on the land and
+    a fish in the sea, all of its room and drift (#1935), each turned its own way. A fish with no room anywhere is
+    left out; the rest still laid. Each is as big as it'd be in its herd in
     the most room a special takes, or a little smaller where there's less (down to 0.7 of it). Where there isn't room
     for them all apart (a small square, a strip of land, inside a fortress), what they took is given back and they're
     laid together as above. A lone fish is drawn by its own length, not its shoal's ring.
