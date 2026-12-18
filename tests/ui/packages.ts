@@ -111,10 +111,8 @@ expect(
 );
 
 expect(
-  "the check follows imports: the modern interface's banners are drawn on one of the 2D map's layers",
-  layersTakenBy([
-    join(packagesRoot, 'interface-modern', 'components', 'CityBanners.ts'),
-  ]).includes(
+  "the check follows imports: from the modern interface's index, through its banners, to one of the 2D map's layers",
+  layersTakenBy([join(packagesRoot, 'interface-modern', 'index.ts')]).includes(
     'packages/interface-modern/components/CityBanners.ts -> packages/map/components/Map/CityNames.ts'
   ),
   true
