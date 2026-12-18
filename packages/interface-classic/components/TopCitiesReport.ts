@@ -3,6 +3,7 @@ import { TopCitiesRow } from '@civ-clone/ui-protocol/reports';
 import Transport from '@civ-clone/ui-client/Transport';
 import Window from '@civ-clone/ui-component-window/Window';
 import { renderCitizenCounts } from '@civ-clone/ui-city/components/lib/cityYields';
+import { wonderName } from '@civ-clone/ui-client/lib/names';
 import { s } from '@dom111/element';
 import { t } from 'i18next';
 import { unlessRequestFailed } from '@civ-clone/ui-client/lib/unlessRequestFailed';
@@ -40,13 +41,7 @@ const buildRow = (row: TopCitiesRow): HTMLElement => {
     renderCitizenCounts(row.citizens, row.city?.name ?? 'unknown'),
     s(
       `<div class="wonders">${row.wonders
-        .map(
-          (wonder) =>
-            `<span class="wonder">${t(`${wonder}.name`, {
-              defaultValue: wonder,
-              ns: 'wonder',
-            })}</span>`
-        )
+        .map((wonder) => `<span class="wonder">${wonderName(wonder)}</span>`)
         .join('')}</div>`
     )
   );

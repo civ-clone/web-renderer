@@ -9,6 +9,8 @@ import Transport from '@civ-clone/ui-client/Transport';
 import { advanceNames } from '@civ-clone/ui-client/lib/advances';
 import { cityNameText } from '@civ-clone/ui-client/components/lib/city';
 import { button } from '@civ-clone/ui-component-button/button';
+import { civilizationPlural, leaderName } from '@civ-clone/ui-client/lib/names';
+import { nationCell } from './lib/nationCell';
 import { s } from '@dom111/element';
 import { t } from 'i18next';
 import { unlessRequestFailed } from '@civ-clone/ui-client/lib/unlessRequestFailed';
@@ -19,25 +21,13 @@ import {
   treatyRank,
 } from '@civ-clone/ui-client/lib/relations';
 
-const plural = (civilization: string): string =>
-  t(`${civilization}.plural`, {
-    defaultValue: civilization,
-    ns: 'civilization',
-  });
-
-const leaderName = (
+const leaderLabel = (
   leader: string | null,
   title: string | null = null
 ): string =>
   leader === null
     ? t('IntelligenceReport.unknown')
-    : titledLeader(
-        t(`Leader.${leader}.name`, {
-          defaultValue: leader,
-          ns: 'civilization',
-        }),
-        title
-      );
+    : titledLeader(leaderName(leader), title);
 
 // The treaty between us, and how they feel toward us where the rules keep it (Civ2's).
 const relations = ({ treaty, attitude }: IntelligenceRow): string =>
@@ -70,29 +60,15 @@ const embassy = ({ details, theirEmbassy }: IntelligenceRow): string =>
     }`
   );
 
-const nation = (row: IntelligenceRow): HTMLElement => {
-  const swatch = s('<span class="ui-report-swatch" aria-hidden="true"></span>');
-
-  if (row.colors) {
-    const [primary, secondary] = row.colors;
-
-    swatch.style.setProperty('--owner-primary', primary);
-    swatch.style.setProperty('--owner-secondary', secondary);
-  }
-
-  return s(
-    '<span class="ui-report-nation"></span>',
-    swatch,
-    plural(row.civilization)
-  );
-};
+const nation = (row: IntelligenceRow): HTMLElement =>
+  nationCell(row.colors, civilizationPlural(row.civilization));
 
 const leader = (row: IntelligenceRow): HTMLElement => {
   const traits = row.details?.traits ?? [];
 
   return s(
     '<span></span>',
-    leaderName(row.leader, row.leaderTitle),
+    leaderLabel(row.leader, row.leaderTitle),
     ...(traits.length === 0
       ? []
       : [
@@ -123,7 +99,7 @@ export const renderIntelligenceDetails = (
     s(
       '<h3 class="ui-report-details-title"></h3>',
       t('IntelligenceReport.subject', {
-        nation: plural(row.civilization),
+        nation: civilizationPlural(row.civilization),
         interpolation: { escapeValue: false },
       })
     ),
@@ -195,7 +171,7 @@ const embassyDetails = ({
                 civilization === null
                   ? t('Generic.unknown-civilization')
                   : t('IntelligenceReport.the', {
-                      nation: plural(civilization),
+                      nation: civilizationPlural(civilization),
                       interpolation: { escapeValue: false },
                     }),
               interpolation: { escapeValue: false },
@@ -247,14 +223,14 @@ export class IntelligenceTable extends FilterableWindow {
           heading: t('ReportTable.Intelligence.civilization'),
           header: true,
           cell: nation,
-          sortValue: ({ civilization }) => plural(civilization),
+          sortValue: ({ civilization }) => civilizationPlural(civilization),
         },
         {
           key: 'leader',
           heading: t('ReportTable.Intelligence.leader'),
           cell: leader,
           sortValue: ({ leader, leaderTitle }) =>
-            leaderName(leader, leaderTitle),
+            leaderLabel(leader, leaderTitle),
         },
         {
           key: 'relations',

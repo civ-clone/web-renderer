@@ -152,6 +152,21 @@ export const getClearedLabel = (cityBuild: CityBuild): string | null => {
   });
 };
 
+/**
+ * Has a city build `chosen`, by its class name, in place of what it's building. It answers the city's `CityBuild` action
+ *  while it builds nothing, and its `ChangeProduction` action otherwise.
+ */
+export const chooseBuild = (
+  cityBuild: CityBuild,
+  transport: Transport,
+  chosen: string
+): void =>
+  transport.send('action', {
+    name: cityBuild.building === null ? 'CityBuild' : 'ChangeProduction',
+    id: cityBuild.id,
+    chosen,
+  });
+
 // The label for the button that puts a city on Auto, or takes it off (#194).
 export const getAutoLabel = (cityBuild: CityBuild): string =>
   t(cityBuild.auto ? 'City.Build.auto-stop' : 'City.Build.auto');

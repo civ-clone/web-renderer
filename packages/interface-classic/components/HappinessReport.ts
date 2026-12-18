@@ -1,12 +1,5 @@
-import {
-  City as CityData,
-  CityImprovementContent,
-  MartialLaw,
-  MilitaryUnhappiness,
-  Player,
-} from '@civ-clone/ui-protocol/types';
+import { City as CityData, Player } from '@civ-clone/ui-protocol/types';
 import { groupIcons } from '@civ-clone/ui-assets/lib/groupIcons';
-import { reduceKnownYield } from '@civ-clone/ui-client/lib/yieldMap';
 import Element from '@dom111/element';
 import MapPortal from '@civ-clone/ui-map/MapPortal';
 import SupportedUnit from '@civ-clone/ui-hud/components/SupportedUnit';
@@ -18,11 +11,13 @@ import interfaceArt, {
   interfaceSpriteKey,
 } from '@civ-clone/ui-assets/lib/interfaceArt';
 import { cityName } from '@civ-clone/ui-client/components/lib/city';
-import { getLabelForBuildableEntity } from '@civ-clone/ui-client/components/lib/cityBuild';
+import {
+  HappinessReason,
+  happinessCauses,
+} from '@civ-clone/ui-client/lib/happinessCauses';
 import { escape, h } from '@civ-clone/ui-widgets/lib/html';
 import { instance as localeProvider } from '@civ-clone/ui-platform/LocaleProvider';
 import {
-  happinessReasonLabel,
   renderHappinessStages,
   renderPopulation,
 } from '@civ-clone/ui-city/components/lib/cityYields';
@@ -32,22 +27,19 @@ import watchPlayer, {
   cityIds,
 } from '@civ-clone/ui-reports/components/lib/watchPlayer';
 
-/** A city's row, which opens on a click to why its citizens are as they are: its stages, or its causes. */
-export const buildCityRow = async (
+// What made a change to a city's citizens: the improvement, the unit keeping order or causing unrest, the luxuries, or
+//  else its name.
+const drawReason = (
   city: CityData,
-  portal: MapPortal,
-  transport: Transport
-) => {
-  const happinessReasons: {
-    [key: string]: (cityYield: any) => string | HTMLElement | Element;
-  } = {
-    CityImprovementContent: (cityYield: CityImprovementContent) =>
-      getLabelForBuildableEntity(cityYield.cityImprovement),
-    MartialLaw: (cityYield: MartialLaw) => new Unit(cityYield.unit),
-    MilitaryUnhappiness: (cityYield: MilitaryUnhappiness) =>
-      new SupportedUnit(city, cityYield.unit, ['MilitaryUnhappiness']),
-    LuxuryHappiness: () => {
-      const luxuriesElement = s(`<span></span>`);
+  reason: HappinessReason
+): string | HTMLElement | Element => {
+  switch (reason.kind) {
+    case 'martialLaw':
+      return new Unit(reason.unit);
+    case 'militaryUnhappiness':
+      return new SupportedUnit(city, reason.unit, ['MilitaryUnhappiness']);
+    case 'luxuries': {
+      const luxuries = s('<span></span>');
 
       assetStore
         .shownAtURL(
@@ -55,26 +47,30 @@ export const buildCityRow = async (
           interfaceArt().ui.icon
         )
         .then((url) =>
-          luxuriesElement.append(
+          luxuries.append(
             s(`<img src="${url}">`),
-            localeProvider.number(reduceKnownYield(city.yields, 'Luxuries'))
+            localeProvider.number(reason.amount)
           )
         );
 
-      return luxuriesElement;
-    },
-  };
+      return luxuries;
+    }
+    default:
+      return reason.label;
+  }
+};
 
-  const reasons = (city.citizens?.causes ?? []).map((cause) =>
+/** A city's row, which opens on a click to why its citizens are as they are: its stages, or its causes. */
+export const buildCityRow = async (
+  city: CityData,
+  portal: MapPortal,
+  transport: Transport
+) => {
+  const reasons = happinessCauses(city).map(({ moods, reason }) =>
     s(
       `<div class="reason"></div>`,
-      renderPopulation(city, cause.moods),
-      s(
-        `<div class="detail"></div>`,
-        Object.prototype.hasOwnProperty.call(happinessReasons, cause.yield._)
-          ? happinessReasons[cause.yield._]!(cause.yield)
-          : happinessReasonLabel(cause.yield)
-      )
+      renderPopulation(city, moods),
+      s(`<div class="detail"></div>`, drawReason(city, reason))
     )
   );
 

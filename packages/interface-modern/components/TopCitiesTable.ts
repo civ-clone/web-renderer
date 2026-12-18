@@ -5,49 +5,20 @@ import TopCities from '@civ-clone/ui-protocol/Requests/TopCities';
 import { TopCitiesRow } from '@civ-clone/ui-protocol/reports';
 import Transport from '@civ-clone/ui-client/Transport';
 import Window from '@civ-clone/ui-component-window/Window';
-import {
-  cityNameText,
-  viewCityText,
-} from '@civ-clone/ui-client/components/lib/city';
+import { viewCityText } from '@civ-clone/ui-client/components/lib/city';
 import { renderCitizenCounts } from '@civ-clone/ui-city/components/lib/cityYields';
+import {
+  reportCityName,
+  reportOwnerName,
+  wonderName,
+} from '@civ-clone/ui-client/lib/names';
+import { nationCell } from './lib/nationCell';
 import { s } from '@dom111/element';
 import { t } from 'i18next';
 import { unlessRequestFailed } from '@civ-clone/ui-client/lib/unlessRequestFailed';
 
 // Up to ten rather than Civ1's five (#124): there are fewer early in the game.
 const limit = 10;
-
-const cityLabel = (row: TopCitiesRow): string =>
-  row.city === null
-    ? t('TopCitiesReport.unknown-city')
-    : cityNameText({
-        name: row.city.name,
-        originalPlayer: { civilization: { _: row.city.civilization } },
-      });
-
-const ownerLabel = (row: TopCitiesRow): string =>
-  row.owner === null
-    ? t('Generic.unknown-civilization')
-    : t(`${row.owner.civilization}.plural`, {
-        defaultValue: row.owner.civilization,
-        ns: 'civilization',
-      });
-
-const owner = (row: TopCitiesRow): HTMLElement => {
-  const swatch = s('<span class="ui-report-swatch" aria-hidden="true"></span>');
-
-  if (row.owner?.colors) {
-    const [primary, secondary] = row.owner.colors;
-
-    swatch.style.setProperty('--owner-primary', primary);
-    swatch.style.setProperty('--owner-secondary', secondary);
-  }
-
-  return s('<span class="ui-report-nation"></span>', swatch, ownerLabel(row));
-};
-
-const wonderName = (wonder: string): string =>
-  t(`${wonder}.name`, { defaultValue: wonder, ns: 'wonder' });
 
 /**
  * One of your own cities, by its name and its founder (a report's rows carry no ids: a city you haven't seen can't be
@@ -112,14 +83,15 @@ export class TopCitiesTable extends Window {
           key: 'city',
           heading: t('ReportTable.city'),
           header: true,
-          cell: cityLabel,
-          sortValue: cityLabel,
+          cell: ({ city }) => reportCityName(city),
+          sortValue: ({ city }) => reportCityName(city),
         },
         {
           key: 'civilization',
           heading: t('ReportTable.Intelligence.civilization'),
-          cell: owner,
-          sortValue: ownerLabel,
+          cell: ({ owner }) =>
+            nationCell(owner?.colors, reportOwnerName(owner)),
+          sortValue: ({ owner }) => reportOwnerName(owner),
         },
         {
           key: 'size',

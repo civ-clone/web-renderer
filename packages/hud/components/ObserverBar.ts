@@ -5,13 +5,9 @@ import {
 } from '@civ-clone/ui-protocol/observer';
 import Transport from '@civ-clone/ui-client/Transport';
 import { elementId, h } from '@civ-clone/ui-widgets/lib/html';
+import { civilizationName, leaderName } from '@civ-clone/ui-client/lib/names';
 import { s } from '@dom111/element';
 import { t } from 'i18next';
-
-const civilizationName = (name: string): string =>
-    t(`${name}.name`, { defaultValue: name, ns: 'civilization' }),
-  leaderName = (name: string): string =>
-    t(`Leader.${name}.name`, { defaultValue: name, ns: 'civilization' });
 
 /**
  * Watching a game nobody here plays (#607): what to see it as, and Play/Pause for the turns. The game is seen as one

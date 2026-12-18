@@ -94,6 +94,41 @@ const run = async (): Promise<void> => {
 
   report.close();
 
+  const paying = new TradeReport(
+    {
+      id: 'Player-1',
+      cities: [
+        {
+          ...city,
+          yields: [
+            ...city.yields,
+            { _: 'Gold', __: ['Gold', 'Yield'], value: 5 },
+          ],
+        },
+      ],
+    } as unknown as Player,
+    portal,
+    transport
+  );
+
+  await settle();
+
+  expect(
+    'its figures: what the city makes and has left, each kind of upkeep, then the totals',
+    [
+      '.city-list td:last-child',
+      '.improvement-list td:last-child',
+      '.totals dd',
+    ].map((cells) =>
+      Array.from(paying.element().querySelectorAll(cells)).map((cell) =>
+        cell.textContent?.replace(/\s+/g, ' ').trim()
+      )
+    ),
+    [['3 [5]'], ['2'], ['5 / turn', '2 / turn', '3 / turn']]
+  );
+
+  paying.close();
+
   // A name that isn't on its founder's list is the player's own text, or a save file's: shown, not parsed (#849).
   const marked = new TradeReport(
     {

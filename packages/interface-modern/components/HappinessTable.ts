@@ -1,9 +1,6 @@
 import {
   City as CityData,
   CitizenMood,
-  CityImprovementContent,
-  MartialLaw,
-  MilitaryUnhappiness,
   Player,
   Unit as UnitData,
 } from '@civ-clone/ui-protocol/types';
@@ -29,7 +26,10 @@ import {
   cityName,
   viewCityText,
 } from '@civ-clone/ui-client/components/lib/city';
-import { getLabelForBuildableEntity } from '@civ-clone/ui-client/components/lib/cityBuild';
+import {
+  HappinessReason,
+  happinessCauses,
+} from '@civ-clone/ui-client/lib/happinessCauses';
 import { glyph } from '@civ-clone/ui-platform/lib/glyphs';
 import { h } from '@civ-clone/ui-widgets/lib/html';
 import { instance as localeProvider } from '@civ-clone/ui-platform/LocaleProvider';
@@ -45,24 +45,18 @@ import watchPlayer, {
 const moodCount = (city: CityData, mood: CitizenMood): number =>
   citizenMoods(city).filter((cityMood) => cityMood === mood).length;
 
-// What made each change to a city's citizens, as the classic report draws it: the improvement, the unit keeping order
-//  or causing unrest, the luxuries, or else its name.
-const reasonLabel = (
+// What made a change to a city's citizens: the improvement, the unit keeping order or causing unrest, the luxuries, or
+//  else its name.
+const drawReason = (
   city: CityData,
-  cityYield: { _: string }
+  reason: HappinessReason
 ): string | HTMLElement | Element => {
-  switch (cityYield._) {
-    case 'CityImprovementContent':
-      return getLabelForBuildableEntity(
-        (cityYield as CityImprovementContent).cityImprovement
-      );
-    case 'MartialLaw':
-      return new Unit((cityYield as MartialLaw).unit);
-    case 'MilitaryUnhappiness':
-      return new SupportedUnit(city, (cityYield as MilitaryUnhappiness).unit, [
-        'MilitaryUnhappiness',
-      ]);
-    case 'LuxuryHappiness': {
+  switch (reason.kind) {
+    case 'martialLaw':
+      return new Unit(reason.unit);
+    case 'militaryUnhappiness':
+      return new SupportedUnit(city, reason.unit, ['MilitaryUnhappiness']);
+    case 'luxuries': {
       const luxuries = s('<span></span>');
 
       assetStore
@@ -73,21 +67,20 @@ const reasonLabel = (
         .then((url) =>
           luxuries.append(
             s(`<img src="${url}" alt="">`),
-            localeProvider.number(reduceKnownYield(city.yields, 'Luxuries'))
+            localeProvider.number(reason.amount)
           )
         );
 
       return luxuries;
     }
-    // A plugin's, or one with nothing to draw: its name, from the translations.
     default:
-      return happinessReasonLabel(cityYield);
+      return reason.label;
   }
 };
 
 /** Why a city's citizens are as they are, step by step, under the table for the city chosen in it. */
 export const renderHappinessDetails = (city: CityData): HTMLElement => {
-  const causes = city.citizens?.causes ?? [],
+  const causes = happinessCauses(city),
     // Under rules that work happiness out in stages (Civ2, M2c), the stages, as Civ2's city screen lists them: here
     //  rather than on civ.one's city screen, where Civ1's happiness is (#1166).
     stages = renderHappinessStages(city);
@@ -105,7 +98,7 @@ export const renderHappinessDetails = (city: CityData): HTMLElement => {
             renderPopulation(city, cause.moods),
             s(
               '<div class="ui-report-detail"></div>',
-              reasonLabel(city, cause.yield)
+              drawReason(city, cause.reason)
             )
           )
         ))

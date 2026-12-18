@@ -2,7 +2,6 @@ import {
   City as CityData,
   City,
   CitizenMood,
-  CitizenStage,
   CityBuild,
   CityGrowth,
   PlayerResearch,
@@ -12,9 +11,12 @@ import {
 import { groupIcons } from '@civ-clone/ui-assets/lib/groupIcons';
 import { yieldIconPath } from '@civ-clone/ui-assets/lib/yieldKinds';
 import {
+  YieldTotals,
   reduceKnownYield,
   yieldGroup,
+  yieldTotals,
 } from '@civ-clone/ui-client/lib/yieldMap';
+import { happinessStages } from '@civ-clone/ui-client/lib/happinessCauses';
 import { assetStore } from '@civ-clone/ui-assets/AssetStore';
 import interfaceArt, {
   followInterfaceArt,
@@ -39,13 +41,15 @@ import { orderSpecialists } from '@civ-clone/ui-client/lib/specialists';
 import { s } from '@dom111/element';
 import { t } from 'i18next';
 
-// Here as well as on their own, as most of what shows a city's turns uses the rest of this too.
+// Here as well as on their own, as most of what shows a city uses the rest of this too.
 export {
   buildTurns,
   growthTurns,
   turnsAt,
   turnsLeft,
 } from '@civ-clone/ui-client/lib/cityTurns';
+export { happinessReasonLabel } from '@civ-clone/ui-client/lib/happinessCauses';
+export type { YieldTotals } from '@civ-clone/ui-client/lib/yieldMap';
 
 const specialistIcons: { [key: string]: string } = {
   Entertainer: 'luxury',
@@ -259,25 +263,6 @@ const drawCitizens = <SpecialistType extends { _: string }>(
   return population;
 };
 
-/** The moods a stage's counts come to (M2c): happy, content, unhappy, then angry, `workers` in all. */
-export const stageMoods = (
-  { happy, unhappy, angry }: CitizenStage,
-  workers: number
-): CitizenMood[] => {
-  const angryShown = Math.min(angry, unhappy),
-    unhappyShown = Math.min(unhappy, workers) - angryShown,
-    happyShown = Math.min(happy, workers - unhappyShown - angryShown);
-
-  return [
-    ...new Array<CitizenMood>(happyShown).fill('happy'),
-    ...new Array<CitizenMood>(
-      Math.max(0, workers - happyShown - unhappyShown - angryShown)
-    ).fill('content'),
-    ...new Array<CitizenMood>(unhappyShown).fill('unhappy'),
-    ...new Array<CitizenMood>(angryShown).fill('angry'),
-  ];
-};
-
 /**
  * The city's citizens after each of its rules' stages of happiness (Civ2's: the base, luxuries, buildings, martial law
  *  or units, and Wonders, M2c), as Civ2's city screen lists them: a row of faces for each, with the stage's name.
@@ -285,68 +270,23 @@ export const stageMoods = (
  *  Happiness report, not on the city screen (#1166).
  */
 export const renderHappinessStages = (city: CityData): HTMLElement | null => {
-  const stages = city.citizens?.stages;
+  const stages = happinessStages(city);
 
-  if (!stages || stages.length === 0) {
+  if (stages === null) {
     return null;
   }
 
-  const workers = citizenMoods(city).length;
-
   return s(
     '<div class="happiness-stages"></div>',
-    ...stages.map((stage) =>
+    ...stages.map(({ key, label, moods }) =>
       s(
-        `<div class="happiness-stage" data-stage="${stage.name}"></div>`,
-        s(
-          '<span class="happiness-stage-name"></span>',
-          t(`City.Happiness.stage.${stage.name}`, { defaultValue: stage.name })
-        ),
-        drawCitizens(
-          stageMoods(stage, workers),
-          [],
-          city.name,
-          undefined,
-          city.style?.people
-        )
+        `<div class="happiness-stage" data-stage="${key}"></div>`,
+        s('<span class="happiness-stage-name"></span>', label),
+        drawCitizens(moods, [], city.name, undefined, city.style?.people)
       )
     )
   );
 };
-
-// A class name as words, for a reason nobody has named: `PopulationUnhappiness` as "Population unhappiness".
-const classNameAsWords = (name: string): string => {
-  // No lookbehind, which older browsers can't parse.
-  const words = name
-    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
-    .replace(/([A-Z])([A-Z][a-z])/g, '$1 $2')
-    .split(' ');
-
-  return [
-    words[0],
-    ...words
-      .slice(1)
-      // An acronym keeps its capitals.
-      .map((word) => (/^[A-Z0-9]+$/.test(word) ? word : word.toLowerCase())),
-  ].join(' ');
-};
-
-/**
- * What a Happiness or Unhappiness yield the Happiness reports list as a cause is called, when the report has nothing
- *  better to draw for it (a building, a unit, the luxuries): `City.Happiness.reason.<class name>` from the
- *  translations, which a plugin adds for its own reasons, given the yield as `reason` to say more from; else the
- *  yield's own name (`<class name>.name` in `yield`); else its class name as words, never the class name as it is.
- */
-export const happinessReasonLabel = (cityYield: { _: string }): string =>
-  t(`City.Happiness.reason.${cityYield._}`, {
-    defaultValue: t(`${cityYield._}.name`, {
-      defaultValue: classNameAsWords(cityYield._),
-      ns: 'yield',
-    }),
-    // Drawn as text, so nothing in it is escaped.
-    interpolation: { escapeValue: false },
-    reason: cityYield,
-  });
 
 /**
  * Citizens from counts rather than a city's yields, for a report that is sent the counts (the Top Cities report, #124):
@@ -374,30 +314,9 @@ export const renderCitizenCounts = (
 export const turnsText = (turns: number) =>
   t('Progress.turns', { count: turns });
 
-/** A yield's total, the part of it used and the part left over. */
-export type YieldTotals = [total: number, used: number, free: number];
-
-export const yieldData = (city: CityData, yieldName: string) =>
-  city.yields.reduce<YieldTotals>(
-    ([total, used, free], cityYield) => {
-      const isKnown = yieldGroup(cityYield) === yieldName;
-
-      if (isKnown && cityYield.value > 0) {
-        total += cityYield.value;
-      }
-
-      if (isKnown && cityYield.value < 0) {
-        used += cityYield.value;
-      }
-
-      if (isKnown) {
-        free += cityYield.value;
-      }
-
-      return [total, used, free];
-    },
-    [0, 0, 0]
-  );
+/** A city's yields of a group (`Gold`, `Trade` and so on), totalled as `yieldTotals` does. */
+export const yieldData = (city: CityData, yieldName: string): YieldTotals =>
+  yieldTotals(city.yields, yieldName);
 
 /**
  * One icon for a group of yields (`Gold`, `Research`, `Trade` and so on, see `yieldKinds`), drawn once its picture has

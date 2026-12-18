@@ -37,7 +37,6 @@ import {
 import {
   renderHappinessStages,
   renderPopulation,
-  stageMoods,
 } from '@civ-clone/ui-city/components/lib/cityYields';
 import { TilesetDescriptor } from '@civ-clone/ui-assets/tilesets/TilesetDescriptor';
 import { buildCityRow } from '@civ-clone/ui-interface-classic/components/HappinessReport';
@@ -47,6 +46,8 @@ import CityBuildSelectionWindow from '@civ-clone/ui-interface-classic/components
 import Transport from '@civ-clone/ui-client/Transport';
 import { assetStore } from '@civ-clone/ui-assets/AssetStore';
 import { autoModeChoices } from '@civ-clone/ui-client/components/lib/cityBuild';
+import { ChoiceRow } from '@civ-clone/ui-component-choice-window/ChoiceWindow';
+import { buildOptions } from '@civ-clone/ui-client/lib/buildOptions';
 import { buildRow } from '@civ-clone/ui-interface-modern/components/CityBuildChoice';
 import { changeLoss } from '@civ-clone/ui-client/lib/cityTurns';
 import { squareCity, squareYields } from '@civ-clone/ui-client/lib/yieldMap';
@@ -54,6 +55,7 @@ import cityMapLayout from '@civ-clone/ui-map/lib/cityMapLayout';
 import citySprite from '@civ-clone/ui-assets/lib/citySprite';
 import civ2 from '@civ-clone/ui-tileset-civ2/civ2.json';
 import addFormatters from '@civ-clone/ui-game/app/i18nFormatters';
+import { stageMoods } from '@civ-clone/ui-client/lib/happinessCauses';
 import i18next from 'i18next';
 import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
 import { validateDescriptor } from '@civ-clone/ui-assets/tilesets/TilesetDescriptor';
@@ -265,8 +267,10 @@ const run = async (): Promise<void> => {
       goldPerTurn: 4,
       held: ['civ2-city-improvement:city/hold/capitalization'],
     }),
-    templeRow = buildRow(cityBuild, temple),
-    capitalizationRow = buildRow(cityBuild, capitalization);
+    [templeRow, capitalizationRow] = buildOptions(cityBuild, [
+      temple,
+      capitalization,
+    ]).map((option) => buildRow(cityBuild, option)) as [ChoiceRow, ChoiceRow];
 
   expect(
     'the shields a change would lose, and none within a category',

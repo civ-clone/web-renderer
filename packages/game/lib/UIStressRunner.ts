@@ -1,3 +1,4 @@
+import { chooseBuild } from '@civ-clone/ui-client/components/lib/cityBuild';
 import {
   City as CityData,
   GameData,
@@ -185,11 +186,11 @@ export class UIStressRunner {
           return;
         }
 
-        this.#transport.send('action', {
-          name: cityBuild.building === null ? 'CityBuild' : 'ChangeProduction',
-          id: cityBuild.id,
-          chosen: available[turn % available.length]!.item._,
-        });
+        chooseBuild(
+          cityBuild,
+          this.#transport,
+          available[turn % available.length]!.item._
+        );
       })
       // Not answered: the page has said so, and the run goes on (#580).
       .catch(unlessRequestFailed);

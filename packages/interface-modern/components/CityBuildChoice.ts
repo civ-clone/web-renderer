@@ -10,26 +10,21 @@ import Unit from '@civ-clone/ui-hud/components/Unit';
 import buildingIcon from '@civ-clone/ui-assets/components/lib/buildingIcon';
 import entryDetails from '@civ-clone/ui-hud/components/lib/choiceDetails';
 import {
+  chooseBuild,
   editQueue,
   getAutoLabel,
   getClearedLabel,
-  getLabelForBuildable,
-  heldText,
   toggleAuto,
   autoModeChoices,
 } from '@civ-clone/ui-client/components/lib/cityBuild';
 import {
-  changeLoss,
-  offeredHold,
-  offeredProgress,
-} from '@civ-clone/ui-client/lib/cityTurns';
+  BuildOption,
+  buildOptions,
+} from '@civ-clone/ui-client/lib/buildOptions';
 import { instance as localeProvider } from '@civ-clone/ui-platform/LocaleProvider';
 import { s } from '@dom111/element';
 import { t } from 'i18next';
-import {
-  turnsLeft,
-  yieldIcon,
-} from '@civ-clone/ui-city/components/lib/cityYields';
+import { yieldIcon } from '@civ-clone/ui-city/components/lib/cityYields';
 
 type onCompleteHandler = (hasSelected: boolean) => void;
 
@@ -55,45 +50,41 @@ const unitFacts = (stats: NonNullable<BuildItem['stats']>): ChoiceFact[] =>
  */
 export const buildRow = (
   cityBuild: CityBuild,
-  buildItem: BuildItem
+  {
+    key,
+    name,
+    group,
+    stats,
+    cost,
+    turns,
+    goldPerTurn,
+    hold,
+    loss,
+    queueable,
+  }: BuildOption
 ): ChoiceRow => {
-  const item = getLabelForBuildable(buildItem),
-    turns = turnsLeft(
-      {
-        ...cityBuild,
-        ...buildItem,
-        progress: { value: offeredProgress(cityBuild, buildItem) },
-      } as unknown as CityBuild,
-      cityBuild.city.yields,
-      'Production'
-    ),
-    hold = offeredHold(cityBuild, buildItem),
-    // Under rules that take part of the shields on a change (Civ2's change penalty, M2c), what this one would lose, as
-    //  the engine says.
-    loss = changeLoss(cityBuild, buildItem),
-    gold = buildItem.goldPerTurn,
-    meta = [
-      ...(hold && gold === undefined ? [heldText(hold)] : []),
-      ...(loss > 0
-        ? [t('ChoiceWindow.Build.change-loses', { count: loss })]
-        : []),
-    ];
+  const meta = [
+    ...(hold && goldPerTurn === null ? [hold.text] : []),
+    ...(loss > 0
+      ? [t('ChoiceWindow.Build.change-loses', { count: loss })]
+      : []),
+  ];
 
   return {
-    value: buildItem.item._,
-    label: item,
+    value: key,
+    label: name,
     meta: meta.length > 0 ? meta.join(' · ') : null,
     // An improvement or a Wonder that's built or queued already can't be queued again (#949).
-    ...(buildItem.queueable === false ? { disabledActions: ['queue'] } : {}),
-    ...(buildItem.group
-      ? { group: t(`ChoiceWindow.Build.group.${buildItem.group}`) as string }
+    ...(!queueable ? { disabledActions: ['queue'] } : {}),
+    ...(group
+      ? { group: t(`ChoiceWindow.Build.group.${group}`) as string }
       : {}),
-    ...(buildItem.group === 'unit'
+    ...(group === 'unit'
       ? {
           sprite: () =>
             new Unit(
               {
-                _: buildItem.item._,
+                _: key,
                 player: cityBuild.city.player,
                 improvements: [],
                 busy: null,
@@ -101,30 +92,29 @@ export const buildRow = (
               1
             ).element(),
         }
-      : buildItem.group === 'improvement' || buildItem.group === 'wonder'
+      : group === 'improvement' || group === 'wonder'
       ? {
-          sprite: () =>
-            buildingIcon(buildItem.item._, buildItem.group === 'wonder'),
+          sprite: () => buildingIcon(key, group === 'wonder'),
         }
       : {}),
     facts: [
-      ...(buildItem.stats ? unitFacts(buildItem.stats) : []),
+      ...(stats ? unitFacts(stats) : []),
       // An item that turns shields into gold in place of completing (Capitalization, M2c): the gold, not a cost or turns.
-      ...(gold !== undefined
+      ...(goldPerTurn !== null
         ? [
             {
               icon: () => yieldIcon('Gold'),
               label: t('ChoiceWindow.Build.gold-per-turn'),
-              value: localeProvider.number(gold),
+              value: localeProvider.number(goldPerTurn),
             },
           ]
         : [
             {
               icon: () => yieldIcon('Production'),
               label: t('ChoiceWindow.Build.cost'),
-              value: localeProvider.number(buildItem.cost.value),
+              value: localeProvider.number(cost),
             },
-            ...(hold?.now
+            ...(turns === null
               ? []
               : [
                   {
@@ -135,7 +125,7 @@ export const buildRow = (
           ]),
     ],
     primary: t('ChoiceWindow.Build.build', {
-      item,
+      item: name,
       interpolation: { escapeValue: false },
     }),
   };
@@ -159,13 +149,7 @@ export class CityBuildChoice extends ChoiceWindow {
     additionalActions: ActionWindowActions = {}
   ) {
     const cleared = getClearedLabel(cityBuild),
-      // What would hold each item, for the pane beside the list (#970).
-      holds = new Map(
-        available.map((buildItem) => [
-          buildItem.item._,
-          offeredHold(cityBuild, buildItem),
-        ])
-      ),
+      options = buildOptions(cityBuild, available),
       intro = cleared === null ? null : s('<p class="build-cleared"></p>');
 
     if (intro !== null) {
@@ -176,13 +160,9 @@ export class CityBuildChoice extends ChoiceWindow {
       t('Actions.CityBuildSelectionWindow.title', {
         city: cityBuild.city,
       }),
-      available.map((buildItem) => buildRow(cityBuild, buildItem)),
+      options.map((option) => buildRow(cityBuild, option)),
       (chosen) => {
-        transport.send('action', {
-          name: cityBuild.building === null ? 'CityBuild' : 'ChangeProduction',
-          id: cityBuild.id,
-          chosen,
-        });
+        chooseBuild(cityBuild, transport, chosen);
 
         this.#onComplete(true);
       },
@@ -201,7 +181,7 @@ export class CityBuildChoice extends ChoiceWindow {
               'wonder',
               'spaceship',
             ]),
-            hold = holds.get(row.value) ?? null;
+            hold = options.find(({ key }) => key === row.value)?.hold ?? null;
 
           if (hold === null) {
             return details;
@@ -210,7 +190,7 @@ export class CityBuildChoice extends ChoiceWindow {
           const note = s('<p class="ui-choice-note"></p>'),
             pane = s('<div class="build-details"></div>', note);
 
-          note.textContent = heldText(hold);
+          note.textContent = hold.text;
           details.then((entry) => entry && pane.append(entry));
 
           return pane;
