@@ -951,6 +951,38 @@ check(
       logged(() => closeViewWindows()).error.length === 0
   );
 
+  // Something that's no window, closed by the player before the view changes.
+  let closes = 0,
+    onClosed = (): void => {};
+
+  registerReport(reportScope, 'fixtureHandle', {
+    label: 'Fixture.handle',
+    group: 'reports',
+    open: () => ({
+      close: () => {
+        closes++;
+        onClosed();
+      },
+      on: (_event, listener) => {
+        onClosed = listener;
+      },
+    }),
+  });
+  openReport('fixtureHandle', context);
+  onClosed();
+  closeViewWindows();
+
+  const closedAlready = closes;
+
+  openReport('fixtureHandle', context);
+  closeViewWindows();
+  closeViewWindows();
+
+  check(
+    "a report that's no window closes once as the view changes, and not at all once it has said it's closed",
+    closedAlready === 0 && closes === 1
+  );
+
   registerReport(reportScope, 'fixtureBroken', {
     label: 'Fixture.broken',
     group: 'reports',
