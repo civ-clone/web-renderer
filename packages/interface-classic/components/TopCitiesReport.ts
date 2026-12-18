@@ -5,6 +5,7 @@ import Window from '@civ-clone/ui-component-window/Window';
 import { renderCitizenCounts } from '@civ-clone/ui-city/components/lib/cityYields';
 import { wonderName } from '@civ-clone/ui-client/lib/names';
 import { s } from '@dom111/element';
+import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { t } from 'i18next';
 import { unlessRequestFailed } from '@civ-clone/ui-client/lib/unlessRequestFailed';
 
@@ -31,11 +32,10 @@ const buildRow = (row: TopCitiesRow): HTMLElement => {
   const element = s(
     `<div class="city${
       row.owner === null ? ' unknown-owner' : ''
-    }"><div class="name">${t('TopCitiesReport.row', {
+    }"><div class="name">${plainText('TopCitiesReport.row', {
       rank: row.rank,
       city: cityLabel(row),
       civilization: ownerLabel(row),
-      interpolation: { escapeValue: false },
     })}</div></div>`,
     // An anonymous row gets a fixed pattern of faces, so nothing about how it's drawn can come from the city's name.
     renderCitizenCounts(row.citizens, row.city?.name ?? 'unknown'),

@@ -13,6 +13,7 @@ import Military from '@civ-clone/ui-protocol/Requests/Military';
 import Transport from '@civ-clone/ui-client/Transport';
 import { unitTypeName } from '@civ-clone/ui-client/lib/names';
 import { s } from '@dom111/element';
+import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { t } from 'i18next';
 import { unlessRequestFailed } from '@civ-clone/ui-client/lib/unlessRequestFailed';
 import { Player, Unit as UnitData } from '@civ-clone/ui-protocol/types';
@@ -56,9 +57,8 @@ const countColumn = <Row>(
 
 const statesText = (unit: UnitData): string =>
   unitStates(unit).length > 0
-    ? t('UnitCard.states', {
+    ? plainText('UnitCard.states', {
         states: unitStates(unit),
-        interpolation: { escapeValue: false },
       })
     : '';
 

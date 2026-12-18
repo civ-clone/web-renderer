@@ -1,6 +1,6 @@
 import { Tile, Unit, UnitAction } from '@civ-clone/ui-protocol/types';
 import { Registry } from '@civ-clone/ui-platform/lib/registry';
-import { t } from 'i18next';
+import plainText from '@civ-clone/ui-platform/lib/plainText';
 
 // A unit's actions arrive only for the unit the UI has made active (#323): the worker leaves them out of every other
 //  unit, as working them out for all of a late game's units made each move's patch megabytes. These read them for the
@@ -24,16 +24,18 @@ export const nameOf = (action: UnitAction): string =>
  *  hand (How to play, a choice of tiles) still say.
  */
 export const actionLabel = (action: UnitAction): string => {
-  const name = nameOf(action),
-    options = { ns: 'unit', interpolation: { escapeValue: false } };
+  const name = nameOf(action);
 
-  return t(`Action.${name}.label`, {
-    ...options,
+  return plainText(`Action.${name}.label`, {
+    ns: 'unit',
     action:
       action._ === 'Overruled'
         ? (action as UnitAction & { action: UnitAction }).action
         : action,
-    defaultValue: t(`Action.${name}.name`, { ...options, defaultValue: name }),
+    defaultValue: plainText(`Action.${name}.name`, {
+      ns: 'unit',
+      defaultValue: name,
+    }),
   });
 };
 

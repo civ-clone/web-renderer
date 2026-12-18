@@ -1,15 +1,10 @@
 import { Element, s } from '@dom111/element';
-import { TOptions, t } from 'i18next';
+import plainText from '@civ-clone/ui-platform/lib/plainText';
 import CivilizationPower from '@civ-clone/ui-protocol/Requests/CivilizationPower';
 import { CivilizationPowerRow } from '@civ-clone/ui-protocol/reports';
 import Transport from '@civ-clone/ui-client/Transport';
 import { toggleEvent } from '@civ-clone/ui-widgets/components/SidebarSection';
 import { unlessRequestFailed } from '@civ-clone/ui-client/lib/unlessRequestFailed';
-
-// Every string here is set as text, not markup, so i18next's HTML escaping would show a name with `&` or `'` in it as
-//  `&amp;` or `&#39;` (#704).
-const text = (key: string, options: TOptions = {}): string =>
-  t(key, { ...options, interpolation: { escapeValue: false } });
 
 // The rows shown before "Show all", and the most there can be with every row shown anyway: one more than shown isn't
 //  worth a link.
@@ -83,7 +78,7 @@ export class PowerList extends Element {
     if (rows.length === 0) {
       const empty = s('<p class="empty"></p>');
 
-      empty.textContent = text('PowerList.empty');
+      empty.textContent = plainText('PowerList.empty');
 
       this.append(empty);
 
@@ -103,7 +98,7 @@ export class PowerList extends Element {
         '<button type="button" class="btn-bare show-all"></button>'
       );
 
-      more.textContent = text(
+      more.textContent = plainText(
         this.#showAll ? 'PowerList.show-fewer' : 'PowerList.show-all',
         { count: rows.length }
       );
@@ -168,15 +163,15 @@ export class PowerList extends Element {
       name = s('<span class="name"></span>'),
       power = s('<span class="value"></span>');
 
-    rank.textContent = text('PowerList.rank', { rank: row.rank });
+    rank.textContent = plainText('PowerList.rank', { rank: row.rank });
     name.textContent =
       row.civilization === null
-        ? text('PowerList.unknown')
-        : text('Generic.civilization-name.plural', {
+        ? plainText('PowerList.unknown')
+        : plainText('Generic.civilization-name.plural', {
             civilization: row.civilization,
             player: { civilization: { _: row.civilization } },
           });
-    power.textContent = text('PowerList.power', { power: row.power });
+    power.textContent = plainText('PowerList.power', { power: row.power });
 
     // The civilization's own colours, as the Top Cities report shows them (#124). None for one not met.
     if (row.colors) {
@@ -191,7 +186,7 @@ export class PowerList extends Element {
     if (row.own) {
       const you = s('<span class="visually-hidden"></span>');
 
-      you.textContent = ` ${text('PowerList.you')}`;
+      you.textContent = ` ${plainText('PowerList.you')}`;
       content.append(you);
       item.setAttribute('aria-current', 'true');
     }

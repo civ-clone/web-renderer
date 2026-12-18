@@ -1,6 +1,6 @@
 import { isSeen } from '@civ-clone/ui-client/lib/tileFacts';
 import { GlyphName, glyph } from '@civ-clone/ui-platform/lib/glyphs';
-import { TOptions, t } from 'i18next';
+import plainText from '@civ-clone/ui-platform/lib/plainText';
 import {
   TooltipContent,
   TooltipText,
@@ -23,10 +23,6 @@ import { yieldIcon } from '@civ-clone/ui-city/components/lib/cityYields';
 //  draws the one on top, and a rival's stack says no more than that. Nor which rival city works it, which the map doesn't
 //  show either: only your own.
 
-// The tooltip sets these as text, so i18next's HTML escaping would show a name with `&` or `'` in it escaped (#704).
-const text = (key: string, options: TOptions = {}): string =>
-  t(key, { ...options, interpolation: { escapeValue: false } });
-
 // A yield's icon with its name for a screen reader, as the unit card's figures have (#743), then its amount: read as
 //  "Food: 2".
 const iconed = (icon: Element, name: string, value: string): HTMLElement => {
@@ -34,7 +30,7 @@ const iconed = (icon: Element, name: string, value: string): HTMLElement => {
     '<span class="yield-amount"><span class="visually-hidden"></span></span>'
   );
 
-  element.firstElementChild!.textContent = text('SquareTooltip.named', {
+  element.firstElementChild!.textContent = plainText('SquareTooltip.named', {
     name,
   });
   element.prepend(icon);
@@ -68,7 +64,7 @@ export const squareTooltip = (
       .sort((a, b) => a._.charCodeAt(0) - b._.charCodeAt(0)),
     rows: TooltipContent['rows'] = [
       [
-        text('SquareTooltip.yields'),
+        plainText('SquareTooltip.yields'),
         yields.length
           ? s(
               '<span class="tooltip-amounts"></span>',
@@ -79,8 +75,8 @@ export const squareTooltip = (
                   : []),
                 iconed(
                   yieldIcon(_),
-                  text(`${_}.name`, { defaultValue: _, ns: 'yield' }),
-                  text('SquareTooltip.value', { value })
+                  plainText(`${_}.name`, { defaultValue: _, ns: 'yield' }),
+                  plainText('SquareTooltip.value', { value })
                 ),
               ])
             )
@@ -90,9 +86,11 @@ export const squareTooltip = (
 
   if (terrain.defence !== undefined && terrain.defence > 1) {
     rows.push([
-      text('SquareTooltip.defence'),
+      plainText('SquareTooltip.defence'),
       stat(
-        text('SquareTooltip.defence-bonus', { bonus: terrain.defence - 1 }),
+        plainText('SquareTooltip.defence-bonus', {
+          bonus: terrain.defence - 1,
+        }),
         'stat-defence'
       ),
     ]);
@@ -100,9 +98,9 @@ export const squareTooltip = (
 
   if (terrain.movementCost !== undefined && terrain.movementCost !== null) {
     rows.push([
-      text('SquareTooltip.movement-cost'),
+      plainText('SquareTooltip.movement-cost'),
       stat(
-        text('SquareTooltip.value', { value: terrain.movementCost }),
+        plainText('SquareTooltip.value', { value: terrain.movementCost }),
         'stat-moves'
       ),
     ]);
@@ -110,23 +108,23 @@ export const squareTooltip = (
 
   if (tile.improvements.length) {
     rows.push([
-      text('SquareTooltip.improvements'),
-      text('SquareTooltip.list', {
+      plainText('SquareTooltip.improvements'),
+      plainText('SquareTooltip.list', {
         items: tile.improvements.map(({ _ }) =>
-          text(`Improvement.${_}.name`, { defaultValue: _, ns: 'world' })
+          plainText(`Improvement.${_}.name`, { defaultValue: _, ns: 'world' })
         ),
       }),
     ]);
   }
 
   if (tile.city) {
-    rows.push([text('SquareTooltip.city'), cityNameText(tile.city)]);
+    rows.push([plainText('SquareTooltip.city'), cityNameText(tile.city)]);
 
     // A rival's city says whose it is, which the map otherwise shows only in the colour around it (#2004).
     if (tile.city.player.id !== playerId) {
       rows.push([
-        text('SquareTooltip.owner'),
-        text('Generic.civilization-name.plural', {
+        plainText('SquareTooltip.owner'),
+        plainText('Generic.civilization-name.plural', {
           civilization: tile.city.player.civilization._,
           // Named by its class where it has no plural of its own, as everywhere else that names one.
           player: tile.city.player,
@@ -137,18 +135,24 @@ export const squareTooltip = (
 
     rows.push(...plateBadgeRows(tile.city));
   } else if (tile.workedBy && tile.workedBy.player.id === playerId) {
-    rows.push([text('SquareTooltip.worked-by'), cityNameText(tile.workedBy)]);
+    rows.push([
+      plainText('SquareTooltip.worked-by'),
+      cityNameText(tile.workedBy),
+    ]);
   }
 
   // A game's plugins' rows, such as who holds the square (#1992).
   rows.push(...pluginSquareRows(tile, playerId, context));
 
   return {
-    title: text('SquareTooltip.list', {
+    title: plainText('SquareTooltip.list', {
       items: [
-        text(`${terrain._}.name`, { defaultValue: terrain._, ns: 'world' }),
+        plainText(`${terrain._}.name`, {
+          defaultValue: terrain._,
+          ns: 'world',
+        }),
         ...terrain.features.map(({ _ }) =>
-          text(`Feature.${_}.name`, { defaultValue: _, ns: 'world' })
+          plainText(`Feature.${_}.name`, { defaultValue: _, ns: 'world' })
         ),
       ],
     }),

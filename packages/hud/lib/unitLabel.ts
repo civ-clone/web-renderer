@@ -1,15 +1,10 @@
-import { TOptions, t } from 'i18next';
+import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { isPromotion, promotionsOf } from '@civ-clone/ui-client/lib/promotions';
 import { Unit } from '@civ-clone/ui-protocol/types';
 
-// Every string here is set as text, not markup, so i18next's HTML escaping would show a name with `&` or `'` in it as
-//  `&amp;` or `&#39;` (#704).
-const text = (key: string, options: TOptions = {}): string =>
-  t(key, { ...options, interpolation: { escapeValue: false } });
-
 /** The unit's name, as its type is translated: `Musketman`. */
 export const unitName = (unit: Pick<Unit, '_'>): string =>
-  text(`${unit._}.name`, {
+  plainText(`${unit._}.name`, {
     defaultValue: unit._,
     ns: 'unit',
   });
@@ -38,7 +33,7 @@ export const unitStates = (
     states = [
       ...(unit.busy
         ? [
-            text(`Busy.${unit.busy._}.name`, {
+            plainText(`Busy.${unit.busy._}.name`, {
               defaultValue: unit.busy._,
               ns: 'unit',
             }),
@@ -55,8 +50,8 @@ export const unitStates = (
         )
         .map((improvement) =>
           promotions.length > 1 && improvement === promotions[0]
-            ? text('UnitLabel.promotions', { count: promotions.length })
-            : text(`Improvement.${improvement._}.name`, {
+            ? plainText('UnitLabel.promotions', { count: promotions.length })
+            : plainText(`Improvement.${improvement._}.name`, {
                 defaultValue: improvement._,
                 ns: 'unit',
               })
@@ -75,7 +70,7 @@ export const unitLabel = (
 ): string => {
   const states = unitStates(unit);
 
-  return text('UnitLabel.label', {
+  return plainText('UnitLabel.label', {
     unit: unitName(unit),
     states,
     context: states.length ? 'state' : undefined,

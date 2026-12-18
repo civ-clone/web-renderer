@@ -33,6 +33,7 @@ import keepFocus from './lib/keepFocus';
 import { reduceKnownYield } from '@civ-clone/ui-client/lib/yieldMap';
 import progressBar from '@civ-clone/ui-component-progress-bar/ProgressBar';
 import { specialistForKey } from '@civ-clone/ui-client/lib/specialists';
+import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { t } from 'i18next';
 import watchCity from './lib/watchCity';
 import { instance as options } from '@civ-clone/ui-platform/GameOptionsRegistry';
@@ -177,14 +178,13 @@ const heldNoteId = (city: CityData): string => `city-held-${city.id}`,
 
             // One Trade icon a point, as the city's own yields are drawn (#683), with the words for a screen reader.
             return s(
-              `<p class="trade-route"><span class="visually-hidden">${t(
+              `<p class="trade-route"><span class="visually-hidden">${plainText(
                 'City.trade-route',
                 {
                   city: name,
                   context: goods === null ? undefined : 'goods',
                   goods,
                   trade: route.trade,
-                  interpolation: { escapeValue: false },
                 }
               )}</span><span class="name" aria-hidden="true">${name}${
                 goods === null ? '' : ` (${goods})`

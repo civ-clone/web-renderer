@@ -775,7 +775,7 @@ const expect = (description: string, actual: string, expected: string) => {
         }
 
         for (const [, key] of readFileSync(path, 'utf8').matchAll(
-          /\bt\(\s*'([^']+)'/g
+          /\b(?:t|plainText)\(\s*'([^']+)'/g
         )) {
           literalKeys.add(key);
         }

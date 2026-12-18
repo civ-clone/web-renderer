@@ -10,6 +10,7 @@ import { ChoiceList, openChoice } from '../components/choiceList';
 import Window from '@civ-clone/ui-component-window/Window';
 import { nameOf, neighbourOrders } from '@civ-clone/ui-client/lib/unitActions';
 import { Registry } from '@civ-clone/ui-platform/lib/registry';
+import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { t } from 'i18next';
 
 // The windows a unit action can need before it's sent: a sneak attack's confirmation, an attack with part of a move
@@ -837,10 +838,9 @@ export const openArrivalWindow = (
     const offered = actionsOnTile.filter((action) => action._ !== 'AbortMove'),
       { city } = orders[0]!.to,
       label = (action: UnitAction): string =>
-        t(`Action.${nameOf(action)}.name`, {
+        plainText(`Action.${nameOf(action)}.name`, {
           defaultValue: nameOf(action),
           ns: 'unit',
-          interpolation: { escapeValue: false },
         }),
       unitName = t(`${unit._}.name`, { defaultValue: unit._, ns: 'unit' });
 

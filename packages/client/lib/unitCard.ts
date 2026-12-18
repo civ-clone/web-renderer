@@ -7,7 +7,7 @@ import {
 } from './unitActions';
 import { unitDetailsFor, unitDetailsSignature } from './unitDetailRows';
 import { keyForAction } from './unitActionKeys';
-import { t } from 'i18next';
+import plainText from '@civ-clone/ui-platform/lib/plainText';
 
 // What the active unit's card says (#2181), as plain data, for an interface to draw: the classic one's sidebar section
 //  and strip of buttons, and the modern one's card, both do. Every string is text, not HTML.
@@ -71,10 +71,9 @@ export const combatFigures = ({
 /** What's on a tile, by name: its terrain, then its features, then its improvements. */
 export const tileParts = ({ terrain, improvements }: Tile): string[] => {
   const name = (key: string, fallback: string): string =>
-    t(`${key}.name`, {
+    plainText(`${key}.name`, {
       defaultValue: fallback,
       ns: 'world',
-      interpolation: { escapeValue: false },
     });
 
   return [

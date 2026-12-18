@@ -15,6 +15,7 @@ import {
   yieldEntryKey,
 } from '@civ-clone/ui-protocol/civilopedia';
 import { EntriesByKey, classLink } from './requirements';
+import plainText from '@civ-clone/ui-platform/lib/plainText';
 import i18next, { t } from 'i18next';
 import { escape } from '@civ-clone/ui-widgets/lib/html';
 
@@ -52,10 +53,9 @@ const isClass = (value: CivilopediaEffectValue): value is CivilopediaClass =>
 const list = (items: string[], key: string): string =>
   items.length < 2
     ? items.join('')
-    : t(key, {
+    : plainText(key, {
         items: items.slice(0, -1).join(', '),
         last: items[items.length - 1],
-        interpolation: { escapeValue: false },
       });
 
 // A class with no entry (a yield, a trait) by its own wording, under its save key or its class name, which differ for
@@ -190,12 +190,11 @@ const warnDropped = (
 
   fields.forEach((field) => checked.add(`${wording} ${field}`));
 
-  const marked = t(wording, {
+  const marked = plainText(wording, {
       replace: Object.fromEntries(
         fields.map((field) => [field, marker(field)])
       ),
       count,
-      interpolation: { escapeValue: false },
     }),
     dropped = fields.filter((field) => !marked.includes(marker(field)));
 
@@ -282,7 +281,7 @@ export const effectLine = (
           ) ?? '',
         ])
     ),
-    main = t(keys, {
+    main = plainText(keys, {
       replace: {
         ...replace,
         ...(value === null
@@ -294,7 +293,6 @@ export const effectLine = (
             }),
       },
       count,
-      interpolation: { escapeValue: false },
     }),
     // A clause may say the scope with it ("in all your cities with a Temple", `clause.inCitiesWith_player`), and
     //  then the scope isn't said again.
@@ -329,7 +327,7 @@ export const effectLine = (
 
         return targets === null
           ? null
-          : t(
+          : plainText(
               // A type may word a clause its own way (`clause.notFor_defence_multiplier`), before its scope does.
               [`Civilopedia.effect.clause.${field}_${effect.type}`].find(
                 (key) => i18next.exists(key)
@@ -338,7 +336,6 @@ export const effectLine = (
                 `Civilopedia.effect.clause.${field}`,
               {
                 targets,
-                interpolation: { escapeValue: false },
               }
             );
       })

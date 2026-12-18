@@ -1,6 +1,7 @@
 import NotificationWindow from '@civ-clone/ui-component-window/NotificationWindow';
 import Transport from '@civ-clone/ui-client/Transport';
 import { endAllProgress } from '@civ-clone/ui-platform/lib/progress';
+import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { t } from 'i18next';
 
 export interface WorkerFailuresDeps {
@@ -82,13 +83,12 @@ export const WorkerFailures = {
           }
 
           alert(
-            t(
+            plainText(
               repairing
                 ? 'SavedGame.repair.failed'
                 : 'SavedGame.could-not-load',
               {
                 error: message,
-                interpolation: { escapeValue: false },
               }
             )
           );
@@ -100,13 +100,12 @@ export const WorkerFailures = {
         //  that the art waits for the next load instead (#1144).
         transport.receive('saveFailed', ({ message, handOver }): void =>
           alert(
-            t(
+            plainText(
               handOver === true
                 ? 'SavedGame.could-not-carry-over'
                 : 'SavedGame.could-not-write',
               {
                 error: message,
-                interpolation: { escapeValue: false },
               }
             )
           )

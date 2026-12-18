@@ -13,26 +13,23 @@ import Transport from '@civ-clone/ui-client/Transport';
 import UiMenu from './UiMenu';
 import Unit from '@civ-clone/ui-hud/components/Unit';
 import { nameOf } from '@civ-clone/ui-hud/lib/unitActionPrompts';
+import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { t } from 'i18next';
 import { unitName } from '@civ-clone/ui-hud/lib/unitLabel';
 import unitMenuActions from '@civ-clone/ui-hud/lib/unitMenuActions';
 
-// Interpolated names are text, not HTML: they're set as `textContent`.
-const text = (key: string, options: { [key: string]: unknown } = {}): string =>
-  t(key, { ...options, interpolation: { escapeValue: false } });
-
 /** What the header says of the square: its terrain, and which way it is when it's a neighbour. */
 export const squareLine = (tile: Tile, direction: string | null): string => {
-  const terrain = text(`${tile.terrain._}.name`, {
+  const terrain = plainText(`${tile.terrain._}.name`, {
     defaultValue: tile.terrain._,
     ns: 'world',
   });
 
   return direction === null
     ? terrain
-    : text('UnitMenu.square', {
+    : plainText('UnitMenu.square', {
         terrain,
-        direction: text(`UnitMenu.direction.${direction}`, {
+        direction: plainText(`UnitMenu.direction.${direction}`, {
           defaultValue: direction.toUpperCase(),
         }),
       });
@@ -92,7 +89,7 @@ export const openUnitMenu = (
     farSquare = !ownSquare && direction === null,
     icons: [HTMLCanvasElement, IconLayer[]][] = [],
     menu = new UiMenu({
-      label: text('UnitMenu.label', { unit: unitName(unit) }),
+      label: plainText('UnitMenu.label', { unit: unitName(unit) }),
       anchor: { point: { x, y } },
       header: header(unit, tile, ownSquare ? null : direction),
       pressed,

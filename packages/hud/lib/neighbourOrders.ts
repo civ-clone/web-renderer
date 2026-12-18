@@ -6,13 +6,10 @@ import {
   neighbourOrderActions,
 } from '@civ-clone/ui-client/lib/unitActions';
 import { performWithPrompts } from './unitActionPrompts';
-import { t } from 'i18next';
+import plainText from '@civ-clone/ui-platform/lib/plainText';
 
 // Where an order for a square beside the unit goes (`neighbourOrders`, #166), given from its button or its key rather
 //  than by moving the unit that way: the one square it's offered for, or the one the player chooses.
-
-const text = (key: string, options: object = {}): string =>
-  t(key, { ...options, interpolation: { escapeValue: false } });
 
 // Everything offered on the square `action` is aimed at, for the windows that read what else is (a treaty's).
 const offeredWith = (unit: Unit, action: UnitAction): UnitAction[] =>
@@ -23,7 +20,7 @@ const offeredWith = (unit: Unit, action: UnitAction): UnitAction[] =>
 const placeOf = (action: UnitAction): string =>
   action.to.city
     ? cityNameText(action.to.city)
-    : text('NeighbourOrder.square', { x: action.to.x, y: action.to.y });
+    : plainText('NeighbourOrder.square', { x: action.to.x, y: action.to.y });
 
 /**
  * Gives `unit`'s neighbour order `name`: `perform`s it, through the windows any action needs first, aimed at the square
@@ -50,8 +47,11 @@ export const chooseNeighbourTarget = (
   }
 
   return openChoice(
-    text('NeighbourOrder.where', {
-      action: text(`Action.${name}.name`, { defaultValue: name, ns: 'unit' }),
+    plainText('NeighbourOrder.where', {
+      action: plainText(`Action.${name}.name`, {
+        defaultValue: name,
+        ns: 'unit',
+      }),
     }),
     aimed
       .map((action) => ({ label: placeOf(action), value: action.to.id }))

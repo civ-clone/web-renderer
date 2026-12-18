@@ -76,31 +76,52 @@ export const specialistSprites = (
     `city/people_${sprite}`,
   ]);
 
+/** How many of a city's citizens are alike: in one mood, or one kind of specialist, by its type name. */
+export type CitizenCount =
+  | { mood: CitizenMood; count: number }
+  | { specialist: string; count: number };
+
+/**
+ * A city's citizens, counted: the moods, happiest first, then the specialists, in the order given. Those with no one in
+ *  them are left out.
+ */
+export const citizenCounts = (
+  moods: CitizenMood[],
+  specialists: string[]
+): CitizenCount[] => {
+  const count = <T>(list: T[], value: T): number =>
+    list.filter((item) => item === value).length;
+
+  return [
+    ...(['happy', 'content', 'unhappy', 'angry'] as CitizenMood[])
+      .filter((mood) => moods.includes(mood))
+      .map((mood) => ({ mood, count: count(moods, mood) })),
+    ...[...new Set(specialists)].map((specialist) => ({
+      specialist,
+      count: count(specialists, specialist),
+    })),
+  ];
+};
+
 /**
  * The citizens in words, for a screen reader, since they're otherwise only drawn as faces (#272): "3 happy, 2 content,
- * 1 unhappy, 1 Entertainer". Moods with no one in them are left out, and the specialists follow in the order given.
+ * 1 unhappy, 1 Entertainer".
  */
 export const citizenSummary = (
   moods: CitizenMood[],
   specialists: string[]
-): string => {
-  const count = <T>(list: T[], value: T): number =>
-      list.filter((item) => item === value).length,
-    moodParts = (['happy', 'content', 'unhappy', 'angry'] as CitizenMood[])
-      .filter((mood) => count(moods, mood) > 0)
-      .map((mood) => t(`City.Citizens.${mood}`, { count: count(moods, mood) })),
-    specialistParts = specialists
-      .filter((specialist, index) => specialists.indexOf(specialist) === index)
-      .map((specialist) =>
-        t(`City.Citizens.Specialist.${specialist}`, {
-          count: count(specialists, specialist),
-          // A specialist from a plugin still reads as a number and its name.
-          defaultValue: `${count(specialists, specialist)} ${t(
-            `City.Specialist.${specialist}`,
-            { defaultValue: specialist }
-          )}`,
-        })
-      );
-
-  return [...moodParts, ...specialistParts].join(t('City.Citizens.separator'));
-};
+): string =>
+  citizenCounts(moods, specialists)
+    .map((counted) =>
+      'mood' in counted
+        ? t(`City.Citizens.${counted.mood}`, { count: counted.count })
+        : t(`City.Citizens.Specialist.${counted.specialist}`, {
+            count: counted.count,
+            // A specialist from a plugin still reads as a number and its name.
+            defaultValue: `${counted.count} ${t(
+              `City.Specialist.${counted.specialist}`,
+              { defaultValue: counted.specialist }
+            )}`,
+          })
+    )
+    .join(t('City.Citizens.separator'));

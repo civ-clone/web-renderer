@@ -1,4 +1,5 @@
 import { City, CityGrowth } from '@civ-clone/ui-protocol/types';
+import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { t } from 'i18next';
 
 export const cityName = (city: City | null): string =>
@@ -17,9 +18,8 @@ export const cityNameText = (city: {
   name: string;
   originalPlayer: { civilization: { _: string } };
 }): string =>
-  t('Generic.city-name', {
+  plainText('Generic.city-name', {
     civilization: city.originalPlayer.civilization._,
-    interpolation: { escapeValue: false },
     name: city.name,
   });
 
@@ -28,9 +28,8 @@ export const viewCityText = (city: {
   name: string;
   originalPlayer: { civilization: { _: string } };
 }): string =>
-  t('ReportTable.view-city', {
+  plainText('ReportTable.view-city', {
     city: cityNameText(city),
-    interpolation: { escapeValue: false },
   });
 
 /**
@@ -49,11 +48,10 @@ export const growthLimitText = (
   // An improvement's own sentence where its name needs an article ("an Aqueduct"), the plain one otherwise. i18next
   //  tries the first key in every language before the second, so a language that has the plain sentence needs each
   //  improvement's own one too, or English's shows through.
-  return t([`City.Growth.needs-${needs}`, 'City.Growth.needs'], {
+  return plainText([`City.Growth.needs-${needs}`, 'City.Growth.needs'], {
     improvement: t(`Improvement.${needs}.name`, {
       defaultValue: needs,
       ns: 'city',
     }),
-    interpolation: { escapeValue: false },
   });
 };

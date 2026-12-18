@@ -1,6 +1,7 @@
 import { Tile, Unit, UnitAction } from '@civ-clone/ui-protocol/types';
 import { ChoiceList, openChoice } from '../components/choiceList';
 import { cityNameText } from '@civ-clone/ui-client/components/lib/city';
+import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { t } from 'i18next';
 import { targetedActions } from '@civ-clone/ui-client/lib/unitActions';
 
@@ -19,10 +20,9 @@ export type PickTile = (
 ) => void;
 
 const actionName = (name: string): string =>
-  t(`Action.${name}.name`, {
+  plainText(`Action.${name}.name`, {
     defaultValue: name,
     ns: 'unit',
-    interpolation: { escapeValue: false },
   });
 
 /**

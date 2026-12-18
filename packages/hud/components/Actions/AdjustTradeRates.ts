@@ -9,7 +9,8 @@ import Transport from '@civ-clone/ui-client/Transport';
 import Window from '@civ-clone/ui-component-window/Window';
 import { assetStore } from '@civ-clone/ui-assets/AssetStore';
 import { s } from '@dom111/element';
-import { TOptions, t } from 'i18next';
+import plainText from '@civ-clone/ui-platform/lib/plainText';
+import { t } from 'i18next';
 import { button } from '@civ-clone/ui-component-button/button';
 import {
   empireTotals,
@@ -41,10 +42,6 @@ let open: Window | null = null,
     | null = null,
   // The player as the top bar last drew them, for the window's figures when it opens from a key or a button.
   latestPlayer: Player | null = null;
-
-// Text, not markup: i18next's HTML escaping would show `&` as `&amp;` (#704).
-const text = (key: string, options: TOptions = {}): string =>
-  t(key, { ...options, interpolation: { escapeValue: false } });
 
 /**
  * Brings an open Adjust trade rates window up to date with the player's rates and cities as the engine now sends them:
@@ -95,7 +92,7 @@ export const provideTradeRates = (provided: TradeRatesGate): (() => void) => {
 let disposeOpen: (() => void) | null = null;
 
 const rateName = (rate: string): string =>
-  text(`${rate}.name`, { defaultValue: rate, ns: 'trade' });
+  plainText(`${rate}.name`, { defaultValue: rate, ns: 'trade' });
 
 /**
  * Opens the Adjust trade rates window for the player's `tradeRates`, for the button, the top bar and the `+` and `-`
@@ -129,7 +126,7 @@ export const openTradeRates = (
       Object.entries(rates.limitedRates ?? {}).map(([rate, limit]) => {
         const note = s('<p class="adjust-trade-rates-limit"></p>');
 
-        note.textContent = text('Actions.AdjustTradeRates.limited', {
+        note.textContent = plainText('Actions.AdjustTradeRates.limited', {
           rate: rateName(rate),
           limit,
         });
@@ -286,23 +283,23 @@ export const openTradeRates = (
     was = (now: number, then: number | undefined): string =>
       then === undefined || then === now
         ? ''
-        : text('Actions.AdjustTradeRates.Effect.was', { value: then }),
+        : plainText('Actions.AdjustTradeRates.Effect.was', { value: then }),
     showEffect = (player: Player | null): void => {
       if (player === null) {
         return;
       }
 
       if (Object.keys(terms).length === 0) {
-        term('gold', 'Gold', text('Actions.AdjustTradeRates.Effect.gold'));
+        term('gold', 'Gold', plainText('Actions.AdjustTradeRates.Effect.gold'));
         term(
           'research',
           'Research',
-          text('Actions.AdjustTradeRates.Effect.research')
+          plainText('Actions.AdjustTradeRates.Effect.research')
         );
         term(
           'disorder',
           'Unhappiness',
-          text('Actions.AdjustTradeRates.Effect.disorder')
+          plainText('Actions.AdjustTradeRates.Effect.disorder')
         );
       }
 
@@ -310,18 +307,18 @@ export const openTradeRates = (
 
       show(
         'gold',
-        text('Actions.AdjustTradeRates.Effect.per-turn', {
+        plainText('Actions.AdjustTradeRates.Effect.per-turn', {
           perTurn: totals.gold,
         }),
         was(totals.gold, before?.gold)
       );
       show(
         'research',
-        text('Actions.AdjustTradeRates.Effect.per-turn', {
+        plainText('Actions.AdjustTradeRates.Effect.per-turn', {
           perTurn: totals.research,
         }),
         [
-          text('PlayerDetails.Researching.detail', {
+          plainText('PlayerDetails.Researching.detail', {
             turns: totals.researchTurns,
             context: totals.researchContext,
           }),
@@ -332,7 +329,7 @@ export const openTradeRates = (
       );
       show(
         'disorder',
-        text('Actions.AdjustTradeRates.Effect.cities', {
+        plainText('Actions.AdjustTradeRates.Effect.cities', {
           count: totals.disorder,
         }),
         was(totals.disorder, before?.disorder)
@@ -465,7 +462,7 @@ export const openTradeRates = (
       '<p class="adjust-trade-rates-waiting adjust-trade-rates-held" role="status" hidden></p>'
     );
 
-  waitingNote.textContent = text('Game.waiting');
+  waitingNote.textContent = plainText('Game.waiting');
   rateRows.after(waitingNote, heldNote);
 
   showHeld = (): void => {
@@ -477,7 +474,9 @@ export const openTradeRates = (
 
     // The text is put in as it shows, as a screen reader says a status when its text changes, not when it's unhidden.
     heldNote.hidden = !held;
-    heldNote.textContent = held ? text('Actions.AdjustTradeRates.held') : '';
+    heldNote.textContent = held
+      ? plainText('Actions.AdjustTradeRates.held')
+      : '';
   };
 
   const showWaiting = (): void => {

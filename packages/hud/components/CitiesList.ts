@@ -1,6 +1,7 @@
 import { City, Player } from '@civ-clone/ui-protocol/types';
 import { Element, s } from '@dom111/element';
-import i18next, { TOptions, t } from 'i18next';
+import plainText from '@civ-clone/ui-platform/lib/plainText';
+import i18next from 'i18next';
 import {
   BuildOutlook,
   buildOutlook,
@@ -21,11 +22,6 @@ import MapPortal from '@civ-clone/ui-map/MapPortal';
 import { cityName } from '@civ-clone/ui-client/components/lib/city';
 import { glyph } from '@civ-clone/ui-platform/lib/glyphs';
 import { reduceKnownYield } from '@civ-clone/ui-client/lib/yieldMap';
-
-// Every string here is set as text, not markup, so i18next's HTML escaping would show a name with `&` or `'` in it as
-//  `&amp;` or `&#39;` (#704).
-const text = (key: string, options: TOptions = {}): string =>
-  t(key, { ...options, interpolation: { escapeValue: false } });
 
 // The rows shown before "Show all".
 export const citiesShown = 5;
@@ -165,7 +161,7 @@ export class CitiesList extends Element {
     if (rows.length === 0) {
       const empty = s('<p class="empty"></p>');
 
-      empty.textContent = text('CitiesList.empty');
+      empty.textContent = plainText('CitiesList.empty');
 
       this.append(empty);
 
@@ -193,7 +189,7 @@ export class CitiesList extends Element {
         '<button type="button" class="btn-bare show-all"></button>'
       );
 
-      more.textContent = text(
+      more.textContent = plainText(
         this.#showAll ? 'CitiesList.show-fewer' : 'CitiesList.show-all',
         { count: rows.length }
       );
@@ -231,7 +227,7 @@ export class CitiesList extends Element {
       const build = button.querySelector('.build')!;
 
       build.textContent = '';
-      build.append(flag('no-build', text('CitiesList.no-build')));
+      build.append(flag('no-build', plainText('CitiesList.no-build')));
     } else {
       button.querySelector('.item')!.textContent = getLabelForBuildable(
         city.build.building
@@ -256,12 +252,12 @@ export class CitiesList extends Element {
 
       if (disorder) {
         button.classList.add('disorder');
-        flags.append(flag('disorder', text('CitiesList.disorder')));
+        flags.append(flag('disorder', plainText('CitiesList.disorder')));
       }
 
       if (starving) {
         button.classList.add('starving');
-        flags.append(flag('starving', text('CitiesList.starving')));
+        flags.append(flag('starving', plainText('CitiesList.starving')));
       }
 
       button.append(flags);

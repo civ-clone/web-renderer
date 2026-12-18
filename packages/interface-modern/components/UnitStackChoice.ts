@@ -7,6 +7,7 @@ import Unit from '@civ-clone/ui-hud/components/Unit';
 import { cityName } from '@civ-clone/ui-client/components/lib/city';
 import { instance as dataChanges } from '@civ-clone/ui-client/lib/DataChanges';
 import { instance as localeProvider } from '@civ-clone/ui-platform/LocaleProvider';
+import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { t } from 'i18next';
 import unitLabel, { unitName } from '@civ-clone/ui-hud/lib/unitLabel';
 
@@ -39,9 +40,8 @@ export const unitRow = (unit: UnitData): ChoiceRow => ({
       }),
     },
   ],
-  primary: t('ChoiceWindow.Units.activate', {
+  primary: plainText('ChoiceWindow.Units.activate', {
     unit: unitName(unit),
-    interpolation: { escapeValue: false },
   }),
 });
 

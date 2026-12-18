@@ -6,11 +6,9 @@ import buildingIcon from '@civ-clone/ui-assets/components/lib/buildingIcon';
 import { cityNameText } from '@civ-clone/ui-client/components/lib/city';
 import { wonderName } from '@civ-clone/ui-client/lib/names';
 import { s } from '@dom111/element';
+import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { t } from 'i18next';
 import { unlessRequestFailed } from '@civ-clone/ui-client/lib/unlessRequestFailed';
-
-// As text, for a text node: nothing here is HTML.
-const text = { interpolation: { escapeValue: false } };
 
 /**
  * One row's sentence, as Civ1 words it: "The Pyramids of Thebes. (Egyptian)", "Hoover Dam in Washington. (American)"
@@ -18,34 +16,30 @@ const text = { interpolation: { escapeValue: false } };
  *  the context (`WondersReport.place_Pyramids`), so nothing here knows one Wonder from another.
  */
 export const wondersRowText = (row: WondersRow): string => {
-  const wonder = t('WondersReport.wonder', {
-    ...text,
+  const wonder = plainText('WondersReport.wonder', {
     context: row.wonder,
     wonder: wonderName(row.wonder),
   });
 
   if (row.destroyed) {
-    return t('WondersReport.destroyed', { ...text, wonder });
+    return plainText('WondersReport.destroyed', { wonder });
   }
 
   const civilization =
     row.owner === null
-      ? t('Generic.unknown-civilization')
-      : t('Generic.civilization-name.name', {
-          ...text,
+      ? plainText('Generic.unknown-civilization')
+      : plainText('Generic.civilization-name.name', {
           civilization: row.owner.civilization,
           player: { civilization: { _: row.owner.civilization } },
         });
 
   // A city you haven't seen isn't named: a sentence of its own, for a translator to word.
   if (row.city === null) {
-    return t('WondersReport.unseen', { ...text, wonder, civilization });
+    return plainText('WondersReport.unseen', { wonder, civilization });
   }
 
-  return t('WondersReport.standing', {
-    ...text,
-    place: t('WondersReport.place', {
-      ...text,
+  return plainText('WondersReport.standing', {
+    place: plainText('WondersReport.place', {
       context: row.wonder,
       wonder: wonderName(row.wonder),
       city: cityNameText({

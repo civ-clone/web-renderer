@@ -1,5 +1,5 @@
 import { Element, s } from '@dom111/element';
-import { TOptions, t } from 'i18next';
+import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { Unit as UnitData } from '@civ-clone/ui-protocol/types';
 import { spritesGeneration } from '@civ-clone/ui-assets/lib/getPreloadedImage';
 import { UnitPanelDeps } from '@civ-clone/ui-hud/components/unitPanel';
@@ -19,11 +19,6 @@ import {
 } from '@civ-clone/ui-client/lib/unitCard';
 import unitDetailsList from '@civ-clone/ui-hud/lib/unitDetailsList';
 
-// Every string here is set as text, not markup, so i18next's HTML escaping would show a name with `&` or `'` in it as
-//  `&amp;` or `&#39;` (#704).
-const text = (key: string, options: TOptions = {}): string =>
-  t(key, { ...options, interpolation: { escapeValue: false } });
-
 export type UnitDetailsDeps = Omit<UnitPanelDeps, 'unitAction'>;
 
 // One pip a whole move, the moves left lit: a fraction of a move (a road's third) lights part of a pip.
@@ -32,7 +27,7 @@ const movePips = (unit: UnitData): HTMLElement => {
 
   pips.setAttribute(
     'aria-label',
-    text('UnitDetails.moves', {
+    plainText('UnitDetails.moves', {
       remaining: Math.max(unit.moves.value, 0),
       total: unit.movement.value,
     })
@@ -62,39 +57,44 @@ const stats = (unit: UnitData): HTMLElement => {
       [
         'attack',
         'Attack',
-        text('UnitDetails.value', { value: unit.attack.value }),
+        plainText('UnitDetails.value', { value: unit.attack.value }),
       ],
       [
         'defence',
         'Defence',
-        text('UnitDetails.value', { value: unit.defence.value }),
+        plainText('UnitDetails.value', { value: unit.defence.value }),
       ],
       [
         'visibility',
         'Visibility',
-        text('UnitDetails.value', { value: unit.visibility.value }),
+        plainText('UnitDetails.value', { value: unit.visibility.value }),
       ],
       ...combatFigures(unit).map(({ id, name, value, max }) => [
         id,
         name,
         id === 'hit-points'
-          ? text('UnitDetails.hit-points-value', { current: value, max })
+          ? plainText('UnitDetails.hit-points-value', { current: value, max })
           : id === 'fuel'
-          ? text('UnitDetails.fuel-value', { turnsLeft: value, range: max })
-          : text('UnitDetails.value', { value }),
+          ? plainText('UnitDetails.fuel-value', {
+              turnsLeft: value,
+              range: max,
+            })
+          : plainText('UnitDetails.value', { value }),
       ]),
     ] as [string, string, string][]
   ).forEach(([className, yieldName, value]) => {
     const stat = s(
         `<span class="stat ${className}"><abbr aria-hidden="true"></abbr><span class="visually-hidden"></span><span class="value"></span></span>`
       ),
-      name = text(`Yield.${yieldName}.name`, {
+      name = plainText(`Yield.${yieldName}.name`, {
         defaultValue: yieldName,
         ns: 'unit',
       });
 
     stat.title = name;
-    stat.querySelector('abbr')!.textContent = text(`UnitDetails.${className}`);
+    stat.querySelector('abbr')!.textContent = plainText(
+      `UnitDetails.${className}`
+    );
     stat.querySelector('.visually-hidden')!.textContent = `${name}: `;
     stat.querySelector('.value')!.textContent = value;
 
@@ -108,7 +108,7 @@ const stats = (unit: UnitData): HTMLElement => {
 const tile = (unit: UnitData): HTMLElement => {
   const row = s('<p class="tile"></p>');
 
-  row.textContent = text('UnitDetails.tile', {
+  row.textContent = plainText('UnitDetails.tile', {
     parts: tileParts(unit.tile),
     x: unit.tile.x,
     y: unit.tile.y,
@@ -186,7 +186,9 @@ export class UnitDetails extends Element {
         );
 
       button.textContent = cityName(city);
-      button.title = text('UnitDetails.home-city', { city: cityName(city) });
+      button.title = plainText('UnitDetails.home-city', {
+        city: cityName(city),
+      });
       button.addEventListener('click', () => this.#deps.portal.openCity(city));
 
       this.append(button);
@@ -208,7 +210,9 @@ export class UnitDetails extends Element {
         '<button type="button" class="btn-bare tile-units"><span class="visually-hidden"></span></button>'
       );
 
-      strip.title = text('UnitDetails.tile-units', { count: others.length });
+      strip.title = plainText('UnitDetails.tile-units', {
+        count: others.length,
+      });
       strip.querySelector('.visually-hidden')!.textContent = strip.title;
       strip.append(...others.map((other) => new Unit(other, 1).element()));
       // The stack window, as clicking the square on the map opens it: every unit there, this one included.
