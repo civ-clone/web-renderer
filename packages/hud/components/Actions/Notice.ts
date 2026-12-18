@@ -1,6 +1,9 @@
 import Action from './Action';
 import ActionWindow from '@civ-clone/ui-component-window/ActionWindow';
-import { Notice as NoticeData, noticeOrder } from '../Notices';
+import {
+  Notice as NoticeData,
+  noticeOrder,
+} from '@civ-clone/ui-client/game/Notices';
 import { PlayerAction, Unit } from '@civ-clone/ui-protocol/types';
 import MapPortal from '@civ-clone/ui-map/MapPortal';
 import Transport from '@civ-clone/ui-client/Transport';

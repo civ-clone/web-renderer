@@ -308,6 +308,34 @@ const run = async (): Promise<void> => {
 
   closeNotice();
 
+  // The help has a window of its own, and isn't heard as one of the game's notices.
+  const heard: string[] = [];
+
+  faded.onShown(({ key }) => heard.push(key));
+  faded.receive({
+    key: 'help',
+    data: {},
+    open: () => new NotificationWindow('Help', 'A tip', { modal: true }),
+  });
+  faded.receive({ key: 'eighth', data: {} });
+  closeNotice();
+  expect(
+    'only the game’s own notices are heard as they open',
+    [heard, notices().length],
+    [['eighth'], 1]
+  );
+  closeNotice();
+
+  // With no one to hear them, as when a game is watched with no sound, they're shown as they were.
+  faded.onShown(null);
+  faded.receive({ key: 'ninth', data: {} });
+  expect(
+    'one no longer heard is still shown',
+    [heard, notices().length],
+    [['eighth'], 1]
+  );
+  closeNotice();
+
   // A game left for the menu with the page staying (#673): every window goes, one that can't be closed by the player
   //  and one that opens as another closes included.
   const under = new Window('Under', 'Body'),

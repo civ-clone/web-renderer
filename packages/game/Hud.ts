@@ -7,7 +7,7 @@ import {
 import Actions from '@civ-clone/ui-hud/components/Actions';
 import GameDetails from '@civ-clone/ui-hud/components/GameDetails';
 import Dismissals from '@civ-clone/ui-client/lib/dismissals';
-import Notices from '@civ-clone/ui-hud/components/Notices';
+import Notices from '@civ-clone/ui-client/game/Notices';
 import PlayerDetails from '@civ-clone/ui-hud/components/PlayerDetails';
 import MapPortal from '@civ-clone/ui-map/MapPortal';
 import PowerList from '@civ-clone/ui-hud/components/PowerList';
@@ -43,7 +43,7 @@ export type HudDeps = {
   turn?: () => number;
   gameArea: HTMLElement;
   gameInfo: HTMLElement;
-  // Page-scoped, and cleared by the `document` `endturn` event: its notices are added to the primary panel each time.
+  // Page-scoped, and cleared as the player ends their turn (`onEndTurn`): its notices are added to the primary panel each time.
   notices: Pick<Notices, 'actions'>;
   playerInfo: HTMLElement;
   portal: MapPortal;

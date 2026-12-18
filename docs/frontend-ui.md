@@ -235,8 +235,10 @@ What surrounds the map in play (the actions, notices, details, sidebar lists, un
   unit's menu (a long press on the map), which
   each interface fills through the `mapMenus` slot (#860): classic's
   `UnitActionMenu` popup, or modern's `UiUnitMenu`, which a right-click opens too.
-- `Notices`: `bubble` notifications (such as an obsolete Wonder) wait as buttons
+- `Notices` (`packages/client/game`, #2179): `bubble` notifications (such as an obsolete Wonder) wait as buttons
   beside End Turn until opened or the turn ends.
+- `Notifications`: the rest, a window each, one at a time. Their order is `NotificationQueue`'s (`packages/client/game`,
+  #2179); `hud` says when there's no room for the next, and opens its window.
 - `GameMenu`: save, load, `GameOptions`, the reports, and the cheat items
   (shown with `?cheat=1`, or Shift+5 then Shift+6; `GameSession` hands them in
   from `packages/game/debug/cheats.ts`, #863), in the interface's menu

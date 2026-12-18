@@ -4,7 +4,7 @@ import { noticeText } from '@civ-clone/ui-hud/components/Actions/Notice';
 import {
   Notice as NoticeData,
   noticeOrder,
-} from '@civ-clone/ui-hud/components/Notices';
+} from '@civ-clone/ui-client/game/Notices';
 import MapPortal from '@civ-clone/ui-map/MapPortal';
 import Transport from '@civ-clone/ui-client/Transport';
 import { actionKey } from '@civ-clone/ui-client/lib/nextTurnQueue';

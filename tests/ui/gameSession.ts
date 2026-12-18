@@ -36,7 +36,7 @@ import { City as CityData, Tile } from '@civ-clone/ui-protocol/types';
 import { MapView2D } from '@civ-clone/ui-game/MapView2D';
 import DebugFlags from '@civ-clone/ui-client/debug/DebugFlags';
 import HaltedUnits from '@civ-clone/ui-client/lib/haltedUnits';
-import Notices from '@civ-clone/ui-hud/components/Notices';
+import Notices from '@civ-clone/ui-client/game/Notices';
 import Notifications from '@civ-clone/ui-hud/components/Notifications';
 import NotificationBar from '@civ-clone/ui-game/app/NotificationBar';
 import Transport from '@civ-clone/ui-client/Transport';

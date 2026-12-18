@@ -19,6 +19,7 @@ import gameKeys, { helpCommands } from '@civ-clone/ui-client/lib/gameKeys';
 import MapPortal from '@civ-clone/ui-map/MapPortal';
 import { tileIconsShown } from '@civ-clone/ui-client/lib/tileIcons';
 import { tileMarks } from '@civ-clone/ui-client/lib/tileMarks';
+import { onEndTurn } from '@civ-clone/ui-client/lib/endTurn';
 import Transport from '@civ-clone/ui-client/Transport';
 
 const failures: string[] = [];
@@ -183,7 +184,7 @@ const controller = new InputController({
 
 let endTurnEvents = 0;
 
-document.addEventListener('endturn', () => endTurnEvents++);
+onEndTurn(() => endTurnEvents++);
 
 type KeyInit = {
   altKey?: boolean;

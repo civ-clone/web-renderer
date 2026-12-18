@@ -18,10 +18,11 @@ import {
 } from '@civ-clone/ui-protocol/types';
 import UnitActions from '@civ-clone/ui-interface-classic/components/UnitActions';
 import Hud from '@civ-clone/ui-game/Hud';
-import Notices from '@civ-clone/ui-hud/components/Notices';
+import Notices from '@civ-clone/ui-client/game/Notices';
 import Portal from '@civ-clone/ui-map/components/Portal';
 import Transport from '@civ-clone/ui-client/Transport';
 import { assetStore } from '@civ-clone/ui-assets/AssetStore';
+import endTurn from '@civ-clone/ui-client/lib/endTurn';
 import i18next from 'i18next';
 
 const failures: string[] = [];
@@ -285,7 +286,7 @@ const run = async (): Promise<void> => {
   );
 
   // The turn ends: the notices shown in it go with it.
-  document.dispatchEvent(new CustomEvent('endturn'));
+  endTurn({ send: () => {} } as any);
 
   hud.build(gameData(3, 45), null, false);
 

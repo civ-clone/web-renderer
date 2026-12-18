@@ -22,7 +22,7 @@ import GameOverWindow from '@civ-clone/ui-reports/components/GameOverWindow';
 import GameSession from '@civ-clone/ui-game/GameSession';
 import HaltedUnits from '@civ-clone/ui-client/lib/haltedUnits';
 import NotificationBar from '@civ-clone/ui-game/app/NotificationBar';
-import Notices from '@civ-clone/ui-hud/components/Notices';
+import Notices from '@civ-clone/ui-client/game/Notices';
 import Notifications from '@civ-clone/ui-hud/components/Notifications';
 import ObserverBar from '@civ-clone/ui-hud/components/ObserverBar';
 import Transport from '@civ-clone/ui-client/Transport';
