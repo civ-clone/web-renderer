@@ -386,7 +386,7 @@ and after without being rewritten; games between computer players from the same 
 before and after; and saves from before load and play on. One rule set at a time, Civilization first, as its talks are
 smaller.
 
-**Civilization's, done:** its 214 tests from before pass as they were. 18 games between computer players (160 turns, from
+**Civilization's, done:** its 214 tests from before pass, with nothing they expect changed. 18 games between computer players (160 turns, from
 the same seeds, 12 of them under Civilization's talks) had the same meetings, word for word, and ended the same. So did
 6,600 meetings between a computer player and a person set up and answered at random, with what each gained and lost.
 
