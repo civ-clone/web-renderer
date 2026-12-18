@@ -169,7 +169,8 @@ for a tile, on whatever grid. The grid is always named in full: the square grid.
 in `map-isometric` (#97), and of the hexagonal grid alone in `map-hex` (#94). What the two staggered grids share, an
 overview of flat bricks in staggered rows and the minimap over it, is in `map` (`StaggeredOverview`, `StaggeredMinimap`),
 each grid saying only how big its bricks are and where they sit in its tiles. `map` names no grid:
-each grid registers its projection with `registerGrid` (`@civ-clone/ui-map/lib/projectionFor`), and the page loads the
+each grid registers its projection with `registerGrid` (`@civ-clone/ui-map/lib/projectionFor`) and its minimap with
+`registerOverview` (`lib/overviewFor`), and the page loads the
 grids it draws, as `frontend.ts` loads `map-square`, `map-isometric` and `map-hex`. The art packs are loaded the same way (#97):
 `assets` and `menus` name no pack, and each pack's package registers its tileset (`registerTileset`) and its import
 (`registerPackImport`) as it is loaded, as `frontend.ts` loads `tileset-civ1` first, the interface's pack, which every

@@ -35,6 +35,7 @@
     "./lib/unitLooks": "./lib/unitLooks.ts",
     "./lib/mapLayers": "./lib/mapLayers.ts",
     "./lib/projection": "./lib/projection.ts",
+    "./lib/overviewFor": "./lib/overviewFor.ts",
     "./lib/projectionFor": "./lib/projectionFor.ts",
     "./lib/overview": "./lib/overview.ts",
     "./lib/reducedMotion": "./lib/reducedMotion.ts",

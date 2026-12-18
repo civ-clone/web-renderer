@@ -1,7 +1,7 @@
 import {
   ActiveUnitMarker,
   GridMinimap,
-} from '@civ-clone/ui-map/lib/projectionFor';
+} from '@civ-clone/ui-map/lib/overviewFor';
 import { Map as MapLayer } from '@civ-clone/ui-map/components/Map';
 import Portal from '@civ-clone/ui-map/components/Portal';
 import World from '@civ-clone/ui-map/components/World';

@@ -20,10 +20,12 @@ import SquareProjection from '@civ-clone/ui-map-square/SquareProjection';
 import { tileRange, wrapIndices } from '@civ-clone/ui-map/lib/viewport';
 import civ1Json from '@civ-clone/ui-tileset-civ1/civ1.json';
 import currentTileset from '@civ-clone/ui-assets/lib/tilesets';
-import projectionFor, {
+import overviewFor, {
   GridOverview,
+  registerOverview,
+} from '@civ-clone/ui-map/lib/overviewFor';
+import projectionFor, {
   drawableGrids,
-  overviewFor,
   registerGrid,
 } from '@civ-clone/ui-map/lib/projectionFor';
 import { TopologyId } from '@civ-clone/ui-protocol/topology';
@@ -1053,19 +1055,16 @@ expect(
     true,
     true,
     true,
-    'Tileset "hex-stub": no projection is loaded for the other-grid grid.',
+    'Tileset "hex-stub": no minimap is loaded for the other-grid grid.',
   ]
 );
 
-registerGrid(
-  otherGrid,
-  (tileset, world, tileSize, wrapVertical) => {
-    hexAsked.push([tileset.id, tileSize, wrapVertical]);
+registerGrid(otherGrid, (tileset, world, tileSize, wrapVertical) => {
+  hexAsked.push([tileset.id, tileSize, wrapVertical]);
 
-    return new SquareProjection(tileSize.width, world, wrapVertical);
-  },
-  hexOverview
-);
+  return new SquareProjection(tileSize.width, world, wrapVertical);
+});
+registerOverview(otherGrid, hexOverview);
 
 expect(
   'a registered grid is drawable, its projection is the one the map gets, and it is asked for the tile across and down',
@@ -1083,15 +1082,12 @@ expect(
   ]
 );
 
-registerGrid(
-  otherGrid,
-  (tileset, world, tileSize, wrapVertical) => {
-    hexAsked.push(['again', tileset.id, tileSize, wrapVertical]);
+registerGrid(otherGrid, (tileset, world, tileSize, wrapVertical) => {
+  hexAsked.push(['again', tileset.id, tileSize, wrapVertical]);
 
-    return new SquareProjection(tileSize.width * 2, world, wrapVertical);
-  },
-  hexOverviewAgain
-);
+  return new SquareProjection(tileSize.width * 2, world, wrapVertical);
+});
+registerOverview(otherGrid, hexOverviewAgain);
 
 expect(
   'a grid registered again is listed once, and the map gets the latest projection',

@@ -8,7 +8,7 @@ import HexMinimap from '@civ-clone/ui-map-hex/Minimap';
 import HexOddRTopology from '@civ-clone/core-world/HexOddRTopology';
 import HexProjection from '@civ-clone/ui-map-hex/HexProjection';
 import { overviewCell } from '@civ-clone/ui-map-hex/Overview';
-import { hexProjection } from '@civ-clone/ui-map-hex';
+import { hexProjection } from '@civ-clone/ui-map-hex/projection';
 import civ1Json from '@civ-clone/ui-tileset-civ1/civ1.json';
 import validateDescriptor from '@civ-clone/ui-assets/tilesets/TilesetDescriptor';
 

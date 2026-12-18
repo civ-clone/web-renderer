@@ -46,7 +46,7 @@ import {
   zoomFor,
   zoomOption,
 } from '@civ-clone/ui-assets/lib/tilesets';
-import { GridMinimap, overviewFor } from '@civ-clone/ui-map/lib/projectionFor';
+import { GridMinimap, overviewFor } from '@civ-clone/ui-map/lib/overviewFor';
 
 // The 2D map (`MapRenderer`, docs/3d-renderer.md §2.1): the world the layers look tiles up in, the portal and its
 //  layers, the minimap, the active unit's blink, and the tiles waiting to be redrawn. The layers are its own: the game
