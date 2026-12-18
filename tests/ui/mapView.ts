@@ -1320,14 +1320,15 @@ mapView.toggleYields();
 const iconsRedrawn: { x: number; y: number }[][] = [],
   marksLayer = withBanners.portal.getLayer(TileMarks)!,
   // Seen, as a tile never seen has no marks.
-  seen = Object.assign(withBanners.world.tiles()[width + 1]!, {
-    terrain: { _: 'Grassland', features: [] },
-  }),
+  seen = withBanners.world.tiles()[width + 1]!,
+  terrainBefore = seen.terrain,
   unmarkAll = tileMarks.register('test-icons', {
     order: 1,
     mark: ({ x, y }) =>
       x === seen.x && y === seen.y ? { id: 'test', draw: () => {} } : null,
   });
+
+seen.terrain = { _: 'Grassland', features: [] } as unknown as Tile['terrain'];
 
 marksLayer.update = (tiles) =>
   void iconsRedrawn.push(tiles.map(({ x, y }) => ({ x, y })));
@@ -1338,7 +1339,7 @@ const iconsShown = [tileIconsShown(), iconsRedrawn.splice(0)];
 withBanners.dispose();
 toggleTileIcons();
 unmarkAll();
-seen.terrain = { _: 'Unknown', features: [] } as unknown as Tile['terrain'];
+seen.terrain = terrainBefore;
 
 expect(
   'the tiles a plugin marks are drawn again as the icons are shown, and nothing once the map is gone',
