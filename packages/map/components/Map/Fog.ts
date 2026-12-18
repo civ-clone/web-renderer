@@ -1,3 +1,4 @@
+import { isSeen } from '@civ-clone/ui-client/lib/tileFacts';
 import TerrainAbstract from './TerrainAbstract';
 import { Tile } from '@civ-clone/ui-protocol/types';
 
@@ -7,7 +8,7 @@ export class Fog extends TerrainAbstract {
     offsetX: number,
     offsetY: number
   ): void {
-    if (tile.terrain._ === 'Unknown') {
+    if (!isSeen(tile)) {
       return;
     }
 
@@ -25,7 +26,7 @@ export class Fog extends TerrainAbstract {
       fog,
       this.filterNeighbours(
         tile,
-        (tile) => tile.terrain._ === 'Unknown',
+        (tile) => !isSeen(tile),
         this.familyDirections(fog)
       ),
       {},

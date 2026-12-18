@@ -2,12 +2,12 @@
 //  their neighbours as the 2D map joins them; irrigation or farmland; a mine, a fortress, an airbase; pollution; its
 //  specials; a hut; and what grows there. Pure: `overlayMesh.ts` makes the shapes.
 //
-// Roads join as the 2D map's do (`packages/map/components/Map/Landscape.ts`): a road joins each neighbour with a road;
-//  a railroad joins each with a railroad or a city; a road isn't drawn under a railroad going the same way; and one
-//  that joins nothing is drawn on its own. The ways are the world's topology's, so a road follows square, hex or
-//  diamond neighbours alike. What's there is the engine's to say: this only draws it.
+// Roads join as the 2D map's do: both maps ask `routesOn`. The ways are the world's topology's, so a road follows
+//  square, hex or diamond neighbours alike. What's there is the engine's to say: this only draws it.
 
 import type { AqueductSource } from './aqueducts';
+import type { Route as RouteOf } from '@civ-clone/ui-client/lib/tileFacts';
+import { hasImprovement, routesOn } from '@civ-clone/ui-client/lib/tileFacts';
 import type { PierBeside, PierSide } from './docks';
 import type { WonderSiteKind } from '@civ-clone/ui-models-builtin/wonders';
 import landmarksOf, { pluginLandmarksOf } from './landmarks';
@@ -101,11 +101,8 @@ export type RubblePlan = CityPlan & { broken: number };
 /** How big a town a destroyed city's rubble is laid out as: whatever it was, it was small when it went. */
 export const RUBBLE_SIZE = 3;
 
-/** The ways a road or railroad leaves its square, by its neighbours' offsets, or that it's on its own. */
-export type Route = {
-  joins: (readonly [number, number])[];
-  alone: boolean;
-};
+/** The ways a road or railroad leaves its tile, by its neighbours' offsets, or that it's on its own. */
+export type Route = RouteOf<readonly [number, number]>;
 
 export type SquareOverlay = {
   road: Route | null;
@@ -338,10 +335,6 @@ const hasColours = (player: Pick<Player, 'civilization'>): boolean => {
   return Array.isArray(colours) && typeof colours[0] === 'string';
 };
 
-/** Whether `tile`, a square or a city, has an improvement, a building, named `name`. */
-export const has = (tile: Pick<Tile, 'improvements'>, name: string): boolean =>
-  (tile.improvements ?? []).some(({ _ }) => _ === name);
-
 /**
  * The improvements of a game's plugin on `tile` that the map draws (`improvementLooks` on the page), in their names'
  *  order (by code point, the same whatever the player's language), each once.
@@ -372,7 +365,7 @@ export const pluginImprovementsOf = (
  *  those of `UNBUILT`, and a game's plugin's that say they do (`ImprovementLook#takes`).
  */
 export const takersOf = (tile: Pick<Tile, 'improvements'>): string[] => [
-  ...UNBUILT.filter((name) => has(tile, name)),
+  ...UNBUILT.filter((name) => hasImprovement(tile, name)),
   ...pluginImprovementsOf(tile)
     .filter(({ takes }) => takes)
     .map(({ name }) => name),
@@ -387,7 +380,7 @@ export const takenBy = (tile: Pick<Tile, 'improvements'>): boolean =>
  *  ground (`PluginImprovement#clears`) only clears a glade for itself, so a forest with one still looks like a forest.
  */
 export const clearedBy = (tile: Pick<Tile, 'improvements'>): boolean =>
-  CLEARED.some((name) => has(tile, name));
+  CLEARED.some((name) => hasImprovement(tile, name));
 
 /** Ground cleared of what grows there: fields, a fortress, an airbase. A pond's not on it either (`Land`). */
 export const CLEARED = ['Irrigation', 'Farmland', 'Fortress', 'Airbase'];
@@ -471,8 +464,9 @@ export const overlayFor = (
           neighbours
             .filter(
               ({ tile: neighbour }) =>
-                has(neighbour, 'Road') &&
-                (has(tile, 'Road') || has(neighbour, 'Railroad'))
+                hasImprovement(neighbour, 'Road') &&
+                (hasImprovement(tile, 'Road') ||
+                  hasImprovement(neighbour, 'Railroad'))
             )
             .map(({ offset }) => offset),
           neighbours
@@ -492,7 +486,7 @@ export const overlayFor = (
           city.walled === true,
           landmarksOf((city.improvements ?? []).map(({ _ }) => _)),
           // A Harbour's docks (`docks.ts`): your own city's, as a rival's buildings aren't sent.
-          has(city, 'Harbour'),
+          hasImprovement(city, 'Harbour'),
           city.player?.eraShares ?? null,
           styleOf(city.player),
           // A game's plugin's buildings drawn as landmarks, as the page's `landmarkLooks` say.
@@ -508,54 +502,26 @@ export const overlayFor = (
     };
   }
 
-  const road = has(tile, 'Road'),
-    railroad = has(tile, 'Railroad'),
+  const road = hasImprovement(tile, 'Road'),
+    // As the 2D map joins them, every way round the tile (`routesOn`).
+    routes = routesOn(tile, () =>
+      neighbours.map(({ offset, tile }) => ({ way: offset, tile }))
+    ),
     // A game's plugin's natural wonder there, which fills its square: as a Wonder does, but wherever the engine put it.
     natural = naturalWonderOf(tile),
     // What stands on it that fills it, a Wonder or a natural wonder: no city's houses, no fields from its neighbours.
     fills = wonder !== null || natural !== null,
-    roadNeighbours = road
-      ? neighbours
-          .filter((neighbour) => has(neighbour.tile, 'Road'))
-          .map(({ offset }) => offset)
-      : [],
-    // Looked for on a road too: a road beside a railroad or a city isn't on its own.
-    railroadNeighbours = road
-      ? neighbours
-          .filter(
-            (neighbour) =>
-              Boolean(neighbour.tile.city) || has(neighbour.tile, 'Railroad')
-          )
-          .map(({ offset }) => offset)
-      : [],
-    same = (
-      a: readonly [number, number],
-      b: readonly [number, number]
-    ): boolean => a[0] === b[0] && a[1] === b[1],
-    // On its own when it joins nothing either way: drawn as a railroad if it is one.
-    alone = roadNeighbours.length === 0 && railroadNeighbours.length === 0,
     overlay: SquareOverlay = {
-      // Railroads need a road: a square with neither has no route at all.
-      road: road
-        ? {
-            joins: roadNeighbours.filter(
-              (offset) =>
-                !railroad ||
-                !railroadNeighbours.some((other) => same(other, offset))
-            ),
-            alone: alone && !railroad,
-          }
-        : null,
-      railroad: road && railroad ? { joins: railroadNeighbours, alone } : null,
-      irrigation: has(tile, 'Farmland')
+      ...routes,
+      irrigation: hasImprovement(tile, 'Farmland')
         ? 'farmland'
-        : has(tile, 'Irrigation')
+        : hasImprovement(tile, 'Irrigation')
         ? 'irrigation'
         : null,
-      mine: has(tile, 'Mine'),
-      fortress: has(tile, 'Fortress'),
-      airbase: has(tile, 'Airbase'),
-      pollution: has(tile, 'Pollution'),
+      mine: hasImprovement(tile, 'Mine'),
+      fortress: hasImprovement(tile, 'Fortress'),
+      airbase: hasImprovement(tile, 'Airbase'),
+      pollution: hasImprovement(tile, 'Pollution'),
       specials: specialsOn(tile).map((feature): [string, string] => [
         tile.terrain._,
         feature,
@@ -602,7 +568,8 @@ export const overlayFor = (
         neighbours
           .filter(
             ({ tile: neighbour }) =>
-              has(neighbour, 'Road') && (road || has(neighbour, 'Railroad'))
+              hasImprovement(neighbour, 'Road') &&
+              (road || hasImprovement(neighbour, 'Railroad'))
           )
           .map(({ offset }) => offset),
         [],
@@ -682,7 +649,7 @@ export const overlayFor = (
   //  land beside a corner a city's quay's on, which its pier crosses on its way to the shore (#1469).
   {
     const harbours = neighbours.flatMap(({ offset, tile: neighbour, pier }) =>
-      neighbour.city && has(neighbour.city, 'Harbour') && pier
+      neighbour.city && hasImprovement(neighbour.city, 'Harbour') && pier
         ? [{ city: offset, quay: pier.quay, side: pier.side }]
         : []
     );
@@ -744,7 +711,8 @@ export const overlayFor = (
           naturalWonderOf(neighbour) === null &&
           !neighbour.city &&
           !neighbour.rubble &&
-          (has(neighbour, 'Irrigation') || has(neighbour, 'Farmland'))
+          (hasImprovement(neighbour, 'Irrigation') ||
+            hasImprovement(neighbour, 'Farmland'))
       )
       .map(({ offset }) => offset);
     overlay.alike = neighbours
@@ -754,9 +722,9 @@ export const overlayFor = (
           naturalWonderOf(neighbour) === null &&
           !neighbour.city &&
           !neighbour.rubble &&
-          (has(neighbour, 'Farmland')
+          (hasImprovement(neighbour, 'Farmland')
             ? overlay.irrigation === 'farmland'
-            : has(neighbour, 'Irrigation') &&
+            : hasImprovement(neighbour, 'Irrigation') &&
               overlay.irrigation === 'irrigation') &&
           (neighbour.terrain?._ ?? null) === (tile.terrain?._ ?? null)
       )
@@ -774,7 +742,7 @@ export const overlayFor = (
     overlay.paths = neighbours
       .filter(
         (neighbour) =>
-          Boolean(neighbour.tile.city) || has(neighbour.tile, 'Road')
+          Boolean(neighbour.tile.city) || hasImprovement(neighbour.tile, 'Road')
       )
       .map(({ offset }) => offset);
   }

@@ -11432,12 +11432,13 @@ chooseMapTileset('square', '');
     );
 
   expect(
-    'map3d.js bundles three.js, its own code, the built-in model set, the emitter, and from the rest only the factory’s name, reduced motion, which unit a square shows, the shared gestures, the yields’ layout, the icons drawn in code, who holds each square (#1975), the city map’s zones (#1976), which improvements are promotions and how a tile’s mark looks, none with state of its own',
+    'map3d.js bundles three.js, its own code, the built-in model set, the emitter, and from the rest only the factory’s name, reduced motion, which unit a square shows, the shared gestures, the yields’ layout, the icons drawn in code, who holds each square (#1975), the city map’s zones (#1976), which improvements are promotions, how a tile’s mark looks and what’s on a tile (#2182), none with state of its own',
     others.sort(),
     [
       'packages/client/lib/drawnIcons.ts',
       'packages/client/lib/instanceOf.ts',
       'packages/client/lib/promotions.ts',
+      'packages/client/lib/tileFacts.ts',
       'packages/client/lib/tileMarkLook.ts',
       'packages/client/lib/yieldMap.ts',
       'packages/map/MapView3DFactory.ts',

@@ -11,6 +11,7 @@
 // Reaches beyond its canvas where the 2D map does: the `window` `resize` handler and an observer of the canvas's
 //  parent, which size the canvas to it, and the minimap's canvas, which it draws its overview on.
 
+import { isSeen } from '@civ-clone/ui-client/lib/tileFacts';
 import {
   ShadedTile,
   ZONE_SHADE,
@@ -2753,7 +2754,7 @@ export class MapView3D implements MapRenderer {
       } else {
         lit.again = now;
       }
-    } else if (this.world.get(x, y).terrain._ !== 'Unknown') {
+    } else if (isSeen(this.world.get(x, y))) {
       this.#lights.set(key, {
         light: null,
         mesh: highlightOf(this.#land.layout, this.#land.surface(), x, y),
@@ -2868,7 +2869,7 @@ export class MapView3D implements MapRenderer {
         [...this.#worked].filter((key) => {
           const [u, v] = key.split(',').map(Number) as [number, number];
 
-          return this.world.get(u, v).terrain._ !== 'Unknown';
+          return isSeen(this.world.get(u, v));
         })
       );
     }
@@ -2926,8 +2927,7 @@ export class MapView3D implements MapRenderer {
       ...squares
         .filter(
           ([x, y]) =>
-            !this.#borderBands.has(`${x},${y}`) ||
-            this.world.get(x, y).terrain._ === 'Unknown'
+            !this.#borderBands.has(`${x},${y}`) || !isSeen(this.world.get(x, y))
         )
         .map(([x, y]) => ({ x, y })),
       ...reshaped.map(([x, y]) => ({ x, y })),
@@ -2951,10 +2951,9 @@ export class MapView3D implements MapRenderer {
         return [`${tile.x},${tile.y}`, tile] as const;
       })
     ).forEach((tile, key) => {
-      const band =
-        tile.terrain._ === 'Unknown'
-          ? null
-          : borderOf(layout, ground, topology, territories, tile.x, tile.y);
+      const band = !isSeen(tile)
+        ? null
+        : borderOf(layout, ground, topology, territories, tile.x, tile.y);
 
       if (band === null) {
         touched = this.#borderBands.delete(key) || touched;
@@ -4728,7 +4727,7 @@ export class MapView3D implements MapRenderer {
 
       this.#stage.lightBattle?.(key, null, 0);
 
-      if (this.world.get(x, y).terrain._ === 'Unknown') {
+      if (!isSeen(this.world.get(x, y))) {
         this.#lights.delete(key);
       } else {
         lit.mesh = highlightOf(this.#land.layout, this.#land.surface(), x, y);
@@ -5165,10 +5164,7 @@ export class MapView3D implements MapRenderer {
         pointer === null || this.#squares.menuOpen()
           ? null
           : this.#tileAt(pointer.x, pointer.y),
-      lit =
-        tile === null || tile.terrain._ === 'Unknown'
-          ? null
-          : `${tile.x},${tile.y}`,
+      lit = tile === null || !isSeen(tile) ? null : `${tile.x},${tile.y}`,
       // Not where a battle's lit or its light has gone till the pointer moves, nor on a square lit for the city the
       //  mouse rests on (`#bandGivesWay`).
       shown = lit !== null && !this.#bandGivesWay(lit);

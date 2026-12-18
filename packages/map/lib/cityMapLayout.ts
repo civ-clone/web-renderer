@@ -1,3 +1,4 @@
+import { isSeen } from '@civ-clone/ui-client/lib/tileFacts';
 import {
   City,
   Coordinate,
@@ -77,9 +78,7 @@ export const cityMapLayout = (
       const tile = known.get(`${x},${y}`);
 
       // A tile never seen isn't shown: there's nothing to show of it.
-      return tile === undefined ||
-        tile.terrain._ === 'Unknown' ||
-        own.has(`${x},${y}`)
+      return tile === undefined || !isSeen(tile) || own.has(`${x},${y}`)
         ? []
         : [tile];
     }),

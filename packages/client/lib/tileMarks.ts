@@ -1,3 +1,4 @@
+import { isSeen } from './tileFacts';
 import { Registry } from '@civ-clone/ui-platform/lib/registry';
 import { TileMarkLook } from './tileMarkLook';
 import { Tile } from '@civ-clone/ui-protocol/types';
@@ -61,7 +62,7 @@ export const hasTileMarks = (): boolean => sorted.length > 0;
  *  rest are drawn. None on a tile never seen.
  */
 export const tileMarksFor = (tile: Tile): TileMarkLook[] =>
-  tile.terrain._ === 'Unknown'
+  !isSeen(tile)
     ? []
     : sorted.flatMap(([id, { mark }]) => {
         try {
