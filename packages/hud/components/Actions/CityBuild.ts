@@ -1,70 +1,11 @@
-import {
-  CityBuild as CityBuildObject,
-  PlayerAction,
-} from '@civ-clone/ui-protocol/types';
+import { CityBuild as CityBuildObject } from '@civ-clone/ui-protocol/types';
 import Action from './Action';
-import CityBuildAvailable from '@civ-clone/ui-protocol/Requests/CityBuildAvailable';
-import { openCityBuild } from '@civ-clone/ui-city/components/choices';
-import MapPortal from '@civ-clone/ui-map/MapPortal';
-import Transport from '@civ-clone/ui-client/Transport';
 import { assetStore } from '@civ-clone/ui-assets/AssetStore';
 import { s } from '@dom111/element';
-import showCityAction from '../lib/showCityAction';
-import showCityOnMapAction from '../lib/showCityOnMap';
 import { t } from 'i18next';
-import { unlessRequestFailed } from '@civ-clone/ui-client/lib/unlessRequestFailed';
 import { interfaceSpriteKey } from '@civ-clone/ui-assets/lib/interfaceArt';
 
 export class CityBuild extends Action {
-  // Whether the picker is waiting for what the city can build (#484).
-  #opening = false;
-  #portal: MapPortal;
-
-  constructor(action: PlayerAction, portal: MapPortal, transport: Transport) {
-    super(action, transport);
-
-    this.#portal = portal;
-  }
-
-  override async activate(): Promise<void> {
-    // Pressed again before the first answer came: one picker is enough (#484).
-    if (this.#opening) {
-      return;
-    }
-
-    this.#opening = true;
-
-    let available;
-
-    try {
-      available = await this.transport().request(
-        new CityBuildAvailable(this.value().id)
-      );
-    } catch (error) {
-      // Not answered: the player has been told, and can press it again (#580).
-      unlessRequestFailed(error);
-
-      return;
-    } finally {
-      this.#opening = false;
-    }
-
-    openCityBuild(
-      this.value(),
-      available,
-      this.transport(),
-      () => this.complete(),
-      {
-        showCity: showCityAction(
-          this.value().city,
-          this.#portal,
-          this.transport()
-        ),
-        showCityOnMap: showCityOnMapAction(this.value().city, this.#portal),
-      }
-    );
-  }
-
   override build(): void {
     const cityBuild = this.value();
 

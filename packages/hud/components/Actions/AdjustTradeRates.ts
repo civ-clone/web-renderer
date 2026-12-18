@@ -572,10 +572,6 @@ export const openTradeRates = (
 };
 
 export class AdjustTradeRates extends Action {
-  override activate(): void {
-    openTradeRates(this.value(), this.transport());
-  }
-
   override build(): void {
     // `Plus` is `tradeRatesKey` as `aria-keyshortcuts` writes it, where `+` joins keys.
     assetStore
@@ -589,10 +585,6 @@ export class AdjustTradeRates extends Action {
           )
         )
       );
-  }
-
-  override value(): PlayerTradeRates {
-    return super.value() as PlayerTradeRates;
   }
 }
 

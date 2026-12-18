@@ -31,6 +31,7 @@ i18next.addResources('en', 'default', {
   'Actions.ChooseResearch.choice':
     '{{- advance}} ($t(Progress.turns, { "count": {{turns}} }))',
   'Actions.ChooseResearch.title': 'Choose research',
+  'Actions.CityBuild.title': 'Choose production in {{- city, cityName}}',
   'Actions.CityBuildSelectionWindow.title':
     'What would you like to build in {{- city, cityName}}?',
   'Actions.CivilDisorder.body':

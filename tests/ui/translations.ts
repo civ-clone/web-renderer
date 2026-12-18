@@ -1047,13 +1047,13 @@ const expect = (description: string, actual: string, expected: string) => {
 
     ['en', 'en-GB'].forEach((lng) => {
       expect(
-        `NextTurn.CityBuild (${name}, ${lng})`,
-        t('NextTurn.CityBuild', { city, lng }),
+        `Actions.CityBuild.title (${name}, ${lng})`,
+        t('Actions.CityBuild.title', { city, lng }),
         `Choose production in ${html}`
       );
       expect(
-        `NextTurn.CityBuild as text (${name}, ${lng})`,
-        t('NextTurn.CityBuild', { city, lng, ...text }),
+        `Actions.CityBuild.title as text (${name}, ${lng})`,
+        t('Actions.CityBuild.title', { city, lng, ...text }),
         `Choose production in ${name}`
       );
       expect(
@@ -1071,8 +1071,8 @@ const expect = (description: string, actual: string, expected: string) => {
 
   // A city on its founder's list still takes its name from there, given whole.
   expect(
-    'NextTurn.CityBuild (on the list)',
-    t('NextTurn.CityBuild', { city: xian }),
+    'Actions.CityBuild.title (on the list)',
+    t('Actions.CityBuild.title', { city: xian }),
     "Choose production in Xi'an"
   );
 

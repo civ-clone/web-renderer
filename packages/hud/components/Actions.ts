@@ -17,6 +17,12 @@ import playerActions, {
   PlayerActionPlacement,
 } from '@civ-clone/ui-client/lib/playerActions';
 import { GameScope, Registry } from '@civ-clone/ui-platform/lib/registry';
+import {
+  PlayerActionBehaviour,
+  PlayerActionContext,
+  activatePlayerAction,
+  playerActionBehaviours,
+} from '../lib/playerActionBehaviours';
 import { hideTooltipWithin } from '@civ-clone/ui-component-tooltip/Tooltip';
 import { mappedKeyFromEvent } from '@civ-clone/ui-platform/lib/mappedKey';
 
@@ -30,14 +36,9 @@ export interface IActions {
   build(actions: PlayerAction[], player?: Player): void;
 }
 
-/** What every action's component is made with: the map, the transport to the worker, and the player, if known. */
-export type PlayerActionContext = {
-  portal: MapPortal;
-  transport: Transport;
-  player?: Player;
-};
+export type { PlayerActionContext };
 
-/** Makes the `Action` that draws one of the player's actions and does what pressing it does. */
+/** Makes the `Action` that draws one of the player's actions. */
 export type PlayerActionComponent = (
   playerAction: PlayerAction,
   context: PlayerActionContext
@@ -59,74 +60,111 @@ export const playerActionComponents = new Registry<PlayerActionComponent>(
 
 (
   [
-    [
-      'AdjustTradeRates',
-      (action, { transport }) => new AdjustTradeRates(action, transport),
-    ],
-    [
-      'ChooseGovernment',
-      (action, { transport }) => new ChooseGovernment(action, transport),
-    ],
-    [
-      'ChooseResearch',
-      (action, { transport, player }) =>
-        new ChooseResearch(action, transport, player),
-    ],
-    [
-      'CityBuild',
-      (action, { portal, transport }) =>
-        new CityBuild(action, portal, transport),
-    ],
-    [
-      'CivilDisorder',
-      (action, { portal, transport }) =>
-        new CivilDisorder(action, portal, transport),
-    ],
-    ['EndTurn', (action, { transport }) => new EndTurn(action, transport)],
-    [
-      'Notice',
-      (action, { portal, transport }) => new Notice(action, portal, transport),
-    ],
-    [
-      'LaunchSpaceship',
-      (action, { transport }) => new Spaceship(action, transport),
-    ],
-    [
-      'Revolution',
-      (action, { transport }) => new Revolution(action, transport),
-    ],
-  ] as [string, PlayerActionComponent][]
-).forEach(([name, component]) =>
-  playerActionComponents.register(name, component)
+    ['AdjustTradeRates', AdjustTradeRates],
+    ['ChooseGovernment', ChooseGovernment],
+    ['ChooseResearch', ChooseResearch],
+    ['CityBuild', CityBuild],
+    ['CivilDisorder', CivilDisorder],
+    ['EndTurn', EndTurn],
+    ['LaunchSpaceship', Spaceship],
+    ['Notice', Notice],
+    ['Revolution', Revolution],
+  ] as [string, new (action: PlayerAction, transport: Transport) => Action][]
+).forEach(([name, Component]) =>
+  playerActionComponents.register(
+    name,
+    (action, { transport }) => new Component(action, transport)
+  )
 );
 
+// The behaviours that are only their component's.
+const doneByComponent = new WeakSet<PlayerActionBehaviour>();
+
+// A plugin's action whose component does what pressing it does, as they all did before #2180: it's made, though it's
+//  drawn nowhere, and pressed.
+const activateComponent = (
+  component: PlayerActionComponent
+): PlayerActionBehaviour => {
+  const activate: PlayerActionBehaviour = (
+    playerAction,
+    { complete, ...context }
+  ) => {
+    const action = draw(component, playerAction, context);
+
+    if (action === null) {
+      return false;
+    }
+
+    action.element().addEventListener('actioned', complete);
+    action.activate();
+  };
+
+  doneByComponent.add(activate);
+
+  return activate;
+};
+
 /**
- * Adds one of the player's actions for a game (#166): where it goes, and what draws it. Both go when the game is left.
- *  Refused, adding neither, for a name either registry has already, or a placement or component that isn't one.
+ * Adds one of the player's actions for a game (#166): where it goes and what it's called, what it does (`activate`),
+ *  and what draws its orb. All go when the game is left. Refused, adding none, for a name any of the registries has
+ *  already, or a part that isn't one. Without `activate`, the component is made each time it's activated, and its own
+ *  `activate` called: for plugins from before #2180.
  */
 export const registerPlayerAction = (
   scope: GameScope,
   name: string,
   {
+    activate,
     component,
     ...placement
-  }: PlayerActionPlacement & { component: PlayerActionComponent }
+  }: PlayerActionPlacement & {
+    activate?: PlayerActionBehaviour;
+    component: PlayerActionComponent;
+  }
 ): void => {
-  if (playerActions.has(name) || playerActionComponents.has(name)) {
+  if (
+    playerActions.has(name) ||
+    playerActionBehaviours.has(name) ||
+    playerActionComponents.has(name)
+  ) {
     throw new TypeError(`There is a player action '${name}' already.`);
   }
 
-  // Both checked before either is added.
+  const behaviour = activate ?? activateComponent(component);
+
+  // All checked before any is added.
   playerActions.check(name, placement);
+  playerActionBehaviours.check(name, behaviour);
   playerActionComponents.check(name, component);
   scope.register(playerActions, name, placement);
+  scope.register(playerActionBehaviours, name, behaviour);
   scope.register(playerActionComponents, name, component);
 };
 
+// One that fails is logged and left out, so one action's failure leaves the rest of the panel standing.
+const draw = (
+  component: PlayerActionComponent,
+  playerAction: PlayerAction,
+  context: PlayerActionContext
+): Action | null => {
+  try {
+    const action = component(playerAction, context);
+
+    if (!(action instanceof Action)) {
+      throw new TypeError(`${String(action)} is no action.`);
+    }
+
+    return action;
+  } catch (error) {
+    console.error(`The ${playerAction._} action couldn't be drawn:`, error);
+
+    return null;
+  }
+};
+
 /**
- * The `Action` for one of the player's actions, which draws its orb and does what pressing it does: shared by the orbs
- *  and the Next Turn button (#702). Null for those handled elsewhere (the unit, the city screen) and any not known. A
- *  component that fails is logged and left out, so one action's failure leaves the rest of the panel standing.
+ * The `Action` that draws one of the player's actions as an orb, and activates it when it's pressed. Null for those
+ *  handled elsewhere (the unit, the city screen), any not known, and any whose component fails.
  */
 export const createAction = (
   playerAction: PlayerAction,
@@ -146,19 +184,23 @@ export const createAction = (
     return null;
   }
 
-  try {
-    const action = component(playerAction, { portal, transport, player });
+  const context = { portal, transport, player },
+    action = draw(component, playerAction, context);
 
-    if (!(action instanceof Action)) {
-      throw new TypeError(`${String(action)} is no action.`);
-    }
+  const behaviour = playerActionBehaviours.get(playerAction._);
 
-    return action;
-  } catch (error) {
-    console.error(`The ${playerAction._} action couldn't be drawn:`, error);
-
-    return null;
+  // One whose component does it needs telling nothing: its own `activate` is what's pressed.
+  if (behaviour !== undefined && !doneByComponent.has(behaviour)) {
+    action?.onPressed(
+      () =>
+        void activatePlayerAction(playerAction, {
+          ...context,
+          complete: () => action.complete(),
+        })
+    );
   }
+
+  return action;
 };
 
 export class Actions extends Element implements IActions {

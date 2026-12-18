@@ -3,11 +3,8 @@
 //  goes when the game is left.
 
 import { GameScope } from '@civ-clone/ui-platform/lib/registry';
-import { PlayerAction, Unit } from '@civ-clone/ui-protocol/types';
-import {
-  PlayerActionContext,
-  registerPlayerAction,
-} from '@civ-clone/ui-hud/components/Actions';
+import { Unit } from '@civ-clone/ui-protocol/types';
+import { registerPlayerAction } from '@civ-clone/ui-hud/components/Actions';
 import Action from '@civ-clone/ui-hud/components/Actions/Action';
 import { openCarriedOrder } from '@civ-clone/ui-hud/lib/carriedOrder';
 import { registerReport } from '@civ-clone/ui-reports/components/reports';
@@ -21,32 +18,17 @@ import {
 /** What the fixture's report window was opened with, each time: for the tests. */
 export const opened: unknown[] = [];
 
-// One of the player's actions, about a unit, which carries an order of the unit's (#2088): a halo it's owed, say.
-class FixtureHaloOwed extends Action {
-  #context: PlayerActionContext;
-
-  constructor(action: PlayerAction, context: PlayerActionContext) {
-    super(action, context.transport);
-
-    this.#context = context;
-  }
-
-  override activate(): void {
-    void openCarriedOrder(
-      this.value() as Unit,
-      'FixtureTakeHalo',
-      this.#context
-    );
-  }
-}
-
 export default (scope: GameScope): void => {
-  // The turn waits for one earned in it, rather than end by itself.
+  // One of the player's actions, about a unit, which carries an order of the unit's (#2088): a halo it's owed, say. The
+  //  turn waits for one earned in it, rather than end by itself.
   registerPlayerAction(scope, 'FixtureHaloOwed', {
     panel: 'primary',
     queue: 45,
     holdsAutoEndTurn: true,
-    component: (action, context) => new FixtureHaloOwed(action, context),
+    title: () => 'A halo',
+    activate: ({ value }, context) =>
+      void openCarriedOrder(value as Unit, 'FixtureTakeHalo', context),
+    component: (action, { transport }) => new Action(action, transport),
   });
   registerReport(scope, 'fixtureFaith', {
     label: 'fixtureUiPackage:faith',

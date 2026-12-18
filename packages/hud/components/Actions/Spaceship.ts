@@ -232,10 +232,6 @@ export const openSpaceshipWindow = (
 };
 
 export class Spaceship extends Action {
-  override activate(): void {
-    openSpaceshipWindow(this.value(), this.transport(), true);
-  }
-
   override build(): void {
     this.append(
       s(
@@ -244,10 +240,6 @@ export class Spaceship extends Action {
         )}">${glyph('globe')}</button>`
       )
     );
-  }
-
-  override value(): SpaceshipData {
-    return super.value() as SpaceshipData;
   }
 }
 

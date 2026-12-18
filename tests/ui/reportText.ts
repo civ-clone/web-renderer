@@ -118,7 +118,6 @@ const run = async (): Promise<void> => {
 
   const disorder = new CivilDisorder(
     { _: 'CivilDisorder', value: city } as unknown as PlayerAction,
-    portal,
     transport
   );
 

@@ -1,19 +1,19 @@
-import { City, Player } from '@civ-clone/ui-protocol/types';
+import { Player } from '@civ-clone/ui-protocol/types';
 import { Element, s } from '@dom111/element';
 import { NextTurnItem } from '@civ-clone/ui-client/lib/nextTurnQueue';
 import { PendingMeeting } from '@civ-clone/ui-hud/components/turnControls';
-import Action from '@civ-clone/ui-hud/components/Actions/Action';
-import Notice from '@civ-clone/ui-hud/components/Actions/Notice';
 import MapPortal from '@civ-clone/ui-map/MapPortal';
 import Transport from '@civ-clone/ui-client/Transport';
 import { TransportTranslatedNotice } from '@civ-clone/ui-protocol/Transport';
 import button from '@civ-clone/ui-component-button/button';
 import {
-  createAction,
-  playerActionComponents,
-} from '@civ-clone/ui-hud/components/Actions';
+  activatePlayerAction,
+  playerActionBehaviours,
+} from '@civ-clone/ui-hud/lib/playerActionBehaviours';
 import endTurn from '@civ-clone/ui-client/lib/endTurn';
-import playerActions from '@civ-clone/ui-client/lib/playerActions';
+import playerActions, {
+  actionTitle,
+} from '@civ-clone/ui-client/lib/playerActions';
 import { glyph } from '@civ-clone/ui-platform/lib/glyphs';
 import { setNoticeCategory } from './lib/noticeCategory';
 import { t } from 'i18next';
@@ -21,8 +21,8 @@ import tooltip from '@civ-clone/ui-component-tooltip/Tooltip';
 
 // The Next Turn button (#702), in place of the orbs under the new interface (#735): one button that names what needs
 //  the player next and does it when pressed, the item's place in the queue under it, and End turn once nothing is
-//  left. Enter presses it and Shift+Enter skips to the next item (`InputController`). Each item runs the same `Action`
-//  its orb would, so the windows it opens are the ones the orbs open.
+//  left. Enter presses it and Shift+Enter skips to the next item (`InputController`). Each item activates
+//  the action as its orb would (`activatePlayerAction`), so the windows it opens are the ones the orbs open.
 
 // The worker's notices for whose turn it is, and what the button says for each while waiting.
 const waitingKeys: Record<string, string> = {
@@ -38,7 +38,6 @@ export type NextTurnDeps = {
 };
 
 export class NextTurn extends Element {
-  #actions = new Map<string, Action>();
   #deps: NextTurnDeps;
   // Where the button is in the queue: kept across rebuilds, so a skipped item stays skipped until the queue wraps.
   #index = 0;
@@ -87,12 +86,12 @@ export class NextTurn extends Element {
 
     const before = new Set(this.#items.map((item) => item.id));
 
-    // Only what can be drawn: a plugin's action with nothing to draw it would hold the button on an item it can't
+    // Only what can be activated: a plugin's action that does nothing would hold the button on an item it can't
     //  press (#166).
     const items = queue.filter(
         (item) =>
           !this.#seen.has(item.id) &&
-          (item.kind !== 'action' || playerActionComponents.has(item.action._))
+          (item.kind !== 'action' || playerActionBehaviours.has(item.action._))
       ),
       current = this.#items[this.#index]?.id ?? null,
       kept = items.findIndex((item) => item.id === current);
@@ -108,15 +107,6 @@ export class NextTurn extends Element {
     if (waiting || !items.some((item) => this.#isEndTurn(item))) {
       this.#sent = false;
     }
-
-    // Only the actions still waiting keep their `Action`, so a picker that's opening isn't opened twice (#484). By the
-    //  action's own id, as the orbs are: one sent again is a new action, with what it holds now.
-    Array.from(this.#actions.keys())
-      .filter(
-        (id) =>
-          !items.some((item) => item.kind === 'action' && item.action.id === id)
-      )
-      .forEach((id) => this.#actions.delete(id));
 
     // A question raised part-way through the turn whose placement says so opens at once, the button on it: asked by
     //  the player's own order (a Great Prophet setting out to enhance a religion), it would otherwise wait unseen behind
@@ -184,17 +174,22 @@ export class NextTurn extends Element {
       return;
     }
 
-    const action = this.#action(item);
+    const activated = activatePlayerAction(item.action, {
+      portal: this.#deps.portal,
+      transport: this.#deps.transport,
+      player: this.#player ?? undefined,
+      // Answered (a build or an advance chosen): gone at once, as its orb would be, rather than there to open again
+      //  until the engine's next update arrives.
+      complete: () => this.#drop(item.id),
+    });
 
-    // One that failed to draw (`createAction` has said why) is gone from the queue, rather than a button that does
+    // One that couldn't be (`activatePlayerAction` has said why) is gone from the queue, rather than a button that does
     //  nothing.
-    if (action === null) {
+    if (!activated) {
       this.#drop(item.id);
 
       return;
     }
-
-    action.activate();
 
     // Seen, and gone from the queue for the turn, if its placement says so: opening a notice's window dismisses it, and
     //  civil disorder stays an action until it's put right, and doesn't hold up the turn, nor does a plugin's that may
@@ -264,35 +259,6 @@ export class NextTurn extends Element {
     return item?.kind === 'action' && item.action._ === 'EndTurn';
   }
 
-  #action(item: NextTurnItem): Action | null {
-    if (item.kind !== 'action') {
-      return null;
-    }
-
-    const id = item.action.id;
-
-    if (!this.#actions.has(id)) {
-      const action = createAction(
-        item.action,
-        this.#deps.portal,
-        this.#deps.transport,
-        this.#player ?? undefined
-      );
-
-      if (action === null) {
-        return null;
-      }
-
-      // Answered (a build or an advance chosen): gone at once, as its orb would be, rather than there to open again
-      //  until the engine's next update arrives.
-      action.element().addEventListener('actioned', () => this.#drop(item.id));
-
-      this.#actions.set(id, action);
-    }
-
-    return this.#actions.get(id)!;
-  }
-
   // As text: the button's label is its `textContent`, and its tooltip's title is too (#855).
   #label(item: NextTurnItem | undefined): string {
     if (this.#waiting && this.#waitingFor !== null) {
@@ -312,27 +278,7 @@ export class NextTurn extends Element {
       return t('NextTurn.units', { count: item.count });
     }
 
-    const { action } = item;
-
-    switch (action._) {
-      case 'CityBuild':
-        return t('NextTurn.CityBuild', {
-          city: (action.value as unknown as { city: City }).city,
-          interpolation: { escapeValue: false },
-        });
-
-      case 'CivilDisorder':
-        return t('Actions.CivilDisorder.title', {
-          city: action.value,
-          interpolation: { escapeValue: false },
-        });
-
-      case 'Notice':
-        return (this.#action(item) as Notice).text('title', true);
-
-      default:
-        return t(`Actions.${action._}.title`);
-    }
+    return actionTitle(item.action);
   }
 
   #draw(): void {

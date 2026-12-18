@@ -24,7 +24,7 @@ import { City as CityData, GameData } from '@civ-clone/ui-protocol/types';
 import i18next from 'i18next';
 import City from '@civ-clone/ui-city/components/City';
 import openCity from '@civ-clone/ui-city/components/openCity';
-import CityBuildAction from '@civ-clone/ui-hud/components/Actions/CityBuild';
+import { activatePlayerAction } from '@civ-clone/ui-hud/lib/playerActionBehaviours';
 import progressBar from '@civ-clone/ui-component-progress-bar/ProgressBar';
 import { turnsLeft } from '@civ-clone/ui-city/components/lib/cityYields';
 import Portal from '@civ-clone/ui-map/components/Portal';
@@ -483,17 +483,10 @@ const run = async (): Promise<void> => {
 
   // The production action's picker.
 
-  const action = new CityBuildAction(
-    {
-      _: 'CityBuild',
-      value: cityData([]).build,
-    } as any,
-    portal,
-    transport
-  );
+  const action = { _: 'CityBuild', value: cityData([]).build } as any;
 
-  action.activate();
-  action.activate();
+  activatePlayerAction(action, { portal, transport });
+  activatePlayerAction(action, { portal, transport });
 
   expect(
     'the production action asks once, pressed twice while the worker answers',
@@ -1165,14 +1158,13 @@ const run = async (): Promise<void> => {
         .querySelectorAll('.build-cleared')
         .forEach((element) => element.remove());
 
-      new CityBuildAction(
+      activatePlayerAction(
         {
           _: 'CityBuild',
           value: { ...cityData([]).build, cleared },
         } as any,
-        portal,
-        transport
-      ).activate();
+        { portal, transport }
+      );
 
       requests.shift()!([]);
       await settle();

@@ -163,7 +163,6 @@ i18next.addResources('en', 'default', {
   'Meeting.relations': 'Relations',
   'Meeting.replies': 'Your reply',
   'Meeting.treasury': 'Treasury',
-  'NextTurn.CityBuild': 'Choose production in {{- city, cityName}}',
   'NextTurn.Keys.press': 'Do this',
   'NextTurn.Keys.skip': 'Skip to the next',
   'NextTurn.meeting': 'Meeting with {{- leader}}',

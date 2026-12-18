@@ -40,10 +40,6 @@ export const confirmRevolution = (
   );
 
 export class Revolution extends Action {
-  override activate(): void {
-    confirmRevolution(this.value(), this.transport(), () => this.complete());
-  }
-
   override build(): void {
     assetStore
       .spriteURL(interfaceSpriteKey('city/sad'))
@@ -56,10 +52,6 @@ export class Revolution extends Action {
           )
         )
       );
-  }
-
-  override value(): PlayerGovernment {
-    return super.value() as PlayerGovernment;
   }
 }
 

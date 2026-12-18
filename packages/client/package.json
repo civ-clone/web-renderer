@@ -50,6 +50,7 @@
     "./lib/map3dOptions": "./lib/map3dOptions.ts",
     "./lib/nextTurnQueue": "./lib/nextTurnQueue.ts",
     "./lib/parseBooleanParam": "./lib/parseBooleanParam.ts",
+    "./lib/noticeText": "./lib/noticeText.ts",
     "./lib/playerActionPanels": "./lib/playerActionPanels.ts",
     "./lib/playerActions": "./lib/playerActions.ts",
     "./lib/playerYields": "./lib/playerYields.ts",

@@ -13,8 +13,7 @@ import './lib/grids';
 import './lib/artPacks';
 
 import ChoiceHandler from '@civ-clone/ui-game/app/ChoiceHandler';
-import ChooseGovernment from '@civ-clone/ui-hud/components/Actions/ChooseGovernment';
-import ChooseResearch from '@civ-clone/ui-hud/components/Actions/ChooseResearch';
+import { activatePlayerAction } from '@civ-clone/ui-hud/lib/playerActionBehaviours';
 import { CivilopediaEntry } from '@civ-clone/ui-protocol/civilopedia';
 import DebugFlags from '@civ-clone/ui-client/debug/DebugFlags';
 import { applyInterface } from '@civ-clone/ui-platform/lib/interfaceMode';
@@ -199,11 +198,11 @@ const run = async (): Promise<void> => {
   applyInterface('modern', null);
 
   // Research.
-  new ChooseResearch(
-    action('ChooseResearch', research),
+  activatePlayerAction(action('ChooseResearch', research), {
+    portal: {} as any,
     transport,
-    player as any
-  ).activate();
+    player: player as any,
+  });
 
   expect(
     'research: each advance with its cost in bulbs and its turns',
@@ -249,10 +248,10 @@ const run = async (): Promise<void> => {
   sent.length = 0;
 
   // Government.
-  new ChooseGovernment(
-    action('ChooseGovernment', government),
-    transport
-  ).activate();
+  activatePlayerAction(action('ChooseGovernment', government), {
+    portal: {} as any,
+    transport,
+  });
 
   expect(
     'government: its intro, eyebrow and named primary',
@@ -645,11 +644,11 @@ const run = async (): Promise<void> => {
   // The classic interface: the classic list, with the turns in the label.
   applyInterface('classic', null);
 
-  new ChooseResearch(
-    action('ChooseResearch', research),
+  activatePlayerAction(action('ChooseResearch', research), {
+    portal: {} as any,
     transport,
-    player as any
-  ).activate();
+    player: player as any,
+  });
 
   expect(
     'classic research: the old list, each advance with its turns',
@@ -664,13 +663,16 @@ const run = async (): Promise<void> => {
   await settle();
 
   // Where research counts twice toward an advance (Civ1's Chieftain, #174), its turns count it too, and only its.
-  new ChooseResearch(
+  activatePlayerAction(
     action('ChooseResearch', { ...research, extraResearchFor: ['Alphabet'] }),
-    transport,
     {
-      cities: player.cities.map((city) => ({ ...city, extraResearch: 10 })),
-    } as any
-  ).activate();
+      portal: {} as any,
+      transport,
+      player: {
+        cities: player.cities.map((city) => ({ ...city, extraResearch: 10 })),
+      } as any,
+    }
+  );
 
   expect(
     'classic research: research counting twice toward an advance shortens only its turns',

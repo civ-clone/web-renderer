@@ -42,6 +42,7 @@ const keyLabels: { [key: string]: string } = {
 
 export class Action extends Element implements IAction {
   #action: PlayerAction;
+  #pressed: () => void = (): void => {};
   #transport: Transport;
 
   constructor(action: PlayerAction, transport: Transport) {
@@ -61,7 +62,17 @@ export class Action extends Element implements IAction {
     this.build();
   }
 
-  activate(): void {}
+  /**
+   * What pressing it does: what the action itself does (`activatePlayerAction`), which the panel gives it
+   *  (`onPressed`). A plugin's that was registered with no `activate` of its own does it here instead.
+   */
+  activate(): void {
+    this.#pressed();
+  }
+
+  onPressed(pressed: () => void): void {
+    this.#pressed = pressed;
+  }
 
   // The buttons an action adds, some once an icon has loaded, have the interface's tooltip rather than the browser's
   //  (#703): it shows on keyboard focus too. Their title names them for a screen reader, as their icon can't, and their
