@@ -20,10 +20,8 @@ import cityPlateBadges, {
   drawPlateBadge,
   plateBadgesFor,
 } from '@civ-clone/ui-map/lib/cityPlateBadges';
-import {
-  cityBannerTooltip,
-  hasBannerTooltip,
-} from '@civ-clone/ui-hud/components/Map/cityBannerTooltip';
+import { cityBannerTooltip } from '@civ-clone/ui-hud/components/Map/cityBannerTooltip';
+import { tooltipSubject } from '@civ-clone/ui-client/lib/tileTooltip';
 import squareTooltip from '@civ-clone/ui-hud/components/Map/squareTooltip';
 import i18next from 'i18next';
 
@@ -857,7 +855,11 @@ expect(
   expect(
     "a rival's banner still has no tooltip: its square's has a row for it, after the city and its owner (#2004)",
     [
-      hasBannerTooltip({ ...rivalCity, ...followers('Islam') } as any),
+      tooltipSubject(
+        null,
+        { ...rivalCity, ...followers('Islam') } as any,
+        true
+      ) !== null,
       squareRows
         .slice(-3)
         .map(([label, value]) => [

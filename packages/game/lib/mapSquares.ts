@@ -9,65 +9,80 @@ import { openUnitSelection } from '@civ-clone/ui-city/components/choices';
 import ActionWindow from '@civ-clone/ui-component-window/ActionWindow';
 import mapMenus from '@civ-clone/ui-menus/components/mapMenus';
 import {
+  TooltipContent,
   hideTooltip,
   showTooltipOver,
   tooltipOpenOver,
 } from '@civ-clone/ui-component-tooltip/Tooltip';
-import cityBannerTooltip, {
-  hasBannerTooltip,
-} from '@civ-clone/ui-hud/components/Map/cityBannerTooltip';
+import cityBannerTooltip from '@civ-clone/ui-hud/components/Map/cityBannerTooltip';
 import { squareHolder } from '@civ-clone/ui-map/lib/territory';
-import squareTooltip, {
-  hasSquareTooltip,
-} from '@civ-clone/ui-hud/components/Map/squareTooltip';
+import squareTooltip from '@civ-clone/ui-hud/components/Map/squareTooltip';
 import { hasFeature } from '@civ-clone/ui-platform/lib/interfaceMode';
 import { instance as options } from '@civ-clone/ui-platform/GameOptionsRegistry';
+import World from '@civ-clone/ui-map/components/World';
+import clickAnswers from '@civ-clone/ui-client/lib/tileClick';
+import {
+  TooltipSubject,
+  tooltipSubject,
+} from '@civ-clone/ui-client/lib/tileTooltip';
 import { t } from 'i18next';
 
-/**
- * A click on `tile` (nothing, past a locked pole), or on `bannerCity`'s banner, which hangs past its square over its
- *  neighbours (#747): a city that opens opens; else the square's units of the player's are offered to choose from; else
- *  the map centres on it. A banner's city wins only over a square with no city and none of the player's units.
- */
+/** Carries out what a click on `tile`, or on `bannerCity`'s banner, does (`clickAnswers`): the first that can be done. */
 export const clickSquare = (
   portal: MapPortal,
   tile: Tile | null,
   bannerCity: City | null = null
 ): void => {
-  const playerTileUnits = (tile?.units ?? []).filter(
-    (unit: Unit) => unit.player.id === portal.playerId()
+  clickAnswers(tile, bannerCity, portal.playerId()).some((answer) => {
+    switch (answer.kind) {
+      case 'open-city':
+        if (!portal.openCity(answer.city)) {
+          return false;
+        }
+
+        if (answer.centre) {
+          portal.setCenter(answer.city.tile.x, answer.city.tile.y);
+        }
+
+        return true;
+
+      case 'choose-unit':
+        openUnitSelection(answer.units, portal.transport(), (unit: Unit) =>
+          portal.emit('activate-unit', unit)
+        );
+
+        return true;
+
+      case 'centre':
+        portal.setCenter(answer.x, answer.y);
+
+        return true;
+    }
+  });
+};
+
+/** What the tooltip over `tile`, or `city`'s banner, is about, where the interface has them and the player wants them. */
+export const tooltipAbout = (
+  tile: Tile | null,
+  city: City | null
+): TooltipSubject | null =>
+  tooltipSubject(
+    tile,
+    city,
+    hasFeature('squareTooltips') && options.get('squareTooltips', true)
   );
 
-  // A click on a banner is for its city, unless the square under it is a city's, or has units of ours, which a click
-  //  opens or selects wherever they are: the banner's city opens, or the map centres on it. A banner can hang past a
-  //  locked pole.
-  if (bannerCity !== null && !tile?.city && playerTileUnits.length === 0) {
-    if (!portal.openCity(bannerCity)) {
-      portal.setCenter(bannerCity.tile.x, bannerCity.tile.y);
-    }
-
-    return;
-  }
-
-  // Past a locked pole: nothing there to open or centre on.
-  if (tile === null) {
-    return;
-  }
-
-  // A city that opens, or the square's units; a city that doesn't open (another civilisation's) is a square like any
-  //  other.
-  const opened = tile.city ? portal.openCity(tile.city) : false;
-
-  if (!opened && playerTileUnits.length) {
-    openUnitSelection(playerTileUnits, portal.transport(), (unit: Unit) =>
-      portal.emit('activate-unit', unit)
-    );
-
-    return;
-  }
-
-  portal.setCenter(tile.x, tile.y);
-};
+/** What a tooltip about `subject` says. `world` is the map's, for what a plugin asks of the tile (#1992). */
+export const tooltipContent = (
+  subject: TooltipSubject,
+  playerId: string | null,
+  world: World
+): TooltipContent =>
+  subject.about === 'city'
+    ? cityBannerTooltip(subject.city)
+    : squareTooltip(subject.tile, playerId, {
+        holder: () => squareHolder(world, subject.tile.x, subject.tile.y),
+      });
 
 /**
  * The window that says what a square is being chosen for (a long-range order's target, M2b), whose Cancel, or Escape,
@@ -105,33 +120,16 @@ export const mapSquares: MapSquares = {
   // As the 2D map's (`GamePortal`): your city's banner's tooltip (#747), or the square's where the interface has them and
   //  the player hasn't turned them off (#748).
   tooltip: (over, tile, playerId, box, world) => {
-    const city = tile.city;
+    const subject = tooltipAbout(tile, tile.city ?? null);
 
-    if (city && hasBannerTooltip(city)) {
-      showTooltipOver(
-        over,
-        () => box,
-        () => cityBannerTooltip(city)
-      );
-
-      return true;
-    }
-
-    if (
-      !hasFeature('squareTooltips') ||
-      !options.get('squareTooltips', true) ||
-      !hasSquareTooltip(tile)
-    ) {
+    if (subject === null) {
       return false;
     }
 
     showTooltipOver(
       over,
       () => box,
-      () =>
-        squareTooltip(tile, playerId, {
-          holder: () => squareHolder(world, tile.x, tile.y),
-        })
+      () => tooltipContent(subject, playerId, world)
     );
 
     return true;

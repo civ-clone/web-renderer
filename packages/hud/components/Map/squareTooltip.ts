@@ -1,4 +1,3 @@
-import { isSeen } from '@civ-clone/ui-client/lib/tileFacts';
 import { GlyphName, glyph } from '@civ-clone/ui-platform/lib/glyphs';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
 import {
@@ -7,11 +6,7 @@ import {
 } from '@civ-clone/ui-component-tooltip/Tooltip';
 import { Tile } from '@civ-clone/ui-protocol/types';
 import { cityNameText } from '@civ-clone/ui-client/components/lib/city';
-import {
-  netTileYields,
-  squareCity,
-  squareYields,
-} from '@civ-clone/ui-client/lib/yieldMap';
+import tileSummary from '@civ-clone/ui-client/lib/tileTooltip';
 import { plateBadgeRows } from './cityBannerTooltip';
 import { SquareTooltipContext, pluginSquareRows } from './squareTooltipRows';
 import { s } from '@dom111/element';
@@ -48,20 +43,23 @@ const stat = (value: string, name: GlyphName): TooltipText => {
   return element;
 };
 
-/** Whether a square has a tooltip at all: not one you've never seen. */
-export const hasSquareTooltip = (tile: Tile): boolean => isSeen(tile);
-
 export const squareTooltip = (
   tile: Tile,
   playerId: string | null,
   // What a game's plugins can ask about the square (#1992).
   context?: SquareTooltipContext
 ): TooltipContent => {
-  const { terrain } = tile,
-    // What the square yields the city on it or working it, where the rules say that differs (M2c, Civ2).
-    yields = netTileYields(squareYields(tile, squareCity(tile)))
-      // Food, Production, Trade, as the map draws them.
-      .sort((a, b) => a._.charCodeAt(0) - b._.charCodeAt(0)),
+  const {
+      city,
+      defenceBonus,
+      features,
+      improvements,
+      movementCost,
+      rival,
+      terrain,
+      workedBy,
+      yields,
+    } = tileSummary(tile, playerId),
     rows: TooltipContent['rows'] = [
       [
         plainText('SquareTooltip.yields'),
@@ -84,61 +82,61 @@ export const squareTooltip = (
       ],
     ];
 
-  if (terrain.defence !== undefined && terrain.defence > 1) {
+  if (defenceBonus !== null) {
     rows.push([
       plainText('SquareTooltip.defence'),
       stat(
         plainText('SquareTooltip.defence-bonus', {
-          bonus: terrain.defence - 1,
+          bonus: defenceBonus,
         }),
         'stat-defence'
       ),
     ]);
   }
 
-  if (terrain.movementCost !== undefined && terrain.movementCost !== null) {
+  if (movementCost !== null) {
     rows.push([
       plainText('SquareTooltip.movement-cost'),
       stat(
-        plainText('SquareTooltip.value', { value: terrain.movementCost }),
+        plainText('SquareTooltip.value', { value: movementCost }),
         'stat-moves'
       ),
     ]);
   }
 
-  if (tile.improvements.length) {
+  if (improvements.length) {
     rows.push([
       plainText('SquareTooltip.improvements'),
       plainText('SquareTooltip.list', {
-        items: tile.improvements.map(({ _ }) =>
-          plainText(`Improvement.${_}.name`, { defaultValue: _, ns: 'world' })
+        items: improvements.map((name) =>
+          plainText(`Improvement.${name}.name`, {
+            defaultValue: name,
+            ns: 'world',
+          })
         ),
       }),
     ]);
   }
 
-  if (tile.city) {
-    rows.push([plainText('SquareTooltip.city'), cityNameText(tile.city)]);
+  if (city) {
+    rows.push([plainText('SquareTooltip.city'), cityNameText(city)]);
 
     // A rival's city says whose it is, which the map otherwise shows only in the colour around it (#2004).
-    if (tile.city.player.id !== playerId) {
+    if (rival) {
       rows.push([
         plainText('SquareTooltip.owner'),
         plainText('Generic.civilization-name.plural', {
-          civilization: tile.city.player.civilization._,
+          civilization: city.player.civilization._,
           // Named by its class where it has no plural of its own, as everywhere else that names one.
-          player: tile.city.player,
+          player: city.player,
           ns: 'default',
         }),
       ]);
     }
 
-    rows.push(...plateBadgeRows(tile.city));
-  } else if (tile.workedBy && tile.workedBy.player.id === playerId) {
-    rows.push([
-      plainText('SquareTooltip.worked-by'),
-      cityNameText(tile.workedBy),
-    ]);
+    rows.push(...plateBadgeRows(city));
+  } else if (workedBy) {
+    rows.push([plainText('SquareTooltip.worked-by'), cityNameText(workedBy)]);
   }
 
   // A game's plugins' rows, such as who holds the square (#1992).
@@ -147,12 +145,12 @@ export const squareTooltip = (
   return {
     title: plainText('SquareTooltip.list', {
       items: [
-        plainText(`${terrain._}.name`, {
-          defaultValue: terrain._,
+        plainText(`${terrain}.name`, {
+          defaultValue: terrain,
           ns: 'world',
         }),
-        ...terrain.features.map(({ _ }) =>
-          plainText(`Feature.${_}.name`, { defaultValue: _, ns: 'world' })
+        ...features.map((name) =>
+          plainText(`Feature.${name}.name`, { defaultValue: name, ns: 'world' })
         ),
       ],
     }),
