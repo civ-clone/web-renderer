@@ -3,15 +3,15 @@ import { Map } from '../Map';
 import { Reach } from '../../lib/projection';
 import { Rect } from '../../lib/viewport';
 import { instance as localeProvider } from '@civ-clone/ui-platform/LocaleProvider';
-import { cityName } from '@civ-clone/ui-client/components/lib/city';
 import { imageSize } from '@civ-clone/ui-assets/lib/imageSize';
 import citySprite from '@civ-clone/ui-assets/lib/citySprite';
 import { resolveAnchor } from '@civ-clone/ui-assets/lib/spriteAnchors';
 import {
+  DrawnPlateBadge,
   drawPlateBadge,
   plateBadgeCount,
-  plateBadgesFor,
 } from '../../lib/cityPlateBadges';
+import { cityPlateSummary } from '../../lib/cityPlate';
 
 const disorderIconPath = 'city/people_unhappy_m';
 
@@ -160,18 +160,17 @@ export class CityNames extends Map {
 
   #drawLabel(tile: Tile, offsetX: number, offsetY: number): void {
     const scale = this.scale(),
-      city = tile.city!,
+      { name, size, disorder, badges } = cityPlateSummary(tile.city!),
       { centreX, digitBaseline, nameBaseline } = this.#anchor(offsetX, offsetY),
       sizeAt = this.#sizeAt(tile, offsetX, offsetY),
-      sizeText = localeProvider.number(city.growth.size),
-      name = cityName(city);
+      sizeText = localeProvider.number(size);
 
     // In civil disorder the size gives way to an unhappy citizen. Centred on the tile with the name, or from where its
     //  city sprite has it (`#sizeAt`).
     const lines: [string, number][] = [[name, nameBaseline]];
     let sizeLine: [string, number, number] | null = null;
 
-    if (city.civilDisorderDeclared) {
+    if (disorder) {
       const { x, y } = this.#disorderIcon(offsetX, offsetY);
 
       this.putImage(this.getInterfaceImage(disorderIconPath), x, y);
@@ -192,7 +191,7 @@ export class CityNames extends Map {
       this.context().fillText(text, centreX, baseline - scale)
     );
 
-    this.#drawPlateBadges(city, centreX, nameBaseline, name);
+    this.#drawPlateBadges(badges, centreX, nameBaseline, name);
 
     if (sizeLine !== null) {
       const [text, x, baseline] = sizeLine;
@@ -208,13 +207,11 @@ export class CityNames extends Map {
   // The plugins' badges (`cityPlateBadges`) in a row after the name, each a disc as tall as the label's text: the label
   //  is the size and the name alone, so they go where they're read with the name.
   #drawPlateBadges(
-    city: NonNullable<Tile['city']>,
+    badges: DrawnPlateBadge[],
     centreX: number,
     nameBaseline: number,
     name: string
   ): void {
-    const badges = plateBadgesFor(city);
-
     if (badges.length === 0) {
       return;
     }

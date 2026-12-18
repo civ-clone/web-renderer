@@ -30,6 +30,7 @@
     "./components/StaggeredOverview": "./components/StaggeredOverview.ts",
     "./lib/MoveAttempt": "./lib/MoveAttempt.ts",
     "./lib/cityMapLayout": "./lib/cityMapLayout.ts",
+    "./lib/cityPlate": "./lib/cityPlate.ts",
     "./lib/cityPlateBadges": "./lib/cityPlateBadges.ts",
     "./lib/unitLooks": "./lib/unitLooks.ts",
     "./lib/mapLayers": "./lib/mapLayers.ts",

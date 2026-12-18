@@ -2,11 +2,12 @@ import { City, Tile } from '@civ-clone/ui-protocol/types';
 import { CityNames } from '@civ-clone/ui-map/components/Map/CityNames';
 import { Reach } from '@civ-clone/ui-map/lib/projection';
 import { Rect } from '@civ-clone/ui-map/lib/viewport';
-import { buildOutlook } from '@civ-clone/ui-client/lib/cityTurns';
-import { cityName } from '@civ-clone/ui-client/components/lib/city';
+import cityPlate, {
+  CityPlate,
+  cityPlateSummary,
+} from '@civ-clone/ui-map/lib/cityPlate';
 import { drawnSpriteImage } from '@civ-clone/ui-assets/lib/interfaceArt';
 import { groupIcons } from '@civ-clone/ui-assets/lib/groupIcons';
-import { reduceKnownYield } from '@civ-clone/ui-client/lib/yieldMap';
 import { imageSize } from '@civ-clone/ui-assets/lib/imageSize';
 import { instance as localeProvider } from '@civ-clone/ui-platform/LocaleProvider';
 import { playerColours } from '@civ-clone/ui-assets/lib/renderUnit';
@@ -15,7 +16,6 @@ import { drawHoldGlyph } from '@civ-clone/ui-platform/lib/glyphs';
 import {
   DrawnPlateBadge,
   drawPlateBadge,
-  plateBadgesFor,
   plateBadgesKey,
 } from '@civ-clone/ui-map/lib/cityPlateBadges';
 
@@ -96,7 +96,7 @@ type BannerContent = {
   name: string;
   production: { text: string; held: boolean } | null;
   flags: string[];
-  food: { progress: number; cost: number; starving: boolean } | null;
+  food: CityPlate['food'];
   colours: string[];
 };
 
@@ -272,45 +272,39 @@ export class CityBanners extends CityNames {
     return Math.ceil(this.context().measureText(text).width);
   }
 
-  // What a city's banner says, before it's laid out: its size, its name, what it's building and in how many turns (a
-  //  dash for nothing, or for never, and the hold glyph for a build a rule holds once paid for, #959, #970, which the
-  //  banner's tooltip words), its flags, how far it is towards its next size and whether it's starving, and its colours.
-  //  Too small for more than the size and the name (#822), only those.
+  // What a city's banner says (`cityPlate`), before it's laid out: worded, with a dash for a build that takes no known
+  //  turns and the hold glyph for one that's held, which the banner's tooltip words, and in its player's colours. Too
+  //  small for more than the size and the name (#822), only those, and the plugins' badges: a city's status at a glance,
+  //  as its size is.
   #content(city: City): BannerContent {
     const compact = this.#compact(),
-      building = !compact && city.build ? city.build : null,
-      outlook = building?.building ? buildOutlook(city) : null,
-      turns = outlook?.turns ?? 0,
-      held = outlook?.hold?.now ?? false,
-      perTurn = city.yields ? reduceKnownYield(city.yields, 'Food') : 0,
-      growth = !compact && city.growth.cost ? city.growth : null;
+      plate: CityPlate = compact
+        ? { ...cityPlateSummary(city), production: null, food: null }
+        : cityPlate(city),
+      { production } = plate;
 
     return {
-      size: localeProvider.number(city.growth.size),
-      // Even too small for more than the size and the name: a city's status at a glance, as its size is.
-      plateBadges: plateBadgesFor(city),
-      name: cityName(city),
+      size: localeProvider.number(plate.size),
+      plateBadges: plate.badges,
+      name: plate.name,
       production:
-        building === null
+        production === null
           ? null
           : {
-              text: held ? '' : turns > 0 ? localeProvider.number(turns) : '–',
-              held,
+              text: production.held
+                ? ''
+                : production.turns === null
+                ? '–'
+                : localeProvider.number(production.turns),
+              held: production.held,
             },
       flags: compact
         ? []
         : [
-            ...(city.civilDisorderDeclared ? [disorderIconPath] : []),
-            ...(city.celebrateLeader ? [celebratingIconPath] : []),
+            ...(plate.disorder ? [disorderIconPath] : []),
+            ...(plate.celebrating ? [celebratingIconPath] : []),
           ],
-      food:
-        growth === null || !city.build
-          ? null
-          : {
-              progress: growth.progress.value,
-              cost: growth.cost.value,
-              starving: perTurn < 0,
-            },
+      food: plate.food,
       colours: playerColours(city.player),
     };
   }
