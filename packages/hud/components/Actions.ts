@@ -24,7 +24,6 @@ import {
   playerActionBehaviours,
 } from '../lib/playerActionBehaviours';
 import { hideTooltipWithin } from '@civ-clone/ui-component-tooltip/Tooltip';
-import { mappedKeyFromEvent } from '@civ-clone/ui-platform/lib/mappedKey';
 
 declare global {
   interface GlobalEventHandlersEventMap {
@@ -236,8 +235,15 @@ export class Actions extends Element implements IActions {
       return;
     }
 
-    const key = mappedKeyFromEvent(event),
+    const { key } = event,
       children = Array.from(this.element().children) as HTMLElement[];
+
+    // The keypad moves the active unit, diagonals and all, with an orb focused too (#2221). It's told from the arrows by
+    //  its `code`: with Num Lock off its keys have the arrows' names, and Safari on a Mac gives the arrows the keypad's
+    //  `location`. Its Enter is an Enter.
+    if (event.code?.startsWith('Numpad') && key !== 'Enter') {
+      return;
+    }
 
     if (
       ![

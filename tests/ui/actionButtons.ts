@@ -198,13 +198,15 @@ const run = async (): Promise<void> => {
     document.addEventListener('keydown', listener);
 
     const orb = actions.element().querySelector('button')!,
-      press = (...keys: string[]): string[] => {
+      press = (keys: (string | { key: string; code: string })[]): string[] => {
         heard.length = 0;
         keys.forEach((key) =>
           orb.dispatchEvent(
             Object.assign(
               new Event('keydown', { bubbles: true, cancelable: true }),
-              { key }
+              typeof key === 'string'
+                ? { key, code: key }
+                : { ...key, location: 3 }
             )
           )
         );
@@ -212,7 +214,7 @@ const run = async (): Promise<void> => {
         return [...heard];
       },
       // Before the panel has the focus to act on, so it's the orb that keeps these back.
-      unfocused = press('Tab', 'Enter', ' ');
+      unfocused = press(['Tab', 'Enter', ' ']);
 
     // linkedom has no focus of its own.
     Object.defineProperty(document, 'activeElement', {
@@ -221,10 +223,21 @@ const run = async (): Promise<void> => {
     });
     orb.focus = () => undefined;
 
-    const focused = press(
-      ...['F2', 'F8', 'c', 'Escape'],
-      ...['Tab', 'Enter', ' ', 'ArrowLeft', 'ArrowRight']
-    );
+    const focused = press([
+        ...['F2', 'F8', 'c', 'Escape'],
+        ...['Tab', 'Enter', ' ', 'ArrowLeft', 'ArrowRight'],
+      ]),
+      // With Num Lock on, then off; and an arrow as Safari on a Mac sends it, with the keypad's `location`.
+      keypad = press([
+        { key: '8', code: 'Numpad8' },
+        { key: '9', code: 'Numpad9' },
+        { key: 'ArrowUp', code: 'Numpad8' },
+        { key: 'PageUp', code: 'Numpad9' },
+      ]),
+      kept = press([
+        { key: 'ArrowUp', code: 'ArrowUp' },
+        { key: 'Enter', code: 'NumpadEnter' },
+      ]);
 
     Reflect.deleteProperty(document, 'activeElement');
     document.removeEventListener('keydown', listener);
@@ -233,6 +246,12 @@ const run = async (): Promise<void> => {
       'the game hears its keys with an orb focused, but for those the orb uses',
       [unfocused, focused],
       [[], ['F2', 'F8', 'c', 'Escape']]
+    );
+
+    expect(
+      "the keypad is all the game's with an orb focused, straight and diagonal, but for its Enter (#2221)",
+      [keypad, kept],
+      [['8', '9', 'ArrowUp', 'PageUp'], []]
     );
 
     actions.element().remove();
