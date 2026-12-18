@@ -111,6 +111,16 @@ expect(
 );
 
 expect(
+  "what any city screen can use, the yields' bars and the tiles' buttons, takes nothing from the 2D map's components",
+  layersTakenBy(
+    ['cityYieldRows.ts', 'cityTileButtons.ts'].map((file) =>
+      join(packagesRoot, 'city', 'components', 'lib', file)
+    )
+  ),
+  []
+);
+
+expect(
   "the check follows imports: from the modern interface's index, through its banners, to one of the 2D map's layers",
   layersTakenBy([join(packagesRoot, 'interface-modern', 'index.ts')]).includes(
     'packages/interface-modern/components/CityBanners.ts -> packages/map/components/Map/CityNames.ts'

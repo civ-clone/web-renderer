@@ -257,8 +257,9 @@ What surrounds the map in play (the actions, notices, details, sidebar lists, un
   from the `cityScreen` slot, as `City` has no default (#861): the window of
   interface-modern's `CityLayout.ts` (#746), or under `?interface=classic` the
   page of interface-classic's `classicCityLayout.ts`. The behaviour is `City`'s whichever layout draws
-  it; the parts both draw, the yield bars and the map, are in
-  `packages/city/components/lib/cityParts.ts`. The map is a small world of the
+  it; the parts both draw are in `packages/city/components/lib`: the yield bars
+  (`cityYieldRows.ts`), the tiles' buttons, for any map (`cityTileButtons.ts`), and
+  the 2D map they go over (`cityMapDrawing.ts`). The map is a small world of the
   city's squares (`cityMapLayout`), bordered by their neighbours and, on a staggered
   isometric grid, on a row of the city's own parity; each square's button is clipped
   to the projection's `outline()` where it has one (a diamond), and the arrow keys

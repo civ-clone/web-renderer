@@ -1,32 +1,11 @@
 import { isSeen } from '@civ-clone/ui-client/lib/tileFacts';
-import { yieldRowNames } from '@civ-clone/ui-assets/lib/yieldKinds';
-import {
-  City as CityData,
-  PlainObject,
-  PlayerTile,
-} from '@civ-clone/ui-protocol/types';
+import { City as CityData, PlayerTile } from '@civ-clone/ui-protocol/types';
 import { withoutYieldMarks } from '@civ-clone/ui-protocol/yieldMark';
-import MapPortal, { CitySquare } from '@civ-clone/ui-map/MapPortal';
+import { CitySquare } from '@civ-clone/ui-map/MapPortal';
 import { Topology } from '@civ-clone/ui-client/lib/topologyFor';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
-import { t } from 'i18next';
-import {
-  netTileYields,
-  squareYields,
-  splitYield,
-  yieldGroup,
-} from '@civ-clone/ui-client/lib/yieldMap';
-import Cities from '@civ-clone/ui-map/components/Map/Cities';
-import Fog from '@civ-clone/ui-map/components/Map/Fog';
-import Landscape from '@civ-clone/ui-map/components/Map/Landscape';
-import Portal from '@civ-clone/ui-map/components/Portal';
-import TileMarks from '@civ-clone/ui-map/components/Map/TileMarks';
+import { netTileYields, squareYields } from '@civ-clone/ui-client/lib/yieldMap';
 import Transport from '@civ-clone/ui-client/Transport';
-import Units from '@civ-clone/ui-map/components/Map/Units';
-import Unworkable from '@civ-clone/ui-map/components/Map/Unworkable';
-import { mapTileset, nativeTileSize } from '@civ-clone/ui-assets/lib/tilesets';
-import World from '@civ-clone/ui-client/lib/World';
-import Yields from '@civ-clone/ui-map/components/Map/Yields';
 import {
   type CityTileAction,
   type CityTileActionContext,
@@ -34,225 +13,13 @@ import {
   cityMapUnusable,
   cityTileActionsFor,
 } from './cityMapTiles';
-import CityMapShade from '@civ-clone/ui-map/components/Map/CityMapShade';
-import { assetStore } from '@civ-clone/ui-assets/AssetStore';
-import cityMapLayout from '@civ-clone/ui-map/lib/cityMapLayout';
-import { hasTileMarks } from '@civ-clone/ui-client/lib/tileMarks';
-import { spritesGeneration } from '@civ-clone/ui-assets/lib/getPreloadedImage';
 import tileHolders from '@civ-clone/ui-map/lib/tileHolders';
-import { withOpacity } from '@civ-clone/ui-map/lib/territory';
-import { playerColours } from '@civ-clone/ui-assets/lib/renderUnit';
-import isAnarchy from '@civ-clone/ui-client/lib/government';
-import { instance as localeProvider } from '@civ-clone/ui-platform/LocaleProvider';
 import { s } from '@dom111/element';
-import { tileBounds } from '@civ-clone/ui-map/lib/projection';
 import { setYieldText } from './yieldText';
 import { zoneShadeOf } from '@civ-clone/ui-map/lib/zoneShade';
-import { yieldIcon } from './cityYields';
 
-// The parts of the city screen both its layouts draw (#746): the yields as bars, and the city's map.
-
-// The yield rows the city screen draws, one a group. This is the screen's layout, not a rule: the groups themselves come
-//  from the engine's class ancestry.
-// The yields with a row of their own, in order: the built-in ones and a game's plugins' (#1820).
-const yieldRows = (): string[] => yieldRowNames();
-
-// The groups drawn elsewhere on the screen: the rows above, and the citizens, which show Happiness and Unhappiness.
-const drawnYieldGroups = (): string[] => [
-  ...yieldRows(),
-  'Happiness',
-  'Unhappiness',
-];
-
-const yieldName = (group: string): string =>
-  t(`${group}.name`, {
-    defaultValue: group,
-    ns: 'yield',
-  });
-
-// A tick every one of a yield, as Civ1 draws an icon each, while they stay apart: every 5 or 10 for a large city.
-const yieldTick = (scale: number): number =>
-  scale <= 30 ? 1 : scale <= 150 ? 5 : 10;
-
-/**
- * One yield as a row (#719): its icon, a bar of what the city makes, and the figures. The bar's first part is what the
- *  city uses of it (the food eaten, the shields supporting units, the trade lost to corruption, the gold for upkeep),
- *  then what's left over, or, past the end of what it makes, a red part for what it's short. Every row is drawn to
- *  `scale`, so the bars compare. `labelled` shows the yield's name after its icon, as the new layout does (#746).
- */
-const renderYieldRow = (
-  group: string,
-  { used, deficit, free }: { used: number; deficit: number; free: number },
-  scale: number,
-  summary: string,
-  labelled: boolean,
-  link: YieldLink | null
-): HTMLElement => {
-  const row = s(
-      `<div class="yield-row" data-yield="${group}"><span class="visually-hidden"></span></div>`
-    ),
-    percent = (value: number) => `${(value / scale) * 100}%`,
-    bar = s(
-      `<span class="bar" aria-hidden="true"><span class="used"></span><span class="free"></span><span class="deficit"></span></span>`
-    ),
-    [usedPart, freePart, deficitPart] = Array.from(bar.children) as [
-      HTMLElement,
-      HTMLElement,
-      HTMLElement
-    ];
-
-  usedPart.style.width = percent(used);
-  freePart.style.width = percent(free);
-  deficitPart.style.width = percent(deficit);
-  bar.style.setProperty('--tick', percent(Math.min(yieldTick(scale), scale)));
-
-  // Set as text, not markup: a yield's name can be whatever the engine calls it.
-  row.setAttribute('title', summary);
-  row.firstElementChild!.textContent = summary;
-
-  const icon = yieldIcon(group);
-
-  icon.setAttribute('aria-hidden', 'true');
-
-  const label: HTMLElement[] = [icon];
-
-  if (labelled) {
-    const name = s('<span class="name" aria-hidden="true"></span>');
-
-    name.textContent = yieldName(group);
-
-    label.push(name);
-  }
-
-  // Its icon and name are a link to its Civilopedia entry where the layout gives one (#2003): named for a screen reader,
-  //  as what it holds is hidden from one.
-  if (link !== null) {
-    row.append(link(group, label, yieldName(group)));
-  } else {
-    row.append(...label);
-  }
-
-  row.append(
-    bar,
-    s(
-      `<span class="figures" aria-hidden="true">${
-        used + deficit > 0
-          ? `<span class="total">${localeProvider.number(used + free)}</span>`
-          : ''
-      }<span class="net${
-        deficit > 0 ? ' negative' : ''
-      }">${localeProvider.number(
-        // Signed beside a total, nothing left too (#1223): "4 +0", not "4 0", which reads as forty. A zero is always
-        //  formatted as 0, so never -0 (#816).
-        deficit > 0 ? -deficit : free,
-        used + deficit > 0 ? { signDisplay: 'always' } : {}
-      )}</span></span>`
-    )
-  );
-
-  return row;
-};
-
-/**
- * What makes a yield's icon and name a link to its Civilopedia entry (#2003), from a layout, which can reach the
- *  Civilopedia: `group` is the yield's group, as `yieldRowNames` names it, and `content` the icon and name to link.
- */
-export type YieldLink = (
-  group: string,
-  content: HTMLElement[],
-  // The yield's name, for a screen reader, as `content` is hidden from one.
-  label: string
-) => HTMLElement;
-
-/**
- * The city's yields as bars, one row a yield, then its pollution, and any yields the screen has no row for. With
- *  `link`, each row's yield links to its Civilopedia entry (#2003).
- */
-export const renderYields = (
-  city: CityData,
-  {
-    labelled = false,
-    link = null,
-  }: { labelled?: boolean; link?: YieldLink | null } = {}
-): Node => {
-  const drawn = drawnYieldGroups(),
-    rows = yieldRows().map(
-      (group) => [group, splitYield(group, city.yields)] as const
-    ),
-    pollution = Number.isFinite(city.pollution)
-      ? Math.max(0, city.pollution!)
-      : 0,
-    // Wide enough for the most any row makes or uses, so the bars compare, and never nothing.
-    scale = Math.max(
-      1,
-      pollution,
-      ...rows.map(([, { used, deficit, free }]) => used + deficit + free)
-    );
-
-  return s(
-    '<div class="yields-detail"></div>',
-    ...rows.map(([group, split]) =>
-      renderYieldRow(
-        group,
-        split,
-        scale,
-        t('City.Yield.summary', {
-          context:
-            split.deficit > 0 ? 'short' : split.used > 0 ? undefined : 'made',
-          yield: yieldName(group),
-          made: split.used + split.free,
-          used: split.used + split.deficit,
-          spare: split.free,
-          short: split.deficit,
-        }),
-        labelled,
-        link
-      )
-    ),
-    // How much the city pollutes, from the engine's `pollution` data (#402), below the yields as one more row. Civ1
-    //  draws it as smokestacks at the bottom of its info panel.
-    ...(pollution > 0
-      ? [
-          renderYieldRow(
-            'Pollution',
-            { used: 0, deficit: 0, free: pollution },
-            scale,
-            t('City.pollution', { count: pollution }),
-            labelled,
-            link
-          ),
-        ]
-      : []),
-    ...(isAnarchy(city.player)
-      ? [s(`<p class="anarchy">${t('City.anarchy')}</p>`)]
-      : []),
-    // Other, unknown yields
-    ...Object.entries(
-      city.yields
-        .filter((cityYield) => !drawn.includes(yieldGroup(cityYield)))
-        .reduce((yieldObject, cityYield) => {
-          if (!(cityYield._ in yieldObject)) {
-            yieldObject[cityYield._] = 0;
-          }
-
-          yieldObject[cityYield._] += cityYield.value;
-
-          return yieldObject;
-        }, {} as PlainObject)
-    ).map(([key, value]) => {
-      const other = s(
-        '<div class="other-yield"><span></span><span></span></div>'
-      );
-
-      other.firstElementChild!.textContent = yieldName(key);
-      other.lastElementChild!.textContent = localeProvider.number(
-        Number(value)
-      );
-
-      return other;
-    })
-  );
-};
+// The city's tiles as buttons (#854), with what each is to the city and how dark it's shaded (#1976), for any map they're
+//  put over: nothing here draws one (#2185).
 
 // What a square is to the city: its own, one another city works (`taken`), one it works, one a plugin says it can't
 //  work (`unusable`, by where it is, #1976), or one free to work.
@@ -277,7 +44,10 @@ const squareState = (
  */
 export type TileHolder = 'city' | 'sibling' | 'rival' | 'rivalUnseen' | 'none';
 
-const holderOf = ({ holder, tile }: BeyondTile, city: CityData): TileHolder =>
+export const holderOf = (
+  { holder, tile }: BeyondTile,
+  city: CityData
+): TileHolder =>
   holder === null
     ? tile.holder && tile.holder.id !== city.player.id
       ? 'rivalUnseen'
@@ -290,7 +60,7 @@ const holderOf = ({ holder, tile }: BeyondTile, city: CityData): TileHolder =>
 
 // How strongly a tile beyond the city's own is tinted in its holder's colour (#1976): the city's own and a rival's
 //  plainly, another of the player's cities' lightly, so the three can be told apart where two share a colour.
-const HOLDER_TINT: { [holder in TileHolder]: number } = {
+export const HOLDER_TINT: { [holder in TileHolder]: number } = {
   city: 0.4,
   none: 0,
   rival: 0.4,
@@ -300,9 +70,9 @@ const HOLDER_TINT: { [holder in TileHolder]: number } = {
 
 // What the tiles beyond the city's own are, by their ids: who holds each, the city holding it too where one does.
 type BeyondTile = { holder: CityData | null; tile: PlayerTile };
-type Beyond = Map<string, BeyondTile>;
+export type Beyond = Map<string, BeyondTile>;
 
-const beyondOf = (city: CityData, tiles: PlayerTile[]): Beyond => {
+export const beyondOf = (city: CityData, tiles: PlayerTile[]): Beyond => {
   const holders =
     tiles.length === 0
       ? new Map<string, CityData>()
@@ -424,80 +194,6 @@ const arrows: { [key: string]: number } = {
   ArrowLeft: 3,
 };
 
-/**
- * A button over each of the city's squares (#854), so one can be worked or freed without a pointer: Tab reaches the
- *  map (one stop, on the city's own square to begin with), the arrow keys move from square to square, and Enter or
- *  Space does what a click does. Each says what it is, whether it's worked and what it yields. They are placed over
- *  the canvas by where the portal draws each square, as fractions of the canvas, so they follow it at any size; a
- *  click on a square lands on its button, and does the same. Where a square isn't its whole box, as a diamond on a
- *  staggered isometric grid isn't, its button is clipped to the square's outline (#97): `clip-path` clips where the
- *  button can be clicked as well as what it draws, so a click in a box's corner, which is a neighbour's diamond,
- *  lands on the neighbour's button, whichever comes later in the page, with nothing stacked over anything.
- */
-const renderSquares = (
-  city: CityData,
-  cityPortal: Portal,
-  localTiles: PlayerTile[],
-  canvas: HTMLCanvasElement,
-  toggle: (tile: PlayerTile) => void,
-  beyond: Beyond,
-  context: CityTileActionContext
-): HTMLElement => {
-  const outline = cityPortal.projection().outline?.(),
-    corners = (outline ?? []).map(([x, y]) => `${x * 100}% ${y * 100}%`),
-    clipPath = outline === undefined ? null : `polygon(${corners.join(', ')})`,
-    // The focus ring for a clipped button: its outline, less the outline drawn `--ring` in towards the middle, each
-    //  corner moved in across by 2.24 times that and down by 1.12, which is `--ring` in from each side of a diamond
-    //  twice as wide as it is tall, the one outline there is (#97).
-    inward = (fraction: number, factor: number): string =>
-      fraction < 0.5
-        ? ` + var(--ring) * ${factor}`
-        : fraction > 0.5
-        ? ` - var(--ring) * ${factor}`
-        : '',
-    inner = (outline ?? []).map(
-      ([x, y]) =>
-        `calc(${x * 100}%${inward(x, 2.24)}) calc(${y * 100}%${inward(
-          y,
-          1.12
-        )})`
-    ),
-    // Each contour ends on its own first corner, so neither is left open where the two are joined.
-    ring =
-      outline === undefined
-        ? null
-        : `polygon(evenodd, ${[...corners, corners[0]].join(', ')}, ${[
-            ...inner,
-            inner[0],
-          ].join(', ')})`;
-
-  return squareButtons(
-    city,
-    localTiles,
-    cityPortal.world().topology(),
-    toggle,
-    (button, localTile) => {
-      const box = cityPortal.boxOf(localTile),
-        percent = (part: number, whole: number): string =>
-          `${(part / whole) * 100}%`;
-
-      button.style.left = percent(box.x, canvas.width);
-      button.style.top = percent(box.y, canvas.height);
-      button.style.width = percent(box.width, canvas.width);
-      button.style.height = percent(box.height, canvas.height);
-
-      if (clipPath !== null && ring !== null) {
-        button.style.clipPath = clipPath;
-        button.style.setProperty('--focus-ring', ring);
-        button.classList.add('outlined');
-      }
-    },
-    'square',
-    beyond,
-    context
-  );
-};
-
 // What a plugin offers to do with `tile` (#1976): the first that can be done now, else the first. None with no
 //  `context`, as on a screen that only shows the city.
 const offeredAction = (
@@ -565,7 +261,9 @@ export const cityMapZones = (
 //  The tiles beyond the city's own (#1976) in `placed` have buttons too, in `beyond`, which work nothing: a click on
 //  one, or on one of the city's own, does what a plugin offers for it (`cityTileActions`), with `context`, where one
 //  does.
-const squareButtons = <Placed extends { id: string; x: number; y: number }>(
+export const squareButtons = <
+  Placed extends { id: string; x: number; y: number }
+>(
   city: CityData,
   placed: Placed[],
   topology: Topology | null,
@@ -841,7 +539,7 @@ const squareButtons = <Placed extends { id: string; x: number; y: number }>(
 };
 
 // Works the square, or frees it, as the engine decides which.
-const workSquare =
+export const workSquare =
   (city: CityData, transport: Transport) =>
   (tile: PlayerTile): void =>
     transport.send('action', {
@@ -904,192 +602,4 @@ export const renderMapSquares = (
     ),
     squares,
   };
-};
-
-/** Makes the city map's portal: a `Portal`, unless a test draws it with a tileset of its own. */
-export type CityPortalFactory = (
-  ...args: ConstructorParameters<typeof Portal>
-) => Portal;
-
-const newPortal: CityPortalFactory = (...args) => new Portal(...args);
-
-/**
- * The whole scale the city's map is drawn at where its canvas is shown at its own size, as the classic city screen
- *  shows it (#1102): the map's zoom, down to a whole scale, rather than the whole scale at or above it the map is drawn
- *  at, so a zoom between two doesn't make the city's map the larger.
- */
-export const cityMapScale = (portal: MapPortal): number =>
-  Math.max(1, Math.floor(portal.zoom()));
-
-/**
- * The city's squares, the worked ones with their yields, a click on one working it or not (#9). Drawn at `scale`, the
- *  city map's own (`cityMapScale`) unless the layout sizes it itself.
- */
-export const renderMap = (
-  portal: MapPortal,
-  city: CityData,
-  transport: Transport,
-  readOnly: boolean,
-  makePortal: CityPortalFactory = newPortal,
-  scale: number = cityMapScale(portal)
-): Node => {
-  // Remap the city's tiles into a small local coordinate space so each layer
-  // canvas is sized to the city's squares rather than the full world (a full
-  // `World` here allocated ~10 world-sized canvases per open/update).
-  const {
-      beyond: localBeyond,
-      center,
-      context,
-      height: localHeight,
-      tiles: localTiles,
-      tilesWorked: localTilesWorked,
-      width: localWidth,
-    } = cityMapLayout(city, cityMapExtra(city)),
-    // Every tile drawn: the city's, and any a plugin has the map show beyond them (#1976).
-    drawn = [...localTiles, ...localBeyond],
-    // The tiles beyond, as the player's world has them, and how dark each tile drawn is shaded.
-    outside =
-      localBeyond.length === 0
-        ? []
-        : ((byId) => localBeyond.map(({ id }) => byId.get(id)!))(
-            new Map(city.player.world.tiles.map((tile) => [tile.id, tile]))
-          ),
-    zones = cityMapZones(city, outside, readOnly ? null : { transport }),
-    // Only where there are tiles beyond the city's own, or a plugin marks one of its own, is there shading to draw,
-    //  so a game with no plugin asking draws the map as it always has.
-    shaded =
-      localBeyond.length > 0 || [...zones.values()].some((shade) => shade > 0),
-    portalCanvas = s<HTMLCanvasElement>('<canvas></canvas>'),
-    cityPortal = makePortal(
-      new World(
-        {
-          ...city.player.world,
-          width: localWidth,
-          height: localHeight,
-          tiles: drawn,
-        },
-        // The squares round the city's, as their neighbours only: they aren't drawn (#685).
-        context
-      ),
-      transport,
-      portalCanvas,
-      {
-        playerId: city.player.id,
-        scale,
-        // The art for the world's grid, as the map is drawn with.
-        tileSize: nativeTileSize(mapTileset(city.player.world.topologyId)),
-      },
-      Landscape,
-      Fog,
-      ...(shaded ? [CityMapShade] : []),
-      Cities,
-      Units,
-      Yields,
-      // What a game's plugins mark the tiles with, in a game that has any: over the yields, as on the map, and as
-      //  there, a mark drawn as a sprite has its icon only while the player has them shown (`tileIcons`).
-      ...(hasTileMarks() ? [TileMarks] : []),
-      Unworkable
-    );
-
-  // The canvas shows the city's squares, so it is as big as they are in
-  // pixels.
-  const { width, height } = tileBounds(cityPortal.projection(), [
-    center,
-    ...drawn,
-  ]);
-
-  portalCanvas.height = height;
-  portalCanvas.width = width;
-
-  cityPortal.setCenter(center.x, center.y);
-
-  // Every layer is there, but for a test's portal (`makePortal`), which can leave them out to draw none.
-  const layer = <T>(found: T | null, name: string): T | null => {
-    if (found === null && makePortal === newPortal) {
-      throw new Error(`The city map's portal has no ${name} layer.`);
-    }
-
-    return found;
-  };
-
-  const unworkable = layer(cityPortal.getLayer(Unworkable), 'Unworkable'),
-    shade = shaded
-      ? layer(cityPortal.getLayer(CityMapShade), 'CityMapShade')
-      : null,
-    draw = (): void => {
-      cityPortal.build(drawn);
-      layer(cityPortal.getLayer(Units), 'Units')?.render(
-        drawn.filter((tile) =>
-          tile.units.some((unit) => unit.player.id !== city.player.id)
-        )
-      );
-      layer(cityPortal.getLayer(Yields), 'Yields')?.render(localTilesWorked);
-      unworkable?.render(localTiles);
-      shade?.render(drawn);
-      cityPortal.render();
-    };
-
-  unworkable?.setCity(city);
-
-  // The tiles beyond the city's own (#1976), each someone holds tinted as its holder's, and the map shaded in zones:
-  //  the city's own tiles, those beyond that a plugin marks, and the rest.
-  let beyond: Beyond = new Map();
-
-  if (shaded) {
-    beyond = beyondOf(city, outside);
-
-    const tints = new Map<string, string>();
-
-    localBeyond.forEach((local) => {
-      const held = beyond.get(local.id)!,
-        player = held.holder?.player ?? held.tile.holder ?? null;
-
-      if (player !== null) {
-        tints.set(
-          `${local.x},${local.y}`,
-          withOpacity(
-            playerColours(player)[0]!,
-            HOLDER_TINT[holderOf(held, city)]
-          )
-        );
-      }
-    });
-
-    shade?.setShade(
-      new Map(
-        drawn.flatMap(({ id, x, y }): [string, number][] =>
-          zones.has(id) ? [[`${x},${y}`, zones.get(id)!]] : []
-        )
-      ),
-      tints
-    );
-  }
-
-  draw();
-
-  // A game's plugins' art that was still loading is drawn once it's here, as it is on the map (`GameSession`).
-  const drawnWith = spritesGeneration();
-
-  void assetStore.pluginArtReady.then((): void => {
-    if (spritesGeneration() !== drawnWith) {
-      draw();
-    }
-  });
-
-  const toggle = workSquare(city, transport);
-
-  // A click on a square lands on its button (#854), which does what the click on the canvas used to.
-  return s(
-    '<div class="city-map"></div>',
-    // The canvas and the buttons over it, in one box the size of the canvas.
-    s(
-      '<div class="city-map-frame"></div>',
-      portalCanvas,
-      readOnly
-        ? ''
-        : renderSquares(city, cityPortal, drawn, portalCanvas, toggle, beyond, {
-            transport,
-          })
-    )
-  );
 };

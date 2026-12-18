@@ -30,10 +30,8 @@ import {
   turnsLeft,
   yieldImages,
 } from '@civ-clone/ui-city/components/lib/cityYields';
-import {
-  renderMap,
-  renderYields,
-} from '@civ-clone/ui-city/components/lib/cityParts';
+import { renderMap } from '@civ-clone/ui-city/components/lib/cityMapDrawing';
+import { renderYields } from '@civ-clone/ui-city/components/lib/cityYieldRows';
 import MapPortal from '@civ-clone/ui-map/MapPortal';
 import SupportedUnit from '@civ-clone/ui-hud/components/SupportedUnit';
 import Transport from '@civ-clone/ui-client/Transport';

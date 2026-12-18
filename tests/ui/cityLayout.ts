@@ -55,9 +55,9 @@ import projectionFor from '@civ-clone/ui-map/lib/projectionFor';
 import { readDescriptor } from '@civ-clone/ui-assets/tilesets/TilesetDescriptor';
 import {
   cityMapZones,
-  renderMap,
   renderMapSquares,
-} from '@civ-clone/ui-city/components/lib/cityParts';
+} from '@civ-clone/ui-city/components/lib/cityTileButtons';
+import { renderMap } from '@civ-clone/ui-city/components/lib/cityMapDrawing';
 import {
   cityMapExtents,
   cityMapUnusable,
