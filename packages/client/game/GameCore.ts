@@ -2,13 +2,14 @@ import { GameUpdatesPage, GameUpdatesPorts, GameUpdates } from './GameUpdates';
 import { GameFeed, GameFeedPage, GameFeedPorts } from './GameFeed';
 import { GameState, GameStateTiles } from './GameState';
 import { GameWaiting, WaitingCause } from './GameWaiting';
-import { EndTurnFlow, EndTurnTradeRates } from './EndTurnFlow';
+import EndTurnFlow from './EndTurnFlow';
 import { FrameScheduler, animationFrames } from './FrameScheduler';
 import { ObjectMap } from '@civ-clone/core-data-object/DataObject';
 import { AutoEndTurnOptions } from '../lib/autoEndTurn';
 import Dismissals from '../lib/dismissals';
 import RaisedActions from '../lib/raisedActions';
 import RenderPump from './RenderPump';
+import TradeRatesGate from './TradeRatesGate';
 import Transport from '../Transport';
 import { actionKey } from '../lib/nextTurnQueue';
 
@@ -16,7 +17,7 @@ import { actionKey } from '../lib/nextTurnQueue';
 //  each update and what the worker sends, put together. A UI makes one from the game's data as it arrives, builds what
 //  it draws from `state`, and then starts it:
 //
-//   const core = new GameCore(objectMap, { transport, options, haltedUnits, tradeRates, page, ... });
+//   const core = new GameCore(objectMap, { transport, options, haltedUnits, page, ... });
 //   // ...build the map and the interface from `core.state.data()`...
 //   const stops = core.start(units);
 //
@@ -27,8 +28,8 @@ import { actionKey } from '../lib/nextTurnQueue';
 // And it tells the core what only the UI knows:
 //
 //   - `endTurn.sentByHand()` as the player ends their turn, or auto end of turn sends a second End Turn (#151);
-//   - `endTurn.check()` once something that held the turn back lets go: a notification dismissed (`dismissals`), or the
-//     trade rates closed untouched;
+//   - `endTurn.check()` once something that held the turn back lets go: a notification dismissed (`dismissals`);
+//   - `tradeRates`, from whatever the player changes the trade rates in: see `TradeRatesGate`;
 //   - `render.schedule()` for a change of its own that has to be drawn;
 //   - `waiting.carryOver()` to carry the game over to a new page. The save comes back on the `handOverGame` channel, or
 //     `saveFailed` says there is none, and the UI receives both: the core doesn't. It calls `waiting.carryOverFailed()`
@@ -47,12 +48,6 @@ export type GameCorePage = GameFeedPage &
     beforeEndTurn(): void;
   };
 
-/** The trade rates, as the turn and waiting need them (#2177). */
-export type GameCoreTradeRates = EndTurnTradeRates & {
-  /** Told as the game stops or starts taking orders: see `GameWaitingPorts`. */
-  waiting(waiting: boolean, turnChanging: boolean): void;
-};
-
 /** The unit waiting for orders, and the orders and keys on their way. */
 export type GameCoreUnits = GameFeedPorts['units'] & GameUpdatesPorts['units'];
 
@@ -60,7 +55,6 @@ export type GameCorePorts = {
   transport: Pick<Transport, 'receive' | 'send'>;
   options: AutoEndTurnOptions;
   haltedUnits: GameFeedPorts['haltedUnits'];
-  tradeRates: GameCoreTradeRates;
   page: GameCorePage;
   /** Whether a save was loaded, rather than a new game started. */
   loaded: boolean;
@@ -75,6 +69,10 @@ export class GameCore {
   readonly endTurn: EndTurnFlow;
   readonly render: RenderPump;
   readonly state: GameState;
+  /** When the trade rates can be sent (#2177). Closed untouched, they bring no answer, so the turn is looked at then. */
+  readonly tradeRates: TradeRatesGate = new TradeRatesGate((): void =>
+    this.endTurn.check()
+  );
   readonly waiting: GameWaiting;
   #ports: GameCorePorts;
   // The player's actions raised since they last ended a turn, which auto end of turn may wait for (#2088).
@@ -82,13 +80,7 @@ export class GameCore {
 
   /** The game from `objectMap`, its data as it arrived: rebuilt here, once (#333). */
   constructor(objectMap: ObjectMap, ports: GameCorePorts) {
-    const {
-      frames = animationFrames,
-      options,
-      page,
-      tradeRates,
-      transport,
-    } = ports;
+    const { frames = animationFrames, options, page, transport } = ports;
 
     this.#ports = ports;
     this.state = new GameState(objectMap, { frames, tiles: page.tiles });
@@ -101,7 +93,7 @@ export class GameCore {
       dismissed: (action, turn): boolean =>
         this.dismissals.has(actionKey(action), turn),
       raised: (action): boolean => this.#raisedActions.has(action),
-      tradeRates,
+      tradeRates: this.tradeRates,
       sendEndTurn: (): void => {
         page.beforeEndTurn();
         transport.send('action', { name: 'EndTurn' });
@@ -111,7 +103,7 @@ export class GameCore {
       state: this.state,
       show: (cause): void => page.showWaiting(cause),
       tradeRates: (waiting, turnChanging): void =>
-        tradeRates.waiting(waiting, turnChanging),
+        this.tradeRates.setWaiting(waiting, turnChanging),
       endTurnPending: (): boolean => this.endTurn.pending(),
       saveToCarryOver: (): void =>
         transport.send('save', { name: 'hand-over', handOver: true }),
@@ -172,6 +164,7 @@ export class GameCore {
     this.render.dispose();
     this.endTurn.dispose();
     this.waiting.dispose();
+    this.tradeRates.dispose();
   }
 }
 

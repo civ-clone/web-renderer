@@ -11,17 +11,29 @@ import { assetStore } from '@civ-clone/ui-assets/AssetStore';
 
 import {
   openTradeRates,
+  provideTradeRates,
   refreshTradeRates,
   tradeRatesDelay,
-  setTradeRatesEndingTurn,
-  setTradeRatesWaiting,
-  tradeRatesAnswered,
-  tradeRatesOpen,
-  tradeRatesSettling,
 } from '@civ-clone/ui-hud/components/Actions/AdjustTradeRates';
+import TradeRatesGate from '@civ-clone/ui-client/game/TradeRatesGate';
 import { Player, PlayerTradeRates } from '@civ-clone/ui-protocol/types';
 import Transport from '@civ-clone/ui-client/Transport';
 import { beforeEndTurn } from '@civ-clone/ui-client/lib/endTurn';
+
+// The game's side of the window, as `GameCore` has it.
+let closedCount = 0;
+
+const gate = new TradeRatesGate((): void => {
+    closedCount++;
+  }),
+  setTradeRatesEndingTurn = (ending: boolean): void => gate.endingTurn(ending),
+  setTradeRatesWaiting = (waiting: boolean, turnChanging = true): void =>
+    gate.setWaiting(waiting, turnChanging),
+  tradeRatesAnswered = (): boolean => gate.answered(),
+  tradeRatesOpen = (): boolean => gate.editing(),
+  tradeRatesSettling = (): boolean => gate.settling();
+
+provideTradeRates(gate);
 
 // End Turn sent, as `GameSession` says it: the window settles first, then holds its moves until the answer.
 const endTurnSent = (): void => {
@@ -272,14 +284,10 @@ const liveAndCancel = async (): Promise<void> => {
   // The turn isn't ended for the player while it's open, and its close says so, for the turn to be looked at again.
   await wait(0);
 
-  let closedEvents = 0;
-  const countClosed = () => closedEvents++;
-
-  document.addEventListener('traderatesclosed', countClosed);
-
   answerAll();
 
-  const holding = openTradeRates(plain([40, 0, 60]), transport),
+  const closedBefore = closedCount,
+    holding = openTradeRates(plain([40, 0, 60]), transport),
     openWhileShown = tradeRatesOpen();
 
   holding.close();
@@ -287,11 +295,9 @@ const liveAndCancel = async (): Promise<void> => {
 
   expect(
     'open, it holds the turn; closed, it lets go and says so',
-    [openWhileShown, tradeRatesOpen(), closedEvents],
+    [openWhileShown, tradeRatesOpen(), closedCount - closedBefore],
     [true, false, 1]
   );
-
-  document.removeEventListener('traderatesclosed', countClosed);
 
   // Closed having just sent rates (Cancel here), the rates are still settling until the game has answered every send:
   //  until then the turn isn't ended for the player, on figures from before them.
@@ -957,6 +963,43 @@ const run = async (): Promise<void> => {
   expect('closed, nothing is refreshed', sent.length, 1);
 
   await liveAndCancel();
+
+  // A game going after the next has been given the window takes its own open window with it, and leaves the next's.
+  {
+    const sent: unknown[] = [],
+      transport = {
+        send: (...args: unknown[]) => sent.push(args),
+      } as unknown as Transport,
+      goingGate = new TradeRatesGate(),
+      nextGate = new TradeRatesGate(),
+      going = provideTradeRates(goingGate),
+      window = openTradeRates(plain([40, 0, 60]), transport);
+
+    move(window.element(), 0, 70);
+
+    const next = provideTradeRates(nextGate);
+
+    going();
+    await wait(tradeRatesDelay + 50);
+
+    const shown = window.element().isConnected,
+      nextWindow = openTradeRates(plain([40, 0, 60]), transport);
+
+    going();
+    expect(
+      'a game that goes closes its own window without sending, and not the next game’s',
+      [shown, sent.length, nextWindow === window, nextGate.editing()],
+      [false, 0, false, true]
+    );
+
+    next();
+    expect(
+      'which goes with its own game',
+      [nextWindow.element().isConnected, sent.length],
+      [false, 0]
+    );
+    provideTradeRates(gate);
+  }
 
   if (failures.length) {
     process.stderr.write(
