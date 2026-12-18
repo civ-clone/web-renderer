@@ -155,6 +155,58 @@ const main = async (): Promise<void> => {
       [gate.editing(), told()],
       [true, ['second:ending-turn']]
     );
+
+    const third = edit('third');
+
+    edit('fourth');
+    third.close(high);
+    gate.endingTurn(false);
+    expect(
+      'and its rates are neither sent nor held, as they would undo the newer one’s',
+      [told(), gate.takeHeld()],
+      [['fourth:ready', 'fourth:resume'], null]
+    );
+
+    const fifth = edit('fifth');
+
+    edit('sixth');
+    fifth.close(high);
+    expect('nor sent at once with nothing in the way', told(), []);
+  }
+
+  // End Turn and a hand-over, both in the way at once: whichever goes first, it waits for the other.
+  {
+    const { edit, gate, told } = setup(),
+      { close } = edit('first');
+
+    gate.setWaiting(true, false);
+    close(high);
+    edit('second');
+    gate.endingTurn(true);
+    told();
+    gate.setWaiting(false, false);
+    expect('handed back behind an End Turn, nothing is sent yet', told(), [
+      'second:ending-turn',
+    ]);
+    gate.endingTurn(false);
+    expect('until it is refused', told(), [
+      'second:ready',
+      'send:70',
+      'second:resume',
+    ]);
+
+    gate.endingTurn(true);
+    gate.setWaiting(true, false);
+    told();
+    gate.endingTurn(false);
+    expect('End Turn refused during a hand-over, nothing goes on yet', told(), [
+      'second:waiting',
+    ]);
+    gate.setWaiting(false, false);
+    expect('until it is handed back', told(), [
+      'second:ready',
+      'second:resume',
+    ]);
   }
 
   // End Turn refused.

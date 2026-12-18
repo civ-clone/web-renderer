@@ -13,8 +13,9 @@
 //   }
 //   gate.closed(editor, rates, send);   // it's gone: `rates` are sent now, once they can be, or not at all
 //
-// An editor that waits a moment before it sends a change sends it at once when End Turn is about to go
-//  (`GameCorePage.beforeEndTurn`), so that it goes ahead of it.
+// An editor that waits a moment before it sends a change sends it at once when End Turn is about to go, so that it goes
+//  ahead of it: the core says when it's about to end the turn itself (`GameCorePage.beforeEndTurn`), and the UI knows when
+//  the player has asked to.
 
 /** Each rate and what it's set to. */
 export type Rates = [string, number][];
@@ -42,7 +43,6 @@ export type TradeRatesEditor = {
 type Held = {
   rates: Rates;
   send(rates: Rates): void;
-  until: 'handed-back' | 'turn-goes-on';
 };
 
 export class TradeRatesGate {
@@ -114,22 +114,23 @@ export class TradeRatesGate {
 
   /**
    * `editor` has closed, leaving `rates` to be sent, or null for none. `send` sends them, and counts them (`sent`): now,
-   *  or once End Turn is refused or a hand-over fails. Never if the turn has ended, or ends first.
+   *  or once End Turn is refused or a hand-over fails. Never if the turn has ended, or ends first, or if another editor
+   *  has been opened since, whose rates they'd undo.
    */
   closed(
     editor: TradeRatesEditor,
     rates: Rates | null,
     send: (rates: Rates) => void
   ): void {
+    const superseded = this.#editor !== editor;
+
     this.abandoned(editor);
 
-    if (rates !== null) {
-      if (this.#carryingOver) {
-        this.#held = { rates, send, until: 'handed-back' };
-      } else if (this.#endingTurn) {
-        this.#held = { rates, send, until: 'turn-goes-on' };
-      } else if (this.status() === 'ready') {
+    if (rates !== null && !superseded) {
+      if (this.status() === 'ready') {
         send(rates);
+      } else if (this.#carryingOver || this.#endingTurn) {
+        this.#held = { rates, send };
       }
     }
 
@@ -177,7 +178,7 @@ export class TradeRatesGate {
     this.#editor?.statusChanged();
 
     if (!ending) {
-      this.#goOn('turn-goes-on');
+      this.#goOn();
     }
   }
 
@@ -212,7 +213,7 @@ export class TradeRatesGate {
       return;
     }
 
-    this.#goOn(turnChanging ? null : 'handed-back');
+    this.#goOn();
   }
 
   /** The game has gone: nothing more is sent, whatever closes after it. */
@@ -227,11 +228,17 @@ export class TradeRatesGate {
     this.#waiting = true;
   }
 
-  #goOn(reached: Held['until'] | null): void {
+  // Nothing yet, if only one of the two things in the way has gone: an End Turn sent during a hand-over, say.
+  #goOn(): void {
+    if (this.status() !== 'ready') {
+      return;
+    }
+
     const held = this.#held;
 
-    if (held?.until === reached && this.status() === 'ready') {
-      this.#held = null;
+    this.#held = null;
+
+    if (held !== null) {
       held.send(held.rates);
     }
 
