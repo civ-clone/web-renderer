@@ -854,16 +854,21 @@ chooseMapTileset('square', '');
 
   // The 2D map, as it would be drawn with the same art and options: the city screen draws its map with that art, so
   //  the 3D map's portal says what the 2D map's does.
-  const shown2D = (): number => {
+  //  The scale it's handed, which the cities' banners are painted at, is the 2D map's too.
+  const shown2D = (): number[] => {
     const view2D = new MapView2D(deps2D),
-      shown = view2D.portal.zoom();
+      shown = [view2D.portal.zoom(), view2D.portal.scale()];
 
     view2D.dispose();
 
     return shown;
   };
 
-  const view = makeMapView(deps2D) as MapView3D;
+  const view = makeMapView(deps2D) as MapView3D,
+    shown3D = (): unknown[] => [
+      view.portal.zoom(),
+      (given as MapView3DDeps | null)?.art.scale(),
+    ];
 
   expect('the game is drawn on the 3D map', view instanceof MapView3D, true);
   expect(
@@ -872,8 +877,8 @@ chooseMapTileset('square', '');
     [true, 4, 'Tile-2-3']
   );
   expect(
-    'its portal has the 2D map art’s zoom, scale and tile, as the 2D map’s does',
-    view.portal.zoom(),
+    'its portal has the 2D map art’s zoom, and it is handed that art’s scale, as the 2D map has them',
+    shown3D(),
     shown2D()
   );
   expect(
@@ -967,11 +972,7 @@ chooseMapTileset('square', '');
   // Options keeps the zoom, then tells the portal: read when asked, the new zoom is the city screen's.
   kept[zoomOption(mapTileset('square'))] = 1.4;
 
-  expect(
-    'a zoom chosen since is read when asked',
-    view.portal.zoom(),
-    shown2D()
-  );
+  expect('a zoom chosen since is read when asked', shown3D(), shown2D());
   expect(
     'and whether the view stops at the poles is the option’s',
     view.portal.lockVerticalEdges(),
@@ -989,7 +990,7 @@ chooseMapTileset('square', '');
 
   expect(
     'other art chosen is redrawn, once, for the game to draw the panel and windows with it',
-    [view.redrawArt(), view.redrawArt(), view.portal.zoom()],
+    [view.redrawArt(), view.redrawArt(), shown3D()],
     ['redrawn', 'unchanged', shown2D()]
   );
 

@@ -143,7 +143,6 @@ const player = {
 
 const portal = {
   emit: () => {},
-  scale: () => 1,
   zoom: () => 1,
   tileSize: () => ({ width: 16, height: 16 }),
 } as unknown as Portal;
