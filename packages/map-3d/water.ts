@@ -220,8 +220,9 @@ export const SEA_WAVES = {
  *  water's colour foam at the most. Each stretch of the shore breaks its own moment, as much as `stagger` of a pass
  *  apart, by a noise about `cells` to a unit, so they don't all come in at once; the foam's broken up by one `fine`
  *  times finer. The foam along the shore reaches a little further out and back as each washes in (`run`, of its
- *  reach). None on a lake, nor where a lake's water is a point away by as much as `lakeNear` of it (the shader's
- *  `lake` for the surf), so a swamp's pool, only a few of the ground's points across, has none to its rim.
+ *  reach). None on a lake, nor where a lake's water is a point away (`lakeNear`: some from the first share of it,
+ *  none from the second; the shader's `nearLake`), so a swamp's pool, only a few of the ground's points across, has
+ *  none to its rim, while a sea's shore with a lake a tile inland keeps nearly all of it.
  */
 export const SURF = {
   reach: 0.3,
@@ -241,7 +242,7 @@ export const SURF = {
   stagger: 0.8,
   cells: 2.5,
   fine: 8,
-  lakeNear: 0.25,
+  lakeNear: [0.12, 0.3],
   run: 0.25,
 } as const;
 
@@ -319,18 +320,19 @@ export const seaSlope = (
 
 /**
  * The surf (`SURF`) `fromShore` from the shore (`fromShore`), `cycle` through its wave's pass there (0 to 1, the surf's
- *  phase, `seaPhases`, and its stretch of the shore's stagger), with `fine` its fine noise there (0 to 1), where `lake`
- *  of the water is a lake's and `mouth` of it a river's mouth, which have none: how much foam there is, at the most
+ *  phase, `seaPhases`, and its stretch of the shore's stagger), with `fine` its fine noise there (0 to 1), where
+ *  `nearLake` of the way it is to a lake's water (the shader's, by `SURF.lakeNear`) and `mouth` of it a river's mouth,
+ *  which have none: how much foam there is, at the most
  *  `SURF.share`, and how much lighter the water is where a wave's coming in, not yet breaking.
  */
 export const surfAt = (
   fromShore: number,
   cycle: number,
   fine: number,
-  lake = 0,
+  nearLake = 0,
   mouth = 0
 ): { foam: number; swell: number } => {
-  const kept = (1 - lake) * (1 - mouth),
+  const kept = (1 - nearLake) * (1 - mouth),
     t = ((cycle % 1) + 1) % 1;
 
   if (t < SURF.arrive) {
@@ -492,9 +494,9 @@ void main() {
   //  point away (\`SURF.lakeNear\`), as a swamp's pool, only a few points across, reads as less of one between them
   //  than it is, and gets no surf all the same.
   float lake = here.a,
-    nearLake = smoothstep(0.0, ${glslNumber(
-      SURF.lakeNear
-    )}, max(here.a, max(max(west.a, east.a), max(north.a, south.a))));
+    nearLake = smoothstep(${glslNumber(SURF.lakeNear[0])}, ${glslNumber(
+  SURF.lakeNear[1]
+)}, max(here.a, max(max(west.a, east.a), max(north.a, south.a))));
 
   // The waves' slope here (\`seaSlope\`): the swell where it's deep, the chop all over, less of it on a lake, and
   //  neither across a river's mouth.
