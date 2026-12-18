@@ -13,10 +13,15 @@ import statPill from '@civ-clone/ui-component-stat-pill/StatPill';
 import tooltip, {
   hideTooltipWithin,
 } from '@civ-clone/ui-component-tooltip/Tooltip';
+import { unitDetailsFor } from '@civ-clone/ui-client/lib/unitDetailRows';
 import {
-  unitDetailsFor,
-  unitDetailsSignature,
-} from '@civ-clone/ui-client/lib/unitDetailRows';
+  combatFigures,
+  movePips as pipsOf,
+  othersInStack,
+  ownStack,
+  tileParts,
+  unitCardSignature,
+} from '@civ-clone/ui-client/lib/unitCard';
 import unitDetailsList from '@civ-clone/ui-hud/lib/unitDetailsList';
 
 // Every string here is set as text, not markup, so i18next's HTML escaping would show a name with `&` or `'` in it as
@@ -46,22 +51,19 @@ const cards = new WeakMap<HTMLElement, UnitCard>();
 // One pip a whole move, the moves left lit: a fraction of a move (a road's third) lights part of a pip. Eight to a row,
 //  however wide the card is (#717).
 const movePips = (unit: UnitData): HTMLElement => {
-  const remaining = Math.max(unit.moves.value, 0),
-    total = Math.max(Math.ceil(unit.movement.value), 0),
-    pips = s('<span class="ui-unit-card-pips" aria-hidden="true"></span>');
+  const pips = s('<span class="ui-unit-card-pips" aria-hidden="true"></span>');
 
-  for (let index = 0; index < total; index++) {
+  pipsOf(unit).forEach((lit) => {
     const pip = s(
-        '<span class="ui-unit-card-pip"><span class="ui-unit-card-pip-fill"></span></span>'
-      ),
-      lit = Math.min(Math.max(remaining - index, 0), 1);
+      '<span class="ui-unit-card-pip"><span class="ui-unit-card-pip-fill"></span></span>'
+    );
 
     (pip.firstElementChild as HTMLElement).style.width = `${
       Math.round(lit * 1000) / 10
     }%`;
 
     pips.append(pip);
-  }
+  });
 
   return pips;
 };
@@ -72,42 +74,17 @@ const yieldName = (name: string): string =>
 // Hit points left of the most, firepower and fuel left of the range (M2b), as pills on a line of their own, for the rules
 //  that send them: Civ1's send none, and its card has no such line.
 const combatStats = (unit: UnitData): HTMLElement | null => {
-  const pills = (
-    [
-      unit.hitPoints
-        ? [
-            'hit-points',
-            'HitPoints',
-            text('UnitCard.hit-points', {
-              current: unit.hitPoints.current,
-              max: unit.hitPoints.max,
-            }),
-          ]
-        : null,
-      typeof unit.firepower === 'number'
-        ? [
-            'firepower',
-            'Firepower',
-            text('UnitCard.value', { value: unit.firepower }),
-          ]
-        : null,
-      unit.fuel
-        ? [
-            'fuel',
-            'Fuel',
-            text('UnitCard.fuel', {
-              turnsLeft: unit.fuel.turnsLeft,
-              range: unit.fuel.range,
-            }),
-          ]
-        : null,
-    ].filter((pill) => pill !== null) as [string, string, string][]
-  ).map(([className, name, value]) =>
+  const pills = combatFigures(unit).map(({ id, name, value, max }) =>
     statPill({
-      className: `ui-unit-card-stat ui-unit-card-stat-${className}`,
+      className: `ui-unit-card-stat ui-unit-card-stat-${id}`,
       label: yieldName(name),
-      value,
-      before: [s(glyph(`stat-${className}` as GlyphName))],
+      value:
+        id === 'hit-points'
+          ? text('UnitCard.hit-points', { current: value, max })
+          : id === 'fuel'
+          ? text('UnitCard.fuel', { turnsLeft: value, range: max })
+          : text('UnitCard.value', { value }),
+      before: [s(glyph(`stat-${id}` as GlyphName))],
     })
   );
 
@@ -152,7 +129,6 @@ const defenceBonus = (unit: UnitData): HTMLElement | null => {
   return element;
 };
 
-// The square: its terrain, then its features and improvements, and where it is, then the defence bonus it gives.
 // The square the unit is on: what is there, with the coordinates by a pin at the end of its first line, then the
 //  defence bonus it gives.
 const tile = (unit: UnitData): HTMLElement => {
@@ -178,24 +154,7 @@ const tile = (unit: UnitData): HTMLElement => {
   where.append(
     coordinates,
     text('UnitCard.square.parts', {
-      parts: [
-        text(`${unit.tile.terrain._}.name`, {
-          defaultValue: unit.tile.terrain._,
-          ns: 'world',
-        }),
-        ...unit.tile.terrain.features.map((feature) =>
-          text(`Feature.${feature._}.name`, {
-            defaultValue: feature._,
-            ns: 'world',
-          })
-        ),
-        ...unit.tile.improvements.map((improvement) =>
-          text(`Improvement.${improvement._}.name`, {
-            defaultValue: improvement._,
-            ns: 'world',
-          })
-        ),
-      ],
+      parts: tileParts(unit.tile),
     })
   );
 
@@ -208,12 +167,6 @@ const tile = (unit: UnitData): HTMLElement => {
   return row;
 };
 
-// The player's other units on the unit's square.
-const othersOf = (unit: UnitData): UnitData[] =>
-  unit.tile.units.filter(
-    (other) => other.id !== unit.id && other.player?.id === unit.player?.id
-  );
-
 // What the card shows, so a render that changes none of it leaves the card (and the focus in it) alone: the map's art
 //  too, which the unit is drawn with, and which can be chosen again during a game (#1118).
 const shown = (unit: UnitData | null): string =>
@@ -223,35 +176,8 @@ const shown = (unit: UnitData | null): string =>
         mapTileset().id,
         // And the sprites it's drawn from, which a game's plugins' art changes once it loads (#1924).
         spritesGeneration(),
-        unit.id,
-        unit._,
-        unit.busy?._,
-        unit.improvements.map(({ _ }) => _),
-        unit.moves.value,
-        unit.movement.value,
-        unit.attack.value,
-        unit.defence.value,
+        unitCardSignature(unit),
         unit.defenceBonus ?? null,
-        unit.hitPoints ?? null,
-        unit.firepower ?? null,
-        unit.fuel ?? null,
-        unit.visibility.value,
-        unit.city?.id,
-        unit.city?.name,
-        unit.tile.x,
-        unit.tile.y,
-        unit.tile.terrain._,
-        unit.tile.terrain.features.map(({ _ }) => _),
-        unit.tile.improvements.map(({ _ }) => _),
-        // A plugin's line can be a node, which `JSON.stringify` would make `{}` of.
-        unitDetailsSignature(unitDetailsFor(unit)),
-        // Another player's unit has no `busy` or `improvements` (#1233): it's a stand-in.
-        unit.tile.units.map(({ id, _, busy, improvements }) => [
-          id,
-          _,
-          busy?._,
-          (improvements ?? []).map(({ _ }) => _),
-        ]),
       ]);
 
 /**
@@ -417,7 +343,7 @@ export class UnitCard extends Element {
       element.insertBefore(details, this.#actions);
     }
 
-    const others = othersOf(unit);
+    const others = othersInStack(unit);
 
     if (others.length) {
       this.#othersSection = this.#others(unit, others);
@@ -445,7 +371,7 @@ export class UnitCard extends Element {
       return;
     }
 
-    const next = this.#others(unit, othersOf(unit));
+    const next = this.#others(unit, othersInStack(unit));
 
     const focused = previous.contains(document.activeElement);
 
@@ -489,10 +415,8 @@ export class UnitCard extends Element {
     }
 
     strip.addEventListener('click', () =>
-      openUnitSelection(
-        unit.tile.units.filter((other) => other.player?.id === unit.player?.id),
-        this.#deps.transport,
-        (chosen) => this.#deps.setActiveUnit(chosen)
+      openUnitSelection(ownStack(unit), this.#deps.transport, (chosen) =>
+        this.#deps.setActiveUnit(chosen)
       )
     );
 

@@ -67,6 +67,7 @@
     "./lib/topologyFor": "./lib/topologyFor.ts",
     "./lib/unitActionKeys": "./lib/unitActionKeys.ts",
     "./lib/unitActions": "./lib/unitActions.ts",
+    "./lib/unitCard": "./lib/unitCard.ts",
     "./lib/unitDetailRows": "./lib/unitDetailRows.ts",
     "./lib/unitMarks": "./lib/unitMarks.ts",
     "./lib/unlessRequestFailed": "./lib/unlessRequestFailed.ts",
