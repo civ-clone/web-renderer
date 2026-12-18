@@ -48,16 +48,9 @@ import Transport from '@civ-clone/ui-client/Transport';
 import unitPanel from '@civ-clone/ui-hud/components/unitPanel';
 import { instance as options } from '@civ-clone/ui-platform/GameOptionsRegistry';
 import { endAllProgress } from '@civ-clone/ui-platform/lib/progress';
-import Dismissals from '@civ-clone/ui-client/lib/dismissals';
-import RaisedActions from '@civ-clone/ui-client/lib/raisedActions';
-import { actionKey } from '@civ-clone/ui-client/lib/nextTurnQueue';
 import { GameScope } from '@civ-clone/ui-platform/lib/registry';
 import { beforeEndTurn } from '@civ-clone/ui-client/lib/endTurn';
-import EndTurnFlow from '@civ-clone/ui-client/game/EndTurnFlow';
-import GameFeed from '@civ-clone/ui-client/game/GameFeed';
-import GameUpdates from '@civ-clone/ui-client/game/GameUpdates';
-import GameWaiting from '@civ-clone/ui-client/game/GameWaiting';
-import RenderPump from '@civ-clone/ui-client/game/RenderPump';
+import GameCore from '@civ-clone/ui-client/game/GameCore';
 import { instance as dataChanges } from '@civ-clone/ui-client/lib/DataChanges';
 import ActiveUnitController from './ActiveUnitController';
 import MapRenderer from '@civ-clone/ui-map/MapRenderer';
@@ -95,7 +88,8 @@ import startHelpKey from './lib/startHelpKey';
 import { returnToMainMenu } from '@civ-clone/ui-client/lib/mainMenu';
 
 // One game, from its first `gameData` (#344): the welcome, the map, the active unit, the panels, the menu, the debug
-//  panel and the keyboard, the render pair, the order each update runs in, and the game's receivers.
+//  panel and the keyboard. What isn't the page's, such as the data, the turn, the order each update runs in and most of
+//  the receivers, is `GameCore`'s (#2176).
 //
 // `start` registers every receiver synchronously, before it returns: the worker sends a `gameDataPatch` or
 //  `turnStarted` straight after `gameData`, and one that arrived before its receiver would be lost. Nothing in it may
@@ -155,25 +149,15 @@ export class GameSession {
   // The view about to be sent replaces one of a civilization just destroyed (#1854), not one the watcher left.
   #keepNotices: boolean = false;
   #sounds: GameSessionDeps['sounds'];
-  // `#rebuild`'s.
+  // `#makeCore`'s: the game apart from the page (#2176), and its data.
+  #core!: GameCore;
   #gameState!: GameState;
   // `#buildInterface`'s.
   #waitingBanner!: HTMLElement;
   // The map the game is shown on (`MapRenderer`): the 2D map, or the 3D map where it's chosen (`lib/map3d.ts`).
   #mapView!: MapRenderer;
-  #dismissals!: Dismissals;
-  // The player's actions raised since they last ended one, which auto end of turn may wait for (#2088).
-  #raisedActions = new RaisedActions();
   #gameMenuItem!: GameMenu;
   #unitDetails!: ReturnType<ReturnType<typeof unitPanel.current>>;
-  // The display work, at most once a frame, or at once as a turn starts (#2176).
-  #renderPump: RenderPump = new RenderPump((first): void =>
-    this.#render(first)
-  );
-  // Whether the turn is ended for the player, and whether an End Turn is on its way (#2176): made with the session.
-  #endTurnFlow: EndTurnFlow;
-  // Why the game takes no orders, and carrying it over to a new page (#2176): made with the session.
-  #waiting: GameWaiting;
   // The help as the game is played (#1295), for a game of the player's own: made with the interface.
   #tips: GameTips | null = null;
   // `#buildDebugPanel`'s and `#bindKeyboard`'s, kept for `dispose`.
@@ -193,8 +177,6 @@ export class GameSession {
 
   constructor(deps: GameSessionDeps) {
     this.#deps = deps;
-    this.#endTurnFlow = this.#makeEndTurnFlow();
-    this.#waiting = this.#makeWaiting();
   }
 
   /** What this game's plugins register with the page through (#166): all of it goes when the game is left. */
@@ -226,9 +208,7 @@ export class GameSession {
 
     // Nothing more drawn or sent for a game that has gone: a window of its own closing afterwards (an arrival's)
     //  mustn't draw it again, nor end its turn.
-    this.#renderPump.dispose();
-    this.#endTurnFlow.dispose();
-    this.#waiting.dispose();
+    (this.#core as GameCore | undefined)?.dispose();
 
     window.removeEventListener('pagehide', this.#pageHidden);
 
@@ -263,8 +243,11 @@ export class GameSession {
     // it is rebuilt once, here (#333).
     objectMap: ObjectMap
   ): void {
-    const { observer = (): ObserverState | null => null, sounds: gameSounds } =
-      this.#deps;
+    const {
+      observer = (): ObserverState | null => null,
+      sounds: gameSounds,
+      transportDisposers,
+    } = this.#deps;
 
     // Watching, not playing (#607): no welcome, nothing to lose on leaving, and a bar to choose the view and the pace.
     this.#observing = observer() !== null;
@@ -273,7 +256,7 @@ export class GameSession {
     performance.mark('civ:game-data-received');
 
     try {
-      this.#rebuild(objectMap);
+      this.#makeCore(objectMap);
 
       // What the game's UI packages bring to the page (#1823), before anything is drawn or built from it.
       startUiPackages(this.#gameState.data().uiPackages, this.#scope);
@@ -292,8 +275,7 @@ export class GameSession {
 
       window.addEventListener('pagehide', this.#pageHidden);
       this.#noteEndTurnSent();
-      this.#followUpdates();
-      this.#receiveGame();
+      transportDisposers.push(...this.#core.start(this.#unitController!));
       this.#showObserverBar(observer);
       this.#receiveDiplomatReports();
       this.#followArt();
@@ -310,21 +292,62 @@ export class GameSession {
     }
   }
 
-  #turn(): number {
-    return Number(this.#gameState.data()?.turn?.value ?? 0);
-  }
+  // The game apart from the page (#2176), from its data as it arrived, and what this page does as it goes on. Nothing of
+  //  `page` is called until the core starts, by when the map and the interface are made.
+  #makeCore(objectMap: ObjectMap): void {
+    const { haltedUnits, notices, pendingSave, transport } = this.#deps;
 
-  // The game's data, rebuilt from the map as it arrived.
-  #rebuild(objectMap: ObjectMap): void {
-    // The first rebuild, which everything below that needs the
-    // player is built from; each update goes on refilling it.
-    this.#gameState = new GameState(objectMap, {
-      tiles: {
-        queueTile: (tile): void => this.#mapView.queueTile(tile),
-        setTiles: (tiles, changed): void =>
-          this.#mapView.world.setTiles(tiles, changed),
+    this.#core = new GameCore(objectMap, {
+      transport,
+      options,
+      haltedUnits,
+      tradeRates: {
+        settling: tradeRatesSettling,
+        answered: tradeRatesAnswered,
+        endingTurn: setTradeRatesEndingTurn,
+        waiting: setTradeRatesWaiting,
       },
+      page: {
+        tiles: {
+          queueTile: (tile): void => this.#mapView.queueTile(tile),
+          setTiles: (tiles, changed): void =>
+            this.#mapView.world.setTiles(tiles, changed),
+        },
+        render: (first): void => this.#render(first),
+        showWaiting: (cause): void => {
+          this.#mapView.setWaiting(cause !== null);
+          this.#waitingBanner.textContent =
+            cause === null
+              ? ''
+              : cause === 'carrying-over'
+              ? t('Game.carrying-over')
+              : t(this.#observing ? 'Observer.watching' : 'Game.waiting');
+        },
+        beforeEndTurn,
+        watchedTurn: (): void => notices.rollTurn(),
+        takeUpTiles: (): void => this.#mapView.releaseTiles(),
+        updated: (player, active, turn): void =>
+          this.#tips?.update(player, active, turn),
+        dataReplaced: (): void => this.#dataReplaced(),
+        // An action's own window waiting for this opens again from what the unit can do now (plugin-promotions#4).
+        unitActionAnswered,
+        forgetUnitActions: forgetUnitActionAnswers,
+        waitingFor: (notice): void => this.#hud!.nextTurn()?.waitingFor(notice),
+        turnStarted: (): void => {
+          this.#hud!.nextTurn()?.turnStarted();
+          this.#hud!.nextTurn()?.waitingFor(null);
+        },
+        autosave: (kind): void => this.#gameMenuItem.autosave(kind),
+        openMapAt: (tile): void => this.#mapView.centre(tile),
+        notification: (notification): void =>
+          this.#gameNotification(notification),
+        battle: (battle): void => this.#sounds?.battle(battle),
+        mapEvent: (event): void => this.#mapView.mapEvent(event),
+      },
+      loaded: pendingSave !== null,
+      observing: this.#observing,
     });
+    this.#gameState = this.#core.state;
   }
 
   // Whether the game's map can be drawn here at all: if not, it says so and goes back to the menu.
@@ -542,7 +565,7 @@ export class GameSession {
           this.#mapView.redrawSprites();
           this.#unitDetails.update(this.#unitController!.active());
           redrawWindowUnits();
-          this.#scheduleRender();
+          this.#core.render.schedule();
         }
       });
 
@@ -599,7 +622,7 @@ export class GameSession {
           mapView.pickTile(accept, onPick, prompt),
         endPickTile: (): void => mapView.endPicking(),
         portal,
-        scheduleRender: (): void => this.#scheduleRender(),
+        scheduleRender: (): void => this.#core.render.schedule(),
         showUnitDetails: (unit): void => {
           // With no unit active, its section goes rather than standing empty over the map (#697). Shown before the
           //  card is drawn, so the card can measure itself (#743).
@@ -616,19 +639,16 @@ export class GameSession {
         },
         transport,
         world,
-      }),
-      // The notifications dismissed this turn (#416): the HUD leaves them out, and auto end turn looks past them.
-      dismissals = new Dismissals();
-
-    this.#dismissals = dismissals;
+      });
 
     const hud = new Hud({
         actionArea,
         changed: (): void => {
-          this.#scheduleRender();
-          this.#autoEndTurn();
+          this.#core.render.schedule();
+          this.#core.endTurn.check();
         },
-        dismissals,
+        // The notifications dismissed this turn (#416): left out here, and auto end turn looks past them.
+        dismissals: this.#core.dismissals,
         turn: (): number => Number(gameState.data().turn?.value ?? 0),
         centreActiveUnit: (): void => {
           const unit = unitController.active();
@@ -670,7 +690,7 @@ export class GameSession {
         () => gameState.data().player,
         // Same reason: the turn a save is named after is the turn it
         // was taken on.
-        (): number => this.#turn(),
+        (): number => this.#core.turn(),
         () => Number(gameState.data()?.year?.value ?? 0),
         portal,
         transport,
@@ -727,7 +747,7 @@ export class GameSession {
     const { transportDisposers } = this.#deps;
 
     // The trade rates window holds its changes until End Turn is answered (#1169).
-    const endTurnListener = (): void => this.#endTurnFlow.sentByHand();
+    const endTurnListener = (): void => this.#core.endTurn.sentByHand();
 
     document.addEventListener('endturn', endTurnListener);
     transportDisposers.push((): void =>
@@ -736,69 +756,12 @@ export class GameSession {
 
     // The trade rates window holds the turn while it's open (#1058): closed untouched, nothing comes back from the
     //  engine to look again, so its close does.
-    const tradeRatesClosed = (): void => this.#autoEndTurn();
+    const tradeRatesClosed = (): void => this.#core.endTurn.check();
 
     document.addEventListener('traderatesclosed', tradeRatesClosed);
     transportDisposers.push((): void => {
       document.removeEventListener('traderatesclosed', tradeRatesClosed);
       disposeTradeRates();
-    });
-  }
-
-  // After each update, and when a notification is dismissed (#416): ends the turn if there's nothing left to do.
-  #autoEndTurn(): void {
-    this.#endTurnFlow.check();
-  }
-
-  // What the end of the turn reads of the game, and what it holds the turn for.
-  #makeEndTurnFlow(): EndTurnFlow {
-    return new EndTurnFlow({
-      player: () => this.#gameState.data().player,
-      turn: (): number => this.#turn(),
-      waiting: (): boolean => this.#gameState.waiting(),
-      options,
-      dismissed: (action, turn): boolean =>
-        this.#dismissals.has(actionKey(action), turn),
-      raised: (action): boolean => this.#raisedActions.has(action),
-      tradeRates: {
-        settling: tradeRatesSettling,
-        answered: tradeRatesAnswered,
-        endingTurn: setTradeRatesEndingTurn,
-      },
-      sendEndTurn: (): void => {
-        beforeEndTurn();
-
-        this.#deps.transport.send('action', {
-          name: 'EndTurn',
-        });
-      },
-    });
-  }
-
-  // What waiting changes on the page, and what carrying the game over asks for.
-  #makeWaiting(): GameWaiting {
-    return new GameWaiting({
-      state: {
-        waiting: (): boolean => this.#gameState.waiting(),
-        setWaiting: (waiting): void => this.#gameState.setWaiting(waiting),
-        update: (): void => this.#gameState.update(),
-      },
-      show: (cause): void => {
-        this.#mapView.setWaiting(cause !== null);
-        this.#waitingBanner.textContent =
-          cause === null
-            ? ''
-            : cause === 'carrying-over'
-            ? t('Game.carrying-over')
-            : t(this.#observing ? 'Observer.watching' : 'Game.waiting');
-      },
-      tradeRates: setTradeRatesWaiting,
-      endTurnPending: (): boolean => this.#endTurnFlow.pending(),
-      saveToCarryOver: (): void =>
-        this.#deps.transport.send('save', {
-          name: 'hand-over',
-          handOver: true,
-        }),
     });
   }
 
@@ -825,77 +788,6 @@ export class GameSession {
     unitController.render(unitController.active());
 
     this.#mapView.flush();
-  }
-
-  #scheduleRender(): void {
-    this.#renderPump.schedule();
-  }
-
-  // What follows each update of the game's data, and what the page does about it (#2176).
-  #followUpdates(): void {
-    const { notices, transportDisposers } = this.#deps,
-      gameState = this.#gameState,
-      mapView = this.#mapView;
-
-    transportDisposers.push(
-      new GameUpdates({
-        state: gameState,
-        units: this.#unitController!,
-        raisedActions: this.#raisedActions,
-        endTurn: this.#endTurnFlow,
-        render: this.#renderPump,
-        page: {
-          watchedTurn: (): void => notices.rollTurn(),
-          takeUpTiles: (): void => mapView.releaseTiles(),
-          updated: (player, active, turn): void =>
-            this.#tips?.update(player, active, turn),
-        },
-        turn: (): number => this.#turn(),
-        observing: this.#observing,
-      }).start(),
-      (): void => gameState.dispose()
-    );
-  }
-
-  // What the worker sends during the game, and what the page does about it (#2176).
-  #receiveGame(): void {
-    const { haltedUnits, pendingSave, transport, transportDisposers } =
-        this.#deps,
-      mapView = this.#mapView,
-      hud = this.#hud!;
-
-    transportDisposers.push(
-      ...new GameFeed({
-        transport,
-        state: this.#gameState,
-        endTurn: this.#endTurnFlow,
-        waiting: this.#waiting,
-        units: this.#unitController!,
-        haltedUnits,
-        render: this.#renderPump,
-        page: {
-          dataReplaced: (): void => this.#dataReplaced(),
-          // An action's own window waiting for this opens again from what the unit can do now (plugin-promotions#4).
-          unitActionAnswered,
-          forgetUnitActions: forgetUnitActionAnswers,
-          waitingFor: (notice): void => hud.nextTurn()?.waitingFor(notice),
-          turnStarted: (): void => {
-            hud.nextTurn()?.turnStarted();
-            hud.nextTurn()?.waitingFor(null);
-          },
-          autosave: (kind): void => this.#gameMenuItem.autosave(kind),
-          openMapAt: (tile): void => mapView.centre(tile),
-          notification: (notification): void =>
-            this.#gameNotification(notification),
-          battle: (battle): void => this.#sounds?.battle(battle),
-          mapEvent: (event): void => mapView.mapEvent(event),
-        },
-        turn: (): number => this.#turn(),
-        autosaveChoice: (): string => options.get('autosave', '5'),
-        loaded: pendingSave !== null,
-        observing: this.#observing,
-      }).start()
-    );
   }
 
   // A whole new game's data, as an observer's change of view sends (#613): every tile is drawn again, since what was
@@ -925,7 +817,7 @@ export class GameSession {
       notices.add(notification);
       this.#sounds?.noticeAdded(notification);
 
-      this.#scheduleRender();
+      this.#core.render.schedule();
     }
 
     // After the notice it's about, which is read first (#1295).
@@ -1032,7 +924,7 @@ export class GameSession {
       return;
     }
 
-    provideGameHandOver((): boolean => this.#waiting.carryOver());
+    provideGameHandOver((): boolean => this.#core.waiting.carryOver());
 
     transportDisposers.push(
       (): void => provideGameHandOver(null),
@@ -1041,7 +933,7 @@ export class GameSession {
           (error): void => {
             console.error(error);
 
-            this.#waiting.carryOverFailed();
+            this.#core.waiting.carryOverFailed();
           }
         );
       }),
@@ -1049,7 +941,7 @@ export class GameSession {
       //  player's own save failing while the hand-over's is still on its way.
       transport.receive('saveFailed', ({ handOver }): void => {
         if (handOver === true) {
-          this.#waiting.carryOverFailed();
+          this.#core.waiting.carryOverFailed();
         }
       })
     );
@@ -1072,7 +964,7 @@ export class GameSession {
       this.#unitDetails.update(this.#unitController!.active());
       // And what windows still open show with it: the unit stack, the production list, a city's units (#1142).
       redrawWindowUnits();
-      this.#scheduleRender();
+      this.#core.render.schedule();
     }
 
     if ((redrawn === 'reload' || interfaceChanges) && !handOverGame()) {

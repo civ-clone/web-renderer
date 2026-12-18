@@ -1,0 +1,336 @@
+// A game played with no page (#2176): `GameCore` puts the real parts together on a worker and a `page` made up here.
+//  Nothing is told to the page until it starts; starting brings everything up to date and registers every receiver; the
+//  turn is ended by itself, waited out, and the next handed over; a dismissed notification no longer holds the turn;
+//  the game is carried over and handed back; what `start` returns stops it all; and once disposed nothing is drawn or
+//  sent.
+
+import GameCore, {
+  GameCorePage,
+  GameCorePorts,
+  GameCoreUnits,
+} from '@civ-clone/ui-client/game/GameCore';
+import { ObjectMap } from '@civ-clone/core-data-object/DataObject';
+import { actionKey } from '@civ-clone/ui-client/lib/nextTurnQueue';
+
+const failures: string[] = [];
+let checks = 0,
+  finished = false;
+
+const expect = (
+  description: string,
+  actual: unknown,
+  expected: unknown
+): void => {
+  checks++;
+
+  if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+    failures.push(
+      `${description}: expected ${JSON.stringify(
+        expected
+      )}, got ${JSON.stringify(actual)}`
+    );
+  }
+};
+
+// A suite that stops before its checks would otherwise exit 0 (#473).
+process.on('exit', (code: number): void => {
+  if (code === 0 && !finished) {
+    process.stderr.write(
+      `FAIL game-core: stopped after ${checks} checks, before the end\n`
+    );
+    process.exitCode = 1;
+  }
+});
+
+// What each update tells the page, in this order: the map has its tiles before anything is drawn from them.
+const updated = ['setTiles', 'takeUpTiles', 'updated:1'];
+
+const ref = (id: string) => ({ '#ref': id });
+
+// A player with a unit on a tile, and these actions left, on `turn`: `optional` ones needn't be done to end it.
+const makeMap = (
+  actions: string[],
+  optional: string[],
+  turn = 1
+): ObjectMap => ({
+  hierarchy: { player: ref('Player-1'), turn: ref('Turn-1') },
+  objects: {
+    'Player-1': {
+      _: 'Player',
+      id: 'Player-1',
+      actions: [...actions, ...optional].map(ref),
+      mandatoryActions: actions.map(ref),
+      cities: [],
+      units: [ref('Unit-1')],
+      world: ref('World-1'),
+    },
+    'World-1': { _: 'PlayerWorld', id: 'World-1', tiles: [ref('Tile-1')] },
+    'Tile-1': { _: 'PlayerTile', id: 'Tile-1', x: 0, y: 0 },
+    'Unit-1': { _: 'Unit', id: 'Unit-1', tile: ref('Tile-1') },
+    'Turn-1': { _: 'Turn', id: 'Turn-1', value: turn },
+    ...Object.fromEntries(
+      [...actions, ...optional].map((action) => [
+        action,
+        { _: action, id: action, value: null },
+      ])
+    ),
+  },
+});
+
+const setup = (actions: string[], optional: string[] = []) => {
+  const log: string[] = [],
+    receivers = new Map<string, (value: any) => void>(),
+    frames = new Map<number, () => void>();
+  let nextFrame = 1,
+    settling = false;
+
+  const note =
+      (name: string, describe: (...args: any[]) => unknown = () => '') =>
+      (...args: any[]): void => {
+        const detail = describe(...args);
+
+        log.push(detail === '' ? name : `${name}:${detail}`);
+      },
+    page: GameCorePage = {
+      tiles: { queueTile: note('queueTile'), setTiles: note('setTiles') },
+      render: note('render', (first) => first),
+      showWaiting: note('showWaiting', (cause) => cause),
+      beforeEndTurn: note('beforeEndTurn'),
+      watchedTurn: note('watchedTurn'),
+      takeUpTiles: note('takeUpTiles'),
+      updated: note('updated', (player, active, turn) => turn),
+      dataReplaced: note('dataReplaced'),
+      unitActionAnswered: note('unitActionAnswered'),
+      forgetUnitActions: note('forgetUnitActions'),
+      waitingFor: note('waitingFor'),
+      turnStarted: note('turnStarted'),
+      autosave: note('autosave', (kind) => kind),
+      openMapAt: note('openMapAt', ({ id }) => id),
+      notification: note('notification'),
+      battle: note('battle'),
+      mapEvent: note('mapEvent'),
+    },
+    units: GameCoreUnits = {
+      active: () => null,
+      actionHandled: () => {},
+      dataReceived: () => {},
+      drain: () => {},
+      next: () => {},
+      turnStarted: () => {},
+    },
+    ports = {
+      transport: {
+        receive: (channel: string, handler: (value: any) => void) => {
+          receivers.set(channel, handler);
+
+          return (): void => void receivers.delete(channel);
+        },
+        send: note('send', (channel, { name }) => `${channel},${name}`),
+      },
+      options: {
+        get: (key: string, otherwise: unknown) =>
+          key === 'autoEndOfTurn'
+            ? true
+            : key === 'autoEndOfTurnExceptions'
+            ? optional
+            : otherwise,
+      },
+      haltedUnits: { add: () => {} },
+      tradeRates: {
+        answered: () => true,
+        endingTurn: () => {},
+        settling: () => settling,
+        waiting: note('rates', (...args) => args.join()),
+      },
+      page,
+      loaded: false,
+      observing: false,
+      frames: {
+        request: (callback: () => void): number => {
+          frames.set(nextFrame, callback);
+
+          return nextFrame++;
+        },
+        cancel: (frame: number): void => void frames.delete(frame),
+      },
+    } as unknown as GameCorePorts,
+    core = new GameCore(makeMap(actions, optional), ports);
+
+  return {
+    core,
+    receivers,
+    units,
+    told: (): string[] => log.splice(0),
+    // The trade rates hold the turn, or let it go.
+    settle: (held: boolean): void => {
+      settling = held;
+    },
+    // A frame comes: whatever waits for it runs.
+    frame: (): string[] => {
+      const waiting = [...frames.values()];
+
+      frames.clear();
+      waiting.forEach((callback) => callback());
+
+      return log.splice(0);
+    },
+    send: (channel: string, value: unknown = null): string[] => {
+      receivers.get(channel)!(value);
+
+      return log.splice(0);
+    },
+  };
+};
+
+// A turn ended by itself, waited out, and the next.
+{
+  const { core, frame, receivers, send, told, units } = setup(['EndTurn']);
+
+  expect(
+    'the data is there before it starts, and the page has been told nothing',
+    [core.state.data().player.id, core.turn(), told(), receivers.size],
+    ['Player-1', 1, [], 0]
+  );
+
+  const stops = core.start(units);
+
+  expect(
+    "starting looks at the game as it is, and ends a turn that's nothing left to do",
+    told(),
+    [...updated, 'beforeEndTurn', 'send:action,EndTurn']
+  );
+  expect('and listens on every channel', receivers.size, 10);
+  expect('it is drawn when the frame comes, for the first time', frame(), [
+    'render:true',
+  ]);
+
+  expect(
+    'an End Turn is not sent again while its answer is on its way, nor the game carried over',
+    [
+      core.endTurn.pending(),
+      send('gameDataPatch', []),
+      core.waiting.carryOver(),
+      told(),
+    ],
+    [true, [...updated], false, []]
+  );
+
+  send('actionHandled', { name: 'EndTurn', turnEnded: true });
+  expect('the turn ends, and the game waits', send('turnEnded'), [
+    'forgetUnitActions',
+    'showWaiting:turn',
+    'rates:true,true',
+    ...updated,
+  ]);
+  expect('which is drawn', frame(), ['render:false']);
+  expect(
+    "the game can't be carried over then",
+    [core.waiting.carryOver(), told()],
+    [false, []]
+  );
+
+  expect(
+    'the next turn is handed over, saved, opened on the unit and drawn at once',
+    send('turnStarted'),
+    [
+      'forgetUnitActions',
+      'showWaiting:null',
+      'rates:false,true',
+      'turnStarted',
+      ...updated,
+      'beforeEndTurn',
+      'send:action,EndTurn',
+      'autosave:start',
+      'openMapAt:Tile-1',
+      'render:false',
+    ]
+  );
+
+  stops.forEach((stop) => stop());
+  expect(
+    'what start returned stops every receiver, and following the updates',
+    [receivers.size, (core.state.update(), told())],
+    [0, ['setTiles']]
+  );
+}
+
+// Held by a notification the player has asked to be stopped for, until it's dismissed.
+{
+  const { core, told, units } = setup(['EndTurn'], ['ChooseResearch']);
+
+  core.start(units);
+  expect("a turn with something to see to isn't ended", told(), [...updated]);
+
+  const research = core.state
+    .data()
+    .player.actions.find(({ _ }) => _ === 'ChooseResearch')!;
+
+  core.dismissals.dismiss(actionKey(research), core.turn());
+  core.endTurn.check();
+  expect('and is once that is dismissed', told(), [
+    'beforeEndTurn',
+    'send:action,EndTurn',
+  ]);
+}
+
+// Carried over to a new page, and handed back.
+{
+  const { core, told, units } = setup(['ChooseResearch']);
+
+  core.start(units);
+  told();
+
+  expect(
+    'a game being played can be carried over, its save asked for',
+    [core.waiting.carryOver(), core.state.waiting(), told()],
+    [
+      true,
+      true,
+      ['showWaiting:carrying-over', 'rates:true,false', 'send:save,hand-over'],
+    ]
+  );
+
+  core.waiting.carryOverFailed();
+  expect(
+    'and goes on where it was, if it could not be',
+    [core.state.waiting(), told()],
+    [false, ['showWaiting:null', 'rates:false,false', ...updated]]
+  );
+}
+
+// The game has gone, with its turn held by the trade rates alone: their window closes after it.
+{
+  const { core, frame, settle, told, units } = setup(['EndTurn']);
+
+  settle(true);
+  core.start(units);
+  expect('a turn the trade rates hold is not ended', told(), [...updated]);
+
+  core.dispose();
+  settle(false);
+  core.render.now();
+  core.endTurn.check();
+  expect(
+    'once disposed, nothing is drawn, at once or in a frame already asked for, nor the turn ended',
+    [told(), frame()],
+    [[], []]
+  );
+  expect(
+    'nor the game carried over',
+    [core.waiting.carryOver(), told()],
+    [false, []]
+  );
+}
+
+finished = true;
+
+if (failures.length > 0) {
+  process.stderr.write(
+    `FAIL game-core (${failures.length} of ${checks} checks)\n${failures
+      .map((failure) => `  - ${failure}`)
+      .join('\n')}\n`
+  );
+  process.exitCode = 1;
+} else {
+  process.stdout.write(`PASS game-core (${checks} checks)\n`);
+}

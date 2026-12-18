@@ -1,5 +1,5 @@
 // Whether the turn ends by itself after an update (#344): `shouldAutoEndTurn`,
-// as `GameSession` calls it after each update. Checks each condition on its
+// as `EndTurnFlow` calls it after each update. Checks each condition on its
 // own: the `autoEndOfTurn` option, waiting for the other civilizations, End
 // Turn being the one mandatory action, and the `autoEndOfTurnExceptions`
 // option, less any the player has dismissed this turn (#416); and that the answer is a boolean whatever the option
