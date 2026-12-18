@@ -56,6 +56,7 @@ import { actionKey } from '@civ-clone/ui-client/lib/nextTurnQueue';
 import { GameScope } from '@civ-clone/ui-platform/lib/registry';
 import { beforeEndTurn } from '@civ-clone/ui-client/lib/endTurn';
 import EndTurnFlow from '@civ-clone/ui-client/game/EndTurnFlow';
+import GameWaiting from '@civ-clone/ui-client/game/GameWaiting';
 import RenderPump from '@civ-clone/ui-client/game/RenderPump';
 import openingTile from '@civ-clone/ui-client/game/openingTile';
 import { instance as dataChanges } from '@civ-clone/ui-client/lib/DataChanges';
@@ -172,6 +173,8 @@ export class GameSession {
   );
   // Whether the turn is ended for the player, and whether an End Turn is on its way (#2176): made with the session.
   #endTurnFlow: EndTurnFlow;
+  // Why the game takes no orders, and carrying it over to a new page (#2176): made with the session.
+  #waiting: GameWaiting;
   // `#followUpdates`'s.
   #turnShown: number = 0;
   // The first turn handed over is saved only for a new game (#653): see `autosaveDue`.
@@ -196,6 +199,7 @@ export class GameSession {
   constructor(deps: GameSessionDeps) {
     this.#deps = deps;
     this.#endTurnFlow = this.#makeEndTurnFlow();
+    this.#waiting = this.#makeWaiting();
   }
 
   /** What this game's plugins register with the page through (#166): all of it goes when the game is left. */
@@ -229,6 +233,7 @@ export class GameSession {
     //  mustn't draw it again, nor end its turn.
     this.#renderPump.dispose();
     this.#endTurnFlow.dispose();
+    this.#waiting.dispose();
 
     window.removeEventListener('pagehide', this.#pageHidden);
 
@@ -775,6 +780,33 @@ export class GameSession {
     });
   }
 
+  // What waiting changes on the page, and what carrying the game over asks for.
+  #makeWaiting(): GameWaiting {
+    return new GameWaiting({
+      state: {
+        waiting: (): boolean => this.#gameState.waiting(),
+        setWaiting: (waiting): void => this.#gameState.setWaiting(waiting),
+        update: (): void => this.#gameState.update(),
+      },
+      show: (cause): void => {
+        this.#mapView.setWaiting(cause !== null);
+        this.#waitingBanner.textContent =
+          cause === null
+            ? ''
+            : cause === 'carrying-over'
+            ? t('Game.carrying-over')
+            : t(this.#observing ? 'Observer.watching' : 'Game.waiting');
+      },
+      tradeRates: setTradeRatesWaiting,
+      endTurnPending: (): boolean => this.#endTurnFlow.pending(),
+      saveToCarryOver: (): void =>
+        this.#deps.transport.send('save', {
+          name: 'hand-over',
+          handOver: true,
+        }),
+    });
+  }
+
   // The display work — the windows watching `dataChanges`, `hud`'s
   // panels, the active unit and the full `portal` composite — reads only
   // the latest `data`/`activeUnit`, so it is safe to run at most once per
@@ -985,17 +1017,10 @@ export class GameSession {
   }
 
   #turnEnded(): void {
-    this.#gameState.setWaiting(true);
     // An action's window waiting for its answer has had all it will get this turn.
     forgetUnitActionAnswers();
-    // The game takes no actions until the turn comes back: an open trade rates window can't change the rates (#1058).
-    setTradeRatesWaiting(true);
-    this.#mapView.setWaiting(true);
-    this.#waitingBanner.textContent = t(
-      this.#observing ? 'Observer.watching' : 'Game.waiting'
-    );
 
-    this.#gameState.update();
+    this.#waiting.turnEnded();
   }
 
   #turnStarted(): void {
@@ -1011,17 +1036,12 @@ export class GameSession {
     //  (#151).
     this.#endTurnFlow.turnStarted();
 
-    // End Turn answered or not, the turn is a new one: what the trade rates window held for the old one goes with it.
-    setTradeRatesWaiting(false);
-
     // Nor is any unit's order sent while waiting: the keys are free for the new turn (#543).
     this.#unitController!.turnStarted();
 
-    // Drops the rebuild deferred while waiting: this one replaces
-    // it.
-    gameState.setWaiting(false);
-    mapView.setWaiting(false);
-    this.#waitingBanner.textContent = '';
+    // Drops the rebuild deferred while waiting, which the one below replaces, and what the trade rates window held for
+    //  the old turn: End Turn answered or not, this is a new one.
+    this.#waiting.turnStarted();
     this.#hud!.nextTurn()?.turnStarted();
     this.#hud!.nextTurn()?.waitingFor(null);
 
@@ -1175,48 +1195,7 @@ export class GameSession {
       return;
     }
 
-    let handingOver = false;
-
-    // The game as it was before the hand-over: playable again.
-    const handedBack = (): void => {
-      if (!handingOver) {
-        return;
-      }
-
-      handingOver = false;
-
-      this.#gameState.setWaiting(false);
-      this.#mapView.setWaiting(false);
-      setTradeRatesWaiting(false, false);
-      this.#waitingBanner.textContent = '';
-
-      this.#gameState.update();
-    };
-
-    provideGameHandOver((): boolean => {
-      if (
-        handingOver ||
-        this.#endTurnFlow.pending() ||
-        this.#gameState.waiting()
-      ) {
-        return false;
-      }
-
-      handingOver = true;
-
-      this.#gameState.setWaiting(true);
-      this.#mapView.setWaiting(true);
-      // Rates changed now would be lost with the game carried over (#1058).
-      setTradeRatesWaiting(true, false);
-      this.#waitingBanner.textContent = t('Game.carrying-over');
-
-      transport.send('save', {
-        name: 'hand-over',
-        handOver: true,
-      });
-
-      return true;
-    });
+    provideGameHandOver((): boolean => this.#waiting.carryOver());
 
     transportDisposers.push(
       (): void => provideGameHandOver(null),
@@ -1225,7 +1204,7 @@ export class GameSession {
           (error): void => {
             console.error(error);
 
-            handedBack();
+            this.#waiting.carryOverFailed();
           }
         );
       }),
@@ -1233,7 +1212,7 @@ export class GameSession {
       //  player's own save failing while the hand-over's is still on its way.
       transport.receive('saveFailed', ({ handOver }): void => {
         if (handOver === true) {
-          handedBack();
+          this.#waiting.carryOverFailed();
         }
       })
     );
