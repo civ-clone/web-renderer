@@ -27,6 +27,7 @@ import {
 } from '@civ-clone/ui-client/lib/mainMenu';
 import { isReplaceable } from '@civ-clone/ui-client/ReplaceableTransport';
 import { closeAllWindows } from '@civ-clone/ui-component-window/Window';
+import { closeOpened } from '@civ-clone/ui-platform/lib/opened';
 import { stopGuarding } from '@civ-clone/ui-component-window/leaveGuard';
 import Notices from '@civ-clone/ui-client/game/Notices';
 import Notifications from '@civ-clone/ui-hud/components/Notifications';
@@ -298,6 +299,8 @@ export class Renderer {
 
     // Its windows would stand over the menu, and what told of a start that stopped.
     attempt(closeAllWindows);
+    // And what an interface opened that isn't one of those.
+    attempt(closeOpened);
     attempt((): void =>
       document
         .querySelectorAll('dialog.start-failure')

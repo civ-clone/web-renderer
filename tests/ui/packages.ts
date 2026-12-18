@@ -438,8 +438,8 @@ expect(
     edges.length > 1000,
     edges.some(
       ({ path, target }) =>
-        relative(packagesRoot, path) === 'city/components/openCity.ts' &&
-        relative(packagesRoot, target) === 'city/components/City.ts'
+        relative(packagesRoot, path) === 'city/components/City.ts' &&
+        relative(packagesRoot, target) === 'city/components/showUnit.ts'
     ),
     edges.some(({ from, to }) => from === 'menus' && to === 'client'),
   ],

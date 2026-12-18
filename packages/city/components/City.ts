@@ -1,7 +1,6 @@
 import {
   City as CityData,
   CityImprovement,
-  Player,
   Specialist,
   SpendCost,
   Unit as UnitData,
@@ -11,13 +10,14 @@ import {
   getLabelForBuildableEntity,
   heldPurchaseText,
   heldText,
-  toggleAuto,
-  toggleLock,
 } from '@civ-clone/ui-client/components/lib/cityBuild';
 import { buildHold } from '@civ-clone/ui-client/lib/cityTurns';
 import { renderFigures, turnsLeft, yieldImages } from './lib/cityYields';
 import Window, { WindowOptions } from '@civ-clone/ui-component-window/Window';
-import CityBuildAvailable from '@civ-clone/ui-protocol/Requests/CityBuildAvailable';
+import CityScreenModel, {
+  CityQuestion,
+  CityShown,
+} from '@civ-clone/ui-client/game/CityScreenModel';
 import { openCityBuild } from './choices';
 import showUnit from './showUnit';
 import CityNameWindow from './CityNameWindow';
@@ -28,17 +28,18 @@ import { cityName } from '@civ-clone/ui-client/components/lib/city';
 import { escape } from '@civ-clone/ui-widgets/lib/html';
 import { glyph } from '@civ-clone/ui-platform/lib/glyphs';
 import button from '@civ-clone/ui-component-button/button';
-import instanceOf from '@civ-clone/ui-client/lib/instanceOf';
+import {
+  canToggleLock,
+  cityKeyCommand,
+} from '@civ-clone/ui-client/lib/cityKeys';
 import keepFocus from './lib/keepFocus';
 import { reduceKnownYield } from '@civ-clone/ui-client/lib/yieldMap';
 import progressBar from '@civ-clone/ui-component-progress-bar/ProgressBar';
-import { specialistForKey } from '@civ-clone/ui-client/lib/specialists';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { t } from 'i18next';
-import watchCity from './lib/watchCity';
+import type { CityScreen } from './openCity';
 import { instance as options } from '@civ-clone/ui-platform/GameOptionsRegistry';
 import { mapTilesetOption } from '@civ-clone/ui-assets/lib/tilesets';
-import { unlessRequestFailed } from '@civ-clone/ui-client/lib/unlessRequestFailed';
 
 // The id of the note that a city's build can't be completed yet (#959), which its Buy buttons are described by.
 const heldNoteId = (city: CityData): string => `city-held-${city.id}`,
@@ -110,11 +111,6 @@ const heldNoteId = (city: CityData): string => `city-held-${city.id}`,
 
     return note;
   },
-  // Whether the city's production lock can be toggled (#1815): while it builds a unit, the only kind of item it can
-  //  build again (read from the item's kind, as sent), or while it's locked, so a lock can always be undone.
-  canToggleLock = (city: CityData): boolean =>
-    city.build.locked === true ||
-    instanceOf(city.build.building?.item ?? null, 'Unit'),
   // The production lock (#1815), beside Auto in each layout: a toggle with the lock's picture, named for a screen reader
   //  and in its tooltip, pressed while the city's production is locked.
   renderLockToggle = (
@@ -194,26 +190,26 @@ const heldNoteId = (city: CityData): string => `city-held-${city.id}`,
           })
         )
       : '',
-  // The step through the player's cities, in the order the engine lists them, wrapping at either end (#678).
-  steppedCity = (cities: CityData[], city: CityData, by: number): CityData => {
-    const index = cities.findIndex(({ id }) => id === city.id);
-
-    if (index === -1 || cities.length < 2) {
-      return city;
+  // What the player is asked before gold is spent, or gained.
+  questionText = (question: CityQuestion): string => {
+    if (question.kind === 'sellImprovement') {
+      return t('City.SellImprovement.body', {
+        item: getLabelForBuildableEntity(question.improvement),
+        saleValue: question.saleValue,
+      });
     }
 
-    return cities[(index + by + cities.length) % cities.length]!;
-  },
-  // Enter or X closes the screen, but Enter on a focused button presses that button instead (#484).
-  closesScreen = (event: KeyboardEvent): boolean =>
-    ['Enter', 'x', 'X'].includes(event.key) &&
-    !(
-      event.key === 'Enter' &&
-      event.target instanceof HTMLElement &&
-      event.target.closest('button, [role="button"], input, select') !== null
-    ),
-  getTreasuryForYield = (player: Player, yieldName: string) =>
-    player.treasuries.filter((treasury) => treasury.yield._ === yieldName)[0];
+    const { hold, spendCost, treasury } = question,
+      item = getLabelForBuildableEntity(question.item);
+
+    return t('City.CompleteProduction.body', {
+      item,
+      spendCost,
+      treasury,
+      // A build a rule holds back says so before the gold is spent (#959), in a sentence about the item.
+      ...(hold ? { context: 'held', held: heldPurchaseText(hold, item) } : {}),
+    });
+  };
 
 /** What a layout of the city screen is given to draw it with: the screen's own actions, for its buttons and clicks. */
 export interface CityScreenContext {
@@ -242,36 +238,26 @@ export interface CityScreenContext {
 }
 
 /**
- * How the city screen is laid out: its contents, drawn afresh for each update, and its window. The screen's behaviour
- *  (its keys, following the city, stepping through the player's cities, buying, selling and renaming) is the same
- *  whatever the layout (#746).
+ * How the city's window is laid out: its contents, drawn afresh for each update, and the window itself. What it does (its
+ *  keys, and all `CityScreenModel` does) is the same whatever the layout (#746).
  */
 export interface CityLayout {
   render(city: CityData, context: CityScreenContext): Node;
   window: WindowOptions;
 }
 
+/** A city's screen in a window, for `CityScreenModel`: an interface that wants one gives it a layout (`cityWindow`). */
 export class City extends Window {
-  #city: CityData;
-  // Whether the city screen is waiting for what the city can build, to open the production picker (#484).
-  #choosingProduction = false;
   #context: CityScreenContext;
   #layout: CityLayout;
-  #portal: MapPortal;
-  #readOnly: boolean;
-  // Whether a specialist has been changed and the city not yet updated with it. Changing one replaces it, so a second
-  //  change sent before then would name a specialist the city no longer has, and be lost (#484).
-  #specialistChanging = false;
-  #transport: Transport;
-  // None for a rival's city, which isn't kept up to date.
-  #unwatch: (() => void) | null = null;
+  #model: CityScreenModel;
   // The map's art chosen again while the screen is open (#1118): its map and units are drawn again with it.
   #stopFollowingArt: () => void;
 
   /**
    * With `readOnly`, as for a rival's city a Diplomat has investigated (#58), the screen shows the city as it was sent
    * and changes nothing: no production, worked tiles, specialists or buying, and no updates. `layout` is how it's drawn
-   * (#746): the interface's own, from its `cityScreen` slot (`openCity`), as there is no default (#861).
+   * (#746), as there is no default (#861).
    */
   constructor(
     city: CityData,
@@ -279,30 +265,50 @@ export class City extends Window {
     transport: Transport,
     { readOnly = false, layout }: { readOnly?: boolean; layout: CityLayout }
   ) {
-    const context: CityScreenContext = {
-      portal,
-      onMap: readOnly ? null : portal.holdCity?.() ?? null,
-      transport,
-      readOnly,
-      chooseProduction: () => this.changeProduction(),
-      completeProduction: (spendCost) => this.completeProduction(spendCost),
-      sellImprovement: (improvement, saleValue) =>
-        this.sellImprovement(improvement, saleValue),
-      changeSpecialist: (specialist) => this.#changeSpecialist(specialist),
-      toggleAuto: () => toggleAuto(this.#city.build, transport),
-      toggleLock: () => toggleLock(this.#city.build, transport),
-      step: (by) => this.step(by),
-      rename: () => this.rename(),
-      close: () => this.close(),
-      showUnit: (unit) => {
-        if (readOnly) {
-          return;
-        }
+    const model = new CityScreenModel(
+        city,
+        transport,
+        {
+          show: (city, why) => this.#show(city, why),
+          lost: () => this.close(),
+          chooseBuild: (build, available) =>
+            void openCityBuild(build, available, transport, () =>
+              this.element().focus()
+            ),
+          confirm: (question, yes) =>
+            void new ConfirmationWindow(
+              t('ConfirmationWindow.Generic.title'),
+              questionText(question),
+              yes
+            ),
+          askName: (name, given) => void new CityNameWindow(name, given),
+        },
+        { readOnly }
+      ),
+      context: CityScreenContext = {
+        portal,
+        onMap: readOnly ? null : portal.holdCity?.() ?? null,
+        transport,
+        readOnly,
+        chooseProduction: () => void model.chooseProduction(),
+        completeProduction: (spendCost) => model.completeProduction(spendCost),
+        sellImprovement: (improvement, saleValue) =>
+          model.sellImprovement(improvement, saleValue),
+        changeSpecialist: (specialist) => model.changeSpecialist(specialist),
+        toggleAuto: () => model.toggleAuto(),
+        toggleLock: () => model.toggleLock(),
+        step: (by) => model.step(by),
+        rename: () => model.rename(),
+        close: () => this.close(),
+        showUnit: (unit) => {
+          if (readOnly) {
+            return;
+          }
 
-        this.close();
-        showUnit(unit, portal, transport);
-      },
-    };
+          this.close();
+          showUnit(unit, portal, transport);
+        },
+      };
 
     super(
       // The title is HTML, and a name the player typed (#676) is text.
@@ -313,330 +319,125 @@ export class City extends Window {
 
     this.#context = context;
     this.#layout = layout;
-    this.#city = city;
-    this.#portal = portal;
-    this.#readOnly = readOnly;
-    this.#transport = transport;
+    this.#model = model;
 
-    if (!readOnly) {
-      this.#watch();
-    }
+    model.follow();
 
     this.#stopFollowingArt = options.onChange((key): void => {
       if (
         key ===
-        mapTilesetOption(this.#city.player?.world?.topologyId ?? 'square')
+        mapTilesetOption(model.city().player?.world?.topologyId ?? 'square')
       ) {
         const restoreFocus = keepFocus(this.element());
 
-        this.update(this.#details(this.#city));
+        this.#draw(model.city());
         restoreFocus();
       }
     });
 
-    this.on('keydown', (event) => {
-      if (readOnly) {
-        if (closesScreen(event)) {
-          this.close();
-        }
-
-        return;
-      }
-
-      if (['c', 'C'].includes(event.key)) {
-        this.changeProduction();
-
-        event.preventDefault();
-        event.stopPropagation();
-      }
-
-      // Auto on or off (#194).
-      if (['a', 'A'].includes(event.key)) {
-        toggleAuto(this.#city.build, this.#transport);
-
-        event.preventDefault();
-        event.stopPropagation();
-      }
-
-      // The production lock on or off (#1815), for the unit the city is building.
-      if (['l', 'L'].includes(event.key) && canToggleLock(this.#city)) {
-        toggleLock(this.#city.build, this.#transport);
-
-        event.preventDefault();
-        event.stopPropagation();
-      }
-
-      if (['b', 'B'].includes(event.key)) {
-        const buyButtons = this.queryAll('button.buy');
-
-        if (!buyButtons.length) {
-          return;
-        }
-
-        // TODO: handle this scenario properly
-        // if (buyButtons.length > 1) {
-        //
-        // }
-
-        emit(buyButtons[0]!, new MouseEvent('click'));
-
-        event.preventDefault();
-        event.stopPropagation();
-      }
-
-      // The previous or next city (#678). Not inside a field, where they move the caret.
-      if (
-        ['ArrowLeft', 'ArrowRight'].includes(event.key) &&
-        !event.ctrlKey &&
-        !event.altKey &&
-        !event.metaKey &&
-        !(
-          event.target instanceof HTMLElement &&
-          event.target.closest('input, select, textarea') !== null
-        )
-      ) {
-        this.step(event.key === 'ArrowLeft' ? -1 : 1);
-
-        event.preventDefault();
-        event.stopPropagation();
-
-        return;
-      }
-
-      if (!event.ctrlKey && !event.altKey && !event.metaKey) {
-        const specialist = specialistForKey(
-          event.key,
-          this.#city.specialists ?? []
-        );
-
-        if (specialist) {
-          this.#changeSpecialist(specialist);
-
-          event.preventDefault();
-          event.stopPropagation();
-        }
-      }
-
-      if (closesScreen(event)) {
-        this.close();
-      }
-    });
+    this.on('keydown', (event) => this.#keydown(event, readOnly));
   }
 
-  #details(city: CityData): Node {
-    return this.#layout.render(city, this.#context);
+  #draw(city: CityData): void {
+    this.update(this.#layout.render(city, this.#context));
   }
 
-  // The player's cities as the page holds them now, which a step goes through (#678).
-  #cities(): CityData[] {
-    return this.#city.player.cities ?? [this.#city];
-  }
-
-  #watch(): void {
-    this.#unwatch = watchCity(this.#city, {
-      update: (updatedCity, _data, goldOnly) => {
-        // Read before the redraw, which takes away whatever had the focus inside the screen.
-        const focusedWindow =
-            document.activeElement?.closest('dialog.window') ?? null,
-          // The control the keyboard is on, to put it back on its like in what is drawn next (#852).
-          restoreFocus = keepFocus(this.element());
-
-        this.#city = updatedCity;
-
-        // A name changed (#676) shows at once.
-        this.setTitle(escape(cityName(updatedCity)));
-        this.update(this.#details(updatedCity));
-
-        // The specialists drawn now are the city's latest, so they can be changed again.
-        this.#specialistChanging = false;
-
-        // Back to the screen if the redraw took it from inside it. Not from a window open over the screen, a
-        //  production picker or a confirmation, where the next Enter is meant for that window (#484); and for a
-        //  change to the player's gold alone, which can come at any time, not from anywhere else either (#503).
-        if (
-          !restoreFocus() &&
-          (focusedWindow === this.element() ||
-            (focusedWindow === null && !goldOnly))
-        ) {
-          this.element().focus();
-        }
-      },
-      // Captured or destroyed.
-      close: () => this.close(),
-    });
-  }
-
-  /**
-   * Shows the player's city `by` places along from this one, wrapping at either end (#678). The screen is filled
-   * again for it rather than closed and opened, and starts afresh: watching that city, with no specialist change or
-   * production picker of the last one's outstanding.
-   */
-  step(by: number): void {
-    if (this.#readOnly) {
-      return;
-    }
-
-    const city = steppedCity(this.#cities(), this.#city, by);
-
-    if (city === this.#city || city.id === this.#city.id) {
-      return;
-    }
-
-    this.#unwatch?.();
-
-    this.#city = city;
-    this.#choosingProduction = false;
-    this.#specialistChanging = false;
-
-    this.setTitle(escape(cityName(city)));
-    this.update(this.#details(city));
-    this.#watch();
-
-    // The buttons it was pressed with have gone with the redraw.
-    this.element().focus();
-  }
-
-  // The "City name" box, and the name it gives sent to the worker, which decides whether it stands (#676).
-  rename(): void {
-    if (this.#readOnly) {
-      return;
-    }
-
-    const city = this.#city,
-      shown = cityName(city);
-
-    // The name as shown, which a translation may have changed: left as it is, it is not a new name.
-    new CityNameWindow(shown, (name) => {
-      if (name === shown) {
-        return;
-      }
-
-      this.#transport.send('action', {
-        name: 'RenameCity',
-        id: city.id,
-        cityName: name,
-      });
-    });
-  }
-
-  async changeProduction(): Promise<void> {
-    // Asked again before the first answer came: one picker is enough (#484).
-    if (this.#choosingProduction) {
-      return;
-    }
-
-    this.#choosingProduction = true;
-
-    const cityBuild = this.#city.build;
-
-    let available;
-
-    try {
-      available = await this.#transport.request(
-        new CityBuildAvailable(cityBuild.id)
+  #keydown(event: KeyboardEvent, readOnly: boolean): void {
+    const on = (selector: string): boolean =>
+        event.target instanceof HTMLElement &&
+        event.target.closest(selector) !== null,
+      model = this.#model,
+      command = cityKeyCommand(
+        {
+          key: event.key,
+          modified: event.ctrlKey || event.altKey || event.metaKey,
+          onControl: on('button, [role="button"], input, select'),
+          inField: on('input, select, textarea'),
+        },
+        model.city(),
+        readOnly
       );
-    } catch (error) {
-      // Not answered: the player has been told, and can ask again (#580).
-      unlessRequestFailed(error);
+
+    if (command === null) {
+      return;
+    }
+
+    if (command === 'close') {
+      this.close();
 
       return;
-    } finally {
-      // Not once the screen has stepped on, which has cleared it already, and may be asking for the next city (#678).
-      if (this.#city.build.id === cityBuild.id) {
-        this.#choosingProduction = false;
+    }
+
+    if (command === 'buy') {
+      const [buy] = this.queryAll('button.buy');
+
+      if (buy === undefined) {
+        return;
       }
+
+      emit(buy, new MouseEvent('click'));
+    } else if (command === 'chooseProduction') {
+      void model.chooseProduction();
+    } else if (command === 'toggleAuto') {
+      model.toggleAuto();
+    } else if (command === 'toggleLock') {
+      model.toggleLock();
+    } else if (command === 'previous' || command === 'next') {
+      model.step(command === 'previous' ? -1 : 1);
+    } else {
+      model.changeSpecialist(command.changeSpecialist);
     }
 
-    // Closed while waiting: the picker would open over the map (#484). Or moved on to another city (#678), which the
-    //  list isn't for.
-    if (!this.element().isConnected || this.#city.build.id !== cityBuild.id) {
-      return;
-    }
-
-    openCityBuild(this.#city.build, available, this.#transport, () =>
-      this.element().focus()
-    );
+    event.preventDefault();
+    event.stopPropagation();
   }
 
-  #changeSpecialist(specialist: Specialist): void {
-    if (this.#specialistChanging) {
+  #show(city: CityData, why: CityShown): void {
+    // Read before the redraw, which takes away whatever had the focus inside the screen.
+    const focusedWindow =
+        document.activeElement?.closest('dialog.window') ?? null,
+      // The control the keyboard is on, to put it back on its like in what is drawn next (#852).
+      restoreFocus = keepFocus(this.element());
+
+    // A name changed (#676) shows at once.
+    this.setTitle(escape(cityName(city)));
+    this.#draw(city);
+
+    // Filled again for the next city, rather than closed and opened (#678): the buttons it was pressed with have gone
+    //  with the redraw.
+    if (why === 'stepped') {
+      this.element().focus();
+
       return;
     }
 
-    this.#specialistChanging = true;
-
-    this.#transport.send('action', {
-      name: 'ChangeSpecialist',
-      id: specialist.id,
-    });
+    // Back to the screen if the redraw took it from inside it. Not from a window open over the screen, a
+    //  production picker or a confirmation, where the next Enter is meant for that window (#484); and for a
+    //  change to the player's gold alone, which can come at any time, not from anywhere else either (#503).
+    if (
+      !restoreFocus() &&
+      (focusedWindow === this.element() ||
+        (focusedWindow === null && why !== 'gold'))
+    ) {
+      this.element().focus();
+    }
   }
 
   override close(): void {
     // The map goes back to where it was, if the screen was opened onto it (#1444).
     this.#context.onMap?.release();
-    this.#unwatch?.();
+    this.#model.close();
     this.#stopFollowingArt();
 
     super.close();
   }
-
-  completeProduction(spendCost: SpendCost): void {
-    // The city the confirmation is for, whichever the screen has stepped to by the time it's answered (#678).
-    const city = this.#city,
-      cityBuild = city.build;
-
-    if (!cityBuild.building) {
-      return;
-    }
-
-    // The engine only asks for a yield the player keeps a treasury of.
-    const treasury = getTreasuryForYield(city.player, spendCost.resource._)!;
-
-    // A build a rule holds back says so before the gold is spent (#959), in a sentence about the item.
-    const hold = buildHold(cityBuild),
-      item = getLabelForBuildableEntity(cityBuild.building.item);
-
-    new ConfirmationWindow(
-      t('ConfirmationWindow.Generic.title'),
-      t('City.CompleteProduction.body', {
-        item,
-        spendCost,
-        treasury,
-        ...(hold
-          ? { context: 'held', held: heldPurchaseText(hold, item) }
-          : {}),
-      }),
-      () =>
-        this.#transport.send('action', {
-          name: 'CompleteProduction',
-          id: cityBuild.id,
-          treasury: treasury.id,
-        })
-    );
-  }
-
-  sellImprovement(improvement: CityImprovement, saleValue: SpendCost): void {
-    // As for buying: the city it was opened for (#678).
-    const city = this.#city,
-      // As above: a yield the player keeps a treasury of.
-      treasury = getTreasuryForYield(city.player, saleValue.resource._)!;
-
-    new ConfirmationWindow(
-      t('ConfirmationWindow.Generic.title'),
-      t('City.SellImprovement.body', {
-        item: getLabelForBuildableEntity(improvement),
-        saleValue,
-      }),
-      () =>
-        this.#transport.send('action', {
-          name: 'SellImprovement',
-          id: city.id,
-          improvement: improvement.id,
-          treasury: treasury.id,
-        })
-    );
-  }
 }
+
+/** An interface's `cityScreen` that's a window with this layout. */
+export const cityWindow =
+  (layout: CityLayout): CityScreen =>
+  (city, portal, transport, { readOnly }) =>
+    new City(city, portal, transport, { readOnly, layout });
 
 // Drawn by the new layout too (#746).
 export {

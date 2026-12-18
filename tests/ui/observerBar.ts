@@ -753,7 +753,12 @@ const run = async (): Promise<void> => {
     return requested.filter((name) => name === 'CivilizationPower').length;
   };
 
-  // It starts closed, and asks for nothing until it's opened.
+  expect(
+    'the Power list starts closed, and asks for nothing until it’s opened',
+    askedForPower(watching('Player-2')),
+    0
+  );
+
   document
     .querySelector('[data-section="power"] button')!
     .dispatchEvent(new Event('click'));

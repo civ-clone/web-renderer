@@ -1,5 +1,5 @@
 import { City, GameData } from '@civ-clone/ui-protocol/types';
-import DataChanges, { instance } from '@civ-clone/ui-client/lib/DataChanges';
+import DataChanges, { instance } from './DataChanges';
 
 export type CityWatchHandlers = {
   /**

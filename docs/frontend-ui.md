@@ -79,7 +79,7 @@ default (Slate and brass) is the one `app.scss` draws on `:root` with no `data-u
   Next Turn button, and the classic
   reports, main menu, setup window and build list. The `packages` test holds it. The building blocks (`platform`,
   `client`, `assets`, `widgets` and the `component-*` packages) stay shared, as any interface can build on them, and a piece a second interface wants moves to
-  a shared package. Each slot is typed by what its callers need (`Opened`, `CityLayout`, `TitleScreen`), so shared
+  a shared package. Each slot is typed by what its callers need (`Opened`, `CityScreen`, `TitleScreen`), so shared
   code names no interface's pieces. What a slot opens comes back as an `Opened` (`platform/lib/opened.ts`, #2184), which
   can be closed and says when it has been, whatever it's made of.
 - **Boundaries:** nothing depends on an interface, an interface doesn't depend on `game`, and only
@@ -148,7 +148,7 @@ messages, which `frontend.ts` and `backend.ts` start, telling the page's end tha
 | `audio`             | Civ1's music and sounds: the AdLib driver, the OPL2 synth, the worklet, and which tune each moment gets                                                                                     | protocol, client                                                      |
 | `city`              | The city screen and its parts (the squares, the yields, the citizens), renaming a city and Find City, and the `choices` slot every pick-one list opens through                              | protocol, platform, client, assets, widgets, map                      |
 | `reports`           | The reports, the Civilopedia (and why a city can't build something), the Hall of Fame and the game's end                                                                                    | protocol, platform, client, assets, widgets, map, city                |
-| `hud`               | What's around the map in play: the actions and notices, the top bar's year and empire, the sidebar's lists, the observer's bar, the unit and its prompts, and the map's tooltips            | protocol, platform, client, assets, widgets, map, city, reports       |
+| `hud`               | The screen a game is played on, and what's around its map: the actions and notices, the top bar's year and empire, the sidebar's lists, the observer's bar, the unit and its prompts, and the map's tooltips            | protocol, platform, client, assets, widgets, map, city, reports       |
 | `menus`             | The game's menus, options and saves: the Game menu, the options, a new game, loading, resuming and importing, the release notes and the title screen                                        | protocol, platform, client, assets, widgets, map, audio, reports, hud |
 | `game`              | The page itself: starting up, a game in play, the keys, the debug tools                                                                                                                     | everything above it but the worker's                                  |
 | `interface-modern`  | The modern interface, with Slate and brass, see above                                                                                                                                       | the page's packages but `game`                                        |
@@ -253,11 +253,16 @@ What surrounds the map in play (the actions, notices, details, sidebar lists, un
   `Cities`, `Units`, `Yields`, `Unworkable`). Clicking a tile changes which
   tiles the city works; keys 1–8 change specialists, `c` changes production and
   `b` buys. `CityBuildSelectionWindow` chooses production. Every way in goes
-  through `openCity` (`packages/city/components/openCity.ts`), which gives `City` its layout
-  from the `cityScreen` slot, as `City` has no default (#861): the window of
-  interface-modern's `CityLayout.ts` (#746), or under `?interface=classic` the
-  page of interface-classic's `classicCityLayout.ts`. The behaviour is `City`'s whichever layout draws
-  it; the parts both draw are in `packages/city/components/lib`: the yield bars
+  through `openCity` (`packages/city/components/openCity.ts`), which opens the
+  interface's `cityScreen` slot. What the screen does is `CityScreenModel`'s
+  (`packages/client/game`, #2184), with no page in it: following the city,
+  stepping to the next, and sending what the player chooses, asking first where
+  it has to; `cityKeyCommand` (`packages/client/lib/cityKeys.ts`) says what each
+  key means. Both interfaces show it in the `City` window, each with its own
+  layout (`cityWindow`): interface-modern's `CityLayout.ts` (#746), and
+  interface-classic's `classicCityLayout.ts`, a page. Another can do the same, or
+  draw one of its own over the model, giving a plugin's sections the
+  `CityScreenContext` they're drawn with; the parts both draw are in `packages/city/components/lib`: the yield bars
   (`cityYieldRows.ts`), the tiles' buttons, for any map (`cityTileButtons.ts`), and
   the 2D map they go over (`cityMapDrawing.ts`). The map is a small world of the
   city's squares (`cityMapLayout`), bordered by their neighbours and, on a staggered

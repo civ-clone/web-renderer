@@ -41,7 +41,7 @@ import Window from '@civ-clone/ui-component-window/Window';
 import i18next from 'i18next';
 import addFormatters from '@civ-clone/ui-game/app/i18nFormatters';
 import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
-import openCity from '@civ-clone/ui-city/components/openCity';
+import openCity from './lib/openCity';
 import Notifications from '@civ-clone/ui-hud/components/Notifications';
 import Notices from '@civ-clone/ui-client/game/Notices';
 import { noticeText } from '@civ-clone/ui-client/lib/noticeText';

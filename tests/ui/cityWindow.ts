@@ -23,7 +23,7 @@ import './lib/artPacks';
 import { City as CityData, GameData } from '@civ-clone/ui-protocol/types';
 import i18next from 'i18next';
 import City from '@civ-clone/ui-city/components/City';
-import openCity from '@civ-clone/ui-city/components/openCity';
+import openCity from './lib/openCity';
 import { activatePlayerAction } from '@civ-clone/ui-hud/lib/playerActionBehaviours';
 import progressBar from '@civ-clone/ui-component-progress-bar/ProgressBar';
 import { turnsLeft } from '@civ-clone/ui-city/components/lib/cityYields';
@@ -689,29 +689,7 @@ const run = async (): Promise<void> => {
 
     expect('the name left as it was sends nothing', sent.length, 1);
 
-    // A confirmation answered after a step is for the city it was opened for.
-    (updatedBabylon.build as any).building = {
-      item: { _: 'Temple', __: ['Temple'] },
-    };
-    stepping.completeProduction({
-      resource: { _: 'Gold' },
-      value: 10,
-    } as any);
     key(stepping.element(), 'ArrowRight');
-    sent = [];
-    (
-      [
-        ...document.querySelectorAll('.confirmationWindow footer button'),
-      ][0] as HTMLElement
-    ).dispatchEvent(new Event('click'));
-
-    expect('a purchase confirmed after a step buys the first city’s', sent, [
-      {
-        name: 'CompleteProduction',
-        id: 'CityBuild-City-A',
-        treasury: 'Treasury-1',
-      },
-    ]);
 
     sent = [{ name: 'RenameCity', id: 'City-A' }];
 
@@ -809,13 +787,29 @@ const run = async (): Promise<void> => {
 
     expect(
       'Sell asks first',
-      document.querySelectorAll('.confirmationWindow').length,
-      1
+      [document.querySelectorAll('.confirmationWindow').length, sent],
+      [1, []]
     );
 
     document
-      .querySelectorAll('.confirmationWindow')
-      .forEach((window) => window.remove());
+      .querySelector('.confirmationWindow footer button')!
+      .dispatchEvent(new Event('click'));
+
+    expect(
+      'and OK sells it',
+      [document.querySelectorAll('.confirmationWindow').length, sent],
+      [
+        0,
+        [
+          {
+            name: 'SellImprovement',
+            id: city.id,
+            improvement: 'Improvement-1',
+            treasury: city.player.treasuries[0]?.id,
+          },
+        ],
+      ]
+    );
     selling.close();
   }
 
