@@ -12,7 +12,10 @@ import GameState from './GameState';
 export type GameUpdatesPage = {
   /** A game being watched has come to its next turn (#607): the news of the turn before last can go. */
   watchedTurn(): void;
-  /** Takes up the changes to the map's tiles, before a unit on one of them is made active. */
+  /**
+   * Draws the tiles the data has been given to draw since the last update (`GameStateTiles#queueTile`), which only now
+   *  can be looked up as they are: queued before, the data was still being rebuilt. Before a unit on one is made active.
+   */
   takeUpTiles(): void;
   /** The game as it is now, with the unit waiting for orders, if there is one: for the help as it's played (#1295). */
   updated(player: Player, active: Unit | null, turn: number): void;

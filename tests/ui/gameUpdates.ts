@@ -165,7 +165,20 @@ const setup = ({ observing = false }: { observing?: boolean } = {}) => {
   expect('nor while the turn is the same', rolled(update()), []);
 
   world.turn = 4;
-  expect('it does as the turn changes, before all else', rolled(update()), [0]);
+  expect(
+    'it does as the turn changes, before all the rest, which still follows',
+    update(),
+    [
+      'watchedTurn',
+      'tiles',
+      'next:A,false',
+      'raised:A,4,false',
+      'render',
+      'updated:A,for A,4',
+      'drain',
+      'endTurn',
+    ]
+  );
   expect('once', rolled(update()), []);
 }
 

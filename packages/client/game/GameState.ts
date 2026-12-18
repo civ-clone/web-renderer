@@ -10,8 +10,8 @@ import { FrameScheduler, animationFrames } from './FrameScheduler';
 
 // The game's data on the page (#344): the object map the worker's patches are
 //  applied to, the data rebuilt from it, and when it is rebuilt. Moved out of
-//  `Renderer`'s `gameData` handler; `GameSession` decides what an update means
-//  for the screen, in its `onUpdated` listener.
+//  `Renderer`'s `gameData` handler; `GameUpdates` decides what an update means
+//  for the rest of the game, in its `onUpdated` listener.
 //
 // During the player's own turn every update is synchronous, in the same call
 //  stack as the patch: the input handlers read the active unit straight after,
