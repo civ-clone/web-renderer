@@ -120,6 +120,37 @@ expect(
   []
 );
 
+// A list to choose from is data (#2184): each interface draws it, so whoever opens one never brings a window along.
+const choiceWindowRoot = join(packagesRoot, 'component-choice-window'),
+  slotImports = specifiersOf(
+    readFileSync(
+      join(packagesRoot, 'hud', 'components', 'choiceList.ts'),
+      'utf8'
+    )
+  );
+
+expect(
+  'what a list to choose from says is data: its slot takes nothing from a component, nor the element library',
+  slotImports.filter(
+    (imported) =>
+      imported.startsWith(`${scope}component-`) ||
+      imported === '@dom111/element'
+  ),
+  []
+);
+
+expect(
+  'only the modern interface and the searchable list of cities, which is its own window, draw with the choice window',
+  names.filter((name) =>
+    sourcesUnder(join(packagesRoot, name)).some((file) =>
+      importsOf(file).some((imported) =>
+        imported.startsWith(choiceWindowRoot + '/')
+      )
+    )
+  ),
+  ['city', 'interface-modern']
+);
+
 expect(
   "the check follows imports: from the modern interface's index, through its banners, to one of the 2D map's layers",
   layersTakenBy([join(packagesRoot, 'interface-modern', 'index.ts')]).includes(

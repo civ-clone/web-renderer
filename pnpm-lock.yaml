@@ -961,9 +961,6 @@ importers:
       '@civ-clone/ui-component-button':
         specifier: workspace:*
         version: link:../component-button
-      '@civ-clone/ui-component-choice-window':
-        specifier: workspace:*
-        version: link:../component-choice-window
       '@civ-clone/ui-component-progress-bar':
         specifier: workspace:*
         version: link:../component-progress-bar
@@ -1003,9 +1000,6 @@ importers:
       '@civ-clone/ui-client':
         specifier: workspace:*
         version: link:../client
-      '@civ-clone/ui-component-choice-window':
-        specifier: workspace:*
-        version: link:../component-choice-window
       '@civ-clone/ui-component-popup-menu':
         specifier: workspace:*
         version: link:../component-popup-menu
@@ -1180,9 +1174,6 @@ importers:
       '@civ-clone/ui-component-button':
         specifier: workspace:*
         version: link:../component-button
-      '@civ-clone/ui-component-choice-window':
-        specifier: workspace:*
-        version: link:../component-choice-window
       '@civ-clone/ui-component-window':
         specifier: workspace:*
         version: link:../component-window

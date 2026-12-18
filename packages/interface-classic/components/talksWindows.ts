@@ -6,32 +6,10 @@ import ActionWindow from '@civ-clone/ui-component-window/ActionWindow';
 import { Interactions } from '@civ-clone/ui-protocol/types';
 import { OpenTalksStep } from '@civ-clone/ui-hud/components/talks';
 import instanceOf from '@civ-clone/ui-client/lib/instanceOf';
+import listLines from '@civ-clone/ui-hud/components/lib/listLines';
 import { openChoice } from '@civ-clone/ui-hud/components/choiceList';
-import { s } from '@dom111/element';
 import { talksGroupLabel, talksMenu } from '@civ-clone/ui-client/lib/talksMenu';
 import { t } from 'i18next';
-
-// The lines of the talks, each with who said it, set as text (#751).
-const negotiationLines = (
-  lines: { speaker: string | null; text: string }[]
-): HTMLElement =>
-  s(
-    '<div class="negotiation-lines"></div>',
-    ...lines.map(({ speaker, text }) => {
-      const line = s('<p class="negotiation-line"></p>');
-
-      if (speaker !== null) {
-        const name = document.createElement('strong');
-
-        name.textContent = t('Negotiation.speaker', { speaker });
-        line.append(name, ' ');
-      }
-
-      line.append(text);
-
-      return line;
-    })
-  );
 
 // A step of the talks lists Good bye first, so the option preselected, and taken by Enter, leaves the talks rather
 //  than demanding tribute after a hand-over (#502). Only the list shown changes: the engine's order is the one an
@@ -63,7 +41,7 @@ export const talksWindows: OpenTalksStep = ({
   if (choices.length === 1) {
     const window = new ActionWindow(
       title,
-      negotiationLines([
+      listLines([
         ...(last === null ? [] : [negotiationLine(last, us)]),
         negotiationLine(choices[0]!.value as Interactions, us),
       ]),
@@ -102,8 +80,7 @@ export const talksWindows: OpenTalksStep = ({
   //  which opens their list, with Back to return. Choosing a group's entry isn't an answer: the list is opened again.
   const entries = talksMenu(goodbyeFirst(choices)),
     groupValue = (index: number): string => `@group-${index}`,
-    intro = (): HTMLElement | null =>
-      last === null ? null : negotiationLines([negotiationLine(last, us)]),
+    intro = last === null ? null : [negotiationLine(last, us)],
     // The row the engine's first choice is on the first level: its own, or its group's.
     firstRow = ((): string => {
       const index = entries.findIndex((entry) =>
@@ -147,7 +124,7 @@ export const talksWindows: OpenTalksStep = ({
           reply(choice);
         },
         {
-          intro: intro(),
+          intro,
           canClose: false,
           classes: ['negotiation'],
           // The stress runner takes the engine's first choice, as an automated seat does, not Good bye (#502): where that
@@ -192,7 +169,7 @@ export const talksWindows: OpenTalksStep = ({
           reply(choice);
         },
         {
-          intro: intro(),
+          intro,
           canClose: true,
           classes: ['negotiation'],
         }

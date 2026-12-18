@@ -1,6 +1,5 @@
 import { PlayerAction, PlayerGovernment } from '@civ-clone/ui-protocol/types';
 import { PlayerActionBehaviourContext } from '../playerActionBehaviours';
-import entryDetails from '../../components/lib/choiceDetails';
 import { openChoice } from '../../components/choiceList';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { t } from 'i18next';
@@ -45,7 +44,7 @@ export const chooseGovernment = (
       intro: t('Actions.ChooseGovernment.body'),
       classes: ['choose-government'],
       // What each government does (#183).
-      describe: ({ value }) => entryDetails(transport, value, ['government']),
+      entries: { transport, kinds: ['government'] },
     }
   );
 };

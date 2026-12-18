@@ -8,7 +8,6 @@
     "@civ-clone/ui-assets": "workspace:*",
     "@civ-clone/ui-city": "workspace:*",
     "@civ-clone/ui-client": "workspace:*",
-    "@civ-clone/ui-component-choice-window": "workspace:*",
     "@civ-clone/ui-component-popup-menu": "workspace:*",
     "@civ-clone/ui-component-progress-bar": "workspace:*",
     "@civ-clone/ui-component-selection-window": "workspace:*",

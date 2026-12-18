@@ -243,7 +243,7 @@ const run = async (): Promise<void> => {
         for: [to],
       }),
       lines = (): string[] =>
-        Array.from(top().querySelectorAll('.negotiation-line')).map((line) =>
+        Array.from(top().querySelectorAll('.list-line')).map((line) =>
           (line.textContent ?? '').trim()
         );
 

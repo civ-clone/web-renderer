@@ -8,7 +8,7 @@ import CityBuildUnavailableWindow from '@civ-clone/ui-reports/components/CityBui
 import Transport from '@civ-clone/ui-client/Transport';
 import Unit from '@civ-clone/ui-hud/components/Unit';
 import buildingIcon from '@civ-clone/ui-assets/components/lib/buildingIcon';
-import entryDetails from '@civ-clone/ui-hud/components/lib/choiceDetails';
+import entryDetails from './choiceDetails';
 import {
   chooseBuild,
   editQueue,

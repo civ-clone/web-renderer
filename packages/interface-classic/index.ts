@@ -1,5 +1,4 @@
 import Actions from '@civ-clone/ui-hud/components/Actions';
-import { ChoiceRow } from '@civ-clone/ui-component-choice-window/ChoiceWindow';
 import { CityStatus } from './components/CityStatus';
 import CityBuildSelectionWindow from './components/CityBuildSelectionWindow';
 import CityNames from '@civ-clone/ui-map/components/Map/CityNames';
@@ -15,7 +14,8 @@ import UnitActions from './components/UnitActions';
 import UnitDetails from './components/UnitDetails';
 import UnitSelectionWindow from './components/UnitSelectionWindow';
 import WondersReport from './components/WondersReport';
-import { choiceList } from '@civ-clone/ui-hud/components/choiceList';
+import { ListRow, choiceList } from '@civ-clone/ui-hud/components/choiceList';
+import listLines from '@civ-clone/ui-hud/components/lib/listLines';
 import { choices } from '@civ-clone/ui-city/components/choices';
 import cityLabels from '@civ-clone/ui-map/components/Map/cityLabels';
 import classicCityLayout from './components/classicCityLayout';
@@ -82,19 +82,15 @@ choiceList.provide(
       chosen = null,
       canClose = true,
       modal = false,
-      plainLabel = ({ label }: ChoiceRow) => label,
+      plainLabel = ({ label }: ListRow) => label,
       plainIntro = intro,
     } = {}
   ) => {
     const window = new SelectionWindow(
       title,
-      rows.map((row) => ({
-        label: plainLabel(row),
-        value: row.value,
-        ...(row.group === undefined ? {} : { group: row.group }),
-      })),
+      rows.map((row) => ({ label: plainLabel(row), value: row.value })),
       onChoose,
-      plainIntro,
+      Array.isArray(plainIntro) ? listLines(plainIntro) : plainIntro,
       {
         canClose,
         displayAll: true,
