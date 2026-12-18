@@ -550,7 +550,7 @@ export const workSquare =
 
 /**
  * The city's squares as buttons alone, with no map drawn under them, for a screen that shows the city on the map
- *  itself (#1444): the same buttons as the city's own map has (`renderSquares`), each with the square it's for, for
+ *  itself (#1444): the same buttons as the city's own map has (`squareButtons`), each with the square it's for, for
  *  the map to put where it draws that square, the arrow keys moving between them as they lie on the screen.
  */
 export const renderMapSquares = (
