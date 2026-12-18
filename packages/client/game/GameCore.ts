@@ -20,8 +20,19 @@ import { actionKey } from '../lib/nextTurnQueue';
 //   // ...build the map and the interface from `core.state.data()`...
 //   const stops = core.start(units);
 //
-// What it must do for itself is `page`, and the unit waiting for orders (`units`). Nothing of `page` is called before
-//  `start`, so it can be built in between.
+// What it supplies is `page`, and the unit waiting for orders (`units`). `page.tiles` is read at once, but nothing of
+//  `page` is called before `start`, so what they draw on can be built in between, as long as the UI calls none of the
+//  below until then.
+//
+// And it tells the core what only the UI knows:
+//
+//   - `endTurn.sentByHand()` as the player ends their turn, or auto end of turn sends a second End Turn (#151);
+//   - `endTurn.check()` once something that held the turn back lets go: a notification dismissed (`dismissals`), or the
+//     trade rates closed untouched;
+//   - `render.schedule()` for a change of its own that has to be drawn;
+//   - `waiting.carryOver()` to carry the game over to a new page. The save comes back on the `handOverGame` channel, or
+//     `saveFailed` says there is none, and the UI receives both: the core doesn't. It calls `waiting.carryOverFailed()`
+//     if the game stays, which otherwise waits for good.
 
 /** What a UI does as the game goes on, in its own way. */
 export type GameCorePage = GameFeedPage &

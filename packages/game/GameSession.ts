@@ -88,7 +88,8 @@ import startHelpKey from './lib/startHelpKey';
 import { returnToMainMenu } from '@civ-clone/ui-client/lib/mainMenu';
 
 // One game, from its first `gameData` (#344): the welcome, the map, the active unit, the panels, the menu, the debug
-//  panel and the keyboard, the render pair, the order each update runs in, and the game's receivers.
+//  panel and the keyboard. What isn't the page's, such as the data, the turn, the order each update runs in and most of
+//  the receivers, is `GameCore`'s (#2176).
 //
 // `start` registers every receiver synchronously, before it returns: the worker sends a `gameDataPatch` or
 //  `turnStarted` straight after `gameData`, and one that arrived before its receiver would be lost. Nothing in it may

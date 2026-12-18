@@ -1,7 +1,7 @@
 import { Player } from '@civ-clone/ui-protocol/types';
 import playerActions from './playerActions';
 
-// Whether `GameSession` ends the turn by itself after an update: the `autoEndOfTurn` option is on, the only thing left
+// Whether `EndTurnFlow` ends the turn by itself after an update: the `autoEndOfTurn` option is on, the only thing left
 //  to do is end the turn, and the player has none of the actions named in `autoEndOfTurnExceptions` that they haven't
 //  dismissed this turn (#416), nor one that has it wait (`holdsAutoEndTurn`) raised since they last ended one (#2088).
 //  Never while waiting for the other civilizations.
