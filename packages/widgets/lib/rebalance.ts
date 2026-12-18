@@ -46,9 +46,10 @@ const spread = (
 /**
  * The values that bring the shares to 100 once the one at `moved` has been set to its new value, in the same order.
  *
- * The difference is shared between the others that aren't locked. What they can't take goes back to the one moved, and
- *  failing that to the locked ones: one of those whose value changes has to be unlocked by the caller, so that what's
- *  shown is what's held. A value set beyond its bounds is brought within them first. Only maximums that come to less than 100 between them leave the total short.
+ * The difference is shared between the others that aren't locked. What they can't take goes back to the one moved,
+ *  and failing that to the locked ones: one of those whose value changes has to be unlocked by the caller, so that
+ *  what's shown is what's held. A value set beyond its bounds is brought within them first. Only maximums that come
+ *  to less than 100 between them leave the total short.
  */
 export const rebalance = (given: Share[], moved: number): number[] => {
   // Whole, as a fraction too small to add to a value would never be shared out.
