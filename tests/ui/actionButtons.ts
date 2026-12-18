@@ -179,6 +179,65 @@ const run = async (): Promise<void> => {
     actions.element().remove();
   }
 
+  // With an orb focused, the game still hears its own keys (#2200), but not those the orb's button uses: Tab would go
+  //  back to the first orb each time, and Space is the active unit's order. The arrows move between the orbs.
+  {
+    const actions = new Actions(
+        document.createElement('div'),
+        {} as Portal,
+        transport
+      ),
+      endTurn = { _: 'EndTurn', value: null } as unknown as PlayerAction,
+      heard: string[] = [],
+      listener = (event: Event): void => {
+        heard.push((event as KeyboardEvent).key);
+      };
+
+    document.body.append(actions.element());
+    actions.build([endTurn]);
+    document.addEventListener('keydown', listener);
+
+    const orb = actions.element().querySelector('button')!,
+      press = (...keys: string[]): string[] => {
+        heard.length = 0;
+        keys.forEach((key) =>
+          orb.dispatchEvent(
+            Object.assign(
+              new Event('keydown', { bubbles: true, cancelable: true }),
+              { key }
+            )
+          )
+        );
+
+        return [...heard];
+      },
+      // Before the panel has the focus to act on, so it's the orb that keeps these back.
+      unfocused = press('Tab', 'Enter', ' ');
+
+    // linkedom has no focus of its own.
+    Object.defineProperty(document, 'activeElement', {
+      configurable: true,
+      get: () => orb,
+    });
+    orb.focus = () => undefined;
+
+    const focused = press(
+      ...['F2', 'F8', 'c', 'Escape'],
+      ...['Tab', 'Enter', ' ', 'ArrowLeft', 'ArrowRight']
+    );
+
+    Reflect.deleteProperty(document, 'activeElement');
+    document.removeEventListener('keydown', listener);
+
+    expect(
+      'the game hears its keys with an orb focused, but for those the orb uses',
+      [unfocused, focused],
+      [[], ['F2', 'F8', 'c', 'Escape']]
+    );
+
+    actions.element().remove();
+  }
+
   if (failures.length) {
     process.stderr.write(
       `FAIL actionButtons\n${failures

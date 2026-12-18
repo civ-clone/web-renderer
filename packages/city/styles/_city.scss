@@ -256,10 +256,11 @@
 
   @include city-parts;
 
+  // As wide as its map where that's the wider, so the map doesn't cover the improvements beside it (#2218).
   .city-map {
-    min-width: 160px;
+    flex: none;
+    min-width: max(20%, 160px);
     text-align: center;
-    width: 20%;
   }
 
   .bottom-row {

@@ -1,0 +1,1 @@
+{"version":"0.1.0@dd64a174","date":"2026-12-18T21:28:19.000Z","localChanges":["chore: work towards a UI any renderer can reuse: both maps share one tile queue, and the city screen's parts need no 2D map (#2185) (#2217)"],"externalChanges":{}}
