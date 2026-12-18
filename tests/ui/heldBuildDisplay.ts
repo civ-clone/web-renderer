@@ -43,7 +43,7 @@ import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
 import openCity from '@civ-clone/ui-city/components/openCity';
 import Notifications from '@civ-clone/ui-hud/components/Notifications';
 import Notices from '@civ-clone/ui-client/game/Notices';
-import { noticeText } from '@civ-clone/ui-hud/components/Actions/Notice';
+import { noticeText } from '@civ-clone/ui-client/lib/noticeText';
 import { openCityBuild } from '@civ-clone/ui-city/components/choices';
 
 const failures: string[] = [];

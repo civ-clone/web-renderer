@@ -1,5 +1,4 @@
 import Action from './Action';
-import endTurn from '@civ-clone/ui-client/lib/endTurn';
 import { glyph } from '@civ-clone/ui-platform/lib/glyphs';
 import { s } from '@dom111/element';
 import { t } from 'i18next';
@@ -19,7 +18,7 @@ export class EndTurn extends Action {
 
     button.disabled = true;
 
-    endTurn(this.transport());
+    super.activate();
   }
 
   override build(): void {

@@ -1,6 +1,5 @@
-import { City, Player, PlayerAction } from '@civ-clone/ui-protocol/types';
+import { Player, PlayerAction } from '@civ-clone/ui-protocol/types';
 import { Element, s } from '@dom111/element';
-import { noticeText } from '@civ-clone/ui-hud/components/Actions/Notice';
 import {
   Notice as NoticeData,
   noticeOrder,
@@ -9,7 +8,8 @@ import MapPortal from '@civ-clone/ui-map/MapPortal';
 import Transport from '@civ-clone/ui-client/Transport';
 import { actionKey } from '@civ-clone/ui-client/lib/nextTurnQueue';
 import button from '@civ-clone/ui-component-button/button';
-import { createAction } from '@civ-clone/ui-hud/components/Actions';
+import { actionTitle } from '@civ-clone/ui-client/lib/playerActions';
+import { activatePlayerAction } from '@civ-clone/ui-hud/lib/playerActionBehaviours';
 import { glyph } from '@civ-clone/ui-platform/lib/glyphs';
 import { setNoticeCategory } from './lib/noticeCategory';
 import { t } from 'i18next';
@@ -17,8 +17,8 @@ import { t } from 'i18next';
 // The notification rows (#416), above the Next Turn button under the new interface (#735): one row for each notice or
 //  city in disorder, with a swatch in its tint, what it is, and a way to dismiss it for the turn (the glyph,
 //  right-click, or Delete). Notices of one kind share a row with a count. Five rows at most, the rest behind a "+N
-//  more" row. A row is opened as its orb is: the same `Action`, so the same window. Rows are kept across renders, so a
-//  new one slides in and the others stay put.
+//  more" row. A row is opened as its orb is (`activatePlayerAction`), so the same window. Rows are kept across
+//  renders, so a new one slides in and the others stay put.
 
 export type NotificationRowsDeps = {
   portal: MapPortal;
@@ -182,7 +182,7 @@ export class NotificationRows extends Element {
     row.dataset.kind = group.kind;
     // A group is made with its first action.
     setNoticeCategory(row, group.actions[0]!);
-    row.querySelector('.ui-notification-title')!.textContent = this.#title(
+    row.querySelector('.ui-notification-title')!.textContent = actionTitle(
       group.actions[0]!
     );
 
@@ -221,13 +221,12 @@ export class NotificationRows extends Element {
       // A group is made with its first action.
       const first = current.actions[0]!;
 
-      // Made when it's opened, from the action as it is now: a notice's city is the city as it is now (`Notices`).
-      createAction(
-        first,
-        this.#deps.portal,
-        this.#deps.transport,
-        this.#player ?? undefined
-      )?.activate();
+      // The action as it is now: a notice's city is the city as it is now (`Notices`).
+      activatePlayerAction(first, {
+        portal: this.#deps.portal,
+        transport: this.#deps.transport,
+        player: this.#player ?? undefined,
+      });
 
       // A notice is dismissed by opening it, as its orb's is: its row goes now, not at the next update.
       if (first._ === 'Notice') {
@@ -273,22 +272,6 @@ export class NotificationRows extends Element {
     });
 
     return row;
-  }
-
-  // As text: it's set as the row's `textContent` (#855).
-  #title(action: PlayerAction): string {
-    if (action._ === 'CivilDisorder') {
-      return t('Actions.CivilDisorder.title', {
-        city: action.value as unknown as City,
-        interpolation: { escapeValue: false },
-      });
-    }
-
-    return noticeText(
-      (action.value as unknown as NoticeData).notification,
-      'title',
-      true
-    );
   }
 }
 

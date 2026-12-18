@@ -43,7 +43,13 @@ import { TilesetDescriptor } from '@civ-clone/ui-assets/tilesets/TilesetDescript
 import Transport from '@civ-clone/ui-client/Transport';
 import nextTurnQueue from '@civ-clone/ui-client/lib/nextTurnQueue';
 import partitionActions from '@civ-clone/ui-client/lib/playerActionPanels';
-import playerActions from '@civ-clone/ui-client/lib/playerActions';
+import playerActions, {
+  actionTitle,
+} from '@civ-clone/ui-client/lib/playerActions';
+import {
+  activatePlayerAction,
+  playerActionBehaviours,
+} from '@civ-clone/ui-hud/lib/playerActionBehaviours';
 
 const failures: string[] = [];
 let checks = 0,
@@ -215,6 +221,21 @@ check(
   builtInComponents.every((name) => playerActions.has(name))
 );
 
+const builtInBehaviours = playerActionBehaviours
+  .entries()
+  .map(([name]) => name);
+
+check(
+  'every built-in action in a panel does something, and has a component (#2180)',
+  playerActions
+    .entries()
+    .every(
+      ([name, { panel }]) =>
+        (panel !== 'elsewhere') === builtInBehaviours.includes(name) &&
+        builtInBehaviours.includes(name) === builtInComponents.includes(name)
+    )
+);
+
 // A test plugin's action, registered through a game's scope in one call.
 class FixtureBlessCity extends Action {}
 
@@ -316,6 +337,8 @@ for (const [description, entry] of [
     { panel: 'primary', queue: 5, holdsAutoEndTurn: 'yes' },
   ],
   ['a component that is no function', { panel: 'secondary', component: 1 }],
+  ['a title that is no function', { panel: 'secondary', title: 'Bless' }],
+  ['a behaviour that is no function', { panel: 'secondary', activate: 'go' }],
 ] as [string, object][]) {
   check(
     `${description} is refused, adding neither`,
@@ -327,6 +350,7 @@ for (const [description, entry] of [
       } as unknown as Parameters<typeof registerPlayerAction>[2])
     ) !== null &&
       !playerActions.has('FixtureMisplaced') &&
+      !playerActionBehaviours.has('FixtureMisplaced') &&
       !playerActionComponents.has('FixtureMisplaced')
   );
 }
@@ -363,6 +387,140 @@ for (const [description, entry] of [
   );
 }
 
+// What an action does (#2180) is done without drawing it: its component, which only fails, is never asked for.
+{
+  const context = { portal, transport },
+    did: string[] = [];
+
+  let begun: (() => void) | null = null,
+    outcome: boolean[] = [];
+
+  registerPlayerAction(scope, 'FixtureDoes', {
+    panel: 'secondary',
+    title: ({ id }) => `Does <${id}>`,
+    activate: ({ id }, { complete }) => {
+      did.push(id);
+      begun = complete;
+    },
+    component: () => {
+      throw new Error('drawn');
+    },
+  });
+
+  let seen = logged(() => {
+    outcome = [
+      activatePlayerAction(action('FixtureDoes', 'one'), {
+        ...context,
+        complete: () => did.push('complete'),
+      }),
+    ];
+  });
+
+  check(
+    'an action is activated without being drawn',
+    outcome[0] === true && did.join() === 'one' && seen.error.length === 0
+  );
+  begun!();
+  check('and says when it has been answered', did.join() === 'one,complete');
+
+  activatePlayerAction(action('FixtureDoes', 'two'), context);
+  begun!();
+  check(
+    'with no one to tell that it has been answered, it does the same',
+    did.join() === 'one,complete,two'
+  );
+
+  // Its orb, pressed, does the same, and is told once it's answered.
+  registerPlayerAction(scope, 'FixtureDrawn', {
+    panel: 'secondary',
+    activate: ({ id }, { complete }) => {
+      did.push(id);
+      complete();
+    },
+    component: (playerAction, { transport }) =>
+      new Action(playerAction, transport),
+  });
+
+  const orb = createAction(action('FixtureDrawn', 'orb'), portal, transport)!;
+
+  did.splice(0);
+  orb.element().addEventListener('actioned', () => did.push('actioned'));
+  orb.activate();
+  check(
+    `pressing an action's orb activates it (${did.join()})`,
+    did.join() === 'orb,actioned'
+  );
+
+  // A plugin's from before: its component does it.
+  class FixtureOld extends Action {
+    override activate(): void {
+      // As a subclass may, though there's nothing for it to do.
+      super.activate();
+      did.push('old');
+      this.complete();
+    }
+  }
+
+  registerPlayerAction(scope, 'FixtureOld', {
+    panel: 'secondary',
+    component: (playerAction, { transport }) =>
+      new FixtureOld(playerAction, transport),
+  });
+  did.splice(0);
+  activatePlayerAction(action('FixtureOld'), {
+    ...context,
+    complete: () => did.push('complete'),
+  });
+  createAction(action('FixtureOld'), portal, transport)!.activate();
+  check(
+    `an action whose component does it is activated all the same (${did.join()})`,
+    did.join() === 'old,complete,old'
+  );
+
+  // Nothing to do, or failing.
+  registerPlayerAction(scope, 'FixtureFails', {
+    panel: 'secondary',
+    title: () => {
+      throw new Error('untitled');
+    },
+    activate: () => {
+      throw new Error('failed');
+    },
+    component: (playerAction, { transport }) =>
+      new Action(playerAction, transport),
+  });
+  check(
+    'one that fails as it begins throws',
+    throws(() => activatePlayerAction(action('FixtureFails'), context)) ===
+      'failed'
+  );
+  seen = logged(() => {
+    outcome = ['FixtureThrows', 'FixtureUnknown', 'ActiveUnit'].map((name) =>
+      activatePlayerAction(action(name), context)
+    );
+  });
+  check(
+    `one that can't be drawn, isn't known or is handled elsewhere isn't activated (${outcome.join()})`,
+    outcome.join() === 'false,false,false' &&
+      seen.log.join() === 'need to handle FixtureUnknown'
+  );
+
+  // What it's called.
+  seen = logged(() => {
+    did.splice(
+      0,
+      did.length,
+      actionTitle(action('FixtureDoes', 'x')),
+      String(actionTitle(action('FixtureFails')))
+    );
+  });
+  check(
+    'an action is called what it says, as text, and one whose title fails is logged',
+    did[0] === 'Does <x>' &&
+      seen.error.some((line) => line.includes('untitled'))
+  );
+}
+
 // Handled elsewhere: nothing, and nothing said; not known: nothing, and said.
 {
   let elsewhere: Action | null = null,
@@ -396,6 +554,13 @@ check(
     .entries()
     .map(([name]) => name)
     .join() === builtInComponents.join()
+);
+check(
+  'and what they do',
+  playerActionBehaviours
+    .entries()
+    .map(([name]) => name)
+    .join() === builtInBehaviours.join()
 );
 check(
   "the plugin's action goes back to the secondary panel, as any not known",
@@ -768,14 +933,46 @@ check(
   );
 }
 
-finished = true;
+// What an action does may fail once it's under way, as one that asks the worker first may (#2180).
+const failsLater = async (): Promise<void> => {
+  const laterScope = new GameScope(),
+    { error } = console,
+    seen: string[] = [];
 
-if (failures.length > 0) {
-  process.stderr.write(
-    `FAIL pageRegistries (${failures.length} of ${checks} checks)\n` +
-      failures.map((failure) => `  - ${failure}\n`).join('')
+  registerPlayerAction(laterScope, 'FixtureFailsLater', {
+    panel: 'secondary',
+    activate: () => Promise.reject(new Error('rejected')),
+    component: (playerAction) => new Action(playerAction, transport),
+  });
+
+  console.error = (...args: unknown[]) => seen.push(args.join(' '));
+
+  const activated = activatePlayerAction(action('FixtureFailsLater'), {
+    portal,
+    transport,
+  });
+
+  await new Promise((resolve) => setTimeout(resolve, 0));
+
+  console.error = error;
+  laterScope.dispose();
+
+  check(
+    'one that fails later was activated, and is logged',
+    activated && seen.length === 1 && seen[0]!.includes('rejected')
   );
-  process.exit(1);
-}
+};
 
-process.stdout.write(`PASS pageRegistries (${checks} checks)\n`);
+failsLater().then(() => {
+  finished = true;
+
+  if (failures.length > 0) {
+    process.stderr.write(
+      `FAIL pageRegistries (${failures.length} of ${checks} checks)\n` +
+        failures.map((failure) => `  - ${failure}\n`).join('')
+    );
+    process.exit(1);
+  }
+
+  process.stdout.write(`PASS pageRegistries (${checks} checks)\n`);
+});

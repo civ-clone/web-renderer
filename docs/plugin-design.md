@@ -398,11 +398,17 @@ Built so far:
   built in or not, and so is an entry the registry's own check refuses, adding nothing. In `platform`, so every page
   package can keep one. A game's scope (`GameSession#scope`) takes out all it added when the game is left, by `dispose`,
   which every route out of a game reaches, and refuses more after.
-- **Player actions.** Where each goes is `@civ-clone/ui-client/lib/playerActions`, so the panels and the Next Turn
-  queue read it with nothing else loaded; what draws each is `playerActionComponents` in
-  `@civ-clone/ui-hud/components/Actions`. `registerPlayerAction(scope, name, {panel, priority, queue, component})` adds
-  both halves in one call. A component that throws, or makes no `Action`, is logged and left out, and the rest of the
-  panel is drawn. The Next Turn button queues only what has a component, and drops one that fails as it's pressed. With
+- **Player actions.** Where each goes and what it's called is `@civ-clone/ui-client/lib/playerActions`, so the panels
+  and the Next Turn queue read it without loading what draws it. What each does is `playerActionBehaviours` in
+  `@civ-clone/ui-hud/lib/playerActionBehaviours` (#2180), and what draws its orb is `playerActionComponents` in
+  `@civ-clone/ui-hud/components/Actions`. `registerPlayerAction(scope, name, {panel, priority, queue, title, activate,
+component})` adds them all in one call. `activate(action, context)` is what pressing it does, whatever was pressed (an
+  orb, the Next Turn button, a notification row), and calls `context.complete()` once the player has answered; the
+  component only draws the orb. `activatePlayerAction` runs it, and `actionTitle` gives its name: `title(action)`, as
+  text, or else its translation `Actions.<name>.title`. An action registered with no `activate` has its component made
+  and its `activate()` called each time, as every plugin's was before #2180. A component that throws, or makes no
+  `Action`, is logged and left out, and the rest of the panel is drawn. The Next Turn button queues only what does
+  something, and drops one that can't be activated as it's pressed. With
   `holdsAutoEndTurn`, the turn doesn't end by itself while one raised since the player last ended a turn is still
   offered (#2088), as their last order, or a rival's turn, may have brought it up. It can be a function of the action, giving
   how many it stands for (the levels a unit is owed): it's raised again when there are more.

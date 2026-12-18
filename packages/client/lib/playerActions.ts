@@ -1,10 +1,14 @@
-import { PlayerAction } from '@civ-clone/ui-protocol/types';
+import { CityBuild, PlayerAction } from '@civ-clone/ui-protocol/types';
+import { Notice } from '../game/Notices';
 import { Registry } from '@civ-clone/ui-platform/lib/registry';
+import { noticeText } from './noticeText';
+import { t } from 'i18next';
 
 // The player's actions as the page places them (#166): which panel each goes to, in what order, and where it comes in
-//  the Next Turn button's queue (#702). Pure data, read by `partitionActions` and `nextTurnQueue`; what draws each is
-//  the HUD's (`playerActionComponents` in `@civ-clone/ui-hud/components/Actions`). Built in here, so whatever reads it
-//  has the built-in ones without importing anything else.
+//  the Next Turn button's queue (#702), and what it's called. Read by `partitionActions` and `nextTurnQueue`, and drawn
+//  by nothing here: what each does is `playerActionBehaviours` in `@civ-clone/ui-hud/lib/playerActionBehaviours`, and
+//  what draws its orb is `playerActionComponents` in `@civ-clone/ui-hud/components/Actions`. Built in here, so whatever
+//  reads it has the built-in ones without importing anything else.
 
 export type PlayerActionPlacement = {
   /**
@@ -38,6 +42,11 @@ export type PlayerActionPlacement = {
    *  it's raised again when there are more.
    */
   holdsAutoEndTurn?: boolean | ((action: PlayerAction) => number);
+  /**
+   * What the action is called, where that says what it's about (the city, the notice), as text rather than HTML.
+   *  Without one, it's the translation `Actions.<name>.title` (`actionTitle`).
+   */
+  title?: (action: PlayerAction) => string;
 };
 
 /** Where the units awaiting orders come in the Next Turn button's queue: before the cities in disorder. */
@@ -55,6 +64,7 @@ export const playerActions = new Registry<PlayerActionPlacement>(
       opensWhenRaised,
       leavesQueueOnceOpened,
       holdsAutoEndTurn,
+      title,
     },
     name
   ): void => {
@@ -113,6 +123,12 @@ export const playerActions = new Registry<PlayerActionPlacement>(
       );
     }
 
+    if (title !== undefined && typeof title !== 'function') {
+      throw new TypeError(
+        `${name}'s title must be a function, not ${String(title)}.`
+      );
+    }
+
     // The primary panel's actions are reached under the new interface only through the Next Turn button's queue.
     if ((queue !== undefined) !== (panel === 'primary')) {
       throw new TypeError(
@@ -130,7 +146,19 @@ export const playerActions = new Registry<PlayerActionPlacement>(
     //  engine offers only once nothing it must have is left.
     ['ChooseGovernment', { panel: 'primary', priority: 90, queue: 10 }],
     ['ChooseResearch', { panel: 'primary', priority: 80, queue: 20 }],
-    ['CityBuild', { panel: 'primary', priority: 60, queue: 30 }],
+    [
+      'CityBuild',
+      {
+        panel: 'primary',
+        priority: 60,
+        queue: 30,
+        title: ({ value }) =>
+          t('Actions.CityBuild.title', {
+            city: (value as CityBuild).city,
+            interpolation: { escapeValue: false },
+          }),
+      },
+    ],
     [
       'CivilDisorder',
       {
@@ -138,11 +166,23 @@ export const playerActions = new Registry<PlayerActionPlacement>(
         priority: 10,
         queue: 50,
         leavesQueueOnceOpened: true,
+        title: ({ value }) =>
+          t('Actions.CivilDisorder.title', {
+            city: value,
+            interpolation: { escapeValue: false },
+          }),
       },
     ],
     [
       'Notice',
-      { panel: 'primary', priority: 5, queue: 60, leavesQueueOnceOpened: true },
+      {
+        panel: 'primary',
+        priority: 5,
+        queue: 60,
+        leavesQueueOnceOpened: true,
+        title: ({ value }) =>
+          noticeText((value as unknown as Notice).notification, 'title', true),
+      },
     ],
     ['EndTurn', { panel: 'primary', priority: 100, queue: 70 }],
     ['AdjustTradeRates', { panel: 'secondary' }],
@@ -157,5 +197,23 @@ export const playerActions = new Registry<PlayerActionPlacement>(
     ['SellImprovement', { panel: 'elsewhere' }],
   ] as [string, PlayerActionPlacement][]
 ).forEach(([name, placement]) => playerActions.register(name, placement));
+
+/**
+ * What one of the player's actions is called, as text: for a text node or an attribute set by the page, never in HTML,
+ *  as a city's name is the player's own. A title that fails is logged, and the action called by its name's.
+ */
+export const actionTitle = (action: PlayerAction): string => {
+  const title = playerActions.get(action._)?.title;
+
+  if (title !== undefined) {
+    try {
+      return title(action);
+    } catch (error) {
+      console.error(`The ${action._} action's title failed:`, error);
+    }
+  }
+
+  return t(`Actions.${action._}.title`);
+};
 
 export default playerActions;
