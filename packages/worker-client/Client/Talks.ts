@@ -17,6 +17,7 @@ import Negotiation from '@civ-clone/core-diplomacy/Negotiation';
 import Player from '@civ-clone/core-player/Player';
 import Resolution from '@civ-clone/core-diplomacy/Proposal/Resolution';
 import Unit from '@civ-clone/core-unit/Unit';
+import answer from '@civ-clone/core-diplomacy/Negotiation/answer';
 import { choosers } from '@civ-clone/simple-ai-client/lib/Diplomacy/negotiate';
 import mayNegotiate from '@civ-clone/library-diplomacy/lib/mayNegotiate';
 import playersMet, {
@@ -449,10 +450,12 @@ export class Talks {
                 return;
               }
 
-              negotiation.proceed(interaction);
-
+              // An answer is settled before it's recorded, so a deal that can't be carried out isn't recorded as
+              //  accepted (#2133).
               if (interaction instanceof Resolution) {
-                await interaction.proposal().resolve(interaction);
+                await answer(interaction, this.#context.rules);
+              } else {
+                negotiation.proceed(interaction);
               }
             })
             .catch((reason) => {
