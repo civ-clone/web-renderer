@@ -26,7 +26,8 @@ import {
   openArrivalWindow,
   performWithPrompts,
 } from '@civ-clone/ui-hud/lib/unitActionPrompts';
-import ActiveUnitController from '@civ-clone/ui-game/ActiveUnitController';
+import ActiveUnitController from '@civ-clone/ui-client/game/ActiveUnitController';
+import unitOrderWindows from '@civ-clone/ui-game/lib/unitOrderWindows';
 import HaltedUnits from '@civ-clone/ui-client/lib/haltedUnits';
 import Transport from '@civ-clone/ui-client/Transport';
 import topologyFor from '@civ-clone/ui-client/lib/topologyFor';
@@ -38,7 +39,7 @@ import { drawUnitHitPoints } from '@civ-clone/ui-assets/lib/renderUnit';
 import i18next from 'i18next';
 import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
 import { keyForAction } from '@civ-clone/ui-client/lib/unitActionKeys';
-import playUnitKey from '@civ-clone/ui-game/lib/playUnitKey';
+import playUnitKey from '@civ-clone/ui-client/game/playUnitKey';
 import { unitStates } from '@civ-clone/ui-hud/lib/unitLabel';
 import unitMenuActions from '@civ-clone/ui-hud/lib/unitMenuActions';
 import { veteranChain } from './lib/promotions';
@@ -445,6 +446,7 @@ const run = async (): Promise<void> => {
         scheduleRender: () => {},
         send: () => asked.push('sent'),
         transport: { send: () => asked.push('sent') },
+        prompts: unitOrderWindows(),
         world: {} as any,
       });
 
@@ -573,8 +575,10 @@ const run = async (): Promise<void> => {
         options: {
           get: (key: string, defaultValue: any = null) => defaultValue,
         },
-        pickTile: (accept, onPick) => picked.push(onPick),
-        endPickTile: () => ended.push(picked.length),
+        prompts: unitOrderWindows({
+          pickTile: (accept, onPick) => picked.push(onPick),
+          endPickTile: () => ended.push(picked.length),
+        }),
         portal: {
           isVisible: () => true,
           render: () => {},

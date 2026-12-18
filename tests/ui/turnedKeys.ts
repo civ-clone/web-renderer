@@ -6,7 +6,8 @@ import { document } from './lib/dom';
 import './lib/interfaces';
 import './lib/classicInterface';
 
-import ActiveUnitController from '@civ-clone/ui-game/ActiveUnitController';
+import ActiveUnitController from '@civ-clone/ui-client/game/ActiveUnitController';
+import unitOrderWindows from '@civ-clone/ui-game/lib/unitOrderWindows';
 import HaltedUnits from '@civ-clone/ui-client/lib/haltedUnits';
 import PendingMove from '@civ-clone/ui-client/lib/PendingMove';
 import topologyFor, {
@@ -313,6 +314,7 @@ grids.forEach(([topologyId, width, height]) => {
     grid = { now: topologyFor({ width: 3, height: 3 }) },
     controllerFor = (map: object) =>
       new ActiveUnitController({
+        prompts: unitOrderWindows(),
         arrivalClosed: () => {},
         data: () => ({ player: { units: [settlers] } } as any),
         haltedUnits: new HaltedUnits(),

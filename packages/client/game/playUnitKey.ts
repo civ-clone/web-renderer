@@ -1,25 +1,16 @@
 import { Tile, Unit, UnitAction } from '@civ-clone/ui-protocol/types';
-import { t } from 'i18next';
-import Transport from '@civ-clone/ui-client/Transport';
-import {
-  directionKeys,
-  keyToActions,
-} from '@civ-clone/ui-client/lib/unitActionKeys';
-import NotificationWindow from '@civ-clone/ui-component-window/NotificationWindow';
-import { cityNameText } from '@civ-clone/ui-client/components/lib/city';
-import {
-  chooseUnitAction,
-  nameOf,
-  performWithPrompts,
-} from '@civ-clone/ui-hud/lib/unitActionPrompts';
+import Transport from '../Transport';
+import { directionKeys, keyToActions } from '../lib/unitActionKeys';
+import UnitOrderPrompts from './UnitOrderPrompts';
 import {
   distantOrders,
+  nameOf,
   neighbourActions,
   neighbourOrderActions,
   unitActions,
-} from '@civ-clone/ui-client/lib/unitActions';
-import PendingMove, { plainMove } from '@civ-clone/ui-client/lib/PendingMove';
-import { Topology } from '@civ-clone/ui-client/lib/topologyFor';
+} from '../lib/unitActions';
+import PendingMove, { plainMove } from '../lib/PendingMove';
+import { Topology } from '../lib/topologyFor';
 
 // What a unit key does to the active unit (#326, #543), for `ActiveUnitController`, which plays it typed now or kept
 //  while a move or an order is answered. Moved out of the controller (#503).
@@ -33,7 +24,7 @@ export type PlayUnitKeyContext = {
   apply: (unit: Unit) => void;
   // Shows the unit trying a step the rules may refuse (#968).
   attempt: (unit: Unit, move: UnitAction) => void;
-  // Asks where a long-range order goes, then sends it there (M2b, `chooseDistantTarget`).
+  // Asks where a long-range order goes, then sends it there (M2b).
   chooseTarget: (unit: Unit, actionName: string) => void;
   // Gives an order for a square beside the unit (`neighbourOrders`): sent where it's offered for one, or asked which.
   orderNeighbour: (unit: Unit, actionName: string) => PlayedKey;
@@ -42,6 +33,7 @@ export type PlayUnitKeyContext = {
   // Sends an order and waits for its answer (#543); `towardsTile` for one behind a direction key.
   send: (unitId: string, action: UnitAction, towardsTile?: boolean) => void;
   transport: Pick<Transport, 'send'>;
+  prompts: Pick<UnitOrderPrompts, 'choose' | 'confirm' | 'joinRefused'>;
   // `topology` for the keys that move a unit: one per direction the world has (#88).
   world: { get(x: number, y: number): Tile; topology(): Topology };
 };
@@ -60,6 +52,7 @@ export const playUnitKey = (
     scheduleRender,
     send,
     transport,
+    prompts,
     world,
   }: PlayUnitKeyContext
 ): PlayedKey => {
@@ -81,10 +74,10 @@ export const playUnitKey = (
         );
 
       if (unitAction) {
-        // Through the same windows as the arrow keys: pillaging a treaty partner's land asks first (#287).
+        // Asked about as the arrow keys' actions are: pillaging a treaty partner's land asks first (#287).
         let sent = false;
 
-        performWithPrompts(unit, unitAction, ownActions, (chosen) => {
+        prompts.confirm(unit, unitAction, ownActions, (chosen) => {
           sent = true;
 
           send(unit.id, chosen);
@@ -118,17 +111,9 @@ export const playUnitKey = (
   // Where the engine refuses a join, it says why, so the key
   // doesn't do nothing and say nothing.
   if (key === 'b' && unit.joinCityRefusal) {
-    const { reason, ...details } = unit.joinCityRefusal,
-      city = world.get(unit.tile.x, unit.tile.y).city;
-
-    new NotificationWindow(
-      t(`JoinCity.${reason}.title`),
-      document.createTextNode(
-        t(`JoinCity.${reason}.body`, {
-          ...details,
-          city: city ? cityNameText(city) : '',
-        })
-      )
+    prompts.joinRefused(
+      unit.joinCityRefusal,
+      world.get(unit.tile.x, unit.tile.y).city
     );
 
     return 'prompted';
@@ -179,7 +164,7 @@ export const playUnitKey = (
 
   let sent = false;
 
-  chooseUnitAction(unit, directionActions, (chosen) => {
+  prompts.choose(unit, directionActions, (chosen) => {
     sent = true;
 
     send(unitId, chosen, true);

@@ -25,7 +25,7 @@ import {
 import openCarriedOrder from '@civ-clone/ui-hud/lib/carriedOrder';
 import { RequestFailed } from '@civ-clone/core-data-client/AbstractTransport';
 import { Unit as UnitData, UnitAction } from '@civ-clone/ui-protocol/types';
-import playUnitKey from '@civ-clone/ui-game/lib/playUnitKey';
+import playUnitKey from '@civ-clone/ui-client/game/playUnitKey';
 import {
   directionKeys,
   unitActionKeys,
@@ -33,7 +33,8 @@ import {
 import topologyFor from '@civ-clone/ui-client/lib/topologyFor';
 import unitMenuActions from '@civ-clone/ui-hud/lib/unitMenuActions';
 import chooseNeighbourTarget from '@civ-clone/ui-hud/lib/neighbourOrders';
-import ActiveUnitController from '@civ-clone/ui-game/ActiveUnitController';
+import ActiveUnitController from '@civ-clone/ui-client/game/ActiveUnitController';
+import unitOrderWindows from '@civ-clone/ui-game/lib/unitOrderWindows';
 import HaltedUnits from '@civ-clone/ui-client/lib/haltedUnits';
 import {
   actionLabel,
@@ -307,6 +308,7 @@ const latest = () => {
       scheduleRender: () => {},
       send: (unitId: string, chosen: UnitAction) => keySent.push(chosen._),
       transport: { send: () => {} },
+      prompts: unitOrderWindows(),
       world: {} as any,
     },
     onLand = (actions: UnitAction[]) =>
@@ -1183,6 +1185,7 @@ const latest = () => {
       send: (unitId: string, chosen: UnitAction) =>
         attackKeySent.push(chosen._),
       transport: { send: () => {} },
+      prompts: unitOrderWindows(),
       world: { get: () => ({}), topology: () => topology },
     };
 
@@ -1400,6 +1403,7 @@ const latest = () => {
       const controllerFor = (active: UnitData) => {
           const sent: string[] = [],
             controller = new ActiveUnitController({
+              prompts: unitOrderWindows(),
               arrivalClosed: () => {},
               data: () => ({ player: { units: [active] } } as any),
               haltedUnits: new HaltedUnits(),

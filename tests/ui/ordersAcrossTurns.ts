@@ -11,7 +11,8 @@ import './lib/interfaces';
 import './lib/classicInterface';
 
 import i18next from 'i18next';
-import ActiveUnitController from '@civ-clone/ui-game/ActiveUnitController';
+import ActiveUnitController from '@civ-clone/ui-client/game/ActiveUnitController';
+import unitOrderWindows from '@civ-clone/ui-game/lib/unitOrderWindows';
 import HaltedUnits from '@civ-clone/ui-client/lib/haltedUnits';
 import PendingMove from '@civ-clone/ui-client/lib/PendingMove';
 import topologyFor from '@civ-clone/ui-client/lib/topologyFor';
@@ -72,6 +73,7 @@ let arrivalsClosed = 0;
     map = { setActiveUnit() {}, showActiveUnit() {} },
     topology = topologyFor({ width: 3, height: 1 }),
     controller = new ActiveUnitController({
+      prompts: unitOrderWindows(),
       arrivalClosed: () => arrivalsClosed++,
       data: () => ({ player: { units: [caravan] } } as any),
       haltedUnits,

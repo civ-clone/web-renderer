@@ -23,7 +23,7 @@ import {
 } from '@civ-clone/ui-assets/lib/tilesets';
 import { DataPatch } from '@civ-clone/ui-protocol/types';
 import i18next from 'i18next';
-import ActiveUnitController from '@civ-clone/ui-game/ActiveUnitController';
+import ActiveUnitController from '@civ-clone/ui-client/game/ActiveUnitController';
 import GameSession from '@civ-clone/ui-game/GameSession';
 import startHelpKey from '@civ-clone/ui-game/lib/startHelpKey';
 import {

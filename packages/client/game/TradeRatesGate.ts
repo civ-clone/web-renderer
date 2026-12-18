@@ -114,8 +114,8 @@ export class TradeRatesGate {
 
   /**
    * `editor` has closed, leaving `rates` to be sent, or null for none. `send` sends them, and counts them (`sent`): now,
-   *  or once End Turn is refused or a hand-over fails. Never if the turn has ended, or ends first, or if another editor
-   *  has been opened since, whose rates they'd undo.
+   *  or once End Turn is refused or a hand-over fails. Never if the turn has ended, or ends first, or if it was no longer
+   *  the gate's editor as it closed: `abandoned`, or with another opened in its place, whose rates they'd undo.
    */
   closed(
     editor: TradeRatesEditor,
