@@ -428,6 +428,32 @@ Object.assign(globalThis, {
     opened?.remove();
   }
 
+  // In a game Options isn't modal, so its button could be pressed again: the library open is brought forward instead.
+  {
+    const row = assetsRow(true),
+      press = (): void =>
+        (row.querySelector('button') as HTMLButtonElement).click();
+
+    press();
+    press();
+
+    const libraries = [
+      ...(document as unknown as Document).querySelectorAll('.library'),
+    ];
+
+    expect(
+      'in a game, pressed twice, it opens one library, not modal, named for choosing',
+      [
+        libraries.length,
+        libraries[0]?.closest('dialog')?.classList.contains('modal'),
+        row.querySelector('button')?.textContent,
+      ],
+      [1, false, 'Choose…']
+    );
+
+    libraries.forEach((library) => library.closest('dialog')?.remove());
+  }
+
   // The Assets row says whether Civilization II's map art is complete, once any is imported (#97), as its import
   //  does.
   {

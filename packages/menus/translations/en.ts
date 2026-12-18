@@ -22,7 +22,6 @@ i18next.addResources('en', 'default', {
     'Loading a saved game will end the game in progress. Any unsaved progress will be lost.',
   'GameMenu.military-report': 'Military Report',
   'GameMenu.options': 'Options',
-  'GameMenu.library': '$t(LibraryWindow.title)',
   'GameMenu.quit': 'Quit',
   'GameMenu.quit-confirm':
     'Quitting will end the game in progress and return to the main menu. Any unsaved progress will be lost.',
@@ -46,6 +45,7 @@ i18next.addResources('en', 'default', {
   'GameOptions.tab.map3d': '3D map',
   'GameOptions.tab.interface': 'Interface',
   'GameOptions.tab.sound': 'Sound',
+  'GameOptions.tab.art-and-sound': '$t(LibraryWindow.title)',
   'GameOptions.show-help': 'Show help as you play',
   // The new interface's Assets row (#749): whether the tileset's sprites are imported, and the import.
   'GameOptions.assets': 'Assets',
@@ -53,7 +53,12 @@ i18next.addResources('en', 'default', {
   'GameOptions.assets-imported':
     '{{tileset}} assets imported · {{count, number}} sprites',
   'GameOptions.assets-missing': '{{tileset}} assets not imported',
-  'GameOptions.library': '$t(LibraryWindow.title)',
+  'GameOptions.library': 'Import and choose…',
+  'GameOptions.art-and-sound-hint':
+    'civ.one comes with its own art. Import the art and music from your own copies of the original games, and choose the art each map is drawn with.',
+  'GameOptions.art-and-sound-hint-in-game':
+    'Choose the art each map is drawn with, and the theme. Art and music are imported from Options on the main menu.',
+  'GameOptions.library-in-game': 'Choose…',
   'GameOptions.autosave': 'Autosave',
   'GameOptions.autosave-choice.10': 'Game start, then every 10 turns',
   'GameOptions.autosave-choice.20': 'Game start, then every 20 turns',
@@ -79,7 +84,7 @@ i18next.addResources('en', 'default', {
   // Civilization's music from the player's ASOUND.CVL (#126).
   'GameOptions.sound': 'Sound',
   'GameOptions.sound-unavailable':
-    'Import {{file}} from the original Civilization files to hear its music.',
+    'Import {{file}} from the original Civilization files, in Options’ Art and sound tab on the main menu, to hear its music.',
   'GameOptions.sound-volume': 'Sound volume',
   'GameOptions.square-tooltips': 'Describe the map square under the mouse',
   'GameOptions.theme': 'Theme',
@@ -219,7 +224,7 @@ i18next.addResources('en', 'default', {
   'LibraryWindow.import': 'Import…',
   // During a game (#1118), when nothing can be imported.
   'LibraryWindow.import-in-game':
-    'Art and sound are imported from the main menu, as importing goes back to it, which would end this game.',
+    'Art and sound are imported from Options on the main menu, as importing goes back to it, which would end this game.',
   'LibraryWindow.import-again': 'Import again',
   // The buttons' names for assistive technology, which say whose they are.
   'LibraryWindow.import-set': 'Import {{name}}',
@@ -301,9 +306,9 @@ i18next.addResources('en', 'default', {
   'ReleaseWindow.loading': 'Loading the release notes…',
   // Why the menus offer no game (#1063): there's no art to draw one with, on a first visit offline with nothing imported.
   'Menus.no-art.interface':
-    'There’s no art to draw the game with: civ.one’s own couldn’t be loaded. Check your connection and reload the page, or import Civilization’s art in Art and sound.',
+    'There’s no art to draw the game with: civ.one’s own couldn’t be loaded. Check your connection and reload the page, or import Civilization’s art in Options, under Art and sound.',
   'Menus.no-art.map':
-    'There’s no art to draw a map with: civ.one’s own couldn’t be loaded. Check your connection and reload the page, or import Civilization’s art in Art and sound.',
+    'There’s no art to draw a map with: civ.one’s own couldn’t be loaded. Check your connection and reload the page, or import Civilization’s art in Options, under Art and sound.',
   'ReleaseWindow.title': 'Releases',
   // A game carried over to a new page for new art (#1118) that couldn't be: it goes on as it was.
   'SavedGame.could-not-carry-over':
@@ -316,10 +321,10 @@ i18next.addResources('en', 'default', {
     'That save is on a {{- grid}} map, which can’t be drawn here, so it has not been loaded.',
   // A save on a grid whose pack's art hasn't been imported (#97), named by its tileset.
   'SavedGame.needs-import':
-    'That save’s map is {{- grid}}, drawn with art from {{- tileset}}, which hasn’t been imported, so it has not been loaded. Import it in Art and sound, then load the save again.',
+    'That save’s map is {{- grid}}, drawn with art from {{- tileset}}, which hasn’t been imported, so it has not been loaded. Import it in Options, under Art and sound, then load the save again.',
   // A save whose rule set needs art of its own that hasn't been imported (#97): a Civ2 game without Civ2's art.
   'SavedGame.needs-rules-art':
-    'That save is a {{- game}} game, drawn with art from {{- tileset}}, which hasn’t been imported, so it has not been loaded. Import it in Art and sound, then load the save again.',
+    'That save is a {{- game}} game, drawn with art from {{- tileset}}, which hasn’t been imported, so it has not been loaded. Import it in Options, under Art and sound, then load the save again.',
   'SavedGame.no-decompression':
     'this browser cannot read compressed saves — it has no `DecompressionStream`',
   'SavedGame.not-a-save': 'the file is not a civ-clone save',

@@ -189,15 +189,16 @@ isometric stand-in, `tests/ui/lib/staggered.ts`, and with `--iso` on the real `I
 
 ### Menu and setup
 
-- `MainMenu`: entry to new game, Earth world, custom world, load game, asset
-  import, and the release notes (`ReleaseWindow`, from the version link). The
-  game options are hidden until assets are imported.
+- `MainMenu`: entry to new game, Earth world, custom world, load game, Options
+  (whose Art and sound tab opens the library), and the release notes
+  (`ReleaseWindow`, from the version link). The game items are hidden when
+  there's no art to draw a game with.
 - `TitleMenu` (#749), the modern interface's main menu: a list with each item's
-  key (C, N, E, L, H, O, A). Continue loads the newest save in the browser,
+  key (C, N, E, L, H, P, O). Continue loads the newest save in the browser,
   named from the `details` a save has kept since (`SaveDetails`: civilization,
   turn, year), or its name for an older one. New Game passes `askNewGame` a
-  `customise` callback, which puts Customise… (the game setup) after the games; Options opens with no portal and shows the Assets row; Art and sound
-  (the library, #1063) is always listed, as the classic menu lists it.
+  `customise` callback, which puts Customise… (the game setup) after the games; Options opens with no portal; its Art and sound tab
+  holds the Assets row, which opens the library (#1063), the only way to it.
 - `newGame.ts`: New Game (#1247), through `openChoice`: one window with each
   game, saying what it starts with, and Customise…. A game chosen asks only the
   difficulty (`askDifficulty`), then starts on its own grid or the one it last
@@ -241,7 +242,8 @@ What surrounds the map in play (the actions, notices, details, sidebar lists, un
   from `packages/game/debug/cheats.ts`, #863), in the interface's menu
   from the same `mapMenus` slot: a popup, or modern's `UiMenu`.
 - `GameOptions`: the options in tabs (`menus/lib/optionTabs.ts`): Game, Map,
-  3D map (only where the page draws on it), Interface and Sound. A tab with no
+  3D map (only where the page draws on it), Interface, Sound and Art and
+  sound. A tab with no
   rows isn't shown, and Options opens on the tab last chosen.
 - City screen: `City`, with its own small `Portal` (`Landscape`, `Fog`,
   `Cities`, `Units`, `Yields`, `Unworkable`). Clicking a tile changes which

@@ -11,7 +11,7 @@ Go to [civ.one](https://civ.one). The game runs entirely in your browser; there 
 no account and no install, and nothing to import: civ.one comes with its own
 pixel art, for the map and the interface. Importing the original's art is an
 upgrade, all of it optional. With an original copy of Civilization (1991), choose
-**Art and sound** on the main menu, then **Import…** beside Civilization, and give
+**Options** on the main menu, then the **Art and sound** tab and **Import and choose…**, then **Import…** beside Civilization, and give
 it `TER257.PIC` and `SP257.PIC`, and `SP299.PIC` as well for the improvement and
 Wonder icons: the graphics are read from those files and kept in your browser's
 storage. Nothing is uploaded anywhere. Art and sound imports each of the rest on

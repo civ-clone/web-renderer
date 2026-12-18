@@ -72,6 +72,9 @@ import { soundChanged } from '@civ-clone/ui-assets/lib/soundGain';
 import forgetVisitParam from '@civ-clone/ui-platform/lib/forgetVisitParam';
 import { t } from 'i18next';
 
+// The library this row last opened, brought to the front rather than opened twice: Options isn't modal in a game.
+let library: LibraryWindow | null = null;
+
 /**
  * The Assets row: "Civilization assets imported · 289 sprites" or "Civilization assets not imported" (an upgrade on
  *  civ.one's own art since #1063), what each other set says of its import, such as whether its map art is complete
@@ -85,11 +88,32 @@ export const assetsRow = (inGame: boolean = false): HTMLElement => {
       `<div class="assets"></div>`,
       s(`<span>${t('GameOptions.assets')}</span>`),
       status,
-      h(button(t('GameOptions.library')), {
-        // Over Options, which is modal before a game: a window that isn't would open behind it. During one, it opens
-        //  as Options does (#1118).
-        click: () => new LibraryWindow({ modal: !inGame }, { inGame }),
-      })
+      h(
+        button(
+          t(inGame ? 'GameOptions.library-in-game' : 'GameOptions.library')
+        ),
+        {
+          // Over Options, which is modal before a game: a window that isn't would open behind it. During one, it opens
+          //  as Options does (#1118).
+          click: () => {
+            if (library !== null && library.element().isConnected) {
+              const element = library.element();
+
+              // Last among its siblings, so drawn over Options, which can have opened since, then given the focus. A
+              //  modal one is already on top, and moving it would take it out of the top layer.
+              if (!element.classList.contains('modal')) {
+                element.parentElement?.append(element);
+              }
+
+              element.focus();
+
+              return;
+            }
+
+            library = new LibraryWindow({ modal: !inGame }, { inGame });
+          },
+        }
+      )
     );
 
   // Civilization's art, the pack registered as the interface's, whatever the theme draws with.
@@ -875,18 +899,28 @@ export class GameOptions extends Window {
                   });
                 })()
               ),
-              // Whether the tileset's sprites are imported, and the library, which the main menus and the game's menu
-              //  open too (#749, #1063, #1118). During a game it imports nothing, as an import goes back to the main
-              //  menu.
-              ...(hasFeature('assetsInOptions')
-                ? [assetsRow(portal !== null)]
-                : []),
             ],
           },
           {
             id: 'sound',
             label: t('GameOptions.tab.sound'),
             rows: soundRows(),
+          },
+          // Whether the tileset's sprites are imported, and the library, which only Options opens, under either
+          //  interface (#749, #1063, #1118). During a game it imports nothing, as an import goes back to the main menu.
+          {
+            id: 'art-and-sound',
+            label: t('GameOptions.tab.art-and-sound'),
+            rows: [
+              s(
+                `<p class="hint">${t(
+                  portal === null
+                    ? 'GameOptions.art-and-sound-hint'
+                    : 'GameOptions.art-and-sound-hint-in-game'
+                )}</p>`
+              ),
+              assetsRow(portal !== null),
+            ],
           },
         ])
       ),

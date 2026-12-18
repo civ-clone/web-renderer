@@ -41,7 +41,7 @@ import ImportAssetsWindow, {
 import { currentProgress } from '@civ-clone/ui-platform/lib/progress';
 import LibraryWindow, {
   themeArtLine,
-} from '@civ-clone/ui-menus/components/LibraryWindow';
+} from '../../packages/menus/components/LibraryWindow';
 import {
   registerSoundSet,
   soundFileKey,
@@ -2629,7 +2629,7 @@ const run = async (): Promise<void> => {
           [
             true,
             false,
-            'Art and sound are imported from the main menu, as importing goes back to it, which would end this game.',
+            'Art and sound are imported from Options on the main menu, as importing goes back to it, which would end this game.',
             '',
             'Couldn’t be loaded',
           ]

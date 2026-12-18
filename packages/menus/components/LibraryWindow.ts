@@ -43,7 +43,7 @@ import map3dChosen from '@civ-clone/ui-client/lib/map3dChoice';
 // The library of art and sound (#1063): every set the game can draw or play with, by what it is for (the map's art by
 //  grid, the interface's themes, the sound), saying where each comes from, whether it's ready, and opening its import.
 //  It replaces Import assets: the imports are each set's own (`ImportAssetsWindow`), in any order (#1063). It opens
-//  before a game (the main menus, and Options) and during one (the game's menu, and Options, #1118). During a game the
+//  from Options' Art and sound tab, before a game and during one (#1118). During a game the
 //  map is drawn with the art chosen for its grid at once, and a theme with other interface art carries the game over to
 //  a new page (`chooseUiTheme`); but nothing is imported, as an import goes back to the menu, which would lose the
 //  game.

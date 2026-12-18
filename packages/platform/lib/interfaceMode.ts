@@ -32,7 +32,7 @@ export const SLOTS = [
 export type SlotName = (typeof SLOTS)[number];
 
 /** The features, each a behaviour inside a shared component that a manifest either lists or doesn't. */
-export const FEATURES = ['assetsInOptions', 'squareTooltips'] as const;
+export const FEATURES = ['squareTooltips'] as const;
 
 export type FeatureName = (typeof FEATURES)[number];
 

@@ -118,8 +118,8 @@ expect(
 );
 expect(
   'with its own features',
-  [hasFeature('squareTooltips'), hasFeature('assetsInOptions')],
-  [true, false]
+  [hasFeature('squareTooltips'), currentInterface().features],
+  [true, ['squareTooltips']]
 );
 
 // A replacement for the interface in use waits for the next load, as a choice does: what is on screen was built from

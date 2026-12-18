@@ -255,8 +255,8 @@ window's own handling of the file goes, and the music reads the driver through t
 
 ## The screen
 
-The library replaces Import Assets. It opens from the main menu and from Options, wherever Import Assets is now, and
-during a game from the game's menu and Options (#1118). During a game nothing is imported, as an import loads the
+The library replaces Import Assets. It opens from Options' Assets row, before a game (Options is on both interfaces'
+main menus) and during one (#1118). During a game nothing is imported, as an import loads the
 page again, and the library says so. Map art and themes can still be chosen.
 
 - **Sections:**
