@@ -29,6 +29,7 @@
     "./components/StaggeredMinimap": "./components/StaggeredMinimap.ts",
     "./components/StaggeredOverview": "./components/StaggeredOverview.ts",
     "./lib/MoveAttempt": "./lib/MoveAttempt.ts",
+    "./lib/TileQueue": "./lib/TileQueue.ts",
     "./lib/cityMapLayout": "./lib/cityMapLayout.ts",
     "./lib/cityPlate": "./lib/cityPlate.ts",
     "./lib/cityPlateBadges": "./lib/cityPlateBadges.ts",

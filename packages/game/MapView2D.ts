@@ -10,6 +10,7 @@ import { off, on } from '@dom111/element';
 import ActiveUnit, {
   RingColours,
 } from '@civ-clone/ui-map/components/Map/ActiveUnit';
+import TileQueue from '@civ-clone/ui-map/lib/TileQueue';
 import Borders from '@civ-clone/ui-map/components/Map/Borders';
 import Cities from '@civ-clone/ui-map/components/Map/Cities';
 import cityLabels, {
@@ -151,14 +152,7 @@ export class MapView2D implements MapRenderer {
   #options: MapView2DDeps['options'];
   #stopTileIcons: () => void;
 
-  // Keyed by coordinate: a tile resent several times between two renders
-  // only needs building once. A layer redraws a tile by looking its
-  // coordinates up in `world`, so a patched tile is only ready to render
-  // once `GameState`'s update has refreshed `world`: until then it waits in
-  // `#incomingTiles`. While waiting for the turn that can be a frame or
-  // more, and a render in between would draw the tile as it was.
-  #incomingTiles = new Map<string, Tile>();
-  #tilesToRender = new Map<string, Tile>();
+  #tileQueue = new TileQueue();
 
   constructor({
     activateUnit,
@@ -656,29 +650,22 @@ export class MapView2D implements MapRenderer {
 
   /** A tile a patch has changed: drawn once `releaseTiles` says the world has it. */
   queueTile(tile: Tile): void {
-    this.#incomingTiles.set(`${tile.x},${tile.y}`, tile);
+    this.#tileQueue.queue(tile);
   }
 
   /** The world has been refreshed, so the queued tiles can be drawn. */
   releaseTiles(): void {
-    this.#incomingTiles.forEach((tile, key) =>
-      this.#tilesToRender.set(key, tile)
-    );
-    this.#incomingTiles.clear();
+    this.#tileQueue.release();
   }
 
   /** The tiles released and not yet built, taken: whoever takes them builds them. */
   takeTiles(): Tile[] {
-    const tiles = [...this.#tilesToRender.values()];
-
-    this.#tilesToRender.clear();
-
-    return tiles;
+    return this.#tileQueue.take();
   }
 
   /** How many released tiles wait to be built. */
   tilesPending(): number {
-    return this.#tilesToRender.size;
+    return this.#tileQueue.pending();
   }
 
   /** Shows or hides the units, cities and city names (`t`). */
@@ -823,7 +810,7 @@ export class MapView2D implements MapRenderer {
       this.#placeMarker();
     }
 
-    const hasTilesToRender = this.#tilesToRender.size > 0;
+    const hasTilesToRender = this.#tileQueue.pending() > 0;
 
     if (hasTilesToRender) {
       this.portal.build(this.takeTiles());
