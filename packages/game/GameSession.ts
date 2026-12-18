@@ -7,13 +7,7 @@ import { t } from 'i18next';
 import { ObjectMap } from '@civ-clone/core-data-object/DataObject';
 import openCity from '@civ-clone/ui-city/components/openCity';
 import CitiesList from '@civ-clone/ui-hud/components/CitiesList';
-import {
-  disposeTradeRates,
-  setTradeRatesEndingTurn,
-  setTradeRatesWaiting,
-  tradeRatesAnswered,
-  tradeRatesSettling,
-} from '@civ-clone/ui-hud/components/Actions/AdjustTradeRates';
+import { provideTradeRates } from '@civ-clone/ui-hud/components/Actions/AdjustTradeRates';
 import { redrawWindowUnits } from '@civ-clone/ui-hud/components/Unit';
 import GameMenu from '@civ-clone/ui-menus/components/GameMenu';
 import GameTips from '@civ-clone/ui-menus/components/GameTips';
@@ -301,12 +295,6 @@ export class GameSession {
       transport,
       options,
       haltedUnits,
-      tradeRates: {
-        settling: tradeRatesSettling,
-        answered: tradeRatesAnswered,
-        endingTurn: setTradeRatesEndingTurn,
-        waiting: setTradeRatesWaiting,
-      },
       page: {
         tiles: {
           queueTile: (tile): void => this.#mapView.queueTile(tile),
@@ -754,15 +742,8 @@ export class GameSession {
       document.removeEventListener('endturn', endTurnListener)
     );
 
-    // The trade rates window holds the turn while it's open (#1058): closed untouched, nothing comes back from the
-    //  engine to look again, so its close does.
-    const tradeRatesClosed = (): void => this.#core.endTurn.check();
-
-    document.addEventListener('traderatesclosed', tradeRatesClosed);
-    transportDisposers.push((): void => {
-      document.removeEventListener('traderatesclosed', tradeRatesClosed);
-      disposeTradeRates();
-    });
+    // The trade rates window sends and holds its rates as this game says.
+    transportDisposers.push(provideTradeRates(this.#core.tradeRates));
   }
 
   // The display work — the windows watching `dataChanges`, `hud`'s

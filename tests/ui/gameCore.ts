@@ -81,8 +81,7 @@ const setup = (actions: string[], optional: string[] = []) => {
   const log: string[] = [],
     receivers = new Map<string, (value: any) => void>(),
     frames = new Map<number, () => void>();
-  let nextFrame = 1,
-    settling = false;
+  let nextFrame = 1;
 
   const note =
       (name: string, describe: (...args: any[]) => unknown = () => '') =>
@@ -136,12 +135,6 @@ const setup = (actions: string[], optional: string[] = []) => {
             : otherwise,
       },
       haltedUnits: { add: () => {} },
-      tradeRates: {
-        answered: () => true,
-        endingTurn: () => {},
-        settling: () => settling,
-        waiting: note('rates', (...args) => args.join()),
-      },
       page,
       loaded: false,
       observing: false,
@@ -161,9 +154,22 @@ const setup = (actions: string[], optional: string[] = []) => {
     receivers,
     units,
     told: (): string[] => log.splice(0),
-    // The trade rates hold the turn, or let it go.
-    settle: (held: boolean): void => {
-      settling = held;
+    // The trade rates being edited, which holds the turn, until what's returned closes them untouched.
+    editRates: (): (() => void) => {
+      let shown = true;
+      const editor = {
+        shown: (): boolean => shown,
+        statusChanged: note('ratesStatus', () => core.tradeRates.status()),
+        resume: note('ratesResume'),
+        turnEnded: note('ratesTurnEnded'),
+      };
+
+      core.tradeRates.open(editor);
+
+      return (): void => {
+        shown = false;
+        core.tradeRates.closed(editor, null, () => {});
+      };
     },
     // A frame comes: whatever waits for it runs.
     frame: (): string[] => {
@@ -219,7 +225,6 @@ const setup = (actions: string[], optional: string[] = []) => {
   expect('the turn ends, and the game waits', send('turnEnded'), [
     'forgetUnitActions',
     'showWaiting:turn',
-    'rates:true,true',
     ...updated,
   ]);
   expect('which is drawn', frame(), ['render:false']);
@@ -235,7 +240,6 @@ const setup = (actions: string[], optional: string[] = []) => {
     [
       'forgetUnitActions',
       'showWaiting:null',
-      'rates:false,true',
       'turnStarted',
       ...updated,
       'beforeEndTurn',
@@ -283,31 +287,57 @@ const setup = (actions: string[], optional: string[] = []) => {
   expect(
     'a game being played can be carried over, its save asked for',
     [core.waiting.carryOver(), core.state.waiting(), told()],
-    [
-      true,
-      true,
-      ['showWaiting:carrying-over', 'rates:true,false', 'send:save,hand-over'],
-    ]
+    [true, true, ['showWaiting:carrying-over', 'send:save,hand-over']]
   );
 
   core.waiting.carryOverFailed();
   expect(
     'and goes on where it was, if it could not be',
     [core.state.waiting(), told()],
-    [false, ['showWaiting:null', 'rates:false,false', ...updated]]
+    [false, ['showWaiting:null', ...updated]]
   );
 }
 
-// The game has gone, with its turn held by the trade rates alone: their window closes after it.
-{
-  const { core, frame, settle, told, units } = setup(['EndTurn']);
+// Held by the trade rates alone, and ended as they're closed, with nothing sent to bring an answer (#1058).
+const heldByRates = async (): Promise<void> => {
+  const { core, editRates, send, told, units } = setup(['EndTurn']),
+    close = editRates();
 
-  settle(true);
   core.start(units);
-  expect('a turn the trade rates hold is not ended', told(), [...updated]);
+  expect('a turn the trade rates hold is not ended', told(), updated);
 
+  close();
+  expect('nor while they are closing', told(), []);
+
+  await Promise.resolve();
+  expect('it is once they have closed', told(), [
+    'beforeEndTurn',
+    'send:action,EndTurn',
+  ]);
+
+  // Edited again before End Turn is answered, and told of each change as the turn goes.
+  editRates();
+  expect('they wait for its answer', core.tradeRates.status(), 'ending-turn');
+  send('actionHandled', { name: 'EndTurn', turnEnded: true });
+  expect('and close with the turn', send('turnEnded'), [
+    'forgetUnitActions',
+    'showWaiting:turn',
+    'ratesStatus:waiting',
+    'ratesTurnEnded',
+    ...updated,
+  ]);
+};
+
+// The game has gone, with its turn held by the trade rates alone: they close after it.
+const gone = async (): Promise<void> => {
+  const { core, editRates, frame, told, units } = setup(['EndTurn']),
+    close = editRates();
+
+  core.start(units);
+  told();
   core.dispose();
-  settle(false);
+  close();
+  await Promise.resolve();
   core.render.now();
   core.endTurn.check();
   expect(
@@ -320,17 +350,24 @@ const setup = (actions: string[], optional: string[] = []) => {
     [core.waiting.carryOver(), told()],
     [false, []]
   );
-}
+};
 
-finished = true;
+const main = async (): Promise<void> => {
+  await heldByRates();
+  await gone();
 
-if (failures.length > 0) {
-  process.stderr.write(
-    `FAIL game-core (${failures.length} of ${checks} checks)\n${failures
-      .map((failure) => `  - ${failure}`)
-      .join('\n')}\n`
-  );
-  process.exitCode = 1;
-} else {
-  process.stdout.write(`PASS game-core (${checks} checks)\n`);
-}
+  finished = true;
+
+  if (failures.length > 0) {
+    process.stderr.write(
+      `FAIL game-core (${failures.length} of ${checks} checks)\n${failures
+        .map((failure) => `  - ${failure}`)
+        .join('\n')}\n`
+    );
+    process.exitCode = 1;
+  } else {
+    process.stdout.write(`PASS game-core (${checks} checks)\n`);
+  }
+};
+
+main();

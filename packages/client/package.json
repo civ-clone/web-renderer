@@ -16,6 +16,7 @@
     "./debug/DebugFlags": "./debug/DebugFlags.ts",
     "./game/GameCore": "./game/GameCore.ts",
     "./game/GameState": "./game/GameState.ts",
+    "./game/TradeRatesGate": "./game/TradeRatesGate.ts",
     "./lib/DataChanges": "./lib/DataChanges.ts",
     "./lib/IntervalHandler": "./lib/IntervalHandler.ts",
     "./lib/PendingMove": "./lib/PendingMove.ts",

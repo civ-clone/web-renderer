@@ -327,6 +327,7 @@
     "test:transport-requests": "node tools/run-suite.js engine transportRequests",
     "test:request-ids": "node tools/run-suite.js engine requestIds",
     "test:unit-action-prompts": "node tools/run-suite.js ui unitActionPrompts",
+    "test:trade-rates-gate": "node tools/run-suite.js ui tradeRatesGate",
     "test:trade-rates-window": "node tools/run-suite.js ui tradeRatesWindow",
     "test:spaceship-window": "node tools/run-suite.js ui spaceshipWindow",
     "test:unit-actions": "node tools/run-suite.js ui unitActions",

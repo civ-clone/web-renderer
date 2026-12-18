@@ -2,6 +2,9 @@ import Action from './Action';
 import LockedSlider from '@civ-clone/ui-widgets/components/LockedSlider';
 import LockedSliderGroup from '@civ-clone/ui-widgets/components/LockedSliderGroup';
 import { Player, PlayerTradeRates } from '@civ-clone/ui-protocol/types';
+import TradeRatesGate, {
+  TradeRatesEditor,
+} from '@civ-clone/ui-client/game/TradeRatesGate';
 import Transport from '@civ-clone/ui-client/Transport';
 import Window from '@civ-clone/ui-component-window/Window';
 import { assetStore } from '@civ-clone/ui-assets/AssetStore';
@@ -24,6 +27,9 @@ export const tradeRatesKey = '+';
 // How long the rates wait after the last move before they're sent, so dragging a slider doesn't ask every city for its
 //  yields at every step.
 export const tradeRatesDelay = 150;
+
+// The game's, which decides when rates can be sent (#2177): `provideTradeRates`.
+let gate: TradeRatesGate = new TradeRatesGate();
 
 let open: Window | null = null,
   // Brings the open window up to date with the rates and the empire as they now are (`refreshTradeRates`).
@@ -56,147 +62,29 @@ export const refreshTradeRates = (
   }
 };
 
-declare global {
-  interface DocumentEventMap {
-    traderatesclosed: CustomEvent<void>;
-  }
-}
-
 /**
- * Whether an Adjust trade rates window is open: the turn isn't ended for the player while it is, as its rates are being
- *  tried out live, and moving them can clear the civil disorder that was all that held the turn back (#1058). Its close
- *  says `traderatesclosed` on the document, for the turn to be looked at again.
+ * Opens the window for the game whose rates `provided` looks after, until what's returned is called, as that game goes:
+ *  an open window then closes without sending, and nothing it held carries over (#1058).
  */
-export const tradeRatesOpen = (): boolean =>
-  open !== null && open.element().isConnected;
+export const provideTradeRates = (provided: TradeRatesGate): (() => void) => {
+  gate = provided;
 
-// Rates sent that the game hasn't answered yet: until it has, the cities' figures are from before them.
-let unanswered = 0,
-  // The rates last sent, by any window: one opened before they're answered starts from them, not from the rates the
-  //  engine had before, which closing it would send back over them.
-  inFlight: [string, number][] | null = null;
+  return (): void => {
+    provided.dispose();
 
-/**
- * Whether the trade rates are still being settled: the window is open, or rates it sent haven't been answered, so the
- *  figures on hand may be from before them. The turn isn't ended for the player until they are (#1058).
- */
-export const tradeRatesSettling = (): boolean =>
-  tradeRatesOpen() || unanswered > 0;
+    if (gate !== provided) {
+      return;
+    }
 
-/** The game has answered an `AdjustTradeRates`: whether that was the last one outstanding. */
-export const tradeRatesAnswered = (): boolean => {
-  unanswered = Math.max(0, unanswered - 1);
+    const shown = open;
 
-  return unanswered === 0;
-};
-
-// Whether the game is waiting for the other civilizations, when it takes no actions: the window shows the rates, but
-//  can't change them until the turn comes back (#1058).
-let waitingForTurn = false,
-  // Whether the wait is the game being carried over to new art, rather than the turn changing hands.
-  carryingOver = false,
-  // Whether End Turn has been sent and not yet answered: rates sent now would go after it, and be dropped if the turn
-  //  ends, so the window holds them until the answer says whether it has (#1169).
-  endingTurn = false,
-  showWaiting: (() => void) | null = null,
-  // Sends what the open window holds that it couldn't while the game was waiting or the turn was ending.
-  resumeOpen: (() => void) | null = null,
-  // Closes the open window with its rates kept, as the turn ends.
-  closeOpenKept: (() => void) | null = null,
-  // A window closed during a hand-over: the rates it leaves, sent if the game is handed back (#1169).
-  afterCarryOver: (() => void) | null = null,
-  // A window closed before End Turn's answer: the rates it leaves, sent once the answer comes.
-  afterEndTurn: (() => void) | null = null,
-  // The rates `afterCarryOver` or `afterEndTurn` will send, for a window opened before they go to start from.
-  queuedRates: [string, number][] | null = null;
-
-/** Said by the game as the turn ends and starts again, for an open window to stop or start taking changes. */
-export const setTradeRatesWaiting = (
-  waiting: boolean,
-  // A wait that isn't the turn changing hands (the game being carried over): rates sent before it are still answered.
-  turnChanging: boolean = true
-): void => {
-  waitingForTurn = waiting;
-  carryingOver = waiting && !turnChanging;
-
-  // Rates sent before the turn changed hands are answered, or will never be: none is outstanding into the next, and
-  //  End Turn has been answered too.
-  if (turnChanging) {
-    unanswered = 0;
-    inFlight = null;
-    endingTurn = false;
-    afterCarryOver = null;
-    afterEndTurn = null;
-    queuedRates = null;
-  }
-
-  showWaiting?.();
-
-  // The turn has ended: the rates on screen were the turn's, sent ahead of End Turn, so the window closes with them
-  //  kept, and Cancel can't put back rates for a turn that's gone.
-  if (waiting && turnChanging) {
-    closeOpenKept?.();
-  }
-
-  if (waiting) {
-    return;
-  }
-
-  // Handed back after a hand-over that didn't happen: a Cancel made during it is carried out now.
-  if (!turnChanging && afterCarryOver !== null) {
-    const restore = afterCarryOver;
-
-    afterCarryOver = null;
-    queuedRates = null;
-    restore();
-  }
-
-  resumeOpen?.();
-};
-
-/**
- * Said by the game as End Turn is sent (`true`) and answered (`false`). Until the answer, an open window holds the rates
- *  it's moved to; once it comes, they're sent if the turn goes on (an End Turn refused while talks are open, #491), and
- *  dropped as the turn ends if it doesn't (#1169).
- */
-export const setTradeRatesEndingTurn = (ending: boolean): void => {
-  endingTurn = ending;
-
-  showWaiting?.();
-
-  if (ending) {
-    return;
-  }
-
-  if (afterEndTurn !== null) {
-    const leave = afterEndTurn;
-
-    afterEndTurn = null;
-    queuedRates = null;
-    leave();
-  }
-
-  resumeOpen?.();
-};
-
-/** The game is going: an open window closes without sending, and nothing it held carries over (#1058). */
-export const disposeTradeRates = (): void => {
-  disposeOpen?.();
-  open?.element().remove();
-  open = null;
-  refreshOpen = null;
-  showWaiting = null;
-  resumeOpen = null;
-  closeOpenKept = null;
-  afterCarryOver = null;
-  afterEndTurn = null;
-  queuedRates = null;
-  latestPlayer = null;
-  waitingForTurn = false;
-  carryingOver = false;
-  endingTurn = false;
-  unanswered = 0;
-  inFlight = null;
+    disposeOpen?.();
+    shown?.element().remove();
+    open = null;
+    refreshOpen = null;
+    latestPlayer = null;
+    gate = new TradeRatesGate();
+  };
 };
 
 // A window taken off the page without being closed (a game torn down, say): its End Turn listener and pending send go
@@ -230,7 +118,9 @@ export const openTradeRates = (
     return open;
   }
 
-  const sliders: LockedSlider[] = [],
+  // The game this window is for: one that outlives it sends nothing to the next.
+  const ratesGate = gate,
+    sliders: LockedSlider[] = [],
     // A rate worth less than it's set to, under this government (Civ2's Fundamentalism and research).
     limitNotes = (rates: PlayerTradeRates): HTMLElement[] =>
       Object.entries(rates.limitedRates ?? {}).map(([rate, limit]) => {
@@ -273,18 +163,11 @@ export const openTradeRates = (
 
   // Rates a window closed during a wait left to be sent: this one takes them over, starting from them and sending them
   //  itself when the wait is over, so its own close, which replaces them, can't send rates behind its back (#1169).
-  const queued = queuedRates;
-
-  if (queued !== null) {
-    afterCarryOver = null;
-    afterEndTurn = null;
-    queuedRates = null;
-  }
+  const queued = ratesGate.takeHeld();
 
   // The rates the window opened with, which Cancel puts back: those still to be sent, or those last sent if they're
   //  still to be answered.
-  let opening =
-    queued ?? (unanswered > 0 && inFlight !== null ? inFlight : held);
+  let opening = queued ?? ratesGate.inFlight() ?? held;
 
   // The rates as they were last sent, for the caps.
   let current = tradeRates,
@@ -311,16 +194,14 @@ export const openTradeRates = (
       // The game takes no actions while waiting, or keeps none (a game being carried over), and drops those that follow
       //  an End Turn that ends the turn: nothing is sent.
       if (
-        waitingForTurn ||
-        endingTurn ||
+        ratesGate.status() !== 'ready' ||
         (same(value, sent) && same(value, engine))
       ) {
         return false;
       }
 
       sent = value;
-      unanswered++;
-      inFlight = value;
+      ratesGate.sent(value);
 
       transport.send('action', {
         name: 'AdjustTradeRates',
@@ -536,10 +417,9 @@ export const openTradeRates = (
     // Rates the engine set itself (a change of government resetting them, say), with nothing of the window's on its way
     //  to it: the window takes them, and Cancel puts them back rather than the ones they replaced (#1169).
     if (
-      unanswered === 0 &&
+      ratesGate.inFlight() === null &&
       pending === null &&
-      !endingTurn &&
-      !waitingForTurn &&
+      ratesGate.status() === 'ready' &&
       !same(engine, sent)
     ) {
       sliderGroup.setValues(engine);
@@ -587,14 +467,18 @@ export const openTradeRates = (
   showHeld = (): void => {
     // Only rates that can be set, which those that can't come to 100 under their maximums can't.
     const held =
-      endingTurn && !waitingForTurn && sendable() && !same(values(), sent);
+      ratesGate.status() === 'ending-turn' &&
+      sendable() &&
+      !same(values(), sent);
 
     // The text is put in as it shows, as a screen reader says a status when its text changes, not when it's unhidden.
     heldNote.hidden = !held;
     heldNote.textContent = held ? text('Actions.AdjustTradeRates.held') : '';
   };
 
-  showWaiting = (): void => {
+  const showWaiting = (): void => {
+    const waitingForTurn = ratesGate.status() === 'waiting';
+
     // Focus in the rows would fall to the page as they go inert, out of the window's reach for Escape.
     if (
       waitingForTurn &&
@@ -622,52 +506,43 @@ export const openTradeRates = (
 
   showWaiting();
 
-  // Moves held while the game waited or the turn was ending are sent once it no longer is.
-  resumeOpen = (): void => {
-    if (!waitingForTurn && !endingTurn && !same(values(), sent)) {
-      schedule();
-    }
-  };
+  const editor: TradeRatesEditor = {
+      shown: (): boolean => window.element().isConnected,
+      statusChanged: showWaiting,
+      // Moves held while the game waited or the turn was ending are sent once it no longer is.
+      resume: (): void => {
+        if (ratesGate.status() === 'ready' && !same(values(), sent)) {
+          schedule();
+        }
+      },
+      turnEnded: (): void => {
+        kept = true;
+        window.close();
+      },
+    },
+    // It no longer listens or sends, nor is it the window to bring forward.
+    letGo = (): void => {
+      document.removeEventListener('beforeendturn', settle);
 
-  closeOpenKept = (): void => {
-    kept = true;
-    window.close();
-  };
+      if (pending !== null) {
+        clearTimeout(pending);
+        pending = null;
+      }
+
+      if (open === window) {
+        open = null;
+        refreshOpen = null;
+        disposeOpen = null;
+      }
+    };
 
   disposeOpen = (): void => {
-    document.removeEventListener('beforeendturn', settle);
-
-    if (pending !== null) {
-      clearTimeout(pending);
-      pending = null;
-    }
-
-    if (open === window) {
-      open = null;
-      refreshOpen = null;
-      disposeOpen = null;
-      showWaiting = null;
-      resumeOpen = null;
-      closeOpenKept = null;
-    }
+    letGo();
+    ratesGate.abandoned(editor);
   };
 
   window.on('close', () => {
-    document.removeEventListener('beforeendturn', settle);
-
-    if (open === window) {
-      open = null;
-      refreshOpen = null;
-      disposeOpen = null;
-      showWaiting = null;
-      resumeOpen = null;
-      closeOpenKept = null;
-    }
-
-    if (pending !== null) {
-      clearTimeout(pending);
-      pending = null;
-    }
+    letGo();
 
     // OK keeps the rates on screen, if they can be set; Cancel puts back the rates it opened with, unless a new
     //  government's maximums leave them out of reach.
@@ -681,31 +556,10 @@ export const openTradeRates = (
       ? opening
       : null;
 
-    if (final !== null) {
-      if (carryingOver) {
-        // The game keeps no actions while it's being carried over: they're sent if it's handed back instead.
-        queuedRates = final;
-        afterCarryOver = (): void => {
-          send(final);
-        };
-      } else if (endingTurn) {
-        // End Turn's answer is still to come: they're sent if it's refused, and dropped with the turn if it isn't.
-        queuedRates = final;
-        afterEndTurn = (): void => {
-          send(final);
-        };
-      } else {
-        send(final);
-      }
-    }
-
-    // The turn may be ended for the player again: at once if nothing is outstanding, or once the game has answered the
-    //  last of the rates sent, when the cities are as they now are (`tradeRatesSettling`).
-    queueMicrotask(() =>
-      document.dispatchEvent(new CustomEvent('traderatesclosed'))
-    );
+    ratesGate.closed(editor, final, send);
   });
 
+  ratesGate.open(editor);
   open = window;
 
   return window;

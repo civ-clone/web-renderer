@@ -1079,13 +1079,10 @@ const run = async (): Promise<void> => {
 
   acceptedTax.value = '60';
   acceptedTax.dispatchEvent(new Event('input'));
-  // The sessions started earlier in this file still listen for the window's close, on maps with no actions to look at.
-  options.set('autoEndOfTurn', false);
   (
     acceptedWindow.element().querySelector('footer .btn-primary') as HTMLElement
   ).click();
   await new Promise((resolve) => setTimeout(resolve, 0));
-  options.set('autoEndOfTurn', true);
   deliver('actionHandled', { name: 'EndTurn', turnEnded: true });
   await new Promise((resolve) => setTimeout(resolve, 250));
   deliver('turnEnded');
