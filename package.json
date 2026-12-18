@@ -775,7 +775,7 @@
     "@civ-clone/leonardos-workshop": "github:civ-clone/plugin-upgrades#15f37d123908ab82c0d17645fa5392312324333a&path:/packages/leonardos-workshop",
     "@civ-clone/library-city": "^0.1.5",
     "@civ-clone/library-civilization": "^0.1.0",
-    "@civ-clone/library-diplomacy": "^0.1.10",
+    "@civ-clone/library-diplomacy": "^0.1.11",
     "@civ-clone/library-government": "^0.1.2",
     "@civ-clone/library-science": "^0.1.1",
     "@civ-clone/library-unit": "^0.1.17",

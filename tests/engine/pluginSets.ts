@@ -202,6 +202,15 @@ const EXTRA_CIVILIZATIONS = [
     'support-exempt-under',
     'terrain-as-road',
   ].map((trait) => `@civ-clone/base-unit-trait-${trait}`),
+  // Kinds of term only Civ2's talks put in a deal, each a package of its own that any rule set could load.
+  CIV2_ONLY_TERMS = [
+    'alliance',
+    'ceasefire',
+    'maps',
+    'unit',
+    'war',
+    'withdrawal',
+  ].map((term) => `@civ-clone/base-deal-term-${term}`),
   scenarioIndex = process.argv.indexOf('--scenario'),
   scenario = scenarioIndex === -1 ? null : process.argv[scenarioIndex + 1],
   file = scenarioIndex === -1 ? null : process.argv[scenarioIndex + 2];
@@ -1203,6 +1212,7 @@ if (scenario !== null) {
     civ2Only = [
       ...civ2Packages,
       ...CIV2_ONLY_TRAITS,
+      ...CIV2_ONLY_TERMS,
       ...fromPluginsOf('civ2'),
     ].sort(byPackageName),
     // What only the installed add-ons bring (#1817): their own packages, the glue their `when` names, and their UI
