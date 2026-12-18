@@ -460,7 +460,7 @@ ids.forEach((topologyId) => {
   expect(
     'the sea’s shader draws a lake in a river’s colours, with less foam and a wider clear band, as its tested copies do, with their numbers',
     [
-      shader.includes('float lake = here.a;'),
+      shader.includes('float lake = here.a,'),
       shader.includes(`smoothstep(0.0, ${LAKE.deep}, depth)), lake`) ||
         shader.includes(`smoothstep(0.0, ${LAKE.deep}, depth)),\n    lake`),
       shader.includes(`mix(${SHORE.foamShare}, ${LAKE.foamShare}, lake)`),
