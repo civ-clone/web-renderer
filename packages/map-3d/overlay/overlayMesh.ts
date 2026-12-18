@@ -9377,17 +9377,19 @@ export const SPREAD_GROUPS = {
   across: 0.45,
 } as const;
 
-// Where `spreadPlan`'s draws from a square's seed start, past every other's.
+// Where `spreadPlan`'s draws from a square's seed start, apart from the rest of this file's but crops' sowing.
 const SPREAD_SEED = 20000;
 
 /**
  * The ways round, and how far out (of `SPREAD_OUT`), the `index`th special's `count` beasts or fish are asked to
- *  stand apart on a square with `seed` (`SPREAD_GROUPS`), before each's moved as far as it must to have room.
+ *  stand apart on a square with `seed` (`SPREAD_GROUPS`), before each's moved as far as it must to have room: none
+ *  further than `furthest`, the whole range scaled to end there.
  */
 export const spreadPlan = (
   seed: number,
   index: number,
-  count: number
+  count: number,
+  furthest: number = SPREAD_GROUPS.out[1]
 ): [angle: number, out: number][] => {
   // Its own draws from the seed, none another's (`SPREAD_SEED`), each special's apart from the next.
   const pick = (k: number) => fraction(seed, SPREAD_SEED + index * 64 + k),
@@ -9404,7 +9406,8 @@ export const spreadPlan = (
           Math.PI *
           2,
       SPREAD_GROUPS.out[0] +
-        (SPREAD_GROUPS.out[1] - SPREAD_GROUPS.out[0]) * pick(45 + g),
+        (furthest / (1 + SPREAD_GROUPS.scatter) - SPREAD_GROUPS.out[0]) *
+          pick(45 + g),
     ]);
 
   return Array.from({ length: count }, (_, k) => {
@@ -9418,7 +9421,10 @@ export const spreadPlan = (
       way +
         (of - (size - 1) / 2) * SPREAD_GROUPS.across +
         (pick(51 + k) - 0.5) * SPREAD_GROUPS.across * 0.5,
-      out * (1 + (pick(60 + k) - 0.5) * 2 * SPREAD_GROUPS.scatter),
+      Math.min(
+        furthest,
+        out * (1 + (pick(60 + k) - 0.5) * 2 * SPREAD_GROUPS.scatter)
+      ),
     ];
   });
 };
@@ -9455,7 +9461,14 @@ const spreadBeasts = (
             );
           })(),
     rooms = [1, 0.85, 0.7].map((share) => biggest * share),
-    plan = spreadPlan(seed, index, look.count),
+    // A beast no further out than `SPREAD_OUT`, as only its middle's sure to be on the land, so it'd hang over the
+    //  water at the edge of a strip of it; a fish, all of whose room is in the water, as far as its plan asks.
+    plan = spreadPlan(
+      seed,
+      index,
+      look.count,
+      look.shape === 'fish' ? SPREAD_GROUPS.out[1] : 1
+    ),
     taken = layer.taken.length,
     apart: [number, number, number][] = [];
 
@@ -9466,14 +9479,11 @@ const spreadBeasts = (
       : !inTheSea(layer.ground(u, v));
 
   for (let k = 0; k < look.count; k++) {
-    // Where the plan asks, or nearest it round its square as far out as `SPREAD_OUT`.
-    // A beast no further out than `SPREAD_OUT`, as only its middle's sure to be on the land, so it'd hang over the
-    //  water at the edge of a strip of it; a fish, all of whose room is in the water, as far as its plan asks.
-    const [angle, planned] = plan[k]!,
-      out = look.shape === 'fish' ? planned : Math.min(1, planned),
+    // Where the plan asks, or nearest it round its square as far out as `SPREAD_OUT`, unless it asked for just that.
+    const [angle, out] = plan[k]!,
       at =
         layer.claimFrom(angle, SPREAD_OUT * out, rooms, fits) ??
-        layer.claimFrom(angle, SPREAD_OUT, rooms, fits);
+        (out === 1 ? null : layer.claimFrom(angle, SPREAD_OUT, rooms, fits));
 
     if (at === null) {
       // Not all of them. Fish as many as there's room for, each apart, never together, as a shoal round one middle

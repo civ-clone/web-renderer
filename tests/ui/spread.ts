@@ -170,7 +170,8 @@ const tuna: SpecialModels = { ids: ['tuna'], across: 0.12, along: 0.5 },
     //  And a little sea, a round pool of it 0.3 off the middle, with room for only some of the shoal: those laid, none
     //  over the land round it.
     const overLand: string[] = [],
-      crowded: number[] = [];
+      crowded: number[] = [],
+      coasted: number[] = [];
 
     [0.18, -1].forEach((past) =>
       squares.forEach(([x, y]) => {
@@ -192,6 +193,8 @@ const tuna: SpecialModels = { ids: ['tuna'], across: 0.12, along: 0.5 },
 
         if (past < 0) {
           crowded.push(laid.length);
+        } else {
+          coasted.push(laid.length);
         }
 
         laid.forEach(([u, v, scale]) => {
@@ -213,9 +216,13 @@ const tuna: SpecialModels = { ids: ['tuna'], across: 0.12, along: 0.5 },
     );
 
     expect(
-      `${way}: no fish laid over the land of a coast; where it reaches past the middle, some of a shoal laid but not all`,
-      [overLand, crowded.some((count) => count > 0 && count < fishCount)],
-      [[], true]
+      `${way}: no fish laid over the land of a coast, each coast with some; in a little sea, some of a shoal laid but not all`,
+      [
+        overLand,
+        coasted.every((count) => count > 0),
+        crowded.some((count) => count > 0 && count < fishCount),
+      ],
+      [[], true, true]
     );
 
     // A herd on the plains: each of its beasts apart, the same square laid the same each time.
@@ -267,11 +274,12 @@ const tuna: SpecialModels = { ids: ['tuna'], across: 0.12, along: 0.5 },
       spreadPlan(5, 0, 5).length,
       spreadPlan(5, 0, 1).length,
       counts.size > 2 && Math.max(...counts) <= SPREAD_GROUPS.groups[1],
-      spreadPlan(5, 0, 5).every(
-        ([, out]) =>
-          out >= SPREAD_GROUPS.out[0] * (1 - SPREAD_GROUPS.scatter) - 1e-9 &&
-          out <= SPREAD_GROUPS.out[1] * (1 + SPREAD_GROUPS.scatter) + 1e-9
-      ),
+      spreadPlan(5, 0, 3, 1).every(([, out]) => out <= 1) &&
+        spreadPlan(5, 0, 5).every(
+          ([, out]) =>
+            out >= SPREAD_GROUPS.out[0] * (1 - SPREAD_GROUPS.scatter) - 1e-9 &&
+            out <= SPREAD_GROUPS.out[1] * (1 + SPREAD_GROUPS.scatter) + 1e-9
+        ),
     ],
     [5, 1, true, true]
   );
