@@ -54,8 +54,10 @@ import Dismissals from '@civ-clone/ui-client/lib/dismissals';
 import RaisedActions from '@civ-clone/ui-client/lib/raisedActions';
 import { actionKey } from '@civ-clone/ui-client/lib/nextTurnQueue';
 import { GameScope } from '@civ-clone/ui-platform/lib/registry';
-import shouldAutoEndTurn from '@civ-clone/ui-client/lib/autoEndTurn';
 import { beforeEndTurn } from '@civ-clone/ui-client/lib/endTurn';
+import EndTurnFlow from '@civ-clone/ui-client/game/EndTurnFlow';
+import RenderPump from '@civ-clone/ui-client/game/RenderPump';
+import openingTile from '@civ-clone/ui-client/game/openingTile';
 import { instance as dataChanges } from '@civ-clone/ui-client/lib/DataChanges';
 import ActiveUnitController from './ActiveUnitController';
 import MapRenderer from '@civ-clone/ui-map/MapRenderer';
@@ -164,14 +166,12 @@ export class GameSession {
   #raisedActions = new RaisedActions();
   #gameMenuItem!: GameMenu;
   #unitDetails!: ReturnType<ReturnType<typeof unitPanel.current>>;
-  // The frame a redraw is waiting for, if any: `#scheduleRender` asks for one, and `#render`, a turn starting and
-  //  the session's end each give it up.
-  #renderFrame: number | null = null;
-  #firstRender: boolean = true;
-  // Whether an End Turn is on its way, sent by hand or by auto end of turn, until the worker answers it. The patch
-  //  that answers it comes before `turnEnded`, and still has End Turn as the only thing left, so without this auto
-  //  end of turn would send a second one, which could end the next turn before it started (#151).
-  #endTurnSent: boolean = false;
+  // The display work, at most once a frame, or at once as a turn starts (#2176).
+  #renderPump: RenderPump = new RenderPump((first): void =>
+    this.#render(first)
+  );
+  // Whether the turn is ended for the player, and whether an End Turn is on its way (#2176): made with the session.
+  #endTurnFlow: EndTurnFlow;
   // `#followUpdates`'s.
   #turnShown: number = 0;
   // The first turn handed over is saved only for a new game (#653): see `autosaveDue`.
@@ -195,6 +195,7 @@ export class GameSession {
 
   constructor(deps: GameSessionDeps) {
     this.#deps = deps;
+    this.#endTurnFlow = this.#makeEndTurnFlow();
   }
 
   /** What this game's plugins register with the page through (#166): all of it goes when the game is left. */
@@ -223,6 +224,11 @@ export class GameSession {
     }
 
     this.#disposed = true;
+
+    // Nothing more drawn or sent for a game that has gone: a window of its own closing afterwards (an arrival's)
+    //  mustn't draw it again, nor end its turn.
+    this.#renderPump.dispose();
+    this.#endTurnFlow.dispose();
 
     window.removeEventListener('pagehide', this.#pageHidden);
 
@@ -286,7 +292,6 @@ export class GameSession {
 
       window.addEventListener('pagehide', this.#pageHidden);
       this.#noteEndTurnSent();
-      this.#stopRenderingOnTearDown();
       this.#followUpdates();
       this.#receiveGame();
       this.#showObserverBar(observer);
@@ -721,11 +726,8 @@ export class GameSession {
   #noteEndTurnSent(): void {
     const { transportDisposers } = this.#deps;
 
-    const endTurnListener = (): void => {
-      this.#endTurnSent = true;
-      // The trade rates window holds its changes until End Turn is answered (#1169).
-      setTradeRatesEndingTurn(true);
-    };
+    // The trade rates window holds its changes until End Turn is answered (#1169).
+    const endTurnListener = (): void => this.#endTurnFlow.sentByHand();
 
     document.addEventListener('endturn', endTurnListener);
     transportDisposers.push((): void =>
@@ -745,52 +747,44 @@ export class GameSession {
 
   // After each update, and when a notification is dismissed (#416): ends the turn if there's nothing left to do.
   #autoEndTurn(): void {
-    const { transport } = this.#deps,
-      gameState = this.#gameState,
-      dismissals = this.#dismissals,
-      data = gameState.data();
+    this.#endTurnFlow.check();
+  }
 
-    if (
-      !this.#disposed &&
-      !this.#endTurnSent &&
-      // Not while the trade rates are being tried out, or their answer is on its way: moving them can clear the disorder
-      //  that held the turn, and the figures until the answer are from before them (#1058).
-      !tradeRatesSettling() &&
-      shouldAutoEndTurn(
-        data.player,
-        options,
-        gameState.waiting(),
-        (action) =>
-          dismissals.has(actionKey(action), Number(data.turn?.value ?? 0)),
-        (action) => this.#raisedActions.has(action)
-      )
-    ) {
-      this.#endTurnSent = true;
+  // What the end of the turn reads of the game, and what it holds the turn for.
+  #makeEndTurnFlow(): EndTurnFlow {
+    return new EndTurnFlow({
+      player: () => this.#gameState.data().player,
+      turn: (): number => this.#turn(),
+      waiting: (): boolean => this.#gameState.waiting(),
+      options,
+      dismissed: (action, turn): boolean =>
+        this.#dismissals.has(actionKey(action), turn),
+      raised: (action): boolean => this.#raisedActions.has(action),
+      tradeRates: {
+        settling: tradeRatesSettling,
+        answered: tradeRatesAnswered,
+        endingTurn: setTradeRatesEndingTurn,
+      },
+      sendEndTurn: (): void => {
+        beforeEndTurn();
 
-      // Not `endTurn()`: a turn nobody played should not clear the notices waiting to be read. But whatever is open
-      //  settles first, as it does for the player's own End Turn.
-      beforeEndTurn();
-
-      transport.send('action', {
-        name: 'EndTurn',
-      });
-
-      setTradeRatesEndingTurn(true);
-    }
+        this.#deps.transport.send('action', {
+          name: 'EndTurn',
+        });
+      },
+    });
   }
 
   // The display work — the windows watching `dataChanges`, `hud`'s
   // panels, the active unit and the full `portal` composite — reads only
   // the latest `data`/`activeUnit`, so it is safe to run at most once per
   // animation frame however many patch flushes arrive.
-  #render(): void {
+  #render(first: boolean): void {
     const gameState = this.#gameState,
       hud = this.#hud!,
       unitController = this.#unitController!;
 
-    if (this.#firstRender) {
-      this.#firstRender = false;
-
+    if (first) {
       performance.mark('civ:first-render');
 
       // The game is here: nothing more is waited for (#1715).
@@ -807,27 +801,7 @@ export class GameSession {
   }
 
   #scheduleRender(): void {
-    // Not for a game taken down: a window of its own closing afterwards (an arrival's) mustn't draw it again.
-    if (this.#disposed || this.#renderFrame !== null) {
-      return;
-    }
-
-    this.#renderFrame = requestAnimationFrame(() => {
-      this.#renderFrame = null;
-
-      this.#render();
-    });
-  }
-
-  // A render still waiting for its frame is dropped as the game is taken down.
-  #stopRenderingOnTearDown(): void {
-    this.#deps.transportDisposers.push(() => {
-      if (this.#renderFrame !== null) {
-        cancelAnimationFrame(this.#renderFrame);
-
-        this.#renderFrame = null;
-      }
-    });
+    this.#renderPump.schedule();
   }
 
   // What follows each rebuild of the game's data, and the first run of it, on the data as it arrived.
@@ -851,7 +825,7 @@ export class GameSession {
     //  paused between turns.
     this.#turnShown = this.#turn();
 
-    gameState.onUpdated((): void => {
+    const stopFollowing = gameState.onUpdated((): void => {
       if (observing && this.#turn() !== this.#turnShown) {
         this.#turnShown = this.#turn();
 
@@ -889,7 +863,7 @@ export class GameSession {
     // actions) still runs.
     gameState.update();
 
-    transportDisposers.push((): void => gameState.dispose());
+    transportDisposers.push(stopFollowing, (): void => gameState.dispose());
   }
 
   // What the worker sends during the game, in the order they have always been registered: the larger ones each to
@@ -995,25 +969,7 @@ export class GameSession {
   }
 
   #actionHandled(action: TransportHandledAction): void {
-    // Answered: the turn ends (`turnEnded` follows at once), or it goes on, as when talks are open (#491), and End
-    //  Turn may be sent again.
-    if (action.name === 'EndTurn') {
-      this.#endTurnSent = false;
-      // Refused, the trade rates window sends what it held. Accepted, `turnEnded` follows at once, and what it held is
-      //  dropped with the turn rather than sent after it (#1169).
-      if (action.turnEnded !== true) {
-        setTradeRatesEndingTurn(false);
-      }
-    }
-
-    // The last trade rates answered, their patch already in: the turn may be ended on the figures they give (#1058).
-    if (
-      action.name === 'AdjustTradeRates' &&
-      tradeRatesAnswered() &&
-      !tradeRatesSettling()
-    ) {
-      this.#autoEndTurn();
-    }
+    this.#endTurnFlow.answered(action);
 
     this.#unitController!.actionHandled(action);
 
@@ -1053,7 +1009,7 @@ export class GameSession {
 
     // A new turn: an End Turn sent before it was handed over is never answered, as the worker wasn't listening
     //  (#151).
-    this.#endTurnSent = false;
+    this.#endTurnFlow.turnStarted();
 
     // End Turn answered or not, the turn is a new one: what the trade rates window held for the old one goes with it.
     setTradeRatesWaiting(false);
@@ -1084,16 +1040,12 @@ export class GameSession {
       this.#gameMenuItem.autosave(autosave);
     }
 
-    // A new game opens on the player's start, not wherever that happens to be in view from the map's corner
-    //  (#705). A loaded one opens on the player's first city, or their first unit if they have no city (#826): the
-    //  map's corner is often unexplored, and black. A unit waiting for orders elsewhere is then brought into view
-    //  as usual. One being watched stays as it is.
-    const { player } = gameState.data(),
-      start =
-        this.#firstTurnStarted && !observing
-          ? (pendingSave === null ? undefined : player.cities[0]?.tile) ??
-            player.units[0]?.tile
-          : undefined;
+    // Where the map opens on the first turn (#705, #826).
+    const start = openingTile(gameState.data().player, {
+      firstTurn: this.#firstTurnStarted,
+      loaded: pendingSave !== null,
+      observing,
+    });
 
     if (start) {
       mapView.centre(start);
@@ -1104,13 +1056,7 @@ export class GameSession {
     // Now rather than next frame: the turn's messages follow
     // straight away, and should open over the new turn, not the
     // last one.
-    if (this.#renderFrame !== null) {
-      cancelAnimationFrame(this.#renderFrame);
-
-      this.#renderFrame = null;
-    }
-
-    this.#render();
+    this.#renderPump.now();
   }
 
   #gameNotification(notification: Notification): void {
@@ -1248,7 +1194,11 @@ export class GameSession {
     };
 
     provideGameHandOver((): boolean => {
-      if (handingOver || this.#endTurnSent || this.#gameState.waiting()) {
+      if (
+        handingOver ||
+        this.#endTurnFlow.pending() ||
+        this.#gameState.waiting()
+      ) {
         return false;
       }
 
