@@ -20,8 +20,8 @@ export type CityPlateSummary = {
 
 export type CityPlate = CityPlateSummary & {
   /**
-   * What's being built, or null for a city whose build isn't known: the turns it takes, or null for nothing or never,
-   *  and whether a rule holds it now that it's paid for (#959, #970).
+   * What's being built, or null for a city whose build isn't known: the turns it takes, and whether a rule holds
+   *  it now that it's paid for (#959, #970). The turns are null for nothing, for never, and while it's held.
    */
   production: { turns: number | null; held: boolean } | null;
   /** How far it is towards its next size, and whether it's losing food, or null where that isn't known. */
@@ -41,14 +41,15 @@ export const cityPlateSummary = (city: City): CityPlateSummary => ({
 export const cityPlate = (city: City): CityPlate => {
   const { build, growth } = city,
     outlook = build?.building ? buildOutlook(city) : null,
-    turns = outlook?.turns ?? 0;
+    turns = outlook?.turns ?? 0,
+    held = outlook?.hold?.now ?? false;
 
   return {
     ...cityPlateSummary(city),
     production: build
       ? {
-          turns: turns > 0 ? turns : null,
-          held: outlook?.hold?.now ?? false,
+          turns: turns > 0 && !held ? turns : null,
+          held,
         }
       : null,
     food:

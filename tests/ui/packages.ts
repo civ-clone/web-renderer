@@ -111,6 +111,16 @@ expect(
 );
 
 expect(
+  "the check follows imports: the modern interface's banners are drawn on one of the 2D map's layers",
+  layersTakenBy([
+    join(packagesRoot, 'interface-modern', 'components', 'CityBanners.ts'),
+  ]).includes(
+    'packages/interface-modern/components/CityBanners.ts -> packages/map/components/Map/CityNames.ts'
+  ),
+  true
+);
+
+expect(
   'every package is named for its folder, private, says what it holds, and depends on its siblings as they are here',
   names.flatMap((name) => {
     const { name: named, description, private: isPrivate } = manifests[name],

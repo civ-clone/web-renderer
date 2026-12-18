@@ -111,6 +111,37 @@ const run = async (): Promise<void> => {
     [true, true]
   );
 
+  expect(
+    'a build a rule holds, paid for, is held, and before that has its turns',
+    [42, 20].map(
+      (progress) =>
+        cityPlate(
+          own({
+            build: {
+              building: { item: { _: 'Settlers' } },
+              progress: { value: progress },
+              cost: { value: 40 },
+              remaining: 40 - progress,
+              held: ['civ1-enhanced:city/hold/settlers-until-size-two'],
+            },
+          })
+        ).production
+    ),
+    [
+      { turns: null, held: true },
+      { turns: 5, held: false },
+    ]
+  );
+
+  expect(
+    'what is not known is not made up: no growth without its cost, and no loss of food without the yields',
+    [
+      cityPlate(own({ growth: { size: 3, progress: { value: 10 } } })).food,
+      cityPlate(own({ build: { building: null }, yields: undefined })).food,
+    ],
+    [null, { progress: 10, cost: 40, starving: false }]
+  );
+
   {
     const unregister = cityPlateBadges.register('fixture', {
       badge: ({ name }) =>
