@@ -330,6 +330,7 @@
     "test:trade-rates-gate": "node tools/run-suite.js ui tradeRatesGate",
     "test:unit-orders": "node tools/run-suite.js ui unitOrders",
     "test:player-actions": "node tools/run-suite.js ui playerActions",
+    "test:city-figures": "node tools/run-suite.js ui cityFigures",
     "test:turn-notices": "node tools/run-suite.js ui turnNotices",
     "test:unit-card-model": "node tools/run-suite.js ui unitCardModel",
     "test:trade-rates-window": "node tools/run-suite.js ui tradeRatesWindow",

@@ -23,9 +23,9 @@ import { TOptions, t } from 'i18next';
 import {
   spriteIcon,
   turnsText,
-  yieldData,
   yieldIcon,
 } from '@civ-clone/ui-city/components/lib/cityYields';
+import { totalGold as goldTotals } from '@civ-clone/ui-client/lib/tradeFigures';
 import progressBar from '@civ-clone/ui-component-progress-bar/ProgressBar';
 import statPill, {
   StatPillTone,
@@ -247,14 +247,7 @@ export class PlayerDetails extends Element {
     tooltip(
       gold,
       () => {
-        const [income, upkeep, net] = cities.reduce(
-          ([income, upkeep, net], city) => {
-            const [cityIncome, cityUpkeep, cityNet] = yieldData(city, 'Gold');
-
-            return [income + cityIncome, upkeep + cityUpkeep, net + cityNet];
-          },
-          [0, 0, 0]
-        );
+        const { income, upkeep, left } = goldTotals(cities);
 
         return {
           title: text('PlayerDetails.Treasury.title'),
@@ -271,12 +264,12 @@ export class PlayerDetails extends Element {
             ],
             [
               text('PlayerDetails.Treasury.Breakdown.upkeep'),
-              text('Progress.per-turn', { count: Math.abs(upkeep) }),
+              text('Progress.per-turn', { count: upkeep }),
             ],
           ],
           total: [
             text('PlayerDetails.Treasury.Breakdown.net'),
-            text('City.Progress.per-turn', { count: net }),
+            text('City.Progress.per-turn', { count: left }),
           ],
         };
       },

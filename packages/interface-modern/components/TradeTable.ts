@@ -1,65 +1,22 @@
-import {
-  City as CityData,
-  CityImprovementMaintenanceGold,
-  Player,
-} from '@civ-clone/ui-protocol/types';
+import { City as CityData, Player } from '@civ-clone/ui-protocol/types';
 import ReportTable, {
   ReportCell,
 } from '@civ-clone/ui-component-report-table/ReportTable';
 import FilterableWindow from '@civ-clone/ui-component-window/FilterableWindow';
 import MapPortal from '@civ-clone/ui-map/MapPortal';
 import { cityName } from '@civ-clone/ui-client/components/lib/city';
-import { getLabelForBuildableEntity } from '@civ-clone/ui-client/components/lib/cityBuild';
 import isAnarchy from '@civ-clone/ui-client/lib/government';
 import { s } from '@dom111/element';
 import { t } from 'i18next';
 import watchPlayer, {
   cityRowIds,
 } from '@civ-clone/ui-reports/components/lib/watchPlayer';
-import { yieldData } from '@civ-clone/ui-city/components/lib/cityYields';
-
-export interface MaintenanceRow {
-  key: string;
-  name: string;
-  count: number;
-  cost: number;
-}
-
-// What each kind of improvement costs to keep, across the cities: how many, and the gold each.
-export const maintenance = (cities: CityData[]): MaintenanceRow[] =>
-  Object.values(
-    cities.reduce((rows, city) => {
-      city.yields
-        .filter(
-          (cityYield): cityYield is CityImprovementMaintenanceGold =>
-            cityYield._ === 'CityImprovementMaintenanceGold'
-        )
-        .forEach(({ cityImprovement, value }) => {
-          rows[cityImprovement._] ??= {
-            key: cityImprovement._,
-            // Its name, not its class name (#472).
-            name: getLabelForBuildableEntity(cityImprovement),
-            count: 0,
-            cost: Math.abs(value),
-          };
-
-          rows[cityImprovement._]!.count++;
-        });
-
-      return rows;
-    }, {} as { [key: string]: MaintenanceRow })
-  );
-
-// A city's gold before upkeep, the upkeep, and what's left.
-const gold = (city: CityData): [number, number, number] => {
-  const [income, used, left] = yieldData(city, 'Gold');
-
-  // `0 - used`, not `-used`, which makes no upkeep -0 (#816).
-  return [income, 0 - used, left];
-};
-
-const sum = (rows: number[]): number =>
-  rows.reduce((total, value) => total + value, 0);
+import {
+  MaintenanceRow,
+  cityGold,
+  maintenance,
+  totalGold,
+} from '@civ-clone/ui-client/lib/tradeFigures';
 
 const figureHeading = (key: string) => ({
   heading: t(`ReportTable.Trade.${key}`),
@@ -104,26 +61,20 @@ export class TradeTable extends FilterableWindow {
           cell: (city) => cityName(city),
           sortValue: (city) => cityName(city),
         },
-        ...(['income', 'upkeep', 'left'] as const).map((key, index) => ({
+        ...(['income', 'upkeep', 'left'] as const).map((key) => ({
           key,
           ...figureHeading(key),
-          cell: (city: CityData): ReportCell => gold(city)[index]!,
-          sortValue: (city: CityData) => gold(city)[index]!,
+          cell: (city: CityData): ReportCell => cityGold(city)[key],
+          sortValue: (city: CityData) => cityGold(city)[key],
           tone: (city: CityData) =>
-            key === 'left' && gold(city)[index]! < 0
+            key === 'left' && cityGold(city)[key] < 0
               ? ('negative' as const)
               : null,
         })),
       ],
       rowKey: (city) => city.id,
       open: (city) => portal.openCity(city),
-      totals: (cities) =>
-        Object.fromEntries(
-          (['income', 'upkeep', 'left'] as const).map((key, index) => [
-            key,
-            sum(cities.map((city) => gold(city)[index]!)),
-          ])
-        ),
+      totals: (cities) => ({ ...totalGold(cities) }),
     });
 
     this.#improvements = new ReportTable<MaintenanceRow>({
@@ -151,14 +102,14 @@ export class TradeTable extends FilterableWindow {
         {
           key: 'total',
           ...figureHeading('total'),
-          cell: ({ count, cost }) => count * cost,
-          sortValue: ({ count, cost }) => count * cost,
+          cell: ({ total }) => total,
+          sortValue: ({ total }) => total,
         },
       ],
       rowKey: ({ key }) => key,
       totals: (rows) => ({
-        count: sum(rows.map(({ count }) => count)),
-        total: sum(rows.map(({ count, cost }) => count * cost)),
+        count: rows.reduce((sum, { count }) => sum + count, 0),
+        total: rows.reduce((sum, { total }) => sum + total, 0),
       }),
     });
 

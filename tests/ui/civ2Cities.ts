@@ -37,7 +37,6 @@ import {
 import {
   renderHappinessStages,
   renderPopulation,
-  stageMoods,
 } from '@civ-clone/ui-city/components/lib/cityYields';
 import { TilesetDescriptor } from '@civ-clone/ui-assets/tilesets/TilesetDescriptor';
 import { buildCityRow } from '@civ-clone/ui-interface-classic/components/HappinessReport';
@@ -54,6 +53,7 @@ import cityMapLayout from '@civ-clone/ui-map/lib/cityMapLayout';
 import citySprite from '@civ-clone/ui-assets/lib/citySprite';
 import civ2 from '@civ-clone/ui-tileset-civ2/civ2.json';
 import addFormatters from '@civ-clone/ui-game/app/i18nFormatters';
+import { stageMoods } from '@civ-clone/ui-client/lib/happinessCauses';
 import i18next from 'i18next';
 import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
 import { validateDescriptor } from '@civ-clone/ui-assets/tilesets/TilesetDescriptor';

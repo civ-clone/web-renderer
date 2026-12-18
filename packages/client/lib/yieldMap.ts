@@ -12,6 +12,22 @@ export const yieldGroup = (cityYield: { _: string; __?: string[] }): string => {
   return index > 0 ? cityYield.__![index - 1]! : cityYield._;
 };
 
+/** A yield's total, the part of it used (negative, or nothing) and what's left. */
+export type YieldTotals = [total: number, used: number, free: number];
+
+/** What `yields` of the group named `group` come to. */
+export const yieldTotals = (yields: Yield[], group: string): YieldTotals =>
+  yields
+    .filter((cityYield) => yieldGroup(cityYield) === group)
+    .reduce<YieldTotals>(
+      ([total, used, free], { value }) => [
+        total + Math.max(value, 0),
+        used + Math.min(value, 0),
+        free + value,
+      ],
+      [0, 0, 0]
+    );
+
 export const reduceKnownYields = <Names extends string[]>(
   yields: Yield[],
   ...yieldNames: Names

@@ -1,9 +1,4 @@
-import {
-  City as CityData,
-  CityImprovementMaintenanceGold,
-  Player,
-  Yield,
-} from '@civ-clone/ui-protocol/types';
+import { City as CityData, Player } from '@civ-clone/ui-protocol/types';
 import MapPortal from '@civ-clone/ui-map/MapPortal';
 import Transport from '@civ-clone/ui-client/Transport';
 import FilterableWindow from '@civ-clone/ui-component-window/FilterableWindow';
@@ -12,7 +7,6 @@ import interfaceArt, {
   interfaceSpriteKey,
 } from '@civ-clone/ui-assets/lib/interfaceArt';
 import { cityName } from '@civ-clone/ui-client/components/lib/city';
-import { getLabelForBuildableEntity } from '@civ-clone/ui-client/components/lib/cityBuild';
 import { escape, h } from '@civ-clone/ui-widgets/lib/html';
 import isAnarchy from '@civ-clone/ui-client/lib/government';
 import { groupIcons } from '@civ-clone/ui-assets/lib/groupIcons';
@@ -21,7 +15,11 @@ import { t } from 'i18next';
 import watchPlayer, {
   cityRowIds,
 } from '@civ-clone/ui-reports/components/lib/watchPlayer';
-import { yieldData } from '@civ-clone/ui-city/components/lib/cityYields';
+import {
+  cityGold,
+  maintenance,
+  totalGold,
+} from '@civ-clone/ui-client/lib/tradeFigures';
 
 export class TradeReport extends FilterableWindow {
   #cities: CityData[];
@@ -60,71 +58,42 @@ export class TradeReport extends FilterableWindow {
         .then((url) => `<img src="${url}">`),
       cityList = s(`<table class="city-list"></table>`),
       improvementList = s(`<table class="improvement-list"></table>`),
-      improvements: {
-        [key: string]: {
-          count: number;
-          cost: number;
-          name: string;
-        };
-      } = {},
-      [totalIncome, totalSpend, totalGold] = this.#cities.reduce(
-        ([totalIncome, totalSpend, totalGold], city: CityData) => {
-          city.yields.forEach(
-            (cityYield: Yield | CityImprovementMaintenanceGold) => {
-              if (cityYield._ === 'CityImprovementMaintenanceGold') {
-                const improvement = (
-                  cityYield as CityImprovementMaintenanceGold
-                ).cityImprovement;
+      totals = totalGold(this.#cities);
 
-                if (!(improvement._ in improvements)) {
-                  improvements[improvement._] = {
-                    count: 0,
-                    cost: cityYield.value,
-                    // Its name, not its class name (#472).
-                    name: getLabelForBuildableEntity(improvement),
-                  };
-                }
+    cityList.append(
+      ...this.#cities.map((city) => {
+        const { income, left } = cityGold(city),
+          row = document.createElement('tr');
 
-                improvements[improvement._]!.count++;
-              }
-            }
-          );
+        h(row, {
+          click: () => this.#portal.openCity(city),
+        });
 
-          const [cityGold, used, free] = yieldData(city, 'Gold'),
-            row = document.createElement('tr');
+        row.append(
+          ...[
+            // Escaped: the cells are set as HTML, and a name not on its founder's list is the player's own text, or a
+            //  save file's (#849).
+            escape(cityName(city)),
+            `${goldIcon} ${t('CityStatus.totals', {
+              total: income,
+              free: left,
+              context: left === income ? 'equal' : 'unequal',
+            })}`,
+          ].map((content) => {
+            const element = document.createElement('td');
 
-          h(row, {
-            click: () => this.#portal.openCity(city),
-          });
+            element.innerHTML = content;
 
-          row.append(
-            ...[
-              // Escaped: the cells are set as HTML, and a name not on its founder's list is the player's own text, or a
-              //  save file's (#849).
-              escape(cityName(city)),
-              `${goldIcon} ${t('CityStatus.totals', {
-                total: cityGold,
-                free,
-                context: free === cityGold ? 'equal' : 'unequal',
-              })}`,
-            ].map((content) => {
-              const element = document.createElement('td');
+            return element;
+          })
+        );
 
-              element.innerHTML = content;
-
-              return element;
-            })
-          );
-
-          cityList.append(row);
-
-          return [totalIncome + cityGold, totalSpend + used, totalGold + free];
-        },
-        [0, 0, 0]
-      );
+        return row;
+      })
+    );
 
     improvementList.append(
-      ...Object.values(improvements).map(({ count, cost, name }) => {
+      ...maintenance(this.#cities).map(({ count, name, total }) => {
         const row = document.createElement('tr');
 
         row.append(
@@ -135,7 +104,7 @@ export class TradeReport extends FilterableWindow {
             }) as string,
             t('TradeReport.ImprovementList.cost', {
               icon: goldIcon,
-              total: Math.abs(count * -cost),
+              total,
             }) as string,
           ].map((content) => {
             const element = document.createElement('td');
@@ -166,17 +135,17 @@ export class TradeReport extends FilterableWindow {
       <dt>${t('TradeReport.ImprovementList.income-title')}</dt>
       <dd>${t('TradeReport.ImprovementList.income-value', {
         icon: goldIcon,
-        count: totalIncome,
+        count: totals.income,
       })}</dd>
       <dt>${t('TradeReport.ImprovementList.cost-title')}</dt>
       <dd>${t('TradeReport.ImprovementList.income-value', {
         icon: goldIcon,
-        count: Math.abs(totalSpend),
+        count: totals.upkeep,
       })}</dd>
       <dt>${t('TradeReport.ImprovementList.surplus-title')}</dt>
       <dd>${t('TradeReport.ImprovementList.income-value', {
         icon: goldIcon,
-        count: totalGold,
+        count: totals.left,
       })}</dd>
     </dl>
 `)
