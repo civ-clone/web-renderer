@@ -167,6 +167,25 @@ expect('the same unit again says the same', signature() === first, true);
     ['what’s built there', { tile: { ...here, improvements: [] } }],
     ['who’s there', { tile: { ...here, units: [active] } }],
     [
+      'another there being of another type',
+      {
+        tile: { ...here, units: [active, { ...ours, _: 'Engineers' }, theirs] },
+      },
+    ],
+    [
+      'another there becoming a veteran',
+      {
+        tile: {
+          ...here,
+          units: [
+            active,
+            { ...ours, improvements: [{ _: 'Veteran' }] },
+            theirs,
+          ],
+        },
+      },
+    ],
+    [
       'what another there is doing',
       {
         tile: {
@@ -242,6 +261,15 @@ expect(
     unitButtonsSignature(
       ordered,
       buttons.map((button) => ({ ...button, label: `${button.label} (9)` }))
+    ),
+  true
+);
+expect(
+  'one under another key',
+  unitButtonsSignature(ordered, buttons) !==
+    unitButtonsSignature(
+      ordered,
+      buttons.map((button) => ({ ...button, key: 'q' }))
     ),
   true
 );

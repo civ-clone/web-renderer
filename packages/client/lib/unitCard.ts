@@ -219,10 +219,12 @@ export const unitButtonsSignature = (
     // The target too: a unit that moved keeps the same actions, aimed at its new tile.
     // And what each offers to choose from (M2b): a pillage's improvements change with the tile.
     // And its label: an action can say what it costs, or what it makes of the unit (`actionLabel`).
-    buttons.map(({ action, label }) => [
+    // And its key, which a plugin's order has only once the plugin has registered it.
+    buttons.map(({ action, key, label }) => [
       action._,
       action.to?.id,
       action.targets,
       label,
+      key,
     ]),
   ]);
