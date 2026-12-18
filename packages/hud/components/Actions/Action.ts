@@ -51,9 +51,10 @@ export class Action extends Element implements IAction {
     this.#action = action;
     this.#transport = transport;
 
-    // The keys its button uses are kept from the game: Tab would go back to the first orb each time (`firstAction`), and
-    //  Space is the active unit's order. The panel takes the arrows before they get here, to
-    //  move between the orbs, and the game hears the rest, as anywhere else (#2200).
+    // The keys its button uses are kept from the game: Tab would go back to the first orb each time (`firstAction`),
+    //  Space is the active unit's order, and Enter presses the orb. The panel takes the last two first, and the arrows,
+    //  which move between the orbs: they're stopped here for an orb the panel doesn't answer for. The game hears the
+    //  rest, as anywhere else (#2200).
     this.on('keydown', (event) => {
       if (['Tab', 'Enter', ' '].includes(event.key)) {
         event.stopPropagation();
