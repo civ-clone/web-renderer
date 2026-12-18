@@ -1,3 +1,4 @@
+import AboutWindow from '@civ-clone/ui-menus/components/AboutWindow';
 import HowToPlay from '@civ-clone/ui-menus/components/HowToPlay';
 import howToPlayPrompt from '@civ-clone/ui-menus/components/howToPlayPrompt';
 import { Element, s } from '@dom111/element';
@@ -209,7 +210,15 @@ export class MainMenu extends Element {
               );
             },
           }
-        )
+        ),
+        // What the project is, what it's for and how it got here.
+        h(s(`<a href="#about">${t('About.open')}</a>`), {
+          click(event) {
+            event.preventDefault();
+
+            once(() => AboutWindow.open())(event);
+          },
+        })
       )
     );
   }

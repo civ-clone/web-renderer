@@ -8,6 +8,7 @@ import ReleaseWindow, {
   fetchReleases,
 } from '@civ-clone/ui-menus/components/ReleaseWindow';
 import { askEarth, askNewGame } from '@civ-clone/ui-menus/components/newGame';
+import AboutWindow from '@civ-clone/ui-menus/components/AboutWindow';
 import GameOptions from '@civ-clone/ui-menus/components/GameOptions';
 import HowToPlay from '@civ-clone/ui-menus/components/HowToPlay';
 import howToPlayPrompt from '@civ-clone/ui-menus/components/howToPlayPrompt';
@@ -261,6 +262,17 @@ export class TitleMenu extends Element {
               click: this.#once(
                 () => new ReleaseWindow(() => fetchReleases(build.version))
               ),
+            }
+          ),
+          // What the project is, what it's for and how it got here.
+          h(
+            s(
+              `<button type="button" class="btn-bare ui-title-menu-link">${t(
+                'About.open'
+              )}</button>`
+            ),
+            {
+              click: this.#once(() => AboutWindow.open()),
             }
           )
         )

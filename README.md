@@ -11,9 +11,8 @@ draws, and the Web Worker that runs the engine behind them.
 
 Nothing needs importing to play: civ.one comes with its own pixel art, for the
 map and the interface. If you have an original copy of Civilization, its art is
-an upgrade: on the main menu choose **Options**, then the **Art and sound** tab and **Import and
-choose…**, then **Import…** beside
-Civilization, and give it `TER257.PIC` and `SP257.PIC`, and `SP299.PIC` too for
+an upgrade: on the main menu choose **Options**, then the **Art and sound** tab
+and **Import and choose…**, then **Import…** beside Civilization, and give it `TER257.PIC` and `SP257.PIC`, and `SP299.PIC` too for
 the improvement and Wonder icons. Art and sound imports the rest, each on its
 own and in any order: Civilization's music from `ASOUND.CVL`, and, to draw the
 isometric map with its art and play its rules, Civilization II's `TERRAIN1.GIF`,
@@ -24,15 +23,19 @@ drawn with. (On Brave, put Shields down for importing and playing, or the images
 come out "farbled".)
 
 What's there, in brief: the whole of Civilization's rules as far as we know them
-from v474.05, with Civ 5-style notifications for the choices that can wait and a
-modern interface over the top. You can set a game up seat by seat (human or
+from v474.05, and Civilization II's as a game of their own, with Civ 5-style
+notifications for the choices that can wait and a modern interface over the top.
+Each game can be played on a square, isometric or hex map, and on a 3D map
+(Options' Map tab), with add-ons to tick in a new game: Religion, Culture,
+Natural Wonders, Promotions, Upgrades and Strategic resources. You can set a
+game up seat by seat (human or
 computer, civilization and leader or Random, which AI plays a computer seat),
 watch a game with no human player as any of its civilizations or the whole map,
-pausing it between turns, play on Earth at three sizes with all of the
-original's civilizations and the world's, play on a 3D map (Options' Map), save
-and load (the file remembers who played each seat, and lets you reassign them on
-loading), read a Civilopedia, and see what changed in each release from the
-version in the corner of the menu. The AI is simple but plays the whole game,
+pausing it between turns, play on Earth at three sizes, square or hex, with all
+of the original's civilizations and the world's, save and load (the file remembers who played each seat, and lets you reassign them on
+loading), read a Civilopedia, see what changed in each release from the
+version in the corner of the menu, and read how the project got here in About,
+beside it. The AI is simple but plays the whole game,
 including war, diplomacy, barbarians, pollution, the space race and conquest.
 Open problems and ideas are the
 [issues](https://github.com/civ-clone/web-renderer/issues).
