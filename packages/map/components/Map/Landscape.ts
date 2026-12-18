@@ -1,8 +1,4 @@
-import {
-  EntityInstance,
-  NeighbourDirection,
-  Tile,
-} from '@civ-clone/ui-protocol/types';
+import { NeighbourDirection, Tile } from '@civ-clone/ui-protocol/types';
 import {
   CoastCorner,
   CoastStrip,
@@ -11,6 +7,13 @@ import {
   TilesetDescriptor,
   expandName,
 } from '@civ-clone/ui-assets/tilesets/TilesetDescriptor';
+import {
+  Route,
+  hasImprovement,
+  hasTerrainFeature,
+  isSeen,
+  routesOn,
+} from '@civ-clone/ui-client/lib/tileFacts';
 import TerrainAbstract from './TerrainAbstract';
 import squareHash from '../../lib/squareHash';
 import tileMarksDrawn from '../../lib/tileMarksDrawn';
@@ -21,12 +24,6 @@ import {
   onPreloadedImagesChanged,
 } from '@civ-clone/ui-assets/lib/getPreloadedImage';
 import { s } from '@dom111/element';
-
-type Improvement = 'Mine' | 'Pollution' | 'Railroad' | 'Road';
-
-type ImprovementLookup = {
-  [key in Improvement]: boolean;
-};
 
 // The composed coast tile is a pure function of the tileset and the 8-neighbour
 // bitmask, and is always built at the sprite's own size, so this tops out at 256
@@ -176,7 +173,7 @@ export class Landscape extends TerrainAbstract {
     offsetX: number,
     offsetY: number
   ): void {
-    if (tile.terrain._ === 'Unknown') {
+    if (!isSeen(tile)) {
       return;
     }
 
@@ -351,25 +348,18 @@ export class Landscape extends TerrainAbstract {
   ): void {
     const { farmland, irrigation } = this.tileset().families;
 
-    if (!this.hasImprovement(tile, 'Irrigation')) {
+    if (!hasImprovement(tile, 'Irrigation')) {
       return;
     }
 
     // Farmland in place of the irrigation it's built on, for a tileset that draws it (Civ2's, #1243).
-    if (farmland !== undefined && this.hasImprovement(tile, 'Farmland')) {
+    if (farmland !== undefined && hasImprovement(tile, 'Farmland')) {
       this.drawOptionalFamily(farmland, 'Farmland', offsetX, offsetY);
 
       return;
     }
 
     this.drawFamily(irrigation, [], {}, offsetX, offsetY);
-  }
-
-  /** Whether `tile` has the tile improvement whose engine name is `name`. */
-  protected hasImprovement(tile: Tile, name: string): boolean {
-    return tile.improvements.some(
-      (improvement: EntityInstance): boolean => improvement._ === name
-    );
   }
 
   /**
@@ -404,7 +394,7 @@ export class Landscape extends TerrainAbstract {
         [airbase, 'Airbase'],
       ] as [SpriteFamily | undefined, string][]
     ).forEach(([family, name]): void => {
-      if (family !== undefined && this.hasImprovement(tile, name)) {
+      if (family !== undefined && hasImprovement(tile, name)) {
         this.drawOptionalFamily(family, name, offsetX, offsetY);
       }
     });
@@ -437,7 +427,7 @@ export class Landscape extends TerrainAbstract {
     // Then the features the tileset draws as terrain of their own, over the square's (Civ2's River, a feature on any
     //  land: over its forest, hills or mountains, as Civ2 draws it).
     terrain.features?.forEach((feature) => {
-      if (this.hasFeature(tile, feature)) {
+      if (hasTerrainFeature(tile, feature)) {
         this.renderTerrainNamed(tile, feature, offsetX, offsetY);
       }
     });
@@ -549,11 +539,6 @@ export class Landscape extends TerrainAbstract {
     return usual ? pick : pick + 1;
   }
 
-  /** Whether `tile` has the terrain feature `name`. */
-  protected hasFeature(tile: Tile, name: string): boolean {
-    return (tile.terrain.features ?? []).some(({ _ }) => _ === name);
-  }
-
   /**
    * Whether `tile` is `name` to the terrain family: its terrain, or one of `features`, those the tileset draws as a
    *  terrain (Civ2's River). Civ1's tileset draws no feature that way, so to it this is the terrain alone.
@@ -565,7 +550,7 @@ export class Landscape extends TerrainAbstract {
   ): boolean {
     return (
       tile.terrain._ === name ||
-      (features?.includes(name) === true && this.hasFeature(tile, name))
+      (features?.includes(name) === true && hasTerrainFeature(tile, name))
     );
   }
 
@@ -574,101 +559,35 @@ export class Landscape extends TerrainAbstract {
     offsetX: number,
     offsetY: number
   ): void {
-    const improvements = tile.improvements.reduce(
-      (
-        state: ImprovementLookup,
-        improvement: EntityInstance
-      ): ImprovementLookup => {
-        const improvementType = improvement._ as Improvement;
-
-        if (!(improvementType in state)) {
-          return state;
-        }
-
-        state[improvementType] = true;
-
-        return state;
-      },
-      {
-        Mine: false,
-        Road: false,
-        Railroad: false,
-        Pollution: false,
-      }
-    );
-
     const { mine, pollution, road, railroad } = this.tileset().families;
 
-    if (improvements.Mine) {
+    if (hasImprovement(tile, 'Mine')) {
       this.drawFamily(mine, [], {}, offsetX, offsetY);
     }
 
-    if (improvements.Pollution) {
+    if (hasImprovement(tile, 'Pollution')) {
       this.drawFamily(pollution, [], {}, offsetX, offsetY);
     }
 
-    // Can't have Railroad without Road!
-    if (!improvements.Road) {
-      return;
-    }
-
-    // A road or railroad joins its neighbours every way the tileset says, as the world's topology names them (#88).
-    const neighbouringRoad = this.filterNeighbours(
-        tile,
-        (adjoiningTile: Tile): boolean =>
-          adjoiningTile.improvements.some(
-            (improvement: EntityInstance): boolean => improvement._ === 'Road'
-          ),
-        this.familyDirections(road)
-      ),
-      // Looked for on a road too: a road beside a railroad or a city is not on its own.
-      neighbouringRailroad = this.filterNeighbours(
-        tile,
-        (adjoiningTile: Tile): boolean =>
-          !!adjoiningTile.city ||
-          adjoiningTile.improvements.some(
-            (improvement: EntityInstance): boolean =>
-              improvement._ === 'Railroad'
-          ),
-        this.familyDirections(railroad)
+    // Each looks every way its family says, as the world's topology names them (#88).
+    const world = this.world(),
+      routes = routesOn(tile, (kind) =>
+        this.familyDirections(kind === 'road' ? road : railroad).map((way) => ({
+          way,
+          tile: world.getNeighbour(tile, way),
+        }))
       );
 
-    // No road is drawn under a railroad going the same way.
-    this.drawFamily(
-      road,
-      neighbouringRoad.filter(
-        (direction: NeighbourDirection): boolean =>
-          !improvements.Railroad || !neighbouringRailroad.includes(direction)
-      ),
-      {},
-      offsetX,
-      offsetY,
-      false
-    );
-
-    if (improvements.Railroad) {
-      this.drawFamily(
-        railroad,
-        neighbouringRailroad,
-        {},
-        offsetX,
-        offsetY,
-        false
-      );
-    }
-
-    // A road or railroad that joins nothing is drawn on its own.
-    if (neighbouringRoad.length > 0 || neighbouringRailroad.length > 0) {
-      return;
-    }
-
-    this.drawFamily(
-      improvements.Railroad ? railroad : road,
-      [],
-      {},
-      offsetX,
-      offsetY
-    );
+    (
+      [
+        [road, routes.road],
+        [railroad, routes.railroad],
+      ] as [SpriteFamily, Route<NeighbourDirection> | null][]
+    ).forEach(([family, route]): void => {
+      if (route !== null) {
+        this.drawFamily(family, route.joins, {}, offsetX, offsetY, route.alone);
+      }
+    });
   }
 
   protected renderFeatures(tile: Tile, offsetX: number, offsetY: number): void {

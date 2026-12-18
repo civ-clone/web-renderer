@@ -1,3 +1,4 @@
+import { isSeen } from '@civ-clone/ui-client/lib/tileFacts';
 import { GlyphName, glyph } from '@civ-clone/ui-platform/lib/glyphs';
 import { TOptions, t } from 'i18next';
 import {
@@ -52,8 +53,7 @@ const stat = (value: string, name: GlyphName): TooltipText => {
 };
 
 /** Whether a square has a tooltip at all: not one you've never seen. */
-export const hasSquareTooltip = (tile: Tile): boolean =>
-  tile.terrain._ !== 'Unknown';
+export const hasSquareTooltip = (tile: Tile): boolean => isSeen(tile);
 
 export const squareTooltip = (
   tile: Tile,

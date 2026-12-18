@@ -1,3 +1,4 @@
+import { isSeen } from '@civ-clone/ui-client/lib/tileFacts';
 import { yieldRowNames } from '@civ-clone/ui-assets/lib/yieldKinds';
 import {
   City as CityData,
@@ -873,7 +874,7 @@ export const renderMapSquares = (
     outside = extra.flatMap(({ x, y }): PlayerTile[] => {
       const tile = known.get(`${x},${y}`);
 
-      return tile === undefined || tile.terrain._ === 'Unknown' ? [] : [tile];
+      return tile === undefined || !isSeen(tile) ? [] : [tile];
     }),
     marks = cityMapZones(city, outside, { transport }),
     // Shaded in zones only where the screen shows tiles beyond the city's own, or a plugin marks one of its own.

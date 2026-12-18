@@ -1,3 +1,4 @@
+import { isSeen } from '@civ-clone/ui-client/lib/tileFacts';
 import { Attribute, Tile } from '@civ-clone/ui-protocol/types';
 import { Projection, Size } from '../lib/projection';
 import { Map } from './Map';
@@ -78,7 +79,7 @@ export abstract class StaggeredOverview extends Map {
       context = this.context();
 
     // Unexplored draws nothing, so how much of the world is still dark reads at a glance.
-    if (tile.terrain._ === 'Unknown') {
+    if (!isSeen(tile)) {
       return;
     }
 

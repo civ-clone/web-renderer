@@ -927,6 +927,28 @@ expect(
 );
 
 expect(
+  'a road and a railroad each look the ways their own family says, when those differ',
+  drawn(
+    Landscape,
+    {
+      ...stub,
+      families: {
+        ...stub.families,
+        railroad: { ...stub.families.railroad, neighbours: 'all' },
+      },
+    },
+    makeWorld(5, 5, {
+      '2,2': { improvements: ['Road', 'Railroad'] },
+      '2,1': { improvements: ['Road'] },
+      '3,1': { improvements: ['Road', 'Railroad'] },
+    }),
+    2,
+    2
+  ).filter((sprite) => /^ways\//.test(sprite)),
+  ['ways/road/n@0,0', 'ways/rail/ne@0,0']
+);
+
+expect(
   'roads and railroads join the neighbours each family looks at, no road under a railroad going the same way',
   both(
     Landscape,

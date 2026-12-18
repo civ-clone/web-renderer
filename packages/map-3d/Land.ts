@@ -16,6 +16,11 @@
 //  were, so pressing `t` again only swaps them; until the land changes near enough to it to move the heights it's laid
 //  on.
 
+import {
+  hasImprovement,
+  hasRiver,
+  isSeen,
+} from '@civ-clone/ui-client/lib/tileFacts';
 import groundLayoutFor, { GroundLayout } from './layouts';
 import { REACH } from './terrain/kernel';
 import createRelief, { BEND, ReliefMap, WANDER } from './terrain/relief';
@@ -42,7 +47,6 @@ import overlayFor, {
   UNBUILT,
   WallOn,
   AqueductOn,
-  has,
   pluginImprovementsOf,
   naturalWonderOf,
   takenBy,
@@ -287,15 +291,7 @@ class Land {
             .directions()
             .map((direction) => topology.neighbour(x, y, direction))
             .filter((square): square is [number, number] => square !== null),
-        // Civ1's River terrain, or Civ2's River feature on any land, as the 2D map tells them (`Landscape#isTerrain`).
-        riverAt: (x, y) => {
-          const { terrain } = world.get(x, y);
-
-          return (
-            terrain._ === 'River' ||
-            (terrain.features ?? []).some(({ _ }) => _ === 'River')
-          );
-        },
+        riverAt: (x, y) => hasRiver(world.get(x, y)),
         edgeNeighbours: (x, y) =>
           topology
             .edgeDirections()
@@ -313,7 +309,9 @@ class Land {
             Boolean(this.#cityAt(x, y)) ||
             Boolean(tile.rubble) ||
             Boolean(tile.goodyHut) ||
-            [...CLEARED, ...UNBUILT].some((name) => has(tile, name)) ||
+            [...CLEARED, ...UNBUILT].some((name) =>
+              hasImprovement(tile, name)
+            ) ||
             // A game's plugin's improvement the map draws, which stands there as a mine does.
             pluginImprovementsOf(tile).length > 0 ||
             // A game's plugin's natural wonder, which fills its square.
@@ -1111,7 +1109,7 @@ class Land {
           this.#besides(making.squares).some(([x, y]) => this.#townAt(x, y)) ||
             making.squares.some(
               ([x, y]) =>
-                has(this.#world.get(x, y), 'Road') &&
+                hasImprovement(this.#world.get(x, y), 'Road') &&
                 this.#twoOut(x, y).some(({ at: [ax, ay] }) =>
                   this.#townAt(ax, ay)
                 )
@@ -1224,15 +1222,17 @@ class Land {
             // A city's pier, where it may reach this square: at sea, or on the land beside a corner its quay's on,
             //  which a pier crosses (#1469). Not on another city's square, whose lot takes no notice of a pier, and
             //  whose own pier the city beside it would ask for in turn, without end.
-            ...(!tile.city && neighbour.city && has(neighbour.city, 'Harbour')
+            ...(!tile.city &&
+            neighbour.city &&
+            hasImprovement(neighbour.city, 'Harbour')
               ? { pier: this.#pierFrom(x, y, at[0], at[1]) }
               : {}),
             // On a city's square, the pier of a city with docks beside it that's laid first, by row and then across
             //  it, which its own keeps clear of (#1468). Laid first, that one asks only for those laid before it.
             ...(tile.city &&
-            has(tile.city, 'Harbour') &&
+            hasImprovement(tile.city, 'Harbour') &&
             neighbour.city &&
-            has(neighbour.city, 'Harbour') &&
+            hasImprovement(neighbour.city, 'Harbour') &&
             Land.#before(at[0], at[1], x, y)
               ? this.#pierBeside(at[0], at[1])
               : {}),
@@ -1247,7 +1247,7 @@ class Land {
         this.#pondAt(x, y),
         aqueduct === undefined ? null : this.#aqueductOn(x, y, aqueduct),
         // Only a road's houses are two out from their city (`SuburbPlan#far`), and only with none on it or beside it.
-        has(tile, 'Road') &&
+        hasImprovement(tile, 'Road') &&
           !tile.city &&
           !neighbours.some(({ tile: { city } }) => city)
           ? this.#furtherCities(x, y)
@@ -1559,7 +1559,7 @@ class Land {
         ? null
         : [
             this.#wondersIn(city),
-            has(city, 'Aqueduct'),
+            hasImprovement(city, 'Aqueduct'),
             (city.tiles ?? []).map(({ x: tx, y: ty }) => `${tx},${ty}`),
           ],
     ]);
@@ -1586,8 +1586,8 @@ class Land {
     const tile = this.#shownAt(x, y);
 
     return (
-      (has(tile, 'Road') ? 1 : 0) |
-      (has(tile, 'Railroad') ? 2 : 0) |
+      (hasImprovement(tile, 'Road') ? 1 : 0) |
+      (hasImprovement(tile, 'Railroad') ? 2 : 0) |
       (tile.city ? 4 : 0)
     );
   }
@@ -1918,7 +1918,7 @@ class Land {
             seed: townSeedOf({ x, y }, city),
             wonders,
             ground: this.#groundOf(x, y, city.tiles),
-            ...(has(city, 'Aqueduct') ? { aqueduct: true } : {}),
+            ...(hasImprovement(city, 'Aqueduct') ? { aqueduct: true } : {}),
           });
         }
       }
@@ -1931,7 +1931,7 @@ class Land {
   #hasRuns(city: Tile['city'] | null): boolean {
     return (
       this.#wondersIn(city).length > 0 ||
-      (city !== null && city !== undefined && has(city, 'Aqueduct'))
+      (city !== null && city !== undefined && hasImprovement(city, 'Aqueduct'))
     );
   }
 
@@ -1983,8 +1983,7 @@ class Land {
 
     const seaAt = (tile: Tile): boolean =>
         tile.isWater === true || SEA.includes(tile.terrain?._ ?? ''),
-      seenAt = (tile: Tile): boolean =>
-        (tile.terrain?._ ?? 'Unknown') !== 'Unknown',
+      seenAt = (tile: Tile): boolean => isSeen(tile),
       // The quays of the cities beside its sea, its own and any other's.
       quays = new Set(
         [...rings.keys()].flatMap((key) => {
@@ -2016,8 +2015,7 @@ class Land {
             .directions()
             .map((direction) => topology.neighbour(sx, sy, direction))
             .filter((at): at is [number, number] => at !== null)
-            .map(([nx, ny]) => this.#world.get(nx, ny)),
-          features = (tile.terrain?.features ?? []).map(({ _ }) => _);
+            .map(([nx, ny]) => this.#world.get(nx, ny));
 
         return {
           at: key,
@@ -2039,7 +2037,7 @@ class Land {
             : false,
           quay: quays.has(key),
           hill: terrain === 'Hills',
-          river: terrain === 'River' || features.includes('River'),
+          river: hasRiver(tile),
           // Not a natural wonder, which isn't drawn as a special: it takes the square.
           special: specialsOn(tile).length > 0,
         };
@@ -2176,11 +2174,11 @@ class Land {
         .map(({ offset }) => offset);
     let docked: Docked | null = null;
 
-    if (city && has(city, 'Harbour') && sea.length > 0) {
+    if (city && hasImprovement(city, 'Harbour') && sea.length > 0) {
       const beside = around.flatMap(({ at, offset, tile }): PierBeside[] => {
         if (
           !tile.city ||
-          !has(tile.city, 'Harbour') ||
+          !hasImprovement(tile.city, 'Harbour') ||
           !Land.#before(at[0], at[1], cx, cy)
         ) {
           return [];
@@ -2598,7 +2596,7 @@ class Land {
       this.#shownAt(x, y).city || this.#farFrom.has(`${x},${y}`)
         ? this.#twoOut(x, y)
             .map(({ at }) => at)
-            .filter(([ax, ay]) => has(this.#shownAt(ax, ay), 'Road'))
+            .filter(([ax, ay]) => hasImprovement(this.#shownAt(ax, ay), 'Road'))
         : []
     );
   }
@@ -2637,7 +2635,7 @@ class Land {
         if (
           at !== null &&
           city &&
-          has(city, 'Harbour') &&
+          hasImprovement(city, 'Harbour') &&
           Land.#before(x, y, at[0], at[1]) &&
           !found.has(at.join())
         ) {

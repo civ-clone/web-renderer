@@ -9,6 +9,7 @@
 //
 // The overview is drawn again only when squares change, and the camera's patch over it every frame the camera moves.
 
+import { isSeen } from '@civ-clone/ui-client/lib/tileFacts';
 import { GroundLayout } from '../layouts/GroundLayout';
 import { coloursOf, unitOnTop } from '../markers/markerFor';
 import { terrainEntry } from '@civ-clone/ui-models-builtin/terrain';
@@ -136,14 +137,13 @@ export class Minimap3D {
 
     for (let y = 0; y < height; y++) {
       for (let x = 0; x < width; x++) {
-        const tile = this.#world.get(x, y),
-          name = tile.terrain?._ ?? 'Unknown';
+        const tile = this.#world.get(x, y);
 
-        if (name === 'Unknown') {
+        if (!isSeen(tile)) {
           continue;
         }
 
-        context.fillStyle = terrainEntry(name).colour;
+        context.fillStyle = terrainEntry(tile.terrain._).colour;
         // The squares at the right edge spill past it, and at the bottom where the world wraps over the poles: they're
         //  drawn again a world to the left, and up, where the overview shows the rest of them.
         this.#copies.forEach(([across, down]) => {

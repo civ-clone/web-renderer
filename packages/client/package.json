@@ -66,6 +66,7 @@
     "./lib/talksMenu": "./lib/talksMenu.ts",
     "./lib/tileIcons": "./lib/tileIcons.ts",
     "./lib/tileMarkLook": "./lib/tileMarkLook.ts",
+    "./lib/tileFacts": "./lib/tileFacts.ts",
     "./lib/tileMarks": "./lib/tileMarks.ts",
     "./lib/topologyFor": "./lib/topologyFor.ts",
     "./lib/tradeFigures": "./lib/tradeFigures.ts",

@@ -1,3 +1,4 @@
+import { isSeen } from '@civ-clone/ui-client/lib/tileFacts';
 import { Direction } from '@civ-clone/ui-client/lib/topologyFor';
 import { Map } from '../Map';
 import {
@@ -122,7 +123,7 @@ export class Borders extends Map {
     offsetX: number,
     offsetY: number
   ): void {
-    if (tile.terrain._ === 'Unknown') {
+    if (!isSeen(tile)) {
       return;
     }
 
