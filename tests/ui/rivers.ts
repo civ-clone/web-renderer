@@ -1146,18 +1146,18 @@ const flatArea = (mesh: {
     [
       worstOf(cut) < 1e-9,
       worstOf(uncut) > 1e-4 &&
-        Array.from({ length: 40 }, (_, a) =>
-          Array.from({ length: 40 }, (_, b) =>
-            splitsDown(
-              heightOf(a, b),
-              heightOf(a + 1, b),
-              heightOf(a, b + 1),
-              heightOf(a + 1, b + 1)
-            )
-          )
-        )
-          .flat()
-          .some(Boolean),
+        // Some of the water's over cells split along their lower diagonal.
+        Array.from({ length: cut.positions.length / 3 }, (_, n) => {
+          const a = Math.floor(cut.positions[n * 3]! / spacing),
+            b = Math.floor(cut.positions[n * 3 + 2]! / spacing);
+
+          return splitsDown(
+            heightOf(a, b),
+            heightOf(a + 1, b),
+            heightOf(a, b + 1),
+            heightOf(a + 1, b + 1)
+          );
+        }).some(Boolean),
       cut.indices.length > uncut.indices.length,
       facingUp(cut),
       near(flatArea(cut), flatArea(uncut), 1e-9),

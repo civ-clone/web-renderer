@@ -604,12 +604,14 @@ water.dispose();
   );
   expect(
     'no gap as a wave turns to wash back out, nor a ridge appearing at once as the next comes in: each as it was a moment before',
-    [0, 0.01, 0.03, 0.06, 0.1].every(
-      (fromShore) =>
-        Math.abs(
-          surfAt(fromShore, SURF.arrive - 1e-6, 0.5).foam -
-            surfAt(fromShore, SURF.arrive + 1e-6, 0.5).foam
-        ) < 0.01
+    [0, 0.01, 0.03, 0.06, 0.1].every((fromShore) =>
+      [0.2, 0.3, 0.5].every(
+        (fine) =>
+          Math.abs(
+            surfAt(fromShore, SURF.arrive - 1e-6, fine).foam -
+              surfAt(fromShore, SURF.arrive + 1e-6, fine).foam
+          ) < 0.01
+      )
     ) &&
       [0.25, 0.3].every(
         (fromShore) =>
@@ -688,6 +690,10 @@ water.dispose();
         ) &&
         fragmentShader.includes(`edge = ${SURF.wash} * sqrt(out_)`) &&
         fragmentShader.includes('past = max(0.0, fromShore - edge) / blur;') &&
+        fragmentShader.includes(
+          `blur = mix(${SURF.behind[1]}, ${SURF.blur}, out_)`
+        ) &&
+        fragmentShader.includes(`smoothstep(0.0, ${SURF.rises}, cycle)`) &&
         fragmentShader.includes(
           'smoothstep(0.15 + holes, 0.45 + holes, fine);'
         ) &&
