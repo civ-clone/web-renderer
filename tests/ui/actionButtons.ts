@@ -182,10 +182,13 @@ const run = async (): Promise<void> => {
   // With an orb focused, the game still hears its own keys (#2200), but not those the orb's button uses: Tab would go
   //  back to the first orb each time, and Space is the active unit's order. The arrows move between the orbs.
   {
-    const actions = new Actions(
+    const sent: unknown[] = [],
+      actions = new Actions(
         document.createElement('div'),
         {} as Portal,
-        transport
+        {
+          send: (name: string, data: unknown) => sent.push([name, data]),
+        } as unknown as Transport
       ),
       endTurn = { _: 'EndTurn', value: null } as unknown as PlayerAction,
       heard: string[] = [],
@@ -234,10 +237,18 @@ const run = async (): Promise<void> => {
         { key: 'ArrowUp', code: 'Numpad8' },
         { key: 'PageUp', code: 'Numpad9' },
       ]),
-      kept = press([
-        { key: 'ArrowUp', code: 'ArrowUp' },
-        { key: 'Enter', code: 'NumpadEnter' },
-      ]);
+      arrow = press([{ key: 'ArrowUp', code: 'ArrowUp' }]);
+
+    // On the panel itself, which takes it first in a browser: linkedom has no capturing, so an orb would stop it.
+    sent.length = 0;
+    actions
+      .element()
+      .dispatchEvent(
+        Object.assign(
+          new Event('keydown', { bubbles: true, cancelable: true }),
+          { key: 'Enter', code: 'NumpadEnter', location: 3 }
+        )
+      );
 
     Reflect.deleteProperty(document, 'activeElement');
     document.removeEventListener('keydown', listener);
@@ -249,10 +260,14 @@ const run = async (): Promise<void> => {
     );
 
     expect(
-      "the keypad is all the game's with an orb focused, straight and diagonal, but for its Enter (#2221)",
-      [keypad, kept],
+      "the keypad is all the game's with an orb focused, straight and diagonal, and no arrow is (#2221)",
+      [keypad, arrow],
       [['8', '9', 'ArrowUp', 'PageUp'], []]
     );
+
+    expect("the keypad's Enter presses the orb focused", sent, [
+      ['action', { name: 'EndTurn' }],
+    ]);
 
     actions.element().remove();
   }
