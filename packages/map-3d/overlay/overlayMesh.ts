@@ -44,13 +44,7 @@ import {
   growthOf,
 } from '@civ-clone/ui-models-builtin/vegetation';
 import { BeastKind, beastParts, beastReach } from './beasts';
-import {
-  AqueductOn,
-  Route,
-  RubblePlan,
-  SEA,
-  SquareOverlay,
-} from './overlayFor';
+import { AqueductOn, Route, RubblePlan, SquareOverlay } from './overlayFor';
 import { aqueductCourse, aqueductTops } from './aqueducts';
 import {
   CityLayout,
@@ -6792,7 +6786,8 @@ const naturalWonder = (layer: Layer, overlay: SquareOverlay): Site | null => {
   }
 
   const { place } = layer,
-    afloat = SEA.includes(overlay.terrain),
+    // Only a tile at sea has a shore (`overlayFor`).
+    afloat = overlay.shore !== undefined,
     model = place.naturalWonderModel?.(natural.name) ?? null;
 
   if (model !== null) {

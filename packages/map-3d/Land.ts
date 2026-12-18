@@ -19,6 +19,7 @@
 import {
   hasImprovement,
   hasRiver,
+  isSea,
   isSeen,
 } from '@civ-clone/ui-client/lib/tileFacts';
 import groundLayoutFor, { GroundLayout } from './layouts';
@@ -41,7 +42,6 @@ import { PLANT_BASE, PlantKind } from '@civ-clone/ui-models-builtin/vegetation';
 import overlayFor, {
   CLEARED,
   OverlayNeighbour,
-  SEA,
   STEEP,
   SquareOverlay,
   UNBUILT,
@@ -285,7 +285,7 @@ class Land {
         height,
         wrapsY,
         terrainAt: (x, y) => world.get(x, y).terrain._,
-        waterAt: (x, y) => world.get(x, y).isWater,
+        waterAt: (x, y) => isSea(world.get(x, y)),
         neighbours: (x, y) =>
           topology
             .directions()
@@ -333,8 +333,7 @@ class Land {
           const sea = topology.directions().flatMap((direction) => {
               const at = topology.neighbour(x, y, direction);
 
-              return at !== null &&
-                SEA.includes(world.get(at[0], at[1]).terrain?._ ?? '')
+              return at !== null && isSea(world.get(at[0], at[1]))
                 ? [topology.offset(direction, x, y)]
                 : [];
             }),
@@ -865,7 +864,7 @@ class Land {
 
       for (let y = 0; y < height; y++) {
         for (let x = 0; x < width; x++) {
-          if (this.#world.get(x, y).isWater === true) {
+          if (isSea(this.#world.get(x, y))) {
             const [u, v] = this.layout.centre(x, y);
 
             seas.set(`${x},${y}`, [u, v]);
@@ -1549,7 +1548,7 @@ class Land {
       (tile.terrain?.features ?? []).map(({ _ }) => _),
       // And the specials its marks stand for (`TileMarkLook#special`).
       specialsOn(tile),
-      tile.isWater === true,
+      isSea(tile),
       takersOf(tile),
       tile.goodyHut !== null && tile.goodyHut !== undefined,
       // A pond there, where no Wonder stands: fields built or pillaged, a fort, a hut, a city, or a square beside it
@@ -1981,26 +1980,23 @@ class Land {
       edge = next;
     }
 
-    const seaAt = (tile: Tile): boolean =>
-        tile.isWater === true || SEA.includes(tile.terrain?._ ?? ''),
-      seenAt = (tile: Tile): boolean => isSeen(tile),
-      // The quays of the cities beside its sea, its own and any other's.
-      quays = new Set(
-        [...rings.keys()].flatMap((key) => {
-          const [sx, sy] = key.split(',').map(Number) as [number, number];
+    // The quays of the cities beside its sea, its own and any other's.
+    const quays = new Set(
+      [...rings.keys()].flatMap((key) => {
+        const [sx, sy] = key.split(',').map(Number) as [number, number];
 
-          return seaAt(this.#world.get(sx, sy))
-            ? topology
-                .directions()
-                .map((direction) => topology.neighbour(sx, sy, direction))
-                .filter(
-                  (next): next is [number, number] =>
-                    next !== null && Boolean(this.#cityAt(next[0], next[1]))
-                )
-                .map(([cx, cy]) => this.#quayOf(cx, cy))
-            : [];
-        })
-      );
+        return isSea(this.#world.get(sx, sy))
+          ? topology
+              .directions()
+              .map((direction) => topology.neighbour(sx, sy, direction))
+              .filter(
+                (next): next is [number, number] =>
+                  next !== null && Boolean(this.#cityAt(next[0], next[1]))
+              )
+              .map(([cx, cy]) => this.#quayOf(cx, cy))
+          : [];
+      })
+    );
 
     return [...rings]
       .filter(([key, ring]) => ring > 0 && (area === null || area.has(key)))
@@ -2008,8 +2004,8 @@ class Land {
         const [sx, sy] = key.split(',').map(Number) as [number, number],
           tile = this.#world.get(sx, sy),
           terrain = tile.terrain?._ ?? 'Unknown',
-          seen = seenAt(tile),
-          sea = seen && seaAt(tile),
+          seen = isSeen(tile),
+          sea = seen && isSea(tile),
           land = seen && !sea,
           around = topology
             .directions()
@@ -2031,9 +2027,9 @@ class Land {
             (tile.goodyHut !== null && tile.goodyHut !== undefined) ||
             this.#pondAt(sx, sy),
           shore: land
-            ? around.some(seaAt)
+            ? around.some(isSea)
             : sea
-            ? around.some((neighbour) => seenAt(neighbour) && !seaAt(neighbour))
+            ? around.some((neighbour) => isSeen(neighbour) && !isSea(neighbour))
             : false,
           quay: quays.has(key),
           hill: terrain === 'Hills',
@@ -2051,10 +2047,7 @@ class Land {
       ways = topology.directions().filter((direction) => {
         const at = topology.neighbour(cx, cy, direction);
 
-        return (
-          at !== null &&
-          SEA.includes(this.#world.get(at[0], at[1]).terrain?._ ?? '')
-        );
+        return at !== null && isSea(this.#world.get(at[0], at[1]));
       }),
       [quay] = quayOf(
         {
@@ -2170,7 +2163,7 @@ class Land {
           })
         : [],
       sea = around
-        .filter(({ tile }) => SEA.includes(tile.terrain?._ ?? ''))
+        .filter(({ tile }) => isSea(tile))
         .map(({ offset }) => offset);
     let docked: Docked | null = null;
 

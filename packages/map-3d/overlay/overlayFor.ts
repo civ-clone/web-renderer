@@ -7,7 +7,12 @@
 
 import type { AqueductSource } from './aqueducts';
 import type { Route as RouteOf } from '@civ-clone/ui-client/lib/tileFacts';
-import { hasImprovement, routesOn } from '@civ-clone/ui-client/lib/tileFacts';
+import {
+  hasImprovement,
+  isSea,
+  isSeen,
+  routesOn,
+} from '@civ-clone/ui-client/lib/tileFacts';
 import type { PierBeside, PierSide } from './docks';
 import type { WonderSiteKind } from '@civ-clone/ui-models-builtin/wonders';
 import landmarksOf, { pluginLandmarksOf } from './landmarks';
@@ -42,7 +47,7 @@ import {
 export type OverlayNeighbour = {
   offset: readonly [number, number];
   tile: Pick<Tile, 'city' | 'improvements'> &
-    Partial<Pick<Tile, 'rubble' | 'terrain' | 'x' | 'y'>>;
+    Partial<Pick<Tile, 'isWater' | 'rubble' | 'terrain' | 'x' | 'y'>>;
   // Beside a sea square, a city's pier (`docks.ts`'s `pierOf`), where it has one: the square its quay's street runs
   //  down to (`quayOf`), by its offset from the sea square, [0, 0] for that one, and the side of the street it's on.
   //  None where it has none, or the quay's neither that square nor one of its neighbours.
@@ -258,9 +263,6 @@ export type PluginImprovements = {
 /** The era a plugin's improvement is built in where no city beside its square says (`PluginImprovements`). */
 export const IMPROVEMENT_ERA: Era = 'ancient';
 
-/** Terrain a city's quay runs down to. */
-export const SEA = ['Ocean'];
-
 /** Terrain too steep to build on. */
 export const STEEP = ['Mountains'];
 
@@ -422,9 +424,7 @@ export const overlayFor = (
     piersBesideOf = (
       around: readonly OverlayNeighbour[]
     ): { piersBeside?: PierBeside[] } => {
-      const piers = around.some(({ tile: neighbour }) =>
-        SEA.includes(neighbour.terrain?._ ?? '')
-      )
+      const piers = around.some(({ tile: neighbour }) => isSea(neighbour))
         ? around.flatMap(({ offset, pierBeside }) =>
             pierBeside === undefined ? [] : [{ city: offset, ...pierBeside }]
           )
@@ -470,9 +470,7 @@ export const overlayFor = (
             )
             .map(({ offset }) => offset),
           neighbours
-            .filter(({ tile: neighbour }) =>
-              SEA.includes(neighbour.terrain?._ ?? '')
-            )
+            .filter(({ tile: neighbour }) => isSea(neighbour))
             .map(({ offset }) => offset),
           city.civilDisorderDeclared === true
             ? disorderColumns(city.growth?.size ?? 1)
@@ -555,12 +553,7 @@ export const overlayFor = (
   //  coming in, as the city's were, and its houses in its builder's age and tradition.
   const ruined = tile.rubble ?? null;
 
-  if (
-    ruined !== null &&
-    wonder === null &&
-    tile.isWater !== true &&
-    !SEA.includes(terrain)
-  ) {
+  if (ruined !== null && wonder === null && !isSea(tile)) {
     overlay.rubble = {
       ...planFor(
         townSeedOf(tile, { id: '', name: '' }),
@@ -593,8 +586,7 @@ export const overlayFor = (
   if (
     !fills &&
     overlay.rubble === undefined &&
-    tile.isWater !== true &&
-    !SEA.includes(terrain) &&
+    !isSea(tile) &&
     terrain !== 'Unknown' &&
     !STEEP.includes(terrain) &&
     !takenBy(tile)
@@ -668,15 +660,11 @@ export const overlayFor = (
   }
 
   if (fills || runs) {
-    const atSea = SEA.includes(terrain),
+    const atSea = isSea(tile),
       // Seen, and of the sea or not.
       ofSea = (sea: boolean) =>
         neighbours
-          .filter(({ tile }) => {
-            const there = tile.terrain?._ ?? 'Unknown';
-
-            return there !== 'Unknown' && SEA.includes(there) === sea;
-          })
+          .filter(({ tile }) => isSeen(tile) && isSea(tile) === sea)
           .map(({ offset }) => offset);
 
     // Where a unit walks off it, or a ship sails: not a square not yet seen.
@@ -690,14 +678,14 @@ export const overlayFor = (
   // The sea beside it, seen, which its fields can be fed from.
   if (overlay.irrigation !== null) {
     overlay.watered = neighbours
-      .filter(({ tile }) => SEA.includes(tile.terrain?._ ?? ''))
+      .filter(({ tile }) => isSea(tile))
       .map(({ offset }) => offset);
   }
 
   // The sea beside it, where something floats on its water, which keeps off the sea's.
   if (growthOf(tile.terrain?._ ?? 'Unknown')?.floating !== undefined) {
     overlay.seaward = neighbours
-      .filter(({ tile }) => SEA.includes(tile.terrain?._ ?? ''))
+      .filter(({ tile }) => isSea(tile))
       .map(({ offset }) => offset);
   }
 

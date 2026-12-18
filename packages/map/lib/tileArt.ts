@@ -13,6 +13,7 @@ import { NeighbourDirection, Tile } from '@civ-clone/ui-protocol/types';
 import {
   hasImprovement,
   hasTerrainFeature,
+  isSea,
   isSeen,
   routesOn,
 } from '@civ-clone/ui-client/lib/tileFacts';
@@ -197,7 +198,7 @@ const baseArt = (tile: Tile, view: TileArtView): TileArt[] => {
     ];
   }
 
-  if (!tile.isWater) {
+  if (!isSea(tile)) {
     return [];
   }
 
@@ -272,7 +273,7 @@ const terrainNamedArt = (
 
       return matches.some((match) =>
         match === '@water'
-          ? beside.isWater
+          ? isSea(beside)
           : isTerrain(beside, match, terrain.features)
       );
     }),

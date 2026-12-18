@@ -81,7 +81,7 @@ export type ReliefSource = {
   // The terrain at (`x`, `y`), on the world (`x` from 0 to `width`, `y` from 0 to `height`): `Unknown` for a square
   //  never seen.
   terrainAt(x: number, y: number): string;
-  // Whether the square at (`x`, `y`) is water, as the engine says (`tile.isWater`): its floor is the sea's.
+  // Whether the tile at (`x`, `y`) is water (`isSea`): its floor is the sea's.
   waterAt(x: number, y: number): boolean;
   // The squares next to (`x`, `y`), on the world, as the topology has them.
   neighbours(x: number, y: number): [number, number][];
@@ -251,7 +251,7 @@ type Square = {
   colour: [number, number, number];
   // Its surface, by its place in `SURFACES`: the sea's floor is sand.
   surface: number;
-  // Whether it's water, as the engine says.
+  // Whether it's water (`isSea`).
   water: boolean;
   // How much of its water is a lake's (`terrain/lakes.ts`): a water square's, all or none; a land square's, as much as
   //  the water squares beside it are; and none where there are none.

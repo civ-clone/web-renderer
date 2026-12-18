@@ -5,6 +5,7 @@ import {
   hasImprovement,
   hasRiver,
   hasTerrainFeature,
+  isSea,
   isSeen,
   routesOn,
 } from '@civ-clone/ui-client/lib/tileFacts';
@@ -157,6 +158,19 @@ expect(
     road: { joins: ['n'], alone: false },
     railroad: { joins: ['e'], alone: false },
   }
+);
+
+expect(
+  'water is what the engine says is, whatever it’s called, and Ocean always; not land, or a tile never seen',
+  [
+    isSea({ ...land('Lake'), isWater: true }),
+    isSea(land('Ocean')),
+    isSea({ ...land('Ocean'), isWater: false }),
+    isSea({ ...land('Grassland'), isWater: false }),
+    isSea(land('Unknown')),
+    isSea({}),
+  ],
+  [true, true, true, false, false, false]
 );
 
 finished = true;

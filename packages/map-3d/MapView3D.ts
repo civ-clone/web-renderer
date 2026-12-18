@@ -11,7 +11,7 @@
 // Reaches beyond its canvas where the 2D map does: the `window` `resize` handler and an observer of the canvas's
 //  parent, which size the canvas to it, and the minimap's canvas, which it draws its overview on.
 
-import { isSeen } from '@civ-clone/ui-client/lib/tileFacts';
+import { isSea, isSeen } from '@civ-clone/ui-client/lib/tileFacts';
 import {
   ShadedTile,
   ZONE_SHADE,
@@ -1913,7 +1913,7 @@ export class MapView3D implements MapRenderer {
   #standsOn(x: number, y: number): number {
     const [u, v] = this.#land.layout.centre(x, y);
 
-    return this.world.get(x, y).isWater
+    return isSea(this.world.get(x, y))
       ? Math.max(0, this.#land.surfaceAt(u, v))
       : standHeight(this.#land.surface(), u, v);
   }
@@ -2202,7 +2202,7 @@ export class MapView3D implements MapRenderer {
     units: Unit[],
     ringed: string | null = this.#ringed,
     // At sea where they are, or are going, so a ship's drawn rather than what it carries (#1962).
-    atSea: boolean = units[0]?.tile?.isWater === true
+    atSea: boolean = isSea(units[0]?.tile ?? {})
   ): TileMarker | null {
     return this.#ringedAsChosen(
       markerFor(
@@ -4799,7 +4799,7 @@ export class MapView3D implements MapRenderer {
         markerFor(
           shownBefore === undefined && drawn.length === tile.units.length
             ? tile
-            : { city, units: drawn, isWater: tile.isWater },
+            : { city, units: drawn, isWater: isSea(tile) },
           this.#ringed,
           this.#unitsShown,
           this.#words,
