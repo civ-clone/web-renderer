@@ -79,7 +79,7 @@ package but this, and no package imports the worker.
 Each path below is inside one of the workspace packages under `packages/` (see `docs/frontend-ui.md`, Packages).
 
 - `bootstrap.ts`: page start-up, the `Renderer` class `frontend.ts` starts; hands each game to `game/GameSession`.
-- `game/*` (in `client`): one game with no page (#2176): `GameCore`, and the parts it puts together, `GameState` (patches and rebuilds), `RenderPump`, `EndTurnFlow`, `GameWaiting`, `GameUpdates` and `GameFeed`; `ActiveUnitController`, the unit awaiting orders and its keys (#2178); and `Notices` and `NotificationQueue`, what the game tells the player (#2179).
+- `game/*` (in `client`): one game with no page (#2176): `GameCore`, and the parts it puts together, `GameState` (patches and rebuilds), `RenderPump`, `EndTurnFlow`, `GameWaiting`, `GameUpdates` and `GameFeed`; `ActiveUnitController`, the unit awaiting orders and its keys (#2178); `GameKeyboard`, what each key does (#2183); and `Notices` and `NotificationQueue`, what the game tells the player (#2179).
 - `game/*`: one game on the page: `GameSession`, `MapView2D` (the 2D map, behind `MapRenderer`), `Hud`, `InputController`, and `GamePortal`, the map's input (click, drag, tooltips).
 - `app/*`: the page's elements, i18n, assets, options, reload guard, notification bar, choice windows and the windows that say what went wrong in the worker (`WorkerFailures`, #470).
 - `debug/*`: the `?debug=1` flags and panel, and the Game menu's cheat items and their windows (`cheats.ts`).

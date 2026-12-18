@@ -16,6 +16,7 @@
     "./debug/DebugFlags": "./debug/DebugFlags.ts",
     "./game/ActiveUnitController": "./game/ActiveUnitController.ts",
     "./game/GameCore": "./game/GameCore.ts",
+    "./game/GameKeyboard": "./game/GameKeyboard.ts",
     "./game/GameState": "./game/GameState.ts",
     "./game/Notices": "./game/Notices.ts",
     "./game/NotificationQueue": "./game/NotificationQueue.ts",
