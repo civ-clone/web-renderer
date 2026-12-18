@@ -315,21 +315,7 @@ const mount = (): ReturnType<typeof appElements> => {
   document.body.insertAdjacentHTML(
     'beforeend',
     `<div id="mainmenu"></div>
-<div id="game">
-  <div id="sidebar">
-    <canvas id="minimap" width="190"></canvas>
-    <div id="gameDetails"></div>
-    <div id="playerDetails"></div>
-    <div id="unitInfo"></div>
-    <section class="sidebar-section"><div id="citiesList"></div></section>
-    <section class="sidebar-section"><div id="powerList"></div></section>
-  </div>
-  <div id="map"><canvas></canvas></div>
-  <div id="game-menu"></div>
-  <div id="actions"></div>
-  <div id="other-actions"></div>
-  <div id="unit-actions"></div>
-</div>
+<div id="game"></div>
 <div id="notification"></div>`
   );
 
@@ -766,6 +752,11 @@ const run = async (): Promise<void> => {
 
     return requested.filter((name) => name === 'CivilizationPower').length;
   };
+
+  // It starts closed, and asks for nothing until it's opened.
+  document
+    .querySelector('[data-section="power"] button')!
+    .dispatchEvent(new Event('click'));
 
   askedForPower(watching('Player-1'));
 

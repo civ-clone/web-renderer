@@ -16,6 +16,7 @@ export type InterfaceMode = string;
 /** The slots, each defined once where its family of components is put together, and filled by every manifest. */
 export const SLOTS = [
   'titleScreen',
+  'gameScreen',
   'cityLabels',
   'cityScreen',
   'reports',

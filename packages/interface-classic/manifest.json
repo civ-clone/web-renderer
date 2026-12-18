@@ -4,6 +4,7 @@
   "name": "GameOptions.interface-choice.classic",
   "theme": "civ1-classic",
   "slots": {
+    "gameScreen": "classic",
     "titleScreen": "mainMenu",
     "cityLabels": "names",
     "cityScreen": "page",

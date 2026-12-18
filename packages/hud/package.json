@@ -36,6 +36,8 @@
     "./components/SupportedUnit": "./components/SupportedUnit.ts",
     "./components/Unit": "./components/Unit.ts",
     "./components/choiceList": "./components/choiceList.ts",
+    "./components/gameLayout": "./components/gameLayout.ts",
+    "./components/gameScreen": "./components/gameScreen.ts",
     "./components/lib/listLines": "./components/lib/listLines.ts",
     "./components/talks": "./components/talks.ts",
     "./components/turnControls": "./components/turnControls.ts",

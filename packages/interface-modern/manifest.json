@@ -4,6 +4,7 @@
   "name": "GameOptions.interface-choice.modern",
   "theme": "slate",
   "slots": {
+    "gameScreen": "modern",
     "titleScreen": "titleMenu",
     "cityLabels": "banners",
     "cityScreen": "window",

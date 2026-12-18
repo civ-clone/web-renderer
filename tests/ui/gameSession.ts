@@ -212,6 +212,7 @@ const makeMap = (
       specialists: [],
       yields: [],
       player: ref('Player-1'),
+      originalPlayer: ref('Player-1'),
       tile: ref(`Tile-${cityOnTile}`),
     };
   }
@@ -299,19 +300,7 @@ const run = async (): Promise<void> => {
   document.body.insertAdjacentHTML(
     'beforeend',
     `<div id="mainmenu"></div>
-<div id="game">
-  <div id="sidebar">
-    <canvas id="minimap" width="190"></canvas>
-    <div id="gameDetails"></div>
-    <div id="playerDetails"></div>
-    <section class="sidebar-section" data-section="unit"><div id="unitInfo"></div></section>
-  </div>
-  <div id="map"><canvas></canvas></div>
-  <div id="game-menu"></div>
-  <div id="actions"></div>
-  <div id="other-actions"></div>
-  <div id="unit-actions"></div>
-</div>
+<div id="game"></div>
 <div id="notification"></div>`
   );
 
@@ -418,9 +407,9 @@ const run = async (): Promise<void> => {
     ]
   );
   expect(
-    "the page's disposers stay first, then the help's (#1295), the render frame's, the state's, one per receiver, the plugins' art's (#1822), the unit panel's, and the map's art's and the hand-over's, and the trade rates window's close (#1058)",
+    "the page's disposers stay first, then the help's (#1295), the render frame's, the state's, one per receiver, the plugins' art's (#1822), the unit panel's, the cities list's (#700), and the map's art's and the hand-over's, and the trade rates window's close (#1058)",
     transportDisposers.length,
-    1 + 1 + 3 + 14 + 1 + 1 + 2 + 1
+    1 + 1 + 3 + 14 + 1 + 1 + 1 + 2 + 1
   );
   expect('nothing went wrong starting', errors, []);
   expect('the game has started', gameStarted, true);
@@ -431,7 +420,7 @@ const run = async (): Promise<void> => {
   );
   expect(
     'the waiting banner is in the map, empty',
-    elements.mapWrapper.querySelector('.waiting')?.textContent,
+    document.querySelector('#map > .waiting')?.textContent,
     ''
   );
   expect(
@@ -465,12 +454,12 @@ const run = async (): Promise<void> => {
   );
   expect(
     'the game menu is built',
-    elements.gameMenu.querySelectorAll('button').length,
+    document.querySelectorAll('#game-menu button').length,
     1
   );
   expect(
     'the first render waits for a frame',
-    elements.gameInfo.textContent,
+    document.getElementById('gameDetails')?.textContent,
     ''
   );
   expect('one frame is asked for', frames.size, 1);
@@ -487,7 +476,7 @@ const run = async (): Promise<void> => {
 
   expect(
     'turnStarted renders at once, with the patched turn',
-    elements.gameInfo.querySelector('.turn')?.textContent,
+    document.querySelector('#gameDetails .turn')?.textContent,
     'Turn 2'
   );
   expect('and cancels the frame it replaces', cancelledFrames, [1]);
@@ -562,7 +551,7 @@ const run = async (): Promise<void> => {
     );
 
     const banner = (): string | null | undefined =>
-      elements.mapWrapper.querySelector('.waiting')?.textContent;
+      document.querySelector('#map > .waiting')?.textContent;
 
     expect(
       'and the game waits while it is, as anything done now would be lost with the page',
@@ -598,7 +587,7 @@ const run = async (): Promise<void> => {
       { alert } = window,
       alerted: string[] = [],
       banner = (): string | null | undefined =>
-        elements.mapWrapper.querySelector('.waiting')?.textContent,
+        document.querySelector('#map > .waiting')?.textContent,
       before = sent.length;
 
     MapView2D.prototype.redrawArt = (): ReturnType<typeof redrawArt> =>
@@ -662,7 +651,7 @@ const run = async (): Promise<void> => {
 
   expect(
     'turnEnded fills the waiting banner',
-    elements.mapWrapper.querySelector('.waiting')?.textContent,
+    document.querySelector('#map > .waiting')?.textContent,
     'Waiting for the other civilizations'
   );
 
@@ -1313,7 +1302,7 @@ const run = async (): Promise<void> => {
 
     // The menu is given the view too: the last button is this game's.
     const listed = (): boolean => {
-      const buttons = elements.gameMenu.querySelectorAll('button');
+      const buttons = document.querySelectorAll('#game-menu button');
 
       buttons[buttons.length - 1]!.dispatchEvent(
         new Event('click', { bubbles: true })

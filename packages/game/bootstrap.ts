@@ -81,7 +81,6 @@ import ReloadGuard from './app/ReloadGuard';
 import NotificationBar from './app/NotificationBar';
 import ChoiceHandler from './app/ChoiceHandler';
 import WorkerFailures from './app/WorkerFailures';
-import buildSidebar from './app/sidebar';
 import music from './app/music';
 import showStartFailure from './app/startFailure';
 import EventSounds from '@civ-clone/ui-audio/eventSounds';
@@ -406,12 +405,6 @@ export class Renderer {
         haltedUnits = new HaltedUnits(),
         // The game's moments as Civ1's tunes (#126).
         sounds = new EventSounds({ jukebox: music });
-
-      const sidebar = document.getElementById('sidebar');
-
-      if (sidebar) {
-        buildSidebar(sidebar, elements);
-      }
 
       // The session is made once the game data, and the map it draws on, have arrived. The choice windows' receiver
       //  below, registered before then, forgets the keys kept for a unit through it.
