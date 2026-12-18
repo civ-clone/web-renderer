@@ -9,11 +9,11 @@ import { City, Tile, Unit, UnitAction } from '@civ-clone/ui-protocol/types';
 // An action asked for in `choose`, `chooseNeighbour` or `offerArrival` may need agreeing to as well, as `confirm` has
 //  it: an attack can break a treaty. The UI asks that itself before it calls `perform`.
 //
-// What's chosen for `chooseDistant` and `chooseNeighbour` is checked as it comes back, and dropped if another unit is
-//  active, the turn has ended or it's no longer offered; so is the answer to a notice's order
-//  (`ActiveUnitController#order`), though not for the turn having ended, if its unit is active again and still
-//  offered it. An answer to any other is sent as it comes, for the unit it was asked about, and the engine refuses
-//  what can't be done any more.
+// An answer may come to nothing, and nothing says so: things may have moved on since it was asked for. What's chosen for
+//  `chooseDistant` and `chooseNeighbour`, and the answer to a notice's order (`ActiveUnitController#order`), are checked
+//  again as they come back, and dropped where they no longer fit: another unit is active, say, or it's no longer
+//  offered. An answer to any other is sent as it comes, for the unit it was asked about, and it's for the game to refuse
+//  what can't be done any more, or to miss it while the turn is ending.
 
 type Perform = (action: UnitAction) => void;
 
