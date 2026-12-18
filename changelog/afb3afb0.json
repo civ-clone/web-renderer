@@ -1,0 +1,1 @@
+{"version":"0.1.0@afb3afb0","date":"2026-12-18T22:24:03.000Z","localChanges":["The numeric keypad moves your active unit in every direction while one of the round action buttons has the keyboard's focus. 8, 2, 4 and 6 used to move between the buttons instead, which the arrow keys still do (closes #2221)."],"externalChanges":{}}
