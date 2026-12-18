@@ -43,6 +43,7 @@ import {
 import ReplaceableTransport from '@civ-clone/ui-client/ReplaceableTransport';
 import Request from '@civ-clone/core-data-client/Request';
 import Transport from '@civ-clone/ui-client/Transport';
+import setupSwitch from '@civ-clone/ui-menus/lib/setupSwitch';
 import i18next from 'i18next';
 import { installTilesets, mapTileset } from '@civ-clone/ui-assets/lib/tilesets';
 import supportedTopologies from '@civ-clone/ui-map/lib/supportedTopologies';
@@ -1380,14 +1381,10 @@ const civ2Metadata: PackMetadata = {
           );
         }
 
-        await setup.start(
-          {
-            request: () => Promise.resolve(undefined),
-            send: () => {},
-          } as unknown as Transport,
-          { landCoverage: '0.4', landSize: '0.2', maxIterations: '20' },
-          ''
-        );
+        await setup.start({
+          request: () => Promise.resolve(undefined),
+          send: () => {},
+        } as unknown as Transport);
 
         const all = JSON.parse(stored.get('civ.newGame') ?? '{}');
 
@@ -3285,6 +3282,142 @@ const civ2Metadata: PackMetadata = {
       [setup.size?.key, setup.width, setup.height]),
       ['small', 40, 50]
     );
+  }
+
+  // The level and the land are the setup's, with no window to read them from (#2181), and go with it to another game.
+  {
+    const remembered = globalThis.localStorage.getItem('civ.difficulty');
+
+    globalThis.localStorage.setItem('civ.difficulty', 'Prince');
+
+    const answers = (existing: object, levels: string[]): any => ({
+        aiClients: ['SimpleAIClient'],
+        civilizations: [{ name: 'Roman', leaders: ['Caesar'] }],
+        difficulties: levels.map((name, level) => ({ level, name })),
+        existing,
+      }),
+      levels = ['Chieftain', 'Prince', 'King'],
+      setup = new GameSetup(answers({ landSize: 0.3 }, levels), {
+        land: { landCoverage: '0.5' } as any,
+      }),
+      opened = [setup.difficulty, { ...setup.land }];
+
+    setup.difficulty = 'King';
+    setup.land.maxIterations = '15';
+
+    const there = new GameSetup(answers({}, levels), setup.carried());
+
+    setup.land.landSize = '0.9';
+
+    expect(
+      'the land is what was carried, else what was set before, else the usual, and the level the one kept for next time; both go to another setup, which a later change here does not reach',
+      [opened, there.difficulty, there.land],
+      [
+        [
+          'Prince',
+          { landCoverage: '0.5', landSize: '0.3', maxIterations: '20' },
+        ],
+        'King',
+        { landCoverage: '0.5', landSize: '0.3', maxIterations: '15' },
+      ]
+    );
+    expect(
+      "a level this game doesn't have is left for its own, and a game with none has none",
+      [
+        new GameSetup(answers({}, ['Chieftain', 'Prince']), setup.carried())
+          .difficulty,
+        new GameSetup(answers({}, []), setup.carried()).difficulty,
+      ],
+      ['Prince', '']
+    );
+
+    const startable = setup.canStart();
+
+    setup.switching = true;
+
+    const held = setup.canStart();
+
+    setup.switching = false;
+    setup.ruleSetProblems = [{ blocking: true } as any];
+
+    expect(
+      'Start is held while the setup switches games, and while its rule sets have a problem that blocks',
+      [startable, held, setup.canStart()],
+      [true, false, false]
+    );
+
+    // A start waits for the rule set switched a moment ago: a second one is held meanwhile.
+    let answer = (): void => {};
+
+    setup.ruleSetProblems = [];
+
+    const change = setup.changeRuleSet(
+        {
+          request: () =>
+            new Promise((resolve) => {
+              answer = () => resolve({ choices: [], sets: [] });
+            }),
+        } as unknown as Transport,
+        { id: 'fixture', value: true }
+      ),
+      starting = setup.start({} as Transport),
+      waiting = setup.canStart();
+
+    // Called off, for nothing to be sent.
+    setup.cancelStart();
+    await Promise.resolve();
+    answer();
+    await change;
+
+    expect(
+      'Start is held while a start waits, and not once it has been called off',
+      [waiting, await starting, setup.canStart()],
+      [false, false, true]
+    );
+
+    // The switch itself takes one at a time, whatever its window's controls let through.
+    const shown: string[] = [],
+      closed: string[] = [],
+      fake = (name: string) => ({
+        close: () => void closed.push(name),
+        element: () => document.createElement('div') as unknown as HTMLElement,
+      }),
+      switching = new GameSetup({
+        ...answers({}, levels),
+        game: {
+          addOns: [],
+          games: ['one', 'two', 'three'],
+          grid: null,
+          id: 'one',
+          originals: {},
+        },
+      }),
+      switchTo = setupSwitch(
+        fake('one'),
+        switching,
+        async ({ pluginSet }) => {
+          shown.push(pluginSet);
+
+          return fake(pluginSet);
+        },
+        {}
+      );
+
+    switchTo('two', 'rule-game');
+    switchTo('three', 'rule-game');
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(
+      'a second switch while one is on its way does nothing: the first opens, and takes the place of the one before',
+      [shown, closed],
+      [['two'], ['one']]
+    );
+
+    if (remembered === null) {
+      globalThis.localStorage.removeItem('civ.difficulty');
+    } else {
+      globalThis.localStorage.setItem('civ.difficulty', remembered);
+    }
   }
 
   // Another game's seats, fewer than the rules here need (#1175): computer seats are added up to their fewest.

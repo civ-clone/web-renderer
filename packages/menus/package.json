@@ -41,7 +41,8 @@
     "./lib/ruleSetControls": "./lib/ruleSetControls.ts",
     "./lib/savedGame": "./lib/savedGame.ts",
     "./lib/setupControls": "./lib/setupControls.ts",
-    "./lib/setupStart": "./lib/setupStart.ts"
+    "./lib/setupStart": "./lib/setupStart.ts",
+    "./lib/setupSwitch": "./lib/setupSwitch.ts"
   },
   "peerDependencies": {
     "@civ-clone/core-data-client": "^0.1.2",

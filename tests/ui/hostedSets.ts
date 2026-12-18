@@ -1615,11 +1615,11 @@ const ids = (tilesets: TilesetDescriptor[]): string[] =>
         return ready;
       });
 
-      const refusedStart = await setup.start(transport, {} as any, '');
+      const refusedStart = await setup.start(transport);
 
       ready = true;
 
-      const started = await setup.start(transport, {} as any, '');
+      const started = await setup.start(transport);
 
       expect(
         "the game setup's Start waits for its map's art: without it nothing is sent, and the setup stays open; with it, the game starts",
@@ -1638,7 +1638,7 @@ const ids = (tilesets: TilesetDescriptor[]): string[] =>
       );
       sent.length = 0;
 
-      const closing = setup.start(transport, {} as any, '');
+      const closing = setup.start(transport);
 
       await settle();
       setup.cancelStart();

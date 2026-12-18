@@ -1260,11 +1260,13 @@ const run = async (): Promise<void> => {
       intelligenceTable
         .querySelector('tbody tr [data-column="relations"]')
         ?.classList.contains('ui-report-table-negative'),
-      (
-        intelligenceTable.querySelector('.ui-report-swatch') as HTMLElement
-      ).style.getPropertyValue('--owner-primary'),
+      ...['--owner-primary', '--owner-secondary'].map((name) =>
+        (
+          intelligenceTable.querySelector('.ui-report-swatch') as HTMLElement
+        ).style.getPropertyValue(name)
+      ),
     ],
-    [true, '#ff0000']
+    [true, '#ff0000', '#ffffff']
   );
 
   (intelligenceTable.querySelector('tbody tr') as HTMLElement).click();
