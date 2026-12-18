@@ -47,7 +47,7 @@ export type PlayerActionComponent = (
 /**
  * What draws each of the player's actions, by its name (#166): read by `createAction`, so a new one is added by
  *  registering it, not by editing this file. Where each goes is the player-action registry's
- *  (`@civ-clone/ui-client/lib/playerActions`); `registerPlayerAction` adds both through a game's scope.
+ *  (`@civ-clone/ui-client/lib/playerActions`); `registerPlayerAction` adds them all through a game's scope.
  */
 export const playerActionComponents = new Registry<PlayerActionComponent>(
   'player action component',
@@ -80,8 +80,8 @@ export const playerActionComponents = new Registry<PlayerActionComponent>(
 // The behaviours that are only their component's.
 const doneByComponent = new WeakSet<PlayerActionBehaviour>();
 
-// A plugin's action whose component does what pressing it does, as they all did before #2180: it's made, though it's
-//  drawn nowhere, and pressed.
+// A plugin's action whose component does what pressing it does, as they all did before #2180: one is made for each
+//  press, though it's drawn nowhere, so it can't keep anything from one press to the next.
 const activateComponent = (
   component: PlayerActionComponent
 ): PlayerActionBehaviour => {

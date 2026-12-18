@@ -406,7 +406,8 @@ component})` adds them all in one call. `activate(action, context)` is what pres
   orb, the Next Turn button, a notification row), and calls `context.complete()` once the player has answered; the
   component only draws the orb. `activatePlayerAction` runs it, and `actionTitle` gives its name: `title(action)`, as
   text, or else its translation `Actions.<name>.title`. An action registered with no `activate` has its component made
-  and its `activate()` called each time, as every plugin's was before #2180. A component that throws, or makes no
+  and its `activate()` called, as before #2180, but afresh for each press of the Next Turn button, so anything it must
+  remember from one press to the next (that its window is opening, say) is kept outside it. A component that throws, or makes no
   `Action`, is logged and left out, and the rest of the panel is drawn. The Next Turn button queues only what does
   something, and drops one that can't be activated as it's pressed. With
   `holdsAutoEndTurn`, the turn doesn't end by itself while one raised since the player last ended a turn is still

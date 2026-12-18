@@ -13,6 +13,15 @@ import {
   registerInterface,
 } from '@civ-clone/ui-platform/lib/interfaceMode';
 import { Action } from '@civ-clone/ui-hud/components/Actions/Action';
+import AdjustTradeRates from '@civ-clone/ui-hud/components/Actions/AdjustTradeRates';
+import ChooseGovernment from '@civ-clone/ui-hud/components/Actions/ChooseGovernment';
+import ChooseResearch from '@civ-clone/ui-hud/components/Actions/ChooseResearch';
+import CityBuild from '@civ-clone/ui-hud/components/Actions/CityBuild';
+import CivilDisorder from '@civ-clone/ui-hud/components/Actions/CivilDisorder';
+import EndTurn from '@civ-clone/ui-hud/components/Actions/EndTurn';
+import Notice from '@civ-clone/ui-hud/components/Actions/Notice';
+import Revolution from '@civ-clone/ui-hud/components/Actions/Revolution';
+import Spaceship from '@civ-clone/ui-hud/components/Actions/Spaceship';
 import { GameScope } from '@civ-clone/ui-platform/lib/registry';
 import NextTurn from '@civ-clone/ui-interface-modern/components/NextTurn';
 import { PlayerAction } from '@civ-clone/ui-protocol/types';
@@ -60,13 +69,19 @@ process.on('exit', (code: number): void => {
   }
 });
 
+// Whether the worker fails what it's asked.
+let answerFails = false;
+
 // What happened, in order: what was sent, opened and answered.
 const log: unknown[] = [],
   told = (): unknown[] => log.splice(0),
   requests: ((available: unknown[]) => void)[] = [],
   transport = {
     receive: () => () => {},
-    request: () => new Promise((resolve) => requests.push(resolve)),
+    request: () =>
+      answerFails
+        ? Promise.reject(new Error('failed'))
+        : new Promise((resolve) => requests.push(resolve)),
     send: (channel: string, { name, ...rest }: { name: string }) =>
       log.push([name, rest]),
   } as any,
@@ -128,10 +143,23 @@ const run = async (): Promise<void> => {
   });
   applyInterface('fixture', null);
 
-  // Drawing any orb is a failure, throughout.
-  Action.prototype.build = () => {
-    log.push('drawn');
-  };
+  // Drawing any orb is a failure, throughout: each draws as it's made.
+  [
+    Action,
+    AdjustTradeRates,
+    ChooseGovernment,
+    ChooseResearch,
+    CityBuild,
+    CivilDisorder,
+    EndTurn,
+    Notice,
+    Revolution,
+    Spaceship,
+  ].forEach(({ prototype }) => {
+    prototype.build = () => {
+      log.push('drawn');
+    };
+  });
 
   // Research.
   const research = {
@@ -227,6 +255,19 @@ const run = async (): Promise<void> => {
   );
   told();
 
+  answerFails = true;
+  activate('CityBuild', build('sparta'));
+  await settle();
+  answerFails = false;
+  requests.length = 0;
+  activate('CityBuild', build('sparta'));
+  expect(
+    'and one whose request failed can be asked about again',
+    requests.length,
+    1
+  );
+  told();
+
   // Those that are only told.
   activate('CivilDisorder', city('Rome'));
   expect(
@@ -250,6 +291,19 @@ const run = async (): Promise<void> => {
     [1, ['dismissed', 'complete']]
   );
   closeAll();
+
+  // The order isn't this suite's: only that the notice is answered as it's given.
+  activate('Notice', {
+    ...notice,
+    notification: { key: 'City.Build.completed', data: { order: 'Promote' } },
+    unit: { id: 'unit-1', moves: { value: 1 }, tile: { x: 1, y: 2 } },
+  });
+  expect(
+    'one that gives its unit an order opens no window of its own, and is answered',
+    [windows().length, told()],
+    [0, ['dismissed', 'complete']]
+  );
+  requests.length = 0;
 
   activate('EndTurn', null);
   expect('End turn is sent', told(), [['EndTurn', {}]]);

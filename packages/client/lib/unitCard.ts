@@ -1,0 +1,228 @@
+import { Tile, Unit, UnitAction } from '@civ-clone/ui-protocol/types';
+import {
+  actionLabel,
+  buttonActions,
+  isNeighbourOrder,
+  nameOf,
+} from './unitActions';
+import { unitDetailsFor, unitDetailsSignature } from './unitDetailRows';
+import { keyForAction } from './unitActionKeys';
+import { t } from 'i18next';
+
+// What the active unit's card says (#2181), as plain data, for an interface to draw: the classic one's sidebar section
+//  and strip of buttons, and the modern one's card, both do. Every string is text, not HTML.
+
+/**
+ * The unit's moves as pips, one a whole move: how much of each is lit, from 0 to 1, as a fraction of a move (a road's
+ *  third) lights part of one. None for a unit that can't move.
+ */
+export const movePips = ({ moves, movement }: Unit): number[] =>
+  Array.from({ length: Math.max(Math.ceil(movement.value), 0) }, (_, index) =>
+    Math.min(Math.max(moves.value - index, 0), 1)
+  );
+
+/** One of a unit's figures beyond attack, defence, moves and visibility: what's left of it, of the most it can have. */
+export type CombatFigure = {
+  id: 'hit-points' | 'firepower' | 'fuel';
+  /** What it's called, as the `unit` namespace's `Yield.<name>.name` has it. */
+  name: 'HitPoints' | 'Firepower' | 'Fuel';
+  value: number;
+  /** The most it can be. Firepower has none. */
+  max?: number;
+};
+
+/** Hit points, firepower and fuel (M2b), for the rules that send them: Civ1's send none. */
+export const combatFigures = ({
+  hitPoints,
+  firepower,
+  fuel,
+}: Unit): CombatFigure[] => [
+  ...(hitPoints
+    ? [
+        {
+          id: 'hit-points' as const,
+          name: 'HitPoints' as const,
+          value: hitPoints.current,
+          max: hitPoints.max,
+        },
+      ]
+    : []),
+  ...(typeof firepower === 'number'
+    ? [
+        {
+          id: 'firepower' as const,
+          name: 'Firepower' as const,
+          value: firepower,
+        },
+      ]
+    : []),
+  ...(fuel
+    ? [
+        {
+          id: 'fuel' as const,
+          name: 'Fuel' as const,
+          value: fuel.turnsLeft,
+          max: fuel.range,
+        },
+      ]
+    : []),
+];
+
+/** What's on a tile, by name: its terrain, then its features, then its improvements. */
+export const tileParts = ({ terrain, improvements }: Tile): string[] => {
+  const name = (key: string, fallback: string): string =>
+    t(`${key}.name`, {
+      defaultValue: fallback,
+      ns: 'world',
+      interpolation: { escapeValue: false },
+    });
+
+  return [
+    name(terrain._, terrain._),
+    ...terrain.features.map(({ _ }) => name(`Feature.${_}`, _)),
+    ...improvements.map(({ _ }) => name(`Improvement.${_}`, _)),
+  ];
+};
+
+/** The unit's player's units on its tile, itself included: the stack its card opens. */
+export const ownStack = (unit: Unit): Unit[] =>
+  unit.tile.units.filter((other) => other.player?.id === unit.player?.id);
+
+/** The others of them, which the card shows. */
+export const othersInStack = (unit: Unit): Unit[] =>
+  ownStack(unit).filter((other) => other.id !== unit.id);
+
+/**
+ * Text that changes when what a card shows of `unit` does, so that a render that changes none of it can leave the card,
+ *  and the focus in it, alone. An interface adds what only it shows (the defence bonus, say) and what it draws with: the
+ *  tileset, the sprites loaded. It needs a page only where a plugin's line is a node.
+ */
+export const unitCardSignature = (unit: Unit): string =>
+  JSON.stringify([
+    unit.id,
+    unit._,
+    unit.busy?._,
+    unit.improvements.map(({ _ }) => _),
+    unit.moves.value,
+    unit.movement.value,
+    unit.attack.value,
+    unit.defence.value,
+    unit.hitPoints ?? null,
+    unit.firepower ?? null,
+    unit.fuel ?? null,
+    unit.visibility.value,
+    unit.city?.id,
+    unit.city?.name,
+    unit.tile.x,
+    unit.tile.y,
+    unit.tile.terrain._,
+    unit.tile.terrain.features.map(({ _ }) => _),
+    unit.tile.improvements.map(({ _ }) => _),
+    // A plugin's line can be a node, which `JSON.stringify` would make `{}` of.
+    unitDetailsSignature(unitDetailsFor(unit)),
+    // Another player's unit has no `busy` or `improvements` (#1233): it's a stand-in.
+    unit.tile.units.map(({ id, _, busy, improvements }) => [
+      id,
+      _,
+      busy?._,
+      (improvements ?? []).map(({ _ }) => _),
+    ]),
+  ]);
+
+export type UnitButtonGroup = 'orders' | 'terrain' | 'special';
+
+/** The groups, in the order they're listed. */
+export const unitButtonGroups: UnitButtonGroup[] = [
+  'orders',
+  'terrain',
+  'special',
+];
+
+// Where each action is listed: what the unit is told to do, what it does to the land, and the rest (founding a city, a
+//  caravan's or a diplomat's errands). An action not named here is special.
+const groupOf: { [name: string]: UnitButtonGroup } = {
+  Activate: 'orders',
+  Airlift: 'orders',
+  Automate: 'orders',
+  Disband: 'orders',
+  Disembark: 'orders',
+  Embark: 'orders',
+  Explore: 'orders',
+  Fortify: 'orders',
+  HealUnit: 'orders',
+  NoOrders: 'orders',
+  Paradrop: 'orders',
+  SetHomeCity: 'orders',
+  Sleep: 'orders',
+  Unload: 'orders',
+  BuildAirbase: 'terrain',
+  BuildFarmland: 'terrain',
+  BuildFortress: 'terrain',
+  BuildIrrigation: 'terrain',
+  BuildMine: 'terrain',
+  BuildRailroad: 'terrain',
+  BuildRoad: 'terrain',
+  CleanPollution: 'terrain',
+  ClearForest: 'terrain',
+  ClearJungle: 'terrain',
+  ClearSwamp: 'terrain',
+  Pillage: 'terrain',
+  PlantForest: 'terrain',
+  SneakPillage: 'terrain',
+  TransformTerrain: 'terrain',
+};
+
+/** One of the active unit's buttons. */
+export type UnitButton = {
+  action: UnitAction;
+  /** The order it gives: for one a Senate overrules, the one asked for (`nameOf`). */
+  name: string;
+  label: string;
+  /** The key that does the same, as it's typed, or `null`: `keyName` is how it's written. */
+  key: string | null;
+  group: UnitButtonGroup;
+  /**
+   * An order for a tile beside the unit: asked for by name alone, as which tile is still to be chosen, and whatever it
+   *  needs agreed is asked once it is. Others may need a tile chosen too, though aimed at the unit's own (a paradrop).
+   */
+  forNeighbour: boolean;
+};
+
+/** The active unit's buttons: its own actions as the engine orders them, then those far off, then those beside it. */
+export const unitButtons = (unit: Unit | null): UnitButton[] =>
+  unit === null
+    ? []
+    : buttonActions(unit).map((action) => {
+        const name = nameOf(action);
+
+        return {
+          action,
+          name,
+          label: actionLabel(action),
+          key: keyForAction(name),
+          group: groupOf[name] ?? 'special',
+          forNeighbour: isNeighbourOrder(unit, action),
+        };
+      });
+
+/**
+ * Text that changes when the buttons do, as `unitCardSignature` is for the card. What their pictures are drawn with is
+ *  the interface's own to add.
+ */
+export const unitButtonsSignature = (
+  unit: Unit | null,
+  buttons: UnitButton[]
+): string =>
+  JSON.stringify([
+    unit?.id,
+    unit?.player?.civilization?._,
+    // The target too: a unit that moved keeps the same actions, aimed at its new tile.
+    // And what each offers to choose from (M2b): a pillage's improvements change with the tile.
+    // And its label: an action can say what it costs, or what it makes of the unit (`actionLabel`).
+    buttons.map(({ action, label }) => [
+      action._,
+      action.to?.id,
+      action.targets,
+      label,
+    ]),
+  ]);

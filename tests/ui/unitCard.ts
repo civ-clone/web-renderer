@@ -12,9 +12,7 @@ import './lib/artPacks';
 import { City, Tile, Unit, UnitAction } from '@civ-clone/ui-protocol/types';
 import Transport from '@civ-clone/ui-client/Transport';
 import UnitCard from '@civ-clone/ui-interface-modern/components/UnitCard';
-import UnitCardActions, {
-  actionGroup,
-} from '@civ-clone/ui-interface-modern/components/UnitCardActions';
+import UnitCardActions from '@civ-clone/ui-interface-modern/components/UnitCardActions';
 import {
   unitDetailRows,
   unitDetailsFor,
@@ -1228,16 +1226,6 @@ const run = async (): Promise<void> => {
       [null, true]
     );
   }
-
-  expect(
-    'unknown actions are special',
-    [
-      actionGroup(action('EstablishTradeRoute')),
-      actionGroup(action('Pillage')),
-      actionGroup(action('Explore')),
-    ],
-    ['special', 'terrain', 'orders']
-  );
 
   finished = true;
 

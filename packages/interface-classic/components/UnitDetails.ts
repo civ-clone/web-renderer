@@ -8,10 +8,15 @@ import { mapTileset } from '@civ-clone/ui-assets/lib/tilesets';
 import { openUnitSelection } from '@civ-clone/ui-city/components/choices';
 import { cityName } from '@civ-clone/ui-client/components/lib/city';
 import unitLabel from '@civ-clone/ui-hud/lib/unitLabel';
+import { unitDetailsFor } from '@civ-clone/ui-client/lib/unitDetailRows';
 import {
-  unitDetailsFor,
-  unitDetailsSignature,
-} from '@civ-clone/ui-client/lib/unitDetailRows';
+  combatFigures,
+  movePips as pipsOf,
+  othersInStack,
+  ownStack,
+  tileParts,
+  unitCardSignature,
+} from '@civ-clone/ui-client/lib/unitCard';
 import unitDetailsList from '@civ-clone/ui-hud/lib/unitDetailsList';
 
 // Every string here is set as text, not markup, so i18next's HTML escaping would show a name with `&` or `'` in it as
@@ -23,26 +28,26 @@ export type UnitDetailsDeps = Omit<UnitPanelDeps, 'unitAction'>;
 
 // One pip a whole move, the moves left lit: a fraction of a move (a road's third) lights part of a pip.
 const movePips = (unit: UnitData): HTMLElement => {
-  const remaining = Math.max(unit.moves.value, 0),
-    total = Math.max(Math.ceil(unit.movement.value), 0),
-    pips = s('<span class="moves" role="img"></span>');
+  const pips = s('<span class="moves" role="img"></span>');
 
   pips.setAttribute(
     'aria-label',
-    text('UnitDetails.moves', { remaining, total: unit.movement.value })
+    text('UnitDetails.moves', {
+      remaining: Math.max(unit.moves.value, 0),
+      total: unit.movement.value,
+    })
   );
   pips.title = pips.getAttribute('aria-label')!;
 
-  for (let index = 0; index < total; index++) {
-    const pip = s('<span class="pip"><span class="fill"></span></span>'),
-      lit = Math.min(Math.max(remaining - index, 0), 1);
+  pipsOf(unit).forEach((lit) => {
+    const pip = s('<span class="pip"><span class="fill"></span></span>');
 
     (pip.firstElementChild as HTMLElement).style.width = `${
       Math.round(lit * 1000) / 10
     }%`;
 
     pips.append(pip);
-  }
+  });
 
   return pips;
 };
@@ -69,39 +74,15 @@ const stats = (unit: UnitData): HTMLElement => {
         'Visibility',
         text('UnitDetails.value', { value: unit.visibility.value }),
       ],
-      ...(unit.hitPoints
-        ? [
-            [
-              'hit-points',
-              'HitPoints',
-              text('UnitDetails.hit-points-value', {
-                current: unit.hitPoints.current,
-                max: unit.hitPoints.max,
-              }),
-            ],
-          ]
-        : []),
-      ...(typeof unit.firepower === 'number'
-        ? [
-            [
-              'firepower',
-              'Firepower',
-              text('UnitDetails.value', { value: unit.firepower }),
-            ],
-          ]
-        : []),
-      ...(unit.fuel
-        ? [
-            [
-              'fuel',
-              'Fuel',
-              text('UnitDetails.fuel-value', {
-                turnsLeft: unit.fuel.turnsLeft,
-                range: unit.fuel.range,
-              }),
-            ],
-          ]
-        : []),
+      ...combatFigures(unit).map(({ id, name, value, max }) => [
+        id,
+        name,
+        id === 'hit-points'
+          ? text('UnitDetails.hit-points-value', { current: value, max })
+          : id === 'fuel'
+          ? text('UnitDetails.fuel-value', { turnsLeft: value, range: max })
+          : text('UnitDetails.value', { value }),
+      ]),
     ] as [string, string, string][]
   ).forEach(([className, yieldName, value]) => {
     const stat = s(
@@ -128,24 +109,7 @@ const tile = (unit: UnitData): HTMLElement => {
   const row = s('<p class="tile"></p>');
 
   row.textContent = text('UnitDetails.tile', {
-    parts: [
-      text(`${unit.tile.terrain._}.name`, {
-        defaultValue: unit.tile.terrain._,
-        ns: 'world',
-      }),
-      ...unit.tile.terrain.features.map((feature) =>
-        text(`Feature.${feature._}.name`, {
-          defaultValue: feature._,
-          ns: 'world',
-        })
-      ),
-      ...unit.tile.improvements.map((improvement) =>
-        text(`Improvement.${improvement._}.name`, {
-          defaultValue: improvement._,
-          ns: 'world',
-        })
-      ),
-    ],
+    parts: tileParts(unit.tile),
     x: unit.tile.x,
     y: unit.tile.y,
   });
@@ -162,34 +126,7 @@ const shown = (unit: UnitData | null): string =>
         mapTileset().id,
         // And the sprites it's drawn from, which a game's plugins' art changes once it loads (#1924).
         spritesGeneration(),
-        unit.id,
-        unit._,
-        unit.busy?._,
-        unit.improvements.map(({ _ }) => _),
-        unit.moves.value,
-        unit.movement.value,
-        unit.attack.value,
-        unit.defence.value,
-        unit.visibility.value,
-        unit.hitPoints ?? null,
-        unit.firepower ?? null,
-        unit.fuel ?? null,
-        unit.city?.id,
-        unit.city?.name,
-        unit.tile.x,
-        unit.tile.y,
-        unit.tile.terrain._,
-        unit.tile.terrain.features.map(({ _ }) => _),
-        unit.tile.improvements.map(({ _ }) => _),
-        // A plugin's line can be a node, which `JSON.stringify` would make `{}` of.
-        unitDetailsSignature(unitDetailsFor(unit)),
-        // Another player's unit has no `busy` or `improvements` (#1233): it's a stand-in.
-        unit.tile.units.map(({ id, _, busy, improvements }) => [
-          id,
-          _,
-          busy?._,
-          (improvements ?? []).map(({ _ }) => _),
-        ]),
+        unitCardSignature(unit),
       ]);
 
 /**
@@ -264,9 +201,7 @@ export class UnitDetails extends Element {
       this.append(details);
     }
 
-    const others = unit.tile.units.filter(
-      (other) => other.id !== unit.id && other.player?.id === unit.player?.id
-    );
+    const others = othersInStack(unit);
 
     if (others.length) {
       const strip = s<HTMLButtonElement>(
@@ -278,12 +213,8 @@ export class UnitDetails extends Element {
       strip.append(...others.map((other) => new Unit(other, 1).element()));
       // The stack window, as clicking the square on the map opens it: every unit there, this one included.
       strip.addEventListener('click', () =>
-        openUnitSelection(
-          unit.tile.units.filter(
-            (other) => other.player?.id === unit.player?.id
-          ),
-          this.#deps.transport,
-          (chosen) => this.#deps.setActiveUnit(chosen)
+        openUnitSelection(ownStack(unit), this.#deps.transport, (chosen) =>
+          this.#deps.setActiveUnit(chosen)
         )
       );
 
