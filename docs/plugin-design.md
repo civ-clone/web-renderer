@@ -537,7 +537,7 @@ Built so far:
 - **Natural wonders.** A plugin's natural wonder is a terrain feature in the engine, as a special is, and it's drawn as
   one through `naturalWonderLooks` (`packages/map/lib/naturalWonderLooks.ts`), by the engine's class name of the
   feature: a `shape` of the land, `peak` (a snow-capped cone: Mount Fuji, Kilimanjaro, Mount Sinai), `volcano` (a
-  smoking cone: Krakatoa), `rock` (a red monolith: Uluru), `geyser` (a pool with its plume: Old Faithful) or `reef`
+  smoking cone: Krakatoa), `rock` (a red monolith: Uluru), `geyser` (a pool with its plume of steam: Old Faithful) or `reef`
   (coral in the shallows, on an Ocean square: the Great Barrier Reef), and a `scale` (0.5 to 1.5, 1 where it's left
   out), so `{ shape: 'peak' }` for Mount Fuji. A feature with a look is a natural wonder: on the 3D map it fills its
   square, as large as there's room for behind a unit at its middle, rather than being drawn as a small special;

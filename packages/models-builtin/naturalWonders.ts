@@ -12,7 +12,7 @@ import type { WonderPart, WonderShape } from './wonderLooks';
  *  - `peak`: a snow-capped cone of rock (Mount Fuji, Kilimanjaro, Mount Sinai);
  *  - `volcano`: a dark cone, glowing at its top, smoke rising from it (Krakatoa);
  *  - `rock`: a red monolith, steep-sided and rounded on top (Uluru);
- *  - `geyser`: a pool in its pale terrace, its plume of water rising (Old Faithful);
+ *  - `geyser`: a pool in its pale terrace, its plume of steam rising (Old Faithful);
  *  - `reef`: coral in the shallows, at the water's surface (the Great Barrier Reef).
  */
 export const NATURAL_WONDER_SHAPES = [
@@ -129,7 +129,7 @@ const ROCK = '#7d7266',
   OCHRE_TOP = '#c96a3a',
   SINTER = '#e4dac2',
   POOL = '#4aa8c4',
-  SPRAY = '#f4f7f9',
+  STEAM = '#f4f7f9',
   SAND = '#e2d6a4';
 
 const part = (
@@ -164,13 +164,12 @@ export const NATURAL_WONDER_PARTS: {
     part('box', [0, 0, 0], [0.23, 0.06, 0.13], OCHRE),
     part('dome', [0, 0.06, 0], [0.23, 0.035, 0.13], OCHRE_TOP),
   ],
-  // A pale terrace, its pool, and the plume of water from it, spraying at its top.
+  // A pale terrace, its pool, the low cone of its vent, and the plume of steam rising from it.
   geyser: [
     part('cylinder', [0, 0, 0], [0.22, 0.012, 0.18], SINTER),
     part('cylinder', [0.02, 0.012, 0.01], [0.12, 0.003, 0.1], POOL),
-    part('cone', [0.02, 0.012, 0.01], [0.04, 0.03, 0.04], SPRAY),
-    part('cylinder', [0.02, 0.012, 0.01], [0.022, 0.19, 0.022], SPRAY),
-    part('sphere', [0.02, 0.19, 0.01], [0.06, 0.05, 0.06], SPRAY),
+    part('cone', [0.02, 0.012, 0.01], [0.04, 0.02, 0.04], SINTER),
+    part('steam', [0.02, 0.028, 0.01], [0.1, 0.5, 0.1], STEAM),
   ],
   // Sand under the shallows, and coral on it: mounds and branches of several colours, their tops at the surface.
   reef: [

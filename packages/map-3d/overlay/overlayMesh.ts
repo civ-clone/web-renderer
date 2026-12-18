@@ -1866,13 +1866,13 @@ class Layer {
   /**
    * A plume of smoke (`plume.ts`): its puffs, each a quad drawn at its foot as it rises, billows and drifts its way;
    *  and, where it rises from a fire, its embers too (in the fire's geometry). Each of their points is the plume's
-   *  foot, its scale, its lean and how fast its puffs rise in its colour (an ember's 1), which corner it is told by its
-   *  place.
+   *  foot, its scale, its lean and how fast its puffs rise in its colour (an ember's 1; less than 0 where it's
+   *  `steam`), which corner it is told by its place.
    */
-  plume({ foot, scale, lean }: Plume, embers: boolean): void {
+  plume({ foot, scale, lean, steam }: Plume, embers: boolean): void {
     const smoke = this.soup.smoke,
       fire = this.soup.fire,
-      rate = plumeRate(scale);
+      rate = plumeRate(scale) * (steam === true ? -1 : 1);
 
     for (let point = plumePuffs(scale) * 6; point > 0; point--) {
       smoke.positions.push(...foot);
@@ -6408,7 +6408,7 @@ export const WONDER_TALL = 1.75;
 
 // Each shape a Wonder's parts are made of (`WonderShape`), as the overlay's.
 const WONDER_SHAPES: {
-  readonly [shape in Exclude<WonderShape, 'plume'>]: BufferGeometry;
+  readonly [shape in Exclude<WonderShape, 'plume' | 'steam'>]: BufferGeometry;
 } = {
   box,
   cylinder,
@@ -6570,6 +6570,21 @@ const layParts = (
           true
         );
         break;
+      // A plume of steam rising from its foot (`plume.ts`), as high as it's tall, leaning a little with the wind.
+      case 'steam':
+        layer.plume(
+          {
+            foot: [u, foot, v],
+            scale: h,
+            lean: [
+              Math.cos(WIND.towards) * STEAM_LEAN,
+              Math.sin(WIND.towards) * STEAM_LEAN,
+            ],
+            steam: true,
+          },
+          false
+        );
+        break;
       default:
         layer.solid(
           WONDER_SHAPES[shape],
@@ -6588,6 +6603,7 @@ const layParts = (
       y <= 0 &&
       shape !== 'sphere' &&
       shape !== 'plume' &&
+      shape !== 'steam' &&
       tip === 0 &&
       floor - low > SITE_SINK + 1e-6
     ) {
@@ -6717,6 +6733,15 @@ export const NATURAL_WONDER_MODEL_SCALE = 1 / 100;
 export const VOLCANO_MODEL_CRATER = { across: 11, deep: 3.5, above: 2.5 };
 
 /**
+ * A set's model of a geyser, as models-realistic-cc0 makes Old Faithful's, in metres as the model is: its vent at its
+ *  middle, `high` up from its foot. The map lays its steam rising from it, so the model has none.
+ */
+export const GEYSER_MODEL_VENT = { high: 4.7 };
+
+// How far a geyser's steam leans with the wind, of as far as smoke does: its column rises nearly straight.
+export const STEAM_LEAN = 0.35;
+
+/**
  * A set's model of a natural wonder (`naturalWonder`), drawn `NATURAL_WONDER_MODEL_SCALE` as big, as its set makes it
  *  to fill its square: its box's middle on the square's, facing north (its front, +z, south), its foot, its height 0,
  *  on the lowest of the land under it (but no lower than the water's surface), the rest of the land rising into it; or `afloat`, its origin, its waterline, at
@@ -6806,6 +6831,35 @@ const naturalWonder = (layer: Layer, overlay: SquareOverlay): Site | null => {
             lean: [Math.cos(WIND.towards), Math.sin(WIND.towards)],
           },
           true
+        );
+      }
+    }
+
+    // A geyser's steam rising from its model's vent, at its middle (`GEYSER_MODEL_VENT`), as from the built-in set's
+    //  (`naturalWonders.ts`), as high as the square's own look of it is.
+    if (natural.shape === 'geyser') {
+      const steam = NATURAL_WONDER_PARTS.geyser.find(
+          ({ shape }) => shape === 'steam'
+        ),
+        low = afloat ? 0 : Math.max(0, siteGround(layer, site).low);
+
+      if (steam !== undefined) {
+        layer.plume(
+          {
+            foot: [
+              site.at[0],
+              low + GEYSER_MODEL_VENT.high * NATURAL_WONDER_MODEL_SCALE,
+              site.at[1],
+            ],
+            scale:
+              steam.size[1] * Math.min(1, site.width / WONDER_LOOK_FOOTING[0]),
+            lean: [
+              Math.cos(WIND.towards) * STEAM_LEAN,
+              Math.sin(WIND.towards) * STEAM_LEAN,
+            ],
+            steam: true,
+          },
+          false
         );
       }
     }

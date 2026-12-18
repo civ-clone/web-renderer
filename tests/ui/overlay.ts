@@ -116,6 +116,7 @@ import overlayMesh, {
   soup,
   NATURAL_WONDER_MODEL_SCALE,
   VOLCANO_MODEL_CRATER,
+  GEYSER_MODEL_VENT,
 } from '@civ-clone/ui-map-3d/overlay/overlayMesh';
 import {
   CROPS,
@@ -1317,6 +1318,58 @@ if (share(2)) {
           ),
         ],
         [true, true, true]
+      );
+    }
+
+    // A geyser's steam (`Plume#steam`), laid with its rate below 0 so the smoke's shader draws it white: rising from
+    //  its look's vent, over its terrace; and from a set's model of it, as the realistic set's Old Faithful is, at its
+    //  vent, at its middle, `GEYSER_MODEL_VENT` up from its foot. No embers from either.
+    {
+      const steamOf = (laid: ReturnType<typeof soup>) =>
+          Array.from({ length: laid.smoke.positions.length / 3 }, (_, at) => ({
+            at: laid.smoke.positions.slice(at * 3, at * 3 + 3),
+            rate: laid.smoke.colours[at * 4 + 3]!,
+          })),
+        lookLaid = soup(),
+        modelLaid = soup();
+
+      laidOn(overlayFor(onLand(['FixtureSmall']), [])!, flat, lookLaid);
+      laidOn(
+        overlayFor(onLand(['FixtureSmall']), [])!,
+        {
+          ...flat,
+          naturalWonderModel: () => ({
+            id: 'old-faithful',
+            min: [-44, 0, -44] as const,
+            max: [44, 12, 44] as const,
+          }),
+        },
+        modelLaid
+      );
+
+      const look = steamOf(lookLaid),
+        model = steamOf(modelLaid),
+        // Where the model's foot is laid, on the land under it.
+        foot = (modelLaid.plants.get('old-faithful') ?? [])[1] ?? NaN,
+        [cu, cv] = flat.centre;
+
+      expect(
+        "a geyser's steam: white (its rate below 0), from its look's vent and from a set's model's, at its middle, its vent's height up; no embers",
+        [
+          look.length > 0 && look.every(({ rate }) => rate < 0),
+          lookLaid.fire.positions.length,
+          model.length > 0 && model.every(({ rate }) => rate < 0),
+          model.every(
+            ({ at: [u, y, v] }) =>
+              Math.hypot(u! - cu, v! - cv) < 1e-9 &&
+              Math.abs(
+                y! -
+                  (foot + GEYSER_MODEL_VENT.high * NATURAL_WONDER_MODEL_SCALE)
+              ) < 1e-9
+          ),
+          modelLaid.fire.positions.length,
+        ],
+        [true, 0, true, true, 0]
       );
     }
 
