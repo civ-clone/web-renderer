@@ -6,11 +6,12 @@ import PruneSchedule from '../lib/PruneSchedule';
 import applyDataPatches from '../lib/applyDataPatches';
 import { unitMarkFields } from '../lib/unitMarks';
 import pruneObjectMap from '../lib/pruneObjectMap';
+import { FrameScheduler, animationFrames } from './FrameScheduler';
 
 // The game's data on the page (#344): the object map the worker's patches are
 //  applied to, the data rebuilt from it, and when it is rebuilt. Moved out of
 //  `Renderer`'s `gameData` handler; `GameSession` decides what an update means
-//  for the screen, in the `onUpdated` callback.
+//  for the screen, in its `onUpdated` listener.
 //
 // During the player's own turn every update is synchronous, in the same call
 //  stack as the patch: the input handlers read the active unit straight after,
@@ -20,10 +21,7 @@ import pruneObjectMap from '../lib/pruneObjectMap';
 //  civilizations' moves send, the data is rebuilt at most once a frame (#61).
 
 /** Schedules the deferred rebuild while waiting: `requestAnimationFrame` on the page, a fake in the tests. */
-export type FrameScheduler = {
-  request(callback: () => void): number;
-  cancel(handle: number): void;
-};
+export type { FrameScheduler };
 
 /** Where the map's tiles go: the map's `world` and its queue of tiles to draw (`MapRenderer`). */
 export type GameStateTiles = {
@@ -39,11 +37,6 @@ export type GameStateOptions = {
   /** The tests' own, to see what it still tracks after a prune. */
   reconstituter?: IncrementalReconstituter;
   tiles: GameStateTiles;
-};
-
-const animationFrames: FrameScheduler = {
-  request: (callback) => requestAnimationFrame(callback),
-  cancel: (handle) => cancelAnimationFrame(handle),
 };
 
 // What the map draws of a unit, as the map holds it (refs and all): its type,
@@ -150,7 +143,7 @@ export class GameState {
   #reconstituter: IncrementalReconstituter;
   #stateFrame: number | null = null;
   #tiles: GameStateTiles;
-  #updated: () => void = () => {};
+  #updated: Array<() => void> = [];
   // From the worker accepting `EndTurn` until it hands the next turn over.
   //  Nothing sent in between is listened for, and the data still describes
   //  the turn just ended, so there is nothing to select or act on (#61, #130).
@@ -208,9 +201,25 @@ export class GameState {
     }
   }
 
-  /** Run at the end of every update, after the rebuild, the prune and the world's tiles. One callback. */
-  onUpdated(callback: () => void): void {
-    this.#updated = callback;
+  /**
+   * Run at the end of every update, after the rebuild, the prune and the world's tiles, each listener in the order it
+   *  was added, so more than one UI can follow the game (#2176). Returns what stops it. One whose work must happen in a
+   *  set order keeps that order inside a single listener. One that throws stops the update there, as the one listener
+   *  always did: the listeners after it don't run, so one UI's must not throw. Each registration is its own, so the
+   *  same function added twice runs twice, and each stop takes out only the one it came with.
+   */
+  onUpdated(listener: () => void): () => void {
+    const entry = (): void => listener();
+
+    this.#updated.push(entry);
+
+    return (): void => {
+      const index = this.#updated.indexOf(entry);
+
+      if (index !== -1) {
+        this.#updated.splice(index, 1);
+      }
+    };
   }
 
   /** A `gameDataPatch`: applied to the map, then rebuilt now, or next frame while waiting for the turn. */
@@ -396,7 +405,7 @@ export class GameState {
     this.#update(objectMap, true);
   }
 
-  /** Rebuilds what the patches since the last update changed, then runs the `onUpdated` callback. */
+  /** Rebuilds what the patches since the last update changed, then runs the `onUpdated` listeners. */
   update(): void {
     this.#update(this.#objectMap);
   }
@@ -464,7 +473,8 @@ export class GameState {
       this.#reconstituter.refilled(this.#data.player.world.id)
     );
 
-    this.#updated();
+    // A copy: a listener may stop itself, or another, as it runs.
+    [...this.#updated].forEach((listener) => listener());
   }
 }
 

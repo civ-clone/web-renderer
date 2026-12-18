@@ -1402,6 +1402,66 @@ const unitMoves = (state: GameState, id: string): number | undefined =>
   );
 }
 
+// More than one listener (#2176): each runs, in the order added, and each can stop, even while they run.
+{
+  const { state } = setup(),
+    heard: string[] = [];
+
+  const stopSecond = state.onUpdated(() => heard.push('second'));
+  let stopThird: () => void = () => {};
+
+  state.onUpdated(() => {
+    heard.push('stopper');
+    stopThird();
+  });
+  stopThird = state.onUpdated(() => heard.push('third'));
+
+  state.update();
+
+  check(
+    'every listener runs, in the order added, and one stopped as they run still runs this once',
+    heard.join() === 'second,stopper,third'
+  );
+
+  heard.length = 0;
+  stopSecond();
+  state.update();
+
+  check(
+    'a listener stopped runs no more, and the rest do',
+    heard.join() === 'stopper'
+  );
+
+  heard.length = 0;
+  stopSecond();
+  state.update();
+
+  check('stopping twice takes out nothing more', heard.join() === 'stopper');
+}
+
+// The same function added twice runs twice, and each stop takes out only its own.
+{
+  const { state } = setup();
+  let runs = 0;
+
+  const listener = (): void => {
+      runs++;
+    },
+    stopFirst = state.onUpdated(listener);
+
+  state.onUpdated(listener);
+  state.update();
+
+  check('the same function added twice runs twice', runs === 2);
+
+  stopFirst();
+  stopFirst();
+  runs = 0;
+  state.update();
+
+  check('each stop takes out only its own registration', runs === 1);
+}
+
 finished = true;
 
 if (failures.length > 0) {
