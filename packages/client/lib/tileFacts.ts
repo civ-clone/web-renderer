@@ -1,5 +1,6 @@
-// What's true of a tile, as every map draws it (#2182): what's on it, whether it's been seen, its river, and the ways its
-//  road and railroad go. The 2D and 3D maps each choose their own pictures or shapes for it, from the same answers.
+// What's true of a tile, as every map draws it (#2182): what's on it, whether it's been seen, whether it's water, its
+//  river, and the ways its road and railroad go. The 2D and 3D maps each choose their own pictures or shapes for it, from
+//  the same answers.
 
 import { Tile } from '@civ-clone/ui-protocol/types';
 
@@ -22,6 +23,11 @@ export const hasRiver = (tile: Pick<Tile, 'terrain'>): boolean =>
 /** Whether the player has seen `tile`: one they haven't is sent as nothing, and stands in the world as `Unknown`. */
 export const isSeen = (tile: Partial<Pick<Tile, 'terrain'>>): boolean =>
   (tile.terrain?._ ?? 'Unknown') !== 'Unknown';
+
+/** Whether `tile` is water, sea or lake: the engine says so (`isWater`), or it's Ocean, however it was sent. */
+export const isSea = (
+  tile: Partial<Pick<Tile, 'isWater' | 'terrain'>>
+): boolean => tile.isWater === true || tile.terrain?._ === 'Ocean';
 
 /** A neighbour a road may go to: the way to it, as the map that asks names it, and what's there. */
 export type RouteNeighbour<Way> = {

@@ -1,3 +1,4 @@
+import { isSea } from '@civ-clone/ui-client/lib/tileFacts';
 import { Coordinate, Tile, Unit } from '@civ-clone/ui-protocol/types';
 import { Map, IMap } from '../Map';
 import renderUnit, {
@@ -48,7 +49,7 @@ export class Units extends Map implements IMap {
       return;
     }
 
-    const unit = unitShown(units, null, tile.isWater && !tile.city)!,
+    const unit = unitShown(units, null, isSea(tile) && !tile.city)!,
       stacked = units.length > 1,
       image = this.renderUnit(unit, stacked),
       [anchorX, anchorY] = this.anchor();

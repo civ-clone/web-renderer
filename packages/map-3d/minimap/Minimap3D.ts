@@ -9,7 +9,7 @@
 //
 // The overview is drawn again only when squares change, and the camera's patch over it every frame the camera moves.
 
-import { isSeen } from '@civ-clone/ui-client/lib/tileFacts';
+import { isSea, isSeen } from '@civ-clone/ui-client/lib/tileFacts';
 import { GroundLayout } from '../layouts/GroundLayout';
 import { coloursOf, unitOnTop } from '../markers/markerFor';
 import { terrainEntry } from '@civ-clone/ui-models-builtin/terrain';
@@ -156,7 +156,7 @@ export class Minimap3D {
         if (tile.city) {
           dots.push([u, v, coloursOf(tile.city.player)[0], 2.2]);
         } else if ((tile.units ?? []).length > 0) {
-          const top = unitOnTop(tile.units, null, tile.isWater);
+          const top = unitOnTop(tile.units, null, isSea(tile));
 
           if (top !== null) {
             dots.push([u, v, coloursOf(top.player)[0], 1.4]);

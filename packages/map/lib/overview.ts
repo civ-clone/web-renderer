@@ -1,3 +1,4 @@
+import { isSea } from '@civ-clone/ui-client/lib/tileFacts';
 import { Tile } from '@civ-clone/ui-protocol/types';
 
 // What every grid's overview has in common (#867): the square grid's and the isometric grid's minimaps show the same
@@ -34,6 +35,6 @@ export const terrainColour = (tile: Tile): string =>
   terrainColours[tile.terrain._] ??
   // Terrains come from a registry that plugins extend, so anything the
   // table does not know still gets land or water rather than a hole.
-  (tile.isWater ? waterColour : landColour);
+  (isSea(tile) ? waterColour : landColour);
 
 export default terrainColour;

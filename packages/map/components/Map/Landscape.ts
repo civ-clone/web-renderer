@@ -163,7 +163,10 @@ export class Landscape extends TerrainAbstract {
     }
   }
 
-  /** Civ1's coast tile for `bitmask`, or null while its strip is missing, as an empty tile would be kept for the session. */
+  /**
+   * Civ1's coast tile for `bitmask`, or null while its strip is missing, as an empty tile would be kept for the
+   *  session.
+   */
   protected stripCoast(bitmask: number): HTMLCanvasElement | null {
     const { coast } = this.tileset().families,
       sprite = this.getPreloadedImage(coast.strip!.sprite);
