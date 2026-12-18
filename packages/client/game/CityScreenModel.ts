@@ -10,6 +10,7 @@ import {
 import { BuildHold, buildHold } from '../lib/cityTurns';
 import { toggleAuto, toggleLock } from '../components/lib/cityBuild';
 import CityBuildAvailable from '@civ-clone/ui-protocol/Requests/CityBuildAvailable';
+import { Opened, OpenedWith } from '@civ-clone/ui-platform/lib/opened';
 import Transport from '../Transport';
 import { canToggleLock } from '../lib/cityKeys';
 import { cityName } from '../components/lib/city';
@@ -41,7 +42,8 @@ export type CityQuestion =
 /** Why the city is to be shown again: it changed, only the player's gold did, or it's another city, stepped to. */
 export type CityShown = 'changed' | 'gold' | 'stepped';
 
-/** The screen, as the model needs it. */
+/** The screen, as the model needs it. What it opens to ask something it gives back, to be closed with the screen: there's
+ *  nothing left to answer for then. */
 export type CityScreenPorts = {
   /** Shows the city as it is now. */
   show(city: City, why: CityShown): void;
@@ -49,11 +51,11 @@ export type CityScreenPorts = {
    *  however it's closed. */
   lost(): void;
   /** Offers what the city can build, and sends what's chosen: the answer doesn't come back here. */
-  chooseBuild(build: CityBuild, available: BuildItem[]): void;
+  chooseBuild(build: CityBuild, available: BuildItem[]): Opened;
   /** Asks, and calls `yes` if the player agrees. */
-  confirm(question: CityQuestion, yes: () => void): void;
+  confirm(question: CityQuestion, yes: () => void): Opened;
   /** Asks for a name, filled with the one it has, and calls `given` with the player's, trimmed: not for an empty one. */
-  askName(name: string, given: (name: string) => void): void;
+  askName(name: string, given: (name: string) => void): Opened;
 };
 
 const treasuryFor = (
@@ -79,6 +81,7 @@ export class CityScreenModel {
   #buildsAsked: object | null = null;
   #city: City;
   #closed = false;
+  #opened = new OpenedWith();
   #ports: CityScreenPorts;
   #readOnly: boolean;
   // Whether a specialist has been changed and the city not yet updated with it. Changing one replaces it, so a second
@@ -103,13 +106,18 @@ export class CityScreenModel {
     this.#readOnly = readOnly;
   }
 
+  // Whether nothing more is to be done here: a rival's city, or a screen that has closed.
+  #fixed(): boolean {
+    return this.#readOnly || this.#closed;
+  }
+
   city(): City {
     return this.#city;
   }
 
   /** Follows the city from now on, once the screen is there to show it. */
   follow(): void {
-    if (this.#readOnly || this.#closed) {
+    if (this.#fixed()) {
       return;
     }
 
@@ -139,6 +147,23 @@ export class CityScreenModel {
     this.#buildsAsked = null;
     this.#unwatch?.();
     this.#unwatch = null;
+    this.#opened.close();
+  }
+
+  /** Keeps something else opened from the screen, such as a plugin's question, to close with it. */
+  keep<Open extends Opened>(opened: Open): Open {
+    return this.#opened.keep(opened);
+  }
+
+  // What to do with an answer: nothing once the screen has closed, however the question was still there to answer.
+  #answered<Answer extends unknown[]>(
+    act: (...answer: Answer) => void
+  ): (...answer: Answer) => void {
+    return (...answer) => {
+      if (!this.#closed) {
+        act(...answer);
+      }
+    };
   }
 
   /**
@@ -146,7 +171,7 @@ export class CityScreenModel {
    *  that city, with no specialist change or list of builds of the last one's outstanding.
    */
   step(by: number): void {
-    if (this.#readOnly || this.#closed) {
+    if (this.#fixed()) {
       return;
     }
 
@@ -172,7 +197,7 @@ export class CityScreenModel {
 
   /** Asks for a name, and sends it to the worker, which decides whether it stands (#676). */
   rename(): void {
-    if (this.#readOnly) {
+    if (this.#fixed()) {
       return;
     }
 
@@ -180,22 +205,27 @@ export class CityScreenModel {
       // The name as shown, which a translation may have changed: left as it is, it is not a new name.
       shown = cityName(this.#city);
 
-    this.#ports.askName(shown, (name) => {
-      if (name === shown) {
-        return;
-      }
+    this.keep(
+      this.#ports.askName(
+        shown,
+        this.#answered((name) => {
+          if (name === shown) {
+            return;
+          }
 
-      this.#transport.send('action', {
-        name: 'RenameCity',
-        id,
-        cityName: name,
-      });
-    });
+          this.#transport.send('action', {
+            name: 'RenameCity',
+            id,
+            cityName: name,
+          });
+        })
+      )
+    );
   }
 
   async chooseProduction(): Promise<void> {
     // Asked again before the first answer came: one list is enough (#484).
-    if (this.#readOnly || this.#closed || this.#buildsAsked !== null) {
+    if (this.#fixed() || this.#buildsAsked !== null) {
       return;
     }
 
@@ -225,11 +255,11 @@ export class CityScreenModel {
     }
 
     this.#buildsAsked = null;
-    this.#ports.chooseBuild(this.#city.build, available);
+    this.keep(this.#ports.chooseBuild(this.#city.build, available));
   }
 
   changeSpecialist({ id }: Specialist): void {
-    if (this.#readOnly || this.#specialistChanging) {
+    if (this.#fixed() || this.#specialistChanging) {
       return;
     }
 
@@ -238,14 +268,14 @@ export class CityScreenModel {
   }
 
   toggleAuto(): void {
-    if (!this.#readOnly) {
+    if (!this.#fixed()) {
       toggleAuto(this.#city.build, this.#transport);
     }
   }
 
   // The production lock on or off (#1815), where it can be.
   toggleLock(): void {
-    if (!this.#readOnly && canToggleLock(this.#city)) {
+    if (!this.#fixed() && canToggleLock(this.#city)) {
       toggleLock(this.#city.build, this.#transport);
     }
   }
@@ -254,32 +284,35 @@ export class CityScreenModel {
     // The city the question is about, whichever the screen has stepped to by the time it's answered (#678).
     const { build, player } = this.#city;
 
-    if (this.#readOnly || !build.building) {
+    if (this.#fixed() || !build.building) {
       return;
     }
 
     const treasury = treasuryFor(player, spendCost);
 
-    this.#ports.confirm(
-      {
-        kind: 'completeProduction',
-        build,
-        item: build.building.item,
-        spendCost,
-        treasury,
-        hold: buildHold(build),
-      },
-      () =>
-        this.#transport.send('action', {
-          name: 'CompleteProduction',
-          id: build.id,
-          treasury: treasury.id,
-        })
+    this.keep(
+      this.#ports.confirm(
+        {
+          kind: 'completeProduction',
+          build,
+          item: build.building.item,
+          spendCost,
+          treasury,
+          hold: buildHold(build),
+        },
+        this.#answered(() =>
+          this.#transport.send('action', {
+            name: 'CompleteProduction',
+            id: build.id,
+            treasury: treasury.id,
+          })
+        )
+      )
     );
   }
 
   sellImprovement(improvement: CityImprovement, saleValue: SpendCost): void {
-    if (this.#readOnly) {
+    if (this.#fixed()) {
       return;
     }
 
@@ -287,15 +320,18 @@ export class CityScreenModel {
     const { id, player } = this.#city,
       treasury = treasuryFor(player, saleValue);
 
-    this.#ports.confirm(
-      { kind: 'sellImprovement', improvement, saleValue },
-      () =>
-        this.#transport.send('action', {
-          name: 'SellImprovement',
-          id,
-          improvement: improvement.id,
-          treasury: treasury.id,
-        })
+    this.keep(
+      this.#ports.confirm(
+        { kind: 'sellImprovement', improvement, saleValue },
+        this.#answered(() =>
+          this.#transport.send('action', {
+            name: 'SellImprovement',
+            id,
+            improvement: improvement.id,
+            treasury: treasury.id,
+          })
+        )
+      )
     );
   }
 }

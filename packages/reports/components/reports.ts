@@ -1,4 +1,8 @@
-import { Opened, isOpened } from '@civ-clone/ui-platform/lib/opened';
+import {
+  Opened,
+  closesWithGame,
+  isOpened,
+} from '@civ-clone/ui-platform/lib/opened';
 import { Player } from '@civ-clone/ui-protocol/types';
 import MapPortal from '@civ-clone/ui-map/MapPortal';
 import Transport from '@civ-clone/ui-client/Transport';
@@ -6,6 +10,10 @@ import { GameScope, Registry } from '@civ-clone/ui-platform/lib/registry';
 import reportEntries, {
   ReportEntry,
 } from '@civ-clone/ui-client/lib/reportEntries';
+import {
+  ShownReport,
+  shownReport,
+} from '@civ-clone/ui-client/lib/pluginReports';
 import Civilopedia from './Civilopedia';
 import ScienceReport from './ScienceReport';
 import { defineSlot } from '@civ-clone/ui-platform/lib/interfaceMode';
@@ -22,61 +30,71 @@ export interface Reports {
   happiness(player: Player, portal: MapPortal, transport: Transport): Opened;
   topCities(player: Player, portal: MapPortal, transport: Transport): Opened;
   wonders(player: Player, portal: MapPortal, transport: Transport): Opened;
+  /** A plugin's, which says what it has to as data (#2184). */
+  lines(report: ShownReport): Opened;
 }
 
 export const reports = defineSlot<Reports>('reports');
+
+// Each goes with the game as it's left, whatever opened it: a report comes up by itself too, as an embassy is made.
 
 /** City Status (F1). */
 export const openCityStatus = (
   player: Player,
   portal: MapPortal,
   transport: Transport
-): Opened => reports.current().cityStatus(player, portal, transport);
+): Opened =>
+  closesWithGame(reports.current().cityStatus(player, portal, transport));
 
 /** The Trade report (F5). */
 export const openTradeReport = (
   player: Player,
   portal: MapPortal,
   transport: Transport
-): Opened => reports.current().trade(player, portal, transport);
+): Opened => closesWithGame(reports.current().trade(player, portal, transport));
 
 /** The Military report (F2): with the player's units under the new interface (#1074), each shown on the map. */
 export const openMilitaryReport = (
   player: Player,
   portal: MapPortal,
   transport: Transport
-): Opened => reports.current().military(player, portal, transport);
+): Opened =>
+  closesWithGame(reports.current().military(player, portal, transport));
 
 /** The Intelligence Report (F3): every civilization met, or only `civilization`, as when an embassy is established. */
 export const openIntelligenceReport = (
   transport: Transport,
   civilization: string | null = null
-): Opened => reports.current().intelligence(transport, civilization);
+): Opened =>
+  closesWithGame(reports.current().intelligence(transport, civilization));
 
 /** The Civilization Score (F9). */
 export const openCivilizationScore = (transport: Transport): Opened =>
-  reports.current().civilizationScore(transport);
+  closesWithGame(reports.current().civilizationScore(transport));
 
 /** The Happiness report (F4). */
 export const openHappinessReport = (
   player: Player,
   portal: MapPortal,
   transport: Transport
-): Opened => reports.current().happiness(player, portal, transport);
+): Opened =>
+  closesWithGame(reports.current().happiness(player, portal, transport));
 
 /** The Wonders of the World (F7). */
 export const openWondersReport = (
   player: Player,
   portal: MapPortal,
   transport: Transport
-): Opened => reports.current().wonders(player, portal, transport);
+): Opened =>
+  closesWithGame(reports.current().wonders(player, portal, transport));
 
 /** Top Cities in the World (F8). */
 export const openTopCities = (
   player: Player,
   portal: MapPortal,
   transport: Transport
-): Opened => reports.current().topCities(player, portal, transport);
+): Opened =>
+  closesWithGame(reports.current().topCities(player, portal, transport));
 
 /** What a report is opened with: the player whose it is, the map, and the transport to the worker. */
 export type ReportContext = {
@@ -180,15 +198,28 @@ export const closeViewWindows = (): void =>
 export const openReport = (id: string, context: ReportContext): void => {
   const opener = reportOpeners.get(id);
 
-  if (opener === undefined) {
-    console.error(`There is no report '${id}' to open.`);
-
-    return;
-  }
-
   try {
-    const window = opener(context),
-      entry = reportEntries.get(id);
+    let window: Opened | null;
+
+    if (opener !== undefined) {
+      window = opener(context);
+    } else {
+      const report = shownReport(id, context);
+
+      if (report === null) {
+        console.error(`There is no report '${id}' to open.`);
+
+        return;
+      }
+
+      window = reports.current().lines(report);
+    }
+
+    const entry = reportEntries.get(id);
+
+    if (isOpened(window)) {
+      closesWithGame(window);
+    }
 
     // The Civilopedia is the same in every view.
     if (

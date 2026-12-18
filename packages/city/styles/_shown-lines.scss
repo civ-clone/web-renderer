@@ -1,0 +1,10 @@
+// A plugin's lines (`drawnLines.ts`, #2184): in a section of the city screen, or a report of their own.
+.shown-lines {
+  :is(h4, p, ul) {
+    margin-block: 0.25em;
+  }
+
+  .lines-report & {
+    margin: 1em 0.5em;
+  }
+}

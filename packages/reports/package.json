@@ -21,6 +21,7 @@
     "./components/Civilopedia": "./components/Civilopedia.ts",
     "./components/GameOverWindow": "./components/GameOverWindow.ts",
     "./components/HallOfFameWindow": "./components/HallOfFameWindow.ts",
+    "./components/LinesReport": "./components/LinesReport.ts",
     "./components/ScienceReport": "./components/ScienceReport.ts",
     "./components/lib/civilopediaKinds": "./components/lib/civilopediaKinds.ts",
     "./components/lib/entryLink": "./components/lib/entryLink.ts",

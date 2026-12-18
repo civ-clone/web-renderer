@@ -24,6 +24,7 @@ import CityNameWindow from './CityNameWindow';
 import ConfirmationWindow from '@civ-clone/ui-component-window/ConfirmationWindow';
 import MapPortal, { CityOnMap } from '@civ-clone/ui-map/MapPortal';
 import Transport from '@civ-clone/ui-client/Transport';
+import { Opened } from '@civ-clone/ui-platform/lib/opened';
 import { cityName } from '@civ-clone/ui-client/components/lib/city';
 import { escape } from '@civ-clone/ui-widgets/lib/html';
 import { glyph } from '@civ-clone/ui-platform/lib/glyphs';
@@ -230,6 +231,8 @@ export interface CityScreenContext {
   toggleLock(): void;
   step(by: number): void;
   rename(): void;
+  // Keeps a window a section opens, a question say, to close with the screen. Gives it back.
+  closesWithScreen<Open extends Opened>(opened: Open): Open;
   // The screen closed, as Escape closes it (#2003).
   close(): void;
   // The screen closed and `unit`, one the city supports, brought into view on the map, and made the active unit there,
@@ -272,16 +275,16 @@ export class City extends Window {
           show: (city, why) => this.#show(city, why),
           lost: () => this.close(),
           chooseBuild: (build, available) =>
-            void openCityBuild(build, available, transport, () =>
+            openCityBuild(build, available, transport, () =>
               this.element().focus()
             ),
           confirm: (question, yes) =>
-            void new ConfirmationWindow(
+            new ConfirmationWindow(
               t('ConfirmationWindow.Generic.title'),
               questionText(question),
               yes
             ),
-          askName: (name, given) => void new CityNameWindow(name, given),
+          askName: (name, given) => new CityNameWindow(name, given),
         },
         { readOnly }
       ),
@@ -299,6 +302,7 @@ export class City extends Window {
         toggleLock: () => model.toggleLock(),
         step: (by) => model.step(by),
         rename: () => model.rename(),
+        closesWithScreen: (opened) => model.keep(opened),
         close: () => this.close(),
         showUnit: (unit) => {
           if (readOnly) {

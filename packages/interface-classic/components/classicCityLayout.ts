@@ -39,6 +39,7 @@ import Unit from '@civ-clone/ui-hud/components/Unit';
 import UnitSelectionWindow from './UnitSelectionWindow';
 import { h } from '@civ-clone/ui-widgets/lib/html';
 import entryLink, {
+  shownEntryLink,
   unlinked,
   yieldEntryLink,
 } from '@civ-clone/ui-reports/components/lib/entryLink';
@@ -421,7 +422,12 @@ const buildEntry = (city: CityData, transport: Transport): Node | string => {
   },
   // A game's plugins' sections (#166), each with its heading as the garrison's has, under the city's details.
   renderPluginSections = (city: CityData, context: CityScreenContext): Node[] =>
-    drawCitySections(city, context).map(({ content, id, title }) => {
+    drawCitySections(
+      city,
+      context,
+      null,
+      shownEntryLink(context.transport)
+    ).map(({ content, id, title }) => {
       const element = s(
         '<div class="city-plugin-section"><header></header></div>',
         content

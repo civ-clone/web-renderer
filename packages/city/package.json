@@ -26,6 +26,7 @@
     "./components/lib/cityTileButtons": "./components/lib/cityTileButtons.ts",
     "./components/lib/cityYieldRows": "./components/lib/cityYieldRows.ts",
     "./components/lib/cityYields": "./components/lib/cityYields.ts",
+    "./components/lib/drawnLines": "./components/lib/drawnLines.ts",
     "./components/lib/yieldText": "./components/lib/yieldText.ts",
     "./components/openCity": "./components/openCity.ts",
     "./components/showUnit": "./components/showUnit.ts"

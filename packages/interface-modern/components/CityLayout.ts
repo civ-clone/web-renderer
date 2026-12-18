@@ -43,6 +43,7 @@ import SupportedUnit from '@civ-clone/ui-hud/components/SupportedUnit';
 import Unit from '@civ-clone/ui-hud/components/Unit';
 import button from '@civ-clone/ui-component-button/button';
 import entryLink, {
+  shownEntryLink,
   yieldEntryLink,
 } from '@civ-clone/ui-reports/components/lib/entryLink';
 import { glyph } from '@civ-clone/ui-platform/lib/glyphs';
@@ -648,7 +649,12 @@ const renderPluginSections = (
   context: CityScreenContext,
   column: CitySectionColumn
 ): HTMLElement[] =>
-  drawCitySections(city, context, column).map(({ content, id, title }) => {
+  drawCitySections(
+    city,
+    context,
+    column,
+    shownEntryLink(context.transport)
+  ).map(({ content, id, title }) => {
     const element = section(escape(title), content);
 
     element.dataset.citySection = id;

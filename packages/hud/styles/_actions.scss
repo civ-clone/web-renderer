@@ -8,6 +8,20 @@
     @include action-button.main();
     @include action-button.background-gradient-silver-ring();
 
+    // A plugin's picture, or its name's initial (`PicturedAction`): a block, centred, as a glyph is.
+    > .yield-icon {
+      display: flex;
+      justify-content: center;
+      margin: auto;
+
+      // The orb is its circle.
+      &.yield-initial {
+        border: 0;
+        color: var(--ui-light);
+        font-size: calc(var(--orb-size, 3.1rem) / 2);
+      }
+    }
+
     &.chooseResearch {
       @include action-button.background-gradient-silver-ring(
         var(--ui-action-research)

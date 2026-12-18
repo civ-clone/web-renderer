@@ -140,7 +140,11 @@ expect('and does when it next loads', hasFeature('squareTooltips'), false);
   choiceList.provide('test', (title) => {
     opened.push(title);
 
-    return null as unknown as ChoiceList;
+    return {
+      autoChosen: () => true,
+      close: () => {},
+      on: () => {},
+    } as unknown as ChoiceList;
   });
 
   registerInterface({

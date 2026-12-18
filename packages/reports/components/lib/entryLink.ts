@@ -1,6 +1,7 @@
 // A thing's name as a link to its Civilopedia entry (#1232): a city's improvement or Wonder, on the city screen.
 import Civilopedia, { entryNamed, loadedCivilopedia } from '../Civilopedia';
 import { CivilopediaKind } from '@civ-clone/ui-protocol/civilopedia';
+import { ShownEntry } from '@civ-clone/ui-client/lib/shownLines';
 import Transport from '@civ-clone/ui-client/Transport';
 import { escape, h } from '@civ-clone/ui-widgets/lib/html';
 import { s } from '@dom111/element';
@@ -160,5 +161,11 @@ export const yieldEntryLink =
 
     return link;
   };
+
+/** A fact's value in a plugin's lines (#2184), as a link to its entry. */
+export const shownEntryLink =
+  (transport: Transport) =>
+  ({ name, kinds }: ShownEntry, label: string): HTMLElement =>
+    entryLink(transport, name, kinds, escape(label), '', label);
 
 export default entryLink;

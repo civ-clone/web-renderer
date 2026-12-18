@@ -1,4 +1,4 @@
-import { City, PlayerResearch } from '@civ-clone/ui-protocol/types';
+import { City, Player, PlayerResearch } from '@civ-clone/ui-protocol/types';
 import { reduceKnownYield } from './yieldMap';
 
 /**
@@ -24,3 +24,14 @@ export const researchPerTurn = (
       0
     );
 };
+
+/**
+ * What the empire's cities make of a yield a turn, by its group's name (a game's plugin's `Faith`, say, #1820), from
+ *  their yields as the engine sends them.
+ */
+export const empireYield = (player: Player, yieldName: string): number =>
+  player.cities.reduce(
+    (total, city: City): number =>
+      total + reduceKnownYield(city.yields, yieldName),
+    0
+  );

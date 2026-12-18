@@ -5,6 +5,8 @@
 
 // Must stay first: the components read `document` as they load.
 import './lib/dom';
+import './lib/interfaces';
+import './lib/artPacks';
 
 import { GameScope } from '@civ-clone/ui-platform/lib/registry';
 import {
@@ -27,9 +29,13 @@ import { tmpdir } from 'os';
 import { execFileSync } from 'child_process';
 import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
 // Its page part, as the generated list imports it; its text comes once i18next is set up, as the page loads it.
-import fixturePage, { opened } from '../engine/fixtures/uiPackage/page';
+import fixturePage, { done, opened } from '../engine/fixtures/uiPackage/page';
 import { forgetUnitActionAnswers } from '@civ-clone/ui-hud/lib/unitActionPrompts';
 import { createAction } from '@civ-clone/ui-hud/components/Actions';
+import { closeOpened } from '@civ-clone/ui-platform/lib/opened';
+import { citySections } from '@civ-clone/ui-client/lib/citySections';
+import { playerStats } from '@civ-clone/ui-client/lib/playerStats';
+import { applyInterface } from '@civ-clone/ui-platform/lib/interfaceMode';
 import { playerActions } from '@civ-clone/ui-client/lib/playerActions';
 import { pluginSquareRows } from '@civ-clone/ui-hud/components/Map/squareTooltipRows';
 import {
@@ -167,6 +173,56 @@ const run = async (): Promise<void> => {
             ])
       );
 
+      // What it gives as data (#2184): its action has an orb, its picture and name drawn for it, and does what it does;
+      //  and its report opens in a window of the interface's, in either, and goes with the game.
+      const orb = createAction(
+        {
+          _: 'FixtureBlessing',
+          id: 'FixtureBlessing-1',
+          value: { id: 'Warrior-1' },
+        } as any,
+        {} as any,
+        {} as any
+      );
+
+      orb?.activate();
+      check(
+        `a game with it has its action that's data, drawn and done (game ${round})`,
+        orb?.element().querySelector('button .yield-icon') !== null &&
+          orb?.element().querySelector('button')?.getAttribute('aria-label') ===
+            'A blessing' &&
+          done.splice(0).join() === 'blessed Warrior-1'
+      );
+
+      for (const look of ['classic', 'modern']) {
+        applyInterface(look, null);
+        openReport('fixtureShrines', {
+          player: { cities: [{}, {}] },
+        } as unknown as ReportContext);
+
+        const report = document.querySelector('dialog.lines-report');
+
+        check(
+          `a game with it has its report that's data, under its own name (${look}, game ${round})`,
+          report?.textContent?.includes('Shrines: 2') === true &&
+            report.querySelector('h3, h2, header')?.textContent?.trim() ===
+              'Shrines & <b>altars</b>'
+        );
+        report
+          ?.querySelector<HTMLButtonElement>('.shown-lines button')
+          ?.click();
+
+        const asked = document.querySelector('dialog.confirmationWindow');
+
+        closeOpened();
+        check(
+          `and it goes as the game is left, with what it asked (${look}, game ${round})`,
+          asked?.textContent?.includes('Close every shrine?') === true &&
+            document.querySelector('dialog.lines-report') === null &&
+            document.querySelector('dialog.confirmationWindow') === null
+        );
+      }
+
       scope.dispose();
       // As the page does as a game is left: never answered, it doesn't keep the next game's from being asked.
       forgetUnitActionAnswers();
@@ -176,6 +232,9 @@ const run = async (): Promise<void> => {
         JSON.stringify(reportEntries.entries()) === before &&
           !reportOpeners.has('fixtureFaith') &&
           !playerActions.has('FixtureHaloOwed') &&
+          !playerActions.has('FixtureBlessing') &&
+          !playerStats.has('fixtureZeal') &&
+          !citySections.has('fixtureShrine') &&
           reportForKey('F10') === null &&
           pluginSquareRows({ x: 0, y: 0 } as Tile, null).length === 0 &&
           !kindsInOrder().includes('fixtureRelic') &&

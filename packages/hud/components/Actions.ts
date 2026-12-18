@@ -6,6 +6,7 @@ import ChooseResearch from './Actions/ChooseResearch';
 import CityBuild from './Actions/CityBuild';
 import CivilDisorder from './Actions/CivilDisorder';
 import EndTurn from './Actions/EndTurn';
+import PicturedAction from './Actions/PicturedAction';
 import Notice from './Actions/Notice';
 import { Player, PlayerAction } from '@civ-clone/ui-protocol/types';
 import MapPortal from '@civ-clone/ui-map/MapPortal';
@@ -18,11 +19,12 @@ import playerActions, {
 } from '@civ-clone/ui-client/lib/playerActions';
 import { GameScope, Registry } from '@civ-clone/ui-platform/lib/registry';
 import {
-  PlayerActionBehaviour,
+  PlayerActionBehaviour as PagePlayerActionBehaviour,
   PlayerActionContext,
   activatePlayerAction,
   playerActionBehaviours,
 } from '../lib/playerActionBehaviours';
+import { PlayerActionBehaviour } from '@civ-clone/ui-client/lib/playerActionBehaviours';
 import { hideTooltipWithin } from '@civ-clone/ui-component-tooltip/Tooltip';
 
 declare global {
@@ -46,7 +48,9 @@ export type PlayerActionComponent = (
 /**
  * What draws each of the player's actions, by its name (#166): read by `createAction`, so a new one is added by
  *  registering it, not by editing this file. Where each goes is the player-action registry's
- *  (`@civ-clone/ui-client/lib/playerActions`); `registerPlayerAction` adds them all through a game's scope.
+ *  (`@civ-clone/ui-client/lib/playerActions`); `registerPlayerAction` adds them all through a game's scope. An action
+ *  that's only data (`registerPlayerAction` in `@civ-clone/ui-client/lib/playerActionBehaviours`) has none here, and an
+ *  orb from its picture and title.
  */
 export const playerActionComponents = new Registry<PlayerActionComponent>(
   'player action component',
@@ -88,7 +92,12 @@ const activateComponent = (
     playerAction,
     { complete, ...context }
   ) => {
-    const action = draw(component, playerAction, context);
+    // On this page it's the whole map an action is given.
+    const action = draw(
+      component,
+      playerAction,
+      context as PlayerActionContext
+    );
 
     if (action === null) {
       return false;
@@ -117,7 +126,7 @@ export const registerPlayerAction = (
     component,
     ...placement
   }: PlayerActionPlacement & {
-    activate?: PlayerActionBehaviour;
+    activate?: PagePlayerActionBehaviour;
     component: PlayerActionComponent;
   }
 ): void => {
@@ -175,7 +184,11 @@ export const createAction = (
     return null;
   }
 
-  const component = playerActionComponents.get(playerAction._);
+  const behaviour = playerActionBehaviours.get(playerAction._),
+    component: PlayerActionComponent | undefined =
+      playerActionComponents.get(playerAction._) ??
+      (behaviour &&
+        ((action, { transport }) => new PicturedAction(action, transport)));
 
   if (component === undefined) {
     console.log('need to handle ' + playerAction._);
@@ -185,8 +198,6 @@ export const createAction = (
 
   const context = { portal, transport, player },
     action = draw(component, playerAction, context);
-
-  const behaviour = playerActionBehaviours.get(playerAction._);
 
   // One whose component does it needs telling nothing: its own `activate` is what's pressed.
   if (behaviour !== undefined && !doneByComponent.has(behaviour)) {

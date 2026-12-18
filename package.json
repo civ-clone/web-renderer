@@ -83,6 +83,7 @@
     "test:button-variants": "node tools/button-variants.js",
     "test:theme-tokens": "node tools/theme-tokens.js",
     "test:city-screen": "node tools/run-suite.js ui cityScreen",
+    "test:plugin-data": "node tools/run-suite.js ui pluginData",
     "test:city-screen-model": "node tools/run-suite.js ui cityScreenModel",
     "test:city-news": "node tools/run-suite.js engine cityNews",
     "test:lost-city-corruption": "node tools/run-suite.js engine lostCityCorruption",

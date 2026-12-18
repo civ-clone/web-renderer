@@ -32,6 +32,7 @@ import {
   registerInterface,
 } from '@civ-clone/ui-platform/lib/interfaceMode';
 import { registerTheme } from '@civ-clone/ui-widgets/lib/theme';
+import LinesReport from '@civ-clone/ui-reports/components/LinesReport';
 import { reports } from '@civ-clone/ui-reports/components/reports';
 import { s } from '@dom111/element';
 import talks from '@civ-clone/ui-hud/components/talks';
@@ -97,6 +98,7 @@ reports.provide('classic', {
     new HappinessReport(player, portal, transport),
   topCities: (_player, _portal, transport) => new TopCitiesReport(transport),
   wonders: (_player, _portal, transport) => new WondersReport(transport),
+  lines: (report) => new LinesReport(report),
 });
 
 choices.provide('classic', {

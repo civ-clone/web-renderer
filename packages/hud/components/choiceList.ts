@@ -1,5 +1,5 @@
 import { CivilopediaKind } from '@civ-clone/ui-protocol/civilopedia';
-import { Opened } from '@civ-clone/ui-platform/lib/opened';
+import { Opened, closesWithGame } from '@civ-clone/ui-platform/lib/opened';
 import Transport from '@civ-clone/ui-client/Transport';
 import { defineSlot } from '@civ-clone/ui-platform/lib/interfaceMode';
 
@@ -80,4 +80,4 @@ export const choiceList = defineSlot<OpenChoice>('choiceList');
 
 /** Any other list (research, government, the ones the engine asks). */
 export const openChoice: OpenChoice = (title, rows, onChoose, options) =>
-  choiceList.current()(title, rows, onChoose, options);
+  closesWithGame(choiceList.current()(title, rows, onChoose, options));

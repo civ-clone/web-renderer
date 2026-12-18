@@ -3322,7 +3322,17 @@ const run = async (): Promise<void> => {
       column: 'production',
       order: 1,
       title: () => 'Holy sites',
-      render: () => s('<p class="fixture-content">none</p>'),
+      // Given all the screen's own context, which the type says too.
+      render: (_, { rename, changeSpecialist, portal: map }) =>
+        s(
+          `<p class="fixture-content">${
+            typeof rename === 'function' &&
+            typeof changeSpecialist === 'function' &&
+            map === portal
+              ? 'none'
+              : 'no context'
+          }</p>`
+        ),
     });
     scope.register(citySections, 'fixtureFirst', {
       column: 'yields',
@@ -3410,6 +3420,187 @@ const run = async (): Promise<void> => {
       [drawn(modernCityLayout), drawn(classicCityLayout)],
       [[], []]
     );
+  }
+
+  // A plugin's section that's data (#2184), drawn under both layouts: its words as text, a name with an entry as a link
+  //  to it, and a command that does it, or asks first; none of its commands in a city that can't be changed.
+  {
+    const scope = new GameScope(),
+      { error } = console,
+      errors: string[] = [];
+
+    scope.register(citySections, 'fixtureData', {
+      column: 'yields',
+      order: 1,
+      title: () => 'Data',
+      lines: (city) => [
+        { kind: 'heading', text: 'Of <b>old</b>' },
+        { kind: 'text', text: 'A & B', picture: { yield: 'FixtureFaith' } },
+        {
+          kind: 'fact',
+          label: 'Follows',
+          value: '<i>Temple</i>',
+          entry: { name: 'Temple', kinds: ['building'] },
+        },
+        { kind: 'list', items: ['One', '<u>Two</u>'] },
+        {
+          kind: 'command',
+          label: 'Do & be',
+          run: () => did.push(`did ${city.name}`),
+        },
+        {
+          kind: 'command',
+          label: 'Buy',
+          confirm: { title: 'Buy <b>it</b>?', body: 'For <b>5</b>' },
+          run: () => did.push('bought'),
+        },
+        {
+          kind: 'command',
+          label: 'Not now',
+          disabled: true,
+          run: () => did.push('never'),
+        },
+      ],
+    });
+    scope.register(citySections, 'fixtureBadLine', {
+      column: 'yields',
+      order: 2,
+      title: () => 'Bad',
+      lines: () => [{ kind: 'song' } as never],
+    });
+
+    const did: string[] = [];
+
+    console.error = (...args: unknown[]) => errors.push(args.join(' '));
+
+    try {
+      for (const [name, layout] of [
+        ['modern', modernCityLayout],
+        ['classic', classicCityLayout],
+      ] as [string, typeof classicCityLayout][]) {
+        const window = new City(
+            cityData('City-G', 'Nineveh'),
+            portal,
+            transport,
+            { layout }
+          ),
+          shown = window.element().querySelector('.shown-lines')!,
+          [act, buy, not] = Array.from(
+            shown.querySelectorAll<HTMLButtonElement>('button:not(.entry-link)')
+          );
+
+        act!.click();
+
+        // Asked, and the city lost before it's answered: the question goes with the screen.
+        const isOpen = (): boolean =>
+            Array.from(document.querySelectorAll('dialog.window')).some(
+              (dialog) => dialog.textContent?.includes('For <b>5</b>')
+            ),
+          lost = new City(cityData('City-L', 'Lagash'), portal, transport, {
+            layout,
+          }),
+          asks = Array.from(
+            lost
+              .element()
+              .querySelectorAll<HTMLButtonElement>('.shown-lines button')
+          ).find(({ textContent }) => textContent === 'Buy');
+
+        asks!.click();
+
+        const wasOpen = isOpen();
+
+        lost.close();
+        expect(
+          `a command's question closes with the ${name} screen`,
+          [wasOpen, isOpen()],
+          [true, false]
+        );
+        buy!.click();
+
+        const question = Array.from(
+          document.querySelectorAll('dialog.window')
+        ).find((dialog) => dialog.textContent?.includes('For <b>5</b>'));
+
+        did.push(
+          question?.querySelector('h3')?.textContent?.trim() ?? 'not asked'
+        );
+        Array.from(question?.querySelectorAll('footer button') ?? [])
+          .slice(0, 1)
+          .forEach((ok) => (ok as HTMLElement).click());
+
+        expect(
+          `the ${name} screen draws a section's lines, as text`,
+          [
+            shown.querySelector('h4')?.textContent,
+            shown.querySelector('p')?.textContent,
+            shown.querySelector('.shown-fact')?.textContent,
+            shown.querySelector('.entry-link')?.textContent,
+            Array.from(shown.querySelectorAll('li')).map(
+              ({ textContent }) => textContent
+            ),
+            [act, buy, not].map((command) => command?.textContent),
+            not?.disabled,
+          ],
+          [
+            'Of <b>old</b>',
+            'F A & B',
+            'Follows <i>Temple</i>',
+            '<i>Temple</i>',
+            ['One', '<u>Two</u>'],
+            ['Do & be', 'Buy', 'Not now'],
+            true,
+          ]
+        );
+        expect(
+          `the keyboard is only moved onto a command that asks first, and a section with a bad line is left out (${name})`,
+          [
+            [act, buy].map((command) =>
+              command!.hasAttribute('data-destructive')
+            ),
+            window
+              .element()
+              .querySelectorAll('[data-city-section=fixtureBadLine]').length,
+          ],
+          [[true, false], 0]
+        );
+        expect(
+          `its commands do what they say, once the player has agreed (${name})`,
+          did.splice(0),
+          ['did Nineveh', 'Buy <b>it</b>?', 'bought']
+        );
+        window.close();
+
+        const rival = new City(
+          cityData('City-G', 'Nineveh'),
+          portal,
+          transport,
+          { layout, readOnly: true }
+        );
+
+        expect(
+          `a city that can't be changed has none of them (${name})`,
+          [
+            rival.element().querySelectorAll('.shown-lines li').length,
+            rival
+              .element()
+              .querySelectorAll('.shown-lines button:not(.entry-link)').length,
+          ],
+          [2, 0]
+        );
+        rival.close();
+      }
+    } finally {
+      console.error = error;
+    }
+
+    expect(
+      'a line that isn’t one is said, and its section left out',
+      errors.filter((line) => line.includes('fixtureBadLine')).length,
+      // Once for each screen opened: three in each layout.
+      6
+    );
+
+    scope.dispose();
   }
 
   // A game's plugin's yield (#1820): a row of its own in its place under both layouts, with its icon, or its initial
