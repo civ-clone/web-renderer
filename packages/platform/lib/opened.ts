@@ -14,6 +14,30 @@ export const isOpened = (value: unknown): value is Opened => {
   return typeof opened?.close === 'function' && typeof opened.on === 'function';
 };
 
+// What's open now and goes with the game, the last opened last.
+const open = new Set<Opened>();
+
+/** Keeps what's been opened, to be closed as the game is left if it's still open then (`closeOpened`). */
+export const closesWithGame = <Open extends Opened>(opened: Open): Open => {
+  open.add(opened);
+  opened.on('close', () => open.delete(opened));
+
+  return opened;
+};
+
+/** Closes all that's still open, the last opened first, whatever an interface makes it of: the game is being left. */
+export const closeOpened = (): void =>
+  [...open].reverse().forEach((opened) => {
+    open.delete(opened);
+
+    // One that fails mustn't leave the rest over the menu.
+    try {
+      opened.close();
+    } catch (error) {
+      console.error(error);
+    }
+  });
+
 /** Something more to do from what's been opened, shown with it: a button, say. */
 export interface OpenedAction {
   label: string;

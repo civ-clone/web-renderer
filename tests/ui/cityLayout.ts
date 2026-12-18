@@ -1,5 +1,5 @@
-// The city screen under the new interface (#746), with the real `City` window built under linkedom: `openCity` picks the
-//  layout by the interface; the strip across the top with the size, the garrison and the citizens, the specialists
+// The city screen under the new interface (#746), with the real `City` window built under linkedom: `openCity` opens
+//  the interface's own; the strip across the top with the size, the garrison and the citizens, the specialists
 //  changing on a click (#107); the yields with their names (#719); each improvement with its upkeep and the total, Sell
 //  asking first (#684) about that row's improvement; the city's Wonders, sent among them, in a section of their own;
 //  the production card, "Nothing in production" with Choose, Buy with its price asking first and pressed by B; the
@@ -7,7 +7,7 @@
 //  there after a step (#676, #678); Enter on a focused button not closing it (#484); and a rival's city, read-only,
 //  with nothing to press (#58). The city's map on a staggered isometric world (#97): its squares placed with their
 //  real neighbours across both seams, buttons clipped to diamonds, and arrow keys that reach every square. The
-//  behaviour itself is `City`'s, checked with the classic layout in `cityWindow`.
+//  behaviour itself is `CityScreenModel`'s, checked in `cityScreenModel`, and the window's in `cityWindow`.
 
 // Must stay first: `Window.ts` reads `document.body` as it loads.
 import {
@@ -43,7 +43,7 @@ import { assetStore } from '@civ-clone/ui-assets/AssetStore';
 import { instance as dataChanges } from '@civ-clone/ui-client/lib/DataChanges';
 import i18next from 'i18next';
 import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
-import openCity from '@civ-clone/ui-city/components/openCity';
+import openCity from './lib/openCity';
 import { turnsLeft } from '@civ-clone/ui-client/lib/cityTurns';
 import { turnsText } from '@civ-clone/ui-city/components/lib/cityYields';
 import { PlayerTile } from '@civ-clone/ui-protocol/types';
@@ -1626,7 +1626,11 @@ const run = async (): Promise<void> => {
           name: 'Nippur',
         })
       );
-      opened.step(1);
+      opened
+        .element()
+        .dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })
+        );
 
       const again = shown.splice(0).map(([name, , buttons]) => [name, buttons]);
 

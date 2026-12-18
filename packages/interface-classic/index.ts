@@ -22,6 +22,7 @@ import gameScreen from '@civ-clone/ui-hud/components/gameScreen';
 import cityLabels from '@civ-clone/ui-map/components/Map/cityLabels';
 import classicCityLayout from './components/classicCityLayout';
 import { cityScreen } from '@civ-clone/ui-city/components/openCity';
+import { cityWindow } from '@civ-clone/ui-city/components/City';
 import talksWindows from './components/talksWindows';
 import manifest from './manifest.json';
 import mapMenus from '@civ-clone/ui-menus/components/mapMenus';
@@ -80,7 +81,7 @@ cityLabels.provide('names', {
   giveWayToYields: false,
 });
 
-cityScreen.provide('page', classicCityLayout);
+cityScreen.provide('page', cityWindow(classicCityLayout));
 
 reports.provide('classic', {
   cityStatus: (player, portal, transport) =>

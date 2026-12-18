@@ -177,7 +177,7 @@ export const getAutoLabel = (cityBuild: CityBuild): string =>
 //  under rules with a choice of what it chooses from (Civ2's, M2c), is that.
 export const toggleAuto = (
   cityBuild: CityBuild,
-  transport: Transport,
+  transport: Pick<Transport, 'send'>,
   mode?: string
 ): void =>
   transport.send('action', {
@@ -189,7 +189,10 @@ export const toggleAuto = (
 
 // Locks a city's production, so it starts the same unit again once it's finished, or unlocks it (#1815). As `toggleAuto`
 //  does, it answers the city's `CityBuild` action while it builds nothing, and its `ChangeProduction` action otherwise.
-export const toggleLock = (cityBuild: CityBuild, transport: Transport): void =>
+export const toggleLock = (
+  cityBuild: CityBuild,
+  transport: Pick<Transport, 'send'>
+): void =>
   transport.send('action', {
     name: cityBuild.building === null ? 'CityBuild' : 'ChangeProduction',
     id: cityBuild.id,

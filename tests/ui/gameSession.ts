@@ -821,6 +821,82 @@ const run = async (): Promise<void> => {
     );
 
     failure?.remove();
+
+    // One laid out, for a game that fails before its map is made: never started, and gone with the game. The map's
+    //  canvas has been measured by then, on the page.
+    const gone: string[] = [],
+      disposers: (() => void)[] = [],
+      { prototype } = HTMLElement,
+      measured = Object.getOwnPropertyDescriptor(prototype, 'offsetWidth');
+    let canvas: HTMLCanvasElement | null = null;
+
+    applyInterface(manifest.id, null);
+
+    const layOut = gameScreen.current();
+
+    gameScreen.provide('broken', (host) => {
+      const screen = layOut(host);
+
+      canvas = screen.map.canvas;
+      canvas.getContext = () => {
+        throw new Error('No map.');
+      };
+
+      return {
+        ...screen,
+        start: () => void gone.push('started'),
+        dispose: () => {
+          gone.push('screen');
+          screen.dispose();
+        },
+      };
+    });
+    applyInterface('broken', null);
+    logged.splice(0);
+    console.error = (error: unknown): void => void logged.push(String(error));
+    Object.defineProperty(prototype, 'offsetWidth', {
+      configurable: true,
+      get(this: HTMLElement): number {
+        return this.isConnected ? 640 : 0;
+      },
+    });
+
+    const stopped = new GameSession({
+      elements,
+      transport,
+      notifications: new Notifications(),
+      notices: new Notices(),
+      haltedUnits: new HaltedUnits(),
+      debugFlags: new DebugFlags(false),
+      notificationBar: new NotificationBar(elements.notificationArea),
+      pendingSave: 'a save',
+      cheatsEnabled: false,
+      setGameStarted: (): void => {},
+      transportDisposers: disposers,
+    });
+
+    stopped.start(makeMap(1));
+    stopped.meeting(null);
+    stopped.dispose();
+    console.error = shout;
+
+    if (measured === undefined) {
+      delete (prototype as { offsetWidth?: number }).offsetWidth;
+    } else {
+      Object.defineProperty(prototype, 'offsetWidth', measured);
+    }
+
+    expect(
+      'a screen laid out for a game that fails before its map is made is measured, never started, and goes with the game',
+      [
+        logged,
+        (canvas as HTMLCanvasElement | null)?.width,
+        gone,
+        disposers.length,
+      ],
+      [['Error: No map.'], 640, ['screen'], 0]
+    );
+
     applyInterface('classic', null);
   }
 
