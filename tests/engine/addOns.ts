@@ -1036,7 +1036,7 @@ if (scenario === 'classes') {
     // --- civ.one's own build -----------------------------------------------------------------------------------------
 
     expect(
-      'civ.one has Culture, Natural Wonders, Promotions, Religion and Upgrades, each offered for every set, with the glue that waits on each',
+      'civ.one has Culture, Natural Wonders, Promotions, Religion, Strategic resources and Upgrades, each offered for every set, with the glue that waits on each',
       [
         pluginSets.addOns.map(({ id, sets }) => [id, sets]),
         pluginSets.also.map(({ name, when }) => [name, when]),
@@ -1047,6 +1047,7 @@ if (scenario === 'classes') {
           'natural-wonders',
           'promotions',
           'religion',
+          'strategic-resources',
           'upgrades',
         ].map((id) => [id, ['civ1', 'civ1-enhanced', 'civ2', 'civ2-enhanced']]),
         [
@@ -1073,6 +1074,14 @@ if (scenario === 'classes') {
           [
             '@civ-clone/promotions-civ2',
             ['@civ-clone/promotions', '@civ-clone/civ2-unit'],
+          ],
+          [
+            '@civ-clone/strategic-resources-civ1',
+            ['@civ-clone/strategic-resources', '@civ-clone/civ1-unit'],
+          ],
+          [
+            '@civ-clone/strategic-resources-civ2',
+            ['@civ-clone/strategic-resources', '@civ-clone/civ2-unit'],
           ],
           [
             '@civ-clone/upgrades-civ1',
