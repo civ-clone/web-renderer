@@ -17,6 +17,7 @@
     "./game/EndTurnFlow": "./game/EndTurnFlow.ts",
     "./game/GameState": "./game/GameState.ts",
     "./game/GameFeed": "./game/GameFeed.ts",
+    "./game/GameUpdates": "./game/GameUpdates.ts",
     "./game/GameWaiting": "./game/GameWaiting.ts",
     "./game/RenderPump": "./game/RenderPump.ts",
     "./lib/DataChanges": "./lib/DataChanges.ts",

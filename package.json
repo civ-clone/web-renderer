@@ -131,6 +131,7 @@
     "test:game-state": "node tools/run-suite.js ui gameState",
     "test:render-pump": "node tools/run-suite.js ui renderPump",
     "test:game-feed": "node tools/run-suite.js ui gameFeed",
+    "test:game-updates": "node tools/run-suite.js ui gameUpdates",
     "test:game-waiting": "node tools/run-suite.js ui gameWaiting",
     "test:end-turn-flow": "node tools/run-suite.js ui endTurnFlow",
     "test:opening-tile": "node tools/run-suite.js ui openingTile",
