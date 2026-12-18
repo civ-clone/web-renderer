@@ -1,4 +1,5 @@
 import LockedSlider from './LockedSlider';
+import rebalance from '../lib/rebalance';
 
 export class LockedSliderGroup {
   #sliders;
@@ -22,75 +23,33 @@ export class LockedSliderGroup {
     );
   }
 
-  // Shared within each slider's bounds, with or without maximums: the even split this replaced took the others' share
-  //  from one already at 0 too, and gave what it couldn't take back to the slider moved, so moving tax to 70 from 40,
-  //  with luxuries at 0, stopped it at 55 (#1058).
+  // The others share what's left of 100, each within its bounds (`rebalance`). Only a slider whose value changes is set:
+  //  setting one fills in a number box the player has just cleared to type into (#485).
   private rebalance(slider: LockedSlider): void {
-    if (this.total() === 100) {
-      return;
-    }
+    const sliders = this.#sliders,
+      before = sliders.map((each) => each.value());
 
-    this.rebalanceWithin(slider);
-  }
+    rebalance(
+      sliders.map((each) => ({
+        value: each.value(),
+        max: each.max(),
+        locked: each.isLocked(),
+      })),
+      sliders.indexOf(slider)
+    ).forEach((value, index) => {
+      const each = sliders[index]!;
 
-  // The difference from 100 shared between the other unlocked sliders, each within 0 and its maximum (100 without one); what they can't
-  //  take goes back to the slider moved, and failing that (the others locked, or at their bounds), to the locked ones,
-  //  so the rates always come to 100.
-  private rebalanceWithin(slider: LockedSlider): void {
-    const others = this.#sliders.filter((other) => other !== slider);
-
-    this.spread(
-      others.filter((other) => !other.isLocked()),
-      100 - this.total()
-    );
-
-    if (this.total() !== 100) {
-      this.spread([slider], 100 - this.total());
-    }
-
-    // A locked slider that has to move is unlocked, so what the window shows is what it holds.
-    if (this.total() !== 100) {
-      const locked = others.filter((other) => other.isLocked()),
-        before = locked.map((other) => other.value());
-
-      this.spread(locked, 100 - this.total());
-
-      locked
-        .filter((other, index) => other.value() !== before[index])
-        .forEach((other) => other.unlock());
-    }
-  }
-
-  // Adds `amount` (or takes it, if it's negative) across `sliders` in equal shares, each within its bounds.
-  private spread(sliders: LockedSlider[], amount: number): void {
-    let remaining = amount;
-
-    while (remaining !== 0) {
-      const room = sliders.filter((each) =>
-        remaining > 0 ? each.value() < each.max() : each.value() > 0
-      );
-
-      if (room.length === 0) {
+      if (value === before[index]) {
         return;
       }
 
-      const chunk = Math.ceil(Math.abs(remaining) / room.length);
+      each.set(String(value));
 
-      room.forEach((each) => {
-        if (remaining === 0) {
-          return;
-        }
-
-        const before = each.value();
-
-        each.set(
-          String(
-            before + Math.sign(remaining) * Math.min(chunk, Math.abs(remaining))
-          )
-        );
-        remaining -= each.value() - before;
-      });
-    }
+      // A locked slider that has to move is unlocked, so what the window shows is what it holds.
+      if (each !== slider && each.isLocked()) {
+        each.unlock();
+      }
+    });
   }
 
   /**

@@ -69,6 +69,21 @@ const tradeRates = (...values: number[]) => {
   );
 }
 
+// A box cleared to type into stays so as another rate moves, where its own has nothing to give: only a slider whose
+//  value changes is set (#485).
+{
+  const sliders = tradeRates(40, 0, 60);
+
+  type(sliders[1], '');
+  type(sliders[0], '50');
+
+  expect(
+    'a cleared box is not filled in by another slider moving',
+    [values(sliders), numberBox(sliders[1]).value],
+    [[50, 0, 50], '']
+  );
+}
+
 // Each track is filled up to its thumb, by `--fill` (0 to 1), which the theme draws from (#739); a rebalanced slider
 //  too.
 {

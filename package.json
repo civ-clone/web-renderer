@@ -347,6 +347,7 @@
     "test:test-all": "node tools/test-all-self-test.js",
     "test:city-window": "node tools/run-suite.js ui cityWindow",
     "test:city-layout": "node tools/run-suite.js ui cityLayout",
+    "test:rebalance": "node tools/run-suite.js ui rebalance",
     "test:locked-slider": "node tools/run-suite.js ui lockedSlider",
     "test:game-setup-window": "node tools/run-suite.js ui gameSetupWindow",
     "test:game-setup-form": "node tools/run-suite.js ui gameSetupForm",
