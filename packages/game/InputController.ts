@@ -1,31 +1,23 @@
-import gameKeys, { zoomKeys } from '@civ-clone/ui-client/lib/gameKeys';
-import { GameData, Unit } from '@civ-clone/ui-protocol/types';
+import { GameData, PlayerTradeRates, Unit } from '@civ-clone/ui-protocol/types';
+import GameKeyboard, {
+  KeyCommand,
+  KeyPress,
+  KeyState,
+} from '@civ-clone/ui-client/game/GameKeyboard';
 import { emit, off, on } from '@dom111/element';
-import { t } from 'i18next';
-import { openReport } from '@civ-clone/ui-reports/components/reports';
-import reportEntries, {
-  reportForKey,
-} from '@civ-clone/ui-client/lib/reportEntries';
 import MapPortal from '@civ-clone/ui-map/MapPortal';
 import MapRenderer from '@civ-clone/ui-map/MapRenderer';
 import Transport from '@civ-clone/ui-client/Transport';
-import { PlayerTradeRates } from '@civ-clone/ui-protocol/types';
 import endTurn from '@civ-clone/ui-client/lib/endTurn';
 import { mappedKeyFromEvent } from '@civ-clone/ui-platform/lib/mappedKey';
-import { hasTileMarks } from '@civ-clone/ui-client/lib/tileMarks';
-import { toggleTileIcons } from '@civ-clone/ui-client/lib/tileIcons';
+import { openReport } from '@civ-clone/ui-reports/components/reports';
 import { openTradeRates } from '@civ-clone/ui-hud/components/Actions/AdjustTradeRates';
+import { t } from 'i18next';
+import { toggleTileIcons } from '@civ-clone/ui-client/lib/tileIcons';
 
-// A letter as typed with Shift alone deciding its case, so Caps Lock doesn't turn `p` (CleanPollution) into `P`
-//  (Pillage), or `d` into `D` (Disband) (#479).
-const withoutCapsLock = (key: string, event: KeyboardEvent): string =>
-  /^[a-z]$/i.test(key)
-    ? event.shiftKey
-      ? key.toUpperCase()
-      : key.toLowerCase()
-    : key;
-
-// The game's keyboard: the leader screens (F1 to F9), the Civilopedia (`?`), a key passed on to a modal
+// The game's keyboard on the page: reads each key press, asks `GameKeyboard` what it does, and carries it out (#2183).
+//
+// Its keys are the leader screens (F1 to F9), the Civilopedia (`?`), a key passed on to a modal
 //  window, Shift+S to save, the unit keys, Escape, Enter to end the turn, Tab to the first action, `c`/`w`/`t`/`y`/`g`,
 //  `z`/`x` to zoom the map in and out, `+`/`-` for the trade rates, and the Shift+5, Shift+6 cheat sequence.
 //
@@ -50,22 +42,7 @@ const takesEnter = (target: EventTarget | null): boolean =>
   // What a letter typed into is for: a window's filter, say, not the map.
   takesText = (target: EventTarget | null): boolean =>
     target instanceof Element &&
-    target.matches('input, select, textarea, [contenteditable]'),
-  // The keys that turn a map that turns (the 3D map, docs/3d-renderer.md §9.1), by eighths of a turn, and the one that
-  //  turns it back to north. None is a unit's order, nor the numeric keypad's (`mappedKey`).
-  turnKeys: { [key: string]: number } = { '[': -1, ']': 1 },
-  NORTH_KEY = '\\',
-  // And the same keys where they are on a US keyboard, for layouts that type them only with AltGr or Option, which the
-  //  game leaves to the browser: only where what they type there is none of the game's own keys. A German keyboard
-  //  types ü, + and # on them, and + is the trade rates'.
-  turnCodes: { [code: string]: number | 'north' } = {
-    BracketLeft: -1,
-    BracketRight: 1,
-    Backslash: 'north',
-  },
-  // What a key types that's the game's own whatever key types it: a letter or digit (a unit's order, a report), the
-  //  trade rates' `+` and `-`, or the Civilopedia's `?` and a window's filter's `/` (which Dvorak types on `[`).
-  gameKey = (key: string): boolean => /^[a-z0-9+\-=/?]$/i.test(key);
+    target.matches('input, select, textarea, [contenteditable]');
 
 export type InputControllerDeps = {
   // The primary actions' area, whose first button Tab focuses.
@@ -110,16 +87,14 @@ export type InputControllerDeps = {
   waiting: () => boolean;
 };
 
+// What Tab focuses: the first orb, or the Next Turn button (#702).
+const FIRST_ACTION = 'div.action:first-child button, button.ui-next-turn';
+
 export class InputController {
   #deps: InputControllerDeps;
-  #lastShiftedCode = '';
+  #keyboard = new GameKeyboard();
   #listener = (event: KeyboardEvent): void => this.#keydown(event);
-  // The zoom key being held down (#1101), whose repeats carry on zooming: none for a key first pressed elsewhere, as `x`
-  //  closing the city screen, held on after it's closed. Let go of any key, none.
-  #zoomKeyHeld: string | null = null;
-  #keyupListener = (): void => {
-    this.#zoomKeyHeld = null;
-  };
+  #keyupListener = (): void => this.#keyboard.release();
 
   constructor(deps: InputControllerDeps) {
     this.#deps = deps;
@@ -135,6 +110,76 @@ export class InputController {
   }
 
   #keydown(event: KeyboardEvent): void {
+    // The open one on top, the last in the page: a closed one isn't drawn, and shouldn't take the keys (#351).
+    const modalWindow =
+        Array.from(
+          document.querySelectorAll('dialog.window.modal[open]')
+        ).pop() ?? null,
+      { commands, prevent, stop } = this.#keyboard.press(
+        this.#pressOf(event),
+        this.#state(modalWindow)
+      );
+
+    commands.forEach((command) => this.#run(command, event, modalWindow));
+
+    if (stop) {
+      event.stopPropagation();
+    }
+
+    if (prevent) {
+      event.preventDefault();
+    }
+  }
+
+  #pressOf(event: KeyboardEvent): KeyPress {
+    return {
+      key: mappedKeyFromEvent(event),
+      typed: event.key,
+      code: event.code,
+      shift: event.shiftKey,
+      modified: event.ctrlKey || event.metaKey || event.altKey,
+      repeat: event.repeat,
+      into: {
+        takesEnter: takesEnter(event.target),
+        takesText: takesText(event.target),
+        nextTurn: isNextTurn(event.target),
+      },
+    };
+  }
+
+  #state(modalWindow: Element | null): KeyState {
+    const { actionArea, data, mapView, nextTurn, unitController, waiting } =
+      this.#deps;
+
+    return {
+      picking: () => mapView.picking(),
+      modalOpen: () => modalWindow !== null,
+      windowOpen: () => document.querySelector('dialog.window[open]') !== null,
+      focus: () =>
+        document.activeElement === null
+          ? null
+          : document.activeElement === document.body
+          ? 'page'
+          : 'element',
+      nobodys: () => this.#deps.nobodys?.() ?? false,
+      pressUnitKey: (key) => unitController.pressKey(key),
+      activeUnit: () => unitController.active(),
+      nextTurn: () => {
+        const button = nextTurn?.() ?? null;
+
+        return button && { meeting: button.hasMeeting?.() ?? false };
+      },
+      waiting,
+      player: () => data().player,
+      hasFirstAction: () => actionArea.querySelector(FIRST_ACTION) !== null,
+    };
+  }
+
+  #run(
+    command: KeyCommand,
+    event: KeyboardEvent,
+    modalWindow: Element | null
+  ): void {
     const {
       actionArea,
       data,
@@ -142,301 +187,115 @@ export class InputController {
       mapView,
       nextTurn,
       notificationBar,
+      portal,
       transport,
       unitController,
-      waiting,
     } = this.#deps;
 
-    // None of the game's keys takes Ctrl, Cmd or Alt: those are the browser's (Ctrl+R reloads, Ctrl+F finds), and
-    //  must not also build a road or fortify (#479).
-    if (event.ctrlKey || event.metaKey || event.altKey) {
-      return;
-    }
+    switch (command.do) {
+      case 'endPicking':
+        unitController.endChoosingTarget?.();
+        mapView.endPicking();
 
-    const key = withoutCapsLock(mappedKeyFromEvent(event), event);
+        return;
 
-    // Escape gives up choosing a square for a long-range order (M2b), wherever the focus is: its window may not have it.
-    //  A modal window opened over the map since (a city, a report) answers Escape first.
-    if (
-      key === 'Escape' &&
-      this.#deps.mapView.picking() &&
-      document.querySelector('dialog.window.modal[open]') === null
-    ) {
-      this.#deps.unitController.endChoosingTarget?.();
-      this.#deps.mapView.endPicking();
-
-      event.preventDefault();
-
-      return;
-    }
-
-    // The open one on top, the last in the page: a closed one isn't drawn, and shouldn't take the keys (#351).
-    const modalWindow = Array.from(
-      document.querySelectorAll('dialog.window.modal[open]')
-    ).pop();
-
-    // Not over a modal window, which would leave the screen drawn but out of reach until the modal one closes (#183).
-    // The reports' keys (#166), and a game's plugins' reports': read as the key is pressed.
-    const report = reportForKey(key);
-
-    if (report !== null && !modalWindow) {
-      if (reportEntries.get(report)?.everyones || !this.#deps.nobodys?.()) {
-        openReport(report, {
+      case 'openReport':
+        openReport(command.report, {
           player: data().player,
-          portal: this.#deps.portal,
+          portal,
           transport,
         });
-      }
-
-      // Opened or not: F5 would reload the page.
-      event.preventDefault();
-    }
-
-    // Save Game, as the game menu's, and not over a modal window either. `S`, as `s` is Sleep. Once for a key held
-    //  down, not a file for each repeat.
-    if (key === gameKeys.saveGame && !modalWindow) {
-      if (!event.repeat) {
-        gameMenu.saveGame();
-      }
-
-      // Not part of the Shift+5, Shift+6 sequence below.
-      this.#lastShiftedCode = '';
-
-      event.preventDefault();
-
-      return;
-    }
-
-    // Find City, with no window open: one takes `/` for its own filter, and may be the list already (#346). Once for a
-    //  key held down.
-    if (
-      key === gameKeys.findCity &&
-      !document.querySelector('dialog.window[open]')
-    ) {
-      if (!event.repeat) {
-        gameMenu.findCity();
-      }
-
-      event.preventDefault();
-
-      return;
-    }
-
-    if (document.activeElement === document.body && modalWindow) {
-      event.preventDefault();
-
-      emit(
-        modalWindow,
-        new KeyboardEvent('keydown', {
-          key: event.key,
-        })
-      );
-
-      return;
-    }
-
-    // Kept while a move or another order is answered, and played once
-    // it has been (#326, #543).
-    if (unitController.pressKey(key)) {
-      event.stopPropagation();
-      event.preventDefault();
-
-      return;
-    }
-
-    if (key === 'Escape' && document.activeElement !== null) {
-      (document.activeElement as HTMLElement).blur();
-
-      return;
-    }
-
-    const button = nextTurn?.() ?? null;
-
-    // Not from something that takes Enter itself (a button, a field), nor over a modal window. Shift+Enter on the button
-    //  itself skips too: Enter alone there is the button's own click.
-    if (
-      button !== null &&
-      (key === gameKeys.endTurn ||
-        (event.key === gameKeys.endTurn && event.shiftKey)) &&
-      !modalWindow &&
-      (!waiting() || (button.hasMeeting?.() ?? false)) &&
-      // Once for a key held down: not a run through the queue.
-      !event.repeat &&
-      (!takesEnter(event.target) ||
-        (event.shiftKey && isNextTurn(event.target)))
-    ) {
-      if (event.shiftKey) {
-        button.skip();
-      } else {
-        button.press();
-      }
-
-      event.stopPropagation();
-      event.preventDefault();
-
-      return;
-    }
-
-    if (
-      button === null &&
-      key === gameKeys.endTurn &&
-      !waiting() &&
-      data().player.mandatoryActions.some((action) => action._ === 'EndTurn')
-    ) {
-      endTurn(transport);
-
-      event.stopPropagation();
-      event.preventDefault();
-
-      return;
-    }
-
-    if (key === gameKeys.firstAction) {
-      const topAction = actionArea.querySelector(
-        // The first orb, or the Next Turn button (#702).
-        'div.action:first-child button, button.ui-next-turn'
-      ) as HTMLButtonElement | null;
-
-      if (topAction !== null) {
-        topAction.focus();
-
-        event.preventDefault();
-        event.stopPropagation();
 
         return;
-      }
-    }
 
-    const activeUnit = unitController.active();
+      case 'saveGame':
+        return gameMenu.saveGame();
 
-    if (key === gameKeys.centre && activeUnit) {
-      mapView.centre(activeUnit.tile);
+      case 'findCity':
+        return gameMenu.findCity();
 
-      return;
-    }
+      case 'passToWindow':
+        emit(
+          modalWindow!,
+          new KeyboardEvent('keydown', {
+            key: event.key,
+          })
+        );
 
-    if (key === gameKeys.wait && activeUnit) {
-      unitController.wait();
+        return;
 
-      event.stopPropagation();
-      event.preventDefault();
+      case 'blur':
+        return (document.activeElement as HTMLElement | null)?.blur();
 
-      return;
-    }
+      case 'pressNextTurn':
+        return nextTurn?.()?.press();
 
-    if (key === gameKeys.toggleUnits) {
-      mapView.toggleUnits();
+      case 'skipNextTurn':
+        return nextTurn?.()?.skip();
 
-      return;
-    }
+      case 'endTurn':
+        endTurn(transport);
 
-    if (key === gameKeys.toggleYields) {
-      mapView.toggleYields();
+        return;
 
-      return;
-    }
+      case 'focusFirstAction':
+        return actionArea
+          .querySelector<HTMLButtonElement>(FIRST_ACTION)
+          ?.focus();
 
-    // Not as the key's held either: whether every marked tile has its icon is the player's choice, kept like the grid's
-    //  below. Nothing in a game that marks no tiles.
-    if (key === gameKeys.toggleTileIcons) {
-      if (!event.repeat && hasTileMarks()) {
+      case 'centre':
+        mapView.centre(command.tile);
+
+        return;
+
+      case 'wait':
+        return unitController.wait();
+
+      case 'toggleUnits':
+        mapView.toggleUnits();
+
+        return;
+
+      case 'toggleYields':
+        mapView.toggleYields();
+
+        return;
+
+      case 'toggleTileIcons':
         toggleTileIcons();
-      }
 
-      return;
-    }
+        return;
 
-    // Not as the key's held: it changes the player's choice, which is kept, and would flicker.
-    if (key === gameKeys.toggleGrid) {
-      if (!event.repeat) {
+      case 'toggleGrid':
         mapView.toggleGrid();
-      }
 
-      return;
-    }
+        return;
 
-    // Held down, it carries on zooming, if it zoomed when first pressed: the map draws what's asked within a frame
-    //  once.
-    if (
-      key in zoomKeys &&
-      !modalWindow &&
-      !takesText(event.target) &&
-      (!event.repeat || this.#zoomKeyHeld === key)
-    ) {
-      this.#zoomKeyHeld = key;
-      this.#deps.mapView.zoomBy(zoomKeys[key]!);
+      case 'zoom':
+        mapView.zoomBy(command.steps);
 
-      event.preventDefault();
+        return;
 
-      return;
-    }
-
-    // Once for each press: held down, it would spin.
-    const turn =
-      key === NORTH_KEY
-        ? 'north'
-        : turnKeys[key] ??
-          // A report's key (#166) is the report's, wherever it is on the keyboard.
-          (gameKey(key) || report !== null ? undefined : turnCodes[event.code]);
-
-    if (
-      turn !== undefined &&
-      !modalWindow &&
-      !takesText(event.target) &&
-      !event.repeat
-    ) {
-      if (turn === 'north') {
-        this.#deps.mapView.faceNorth();
-      } else {
-        this.#deps.mapView.turnBy(turn);
-      }
-
-      event.preventDefault();
-
-      return;
-    }
-
-    // Adjust trade rates, when the engine offers it (#274), and not over a modal window (#183). On the key typed, so
-    //  Shift+= and the numeric keypad's both count, on any layout (#662). Once for a key held down.
-    if (
-      (key === gameKeys.tradeRates || key === gameKeys.tradeRatesDown) &&
-      !modalWindow
-    ) {
-      const adjustTradeRates = data().player.actions.find(
-        (action) => action._ === 'AdjustTradeRates'
-      );
-
-      if (adjustTradeRates) {
-        if (!event.repeat) {
-          openTradeRates(adjustTradeRates.value as PlayerTradeRates, transport);
+      case 'turnMap':
+        if (command.by === 'north') {
+          mapView.faceNorth();
+        } else {
+          mapView.turnBy(command.by);
         }
 
-        event.preventDefault();
+        return;
+
+      case 'openTradeRates':
+        openTradeRates(command.action.value as PlayerTradeRates, transport);
 
         return;
-      }
+
+      case 'enableCheats':
+        gameMenu.enableCheats();
+        notificationBar.show(t('GameMenu.cheat.enabled'));
+
+        return;
     }
-
-    // Shift+5 then Shift+6, as in Civ1: turns on the game menu's
-    // cheat items for this session. Matched on the physical keys,
-    // because what Shift+5 types depends on the keyboard layout.
-    // Shift itself, pressed again between the two, doesn't break the
-    // sequence (#479).
-    if (key === 'Shift') {
-      return;
-    }
-
-    const shiftedCode = event.shiftKey ? event.code : '';
-
-    if (this.#lastShiftedCode === 'Digit5' && shiftedCode === 'Digit6') {
-      gameMenu.enableCheats();
-
-      notificationBar.show(t('GameMenu.cheat.enabled'));
-
-      return;
-    }
-
-    this.#lastShiftedCode = shiftedCode;
   }
 }
 

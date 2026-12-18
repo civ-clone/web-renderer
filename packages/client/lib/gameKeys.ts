@@ -1,4 +1,4 @@
-// The game's own keys on the map (#1270), beside a unit's (`unitActionKeys`): what `InputController` binds, and what the
+// The game's own keys on the map (#1270), beside a unit's (`unitActionKeys`): what `GameKeyboard` answers, and what the
 //  How to play help lists, from this one table, so the help can't show a key the game doesn't answer. A unit's orders
 //  and moves are `unitActionKeys`', and a window's own keys (a city's, a list's filter) its own.
 
@@ -72,7 +72,7 @@ export const helpCommands: GameCommand[][] = [
   ['saveGame'],
 ];
 
-// The game's keys `gameKeys` doesn't list, which `InputController` answers after a unit's: those that turn a map that
+// The game's keys `gameKeys` doesn't list, which `GameKeyboard` answers after a unit's: those that turn a map that
 //  turns (the 3D map's), and the two that turn the cheats on (Shift+5 then Shift+6, as a US keyboard types them).
 export const otherGameKeys: readonly string[] = ['[', ']', '\\', '%', '^'];
 

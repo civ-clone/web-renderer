@@ -4797,9 +4797,7 @@ export class MapView3D implements MapRenderer {
       city = shownBefore === undefined ? tile.city : shownBefore.city,
       marked = this.#ringedAsChosen(
         markerFor(
-          shownBefore === undefined && drawn.length === tile.units.length
-            ? tile
-            : { city, units: drawn, isWater: isSea(tile) },
+          { city, units: drawn, isWater: isSea(tile) },
           this.#ringed,
           this.#unitsShown,
           this.#words,

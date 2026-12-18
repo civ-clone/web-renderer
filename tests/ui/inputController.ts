@@ -196,6 +196,9 @@ type KeyInit = {
   shiftKey?: boolean;
 };
 
+// The keys kept from the rest of the page.
+let stopped: string[] = [];
+
 // The test DOM's `KeyboardEvent` takes only `key` and `location`: the rest is set on the event.
 const press = ({
   altKey = false,
@@ -221,6 +224,14 @@ const press = ({
     metaKey: { value: metaKey },
     shiftKey: { value: shiftKey },
   });
+
+  // Whether the controller kept it from the rest of the page.
+  const stop = event.stopPropagation.bind(event);
+
+  event.stopPropagation = (): void => {
+    stopped.push(key);
+    stop();
+  };
 
   (target ?? document).dispatchEvent(event);
 
@@ -423,6 +434,19 @@ const run = async (): Promise<void> => {
   press({ key: 'w' });
 
   expect('pressKey goes first', [pressed, calls], [['w'], []]);
+
+  reset();
+  unitKeys = ['f'];
+  stopped = [];
+  actionArea.innerHTML = '<div class="action"><button>First</button></div>';
+  ['f', 'Enter', 'Tab', 'w', 't', 'z'].forEach((key) => press({ key }));
+  actionArea.innerHTML = '';
+
+  expect(
+    'a unit’s key, Enter, Tab and Wait are kept from the rest of the page, and a key that only changes the map isn’t',
+    stopped,
+    ['f', 'Enter', 'Tab', 'w']
+  );
 
   unitKeys = [];
 
