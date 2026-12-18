@@ -850,12 +850,17 @@ blended across squares.
     and meets it. Each side's lit as it's turned towards the sun or away (`shade`, at most half again as light or
     dark), as from above, as the map mostly is, the sky's barely in it to show them; the sky and the sun's glint follow
     the normals too. A wave fades out where it's under about 4 pixels long, and is gone by 2, so the shortest go
-    zoomed out and towards the horizon rather than shimmering; the surf's lines too. A lake has a third of
+    zoomed out and towards the horizon rather than shimmering; the surf too. A lake has a third of
     the chop and no swell; a river's mouth neither, as its water runs on into the sea's. They move by the clock
     (`Water#move`, `seaPhases`), and stay as they are where less motion's asked for;
-  - surf (`SURF`): lines of foam 0.08 apart by about how far from the shore a point is (`fromShore`), rolling in to it
-    over 4.5 seconds and fading out by 0.3, broken along the shore by noise into pieces; none on a lake or across a
-    river's mouth. The foam along the sea's shore reaches a quarter further out and back as each comes in, a lake's not;
+  - surf (`SURF`, `surfAt`): waves breaking on the shore, by about how far from it a point is (`fromShore`). Each
+    comes in from 0.3 out, slowing as it comes, a low ridge a little lighter than the water, and from 0.16 out breaks
+    white, sharp in front and trailing foam behind; then its foam washes back out from the shore, as far as 0.14,
+    spreading wider at its edge, breaking up into the water and fading away, over the rest of its 5.5 seconds. Each
+    stretch of the shore breaks at its own moment, by a noise about 2.5 to a unit, so they don't all come in at once;
+    none on a lake or across a river's mouth. Its foam's white over the land just under the water too, rather than
+    seen through as the water is. The foam along the sea's shore reaches a quarter further out and back as each
+    washes in, a lake's not;
   - frames: while any of the sea's near the camera and in sight (`MapView3D#waves`, by its squares, `Land#seas`, as
     rivers flow), it's drawn again at the idle rate. At play's zoom something else nearly always is anyway (plants,
     fish, rivers): on the debug world, 30 frames a second over open sea and over a coast both before and after, about
@@ -1276,7 +1281,7 @@ How plants are placed:
         own copy of its points the first time a splash is taken away from it, as the land keeps what it laid, to give
         again as it was). Behind each, at
         the surface, a trail of foam, a small wake (`SWIM_FOAM`, `wakeShape`), its own way a moment ago; and where it
-        leaves the water and comes back, a ring spreading and thinning away (`SWIM_RING`). All of them one wake at the
+        leaves the water and comes back, a ring spreading, widening and fading away (`SWIM_RING`). All of them one wake at the
         sea's surface, laid again each frame. No state: each is where its way was then, each fish's start worked out
         once.
       - **Drawn:** its model's matrices are posed each frame, and what's drawn of a chunk with swimming fish reaches
@@ -3045,14 +3050,15 @@ mapEvent:
     or out of it carries them over the shore till it's there.
   - Sailing, a stack with a ship in it, shown on top or carrying the one that is, leaves a wake: a point laid behind it
     every 0.04 of a square along its way, however few the frames, the newest following it, drawn as two lines of foam,
-    one each side of its path, spreading out in a V, wide open half a square behind it however fast it goes, and
-    thinning away over 1.2 s. A ship that's stopped, its walk over or no longer drawn (units hidden), lays no more, and
-    its wake thins away, the frames going on till it's gone. Each wake's foam is made again every frame, and costs a
+    one each side of its path, spreading out in a V, wide open half a tile behind it however fast it goes, and
+    spreading out and fading away over 1.2 s, to three times as wide (`FOAM_AGEING`, `agedFoam`), softly from each
+    line's middle to its edges (`foamMaterial.ts`). A ship that's stopped, its walk over or no longer drawn (units
+    hidden), lays no more, and its wake fades away, the frames going on till it's gone. Each wake's foam is made again every frame, and costs a
     draw call at every copy of the world in sight.
-  - The foam's solid, just over the sea, so it's drawn with the land and the units, and the sea needs drawing in no
-    other order round it. It lies at sea level wherever the ship is, so one coming into port doesn't lift its wake off
-    the water behind it, and the land hides what lies over it. It's unlit, so where a line folds over itself on the
-    inside of a turn, it's the same white.
+  - The foam's see-through, just over the sea, so it's drawn just after the sea (`FOAM_ORDER`), writing no depth. It
+    lies at sea level wherever the ship is, so one coming into port doesn't lift its wake off the water behind it, and
+    the land hides what lies over it. It's unlit, so where a line folds over itself on the inside of a turn, it's only
+    a little whiter.
   - With less motion asked for, or units moved at once, there's no walk and no wake, and wakes under way are gone at
     once.
 - **Left off, not held:** rather than holding patches, a unit walking is left off every square it's on until its walk's

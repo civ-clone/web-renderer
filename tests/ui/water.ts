@@ -20,7 +20,7 @@ import Water, {
   seaSlope,
   shoreClear,
   shoreFoam,
-  surfFoam,
+  surfAt,
   waveVectors,
 } from '@civ-clone/ui-map-3d/water';
 import { ChunkMesh } from '@civ-clone/ui-map-3d/terrain/chunks';
@@ -189,7 +189,7 @@ expect(
       shoreClear(0.0001, 0.02, 0, 0.5) > shoreClear(0.0001, 0.02) - 0.01,
     Math.round(shoreClear(1, 0.02, 0, 1) * 1e6) / 1e6,
     water.mesh.material.fragmentShader.includes(
-      `depth) * 0.94, 0.94, pow(mouth, ${SHORE.mouthOpaque}.0)));`
+      `depth) * 0.94, 0.94, pow(mouth, ${SHORE.mouthOpaque}.0))));`
     ),
   ],
   [true, true, 0.06, true, 0.06, true]
@@ -459,11 +459,11 @@ water.dispose();
       ),
       // A lake's shore foam doesn't reach out and back, as it has no surf.
       shader.includes(
-        `float breathing = 1.0 + ${SURF.run} * (1.0 - lake) * (0.5 - 0.5 * cos(surfPhase * 6.2831853));`
+        `float breathing = 1.0 + ${SURF.run} * (1.0 - lake) * (0.5 - 0.5 * cos(cycle * 6.2831853));`
       ),
       shader.includes(
         `smoothstep(0.0, mix(${SHORE.clearTo}, ${LAKE.clearTo}, lake), fromShore) * smoothstep(0.0, ${SHORE.clearUnder}, depth) * 0.94`
-      ),
+      ) && shader.includes('vec4(colour, max(foamed, mix('),
       /texture2D\(ground, uv - vec2\(texel\.x, 0\.0\)\)\.r - texture2D\(ground, uv \+ vec2\(texel\.x, 0\.0\)\)\.r/.test(
         shader
       ),
@@ -573,27 +573,43 @@ water.dispose();
     [true]
   );
 
-  const crest = surfFoam(SURF.apart * 0.999, 0, 1),
-    between = surfFoam(SURF.apart * 0.5, 0, 1);
+  // Through a wave's pass: coming in, where its crest is, and washing back out.
+  const crestAt = (t: number) =>
+      SURF.reach * (1 - t / SURF.arrive) ** SURF.slowing,
+    far = 0.1 * SURF.arrive,
+    near = 0.97 * SURF.arrive,
+    washing = SURF.arrive + 0.15 * (1 - SURF.arrive),
+    late = SURF.arrive + 0.9 * (1 - SURF.arrive);
 
   expect(
-    'surf comes in lines, foamy at each and clear between, and rolls in to the shore as it moves',
+    'a wave comes in as a low ridge, slowing as it comes, and breaks white near the shore; then its foam washes back out, spreading, breaking up and fading',
     [
-      crest > SURF.share * 0.9,
-      between,
-      surfFoam(SURF.apart * 0.9, 0, 1) < surfFoam(SURF.apart * 0.9, 0.09, 1),
+      // Out at sea, a ridge, not yet foam.
+      surfAt(crestAt(far), far, 1).foam < 0.01,
+      surfAt(crestAt(far), far, 1).swell > SURF.swell * 0.5,
+      // Slowing: it comes less far in the last tenth of the way than the first.
+      crestAt(0.9 * SURF.arrive) - crestAt(SURF.arrive) <
+        crestAt(0) - crestAt(0.1 * SURF.arrive),
+      // Near the shore, breaking: foam at its crest, little ahead of it, more trailing behind it.
+      surfAt(crestAt(near), near, 1).foam > SURF.share * 0.8,
+      surfAt(crestAt(near) - SURF.ahead * 3, near, 1).foam < 0.01,
+      surfAt(crestAt(near) + SURF.ahead * 3, near, 1).foam > 0.1,
+      // Washing out: foam near the shore, none well past its edge; less of it later, and more broken up.
+      surfAt(0.01, washing, 1).foam > 0.2,
+      surfAt(SURF.wash + SURF.blur[1] * 2, washing, 1).foam,
+      surfAt(0.01, late, 1).foam < surfAt(0.01, washing, 1).foam,
+      surfAt(0.01, late, 0.6).foam < surfAt(0.01, washing, 0.6).foam,
     ],
-    [true, 0, true]
+    [true, true, true, true, true, true, true, 0, true, true]
   );
   expect(
-    "none past its reach, none where its noise breaks it, on a lake or across a river's mouth",
+    "none on a lake or across a river's mouth, nor where its fine noise breaks it",
     [
-      surfFoam(SURF.reach + SURF.apart * 0.999, 0, 1),
-      surfFoam(SURF.apart * 0.999, 0, 0.2),
-      surfFoam(SURF.apart * 0.999, 0, 1, 1),
-      surfFoam(SURF.apart * 0.999, 0, 1, 0, 1),
+      surfAt(crestAt(near), near, 1, 1),
+      surfAt(crestAt(near), near, 1, 0, 1),
+      surfAt(crestAt(near), near, 0).foam,
     ],
-    [0, 0, 0, 0]
+    [{ foam: 0, swell: 0 }, { foam: 0, swell: 0 }, 0]
   );
 
   const sea = new Water(ground, new Color('#9fb3c4')),
@@ -642,22 +658,20 @@ water.dispose();
       fragmentShader.includes(
         `chop = mix(1.0, ${SEA_WAVES.lakeShare}, lake) * (1.0 - mouth)`
       ),
+      // Each stretch of the shore its own moment; then as tested, coming in and washing out.
       fragmentShader.includes(
-        `float between = fract(fromShore / ${SURF.apart} + surfPhase);`
-      ),
-      fragmentShader.includes(
-        `(1.0 - smoothstep(0.0, ${SURF.width}, between) * (1.0 - smoothstep(${
-          1 - SURF.width / 4
-        }, 1.0, between))) * (1.0 - smoothstep(${SURF.reach / 2}, ${
-          SURF.reach
-        }, fromShore)) * smoothstep(0.35, 0.65, surfNoise(vWorld.xz)) * ${
-          SURF.share
-        } * (1.0 - lake) * (1.0 - mouth) * unresolved(fwidth(fromShore) / ${
-          SURF.apart
-        }))`
-      ),
+        `float cycle = fract(surfPhase + surfNoise(vWorld.xz, 1.0) * ${SURF.stagger})`
+      ) &&
+        fragmentShader.includes(
+          `float crest = ${SURF.reach} * pow(1.0 - cycle / ${SURF.arrive}, ${SURF.slowing})`
+        ) &&
+        fragmentShader.includes(
+          `surfFoam = ridge * pow(breaking, 1.5) * smoothstep(0.15, 0.45, fine);`
+        ) &&
+        fragmentShader.includes(`edge = ${SURF.wash} * sqrt(out_)`) &&
+        fragmentShader.includes('smoothstep(holes, holes + 0.3, fine);'),
     ],
-    [true, true, true, true, true]
+    [true, true, true, true]
   );
   sea.dispose();
 }
