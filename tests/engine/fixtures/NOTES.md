@@ -79,10 +79,10 @@ Stage 1 (`#private` → `private`) left every checksum identical and moved the D
 digest. Recorded here because it is the one wire-format change in that stage and
 it should not be rediscovered as a mystery.
 
-| | Before Stage 1 | After |
-| - | -------------- | ----- |
-| turn 1 | `objects 788, bytes 135383, hash 67d92604` | unchanged |
-| turn 10 | `objects 3245, bytes 551730, hash 8c0143ad` | `objects 3245, bytes 552837, hash c27f4b32` |
+|         | Before Stage 1                                | After                                         |
+| ------- | --------------------------------------------- | --------------------------------------------- |
+| turn 1  | `objects 788, bytes 135383, hash 67d92604`    | unchanged                                     |
+| turn 10 | `objects 3245, bytes 551730, hash 8c0143ad`   | `objects 3245, bytes 552837, hash c27f4b32`   |
 | turn 50 | `objects 53120, bytes 8891397, hash 306d3da3` | `objects 53120, bytes 8900253, hash 40a7e611` |
 
 The object count is unchanged; only the byte count moved, by ~0.1%.
@@ -108,9 +108,9 @@ citizen moods, and the moods after each Happiness/Unhappiness yield, to the
 DTO. Every checksum is identical, and the object count is unchanged. Only the
 DTO bytes and hash moved:
 
-| | Before | After |
-| - | ------ | ----- |
-| turn 10 | `bytes 652789, hash 2b19f863` | `bytes 653554, hash 4dee883f` |
+|         | Before                          | After                           |
+| ------- | ------------------------------- | ------------------------------- |
+| turn 10 | `bytes 652789, hash 2b19f863`   | `bytes 653554, hash 4dee883f`   |
 | turn 50 | `bytes 10168507, hash 023dc808` | `bytes 10173317, hash 37de25b6` |
 
 ## Accepted change: start positions (#191, #232)
@@ -506,8 +506,7 @@ game's 50 turns. Longer games do change: of seeds 1–8 and 41–48, all 16 are
 unchanged at turn 150, and at turn 300 seeds 43 and 44 move. Each has one
 conversion in 300 turns, a Forest without a special cleared to Plains that used
 to keep the Horse the new Plains rolled: in turn 286 in seed 43, whose state
-first differs at turn 289, and in turn 204 in seed 44, first differing at turn
-232. Before those turns every turn's checksum is identical. The other 14 games
+first differs at turn 289, and in turn 204 in seed 44, first differing at turn 232. Before those turns every turn's checksum is identical. The other 14 games
 convert no terrain in 300 turns. `client-transcript.json`
 passes unchanged and is not re-recorded.
 
@@ -566,6 +565,7 @@ packages. `client-transcript.json` passes unchanged and is not re-recorded.
 ## Accepted change: rule counts, a dropped build's event, a captured city's disorder, cargo at sea and a city's irrigation (#978, #1014, #1031, #1029)
 
 The rule totals at turns 1, 10 and 50 rise from 1180 to 1184:
+
 - civ1-city 0.1.23 registers `city/building-cancelled/emit`, which raises the new `city:building-cancelled` (core-city-build 0.1.24, base-city-lifecycle 0.1.4) (`BuildingCancelled` 1 → 2).
 - civ1-city-happiness 0.1.9 records the disorder of a city the human captures below a Republic (`Captured` 19 → 20), holds it until the city's next production (`CivilDisorder` 1 → 2) and then settles it (`ProcessYield` 9 → 10).
 
@@ -915,3 +915,11 @@ The checksums (`3fa76a42 / 64f1d95e / 6b7fc403`), state, DTO and random-call cou
   name keeps it, the others are `<name> #2`, `#3`, in the order they first appear.
 - **Nothing else moves:** the counts are outside the checksum, so every checksum, state hash, DTO hash, total and
   random-call count is as it was (`43e80fad` and `58688990` at turns 10 and 50).
+
+## Accepted change: the Civilization talks put deals (#2133)
+
+- **Rules (1305 → 1324 at every checkpoint):** core-deal and the four base-deal-term-\* packages the talks use add 19:
+  `TermCarriedOut` 5, `TermInRules` 4, and 3 each of `TermChoices`, `TermOrder` and `TermValid`, and `TermPicked` 1.
+- **Nothing else moves:** every checksum, state hash, DTO hash, count and random-call count is as it was.
+- `client-transcript.json` is re-recorded: eight of its messages show a proposal, which now has `about`, `deal`,
+  `manner` and `settled`, and the deal itself. With those taken out again, the first to change hashes as it did before.
