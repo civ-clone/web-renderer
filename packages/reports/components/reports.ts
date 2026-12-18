@@ -160,6 +160,11 @@ export const closeWithView = (window: Opened): void => {
  */
 export const closeViewWindows = (): void =>
   [...viewWindows].forEach((window) => {
+    // One of the others closed it, as it closed.
+    if (!viewWindows.has(window)) {
+      return;
+    }
+
     try {
       window.close();
     } catch (error) {

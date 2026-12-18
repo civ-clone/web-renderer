@@ -22,6 +22,7 @@ import openUnitMenu, {
 } from '@civ-clone/ui-interface-modern/components/UiUnitMenu';
 import { Tile, Unit, UnitAction } from '@civ-clone/ui-protocol/types';
 import { closeViewWindows } from '@civ-clone/ui-reports/components/reports';
+import { provideMainMenuReturn } from '@civ-clone/ui-client/lib/mainMenu';
 import GameMenu from '@civ-clone/ui-menus/components/GameMenu';
 import cheatRows from '@civ-clone/ui-game/debug/cheats';
 import PopupMenu from '@civ-clone/ui-component-popup-menu/PopupMenu';
@@ -1199,6 +1200,22 @@ const menuOf = (options: Partial<UiMenuOptions> = {}, ran: string[] = []) =>
       'Retire, confirmed, is sent',
       [sent, question()],
       [[['retire', null]], null]
+    );
+
+    let left = 0;
+
+    provideMainMenuReturn(() => left++);
+    asked('Quit');
+
+    const leftBefore = left;
+
+    answer('OK');
+    provideMainMenuReturn(null);
+
+    expect(
+      'Quit, confirmed, goes to the main menu and sends nothing',
+      [leftBefore, left, sent],
+      [0, 1, []]
     );
 
     holder.remove();

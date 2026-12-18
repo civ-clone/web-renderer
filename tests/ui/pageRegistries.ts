@@ -24,10 +24,12 @@ import {
   ReportContext,
   ReportOpener,
   closeViewWindows,
+  closeWithView,
   openReport,
   registerReport,
   reportOpeners,
 } from '@civ-clone/ui-reports/components/reports';
+import { Opened } from '@civ-clone/ui-platform/lib/opened';
 import { windowKey } from '@civ-clone/ui-component-window/windowEyebrows';
 import { PlayerAction, Unit, UnitAction } from '@civ-clone/ui-protocol/types';
 import {
@@ -982,6 +984,26 @@ check(
     "a report that's no window closes once as the view changes, and not at all once it has said it's closed",
     closedAlready === 0 && closes === 1
   );
+
+  // One that closes another as it closes: that one isn't closed again.
+  let nested = 0,
+    nestedClosed = (): void => {};
+
+  const nestedReport: Opened = {
+    close: () => {
+      nested++;
+      nestedClosed();
+    },
+    on: (_event, listener) => {
+      nestedClosed = listener;
+    },
+  };
+
+  closeWithView({ close: () => nestedReport.close(), on: () => {} });
+  closeWithView(nestedReport);
+  closeViewWindows();
+
+  check('a report another one closed is closed once', nested === 1);
 
   registerReport(reportScope, 'fixtureBroken', {
     label: 'Fixture.broken',
