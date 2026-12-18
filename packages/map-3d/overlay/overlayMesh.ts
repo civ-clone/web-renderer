@@ -9364,7 +9364,8 @@ const SPREAD_OUT = 0.72;
  * How each square's beasts or fish are grouped as they stand apart (`spreadBeasts`), by its seed, so no two squares
  *  look alike: in as many as `groups` groups (one to the second, no more than there are of them), each its own way
  *  round, as much as `sway` of its share of the way round off even; each group from `out[0]` to `out[1]` of
- *  `SPREAD_OUT` out (no nearer, as the middle's kept clear for a unit's stand, `STAND_CLEAR`), and each of its own
+ *  `SPREAD_OUT` out (no nearer, as the middle's kept clear for a unit's stand, `STAND_CLEAR`; a beast no further than
+ *  `SPREAD_OUT`, `spreadBeasts`), and each of its own
  *  as much as `scatter` of that nearer or further; the group's spread round as much as `across` (radians) for each of
  *  its own.
  */
@@ -9466,7 +9467,10 @@ const spreadBeasts = (
 
   for (let k = 0; k < look.count; k++) {
     // Where the plan asks, or nearest it round its square as far out as `SPREAD_OUT`.
-    const [angle, out] = plan[k]!,
+    // A beast no further out than `SPREAD_OUT`, as only its middle's sure to be on the land, so it'd hang over the
+    //  water at the edge of a strip of it; a fish, all of whose room is in the water, as far as its plan asks.
+    const [angle, planned] = plan[k]!,
+      out = look.shape === 'fish' ? planned : Math.min(1, planned),
       at =
         layer.claimFrom(angle, SPREAD_OUT * out, rooms, fits) ??
         layer.claimFrom(angle, SPREAD_OUT, rooms, fits);
