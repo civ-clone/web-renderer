@@ -14,6 +14,7 @@ import {
   renderCitizenCounts,
   renderPopulation,
 } from '@civ-clone/ui-city/components/lib/cityYields';
+import { citizenCounts } from '@civ-clone/ui-client/lib/citizens';
 import i18next from 'i18next';
 import { assetStore } from '@civ-clone/ui-assets/AssetStore';
 
@@ -105,6 +106,27 @@ const settle = () => new Promise((resolve) => setTimeout(resolve));
     ),
     ['1 happy, 1 content, 1 Entertainer, 1 Scientist']
   );
+  expect(
+    'counted: the moods happiest first, then the specialists in the order given, and none with no one in them',
+    [
+      citizenCounts(
+        ['unhappy', 'happy', 'angry', 'happy'],
+        ['Scientist', 'Entertainer', 'Scientist']
+      ),
+      citizenCounts([], []),
+    ],
+    [
+      [
+        { mood: 'happy', count: 2 },
+        { mood: 'unhappy', count: 1 },
+        { mood: 'angry', count: 1 },
+        { specialist: 'Scientist', count: 2 },
+        { specialist: 'Entertainer', count: 1 },
+      ],
+      [],
+    ]
+  );
+
   expect(
     'the city screen: each specialist is still a labelled button',
     [...screen.querySelectorAll('.specialist')].map((element) => [
