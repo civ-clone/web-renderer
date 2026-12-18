@@ -31,12 +31,13 @@ import Transport from '@civ-clone/ui-client/Transport';
 import TileMarks from '@civ-clone/ui-map/components/Map/TileMarks';
 import { onTileIconsChanged } from '@civ-clone/ui-client/lib/tileIcons';
 import { tileMarksFor } from '@civ-clone/ui-client/lib/tileMarks';
-import UnitMarker, {
+import UnitMarker from '@civ-clone/ui-map/components/Map/UnitMarker';
+import {
   UnitMarkerMode,
   unitMarkerMode,
-} from '@civ-clone/ui-map/components/Map/UnitMarker';
+} from '@civ-clone/ui-map/lib/unitMarkerMode';
 import Units from '@civ-clone/ui-map/components/Map/Units';
-import World from '@civ-clone/ui-map/components/World';
+import World from '@civ-clone/ui-client/lib/World';
 import Yields from '@civ-clone/ui-map/components/Map/Yields';
 import {
   defaultZoom,

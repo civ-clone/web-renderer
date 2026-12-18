@@ -3,11 +3,9 @@ import {
   Tile,
   World as WorldData,
 } from '@civ-clone/ui-protocol/types';
-import topologyFor, {
-  Topology,
-  TopologyId,
-} from '@civ-clone/ui-client/lib/topologyFor';
+import topologyFor, { Topology, TopologyId } from './topologyFor';
 
+/** The world's tiles as the player knows them, by place, with stand-ins for those not seen yet. */
 export class World {
   #unknown = (x: number, y: number): Tile => ({
     _: 'Tile',

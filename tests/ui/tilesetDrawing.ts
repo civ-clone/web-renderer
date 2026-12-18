@@ -23,7 +23,7 @@ import Units from '@civ-clone/ui-map/components/Map/Units';
 import i18next from 'i18next';
 import { Tile } from '@civ-clone/ui-protocol/types';
 import { TilesetDescriptor } from '@civ-clone/ui-assets/tilesets/TilesetDescriptor';
-import World from '@civ-clone/ui-map/components/World';
+import World from '@civ-clone/ui-client/lib/World';
 import { drawUnitActionIcon } from '@civ-clone/ui-assets/lib/unitActionIcon';
 import renderUnit from '@civ-clone/ui-assets/lib/renderUnit';
 import replaceColours from '@civ-clone/ui-assets/lib/replaceColours';

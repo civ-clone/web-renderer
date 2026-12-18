@@ -390,7 +390,7 @@ And:
 
 The 3D view reads the same things the 2D view reads:
 
-- the client's `World` of `PlayerTile`s (`packages/map/components/World.ts`);
+- the client's `World` of `PlayerTile`s (`packages/client/lib/World.ts`);
 - tile patches, through `queueTile` and `releaseTiles`;
 - the player's id, the options and the transport.
 

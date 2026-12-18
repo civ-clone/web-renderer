@@ -8,7 +8,7 @@ import { Coordinate, Tile, Unit } from '@civ-clone/ui-protocol/types';
 import { MapEvent } from '@civ-clone/ui-protocol/mapEvents';
 import type { MapHeading } from '@civ-clone/ui-client/lib/unitActionKeys';
 import MapPortal from './MapPortal';
-import World from './components/World';
+import World from '@civ-clone/ui-client/lib/World';
 
 export interface MapRenderer {
   /** The map, as the HUD, the reports, the menus and the city screens hold it. */

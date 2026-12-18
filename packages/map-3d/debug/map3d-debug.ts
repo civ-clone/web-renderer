@@ -14,7 +14,7 @@
 import { MAP3D_GLOBAL, Map3DScript } from '@civ-clone/ui-map/MapView3DFactory';
 import { PlayerTile, Tile } from '@civ-clone/ui-protocol/types';
 import Transport from '@civ-clone/ui-client/Transport';
-import World from '@civ-clone/ui-map/components/World';
+import World from '@civ-clone/ui-client/lib/World';
 import generateWorld from './generateWorld';
 import pageOptions from './pageOptions';
 import populate, {

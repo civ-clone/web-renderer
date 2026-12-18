@@ -35,7 +35,7 @@ import {
 import { Stage } from './stage';
 import { Ground } from './water';
 import type { Ground as Draping } from './terrain/ribbons';
-import World from '@civ-clone/ui-map/components/World';
+import World from '@civ-clone/ui-client/lib/World';
 import { Tile } from '@civ-clone/ui-protocol/types';
 import { seaFloor } from '@civ-clone/ui-models-builtin/terrain';
 import { PLANT_BASE, PlantKind } from '@civ-clone/ui-models-builtin/vegetation';

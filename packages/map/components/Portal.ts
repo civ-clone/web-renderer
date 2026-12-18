@@ -10,12 +10,13 @@ import {
 import Map from './Map';
 import { Projection, Size } from '../lib/projection';
 import Transport from '@civ-clone/ui-client/Transport';
-import World from './World';
+import World from '@civ-clone/ui-client/lib/World';
 import { s } from '@dom111/element';
 import { IConstructor } from '@civ-clone/core-registry/Registry';
 import {
   mapTileset,
   nativeTileSize,
+  scaleOfZoom,
   snapZoom,
 } from '@civ-clone/ui-assets/lib/tilesets';
 import projectionFor from '../lib/projectionFor';
@@ -68,14 +69,6 @@ export interface PortalSettings {
 type PortalOptions = {
   [K in keyof PortalSettings]?: PortalSettings[K];
 };
-
-/**
- * The whole scale the map is drawn at for `zoom` (#1063): the zoom itself when it is whole, otherwise the next whole
- *  scale up, shown smaller. Sprites scaled one by one to a fraction can't meet exactly, and the hexagonal grid's
- *  27 px row step is a whole number of pixels only at whole scales; drawn whole and shrunk as one, the tiles meet.
- */
-export const scaleOfZoom = (zoom: number): number =>
-  Math.max(1, Math.ceil(snapZoom(zoom)));
 
 // The scale and tile size are the tileset's for the world's grid (`mapTileset`), unless they are given.
 const defaultPortalOptions = (world: World): PortalSettings => {

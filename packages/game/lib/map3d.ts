@@ -38,8 +38,7 @@ import {
 import cityLabels from '@civ-clone/ui-map/components/Map/cityLabels';
 import { CityNames } from '@civ-clone/ui-map/components/Map/CityNames';
 import MapRenderer from '@civ-clone/ui-map/MapRenderer';
-import World from '@civ-clone/ui-map/components/World';
-import { scaleOfZoom } from '@civ-clone/ui-map/components/Portal';
+import World from '@civ-clone/ui-client/lib/World';
 import {
   defaultZoom,
   mapTileset,
@@ -47,6 +46,7 @@ import {
   setMapGrid,
   zoomFor,
   zoomOption,
+  scaleOfZoom,
 } from '@civ-clone/ui-assets/lib/tilesets';
 import { cityName } from '@civ-clone/ui-client/components/lib/city';
 import { unitStatus } from '@civ-clone/ui-assets/lib/renderUnit';
@@ -85,7 +85,7 @@ import {
   onTileIconsChanged,
   tileIconsShown,
 } from '@civ-clone/ui-client/lib/tileIcons';
-import { unitMarkerMode } from '@civ-clone/ui-map/components/Map/UnitMarker';
+import { unitMarkerMode } from '@civ-clone/ui-map/lib/unitMarkerMode';
 import unitLooks from '@civ-clone/ui-map/lib/unitLooks';
 import landmarkLooks from '@civ-clone/ui-map/lib/landmarkLooks';
 import improvementLooks from '@civ-clone/ui-map/lib/improvementLooks';

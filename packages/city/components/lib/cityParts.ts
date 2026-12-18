@@ -24,7 +24,7 @@ import TileMarks from '@civ-clone/ui-map/components/Map/TileMarks';
 import Transport from '@civ-clone/ui-client/Transport';
 import Units from '@civ-clone/ui-map/components/Map/Units';
 import Unworkable from '@civ-clone/ui-map/components/Map/Unworkable';
-import World from '@civ-clone/ui-map/components/World';
+import World from '@civ-clone/ui-client/lib/World';
 import Yields from '@civ-clone/ui-map/components/Map/Yields';
 import {
   type CityTileAction,

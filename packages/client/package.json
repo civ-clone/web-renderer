@@ -26,6 +26,7 @@
     "./lib/DataChanges": "./lib/DataChanges.ts",
     "./lib/gameOptions": "./lib/gameOptions.ts",
     "./lib/IntervalHandler": "./lib/IntervalHandler.ts",
+    "./lib/World": "./lib/World.ts",
     "./lib/advances": "./lib/advances.ts",
     "./lib/browserSaves": "./lib/browserSaves.ts",
     "./lib/build": "./lib/build.ts",

@@ -192,7 +192,7 @@ import { ChunkMesh } from '@civ-clone/ui-map-3d/terrain/chunks';
 import * as Civ1Terrains from '@civ-clone/civ1-world/Terrains';
 import { vegetationTable } from '@civ-clone/ui-models-builtin/vegetation';
 import { seaFloor } from '@civ-clone/ui-models-builtin/terrain';
-import World from '@civ-clone/ui-map/components/World';
+import World from '@civ-clone/ui-client/lib/World';
 import { cellHeight } from '@civ-clone/ui-map-3d/terrain/cells';
 
 // Whether a point is off a city's lanes (`CityLayout#lanes`), as they're paved: further than half a lane's width from

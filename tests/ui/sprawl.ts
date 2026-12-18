@@ -30,7 +30,7 @@ import {
 import type { Era } from '@civ-clone/ui-protocol/types';
 import { TopologyId } from '@civ-clone/ui-protocol/topology';
 import Land from '@civ-clone/ui-map-3d/Land';
-import World from '@civ-clone/ui-map/components/World';
+import World from '@civ-clone/ui-client/lib/World';
 import sprawl, {
   CityLayout,
   FRONTAGE,

@@ -35,7 +35,7 @@ import topologyFor from '@civ-clone/ui-client/lib/topologyFor';
 import groundLayoutFor from '@civ-clone/ui-map-3d/layouts';
 import createRelief from '@civ-clone/ui-map-3d/terrain/relief';
 import { Stage } from '@civ-clone/ui-map-3d/stage';
-import World from '@civ-clone/ui-map/components/World';
+import World from '@civ-clone/ui-client/lib/World';
 import { TopologyId } from '@civ-clone/ui-protocol/topology';
 import { specialTable } from '@civ-clone/ui-models-builtin/specials';
 import { Color, SphereGeometry } from 'three';

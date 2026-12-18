@@ -44,7 +44,7 @@ import { turnsLeft } from '@civ-clone/ui-client/lib/cityTurns';
 import { turnsText } from '@civ-clone/ui-city/components/lib/cityYields';
 import { PlayerTile } from '@civ-clone/ui-protocol/types';
 import { Projection } from '@civ-clone/ui-map/lib/projection';
-import World from '@civ-clone/ui-map/components/World';
+import World from '@civ-clone/ui-client/lib/World';
 import cityMapLayout from '@civ-clone/ui-map/lib/cityMapLayout';
 import isoJson from './fixtures/iso-tileset.json';
 import projectionFor from '@civ-clone/ui-map/lib/projectionFor';

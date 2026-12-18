@@ -27,7 +27,7 @@ import HexProjection from '@civ-clone/ui-map-hex/HexProjection';
 import IsoProjection from '@civ-clone/ui-map-isometric/IsoProjection';
 import Staggered from './lib/staggered';
 import { Tile } from '@civ-clone/ui-protocol/types';
-import World from '@civ-clone/ui-map/components/World';
+import World from '@civ-clone/ui-client/lib/World';
 
 // The stand-in, or with `--iso` or `--hex` the real thing.
 const hex = process.argv.includes('--hex'),

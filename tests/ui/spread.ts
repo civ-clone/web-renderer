@@ -15,7 +15,7 @@ import {
 } from '@civ-clone/ui-map-3d/overlay/overlayMesh';
 import Land from '@civ-clone/ui-map-3d/Land';
 import { SWIM } from '@civ-clone/ui-map-3d/swimming';
-import World from '@civ-clone/ui-map/components/World';
+import World from '@civ-clone/ui-client/lib/World';
 import { TopologyId } from '@civ-clone/ui-protocol/topology';
 import { specialTable } from '@civ-clone/ui-models-builtin/specials';
 

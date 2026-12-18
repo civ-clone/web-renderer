@@ -27,7 +27,7 @@ import {
 } from '@civ-clone/ui-map-3d/overlay/overlayMesh';
 import { Stage } from '@civ-clone/ui-map-3d/stage';
 import { TopologyId } from '@civ-clone/ui-protocol/topology';
-import World from '@civ-clone/ui-map/components/World';
+import World from '@civ-clone/ui-client/lib/World';
 import {
   BANK_CORNER,
   BANK_ROOM,

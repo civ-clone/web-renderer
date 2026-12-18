@@ -15,7 +15,7 @@ import OverviewProjection from '@civ-clone/ui-map/lib/StaggeredOverviewProjectio
 import { Tile } from '@civ-clone/ui-protocol/types';
 import Portal from '@civ-clone/ui-map/components/Portal';
 import { Projection } from '@civ-clone/ui-map/lib/projection';
-import World from '@civ-clone/ui-map/components/World';
+import World from '@civ-clone/ui-client/lib/World';
 
 const failures: string[] = [];
 let checks = 0,

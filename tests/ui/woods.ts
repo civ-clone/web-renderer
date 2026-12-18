@@ -50,7 +50,7 @@ import {
 import { growthOf } from '@civ-clone/ui-models-builtin/vegetation';
 import { STAND_SPACING, standAt } from '@civ-clone/ui-map-3d/overlay/stands';
 import Land, { plantModelOf, plantReachFor } from '@civ-clone/ui-map-3d/Land';
-import World from '@civ-clone/ui-map/components/World';
+import World from '@civ-clone/ui-client/lib/World';
 import { Stage, plantReachOf } from '@civ-clone/ui-map-3d/stage';
 import { TopologyId } from '@civ-clone/ui-protocol/topology';
 import { Tile } from '@civ-clone/ui-protocol/types';

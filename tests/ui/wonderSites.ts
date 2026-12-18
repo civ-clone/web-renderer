@@ -80,7 +80,7 @@ import { IN_FRONT_OF_CITY } from '@civ-clone/ui-map-3d/markers/drawMarker';
 import Land from '@civ-clone/ui-map-3d/Land';
 import { lookUpPluginNaturalWonders } from '@civ-clone/ui-models-builtin/naturalWonders';
 import { Stage } from '@civ-clone/ui-map-3d/stage';
-import World from '@civ-clone/ui-map/components/World';
+import World from '@civ-clone/ui-client/lib/World';
 import { TopologyId } from '@civ-clone/ui-protocol/topology';
 import { Color, Euler, Vector3 } from 'three';
 

@@ -10,7 +10,7 @@ import './lib/artPacks';
 import Map from '@civ-clone/ui-map/components/Map';
 import Portal from '@civ-clone/ui-map/components/Portal';
 import { Tile } from '@civ-clone/ui-protocol/types';
-import World from '@civ-clone/ui-map/components/World';
+import World from '@civ-clone/ui-client/lib/World';
 
 const failures: string[] = [];
 let checks = 0;

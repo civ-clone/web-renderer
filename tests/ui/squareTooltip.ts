@@ -15,7 +15,7 @@ import { assetStore } from '@civ-clone/ui-assets/AssetStore';
 import GamePortal from '@civ-clone/ui-game/GamePortal';
 import Map from '@civ-clone/ui-map/components/Map';
 import { Rect } from '@civ-clone/ui-map/lib/viewport';
-import World from '@civ-clone/ui-map/components/World';
+import World from '@civ-clone/ui-client/lib/World';
 import { applyInterface } from '@civ-clone/ui-platform/lib/interfaceMode';
 import {
   TooltipContent,

@@ -53,7 +53,7 @@ import {
 } from '@civ-clone/ui-map-3d/camera/orbit';
 import { instance as optionsRegistry } from '@civ-clone/ui-platform/GameOptionsRegistry';
 import Transport from '@civ-clone/ui-client/Transport';
-import World from '@civ-clone/ui-map/components/World';
+import World from '@civ-clone/ui-client/lib/World';
 import {
   chooseMapTileset,
   installTilesets,
@@ -117,7 +117,7 @@ import {
   spriteKey,
 } from '@civ-clone/ui-assets/tilesets/TilesetDescriptor';
 import markerFor, { TileMarker } from '@civ-clone/ui-map-3d/markers/markerFor';
-import { UnitMarkerMode } from '@civ-clone/ui-map/components/Map/UnitMarker';
+import { UnitMarkerMode } from '@civ-clone/ui-map/lib/unitMarkerMode';
 import { OverlayMesh, ROOFS } from '@civ-clone/ui-map-3d/overlay/overlayMesh';
 import { STREET } from '@civ-clone/ui-map-3d/overlay/sprawl';
 import {

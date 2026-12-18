@@ -63,7 +63,7 @@ import standHeight, {
   STAND_REACH,
 } from '@civ-clone/ui-map-3d/markers/standHeight';
 import Land from '@civ-clone/ui-map-3d/Land';
-import World from '@civ-clone/ui-map/components/World';
+import World from '@civ-clone/ui-client/lib/World';
 import Water, {
   CLOUD_ORDER,
   Clouds,
