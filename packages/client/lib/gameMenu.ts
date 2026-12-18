@@ -1,0 +1,127 @@
+import gameKeys from './gameKeys';
+import reportEntries, { ReportEntry } from './reportEntries';
+
+// What the Game menu offers (#808), as data (#2184): an interface words it, lays it out, and carries out what's chosen.
+
+/** Something the Game menu asks of the interface. */
+export type GameMenuCommand =
+  | { do: 'saveGame' }
+  // An autosave (#653) or a file, its seats shown first, to reassign (#608).
+  | { do: 'loadGame' }
+  | { do: 'openOptions' }
+  | { do: 'openReport'; report: string }
+  | { do: 'openSpaceship' }
+  | { do: 'findCity' }
+  | { do: 'openHowToPlay' }
+  // Ends the game with your score (#176).
+  | { do: 'retire' }
+  // Leaves the game for the main menu (#362).
+  | { do: 'quit' };
+
+export type GameMenuEntry = {
+  /** The translation key of its name. */
+  label: string;
+  /** The key that does the same, as the player presses it (`F1`, `Shift+S`), or null. */
+  key: string | null;
+  /** The translation key of the question to ask first, under its name, where there's one to ask. */
+  confirm?: string;
+  /** One that ends the game. */
+  danger?: boolean;
+  command: GameMenuCommand;
+};
+
+export type GameMenuGroup = 'game' | 'reports' | 'reference' | 'end';
+
+/** How the game stands as the menu opens. */
+export type GameMenuState = {
+  /** Whether the whole map is being watched, which is nobody's game: no civilization's own reports then. */
+  nobodys: boolean;
+  /** Whether the player has a spaceship. */
+  spaceship: boolean;
+};
+
+// The reports in `group`, as registered (#166): the built-in ones and a game's plugins'.
+const reportsIn = (
+  group: ReportEntry['group'],
+  nobodys: boolean
+): GameMenuEntry[] =>
+  reportEntries
+    .entries()
+    .filter(
+      ([, { everyones, group: listedIn }]) =>
+        listedIn === group && (everyones === true || !nobodys)
+    )
+    .map(([report, { label, key }]) => ({
+      label,
+      key: key ?? null,
+      command: { do: 'openReport', report },
+    }));
+
+/** What the menu offers now, each group in order. */
+export const gameMenuEntries = ({
+  nobodys,
+  spaceship,
+}: GameMenuState): Record<GameMenuGroup, GameMenuEntry[]> => ({
+  game: [
+    {
+      label: 'GameMenu.save-game',
+      key: `Shift+${gameKeys.saveGame}`,
+      command: { do: 'saveGame' },
+    },
+    {
+      label: 'GameMenu.load-game',
+      key: null,
+      confirm: 'GameMenu.load-game-confirm',
+      command: { do: 'loadGame' },
+    },
+    {
+      label: 'GameMenu.options',
+      key: null,
+      command: { do: 'openOptions' },
+    },
+  ],
+  reports: [
+    ...reportsIn('reports', nobodys),
+    // Once there is one (M2e): under Civ2's rules the Launch orb comes only once it can go.
+    ...(spaceship && !nobodys
+      ? [
+          {
+            label: 'GameMenu.spaceship',
+            key: null,
+            command: { do: 'openSpaceship' } as const,
+          },
+        ]
+      : []),
+  ],
+  reference: [
+    {
+      label: 'GameMenu.find-city',
+      key: gameKeys.findCity,
+      command: { do: 'findCity' },
+    },
+    ...reportsIn('reference', nobodys),
+    {
+      label: 'HowToPlay.title',
+      key: null,
+      command: { do: 'openHowToPlay' },
+    },
+  ],
+  end: [
+    {
+      label: 'GameMenu.retire',
+      key: null,
+      confirm: 'GameMenu.retire-confirm',
+      danger: true,
+      command: { do: 'retire' },
+    },
+    {
+      label: 'GameMenu.quit',
+      key: null,
+      confirm: 'GameMenu.quit-confirm',
+      danger: true,
+      command: { do: 'quit' },
+    },
+  ],
+});
+
+export default gameMenuEntries;

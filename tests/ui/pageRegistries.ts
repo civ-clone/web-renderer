@@ -24,10 +24,12 @@ import {
   ReportContext,
   ReportOpener,
   closeViewWindows,
+  closeWithView,
   openReport,
   registerReport,
   reportOpeners,
 } from '@civ-clone/ui-reports/components/reports';
+import { Opened } from '@civ-clone/ui-platform/lib/opened';
 import { windowKey } from '@civ-clone/ui-component-window/windowEyebrows';
 import { PlayerAction, Unit, UnitAction } from '@civ-clone/ui-protocol/types';
 import {
@@ -922,6 +924,86 @@ check(
     "an opener that gives back a promise isn't an error, and doesn't stop the view's windows closing",
     later.error.length === 0 && throws(() => closeViewWindows()) === null
   );
+
+  const closed: string[] = [];
+
+  for (const [id, close] of [
+    [
+      'fixtureStuck',
+      () => {
+        throw new Error('stuck');
+      },
+    ],
+    ['fixtureAfter', () => closed.push('after')],
+  ] as [string, () => void][]) {
+    registerReport(reportScope, id, {
+      label: 'Fixture.stuck',
+      group: 'reports',
+      open: () => ({ close, on: () => {} }),
+    });
+    openReport(id, context);
+  }
+
+  const stuck = logged(() => closeViewWindows());
+
+  check(
+    'a report that fails to close is logged once, and the others close',
+    stuck.error.length === 1 &&
+      closed.join() === 'after' &&
+      logged(() => closeViewWindows()).error.length === 0
+  );
+
+  // Something that's no window, closed by the player before the view changes.
+  let closes = 0,
+    onClosed = (): void => {};
+
+  registerReport(reportScope, 'fixtureHandle', {
+    label: 'Fixture.handle',
+    group: 'reports',
+    open: () => ({
+      close: () => {
+        closes++;
+        onClosed();
+      },
+      on: (_event, listener) => {
+        onClosed = listener;
+      },
+    }),
+  });
+  openReport('fixtureHandle', context);
+  onClosed();
+  closeViewWindows();
+
+  const closedAlready = closes;
+
+  openReport('fixtureHandle', context);
+  closeViewWindows();
+  closeViewWindows();
+
+  check(
+    "a report that's no window closes once as the view changes, and not at all once it has said it's closed",
+    closedAlready === 0 && closes === 1
+  );
+
+  // One that closes another as it closes: that one isn't closed again.
+  let nested = 0,
+    nestedClosed = (): void => {};
+
+  const nestedReport: Opened = {
+    close: () => {
+      nested++;
+      nestedClosed();
+    },
+    on: (_event, listener) => {
+      nestedClosed = listener;
+    },
+  };
+
+  closeWithView({ close: () => nestedReport.close(), on: () => {} });
+  closeWithView(nestedReport);
+  closeViewWindows();
+
+  check('a report another one closed is closed once', nested === 1);
 
   registerReport(reportScope, 'fixtureBroken', {
     label: 'Fixture.broken',

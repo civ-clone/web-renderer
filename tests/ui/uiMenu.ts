@@ -22,6 +22,7 @@ import openUnitMenu, {
 } from '@civ-clone/ui-interface-modern/components/UiUnitMenu';
 import { Tile, Unit, UnitAction } from '@civ-clone/ui-protocol/types';
 import { closeViewWindows } from '@civ-clone/ui-reports/components/reports';
+import { provideMainMenuReturn } from '@civ-clone/ui-client/lib/mainMenu';
 import GameMenu from '@civ-clone/ui-menus/components/GameMenu';
 import cheatRows from '@civ-clone/ui-game/debug/cheats';
 import PopupMenu from '@civ-clone/ui-component-popup-menu/PopupMenu';
@@ -865,8 +866,7 @@ const menuOf = (options: Partial<UiMenuOptions> = {}, ran: string[] = []) =>
       gameMenu = new GameMenu(
         holder,
         () => ({ civilization: { _: 'Roman' } } as any),
-        () => 1,
-        () => -4000,
+        { save: () => {} },
         {} as any,
         transport,
         false,
@@ -1028,8 +1028,7 @@ const menuOf = (options: Partial<UiMenuOptions> = {}, ran: string[] = []) =>
       gameMenu = new GameMenu(
         holder,
         () => player,
-        () => 1,
-        () => -4000,
+        { save: () => sent.push('save') },
         {} as any,
         {
           send: (channel: string, data: unknown) => sent.push([channel, data]),
@@ -1154,6 +1153,71 @@ const menuOf = (options: Partial<UiMenuOptions> = {}, ran: string[] = []) =>
     );
     document.querySelector('dialog.spaceship')?.remove();
 
+    // What ends the game or leaves it is asked about first (#2184).
+    const question = () =>
+        document.querySelector(
+          'dialog.confirmationWindow'
+        ) as HTMLElement | null,
+      answer = (label: string) =>
+        Array.from(question()!.querySelectorAll('button'))
+          .find((candidate) => candidate.textContent!.trim().startsWith(label))!
+          .click(),
+      asked = (label: string) => {
+        sent.length = 0;
+        open();
+        choose(label);
+
+        return [
+          question()?.querySelector('p')?.textContent?.split(' ')[0] ?? null,
+          [...sent],
+        ];
+      };
+
+    expect('Save Game saves at once', asked('Save Game'), [null, ['save']]);
+
+    const cancelled = ['Load Game', 'Quit', 'Retire'].map((label) => {
+      const [words, sentBefore] = asked(label);
+
+      answer('Cancel');
+
+      return [words !== null, sentBefore, [...sent], question()];
+    });
+
+    expect(
+      'Load Game, Quit and Retire ask first, and cancelled do nothing',
+      cancelled,
+      [
+        [true, [], [], null],
+        [true, [], [], null],
+        [true, [], [], null],
+      ]
+    );
+
+    asked('Retire');
+    answer('OK');
+
+    expect(
+      'Retire, confirmed, is sent',
+      [sent, question()],
+      [[['retire', null]], null]
+    );
+
+    let left = 0;
+
+    provideMainMenuReturn(() => left++);
+    asked('Quit');
+
+    const leftBefore = left;
+
+    answer('OK');
+    provideMainMenuReturn(null);
+
+    expect(
+      'Quit, confirmed, goes to the main menu and sends nothing',
+      [leftBefore, left, sent],
+      [0, 1, []]
+    );
+
     holder.remove();
   }
 
@@ -1168,8 +1232,7 @@ const menuOf = (options: Partial<UiMenuOptions> = {}, ran: string[] = []) =>
     const gameMenu = new GameMenu(
       holder,
       () => ({ civilization: { _: 'Roman' } } as any),
-      () => 1,
-      () => -4000,
+      { save: () => {} },
       {} as any,
       { send: () => {} } as any
     );
