@@ -1,8 +1,7 @@
-import { City as CityData, DataPatch } from '@civ-clone/ui-protocol/types';
+import { City as CityData } from '@civ-clone/ui-protocol/types';
 import { assetStore } from '@civ-clone/ui-assets/AssetStore';
 import pluginArt from '@civ-clone/ui-assets/lib/pluginArt';
 import { startUiPackages } from './lib/uiPackages';
-import { TransportHandledAction } from '@civ-clone/ui-protocol/Transport';
 import { s } from '@dom111/element';
 import { t } from 'i18next';
 import { ObjectMap } from '@civ-clone/core-data-object/DataObject';
@@ -33,7 +32,6 @@ import {
   handOverGame,
   provideGameHandOver,
 } from '@civ-clone/ui-client/lib/gameHandOver';
-import { autosaveDue } from '@civ-clone/ui-client/lib/browserSaves';
 import { isSupportedTopology } from '@civ-clone/ui-map/lib/supportedTopologies';
 import NotificationWindow from '@civ-clone/ui-component-window/NotificationWindow';
 import Notices from '@civ-clone/ui-hud/components/Notices';
@@ -56,9 +54,9 @@ import { actionKey } from '@civ-clone/ui-client/lib/nextTurnQueue';
 import { GameScope } from '@civ-clone/ui-platform/lib/registry';
 import { beforeEndTurn } from '@civ-clone/ui-client/lib/endTurn';
 import EndTurnFlow from '@civ-clone/ui-client/game/EndTurnFlow';
+import GameFeed from '@civ-clone/ui-client/game/GameFeed';
 import GameWaiting from '@civ-clone/ui-client/game/GameWaiting';
 import RenderPump from '@civ-clone/ui-client/game/RenderPump';
-import openingTile from '@civ-clone/ui-client/game/openingTile';
 import { instance as dataChanges } from '@civ-clone/ui-client/lib/DataChanges';
 import ActiveUnitController from './ActiveUnitController';
 import MapRenderer from '@civ-clone/ui-map/MapRenderer';
@@ -177,8 +175,6 @@ export class GameSession {
   #waiting: GameWaiting;
   // `#followUpdates`'s.
   #turnShown: number = 0;
-  // The first turn handed over is saved only for a new game (#653): see `autosaveDue`.
-  #firstTurnStarted: boolean = true;
   // The help as the game is played (#1295), for a game of the player's own: made with the interface.
   #tips: GameTips | null = null;
   // `#buildDebugPanel`'s and `#bindKeyboard`'s, kept for `dispose`.
@@ -898,185 +894,63 @@ export class GameSession {
     transportDisposers.push(stopFollowing, (): void => gameState.dispose());
   }
 
-  // What the worker sends during the game, in the order they have always been registered: the larger ones each to
-  //  a handler of its own below, the few-line ones here.
+  // What the worker sends during the game, and what the page does about it (#2176).
   #receiveGame(): void {
-    const { transport, transportDisposers } = this.#deps;
+    const { haltedUnits, pendingSave, transport, transportDisposers } =
+        this.#deps,
+      mapView = this.#mapView,
+      hud = this.#hud!;
 
     transportDisposers.push(
-      transport.receive('gameData', (rawData): void =>
-        this.#gameDataReceived(rawData)
-      )
-    );
-
-    // The move drawn before its answer (#326), or any other order
-    // (#543), settled by its own acknowledgement.
-    transportDisposers.push(
-      transport.receive('actionHandled', (action): void =>
-        this.#actionHandled(action)
-      )
-    );
-
-    // Whose turn it is, for the Next Turn button while waiting (#702): the notice the line along the top of the page
-    //  shows (#588), which names only a civilization the player has met.
-    transportDisposers.push(
-      transport.receive('notification', (notice): void => {
-        if (typeof notice !== 'string') {
-          this.#hud!.nextTurn()?.waitingFor(notice);
-        }
-      })
-    );
-
-    transportDisposers.push(
-      transport.receive('turnEnded', (): void => this.#turnEnded())
-    );
-
-    transportDisposers.push(
-      transport.receive('turnStarted', (): void => this.#turnStarted())
-    );
-
-    transportDisposers.push(
-      transport.receive('gameDataPatch', (data: DataPatch[]) => {
-        this.#unitController!.dataReceived();
-
-        // Rebuilt now, or once a frame while waiting for the turn.
-        this.#gameState.applyPatches(data);
-      })
-    );
-
-    transportDisposers.push(
-      transport.receive('gameNotification', (notification): void =>
-        this.#gameNotification(notification)
-      )
-    );
-
-    transportDisposers.push(
-      transport.receive('battle', (battle): void =>
-        this.#sounds?.battle(battle)
-      )
-    );
-
-    // A move or a battle as it happens, for the map (docs/3d-renderer.md §8). One that comes before the map is made is
-    //  shown by the game data the map is made from.
-    transportDisposers.push(
-      transport.receive('mapEvent', (event): void =>
-        this.#mapView?.mapEvent(event)
-      )
-    );
-
-    transportDisposers.push(
-      transport.receive('unitHalted', (halt): void => {
-        this.#deps.haltedUnits.add(halt);
-
-        if (!this.#gameState.waiting()) {
-          this.#gameState.update();
-        }
-      })
+      ...new GameFeed({
+        transport,
+        state: this.#gameState,
+        endTurn: this.#endTurnFlow,
+        waiting: this.#waiting,
+        units: this.#unitController!,
+        haltedUnits,
+        render: this.#renderPump,
+        page: {
+          dataReplaced: (): void => this.#dataReplaced(),
+          // An action's own window waiting for this opens again from what the unit can do now (plugin-promotions#4).
+          unitActionAnswered,
+          forgetUnitActions: forgetUnitActionAnswers,
+          waitingFor: (notice): void => hud.nextTurn()?.waitingFor(notice),
+          turnStarted: (): void => {
+            hud.nextTurn()?.turnStarted();
+            hud.nextTurn()?.waitingFor(null);
+          },
+          autosave: (kind): void => this.#gameMenuItem.autosave(kind),
+          openMapAt: (tile): void => mapView.centre(tile),
+          notification: (notification): void =>
+            this.#gameNotification(notification),
+          battle: (battle): void => this.#sounds?.battle(battle),
+          mapEvent: (event): void => mapView.mapEvent(event),
+        },
+        turn: (): number => this.#turn(),
+        autosaveChoice: (): string => options.get('autosave', '5'),
+        loaded: pendingSave !== null,
+        observing: this.#observing,
+      }).start()
     );
   }
 
-  #gameDataReceived(rawData: ObjectMap): void {
-    const { transport, notices } = this.#deps,
-      gameState = this.#gameState,
-      mapView = this.#mapView;
+  // A whole new game's data, as an observer's change of view sends (#613): every tile is drawn again, since what was
+  //  unknown may now be known, which no patch has said, and the notices were the old view's. Not when a civilization
+  //  watched was destroyed: the news of that is what the watcher needs to see (#1854).
+  #dataReplaced(): void {
+    const mapView = this.#mapView;
 
-    this.#unitController!.dataReceived();
-
-    gameState.replace(rawData);
-
-    // A whole new game's data, as an observer's change of view sends (#613): every square is drawn again, since
-    //  what was unknown may now be known, which no patch has said, and the notices were the old view's.
-    //  Not when a civilization watched was destroyed: the news of that is what the watcher needs to see (#1854).
     if (this.#observing && !this.#keepNotices) {
-      notices.clear();
+      this.#deps.notices.clear();
     }
 
     this.#keepNotices = false;
 
-    gameState
+    this.#gameState
       .data()
       .player.world.tiles.forEach((tile) => mapView.queueTile(tile));
     mapView.releaseTiles();
-    this.#scheduleRender();
-  }
-
-  #actionHandled(action: TransportHandledAction): void {
-    this.#endTurnFlow.answered(action);
-
-    this.#unitController!.actionHandled(action);
-
-    // A unit action's own window waiting for this, to open again from what the unit can do now (plugin-promotions#4).
-    if (action.id !== undefined && action.unitAction !== undefined) {
-      unitActionAnswered(
-        action,
-        this.#gameState
-          .data()
-          .player.units.find((unit) => unit.id === action.id) ?? null
-      );
-    }
-  }
-
-  #turnEnded(): void {
-    // An action's window waiting for its answer has had all it will get this turn.
-    forgetUnitActionAnswers();
-
-    this.#waiting.turnEnded();
-  }
-
-  #turnStarted(): void {
-    // Nor any sent between turns, which the worker wasn't listening for.
-    forgetUnitActionAnswers();
-
-    const { pendingSave } = this.#deps,
-      gameState = this.#gameState,
-      mapView = this.#mapView,
-      observing = this.#observing;
-
-    // A new turn: an End Turn sent before it was handed over is never answered, as the worker wasn't listening
-    //  (#151).
-    this.#endTurnFlow.turnStarted();
-
-    // Nor is any unit's order sent while waiting: the keys are free for the new turn (#543).
-    this.#unitController!.turnStarted();
-
-    // Drops the rebuild deferred while waiting, which the one below replaces, and what the trade rates window held for
-    //  the old turn: End Turn answered or not, this is a new one.
-    this.#waiting.turnStarted();
-    this.#hud!.nextTurn()?.turnStarted();
-    this.#hud!.nextTurn()?.waitingFor(null);
-
-    gameState.update();
-
-    // Kept in the browser (#653), now that the worker has nothing to do until the player does something. Never
-    //  for a game being watched: nobody's turn here is handed over.
-    const autosave = observing
-      ? null
-      : autosaveDue(this.#turn(), options.get('autosave', '5'), {
-          firstOfSession: this.#firstTurnStarted,
-          newGame: pendingSave === null,
-        });
-
-    if (autosave !== null) {
-      this.#gameMenuItem.autosave(autosave);
-    }
-
-    // Where the map opens on the first turn (#705, #826).
-    const start = openingTile(gameState.data().player, {
-      firstTurn: this.#firstTurnStarted,
-      loaded: pendingSave !== null,
-      observing,
-    });
-
-    if (start) {
-      mapView.centre(start);
-    }
-
-    this.#firstTurnStarted = false;
-
-    // Now rather than next frame: the turn's messages follow
-    // straight away, and should open over the new turn, not the
-    // last one.
-    this.#renderPump.now();
   }
 
   #gameNotification(notification: Notification): void {
