@@ -16,6 +16,7 @@
     "./debug/DebugFlags": "./debug/DebugFlags.ts",
     "./game/EndTurnFlow": "./game/EndTurnFlow.ts",
     "./game/GameState": "./game/GameState.ts",
+    "./game/GameWaiting": "./game/GameWaiting.ts",
     "./game/RenderPump": "./game/RenderPump.ts",
     "./game/openingTile": "./game/openingTile.ts",
     "./lib/DataChanges": "./lib/DataChanges.ts",
