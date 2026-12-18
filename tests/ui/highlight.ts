@@ -6,6 +6,7 @@
 import groundLayoutFor from '@civ-clone/ui-map-3d/layouts';
 import { HIGHLIGHT, highlightOf } from '@civ-clone/ui-map-3d/highlight';
 import { Ground } from '@civ-clone/ui-map-3d/terrain/ribbons';
+import { cellHeight } from '@civ-clone/ui-map-3d/terrain/cells';
 
 const failures: string[] = [];
 let checks = 0;
@@ -66,8 +67,8 @@ const area = (points: readonly Point[]): number =>
     // Land sloping east and south, with a crease down the square's middle, at its mesh's points.
     relief = (u: number, v: number) =>
       0.2 + 0.05 * u + 0.03 * v + 0.1 * Math.abs(u - cu),
-    // As its mesh draws it, as the land gives it (`Land#surface`): flat triangles between its points, each cell split
-    //  from its top left to its bottom right.
+    // As its mesh draws it, as the land gives it (`Land#surfaceAt`): flat triangles between its points, each cell split
+    //  as the mesh splits it (`cellHeight`).
     drawn = (u: number, v: number): number => {
       const a = Math.floor(u / 0.125),
         b = Math.floor(v / 0.125),
@@ -75,13 +76,14 @@ const area = (points: readonly Point[]): number =>
         fv = v / 0.125 - b,
         at = (pa: number, pb: number) => relief(pa * 0.125, pb * 0.125);
 
-      return fu + fv <= 1
-        ? at(a, b) +
-            (at(a + 1, b) - at(a, b)) * fu +
-            (at(a, b + 1) - at(a, b)) * fv
-        : at(a + 1, b + 1) +
-            (at(a, b + 1) - at(a + 1, b + 1)) * (1 - fu) +
-            (at(a + 1, b) - at(a + 1, b + 1)) * (1 - fv);
+      return cellHeight(
+        at(a, b),
+        at(a + 1, b),
+        at(a, b + 1),
+        at(a + 1, b + 1),
+        fu,
+        fv
+      );
     },
     ground: Ground = { at: drawn, spacingU: 0.125, spacingV: 0.125 },
     mesh = highlightOf(layout, ground, x, y),

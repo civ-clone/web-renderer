@@ -19,7 +19,13 @@
 import groundLayoutFor, { GroundLayout } from './layouts';
 import { REACH } from './terrain/kernel';
 import createRelief, { BEND, ReliefMap, WANDER } from './terrain/relief';
-import { ChunkGrid, chunkGrid, chunkSteps, chunksNear } from './terrain/chunks';
+import {
+  ChunkGrid,
+  cellHeight,
+  chunkGrid,
+  chunkSteps,
+  chunksNear,
+} from './terrain/chunks';
 import { Stage } from './stage';
 import { Ground } from './water';
 import type { Ground as Draping } from './terrain/ribbons';
@@ -431,21 +437,17 @@ class Land {
       b = Math.floor(v / spacingV),
       fu = u / spacingU - a,
       fv = v / spacingV - b,
-      topLeft = this.#pointHeight(a, b, heights),
-      topRight = this.#pointHeight(a + 1, b, heights),
-      bottomLeft = this.#pointHeight(a, b + 1, heights);
+      fromCorner = (du: number, dv: number) =>
+        this.#pointHeight(a + du, b + dv, heights);
 
-    // As the chunks split each cell: the triangle by its top-left corner, or the one by its bottom-right.
-    if (fu + fv <= 1) {
-      return topLeft + (topRight - topLeft) * fu + (bottomLeft - topLeft) * fv;
-    }
-
-    const bottomRight = this.#pointHeight(a + 1, b + 1, heights);
-
-    return (
-      bottomRight +
-      (bottomLeft - bottomRight) * (1 - fu) +
-      (topRight - bottomRight) * (1 - fv)
+    // As the chunks cut each cell (`cellHeight`).
+    return cellHeight(
+      fromCorner(0, 0),
+      fromCorner(1, 0),
+      fromCorner(0, 1),
+      fromCorner(1, 1),
+      fu,
+      fv
     );
   }
 

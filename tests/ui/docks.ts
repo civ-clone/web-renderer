@@ -919,12 +919,11 @@ const near = (value: number) => Math.round(value * 1000) / 1000,
               ...(topologyId === 'hex-odd-r'
                 ? // Its quay to the north-east, then to the north-west, with steep land on the side its pier would be first.
                   //  To the north-west, the Hills beside it run out into its quay's square, where its harbour's cut
-                  //  (#1467): on that side. To the north-east, on the land beside it, which isn't cut: on the other side of the street,
-                  //  facing +v, short of a ship at the quay turned as it's turned until it's moved (#1469), which leaves
-                  //  too little room for one: none.
+                  //  (#1467): on that side. To the north-east too, as the land beside it comes down to the sea's level
+                  //  along the lower of its cells' diagonals (`splitsDown`), which leaves it room there.
                   (
                     [
-                      ['north-east', [5, 3], 'or none'],
+                      ['north-east', [5, 3], false],
                       ['north-west', [6, 3], false],
                     ] as [string, Point, false | 'or none'][]
                   ).map(

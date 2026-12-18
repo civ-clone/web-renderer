@@ -2,7 +2,7 @@
 //  clock, as walks are (`walks.ts`): where each is, `seconds` after it began swimming, from where it's laid. Where it
 //  begins, it's exactly as it's laid, so the swap from the still model to the swimming one doesn't show.
 
-import { WAKE_LIFT, WakeLook, WakePoint } from './wakes';
+import { FoamShape, WAKE_LIFT, WakeLook, WakePoint, agedFoam } from './wakes';
 
 /** How a fish swims, in world units and seconds. */
 export const SWIM = {
@@ -374,8 +374,8 @@ export const SWIM_FOAM: WakeLook & { every: number; surface: number } = {
 
 /**
  * A ring of foam where a fish leaves the water, leaping, and where it comes back into it: spreading from `from` across
- *  to `to`, quickly and then slower, `width` wide at first and thinning away as it goes, over `life` ms; round in
- *  `sides`.
+ *  to `to`, quickly and then slower, `width` wide at first, spreading wider and fading away as it goes (`agedFoam`),
+ *  over `life` ms; round in `sides`.
  */
 export const SWIM_RING = {
   from: 0.015,
@@ -442,18 +442,19 @@ export const swimRings = (
 };
 
 /**
- * The foam of a ring `age` ms old (`SWIM_RING`), as triangles: `x`, `y` and `z` for each corner, from its middle,
- *  `WAKE_LIFT` up, as a wake's; nothing once it's thinned away.
+ * The foam of a ring `age` ms old (`SWIM_RING`), as triangles (`FoamShape`): from its middle, `WAKE_LIFT` up, as a
+ *  wake's; nothing once it's faded away.
  */
-export const ringShape = (age: number): number[] => {
+export const ringShape = (age: number): FoamShape => {
   const life = Math.min(1, age / SWIM_RING.life),
     radius =
       SWIM_RING.from + (SWIM_RING.to - SWIM_RING.from) * (1 - (1 - life) ** 2),
-    width = SWIM_RING.width * (1 - life),
-    corners: number[] = [];
+    { width, left } = agedFoam(SWIM_RING.width, life),
+    corners: number[] = [],
+    looks: number[] = [];
 
-  if (width <= 0) {
-    return corners;
+  if (left <= 0) {
+    return { corners, looks };
   }
 
   const at = (k: number, out: number): [number, number] => {
@@ -468,8 +469,20 @@ export const ringShape = (age: number): number[] => {
       c = at(k + 1, radius - width / 2),
       d = at(k + 1, radius + width / 2);
 
-    [a, c, b, b, c, d].forEach(([x, z]) => corners.push(x, WAKE_LIFT, z));
+    (
+      [
+        [a, -1],
+        [c, -1],
+        [b, 1],
+        [b, 1],
+        [c, -1],
+        [d, 1],
+      ] as const
+    ).forEach(([[x, z], across]) => {
+      corners.push(x, WAKE_LIFT, z);
+      looks.push(across, left);
+    });
   }
 
-  return corners;
+  return { corners, looks };
 };

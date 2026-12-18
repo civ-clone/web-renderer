@@ -13,6 +13,7 @@ import Wakes, {
   WAKE_SPREAD,
   WAKE_WIDTH,
   wakeShape,
+  FOAM_AGEING,
 } from '@civ-clone/ui-map-3d/wakes';
 
 const failures: string[] = [];
@@ -194,18 +195,28 @@ const round = (value: number, places = 3): number =>
 }
 
 // Its foam: from a straight wake east, two lines, one each side of the path, as far either side of it, lying just over
-//  the sea; spreading out the further back, and thinning to nothing at its end. Nothing with only one place in it.
+//  the sea; spreading out the further back, and wider and fading away to nothing at its end, from each line's middle
+//  to its edges. Nothing with only one place in it.
 {
   const points = [0, 1, 2, 3, 4].map((index) => ({
       at: [5 - index * 0.1, 3] as const,
       age: (index * WAKE_LIFE) / 4,
     })),
-    shape = wakeShape(points),
-    corners = Array.from({ length: shape.length / 3 }, (_, index) => [
-      shape[index * 3]!,
-      shape[index * 3 + 1]!,
-      shape[index * 3 + 2]!,
+    { corners: flat, looks } = wakeShape(points),
+    corners = Array.from({ length: flat.length / 3 }, (_, index) => [
+      flat[index * 3]!,
+      flat[index * 3 + 1]!,
+      flat[index * 3 + 2]!,
     ]),
+    // How much of the foam's left at each corner, by how far back it is.
+    leftAt = (x: number) => [
+      ...new Set(
+        corners
+          .map(([cx], index) => [cx!, looks[index * 2 + 1]!] as const)
+          .filter(([cx]) => Math.abs(cx - x) < 1e-9)
+          .map(([, left]) => round(left, 4))
+      ),
+    ],
     // Each side's corners, apart from the path (`z`), by how far back (`x`).
     side = (sign: number) => corners.filter(([, , z]) => Math.sign(z) === sign),
     spreadAt = (sign: number, x: number) =>
@@ -219,7 +230,7 @@ const round = (value: number, places = 3): number =>
     };
 
   expect(
-    'a wake’s foam: two lines either side of the path, as far either side, just over the sea; spreading further back and thinning to nothing at its end; nothing with only one place in it',
+    'a wake’s foam: two lines either side of the path, as far either side, just over the sea; spreading further back, and wider and fading to nothing at its end; each line from its middle to its edges; nothing with only one place in it',
     [
       corners.length,
       corners.every(([, y]) => y === WAKE_LIFT),
@@ -228,11 +239,15 @@ const round = (value: number, places = 3): number =>
       round(Math.min(...spreadAt(1, -0.4)) + widthAt(-0.4) / 2, 4),
       widthAt(0),
       widthAt(-0.4),
+      leftAt(0),
+      leftAt(-0.4),
+      looks.length === (flat.length / 3) * 2 &&
+        looks.every((look, index) => index % 2 === 1 || Math.abs(look) === 1),
       wakeShape([
         { at: [1, 1], age: 0 },
         { at: [1, 1], age: 10 },
-      ]).length,
-      wakeShape([]).length,
+      ]).corners.length,
+      wakeShape([]).corners.length,
     ],
     [
       // Two sides, four segments, two triangles each.
@@ -246,7 +261,10 @@ const round = (value: number, places = 3): number =>
         4
       ),
       round(WAKE_WIDTH, 4),
-      0,
+      round(WAKE_WIDTH * FOAM_AGEING.spread, 4),
+      [1],
+      [0],
+      true,
       0,
       0,
     ]

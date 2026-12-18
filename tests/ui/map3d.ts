@@ -513,14 +513,14 @@ const staged: string[] = [],
         markersFaded.set(key, opacity);
       }
     },
-    wake: (id, at, shape = []) => {
+    wake: (id, at, shape = { corners: [], looks: [] }) => {
       if (at === null) {
         wakesDrawn.delete(id);
 
         return;
       }
 
-      wakesDrawn.set(id, { at, corners: shape.length / 3 });
+      wakesDrawn.set(id, { at, corners: shape.corners.length / 3 });
       wakesEver.add(id);
     },
     puff: (id, at, through = 0, size = 1, flash = null) => {

@@ -13,8 +13,9 @@ const AROUND = 48;
 /**
  * How high a stand with its middle at (`u`, `v`) stands on `ground`, the land as it's drawn: on the highest of it under
  *  the stand, and on the sea, where that's lower. The land's flat triangles between its points, each cell split from
- *  its bottom left to its top right, so its highest under the stand is at one of its points there, or on the stand's
- *  rim: where the rim crosses a line between its points, or between those, all round.
+ *  its bottom left to its top right, or along its lower diagonal by the water (`cellHeight`), where its crease is a
+ *  valley and never the highest; so its highest under the stand is at one of its points there, or on the stand's rim:
+ *  where the rim crosses a line between its points, or the first diagonal, all round.
  */
 export const standHeight = (ground: Ground, u: number, v: number): number => {
   const { spacingU, spacingV } = ground,

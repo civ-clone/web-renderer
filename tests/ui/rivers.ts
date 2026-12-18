@@ -79,6 +79,7 @@ import {
   chunkGrid,
   coursesNear,
 } from '@civ-clone/ui-map-3d/terrain/chunks';
+import { cellHeight, splitsDown } from '@civ-clone/ui-map-3d/terrain/cells';
 
 const failures: string[] = [];
 let checks = 0;
@@ -1069,12 +1070,14 @@ const flatArea = (mesh: {
     );
   }
 
-  // Land whose mesh is creased: each point of it, an eighth apart, its own height, each cell split from its bottom left
-  //  to its top right. The water's cut along its cells and diagonals, so at any point in it, it's exactly its lift over
-  //  the land there.
+  // Land whose mesh is creased: each point of it, an eighth apart, its own height, near the sea's level, some under it,
+  //  so those cells are split along their lower diagonal (`cellHeight`) and the rest the usual way; never so far under
+  //  that the water's held up at the sea's level. The water's cut along its cells and diagonals, so at any point in it,
+  //  it's exactly its lift over the land there.
   const spacing = 0.125,
     heightOf = (a: number, b: number) =>
-      0.02 + 0.015 * Math.sin(a * 2.1 + b * 1.3) * Math.cos(a * 0.7 - b * 1.9),
+      0.0115 +
+      0.015 * Math.sin(a * 2.1 + b * 1.3) * Math.cos(a * 0.7 - b * 1.9),
     creased = {
       at: (u: number, v: number) => {
         const a = Math.floor(u / spacing),
@@ -1082,13 +1085,14 @@ const flatArea = (mesh: {
           fu = u / spacing - a,
           fv = v / spacing - b;
 
-        return fu + fv <= 1
-          ? heightOf(a, b) +
-              (heightOf(a + 1, b) - heightOf(a, b)) * fu +
-              (heightOf(a, b + 1) - heightOf(a, b)) * fv
-          : heightOf(a + 1, b + 1) +
-              (heightOf(a, b + 1) - heightOf(a + 1, b + 1)) * (1 - fu) +
-              (heightOf(a + 1, b) - heightOf(a + 1, b + 1)) * (1 - fv);
+        return cellHeight(
+          heightOf(a, b),
+          heightOf(a + 1, b),
+          heightOf(a, b + 1),
+          heightOf(a + 1, b + 1),
+          fu,
+          fv
+        );
       },
       spacingU: spacing,
       spacingV: spacing,
@@ -1141,7 +1145,19 @@ const flatArea = (mesh: {
     'on land whose mesh is creased, the water’s cut along its cells and diagonals, so it’s exactly its lift over it everywhere, as it isn’t uncut; as much of it, facing up',
     [
       worstOf(cut) < 1e-9,
-      worstOf(uncut) > 1e-4,
+      worstOf(uncut) > 1e-4 &&
+        // Some of the water's over cells split along their lower diagonal.
+        Array.from({ length: cut.positions.length / 3 }, (_, n) => {
+          const a = Math.floor(cut.positions[n * 3]! / spacing),
+            b = Math.floor(cut.positions[n * 3 + 2]! / spacing);
+
+          return splitsDown(
+            heightOf(a, b),
+            heightOf(a + 1, b),
+            heightOf(a, b + 1),
+            heightOf(a + 1, b + 1)
+          );
+        }).some(Boolean),
       cut.indices.length > uncut.indices.length,
       facingUp(cut),
       near(flatArea(cut), flatArea(uncut), 1e-9),

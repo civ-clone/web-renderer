@@ -19,8 +19,11 @@ import {
   chunkGrid,
   chunksNear,
   coarseIndices,
+  SPLIT_NEAR_WATER,
+  cellHeight,
   coarseSeen,
   flatIndices,
+  splitsDown,
 } from '@civ-clone/ui-map-3d/terrain/chunks';
 import { Stage } from '@civ-clone/ui-map-3d/stage';
 import { TopologyId } from '@civ-clone/ui-protocol/topology';
@@ -933,7 +936,89 @@ ids.forEach((topologyId) => {
     seen.filter(({ flat }) => flat).length,
     0
   );
+  // Each cell cut along the diagonal `splitsDown` says, by its corners' heights.
+  expect(
+    `${topologyId}: each cell of a chunk is cut along the diagonal its corners' heights say`,
+    seen.every(({ positions, indices }) =>
+      Array.from({ length: grid.stepsU * grid.stepsV }, (_, cell) => {
+        const a = cell % grid.stepsU,
+          b = Math.floor(cell / grid.stepsU),
+          topLeft = b * (grid.stepsU + 1) + a,
+          [tl, tr, bl, br] = [
+            topLeft,
+            topLeft + 1,
+            topLeft + grid.stepsU + 1,
+            topLeft + grid.stepsU + 2,
+          ].map((point) => positions[point * 3 + 1]!) as [
+            number,
+            number,
+            number,
+            number
+          ];
+
+        // Cut between the top-left and bottom-right corners where their second triangle has the top-left corner.
+        return (
+          (indices[cell * 6 + 3] === topLeft) === splitsDown(tl, tr, bl, br)
+        );
+      }).every((cut) => cut)
+    ),
+    true
+  );
 });
+
+// A cell near the sea's level, its land drawn nowhere over the surface blended between its corners, where the water
+//  reads it, so the land never stands up through the water across it; and further up, cut as it always was.
+{
+  const corners: [number, number, number, number][] = [
+      [0.02, -0.05, -0.05, 0.02],
+      [-0.05, 0.02, 0.02, -0.05],
+      [0.03, -0.01, 0.01, -0.04],
+      [0.2, 0.1, 0.1, 0.2],
+    ],
+    bilinear = (
+      [tl, tr, bl, br]: [number, number, number, number],
+      fu: number,
+      fv: number
+    ) => (tl * (1 - fu) + tr * fu) * (1 - fv) + (bl * (1 - fu) + br * fu) * fv,
+    steps = Array.from({ length: 11 }, (_, at) => at / 10),
+    under = corners
+      .slice(0, 3)
+      .every((heights) =>
+        steps.every((fu) =>
+          steps.every(
+            (fv) =>
+              cellHeight(...heights, fu, fv) <=
+              bilinear(heights, fu, fv) + 1e-12
+          )
+        )
+      ),
+    atCorners = corners.every(([tl, tr, bl, br]) =>
+      [
+        [0, 0, tl],
+        [1, 0, tr],
+        [0, 1, bl],
+        [1, 1, br],
+      ].every(
+        ([fu, fv, height]) =>
+          Math.abs(cellHeight(tl, tr, bl, br, fu!, fv!) - height!) < 1e-12
+      )
+    );
+
+  expect(
+    'a cell near the sea’s level is drawn nowhere over its corners blended, and every cell meets its corners',
+    [
+      under,
+      atCorners,
+      // Along its lower diagonal: the usual one in the first, the other in the second.
+      splitsDown(...corners[0]!),
+      splitsDown(...corners[1]!),
+      // Further up, the way it always was.
+      splitsDown(...corners[3]!),
+      Math.min(...corners[3]!) >= SPLIT_NEAR_WATER,
+    ],
+    [true, true, false, true, false, true]
+  );
+}
 
 if (failures.length > 0) {
   process.stderr.write(
