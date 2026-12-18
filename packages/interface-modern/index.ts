@@ -17,6 +17,8 @@ import WondersTable from './components/WondersTable';
 import { choiceList } from '@civ-clone/ui-hud/components/choiceList';
 import choiceWindowList from './components/choiceWindowList';
 import { choices } from '@civ-clone/ui-city/components/choices';
+import gameLayout from '@civ-clone/ui-hud/components/gameLayout';
+import gameScreen from '@civ-clone/ui-hud/components/gameScreen';
 import cityLabels from '@civ-clone/ui-map/components/Map/cityLabels';
 import cityLayout from './components/CityLayout';
 import { cityScreen } from '@civ-clone/ui-city/components/openCity';
@@ -43,6 +45,9 @@ import framedChrome from './components/framedChrome';
 //  own, in `components/`; the rest are shared.
 
 titleScreen.provide('titleMenu', TitleMenu);
+
+// The layout both interfaces share.
+gameScreen.provide('modern', gameLayout);
 
 // The banners (#747), drawn with the theme's tokens and fonts, and wide enough to cover a row of the yields.
 cityLabels.provide('banners', {

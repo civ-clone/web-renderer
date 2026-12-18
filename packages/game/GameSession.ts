@@ -39,6 +39,9 @@ import {
 } from '@civ-clone/ui-reports/components/reports';
 import HaltedUnits from '@civ-clone/ui-client/lib/haltedUnits';
 import Transport from '@civ-clone/ui-client/Transport';
+import gameScreen, {
+  GameScreenAreas,
+} from '@civ-clone/ui-hud/components/gameScreen';
 import unitPanel from '@civ-clone/ui-hud/components/unitPanel';
 import { instance as options } from '@civ-clone/ui-platform/GameOptionsRegistry';
 import { endAllProgress } from '@civ-clone/ui-platform/lib/progress';
@@ -98,7 +101,7 @@ import { returnToMainMenu } from '@civ-clone/ui-client/lib/mainMenu';
 //  choice windows; the save and game over receivers; the notification bar) is made in `Renderer` and handed in.
 
 export type GameSessionDeps = {
-  // The page's elements, looked up once; only the game's are read here.
+  // The page's elements, looked up once; only the game's is read here, for the interface to lay its screen out in.
   elements: AppElements;
   transport: Transport;
   notifications: Notifications;
@@ -149,6 +152,8 @@ export class GameSession {
   #core!: GameCore;
   #gameState!: GameState;
   // `#buildInterface`'s.
+  // The screen the interface laid out (#2184).
+  #screen!: GameScreenAreas;
   #waitingBanner!: HTMLElement;
   // The map the game is shown on (`MapRenderer`): the 2D map, or the 3D map where it's chosen (`lib/map3d.ts`).
   #mapView!: MapRenderer;
@@ -468,21 +473,7 @@ export class GameSession {
   // What the player sees and uses: the map, the active unit's panel, the sidebar's lists, the HUD and the game menu.
   #buildInterface(observer: () => ObserverState | null): void {
     const {
-        elements: {
-          actionArea,
-          secondaryActionArea,
-          unitActionArea,
-          gameMenu,
-          gameArea,
-          mapWrapper,
-          mapPortal,
-          gameInfo,
-          playerInfo,
-          minimapCanvas,
-          unitInfo,
-          citiesList: citiesListElement,
-          powerList: powerListElement,
-        },
+        elements: { gameArea },
         transport,
         notices,
         haltedUnits,
@@ -490,7 +481,25 @@ export class GameSession {
         transportDisposers,
       } = this.#deps,
       gameState = this.#gameState,
-      observing = this.#observing;
+      observing = this.#observing,
+      screen = gameScreen.current()(gameArea),
+      {
+        actionArea,
+        secondaryActionArea,
+        unitActionArea,
+        gameMenu,
+        mapWrapper,
+        mapPortal,
+        gameInfo,
+        playerInfo,
+        minimapCanvas,
+        unitInfo,
+        coversMap,
+        citiesList: citiesListElement,
+        powerList: powerListElement,
+      } = screen;
+
+    this.#screen = screen;
 
     gameArea.classList.add('active');
 
@@ -528,9 +537,7 @@ export class GameSession {
           ? observerCityOpener(transport, observer)
           : playerCityOpener(),
         // The sidebar's sections float over the map (#697).
-        coveredBy: Array.from(
-          document.querySelectorAll<HTMLElement>('#sidebar > .sidebar-section')
-        ),
+        coveredBy: coversMap,
         mapPortal,
         minimapCanvas,
         options,
@@ -818,11 +825,8 @@ export class GameSession {
   // The observer's bar (#607), redrawn as the worker's `observer` state changes: a new view's `gameData` follows,
   //  and replaces the game's data as a load does.
   #showObserverBar(observer: () => ObserverState | null): void {
-    const {
-      elements: { citiesList, mapWrapper, playerInfo },
-      transport,
-      transportDisposers,
-    } = this.#deps;
+    const { transport, transportDisposers } = this.#deps,
+      { citiesList, mapWrapper, playerInfo } = this.#screen;
 
     if (this.#observing) {
       const observerBar = new ObserverBar(mapWrapper, transport, observer()!),
@@ -968,11 +972,8 @@ export class GameSession {
   // hotkeys, so it is the last `keydown` bubble listener on
   // `document`.
   #bindKeyboard(): void {
-    const {
-        elements: { actionArea },
-        notificationBar,
-        transport,
-      } = this.#deps,
+    const { notificationBar, transport } = this.#deps,
+      { actionArea } = this.#screen,
       gameState = this.#gameState,
       mapView = this.#mapView,
       hud = this.#hud!;

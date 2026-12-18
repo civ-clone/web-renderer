@@ -17,6 +17,8 @@ import WondersReport from './components/WondersReport';
 import { ListRow, choiceList } from '@civ-clone/ui-hud/components/choiceList';
 import { listIntro } from '@civ-clone/ui-hud/components/lib/listLines';
 import { choices } from '@civ-clone/ui-city/components/choices';
+import gameLayout from '@civ-clone/ui-hud/components/gameLayout';
+import gameScreen from '@civ-clone/ui-hud/components/gameScreen';
 import cityLabels from '@civ-clone/ui-map/components/Map/cityLabels';
 import classicCityLayout from './components/classicCityLayout';
 import { cityScreen } from '@civ-clone/ui-city/components/openCity';
@@ -40,6 +42,9 @@ import plainChrome from './components/plainChrome';
 // The classic interface (#735, #825), after Civ1's own: its manifest, and the pieces it fills its slots with.
 
 titleScreen.provide('mainMenu', MainMenu);
+
+// The layout both interfaces share.
+gameScreen.provide('classic', gameLayout);
 
 // The names alone, which neither follow the theme nor cover the yields.
 cityLabels.provide('names', {

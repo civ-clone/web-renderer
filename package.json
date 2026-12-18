@@ -139,6 +139,7 @@
     "test:opening-tile": "node tools/run-suite.js ui openingTile",
     "test:input-controller": "node tools/run-suite.js ui inputController",
     "test:hud": "node tools/run-suite.js ui hud",
+    "test:game-screen": "node tools/run-suite.js ui gameScreen",
     "test:game-session": "node tools/run-suite.js ui gameSession",
     "test:observer-bar": "node tools/run-suite.js ui observerBar",
     "test:debug-panel": "node tools/run-suite.js ui debugPanel",

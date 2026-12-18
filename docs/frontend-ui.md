@@ -288,6 +288,11 @@ What surrounds the map in play (the actions, notices, details, sidebar lists, un
   pollution term leaves most rivals at 0) from the worker's
   `civilizationPower` rows, asked for once a turn while its section is open,
   five around your own in a game of more than six.
+- The screen itself is each interface's to lay out (#2184): `index.html` has an
+  empty `#game`, and as a game starts `GameSession` has the `gameScreen` slot
+  lay the screen out in it and give back the parts the game draws into. Both
+  interfaces use the shared `gameLayout` (in `packages/hud/components`), which
+  the next point describes; another can change it or draw its own.
 - Layout (#697): `#game` is a grid. `#top-bar` runs across the full width
   and holds `GameDetails`, `PlayerDetails` (the empire block, #698), the
   secondary actions and the game menu, in its flow. The map fills the rest,
