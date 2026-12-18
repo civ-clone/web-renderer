@@ -12,6 +12,7 @@ import { beginProgress } from '@civ-clone/ui-platform/lib/progress';
 import { button } from '@civ-clone/ui-component-button/button';
 import { h } from '@civ-clone/ui-widgets/lib/html';
 import { s, t as textNode } from '@dom111/element';
+import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { t } from 'i18next';
 
 // One set's import (#1063), opened from the library: that set's instructions, and only its files taken.
@@ -218,10 +219,9 @@ export class ImportAssetsWindow extends Window {
 
     if (own.length === 0) {
       this.#fail(
-        t('ImportAssetsWindow.none-of-its-files', {
+        plainText('ImportAssetsWindow.none-of-its-files', {
           name: pack.name,
           files: [...pack.requiredFiles, ...pack.optionalFiles],
-          interpolation: { escapeValue: false },
         })
       );
 
@@ -366,10 +366,8 @@ export class ImportAssetsWindow extends Window {
   /** The names of the files chosen, as text beside the button (#739). */
   #showChosen(names: string[]): void {
     this.#chosen.textContent = names.length
-      ? t('ImportAssetsWindow.chosen', {
+      ? plainText('ImportAssetsWindow.chosen', {
           files: names,
-          // Set as text, so a name with `&` or `<` in it shows as it is.
-          interpolation: { escapeValue: false },
         })
       : t('ImportAssetsWindow.none-chosen');
   }

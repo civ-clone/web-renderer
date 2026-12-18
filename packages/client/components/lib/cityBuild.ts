@@ -1,3 +1,4 @@
+import plainText from '@civ-clone/ui-platform/lib/plainText';
 import i18next, { t } from 'i18next';
 import {
   BuildItem,
@@ -35,14 +36,14 @@ const heldSentence = (
   held: (string | null)[],
   options: object = {}
 ): string =>
-  t(
+  plainText(
     [
       ...held
         .filter((id): id is string => id !== null)
         .map((id) => `City.Build.Held.${kind}.${id.replace(/[:/]/g, '.')}`),
       `City.Build.Held.${kind}`,
     ],
-    { ...options, interpolation: { escapeValue: false } }
+    { ...options }
   );
 
 /**

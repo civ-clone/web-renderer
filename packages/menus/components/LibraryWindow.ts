@@ -33,6 +33,7 @@ import chooseUiTheme from '../lib/chooseUiTheme';
 import { h } from '@civ-clone/ui-widgets/lib/html';
 import { s } from '@dom111/element';
 import { soundSets } from '@civ-clone/ui-assets/sounds/SoundDescriptor';
+import plainText from '@civ-clone/ui-platform/lib/plainText';
 import i18next, { t } from 'i18next';
 // Civilization's music, a set of its own: registered wherever the library can open.
 import '../lib/civ1Sound';
@@ -109,17 +110,15 @@ export const themeArtLine = (id: string): string => {
     pack = packImportOf(tileset.id);
 
   if (!isHosted(tileset) && pack !== undefined) {
-    return t('LibraryWindow.theme-art.imported', {
+    return plainText('LibraryWindow.theme-art.imported', {
       game: pack.game(),
-      interpolation: { escapeValue: false },
     });
   }
 
-  return t(
+  return plainText(
     [`LibraryWindow.theme-art.${tileset.id}`, 'LibraryWindow.theme-art.set'],
     {
       name: tileset.name,
-      interpolation: { escapeValue: false },
     }
   );
 };
@@ -289,9 +288,8 @@ const creditsOf = ({ credits }: LibrarySet): HTMLElement[] => {
     item.append(
       linkedTo(work, url),
       ' ',
-      t('LibraryWindow.credit-author', {
+      plainText('LibraryWindow.credit-author', {
         author,
-        interpolation: { escapeValue: false },
       }),
       ' · ',
       linkedTo(licence.name, licence.url)
@@ -312,9 +310,8 @@ const sourceOf = ({ source, licence, pack }: LibrarySet): HTMLElement => {
 
   if (source === 'imported' && pack !== undefined) {
     element.append(
-      t('LibraryWindow.imported', {
+      plainText('LibraryWindow.imported', {
         game: pack.game(),
-        interpolation: { escapeValue: false },
       })
     );
   }
@@ -396,10 +393,9 @@ const mapUse = (
 
   use.setAttribute(
     'aria-label',
-    t('LibraryWindow.use-set-for-grid', {
+    plainText('LibraryWindow.use-set-for-grid', {
       name,
       grid: gridName,
-      interpolation: { escapeValue: false },
     })
   );
 
@@ -539,9 +535,8 @@ export class LibraryWindow extends Window {
         // Named for its set.
         importButton.setAttribute(
           'aria-label',
-          t('LibraryWindow.import-set', {
+          plainText('LibraryWindow.import-set', {
             name: set.name,
-            interpolation: { escapeValue: false },
           })
         );
 
@@ -645,11 +640,10 @@ export class LibraryWindow extends Window {
       );
       importButton.setAttribute(
         'aria-label',
-        t(
+        plainText(
           again ? 'LibraryWindow.import-set-again' : 'LibraryWindow.import-set',
           {
             name: pack.name,
-            interpolation: { escapeValue: false },
           }
         )
       );
@@ -697,9 +691,8 @@ export class LibraryWindow extends Window {
       label.textContent = t(name);
       use.setAttribute(
         'aria-label',
-        t('LibraryWindow.use-theme', {
+        plainText('LibraryWindow.use-theme', {
           name: t(name),
-          interpolation: { escapeValue: false },
         })
       );
 
@@ -739,10 +732,9 @@ export class LibraryWindow extends Window {
       use.title = used
         ? inUse.textContent ?? ''
         : ruled
-        ? t('LibraryWindow.rule-set-art', {
+        ? plainText('LibraryWindow.rule-set-art', {
             name: rules!.name,
             grid: t(`Grid.${grid}`).toLocaleLowerCase(i18next.language),
-            interpolation: { escapeValue: false },
           })
         : '';
     });

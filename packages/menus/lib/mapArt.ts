@@ -7,6 +7,7 @@ import NotificationWindow from '@civ-clone/ui-component-window/NotificationWindo
 import { followSavedRuleSet, gameFailed } from './pluginSets';
 import Transport from '@civ-clone/ui-client/Transport';
 import { savedTopologyId } from './savedGame';
+import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { t } from 'i18next';
 
 /**
@@ -20,11 +21,10 @@ export const sayMapArtFellBack = ({ tileset, failed }: MapArt): void => {
 
   const body = document.createElement('p');
 
-  body.textContent = t('MapArt.fell-back', {
+  body.textContent = plainText('MapArt.fell-back', {
     failed: failed.map(({ tileset }) => tileset.name),
     used: tileset.name,
     reason: failed[0]!.reason,
-    interpolation: { escapeValue: false },
   });
 
   new NotificationWindow(t('MapArt.fell-back-title'), body).display();

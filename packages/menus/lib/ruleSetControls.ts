@@ -25,6 +25,7 @@ import GameSetup, {
 import { gameTitle } from './gameNames';
 import { holdControls } from './setupControls';
 import Transport from '@civ-clone/ui-client/Transport';
+import plainText from '@civ-clone/ui-platform/lib/plainText';
 import i18next, { t } from 'i18next';
 
 // An id is `package:path/to/thing`, and both `:` and `/` mean something else in a translation key.
@@ -121,10 +122,9 @@ const replaced = (node: RuleSetNode): Node[] =>
         text(
           'span',
           'rule-set-replaced',
-          t('RuleSets.replaced-by', {
+          plainText('RuleSets.replaced-by', {
             ns: 'ruleset',
             names: node.supersededBy!.map(ruleSetName),
-            interpolation: { escapeValue: false },
           })
         ),
       ];
@@ -378,7 +378,7 @@ export const renderRuleSetProblems = (
 
       return element;
     },
-    names = { interpolation: { escapeValue: false }, ns: 'ruleset' };
+    names = { ns: 'ruleset' };
 
   problems
     .filter(({ kind }) => kind === 'conflict')
@@ -386,7 +386,7 @@ export const renderRuleSetProblems = (
       const element = blocking(
         line(
           'rule-set-error',
-          t('RuleSets.conflict', {
+          plainText('RuleSets.conflict', {
             ...names,
             first: ruleSetName(first),
             second: ruleSetName(second),
@@ -437,7 +437,7 @@ export const renderRuleSetProblems = (
     lines.push(
       line(
         'rule-set-note',
-        t('RuleSets.not-loaded', { ...names, name: ruleSetName(set) })
+        plainText('RuleSets.not-loaded', { ...names, name: ruleSetName(set) })
       )
     )
   );
@@ -622,9 +622,8 @@ const renderAddOns = ({ choice, switchTo }: SetupGame): HTMLElement[] => {
             text(
               'p',
               'rule-set-description rule-set-note',
-              t('GameSetup.add-on-conflicts', {
+              plainText('GameSetup.add-on-conflicts', {
                 names: clashes.map(addOnName),
-                interpolation: { escapeValue: false },
               })
             )
           )
@@ -738,9 +737,8 @@ const renderGames = (
       text(
         'legend',
         'visually-hidden',
-        t('GameSetup.game-rules', {
+        plainText('GameSetup.game-rules', {
           game: gameTitle(game),
-          interpolation: { escapeValue: false },
         })
       ),
       ...(

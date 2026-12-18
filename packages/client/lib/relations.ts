@@ -4,6 +4,7 @@
 //  left out, so Civ1 reads as it always has.
 
 import { Treaty } from '@civ-clone/ui-protocol/reports';
+import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { t } from 'i18next';
 
 /** The treaties, lowest first, for sorting. */
@@ -32,9 +33,8 @@ export const titledLeader = (
   title: string | null | undefined
 ): string =>
   title
-    ? t('Generic.leader-titled', {
+    ? plainText('Generic.leader-titled', {
         title: t(title, { defaultValue: '', ns: 'civilization' }),
         leader,
-        interpolation: { escapeValue: false },
       }).trim()
     : leader;

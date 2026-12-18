@@ -18,6 +18,7 @@ import {
   preselectedDifficulty,
 } from './difficulty';
 import { speakerOf } from './interactionLabels';
+import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { t } from 'i18next';
 
 /** A list as the engine sends it. */
@@ -134,7 +135,7 @@ export const choiceModel = (
         return {
           label,
           value: id,
-          primary: t(`ChoiceWindow.ChooseFromList.${key}.primary`, {
+          primary: plainText(`ChoiceWindow.ChooseFromList.${key}.primary`, {
             // "Play at Prince level", "Play as the Romans".
             choice: levels
               ? difficultyName(nameOf(value))
@@ -144,7 +145,6 @@ export const choiceModel = (
                 })
               : label,
             defaultValue: t('ChoiceWindow.choose'),
-            interpolation: { escapeValue: false },
           }),
         };
       }),

@@ -1,5 +1,5 @@
 import { Element, s } from '@dom111/element';
-import { TOptions, t } from 'i18next';
+import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { Unit as UnitData } from '@civ-clone/ui-protocol/types';
 import { spritesGeneration } from '@civ-clone/ui-assets/lib/getPreloadedImage';
 import { unitHeader, unitStats } from '@civ-clone/ui-hud/lib/unitSummary';
@@ -23,11 +23,6 @@ import {
   unitCardSignature,
 } from '@civ-clone/ui-client/lib/unitCard';
 import unitDetailsList from '@civ-clone/ui-hud/lib/unitDetailsList';
-
-// Every string here is set as text, not markup, so i18next's HTML escaping would show a name with `&` or `'` in it as
-//  `&amp;` or `&#39;` (#704).
-const text = (key: string, options: TOptions = {}): string =>
-  t(key, { ...options, interpolation: { escapeValue: false } });
 
 export type UnitCardDeps = Omit<UnitPanelDeps, 'unitAction'>;
 
@@ -69,7 +64,7 @@ const movePips = (unit: UnitData): HTMLElement => {
 };
 
 const yieldName = (name: string): string =>
-  text(`Yield.${name}.name`, { defaultValue: name, ns: 'unit' });
+  plainText(`Yield.${name}.name`, { defaultValue: name, ns: 'unit' });
 
 // Hit points left of the most, firepower and fuel left of the range (M2b), as pills on a line of their own, for the rules
 //  that send them: Civ1's send none, and its card has no such line.
@@ -80,10 +75,10 @@ const combatStats = (unit: UnitData): HTMLElement | null => {
       label: yieldName(name),
       value:
         id === 'hit-points'
-          ? text('UnitCard.hit-points', { current: value, max })
+          ? plainText('UnitCard.hit-points', { current: value, max })
           : id === 'fuel'
-          ? text('UnitCard.fuel', { turnsLeft: value, range: max })
-          : text('UnitCard.value', { value }),
+          ? plainText('UnitCard.fuel', { turnsLeft: value, range: max })
+          : plainText('UnitCard.value', { value }),
       before: [s(glyph(`stat-${id}` as GlyphName))],
     })
   );
@@ -95,13 +90,13 @@ const combatStats = (unit: UnitData): HTMLElement | null => {
 
 // What gives a defence bonus, as the engine names it (#743): a terrain, City Walls or Fortified.
 const sourceName = (name: string): string =>
-  t(
+  plainText(
     [
       `world:${name}.name`,
       `city:Improvement.${name}.name`,
       `unit:Improvement.${name}.name`,
     ],
-    { defaultValue: name, interpolation: { escapeValue: false } }
+    { defaultValue: name }
   );
 
 // The unit's defence bonus where it stands, from the engine (#743, #274), with what gives it in the tooltip.
@@ -114,15 +109,15 @@ const defenceBonus = (unit: UnitData): HTMLElement | null => {
 
   const element = s('<span class="ui-unit-card-defence-bonus"></span>');
 
-  element.textContent = text('UnitCard.defence-bonus', {
+  element.textContent = plainText('UnitCard.defence-bonus', {
     bonus: bonus.multiplier - 1,
   });
 
   tooltip(element, () => ({
-    title: text('UnitCard.defence-bonus.title'),
+    title: plainText('UnitCard.defence-bonus.title'),
     rows: bonus.sources.map(({ name, multiplier }) => [
       sourceName(name),
-      text('UnitCard.multiplier', { value: multiplier }),
+      plainText('UnitCard.multiplier', { value: multiplier }),
     ]),
   }));
 
@@ -142,10 +137,10 @@ const tile = (unit: UnitData): HTMLElement => {
     bonus = defenceBonus(unit);
 
   // The pin is a picture, so a screen reader is told what the figures are: they're read first, as they float.
-  coordinates.querySelector('.visually-hidden')!.textContent = `${text(
+  coordinates.querySelector('.visually-hidden')!.textContent = `${plainText(
     'UnitCard.coordinates'
   )}: `;
-  coordinates.lastElementChild!.textContent = text('Generic.coordinates', {
+  coordinates.lastElementChild!.textContent = plainText('Generic.coordinates', {
     x: unit.tile.x,
     y: unit.tile.y,
   });
@@ -153,7 +148,7 @@ const tile = (unit: UnitData): HTMLElement => {
   // First, floated to the end of the line, so the square's name wraps around it.
   where.append(
     coordinates,
-    text('UnitCard.square.parts', {
+    plainText('UnitCard.square.parts', {
       parts: tileParts(unit.tile),
     })
   );
@@ -310,7 +305,7 @@ export class UnitCard extends Element {
         );
 
       home.textContent = cityName(city);
-      home.title = text('UnitDetails.home-city', { city: cityName(city) });
+      home.title = plainText('UnitDetails.home-city', { city: cityName(city) });
       home.addEventListener('click', () => this.#deps.portal.openCity(city));
 
       status.push(home);
@@ -398,7 +393,7 @@ export class UnitCard extends Element {
     this.#drawnPerRow = perRow;
     strip.style.setProperty('--portrait-size', `${size}px`);
     strip.style.setProperty('--portrait-height', `${portraitBox().height}px`);
-    strip.title = text('UnitDetails.tile-units', { count: others.length });
+    strip.title = plainText('UnitDetails.tile-units', { count: others.length });
     strip.querySelector('.visually-hidden')!.textContent = strip.title;
     strip.append(...drawn.map((other) => new Unit(other).element()));
 
@@ -407,7 +402,7 @@ export class UnitCard extends Element {
         '<span class="ui-unit-card-more" aria-hidden="true"></span>'
       );
 
-      more.textContent = text('UnitCard.more', {
+      more.textContent = plainText('UnitCard.more', {
         count: others.length - drawn.length,
       });
 
@@ -425,7 +420,7 @@ export class UnitCard extends Element {
       strip
     );
 
-    section.querySelector('.ui-unit-card-eyebrow')!.textContent = text(
+    section.querySelector('.ui-unit-card-eyebrow')!.textContent = plainText(
       'UnitCard.group.others'
     );
 

@@ -4,7 +4,8 @@ import {
 } from '@civ-clone/ui-assets/lib/unitActionIcon';
 import { spritesGeneration } from '@civ-clone/ui-assets/lib/getPreloadedImage';
 import { currentOrderIcons } from '@civ-clone/ui-assets/lib/orderIcons';
-import { TOptions, t } from 'i18next';
+import plainText from '@civ-clone/ui-platform/lib/plainText';
+import { t } from 'i18next';
 import { Tile, Unit, UnitAction } from '@civ-clone/ui-protocol/types';
 import { Element, s } from '@dom111/element';
 import tooltip, {
@@ -19,11 +20,6 @@ import {
   unitButtons,
   unitButtonsSignature,
 } from '@civ-clone/ui-client/lib/unitCard';
-
-// Every string here is set as text, not markup, so i18next's HTML escaping would show a name with `&` or `'` in it as
-//  `&amp;` or `&#39;` (#704).
-const text = (key: string, options: TOptions = {}): string =>
-  t(key, { ...options, interpolation: { escapeValue: false } });
 
 /**
  * The active unit's actions inside its card, under the new interface (#743, #735): picture buttons as the strip at the
@@ -130,7 +126,7 @@ export class UnitCardActions extends Element {
           row
         );
 
-      section.querySelector('.ui-unit-card-eyebrow')!.textContent = text(
+      section.querySelector('.ui-unit-card-eyebrow')!.textContent = plainText(
         `UnitCard.group.${group}`
       );
 
@@ -149,7 +145,7 @@ export class UnitCardActions extends Element {
           actionButton.dataset.action = action._;
           tooltip(actionButton, () => ({
             title: label,
-            rows: key ? [[text('UnitCard.key'), key]] : [],
+            rows: key ? [[plainText('UnitCard.key'), key]] : [],
           }));
 
           // Through the same windows as the keys: pillaging a treaty partner's land asks first (#287). An order for a

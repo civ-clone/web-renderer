@@ -2,6 +2,7 @@ import { CityBuild, PlayerAction } from '@civ-clone/ui-protocol/types';
 import { Notice } from '../game/Notices';
 import { Registry } from '@civ-clone/ui-platform/lib/registry';
 import { noticeText } from './noticeText';
+import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { t } from 'i18next';
 
 // The player's actions as the page places them (#166): which panel each goes to, in what order, and where it comes in
@@ -153,9 +154,8 @@ export const playerActions = new Registry<PlayerActionPlacement>(
         priority: 60,
         queue: 30,
         title: ({ value }) =>
-          t('Actions.CityBuild.title', {
+          plainText('Actions.CityBuild.title', {
             city: (value as CityBuild).city,
-            interpolation: { escapeValue: false },
           }),
       },
     ],
@@ -167,9 +167,8 @@ export const playerActions = new Registry<PlayerActionPlacement>(
         queue: 50,
         leavesQueueOnceOpened: true,
         title: ({ value }) =>
-          t('Actions.CivilDisorder.title', {
+          plainText('Actions.CivilDisorder.title', {
             city: value,
-            interpolation: { escapeValue: false },
           }),
       },
     ],

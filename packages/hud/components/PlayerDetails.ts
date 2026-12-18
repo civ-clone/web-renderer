@@ -19,7 +19,8 @@ import {
   ratePosition,
 } from '../lib/empire';
 import { researchingName } from '@civ-clone/ui-client/lib/advances';
-import { TOptions, t } from 'i18next';
+import plainText from '@civ-clone/ui-platform/lib/plainText';
+import { t } from 'i18next';
 import {
   spriteIcon,
   turnsText,
@@ -32,11 +33,6 @@ import statPill, {
 } from '@civ-clone/ui-component-stat-pill/StatPill';
 import tooltip from '@civ-clone/ui-component-tooltip/Tooltip';
 import { Registry } from '@civ-clone/ui-platform/lib/registry';
-
-// Every string here is set as text, not markup, so i18next's HTML escaping would show a name with `&` or `'` in it as
-//  `&amp;` or `&#39;` (#704).
-const text = (key: string, options: TOptions = {}): string =>
-  t(key, { ...options, interpolation: { escapeValue: false } });
 
 // An item that opens a report when clicked, when there is one to open (#698), or a plain item: a stat pill (#742).
 const reportStat = (
@@ -51,7 +47,7 @@ const reportStat = (
   statPill({
     className,
     label: report
-      ? text('PlayerDetails.opens', {
+      ? plainText('PlayerDetails.opens', {
           title,
           opens: report.title,
           key: report.key,
@@ -145,10 +141,10 @@ export const yieldStatPill =
       label: t(`${yieldName}.name`, { defaultValue: yieldName, ns: 'yield' }),
       ...(hasStore
         ? {
-            value: text('PlayerDetails.Yield.value', { value: store }),
-            detail: text('PlayerDetails.Yield.detail', { perTurn }),
+            value: plainText('PlayerDetails.Yield.value', { value: store }),
+            detail: plainText('PlayerDetails.Yield.detail', { perTurn }),
           }
-        : { value: text('Progress.per-turn', { count: perTurn }) }),
+        : { value: plainText('Progress.per-turn', { count: perTurn }) }),
       tone: perTurn < 0 ? 'negative' : perTurn > 0 ? 'positive' : null,
       before: [yieldIcon(yieldName)],
     });
@@ -208,7 +204,7 @@ export class PlayerDetails extends Element {
       } = empireTotals(this.#player),
       heading = s('<h3 class="nation"></h3>');
 
-    heading.textContent = text('PlayerDetails.header', {
+    heading.textContent = plainText('PlayerDetails.header', {
       // With the title their government gives them, under rules with titles (Civ2's, M2d).
       leader: titledLeader(
         t(`Leader.${civilization.leader._}.name`, {
@@ -225,11 +221,11 @@ export class PlayerDetails extends Element {
 
     const gold = reportStat(
       'gold',
-      text('PlayerDetails.Treasury.title'),
+      plainText('PlayerDetails.Treasury.title'),
       this.#reports.trade,
       // Every player keeps a treasury of gold.
-      text('PlayerDetails.Treasury.value', { value: goldTreasury!.value }),
-      text('PlayerDetails.Treasury.detail', {
+      plainText('PlayerDetails.Treasury.value', { value: goldTreasury!.value }),
+      plainText('PlayerDetails.Treasury.detail', {
         perTurn: totalGold,
         context: anarchy ? 'anarchy' : undefined,
       }),
@@ -250,26 +246,26 @@ export class PlayerDetails extends Element {
         const { income, upkeep, left } = goldTotals(cities);
 
         return {
-          title: text('PlayerDetails.Treasury.title'),
+          title: plainText('PlayerDetails.Treasury.title'),
           rows: [
             [
-              text('PlayerDetails.Treasury.Breakdown.treasury'),
-              text('PlayerDetails.Treasury.value', {
+              plainText('PlayerDetails.Treasury.Breakdown.treasury'),
+              plainText('PlayerDetails.Treasury.value', {
                 value: goldTreasury!.value,
               }),
             ],
             [
-              text('PlayerDetails.Treasury.Breakdown.income'),
-              text('Progress.per-turn', { count: income }),
+              plainText('PlayerDetails.Treasury.Breakdown.income'),
+              plainText('Progress.per-turn', { count: income }),
             ],
             [
-              text('PlayerDetails.Treasury.Breakdown.upkeep'),
-              text('Progress.per-turn', { count: upkeep }),
+              plainText('PlayerDetails.Treasury.Breakdown.upkeep'),
+              plainText('Progress.per-turn', { count: upkeep }),
             ],
           ],
           total: [
-            text('PlayerDetails.Treasury.Breakdown.net'),
-            text('City.Progress.per-turn', { count: left }),
+            plainText('PlayerDetails.Treasury.Breakdown.net'),
+            plainText('City.Progress.per-turn', { count: left }),
           ],
         };
       },
@@ -278,13 +274,13 @@ export class PlayerDetails extends Element {
 
     const researching = reportStat(
       'research',
-      text('PlayerDetails.Researching.title'),
+      plainText('PlayerDetails.Researching.title'),
       this.#reports.science,
-      text('PlayerDetails.Researching.value', {
+      plainText('PlayerDetails.Researching.value', {
         researching: researchingName(research),
         context: research.researching ? 'researching' : 'notresearching',
       }),
-      text('PlayerDetails.Researching.detail', {
+      plainText('PlayerDetails.Researching.detail', {
         turns: researchTurns,
         context: researchContext,
       }),
@@ -300,7 +296,7 @@ export class PlayerDetails extends Element {
           stored: research.progress.value,
           capacity: Math.max(research.cost.value, 1),
           perTurn: totalResearch,
-          label: text('PlayerDetails.Researching.progress', {
+          label: plainText('PlayerDetails.Researching.progress', {
             progress: research.progress.value,
             cost: research.cost.value,
             perTurn: totalResearch,
@@ -311,25 +307,25 @@ export class PlayerDetails extends Element {
       tooltip(
         researching,
         () => ({
-          title: text('PlayerDetails.Researching.value', {
+          title: plainText('PlayerDetails.Researching.value', {
             researching: researchingName(research),
             context: 'researching',
           }),
           rows: [
             [
-              text('PlayerDetails.Researching.Breakdown.progress'),
-              text('Progress.data', {
+              plainText('PlayerDetails.Researching.Breakdown.progress'),
+              plainText('Progress.data', {
                 progress: research.progress.value,
                 total: research.cost.value,
               }),
             ],
             [
-              text('PlayerDetails.Researching.Breakdown.per-turn'),
-              text('Progress.per-turn', { count: totalResearch }),
+              plainText('PlayerDetails.Researching.Breakdown.per-turn'),
+              plainText('Progress.per-turn', { count: totalResearch }),
             ],
           ],
           total: [
-            text('PlayerDetails.Researching.Breakdown.turns'),
+            plainText('PlayerDetails.Researching.Breakdown.turns'),
             turnsText(researchTurns),
           ],
         }),
@@ -339,7 +335,7 @@ export class PlayerDetails extends Element {
 
     const revolution = actions.find((action) => action._ === 'Revolution'),
       transport = this.#transport,
-      governmentName = text('PlayerDetails.Government.body', {
+      governmentName = plainText('PlayerDetails.Government.body', {
         government: t(`${government.current?._}.name`, {
           defaultValue: government.current?._,
           ns: 'government',
@@ -358,10 +354,10 @@ export class PlayerDetails extends Element {
         className: 'government',
         label:
           revolution && transport
-            ? text('PlayerDetails.Government.revolution', {
-                title: text('PlayerDetails.Government.title'),
+            ? plainText('PlayerDetails.Government.revolution', {
+                title: plainText('PlayerDetails.Government.title'),
               })
-            : text('PlayerDetails.Government.title'),
+            : plainText('PlayerDetails.Government.title'),
         value: governmentName,
         onClick:
           revolution && transport
@@ -383,7 +379,7 @@ export class PlayerDetails extends Element {
         'age',
         statPill({
           className: 'age',
-          label: text('PlayerDetails.Age.title'),
+          label: plainText('PlayerDetails.Age.title'),
           value: t(`Age.${research.age}.title`, {
             defaultValue: research.age,
             ns: 'science',
@@ -404,8 +400,8 @@ export class PlayerDetails extends Element {
         'warming',
         statPill({
           className: 'warming',
-          label: text('PlayerDetails.Warming.title'),
-          value: text('PlayerDetails.Warming.value', {
+          label: plainText('PlayerDetails.Warming.title'),
+          value: plainText('PlayerDetails.Warming.value', {
             context: String(warming),
           }),
           before: [spriteIcon(`status/pollution_${warming * 25}`)],
@@ -465,7 +461,7 @@ export class PlayerDetails extends Element {
         .sort((a, b) => ratePosition(a._) - ratePosition(b._))
         .map((rate) => {
           const segment = s(`<span class="segment"></span>`),
-            label = text('PlayerDetails.TradeRates.rate', {
+            label = plainText('PlayerDetails.TradeRates.rate', {
               name: t(`${rate._}.name`, { defaultValue: rate._, ns: 'trade' }),
               // A percentage, as the trade rates window's sliders take it.
               value: rate.value,
@@ -481,7 +477,7 @@ export class PlayerDetails extends Element {
 
     // The Trade icon says what the bar splits.
     button.prepend(yieldIcon('Trade'));
-    button.title = text('PlayerDetails.TradeRates.title', {
+    button.title = plainText('PlayerDetails.TradeRates.title', {
       key: tradeRatesKey,
     });
     button.querySelector('.visually-hidden')!.textContent = `${

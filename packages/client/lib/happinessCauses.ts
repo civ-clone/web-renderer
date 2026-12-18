@@ -13,6 +13,7 @@ import {
 import { citizenMoods } from './citizens';
 import { getLabelForBuildableEntity } from '../components/lib/cityBuild';
 import { reduceKnownYield } from './yieldMap';
+import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { t } from 'i18next';
 
 /** The moods a stage's counts come to (M2c): happy, content, unhappy, then angry, `workers` in all. */
@@ -88,13 +89,11 @@ const classNameAsWords = (name: string): string => {
  *  yield's own name (`<class name>.name` in `yield`); else its class name as words, never the class name as it is.
  */
 export const happinessReasonLabel = (cityYield: { _: string }): string =>
-  t(`City.Happiness.reason.${cityYield._}`, {
+  plainText(`City.Happiness.reason.${cityYield._}`, {
     defaultValue: t(`${cityYield._}.name`, {
       defaultValue: classNameAsWords(cityYield._),
       ns: 'yield',
     }),
-    // Drawn as text, so nothing in it is escaped.
-    interpolation: { escapeValue: false },
     reason: cityYield,
   });
 

@@ -2,6 +2,7 @@ import { PlayerAction, PlayerGovernment } from '@civ-clone/ui-protocol/types';
 import { PlayerActionBehaviourContext } from '../playerActionBehaviours';
 import entryDetails from '../../components/lib/choiceDetails';
 import { openChoice } from '../../components/choiceList';
+import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { t } from 'i18next';
 
 /** Asks which government to adopt. */
@@ -22,9 +23,8 @@ export const chooseGovernment = (
       return {
         value: government,
         label: name,
-        primary: t('ChoiceWindow.Government.adopt', {
+        primary: plainText('ChoiceWindow.Government.adopt', {
           government: name,
-          interpolation: { escapeValue: false },
         }),
       };
     }),

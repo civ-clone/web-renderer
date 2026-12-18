@@ -23,6 +23,7 @@ import {
 } from '@civ-clone/ui-client/lib/buildOptions';
 import { instance as localeProvider } from '@civ-clone/ui-platform/LocaleProvider';
 import { s } from '@dom111/element';
+import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { t } from 'i18next';
 import { yieldIcon } from '@civ-clone/ui-city/components/lib/cityYields';
 
@@ -124,9 +125,8 @@ export const buildRow = (
                 ]),
           ]),
     ],
-    primary: t('ChoiceWindow.Build.build', {
+    primary: plainText('ChoiceWindow.Build.build', {
       item: name,
-      interpolation: { escapeValue: false },
     }),
   };
 };

@@ -26,6 +26,7 @@ import { TopologyId } from '@civ-clone/ui-client/lib/topologyFor';
 import Transport from '@civ-clone/ui-client/Transport';
 import { openChoice } from '@civ-clone/ui-hud/components/choiceList';
 import supportedTopologies from '@civ-clone/ui-map/lib/supportedTopologies';
+import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { t } from 'i18next';
 import { unlessRequestFailed } from '@civ-clone/ui-client/lib/unlessRequestFailed';
 import {
@@ -165,10 +166,12 @@ export const askDifficulty = (
         difficultyLabels(levels).map(({ label, value }) => ({
           label,
           value,
-          primary: t('ChoiceWindow.ChooseFromList.choose-difficulty.primary', {
-            choice: difficultyName(value),
-            interpolation: { escapeValue: false },
-          }),
+          primary: plainText(
+            'ChoiceWindow.ChooseFromList.choose-difficulty.primary',
+            {
+              choice: difficultyName(value),
+            }
+          ),
         })),
         preselectedDifficulty(levels),
         (selection) => {
@@ -205,9 +208,8 @@ export const askPlayerCount = (
       return {
         label,
         value: String(value),
-        primary: t('ChoiceWindow.NewGame.start', {
+        primary: plainText('ChoiceWindow.NewGame.start', {
           players: label,
-          interpolation: { escapeValue: false },
         }),
       };
     }),
@@ -402,7 +404,7 @@ export const newGameSummary = (
   const size = newGameSize(worldSizes, last),
     grid = newGameGrid(own, last, grids);
 
-  return t('NewGameWindow.game-meta', {
+  return plainText('NewGameWindow.game-meta', {
     size: t(`NewGameWindow.size-name.${size.key}`, { defaultValue: size.key }),
     grid: t(`NewGameWindow.grid-name.${grid}`),
     civilizations: t('NewGameWindow.civilizations', {
@@ -411,7 +413,6 @@ export const newGameSummary = (
           ? newGamePlayers(size, last)
           : last.players ?? size.players,
     }),
-    interpolation: { escapeValue: false },
   });
 };
 
@@ -509,9 +510,8 @@ export const askNewGame = (
             label,
             value: id,
             meta: newGameSummary(own, lastNewGame(id), grids),
-            primary: t('NewGameWindow.play', {
+            primary: plainText('NewGameWindow.play', {
               game: label,
-              interpolation: { escapeValue: false },
             }),
           };
         }),
@@ -540,10 +540,9 @@ export const askNewGame = (
       ({ label, value, meta }) =>
         value === customiseValue || !meta
           ? label
-          : t('NewGameWindow.game-line', {
+          : plainText('NewGameWindow.game-line', {
               game: label,
               summary: meta,
-              interpolation: { escapeValue: false },
             })
     );
 

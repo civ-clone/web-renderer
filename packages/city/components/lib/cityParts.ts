@@ -8,7 +8,8 @@ import {
 import { withoutYieldMarks } from '@civ-clone/ui-protocol/yieldMark';
 import MapPortal, { CitySquare } from '@civ-clone/ui-map/MapPortal';
 import { Topology } from '@civ-clone/ui-client/lib/topologyFor';
-import { TOptions, t } from 'i18next';
+import plainText from '@civ-clone/ui-platform/lib/plainText';
+import { t } from 'i18next';
 import {
   netTileYields,
   squareYields,
@@ -252,10 +253,6 @@ export const renderYields = (
   );
 };
 
-// Set as an attribute, where i18next's HTML escaping would show a name with `&` or `'` in it escaped (#704).
-const plain = (key: string, options: TOptions = {}): string =>
-  t(key, { ...options, interpolation: { escapeValue: false } });
-
 // What a square is to the city: its own, one another city works (`taken`), one it works, one a plugin says it can't
 //  work (`unusable`, by where it is, #1976), or one free to work.
 const squareState = (
@@ -320,9 +317,9 @@ const beyondOf = (city: CityData, tiles: PlayerTile[]): Beyond => {
 
 // A tile beyond the city's own in words (#1976): what it is, who holds it, and what it yields.
 const beyondLabel = (beyond: BeyondTile, city: CityData): string =>
-  plain('CitySquares.beyond', {
+  plainText('CitySquares.beyond', {
     tile: tileName(beyond.tile),
-    held: plain(`CitySquares.held.${holderOf(beyond, city)}`, {
+    held: plainText(`CitySquares.held.${holderOf(beyond, city)}`, {
       city: beyond.holder?.name ?? '',
     }),
     yields: yieldWords(beyond.tile, city),
@@ -330,11 +327,11 @@ const beyondLabel = (beyond: BeyondTile, city: CityData): string =>
 
 // What a tile is, in words: its terrain and its features.
 const tileName = ({ terrain }: PlayerTile): string =>
-  plain('SquareTooltip.list', {
+  plainText('SquareTooltip.list', {
     items: [
-      plain(`${terrain._}.name`, { defaultValue: terrain._, ns: 'world' }),
+      plainText(`${terrain._}.name`, { defaultValue: terrain._, ns: 'world' }),
       ...(terrain.features ?? []).map(({ _ }) =>
-        plain(`Feature.${_}.name`, { defaultValue: _, ns: 'world' })
+        plainText(`Feature.${_}.name`, { defaultValue: _, ns: 'world' })
       ),
     ],
   });
@@ -346,15 +343,15 @@ const yieldWords = (tile: PlayerTile, city: CityData): string => {
     // Food, Production, Trade, as the map draws them.
     .sort((a, b) => a._.charCodeAt(0) - b._.charCodeAt(0))
     .map(({ _, value }) =>
-      plain('CitySquares.yield', {
-        name: plain(`${_}.name`, { defaultValue: _, ns: 'yield' }),
+      plainText('CitySquares.yield', {
+        name: plainText(`${_}.name`, { defaultValue: _, ns: 'yield' }),
         value,
       })
     );
 
   return yields.length
-    ? plain('SquareTooltip.list', { items: yields })
-    : plain('CitySquares.no-yields');
+    ? plainText('SquareTooltip.list', { items: yields })
+    : plainText('CitySquares.no-yields');
 };
 
 // An action a plugin offers for a tile (#1976), in words, for its tooltip and label: what it does and costs, and why
@@ -364,7 +361,7 @@ const actionWords = ({ enabled, label, reason }: CityTileAction): string =>
   withoutYieldMarks(
     enabled || reason === undefined
       ? label
-      : plain('CitySquares.action-disabled', { label, reason })
+      : plainText('CitySquares.action-disabled', { label, reason })
   );
 
 // A square in words, for the button over it: what it is, whether the city works it, and what it yields.
@@ -374,11 +371,14 @@ const squareLabel = (
   unusable: Map<string, string | null> = new Map()
 ): string => {
   const { terrain } = tile,
-    square = plain('SquareTooltip.list', {
+    square = plainText('SquareTooltip.list', {
       items: [
-        plain(`${terrain._}.name`, { defaultValue: terrain._, ns: 'world' }),
+        plainText(`${terrain._}.name`, {
+          defaultValue: terrain._,
+          ns: 'world',
+        }),
         ...(terrain.features ?? []).map(({ _ }) =>
-          plain(`Feature.${_}.name`, { defaultValue: _, ns: 'world' })
+          plainText(`Feature.${_}.name`, { defaultValue: _, ns: 'world' })
         ),
       ],
     }),
@@ -387,8 +387,8 @@ const squareLabel = (
       // Food, Production, Trade, as the map draws them.
       .sort((a, b) => a._.charCodeAt(0) - b._.charCodeAt(0))
       .map(({ _, value }) =>
-        plain('CitySquares.yield', {
-          name: plain(`${_}.name`, { defaultValue: _, ns: 'yield' }),
+        plainText('CitySquares.yield', {
+          name: plainText(`${_}.name`, { defaultValue: _, ns: 'yield' }),
           value,
         })
       ),
@@ -397,12 +397,12 @@ const squareLabel = (
     reason =
       state === 'unusable' ? unusable.get(`${tile.x},${tile.y}`) ?? null : null;
 
-  return plain(`CitySquares.${state}${reason === null ? '' : '-because'}`, {
+  return plainText(`CitySquares.${state}${reason === null ? '' : '-because'}`, {
     reason,
     square,
     yields: yields.length
-      ? plain('SquareTooltip.list', { items: yields })
-      : plain('CitySquares.no-yields'),
+      ? plainText('SquareTooltip.list', { items: yields })
+      : plainText('CitySquares.no-yields'),
   });
 };
 
@@ -659,7 +659,7 @@ const squareButtons = <Placed extends { id: string; x: number; y: number }>(
 
       button.setAttribute(
         'aria-label',
-        plain('CitySquares.with-action', { tile: label, action: words })
+        plainText('CitySquares.with-action', { tile: label, action: words })
       );
     }
 
@@ -688,7 +688,7 @@ const squareButtons = <Placed extends { id: string; x: number; y: number }>(
 
   squares.setAttribute(
     'aria-label',
-    plain(
+    plainText(
       all.some(({ dataset }) => dataset.action !== undefined)
         ? 'CitySquares.label-with-actions'
         : 'CitySquares.label'

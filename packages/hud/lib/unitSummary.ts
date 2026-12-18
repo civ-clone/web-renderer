@@ -1,4 +1,4 @@
-import { TOptions, t } from 'i18next';
+import plainText from '@civ-clone/ui-platform/lib/plainText';
 import glyph, { GlyphName } from '@civ-clone/ui-platform/lib/glyphs';
 import { promotionsOf } from '@civ-clone/ui-client/lib/promotions';
 import { unitName, unitStates } from './unitLabel';
@@ -8,13 +8,10 @@ import { s } from '@dom111/element';
 import statPill from '@civ-clone/ui-component-stat-pill/StatPill';
 
 // The top of the unit card (#743): its portrait, name and state, and its attack, defence, moves and visibility as pills,
-//  shared by the card and the City screen's units (#2003). Every string is set as text, not markup, so i18next's HTML
-//  escaping would show a name with `&` or `'` in it as `&amp;` or `&#39;` (#704).
-const text = (key: string, options: TOptions = {}): string =>
-  t(key, { ...options, interpolation: { escapeValue: false } });
+//  shared by the card and the City screen's units (#2003).
 
 const yieldName = (name: string): string =>
-  text(`Yield.${name}.name`, { defaultValue: name, ns: 'unit' });
+  plainText(`Yield.${name}.name`, { defaultValue: name, ns: 'unit' });
 
 // Whether the unit has a promotion, `Veteran` or an add-on's (`Promotion` in its class chain), for the mark on its
 //  portrait. Another player's unit has no `improvements` (#1233): it's a stand-in.
@@ -61,7 +58,7 @@ export const unitHeader = (
   if (states.length) {
     const stateText = s('<span class="ui-unit-card-states"></span>');
 
-    stateText.textContent = text('UnitCard.states', { states });
+    stateText.textContent = plainText('UnitCard.states', { states });
     line.append(stateText);
   }
 
@@ -92,11 +89,11 @@ export const unitStats = (unit: UnitData): HTMLElement =>
         label: yieldName(name),
         value:
           value === null
-            ? text('UnitCard.moves', {
+            ? plainText('UnitCard.moves', {
                 remaining: Math.max(unit.moves.value, 0),
                 total: unit.movement.value,
               })
-            : text('UnitCard.value', { value }),
+            : plainText('UnitCard.value', { value }),
         before: [s(glyph(`stat-${className}` as GlyphName))],
       })
     )

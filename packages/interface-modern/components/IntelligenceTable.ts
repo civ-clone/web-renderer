@@ -12,6 +12,7 @@ import { button } from '@civ-clone/ui-component-button/button';
 import { civilizationPlural, leaderName } from '@civ-clone/ui-client/lib/names';
 import { nationCell } from './lib/nationCell';
 import { s } from '@dom111/element';
+import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { t } from 'i18next';
 import { unlessRequestFailed } from '@civ-clone/ui-client/lib/unlessRequestFailed';
 import {
@@ -98,9 +99,8 @@ export const renderIntelligenceDetails = (
     '<section class="ui-report-details"></section>',
     s(
       '<h3 class="ui-report-details-title"></h3>',
-      t('IntelligenceReport.subject', {
+      plainText('IntelligenceReport.subject', {
         nation: civilizationPlural(row.civilization),
-        interpolation: { escapeValue: false },
       })
     ),
     ...(row.details === null
@@ -150,13 +150,12 @@ const embassyDetails = ({
   line(
     capital === null
       ? t('IntelligenceReport.no-capital')
-      : t('IntelligenceReport.capital', {
+      : plainText('IntelligenceReport.capital', {
           // As text, so `Xi'an` doesn't show as `Xi&#39;an`.
           city: cityNameText({
             name: capital.name,
             originalPlayer: { civilization: { _: capital.civilization } },
           }),
-          interpolation: { escapeValue: false },
         })
   ),
   s(
@@ -166,15 +165,13 @@ const embassyDetails = ({
       ? [line(t('IntelligenceReport.no-foreign-affairs'))]
       : foreignAffairs.map(({ civilization, treaty }) =>
           line(
-            t(`IntelligenceReport.at-${treaty}`, {
+            plainText(`IntelligenceReport.at-${treaty}`, {
               nation:
                 civilization === null
                   ? t('Generic.unknown-civilization')
-                  : t('IntelligenceReport.the', {
+                  : plainText('IntelligenceReport.the', {
                       nation: civilizationPlural(civilization),
-                      interpolation: { escapeValue: false },
                     }),
-              interpolation: { escapeValue: false },
             })
           )
         ))

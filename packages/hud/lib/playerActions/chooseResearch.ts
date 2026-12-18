@@ -11,6 +11,7 @@ import { instance as localeProvider } from '@civ-clone/ui-platform/LocaleProvide
 import { openChoice } from '../../components/choiceList';
 import { researchPerTurn } from '@civ-clone/ui-client/lib/playerYields';
 import { s } from '@dom111/element';
+import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { t } from 'i18next';
 import {
   turnsAt,
@@ -71,9 +72,8 @@ export const chooseResearch = (
                 },
               ]),
         ],
-        primary: t('ChoiceWindow.Research.research', {
+        primary: plainText('ChoiceWindow.Research.research', {
           advance: name,
-          interpolation: { escapeValue: false },
         }),
       };
     });

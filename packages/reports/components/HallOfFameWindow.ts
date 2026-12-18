@@ -3,6 +3,7 @@ import {
   hallOfFame,
 } from '@civ-clone/ui-client/lib/hallOfFame';
 import { s } from '@dom111/element';
+import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { t } from 'i18next';
 import FilterableWindow from '@civ-clone/ui-component-window/FilterableWindow';
 
@@ -34,9 +35,7 @@ const row = (entry: HallOfFameEntry, current: boolean): HTMLTableRowElement => {
 
   element.append(
     cell(
-      t('HallOfFame.leader', {
-        // Set as text, so nothing is escaped for HTML.
-        interpolation: { escapeValue: false },
+      plainText('HallOfFame.leader', {
         leader:
           entry.leader === null
             ? ''
@@ -64,8 +63,7 @@ const row = (entry: HallOfFameEntry, current: boolean): HTMLTableRowElement => {
     cell(yearLabel(entry.year)),
     cell(entry.score.toLocaleString(), 'value'),
     cell(
-      t('HallOfFame.rating', {
-        interpolation: { escapeValue: false },
+      plainText('HallOfFame.rating', {
         rating: entry.rating,
       }),
       'value'

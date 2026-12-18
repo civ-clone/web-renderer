@@ -11,6 +11,7 @@ import {
 } from '@civ-clone/ui-protocol/requirements';
 import { advanceName } from '@civ-clone/ui-client/lib/advances';
 import { escape } from '@civ-clone/ui-widgets/lib/html';
+import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { t } from 'i18next';
 
 export type EntriesByKey = Map<string, CivilopediaEntry>;
@@ -66,10 +67,9 @@ const targetHtml = (
 const list = (items: string[]): string =>
   items.length < 2
     ? items.join('')
-    : t('Civilopedia.list', {
+    : plainText('Civilopedia.list', {
         items: items.slice(0, -1).join(', '),
         last: items[items.length - 1],
-        interpolation: { escapeValue: false },
       });
 
 /**
@@ -88,7 +88,7 @@ export const subjectLine = (
       targetHtml(target, entries)
     ),
     // A relation a plugin adds, with no wording of its own, reads as a requirement.
-    line = t(
+    line = plainText(
       [
         ruleKey(requirement.id, 'subject'),
         `Civilopedia.subject.${requirement.relation}`,
@@ -100,18 +100,17 @@ export const subjectLine = (
           requirement.mode === 'any' && targets.length > 1
             ? targets.join(', ')
             : list(targets),
-        interpolation: { escapeValue: false },
       }
     );
 
   // Whose Wonder or advance counts: anyone's, not only the player's own.
   return requirement.range === 'world'
-    ? t(
+    ? plainText(
         [
           `Civilopedia.world.${requirement.relation}`,
           'Civilopedia.world.other',
         ],
-        { line, interpolation: { escapeValue: false } }
+        { line }
       )
     : line;
 };
@@ -123,11 +122,10 @@ export const whereHtml = (
 ): string | null =>
   requirement.where === null
     ? null
-    : t('Civilopedia.where', {
+    : plainText('Civilopedia.where', {
         terrains: list(
           requirement.where.map((terrain) => classLink(terrain, entries))
         ),
-        interpolation: { escapeValue: false },
       });
 
 /** An entry as one of its targets reads it ("Allows <a>Musketmen</a>"). */
@@ -135,7 +133,7 @@ export const targetLine = (
   requirement: RequirementData,
   entries: EntriesByKey
 ): string =>
-  t(
+  plainText(
     [
       ruleKey(requirement.id, 'target'),
       `Civilopedia.target.${requirement.relation}`,
@@ -143,6 +141,5 @@ export const targetLine = (
     ],
     {
       subject: classLink(requirement.subject, entries),
-      interpolation: { escapeValue: false },
     }
   );
