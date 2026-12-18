@@ -105,12 +105,14 @@ import {
   swimRings,
   swimTrails,
 } from './swimming';
-import { wakeShape } from './wakes';
+import { FoamShape, wakeShape } from './wakes';
+import { foamMaterial } from './foamMaterial';
 import { FIELD_OF_VIEW, Orbit, eye, sightFor } from './camera/orbit';
 import Water, {
   AFLOAT_ORDER,
   Clouds,
   BORDER_ORDER,
+  FOAM_ORDER,
   GRID_ORDER,
   Ground,
   HIGHLIGHT_ORDER,
@@ -406,7 +408,7 @@ export interface Stage {
   wake(
     id: string,
     at: readonly [number, number, number] | null,
-    shape?: readonly number[]
+    shape?: FoamShape
   ): void;
   /** What each square yields (`y`), drawn at every copy of the world in sight: what was drawn before is replaced. */
   setYields(mesh: YieldMesh | null): void;
@@ -1261,14 +1263,11 @@ export const createStage: StageFactory = (
     }),
     flameShape = new IcosahedronGeometry(0.011, 0),
     flame = new MeshBasicMaterial({ color: new Color('#ffb347') }),
-    // The wakes ships leave, by their walk's id, each its foam's own shape; and the foam they're drawn in, solid, so
-    //  it's drawn with the land and the units, over the sea, as the ripples round a ship are. Unlit, so where a line
-    //  folds over itself, round a turn, it's the same white either way up.
+    // The wakes ships leave, by their walk's id, each its foam's own shape; and the foam they're drawn in, seen
+    //  through, over the sea (`foamMaterial`). Unlit, so where a line folds over itself, round a turn, it's the same
+    //  white either way up.
     wakes = new Map<string, Placed & { shape: BufferGeometry }>(),
-    foam = new MeshBasicMaterial({
-      color: new Color('#dfe8e8'),
-      side: DoubleSide,
-    }),
+    foam = foamMaterial(),
     markersGroup = new Group(),
     kit = new MarkerKit(),
     // What stands over units and cities in `markersGroup`, drawn together (`badges.ts`): gathered as each frame's
@@ -1818,7 +1817,7 @@ export const createStage: StageFactory = (
   const drawWake = (
     id: string,
     at: readonly [number, number, number] | null,
-    shape: readonly number[] = []
+    shape: FoamShape = { corners: [], looks: [] }
   ): void => {
     const old = wakes.get(id);
 
@@ -1834,13 +1833,24 @@ export const createStage: StageFactory = (
 
     made.setAttribute(
       'position',
-      new BufferAttribute(Float32Array.from(shape), 3)
+      new BufferAttribute(Float32Array.from(shape.corners), 3)
+    );
+    made.setAttribute(
+      'foamLook',
+      new BufferAttribute(Float32Array.from(shape.looks), 2)
     );
 
     const wake = old ?? {
       at,
       shape: made,
-      make: (): Object3D => new Mesh(wake.shape, foam),
+      make: (): Object3D => {
+        const mesh = new Mesh(wake.shape, foam);
+
+        // Over the sea, and what swims in it, as it's seen through.
+        mesh.renderOrder = FOAM_ORDER;
+
+        return mesh;
+      },
       drawn: [],
     };
 
@@ -1936,7 +1946,8 @@ export const createStage: StageFactory = (
   // The foam of the fish swimming (`swimTrails`, `swimRings`), `seconds` in by the clock, as one wake from the first's
   //  place, at the sea's surface; or none, with none swimming.
   const swimmersFoam = (seconds: number): void => {
-    const corners: number[] = [];
+    const corners: number[] = [],
+      looks: number[] = [];
     let origin: readonly [number, number, number] | undefined;
 
     swimming.forEach(({ chunk, start }, fish) => {
@@ -1949,17 +1960,16 @@ export const createStage: StageFactory = (
       const { swimmer } = laid,
         // At the sea's surface, as ships' wakes are, whichever's first.
         [ou, , ov] = (origin ??= [swimmer.home[0], 0, swimmer.home[2]]),
-        place = (
-          shape: readonly number[],
-          [u, v]: readonly [number, number]
-        ) => {
-          for (let k = 0; k < shape.length; k += 3) {
+        place = (shape: FoamShape, [u, v]: readonly [number, number]) => {
+          for (let k = 0; k < shape.corners.length; k += 3) {
             corners.push(
-              shape[k]! + u - ou,
-              shape[k + 1]!,
-              shape[k + 2]! + v - ov
+              shape.corners[k]! + u - ou,
+              shape.corners[k + 1]!,
+              shape.corners[k + 2]! + v - ov
             );
           }
+
+          looks.push(...shape.looks);
         };
 
       swimTrails(swimmer, seconds - start).forEach((run) =>
@@ -1973,7 +1983,7 @@ export const createStage: StageFactory = (
     drawWake(
       SWIMMERS_FOAM,
       origin === undefined || corners.length === 0 ? null : origin,
-      corners
+      { corners, looks }
     );
   };
 

@@ -27,7 +27,7 @@ import {
   swimTrails,
   type Swimmer,
 } from '@civ-clone/ui-map-3d/swimming';
-import { WAKE_LIFT } from '@civ-clone/ui-map-3d/wakes';
+import { FOAM_AGEING, WAKE_LIFT } from '@civ-clone/ui-map-3d/wakes';
 
 const failures: string[] = [];
 let checks = 0;
@@ -289,7 +289,7 @@ expect(
   );
 
   const spread = (age: number) => {
-      const corners = ringShape(age),
+      const { corners } = ringShape(age),
         out = Array.from({ length: corners.length / 3 }, (_, k) =>
           Math.hypot(corners[k * 3]!, corners[k * 3 + 2]!)
         );
@@ -300,16 +300,20 @@ expect(
     [oldIn, oldOut] = spread(SWIM_RING.life * 0.75);
 
   expect(
-    'a ring spreads from its first width to its last, thinning as it goes, flat over the surface, and is gone once it’s lasted',
+    'a ring spreads from its first width to its last, wider and fading as it goes, flat over the surface, and is gone once it’s lasted',
     [
       near(youngIn!, SWIM_RING.from - SWIM_RING.width / 2, 1e-9),
       near(youngOut!, SWIM_RING.from + SWIM_RING.width / 2, 1e-9),
-      oldIn! > youngOut! && oldOut! < SWIM_RING.to + SWIM_RING.width,
-      oldOut! - oldIn! < youngOut! - youngIn!,
-      ringShape(0).every((n, k) => k % 3 !== 1 || n === WAKE_LIFT),
-      ringShape(SWIM_RING.life).length,
+      oldIn! > youngIn! &&
+        oldOut! < SWIM_RING.to + (SWIM_RING.width * FOAM_AGEING.spread) / 2,
+      oldOut! - oldIn! > youngOut! - youngIn!,
+      Math.max(
+        ...ringShape(SWIM_RING.life * 0.75).looks.filter((_, k) => k % 2 === 1)
+      ) < Math.min(...ringShape(0).looks.filter((_, k) => k % 2 === 1)),
+      ringShape(0).corners.every((n, k) => k % 3 !== 1 || n === WAKE_LIFT),
+      ringShape(SWIM_RING.life).corners.length,
     ],
-    [true, true, true, true, true, 0]
+    [true, true, true, true, true, true, 0]
   );
 }
 

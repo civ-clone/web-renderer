@@ -134,8 +134,30 @@ export class Wakes {
  */
 export const WAKE_SPREAD = { start: 0.03, by: 0.17, over: 0.5 };
 
-/** How wide a line of foam is when it's laid; it thins to nothing as it ages. */
+/** How wide a line of foam is when it's laid; it spreads as it ages (`FOAM_AGEING`), and fades away. */
 export const WAKE_WIDTH = 0.016;
+
+/**
+ * How foam ages, over its life (from 0, laid, to 1, gone): it spreads to `spread` times as wide as it was laid, and
+ *  fades away, as much of it left as what's left of its life to the power `fade`, softer at its edges than its middle
+ *  (`foamMaterial` in `stage.ts`), so it blurs into the water rather than thinning to a hard line.
+ */
+export const FOAM_AGEING = { spread: 3, fade: 1.4 } as const;
+
+/** How wide foam laid `laid` wide is, and how much of it's left, `life` through its life (0 to 1) (`FOAM_AGEING`). */
+export const agedFoam = (
+  laid: number,
+  life: number
+): { width: number; left: number } => ({
+  width: laid * (1 + (FOAM_AGEING.spread - 1) * life),
+  left: (1 - Math.min(1, Math.max(0, life))) ** FOAM_AGEING.fade,
+});
+
+/**
+ * Foam as triangles: `corners`, `x`, `y` and `z` for each; and `looks`, two for each corner, how far across its line it
+ *  is, from -1 at one edge to 1 at the other, and how much of the foam's left there (`agedFoam`).
+ */
+export type FoamShape = { corners: number[]; looks: number[] };
 
 /** How far over the sea a wake's foam lies. */
 export const WAKE_LIFT = 0.004;
@@ -158,20 +180,21 @@ export const SHIP_WAKE: WakeLook = {
 };
 
 /**
- * The foam of a wake laid at `points` (newest first), as triangles: `x`, `y` and `z` for each corner, from the newest
- *  point, `x` across the ground (`u`) and `z` down it (`v`), `WAKE_LIFT` up. Two lines, one each side of the ship's
- *  path, spreading out in a V the further behind it they are, and thinning away as they age; nothing where they've
- *  thinned to nothing, or with fewer than two points apart. A ship's, or as `look` has it.
+ * The foam of a wake laid at `points` (newest first), as triangles (`FoamShape`): from the newest point, `x` across
+ *  the ground (`u`) and `z` down it (`v`), `WAKE_LIFT` up. Two lines, one each side of the ship's path, spreading out
+ *  in a V the further behind it they are, and spreading wider and fading away as they age (`agedFoam`); nothing where
+ *  they've faded away, or with fewer than two points apart. A ship's, or as `look` has it.
  */
 export const wakeShape = (
   points: readonly WakePoint[],
   { spread: spreading, width: laid, life: lasts }: WakeLook = SHIP_WAKE
-): number[] => {
+): FoamShape => {
   const [origin] = points,
-    corners: number[] = [];
+    corners: number[] = [],
+    looks: number[] = [];
 
   if (origin === undefined) {
-    return corners;
+    return { corners, looks };
   }
 
   // Each point's way across the path: square to the way the ship went there, from the point after it (older) to the
@@ -198,8 +221,12 @@ export const wakeShape = (
 
       return so;
     }, []),
-    // Each side's line's two edges at a point: out from the path, as far as it's spread, and as wide as it's thin.
-    edges = (index: number, side: 1 | -1): [number, number][] | null => {
+    // Each side's line's two edges at a point: out from the path, as far as it's spread, and as wide as it's grown; and
+    //  how much of it's left there.
+    edges = (
+      index: number,
+      side: 1 | -1
+    ): { at: [number, number][]; left: number } | null => {
       const point = points[index]!,
         way = across[index],
         life = Math.min(1, point.age / lasts);
@@ -211,16 +238,25 @@ export const wakeShape = (
       const spread =
           spreading.start +
           spreading.by * Math.min(1, behind[index]! / spreading.over),
-        width = laid * (1 - life),
+        { width, left } = agedFoam(laid, life),
         middle = [
           point.at[0] - origin.at[0] + way[0] * spread * side,
           point.at[1] - origin.at[1] + way[1] * spread * side,
         ];
 
-      return [
-        [middle[0]! - (way[0] * width) / 2, middle[1]! - (way[1] * width) / 2],
-        [middle[0]! + (way[0] * width) / 2, middle[1]! + (way[1] * width) / 2],
-      ];
+      return {
+        at: [
+          [
+            middle[0]! - (way[0] * width) / 2,
+            middle[1]! - (way[1] * width) / 2,
+          ],
+          [
+            middle[0]! + (way[0] * width) / 2,
+            middle[1]! + (way[1] * width) / 2,
+          ],
+        ],
+        left,
+      };
     };
 
   for (let index = 0; index + 1 < points.length; index++) {
@@ -228,18 +264,30 @@ export const wakeShape = (
       const near = edges(index, side),
         far = edges(index + 1, side);
 
-      if (near === null || far === null) {
+      if (near === null || far === null || near.left + far.left <= 0) {
         return;
       }
 
-      const [a, b] = near,
-        [c, d] = far;
+      const [a, b] = near.at,
+        [c, d] = far.at;
 
-      [a, c, b, b, c, d].forEach(([x, z]) => corners.push(x, WAKE_LIFT, z));
+      (
+        [
+          [a, -1, near.left],
+          [c, -1, far.left],
+          [b, 1, near.left],
+          [b, 1, near.left],
+          [c, -1, far.left],
+          [d, 1, far.left],
+        ] as const
+      ).forEach(([[x, z], across, left]) => {
+        corners.push(x!, WAKE_LIFT, z!);
+        looks.push(across, left);
+      });
     });
   }
 
-  return corners;
+  return { corners, looks };
 };
 
 export default Wakes;

@@ -76,6 +76,8 @@ export const SEA_ORDER = 1,
   // What swims in the sea (`afloat.ts`), after it, so it isn't hidden under it, and before the grid's lines, which are
   //  drawn over it as over the sea.
   AFLOAT_ORDER = 1.1,
+  // Foam on the sea (`foamMaterial`, wakes and fish's rings), seen through, over it and what swims in it.
+  FOAM_ORDER = 1.15,
   GRID_ORDER = 1.2,
   // Borders (`borders.ts`, #1975): over the grid's lines and under the square lit, which says more of the moment.
   BORDER_ORDER = 1.22,
