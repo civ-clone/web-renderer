@@ -1,6 +1,12 @@
-import { AUTOSAVE_CHOICES } from '@civ-clone/ui-client/lib/browserSaves';
 import {
-  COLOUR_SCHEMES,
+  GameOptionId,
+  PageOptionId,
+  gameOptions,
+  optionScreen,
+  optionValue,
+} from '@civ-clone/ui-client/lib/gameOptions';
+import optionRows, { StopOnClose, choiceRow, flagRow } from '../lib/optionRows';
+import {
   applyColourScheme,
   currentUiTheme,
   uiThemes,
@@ -10,7 +16,6 @@ import chooseUiTheme, {
   themeChangesArt,
 } from '../lib/chooseUiTheme';
 import MapPortal from '@civ-clone/ui-map/MapPortal';
-import { UNIT_MARKER_CHOICES } from '@civ-clone/ui-map/components/Map/UnitMarker';
 import LibraryWindow from './LibraryWindow';
 import optionTabs, { forgetOptionTab } from '../lib/optionTabs';
 import Window from '@civ-clone/ui-component-window/Window';
@@ -28,7 +33,6 @@ import {
 } from '@civ-clone/ui-assets/lib/tilesets';
 import { h } from '@civ-clone/ui-widgets/lib/html';
 import {
-  hasFeature,
   interfaces,
   InterfaceMode,
   chooseInterface,
@@ -36,36 +40,7 @@ import {
   interfaceMode,
 } from '@civ-clone/ui-platform/lib/interfaceMode';
 import { instance as options } from '@civ-clone/ui-platform/GameOptionsRegistry';
-import {
-  MAP3D_GRID_OPTION,
-  COLOURS,
-  coloursFor,
-  MAP3D_COLOURS_OPTION,
-  MAP3D_QUALITY_OPTION,
-  QUALITIES,
-  qualityFor,
-  MAP3D_RIVALS_WALK_OPTION,
-  MAP3D_UNIT_SIZE_OPTION,
-  MAP3D_WALKS_OPTION,
-  UNIT_SIZES,
-  WALK_SPEEDS,
-  MAP_CHOICES,
-  MAP_OPTION,
-  mapFor,
-  unitSizeFor,
-  walkSpeedFor,
-} from '@civ-clone/ui-client/lib/map3dOptions';
-import {
-  hasWebGL2,
-  map3dHere,
-  map3dOptionsApply,
-} from '@civ-clone/ui-client/lib/map3dChoice';
-import {
-  TILE_ICONS_OPTION,
-  onTileIconsChanged,
-  tileIconsShown,
-} from '@civ-clone/ui-client/lib/tileIcons';
-import { hasTileMarks } from '@civ-clone/ui-client/lib/tileMarks';
+import { hasWebGL2, map3dHere } from '@civ-clone/ui-client/lib/map3dChoice';
 import { handOverGame } from '@civ-clone/ui-client/lib/gameHandOver';
 import { s } from '@dom111/element';
 import { soundChanged } from '@civ-clone/ui-assets/lib/soundGain';
@@ -151,16 +126,13 @@ export const assetsRow = (inGame: boolean = false): HTMLElement => {
  * Sound and Sound volume (#126): Civilization's music, which needs an imported ASOUND.CVL. Without one they're disabled,
  *  with a hint saying what to import. A change is heard at once.
  */
-export const soundRows = (): HTMLElement[] => {
-  const on = s<HTMLInputElement>(
-      `<input type="checkbox" disabled${
-        options.get('sound', true) ? ' checked' : ''
-      }>`
-    ),
+export const soundRows = (stopOnClose: StopOnClose): HTMLElement[] => {
+  const { max, min, step } = gameOptions.soundVolume,
+    soundRow = flagRow('sound', stopOnClose, soundChanged),
+    on = soundRow.querySelector<HTMLInputElement>('input')!,
     volume = s<HTMLInputElement>(
-      `<input type="range" min="0" max="100" step="5" disabled value="${options.get(
-        'soundVolume',
-        70
+      `<input type="range" min="${min}" max="${max}" step="${step}" disabled value="${optionValue(
+        'soundVolume'
       )}">`
     ),
     hint = s<HTMLParagraphElement>(
@@ -170,8 +142,12 @@ export const soundRows = (): HTMLElement[] => {
     ),
     // How far along the track the thumb is, 0 to 1, for the theme to fill it to (#739).
     fill = (): void =>
-      volume.style.setProperty('--fill', String(Number(volume.value) / 100));
+      volume.style.setProperty(
+        '--fill',
+        String((Number(volume.value) - min) / (max - min))
+      );
 
+  on.disabled = true;
   fill();
 
   void assetStore
@@ -184,15 +160,7 @@ export const soundRows = (): HTMLElement[] => {
     });
 
   return [
-    s(
-      `<label>${t('GameOptions.sound')}</label>`,
-      h(on, {
-        change: () => {
-          options.set('sound', on.checked);
-          soundChanged();
-        },
-      })
-    ),
+    soundRow,
     s(
       `<label>${t('GameOptions.sound-volume')}</label>`,
       h(volume, {
@@ -214,7 +182,7 @@ export const soundRows = (): HTMLElement[] => {
  */
 export const zoomRow = (
   portal: MapPortal | null | undefined,
-  stopOnClose: (stop: () => void) => void
+  stopOnClose: StopOnClose
 ): HTMLElement[] => {
   let tileset = mapTileset();
 
@@ -291,231 +259,6 @@ export const zoomRow = (
 };
 
 /**
- * How big the 3D map draws its units, on the 3D map only (docs/3d-renderer.md §6.2): a
- *  slider from half as big as the map draws them to half as big again, and the size it's at. The map draws them again
- *  once it's let go.
- */
-export const unitSizeRow = (
-  map3d: boolean = map3dOptionsApply()
-): HTMLElement[] => {
-  if (!map3d) {
-    return [];
-  }
-
-  const slider = s<HTMLInputElement>(
-      `<input type="range" min="${UNIT_SIZES.min}" max="${UNIT_SIZES.max}" step="${UNIT_SIZES.step}">`
-    ),
-    // Hidden from a screen reader, which hears the slider's own `aria-valuetext`, as the zoom's is.
-    shown = s<HTMLOutputElement>('<output aria-hidden="true"></output>'),
-    show = (size: number): void => {
-      slider.style.setProperty(
-        '--fill',
-        String((size - UNIT_SIZES.min) / (UNIT_SIZES.max - UNIT_SIZES.min))
-      );
-      shown.textContent = t('GameOptions.unit-size-value', {
-        size: String(size),
-      });
-      slider.setAttribute('aria-valuetext', shown.textContent);
-    },
-    current = unitSizeFor(options.get(MAP3D_UNIT_SIZE_OPTION, 1));
-
-  slider.setAttribute('value', String(current));
-  slider.value = String(current);
-  show(current);
-
-  return [
-    s(
-      `<label>${t('GameOptions.unit-size')}</label>`,
-      h(slider, {
-        input: () => show(unitSizeFor(Number(slider.value))),
-        change: () => {
-          const size = unitSizeFor(Number(slider.value));
-
-          show(size);
-          options.set(MAP3D_UNIT_SIZE_OPTION, size);
-        },
-      }),
-      shown
-    ),
-  ];
-};
-
-/**
- * How the 3D map's units move from square to square, and whether other players' are shown moving, on the 3D map only
- *  (docs/3d-renderer.md §8.2). The map reads them at each move.
- */
-export const walkRows = (
-  map3d: boolean = map3dOptionsApply()
-): HTMLElement[] => {
-  if (!map3d) {
-    return [];
-  }
-
-  const current = walkSpeedFor(options.get(MAP3D_WALKS_OPTION, 'normal')),
-    select = s<HTMLSelectElement>(
-      `<select>${WALK_SPEEDS.map(
-        (speed) =>
-          `<option value="${speed}"${speed === current ? ' selected' : ''}>${t(
-            `GameOptions.walks-choice.${speed}`
-          )}</option>`
-      ).join('')}</select>`
-    ),
-    rivals = s<HTMLInputElement>(
-      `<input type="checkbox"${
-        options.get(MAP3D_RIVALS_WALK_OPTION, true) ? ' checked' : ''
-      }>`
-    );
-
-  return [
-    s(
-      `<label>${t('GameOptions.walks')}</label>`,
-      h(select, {
-        change: () =>
-          options.set(MAP3D_WALKS_OPTION, walkSpeedFor(select.value)),
-      })
-    ),
-    s(
-      `<label>${t('GameOptions.rivals-walk')}</label>`,
-      h(rivals, {
-        change: () => options.set(MAP3D_RIVALS_WALK_OPTION, rivals.checked),
-      })
-    ),
-  ];
-};
-
-/**
- * How much the 3D map draws, on the 3D map only (docs/3d-renderer.md §9.4): everything, as it comes, or less, for a
- *  machine that can't keep up. The map draws so as it's changed.
- */
-export const qualityRows = (
-  map3d: boolean = map3dOptionsApply()
-): HTMLElement[] => {
-  if (!map3d) {
-    return [];
-  }
-
-  const current = qualityFor(options.get(MAP3D_QUALITY_OPTION, 'high')),
-    select = s<HTMLSelectElement>(
-      `<select>${QUALITIES.map(
-        (quality) =>
-          `<option value="${quality}"${
-            quality === current ? ' selected' : ''
-          }>${t(`GameOptions.quality-choice.${quality}`)}</option>`
-      ).join('')}</select>`
-    );
-
-  return [
-    s(
-      `<label>${t('GameOptions.quality')}</label>`,
-      h(select, {
-        change: () =>
-          options.set(MAP3D_QUALITY_OPTION, qualityFor(select.value)),
-      })
-    ),
-  ];
-};
-
-/**
- * How the 3D map's colours are drawn, on the 3D map only (docs/3d-renderer.md §9.3): about as its art was made, as it
- *  comes, with a film's contrast, or softer. The map draws so as it's changed.
- */
-export const coloursRows = (
-  map3d: boolean = map3dOptionsApply()
-): HTMLElement[] => {
-  if (!map3d) {
-    return [];
-  }
-
-  const current = coloursFor(options.get(MAP3D_COLOURS_OPTION, 'neutral')),
-    select = s<HTMLSelectElement>(
-      `<select>${COLOURS.map(
-        (colours) =>
-          `<option value="${colours}"${
-            colours === current ? ' selected' : ''
-          }>${t(`GameOptions.colours-choice.${colours}`)}</option>`
-      ).join('')}</select>`
-    );
-
-  return [
-    s(
-      `<label>${t('GameOptions.colours')}</label>`,
-      h(select, {
-        change: () =>
-          options.set(MAP3D_COLOURS_OPTION, coloursFor(select.value)),
-      })
-    ),
-  ];
-};
-
-/**
- * Whether the 3D map draws its grid's lines, on the 3D map only (docs/3d-renderer.md §4.6): the map shows or hides
- *  them as it's changed. Its tick follows the option where it's changed elsewhere, as `g` on the map does with Options
- *  still open, until `stopOnClose`'s stop is called.
- */
-export const gridRows = (
-  map3d: boolean = map3dOptionsApply(),
-  stopOnClose: (stop: () => void) => void = () => {}
-): HTMLElement[] => {
-  if (!map3d) {
-    return [];
-  }
-
-  const shown = s<HTMLInputElement>(
-    `<input type="checkbox"${
-      options.get(MAP3D_GRID_OPTION, false) === true ? ' checked' : ''
-    }>`
-  );
-
-  stopOnClose(
-    options.onChange((key): void => {
-      if (key === MAP3D_GRID_OPTION) {
-        shown.checked = options.get(MAP3D_GRID_OPTION, false) === true;
-      }
-    })
-  );
-
-  return [
-    s(
-      `<label>${t('GameOptions.grid-lines')}</label>`,
-      h(shown, {
-        change: () => options.set(MAP3D_GRID_OPTION, shown.checked),
-      })
-    ),
-  ];
-};
-
-/**
- * Whether every mark a game's plugins put on a tile has its icon on the map, in a game that has any. Its tick follows
- *  `v` on the map, as the grid's does `g`, until `stopOnClose`'s stop is called.
- */
-export const tileIconRows = (
-  stopOnClose: (stop: () => void) => void = () => {}
-): HTMLElement[] => {
-  if (!hasTileMarks()) {
-    return [];
-  }
-
-  const shown = s<HTMLInputElement>(
-    `<input type="checkbox"${tileIconsShown() ? ' checked' : ''}>`
-  );
-
-  stopOnClose(
-    onTileIconsChanged((): void => {
-      shown.checked = tileIconsShown();
-    })
-  );
-
-  return [
-    s(
-      `<label>${t('GameOptions.tile-icons')}</label>`,
-      h(shown, {
-        change: () => options.set(TILE_ICONS_OPTION, shown.checked),
-      })
-    ),
-  ];
-};
-
-/**
  * Map: 2D or 3D (docs/3d-renderer-plan.md M7), kept as it's chosen. What's drawn keeps its picture, so the other map
  *  takes a new page: from the main menu it loads at once, and during a game the game is handed over to one (#1118), or
  *  where it can't be now (waiting for the turn, or a game being watched), the map waits for the next load, with a hint
@@ -537,7 +280,7 @@ export const mapRows = (
     webgl2?: () => boolean;
   } = {}
 ): HTMLElement[] => {
-  const current = mapFor(options.get(MAP_OPTION, '2d'));
+  const current = optionValue('map');
 
   if (current === '2d' && !webgl2()) {
     return [];
@@ -545,14 +288,6 @@ export const mapRows = (
 
   const waits = (choice: string): boolean =>
       inGame && (choice === '3d') !== here(),
-    select = s<HTMLSelectElement>(
-      `<select>${MAP_CHOICES.map(
-        (choice) =>
-          `<option value="${choice}"${
-            choice === current ? ' selected' : ''
-          }>${t(`GameOptions.map-choice.${choice}`)}</option>`
-      ).join('')}</select>`
-    ),
     hint = s<HTMLParagraphElement>(
       `<p class="hint"${waits(current) ? '' : ' hidden'}>${t(
         'GameOptions.map-next-load'
@@ -560,25 +295,16 @@ export const mapRows = (
     );
 
   return [
-    s(
-      `<label>${t('GameOptions.map')}</label>`,
-      h(select, {
-        change: () => {
-          const choice = mapFor(select.value);
+    choiceRow('map', (choice) => {
+      if (!inGame) {
+        reload();
 
-          options.set(MAP_OPTION, choice);
+        return;
+      }
 
-          if (!inGame) {
-            reload();
-
-            return;
-          }
-
-          // Back to the map this page draws on: nothing to hand over.
-          hint.hidden = !waits(choice) || handOver();
-        },
-      })
-    ),
+      // Back to the map this page draws on: nothing to hand over.
+      hint.hidden = !waits(choice) || handOver();
+    }),
     hint,
   ];
 };
@@ -689,244 +415,60 @@ export class GameOptions extends Window {
   // The map's options take effect as they are changed, so the window is given the portal to apply them to. From the
   //  main menu there's no game yet (#749): the map's options are kept for the next one.
   constructor(portal: MapPortal | null) {
-    // What stops listening once the window has closed: the zoom following the map's art (#1118).
-    const stops: Array<() => void> = [];
+    // What stops listening once the window has closed: the zoom following the map's art (#1118), say.
+    const stops: Array<() => void> = [],
+      stopOnClose: StopOnClose = (stop) => void stops.push(stop),
+      inGame = portal !== null,
+      // What the page says of its own, or does as well as keeping the option.
+      ownRows: {
+        [id in GameOptionId | PageOptionId]?: () => HTMLElement[];
+      } = {
+        map: () => mapRows(inGame),
+        zoom: () => zoomRow(portal, stopOnClose),
+        lockVerticalEdges: () => [
+          flagRow('lockVerticalEdges', stopOnClose, (on) =>
+            portal?.setLockVerticalEdges(on)
+          ),
+        ],
+        interface: () => interfaceRows(inGame),
+        uiTheme: () => themeRows(inGame),
+        colourScheme: () => [choiceRow('colourScheme', applyColourScheme)],
+        // Both together, as neither does anything without the sound driver.
+        sound: () => soundRows(stopOnClose),
+        soundVolume: () => [],
+        // Whether the tileset's sprites are imported, and the library, which only Options opens, under either
+        //  interface (#749, #1063, #1118). During a game it imports nothing, as an import goes back to the main menu.
+        library: () => [
+          s(
+            `<p class="hint">${t(
+              inGame
+                ? 'GameOptions.art-and-sound-hint-in-game'
+                : 'GameOptions.art-and-sound-hint'
+            )}</p>`
+          ),
+          assetsRow(inGame),
+        ],
+      };
 
     super(
       t('GameOptions.title'),
       s(
         `<div></div>`,
-        ...optionTabs(t('GameOptions.title'), [
-          {
-            id: 'game',
-            label: t('GameOptions.tab.game'),
-            rows: [
-              s(
-                `<label>${t('GameOptions.auto-end-turn')}</label>`,
-                (() => {
-                  const input = s<HTMLInputElement>(
-                    `<input type="checkbox"${
-                      options.get('autoEndOfTurn') ? ' checked' : ''
-                    }>`
-                  );
-
-                  return h(input, {
-                    change: () => options.set('autoEndOfTurn', input.checked),
-                  });
-                })()
-              ),
-              s(
-                `<label>${t('GameOptions.show-help')}</label>`,
-                (() => {
-                  const input = s<HTMLInputElement>(
-                    `<input type="checkbox"${
-                      options.get('showHelp', true) ? ' checked' : ''
-                    }>`
-                  );
-
-                  return h(input, {
-                    change: () => options.set('showHelp', input.checked),
-                  });
-                })()
-              ),
-              s(
-                `<label>${t('GameOptions.autosave')}</label>`,
-                (() => {
-                  // How often the game is kept in the browser (#653).
-                  const current = options.get('autosave', '5'),
-                    select = s<HTMLSelectElement>(
-                      `<select>${AUTOSAVE_CHOICES.map(
-                        (choice) =>
-                          `<option value="${choice}"${
-                            choice === current ? ' selected' : ''
-                          }>${t(
-                            `GameOptions.autosave-choice.${choice}`
-                          )}</option>`
-                      ).join('')}</select>`
-                    );
-
-                  return h(select, {
-                    change: () => options.set('autosave', select.value),
-                  });
-                })()
-              ),
-            ],
-          },
-          {
-            id: 'map',
-            label: t('GameOptions.tab.map'),
-            rows: [
-              ...mapRows(portal !== null),
-              ...zoomRow(portal, (stop): void => {
-                stops.push(stop);
-              }),
-              s(
-                `<label>${t('GameOptions.unit-edge-margin')}</label>`,
-                (() => {
-                  const input = s<HTMLInputElement>(
-                    `<input type="number" min="0" max="10" step="1" value="${options.get(
-                      'unitEdgeMargin',
-                      0
-                    )}">`
-                  );
-
-                  return h(input, {
-                    change: () => {
-                      const value = parseInt(input.value, 10);
-
-                      options.set(
-                        'unitEdgeMargin',
-                        Number.isNaN(value)
-                          ? 0
-                          : Math.min(10, Math.max(0, value))
-                      );
-                    },
-                  });
-                })()
-              ),
-              s(
-                `<label>${t('GameOptions.lock-vertical-edges')}</label>`,
-                (() => {
-                  const input = s<HTMLInputElement>(
-                    `<input type="checkbox"${
-                      options.get(
-                        'lockVerticalEdges',
-                        portal?.lockVerticalEdges() ?? false
-                      )
-                        ? ' checked'
-                        : ''
-                    }>`
-                  );
-
-                  return h(input, {
-                    change: () => {
-                      options.set('lockVerticalEdges', input.checked);
-                      portal?.setLockVerticalEdges(input.checked);
-                    },
-                  });
-                })()
-              ),
-              s(
-                `<label>${t('GameOptions.unit-marker')}</label>`,
-                (() => {
-                  // How the unit awaiting orders is marked (#753), the theme's way unless one is chosen. The map
-                  //  reads it at its next blink.
-                  const current = options.get('unitMarker', 'theme'),
-                    select = s<HTMLSelectElement>(
-                      `<select>${UNIT_MARKER_CHOICES.map(
-                        (choice) =>
-                          `<option value="${choice}"${
-                            choice === current ? ' selected' : ''
-                          }>${t(
-                            `GameOptions.unit-marker-choice.${choice}`
-                          )}</option>`
-                      ).join('')}</select>`
-                    );
-
-                  return h(select, {
-                    change: () => options.set('unitMarker', select.value),
-                  });
-                })()
-              ),
-              ...tileIconRows((stop): void => {
-                stops.push(stop);
-              }),
-              // Only where the interface has the tooltip (#748).
-              ...(hasFeature('squareTooltips')
-                ? [
-                    s(
-                      `<label>${t('GameOptions.square-tooltips')}</label>`,
-                      (() => {
-                        const input = s<HTMLInputElement>(
-                          `<input type="checkbox"${
-                            options.get('squareTooltips', true)
-                              ? ' checked'
-                              : ''
-                          }>`
-                        );
-
-                        return h(input, {
-                          change: () =>
-                            options.set('squareTooltips', input.checked),
-                        });
-                      })()
-                    ),
-                  ]
-                : []),
-            ],
-          },
-          {
-            // On the 3D map only: none of its rows are there otherwise, and nor is the tab.
-            id: 'map3d',
-            label: t('GameOptions.tab.map3d'),
-            rows: [
-              ...unitSizeRow(),
-              ...walkRows(),
-              ...qualityRows(),
-              ...coloursRows(),
-              ...gridRows(undefined, (stop): void => {
-                stops.push(stop);
-              }),
-            ],
-          },
-          {
-            id: 'interface',
-            label: t('GameOptions.tab.interface'),
-            rows: [
-              ...interfaceRows(portal !== null),
-              ...themeRows(portal !== null),
-              s(
-                `<label>${t('GameOptions.colour-scheme')}</label>`,
-                (() => {
-                  // The interface's colours (#706), applied as they are chosen.
-                  const current = options.get('colourScheme', 'system'),
-                    select = s<HTMLSelectElement>(
-                      `<select>${COLOUR_SCHEMES.map(
-                        (choice) =>
-                          `<option value="${choice}"${
-                            choice === current ? ' selected' : ''
-                          }>${t(
-                            `GameOptions.colour-scheme-choice.${choice}`
-                          )}</option>`
-                      ).join('')}</select>`
-                    );
-
-                  return h(select, {
-                    change: () => {
-                      options.set('colourScheme', select.value);
-                      applyColourScheme(select.value);
-                    },
-                  });
-                })()
-              ),
-            ],
-          },
-          {
-            id: 'sound',
-            label: t('GameOptions.tab.sound'),
-            rows: soundRows(),
-          },
-          // Whether the tileset's sprites are imported, and the library, which only Options opens, under either
-          //  interface (#749, #1063, #1118). During a game it imports nothing, as an import goes back to the main menu.
-          {
-            id: 'art-and-sound',
-            label: t('GameOptions.tab.art-and-sound'),
-            rows: [
-              s(
-                `<p class="hint">${t(
-                  portal === null
-                    ? 'GameOptions.art-and-sound-hint'
-                    : 'GameOptions.art-and-sound-hint-in-game'
-                )}</p>`
-              ),
-              assetsRow(portal !== null),
-            ],
-          },
-        ])
+        ...optionTabs(
+          t('GameOptions.title'),
+          optionScreen.map(({ id: tab, options: shown }) => ({
+            id: tab,
+            label: t(`GameOptions.tab.${tab}`),
+            rows: shown.flatMap(
+              (id) =>
+                ownRows[id]?.() ?? optionRows(id as GameOptionId, stopOnClose)
+            ),
+          }))
+        )
       ),
       // From the main menu it must be closed before a game can start: its Interface reloads the page, and an import
       //  draws the menu again, which they only do with no game to lose.
-      { modal: portal === null }
+      { modal: !inGame }
     );
 
     this.addClass('game-options');

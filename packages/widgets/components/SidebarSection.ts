@@ -2,14 +2,11 @@ import { Element, s } from '@dom111/element';
 import GameOptionsRegistry, {
   instance as defaultOptions,
 } from '@civ-clone/ui-platform/GameOptionsRegistry';
+import {
+  keepSectionCollapsed,
+  sectionCollapsed,
+} from '@civ-clone/ui-platform/lib/collapsedSections';
 import { glyph } from '@civ-clone/ui-platform/lib/glyphs';
-
-// The client option holding the keys of the collapsed sections, kept in browser storage like the others (#343).
-export const collapsedOption = 'sidebarCollapsed';
-
-// And the one holding the keys of the sections that start collapsed but have been opened (#700, #701). Apart from
-//  `sidebarCollapsed`, which players already have stored, so neither changes what the other means.
-export const expandedOption = 'sidebarExpanded';
 
 // Fired on the section when it's collapsed or expanded, for content that waits to be seen (the Power list, #701).
 export const toggleEvent = 'sidebar-section-toggle';
@@ -60,11 +57,7 @@ export class SidebarSection extends Element {
       this.setCollapsed(!this.collapsed())
     );
 
-    this.#show(
-      collapsedByDefault
-        ? !this.#stored(expandedOption).includes(key)
-        : this.#stored(collapsedOption).includes(key)
-    );
+    this.#show(sectionCollapsed(key, collapsedByDefault, options));
   }
 
   body(): HTMLElement {
@@ -78,13 +71,12 @@ export class SidebarSection extends Element {
   setCollapsed(collapsed: boolean): void {
     this.#show(collapsed);
 
-    // A section that starts collapsed records being open; any other, being collapsed.
-    const [option, listed] = this.#collapsedByDefault
-        ? [expandedOption, !collapsed]
-        : [collapsedOption, collapsed],
-      others = this.#stored(option).filter((key) => key !== this.#key);
-
-    this.#options.set(option, listed ? [...others, this.#key] : others);
+    keepSectionCollapsed(
+      this.#key,
+      this.#collapsedByDefault,
+      collapsed,
+      this.#options
+    );
 
     this.element().dispatchEvent(new Event(toggleEvent));
   }
@@ -92,12 +84,6 @@ export class SidebarSection extends Element {
   #show(collapsed: boolean): void {
     this.#toggle.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
     this.#body.hidden = collapsed;
-  }
-
-  #stored(option: string): string[] {
-    const stored = this.#options.get(option, []);
-
-    return Array.isArray(stored) ? stored : [];
   }
 }
 

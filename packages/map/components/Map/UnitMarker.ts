@@ -8,9 +8,6 @@ import prefersReducedMotion from '../../lib/reducedMotion';
 
 export type UnitMarkerMode = 'blink' | 'ring' | 'both';
 
-// What Options offers: the theme's own, or one of the three for every theme.
-export const UNIT_MARKER_CHOICES = ['theme', 'blink', 'ring', 'both'] as const;
-
 const isMode = (value: unknown): value is UnitMarkerMode =>
   value === 'blink' || value === 'ring' || value === 'both';
 

@@ -90,7 +90,7 @@ Each path below is inside one of the workspace packages under `packages/` (see `
 - `index.ts`, `civ2.json`, `lib/civ2Import.ts` (in `tileset-civ2`): Civ2's art pack, its descriptor and its import from Civilization II's sheets.
 - `index.ts`, `sheets.d.ts` (in `tileset-pixelart`): the pixel art that ships with civ.one (#1063), registered hosted, and the names of its sheet and index, which `tools/lib/hostedSets.js` writes beside them (`sheets.js`).
 - `Store.ts`: generic IndexedDB wrapper.
-- `GameOptionsRegistry.ts`: in-memory UI options.
+- `GameOptionsRegistry.ts`: the client's options, kept in browser storage. `lib/gameOptions.ts` (in `client`, #2183) declares those a player can choose.
 - `LocaleProvider.ts`: locale-aware number, percentage, list and relative-time formatting.
 - `components/*`: windows, panels, menus, reports, details.
 - `components/Map/*`: map canvas layers, sized to the portal rather than the world.
