@@ -74,20 +74,35 @@ expect(
 );
 
 // What another map has to take from this one (#2185): its data and its geometry, never the 2D map's layers or canvas.
+//  Followed through `map`'s own files, so one of them can't bring a layer along.
+const mapRoot = join(packagesRoot, 'map'),
+  layersTakenBy = (starts: string[]): string[] => {
+    const seen = new Set(starts),
+      queue = [...starts],
+      found: string[] = [];
+
+    for (let file = queue.shift(); file !== undefined; file = queue.shift()) {
+      for (const imported of importsOf(file)) {
+        if (imported.startsWith(join(mapRoot, 'components') + '/')) {
+          found.push(`${relative(root, file)} -> ${relative(root, imported)}`);
+        } else if (imported.startsWith(mapRoot + '/') && !seen.has(imported)) {
+          seen.add(imported);
+          queue.push(imported);
+        }
+      }
+    }
+
+    return found;
+  };
+
 expect(
   "what a map renderer answers to, and the 3D map, take nothing from the 2D map's components",
-  [
+  layersTakenBy([
     ...['MapPortal.ts', 'MapRenderer.ts', 'MapView3DFactory.ts'].map((file) =>
-      join(packagesRoot, 'map', file)
+      join(mapRoot, file)
     ),
     ...sourcesUnder(join(packagesRoot, 'map-3d')),
-  ]
-    .filter((file) =>
-      /from\s+'(?:@civ-clone\/ui-map|\.)\/components\//.test(
-        readFileSync(file, 'utf8')
-      )
-    )
-    .map((file) => relative(root, file)),
+  ]),
   []
 );
 

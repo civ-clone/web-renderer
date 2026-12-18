@@ -1,10 +1,10 @@
 import { Rect } from '../../lib/viewport';
 
 /**
- * The ring (`unitMarkerMode`): an element over the map's canvas round each square the unit is drawn on (more than one where the world
- *  wraps into view twice), placed from the canvas's pixels to the page's. Its pulse is the stylesheet's, so the map is
- *  never drawn again for it. Placed after the canvas in `#map`, so whatever floats over the map later in the page
- *  (the sidebar, the orbs) is drawn over it.
+ * The ring (`unitMarkerMode`): an element over the map's canvas round each square the unit is drawn on (more than
+ *  one where the world wraps into view twice), placed from the canvas's pixels to the page's. Its pulse is the
+ *  stylesheet's, so the map is never drawn again for it. Placed after the canvas in `#map`, so whatever floats over
+ *  the map later in the page (the sidebar, the orbs) is drawn over it.
  */
 export class UnitMarker {
   #canvas: HTMLCanvasElement;
