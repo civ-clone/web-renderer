@@ -220,7 +220,8 @@ export const SEA_WAVES = {
  *  water's colour foam at the most. Each stretch of the shore breaks its own moment, as much as `stagger` of a pass
  *  apart, by a noise about `cells` to a unit, so they don't all come in at once; the foam's broken up by one `fine`
  *  times finer. The foam along the shore reaches a little further out and back as each washes in (`run`, of its
- *  reach).
+ *  reach). None on a lake, nor where a lake's water is a point away by as much as `lakeNear` of it (the shader's
+ *  `lake` for the surf), so a swamp's pool, only a few of the ground's points across, has none to its rim.
  */
 export const SURF = {
   reach: 0.3,
@@ -240,6 +241,7 @@ export const SURF = {
   stagger: 0.8,
   cells: 2.5,
   fine: 8,
+  lakeNear: 0.25,
   run: 0.25,
 } as const;
 
@@ -479,14 +481,20 @@ void main() {
   // How steeply the land under the water falls away here, from its heights a point either side (\`SHORE\`), and so
   //  about how far from the shore this is.
   vec2 texel = 1.0 / size;
-  float falls = length(vec2(
-    texture2D(ground, uv - vec2(texel.x, 0.0)).r - texture2D(ground, uv + vec2(texel.x, 0.0)).r,
-    texture2D(ground, uv - vec2(0.0, texel.y)).r - texture2D(ground, uv + vec2(0.0, texel.y)).r
-  ) / (2.0 * cell));
+  vec4 west = texture2D(ground, uv - vec2(texel.x, 0.0)),
+    east = texture2D(ground, uv + vec2(texel.x, 0.0)),
+    north = texture2D(ground, uv - vec2(0.0, texel.y)),
+    south = texture2D(ground, uv + vec2(0.0, texel.y));
+  float falls = length(vec2(west.r - east.r, north.r - south.r) / (2.0 * cell));
   float fromShore = depth / max(${glslNumber(SHORE.level)}, falls);
 
-  // How much of the water here is a lake's, in a river's colours (\`LAKE\`).
-  float lake = here.a;
+  // How much of the water here is a lake's, in a river's colours (\`LAKE\`); and whether there's a lake's water here or a
+  //  point away (\`SURF.lakeNear\`), as a swamp's pool, only a few points across, reads as less of one between them
+  //  than it is, and gets no surf all the same.
+  float lake = here.a,
+    nearLake = smoothstep(0.0, ${glslNumber(
+      SURF.lakeNear
+    )}, max(here.a, max(max(west.a, east.a), max(north.a, south.a))));
 
   // The waves' slope here (\`seaSlope\`): the swell where it's deep, the chop all over, less of it on a lake, and
   //  neither across a river's mouth.
@@ -539,14 +547,14 @@ ${SEA_WAVES.waves
     SURF.stagger
   )}),
     fine = surfNoise(vWorld.xz, ${glslNumber(SURF.fine)}),
-    kept = (1.0 - lake) * (1.0 - mouth),
+    kept = (1.0 - nearLake) * (1.0 - mouth),
     surfFoam = 0.0;
 
   // Foam along the shore, and the water clear over the land just under it (\`shoreFoam\`, \`shoreClear\`): the foam
   //  reaching a little further out and back as each wave washes in (\`SURF.run\`); not a lake's, which has no surf.
   float breathing = 1.0 + ${glslNumber(
     SURF.run
-  )} * (1.0 - lake) * (0.5 - 0.5 * cos(cycle * 6.2831853));
+  )} * (1.0 - nearLake) * (0.5 - 0.5 * cos(cycle * 6.2831853));
 
   colour = mix(colour, foam, (1.0 - smoothstep(${glslNumber(
     SHORE.foamNear

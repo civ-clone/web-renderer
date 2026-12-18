@@ -865,7 +865,8 @@ blended across squares.
     its edge as soft as the wave's trail was and growing softer, so the foam runs on with no gap, breaking up into the
     water and fading away, over the rest of its 5.5 seconds. Each ridge rises out of the water as its pass begins. Each
     stretch of the shore breaks at its own moment, by a noise about 2.5 to a unit, so they don't all come in at once;
-    none on a lake or across a river's mouth. Its foam's white over the land just under the water too, rather than
+    none on a lake, nor where a lake's water is a point of the ground away (`SURF.lakeNear`), so a swamp's pool, a few
+    points across, has none to its rim; nor across a river's mouth. Its foam's white over the land just under the water too, rather than
     seen through as the water is. The foam along the sea's shore reaches a quarter further out and back as each
     washes in, a lake's not;
   - frames: while any of the sea's near the camera and in sight (`MapView3D#waves`, by its squares, `Land#seas`, as

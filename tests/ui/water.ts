@@ -459,16 +459,21 @@ water.dispose();
       ),
       // A lake's shore foam doesn't reach out and back, as it has no surf.
       shader.includes(
-        `float breathing = 1.0 + ${SURF.run} * (1.0 - lake) * (0.5 - 0.5 * cos(cycle * 6.2831853));`
+        `float breathing = 1.0 + ${SURF.run} * (1.0 - nearLake) * (0.5 - 0.5 * cos(cycle * 6.2831853));`
       ),
+      // No surf where a lake's water is here or a point away, as at a swamp's pool, only a few points across.
+      shader.includes(
+        `nearLake = smoothstep(0.0, ${SURF.lakeNear}, max(here.a, max(max(west.a, east.a), max(north.a, south.a))));`
+      ) && shader.includes('kept = (1.0 - nearLake) * (1.0 - mouth)'),
       shader.includes(
         `smoothstep(0.0, mix(${SHORE.clearTo}, ${LAKE.clearTo}, lake), fromShore) * smoothstep(0.0, ${SHORE.clearUnder}, depth) * 0.94`
       ) && shader.includes('vec4(colour, max(foamed, mix('),
-      /texture2D\(ground, uv - vec2\(texel\.x, 0\.0\)\)\.r - texture2D\(ground, uv \+ vec2\(texel\.x, 0\.0\)\)\.r/.test(
-        shader
-      ),
+      shader.includes('west = texture2D(ground, uv - vec2(texel.x, 0.0))') &&
+        shader.includes(
+          'float falls = length(vec2(west.r - east.r, north.r - south.r) / (2.0 * cell));'
+        ),
     ],
-    [true, true, true, true, true]
+    [true, true, true, true, true, true]
   );
 }
 
