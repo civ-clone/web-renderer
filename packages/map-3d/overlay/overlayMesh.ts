@@ -275,7 +275,7 @@ export type OverlayPlace = {
   //  and its roads, railroads and the rest cross their water on bridges.
   rivers?: readonly RiverPath[];
   // How far apart the land's points are, across and down, where `heightAt` is the land as its mesh draws it (flat
-  //  triangles between them, each cell split from its bottom left to its top right): what's laid flat on it is cut
+  //  triangles between them, each cell split as `cellHeight` says): what's laid flat on it is cut
   //  along its cells there (`cutAlong`), so it lies exactly its lift over it everywhere. Where it's not given, what's
   //  laid flat follows the land only at its own points.
   spacing?: readonly [across: number, down: number];

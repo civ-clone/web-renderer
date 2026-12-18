@@ -576,7 +576,7 @@ water.dispose();
   // Through a wave's pass: coming in, where its crest is, and washing back out.
   const crestAt = (t: number) =>
       SURF.reach * (1 - t / SURF.arrive) ** SURF.slowing,
-    far = 0.1 * SURF.arrive,
+    far = 0.3 * SURF.arrive,
     near = 0.97 * SURF.arrive,
     washing = SURF.arrive + 0.15 * (1 - SURF.arrive),
     late = SURF.arrive + 0.9 * (1 - SURF.arrive);
@@ -596,11 +596,29 @@ water.dispose();
       surfAt(crestAt(near) + SURF.ahead * 3, near, 1).foam > 0.1,
       // Washing out: foam near the shore, none well past its edge; less of it later, and more broken up.
       surfAt(0.01, washing, 1).foam > 0.2,
-      surfAt(SURF.wash + SURF.blur[1] * 2, washing, 1).foam,
+      surfAt(SURF.wash + SURF.blur * 3, washing, 1).foam < 0.001,
       surfAt(0.01, late, 1).foam < surfAt(0.01, washing, 1).foam,
       surfAt(0.01, late, 0.6).foam < surfAt(0.01, washing, 0.6).foam,
     ],
-    [true, true, true, true, true, true, true, 0, true, true]
+    [true, true, true, true, true, true, true, true, true, true]
+  );
+  expect(
+    'no gap as a wave turns to wash back out, nor a ridge appearing at once as the next comes in: each as it was a moment before',
+    [0, 0.01, 0.03, 0.06, 0.1].every(
+      (fromShore) =>
+        Math.abs(
+          surfAt(fromShore, SURF.arrive - 1e-6, 0.5).foam -
+            surfAt(fromShore, SURF.arrive + 1e-6, 0.5).foam
+        ) < 0.01
+    ) &&
+      [0.25, 0.3].every(
+        (fromShore) =>
+          Math.abs(
+            surfAt(fromShore, 1 - 1e-6, 1).swell -
+              surfAt(fromShore, 1e-6, 1).swell
+          ) < 0.01
+      ),
+    true
   );
   expect(
     "none on a lake or across a river's mouth, nor where its fine noise breaks it",
@@ -669,7 +687,13 @@ water.dispose();
           `surfFoam = ridge * pow(breaking, 1.5) * smoothstep(0.15, 0.45, fine);`
         ) &&
         fragmentShader.includes(`edge = ${SURF.wash} * sqrt(out_)`) &&
-        fragmentShader.includes('smoothstep(holes, holes + 0.3, fine);'),
+        fragmentShader.includes('past = max(0.0, fromShore - edge) / blur;') &&
+        fragmentShader.includes(
+          'smoothstep(0.15 + holes, 0.45 + holes, fine);'
+        ) &&
+        fragmentShader.includes(
+          'float foamed = surfFoam * ' + SURF.share + ' * kept * unresolved('
+        ),
     ],
     [true, true, true, true]
   );

@@ -639,6 +639,12 @@ blended across squares.
       the debug world's land, on the square grid, is quicker with most of it unseen (about 60 ms rather than 100 with
       none seen, 196 rather than 208 with a fifth), about the same with a third seen, a few per cent slower from half
       (about 380 ms rather than 363), as the points carried on are blended, and the same with all of it seen.
+    - **Its cells' diagonals** (`terrain/cells.ts`): each cell of points is two flat triangles, split from its bottom
+      left to its top right; but one with a point under the sea's level is split along its lower diagonal
+      (`splitsDown`), so it never rises above the water read between those points, and a pool by it keeps its round
+      shore rather than being sliced off in a straight line. Everything that reads the land as it's drawn
+      (`groundAt`, `Land#surfaceAt`, `cutAlong`) splits it the same way (`cellHeight`). The coarse triangles from far
+      off keep the one split.
     - **Drawn:** a chunk that's flat and the same at every point, as one all of land never seen made flat is, is
       drawn as a fan of triangles from its middle to each step of its border (`flatIndices`, `ChunkMesh#flat`): about
       500 triangles rather than 33,000, and looking the same. Every point on its border is still a triangle's corner,
@@ -856,7 +862,8 @@ blended across squares.
   - surf (`SURF`, `surfAt`): waves breaking on the shore, by about how far from it a point is (`fromShore`). Each
     comes in from 0.3 out, slowing as it comes, a low ridge a little lighter than the water, and from 0.16 out breaks
     white, sharp in front and trailing foam behind; then its foam washes back out from the shore, as far as 0.14,
-    spreading wider at its edge, breaking up into the water and fading away, over the rest of its 5.5 seconds. Each
+    its edge as soft as the wave's trail was and growing softer, so the foam runs on with no gap, breaking up into the
+    water and fading away, over the rest of its 5.5 seconds. Each ridge rises out of the water as its pass begins. Each
     stretch of the shore breaks at its own moment, by a noise about 2.5 to a unit, so they don't all come in at once;
     none on a lake or across a river's mouth. Its foam's white over the land just under the water too, rather than
     seen through as the water is. The foam along the sea's shore reaches a quarter further out and back as each

@@ -27,6 +27,8 @@ export const foamMaterial = (): MeshBasicMaterial => {
     side: DoubleSide,
     transparent: true,
     depthWrite: false,
+    // Drawn from both sides in one pass, as it never overlaps itself but where a line folds.
+    forceSinglePass: true,
   });
 
   material.onBeforeCompile = (shader) => {

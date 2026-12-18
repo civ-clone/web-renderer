@@ -211,11 +211,12 @@ export const SEA_WAVES = {
 /**
  * The waves breaking on the shore (#1365): each comes in from `reach` from the shore (`fromShore`) over `arrive` of
  *  its pass of `period` seconds, slowing as it comes (to the power `slowing`), a low ridge lighter by up to `swell`,
- *  about `swellWide` across;
+ *  about `swellWide` across, rising out of the water over the first `rises` of its pass;
  *  from `breaks` from the shore it breaks, its crest white as it comes in, sharp in front (`ahead`) and trailing foam
  *  behind (`behind`, from the first, where it starts to break, to the second, at the shore). Then, for the rest of
- *  its pass, its foam washes back out from the shore, as far as `wash`, spreading wider at its edge (`blur`, from the
- *  first to the second) and breaking up into the water as it goes (`dissolve`), fading away. As much as `share` of the
+ *  its pass, its foam washes back out from the shore, as far as `wash`, its edge as soft as the breaking wave's trail
+ *  was at the shore and growing softer (to `blur`), and breaking up into the water as it goes (`dissolve`), fading
+ *  away; so the wave's foam runs on into the wash with no gap. As much as `share` of the
  *  water's colour foam at the most. Each stretch of the shore breaks its own moment, as much as `stagger` of a pass
  *  apart, by a noise about `cells` to a unit, so they don't all come in at once; the foam's broken up by one `fine`
  *  times finer. The foam along the shore reaches a little further out and back as each washes in (`run`, of its
@@ -228,11 +229,12 @@ export const SURF = {
   slowing: 1.6,
   swell: 0.18,
   swellWide: 0.045,
+  rises: 0.15,
   breaks: 0.16,
   ahead: 0.008,
   behind: [0.02, 0.05],
   wash: 0.14,
-  blur: [0.006, 0.04],
+  blur: 0.07,
   dissolve: 0.7,
   share: 0.6,
   stagger: 0.8,
@@ -341,21 +343,23 @@ export const surfAt = (
     return {
       foam:
         ridge * breaking ** 1.5 * smooth(0.15, 0.45, fine) * SURF.share * kept,
-      swell: rise * (1 - breaking) * SURF.swell * kept,
+      swell:
+        rise * (1 - breaking) * smooth(0, SURF.rises, t) * SURF.swell * kept,
     };
   }
 
   // Washing back out, spreading, breaking up and fading as it goes.
   const out = (t - SURF.arrive) / (1 - SURF.arrive),
     edge = SURF.wash * Math.sqrt(out),
-    blur = SURF.blur[0] + (SURF.blur[1] - SURF.blur[0]) * out,
-    holes = out * SURF.dissolve;
+    blur = SURF.behind[1] + (SURF.blur - SURF.behind[1]) * out,
+    holes = out * SURF.dissolve,
+    past = Math.max(0, fromShore - edge) / blur;
 
   return {
     foam:
-      (1 - smooth(edge - blur, edge + blur, fromShore)) *
+      Math.exp(-(past ** 2)) *
       (1 - out) ** 1.5 *
-      smooth(holes, holes + 0.3, fine) *
+      smooth(0.15 + holes, 0.45 + holes, fine) *
       SURF.share *
       kept,
     swell: 0,
@@ -565,30 +569,29 @@ ${SEA_WAVES.waves
       rise = off / ${glslNumber(SURF.swellWide)};
 
     surfFoam = ridge * pow(breaking, 1.5) * smoothstep(0.15, 0.45, fine);
-    colour *= 1.0 + exp(-rise * rise) * (1.0 - breaking) * ${glslNumber(
-      SURF.swell
-    )} * kept;
+    colour *= 1.0 + exp(-rise * rise) * (1.0 - breaking) * smoothstep(0.0, ${glslNumber(
+      SURF.rises
+    )}, cycle) * ${glslNumber(SURF.swell)} * kept;
   } else {
     // Then washing back out, spreading, breaking up and fading as it goes.
     float out_ = (cycle - ${glslNumber(SURF.arrive)}) / ${glslNumber(
   1 - SURF.arrive
 )},
       edge = ${glslNumber(SURF.wash)} * sqrt(out_),
-      blur = mix(${glslNumber(SURF.blur[0])}, ${glslNumber(
-  SURF.blur[1]
-)}, out_),
-      holes = out_ * ${glslNumber(SURF.dissolve)};
+      blur = mix(${glslNumber(SURF.behind[1])}, ${glslNumber(SURF.blur)}, out_),
+      holes = out_ * ${glslNumber(SURF.dissolve)},
+      past = max(0.0, fromShore - edge) / blur;
 
-    surfFoam = (1.0 - smoothstep(edge - blur, edge + blur, fromShore)) * pow(1.0 - out_, 1.5) *
-      smoothstep(holes, holes + 0.3, fine);
+    surfFoam = exp(-past * past) * pow(1.0 - out_, 1.5) * smoothstep(0.15 + holes, 0.45 + holes, fine);
   }
 
-  colour = mix(colour, foam, surfFoam * ${glslNumber(
+  // Gone where it'd be finer than a few pixels, as the waves are (\`unresolved\`); and white over the land just under
+  //  the water too, rather than seen through as the water is.
+  float foamed = surfFoam * ${glslNumber(
     SURF.share
-  )} * kept * unresolved(fwidth(fromShore) / ${glslNumber(SURF.wash)}));
+  )} * kept * unresolved(fwidth(fromShore) / ${glslNumber(SURF.wash)});
 
-  // Foam's white over the land just under the water too, rather than seen through as the water is.
-  float foamed = surfFoam * ${glslNumber(SURF.share)} * kept;
+  colour = mix(colour, foam, foamed);
 
   gl_FragColor = vec4(colour, max(foamed, mix(smoothstep(0.0, mix(${glslNumber(
     SHORE.clearTo
