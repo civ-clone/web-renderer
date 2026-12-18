@@ -3,8 +3,7 @@
 //
 // Its centre is the square the view's camera looks at, and centring it glides the camera there; it opens cities, and
 //  a city's screen can open onto it (`holdCity`, #1444). A screen that draws its own map still does with the 2D art,
-//  so the sizes it reads (`nativeTileSize`, `scale`, `zoom`) are that art's, as the page's bundle reads them
-//  (`MapView3DDeps['art']`).
+//  so the `zoom` it reads is that art's, as the page's bundle reads it (`MapView3DDeps['art']`).
 
 import { City as CityData, Coordinate } from '@civ-clone/ui-protocol/types';
 import { EventEmitter } from '@dom111/typed-event-emitter';
@@ -14,7 +13,6 @@ import {
   MapPortalEvents,
 } from '@civ-clone/ui-map/MapPortal';
 import { MapView3DDeps } from '@civ-clone/ui-map/MapView3DFactory';
-import { Size } from '@civ-clone/ui-map/lib/projection';
 import Transport from '@civ-clone/ui-client/Transport';
 
 export type MapPortal3DDeps = Pick<
@@ -71,10 +69,6 @@ export class MapPortal3D
     return this.#lockVerticalEdges;
   }
 
-  nativeTileSize(): Size {
-    return this.#deps.art.nativeTileSize();
-  }
-
   /** Opens `city`'s screen if it's one that opens from here, as the 2D portal does, and says whether it did. */
   openCity(city: CityData): boolean {
     const { cityOpener } = this.#deps;
@@ -96,10 +90,6 @@ export class MapPortal3D
 
   render(): void {
     this.#camera.changed();
-  }
-
-  scale(): number {
-    return this.#deps.art.scale();
   }
 
   /** Glides the camera to look at the square at (`x`, `y`), unless it does already. */

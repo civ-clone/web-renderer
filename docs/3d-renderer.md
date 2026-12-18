@@ -286,7 +286,7 @@ layers [verified]. The game used a small part of it:
 - **The portal, passed on:** the HUD (`Hud` takes `portal` and `world`), the unit panel, the city list, the game menu,
   the cheats and the city openers all hold the game's portal. Between them they call `openCity` and `setCenter`
   (`showCityOnMap.ts`, `CityStatus`, `UnitCard` and the reports, for example).
-- **The city screen:** it draws its own map in 2D, sized from the game portal's `zoom()` and `nativeTileSize()`
+- **The city screen:** it draws its own map in 2D, sized from the game portal's `zoom()` and the art for the world's grid
   (`cityParts.ts`). On the 3D map, the new interface's screen opens onto the map instead (`holdCity`, §2.2).
 
 That use is now two interfaces, which both views implement (slice 0.1). Both are in `packages/map`, so the 3D view's
@@ -316,7 +316,7 @@ package can implement them without depending on the game's:
   - **The HUD, reports and menus:** `openCity` and `setCenter`; `center` (the cheats); `playerId` and `transport`
     (the city openers).
   - **The active unit's controller:** `isVisible`, `setCenter` and `render`.
-  - **The city screen:** `zoom`, `scale` and `nativeTileSize` to size its map, the `activate-unit` event, and
+  - **The city screen:** `zoom` to size its map, the `activate-unit` event, and
     `holdCity`, which only a map that can show a city through an opening in the screen has (#1444).
   - **Options:** `zoom`, `setZoom`, `lockVerticalEdges` and `setLockVerticalEdges`.
   - **The cheats:** the `tile-clicked` event.
@@ -324,7 +324,7 @@ package can implement them without depending on the game's:
   The 3D view implements all of it:
 
   - `setCenter` and `center` move and read the camera's focus.
-  - For the city screen, `zoom`, `scale` and `nativeTileSize` answer as the 2D map art would, because the city screen
+  - For the city screen, `zoom` answers as the 2D map art would, because the city screen
     still draws with that art.
   - `lockVerticalEdges` keeps the camera's focus off the poles.
 

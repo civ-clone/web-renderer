@@ -452,7 +452,6 @@ export const makeMapView = (
       naturalWonderLooks: (type: string) => naturalWonderLooks.get(type),
       art: {
         id: () => tileset().id,
-        nativeTileSize: () => nativeTileSize(tileset()),
         scale: () => scaleOfZoom(zoom()),
         zoom,
       },

@@ -175,7 +175,6 @@ const start = (script: Map3DScript): void => {
           : undefined,
       art: {
         id: () => 'debug',
-        nativeTileSize: () => ({ width: 16, height: 16 }),
         scale: () => 1,
         zoom: () => 1,
       },

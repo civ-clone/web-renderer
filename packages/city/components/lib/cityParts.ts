@@ -24,6 +24,7 @@ import TileMarks from '@civ-clone/ui-map/components/Map/TileMarks';
 import Transport from '@civ-clone/ui-client/Transport';
 import Units from '@civ-clone/ui-map/components/Map/Units';
 import Unworkable from '@civ-clone/ui-map/components/Map/Unworkable';
+import { mapTileset, nativeTileSize } from '@civ-clone/ui-assets/lib/tilesets';
 import World from '@civ-clone/ui-client/lib/World';
 import Yields from '@civ-clone/ui-map/components/Map/Yields';
 import {
@@ -975,7 +976,8 @@ export const renderMap = (
       {
         playerId: city.player.id,
         scale,
-        tileSize: portal.nativeTileSize(),
+        // The art for the world's grid, as the map is drawn with.
+        tileSize: nativeTileSize(mapTileset(city.player.world.topologyId)),
       },
       Landscape,
       Fog,

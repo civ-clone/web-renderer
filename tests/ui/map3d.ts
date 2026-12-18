@@ -854,19 +854,14 @@ chooseMapTileset('square', '');
 
   // The 2D map, as it would be drawn with the same art and options: the city screen draws its map with that art, so
   //  the 3D map's portal says what the 2D map's does.
-  const sizes = (portal: {
-      zoom(): number;
-      scale(): number;
-      nativeTileSize(): { width: number; height: number };
-    }) => [portal.zoom(), portal.scale(), portal.nativeTileSize()],
-    shown2D = (): unknown[] => {
-      const view2D = new MapView2D(deps2D),
-        shown = sizes(view2D.portal);
+  const shown2D = (): number => {
+    const view2D = new MapView2D(deps2D),
+      shown = view2D.portal.zoom();
 
-      view2D.dispose();
+    view2D.dispose();
 
-      return shown;
-    };
+    return shown;
+  };
 
   const view = makeMapView(deps2D) as MapView3D;
 
@@ -878,7 +873,7 @@ chooseMapTileset('square', '');
   );
   expect(
     'its portal has the 2D map art’s zoom, scale and tile, as the 2D map’s does',
-    sizes(view.portal),
+    view.portal.zoom(),
     shown2D()
   );
   expect(
@@ -888,7 +883,7 @@ chooseMapTileset('square', '');
       (given as MapView3DDeps | null)?.unitStatus === unitStatus,
     true
   );
-  expect('at the zoom kept', sizes(view.portal)[0], 2.6);
+  expect('at the zoom kept', view.portal.zoom(), 2.6);
 
   // A game's plugin's landmarks (`landmarkLooks`): the page's registry, handed over as a lookup, read as each city is
   //  laid, and gone with the game that registered them.
@@ -974,7 +969,7 @@ chooseMapTileset('square', '');
 
   expect(
     'a zoom chosen since is read when asked',
-    sizes(view.portal),
+    view.portal.zoom(),
     shown2D()
   );
   expect(
@@ -994,7 +989,7 @@ chooseMapTileset('square', '');
 
   expect(
     'other art chosen is redrawn, once, for the game to draw the panel and windows with it',
-    [view.redrawArt(), view.redrawArt(), sizes(view.portal)],
+    [view.redrawArt(), view.redrawArt(), view.portal.zoom()],
     ['redrawn', 'unchanged', shown2D()]
   );
 
@@ -2897,7 +2892,6 @@ chooseMapTileset('square', '');
         activateUnit: () => {},
         art: {
           id: () => 'art',
-          nativeTileSize: () => ({ width: 16, height: 16 }),
           scale: () => 1,
           zoom: () => 1,
         },
@@ -3030,7 +3024,6 @@ chooseMapTileset('square', '');
           activateUnit: () => {},
           art: {
             id: () => 'art',
-            nativeTileSize: () => ({ width: 16, height: 16 }),
             scale: () => 1,
             zoom: () => 1,
           },
@@ -3421,7 +3414,6 @@ chooseMapTileset('square', '');
         activateUnit: () => {},
         art: {
           id: () => 'art',
-          nativeTileSize: () => ({ width: 16, height: 16 }),
           scale: () => 1,
           zoom: () => 1,
         },
@@ -3627,7 +3619,6 @@ chooseMapTileset('square', '');
           activateUnit: () => {},
           art: {
             id: () => 'art',
-            nativeTileSize: () => ({ width: 16, height: 16 }),
             scale: () => 1,
             zoom: () => 1,
           },
@@ -6172,7 +6163,6 @@ chooseMapTileset('square', '');
           activateUnit: () => {},
           art: {
             id: () => 'art',
-            nativeTileSize: () => ({ width: 16, height: 16 }),
             scale: () => 1,
             zoom: () => 1,
           },
@@ -6336,7 +6326,6 @@ chooseMapTileset('square', '');
           activateUnit: () => {},
           art: {
             id: () => 'art',
-            nativeTileSize: () => ({ width: 16, height: 16 }),
             scale: () => 1,
             zoom: () => 1,
           },
@@ -7193,7 +7182,6 @@ chooseMapTileset('square', '');
           activateUnit: () => {},
           art: {
             id: () => 'art',
-            nativeTileSize: () => ({ width: 16, height: 16 }),
             scale: () => 1,
             zoom: () => 1,
           },
@@ -7356,7 +7344,6 @@ chooseMapTileset('square', '');
             activateUnit: () => {},
             art: {
               id: () => 'art',
-              nativeTileSize: () => ({ width: 16, height: 16 }),
               scale: () => 1,
               zoom: () => 1,
             },
