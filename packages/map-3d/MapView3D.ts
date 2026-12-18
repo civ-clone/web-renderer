@@ -24,6 +24,7 @@ import {
   Tile,
   Unit,
 } from '@civ-clone/ui-protocol/types';
+import TileQueue from '@civ-clone/ui-map/lib/TileQueue';
 import { CityOnMap, CitySquare } from '@civ-clone/ui-map/MapPortal';
 import { MapEvent, MapEventUnit } from '@civ-clone/ui-protocol/mapEvents';
 import {
@@ -694,9 +695,7 @@ export class MapView3D implements MapRenderer {
   #swimmers: ReadonlySet<string> = new Set();
   // The squares marked with a unit, which may idle.
   #unitsMarked = new Set<string>();
-  // Keyed by the square, as the 2D map's: a tile waits in `#incomingTiles` until the world has it (`releaseTiles`).
-  #incomingTiles = new Map<string, Tile>();
-  #tilesToDraw = new Map<string, Tile>();
+  #tileQueue = new TileQueue();
   // The world's tiles, and how many, when its terrain was last read: replaced, it's read again.
   #worldTiles: Tile[] = [];
   #worldTileCount = 0;
@@ -3336,10 +3335,7 @@ export class MapView3D implements MapRenderer {
   }
 
   queueTile(tile: Tile): void {
-    const key = `${tile.x},${tile.y}`;
-
-    this.#incomingTiles.set(key, tile);
-    this.#queuedAt.set(key, ++this.#queued);
+    this.#queuedAt.set(this.#tileQueue.queue(tile), ++this.#queued);
   }
 
   /**
@@ -3369,7 +3365,7 @@ export class MapView3D implements MapRenderer {
 
     if (
       fading &&
-      this.#incomingTiles.size > 0 &&
+      this.#tileQueue.incoming() > 0 &&
       this.#markedAtRelease === null
     ) {
       // Marked on a square, or drawn walking or fighting.
@@ -3379,7 +3375,7 @@ export class MapView3D implements MapRenderer {
       ]);
     }
 
-    this.#incomingTiles.forEach((tile, key) => {
+    this.#tileQueue.release().forEach((key) => {
       const queuedAt = this.#queuedAt.get(key) ?? 0;
 
       if (fading && !this.#releasedFrom.has(key)) {
@@ -3394,7 +3390,6 @@ export class MapView3D implements MapRenderer {
         );
       }
 
-      this.#tilesToDraw.set(key, tile);
       this.#releasedAt.set(key, queuedAt);
       // A battle's patch for the square attacked: the page's world has it now.
       this.#before.forEach((before) => {
@@ -3403,10 +3398,9 @@ export class MapView3D implements MapRenderer {
         }
       });
     });
-    this.#incomingTiles.clear();
     this.#queuedAt.clear();
 
-    if (this.#tilesToDraw.size > 0) {
+    if (this.#tileQueue.pending() > 0) {
       this.#draw();
     }
   }
@@ -3491,7 +3485,7 @@ export class MapView3D implements MapRenderer {
   }
 
   tilesPending(): number {
-    return this.#tilesToDraw.size;
+    return this.#tileQueue.pending();
   }
 
   /**
@@ -4621,16 +4615,15 @@ export class MapView3D implements MapRenderer {
   //  may have none, and every square marked before is marked again: not otherwise, as reading it all takes
   //  milliseconds.
   #takeTiles(): void {
-    const squares = [...this.#tilesToDraw.values()].map(
-        ({ x, y }): [number, number] => [x, y]
-      ),
+    const squares = this.#tileQueue
+        .take()
+        .map(({ x, y }): [number, number] => [x, y]),
       tiles = this.world.tiles(),
       replaced =
         tiles !== this.#worldTiles || tiles.length !== this.#worldTileCount;
 
     this.#worldTiles = tiles;
     this.#worldTileCount = tiles.length;
-    this.#tilesToDraw.clear();
 
     // The squares whose land changed, and those beside them, where their land meets: a range's ridge may rise or fall
     //  as far as that, under what stands there.

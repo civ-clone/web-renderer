@@ -246,6 +246,7 @@
     "test:choice-model": "node tools/run-suite.js ui choiceModel",
     "test:tile-facts": "node tools/run-suite.js ui tileFacts",
     "test:tile-art": "node tools/run-suite.js ui tileArt",
+    "test:tile-queue": "node tools/run-suite.js ui tileQueue",
     "test:tile-marks": "node tools/run-suite.js ui tileMarks",
     "test:scaled-canvases": "node tools/run-suite.js ui scaledCanvases",
     "test:find-city": "node tools/run-suite.js ui findCity",

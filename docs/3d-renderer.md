@@ -287,7 +287,7 @@ layers [verified]. The game used a small part of it:
   the cheats and the city openers all hold the game's portal. Between them they call `openCity` and `setCenter`
   (`showCityOnMap.ts`, `CityStatus`, `UnitCard` and the reports, for example).
 - **The city screen:** it draws its own map in 2D, sized from the game portal's `zoom()` and the art for the world's grid
-  (`cityParts.ts`). On the 3D map, the new interface's screen opens onto the map instead (`holdCity`, §2.2).
+  (`cityMapDrawing.ts`). On the 3D map, the new interface's screen opens onto the map instead (`holdCity`, §2.2).
 
 That use is now two interfaces, which both views implement (slice 0.1). Both are in `packages/map`, so the 3D view's
 package can implement them without depending on the game's:
@@ -342,7 +342,7 @@ And:
 
 ### 2.2 What stays 2D
 
-- **The city screen's map:** it builds a `Portal` of its own [verified: `packages/city/components/lib/cityParts.ts`].
+- **The city screen's map:** it builds a `Portal` of its own [verified: `packages/city/components/lib/cityMapDrawing.ts`].
 - **As built, the city screen opened onto the map** (#1444; `MapPortal#holdCity`, `MapView3D#holdCity`,
   `camera/frame.ts`), the new interface's screen for one of the player's own cities:
   - **The opening:** the screen's middle column is clear, and the window paints nothing itself, so the map behind shows
@@ -3011,7 +3011,7 @@ mapEvent:
 
 - **Shown state:** the 3D view draws what's shown. The game's own state can be a little ahead of it.
 - **Holding patches:** while an animation is queued for a unit, the patches for the squares it involves are held. This
-  is the same idea as `#incomingTiles` in `MapView2D` [verified]. They apply when the animation ends.
+  is the same idea as the tiles `TileQueue` holds till the world has them. They apply when the animation ends.
 - **Squares no animation involves** apply at once.
 - **One queue:** events play in the order they came. Moves by different units that don't touch the same squares can
   play at the same time.

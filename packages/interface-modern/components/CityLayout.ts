@@ -34,11 +34,9 @@ import {
   turnsText,
   yieldIcon,
 } from '@civ-clone/ui-city/components/lib/cityYields';
-import {
-  renderMap,
-  renderMapSquares,
-  renderYields,
-} from '@civ-clone/ui-city/components/lib/cityParts';
+import { renderMap } from '@civ-clone/ui-city/components/lib/cityMapDrawing';
+import { renderMapSquares } from '@civ-clone/ui-city/components/lib/cityTileButtons';
+import { renderYields } from '@civ-clone/ui-city/components/lib/cityYieldRows';
 import { growthLimitText } from '@civ-clone/ui-client/components/lib/city';
 import buildingIcon from '@civ-clone/ui-assets/components/lib/buildingIcon';
 import SupportedUnit from '@civ-clone/ui-hud/components/SupportedUnit';
