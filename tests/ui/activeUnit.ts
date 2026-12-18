@@ -34,11 +34,12 @@ import { IncrementalReconstituter } from '@civ-clone/ui-client/lib/IncrementalRe
 import { ObjectMap } from '@civ-clone/core-data-object/DataObject';
 import chooseActiveUnit from '@civ-clone/ui-client/lib/chooseActiveUnit';
 import { DrawnAttempt } from '@civ-clone/ui-map/lib/MoveAttempt';
-import ActiveUnitTiles from '@civ-clone/ui-map/lib/ActiveUnitTiles';
+import ActiveUnitTiles from '@civ-clone/ui-client/lib/ActiveUnitTiles';
 import PendingMove, { plainMove } from '@civ-clone/ui-client/lib/PendingMove';
 import HaltedUnits from '@civ-clone/ui-client/lib/haltedUnits';
 import topologyFor from '@civ-clone/ui-client/lib/topologyFor';
-import ActiveUnitController from '@civ-clone/ui-game/ActiveUnitController';
+import ActiveUnitController from '@civ-clone/ui-client/game/ActiveUnitController';
+import unitOrderWindows from '@civ-clone/ui-game/lib/unitOrderWindows';
 import Units from '@civ-clone/ui-map/components/Map/Units';
 import ActiveUnit from '@civ-clone/ui-map/components/Map/ActiveUnit';
 import { Coordinate, Tile, Unit } from '@civ-clone/ui-protocol/types';
@@ -492,6 +493,7 @@ const topology = topologyFor({ width: 10, height: 1 }),
     },
   },
   controller = new ActiveUnitController({
+    prompts: unitOrderWindows(),
     arrivalClosed: () => {},
     data: () => ({ player: gameData } as any),
     haltedUnits: new HaltedUnits(),

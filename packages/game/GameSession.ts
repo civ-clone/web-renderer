@@ -46,7 +46,8 @@ import { GameScope } from '@civ-clone/ui-platform/lib/registry';
 import { beforeEndTurn } from '@civ-clone/ui-client/lib/endTurn';
 import GameCore from '@civ-clone/ui-client/game/GameCore';
 import { instance as dataChanges } from '@civ-clone/ui-client/lib/DataChanges';
-import ActiveUnitController from './ActiveUnitController';
+import ActiveUnitController from '@civ-clone/ui-client/game/ActiveUnitController';
+import unitOrderWindows from './lib/unitOrderWindows';
 import MapRenderer from '@civ-clone/ui-map/MapRenderer';
 import { makeMapView, map3dReady } from './lib/map3d';
 import useDrawnArt from './lib/drawnArt';
@@ -606,9 +607,6 @@ export class GameSession {
         haltedUnits,
         map: mapView,
         options,
-        pickTile: (accept, onPick, prompt): void =>
-          mapView.pickTile(accept, onPick, prompt),
-        endPickTile: (): void => mapView.endPicking(),
         portal,
         scheduleRender: (): void => this.#core.render.schedule(),
         showUnitDetails: (unit): void => {
@@ -626,6 +624,11 @@ export class GameSession {
           mapView.measureCovered();
         },
         transport,
+        prompts: unitOrderWindows({
+          pickTile: (accept, onPick, prompt): void =>
+            mapView.pickTile(accept, onPick, prompt),
+          endPickTile: (): void => mapView.endPicking(),
+        }),
         world,
       });
 

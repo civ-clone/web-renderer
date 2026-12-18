@@ -96,7 +96,7 @@ to register them as the page does.
 
 The frontend is a set of pnpm workspace packages (#825), each in `packages/<name>/` and named `@civ-clone/ui-<name>`.
 They are built and released together with civ.one, and none is published on its own yet. Inside a package, files use
-relative paths. A file reaches another package only by its name (`@civ-clone/ui-client/lib/UnitQueue`), and only one
+relative paths. A file reaches another package only by its name (`@civ-clone/ui-client/game/ActiveUnitController`), and only one
 its own `package.json` depends on (`"workspace:*"`). The `packages` test holds all of this: every dependency a package
 declares is one it uses, no two depend on each other however far round, and nothing depends on an interface.
 

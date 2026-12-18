@@ -6,19 +6,16 @@ import {
   UnitAction,
 } from '@civ-clone/ui-protocol/types';
 import { TransportHandledAction } from '@civ-clone/ui-protocol/Transport';
-import Transport from '@civ-clone/ui-client/Transport';
+import Transport from '../Transport';
 import {
+  MapHeading,
   directionKeys,
   keyToActions,
   movingKeys,
-} from '@civ-clone/ui-client/lib/unitActionKeys';
-import chooseActiveUnit from '@civ-clone/ui-client/lib/chooseActiveUnit';
-import UnitQueue from '@civ-clone/ui-client/lib/UnitQueue';
-import {
-  openArrivalWindow,
-  performWithPrompts,
-} from '@civ-clone/ui-hud/lib/unitActionPrompts';
-import HaltedUnits from '@civ-clone/ui-client/lib/haltedUnits';
+} from '../lib/unitActionKeys';
+import chooseActiveUnit from '../lib/chooseActiveUnit';
+import UnitQueue from '../lib/UnitQueue';
+import HaltedUnits from '../lib/haltedUnits';
 import {
   UnitActionsRequest,
   distantOrders,
@@ -27,39 +24,48 @@ import {
   neighbourOrderActions,
   targetedActions,
   unitActions,
-} from '@civ-clone/ui-client/lib/unitActions';
-import chooseDistantTarget, {
-  PickTile,
-} from '@civ-clone/ui-hud/lib/distantOrders';
-import chooseNeighbourTarget from '@civ-clone/ui-hud/lib/neighbourOrders';
-import ActiveUnitTiles from '@civ-clone/ui-map/lib/ActiveUnitTiles';
-import MapPortal from '@civ-clone/ui-map/MapPortal';
-import MapRenderer from '@civ-clone/ui-map/MapRenderer';
-import PendingMove from '@civ-clone/ui-client/lib/PendingMove';
-import playUnitKey, { PlayedKey } from './lib/playUnitKey';
-import { Topology } from '@civ-clone/ui-client/lib/topologyFor';
+} from '../lib/unitActions';
+import ActiveUnitTiles from '../lib/ActiveUnitTiles';
+import PendingMove from '../lib/PendingMove';
+import UnitOrderPrompts from './UnitOrderPrompts';
+import playUnitKey, { PlayedKey } from './playUnitKey';
+import { Topology } from '../lib/topologyFor';
 
 // The active unit: which one it is, what the map and the unit details show for it, and what a unit key or one of its
 //  buttons does to it, typed now or kept while a move or another order is answered (#326, #543).
 //
-// Reaches into `document` in one place: `drain` leaves the kept keys to a modal window, or a window with the focus,
-//  as a key typed now would be (`dialog.window.modal[open]`, `document.activeElement`).
+// It draws nothing (#2178): what it has to ask the player goes through `prompts`, and what it shows through `map`,
+//  `portal` and `showUnitDetails`.
 
-/** What the controller needs of the map's portal. */
-export type ActiveUnitPortal = Pick<
-  MapPortal,
-  'isVisible' | 'render' | 'setCenter'
->;
+/** What the controller needs of the view of the map. */
+export type ActiveUnitPortal = {
+  /** Whether the tile is in view, `margin` tiles in from the edges, and not under what floats over the map. */
+  isVisible(x: number, y: number, margin?: number): boolean;
+  /** Draws what has changed. */
+  render(): void;
+  /** Moves the view to have the tile in the middle. */
+  setCenter(x: number, y: number): void;
+};
 
-/** What the controller needs of the map itself (`MapRenderer`): to be told the active unit, and to draw it. */
-export type ActiveUnitMap = Pick<
-  MapRenderer,
-  'setActiveUnit' | 'showActiveUnit'
-> &
-  // How it's turned, which the keys that move a unit turn with: the 2D map's own keys where it doesn't say.
-  Partial<Pick<MapRenderer, 'heading'>> &
-  // A step the rules may refuse, shown as it's tried (#968): by a map that does.
-  Partial<Pick<MapRenderer, 'attemptAnswered' | 'attemptMove'>>;
+/** What the controller needs of the map itself: to be told the active unit, and to draw it. */
+export type ActiveUnitMap = {
+  /** The unit active now, or none, drawn on `pendingTile` while its move is answered. Not drawn until `showActiveUnit`. */
+  setActiveUnit(unit: Unit | null, pendingTile?: Tile | null): void;
+  /**
+   * Draws the active unit again, and the tiles a change of active unit touched, and shows the units, if they were hidden.
+   *  The map as a whole isn't drawn: the portal's `render` follows.
+   */
+  showActiveUnit(changed: Tile[]): void;
+  /** How it's turned, which the keys that move a unit turn with: not at all, where it doesn't say. */
+  heading?(): MapHeading | null;
+  /**
+   * Shows a step the rules may refuse as it's tried (#968), for a map that does. The next unit is often active before
+   *  it's answered.
+   */
+  attemptMove?(unit: Unit, to: Tile): void;
+  /** The step tried was made, or refused. */
+  attemptAnswered?(made: boolean): void;
+};
 
 export type ActiveUnitControllerDeps = {
   // Once a halted unit's window has closed, chosen or dismissed (#357).
@@ -69,10 +75,6 @@ export type ActiveUnitControllerDeps = {
   haltedUnits: HaltedUnits;
   map: ActiveUnitMap;
   options: { get(key: string, defaultValue?: any): any };
-  // Lets the player click a square on the map for a long-range order (M2b), and gives that up: the map's
-  //  (`MapRenderer#pickTile`), where there is one.
-  pickTile?: PickTile;
-  endPickTile?: () => void;
   // The tests keep their own, to look at what is kept. Otherwise made here.
   pendingMove?: PendingMove<Tile>;
   portal: ActiveUnitPortal;
@@ -80,6 +82,8 @@ export type ActiveUnitControllerDeps = {
   // Builds the unit details panel for `unit` (`UnitDetails`).
   showUnitDetails: (unit: Unit | null) => void;
   transport: Pick<Transport, 'send'>;
+  // What the player is asked about an order before it's sent.
+  prompts: UnitOrderPrompts;
   // `topology` for the keys that move a unit: one per direction the world has (#88).
   world: {
     get(x: number, y: number): Tile;
@@ -215,7 +219,7 @@ export class ActiveUnitController {
       !hasUnitActions(unit) ||
       pendingMove.pending() ||
       pendingMove.queued() ||
-      document.querySelector('dialog.window.modal[open]') !== null
+      this.#deps.prompts.mustAnswerFirst()
     ) {
       return;
     }
@@ -236,7 +240,7 @@ export class ActiveUnitController {
 
     // Sent as the order's button sends it (`act`): not if the unit is no longer active, or something else is under way,
     //  by the time its window is answered.
-    performWithPrompts(unit, action, ownActions, (chosen) =>
+    this.#deps.prompts.confirm(unit, action, ownActions, (chosen) =>
       this.act(unit.id, chosen._, chosen.choice)
     );
   }
@@ -248,11 +252,10 @@ export class ActiveUnitController {
   chooseTarget(unit: Unit, actionName: string): void {
     const picking = ++this.#picking;
 
-    chooseDistantTarget(
+    this.#deps.prompts.chooseDistant(
       unit,
       actionName,
       this.#deps.world.tiles(),
-      this.#deps.pickTile ?? null,
       (action) => {
         const pendingMove = this.#pendingMove,
           activeUnit = this.#activeUnit;
@@ -299,7 +302,7 @@ export class ActiveUnitController {
     let answering = true,
       sent = false;
 
-    chooseNeighbourTarget(unit, actionName, (action) => {
+    this.#deps.prompts.chooseNeighbour(unit, actionName, (action) => {
       const pendingMove = this.#pendingMove,
         activeUnit = this.#activeUnit;
 
@@ -341,7 +344,7 @@ export class ActiveUnitController {
   /** Gives up choosing a square for a long-range order, if one is being chosen. */
   endChoosingTarget(): void {
     this.#picking++;
-    this.#deps.endPickTile?.();
+    this.#deps.prompts.endChoosing();
   }
 
   active(): Unit | null {
@@ -490,10 +493,7 @@ export class ActiveUnitController {
     // A window the answer opened (a hut's news, talks) has the
     // keys now, as it would a key typed now: the rest were typed
     // without knowing it would be there.
-    if (
-      document.querySelector('dialog.window.modal[open]') !== null ||
-      document.activeElement?.closest('dialog.window')
-    ) {
+    if (this.#deps.prompts.keysTaken()) {
       pendingMove.clear();
 
       return;
@@ -516,7 +516,7 @@ export class ActiveUnitController {
    * arrival window.
    */
   next(actions: PlayerAction[], waiting: boolean): void {
-    const { haltedUnits, portal } = this.#deps,
+    const { haltedUnits, portal, prompts } = this.#deps,
       unitQueue = this.#unitQueue;
 
     // The turn ended, or the next has started: a square being chosen was for the turn before (M2b).
@@ -567,23 +567,22 @@ export class ActiveUnitController {
         );
 
     if (halted?.actions?.length) {
-      const unitId = halted.unit.id,
-        arrival = openArrivalWindow(
+      const unitId = halted.unit.id;
+
+      // Chosen or dismissed, the next halted unit is up once it closes.
+      if (
+        prompts.offerArrival(
           halted.unit,
           halted.actions,
           (chosen: UnitAction) => this.#send(unitId, chosen, true),
-          { halted: true }
-        );
+          () => {
+            haltedUnits.closed();
 
-      // Chosen or dismissed, the next halted unit is up once it closes.
-      if (arrival !== null) {
+            this.#deps.arrivalClosed();
+          }
+        )
+      ) {
         haltedUnits.opened();
-
-        arrival.on('close', () => {
-          haltedUnits.closed();
-
-          this.#deps.arrivalClosed();
-        });
       }
     }
 
@@ -717,7 +716,7 @@ export class ActiveUnitController {
 
   // What a unit key does to the active unit, typed now or kept while a move or an order was answered (#326, #543).
   #playUnitKey(key: string): PlayedKey {
-    const { scheduleRender, transport, world } = this.#deps;
+    const { scheduleRender, prompts, transport, world } = this.#deps;
 
     return playUnitKey(key, this.#activeUnit, {
       apply: (unit) => this.apply(unit),
@@ -732,6 +731,7 @@ export class ActiveUnitController {
       scheduleRender,
       send: (unitId, action, towardsTile) =>
         this.#send(unitId, action, towardsTile),
+      prompts,
       transport,
       world,
     });
