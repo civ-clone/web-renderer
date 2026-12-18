@@ -1,7 +1,7 @@
 import {
   Glide,
+  MapPress,
   Pinch,
-  Press,
   WheelTurn,
 } from '@civ-clone/ui-widgets/lib/mapGestures';
 import { Coordinate, Tile, Unit } from '@civ-clone/ui-protocol/types';
@@ -89,7 +89,19 @@ type Picking = {
 export class GamePortal extends Portal {
   #activeUnit: Unit | null = null;
   #picking: Picking | null = null;
-  #drag: Press | null = null;
+  #press = new MapPress({
+    hold: (event) => this.#heldAt(event),
+    // The map follows the pointer, so the view moves the opposite way: as far on the canvas as the pointer moved on the
+    //  page, which is further when the canvas is shown smaller (#1063).
+    drag: ({ dx, dy }) => this.scrollBy(...this.toCanvas(dx, dy)),
+    click: (event) => this.#click(event),
+    // The map stops where it was let go for a player who has asked for less motion (#856).
+    flick: (velocity) => {
+      if (!prefersReducedMotion()) {
+        this.glide(velocity);
+      }
+    },
+  });
   // A map let go while moving carries on, as a drag moves it.
   #glide = new Glide((dx: number, dy: number): void =>
     this.scrollBy(...this.toCanvas(dx, dy))
@@ -100,7 +112,6 @@ export class GamePortal extends Portal {
   // A pinch in Safari over the map (#1138), measured in the set the map is drawn with.
   #gesture = new Pinch<TilesetDescriptor>();
   #zoomFrame: number | null = null;
-  #showActionMenuTimeout: number | null = null;
   #waiting = false;
 
   /**
@@ -159,94 +170,10 @@ export class GamePortal extends Portal {
       // Only the primary pointer drives the map: a second finger landing or
       // lifting mid-gesture must not end the first finger's drag, or count as
       // a click of its own.
-      if (!event.isPrimary) {
-        return;
+      if (event.isPrimary) {
+        this.#press.end(event);
       }
-
-      const drag = this.#drag;
-
-      // A press that started somewhere else, or that a long press has already
-      //  taken, isn't a click on the map (#490).
-      if (drag === null) {
-        return;
-      }
-
-      this.#drag = null;
-
-      if (drag.dragging()) {
-        // The map stops where it was let go for a player who has asked for less motion (#856).
-        if (!prefersReducedMotion()) {
-          this.glide(drag.releaseVelocity(event.timeStamp));
-        }
-
-        return;
-      }
-
-      const realTarget = document.elementFromPoint(
-        event.clientX,
-        event.clientY
-      );
-
-      if (realTarget?.matches('.unit-actions *')) {
-        return;
-      }
-
-      this.clearTimeout();
-
-      const [x, y] = this.toCanvas(event.offsetX, event.offsetY),
-        tile = this.tileAt(x, y),
-        // A city's banner hangs past its square, over its neighbours (#747).
-        bannerCity = this.cityAt(x, y);
-
-      if (tile !== null) {
-        this.emit('tile-clicked', tile.x, tile.y);
-      }
-
-      // Choosing a square for a long-range order (M2b): the click is for that, and only a square it takes is taken.
-      if (this.#picking !== null) {
-        const picking = this.#picking;
-
-        if (tile !== null && picking.accept(tile)) {
-          this.#endPicking();
-          picking.onPick(tile);
-        }
-
-        return;
-      }
-
-      // What a click does, as on the 3D map.
-      clickSquare(this, tile, bannerCity);
     });
-
-    const showActionMenu = (tile: Tile, x: number, y: number) => {
-      this.clearTimeout();
-
-      if (this.#activeUnit === null) {
-        return;
-      }
-
-      this.#showActionMenuTimeout = window.setTimeout(() => {
-        // The press has become a long press, so it is not a drag any more:
-        // moving now would slide the map out from under the menu.
-        this.#drag = null;
-
-        // The unit's menu is another way to give it orders: choosing a square for one ends (M2b).
-        this.#endPicking();
-
-        // The interface's menu over the press (#808, #860).
-        mapMenus
-          .current()
-          .unitMenu(
-            this,
-            x,
-            y,
-            this.#activeUnit as Unit,
-            tile,
-            this.transport(),
-            true
-          );
-      }, 350);
-    };
 
     // A right-click opens the same menu at once, without the hold, in place of the browser's own, where the interface's
     //  does (#808).
@@ -271,8 +198,7 @@ export class GamePortal extends Portal {
         return;
       }
 
-      this.clearTimeout();
-      this.#drag = null;
+      this.#press.drop();
       this.endHover();
       this.#endPicking();
 
@@ -337,63 +263,103 @@ export class GamePortal extends Portal {
       // Catching a gliding map stops it where it is, as it would a real one.
       this.stopGlide();
 
-      this.#drag = new Press(event);
+      this.#press.begin(event);
 
       // The press is the map's until it is let go, wherever that is: over the
       // sidebar, off the window or on a window opened under the pointer.
       // Released there without it, the map kept following the mouse with no
       // button held (#490).
       this.canvas().setPointerCapture(event.pointerId);
-
-      const tile = this.tileAt(...this.toCanvas(event.offsetX, event.offsetY));
-
-      if (tile !== null) {
-        showActionMenu(tile, event.x, event.y);
-      }
     });
 
     on(this.canvas(), 'pointermove', (event) => {
-      const drag = this.#drag;
+      if (this.#press.pressed()) {
+        this.#press.move(event);
+
+        return;
+      }
 
       // No tooltip over an open menu (#808).
-      if (drag === null && mapMenus.current().isOpen()) {
+      if (mapMenus.current().isOpen()) {
         this.endHover();
 
         return;
       }
 
-      if (drag === null) {
-        this.hover(event);
-
-        return;
-      }
-
-      // Another pointer, or a press that hasn't moved far enough to be a drag.
-      const moved = drag.move(event);
-
-      if (moved === null) {
-        return;
-      }
-
-      // Now a drag, not a long press.
-      if (moved.started) {
-        this.clearTimeout();
-      }
-
-      // The map follows the pointer, so the view moves the opposite way: as far on the canvas as the pointer moved on
-      //  the page, which is further when the canvas is shown smaller (#1063).
-      this.scrollBy(...this.toCanvas(moved.dx, moved.dy));
+      this.hover(event);
     });
 
     on(this.canvas(), 'pointercancel', (event) => {
-      if (!event.isPrimary) {
-        return;
+      if (event.isPrimary) {
+        this.#press.cancel(event);
+      }
+    });
+  }
+
+  // A press let go where it began.
+  #click(event: PointerEvent): void {
+    const realTarget = document.elementFromPoint(event.clientX, event.clientY);
+
+    if (realTarget?.matches('.unit-actions *')) {
+      return;
+    }
+
+    const [x, y] = this.toCanvas(event.offsetX, event.offsetY),
+      tile = this.tileAt(x, y),
+      // A city's banner hangs past its tile, over its neighbours (#747).
+      bannerCity = this.cityAt(x, y);
+
+    if (tile !== null) {
+      this.emit('tile-clicked', tile.x, tile.y);
+    }
+
+    // Choosing a tile for a long-range order (M2b): the click is for that, and only a tile it takes is taken.
+    if (this.#picking !== null) {
+      const picking = this.#picking;
+
+      if (tile !== null && picking.accept(tile)) {
+        this.#endPicking();
+        picking.onPick(tile);
       }
 
-      this.#drag = null;
+      return;
+    }
 
-      this.clearTimeout();
-    });
+    // What a click does, as on the 3D map.
+    clickSquare(this, tile, bannerCity);
+  }
+
+  // What a press does if it's held still: the active unit's menu for the tile under it, where there are both.
+  #heldAt(event: PointerEvent): (() => boolean) | null {
+    const tile = this.tileAt(...this.toCanvas(event.offsetX, event.offsetY)),
+      { x, y } = event;
+
+    if (tile === null || this.#activeUnit === null) {
+      return null;
+    }
+
+    return () => {
+      // A long press now, not a drag: moving would slide the map out from under the menu.
+      this.#press.drop();
+
+      // The unit's menu is another way to give it orders: choosing a tile for one ends (M2b).
+      this.#endPicking();
+
+      // The interface's menu over the press (#808, #860).
+      mapMenus
+        .current()
+        .unitMenu(
+          this,
+          x,
+          y,
+          this.#activeUnit as Unit,
+          tile,
+          this.transport(),
+          true
+        );
+
+      return true;
+    };
   }
 
   /**
@@ -468,8 +434,7 @@ export class GamePortal extends Portal {
       // Held still where the fingers are, which a glide would carry off. On a touch screen, the pinch is the first
       //  finger's too: it no longer drags the map, or clicks, or opens a unit's menu as it's held.
       this.stopGlide();
-      this.#drag = null;
-      this.clearTimeout();
+      this.#press.drop();
       this.#gesture.start(event.timeStamp, asked, tileset);
 
       return;
@@ -697,16 +662,6 @@ export class GamePortal extends Portal {
       hideTooltip();
     }
   };
-
-  private clearTimeout() {
-    if (this.#showActionMenuTimeout === null) {
-      return;
-    }
-
-    window.clearTimeout(this.#showActionMenuTimeout);
-
-    this.#showActionMenuTimeout = null;
-  }
 
   /** Carry on moving the map at `velocity` px per ms, slowing as it goes. */
   private glide(velocity: { x: number; y: number }): void {

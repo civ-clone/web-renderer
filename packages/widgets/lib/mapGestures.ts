@@ -68,15 +68,14 @@ export class Press {
 
   /**
    * The pointer moved. Nothing, for another pointer or a press that hasn't moved far enough yet. Otherwise, how far to
-   *  move the view in the page's px, which is the pointer's move reversed, as the map follows the pointer; and whether
-   *  this move is the one that made it a drag.
+   *  move the view in the page's px, which is the pointer's move reversed, as the map follows the pointer.
    */
   move({
     pointerId,
     clientX,
     clientY,
     timeStamp,
-  }: PressEvent): { dx: number; dy: number; started: boolean } | null {
+  }: PressEvent): { dx: number; dy: number } | null {
     if (pointerId !== this.pointerId) {
       return null;
     }
@@ -89,8 +88,7 @@ export class Press {
       return null;
     }
 
-    const started = !this.#dragging,
-      dx = this.#lastX - clientX,
+    const dx = this.#lastX - clientX,
       dy = this.#lastY - clientY;
 
     this.#dragging = true;
@@ -104,12 +102,128 @@ export class Press {
       this.#samples.shift();
     }
 
-    return { dx, dy, started };
+    return { dx, dy };
   }
 
   /** How fast it was going, in the page's px per ms, when it was let go at `timeStamp`. */
   releaseVelocity(timeStamp: number): { x: number; y: number } {
     return releaseVelocity(this.#samples, timeStamp);
+  }
+}
+
+/** How long, in ms, a press is held still before it's a long press. */
+export const HOLD = 350;
+
+/** What a press on a map comes to, as that map does it. `E` is the pointer event it's told of. */
+export type PressIntents<E extends PressEvent> = {
+  /**
+   * Asked as the press begins: what to do if it's held still for `HOLD`, or null for nothing. What's done says whether
+   *  it took the press (it opened a menu), which is then neither a click nor a drag.
+   */
+  hold(event: E): (() => boolean) | null;
+  /** Dragged: how far to move the view, in the page's px, as `Press#move` gives it. */
+  drag(moved: { dx: number; dy: number }, event: E): void;
+  /** Let go where it began. */
+  click(event: E): void;
+  /** Let go as it was dragged, at `velocity` px per ms. */
+  flick(velocity: { x: number; y: number }): void;
+};
+
+/**
+ * The press under way on a map, if there is one (#2183), from the pointer going down to its being let go: a click, a
+ *  long press, or a drag and perhaps a flick. Which buttons and fingers press the map, and what each of these does, is
+ *  the map's.
+ */
+export class MapPress<E extends PressEvent = PointerEvent> {
+  #intents: PressIntents<E>;
+  #press: Press | null = null;
+  #hold: number | null = null;
+
+  constructor(intents: PressIntents<E>) {
+    this.#intents = intents;
+  }
+
+  /** The pointer went down on the map: a press begins, in place of any other. */
+  begin(event: E): void {
+    this.drop();
+
+    this.#press = new Press(event);
+
+    const held = this.#intents.hold(event);
+
+    if (held === null) {
+      return;
+    }
+
+    this.#hold = window.setTimeout(() => {
+      this.#hold = null;
+
+      if (held()) {
+        this.#press = null;
+      }
+    }, HOLD);
+  }
+
+  /** The pointer moved: a drag, once it's moved far enough. Nothing for another pointer. */
+  move(event: E): void {
+    const moved = this.#press?.move(event) ?? null;
+
+    if (moved === null) {
+      return;
+    }
+
+    // A drag now, not a long press.
+    this.#stopHold();
+    this.#intents.drag(moved, event);
+  }
+
+  /**
+   * The pointer was let go: a click, or a drag's end. Nothing for another pointer, or for a press that began somewhere
+   *  else or that a long press has taken (#490).
+   */
+  end(event: E): void {
+    const press = this.#press;
+
+    if (press === null || press.pointerId !== event.pointerId) {
+      return;
+    }
+
+    this.drop();
+
+    if (press.dragging()) {
+      this.#intents.flick(press.releaseVelocity(event.timeStamp));
+    } else {
+      this.#intents.click(event);
+    }
+  }
+
+  /** The browser took the pointer: its press is over, and comes to nothing. */
+  cancel({ pointerId }: Pick<E, 'pointerId'>): void {
+    if (this.#press?.pointerId === pointerId) {
+      this.drop();
+    }
+  }
+
+  /** Forgets the press, which comes to nothing: a menu has opened, or a pinch has begun. */
+  drop(): void {
+    this.#press = null;
+    this.#stopHold();
+  }
+
+  /** Whether a press is under way, and whether it's a drag. */
+  pressed(): boolean {
+    return this.#press !== null;
+  }
+
+  dragging(): boolean {
+    return this.#press?.dragging() === true;
+  }
+
+  #stopHold(): void {
+    if (this.#hold !== null) {
+      window.clearTimeout(this.#hold);
+      this.#hold = null;
+    }
   }
 }
 
