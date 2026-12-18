@@ -74,7 +74,7 @@ expect(
 );
 
 // What another map has to take from this one (#2185): its data and its geometry, never the 2D map's layers or canvas.
-//  Followed through `map`'s own files, so one of them can't bring a layer along.
+//  Followed through every package's files, so none of them can bring a layer along.
 const mapRoot = join(packagesRoot, 'map'),
   layersTakenBy = (starts: string[]): string[] => {
     const seen = new Set(starts),
@@ -85,7 +85,11 @@ const mapRoot = join(packagesRoot, 'map'),
       for (const imported of importsOf(file)) {
         if (imported.startsWith(join(mapRoot, 'components') + '/')) {
           found.push(`${relative(root, file)} -> ${relative(root, imported)}`);
-        } else if (imported.startsWith(mapRoot + '/') && !seen.has(imported)) {
+        } else if (
+          imported.startsWith(packagesRoot + '/') &&
+          imported.endsWith('.ts') &&
+          !seen.has(imported)
+        ) {
           seen.add(imported);
           queue.push(imported);
         }

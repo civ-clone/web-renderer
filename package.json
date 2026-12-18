@@ -88,6 +88,7 @@
     "test:captured-city-map": "node tools/run-suite.js engine capturedCityMap",
     "test:city-names": "node tools/run-suite.js ui cityNames",
     "test:city-banners": "node tools/run-suite.js ui cityBanners",
+    "test:city-plate": "node tools/run-suite.js ui cityPlate",
     "test:banner-clicks": "node tools/run-suite.js ui bannerClicks",
     "test:banner-tooltip": "node tools/run-suite.js ui bannerTooltip",
     "test:square-tooltip": "node tools/run-suite.js ui squareTooltip",
