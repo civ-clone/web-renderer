@@ -182,10 +182,13 @@ const run = async (): Promise<void> => {
   // With an orb focused, the game still hears its own keys (#2200), but not those the orb's button uses: Tab would go
   //  back to the first orb each time, and Space is the active unit's order. The arrows move between the orbs.
   {
-    const actions = new Actions(
+    const sent: unknown[] = [],
+      actions = new Actions(
         document.createElement('div'),
         {} as Portal,
-        transport
+        {
+          send: (name: string, data: unknown) => sent.push([name, data]),
+        } as unknown as Transport
       ),
       endTurn = { _: 'EndTurn', value: null } as unknown as PlayerAction,
       heard: string[] = [],
@@ -198,13 +201,15 @@ const run = async (): Promise<void> => {
     document.addEventListener('keydown', listener);
 
     const orb = actions.element().querySelector('button')!,
-      press = (...keys: string[]): string[] => {
+      press = (keys: (string | { key: string; code: string })[]): string[] => {
         heard.length = 0;
         keys.forEach((key) =>
           orb.dispatchEvent(
             Object.assign(
               new Event('keydown', { bubbles: true, cancelable: true }),
-              { key }
+              typeof key === 'string'
+                ? { key, code: key }
+                : { ...key, location: 3 }
             )
           )
         );
@@ -212,7 +217,7 @@ const run = async (): Promise<void> => {
         return [...heard];
       },
       // Before the panel has the focus to act on, so it's the orb that keeps these back.
-      unfocused = press('Tab', 'Enter', ' ');
+      unfocused = press(['Tab', 'Enter', ' ']);
 
     // linkedom has no focus of its own.
     Object.defineProperty(document, 'activeElement', {
@@ -221,10 +226,29 @@ const run = async (): Promise<void> => {
     });
     orb.focus = () => undefined;
 
-    const focused = press(
-      ...['F2', 'F8', 'c', 'Escape'],
-      ...['Tab', 'Enter', ' ', 'ArrowLeft', 'ArrowRight']
-    );
+    const focused = press([
+        ...['F2', 'F8', 'c', 'Escape'],
+        ...['Tab', 'Enter', ' ', 'ArrowLeft', 'ArrowRight'],
+      ]),
+      // With Num Lock on, then off; and an arrow as Safari on a Mac sends it, with the keypad's `location`.
+      keypad = press([
+        { key: '8', code: 'Numpad8' },
+        { key: '9', code: 'Numpad9' },
+        { key: 'ArrowUp', code: 'Numpad8' },
+        { key: 'PageUp', code: 'Numpad9' },
+      ]),
+      arrow = press([{ key: 'ArrowUp', code: 'ArrowUp' }]);
+
+    // On the panel itself, which takes it first in a browser: linkedom has no capturing, so an orb would stop it.
+    sent.length = 0;
+    actions
+      .element()
+      .dispatchEvent(
+        Object.assign(
+          new Event('keydown', { bubbles: true, cancelable: true }),
+          { key: 'Enter', code: 'NumpadEnter', location: 3 }
+        )
+      );
 
     Reflect.deleteProperty(document, 'activeElement');
     document.removeEventListener('keydown', listener);
@@ -234,6 +258,16 @@ const run = async (): Promise<void> => {
       [unfocused, focused],
       [[], ['F2', 'F8', 'c', 'Escape']]
     );
+
+    expect(
+      "the keypad is all the game's with an orb focused, straight and diagonal, and no arrow is (#2221)",
+      [keypad, arrow],
+      [['8', '9', 'ArrowUp', 'PageUp'], []]
+    );
+
+    expect("the keypad's Enter presses the orb focused", sent, [
+      ['action', { name: 'EndTurn' }],
+    ]);
 
     actions.element().remove();
   }
