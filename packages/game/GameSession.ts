@@ -6,12 +6,11 @@ import { s } from '@dom111/element';
 import { t } from 'i18next';
 import { ObjectMap } from '@civ-clone/core-data-object/DataObject';
 import openCity from '@civ-clone/ui-city/components/openCity';
-import CitiesList from '@civ-clone/ui-hud/components/CitiesList';
 import { provideTradeRates } from '@civ-clone/ui-hud/components/Actions/AdjustTradeRates';
 import { redrawWindowUnits } from '@civ-clone/ui-hud/components/Unit';
 import GameMenu from '@civ-clone/ui-menus/components/GameMenu';
 import GameTips from '@civ-clone/ui-menus/components/GameTips';
-import { GameMenuItem } from '@civ-clone/ui-menus/components/mapMenus';
+import { GameMenuItem } from '@civ-clone/ui-client/lib/gameMenu';
 import cheatRows from './debug/cheats';
 import openFindCity from '@civ-clone/ui-city/components/FindCity';
 import {
@@ -32,7 +31,6 @@ import Notices from '@civ-clone/ui-client/game/Notices';
 import Notifications, {
   Notification,
 } from '@civ-clone/ui-hud/components/Notifications';
-import PowerList from '@civ-clone/ui-hud/components/PowerList';
 import {
   closeViewWindows,
   openIntelligenceReport,
@@ -40,9 +38,8 @@ import {
 import HaltedUnits from '@civ-clone/ui-client/lib/haltedUnits';
 import Transport from '@civ-clone/ui-client/Transport';
 import gameScreen, {
-  GameScreenAreas,
+  GameScreen,
 } from '@civ-clone/ui-hud/components/gameScreen';
-import unitPanel from '@civ-clone/ui-hud/components/unitPanel';
 import { instance as options } from '@civ-clone/ui-platform/GameOptionsRegistry';
 import { endAllProgress } from '@civ-clone/ui-platform/lib/progress';
 import { GameScope } from '@civ-clone/ui-platform/lib/registry';
@@ -56,7 +53,6 @@ import unitOrderWindows from './lib/unitOrderWindows';
 import MapRenderer from '@civ-clone/ui-map/MapRenderer';
 import { makeMapView, map3dReady } from './lib/map3d';
 import useDrawnArt from './lib/drawnArt';
-import Hud from './Hud';
 import GameState from '@civ-clone/ui-client/game/GameState';
 import InputController from './InputController';
 import DebugFlags from '@civ-clone/ui-client/debug/DebugFlags';
@@ -65,7 +61,6 @@ import EventSounds from '@civ-clone/ui-audio/eventSounds';
 import { AppElements } from './app/elements';
 import { PendingMeeting } from '@civ-clone/ui-hud/components/turnControls';
 import NotificationBar from './app/NotificationBar';
-import ObserverBar from '@civ-clone/ui-hud/components/ObserverBar';
 import {
   forgetUnitActionAnswers,
   unitActionAnswered,
@@ -84,6 +79,7 @@ import {
 import { mapTileset } from '@civ-clone/ui-assets/lib/tilesets';
 import { setCursor, setTilesetSizes } from './app/assets';
 import { hideTooltip } from '@civ-clone/ui-component-tooltip/Tooltip';
+import showStartFailure from './app/startFailure';
 import startHelpKey from './lib/startHelpKey';
 import { returnToMainMenu } from '@civ-clone/ui-client/lib/mainMenu';
 
@@ -138,7 +134,6 @@ export type GameSessionDeps = {
 export class GameSession {
   #deps: GameSessionDeps;
   // Made once the game data, and the map it draws on, have arrived.
-  #hud: Hud | null = null;
   #screenModel: ScreenModel | null = null;
   #unitController: ActiveUnitController | null = null;
 
@@ -153,16 +148,14 @@ export class GameSession {
   // `#makeCore`'s: the game apart from the page (#2176), and its data.
   #core!: GameCore;
   #gameState!: GameState;
+  // `#layOutScreen`'s: the interface's own (#2184).
+  #screen: GameScreen | null = null;
   // `#buildInterface`'s.
-  // The screen the interface laid out (#2184).
-  #screen!: GameScreenAreas;
-  #waitingBanner!: HTMLElement;
   // The map the game is shown on (`MapRenderer`): the 2D map, or the 3D map where it's chosen (`lib/map3d.ts`).
   #mapView!: MapRenderer;
-  #gameMenuItem!: GameMenu;
+  #gameMenu!: GameMenu;
   #saves!: GameSaves;
   #findCity!: () => void;
-  #unitDetails!: ReturnType<ReturnType<typeof unitPanel.current>>;
   // The help as the game is played (#1295), for a game of the player's own: made with the interface.
   #tips: GameTips | null = null;
   // `#buildDebugPanel`'s and `#bindKeyboard`'s, kept for `dispose`.
@@ -191,7 +184,7 @@ export class GameSession {
 
   /** Talks waiting on the player's answer, for the Next Turn button (#702): the choice windows' receiver calls this. */
   meeting(meeting: PendingMeeting | null): void {
-    this.#hud?.nextTurn()?.meeting(meeting);
+    this.#screen?.nextTurn()?.meeting(meeting);
   }
 
   /** Forgets the keys kept for a unit: the choice windows' receiver, registered before the game, calls this. */
@@ -271,6 +264,7 @@ export class GameSession {
       }
 
       this.#followMapArt();
+      this.#layOutScreen();
       this.#begin();
       this.#welcome();
       this.#helpAsItsPlayed();
@@ -291,6 +285,11 @@ export class GameSession {
       endAllProgress();
     } catch (e) {
       console.error(e);
+
+      if (this.#screen === null) {
+        // Nothing of the game is on the page (#850).
+        showStartFailure(e);
+      }
 
       // Whatever there is of the game can at least be reached, rather than left under the loading bar (#1715).
       endAllProgress();
@@ -315,12 +314,13 @@ export class GameSession {
         render: (first): void => this.#render(first),
         showWaiting: (cause): void => {
           this.#mapView.setWaiting(cause !== null);
-          this.#waitingBanner.textContent =
+          this.#screen!.showWaiting(
             cause === null
               ? ''
               : cause === 'carrying-over'
               ? t('Game.carrying-over')
-              : t(this.#observing ? 'Observer.watching' : 'Game.waiting');
+              : t(this.#observing ? 'Observer.watching' : 'Game.waiting')
+          );
         },
         beforeEndTurn,
         watchedTurn: (): void => notices.rollTurn(),
@@ -331,10 +331,11 @@ export class GameSession {
         // An action's own window waiting for this opens again from what the unit can do now (plugin-promotions#4).
         unitActionAnswered,
         forgetUnitActions: forgetUnitActionAnswers,
-        waitingFor: (notice): void => this.#hud!.nextTurn()?.waitingFor(notice),
+        waitingFor: (notice): void =>
+          this.#screen!.nextTurn()?.waitingFor(notice),
         turnStarted: (): void => {
-          this.#hud!.nextTurn()?.turnStarted();
-          this.#hud!.nextTurn()?.waitingFor(null);
+          this.#screen!.nextTurn()?.turnStarted();
+          this.#screen!.nextTurn()?.waitingFor(null);
         },
         autosave: (kind): void => this.#saves.autosave(kind),
         openMapAt: (tile): void => this.#mapView.centre(tile),
@@ -365,6 +366,19 @@ export class GameSession {
     }
 
     return true;
+  }
+
+  // The screen, as the interface lays it out (#2184): before the game is said to have begun, so that one that can't be
+  //  laid out leaves the page as it was.
+  #layOutScreen(): void {
+    const { elements, transportDisposers } = this.#deps,
+      { gameArea } = elements,
+      screen = gameScreen.current()(gameArea);
+
+    this.#screen = screen;
+    transportDisposers.push((): void => screen.dispose());
+
+    gameArea.classList.add('active');
   }
 
   // The game has begun: the page's sounds are the player's, leaving asks first, and the worker hears what the player
@@ -472,10 +486,9 @@ export class GameSession {
     }
   }
 
-  // What the player sees and uses: the map, the active unit's panel, the sidebar's lists, the HUD and the game menu.
+  // What the player sees and uses: the map, the active unit, the rest of the screen and the Game menu.
   #buildInterface(observer: () => ObserverState | null): void {
     const {
-        elements: { gameArea },
         transport,
         notices,
         haltedUnits,
@@ -484,40 +497,12 @@ export class GameSession {
       } = this.#deps,
       gameState = this.#gameState,
       observing = this.#observing,
-      screen = gameScreen.current()(gameArea),
-      {
-        actionArea,
-        secondaryActionArea,
-        unitActionArea,
-        gameMenu,
-        mapWrapper,
-        mapPortal,
-        gameInfo,
-        playerInfo,
-        minimapCanvas,
-        unitInfo,
-        coversMap,
-        citiesList: citiesListElement,
-        powerList: powerListElement,
-      } = screen;
+      screen = this.#screen!,
+      { canvas, minimap, covers } = screen.map,
+      { offsetWidth, offsetHeight } = canvas.parentElement as HTMLElement;
 
-    this.#screen = screen;
-
-    gameArea.classList.add('active');
-
-    mapPortal.width = (mapPortal.parentElement as HTMLElement).offsetWidth;
-    mapPortal.height = (mapPortal.parentElement as HTMLElement).offsetHeight;
-
-    // Always in the document and emptied rather than hidden, so that
-    // setting the text is announced: it explains why the controls
-    // have stopped responding.
-    const waitingBanner = s(
-      `<div class="waiting" role="status" aria-live="polite"></div>`
-    );
-
-    this.#waitingBanner = waitingBanner;
-
-    mapWrapper.append(waitingBanner);
+    canvas.width = offsetWidth;
+    canvas.height = offsetHeight;
 
     const mapView: MapRenderer = makeMapView(
       {
@@ -538,10 +523,9 @@ export class GameSession {
         cityOpener: observing
           ? observerCityOpener(transport, observer)
           : playerCityOpener(),
-        // The sidebar's sections float over the map (#697).
-        coveredBy: coversMap,
-        mapPortal,
-        minimapCanvas,
+        coveredBy: covers,
+        mapPortal: canvas,
+        minimapCanvas: minimap,
         options,
         // Asked each time: a watcher's change of view puts another player's game in place (#613, #1239).
         playerId: (): string => gameState.data().player.id,
@@ -564,7 +548,7 @@ export class GameSession {
       void assetStore.pluginArtReady.then((): void => {
         if (!this.#disposed) {
           this.#mapView.redrawSprites();
-          this.#unitDetails.update(this.#unitController!.active());
+          screen.showUnit(this.#unitController!.active());
           redrawWindowUnits();
           this.#core.render.schedule();
         }
@@ -577,38 +561,6 @@ export class GameSession {
     }
 
     const { portal, world } = mapView,
-      // The active unit and its actions, as the interface shows them (#860): kept for the game, redrawing only what
-      //  has changed.
-      unitDetails = unitPanel.current()(
-        { unitInfo, unitActionArea },
-        {
-          portal,
-          transport,
-          // As the map's stack window does: nothing while waiting for the turn.
-          setActiveUnit: (unit): void => {
-            if (gameState.waiting()) {
-              return;
-            }
-
-            unitController.set(unit);
-          },
-          unitAction: (unitId, unitAction, choice): void =>
-            void unitController.act(unitId, unitAction, choice),
-        }
-      ),
-      // The sidebar's cities (#700), following them through `dataChanges`, and power (#701, #708), told the turn by the HUD.
-      citiesList = citiesListElement
-        ? new CitiesList(
-            citiesListElement,
-            gameState.data().player,
-            portal,
-            undefined,
-            (player) => watchedCities(player, observer())
-          )
-        : null,
-      powerList = powerListElement
-        ? new PowerList(powerListElement, transport)
-        : null,
       unitController = new ActiveUnitController({
         arrivalClosed: (): void => {
           if (!this.#disposed && !gameState.waiting()) {
@@ -622,17 +574,9 @@ export class GameSession {
         portal,
         scheduleRender: (): void => this.#core.render.schedule(),
         showUnitDetails: (unit): void => {
-          // With no unit active, its section goes rather than standing empty over the map (#697). Shown before the
-          //  card is drawn, so the card can measure itself (#743).
-          const section = unitInfo.closest<HTMLElement>('.sidebar-section');
+          screen.showUnit(unit);
 
-          if (section) {
-            section.hidden = unit === null;
-          }
-
-          unitDetails.update(unit);
-
-          // Its unit is checked against the map next: the section's new size first (#697).
+          // Its unit is checked against the map next: what covers it may have changed size first (#697).
           mapView.measureCovered();
         },
         transport,
@@ -663,25 +607,6 @@ export class GameSession {
         },
         world,
       }),
-      hud = new Hud({
-        actionArea,
-        dismiss: (action): void => screenModel.dismiss(action),
-        centreActiveUnit: (): void => {
-          const unit = unitController.active();
-
-          if (unit !== null) {
-            mapView.centre(unit.tile);
-          }
-        },
-        gameArea,
-        gameInfo,
-        playerInfo,
-        portal,
-        power: powerList,
-        secondaryActionArea,
-        transport,
-        unitActions: unitDetails,
-      }),
       findCity = (): void => {
         openFindCity(gameState.data().player.world.tiles, (tile): void =>
           mapView.centre(tile)
@@ -695,8 +620,7 @@ export class GameSession {
         },
         transport
       ),
-      gameMenuItem = new GameMenu(
-        gameMenu,
+      gameMenu = new GameMenu(
         // `data` is replaced on a full rebuild, so this always
         // resolves to the current player rather than the turn-0
         // snapshot.
@@ -713,24 +637,35 @@ export class GameSession {
 
     this.#saves = saves;
     this.#findCity = findCity;
-    this.#gameMenuItem = gameMenuItem;
-    this.#unitDetails = unitDetails;
-
-    this.#unitController = unitController;
+    this.#gameMenu = gameMenu;
     this.#screenModel = screenModel;
-    this.#hud = hud;
+    this.#unitController = unitController;
 
-    transportDisposers.push((): void => unitDetails.dispose());
+    screen.start({
+      player: () => gameState.data().player,
+      cities: (player) => watchedCities(player, observer()),
+      portal,
+      transport,
+      centreActiveUnit: (): void => {
+        const unit = unitController.active();
 
-    if (citiesList) {
-      transportDisposers.push((): void => citiesList.dispose());
-    }
+        if (unit !== null) {
+          mapView.centre(unit.tile);
+        }
+      },
+      dismiss: (action): void => screenModel.dismiss(action),
+      // As the map's stack window does: nothing while waiting for the turn.
+      setActiveUnit: (unit): void => {
+        if (gameState.waiting()) {
+          return;
+        }
 
-    gameMenuItem.build();
-
-    // This needs wrapping.
-    // let lastTurn = 1,
-    //   clearNextTurn = false;
+        unitController.set(unit);
+      },
+      unitAction: (unitId, unitAction, choice): void =>
+        void unitController.act(unitId, unitAction, choice),
+      gameMenu: () => gameMenu.rows(),
+    });
   }
 
   // The `?debug=1` panel, hotkeys and memory testbed. Built before
@@ -768,13 +703,12 @@ export class GameSession {
     transportDisposers.push(provideTradeRates(this.#core.tradeRates));
   }
 
-  // The display work — the windows watching `dataChanges`, `hud`'s
+  // The display work — the windows watching `dataChanges`, the screen's
   // panels, the active unit and the full `portal` composite — reads only
   // the latest `data`/`activeUnit`, so it is safe to run at most once per
   // animation frame however many patch flushes arrive.
   #render(first: boolean): void {
     const gameState = this.#gameState,
-      hud = this.#hud!,
       unitController = this.#unitController!;
 
     if (first) {
@@ -786,7 +720,7 @@ export class GameSession {
 
     dataChanges.notify(gameState.data());
 
-    hud.build(
+    this.#screen!.update(
       this.#screenModel!.state(
         gameState.data(),
         unitController.active(),
@@ -836,27 +770,17 @@ export class GameSession {
   // The observer's bar (#607), redrawn as the worker's `observer` state changes: a new view's `gameData` follows,
   //  and replaces the game's data as a load does.
   #showObserverBar(observer: () => ObserverState | null): void {
-    const { transport, transportDisposers } = this.#deps,
-      { citiesList, mapWrapper, playerInfo } = this.#screen;
+    const { transport, transportDisposers } = this.#deps;
 
     if (this.#observing) {
-      const observerBar = new ObserverBar(mapWrapper, transport, observer()!),
-        citiesSection = citiesList?.closest<HTMLElement>('.sidebar-section'),
-        // The whole map is nobody's game (#613): the player's panel would show whoever shapes the payload, and the
-        //  cities nobody's (#2022).
-        showPlayer = ({ view }: ObserverState): void => {
-          const nobody = view.kind === 'world';
-
-          playerInfo.hidden = nobody;
-
-          if (citiesSection) {
-            citiesSection.hidden = nobody;
-            this.#mapView.measureCovered();
-          }
-        };
+      const show = (state: ObserverState): void => {
+        this.#screen!.showObserver(state);
+        // What floats over the map may have changed with it (#2022).
+        this.#mapView.measureCovered();
+      };
       let { view } = observer()!;
 
-      showPlayer(observer()!);
+      show(observer()!);
       transportDisposers.push(
         transport.receive('observer', (state): void => {
           const playing = state.players.map(({ id }) => id);
@@ -872,17 +796,8 @@ export class GameSession {
 
           view = state.view;
 
-          observerBar.update(state);
-          showPlayer(state);
-        }),
-        // The page's own from the next game on.
-        (): void => {
-          playerInfo.hidden = false;
-
-          if (citiesSection) {
-            citiesSection.hidden = false;
-          }
-        }
+          show(state);
+        })
       );
     }
   }
@@ -967,7 +882,7 @@ export class GameSession {
     }
 
     if (redrawn !== 'unchanged') {
-      this.#unitDetails.update(this.#unitController!.active());
+      this.#screen!.showUnit(this.#unitController!.active());
       // And what windows still open show with it: the unit stack, the production list, a city's units (#1142).
       redrawWindowUnits();
       this.#core.render.schedule();
@@ -984,24 +899,23 @@ export class GameSession {
   // `document`.
   #bindKeyboard(): void {
     const { notificationBar, transport } = this.#deps,
-      { actionArea } = this.#screen,
       gameState = this.#gameState,
       mapView = this.#mapView,
-      hud = this.#hud!;
+      screen = this.#screen!;
 
     this.#inputController = new InputController({
-      actionArea,
       data: () => gameState.data(),
       gameMenu: {
-        enableCheats: () => this.#gameMenuItem.enableCheats(),
+        enableCheats: () => this.#gameMenu.enableCheats(),
         findCity: this.#findCity,
         saveGame: () => this.#saves.save(),
       },
       mapView,
-      nextTurn: () => hud.nextTurn(),
+      nextTurn: () => screen.nextTurn(),
       nobodys: this.#nobodys,
       notificationBar,
       portal: mapView.portal,
+      screen,
       transport,
       unitController: this.#unitController!,
       waiting: () => gameState.waiting(),

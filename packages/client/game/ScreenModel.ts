@@ -19,7 +19,8 @@ export type ScreenState = {
   data: GameData;
   /** The game's turn. */
   turn: number;
-  /** Whether the turn has ended and the next one hasn't come. */
+  /** Whether the game takes no orders now: the others are moving, it's being watched (#607), or it's being carried
+   *  over to a new page (#1118). Which of them is said apart from this (`GameCorePage.showWaiting`). */
   waiting: boolean;
   /** The actions that go with ending the turn, in priority order, the page's notices among them. */
   primary: PlayerAction[];
@@ -27,11 +28,11 @@ export type ScreenState = {
   kept: PlayerAction[];
   /** The player's other actions, in the player's order. */
   secondary: PlayerAction[];
-  /** The unit to give orders to: none while waiting. */
+  /** The unit to give orders to, and its tile as the world holds it: neither while waiting. */
   unit: Unit | null;
-  /** The active unit's tile, as the world holds it. */
   unitTile: Tile | null;
-  /** Whose view the page has: the player's, or while watching (#607) whichever was chosen. */
+  /** Changes when whose view the page has does, as a watcher chooses another (#607): not a player's id, as it may be
+   *  several civilizations' or the whole map's. */
   viewer: string;
 };
 
@@ -86,7 +87,8 @@ export class ScreenModel {
         notices.actions(data, waiting),
         waiting
       ),
-      turn = Number(data.turn?.value ?? 0);
+      turn = Number(data.turn?.value ?? 0),
+      unit = waiting ? null : activeUnit;
 
     this.#turn = turn;
 
@@ -99,11 +101,8 @@ export class ScreenModel {
         (action) => !this.#dismissals.has(actionKey(action), turn)
       ),
       secondary,
-      unit: waiting ? null : activeUnit,
-      unitTile:
-        activeUnit === null
-          ? null
-          : world.get(activeUnit.tile.x, activeUnit.tile.y),
+      unit,
+      unitTile: unit === null ? null : world.get(unit.tile.x, unit.tile.y),
       viewer: viewer?.() ?? data.player.id,
     };
   }

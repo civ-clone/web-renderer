@@ -25,7 +25,7 @@ import { cityScreen } from '@civ-clone/ui-city/components/openCity';
 import meetingTalks from './components/meetingTalks';
 import manifest from './manifest.json';
 import mapMenus from '@civ-clone/ui-menus/components/mapMenus';
-import sharedMenus from './components/sharedMenus';
+import sharedMenus, { dropDownGameMenu } from './components/sharedMenus';
 import {
   InterfaceManifest,
   registerInterface,
@@ -36,8 +36,6 @@ import { s } from '@dom111/element';
 import talks from '@civ-clone/ui-hud/components/talks';
 import nextTurnQueue from '@civ-clone/ui-client/lib/nextTurnQueue';
 import titleScreen from '@civ-clone/ui-menus/components/titleScreen';
-import turnControls from '@civ-clone/ui-hud/components/turnControls';
-import unitPanel from '@civ-clone/ui-hud/components/unitPanel';
 import windowChrome from '@civ-clone/ui-component-window/windowChrome';
 import framedChrome from './components/framedChrome';
 
@@ -46,8 +44,63 @@ import framedChrome from './components/framedChrome';
 
 titleScreen.provide('titleMenu', TitleMenu);
 
-// The layout both interfaces share.
-gameScreen.provide('modern', gameLayout);
+gameScreen.provide(
+  'modern',
+  gameLayout({
+    // The notification rows (#416) over the Next Turn button (#702), in place of the orbs.
+    turnControls: (
+      actionArea,
+      { centreActiveUnit, dismiss, portal, transport }
+    ) => {
+      const rows = s('<div class="ui-notification-rows"></div>'),
+        next = s('<div class="ui-next-turn-area"></div>');
+
+      actionArea.replaceChildren(rows, next);
+
+      const notificationRows = new NotificationRows(rows, {
+          dismiss,
+          portal,
+          transport,
+        }),
+        nextTurn = new NextTurn(next, {
+          centreActiveUnit,
+          portal,
+          transport,
+        });
+
+      return {
+        build: ({ kept, actions, waiting, player, turn }) => {
+          notificationRows.build(
+            kept.filter((action) =>
+              ['CivilDisorder', 'Notice'].includes(action._)
+            ),
+            player
+          );
+          nextTurn.build(
+            nextTurnQueue(kept, actions, waiting),
+            waiting,
+            player,
+            turn
+          );
+        },
+        nextTurn: () => nextTurn,
+        firstAction: () => next.querySelector('button.ui-next-turn'),
+      };
+    },
+    // The unit's card, with its actions in it (#743): no strip at the bottom left.
+    unitPanel: (unitInfo, deps) => {
+      const card = new UnitCard(unitInfo, deps),
+        actions = new UnitCardActions(card.actionArea(), deps.unitAction);
+
+      return {
+        update: (unit) => card.update(unit),
+        actions: (unit, tile) => actions.build(unit, tile),
+        dispose: () => card.dispose(),
+      };
+    },
+    gameMenu: dropDownGameMenu,
+  })
+);
 
 // The banners (#747), drawn with the theme's tokens and fonts, and wide enough to cover a row of the yields.
 cityLabels.provide('banners', {
@@ -80,63 +133,9 @@ choices.provide('choiceWindows', {
 
 choiceList.provide('choiceWindow', choiceWindowList);
 
-// The unit's card, with its actions in it (#743): no strip at the bottom left.
-unitPanel.provide('card', ({ unitInfo, unitActionArea }, deps) => {
-  const card = new UnitCard(unitInfo, deps),
-    actions = new UnitCardActions(card.actionArea(), deps.unitAction);
-
-  unitActionArea.remove();
-
-  return {
-    update: (unit) => card.update(unit),
-    actions: (unit, tile) => actions.build(unit, tile),
-    dispose: () => card.dispose(),
-  };
-});
-
 talks.provide('meetingWindow', meetingTalks);
 
 mapMenus.provide('shared', sharedMenus);
-
-// The notification rows (#416) over the Next Turn button (#702), in place of the orbs.
-turnControls.provide(
-  'nextTurn',
-  (actionArea, { centreActiveUnit, dismiss, portal, transport }) => {
-    const rows = s('<div class="ui-notification-rows"></div>'),
-      next = s('<div class="ui-next-turn-area"></div>');
-
-    actionArea.replaceChildren(rows, next);
-
-    const notificationRows = new NotificationRows(rows, {
-        dismiss,
-        portal,
-        transport,
-      }),
-      nextTurn = new NextTurn(next, {
-        centreActiveUnit,
-        portal,
-        transport,
-      });
-
-    return {
-      build: ({ kept, actions, waiting, player, turn }) => {
-        notificationRows.build(
-          kept.filter((action) =>
-            ['CivilDisorder', 'Notice'].includes(action._)
-          ),
-          player
-        );
-        nextTurn.build(
-          nextTurnQueue(kept, actions, waiting),
-          waiting,
-          player,
-          turn
-        );
-      },
-      nextTurn: () => nextTurn,
-    };
-  }
-);
 
 windowChrome.provide('framed', framedChrome);
 

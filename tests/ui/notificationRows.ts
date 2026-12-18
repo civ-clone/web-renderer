@@ -1,7 +1,7 @@
 // The notification rows (#416), under the new interface (#735): a row for each city in disorder and each kind of
 //  notice, with its count when notices share it; five rows, the rest behind "+N more", which shows them all; rows kept
 //  across renders; opened as its orb is (a notice dismissed by opening it); dismissed by the glyph, right-click or
-//  Delete, a whole group at once; dismissals kept for the turn by what they're about; and the HUD leaving dismissed
+//  Delete, a whole group at once; dismissals kept for the turn by what they're about; and the screen leaving dismissed
 //  ones out of the rows and the Next Turn queue alike.
 
 // Must stay first: the components read `document` as they load.
@@ -11,10 +11,10 @@ import './lib/artPacks';
 
 import { GameData, Player, PlayerAction } from '@civ-clone/ui-protocol/types';
 import Dismissals from '@civ-clone/ui-client/lib/dismissals';
-import Hud from '@civ-clone/ui-game/Hud';
 import NotificationRows from '@civ-clone/ui-interface-modern/components/NotificationRows';
 import Notices from '@civ-clone/ui-client/game/Notices';
 import ScreenModel from '@civ-clone/ui-client/game/ScreenModel';
+import startScreen from './lib/startScreen';
 import Portal from '@civ-clone/ui-map/components/Portal';
 import Transport from '@civ-clone/ui-client/Transport';
 import { applyInterface } from '@civ-clone/ui-platform/lib/interfaceMode';
@@ -653,27 +653,15 @@ const run = async (): Promise<void> => {
     [true, false]
   );
 
-  // The HUD under the new interface: a dismissed disorder leaves the rows and the Next Turn queue, and says so.
+  // The modern interface's screen: a dismissed disorder leaves the rows and the Next Turn queue, and says so.
   applyInterface('modern', null);
 
-  const holder = document.createElement('div'),
-    areas = Object.fromEntries(
-      [
-        'actionArea',
-        'gameArea',
-        'gameInfo',
-        'playerInfo',
-        'secondaryActionArea',
-        'unitActionArea',
-      ].map((name) => [name, document.createElement('div')])
-    );
+  const host = document.createElement('div');
   let changed = 0,
     // The game's turn as the session has it: newer than the last render's at times.
-    dataTurn = 5,
-    appended = 0;
+    dataTurn = 5;
 
-  holder.append(...Object.values(areas));
-  document.body.append(holder);
+  document.body.append(host);
 
   const end = {
       _: 'EndTurn',
@@ -711,16 +699,15 @@ const run = async (): Promise<void> => {
       notices: { actions: () => [] } as unknown as Notices,
       world: { get: () => ({} as any) },
     }),
-    hud = new Hud({
-      ...(areas as any),
+    screen = startScreen(host, {
       dismiss: (action) => model.dismiss(action),
       portal,
       transport,
-      unitActions: { actions: () => {} },
     }),
+    actionArea = host.querySelector('#actions') as HTMLElement,
     // The screen as of `turn`.
     build = (turn: number): void =>
-      hud.build(
+      screen.update(
         model.state(
           { ...data, turn: { value: turn } } as unknown as GameData,
           null,
@@ -728,16 +715,9 @@ const run = async (): Promise<void> => {
         )
       ),
     state = () => [
-      areas.actionArea.querySelectorAll('.ui-notification-row').length,
-      areas.actionArea.querySelector('.ui-next-turn-label')?.textContent,
+      actionArea.querySelectorAll('.ui-notification-row').length,
+      actionArea.querySelector('.ui-next-turn-label')?.textContent,
     ];
-
-  const append = areas.gameArea.append.bind(areas.gameArea);
-
-  areas.gameArea.append = (...nodes: any[]) => {
-    appended++;
-    append(...nodes);
-  };
 
   // Turn 5: the dismissal above was for turn 4, so this turn starts with none.
   build(5);
@@ -747,7 +727,7 @@ const run = async (): Promise<void> => {
     'Civil disorder in Ur!',
   ]);
 
-  areas.actionArea
+  actionArea
     .querySelector('.ui-notification-row')!
     .dispatchEvent(
       new Event('contextmenu', { bubbles: true, cancelable: true })
@@ -772,15 +752,9 @@ const run = async (): Promise<void> => {
 
   expect('a new turn brings it back', state(), [1, 'Civil disorder in Ur!']);
 
-  expect(
-    'the panel is moved to the end of the game area once, not put back on every render (its rows would slide in again)',
-    appended,
-    1
-  );
-
   // Turn 7's data in, not yet drawn: a dismissal now is for turn 7, as the session reads it.
   dataTurn = 7;
-  areas.actionArea
+  actionArea
     .querySelector('.ui-notification-row')!
     .dispatchEvent(
       new Event('contextmenu', { bubbles: true, cancelable: true })
@@ -795,7 +769,7 @@ const run = async (): Promise<void> => {
     [true, false]
   );
 
-  holder.remove();
+  host.remove();
   applyInterface('classic', null);
 
   finished = true;

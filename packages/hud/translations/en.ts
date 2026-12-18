@@ -218,6 +218,11 @@ i18next.addResources('en', 'default', {
   // An unmet civilization's row: the sidebar is too narrow for more.
   'PowerList.unknown': 'Unknown',
   'PowerList.you': '(you)',
+  // The sidebar's sections, which can be collapsed (#697).
+  'Sidebar.cities': 'Cities',
+  'Sidebar.power': 'Power',
+  'Sidebar.unit': 'Active Unit',
+  'Sidebar.world': 'World',
   // A Republic or Democracy choosing to break a peace treaty (#133).
   'Senate.overruled': 'Overruled by the Senate. Action canceled.',
   'Senate.title': 'The Senate',

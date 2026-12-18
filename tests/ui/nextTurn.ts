@@ -1,6 +1,6 @@
 // The Next Turn button (#702), under the new interface (#735): the queue's order (the questions, the units as one
 //  item, the notices, End turn), what the button says and where it is in the queue, pressing (the units centre the map;
-//  End turn is sent once, #11), skipping and wrapping, keeping its place across a rebuild, waiting, and the HUD
+//  End turn is sent once, #11), skipping and wrapping, keeping its place across a rebuild, waiting, and the screen
 //  mounting it in place of the orbs only with the flag on.
 
 // Must stay first: the components read `document` as they load.
@@ -9,10 +9,10 @@ import './lib/interfaces';
 import './lib/artPacks';
 
 import { GameData, Player, PlayerAction } from '@civ-clone/ui-protocol/types';
-import Hud from '@civ-clone/ui-game/Hud';
 import NextTurn from '@civ-clone/ui-interface-modern/components/NextTurn';
 import Notices from '@civ-clone/ui-client/game/Notices';
 import ScreenModel from '@civ-clone/ui-client/game/ScreenModel';
+import startScreen from './lib/startScreen';
 import Portal from '@civ-clone/ui-map/components/Portal';
 import Transport from '@civ-clone/ui-client/Transport';
 import { applyInterface } from '@civ-clone/ui-platform/lib/interfaceMode';
@@ -521,39 +521,22 @@ const run = async (): Promise<void> => {
 
   area.remove();
 
-  // The HUD mounts it only under the new interface.
+  // Only the modern interface's screen mounts it.
 
   const mount = (mode: string) => {
     applyInterface(mode, null);
 
-    const holder = document.createElement('div'),
-      areas = Object.fromEntries(
-        [
-          'actionArea',
-          'gameArea',
-          'gameInfo',
-          'playerInfo',
-          'secondaryActionArea',
-          'unitActionArea',
-        ].map((name) => [name, document.createElement('div')])
-      );
+    const host = document.createElement('div');
 
-    holder.append(...Object.values(areas));
-    document.body.append(holder);
+    document.body.append(host);
 
     const model = new ScreenModel({
         notices: { actions: () => [] } as unknown as Notices,
         world: { get: () => ({} as any) },
       }),
-      hud = new Hud({
-        ...(areas as any),
-        dismiss: (action) => model.dismiss(action),
-        portal,
-        transport,
-        unitActions: { actions: () => {} },
-      });
+      screen = startScreen(host, { portal, transport });
 
-    hud.build(
+    screen.update(
       model.state(
         {
           difficulty: null,
@@ -585,11 +568,28 @@ const run = async (): Promise<void> => {
     );
 
     const result = [
-      hud.nextTurn() !== null,
-      areas.actionArea.querySelector('.ui-next-turn') !== null,
+      screen.nextTurn() !== null,
+      host.querySelector('#actions .ui-next-turn') !== null,
     ];
 
-    holder.remove();
+    // What Tab goes to, and what Shift+Enter is pressed on (`InputController`).
+    if (mode === 'modern') {
+      const button = host.querySelector('.ui-next-turn') as HTMLElement;
+      let focused = false;
+
+      // Nothing here keeps the focus.
+      button.focus = () => {
+        focused = true;
+      };
+
+      screen.focusFirstAction();
+      result.push(
+        screen.hasFirstAction() && focused,
+        screen.nextTurn()!.isAt(button) && !screen.nextTurn()!.isAt(host)
+      );
+    }
+
+    host.remove();
 
     return result;
   };
@@ -601,11 +601,15 @@ const run = async (): Promise<void> => {
     classic = mount('classic');
     flagged = mount('modern');
   } catch (error) {
-    failures.push(`mounting the HUD threw: ${error}`);
+    failures.push(`mounting the screen threw: ${error}`);
   }
 
   expect('classic: the orbs, no Next Turn button', classic, [false, false]);
-  expect('new: the Next Turn button in the action area', flagged, [true, true]);
+  expect(
+    'modern: the Next Turn button in the action area, which Tab goes to, and which knows a key pressed on it',
+    flagged,
+    [true, true, true, true]
+  );
 
   applyInterface('classic', null);
 

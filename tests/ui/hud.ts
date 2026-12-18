@@ -1,8 +1,8 @@
-// The panels around the map, out of `Renderer.ts` (#344): `Hud#build` splits the player's actions and the notices
-//  into the end-turn panel, in priority order, and the secondary panel; empties both of the player's actions while
-//  waiting; moves the end-turn panel to the end of the game area every time; follows the active unit with its action
-//  buttons (none while waiting); and rebuilds the game and player details from the data it is given. The notices are
-//  the page's real `Notices`, which the end of a turn clears.
+// What's round the map, under the classic interface: the screen it lays out (`gameScreen`), given what `ScreenModel`
+//  says of the game. The actions that go with ending the turn fill the end-turn panel, in priority order, and the others
+//  the secondary one; both lose the player's while waiting; the active unit has its action buttons (none while waiting);
+//  and the game and player details follow the data. The notices are the page's real `Notices`, which the end of a turn
+//  clears.
 
 // Must stay first: the components read `document` as they load.
 import './lib/dom';
@@ -16,15 +16,12 @@ import {
   Tile,
   Unit,
 } from '@civ-clone/ui-protocol/types';
-import UnitActions from '@civ-clone/ui-interface-classic/components/UnitActions';
-import Hud from '@civ-clone/ui-game/Hud';
 import Notices from '@civ-clone/ui-client/game/Notices';
 import ScreenModel from '@civ-clone/ui-client/game/ScreenModel';
-import Portal from '@civ-clone/ui-map/components/Portal';
-import Transport from '@civ-clone/ui-client/Transport';
 import { assetStore } from '@civ-clone/ui-assets/AssetStore';
 import endTurn from '@civ-clone/ui-client/lib/endTurn';
 import i18next from 'i18next';
+import startScreen from './lib/startScreen';
 
 const failures: string[] = [];
 let checks = 0,
@@ -81,25 +78,9 @@ const run = async (): Promise<void> => {
     },
   });
 
-  document.body.insertAdjacentHTML(
-    'beforeend',
-    `<div id="game">
-  <div id="actions"></div>
-  <div id="secondary-actions"></div>
-  <div id="unit-actions"></div>
-  <div id="game-info"></div>
-  <div id="player-info"></div>
-  <div id="map"></div>
-</div>`
-  );
+  document.body.insertAdjacentHTML('beforeend', '<div id="game"></div>');
 
   const element = (id: string) => document.getElementById(id) as HTMLElement,
-    gameArea = element('game'),
-    actionArea = element('actions'),
-    secondaryActionArea = element('secondary-actions'),
-    unitActionArea = element('unit-actions'),
-    gameInfo = element('game-info'),
-    playerInfo = element('player-info'),
     noticesReadWith: GameData[] = [],
     tilesLookedUp: string[] = [],
     unitTile = { id: 'Tile-3-4', x: 3, y: 4 } as unknown as Tile,
@@ -114,8 +95,7 @@ const run = async (): Promise<void> => {
   };
   notices.add({ bubble: true, key: 'SomethingHappened', data: {} });
 
-  const strip = new UnitActions(unitActionArea, () => {}),
-    model = new ScreenModel({
+  const model = new ScreenModel({
       notices,
       world: {
         get: (x: number, y: number): Tile => {
@@ -125,25 +105,16 @@ const run = async (): Promise<void> => {
         },
       },
     }),
-    build = (data: GameData, active: Unit | null, waiting: boolean): void =>
-      hud.build(model.state(data, active, waiting)),
-    hud = new Hud({
-      actionArea,
+    screen = startScreen(element('game'), {
       dismiss: (action) => model.dismiss(action),
-      gameArea,
-      gameInfo,
-      playerInfo,
-      portal: {} as Portal,
-      secondaryActionArea,
-      transport: {
-        send: () => {},
-        receive: () => () => {},
-      } as unknown as Transport,
-      // The classic strip at the bottom left, as the interface's unit panel fills it (#860).
-      unitActions: {
-        actions: (unit, tile) => strip.build(unit, tile),
-      },
-    });
+    }),
+    build = (data: GameData, active: Unit | null, waiting: boolean): void =>
+      screen.update(model.state(data, active, waiting)),
+    actionArea = element('actions'),
+    secondaryActionArea = element('other-actions'),
+    unitActionArea = element('unit-actions'),
+    gameInfo = element('gameDetails'),
+    playerInfo = element('playerDetails');
 
   const action = (name: string, value: any = {}): PlayerAction =>
       ({ _: name, id: `${name}-1`, value } as unknown as PlayerAction),
@@ -208,13 +179,6 @@ const run = async (): Promise<void> => {
         button.className.replace(/\bbtn-\S+ |unit-action /g, '')
       );
 
-  // The end-turn panel is appended to the game area on every build, so it starts somewhere else.
-  expect(
-    'the end-turn panel starts first',
-    gameArea.firstElementChild === actionArea,
-    true
-  );
-
   const first = gameData(1, 30);
 
   build(first, unit('Settlers-1'), false);
@@ -232,11 +196,6 @@ const run = async (): Promise<void> => {
     [['adjustTradeRates'], ['revolution']]
   );
   expect('the notices are read with the data given', noticesReadWith, [first]);
-  expect(
-    'the end-turn panel is moved to the end of the game area',
-    gameArea.lastElementChild === actionArea,
-    true
-  );
   expect('the active unit has its buttons', unitButtons(), [
     'Fortify',
     'Sleep',
@@ -256,9 +215,6 @@ const run = async (): Promise<void> => {
     ['RamessesII of the Egyptian', '30 gold']
   );
 
-  // Something else is appended after it, as the map does, and the next build moves it back to the end.
-  gameArea.append(document.createElement('div'));
-
   build(gameData(2, 45), unit('Settlers-1'), true);
 
   await settle();
@@ -273,13 +229,8 @@ const run = async (): Promise<void> => {
     panel(secondaryActionArea),
     []
   );
-  expect(
-    'the end-turn panel is moved back to the end',
-    gameArea.lastElementChild === actionArea,
-    true
-  );
   expect('while waiting, the unit has no buttons', unitButtons(), []);
-  expect("the unit's tile is still looked up", tilesLookedUp, ['3,4', '3,4']);
+  expect('nor is its tile looked up', tilesLookedUp, ['3,4']);
   expect(
     'the game details follow the data',
     gameInfo.textContent,
@@ -304,11 +255,26 @@ const run = async (): Promise<void> => {
     false
   );
   expect('no active unit, no buttons', unitButtons(), []);
-  expect('no active unit, no tile looked up', tilesLookedUp, ['3,4', '3,4']);
+  expect('no active unit, no tile looked up', tilesLookedUp, ['3,4']);
   expect(
     'the turn is played again: the end-turn button is back',
     panel(actionArea).pop(),
     ['endTurn']
+  );
+
+  const orb = actionArea.querySelector('button') as HTMLElement;
+  let focused = false;
+
+  // Nothing here keeps the focus.
+  orb.focus = () => {
+    focused = true;
+  };
+  screen.focusFirstAction();
+
+  expect(
+    'Tab goes to the first of the orbs',
+    [screen.hasFirstAction(), focused],
+    [true, true]
   );
 
   finished = true;

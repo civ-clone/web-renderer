@@ -119,7 +119,12 @@ expect(
   [names(waiting.primary), names(waiting.secondary), waiting.waiting],
   [['Notice'], [], true]
 );
-expect('and no unit takes orders', waiting.unit, null);
+expect(
+  'and no unit takes orders',
+  [waiting.unit, waiting.unitTile, asked],
+  [null, null, ['3,4']]
+);
+expect('the notices are told so', read.at(-1)?.[1], true);
 expect(
   'nor with none active',
   [

@@ -232,8 +232,8 @@ What surrounds the map in play (the actions, notices, details, sidebar lists, un
 - Action panels: `Actions` (buttons from `components/Actions/*`: `EndTurn`,
   `CityBuild`, `ChooseResearch`, `ChooseGovernment`, `Revolution`,
   `CivilDisorder`, `AdjustTradeRates`, `Spaceship`, and `Notice` for held
-  notices), which fill the end-turn area under classic and the secondary panel under both (the end-turn area is the
-  `turnControls` slot, #860: classic's orbs, or modern's `NotificationRows` over `NextTurn`), `ActionWindow`, and the
+  notices), which fill the end-turn area under classic and the secondary panel under both (the end-turn area is
+  each interface's part of the layout, #2184: classic's orbs, or modern's `NotificationRows` over `NextTurn`), `ActionWindow`, and the
   unit's menu (a long press on the map), which
   each interface fills through the `mapMenus` slot (#860): classic's
   `UnitActionMenu` popup, or modern's `UiUnitMenu`, which a right-click opens too.
@@ -243,8 +243,8 @@ What surrounds the map in play (the actions, notices, details, sidebar lists, un
   #2179); `hud` says when there's no room for the next, and opens its window.
 - `GameMenu`: save, load, `GameOptions`, the reports, and the cheat items
   (shown with `?cheat=1`, or Shift+5 then Shift+6; `GameSession` hands them in
-  from `packages/game/debug/cheats.ts`, #863), in the interface's menu
-  from the same `mapMenus` slot: a popup, or modern's `UiMenu`.
+  from `packages/game/debug/cheats.ts`, #863), as rows for the interface's own
+  button and menu, its part of the layout (#2184): a popup, or modern's `UiMenu`.
 - `GameOptions`: the options in tabs (`menus/lib/optionTabs.ts`): Game, Map,
   3D map (only where the page draws on it), Interface, Sound and Art and
   sound. A tab with no
@@ -273,7 +273,7 @@ What surrounds the map in play (the actions, notices, details, sidebar lists, un
   `HappinessReport` (F4), `TradeReport` (F5), `ScienceReport` (F6),
   `WondersReport` (F7, #992), `TopCitiesReport` (F8).
 - Details: `PlayerDetails`, `GameDetails`, and the active unit's panel, which
-  each interface fills through the `unitPanel` slot (#860): classic's
+  is each interface's part of the layout (#2184): classic's
   `UnitDetails` and strip, or modern's `UnitCard`. `UnitDetails` is the
   active unit's card (#699): its icon, name and state (`lib/unitLabel.ts`, as
   the stack window's rows say it, #694), its moves as pips, attack, defence and
@@ -288,11 +288,15 @@ What surrounds the map in play (the actions, notices, details, sidebar lists, un
   pollution term leaves most rivals at 0) from the worker's
   `civilizationPower` rows, asked for once a turn while its section is open,
   five around your own in a game of more than six.
-- The screen itself is each interface's to lay out (#2184): `index.html` has an
-  empty `#game`, and as a game starts `GameSession` has the `gameScreen` slot
-  lay the screen out in it and give back the parts the game draws into. Both
-  interfaces use the shared `gameLayout` (in `packages/hud/components`), which
-  the next point describes; another can change it or draw its own.
+- The screen itself is each interface's to lay out (#2184), through the
+  `gameScreen` slot (`packages/hud/components/gameScreen.ts`): `index.html` has
+  an empty `#game`, and as a game starts `GameSession` has the interface lay its
+  screen out there. The screen says where the map goes, is started once there is
+  a map, and from then on is told what to show: `ScreenModel`
+  (`packages/client/game`) works that out from the game's data, with no
+  interface in it. Both interfaces use the shared `gameLayout`, which the next
+  point describes, and give it their turn controls, their unit panel and their
+  Game menu's button. Another can do the same, or draw a screen of its own.
 - Layout (#697): `#game` is a grid. `#top-bar` runs across the full width
   and holds `GameDetails`, `PlayerDetails` (the empire block, #698), the
   secondary actions and the game menu, in its flow. The map fills the rest,
@@ -303,7 +307,7 @@ What surrounds the map in play (the actions, notices, details, sidebar lists, un
   (`Portal.setCovered`), so `isVisible` counts a tile under one (or within
   the edge margin of one) as out of view and the active unit is recentred out
   from under them, as from an edge. `#actions` fills the map's height at its
-  right and `#unit-actions` sits at its bottom left; like the sidebar they are
+  right and classic's `#unit-actions` sits at its bottom left; like the sidebar they are
   positioned and after the map in the document, so they paint over it without
   a `z-index`. Each section collapses from its heading button, with the
   collapsed keys kept in the `sidebarCollapsed` client option. The cities and

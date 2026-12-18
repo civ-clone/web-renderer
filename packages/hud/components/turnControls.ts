@@ -2,10 +2,9 @@ import { Player, PlayerAction } from '@civ-clone/ui-protocol/types';
 import MapPortal from '@civ-clone/ui-map/MapPortal';
 import Transport from '@civ-clone/ui-client/Transport';
 import { TransportTranslatedNotice } from '@civ-clone/ui-protocol/Transport';
-import { defineSlot } from '@civ-clone/ui-platform/lib/interfaceMode';
 
-// The interface's `turnControls` slot (#860): what fills the end-turn area with the player's actions, and ends the
-//  turn. The classic interface has its orbs; the modern one the notification rows over the Next Turn button (#416,
+// What fills the shared layout's end-turn area (`gameLayout`) with the player's actions, and ends the turn (#860). The
+//  classic interface has its orbs; the modern one the notification rows over the Next Turn button (#416,
 //  #702).
 
 /** Talks the engine is waiting on an answer to (#702): who they're with, and how to bring their window back. */
@@ -21,6 +20,8 @@ export type NextTurnControl = {
   press(): void;
   /** Moves on to what's next. */
   skip(): void;
+  /** Whether it's what a key was pressed on. */
+  isAt(target: EventTarget | null): boolean;
   /** The turn is the player's, said by the game: as a turn starts, or again part-way through one to a page whose
    *  connection to another player's game went and came back (#162). */
   turnStarted(): void;
@@ -31,14 +32,14 @@ export type NextTurnControl = {
 export type TurnControlsDeps = {
   // The map centred on the active unit.
   centreActiveUnit: () => void;
-  // An action dismissed for the turn (#416): the HUD keeps which, and draws again.
+  // An action dismissed for the turn (#416): the screen is drawn again without it.
   dismiss: (action: PlayerAction) => void;
   portal: MapPortal;
   transport: Transport;
 };
 
 export type TurnControlsState = {
-  // The end-turn area's actions, in priority order, with the page's notices (`partitionActions`).
+  // The end-turn area's actions, in priority order, with the page's notices (`ScreenModel`).
   primary: PlayerAction[];
   // Those of them the player hasn't dismissed this turn (#416).
   kept: PlayerAction[];
@@ -55,11 +56,6 @@ export interface TurnControls {
   build(state: TurnControlsState): void;
   /** The control Enter presses, if the interface has one. */
   nextTurn(): NextTurnControl | null;
+  /** What Tab goes to. */
+  firstAction(): HTMLElement | null;
 }
-
-export const turnControls =
-  defineSlot<(actionArea: HTMLElement, deps: TurnControlsDeps) => TurnControls>(
-    'turnControls'
-  );
-
-export default turnControls;

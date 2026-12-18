@@ -1,4 +1,3 @@
-import { Element, s } from '@dom111/element';
 import {
   closeWithView,
   openReport,
@@ -6,6 +5,8 @@ import {
 import gameMenuEntries, {
   GameMenuCommand,
   GameMenuEntry,
+  GameMenuItem,
+  GameMenuRows,
 } from '@civ-clone/ui-client/lib/gameMenu';
 import GameSaves from '@civ-clone/ui-client/game/GameSaves';
 import HowToPlay from './HowToPlay';
@@ -13,17 +14,16 @@ import { openSpaceshipWindow } from '@civ-clone/ui-hud/components/Actions/Spaces
 import ConfirmationWindow from '@civ-clone/ui-component-window/ConfirmationWindow';
 import GameOptions from './GameOptions';
 import { Player } from '@civ-clone/ui-protocol/types';
-import { GameMenuItem, GameMenuRows, mapMenus } from './mapMenus';
 import MapPortal from '@civ-clone/ui-map/MapPortal';
 import Transport from '@civ-clone/ui-client/Transport';
 import { returnToMainMenu } from '@civ-clone/ui-client/lib/mainMenu';
 import { allowLeaving } from '@civ-clone/ui-component-window/leaveGuard';
 import { chooseSave } from './LoadGameWindow';
 import { t } from 'i18next';
-import { glyph } from '@civ-clone/ui-platform/lib/glyphs';
 
-// The Game menu's button, and what each of its entries (`gameMenuEntries`) opens or sends.
-export class GameMenu extends Element {
+// What the Game menu offers (`gameMenuEntries`), and what each entry opens or sends. The interface draws the menu, and
+//  the button that opens it.
+export class GameMenu {
   #findCity: () => void;
   #getPlayer: () => Player;
   #portal: MapPortal;
@@ -34,7 +34,6 @@ export class GameMenu extends Element {
   #nobodys: () => boolean;
 
   constructor(
-    element: HTMLElement,
     // A getter (rather than a captured `Player`) so reports opened from the
     // menu always read the current player. The menu is built once at game
     // start, so a snapshot here would stay pinned to the turn-0 player (no
@@ -50,8 +49,6 @@ export class GameMenu extends Element {
     // Whether the whole map is being watched, which is nobody's game: no civilization's own reports then.
     nobodys: () => boolean = (): boolean => false
   ) {
-    super(element);
-
     this.#findCity = findCity;
     this.#getPlayer = getPlayer;
     this.#portal = portal;
@@ -70,7 +67,7 @@ export class GameMenu extends Element {
 
   // What the menu offers (#808), worked out as it opens, as the cheats can be turned on mid-game: the interface's menu
   //  lays the sections out (#860).
-  #rows(): GameMenuRows {
+  rows(): GameMenuRows {
     const { game, reports, reference, end } = gameMenuEntries({
         nobodys: this.#nobodys(),
         spaceship: Boolean(this.#getPlayer().spaceship),
@@ -172,21 +169,6 @@ export class GameMenu extends Element {
         )
       )
     );
-  }
-
-  build(): void {
-    const button = s<HTMLButtonElement>(
-      `<button class="btn-bare" aria-label="${t('GameMenu.label')}">${glyph(
-        'menu'
-      )}</button>`
-    );
-
-    button.setAttribute('aria-haspopup', 'menu');
-
-    // The interface's menu (#860): its own, under the button, or a popup.
-    mapMenus.current().gameMenuButton(button, this, () => this.#rows());
-
-    this.append(button);
   }
 }
 

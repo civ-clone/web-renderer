@@ -5,6 +5,7 @@ import GameKeyboard, {
   KeyState,
 } from '@civ-clone/ui-client/game/GameKeyboard';
 import { emit, off, on } from '@dom111/element';
+import { GameScreen } from '@civ-clone/ui-hud/components/gameScreen';
 import MapPortal from '@civ-clone/ui-map/MapPortal';
 import MapRenderer from '@civ-clone/ui-map/MapRenderer';
 import Transport from '@civ-clone/ui-client/Transport';
@@ -27,7 +28,7 @@ import { toggleTileIcons } from '@civ-clone/ui-client/lib/tileIcons';
 //
 // Reaches into the document beyond the elements it is given: a key typed while the body has the focus goes to the top
 //  `dialog.window.modal[open]`, read from `document` and `document.activeElement` on each key press; Escape blurs
-//  `document.activeElement`; and Tab focuses the first action button in `actionArea`.
+//  `document.activeElement`.
 
 // What answers Enter for itself, so the Next Turn button doesn't take it from it (#702).
 //  A window, open but not modal (a report), keeps it too.
@@ -37,16 +38,14 @@ const takesEnter = (target: EventTarget | null): boolean =>
       'button, a[href], input, select, textarea, summary, [contenteditable], [role="button"]'
     ) ||
       target.closest('dialog') !== null),
-  isNextTurn = (target: EventTarget | null): boolean =>
-    target instanceof Element && target.matches('.ui-next-turn'),
   // What a letter typed into is for: a window's filter, say, not the map.
   takesText = (target: EventTarget | null): boolean =>
     target instanceof Element &&
     target.matches('input, select, textarea, [contenteditable]');
 
 export type InputControllerDeps = {
-  // The primary actions' area, whose first button Tab focuses.
-  actionArea: HTMLElement;
+  // The first of the player's actions, which Tab goes to.
+  screen: Pick<GameScreen, 'hasFirstAction' | 'focusFirstAction'>;
   // Read on every key press, so always the latest rebuild.
   data: () => GameData;
   gameMenu: { enableCheats(): void; findCity(): void; saveGame(): void };
@@ -55,6 +54,8 @@ export type InputControllerDeps = {
   //  While waiting, only talks waiting on the player's answer are pressed (`hasMeeting`).
   nextTurn?: () => {
     hasMeeting?(): boolean;
+    // Whether it's what the key was pressed on.
+    isAt?(target: EventTarget | null): boolean;
     press(): void;
     skip(): void;
   } | null;
@@ -86,9 +87,6 @@ export type InputControllerDeps = {
   // Read on every key press: whether the turn has been ended and the game is waiting for the next one.
   waiting: () => boolean;
 };
-
-// What Tab focuses: the first orb, or the Next Turn button (#702).
-const FIRST_ACTION = 'div.action:first-child button, button.ui-next-turn';
 
 export class InputController {
   #deps: InputControllerDeps;
@@ -142,13 +140,13 @@ export class InputController {
       into: {
         takesEnter: takesEnter(event.target),
         takesText: takesText(event.target),
-        nextTurn: isNextTurn(event.target),
+        nextTurn: this.#deps.nextTurn?.()?.isAt?.(event.target) ?? false,
       },
     };
   }
 
   #state(modalWindow: Element | null): KeyState {
-    const { actionArea, data, mapView, nextTurn, unitController, waiting } =
+    const { data, mapView, nextTurn, screen, unitController, waiting } =
       this.#deps;
 
     return {
@@ -171,7 +169,7 @@ export class InputController {
       },
       waiting,
       player: () => data().player,
-      hasFirstAction: () => actionArea.querySelector(FIRST_ACTION) !== null,
+      hasFirstAction: () => screen.hasFirstAction(),
     };
   }
 
@@ -181,13 +179,13 @@ export class InputController {
     modalWindow: Element | null
   ): void {
     const {
-      actionArea,
       data,
       gameMenu,
       mapView,
       nextTurn,
       notificationBar,
       portal,
+      screen,
       transport,
       unitController,
     } = this.#deps;
@@ -239,9 +237,7 @@ export class InputController {
         return;
 
       case 'focusFirstAction':
-        return actionArea
-          .querySelector<HTMLButtonElement>(FIRST_ACTION)
-          ?.focus();
+        return screen.focusFirstAction();
 
       case 'centre':
         mapView.centre(command.tile);

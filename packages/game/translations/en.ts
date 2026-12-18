@@ -46,11 +46,6 @@ i18next.addResources('en', 'default', {
   'SavedGame.repair.failed':
     'That save couldn’t be fixed, so you are back at the main menu, and the original is unchanged. What went wrong: {{- error}}',
   'SavedGame.saved': 'Saved in this browser: {{- name}}',
-  // The sidebar's sections, which can be collapsed (#697).
-  'Sidebar.cities': 'Cities',
-  'Sidebar.power': 'Power',
-  'Sidebar.unit': 'Active Unit',
-  'Sidebar.world': 'World',
   'StartFailure.body':
     'The game could not start. Reload the page to try again.',
   'StartFailure.reload': 'Reload',

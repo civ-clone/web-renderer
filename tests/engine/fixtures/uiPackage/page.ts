@@ -4,6 +4,7 @@
 
 import { GameScope } from '@civ-clone/ui-platform/lib/registry';
 import { Unit } from '@civ-clone/ui-protocol/types';
+import { playerStats } from '@civ-clone/ui-hud/components/PlayerDetails';
 import { registerPlayerAction } from '@civ-clone/ui-hud/components/Actions';
 import Action from '@civ-clone/ui-hud/components/Actions/Action';
 import { openCarriedOrder } from '@civ-clone/ui-hud/lib/carriedOrder';
@@ -50,6 +51,11 @@ export default (scope: GameScope): void => {
     order: 1,
     rows: (tile) =>
       tile.x === 0 && tile.y === 0 ? [['Held by', 'Fixture']] : [],
+  });
+  // One of the empire's stats in the top bar (#166): its faith, say, or nothing for a player with none.
+  scope.register(playerStats, 'fixtureFaith', {
+    order: 45,
+    pill: () => null,
   });
   // A tile beyond a city's own on its map, and what a click on it does (#1976): buying it, say.
   scope.register(cityMapExtents, 'fixtureRing', {

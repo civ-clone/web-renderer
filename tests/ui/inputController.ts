@@ -92,6 +92,7 @@ let nextTurnButton: {
   hasMeeting?(): boolean;
   press(): void;
   skip(): void;
+  isAt?(target: EventTarget | null): boolean;
 } | null = null;
 
 // Choosing a square for a long-range order (M2b): whether one is being chosen, and what gave it up.
@@ -108,7 +109,10 @@ const actionArea = document.createElement('div');
 document.body.append(actionArea);
 
 const controller = new InputController({
-  actionArea,
+  screen: {
+    hasFirstAction: () => actionArea.querySelector('button') !== null,
+    focusFirstAction: () => actionArea.querySelector('button')?.focus(),
+  },
   data: () =>
     ({
       player: {
@@ -1057,6 +1061,8 @@ const run = async (): Promise<void> => {
 
   // The Next Turn button (#702).
 
+  const nextTurnElement = document.createElement('button');
+
   reset();
   nextTurnButton = {
     press: (): void => {
@@ -1065,6 +1071,7 @@ const run = async (): Promise<void> => {
     skip: (): void => {
       calls.push('skip');
     },
+    isAt: (target) => target === nextTurnElement,
   };
   mandatoryActions = [{ _: 'EndTurn' }];
 
@@ -1098,10 +1105,8 @@ const run = async (): Promise<void> => {
 
   const sidebarButton = document.createElement('button'),
     report = document.createElement('dialog'),
-    reportText = document.createElement('p'),
-    nextTurnElement = document.createElement('button');
+    reportText = document.createElement('p');
 
-  nextTurnElement.className = 'ui-next-turn';
   report.append(reportText);
   document.body.append(sidebarButton, report, nextTurnElement);
 

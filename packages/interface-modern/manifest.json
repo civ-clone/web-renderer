@@ -11,10 +11,8 @@
     "reports": "tables",
     "choices": "choiceWindows",
     "choiceList": "choiceWindow",
-    "unitPanel": "card",
     "talks": "meetingWindow",
     "mapMenus": "shared",
-    "turnControls": "nextTurn",
     "windowChrome": "framed",
     "orderIcons": "gameArt"
   },

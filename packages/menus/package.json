@@ -24,6 +24,7 @@
     "./components/GameOptions": "./components/GameOptions.ts",
     "./components/GameTips": "./components/GameTips.ts",
     "./components/HowToPlay": "./components/HowToPlay.ts",
+    "./components/gameMenuButton": "./components/gameMenuButton.ts",
     "./components/howToPlayPrompt": "./components/howToPlayPrompt.ts",
     "./components/ImportAssetsWindow": "./components/ImportAssetsWindow.ts",
     "./components/LoadGameWindow": "./components/LoadGameWindow.ts",
