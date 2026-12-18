@@ -273,8 +273,13 @@ export const UNBUILT = ['Mine', 'Fortress', 'Airbase'];
 /** Features drawn otherwise than as a special: Civ2's rivers, which are drawn as rivers (§5.3). */
 export const NOT_SPECIALS = ['River'];
 
-/** The specials a game's plugins' marks on a tile stand for (`TileMarkLook#special`), by the engine's names. */
-export type MarkedSpecials = (tile: Tile) => readonly string[];
+/**
+ * The specials a game's plugins' marks on a tile stand for (`TileMarkLook#special`), by the engine's names, each with
+ *  the tile's own it's drawn in place of (`insteadOf`, as on the 2D map).
+ */
+export type MarkedSpecials = (
+  tile: Tile
+) => readonly { special: string; insteadOf?: readonly string[] }[];
 
 let markedSpecials: MarkedSpecials = () => [];
 
@@ -285,19 +290,26 @@ export const lookUpMarkedSpecials = (marked: MarkedSpecials): void => {
 
 /**
  * What's drawn on `tile` as specials, each once: its features, but for those drawn some other way (`NOT_SPECIALS`) and
- *  natural wonders, which fill their squares (`naturalWonder`); and those its marks stand for.
+ *  natural wonders, which fill their squares (`naturalWonder`); and those its marks stand for, in place of the features
+ *  they say.
  */
-export const specialsOn = (tile: Pick<Tile, 'terrain'>): string[] =>
-  [
+export const specialsOn = (tile: Pick<Tile, 'terrain'>): string[] => {
+  const marked = markedSpecials(tile as Tile),
+    replaced = marked.flatMap(({ insteadOf }) => insteadOf ?? []);
+
+  return [
     ...new Set([
-      ...(tile.terrain?.features ?? []).map(({ _ }) => _),
-      ...markedSpecials(tile as Tile),
+      ...(tile.terrain?.features ?? [])
+        .map(({ _ }) => _)
+        .filter((feature) => !replaced.includes(feature)),
+      ...marked.map(({ special }) => special),
     ]),
   ].filter(
     (feature) =>
       !NOT_SPECIALS.includes(feature) &&
       naturalWonderLookOf(feature) === undefined
   );
+};
 
 /**
  * The tradition a player's cities are built in (`BuildingStyle`): their civilization's `buildingStyle` attribute, as

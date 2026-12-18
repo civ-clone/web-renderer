@@ -81,6 +81,10 @@ import map3dChosen, {
   map3dHere,
 } from '@civ-clone/ui-client/lib/map3dChoice';
 import { instance as options } from '@civ-clone/ui-platform/GameOptionsRegistry';
+import {
+  onTileIconsChanged,
+  tileIconsShown,
+} from '@civ-clone/ui-client/lib/tileIcons';
 import { unitMarkerMode } from '@civ-clone/ui-map/components/Map/UnitMarker';
 import unitLooks from '@civ-clone/ui-map/lib/unitLooks';
 import landmarkLooks from '@civ-clone/ui-map/lib/landmarkLooks';
@@ -568,6 +572,8 @@ export const makeMapView = (
       // What the game's plugins mark a tile with, if they mark any.
       tileMarks: (): ((tile: Tile) => readonly TileMarkLook[]) | null =>
         hasTileMarks() ? tileMarksFor : null,
+      // Whether all of them have their badges, changed in Options or with `v` as the game goes on.
+      tileIcons: { get: tileIconsShown, onChange: onTileIconsChanged },
       artChanged: (changed: () => void): (() => void) => {
         const stopImages = onPreloadedImagesChanged(changed),
           stopYields = yieldKinds.onChange(changed),

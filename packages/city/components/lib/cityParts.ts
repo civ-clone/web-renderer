@@ -982,7 +982,8 @@ export const renderMap = (
       Cities,
       Units,
       Yields,
-      // What a game's plugins mark the tiles with, in a game that has any: over the yields, as on the map.
+      // What a game's plugins mark the tiles with, in a game that has any: over the yields, as on the map, and as
+      //  there, a mark drawn as a sprite has its icon only while the player has them shown (`tileIcons`).
       ...(hasTileMarks() ? [TileMarks] : []),
       Unworkable
     );

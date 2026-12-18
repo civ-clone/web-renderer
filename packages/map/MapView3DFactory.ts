@@ -202,6 +202,12 @@ export type MapView3DDeps = {
   //  while none marks any, so the map needn't go through its tiles. Read for every
   //  tile as any changes. Left out, none.
   tileMarks?: () => ((tile: Tile) => readonly TileMarkLook[]) | null;
+  // Whether a mark drawn as a special has its badge too, as the player chose it, and what tells of a change, returning
+  //  what stops it. Not, where there's none.
+  tileIcons?: {
+    get(): boolean;
+    onChange(changed: () => void): () => void;
+  };
   artChanged?: (changed: () => void) => () => void;
 };
 

@@ -60,6 +60,12 @@ import {
   map3dHere,
   map3dOptionsApply,
 } from '@civ-clone/ui-client/lib/map3dChoice';
+import {
+  TILE_ICONS_OPTION,
+  onTileIconsChanged,
+  tileIconsShown,
+} from '@civ-clone/ui-client/lib/tileIcons';
+import { hasTileMarks } from '@civ-clone/ui-client/lib/tileMarks';
 import { handOverGame } from '@civ-clone/ui-client/lib/gameHandOver';
 import { s } from '@dom111/element';
 import { soundChanged } from '@civ-clone/ui-assets/lib/soundGain';
@@ -455,6 +461,37 @@ export const gridRows = (
 };
 
 /**
+ * Whether every mark a game's plugins put on a tile has its icon on the map, in a game that has any. Its tick follows
+ *  `v` on the map, as the grid's does `g`, until `stopOnClose`'s stop is called.
+ */
+export const tileIconRows = (
+  stopOnClose: (stop: () => void) => void = () => {}
+): HTMLElement[] => {
+  if (!hasTileMarks()) {
+    return [];
+  }
+
+  const shown = s<HTMLInputElement>(
+    `<input type="checkbox"${tileIconsShown() ? ' checked' : ''}>`
+  );
+
+  stopOnClose(
+    onTileIconsChanged((): void => {
+      shown.checked = tileIconsShown();
+    })
+  );
+
+  return [
+    s(
+      `<label>${t('GameOptions.tile-icons')}</label>`,
+      h(shown, {
+        change: () => options.set(TILE_ICONS_OPTION, shown.checked),
+      })
+    ),
+  ];
+};
+
+/**
  * Map: 2D or 3D (docs/3d-renderer-plan.md M7), kept as it's chosen. What's drawn keeps its picture, so the other map
  *  takes a new page: from the main menu it loads at once, and during a game the game is handed over to one (#1118), or
  *  where it can't be now (waiting for the turn, or a game being watched), the map waits for the next load, with a hint
@@ -767,6 +804,9 @@ export class GameOptions extends Window {
                   });
                 })()
               ),
+              ...tileIconRows((stop): void => {
+                stops.push(stop);
+              }),
               // Only where the interface has the tooltip (#748).
               ...(hasFeature('squareTooltips')
                 ? [

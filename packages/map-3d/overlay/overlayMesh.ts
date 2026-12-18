@@ -8930,6 +8930,10 @@ const SPECIAL_REACH: { readonly [shape in SpecialLook['shape']]?: number } = {
   whale: Math.hypot(0.13 + 0.0175, 0.0475),
   // Its base's corner.
   derrick: Math.SQRT1_2 * 0.11,
+  // Its stained ground.
+  seep: 0.115,
+  // Its bed of rock, which the crystals leaning out round it stay within.
+  crystals: 0.1,
   // The palms round its pool and their crowns (their lean's `SPECIAL_LEAN`).
   oasis: 0.09 + 0.055,
   peat: 0.075 + Math.hypot(0.0375, 0.025),
@@ -9495,6 +9499,85 @@ const special = (
           );
         }
       });
+
+      return;
+    }
+    case 'seep': {
+      // The ground it has stained; a pool in the middle, its edge bulging, with a sheen where it wells up; and the rest
+      //  run out from it, each smaller than the last.
+      if (inTheSea(layer.ground(...at))) {
+        return;
+      }
+
+      const lobes = ring(layer, 3, at, 0.034 * f, n + 1),
+        small = ring(layer, look.count, at, 0.088 * f, n);
+
+      lobes.forEach(([u, v]) =>
+        layer.disc([u, v], 0.07 * f, detail, LIFT.field)
+      );
+      lobes.forEach(([u, v], index) =>
+        layer.disc(
+          [u, v],
+          (0.046 - index * 0.007) * f,
+          look.colour,
+          LIFT.detail
+        )
+      );
+      small.forEach(([u, v], index) => {
+        if (!inTheSea(layer.ground(u, v))) {
+          layer.disc(
+            [u, v],
+            (0.022 - index * 0.004) * f,
+            look.colour,
+            LIFT.detail
+          );
+        }
+      });
+      layer.solid(
+        sphere,
+        [at[0], layer.ground(...at) + LIFT.detail, at[1]],
+        [0.05 * f, 0.018, 0.04 * f],
+        look.pale ?? look.colour,
+        [0, fraction(seed, n * 31 + 18) * Math.PI * 2, 0]
+      );
+
+      return;
+    }
+    case 'crystals': {
+      // Tall ones out of a bed of rock, the biggest in the middle, the rest leaning out round it, in two shades.
+      const y = layer.ground(...at);
+
+      if (inTheSea(y)) {
+        return;
+      }
+
+      layer.solid(
+        sphere,
+        [at[0], y + 0.012, at[1]],
+        [0.2 * f, 0.05, 0.18 * f],
+        detail,
+        [0, fraction(seed, n * 31 + 17) * Math.PI * 2, 0]
+      );
+      layer.solid(
+        pyramid,
+        [at[0], y + 0.125, at[1]],
+        [0.08 * f, 0.24, 0.08 * f],
+        look.colour,
+        [0, fraction(seed, n * 31 + 18) * Math.PI * 2, 0]
+      );
+      ring(layer, look.count - 1, at, 0.06 * f, n).forEach(
+        ([u, v, angle], index) => {
+          const tall = 0.17 - (index % 3) * 0.03;
+
+          layer.solid(
+            pyramid,
+            [u, y + tall / 2 + 0.01, v],
+            [0.06 * f, tall, 0.06 * f],
+            index % 2 === 1 ? look.colour : look.pale ?? look.colour,
+            [Math.sin(angle) * 0.35, 0, -Math.cos(angle) * 0.35]
+          );
+        }
+      );
 
       return;
     }
@@ -11824,10 +11907,17 @@ export const layOverlay = (
       return;
     }
 
-    const [u, v, room] = layer.claimMost(
-      ...SPOTS.special(index),
-      SPECIAL_ROOMS
-    );
+    // On the land, where there's land for it: one that stands on it is drawn nowhere at sea, so on a square by the
+    //  shore it would be lost (a mark's, with no badge, #2112).
+    const atSea = look.shape === 'fish' || look.shape === 'whale',
+      [u, v, room] =
+        (atSea
+          ? null
+          : layer.claimMost(
+              ...SPOTS.special(index),
+              SPECIAL_ROOMS,
+              (u, v) => !inTheSea(layer.ground(u, v))
+            )) ?? layer.claimMost(...SPOTS.special(index), SPECIAL_ROOMS);
 
     special(layer, look, [u, v], room, index + 1, models);
   });

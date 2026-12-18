@@ -44,6 +44,7 @@ import TileMarks from '@civ-clone/ui-map/components/Map/TileMarks';
 import Yields, { innerArea } from '@civ-clone/ui-map/components/Map/Yields';
 import { pluginArt } from '@civ-clone/ui-assets/lib/pluginArt';
 import { tileMarks } from '@civ-clone/ui-client/lib/tileMarks';
+import { toggleTileIcons } from '@civ-clone/ui-client/lib/tileIcons';
 import { useDrawnSprites } from '@civ-clone/ui-assets/lib/interfaceArt';
 import isoJson from './fixtures/iso-tileset.json';
 import civ2Json from '@civ-clone/ui-tileset-civ2/civ2.json';
@@ -715,6 +716,59 @@ expect(
       [['terrain/depositiron@0,0'], 0],
       [[], 1],
       [['terrain/depositiron@0,0'], 1],
+    ]
+  );
+
+  // Several names: the first the pack has, whichever that is.
+  {
+    const { name } = look.sprite,
+      nameFirst = (...names: string[]): unknown[] => {
+        (look.sprite as { name: string | string[] }).name = names;
+
+        const seen = marks(civ1, deposit);
+
+        look.sprite.name = name;
+
+        return seen;
+      };
+
+    expect(
+      'a mark that names several sprites is drawn with the first the pack has, and is a badge where it has none',
+      [
+        nameFirst('terrain/nosuch', name),
+        nameFirst(name, 'terrain/nosuch'),
+        nameFirst('terrain/nosuch', 'terrain/northis'),
+      ],
+      [
+        [['terrain/depositiron@0,0'], 0],
+        [['terrain/depositiron@0,0'], 0],
+        [[], 1],
+      ]
+    );
+  }
+
+  toggleTileIcons();
+
+  const withIcons = [
+    marks(civ1, plain),
+    marks(civ1, deposit),
+    marks(elsewhere, deposit),
+    marks(civ1, marked({ deposit: 'iron', second: true })),
+  ];
+
+  toggleTileIcons();
+
+  expect(
+    'with the icons shown, a badge for each as well as the sprite; hidden again, as it was',
+    [withIcons, marks(civ1, deposit)],
+    [
+      [
+        [[], 0],
+        [['terrain/depositiron@0,0'], 1],
+        [[], 1],
+        [['terrain/depositiron@0,0'], 2],
+      ],
+      [['terrain/depositiron@0,0'], 0],
     ]
   );
 

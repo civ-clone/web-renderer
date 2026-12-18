@@ -6,6 +6,7 @@
 //  Civilopedia's (#1196).
 
 import gameKeys, { helpCommands } from '@civ-clone/ui-client/lib/gameKeys';
+import { hasTileMarks } from '@civ-clone/ui-client/lib/tileMarks';
 import { keyName, keyToActions } from '@civ-clone/ui-client/lib/unitActionKeys';
 import Window from '@civ-clone/ui-component-window/Window';
 import cannotHover from '@civ-clone/ui-widgets/lib/cannotHover';
@@ -109,10 +110,12 @@ const keyTable = (rows: [string[], string][]): HTMLDListElement => {
 
 /** The game's keys the help shows, as rows of a key table: from `gameKeys`, in `helpCommands`' order. */
 export const gameKeyRows = (): [string[], string][] =>
-  helpCommands.map((commands): [string[], string] => [
-    commands.map((command) => gameKeys[command]),
-    t(`HowToPlay.key.${commands[0]}`),
-  ]);
+  helpCommands
+    .filter(([command]) => command !== 'toggleTileIcons' || hasTileMarks())
+    .map((commands): [string[], string] => [
+      commands.map((command) => gameKeys[command]),
+      t(`HowToPlay.key.${commands[0]}`),
+    ]);
 
 /** A unit's order keys, as rows: each key with the orders it gives, by their names on the unit's buttons. */
 export const unitKeyRows = (): [string[], string][] =>

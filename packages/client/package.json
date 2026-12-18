@@ -59,6 +59,7 @@
     "./lib/specialists": "./lib/specialists.ts",
     "./lib/startPreparation": "./lib/startPreparation.ts",
     "./lib/talksMenu": "./lib/talksMenu.ts",
+    "./lib/tileIcons": "./lib/tileIcons.ts",
     "./lib/tileMarkLook": "./lib/tileMarkLook.ts",
     "./lib/tileMarks": "./lib/tileMarks.ts",
     "./lib/topologyFor": "./lib/topologyFor.ts",

@@ -453,11 +453,14 @@ Built so far:
   lower left corner, the next beside it in `order`, as many as fit, whether or not the yields are shown: on the 2D map
   over the land and the yields and under the units and cities, on the 3D map among the yields' tokens, under the units'
   markers. One that fails is logged once and left out. A look may also name a `sprite`, `{name, insteadOf}`: on the 2D
-  map in a pack that has it (`terrain/depositiron`, which the plugin brings through `pluginArt`), the mark is drawn over
-  the whole tile as the pack's specials are, with the land, in place of the specials `insteadOf` names. With a hut or
-  any other special on the tile it's the badge, so neither covers the other. The city screen's map shows marks too, its
-  badges over the yields as on the map. The 3D map can draw a special's model on the tile as well: `special` names it
-  (`Horse`), as if the tile had that feature, for a mark that stands for one the game keeps from the map.
+  map in a pack that has it (`terrain/depositiron`, which the plugin brings through `pluginArt`; or a list, the first
+  the pack has), the mark is drawn over the whole tile as the pack's specials are, with the land, in place of the
+  specials `insteadOf` names. With a hut or any other special on the tile it's the badge, so neither covers the other.
+  The 3D map can draw a special's model on the tile instead: `special` names it (`Horse`), as if the tile had that
+  feature, for a mark that stands for one the game keeps from the map, in place of the tile's own `insteadOf` names. A
+  mark drawn either way has no badge unless the player shows the icons (`v`, or Options: `tileIcons` in
+  `@civ-clone/ui-client/lib/tileIcons`), as Civilization V's resource icons are shown; one with neither always has.
+  The city screen's map shows marks too, its badges over the yields as on the map.
 - **Reports.** Each report's Game menu label, group (`reports` or `reference`) and key is `reportEntries` in
   `@civ-clone/ui-client/lib/reportEntries`; what opens it is `reportOpeners` in
   `@civ-clone/ui-reports/components/reports`, the built-in ones through the interface's `reports` slot.

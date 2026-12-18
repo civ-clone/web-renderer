@@ -26,6 +26,10 @@ export type SpecialShape =
   | 'whale'
   // An oil well's derrick.
   | 'derrick'
+  // Oil come up through the ground: black pools, a big one and small ones round it.
+  | 'seep'
+  // Crystals standing out of a bed of rock.
+  | 'crystals'
   // Palms round a pool.
   | 'oasis'
   // Cut turf, stacked.
@@ -38,7 +42,7 @@ export type SpecialShape =
 export type SpecialLook = {
   shape: SpecialShape;
   // Its colour, a second for its detail (a crop's stems, a beast's mane, hooves or flippers, logs' cut ends) and a
-  //  third, pale, for a beast's horns, antlers, tusks or tail's tip.
+  //  third, pale, for a beast's horns, antlers, tusks or tail's tip, a seep's sheen or a crystal's lit face.
   colour: string;
   detail?: string;
   pale?: string;
@@ -70,6 +74,8 @@ export const specialTable: { readonly [feature: string]: SpecialLook } = {
   Gold: look('rocks', '#d8b13a', 3),
   Gems: look('rocks', '#59c2d6', 4, '#b05ad0'),
   Iron: look('rocks', '#8a5a44', 4),
+  // No set's own: what a game's plugin has a tile's mark drawn as (`TileMarkLook#special`), as `OilSeep` is.
+  Uranium: look('crystals', '#6fcf2e', 6, '#4c4f4a', '#b4ee6a'),
   // Grown.
   Wheat: look('crop', '#d9b84a', 5, '#a88a2c'),
   Spice: look('crop', '#c0452e', 4, '#5d7a2a'),
@@ -95,6 +101,7 @@ export const specialTable: { readonly [feature: string]: SpecialLook } = {
   Whales: look('whale', '#3a4048', 1),
   // The rest.
   Oil: look('derrick', '#222224', 1, '#121214'),
+  OilSeep: look('seep', '#101014', 4, '#4a3824', '#34303f'),
   Oasis: look('oasis', '#3f7a32', 3, '#3f86a8'),
   Peat: look('peat', '#4a3624', 4),
   Shield: look('logs', '#7a5532', 6, '#e2c690'),
