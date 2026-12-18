@@ -4,21 +4,15 @@ import CityBuildUnavailableWindow from '@civ-clone/ui-reports/components/CityBui
 import SelectionWindow from '@civ-clone/ui-component-selection-window/SelectionWindow';
 import Transport from '@civ-clone/ui-client/Transport';
 import {
+  chooseBuild,
   getAutoLabel,
   getClearedLabel,
-  getLabelForBuildable,
-  heldText,
   toggleAuto,
   autoModeChoices,
 } from '@civ-clone/ui-client/components/lib/cityBuild';
-import {
-  changeLoss,
-  offeredHold,
-  offeredProgress,
-} from '@civ-clone/ui-client/lib/cityTurns';
+import { buildOptions } from '@civ-clone/ui-client/lib/buildOptions';
 import { s } from '@dom111/element';
 import { t } from 'i18next';
-import { turnsLeft } from '@civ-clone/ui-city/components/lib/cityYields';
 
 type onCompleteHandler = (hasSelected: boolean, ...args: any[]) => void;
 
@@ -43,63 +37,41 @@ export class CityBuildSelectionWindow extends SelectionWindow {
       //  in their place.
       //  An item that makes gold in place of completing (Capitalization, M2c) says how much, and one a change to would
       //  lose shields (Civ2's change penalty) says how many, as the engine says it.
-      available.map((buildItem) => {
-        const hold = offeredHold(cityBuild, buildItem),
-          loss = changeLoss(cityBuild, buildItem),
-          label =
-            buildItem.goldPerTurn !== undefined
-              ? t('City.Build.build-gold', {
-                  item: getLabelForBuildable(buildItem),
-                  count: buildItem.goldPerTurn,
-                })
-              : t(
-                  buildItem.stats
-                    ? 'City.Build.build-unit'
-                    : 'City.Build.build-item',
-                  {
-                    item: getLabelForBuildable(buildItem),
-                    cost: buildItem.cost.value,
-                    turns: turnsLeft(
-                      {
-                        ...cityBuild,
-                        ...buildItem,
-                        progress: {
-                          value: offeredProgress(cityBuild, buildItem),
-                        },
-                      } as unknown as CityBuild,
-                      cityBuild.city.yields,
-                      'Production'
-                    ),
-                    ...(buildItem.stats ?? {}),
-                    ...(hold
-                      ? {
-                          context: hold.now ? 'waiting' : 'held',
-                          held: heldText(hold),
-                        }
-                      : {}),
-                  }
-                );
+      buildOptions(cityBuild, available).map(
+        ({ key, name, group, stats, cost, turns, goldPerTurn, hold, loss }) => {
+          const label =
+            goldPerTurn !== null
+              ? t('City.Build.build-gold', { item: name, count: goldPerTurn })
+              : t(stats ? 'City.Build.build-unit' : 'City.Build.build-item', {
+                  item: name,
+                  cost,
+                  turns,
+                  ...(stats ?? {}),
+                  ...(hold
+                    ? {
+                        context: hold.now ? 'waiting' : 'held',
+                        held: hold.text,
+                      }
+                    : {}),
+                });
 
-        return {
-          ...(buildItem.group
-            ? { group: t(`City.Build.group.${buildItem.group}`) as string }
-            : {}),
-          label: (loss > 0
-            ? t('City.Build.change-loses', { label, count: loss })
-            : label) as string,
-          value: buildItem.item._,
-        };
-      }),
+          return {
+            ...(group
+              ? { group: t(`City.Build.group.${group}`) as string }
+              : {}),
+            label: (loss > 0
+              ? t('City.Build.change-loses', { label, count: loss })
+              : label) as string,
+            value: key,
+          };
+        }
+      ),
       (selection) => {
         if (!selection) {
           return;
         }
 
-        transport.send('action', {
-          name: cityBuild.building === null ? 'CityBuild' : 'ChangeProduction',
-          id: cityBuild.id,
-          chosen: selection,
-        });
+        chooseBuild(cityBuild, transport, selection);
 
         this.close(true);
       },
