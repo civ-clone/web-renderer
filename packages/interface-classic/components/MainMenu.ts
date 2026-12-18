@@ -3,7 +3,7 @@ import howToPlayPrompt from '@civ-clone/ui-menus/components/howToPlayPrompt';
 import { Element, s } from '@dom111/element';
 import GameSetupWindow from './GameSetupWindow';
 import HallOfFameWindow from '@civ-clone/ui-reports/components/HallOfFameWindow';
-import LibraryWindow from '@civ-clone/ui-menus/components/LibraryWindow';
+import GameOptions from '@civ-clone/ui-menus/components/GameOptions';
 import ReleaseWindow, {
   fetchReleases,
 } from '@civ-clone/ui-menus/components/ReleaseWindow';
@@ -151,9 +151,10 @@ export class MainMenu extends Element {
               click: once(() => new HallOfFameWindow()),
             }
           ),
-          h(s(`<button class="btn-bare">${t('MainMenu.library')}</button>`), {
-            // The library of art and sound (#1063), where each set is imported.
-            click: once(() => new LibraryWindow()),
+          h(s(`<button class="btn-bare">${t('MainMenu.options')}</button>`), {
+            // No game yet: the map's options are kept for the next (#749). Its Assets row opens Art and sound, the
+            //  library where each set is imported (#1063).
+            click: once(() => new GameOptions(null)),
           }),
           // How to play (#1270).
           h(s(`<button class="btn-bare">${t('HowToPlay.title')}</button>`), {

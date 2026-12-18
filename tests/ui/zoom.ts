@@ -1058,7 +1058,7 @@ const run = async (): Promise<void> => {
       ]
     );
 
-    // Its rows in tabs: Game, Map, Interface and Sound, and 3D map on the 3D map only; every row in one, one tab's
+    // Its rows in tabs: Game, Map, Interface, Sound and Art and sound, and 3D map on the 3D map only; every row in one, one tab's
     //  showing at a time, chosen by a click or the keys, and Options opening on the tab last chosen.
     const tabsFor = (map: string) => {
       forgetMap3dHere();
@@ -1149,33 +1149,33 @@ const run = async (): Promise<void> => {
       [tabsFor('3d'), tabsFor('2d')],
       [
         {
-          tabs: ['game', 'map', 'map3d', 'interface', 'sound'],
+          tabs: ['game', 'map', 'map3d', 'interface', 'sound', 'art-and-sound'],
           outside: 0,
           first: ['game'],
           clicked: [['map'], 'true'],
           keys: [
-            ['map3d', true, '-1-10-1-1'],
-            ['sound', true, '-1-1-1-10'],
-            ['game', true, '0-1-1-1-1'],
-            ['sound', true, '-1-1-1-10'],
+            ['map3d', true, '-1-10-1-1-1'],
+            ['art-and-sound', true, '-1-1-1-1-10'],
+            ['game', true, '0-1-1-1-1-1'],
+            ['art-and-sound', true, '-1-1-1-1-10'],
           ],
           paired: true,
-          reopened: ['sound'],
+          reopened: ['art-and-sound'],
           apart: true,
         },
         {
-          tabs: ['game', 'map', 'interface', 'sound'],
+          tabs: ['game', 'map', 'interface', 'sound', 'art-and-sound'],
           outside: 0,
           first: ['game'],
           clicked: [['map'], 'true'],
           keys: [
-            ['interface', true, '-1-10-1'],
-            ['sound', true, '-1-1-10'],
-            ['game', true, '0-1-1-1'],
-            ['sound', true, '-1-1-10'],
+            ['interface', true, '-1-10-1-1'],
+            ['art-and-sound', true, '-1-1-1-10'],
+            ['game', true, '0-1-1-1-1'],
+            ['art-and-sound', true, '-1-1-1-10'],
           ],
           paired: true,
-          reopened: ['sound'],
+          reopened: ['art-and-sound'],
           apart: true,
         },
       ]

@@ -15,7 +15,6 @@ import GameSetupForm from './GameSetupForm';
 import HallOfFameWindow, {
   yearLabel,
 } from '@civ-clone/ui-reports/components/HallOfFameWindow';
-import LibraryWindow from '@civ-clone/ui-menus/components/LibraryWindow';
 import ResumeGameWindow from '@civ-clone/ui-menus/components/ResumeGameWindow';
 import Transport from '@civ-clone/ui-client/Transport';
 import { canLoad, cantPlayReason } from '@civ-clone/ui-menus/lib/playable';
@@ -31,8 +30,8 @@ import { t } from 'i18next';
 import { unlessRequestFailed } from '@civ-clone/ui-client/lib/unlessRequestFailed';
 
 // The main menu under the new interface (#749, #735): a list down the left in the display face, against an accent
-//  rule, each item with its key after it. Continue leads when the browser holds a save; Art and sound is always
-//  there. `MainMenu` is the classic one.
+//  rule, each item with its key after it. Continue leads when the browser holds a save; Options, whose Art and
+//  sound tab holds the library, is always there. `MainMenu` is the classic one.
 
 export interface TitleMenuItem {
   // Which item it is, as `data-item`: `continue`, `new-game` and the rest.
@@ -218,16 +217,9 @@ export class TitleMenu extends Element {
         name: 'options',
         label: t('TitleMenu.options'),
         hotkey: t('TitleMenu.key.options'),
-        // No game yet: the map's options are kept for the next (#749).
+        // No game yet: the map's options are kept for the next (#749). Its Assets row opens Art and sound, the
+        //  library where each set is imported and the art for each grid chosen (#1063).
         action: (): void => void new GameOptions(null),
-      },
-      // The library, where each set is imported, whenever and in any order, and the art for each grid is chosen
-      //  (#1063). Options' Assets row opens it too.
-      {
-        name: 'library',
-        label: t('TitleMenu.library'),
-        hotkey: t('TitleMenu.key.library'),
-        action: (): void => void new LibraryWindow(),
       },
     ];
 

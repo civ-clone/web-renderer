@@ -800,7 +800,7 @@ const main = async () => {
     await page.goto(url);
     await until(
       page,
-      `return /Art and sound|Load a Saved Game|Load/i.test(document.body.innerText);`
+      `return /Hall of fame|Load a Saved Game|Load/i.test(document.body.innerText);`
     );
 
     // Handed over as Load game hands it over, its seats as they are, and the page loaded again into it.

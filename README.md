@@ -11,7 +11,8 @@ draws, and the Web Worker that runs the engine behind them.
 
 Nothing needs importing to play: civ.one comes with its own pixel art, for the
 map and the interface. If you have an original copy of Civilization, its art is
-an upgrade: on the main menu choose **Art and sound**, then **Import…** beside
+an upgrade: on the main menu choose **Options**, then the **Art and sound** tab and **Import and
+choose…**, then **Import…** beside
 Civilization, and give it `TER257.PIC` and `SP257.PIC`, and `SP299.PIC` too for
 the improvement and Wonder icons. Art and sound imports the rest, each on its
 own and in any order: Civilization's music from `ASOUND.CVL`, and, to draw the

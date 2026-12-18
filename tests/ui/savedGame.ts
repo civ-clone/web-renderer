@@ -771,7 +771,7 @@ const reset = () => {
   expect(
     "an isometric save with neither the isometric pixel art nor Civ2's art is refused, saying to import Civ2's (#97)",
     alerts.join(),
-    'That save’s map is Isometric, drawn with art from Civilization II, which hasn’t been imported, so it has not been loaded. Import it in Art and sound, then load the save again.'
+    'That save’s map is Isometric, drawn with art from Civilization II, which hasn’t been imported, so it has not been loaded. Import it in Options, under Art and sound, then load the save again.'
   );
   expect('and is not handed over', storedRecords().size, 0);
 

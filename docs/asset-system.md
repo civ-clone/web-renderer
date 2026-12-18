@@ -66,8 +66,8 @@ import is an upgrade.
 
 ## Asset import flow
 
-1. User opens **Art and sound** from the main menu, or under the modern interface from Options' Assets row (#749), and
-   a set's **Import…** there (#1063).
+1. User opens **Options** from the main menu, its **Art and sound** tab and **Import and choose…** in the Assets row
+   (#749), then a set's **Import…** in the library (#1063).
 2. For Civ1's set, the window checks that every file it needs (its `requiredFiles`: those in the extractor definitions,
    `extract-data.json`, but its optional ones) is among the selected files, matching names case-insensitively. Any
    other set's import takes some of its files at a time, whether or not Civ1's are in (#1063).

@@ -1,7 +1,7 @@
 // The main menu under the new interface (#749): Continue leads when the browser holds a save, named for its
 //  civilization and year when the save says them and by its name when it's older, with when it was kept beneath; the
 //  items for a game whenever there's art to draw it with, civ.one's own without an import (#1063), and why not when
-//  there's none; Art and sound always; each item's key, but not
+//  there's none; Options always, whose Assets row opens Art and sound; each item's key, but not
 //  while a window is open or with a modifier, and none once the menu has gone; the version and release notes under
 //  them. New Game offers each game, then Customise… (#1247), and Options opens with no game, with the Assets row.
 //
@@ -163,8 +163,8 @@ const save = (
   applyInterface('modern', null);
   resetStore();
 
-  // No save: the items for a game, and no Continue. Art and sound is always there, for the music and other sets
-  //  (#1063).
+  // No save: the items for a game, and no Continue. Options is always there, and its Assets row opens Art and
+  //  sound for the music and other sets (#1063).
   {
     const { menu, element } = await openMenu();
 
@@ -175,14 +175,13 @@ const save = (
       'hall-of-fame',
       'how-to-play',
       'options',
-      'library',
     ]);
     expect(
       'each item shows its key',
       Array.from(element.querySelectorAll('.ui-title-menu-item .key')).map(
         (key) => key.textContent
       ),
-      ['N', 'E', 'L', 'H', 'P', 'O', 'A']
+      ['N', 'E', 'L', 'H', 'P', 'O']
     );
     expect(
       'and has it as its shortcut',
@@ -239,9 +238,9 @@ const save = (
       'Civilization assets imported · 289 sprites'
     );
     expect(
-      'and has Art and sound',
+      'and opens Art and sound',
       options?.querySelector('.assets button')?.textContent,
-      'Art and sound'
+      'Import and choose…'
     );
 
     // A window open over the menu has the keys: H would open the Hall of Fame at once.
@@ -368,7 +367,6 @@ const save = (
           'hall-of-fame',
           'how-to-play',
           'options',
-          'library',
         ],
         'civ1-pixelart',
         'civ1-pixelart',
@@ -395,7 +393,7 @@ const save = (
   }
 
   // Nothing to draw with (#1063): a first visit offline, the pixel art's sheets, square, hexagonal and isometric, not
-  //  loaded and nothing imported. Only what works without art, Art and sound among it, and why.
+  //  loaded and nothing imported. Only what works without art, Options among it, and why.
   {
     installTilesets({
       civ1: { complete: false, metadata: null },
@@ -409,12 +407,12 @@ const save = (
     expect(
       'with no art at all, no game items, Continue included',
       items(element),
-      ['hall-of-fame', 'how-to-play', 'options', 'library']
+      ['hall-of-fame', 'how-to-play', 'options']
     );
     expect(
       'and the menu says why',
       element.querySelector('.ui-title-menu-no-art')?.textContent,
-      'There’s no art to draw the game with: civ.one’s own couldn’t be loaded. Check your connection and reload the page, or import Civilization’s art in Art and sound.'
+      'There’s no art to draw the game with: civ.one’s own couldn’t be loaded. Check your connection and reload the page, or import Civilization’s art in Options, under Art and sound.'
     );
     expect(
       'as an alert, before the items',
@@ -452,7 +450,7 @@ const save = (
       [
         [
           'Hall of Fame',
-          'Art and sound',
+          'Options',
           'How to play',
           // The first-visit line's (#1270): How to play, and dismiss it.
           'How to play',
@@ -462,6 +460,29 @@ const save = (
         true,
       ]
     );
+
+    // Its Options has Art and sound, the only way to it, and the way out when there's no art.
+    (
+      Array.from(classic.querySelectorAll('nav button')).find(
+        (button) => button.textContent === 'Options'
+      ) as HTMLButtonElement
+    ).click();
+    await settle();
+
+    const classicOptions = document.querySelector('dialog.game-options');
+
+    expect(
+      'whose Options has an Art and sound tab, with the library',
+      [
+        Array.from(classicOptions?.querySelectorAll('[role="tab"]') ?? []).some(
+          (tab) => tab.textContent === 'Art and sound'
+        ),
+        classicOptions?.querySelector('.assets button')?.textContent,
+      ],
+      [true, 'Import and choose…']
+    );
+
+    closeWindows();
 
     // Civilization II's art alone: a map, but no interface art, which it has none of.
     installTilesets({
@@ -510,7 +531,6 @@ const save = (
             'hall-of-fame',
             'how-to-play',
             'options',
-            'library',
           ],
           null,
         ]
@@ -580,7 +600,6 @@ const save = (
           'hall-of-fame',
           'how-to-play',
           'options',
-          'library',
         ],
         0,
       ]

@@ -17,6 +17,6 @@
     "windowChrome": "framed",
     "orderIcons": "gameArt"
   },
-  "features": ["assetsInOptions", "squareTooltips"],
+  "features": ["squareTooltips"],
   "formerly": ["new"]
 }
