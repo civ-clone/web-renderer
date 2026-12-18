@@ -1,7 +1,6 @@
 import CityBanners from './components/CityBanners';
 import CityBuildChoice from './components/CityBuildChoice';
 import CityStatusTable from './components/CityStatusTable';
-import ChoiceWindow from '@civ-clone/ui-component-choice-window/ChoiceWindow';
 import CivilizationScoreTable from './components/CivilizationScoreTable';
 import HappinessTable from './components/HappinessTable';
 import IntelligenceTable from './components/IntelligenceTable';
@@ -16,6 +15,7 @@ import UnitCardActions from './components/UnitCardActions';
 import UnitStackChoice from './components/UnitStackChoice';
 import WondersTable from './components/WondersTable';
 import { choiceList } from '@civ-clone/ui-hud/components/choiceList';
+import choiceWindowList from './components/choiceWindowList';
 import { choices } from '@civ-clone/ui-city/components/choices';
 import cityLabels from '@civ-clone/ui-map/components/Map/cityLabels';
 import cityLayout from './components/CityLayout';
@@ -73,38 +73,7 @@ choices.provide('choiceWindows', {
   unitSelection: (...args) => new UnitStackChoice(...args),
 });
 
-choiceList.provide(
-  'choiceWindow',
-  (
-    title,
-    rows,
-    onChoose,
-    {
-      intro = null,
-      chosen = null,
-      canClose = true,
-      modal = false,
-      classes = [],
-      describe = null,
-    } = {}
-  ) => {
-    let introNode: Node | null = typeof intro === 'string' ? null : intro;
-
-    if (typeof intro === 'string' && intro !== '') {
-      introNode = s('<p></p>');
-      introNode.textContent = intro;
-    }
-
-    return new ChoiceWindow(title, rows, onChoose, {
-      canClose,
-      modal,
-      chosen,
-      classes,
-      describe,
-      intro: introNode,
-    });
-  }
-);
+choiceList.provide('choiceWindow', choiceWindowList);
 
 // The unit's card, with its actions in it (#743): no strip at the bottom left.
 unitPanel.provide('card', ({ unitInfo, unitActionArea }, deps) => {

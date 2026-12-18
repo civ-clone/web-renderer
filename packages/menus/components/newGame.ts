@@ -18,13 +18,12 @@ import {
   preselectedDifficulty,
   rememberDifficulty,
 } from '@civ-clone/ui-client/lib/difficulty';
-import { ChoiceRow } from '@civ-clone/ui-component-choice-window/ChoiceWindow';
 import Difficulties from '@civ-clone/ui-protocol/Requests/Difficulties';
 import WorldSizes from '@civ-clone/ui-protocol/Requests/WorldSizes';
 import Request from '@civ-clone/core-data-client/Request';
 import { TopologyId } from '@civ-clone/ui-client/lib/topologyFor';
 import Transport from '@civ-clone/ui-client/Transport';
-import { openChoice } from '@civ-clone/ui-hud/components/choiceList';
+import { ListRow, openChoice } from '@civ-clone/ui-hud/components/choiceList';
 import supportedTopologies from '@civ-clone/ui-map/lib/supportedTopologies';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { t } from 'i18next';
@@ -112,10 +111,10 @@ export const askGame = (
 
 const ask = (
   title: string,
-  rows: ChoiceRow[],
+  rows: ListRow[],
   chosen: string | null,
   onChoose: (value: string) => void,
-  plainLabel?: (row: ChoiceRow) => string
+  plainLabel?: (row: ListRow) => string
 ): void => {
   openChoice(title, rows, onChoose, {
     chosen,

@@ -3,7 +3,6 @@ import { choiceModel, isTalks } from '@civ-clone/ui-client/lib/choiceModel';
 import DebugFlags from '@civ-clone/ui-client/debug/DebugFlags';
 import { PendingMeeting } from '@civ-clone/ui-hud/components/turnControls';
 import Transport from '@civ-clone/ui-client/Transport';
-import entryDetails from '@civ-clone/ui-hud/components/lib/choiceDetails';
 import { openChoice } from '@civ-clone/ui-hud/components/choiceList';
 import { rememberDifficulty } from '@civ-clone/ui-client/lib/difficulty';
 import talks from '@civ-clone/ui-hud/components/talks';
@@ -145,14 +144,8 @@ export const ChoiceHandler = {
             ? choices[0]!.id
             : model.preselected,
           // An advance offered (taken from a city, or in an exchange) is described as the Civilopedia describes it.
-          describe: model.offersAdvances
-            ? ({ value }) => {
-                const advance = model.advanceOf(value);
-
-                return advance === null
-                  ? null
-                  : entryDetails(transport, advance, ['advance']);
-              }
+          entries: model.offersAdvances
+            ? { transport, kinds: ['advance'], nameOf: model.advanceOf }
             : null,
         }
       );
