@@ -26,12 +26,6 @@ import GameOptionsRegistry, {
 import GameOptions, {
   forgetOptionTab,
   mapRows,
-  unitSizeRow,
-  gridRows,
-  tileIconRows,
-  coloursRows,
-  qualityRows,
-  walkRows,
 } from '@civ-clone/ui-menus/components/GameOptions';
 import {
   MAP3D_GRID_OPTION,
@@ -43,6 +37,8 @@ import {
   MAP_OPTION,
 } from '@civ-clone/ui-client/lib/map3dOptions';
 import GamePortal from '@civ-clone/ui-game/GamePortal';
+import { GameOptionId } from '@civ-clone/ui-client/lib/gameOptions';
+import optionRows, { StopOnClose } from '@civ-clone/ui-menus/lib/optionRows';
 import { tileMarks } from '@civ-clone/ui-client/lib/tileMarks';
 import {
   TILE_ICONS_OPTION,
@@ -729,6 +725,33 @@ const run = async (): Promise<void> => {
 
     optionsWindow.close();
   }
+
+  // The rows of some of Options' options, with the 3D map chosen or not, or as it is.
+  const rowsOf =
+      (...ids: GameOptionId[]) =>
+      (map3d?: boolean, stopOnClose: StopOnClose = () => {}): HTMLElement[] => {
+        const kept = options.get(MAP_OPTION);
+
+        // As at the menu of a page that hasn't drawn a game yet.
+        forgetMap3dHere();
+
+        if (map3d !== undefined) {
+          options.set(MAP_OPTION, map3d ? '3d' : '2d');
+        }
+
+        const rows = ids.flatMap((id) => optionRows(id, stopOnClose));
+
+        options.set(MAP_OPTION, kept);
+
+        return rows;
+      },
+    unitSizeRow = rowsOf('map3dUnitSize'),
+    walkRows = rowsOf('map3dWalks', 'map3dRivalsWalk'),
+    gridRows = rowsOf('map3dGrid'),
+    qualityRows = rowsOf('map3dQuality'),
+    coloursRows = rowsOf('map3dColours'),
+    tileIconRows = (stopOnClose?: StopOnClose) =>
+      rowsOf('tileIcons')(undefined, stopOnClose);
 
   // The size of the 3D map's units: only where the 3D map is chosen, from half as big as the map draws them to half as big again in
   //  quarters, at the size kept, saying what it's at; let go, the size is kept, which the 3D map draws its units at.

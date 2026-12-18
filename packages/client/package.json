@@ -23,6 +23,7 @@
     "./game/TradeRatesGate": "./game/TradeRatesGate.ts",
     "./game/UnitOrderPrompts": "./game/UnitOrderPrompts.ts",
     "./lib/DataChanges": "./lib/DataChanges.ts",
+    "./lib/gameOptions": "./lib/gameOptions.ts",
     "./lib/IntervalHandler": "./lib/IntervalHandler.ts",
     "./lib/advances": "./lib/advances.ts",
     "./lib/browserSaves": "./lib/browserSaves.ts",

@@ -6,11 +6,11 @@
 import { document } from './lib/dom';
 import './lib/interfaces';
 
+import { gameOptions } from '@civ-clone/ui-client/lib/gameOptions';
 import GameOptionsRegistry, {
   OptionStorage,
 } from '@civ-clone/ui-platform/GameOptionsRegistry';
 import {
-  COLOUR_SCHEMES,
   applyColourScheme,
   applyUiTheme,
   registerTheme,
@@ -33,7 +33,11 @@ const expect = (description: string, actual: unknown, expected: unknown) => {
 
 const root = document.documentElement as unknown as HTMLElement;
 
-expect('the choices', COLOUR_SCHEMES, ['system', 'light', 'dark']);
+expect('the choices', gameOptions.colourScheme.choices, [
+  'system',
+  'light',
+  'dark',
+]);
 
 applyColourScheme('dark', root);
 expect('Dark sets data-theme', root.getAttribute('data-theme'), 'dark');

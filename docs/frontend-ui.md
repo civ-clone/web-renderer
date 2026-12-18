@@ -425,7 +425,8 @@ Moving around the map:
 
 ## Local client state helpers
 
-- `GameOptionsRegistry`: the client options, with their defaults in `app/options.ts`; the
+- `GameOptionsRegistry`: the client options, declared in `client/lib/gameOptions.ts` (what each
+  can be, starts as, and where Options shows it, #2183), with the rest of their defaults in `app/options.ts`; the
   values a player changes are kept in `localStorage` (#343): `autoEndOfTurn`, `autoEndOfTurnExceptions`,
   `unitEdgeMargin`, `mapScale`, `lockVerticalEdges`, `autosave`,
   `sidebarCollapsed`, `sidebarExpanded`.

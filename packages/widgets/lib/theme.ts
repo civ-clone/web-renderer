@@ -41,9 +41,6 @@ export const defaultUiTheme = (): string =>
 const isUiTheme = (name: unknown): name is string =>
   typeof name === 'string' && themes.has(name);
 
-// `system` follows the browser or OS, and keeps following it as it changes.
-export const COLOUR_SCHEMES = ['system', 'light', 'dark'];
-
 /** The theme to use: the visit's `?theme=` when it names one, or else the `uiTheme` option, or else the interface's. */
 export const uiThemeFrom = (
   param: string | null,

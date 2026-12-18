@@ -3473,7 +3473,7 @@ mapEvent:
 - **Tone:** Khronos's neutral tone mapping, in sRGB: the art's colours come out about as they were made, and only
   the brightest are drawn in. ACES, which it was first, darkened and deepened them, the sea most, and AgX washed them
   out. Options has the three, as "Colours on the 3D map": Neutral, Filmic (ACES) or Soft (AgX), kept as `map3dColours`
-  (`coloursRows`, `coloursFor`; `TONES` in `stage.ts`), and changing it redraws the map at once. Antialiasing by MSAA,
+  (`gameOptions`, `coloursFor`; `TONES` in `stage.ts`), and changing it redraws the map at once. Antialiasing by MSAA,
   the canvas's own.
 - **Ambient occlusion:** none. Tried in screen space on High (three's GTAO, from the frame's own depth), on a late
   game: it halved the frames a second (112 to 55 at the first zoom, 70 to 41 zoomed right out), hardly showed at its
@@ -3515,7 +3515,7 @@ mapEvent:
     later, when the option is the player's to change.
   - Where the browser keeps nothing (storage blocked), it's timed in each page's first game.
   - `tools/map-bench.js` says it's been timed before it loads a save, so nothing it times has it in.
-- **The option** stays the player's after that: "Detail on the 3D map" in Options (`qualityRows`, kept as
+- **The option** stays the player's after that: "Detail on the 3D map" in Options (`gameOptions`, kept as
   `map3dQuality`), where the 3D map is chosen only. The map follows it as it's changed, with no new page.
 - **Built so far** (`quality.ts`, `QUALITY_LEVELS`), of the table's rows:
   - Render scale, as the table has it (`pixelRatioFor`, in `MapView3D#resize`). High draws the screen's own pixels, two
