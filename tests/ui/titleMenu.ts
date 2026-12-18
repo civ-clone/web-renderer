@@ -199,6 +199,38 @@ const save = (
       ['civ.one v…', 'Release notes']
     );
 
+    // About: the project, its aims and its history, from the footer beside the release notes.
+    {
+      const about = Array.from(
+        element.querySelectorAll<HTMLButtonElement>('.ui-title-menu-link')
+      ).find((link) => link.textContent === 'About');
+
+      about?.click();
+      await settle();
+
+      const aboutWindow = document.querySelector('dialog.about'),
+        links = Array.from(aboutWindow?.querySelectorAll('a') ?? []);
+
+      expect(
+        'the footer opens About, with the aims, the history from 2016 and links that open apart from the game, saying so',
+        [
+          about !== undefined,
+          aboutWindow !== null,
+          (aboutWindow?.querySelectorAll('.about-section li').length ?? 0) > 0,
+          aboutWindow?.querySelector('.about-history dt')?.textContent,
+          links.length > 0 &&
+            links.every(
+              (link) =>
+                link.getAttribute('target') === '_blank' &&
+                link.textContent?.endsWith('(opens in a new tab)')
+            ),
+        ],
+        [true, true, true, '2016', true]
+      );
+
+      closeWindows();
+    }
+
     // New Game (#1247): each game, saying what it starts with, then Customise….
     key('n');
     await settle();

@@ -338,6 +338,62 @@ i18next.addResources('en', 'default', {
     'That save couldn’t be fixed, and the original is unchanged. What went wrong: {{- error}}',
   'SavedGame.repair.fix': 'Try to fix this save',
   'SavedGame.repair.name': '{{- name}} (fixed)',
+  // About civ.one: the project, its aims and its history, from the main menu's footer.
+  'About.title': 'About civ.one',
+  'About.open': 'About',
+  'About.intro':
+    'civ.one is civ-clone in your browser: an open source clone of Sid Meier’s Civilization (1991), written in TypeScript, where every rule is a plugin that can be swapped for another. It is free to play, needs no account, and runs entirely on your device.',
+  'About.heading.aims': 'What it’s for',
+  'About.aim.clone':
+    'A working clone of the original Civilization, with version 474.05 as the reference where its rules are in question, and a modern interface over the top where the original’s gets in the way.',
+  'About.aim.extensible':
+    'An engine where ideas from any Civilization game can be written and switched on or off: Civilization II’s rules on a hex map, say, or religion and cultural borders as add-ons.',
+  'About.aim.renderer':
+    'An engine kept apart from whatever draws it, so the same game can play itself headless for testing, run in a browser on a square, isometric, hex or 3D map, and one day be played over a network.',
+  'About.aim.plugins':
+    'Open to everyone: each part is a small package of its own, and plugins from anyone are welcome.',
+  'About.heading.history': 'How it got here',
+  'About.history.2016.when': '2016',
+  'About.history.2016.what':
+    'The first experiments: a basic engine, shown in Electron, already planned as a small core with everything else supplied by plugins.',
+  'About.history.2017.when': '2017',
+  'About.history.2017.what':
+    'Almost everything moved out into plugins, combat and a fog of war arrived, and the code went up on GitHub.',
+  'About.history.2018.when': '2018 and 2019',
+  'About.history.2018.what':
+    'A conversion to modern JavaScript, the start of a world generator and a computer player, then a rewrite that began moving away from Electron.',
+  'About.history.2020.when': '2020',
+  'About.history.2020.what':
+    'Early in the year a game of computer players could be watched as a map drawn in the terminal. In the autumn came a second rewrite, into small TypeScript packages, each in a repository of its own: the engine as it is today.',
+  'About.history.2021.when': '2021',
+  'About.history.2021.what':
+    'The first version a person could play: a desktop app that drew the map from the original game’s own files, with a new computer player.',
+  'About.history.2022.when': '2022',
+  'About.history.2022.what':
+    'The rest of the tech tree, city improvements and Wonders, and railroads; in November the first version in a browser, and in December the spaceship.',
+  'About.history.2023.when': '2023',
+  'About.history.2023.what':
+    'The first diplomacy, a translatable interface and the move to civ.one, then a pause of almost three years.',
+  'About.history.2026-spring.when': 'Spring and summer 2026',
+  'About.history.2026-spring.what':
+    'Work began again, with an experimental rewrite of the interface whose lessons fed the one you’re using.',
+  'About.history.2026-autumn.when': 'September and October 2026',
+  'About.history.2026-autumn.what':
+    'Saving and loading, and the rest of Civilization’s rules, from caravans and diplomats to barbarians, pollution, the space race and conquest; the Civilopedia; and a game setup seat by seat.',
+  'About.history.2026-november.when': 'November 2026',
+  'About.history.2026-november.what':
+    'A new interface, the original’s music and battle sounds, civ.one’s own pixel art so that nothing needs importing, isometric and hex maps, and Civilization II’s rules as a game of their own.',
+  'About.history.2026-december.when': 'December 2026',
+  'About.history.2026-december.what':
+    'A hex Earth, a 3D map, and the first add-ons to tick in a new game: Religion, Natural Wonders, Promotions, Culture, Upgrades and Strategic resources.',
+  'About.heading.links': 'Find out more',
+  'About.link.source': 'The source code, on GitHub',
+  'About.link.history': 'The full history, with screenshots',
+  'About.link.issues': 'Report a problem, or suggest an idea',
+  'About.link.discussions': 'Ask a question',
+  'About.link.forum': 'Updates on the CivFanatics forums',
+  // Said to assistive technology after each link's name.
+  'About.new-tab': '(opens in a new tab)',
   // How to play (#1270): the first turns and the controls, by device. Keys are shown from what the game binds.
   'HowToPlay.title': 'How to play',
   'HowToPlay.or': ' or ',

@@ -20,6 +20,7 @@
     "@civ-clone/ui-widgets": "workspace:*"
   },
   "exports": {
+    "./components/AboutWindow": "./components/AboutWindow.ts",
     "./components/GameMenu": "./components/GameMenu.ts",
     "./components/GameOptions": "./components/GameOptions.ts",
     "./components/GameTips": "./components/GameTips.ts",

@@ -96,6 +96,10 @@
     a {
       color: var(--ui-overlay-fg);
     }
+
+    a + a {
+      margin-left: 1em;
+    }
   }
 }
 

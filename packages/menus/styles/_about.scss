@@ -1,0 +1,36 @@
+// About civ.one: a page of text, its history as a list of periods with what each brought.
+.about-body {
+  max-width: 40em;
+  // In from the window's edges as far as its header and footer are.
+  padding: 0.5em 0.75em;
+
+  h4 {
+    margin: 1em 0 0.25em;
+  }
+
+  p,
+  ul {
+    margin: 0 0 0.5em;
+  }
+
+  ul {
+    padding-left: 1.25em;
+  }
+
+  li + li {
+    margin-top: 0.25em;
+  }
+}
+
+.about-history {
+  margin: 0;
+
+  dt {
+    font-weight: var(--type-strong-weight);
+    margin-top: 0.5em;
+  }
+
+  dd {
+    margin: 0;
+  }
+}
