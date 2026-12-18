@@ -142,7 +142,11 @@ export class GameKeyboard {
     this.#zoomKeyHeld = null;
   }
 
-  /** What `press` does, as things stand. */
+  /**
+   * A key was pressed: what to do about it, as things stand. Not a way to look a key up, so call it once for each press:
+   *  the active unit's order is played here (`pressUnitKey`), as the turn's and the map's keys are only tried if the
+   *  unit doesn't take it, and held keys and the cheats' sequence are remembered.
+   */
   press(press: KeyPress, state: KeyState): KeyAnswer {
     // None of the game's keys takes Ctrl, Cmd or Alt: those are the browser's (Ctrl+R reloads, Ctrl+F finds), and
     //  must not also build a road or fortify (#479).

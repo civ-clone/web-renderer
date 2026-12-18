@@ -2,6 +2,8 @@
 //  uses them (the `zoom` and `mapNavigation` suites check it does, through its events), and the 3D map's camera will.
 //  - a press is a click until it moves 8 px, then a drag that moves the view the other way, and knows how fast it was
 //    let go;
+//  - the press under way comes to one thing: a click, a long press, or a drag and a flick, or nothing if it's
+//    dropped;
 //  - a glide carries on, slowing, no faster than 3 px per ms, until it's stopped or slow enough to end;
 //  - the wheel makes a tenth a notch, or a tenth each 50 px (8 for a pinch), at most ten a turn in px;
 //  - Safari's pinch follows the fingers in steps, turning back at either end.
@@ -9,8 +11,11 @@
 import {
   DRAG_THRESHOLD,
   Glide,
+  HOLD,
+  MapPress,
   Pinch,
   Press,
+  PressEvent,
   WHEEL_PAUSE,
   WheelTurn,
 } from '@civ-clone/ui-widgets/lib/mapGestures';
@@ -34,6 +39,10 @@ const expect = (description: string, actual: unknown, expected: unknown) => {
 const frames = new Map<number, (now: number) => void>();
 let nextFrame = 1;
 
+// The waits a press asks for, run by hand.
+const timers = new Map<number, { callback: () => void; delay: number }>();
+let nextTimer = 1;
+
 Object.assign(globalThis, {
   window: {
     requestAnimationFrame: (callback: (now: number) => void): number => {
@@ -42,6 +51,12 @@ Object.assign(globalThis, {
       return nextFrame++;
     },
     cancelAnimationFrame: (frame: number): void => void frames.delete(frame),
+    setTimeout: (callback: () => void, delay: number): number => {
+      timers.set(nextTimer, { callback, delay });
+
+      return nextTimer++;
+    },
+    clearTimeout: (timer: number): void => void timers.delete(timer),
   },
 });
 
@@ -80,12 +95,11 @@ const runFrame = (now: number): void => {
   expect(
     'moved the threshold, it is a drag, and the view moves the other way from where it was pressed',
     [press.move(at(100 + DRAG_THRESHOLD, 100, 20)), press.dragging()],
-    [{ dx: -DRAG_THRESHOLD, dy: 0, started: true }, true]
+    [{ dx: -DRAG_THRESHOLD, dy: 0 }, true]
   );
   expect('then each move from the last', press.move(at(130, 90, 30)), {
     dx: -(130 - 100 - DRAG_THRESHOLD),
     dy: 10,
-    started: false,
   });
   expect(
     'let go, it was moving as fast as its last moments',
@@ -93,6 +107,139 @@ const runFrame = (now: number): void => {
     // From where it was pressed, (100, 100) at 0 ms, to (130, 90) at 30 ms: every moment within 100 ms of letting go.
     { x: (130 - 100) / 30, y: -10 / 30 }
   );
+}
+
+// The press under way on a map.
+{
+  const at = (
+      clientX: number,
+      clientY: number,
+      timeStamp: number,
+      pointerId = 1
+    ): PressEvent => ({ pointerId, clientX, clientY, timeStamp }),
+    came: unknown[] = [],
+    taken = (): unknown[] => came.splice(0),
+    holdStill = (): void => {
+      const waiting = [...timers.values()];
+
+      timers.clear();
+      waiting.forEach(({ callback }) => callback());
+    };
+
+  // Whether holding does anything, and whether what it does takes the press.
+  let holds = true,
+    takes = true;
+
+  const press = new MapPress<PressEvent>({
+    hold: ({ clientX, clientY }) =>
+      holds
+        ? () => {
+            came.push(['hold', clientX, clientY]);
+
+            return takes;
+          }
+        : null,
+    drag: ({ dx, dy }, { clientX }) =>
+      void came.push(['drag', dx, dy, clientX]),
+    click: ({ clientX, clientY }) =>
+      void came.push(['click', clientX, clientY]),
+    flick: ({ x, y }) => void came.push(['flick', x, y]),
+  });
+
+  press.begin(at(100, 100, 0));
+  expect(
+    'a press waits to be held, and is not a drag',
+    [
+      [...timers.values()].map(({ delay }) => delay),
+      press.pressed(),
+      press.dragging(),
+    ],
+    [[HOLD], true, false]
+  );
+
+  press.move(at(102, 100, 10));
+  press.end(at(102, 100, 20));
+  expect(
+    'let go having hardly moved, it is a click where it was let go, and no longer waits',
+    [taken(), timers.size, press.pressed()],
+    [[['click', 102, 100]], 0, false]
+  );
+
+  press.end(at(102, 100, 30));
+  expect('let go without a press, nothing', taken(), []);
+
+  press.begin(at(100, 100, 0));
+  press.move(at(130, 100, 30));
+  expect(
+    'dragged, the view moves and it no longer waits',
+    [taken(), timers.size, press.dragging()],
+    [[['drag', -30, 0, 130]], 0, true]
+  );
+
+  press.end(at(130, 100, 30));
+  expect(
+    'let go, a drag is a flick and not a click',
+    [taken(), press.pressed()],
+    [[['flick', 1, 0]], false]
+  );
+
+  press.begin(at(100, 100, 0));
+  holdStill();
+  expect(
+    'held still, what it does is for where it was pressed',
+    [taken(), press.pressed()],
+    [[['hold', 100, 100]], false]
+  );
+
+  press.move(at(150, 100, 400));
+  press.end(at(150, 100, 410));
+  expect('a press a hold has taken is neither a drag nor a click', taken(), []);
+
+  takes = false;
+  press.begin(at(100, 100, 0));
+  holdStill();
+  taken();
+  press.end(at(100, 100, 500));
+  expect('one it left is still a click', taken(), [['click', 100, 100]]);
+  takes = true;
+
+  holds = false;
+  press.begin(at(100, 100, 0));
+  expect('with nothing to do when held, it does not wait', timers.size, 0);
+  press.drop();
+  holds = true;
+
+  press.begin(at(100, 100, 0));
+  press.move(at(200, 200, 10, 2));
+  press.end(at(200, 200, 20, 2));
+  press.cancel({ pointerId: 2 });
+  expect(
+    'another pointer neither moves, ends nor cancels it',
+    [taken(), press.pressed(), timers.size],
+    [[], true, 1]
+  );
+
+  press.cancel({ pointerId: 1 });
+  expect(
+    'cancelled, it comes to nothing and no longer waits',
+    [taken(), press.pressed(), timers.size],
+    [[], false, 0]
+  );
+
+  press.begin(at(100, 100, 0));
+  press.drop();
+  press.end(at(100, 100, 10));
+  expect(
+    'dropped, the same',
+    [taken(), press.pressed(), timers.size],
+    [[], false, 0]
+  );
+
+  press.begin(at(100, 100, 0));
+  press.begin(at(50, 50, 0, 2));
+  expect('a new press replaces the last, and its wait', timers.size, 1);
+  press.end(at(50, 50, 10, 2));
+  expect('and is the one that counts', taken(), [['click', 50, 50]]);
 }
 
 // A glide.

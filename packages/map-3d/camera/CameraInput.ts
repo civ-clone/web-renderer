@@ -9,7 +9,11 @@
 // A press that doesn't move is a click, and one held still a moment is the unit's menu, as is a right-click where the
 //  interface opens it there (#808): the view says what they do (`CameraPresses`).
 
-import { Glide, Press, WheelTurn } from '@civ-clone/ui-widgets/lib/mapGestures';
+import {
+  Glide,
+  MapPress,
+  WheelTurn,
+} from '@civ-clone/ui-widgets/lib/mapGestures';
 import prefersReducedMotion from '@civ-clone/ui-map/lib/reducedMotion';
 import { Orbit, clampOrbit, groundAt, panned, zoomed } from './orbit';
 
@@ -35,9 +39,6 @@ export type CameraPresses = {
     at: { x: number; y: number; clientX: number; clientY: number } | null
   ): void;
 };
-
-// How long a press is held still before it's the unit's menu, as on the 2D map.
-const HOLD = 350;
 
 /** What the input asks of the view. */
 export type CameraTarget = {
@@ -68,7 +69,7 @@ export class CameraInput {
   #canvas: HTMLCanvasElement;
   #target: CameraTarget;
   // A press of the main button, and where the pointer was last, in the page's px from the canvas's corner.
-  #press: Press | null = null;
+  #press: MapPress;
   #last: [number, number] = [0, 0];
   // A press of the middle button, or with Alt held: it turns and tilts.
   #turning: { pointerId: number; x: number; y: number } | null = null;
@@ -86,8 +87,6 @@ export class CameraInput {
   #gesture: { orbit: Orbit; at: number } | null = null;
   #listeners: [string, EventListener, AddEventListenerOptions?][] = [];
   #presses: CameraPresses | null;
-  // A press waiting to be held long enough to be the unit's menu.
-  #hold: number | null = null;
 
   constructor(
     canvas: HTMLCanvasElement,
@@ -102,6 +101,33 @@ export class CameraInput {
 
       // As a drag that far: the pointer moves the other way to the view.
       this.#pan([x, y], [x - dx, y - dy]);
+    });
+
+    this.#press = new MapPress({
+      // Held still: the unit's menu, and then not a click.
+      hold: (event) => {
+        const [x, y] = this.#at(event),
+          { clientX, clientY } = event;
+
+        return () => this.#presses?.menu(x, y, clientX, clientY, true) === true;
+      },
+      drag: (_moved, event) => {
+        const now = this.#at(event);
+
+        this.#pan(this.#last, now);
+        this.#last = now;
+      },
+      click: (event) => {
+        const [x, y] = this.#at(event);
+
+        this.#presses?.click(x, y, event.clientX, event.clientY);
+      },
+      // A flick carries on, unless the player has asked for less motion (#856).
+      flick: (velocity) => {
+        if (!prefersReducedMotion()) {
+          this.#glide.start(velocity);
+        }
+      },
     });
 
     this.#listen('pointerdown', (event) => this.#down(event as PointerEvent));
@@ -142,7 +168,7 @@ export class CameraInput {
 
   /** Whether a press is being dragged: a press let go without one is a click. */
   dragging(): boolean {
-    return this.#press?.dragging() === true || this.#turning !== null;
+    return this.#press.dragging() || this.#turning !== null;
   }
 
   /** Whether it's moving the camera: dragged, turned, pinched, or gliding on after a flick. */
@@ -153,7 +179,7 @@ export class CameraInput {
   /** Takes its listeners off the canvas, and stops a glide. */
   dispose(): void {
     this.#glide.stop();
-    this.#stopHold();
+    this.#press.drop();
     this.#listeners.forEach(([type, listener, options]) =>
       this.#canvas.removeEventListener(type, listener, options)
     );
@@ -225,8 +251,7 @@ export class CameraInput {
 
       // A second finger: no longer a drag, but a pinch, a twist and a tilt.
       if (this.#fingers.size === 2) {
-        this.#press = null;
-        this.#stopHold();
+        this.#press.drop();
         this.#pair = this.#measurePair();
 
         return;
@@ -256,32 +281,8 @@ export class CameraInput {
     }
 
     if (event.button === 0) {
-      const press = new Press(event),
-        [x, y] = this.#at(event),
-        { clientX, clientY } = event;
-
-      this.#press = press;
-      this.#last = [x, y];
-      this.#stopHold();
-      this.#hold = window.setTimeout(() => {
-        this.#hold = null;
-
-        // Held still: the unit's menu, and then not a click.
-        if (
-          this.#press === press &&
-          !press.dragging() &&
-          this.#presses?.menu(x, y, clientX, clientY, true) === true
-        ) {
-          this.#press = null;
-        }
-      }, HOLD);
-    }
-  }
-
-  #stopHold(): void {
-    if (this.#hold !== null) {
-      window.clearTimeout(this.#hold);
-      this.#hold = null;
+      this.#last = this.#at(event);
+      this.#press.begin(event);
     }
   }
 
@@ -302,8 +303,7 @@ export class CameraInput {
 
     // A menu, and then the press isn't a click; with none to open, the press is left as it was, a tap or a drag.
     if (this.#presses.menu(x, y, event.clientX, event.clientY, false)) {
-      this.#stopHold();
-      this.#press = null;
+      this.#press.drop();
     }
   }
 
@@ -336,10 +336,8 @@ export class CameraInput {
       return;
     }
 
-    const press = this.#press;
-
     // The mouse, with no button held, over a map that isn't moving: what's under it.
-    if (press === null) {
+    if (!this.#press.pressed()) {
       if (
         event.pointerType === 'mouse' &&
         event.buttons === 0 &&
@@ -358,17 +356,7 @@ export class CameraInput {
       return;
     }
 
-    if (press.move(event) === null) {
-      return;
-    }
-
-    // A drag now, not a held press.
-    this.#stopHold();
-
-    const now = this.#at(event);
-
-    this.#pan(this.#last, now);
-    this.#last = now;
+    this.#press.move(event);
   }
 
   #up(event: PointerEvent): void {
@@ -388,28 +376,7 @@ export class CameraInput {
       return;
     }
 
-    const press = this.#press;
-
-    if (press === null || press.pointerId !== event.pointerId) {
-      return;
-    }
-
-    this.#press = null;
-    this.#stopHold();
-
-    // Let go where it began: a click.
-    if (!press.dragging()) {
-      const [x, y] = this.#at(event);
-
-      this.#presses?.click(x, y, event.clientX, event.clientY);
-
-      return;
-    }
-
-    // A flick carries on, unless the player has asked for less motion (#856).
-    if (!prefersReducedMotion()) {
-      this.#glide.start(press.releaseVelocity(event.timeStamp));
-    }
+    this.#press.end(event);
   }
 
   #cancel(event: PointerEvent): void {
@@ -419,10 +386,7 @@ export class CameraInput {
       this.#pair = this.#fingers.size < 2 ? null : this.#measurePair();
     }
 
-    if (this.#press?.pointerId === event.pointerId) {
-      this.#press = null;
-      this.#stopHold();
-    }
+    this.#press.cancel(event);
 
     if (this.#turning?.pointerId === event.pointerId) {
       this.#turning = null;
@@ -540,8 +504,7 @@ export class CameraInput {
 
     if (phase === 'start') {
       this.#glide.stop();
-      this.#press = null;
-      this.#stopHold();
+      this.#press.drop();
       this.#gesture = { orbit: this.#target.orbit(), at: event.timeStamp };
 
       return;
