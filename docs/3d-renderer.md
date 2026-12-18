@@ -3011,7 +3011,7 @@ mapEvent:
 
 - **Shown state:** the 3D view draws what's shown. The game's own state can be a little ahead of it.
 - **Holding patches:** while an animation is queued for a unit, the patches for the squares it involves are held. This
-  is the same idea as `#incomingTiles` in `MapView2D` [verified]. They apply when the animation ends.
+  is the same idea as the tiles `TileQueue` holds till the world has them. They apply when the animation ends.
 - **Squares no animation involves** apply at once.
 - **One queue:** events play in the order they came. Moves by different units that don't touch the same squares can
   play at the same time.
