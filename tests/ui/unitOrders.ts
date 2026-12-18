@@ -274,6 +274,20 @@ expect('there is no page', typeof document, 'undefined');
   expect('then goes', sent(), ['A Fortify tile-0']);
 }
 
+// One that needs something chosen.
+{
+  const { asked, controller, sent } = setup([makeUnit('A', 0)], ['Pillage']);
+
+  controller.order('A', 'Pillage');
+  expect(
+    'a notice’s order is asked about too',
+    [asked.map(({ what }) => what), sent()],
+    [['confirm:Pillage'], []]
+  );
+  asked[0]!.answer(act('Pillage', 0, 0, { choice: 'Road' }));
+  expect('and sent with what was chosen', sent(), ['A Pillage tile-0 Road']);
+}
+
 // A long-range order.
 {
   const paratrooper = makeUnit('A', 0, {
@@ -305,7 +319,7 @@ expect('there is no page', typeof document, 'undefined');
   asked[1]!.answer(there);
   expect('nor one chosen for the turn before', sent(), []);
 
-  // The turn ends with the unit still up, as the last data had it.
+  // The turn ends, with no unit up while the others move.
   controller.act('A', 'Paradrop');
   log.length = 0;
   update([paratrooper], true);

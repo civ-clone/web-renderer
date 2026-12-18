@@ -2,7 +2,9 @@ import { City, Tile, Unit, UnitAction } from '@civ-clone/ui-protocol/types';
 
 // What `ActiveUnitController` and the unit keys have a UI ask the player (#2178), however it draws it: a window, a list,
 //  or a tile chosen on the map. Each that's given a `perform` calls it with the action to send once the player has
-//  agreed to it, and not at all if they give up.
+//  agreed to it, and not at all if they give up. But for one thing: turning back from a treaty partner's land is an order
+//  too, `AbortMove`, performed as they do where it's among what's offered, as it costs the move. It's never a choice of
+//  its own.
 //
 // An action asked for in `choose`, `chooseNeighbour` or `offerArrival` may need agreeing to as well, as `confirm` has it:
 //  an attack can break a treaty. The UI asks that itself before it calls `perform`.
@@ -21,8 +23,8 @@ export type UnitOrderPrompts = {
   /**
    * Asks whatever `action` needs agreed first, or calls `perform` at once where it needs nothing. `offered` are all the
    *  unit's actions for the same tile. What may need asking: breaking a treaty (one with an `enemy`), being overruled
-   *  (`Overruled`, which carries the action asked for), a price (`cost`), an attack with part of a move left, and which of
-   *  its `targets`, given back as the action's `choice`.
+   *  (`Overruled`, which carries the action asked for), a price (`cost`), planting a nuclear device, an attack with part of
+   *  a move left, which of its `targets`, given back as the action's `choice`, and whatever a plugin's own action needs.
    */
   confirm(
     unit: Unit,
@@ -37,8 +39,8 @@ export type UnitOrderPrompts = {
   choose(unit: Unit, offered: UnitAction[], perform: Perform): void;
   /**
    * Asks where the long-range order `name` goes (M2b). Only the tiles it reaches are taken: for one of `tiles`, the
-   *  world's, `targetedActions(unit, tile)` has the action to perform, where there is one. Never performed before this
-   *  returns.
+   *  world's, the action to perform is the one of `targetedActions(unit, tile)` named `name`, where there is one. Never
+   *  performed before this returns.
    */
   chooseDistant(
     unit: Unit,
