@@ -26,8 +26,9 @@
     width: calc(100% - 2em);
   }
 
-  // The paragraph's margin is gap enough.
-  p:not(:empty) + select {
+  // The paragraph's margin is gap enough, by itself or as the last of a few lines (`listLines`).
+  p:not(:empty) + select,
+  .list-lines + select {
     margin-top: 0;
   }
 
