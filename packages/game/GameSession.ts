@@ -48,6 +48,7 @@ import { endAllProgress } from '@civ-clone/ui-platform/lib/progress';
 import { GameScope } from '@civ-clone/ui-platform/lib/registry';
 import { beforeEndTurn, onEndTurn } from '@civ-clone/ui-client/lib/endTurn';
 import GameCore from '@civ-clone/ui-client/game/GameCore';
+import ScreenModel from '@civ-clone/ui-client/game/ScreenModel';
 import GameSaves from '@civ-clone/ui-client/game/GameSaves';
 import { instance as dataChanges } from '@civ-clone/ui-client/lib/DataChanges';
 import ActiveUnitController from '@civ-clone/ui-client/game/ActiveUnitController';
@@ -138,6 +139,7 @@ export class GameSession {
   #deps: GameSessionDeps;
   // Made once the game data, and the map it draws on, have arrived.
   #hud: Hud | null = null;
+  #screenModel: ScreenModel | null = null;
   #unitController: ActiveUnitController | null = null;
 
   // What `start`'s phases share (#869), each made by the phase named beside it and read by the ones after it.
@@ -642,31 +644,14 @@ export class GameSession {
         world,
       });
 
-    const hud = new Hud({
-        actionArea,
+    const screenModel = new ScreenModel({
         changed: (): void => {
           this.#core.render.schedule();
           this.#core.endTurn.check();
         },
-        // The notifications dismissed this turn (#416): left out here, and auto end turn looks past them.
         dismissals: this.#core.dismissals,
         turn: (): number => Number(gameState.data().turn?.value ?? 0),
-        centreActiveUnit: (): void => {
-          const unit = unitController.active();
-
-          if (unit !== null) {
-            mapView.centre(unit.tile);
-          }
-        },
-        gameArea,
-        gameInfo,
         notices,
-        playerInfo,
-        portal,
-        power: powerList,
-        secondaryActionArea,
-        transport,
-        unitActions: unitDetails,
         viewer: (): string | null => {
           const view = observer()?.view;
 
@@ -677,6 +662,25 @@ export class GameSession {
             : null;
         },
         world,
+      }),
+      hud = new Hud({
+        actionArea,
+        dismiss: (action): void => screenModel.dismiss(action),
+        centreActiveUnit: (): void => {
+          const unit = unitController.active();
+
+          if (unit !== null) {
+            mapView.centre(unit.tile);
+          }
+        },
+        gameArea,
+        gameInfo,
+        playerInfo,
+        portal,
+        power: powerList,
+        secondaryActionArea,
+        transport,
+        unitActions: unitDetails,
       }),
       findCity = (): void => {
         openFindCity(gameState.data().player.world.tiles, (tile): void =>
@@ -713,6 +717,7 @@ export class GameSession {
     this.#unitDetails = unitDetails;
 
     this.#unitController = unitController;
+    this.#screenModel = screenModel;
     this.#hud = hud;
 
     transportDisposers.push((): void => unitDetails.dispose());
@@ -781,7 +786,13 @@ export class GameSession {
 
     dataChanges.notify(gameState.data());
 
-    hud.build(gameState.data(), unitController.active(), gameState.waiting());
+    hud.build(
+      this.#screenModel!.state(
+        gameState.data(),
+        unitController.active(),
+        gameState.waiting()
+      )
+    );
 
     unitController.render(unitController.active());
 

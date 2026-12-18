@@ -12,6 +12,7 @@ import { GameData, Player, PlayerAction } from '@civ-clone/ui-protocol/types';
 import Hud from '@civ-clone/ui-game/Hud';
 import NextTurn from '@civ-clone/ui-interface-modern/components/NextTurn';
 import Notices from '@civ-clone/ui-client/game/Notices';
+import ScreenModel from '@civ-clone/ui-client/game/ScreenModel';
 import Portal from '@civ-clone/ui-map/components/Portal';
 import Transport from '@civ-clone/ui-client/Transport';
 import { applyInterface } from '@civ-clone/ui-platform/lib/interfaceMode';
@@ -540,42 +541,47 @@ const run = async (): Promise<void> => {
     holder.append(...Object.values(areas));
     document.body.append(holder);
 
-    const hud = new Hud({
-      ...(areas as any),
-      notices: { actions: () => [] } as unknown as Notices,
-      portal,
-      transport,
-      unitActions: { actions: () => {} },
-      world: { get: () => ({} as any) },
-    });
+    const model = new ScreenModel({
+        notices: { actions: () => [] } as unknown as Notices,
+        world: { get: () => ({} as any) },
+      }),
+      hud = new Hud({
+        ...(areas as any),
+        dismiss: (action) => model.dismiss(action),
+        portal,
+        transport,
+        unitActions: { actions: () => {} },
+      });
 
     hud.build(
-      {
-        difficulty: null,
-        player: {
-          id: 'Player-1',
-          actions: [research],
-          mandatoryActions: [research],
-          cities: [],
-          civilization: {
-            _: 'Egyptian',
-            leader: { _: 'RamessesII' },
-            attributes: [],
+      model.state(
+        {
+          difficulty: null,
+          player: {
+            id: 'Player-1',
+            actions: [research],
+            mandatoryActions: [research],
+            cities: [],
+            civilization: {
+              _: 'Egyptian',
+              leader: { _: 'RamessesII' },
+              attributes: [],
+            },
+            government: { current: { _: 'Despotism' }, anarchyTurns: null },
+            research: {
+              complete: [],
+              cost: { value: 10 },
+              progress: { value: 0 },
+              researching: null,
+            },
+            treasuries: [{ yield: { _: 'Gold' }, value: 50 }],
           },
-          government: { current: { _: 'Despotism' }, anarchyTurns: null },
-          research: {
-            complete: [],
-            cost: { value: 10 },
-            progress: { value: 0 },
-            researching: null,
-          },
-          treasuries: [{ yield: { _: 'Gold' }, value: 50 }],
-        },
-        turn: { value: 1 },
-        year: { value: -4000 },
-      } as unknown as GameData,
-      null,
-      false
+          turn: { value: 1 },
+          year: { value: -4000 },
+        } as unknown as GameData,
+        null,
+        false
+      )
     );
 
     const result = [
