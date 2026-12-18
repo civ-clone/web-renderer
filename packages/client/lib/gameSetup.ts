@@ -34,7 +34,7 @@ import {
 import { TopologyId } from './topologyFor';
 import Transport from '../Transport';
 import { lastNewGame, rememberAddOns, rememberNewGame } from './lastNewGame';
-import { rememberDifficulty } from './difficulty';
+import { preselectedDifficulty, rememberDifficulty } from './difficulty';
 import { t } from 'i18next';
 import { unlessRequestFailed } from './unlessRequestFailed';
 
@@ -208,6 +208,11 @@ export class GameSetup {
   // In player order.
   seats: SeatState[];
 
+  /** The level chosen, by its name. */
+  difficulty: string;
+  /** The Advanced section's land, as typed. */
+  land: LandOptions;
+
   // The rule sets (#158) as the worker last described them, and the choices that make them so, which `start` sends.
   //  What is drawn comes from the worker each time: what switching a set does to what is beneath it is the rules' to
   //  say.
@@ -239,6 +244,23 @@ export class GameSetup {
   constructor(data: SetupData, preset: GameSetupPreset = {}) {
     this.data = data;
     this.#addOnsBefore = preset.addOns;
+
+    this.difficulty =
+      preset.difficulty !== undefined &&
+      data.difficulties.some(({ name }) => name === preset.difficulty)
+        ? preset.difficulty
+        : data.difficulties.length > 0
+        ? preselectedDifficulty(data.difficulties)
+        : '';
+    this.land = {
+      landCoverage: String(
+        preset.land?.landCoverage ?? data.existing.landCoverage ?? 0.4
+      ),
+      landSize: String(preset.land?.landSize ?? data.existing.landSize ?? 0.2),
+      maxIterations: String(
+        preset.land?.maxIterations ?? data.existing.maxIterations ?? 20
+      ),
+    };
 
     this.ruleSets = data.ruleSets?.sets ?? [];
     this.ruleSetChoices = data.ruleSets?.choices ?? [];
@@ -426,13 +448,15 @@ export class GameSetup {
 
   /**
    * What a setup for another game, or the same game's other rules, keeps of this one (#1248), beside `preset`, the
-   *  preset this one was opened with: Earth, the grid, the map, the seats as they are, and the rule sets switched,
-   *  with those switched in a setup before this one that this game doesn't know.
+   *  preset this one was opened with: the level, the land, Earth, the grid, the map, the seats as they are, and the
+   *  rule sets switched, with those switched in a setup before this one that this game doesn't know.
    */
   carried(
     preset: GameSetupPreset = {}
   ): Pick<
     GameSetupPreset,
+    | 'difficulty'
+    | 'land'
     | 'earth'
     | 'seats'
     | 'topologyId'
@@ -453,6 +477,8 @@ export class GameSetup {
     collect(this.ruleSets);
 
     return {
+      difficulty: this.difficulty,
+      land: { ...this.land },
       earth: this.earth,
       seats: this.seats.map(({ kind, name, civilization, leader, ai }) => ({
         kind,
@@ -1003,6 +1029,14 @@ export class GameSetup {
     return this.#starting;
   }
 
+  /**
+   * Whether Start can be pressed: not while the rule sets have a problem that blocks, which the Rules section says
+   *  (#954), nor while a start, or a switch to another game, is on its way already.
+   */
+  canStart(): boolean {
+    return !this.switching && !this.ruleSetsBlockStart() && !this.starting();
+  }
+
   /** Whether the rule sets, as the worker last described them, have a problem that keeps a game from starting (#954). */
   ruleSetsBlockStart(): boolean {
     return this.ruleSetProblems.some(({ blocking }) => blocking);
@@ -1019,8 +1053,6 @@ export class GameSetup {
    */
   async start(
     transport: Transport,
-    land: LandOptions,
-    difficulty: string,
     onFinished?: FinishedHandler,
     goingAhead: () => void = () => {}
   ): Promise<boolean> {
@@ -1053,8 +1085,8 @@ export class GameSetup {
 
     goingAhead();
 
-    if (difficulty !== '') {
-      rememberDifficulty(difficulty);
+    if (this.difficulty !== '') {
+      rememberDifficulty(this.difficulty);
     }
 
     try {
@@ -1064,8 +1096,8 @@ export class GameSetup {
           earth: this.earth,
           width: this.width,
           height: this.height,
-          ...land,
-          difficulty,
+          ...this.land,
+          difficulty: this.difficulty,
           ruleSets: this.ruleSetChoices,
           seats: this.seatsPayload(),
         })

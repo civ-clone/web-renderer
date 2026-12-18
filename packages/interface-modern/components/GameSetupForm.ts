@@ -9,25 +9,15 @@ import GameSetup, {
 import {
   cell,
   civilizationName,
-  holdControls,
   leaderName,
   option,
   select,
 } from '@civ-clone/ui-menus/lib/setupControls';
-import {
-  requestGameSetupData,
-  switchSetupGame,
-} from '@civ-clone/ui-menus/lib/pluginSets';
-import {
-  difficultyLabels,
-  preselectedDifficulty,
-} from '@civ-clone/ui-client/lib/difficulty';
+import { requestGameSetupData } from '@civ-clone/ui-menus/lib/pluginSets';
+import { difficultyLabels } from '@civ-clone/ui-client/lib/difficulty';
 import { elementId, h } from '@civ-clone/ui-widgets/lib/html';
-import {
-  RuleSwitch,
-  focusRuleSwitch,
-  ruleSetsSection,
-} from '@civ-clone/ui-menus/lib/ruleSetControls';
+import { ruleSetsSection } from '@civ-clone/ui-menus/lib/ruleSetControls';
+import setupSwitch from '@civ-clone/ui-menus/lib/setupSwitch';
 import startFromSetup, {
   cancelStartOnClose,
 } from '@civ-clone/ui-menus/lib/setupStart';
@@ -99,8 +89,6 @@ export const civilizationSwatch = (colours: string[] | null): HTMLElement => {
  */
 export class GameSetupForm extends Window {
   #onFinished?: FinishedHandler;
-  // Switching to another game's setup (#668): until this one is closed, nothing more is sent from it.
-  #switching: boolean = false;
   #setup: GameSetup;
   #transport: Transport;
 
@@ -175,77 +163,17 @@ export class GameSetupForm extends Window {
 
     // Which game (#668), and which of its rules (#1248), in the Rules section: another is another setup, with that
     //  game's civilizations and levels, in this one's place.
-    const switchGame = (
-      pluginSet: string,
-      focus: RuleSwitch,
-      addOns?: string[]
-    ): void => {
-      // One switch at a time: a second change, or a start, while one is on its way would reach a worker part
-      //  way to another game.
-      if (this.#switching) {
-        return;
-      }
-
-      this.#switching = true;
-      this.#setup.switching = true;
-      holdControls(this.element());
-
-      // What the setup has been given, kept where the other game has it (#1248).
-      const [landCoverage, landSize, maxIterations] = this.#landInputs.map(
-        (input) => input.value
-      ) as [string, string, string];
-
-      // Opened once every rule set switched has been answered, for the rules to go with it as the player left them,
-      //  and the keyboard put back on the radio button it was switched with once this one has closed, which would
-      //  otherwise give it to the new window.
-      let opened: GameSetupForm | null = null;
-
-      // Nothing opens for a setup closed meanwhile (#1248): while its rule sets are answered, or the other is asked.
-      const open = (game: string, ticked?: string[]): Promise<unknown> =>
-        this.#setup.closed
-          ? Promise.resolve()
-          : GameSetupForm.ask(this.#transport, this.#onFinished, {
-              ...preset,
-              advanced: advanced.open,
-              // On Earth, the other game's Earth, where it has one (#1176), and the rest as it is.
-              ...this.#setup.carried(preset),
-              difficulty: this.#difficultySelect.value,
-              land: { landCoverage, landSize, maxIterations },
-              // The add-ons as a tick has them (#1817), or else as the setup has them now: with either, those kept
-              //  for another game.
-              ...(ticked === undefined
-                ? {}
-                : { addOns: this.#setup.keptAddOns(preset, ticked) }),
-              pluginSet: game,
-            }).then((window) => {
-              if (this.#setup.closed) {
-                window.close();
-
-                return;
-              }
-
-              opened = window;
-            });
-
-      void this.#setup
-        .settled()
-        .then(() =>
-          this.#setup.closed
-            ? undefined
-            : switchSetupGame(
-                open,
-                data.game!.id,
-                pluginSet,
-                () => this.close(),
-                addOns
-              )
-        )
-        .then(() => {
-          if (opened !== null) {
-            focusRuleSwitch(opened.element(), focus);
-          }
-        });
-    };
+    const switchGame = setupSwitch(
+      this,
+      this.#setup,
+      (kept) =>
+        GameSetupForm.ask(this.#transport, this.#onFinished, {
+          ...preset,
+          advanced: advanced.open,
+          ...kept,
+        }),
+      preset
+    );
 
     const setup = this.#setup,
       data = setup.data,
@@ -309,35 +237,26 @@ export class GameSetupForm extends Window {
       'difficulty',
       difficultyLabels(data.difficulties).map(({ label, value }) =>
         option(value, label, {
-          selected:
-            value ===
-            (preset.difficulty !== undefined &&
-            data.difficulties.some(({ name }) => name === preset.difficulty)
-              ? preset.difficulty
-              : preselectedDifficulty(data.difficulties)),
+          selected: value === setup.difficulty,
         })
       )
     );
     this.#difficultyHint = s('<p class="ui-field-hint"></p>');
     this.#widthInput = numberInput('width', setup.width, 'step="1" min="1"');
     this.#heightInput = numberInput('height', setup.height, 'step="1" min="1"');
-    this.#landInputs = [
-      numberInput(
-        'landCoverage',
-        preset.land?.landCoverage ?? data.existing.landCoverage ?? 0.4,
-        'step="0.01" min="0"'
-      ),
-      numberInput(
-        'landSize',
-        preset.land?.landSize ?? data.existing.landSize ?? 0.2,
-        'step="0.01" min="0"'
-      ),
-      numberInput(
-        'maxIterations',
-        preset.land?.maxIterations ?? data.existing.maxIterations ?? 20,
-        'step="1" min="1"'
-      ),
-    ];
+    this.#landInputs = (
+      [
+        ['landCoverage', 'step="0.01" min="0"'],
+        ['landSize', 'step="0.01" min="0"'],
+        ['maxIterations', 'step="1" min="1"'],
+      ] as const
+    ).map(([name, attributes]) => {
+      const input = numberInput(name, setup.land[name], attributes);
+
+      return h(input, {
+        input: () => (setup.land[name] = input.value),
+      });
+    });
     this.#seatsNote = s('<p class="ui-game-setup-note"></p>');
     this.#addSeat = h(
       button(t('GameSetup.add-seat'), { className: 'ui-game-setup-add' }),
@@ -365,7 +284,11 @@ export class GameSetupForm extends Window {
       },
     });
     h(this.#difficultySelect, {
-      change: () => this.#renderDifficulty(),
+      change: () => {
+        setup.difficulty = this.#difficultySelect.value;
+
+        this.#renderDifficulty();
+      },
     });
 
     // A size typed in is a custom world: the map says so, and the seats keep whatever room there is.
@@ -482,7 +405,7 @@ export class GameSetupForm extends Window {
   // What the level chosen means: the easiest and the toughest of those the rules send say so, as the level's label
   //  does, whatever they are called (Civ2 has one beyond Emperor); any other has its own line, if it has one.
   #renderDifficulty(): void {
-    const name = this.#difficultySelect.value,
+    const name = this.#setup.difficulty,
       levels = [...this.#setup.data.difficulties].sort(
         (a, b) => a.level - b.level
       ),
@@ -743,11 +666,7 @@ export class GameSetupForm extends Window {
 
   async #start(): Promise<void> {
     // Held, and said why, in the Rules section (#954), and while a start is already on its way: Enter is held too.
-    if (
-      this.#switching ||
-      this.#setup.ruleSetsBlockStart() ||
-      this.#setup.starting()
-    ) {
+    if (!this.#setup.canStart()) {
       return;
     }
 
@@ -768,21 +687,10 @@ export class GameSetupForm extends Window {
       return;
     }
 
-    // The three land inputs, in order.
-    const [landCoverage, landSize, maxIterations] = this.#landInputs.map(
-      (input) => input.value
-    ) as [string, string, string];
-
     // Closed once the game is going ahead: a rule set switched a moment ago can leave the sets with a problem that
     //  keeps it from starting (#954), and then the window stays, showing it.
     await startFromSetup(this, this.#setup, this.#startButton, (goingAhead) =>
-      this.#setup.start(
-        this.#transport,
-        { landCoverage, landSize, maxIterations },
-        this.#difficultySelect.value,
-        this.#onFinished,
-        goingAhead
-      )
+      this.#setup.start(this.#transport, this.#onFinished, goingAhead)
     );
   }
 }

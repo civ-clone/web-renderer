@@ -1,5 +1,5 @@
-// What the reports say of the cities, as plain data (#2181): the gold each brings in, what its improvements cost what
-//  each change to its citizens came from, and what everything is called. No page is needed: nothing here draws.
+// What the reports say of the cities, as plain data (#2181): the gold each brings in, what its improvements cost,
+//  what each change to its citizens came from, and what everything is called. No page is needed: nothing here draws.
 
 import {
   cityGold,
@@ -21,6 +21,7 @@ import {
 } from '@civ-clone/ui-client/lib/names';
 import { City } from '@civ-clone/ui-protocol/types';
 import i18next from 'i18next';
+import addFormatters from '@civ-clone/ui-game/app/i18nFormatters';
 import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
 import { yieldTotals } from '@civ-clone/ui-client/lib/yieldMap';
 
@@ -64,6 +65,7 @@ const gold = (value: number) => ({ _: 'Gold', __: ['Gold', 'Yield'], value }),
 
 const run = async (): Promise<void> => {
   await i18next.init({ ...i18nOptions, lng: 'en' });
+  addFormatters(i18next);
   await import('./lib/strings');
   await import('../../translations/civ1-city-improvement/en');
 
@@ -192,6 +194,7 @@ const run = async (): Promise<void> => {
     'Fixture.plural': 'Fixturians',
     'Leader.FixtureLeader.name': 'The Fixture',
   });
+  i18next.addResources('en', 'city', { 'Fixture.Town.name': 'Fixture Town' });
   i18next.addResources('en', 'unit', { 'FixtureUnit.name': 'Fixture unit' });
   i18next.addResources('en', 'wonder', { 'FixtureWonder.name': 'Fixture’s' });
   expect(
@@ -219,12 +222,14 @@ const run = async (): Promise<void> => {
   expect(
     'a report’s city and owner, as text, or that they aren’t known',
     [
+      reportCityName({ name: 'Town', civilization: 'Fixture' }),
       reportCityName({ name: "O'Brien & <Co>", civilization: 'Fixture' }),
       reportCityName(null),
       reportOwnerName({ civilization: 'Fixture' }),
       reportOwnerName(null),
     ],
     [
+      'Fixture Town',
       "O'Brien & <Co>",
       i18next.t('TopCitiesReport.unknown-city'),
       'Fixturians',

@@ -9,31 +9,21 @@ import GameSetup, {
 import { TopologyId } from '@civ-clone/ui-client/lib/topologyFor';
 import Transport from '@civ-clone/ui-client/Transport';
 import Window from '@civ-clone/ui-component-window/Window';
-import {
-  difficultyLabels,
-  preselectedDifficulty,
-} from '@civ-clone/ui-client/lib/difficulty';
+import { difficultyLabels } from '@civ-clone/ui-client/lib/difficulty';
 import { elementId, h } from '@civ-clone/ui-widgets/lib/html';
-import {
-  RuleSwitch,
-  focusRuleSwitch,
-  ruleSetsSection,
-} from '@civ-clone/ui-menus/lib/ruleSetControls';
+import { ruleSetsSection } from '@civ-clone/ui-menus/lib/ruleSetControls';
+import setupSwitch from '@civ-clone/ui-menus/lib/setupSwitch';
 import startFromSetup, {
   cancelStartOnClose,
 } from '@civ-clone/ui-menus/lib/setupStart';
 import {
   cell,
   civilizationName,
-  holdControls,
   leaderName,
   option,
   select,
 } from '@civ-clone/ui-menus/lib/setupControls';
-import {
-  requestGameSetupData,
-  switchSetupGame,
-} from '@civ-clone/ui-menus/lib/pluginSets';
+import { requestGameSetupData } from '@civ-clone/ui-menus/lib/pluginSets';
 import { s } from '@dom111/element';
 import { supportedTopologies } from '@civ-clone/ui-map/lib/supportedTopologies';
 import { glyph } from '@civ-clone/ui-platform/lib/glyphs';
@@ -76,8 +66,6 @@ const numberInput = (
 export class GameSetupWindow extends Window {
   #setup: GameSetup;
   #onFinished?: FinishedHandler;
-  // Switching to another game's setup (#668): until this one is closed, nothing more is sent from it.
-  #switching: boolean = false;
   #transport: Transport;
 
   #mapSelect!: HTMLSelectElement;
@@ -141,83 +129,23 @@ export class GameSetupWindow extends Window {
         `<button class="btn-primary start">${t('GameSetup.start')}</button>`
       ),
       {
-        click: () => this.#start(difficultySelect.value),
+        click: () => this.#start(),
       }
     );
 
     // Which game (#668), and which of its rules (#1248), in the Rules section: another is another setup, with that
     //  game's civilizations and levels, in this one's place.
-    const switchGame = (
-      pluginSet: string,
-      focus: RuleSwitch,
-      addOns?: string[]
-    ): void => {
-      // One switch at a time: a second change, or a start, while one is on its way would reach a worker part
-      //  way to another game.
-      if (this.#switching) {
-        return;
-      }
-
-      this.#switching = true;
-      this.#setup.switching = true;
-      holdControls(this.element());
-
-      // What the setup has been given, kept where the other game has it (#1248).
-      const [landCoverage, landSize, maxIterations] = this.#landInputs.map(
-        (input) => input.value
-      ) as [string, string, string];
-
-      // Opened once every rule set switched has been answered, for the rules to go with it as the player left them,
-      //  and the keyboard put back on the radio button it was switched with once this one has closed, which would
-      //  otherwise give it to the new window.
-      let opened: GameSetupWindow | null = null;
-
-      // Nothing opens for a setup closed meanwhile (#1248): while its rule sets are answered, or the other is asked.
-      const open = (game: string, ticked?: string[]): Promise<unknown> =>
-        this.#setup.closed
-          ? Promise.resolve()
-          : GameSetupWindow.ask(this.#transport, this.#onFinished, {
-              ...preset,
-              advanced: advanced.open,
-              // On Earth, the other game's Earth, where it has one (#1176), and the rest as it is.
-              ...this.#setup.carried(preset),
-              difficulty: difficultySelect.value,
-              land: { landCoverage, landSize, maxIterations },
-              // The add-ons as a tick has them (#1817), or else as the setup has them now: with either, those kept
-              //  for another game.
-              ...(ticked === undefined
-                ? {}
-                : { addOns: this.#setup.keptAddOns(preset, ticked) }),
-              pluginSet: game,
-            }).then((window) => {
-              if (this.#setup.closed) {
-                window.close();
-
-                return;
-              }
-
-              opened = window;
-            });
-
-      void this.#setup
-        .settled()
-        .then(() =>
-          this.#setup.closed
-            ? undefined
-            : switchSetupGame(
-                open,
-                data.game!.id,
-                pluginSet,
-                () => this.close(),
-                addOns
-              )
-        )
-        .then(() => {
-          if (opened !== null) {
-            focusRuleSwitch(opened.element(), focus);
-          }
-        });
-    };
+    const switchGame = setupSwitch(
+      this,
+      this.#setup,
+      (kept) =>
+        GameSetupWindow.ask(this.#transport, this.#onFinished, {
+          ...preset,
+          advanced: advanced.open,
+          ...kept,
+        }),
+      preset
+    );
 
     const setup = this.#setup,
       data = setup.data,
@@ -228,12 +156,7 @@ export class GameSetupWindow extends Window {
         'difficulty',
         difficultyLabels(data.difficulties).map(({ label, value }) =>
           option(value, label, {
-            selected:
-              value ===
-              (preset.difficulty !== undefined &&
-              data.difficulties.some(({ name }) => name === preset.difficulty)
-                ? preset.difficulty
-                : preselectedDifficulty(data.difficulties)),
+            selected: value === setup.difficulty,
           })
         )
       ),
@@ -290,23 +213,19 @@ export class GameSetupWindow extends Window {
     this.#mapSelect = select('map', []);
     this.#widthInput = numberInput('width', setup.width, 'step="1" min="1"');
     this.#heightInput = numberInput('height', setup.height, 'step="1" min="1"');
-    this.#landInputs = [
-      numberInput(
-        'landCoverage',
-        preset.land?.landCoverage ?? data.existing.landCoverage ?? 0.4,
-        'step="0.01" min="0"'
-      ),
-      numberInput(
-        'landSize',
-        preset.land?.landSize ?? data.existing.landSize ?? 0.2,
-        'step="0.01" min="0"'
-      ),
-      numberInput(
-        'maxIterations',
-        preset.land?.maxIterations ?? data.existing.maxIterations ?? 20,
-        'step="1" min="1"'
-      ),
-    ];
+    this.#landInputs = (
+      [
+        ['landCoverage', 'step="0.01" min="0"'],
+        ['landSize', 'step="0.01" min="0"'],
+        ['maxIterations', 'step="1" min="1"'],
+      ] as const
+    ).map(([name, attributes]) => {
+      const input = numberInput(name, setup.land[name], attributes);
+
+      return h(input, {
+        input: () => (setup.land[name] = input.value),
+      });
+    });
     this.#seatsBody = document.createElement('tbody');
     this.#addSeat = h(
       s<HTMLButtonElement>(
@@ -322,6 +241,10 @@ export class GameSetupWindow extends Window {
     );
 
     table.append(this.#seatsBody);
+
+    h(difficultySelect, {
+      change: () => (setup.difficulty = difficultySelect.value),
+    });
 
     h(this.#gridSelect, {
       change: () => {
@@ -432,7 +355,7 @@ export class GameSetupWindow extends Window {
           event.target instanceof HTMLElement && event.target.closest('summary')
         )
       ) {
-        this.#start(difficultySelect.value);
+        this.#start();
 
         event.preventDefault();
         event.stopPropagation();
@@ -616,13 +539,9 @@ export class GameSetupWindow extends Window {
     }
   }
 
-  async #start(difficulty: string): Promise<void> {
+  async #start(): Promise<void> {
     // Held, and said why, in the Rules section (#954), and while a start is already on its way: Enter is held too.
-    if (
-      this.#switching ||
-      this.#setup.ruleSetsBlockStart() ||
-      this.#setup.starting()
-    ) {
+    if (!this.#setup.canStart()) {
       return;
     }
 
@@ -641,21 +560,10 @@ export class GameSetupWindow extends Window {
       return;
     }
 
-    // The three land inputs, in order.
-    const [landCoverage, landSize, maxIterations] = this.#landInputs.map(
-      (input) => input.value
-    ) as [string, string, string];
-
     // Closed once the game is going ahead: a rule set switched a moment ago can leave the sets with a problem that
     //  keeps it from starting (#954), and then the window stays, showing it.
     await startFromSetup(this, this.#setup, this.#startButton, (goingAhead) =>
-      this.#setup.start(
-        this.#transport,
-        { landCoverage, landSize, maxIterations },
-        difficulty,
-        this.#onFinished,
-        goingAhead
-      )
+      this.#setup.start(this.#transport, this.#onFinished, goingAhead)
     );
   }
 }
