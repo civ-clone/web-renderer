@@ -9357,15 +9357,85 @@ const SPREAD_SHAPES: ReadonlySet<SpecialLook['shape']> = new Set([
   'fish',
 ]);
 
-/** How far from a square's middle a herd's beasts stand apart (`spreadBeasts`), of its reach. */
+/** How far from a square's middle a herd's beasts stand apart (`spreadBeasts`), of its reach, about. */
 const SPREAD_OUT = 0.72;
 
 /**
+ * How each square's beasts or fish are grouped as they stand apart (`spreadBeasts`), by its seed, so no two squares
+ *  look alike: in as many as `groups` groups (one to the second, no more than there are of them), each its own way
+ *  round, as much as `sway` of its share of the way round off even; each group from `out[0]` to `out[1]` of
+ *  `SPREAD_OUT` out (no nearer, as the middle's kept clear for a unit's stand, `STAND_CLEAR`; a beast no further than
+ *  `SPREAD_OUT`, `spreadBeasts`), and each of its own
+ *  as much as `scatter` of that nearer or further; the group's spread round as much as `across` (radians) for each of
+ *  its own.
+ */
+export const SPREAD_GROUPS = {
+  groups: [1, 3],
+  sway: 0.35,
+  out: [0.75, 1.2],
+  scatter: 0.12,
+  across: 0.45,
+} as const;
+
+// Where `spreadPlan`'s draws from a square's seed start, apart from the rest of this file's but crops' sowing.
+const SPREAD_SEED = 20000;
+
+/**
+ * The ways round, and how far out (of `SPREAD_OUT`), the `index`th special's `count` beasts or fish are asked to
+ *  stand apart on a square with `seed` (`SPREAD_GROUPS`), before each's moved as far as it must to have room: none
+ *  further than `furthest`, the whole range scaled to end there.
+ */
+export const spreadPlan = (
+  seed: number,
+  index: number,
+  count: number,
+  furthest: number = SPREAD_GROUPS.out[1]
+): [angle: number, out: number][] => {
+  // Its own draws from the seed, none another's (`SPREAD_SEED`), each special's apart from the next.
+  const pick = (k: number) => fraction(seed, SPREAD_SEED + index * 64 + k),
+    [fewest, most] = SPREAD_GROUPS.groups,
+    groups = Math.min(
+      count,
+      fewest + Math.floor(pick(40) * (most - fewest + 1))
+    ),
+    first = pick(50) * Math.PI * 2,
+    // Each group's way round and how far out.
+    ways = Array.from({ length: groups }, (_, g): [number, number] => [
+      first +
+        ((g + (pick(41 + g) - 0.5) * 2 * SPREAD_GROUPS.sway) / groups) *
+          Math.PI *
+          2,
+      SPREAD_GROUPS.out[0] +
+        (furthest / (1 + SPREAD_GROUPS.scatter) - SPREAD_GROUPS.out[0]) *
+          pick(45 + g),
+    ]);
+
+  return Array.from({ length: count }, (_, k) => {
+    // The `k`th goes to a group by turns, and is the `of`th of its `size`.
+    const g = k % groups,
+      size = Math.floor(count / groups) + (g < count % groups ? 1 : 0),
+      of = Math.floor(k / groups),
+      [way, out] = ways[g]!;
+
+    return [
+      way +
+        (of - (size - 1) / 2) * SPREAD_GROUPS.across +
+        (pick(51 + k) - 0.5) * SPREAD_GROUPS.across * 0.5,
+      Math.min(
+        furthest,
+        out * (1 + (pick(60 + k) - 0.5) * 2 * SPREAD_GROUPS.scatter)
+      ),
+    ];
+  });
+};
+
+/**
  * Where the `index`th special's beasts stand apart round its square, each its own place, with the room it takes, taken
- *  for them: from a seeded angle, each the next of as many ways round, as far out as `SPREAD_OUT`, or as near as
- *  there's room, each as big as it'd be in the herd, or a little smaller where there's less room; or none, where it's
- *  one beast, or not beasts or fish, or where there's no room for them all apart, and nothing's taken, so they're
- *  laid together. Fish are never laid together, as a shoal round one middle would swim over the land wherever there
+ *  for them: each where its square's own plan asks (`spreadPlan`, in groups its own way round, each its own way out),
+ *  or, where there's no room there, the first place with room on from it round the square (`claimFrom`), as far
+ *  out, a little nearer or further, or else 0.72 out (`SPREAD_OUT`); each as big as it'd be in the herd, or a little
+ *  smaller where there's less room. None, where it's one beast, or not beasts or fish, or where there's no room for
+ *  them all apart, and nothing's taken, so they're laid together. Fish are never laid together, as a shoal round one middle would swim over the land wherever there
  *  isn't room apart (#1935): as many as there's room for apart, none with room for none.
  */
 const spreadBeasts = (
@@ -9391,31 +9461,36 @@ const spreadBeasts = (
             );
           })(),
     rooms = [1, 0.85, 0.7].map((share) => biggest * share),
-    first = fraction(seed, index * 13 + 50) * Math.PI * 2,
+    // A beast no further out than `SPREAD_OUT`, as only its middle's sure to be on the land, so it'd hang over the
+    //  water at the edge of a strip of it; a fish, all of whose room is in the water, as far as its plan asks.
+    plan = spreadPlan(
+      seed,
+      index,
+      look.count,
+      look.shape === 'fish' ? SPREAD_GROUPS.out[1] : 1
+    ),
     taken = layer.taken.length,
     apart: [number, number, number][] = [];
 
+  // A fish in the sea, all of its room, so it never swims over the land beside it (#1935); a beast on the land.
+  const fits = (u: number, v: number, room: number): boolean =>
+    look.shape === 'fish'
+      ? roundAtSea(layer, [u, v], room + SWIM.drift + 0.005)
+      : !inTheSea(layer.ground(u, v));
+
   for (let k = 0; k < look.count; k++) {
-    const at = layer.claimFrom(
-      first +
-        ((k + (fraction(seed, index * 13 + k + 51) - 0.5) * 0.4) / look.count) *
-          Math.PI *
-          2,
-      SPREAD_OUT,
-      rooms,
-      // A fish in the sea, all of its room, so it never swims over the land beside it (#1935); a beast on the land.
-      (u, v, room) =>
-        look.shape === 'fish'
-          ? roundAtSea(layer, [u, v], room + SWIM.drift + 0.005)
-          : !inTheSea(layer.ground(u, v))
-    );
+    // Where the plan asks, or nearest it round its square as far out as `SPREAD_OUT`, unless it asked for just that.
+    const [angle, out] = plan[k]!,
+      at =
+        layer.claimFrom(angle, SPREAD_OUT * out, rooms, fits) ??
+        (out === 1 ? null : layer.claimFrom(angle, SPREAD_OUT, rooms, fits));
 
     if (at === null) {
       // Not all of them. Fish as many as there's room for, each apart, never together, as a shoal round one middle
       //  would swim over the land wherever there isn't room apart (#1935); none, with room for none. Beasts none
       //  taken, so they're laid together.
       if (look.shape === 'fish') {
-        return apart;
+        continue;
       }
 
       layer.taken.length = taken;
