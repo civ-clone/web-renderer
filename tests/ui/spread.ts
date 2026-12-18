@@ -41,9 +41,7 @@ const tuna: SpecialModels = { ids: ['tuna'], across: 0.12, along: 0.5 },
     along: 1.3,
   },
   fishCount = specialTable.Fish!.count,
-  herdCount = specialTable.Buffalo!.count,
-  // How far round a fish's middle must be in the water: half its length, and as far as it drifts.
-  fishReach = 0.065 / 2 + SWIM.drift;
+  herdCount = specialTable.Buffalo!.count;
 
 (['square', 'staggered-iso', 'hex-odd-r'] as TopologyId[]).forEach(
   (topologyId) => {
@@ -77,7 +75,7 @@ const tuna: SpecialModels = { ids: ['tuna'], across: 0.12, along: 0.5 },
         feature: string,
         models: SpecialModels,
         heightAt: (u: number, v: number) => number
-      ): [number, number][] => {
+      ): [number, number, number][] => {
         const into = soup(),
           place: OverlayPlace = {
             centre: layout.centre(x, y),
@@ -121,9 +119,10 @@ const tuna: SpecialModels = { ids: ['tuna'], across: 0.12, along: 0.5 },
         return [...into.plants.values()].flatMap((numbers) =>
           Array.from(
             { length: numbers.length / PLANT_NUMBERS },
-            (_, n): [number, number] => [
+            (_, n): [number, number, number] => [
               numbers[n * PLANT_NUMBERS]!,
               numbers[n * PLANT_NUMBERS + 2]!,
+              numbers[n * PLANT_NUMBERS + 3]!,
             ]
           )
         );
@@ -168,32 +167,56 @@ const tuna: SpecialModels = { ids: ['tuna'], across: 0.12, along: 0.5 },
 
     // A coast through each square, its land past a line some way off its middle, each square's its own way: no fish
     //  with any of its length or its drift over the land.
-    const overLand: string[] = [];
+    //  And a little sea, a round pool of it 0.3 off the middle, with room for only some of the shoal: those laid, none
+    //  over the land round it.
+    const overLand: string[] = [],
+      crowded: number[] = [];
 
-    squares.forEach(([x, y]) => {
-      const [cu, cv] = layout.centre(x, y),
-        towards = (((x * 7 + y * 3) % 8) / 8) * Math.PI * 2,
-        heightAt = (u: number, v: number) =>
-          (u - cu) * Math.cos(towards) + (v - cv) * Math.sin(towards) > 0.18
-            ? 0.05
-            : -0.2;
+    [0.18, -1].forEach((past) =>
+      squares.forEach(([x, y]) => {
+        const [cu, cv] = layout.centre(x, y),
+          towards = (((x * 7 + y * 3) % 8) / 8) * Math.PI * 2,
+          heightAt = (u: number, v: number) =>
+            (
+              past < 0
+                ? Math.hypot(
+                    u - cu - Math.cos(towards) * 0.3,
+                    v - cv - Math.sin(towards) * 0.3
+                  ) > 0.1
+                : (u - cu) * Math.cos(towards) + (v - cv) * Math.sin(towards) >
+                  past
+            )
+              ? 0.05
+              : -0.2,
+          laid = layAt(x, y, 'Ocean', 'Fish', tuna, heightAt);
 
-      layAt(x, y, 'Ocean', 'Fish', tuna, heightAt).forEach(([u, v]) => {
-        const dry = Array.from({ length: 24 }, (_, k) => (k / 24) * Math.PI * 2)
-          .map((angle) => [
-            u + Math.cos(angle) * fishReach,
-            v + Math.sin(angle) * fishReach,
-          ])
-          .concat([[u, v]])
-          .some(([pu, pv]) => heightAt(pu!, pv!) >= 0);
-
-        if (dry) {
-          overLand.push(`${x},${y}: a fish at ${u},${v}`);
+        if (past < 0) {
+          crowded.push(laid.length);
         }
-      });
-    });
 
-    expect(`${way}: no fish laid over the land of a coast`, overLand, []);
+        laid.forEach(([u, v, scale]) => {
+          // Half its length as it's drawn, and as far as it drifts.
+          const reach = tuna.along * scale + SWIM.drift,
+            dry = Array.from({ length: 24 }, (_, k) => (k / 24) * Math.PI * 2)
+              .map((angle) => [
+                u + Math.cos(angle) * reach,
+                v + Math.sin(angle) * reach,
+              ])
+              .concat([[u, v]])
+              .some(([pu, pv]) => heightAt(pu!, pv!) >= 0);
+
+          if (dry) {
+            overLand.push(`${x},${y}: a fish at ${u},${v}`);
+          }
+        });
+      })
+    );
+
+    expect(
+      `${way}: no fish laid over the land of a coast; where it reaches past the middle, some of a shoal laid but not all`,
+      [overLand, crowded.some((count) => count > 0 && count < fishCount)],
+      [[], true]
+    );
 
     // A herd on the plains: each of its beasts apart, the same square laid the same each time.
     const herds = squares.map(([x, y]) =>
@@ -239,11 +262,11 @@ const tuna: SpecialModels = { ids: ['tuna'], across: 0.12, along: 0.5 },
   }
 
   expect(
-    'squares are grouped differently: some in one or two groups, some in more',
+    'squares are grouped differently, in from one to three groups',
     [
       spreadPlan(5, 0, 5).length,
       spreadPlan(5, 0, 1).length,
-      counts.size > 2,
+      counts.size > 2 && Math.max(...counts) <= SPREAD_GROUPS.groups[1],
       spreadPlan(5, 0, 5).every(
         ([, out]) =>
           out >= SPREAD_GROUPS.out[0] * (1 - SPREAD_GROUPS.scatter) - 1e-9 &&

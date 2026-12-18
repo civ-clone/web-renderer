@@ -9376,6 +9376,9 @@ export const SPREAD_GROUPS = {
   across: 0.45,
 } as const;
 
+// Where `spreadPlan`'s draws from a square's seed start, past every other's.
+const SPREAD_SEED = 20000;
+
 /**
  * The ways round, and how far out (of `SPREAD_OUT`), the `index`th special's `count` beasts or fish are asked to
  *  stand apart on a square with `seed` (`SPREAD_GROUPS`), before each's moved as far as it must to have room.
@@ -9385,7 +9388,8 @@ export const spreadPlan = (
   index: number,
   count: number
 ): [angle: number, out: number][] => {
-  const pick = (k: number) => fraction(seed, index * 13 + k),
+  // Its own draws from the seed, none another's (`SPREAD_SEED`), each special's apart from the next.
+  const pick = (k: number) => fraction(seed, SPREAD_SEED + index * 64 + k),
     [fewest, most] = SPREAD_GROUPS.groups,
     groups = Math.min(
       count,
@@ -9421,9 +9425,10 @@ export const spreadPlan = (
 /**
  * Where the `index`th special's beasts stand apart round its square, each its own place, with the room it takes, taken
  *  for them: each where its square's own plan asks (`spreadPlan`, in groups its own way round, each its own way out),
- *  or as near there as there's room, each as big as it'd be in the herd, or a little smaller where there's less room; or none, where it's
- *  one beast, or not beasts or fish, or where there's no room for them all apart, and nothing's taken, so they're
- *  laid together. Fish are never laid together, as a shoal round one middle would swim over the land wherever there
+ *  or, where there's no room there, the first place with room on from it round the square (`claimFrom`), as far
+ *  out, a little nearer or further, or else 0.72 out (`SPREAD_OUT`); each as big as it'd be in the herd, or a little
+ *  smaller where there's less room. None, where it's one beast, or not beasts or fish, or where there's no room for
+ *  them all apart, and nothing's taken, so they're laid together. Fish are never laid together, as a shoal round one middle would swim over the land wherever there
  *  isn't room apart (#1935): as many as there's room for apart, none with room for none.
  */
 const spreadBeasts = (

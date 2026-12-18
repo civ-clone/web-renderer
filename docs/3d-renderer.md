@@ -1211,8 +1211,8 @@ How plants are placed:
     round the square, not shoulder to shoulder in one corner. Each square groups them its own way, by its seed
     (`spreadPlan`, `SPREAD_GROUPS`, 2026-12-18), so a wide stretch of them doesn't look alike: in one to three groups,
     each its own way round and from 0.75 to 1.2 of 0.72 of the way out (`SPREAD_OUT`; the middle's kept for a unit's
-    stand), each of a group a little apart round and nearer or further. Each is where its plan asks or as near there
-    as there's room, else nearest it 0.72 out, clear of what's there as a special's room is, a beast on the land and
+    stand), each of a group a little apart round and nearer or further. Each is where its plan asks, or where there's
+    no room there the first place with room on round from it, as far out or a little nearer or further, else 0.72 out, clear of what's there as a special's room is, a beast on the land and
     a fish in the sea, all of its room and drift (#1935), each turned its own way. A fish with no room anywhere is
     left out; the rest still laid. Each is as big as it'd be in its herd in
     the most room a special takes, or a little smaller where there's less (down to 0.7 of it). Where there isn't room
