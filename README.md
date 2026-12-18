@@ -15,7 +15,7 @@ an upgrade: on the main menu choose **Options**, then the **Art and sound** tab
 and **Import and choose…**, then **Import…** beside Civilization, and give it `TER257.PIC` and `SP257.PIC`, and `SP299.PIC` too for
 the improvement and Wonder icons. Art and sound imports the rest, each on its
 own and in any order: Civilization's music from `ASOUND.CVL`, and, to draw the
-isometric map with its art and play its rules, Civilization II's `TERRAIN1.GIF`,
+isometric map with its art, Civilization II's `TERRAIN1.GIF`,
 `TERRAIN2.GIF`, `UNITS.GIF` and `CITIES.GIF`, with `ICONS.GIF` and `PEOPLE.GIF` for its own yield icons and
 citizens (all optional). Files are read in your browser and kept in its storage;
 nothing is uploaded. Art and sound is also where you choose the art each map is
@@ -39,6 +39,20 @@ beside it. The AI is simple but plays the whole game,
 including war, diplomacy, barbarians, pollution, the space race and conquest.
 Open problems and ideas are the
 [issues](https://github.com/civ-clone/web-renderer/issues).
+
+### Screenshots
+
+![The Vikings' heartland on the 3D map, with cultural borders](https://github.com/civ-clone/.github/blob/master/profile/screenshots/3d-map-heartland-tilted.jpg?raw=true)
+_The Vikings' heartland on the 3D map, with cultural borders_
+
+![A hex map late in the game, drawn with civ.one's own pixel art](https://github.com/civ-clone/.github/blob/master/profile/screenshots/hex-map-pixel-art-late-game-borders.png?raw=true)
+_A hex map late in the game, drawn with civ.one's own pixel art_
+
+![Civilization II's rules on an isometric map, drawn with its art](https://github.com/civ-clone/.github/blob/master/profile/screenshots/civ2-isometric-map-civ2-art.jpg?raw=true)
+_Civilization II's rules on an isometric map, drawn with its art_
+
+The [screenshot gallery](https://github.com/civ-clone/.github/tree/master/profile/screenshots#screenshots),
+which all of civ-clone shares, has more.
 
 ## Running and changing it
 
