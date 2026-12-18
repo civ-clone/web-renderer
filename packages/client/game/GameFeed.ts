@@ -18,7 +18,7 @@ import openingTile from './openingTile';
 // `start` registers every receiver before it returns: the worker sends a patch or `turnStarted` straight after
 //  `gameData`, and one that arrived before its receiver would be lost.
 
-/** A notice as it arrives, its values plain data. */
+/** A notice as it arrives, its values plain data: `bubble` for one that needs no decision, and shouldn't stop play. */
 export type ReceivedNotice = { bubble?: boolean; data: any; key: string };
 
 /** What a UI does about what the worker sends. */
@@ -29,14 +29,23 @@ export type GameFeedPage = {
   unitActionAnswered(action: TransportHandledAction, unit: Unit | null): void;
   /** No order sent before now will be answered any more: the turn has ended, or the next is starting. */
   forgetUnitActions(): void;
-  /** Whose turn it is, while the game waits for the others (#702): only a civilization the player has met is named. */
+  /**
+   * Who the game is waiting for (#702): `Game.progress.player`, with the `civilization`, or
+   *  `Game.progress.unmet-player`, for one the player hasn't met. Every other key, as a turn's number or an autosave
+   *  that failed, is about something else, and can come at any time: shown as waiting for nobody in particular, if the
+   *  game is waiting at all.
+   */
   waitingFor(notice: TransportTranslatedNotice): void;
-  /** The next turn is handed over, and waits for nobody: told before the turn's data is rebuilt. */
+  /**
+   * The turn is the player's, and waits for nobody: told before its data is rebuilt. As a turn starts, or again
+   *  part-way through one, to a page whose connection to another player's game went and came back (#162).
+   */
   turnStarted(): void;
   /** Saves the game in the browser (#653), as it starts or every few turns. */
   autosave(kind: 'start' | 'autosave'): void;
   /** Where the map opens on the first turn handed over. */
   openMapAt(tile: Tile): void;
+  /** The game's news: a window to read, or, for a `bubble`, something that waits to be opened beside End Turn. */
   notification(notice: ReceivedNotice): void;
   /** A battle the player sees or fights: what it sounds like (#126). */
   battle(battle: BattleSound): void;
@@ -97,7 +106,7 @@ export class GameFeed {
       transport.receive('actionHandled', (action): void =>
         this.#actionHandled(action)
       ),
-      // The line along the top of the page shows these too (#588), some of them as text that isn't about a turn.
+      // The line along the top of the page shows these too (#588). One sent as text never says whose turn it is.
       transport.receive('notification', (notice): void => {
         if (typeof notice !== 'string') {
           page.waitingFor(notice);
@@ -170,8 +179,6 @@ export class GameFeed {
 
     const firstTurn = this.#firstTurn;
 
-    this.#firstTurn = false;
-
     // Kept in the browser (#653), now that the worker has nothing to do until the player does something. Never for a
     //  game being watched: nobody's turn here is handed over.
     const autosave = observing
@@ -194,6 +201,8 @@ export class GameFeed {
     if (opening) {
       page.openMapAt(opening);
     }
+
+    this.#firstTurn = false;
 
     // Now rather than next frame: the turn's messages follow straight away, and should open over the new turn, not the
     //  last one.

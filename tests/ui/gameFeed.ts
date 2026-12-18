@@ -42,7 +42,7 @@ const setup = ({
 }: { autosave?: string; loaded?: boolean; observing?: boolean } = {}) => {
   const log: string[] = [],
     receivers = new Map<string, (value: any) => void>(),
-    world = { turn: 1, waiting: false },
+    world = { autosave, turn: 1, waiting: false },
     // Notes a call by its name, and what `describe` makes of its arguments.
     note =
       (name: string, describe: (...args: any[]) => unknown = () => '') =>
@@ -104,7 +104,7 @@ const setup = ({
         mapEvent: note('page.mapEvent', ({ type }) => type),
       },
       turn: () => world.turn,
-      autosaveChoice: () => autosave,
+      autosaveChoice: () => world.autosave,
       loaded,
       observing,
     } as unknown as GameFeedPorts,
@@ -185,6 +185,20 @@ const channels = [
     'an answer reaches the end of the turn, then the units',
     send('actionHandled', { name: 'EndTurn' }),
     ['endTurn.answered:EndTurn', 'units.actionHandled:EndTurn']
+  );
+
+  expect(
+    'an answer naming a unit but no order of it, or an order but no unit, goes no further',
+    [
+      ...send('actionHandled', { name: 'A', id: 'unit-1' }),
+      ...send('actionHandled', { name: 'B', unitAction: 'Fortify' }),
+    ],
+    [
+      'endTurn.answered:A',
+      'units.actionHandled:A',
+      'endTurn.answered:B',
+      'units.actionHandled:B',
+    ]
   );
 
   const order = (id: string): string[] =>
@@ -293,6 +307,14 @@ const started = [
     'but is saved every so many turns, as the option says',
     send('turnStarted'),
     [...started, 'page.autosave:autosave', 'render.now']
+  );
+
+  world.turn = 10;
+  world.autosave = 'off';
+  expect(
+    'and as the option says now, where it has changed',
+    send('turnStarted'),
+    [...started, 'render.now']
   );
 }
 
