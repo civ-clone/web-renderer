@@ -28,7 +28,7 @@
     "./lib/browserSaves": "./lib/browserSaves.ts",
     "./lib/build": "./lib/build.ts",
     "./lib/buildOptions": "./lib/buildOptions.ts",
-    "./lib/chooseFromList": "./lib/chooseFromList.ts",
+    "./lib/choiceModel": "./lib/choiceModel.ts",
     "./lib/citizens": "./lib/citizens.ts",
     "./lib/cityTurns": "./lib/cityTurns.ts",
     "./lib/civilizationAttribute": "./lib/civilizationAttribute.ts",

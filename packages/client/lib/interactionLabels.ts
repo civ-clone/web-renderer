@@ -16,8 +16,8 @@ export interface NegotiationLine {
   own: boolean;
 }
 
-// What a step of the talks with another leader says, and what each of the player's answers to it says. Used by the
-//  `chooseFromList` receiver (`app/ChoiceHandler.ts`).
+// What a step of the talks with another leader says, and what each of the player's answers to it says. Used by
+//  `choiceModel` and the windows that show the talks.
 
 // The wording can depend on what kind of proposal it is (a demand for gold or for an advance, say) and on whether
 //  it's one of our own choices (#427). i18next's `context` picks `key_own-gold`, or failing that `key` itself: it does

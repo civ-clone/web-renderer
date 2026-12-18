@@ -1,23 +1,12 @@
-import {
-  chooseFromListBody,
-  chooseFromListChoice,
-  chooseFromListTitle,
-} from '@civ-clone/ui-client/lib/chooseFromList';
-import {
-  difficultyLabels,
-  difficultyName,
-  preselectedDifficulty,
-  rememberDifficulty,
-} from '@civ-clone/ui-client/lib/difficulty';
-import { speakerOf } from '@civ-clone/ui-client/lib/interactionLabels';
 import { Interactions, Negotiation } from '@civ-clone/ui-protocol/types';
+import { choiceModel, isTalks } from '@civ-clone/ui-client/lib/choiceModel';
 import DebugFlags from '@civ-clone/ui-client/debug/DebugFlags';
+import { PendingMeeting } from '@civ-clone/ui-hud/components/turnControls';
 import Transport from '@civ-clone/ui-client/Transport';
 import entryDetails from '@civ-clone/ui-hud/components/lib/choiceDetails';
 import { openChoice } from '@civ-clone/ui-hud/components/choiceList';
+import { rememberDifficulty } from '@civ-clone/ui-client/lib/difficulty';
 import talks from '@civ-clone/ui-hud/components/talks';
-import { PendingMeeting } from '@civ-clone/ui-hud/components/turnControls';
-import { t } from 'i18next';
 
 export interface ChoiceHandlerDeps {
   // Forgets the keys `PendingMove` kept while a move was being answered.
@@ -37,15 +26,9 @@ export interface ChoiceHandlerDeps {
   };
 }
 
-// The lists whose choices are advances.
-const advanceKeys = [
-  'capture-city.steal-advance',
-  'diplomacy.exchange-knowledge',
-];
-
-// Every list the engine asks the player to choose from (`chooseFromList`): a step of the talks as the interface shows
-//  it (`talks`), anything else as a list (`openChoice`), with Random among the civilizations (#15) and the difficulty
-//  levels labelled and preselected (#173). The answer goes back on the same channel. Returns the disposer for
+// Every list the engine asks the player to choose from (`chooseFromList`): what it says
+//  and offers is `choiceModel`'s (#2183). A step of the talks is shown as the interface shows it (`talks`), anything else
+//  as a list (`openChoice`). The answer goes back on the same channel. Returns the disposer for
 //  `Renderer`'s `transportDisposers`.
 export const ChoiceHandler = {
   listen(
@@ -90,21 +73,18 @@ export const ChoiceHandler = {
         return;
       }
 
-      const title = chooseFromListTitle(key, data);
+      const model = choiceModel({ choices, data, key });
 
       // A step of the talks is heard as it's shown, and the reply as it's sent (#126).
       // The choices the talks make along the way (the advance to take in an exchange) are part of them too.
-      const inTalks =
-        key === 'negotiation.next-step' || key.startsWith('diplomacy.');
-
-      if (key === 'negotiation.next-step' && data) {
-        sounds?.negotiationStep(data as Negotiation);
-      } else if (inTalks) {
+      if (model.kind === 'talks' && model.negotiation) {
+        sounds?.negotiationStep(model.negotiation);
+      } else if (isTalks(key)) {
         sounds?.talksContinued();
       }
 
       const reply = (choiceId: string): void => {
-        if (key === 'negotiation.next-step') {
+        if (model.kind === 'talks') {
           // Answered: off the Next Turn button until the talks' next step, if there is one.
           answered();
 
@@ -113,35 +93,21 @@ export const ChoiceHandler = {
               | Interactions
               | undefined) ?? null
           );
-        } else if (inTalks) {
+        } else if (isTalks(key)) {
           sounds?.negotiationReplied(null);
         }
 
         transport.send('chooseFromList', choiceId);
       };
 
-      // The talks so far, from the player's side: they are whoever their answers are by. A step whose answers aren't all
-      //  by one player can't say which is theirs, so it names everyone (#751).
-      const negotiation = data as Negotiation | null,
-        speakers =
-          key === 'negotiation.next-step'
-            ? choices.map(({ value }) => speakerOf(value as Interactions))
-            : [],
-        us =
-          speakers.length > 0 &&
-          speakers[0]?.id !== undefined &&
-          speakers.every((speaker) => speaker?.id === speakers[0]?.id)
-            ? speakers[0]
-            : null;
-
       // A step of the talks, as the interface shows them (#860): its meeting window waits on an answer for the Next
       //  Turn button (#702).
-      if (key === 'negotiation.next-step') {
+      if (model.kind === 'talks') {
         const open = talks.current()({
-          title,
+          title: model.title,
           choices,
-          negotiation,
-          us,
+          negotiation: model.negotiation,
+          us: model.us,
           reply,
           stressRunner: debugFlags.uiStressRunner ?? null,
           transport,
@@ -157,96 +123,35 @@ export const ChoiceHandler = {
         return;
       }
 
-      // Picked client-side, among the choices offered (#15). Not a valid choice id, so it can't collide with one.
-      const randomChoice = '@random',
-        offerRandom = key === 'choose-civilization' && choices.length > 1,
-        // A save from before there were levels (#173), being fixed: labelled and preselected as the new game menu does it. The
-        //  engine sends the levels easiest first.
-        difficulties =
-          key === 'choose-difficulty'
-            ? choices.map(({ value }, level) => ({
-                name: (value as { _: string })._,
-                level,
-              }))
-            : null,
-        difficultyChoiceLabels = difficulties
-          ? difficultyLabels(difficulties)
-          : null,
-        preselected = difficulties
-          ? choices[
-              difficulties.findIndex(
-                ({ name }) => name === preselectedDifficulty(difficulties)
-              )
-            ]?.id ?? null
-          : null,
-        // An advance offered (taken from a city, or in an exchange) is described as the Civilopedia describes it.
-        advances = advanceKeys.includes(key);
-
       const selectionWindow = openChoice(
-        title,
-        [
-          ...(offerRandom
-            ? [
-                {
-                  label: t(`ChooseFromList.${key}.random`),
-                  value: randomChoice,
-                  primary: t(`ChoiceWindow.ChooseFromList.${key}.random`),
-                },
-              ]
-            : []),
-          ...choices.map(({ id, value }, index) => {
-            const label = difficultyChoiceLabels
-              ? difficultyChoiceLabels[index]!.label
-              : chooseFromListChoice(key, value);
-
-            return {
-              label,
-              value: id,
-              primary: t(`ChoiceWindow.ChooseFromList.${key}.primary`, {
-                // "Play at Prince level", "Play as the Romans".
-                choice: difficulties
-                  ? difficultyName(difficulties[index]!.name)
-                  : key === 'choose-civilization'
-                  ? t('Generic.civilization-name.plural', {
-                      civilization: (value as { _: string })._,
-                    })
-                  : label,
-                defaultValue: t('ChoiceWindow.choose'),
-                interpolation: { escapeValue: false },
-              }),
-            };
-          }),
-        ],
+        model.title,
+        model.rows,
         (choice) => {
-          if (difficulties) {
-            const chosen = choices.findIndex(({ id }) => id === choice);
+          const level = model.difficultyOf(choice);
 
-            if (chosen > -1) {
-              rememberDifficulty(difficulties[chosen]!.name);
-            }
+          if (level !== null) {
+            rememberDifficulty(level);
           }
 
-          reply(
-            offerRandom && choice === randomChoice
-              ? choices[Math.floor(Math.random() * choices.length)]!.id
-              : choice
-          );
+          reply(model.answer(choice));
         },
         {
-          intro: chooseFromListBody(key, data),
+          intro: model.body,
           canClose: false,
           classes: [`choose-from-list`],
           // The stress runner takes the engine's first choice, as an automated seat does.
           // The engine offers at least one choice.
-          chosen: debugFlags.uiStressRunner ? choices[0]!.id : preselected,
-          describe: advances
+          chosen: debugFlags.uiStressRunner
+            ? choices[0]!.id
+            : model.preselected,
+          // An advance offered (taken from a city, or in an exchange) is described as the Civilopedia describes it.
+          describe: model.offersAdvances
             ? ({ value }) => {
-                const advance = choices.find(({ id }) => id === value)
-                  ?.value as { _: string } | undefined;
+                const advance = model.advanceOf(value);
 
-                return advance
-                  ? entryDetails(transport, advance._, ['advance'])
-                  : null;
+                return advance === null
+                  ? null
+                  : entryDetails(transport, advance, ['advance']);
               }
             : null,
         }
