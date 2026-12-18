@@ -11,13 +11,6 @@ import {
   showTooltipOver,
   tooltipOpenOver,
 } from '@civ-clone/ui-component-tooltip/Tooltip';
-import cityBannerTooltip, {
-  hasBannerTooltip,
-} from '@civ-clone/ui-hud/components/Map/cityBannerTooltip';
-import { squareHolder } from '@civ-clone/ui-map/lib/territory';
-import squareTooltip, {
-  hasSquareTooltip,
-} from '@civ-clone/ui-hud/components/Map/squareTooltip';
 import {
   ZOOM_STEP,
   mapTileset,
@@ -25,8 +18,12 @@ import {
   zoomOption,
 } from '@civ-clone/ui-assets/lib/tilesets';
 import { TilesetDescriptor } from '@civ-clone/ui-assets/tilesets/TilesetDescriptor';
-import { hasFeature } from '@civ-clone/ui-platform/lib/interfaceMode';
-import { clickSquare, pickPrompt } from './lib/mapSquares';
+import {
+  clickSquare,
+  pickPrompt,
+  tooltipAbout,
+  tooltipContent,
+} from './lib/mapSquares';
 import { instance as options } from '@civ-clone/ui-platform/GameOptionsRegistry';
 import Portal from '@civ-clone/ui-map/components/Portal';
 import { Rect } from '@civ-clone/ui-map/lib/viewport';
@@ -498,47 +495,36 @@ export class GamePortal extends Portal {
   //  is about its city's square.
   #subjectAt(x: number, y: number): HoverSubject | null {
     const banner = this.bannerAt(x, y),
-      squares =
-        hasFeature('squareTooltips') && options.get('squareTooltips', true);
+      square = banner === null ? this.squareAt(x, y) : null,
+      box = banner?.box ?? square?.box,
+      subject = tooltipAbout(
+        banner === null
+          ? square?.tile ?? null
+          : this.world().get(banner.city.tile.x, banner.city.tile.y),
+        banner?.city ?? null
+      );
 
-    if (banner !== null && hasBannerTooltip(banner.city)) {
-      const { city, box } = banner;
-
-      return {
-        key: `city ${city.id}`,
-        tile: city.tile,
-        box,
-        content: () => cityBannerTooltip(city),
-      };
-    }
-
-    if (!squares) {
+    if (subject === null || box === undefined) {
       return null;
     }
 
-    const square =
-      banner === null
-        ? this.squareAt(x, y)
-        : {
-            tile: this.world().get(banner.city.tile.x, banner.city.tile.y),
-            box: banner.box,
-          };
+    const content = (): TooltipContent =>
+      tooltipContent(subject, this.playerId(), this.world());
 
-    if (square === null || !hasSquareTooltip(square.tile)) {
-      return null;
+    if (subject.about === 'city') {
+      const { city } = subject;
+
+      return { key: `city ${city.id}`, tile: city.tile, box, content };
     }
 
-    const { tile, box } = square;
+    const { tile } = subject;
 
     return {
       // Over a rival's banner it opens over the banner, so moving onto the square is a new hover, over the square.
       key: `square ${tile.x},${tile.y}${banner === null ? '' : ' banner'}`,
       tile,
       box,
-      content: () =>
-        squareTooltip(tile, this.playerId(), {
-          holder: () => squareHolder(this.world(), tile.x, tile.y),
-        }),
+      content,
     };
   }
 

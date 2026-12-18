@@ -112,11 +112,18 @@ for (let x = 0; x < 8; x++) {
       y,
       yields: [],
       improvements: [],
-      city: x === 3 && y === 3 ? neighbour : null,
+      city:
+        x === 3 && y === 3
+          ? neighbour
+          : (x === 6 && y === 1) || (x === 6 && y === 3)
+          ? city('Memphis', x, y, 'Player-2')
+          : null,
       // A Settlers of ours south of Babylon, under its banner; a rival's unit beside it.
       units:
         x === 1 && y === 2
           ? [unit('Unit-1', 'Player-1')]
+          : x === 6 && y === 3
+          ? [unit('Unit-3', 'Player-1')]
           : x === 2 && y === 2
           ? [unit('Unit-2', 'Player-2')]
           : [],
@@ -218,10 +225,33 @@ const run = async (): Promise<void> => {
   portal.setCenter(4, 4);
 
   expect(
-    "a city's own square wins over a neighbour's banner hanging over it",
-    click(3, 3, ours).opened,
-    ['Ur']
+    "a city's own square wins over a neighbour's banner hanging over it, and the map centres on the city it opens",
+    click(3, 3, ours),
+    { opened: ['Ur'], clicked: ['3,3'], centre: { x: 3, y: 3 } }
   );
+  portal.setCenter(4, 4);
+
+  expect(
+    "a rival's city doesn't open from its own tile: the map centres on it",
+    click(6, 1, null),
+    { opened: [], clicked: ['6,1'], centre: { x: 6, y: 1 } }
+  );
+
+  portal.setCenter(4, 4);
+
+  const inRivalCity = click(6, 3, null),
+    offered = document.querySelectorAll('.unit-selection-window');
+
+  expect(
+    "our units in a rival's city are offered to pick from, and the map stays where it is",
+    [inRivalCity, offered.length],
+    [{ opened: [], clicked: ['6,3'], centre: { x: 4, y: 4 } }, 1]
+  );
+
+  offered.forEach((element) => element.remove());
+
+  portal.setCenter(3, 3);
+
   const underBanner = click(1, 2, ours),
     selection = document.querySelectorAll('.unit-selection-window');
 

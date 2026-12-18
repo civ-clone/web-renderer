@@ -239,6 +239,7 @@
     "test:unit-marks": "node tools/run-suite.js ui unitMarks",
     "test:game-keyboard": "node tools/run-suite.js ui gameKeyboard",
     "test:grid-projections": "node tools/run-suite.js ui gridProjections",
+    "test:tile-answers": "node tools/run-suite.js ui tileAnswers",
     "test:option-schema": "node tools/run-suite.js ui optionSchema",
     "test:choice-model": "node tools/run-suite.js ui choiceModel",
     "test:tile-facts": "node tools/run-suite.js ui tileFacts",

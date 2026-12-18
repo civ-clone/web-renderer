@@ -20,9 +20,6 @@ import { t } from 'i18next';
 //  grows, and what each of the plugins' badges on it says (`cityPlateBadges`). Only for a city seen in full, which is
 //  your own: a rival's banner has nothing more to say (#274), and its square's tooltip has its badges.
 
-/** Whether a banner for `city` has a tooltip at all. */
-export const hasBannerTooltip = (city: City): boolean => !!city.build;
-
 // How far along the build is, in how many turns, and what a rule holding it waits for (#959): in place of the turns
 //  once it's paid for, and after them before.
 const buildProgress = (city: City, build: City['build']): string => {

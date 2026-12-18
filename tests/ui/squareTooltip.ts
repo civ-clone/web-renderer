@@ -24,9 +24,8 @@ import {
 import i18next from 'i18next';
 import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
 import { instance as options } from '@civ-clone/ui-platform/GameOptionsRegistry';
-import squareTooltip, {
-  hasSquareTooltip,
-} from '@civ-clone/ui-hud/components/Map/squareTooltip';
+import squareTooltip from '@civ-clone/ui-hud/components/Map/squareTooltip';
+import { tooltipSubject } from '@civ-clone/ui-client/lib/tileTooltip';
 import squareTooltipRows from '@civ-clone/ui-hud/components/Map/squareTooltipRows';
 
 const failures: string[] = [];
@@ -468,11 +467,15 @@ const run = async (): Promise<void> => {
   );
   expect(
     'a square never seen has none',
-    hasSquareTooltip({
-      ...ocean,
-      terrain: { _: 'Unknown', __: ['Unknown', 'Terrain'], features: [] },
-    } as unknown as Tile),
-    false
+    tooltipSubject(
+      {
+        ...ocean,
+        terrain: { _: 'Unknown', __: ['Unknown', 'Terrain'], features: [] },
+      } as unknown as Tile,
+      null,
+      true
+    ),
+    null
   );
 
   await import('./lib/strings-en-GB');
