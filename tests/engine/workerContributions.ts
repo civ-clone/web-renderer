@@ -1367,7 +1367,7 @@ const run = async (): Promise<void> => {
   {
     const player = new Player(defaultGame.rules),
       other = new Player(defaultGame.rules),
-      context = { player, asking: () => null },
+      context = { player, asking: () => null, isOnTurn: () => true },
       kept = { given: ['Pottery'] },
       given: unknown[] = [],
       replies: unknown[][] = [],
@@ -1392,7 +1392,12 @@ const run = async (): Promise<void> => {
     contribute('ui-asked', {
       requests: {
         'asked:table': (data, asked) => {
-          given.push([data, asked.player === player, asked.asking('any')]);
+          given.push([
+            data,
+            asked.player === player,
+            asked.asking('any'),
+            asked.isOnTurn(),
+          ]);
 
           return kept;
         },
@@ -1409,7 +1414,7 @@ const run = async (): Promise<void> => {
     expect(
       'a plugin is asked by name, with what it is asked and who asks, and answers with a copy',
       [given, answer, answer !== (kept as unknown)],
-      [[[{ by: 1 }, true, null]], { given: ['Pottery'] }, true]
+      [[[{ by: 1 }, true, null, true]], { given: ['Pottery'] }, true]
     );
     expect(
       'now or later',
@@ -1437,7 +1442,8 @@ const run = async (): Promise<void> => {
 
     // Over the transport, to the player alone.
     let viewed = player,
-      watching = false;
+      watching = false,
+      onTurn = false;
 
     registerRequests(
       transport as never,
@@ -1447,7 +1453,9 @@ const run = async (): Promise<void> => {
         get watching() {
           return watching;
         },
-      } as never
+      } as never,
+      undefined,
+      () => onTurn
     );
 
     const asked = (name: string): unknown =>
@@ -1455,6 +1463,8 @@ const run = async (): Promise<void> => {
       error = console.error;
 
     console.error = () => {};
+    asked('asked:table');
+    onTurn = true;
     asked('asked:table');
     viewed = other;
     asked('asked:table');
@@ -1467,7 +1477,12 @@ const run = async (): Promise<void> => {
     expect(
       "the client answers its own player's page, and not one watching another",
       replies.map(([channel]) => channel),
-      ['pluginRequest', 'requestFailed', 'requestFailed']
+      ['pluginRequest', 'pluginRequest', 'requestFailed', 'requestFailed']
+    );
+    expect(
+      "and the plugin is told whether it's the player's turn",
+      given.slice(-2).map((one) => (one as unknown[])[3]),
+      [false, true]
     );
   }
 

@@ -40,6 +40,10 @@ i18next.addResources('en', 'default', {
   'City.anarchy': `No taxes or ${yieldMark(
     'Research'
   )}research are collected during Anarchy.`,
+  // Where taxes go on being collected, as under Civilization II's rules.
+  'City.anarchy_taxed': `No ${yieldMark(
+    'Research'
+  )}research is done during Anarchy.`,
   'City.size': '{{size, number}}',
   'City.pollution':
     'Pollution {{count, number}}: this city may pollute the land around it',

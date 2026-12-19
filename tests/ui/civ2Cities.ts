@@ -577,9 +577,9 @@ const run = async (): Promise<void> => {
     ['gold', 'gold', 'gold', 'gold']
   );
   expect(
-    'a city handed over is tinted as diplomacy',
-    ['City.given-by-us', 'City.given-to-us'].map(noticeCategory),
-    ['diplomacy', 'diplomacy']
+    'a city handed over, and an agreement that is over, are tinted as diplomacy',
+    ['City.given-by-us', 'City.given-to-us', 'Deals.ended'].map(noticeCategory),
+    ['diplomacy', 'diplomacy', 'diplomacy']
   );
 
   expect(

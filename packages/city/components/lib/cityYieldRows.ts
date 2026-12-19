@@ -2,6 +2,7 @@ import { yieldRowNames } from '@civ-clone/ui-assets/lib/yieldKinds';
 import { City as CityData, PlainObject } from '@civ-clone/ui-protocol/types';
 import { t } from 'i18next';
 import { splitYield, yieldGroup } from '@civ-clone/ui-client/lib/yieldMap';
+import { addsGold } from '@civ-clone/ui-client/lib/empireTotals';
 import isAnarchy from '@civ-clone/ui-client/lib/government';
 import { instance as localeProvider } from '@civ-clone/ui-platform/LocaleProvider';
 import { s } from '@dom111/element';
@@ -181,7 +182,13 @@ export const renderYields = (
         ]
       : []),
     ...(isAnarchy(city.player)
-      ? [s(`<p class="anarchy">${t('City.anarchy')}</p>`)]
+      ? [
+          s(
+            `<p class="anarchy">${t('City.anarchy', {
+              context: addsGold(city) ? 'taxed' : undefined,
+            })}</p>`
+          ),
+        ]
       : []),
     // Other, unknown yields
     ...Object.entries(

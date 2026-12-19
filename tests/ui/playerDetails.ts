@@ -9,6 +9,8 @@ import './lib/interfaces';
 import './lib/artPacks';
 
 import { Player, PlayerAction } from '@civ-clone/ui-protocol/types';
+import { collectsNoGold } from '@civ-clone/ui-client/lib/empireTotals';
+import { playerGold } from '@civ-clone/ui-client/lib/playerGold';
 import { GameScope } from '@civ-clone/ui-platform/lib/registry';
 import { yieldKinds } from '@civ-clone/ui-assets/lib/yieldKinds';
 import statPill from '@civ-clone/ui-component-stat-pill/StatPill';
@@ -284,8 +286,8 @@ const run = async (): Promise<void> => {
     );
 
     // Their tooltips are breakdowns (#742), opened at once by keyboard focus, in place of the browser's own.
-    const breakdown = (selector: string) => {
-      const anchor = element.querySelector(selector) as HTMLElement;
+    const breakdown = (selector: string, within = element) => {
+      const anchor = within.querySelector(selector) as HTMLElement;
 
       anchor.dispatchEvent(new Event('focus'));
 
@@ -322,6 +324,100 @@ const run = async (): Promise<void> => {
         total: 'Net',
       }
     );
+    // Gold from outside the cities (#2133), as a plugin's agreements have it. One that fails is said, and left out.
+    {
+      const scope = new GameScope(),
+        perTurn = (within: HTMLElement) => text(within, '.gold .detail'),
+        alone = perTurn(build(player())),
+        logged = console.error,
+        errors: unknown[] = [];
+
+      scope.register(playerGold, 'agreements', (): any => ({
+        label: 'Agreements',
+        perTurn: -6,
+      }));
+      scope.register(playerGold, 'none', () => null);
+      scope.register(playerGold, 'wrong', (): any => ({
+        label: 'Wrong',
+        perTurn: NaN,
+      }));
+      console.error = (...args: unknown[]) => errors.push(args[0]);
+
+      const withMore = build(player());
+
+      expect(
+        'gold from elsewhere is counted each turn, and named',
+        [alone, perTurn(withMore), breakdown('.gold', withMore).rows],
+        [
+          '-3 / turn',
+          '-9 / turn',
+          [
+            ['In the treasury', '120'],
+            ['Income', '5 / turn'],
+            ['Upkeep', '8 / turn'],
+            ['Agreements', '-6 / turn'],
+            ['Net', '-9 / turn'],
+          ],
+        ]
+      );
+
+      const uncollected = [
+          { ...cityYielding(5, 4), addsNoGold: true },
+          { ...cityYielding(-8, 2), addsNoGold: true },
+        ],
+        inAnarchy = build(
+          player({
+            government: 'Anarchy',
+            anarchyTurns: 2,
+            cities: uncollected,
+          })
+        ),
+        taxed = build(player({ government: 'Anarchy', anarchyTurns: 2 }));
+
+      expect(
+        'in Anarchy, where the rules collect nothing from cities, it is all there is',
+        [perTurn(inAnarchy), breakdown('.gold', inAnarchy).rows],
+        [
+          '-6 / turn',
+          [
+            ['In the treasury', '120'],
+            ['Income', '0 / turn'],
+            ['Upkeep', '0 / turn'],
+            ['Agreements', '-6 / turn'],
+            ['Net', '-6 / turn'],
+          ],
+        ]
+      );
+      expect(
+        'and where they go on collecting it, it is with the cities’',
+        perTurn(taxed),
+        '-9 / turn'
+      );
+      expect(
+        'the reports and the city screen say taxes have stopped only where the rules have them stop',
+        [
+          collectsNoGold(
+            player({ government: 'Anarchy', cities: uncollected }) as never
+          ),
+          collectsNoGold(player({ government: 'Anarchy' }) as never),
+          collectsNoGold(player({}) as never),
+        ],
+        [true, false, false]
+      );
+      expect(
+        'one that fails is said',
+        [errors[0]],
+        ["The player's gold 'wrong' couldn't be counted:"]
+      );
+      console.error = logged;
+      scope.dispose();
+      expect(
+        'and it goes when the game is left',
+        perTurn(build(player())),
+        alone
+      );
+    }
+
     expect('and the research its progress', breakdown('.research'), {
       describedBy: 'tooltip',
       title: null,
@@ -458,7 +554,15 @@ const run = async (): Promise<void> => {
 
   {
     const element = build(
-      player({ government: 'Anarchy', anarchyTurns: 2, actions: [] })
+      player({
+        government: 'Anarchy',
+        anarchyTurns: 2,
+        actions: [],
+        cities: [
+          { ...cityYielding(5, 4), addsNoGold: true },
+          { ...cityYielding(-8, 2), addsNoGold: true },
+        ],
+      })
     );
 
     expect(

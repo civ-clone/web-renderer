@@ -5,7 +5,7 @@ import ReportTable, {
 import FilterableWindow from '@civ-clone/ui-component-window/FilterableWindow';
 import MapPortal from '@civ-clone/ui-map/MapPortal';
 import { cityName } from '@civ-clone/ui-client/components/lib/city';
-import isAnarchy from '@civ-clone/ui-client/lib/government';
+import { collectsNoGold } from '@civ-clone/ui-client/lib/empireTotals';
 import { s } from '@dom111/element';
 import { t } from 'i18next';
 import watchPlayer, { cityRowIds } from '@civ-clone/ui-client/lib/watchPlayer';
@@ -146,7 +146,7 @@ export class TradeTable extends FilterableWindow {
   }
 
   override update() {
-    this.#anarchy.hidden = !isAnarchy(this.#player);
+    this.#anarchy.hidden = !collectsNoGold(this.#player);
     this.#table.update(this.#cities);
     this.#improvements.update(maintenance(this.#cities));
 

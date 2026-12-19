@@ -91,6 +91,9 @@ export interface City extends EntityInstance<'City'> {
   // `true` when the city adds no research this turn though its yields show some, as the rules say (Civ1: in disorder,
   //  or under Anarchy, #1680). Missing otherwise.
   addsNoResearch?: true;
+  // `true` when none of its gold reaches the treasury and no upkeep is paid, though its yields show both, as the rules
+  //  say (Civ1: under Anarchy). Missing otherwise.
+  addsNoGold?: true;
   // The squares its player holds through it, its own among them, by their world co-ordinates, under rules where cities
   //  claim land (a Culture plugin, #1975): the 2D and 3D maps draw borders where one player's land meets another's or
   //  no one's. Your own cities' and a rival's as last seen. Absent under rules without, where no borders are drawn.

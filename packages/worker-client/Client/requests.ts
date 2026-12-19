@@ -305,7 +305,11 @@ export const registerRequests = (
         throw new TypeError('Only a player may ask a plugin this.');
       }
 
-      return answerPluginRequest(asked?.name, asked?.data, { player, asking });
+      return answerPluginRequest(asked?.name, asked?.data, {
+        player,
+        asking,
+        isOnTurn,
+      });
     })
   );
 

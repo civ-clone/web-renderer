@@ -225,7 +225,8 @@ peace they sweeten.
     destroyed;
   - when a term can't be carried out at the start of its giver's turn: the gold isn't there, or the giver's deposits no
     longer cover what they lend;
-  - when either player ends it, on their own turn, from the Intelligence Report.
+  - when either player ends it, on their own turn, from the Agreements report. It's the add-on's own, in the Game menu:
+    each agreement running, with what each side gives and for how many more turns.
 - **Ending one early, or failing to pay, is breaking an agreement,** and leaves a `BrokenAgreement`. Under Civilization
   II it also counts against the player's reputation, as breaking a treaty does. A computer player that is let down
   thinks worse of the other under either rule set. Without that, a player could take a lump sum for gold each turn and

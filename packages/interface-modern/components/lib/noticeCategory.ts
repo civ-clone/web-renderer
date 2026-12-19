@@ -92,6 +92,8 @@ const categories: [NoticeCategory, string[]][] = [
       // A city given on a deal (#2133).
       'City.given-by-us',
       'City.given-to-us',
+      // An agreement with another player that's over (#2133).
+      'Deals',
       // Civ2's treaties, wars and Senate (M2d).
       'Diplomacy',
       // What became of an offer to another person (#1835).

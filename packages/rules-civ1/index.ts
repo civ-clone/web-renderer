@@ -56,6 +56,7 @@ import extraResearchData from './AdditionalData/extraResearch';
 import eraData, { era, eraShares, eraSharesData } from './AdditionalData/era';
 import { levelOf } from '@civ-clone/civ1-difficulty/level';
 import { wonderHistory } from '@civ-clone/civ1-wonder/lib/wonderHistory';
+import uncollectedGoldData from './AdditionalData/uncollectedGold';
 import walledData, { walled } from './AdditionalData/walled';
 
 export const civ1Rules: WorkerRules = {
@@ -158,7 +159,8 @@ export const register = (): void => {
     eraData(),
     eraSharesData(),
     // What the research estimates add where research counts twice, on Chieftain (#174).
-    ...extraResearchData()
+    ...extraResearchData(),
+    uncollectedGoldData()
   );
   // The tradition each civilization's buildings are built in, for the 3D map.
   registerBuildingStyles();

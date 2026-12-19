@@ -8,7 +8,7 @@ import interfaceArt, {
 } from '@civ-clone/ui-assets/lib/interfaceArt';
 import { cityName } from '@civ-clone/ui-client/components/lib/city';
 import { escape, h } from '@civ-clone/ui-widgets/lib/html';
-import isAnarchy from '@civ-clone/ui-client/lib/government';
+import { collectsNoGold } from '@civ-clone/ui-client/lib/empireTotals';
 import { groupIcons } from '@civ-clone/ui-assets/lib/groupIcons';
 import { s } from '@dom111/element';
 import { t } from 'i18next';
@@ -120,7 +120,7 @@ export class TradeReport extends FilterableWindow {
     super.update(
       s(
         '<div></div>',
-        ...(isAnarchy(this.#player)
+        ...(collectsNoGold(this.#player)
           ? [s(`<p class="anarchy">${t('TradeReport.anarchy')}</p>`)]
           : []),
         s(

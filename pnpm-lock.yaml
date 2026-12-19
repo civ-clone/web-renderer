@@ -3213,7 +3213,7 @@ packages:
 
   '@civ-clone/civ2-unit@https://codeload.github.com/civ-clone/civ2-unit/tar.gz/9d20b42ae565e5bec26342fcad1915b172aa99e9':
     resolution: {gitHosted: true, integrity: sha512-1NsIdfgmZq46T/4pLD9Gmbe8GUHUOllzPY7yazCgrzk9QDM5dmwnflnUmbWuHQQlel3fu8BHN86ihvV+3vtklQ==, tarball: https://codeload.github.com/civ-clone/civ2-unit/tar.gz/9d20b42ae565e5bec26342fcad1915b172aa99e9}
-    version: 0.1.29
+    version: 0.1.30
 
   '@civ-clone/civ2-wonder@https://codeload.github.com/civ-clone/civ2-wonder/tar.gz/b92db1a95ccfe42c302151be46295375b35db8b1':
     resolution: {gitHosted: true, integrity: sha512-k4stueaFGZ1s/QqU6NRn1YDc5e20uES62dCGpubExEYU1AWfUCDQjn9Y2umjqSooM6tCcyg93ngy1HM0w3QL2w==, tarball: https://codeload.github.com/civ-clone/civ2-wonder/tar.gz/b92db1a95ccfe42c302151be46295375b35db8b1}

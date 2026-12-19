@@ -356,8 +356,9 @@ The aim is that a plugin ships as little worker code as possible, and that no ne
   `requests` (#2133) answers what the plugin's page part asks with
   `transport.request(new PluginRequest(name, data))` (`@civ-clone/ui-protocol/Requests/PluginRequest`), by a name of
   the plugin's own (`deals:put`); one another plugin answers is refused. The handler is given the data and
-  `{ player, asking }`, and gives back plain data, now or as a promise, which goes to that player's page alone: so leave
-  out of it what they may not know. `asking(choiceId)` is the `ChoiceMeta` still open on their page that offers that
+  `{ player, asking, isOnTurn }`, and gives back plain data, now or as a promise, which goes to that player's page alone:
+  so leave out of it what they may not know. `isOnTurn()` is whether it's their turn, the only time an order from their
+  page is heard. `asking(choiceId)` is the `ChoiceMeta` still open on their page that offers that
   choice, whose choices are the very objects the answer is taken from, so a window can fill one in before the page
   answers with it. The data comes from the page, so check it: take things of the game's by id from what's on offer,
   never as they're described. One that throws, or whose answer isn't plain data, is a failed request. A watcher's page is
@@ -510,6 +511,10 @@ Built so far:
   drawing); one that fails is logged and left out. The built-in ones are still drawn by `PlayerDetails` from the
   totals they share, and only take their place from the registry. The Science and Trade pills open their reports
   through `openReport`, with the reports' own keys.
+- **Gold from elsewhere (#2133).** What a player gains or pays each turn outside their cities is `playerGold` in
+  `@civ-clone/ui-client/lib/playerGold`: a function of the player giving a label and an amount, less than 0 where it's
+  paid, or `null`. It's counted in the treasury's amount each turn and named in its breakdown. What it reads goes with the player as one of the
+  worker part's `playerKeys`, so the top bar is drawn again as it changes.
 - **Yields (#1820).** `yieldKinds` in `@civ-clone/ui-assets/lib/yieldKinds` says how the page shows each kind of
   yield, by the engine's class name for it: its `icon` (an interface sprite), whether the city screen gives it a
   `row`, and the row's `order`. The built-in ones are registered there. A plugin's yield with a row is drawn with the
