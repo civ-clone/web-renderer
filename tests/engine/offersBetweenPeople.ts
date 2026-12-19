@@ -18,6 +18,12 @@ import Effect from '@civ-clone/core-rule/Effect';
 import Game from '@civ-clone/ui-worker-client/Game';
 import Offer from '@civ-clone/base-diplomacy/Offer';
 import Player from '@civ-clone/core-player/Player';
+import Criterion from '@civ-clone/core-rule/Criterion';
+import Deal from '@civ-clone/core-deal/Deal';
+import { Gold } from '@civ-clone/library-city/Yields';
+import GoldTerm from '@civ-clone/base-deal-term-gold/GoldTerm';
+import TermOffered from '@civ-clone/base-diplomacy/Rules/TermOffered';
+import { contribute } from '@civ-clone/ui-worker-client/contributions';
 import TermCarriedOut from '@civ-clone/core-deal/Rules/TermCarriedOut';
 import { ObjectMap } from '@civ-clone/core-data-object/DataObject';
 import applyDataPatches from '@civ-clone/ui-client/lib/applyDataPatches';
@@ -175,6 +181,26 @@ class Page {
 
         return { id, civilization, kinds };
       });
+  }
+
+  // What the first of them has, by what the page was sent.
+  shownDeal(): unknown {
+    const { objects } = this.#held!,
+      of = (ref: any) => objects[ref['#ref']];
+
+    return of({ '#ref': this.player!.id() })!
+      .actions.map(of)
+      .filter((action: any) => action._ === 'AnswerOffer')
+      .map((action: any) => of(action.value)?.deal)[0];
+  }
+
+  // What the last notice they were given is about.
+  lastNews(): any {
+    const { data } = this.messages
+      .filter(({ channel }) => channel === 'gameNotification')
+      .at(-1)!;
+
+    return (reconstituteData(data) as any).data;
   }
 
   // The offers among the player's actions.
@@ -704,6 +730,162 @@ const answerInLoadedGame = async (save: string): Promise<void> => {
     [host.told().slice(before), kept()],
     [[['Offers.declined', guest.civilization()]], 0]
   );
+
+  // A whole deal, which a plugin makes of what its page part sent (`Contribution.offers`): here, gold.
+  const purse = (page: Page) =>
+      defaultGame.playerTreasuries.getByPlayerAndType(page.player!, Gold),
+    offerDeal = (
+      by: Page,
+      to: Page,
+      put: unknown,
+      instead?: string
+    ): Promise<void> =>
+      by.act({
+        name: 'MakeOffer',
+        civilization: to.civilization(),
+        put,
+        ...(instead === undefined ? {} : { instead }),
+      });
+
+  purse(host).set(100);
+  await offerDeal(host, guest, { gold: 40 });
+  expect('no plugin, no deal', kept(), 0);
+
+  contribute('fixture-offers', {
+    offers: {
+      deal: (put: any, player, other) =>
+        put.swapped
+          ? new Deal(other, player, new GoldTerm(other, player, put.gold))
+          : put.later
+          ? (Promise.resolve(null) as any)
+          : new Deal(player, other, new GoldTerm(player, other, put.gold)),
+      told: (offer, player) => {
+        const [term] = offer.deal().terms();
+
+        return term instanceof GoldTerm
+          ? { gold: term.amount(), ours: offer.by() === player }
+          : null;
+      },
+    },
+  });
+
+  const complain = console.error;
+
+  console.error = () => {};
+
+  for (const put of [null, 'gold', { gold: 40 }, { gold: 500 }, { gold: -1 }]) {
+    await offerDeal(host, guest, put);
+  }
+
+  console.error = complain;
+  expect(
+    'nor one the rules have nothing to say of, they cannot give, or that is none',
+    kept(),
+    0
+  );
+  defaultGame.rules.register(
+    new TermOffered(
+      new Criterion((term) => term instanceof GoldTerm),
+      new Effect((): boolean => true)
+    )
+  );
+  await offerDeal(host, guest, { gold: 500 });
+  expect('what they cannot give is refused', kept(), 0);
+  expect(
+    'their report says a deal can be offered, on their turn alone',
+    [(await host.offers(guest)).deals, (await guest.offers(host)).deals],
+    [true, undefined]
+  );
+  await offerDeal(host, guest, { gold: 40 });
+
+  const sentDeal = (await host.offers(guest)).made;
+
+  expect('and has the one they sent', sentDeal, {
+    id: sentDeal?.id,
+    kinds: ['GoldTerm'],
+    deal: { gold: 40, ours: true },
+  });
+  await pass(host, guest);
+  expect(
+    "the guest is told of it as it is to them, on their page's action and in the report",
+    [guest.shownDeal(), (await guest.offers(host)).put?.deal],
+    [
+      { gold: 40, ours: false },
+      { gold: 40, ours: false },
+    ]
+  );
+
+  const purses = (): number[] =>
+      [host, guest].map((page) => purse(page).value()),
+    held = purses();
+
+  await guest.act({
+    name: 'AnswerOffer',
+    id: guest.toAnswer()[0].id(),
+    accept: true,
+  });
+  expect('accepted, it is carried out', purses(), [held[0] - 40, held[1] + 40]);
+  await pass(guest, host);
+  expect(
+    'and the host is told what was accepted',
+    [host.told().at(-1)?.[0], host.lastNews().deal],
+    ['Offers.accepted', { gold: 40, ours: true }]
+  );
+
+  // One sent back in answer to theirs: theirs is declined once it stands, and left alone if it can't be sent.
+  await offerDeal(host, guest, { gold: 10 });
+  await pass(host, guest);
+
+  const put = guest.toAnswer()[0].id(),
+    heard = guest.told().length;
+
+  console.error = () => {};
+
+  for (const bad of [
+    { gold: 5000 },
+    null,
+    { gold: 10, swapped: true },
+    { later: true },
+  ]) {
+    await offerDeal(guest, host, bad, put);
+  }
+
+  console.error = complain;
+  expect(
+    'one that can’t be sent back leaves theirs to be answered, and is said each time',
+    [
+      guest.toAnswer().map((offer) => offer.id()),
+      (await guest.offers(host)).made,
+      guest
+        .told()
+        .slice(heard)
+        .map(([key]) => key),
+    ],
+    [[put], null, Array(4).fill('Offers.refused')]
+  );
+  await offerDeal(guest, host, { gold: 11 }, 'another');
+  expect(
+    'one that answers no offer of theirs declines none',
+    [guest.toAnswer().length, (await guest.offers(host)).made?.deal],
+    [1, { gold: 11, ours: true }]
+  );
+  await offerDeal(guest, host, { gold: 12 }, put);
+  expect(
+    'and one that can is in its place',
+    [guest.toAnswer().length, (await guest.offers(host)).made?.deal],
+    [0, { gold: 12, ours: true }]
+  );
+  await pass(guest, host);
+  expect(
+    'of which the host is told, and has it to answer',
+    [host.told().at(-1)?.[0], host.shownDeal()],
+    ['Offers.declined', { gold: 12, ours: false }]
+  );
+  await host.act({
+    name: 'AnswerOffer',
+    id: host.toAnswer()[0].id(),
+    accept: false,
+  });
 
   // In a save, waiting on the host's answer.
   await pass(host, guest);

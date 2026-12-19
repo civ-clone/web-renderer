@@ -171,12 +171,14 @@ i18next.addResources('en', 'default', {
   // Offers between people (#1835), each kind by its term's name.
   'Offers.accept': 'Accept',
   'Offers.answer': 'Answer',
+  'Offers.change-deal': 'Change this offer…',
   'Offers.decline': 'Decline',
   'Offers.lapses':
     'If you don’t answer, the offer lapses at the end of your turn.',
   'Offers.later': 'Later',
   'Offers.made': 'We have offered the {{nation}} {{offered}}.',
   'Offers.make': 'Offer {{offered}}',
+  'Offers.make-deal': 'Offer a deal…',
   'Offers.put': 'The {{nation}} offer us {{offered}}',
   'Offers.title': 'An offer',
   'Offers.withdraw': 'Withdraw offer',

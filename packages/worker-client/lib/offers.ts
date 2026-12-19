@@ -9,6 +9,7 @@ import Player from '@civ-clone/core-player/Player';
 import { RelationRegistries } from '../workerRules';
 import { TermType } from '@civ-clone/core-deal/Term';
 import { checkSide } from '@civ-clone/core-deal/settle';
+import { contributedDealTold, offersDeals } from '../contributions';
 import { kindsOf } from './AnswerOffer';
 import {
   mayOffer,
@@ -37,8 +38,19 @@ export const treatyOffered = (
       );
 };
 
-const described = (offer: Offer | null): OfferKinds['made'] =>
-  offer === null ? null : { id: offer.id(), kinds: kindsOf(offer) };
+const described = (offer: Offer | null, player: Player): OfferKinds['made'] => {
+  if (offer === null) {
+    return null;
+  }
+
+  const deal = contributedDealTold(offer, player);
+
+  return {
+    id: offer.id(),
+    kinds: kindsOf(offer),
+    ...(deal === null ? {} : { deal }),
+  };
+};
 
 /** What `player` may offer `other` now, and what stands between them either way, or `null` where they can offer nothing. */
 export const offersTo = (
@@ -69,11 +81,16 @@ export const offersTo = (
             );
           })
           .map(({ name }) => name),
-    made: described(standingOffer({ interactionRegistry }, player, other)),
+    ...(canSend && offersDeals() ? { deals: true } : {}),
+    made: described(
+      standingOffer({ interactionRegistry }, player, other),
+      player
+    ),
     put: described(
       offersPutTo({ interactionRegistry }, player).find(
         (offer) => offer.by() === other
-      ) ?? null
+      ) ?? null,
+      player
     ),
   };
 };

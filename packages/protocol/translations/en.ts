@@ -318,19 +318,19 @@ i18next.addResources('en', 'notification', {
   'Talks.refused.title': 'No talks',
   // What became of an offer to another person (#1835), and of one to us.
   'Offers.accepted.body':
-    '$t(Generic.civilization-name.nation-start, { "civilization": "{{player.civilization._}}", "ns": "default" }) accepted our offer of $t(Offers.kind.{{kinds.0}}, { "ns": "default" }).',
+    '$t(Generic.civilization-name.nation-start, { "civilization": "{{player.civilization._}}", "ns": "default" }) accepted our offer of {{offered}}.',
   'Offers.accepted.title': 'Offer accepted',
   'Offers.bound.body':
-    'The Senate has accepted the offer of $t(Offers.kind.{{kinds.0}}, { "ns": "default" }) from $t(Generic.civilization-name.nation, { "civilization": "{{player.civilization._}}", "ns": "default" }).',
+    'The Senate has accepted the offer of {{offered}} from $t(Generic.civilization-name.nation, { "civilization": "{{player.civilization._}}", "ns": "default" }).',
   'Offers.bound.title': 'Senate accepts',
   'Offers.bound-lapsed.body':
-    'The Senate would have accepted the offer of $t(Offers.kind.{{kinds.0}}, { "ns": "default" }) from $t(Generic.civilization-name.nation, { "civilization": "{{player.civilization._}}", "ns": "default" }), but it can no longer be made.',
+    'The Senate would have accepted the offer of {{offered}} from $t(Generic.civilization-name.nation, { "civilization": "{{player.civilization._}}", "ns": "default" }), but it can no longer be made.',
   'Offers.bound-lapsed.title': 'Offer lapsed',
   'Offers.declined.body':
-    '$t(Generic.civilization-name.nation-start, { "civilization": "{{player.civilization._}}", "ns": "default" }) declined our offer of $t(Offers.kind.{{kinds.0}}, { "ns": "default" }).',
+    '$t(Generic.civilization-name.nation-start, { "civilization": "{{player.civilization._}}", "ns": "default" }) declined our offer of {{offered}}.',
   'Offers.declined.title': 'Offer declined',
   'Offers.lapsed.body':
-    'Our offer of $t(Offers.kind.{{kinds.0}}, { "ns": "default" }) to $t(Generic.civilization-name.nation, { "civilization": "{{player.civilization._}}", "ns": "default" }) has lapsed.',
+    'Our offer of {{offered}} to $t(Generic.civilization-name.nation, { "civilization": "{{player.civilization._}}", "ns": "default" }) has lapsed.',
   'Offers.lapsed.title': 'Offer lapsed',
   'Offers.refused.body':
     'That cannot be offered to $t(Generic.civilization-name.nation, { "civilization": "{{player.civilization._}}", "ns": "default" }) now.',

@@ -2,6 +2,7 @@ import DataObject from '@civ-clone/core-data-object/DataObject';
 import Offer from '@civ-clone/base-diplomacy/Offer';
 import PlayerAction from '@civ-clone/core-player/PlayerAction';
 import Term from '@civ-clone/core-deal/Term';
+import { contributedDealTold } from '../contributions';
 import { typeNameOf } from '@civ-clone/core-data-object/DataObject';
 
 /** The kinds of term `offer` has, by name, each once: a treaty is signed by both, and is one thing offered. */
@@ -25,7 +26,7 @@ export class PutOffer extends DataObject {
     super();
 
     this.#offer = offer;
-    this.addKey('civilization', 'kinds');
+    this.addKey('civilization', 'deal', 'kinds');
   }
 
   override id(): string {
@@ -34,6 +35,11 @@ export class PutOffer extends DataObject {
 
   civilization(): string {
     return typeNameOf(this.#offer.by().civilization().sourceClass());
+  }
+
+  /** What a plugin says is on it, where it's more than a treaty (`Contribution.offers`). */
+  deal() {
+    return contributedDealTold(this.#offer, this.#offer.to());
   }
 
   kinds(): string[] {

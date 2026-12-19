@@ -1,5 +1,6 @@
 import { Notification } from '../game/NotificationQueue';
 import { heldNoticeData } from '../components/lib/cityBuild';
+import { offeredNoticeData } from './offerText';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { t } from 'i18next';
 
@@ -16,6 +17,7 @@ export const noticeText = (
   (asText ? plainText : t)(`${notification.key}.${part}`, {
     ...notification.data,
     ...heldNoticeData(notification),
+    ...offeredNoticeData(notification),
     defaultValue: part === 'title' ? t('Notification.title') : undefined,
     ns: 'notification',
     skipOnVariables: false,

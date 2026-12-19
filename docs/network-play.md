@@ -27,10 +27,9 @@ less than is commonly claimed for it, that is said here.
   they are back. What it doesn't do yet is in civ-clone/web-renderer#1830. It also has no setting yet for ICE servers
   or the rendezvous, and doesn't keep the host's signing key, so a host that loads its page again makes a new link.
 - **Played by hand in civ.one:** a Chrome host and a Firefox guest on one machine, past turn 80.
-- **Talks between two people are designed and not built** ([below](#talks-between-two-people)). The talks there are
-  were written for a person facing a computer player. Between two people nothing opens of its own accord for now; a
-  Diplomat's Meet with Leader still opens the scripted talks under the Civilization rules. Two people can't yet
-  choose to make peace.
+- **Talks between two people are built in part** ([below](#talks-between-two-people)): one sends an offer and the other
+  answers it on their own turn. Without a plugin, the offer is peace. With the Deals add-on, not offered yet, it can be a
+  whole deal ([diplomacy-deals.md](diplomacy-deals.md)).
 - **Shown by its tests:** three isolated browser contexts of one Chromium, sharing nothing but the link, find each
   other through a WebTorrent tracker run locally, connect over real WebRTC data channels, and play a game to its end,
   with none of them sent another's hand. A live run through the public trackers and public STUN servers, also on one
@@ -438,7 +437,8 @@ answered, withdrawn, or lapses. `Offer` is in `base-diplomacy`, with what sends,
 ### What may be offered
 
 The rules say, and the page shows what it is given. `MayOffer` answers whether one player may send another anything, and
-`TermAvailable` whether a term may be on it. Each rule set registers its own. Only peace is built:
+`TermAvailable` whether a term may be on it. Each rule set registers its own. Of these, only peace
+is built without the Deals add-on, which adds gold, advances and more:
 
 |                              | Civilization            | Civilization II        |
 | ---------------------------- | ----------------------- | ---------------------- |
@@ -484,6 +484,12 @@ Everything here comes from a guest's page, so the worker checks all of it.
   (`MakeOffer`), and for a gift what is given: an amount of gold, an advance, or a unit. The worker
   checks that the rules allow that kind to that player now, that the gold is a whole number above nothing and no more
   than the treasury, and that the advance or unit is the sender's.
+- **A whole deal.** A plugin can have people send each other more than a treaty
+  ([plugin-design.md](plugin-design.md), `offers`). Its window puts the deal together, and the page sends what is on it
+  as `put` in the same `MakeOffer`, for the plugin's worker part to make a deal of. It is sent, answered, withdrawn and
+  told of as any other offer is. Only the sender's own side is checked as it is sent: whether the receiver can give what
+  is asked of them is theirs to know, so it shows only when they accept, by the offer lapsing. One sent back in answer
+  to theirs names it (`instead`), and theirs is declined only once the new one stands.
 - **Answering.** The receiver's page is given their standing offers with the game. `AnswerOffer` carries an offer's
   id and yes or no. The worker checks that the offer is to that player and still stands.
 - **Checked again when accepted.** Things change between the offer and the answer: the gold is spent, the unit is

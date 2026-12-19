@@ -1,5 +1,8 @@
 import { IntelligenceRow } from '@civ-clone/ui-protocol/reports';
 import { PutOffer, offerText, offeredText } from './offerText';
+import { closeWithView } from './reports';
+import { closesWithGame } from '@civ-clone/ui-platform/lib/opened';
+import { offerDeals } from './offerDeals';
 import Transport from '../Transport';
 import { civilizationPlural } from './names';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
@@ -9,12 +12,75 @@ import { tell } from './messages';
 // Offers between people (#1835), as the page shows them and answers them: said as data, for each interface to draw its
 //  own way.
 
-/** Asks the player what they say to an offer. Leaving it for later sends nothing, and it lapses as their turn ends. */
+/**
+ * Opens the plugin's window for a deal with `civilization`, with `offer` in it where it's theirs, to be answered. Answers
+ *  whether there was one to open.
+ */
+const openDeal = (
+  civilization: string,
+  offer: PutOffer | null,
+  transport: Transport,
+  done: () => void
+): boolean => {
+  const answer = (accept: boolean): void => {
+    if (offer !== null) {
+      transport.send('action', { name: 'AnswerOffer', id: offer.id, accept });
+    }
+  };
+
+  try {
+    const opened = offerDeals.entries()[0]?.[1].open({
+      civilization,
+      offer,
+      transport,
+      send: (put) => {
+        // One of their own in its place is a no to theirs, but only once it's been sent.
+        transport.send('action', {
+          name: 'MakeOffer',
+          civilization,
+          put,
+          ...(offer === null ? {} : { instead: offer.id }),
+        });
+        done();
+      },
+      answer: (accept) => {
+        answer(accept);
+        done();
+      },
+    });
+
+    if (opened === undefined) {
+      return false;
+    }
+
+    closesWithGame(opened);
+    closeWithView(opened);
+
+    return true;
+  } catch (error) {
+    console.error("A plugin's window for a deal couldn't be opened:", error);
+
+    return false;
+  }
+};
+
+/**
+ * Asks the player what they say to an offer, in its plugin's window where it's a whole deal. Leaving it for later sends
+ *  nothing, and it lapses as their turn ends.
+ */
 export const answerOffer = (
   offer: PutOffer,
-  transport: Pick<Transport, 'send'>,
+  transport: Transport,
   answered: () => void = () => {}
 ): void => {
+  if (
+    offer.deal !== null &&
+    offer.deal !== undefined &&
+    openDeal(offer.civilization, offer, transport, answered)
+  ) {
+    return;
+  }
+
   const answer = (accept: boolean) => (): void => {
     transport.send('action', { name: 'AnswerOffer', id: offer.id, accept });
     answered();
@@ -44,7 +110,7 @@ export type OfferLine = {
  */
 export const offerLines = (
   { civilization, offers }: IntelligenceRow,
-  transport: Pick<Transport, 'send'>,
+  transport: Transport,
   // Once something's been done that the report doesn't show yet.
   changed: () => void
 ): OfferLine[] => {
@@ -76,7 +142,7 @@ export const offerLines = (
           {
             text: plainText('Offers.made', {
               nation,
-              offered: offeredText(made.kinds),
+              offered: offeredText(made),
             }),
             label: t('Offers.withdraw'),
             does: act({ name: 'WithdrawOffer', id: made.id }),
@@ -84,11 +150,26 @@ export const offerLines = (
         ]),
     // Offering what stands already would only put the same in its place.
     ...may
-      .filter((kind) => made === null || !made.kinds.includes(kind))
+      .filter(
+        (kind) =>
+          made === null || made.kinds.some((another) => another !== kind)
+      )
       .map((kind) => ({
         text: null,
-        label: plainText('Offers.make', { offered: offeredText([kind]) }),
+        label: plainText('Offers.make', {
+          offered: offeredText({ kinds: [kind] }),
+        }),
         does: act({ name: 'MakeOffer', civilization, kind }),
       })),
+    ...(offers.deals === true && offerDeals.entries().length > 0
+      ? [
+          {
+            text: null,
+            label: t(made === null ? 'Offers.make-deal' : 'Offers.change-deal'),
+            does: (): void =>
+              void openDeal(civilization, null, transport, changed),
+          },
+        ]
+      : []),
   ];
 };

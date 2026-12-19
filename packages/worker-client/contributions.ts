@@ -9,6 +9,8 @@ import City from '@civ-clone/core-city/City';
 import type { ChoiceMeta } from '@civ-clone/core-client/ChoiceMeta';
 import type Player from '@civ-clone/core-player/Player';
 import type Game from '@civ-clone/core-game/Game';
+import Deal from '@civ-clone/core-deal/Deal';
+import type Offer from '@civ-clone/base-diplomacy/Offer';
 import type { ActionHandler } from './Client/actions/ActionContext';
 // Read when a plugin contributes, never as this is imported: each of these imports this.
 import { reservedCityKey } from './UnknownObjects/City';
@@ -108,6 +110,25 @@ export type ForeignUnit = {
   changedBy?: readonly string[];
 };
 
+/**
+ * Whole deals between two people, sent as an offer (#1835) is: the page part puts one together
+ *  (`@civ-clone/ui-client/lib/offerDeals`), and the player's order to send it carries what is on it. What may be on one
+ *  is the rules' to say (base-diplomacy's `TermOffered`).
+ */
+export type OfferedDeals = {
+  /**
+   * The deal `player` is offering `other`, from what their page sent, or null if it isn't one. The page may be anyone's,
+   *  so take things of the game's by id from what they could put, never as they're described. A deal they can't give
+   *  their side of is refused after.
+   */
+  deal: (put: unknown, player: Player, other: Player) => Deal | null;
+  /**
+   * What `player`, who sent it or was sent it, is told is on `offer`: plain data, for the page part to word. Null for one
+   *  the page has its own words for, a treaty alone.
+   */
+  told: (offer: Offer, player: Player) => ForeignValue;
+};
+
 export type Contribution = {
   /**
    * The plugin's own player actions and what acts on each, tried after the shared ones and the set's. What a handler
@@ -176,6 +197,8 @@ export type Contribution = {
    *  answer goes to that player alone, so it must hold nothing they may not know. One that throws is a failed request.
    */
   requests?: { [name: string]: PluginRequestHandler };
+  /** Whole deals for people to offer each other. One plugin's alone. */
+  offers?: OfferedDeals;
 };
 
 /** Who is asking, and what they're being asked. */
@@ -407,6 +430,7 @@ export const contribute = (name: string, given: Contribution): void => {
       }
     ),
     civilopedia = given.civilopedia,
+    offers = given.offers,
     requests: unknown = given.requests ?? {},
     ownRequests = Object.entries(
       requests !== null && typeof requests === 'object'
@@ -436,6 +460,7 @@ export const contribute = (name: string, given: Contribution): void => {
       playerKeys: Object.freeze(ownPlayerKeys),
       tilesChangedBy,
       requests: Object.fromEntries(ownRequests),
+      ...(offers === undefined ? {} : { offers }),
     },
     others = [...contributed.entries()],
     actions = actionHandlers.map(([action]) => action),
@@ -456,6 +481,24 @@ export const contribute = (name: string, given: Contribution): void => {
       );
     }
   });
+
+  if (
+    offers !== undefined &&
+    (typeof offers?.deal !== 'function' || typeof offers.told !== 'function')
+  ) {
+    throw new TypeError(
+      `${name}'s offers must say what a deal is, and what a player is told of one.`
+    );
+  }
+
+  if (
+    offers !== undefined &&
+    others.some(([, other]) => other.offers !== undefined)
+  ) {
+    throw new TypeError(
+      `${name} can't have deals offered: something else already does.`
+    );
+  }
 
   if (civilopedia !== undefined && typeof civilopedia !== 'function') {
     throw new TypeError(
@@ -797,6 +840,50 @@ export const contributedTileChanges = (): [string, ChangedTiles][] =>
       },
     ])
   );
+
+const offeredDeals = (): OfferedDeals | undefined =>
+  contributions().find(({ offers }) => offers !== undefined)?.offers;
+
+/** Whether a plugin has people offer each other whole deals. */
+export const offersDeals = (): boolean => offeredDeals() !== undefined;
+
+/** The deal `player`'s page is offering `other`, or null if it isn't one: what it sent may be anything. */
+export const contributedDeal = (
+  put: unknown,
+  player: Player,
+  other: Player
+): Deal | null => {
+  try {
+    const deal = offeredDeals()?.deal(put, player, other) ?? null;
+
+    if (
+      deal !== null &&
+      !(deal instanceof Deal && deal.by() === player && deal.other() === other)
+    ) {
+      throw new TypeError('It isn’t a deal between the two.');
+    }
+
+    return deal;
+  } catch (error) {
+    console.error("A plugin couldn't make a deal of an offer:", error);
+
+    return null;
+  }
+};
+
+/** What `player` is told is on `offer`, as a copy, or null for what the page words itself. */
+export const contributedDealTold = (
+  offer: Offer,
+  player: Player
+): ForeignValue => {
+  try {
+    return plainData(offeredDeals()?.told(offer, player) ?? null);
+  } catch (error) {
+    console.error("A plugin couldn't say what is on an offer:", error);
+
+    return null;
+  }
+};
 
 /**
  * Answers what a plugin's page part asks, by name, with a copy of the plain data its worker part gives. Throws for a name
