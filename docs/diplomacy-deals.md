@@ -193,8 +193,9 @@ refusal, never a different deal, so a person can't learn from its answer what it
 told only that it couldn't be carried out, where network play would say why.
 
 Then the Accept is recorded, and what it does follows. A new rule in `core-diplomacy`, `BeforeCarriedOut`, comes first,
-for what needs to see how things stood: Civilization II notes a ceasefire that peace is about to end. Then the deal is carried out (steps 4 and 5), then the rule sets' `Resolved` rules run, and then
-`Accepted`, which can count on it all being done.
+for what needs to see how things stood: Civilization II notes a ceasefire that peace is about to end. Then the deal is
+carried out (steps 4 and 5), then the rule sets' `Resolved` rules run, and then `Accepted`, which can count on it all
+being done.
 
 4. **Terms are carried out in order** (`TermOrder`). Unless a rule set says otherwise: treaties between the two (peace,
    a ceasefire, an alliance) first, then what is handed over (gold, advances, units, maps), then anything to do with a
@@ -438,7 +439,8 @@ With the add-on ticked, they do this from the start.
 - **At the start of its turn,** a computer player looks at what it wants most, such as a resource it is short of, and at
   which players it knows could give it. It puts one deal to one of them, and both judge it by the same values as they
   would a person's. No meeting is opened and nobody waits. The deal is judged by both and carried out directly, with no
-  `Negotiation`, so it doesn't count as the two having met and leaves nothing in the save but what it did. A seat the computer is minding takes no part.
+  `Negotiation`, so it doesn't count as the two having met and leaves nothing in the save but what it did. A seat the
+  computer is minding takes no part.
 - **Both must come out ahead,** so the floor holds for both. Two at war can only deal in a peace or a ceasefire, with
   whatever goes with it.
 - **Not too often.** One deal a turn for each computer player, and a pair that has just refused each other leaves it a
