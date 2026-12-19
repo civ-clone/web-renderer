@@ -386,27 +386,6 @@ i18next.addResources('en', 'default', {
   'Civilopedia.section.tileImprovement': 'Tile Improvements',
   'Civilopedia.section.terrain': 'Terrain Types',
   'Civilopedia.section.yield': 'Yields',
-  // What each yield is (#1276), by its entry's key: no more than every rule set agrees on. Its Changed by list says the
-  //  rest.
-  'Civilopedia.text.Yield-Food':
-    'What feeds a city’s people, and lets the city grow.',
-  'Civilopedia.text.Yield-Production':
-    'What a city builds its units, improvements and Wonders with.',
-  'Civilopedia.text.Yield-Trade': `What a city’s squares bring in, for your rates to split into ${yieldMark(
-    'Gold'
-  )}Gold, ${yieldMark('Luxuries')}Luxuries and ${yieldMark(
-    'Research'
-  )}Science.`,
-  'Civilopedia.text.Yield-Corruption': `The share of a city’s ${yieldMark(
-    'Trade'
-  )}trade that’s lost before your rates split it.`,
-  'Civilopedia.text.Yield-Waste': `The share of a city’s ${yieldMark(
-    'Production'
-  )}production that’s lost before it builds with it.`,
-  'Civilopedia.text.Yield-Gold': 'What fills your treasury.',
-  'Civilopedia.text.Yield-Luxuries':
-    'What makes a city’s people content, and then happy.',
-  'Civilopedia.text.Yield-Research': 'What goes towards your next advance.',
   'Civilopedia.section.concept': 'Concepts',
   'Civilopedia.kind.advance': 'Civilization Advance',
   'Civilopedia.kind.age': 'Age',
@@ -438,34 +417,6 @@ i18next.addResources('en', 'default', {
   'Civilopedia.world.requires': '{{line}}, built by any civilization',
   'Civilopedia.world.obsoletedBy': '{{line}}, once any civilization has it',
   'Civilopedia.world.other': '{{line}}, for any civilization',
-  'Civilopedia.class.CityImprovement': 'city improvements',
-  // The yields and traits effects name (#1196).
-  'Civilopedia.class.CityImprovementMaintenanceGold': 'gold',
-  'Civilopedia.class.Corruption': 'Corruption',
-  'Civilopedia.class.Gold': 'Gold',
-  'Civilopedia.class.Luxuries': 'Luxuries',
-  'Civilopedia.class.Production': 'Production',
-  'Civilopedia.class.Research': 'Science',
-  'Civilopedia.class.Trade': 'Trade',
-  'Civilopedia.class.Food': 'Food',
-  'Civilopedia.class.Veteran': 'Veterans',
-  'Civilopedia.class.IgnoresFortifications': 'units that ignore City Walls',
-  'Civilopedia.class.Naval': 'ships',
-  'Civilopedia.class.Land': 'land units',
-  'Civilopedia.class.Air': 'aircraft',
-  'Civilopedia.class.SingleUse': 'missiles',
-  'Civilopedia.class.CoastBound': 'ships that must stay by the coast',
-  'Civilopedia.class.Waste': 'Waste',
-  'Civilopedia.class.Part': 'spaceship parts',
-  // The difficulty a rule changes at: Civilization II's (#1291), and the original game's Barracks (#174).
-  'Civilopedia.class.Prince': 'Prince',
-  'Civilopedia.class.Emperor': 'Emperor',
-  // A terrain's work that is no tile improvement (#620).
-  'Civilopedia.class.TransformTerrain': 'Transforming the terrain',
-  'Civilopedia.class.ClearForest': 'Clearing the forest',
-  'Civilopedia.class.ClearJungle': 'Clearing the jungle',
-  'Civilopedia.class.ClearSwamp': 'Draining the swamp',
-  'Civilopedia.class.PlantForest': 'Planting a forest',
   // A condition a rule decides, by its name without the rule set's prefix, so every rule set that has one shares its
   //  wording (#1051). One rule set's own wording goes under its full id (`civ1-unit.coastal-city`), which comes first.
   'Civilopedia.condition.coastal-city': 'a coastal city',
@@ -518,55 +469,9 @@ i18next.addResources('en', 'default', {
   'CivilizationScoreReport.scoring-complete': 'Scoring completed',
   'CivilizationScoreReport.title': 'Civilization Score',
   'CivilizationScoreReport.total': 'Total',
-  'GameOver.conquest.body':
-    'The {{nation}} have conquered the entire world. All hail {{leader}} the Conqueror!',
-  'GameOver.conquest.title': 'Game over',
-  'GameOver.date.body':
-    'The reign of {{leader}} of the {{nation}} ends in {{year}}, after six thousand glorious years.',
-  'GameOver.date.title': 'Game over',
-  'GameOver.destroyed.body':
-    'Archaeologists of a later age uncover the ruins of the {{nation}}, whose greatest discovery was {{discovery}}. One day, {{leader}} will return.',
-  'GameOver.destroyed.title': 'Your civilization is destroyed',
-  'GameOver.destroyed.body_none':
-    'Archaeologists of a later age uncover the ruins of the {{nation}}. One day, {{leader}} will return.',
   'GameOver.keep-playing': 'Keep playing',
   'GameOver.main-menu': 'Main menu',
-  'GameOver.rating':
-    'Sire, your Civilization Rating of {{rating}}% exceeds even that of {{famousLeader}}!',
-  'GameOver.rating_none': 'Sire, your Civilization Rating is {{rating}}%.',
-  // Under rules that rank by titles (Civ2's, M2e): `title` is one of the rule set's (`RatingTitle.*`).
-  'GameOver.rating_title':
-    'Sire, your Civilization Rating of {{rating}}% ranks you alongside {{title}}.',
-  'GameOver.retired.body': '{{leader}} of the {{nation}} retires in {{year}}.',
-  'GameOver.retired.title': 'Retired',
   'GameOver.score': 'Civilization Score: {{score, number}}',
-  'GameOver.spaceship.title': 'Alpha Centauri',
-  'GameOver.spaceship.body_known':
-    'The {{winner}} have reached Alpha Centauri first. The stars will have to wait for the {{nation}}.',
-  'GameOver.spaceship.body_unknown':
-    'A civilization we have never met has reached Alpha Centauri first. The stars will have to wait for the {{nation}}.',
-  'GameOver.spaceship.body_you':
-    'Our colonists have landed on Alpha Centauri! The name of {{leader}} of the {{nation}} will live forever.',
-  'FamousLeader.CharlesDeGaulle': 'Charles de Gaulle',
-  'FamousLeader.Cleopatra': 'Cleopatra',
-  'FamousLeader.DanQuayle': 'Dan Quayle',
-  'FamousLeader.EmperorAugustus': 'Emperor Augustus',
-  'FamousLeader.EricTheRed': 'Eric the Red',
-  'FamousLeader.FerdinandMarcos': 'Ferdinand Marcos',
-  'FamousLeader.FranklinRoosevelt': 'Franklin Roosevelt',
-  'FamousLeader.KaiserWilhelm': 'Kaiser Wilhelm',
-  'FamousLeader.KingCharlemagne': 'King Charlemagne',
-  'FamousLeader.LouisXVI': 'Louis XVI',
-  'FamousLeader.Nero': 'Emperor Nero',
-  'FamousLeader.NevilleChamberlain': 'Neville Chamberlain',
-  'FamousLeader.OttoVonBismarck': 'Otto von Bismarck',
-  'FamousLeader.ShogunTokugawa': 'Shogun Tokugawa',
-  'FamousLeader.SimonBolivar': 'Simón Bolívar',
-  'FamousLeader.SolomonTheWise': 'Solomon the Wise',
-  'FamousLeader.SulaymanTheMagnificent': 'Sulayman the Magnificent',
-  'FamousLeader.ThomasJefferson': 'Thomas Jefferson',
-  'FamousLeader.VladimirLenin': 'Vladimir Lenin',
-  'FamousLeader.WinstonChurchill': 'Winston Churchill',
   'HallOfFame.column.civilization': 'Civilization',
   'HallOfFame.column.difficulty': 'Level',
   'HallOfFame.column.ending': 'Ending',
@@ -624,7 +529,6 @@ i18next.addResources('en', 'default', {
   'MilitaryReport.units': 'Units',
   'TopCitiesReport.empty': 'No cities have been founded yet.',
   'TopCitiesReport.title': 'Top Cities in the World',
-  'TopCitiesReport.unknown-city': 'Unknown city',
   'WondersReport.empty': 'No Wonders of the World have been built yet.',
   'WondersReport.title': 'Wonders of the World',
   'TradeReport.anarchy':

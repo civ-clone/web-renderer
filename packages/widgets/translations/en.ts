@@ -4,8 +4,6 @@ import i18next from 'i18next';
 i18next.addResources('en', 'default', {
   'Generic.cancel': 'Cancel',
   'Generic.close': 'Close',
-  'Generic.ok': 'OK',
-  'ChoiceWindow.choose': 'Choose',
   // The padlock by each rate (#1058): its name for a screen reader, and its tooltip.
   'LockedSlider.lock-rate': 'Lock {{- label}}',
   'LockedSlider.lock-title':

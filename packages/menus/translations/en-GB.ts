@@ -12,9 +12,6 @@ i18next.addResources('en-GB', 'default', {
   'HowToPlay.key.centre': 'Centre the map on the active unit',
   'HowToPlay.more.new-game':
     'A new game asks for a level of difficulty, from the easiest to the toughest. $t(NewGameWindow.customize) chooses your civilisation, the world and the rules too.',
-  'GameMenu.retire-confirm':
-    'Retiring ends the game now, and you see your Civilisation Score. You can keep playing afterwards, but nothing more is scored.',
-  'GameMenu.civilization-score': 'Civilisation Score',
   'GameSetup.civilization': 'Civilisation',
   'GameSetup.rules-original-description':
     'The rules and civilisations as the original game has them.',

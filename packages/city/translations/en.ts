@@ -3,7 +3,6 @@ import i18next from 'i18next';
 import yieldMark from '@civ-clone/ui-protocol/yieldMark';
 
 i18next.addResources('en', 'default', {
-  'Actions.ShowOnMap.label': 'Show on map',
   'CitySquares.action-disabled': '{{- label}}: {{- reason}}',
   // A tile shown beyond the city's own (#1976), which it can't work: `held` says who holds it.
   'CitySquares.beyond': '{{- tile}}, {{- held}}. {{- yields}}',
@@ -48,7 +47,6 @@ i18next.addResources('en', 'default', {
   'City.trade-route': '{{city}}: +{{trade, number}}',
   // With what it carries, under rules that keep it (Civ2's, M2d part 2).
   'City.trade-route_goods': '{{city}} ({{goods}}): +{{trade, number}}',
-  'City.Specialist.change': 'Change {{- specialist}}',
   // A build that turns the city's shields into gold (Capitalization, M2c).
   'City.Build.gold-per-turn_one': `{{count, number}} ${yieldMark(
     'Gold'
@@ -56,12 +54,6 @@ i18next.addResources('en', 'default', {
   'City.Build.gold-per-turn_other': `{{count, number}} ${yieldMark(
     'Gold'
   )}gold per turn`,
-  // Civ2's stages of happiness (M2c), each a row of the city's citizens as the stage leaves them.
-  'City.Happiness.stage.base': 'To begin with',
-  'City.Happiness.stage.luxuries': 'Luxuries',
-  'City.Happiness.stage.buildings': 'Buildings',
-  'City.Happiness.stage.units': 'Martial law and units',
-  'City.Happiness.stage.wonders': 'Wonders',
   'City.Yield.summary':
     '{{- yield}}: {{made, number}}, {{used, number}} used, {{spare, number}} spare',
   'City.Yield.summary_made': '{{- yield}}: {{made, number}}',
@@ -72,11 +64,7 @@ i18next.addResources('en', 'default', {
   'FindCity.title': 'Find City',
   'ReportTable.CityStatus.size': 'Size',
   'Progress.data': '{{progress, number}} / {{total, number}}',
-  'Progress.turns_one': '{{count, number}} turn',
-  'Progress.turns_other': '{{count, number}} turns',
-  'Progress.turns_zero': 'Never',
   'SquareTooltip.list': '{{items, list(type: unit)}}',
-  'City.Build.auto-marker': 'Auto',
   // The production lock (#1815): the toggle's name, its tooltip off and on, and the marker beside the city's build.
   'City.Build.lock': 'Lock production',
   'City.Build.lock-title':
