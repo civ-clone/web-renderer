@@ -174,6 +174,12 @@ export class PlayerDetails extends Element {
       }),
     });
 
+    // Under Anarchy cities bring in nothing and cost nothing, so it's only what comes from elsewhere, if anything does.
+    const goldStopped = anarchy && goldElsewhere.length === 0,
+      goldPerTurn = anarchy
+        ? goldElsewhere.reduce((total, { perTurn }) => total + perTurn, 0)
+        : totalGold;
+
     const gold = reportStat(
       'gold',
       plainText('PlayerDetails.Treasury.title'),
@@ -181,14 +187,14 @@ export class PlayerDetails extends Element {
       // Every player keeps a treasury of gold.
       plainText('PlayerDetails.Treasury.value', { value: goldTreasury!.value }),
       plainText('PlayerDetails.Treasury.detail', {
-        perTurn: totalGold,
-        context: anarchy ? 'anarchy' : undefined,
+        perTurn: goldPerTurn,
+        context: goldStopped ? 'anarchy' : undefined,
       }),
-      anarchy
+      goldStopped
         ? null
-        : totalGold < 0
+        : goldPerTurn < 0
         ? 'negative'
-        : totalGold > 0
+        : goldPerTurn > 0
         ? 'positive'
         : null,
       yieldIcon('Gold')
@@ -209,14 +215,18 @@ export class PlayerDetails extends Element {
                 value: goldTreasury!.value,
               }),
             ],
-            [
-              plainText('PlayerDetails.Treasury.Breakdown.income'),
-              plainText('Progress.per-turn', { count: income }),
-            ],
-            [
-              plainText('PlayerDetails.Treasury.Breakdown.upkeep'),
-              plainText('Progress.per-turn', { count: upkeep }),
-            ],
+            ...(anarchy && !goldStopped
+              ? []
+              : ([
+                  [
+                    plainText('PlayerDetails.Treasury.Breakdown.income'),
+                    plainText('Progress.per-turn', { count: income }),
+                  ],
+                  [
+                    plainText('PlayerDetails.Treasury.Breakdown.upkeep'),
+                    plainText('Progress.per-turn', { count: upkeep }),
+                  ],
+                ] as [string, string][])),
             // What agreements come to, say, where a plugin has them.
             ...goldElsewhere.map(({ label, perTurn }): [string, string] => [
               label,
@@ -225,7 +235,9 @@ export class PlayerDetails extends Element {
           ],
           total: [
             plainText('PlayerDetails.Treasury.Breakdown.net'),
-            plainText('City.Progress.per-turn', { count: totalGold }),
+            plainText('City.Progress.per-turn', {
+              count: goldStopped ? totalGold : goldPerTurn,
+            }),
           ],
         };
       },

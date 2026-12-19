@@ -359,9 +359,28 @@ const run = async (): Promise<void> => {
           ],
         ]
       );
-      expect('one that fails is said', errors, [
-        "The player's gold 'wrong' couldn't be counted:",
-      ]);
+
+      const inAnarchy = build(
+        player({ government: 'Anarchy', anarchyTurns: 2 })
+      );
+
+      expect(
+        'in Anarchy it is all there is, as cities bring in and cost nothing',
+        [perTurn(inAnarchy), breakdown('.gold', inAnarchy).rows],
+        [
+          '-6 / turn',
+          [
+            ['In the treasury', '120'],
+            ['Agreements', '-6 / turn'],
+            ['Net', '-6 / turn'],
+          ],
+        ]
+      );
+      expect(
+        'one that fails is said',
+        [errors[0]],
+        ["The player's gold 'wrong' couldn't be counted:"]
+      );
       console.error = logged;
       scope.dispose();
       expect(
