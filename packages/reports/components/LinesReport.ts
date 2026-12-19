@@ -19,7 +19,7 @@ export class LinesReport extends Window {
       { classes: 'lines-report' }
     );
 
-    this.on('close', () => asked.close());
+    this.on('close', () => asked.end());
   }
 }
 

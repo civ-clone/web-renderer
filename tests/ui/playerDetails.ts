@@ -18,7 +18,7 @@ import PlayerDetails, {
   yieldStatPill,
 } from '@civ-clone/ui-hud/components/PlayerDetails';
 import Transport from '@civ-clone/ui-client/Transport';
-import { confirmRevolution } from '@civ-clone/ui-hud/components/Actions/Revolution';
+import { confirmRevolution } from '@civ-clone/ui-hud/lib/playerActions/revolution';
 import { assetStore } from '@civ-clone/ui-assets/AssetStore';
 import i18next from 'i18next';
 import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';

@@ -6,6 +6,7 @@ import { civilopedia } from './reports';
 import { classLink, subjectLine, whereHtml } from './lib/requirements';
 import { CityBuild } from '@civ-clone/ui-protocol/types';
 import CityBuildUnavailable from '@civ-clone/ui-protocol/Requests/CityBuildUnavailable';
+import { Opened } from '@civ-clone/ui-platform/lib/opened';
 import { UnavailableBuildItem } from '@civ-clone/ui-protocol/civilopedia';
 import Transport from '@civ-clone/ui-client/Transport';
 import Window from '@civ-clone/ui-component-window/Window';
@@ -93,5 +94,17 @@ export class CityBuildUnavailableWindow extends Window {
     );
   }
 }
+
+/** Opens it from `list`, what the city can build, which stays open behind it. It closes with that list, as when the city is
+ *  lost. */
+export const openCityBuildUnavailable = (
+  list: Opened,
+  cityBuild: CityBuild,
+  transport: Transport
+): void => {
+  const unavailable = new CityBuildUnavailableWindow(cityBuild, transport);
+
+  list.on('close', () => unavailable.close());
+};
 
 export default CityBuildUnavailableWindow;

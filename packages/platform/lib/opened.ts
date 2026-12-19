@@ -1,6 +1,7 @@
 /**
  * Something an interface has opened, a window say, to whoever asked for it (#2184): it can be closed, and says when it
- *  has been. What it's made of is the interface's own.
+ *  has been, once, and only after it's been given back: whoever asked can't have listened before then. What it's made of
+ *  is the interface's own.
  */
 export interface Opened {
   close(): void;
@@ -18,11 +19,23 @@ export const isOpened = (value: unknown): value is Opened => {
 export class OpenedWith {
   // The last opened last.
   readonly #open = new Set<Opened>();
+  #ended = false;
 
-  /** Keeps what's been opened, until it's closed. */
+  /** Keeps what's been opened, until it's closed. After `end`, it's closed at once. */
   keep<Open extends Opened & { autoChosen?(): boolean }>(opened: Open): Open {
+    // Nothing, say, or a promise of it, which the types don't allow but a plugin might give: for whoever asked to deal with.
+    if (!isOpened(opened)) {
+      throw new TypeError('What was opened can’t be closed or listened to.');
+    }
+
     // A list of one, which answers itself and is never shown; or a window that's used again, kept already.
     if (opened.autoChosen?.() || this.#open.has(opened)) {
+      return opened;
+    }
+
+    if (this.#ended) {
+      opened.close();
+
       return opened;
     }
 
@@ -44,6 +57,12 @@ export class OpenedWith {
         console.error(error);
       }
     });
+  }
+
+  /** Closes all that's still open, and anything kept from now on: what these were opened from has gone for good. */
+  end(): void {
+    this.#ended = true;
+    this.close();
   }
 }
 

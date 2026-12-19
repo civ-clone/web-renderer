@@ -10,7 +10,7 @@ import { ListRow, openChoice } from '@civ-clone/ui-client/lib/choiceList';
 import { researchPerTurn } from '@civ-clone/ui-client/lib/playerYields';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { t } from 'i18next';
-import { turnsAt } from '@civ-clone/ui-city/components/lib/cityYields';
+import { turnsAt } from '@civ-clone/ui-client/lib/cityTurns';
 
 /** Asks which advance to research next, each with the turns it would take `player`, where that's known. */
 export const chooseResearch = (

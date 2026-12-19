@@ -1,6 +1,6 @@
 import { BuildItem, CityBuild } from '@civ-clone/ui-protocol/types';
 import { ActionWindowActions } from '@civ-clone/ui-component-window/ActionWindow';
-import CityBuildUnavailableWindow from '@civ-clone/ui-reports/components/CityBuildUnavailableWindow';
+import { openCityBuildUnavailable } from '@civ-clone/ui-reports/components/CityBuildUnavailableWindow';
 import SelectionWindow from '@civ-clone/ui-component-selection-window/SelectionWindow';
 import Transport from '@civ-clone/ui-client/Transport';
 import {
@@ -119,7 +119,7 @@ export class CityBuildSelectionWindow extends SelectionWindow {
           unavailable: {
             label: t('City.Build.unavailable'),
             action: () => {
-              new CityBuildUnavailableWindow(cityBuild, transport);
+              openCityBuildUnavailable(this, cityBuild, transport);
             },
           },
         },

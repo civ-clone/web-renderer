@@ -147,10 +147,11 @@ export class CityScreenModel {
     this.#buildsAsked = null;
     this.#unwatch?.();
     this.#unwatch = null;
-    this.#opened.close();
+    this.#opened.end();
   }
 
-  /** Keeps something else opened from the screen, such as a plugin's question, to close with it. */
+  /** Keeps something else opened from the screen, such as a plugin's question, to close with it: at once, if it already
+   *  has. */
   keep<Open extends Opened>(opened: Open): Open {
     return this.#opened.keep(opened);
   }
