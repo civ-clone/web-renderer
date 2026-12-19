@@ -14,10 +14,17 @@ import { PlayerAction } from '@civ-clone/ui-protocol/types';
 import Transport from '@civ-clone/ui-client/Transport';
 import addFormatters from '@civ-clone/ui-game/app/i18nFormatters';
 import { answerOffer, offerLines } from '@civ-clone/ui-client/lib/offers';
+import { closeOpened } from '@civ-clone/ui-platform/lib/opened';
 import { applyInterface } from '@civ-clone/ui-platform/lib/interfaceMode';
 import i18next from 'i18next';
 import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
 import nextTurnQueue from '@civ-clone/ui-client/lib/nextTurnQueue';
+import { noticeText } from '@civ-clone/ui-client/lib/noticeText';
+import {
+  OfferDealContext,
+  OfferDeals,
+  offerDeals,
+} from '@civ-clone/ui-client/lib/offerDeals';
 import { noticeCategory } from '@civ-clone/ui-interface-modern/components/lib/noticeCategory';
 import IntelligenceTable, {
   renderIntelligenceDetails,
@@ -285,6 +292,148 @@ const run = async (): Promise<void> => {
     } as unknown as PlayerAction),
     'The Mongols offer us OtherTerm'
   );
+
+  // A whole deal, put together and worded by a plugin.
+  const notice = (deal?: unknown): string =>
+      noticeText(
+        {
+          key: 'Offers.lapsed',
+          data: {
+            player: { civilization: { _: 'Mongol' } },
+            kinds: ['GoldTerm', 'PeaceTerm'],
+            ...(deal === undefined ? {} : { deal }),
+          },
+        } as never,
+        'body',
+        true
+      ),
+    withDeal = {
+      id: 'Offer-6',
+      civilization: 'Mongol',
+      kinds: ['GoldTerm'],
+      deal: { gold: 50 },
+    },
+    dealRow = (more: Partial<OfferKinds> = {}): IntelligenceRow =>
+      rowWith({ may: [], made: null, put: null, deals: true, ...more }),
+    labelsOf = (row: IntelligenceRow): string[] =>
+      offerLines(row, transport, () => {}).map(({ label }) => label);
+
+  expect('with no plugin, no deal is offered', labelsOf(dealRow()), []);
+  expect(
+    'nor has one words of its own',
+    notice({ gold: 50 }),
+    'Our offer of GoldTerm, peace to Mongolia has lapsed.'
+  );
+
+  const contexts: OfferDealContext[] = [],
+    opened = { closed: 0 },
+    deals: OfferDeals = {
+      words: (deal) => `${(deal as { gold: number }).gold} gold & O'Brien`,
+      open: (context) => {
+        contexts.push(context);
+
+        return { close: () => void opened.closed++, on: () => {} };
+      },
+    },
+    unregister = offerDeals.register('fixture', deals);
+
+  expect('a plugin can have one offered', labelsOf(dealRow()), [
+    'Offer a deal…',
+  ]);
+  expect(
+    'and one that stands withdrawn or changed, in its words',
+    offerLines(dealRow({ made: withDeal }), transport, () => {}).map(
+      ({ label, text }) => [label, text]
+    ),
+    [
+      ['Withdraw offer', "We have offered the Mongols 50 gold & O'Brien."],
+      ['Change this offer…', null],
+    ]
+  );
+  expect(
+    'but not out of turn',
+    labelsOf(rowWith({ may: [], made: null, put: null })),
+    []
+  );
+  expect(
+    'a notice has its words too',
+    notice({ gold: 50 }),
+    "Our offer of 50 gold & O'Brien to Mongolia has lapsed."
+  );
+
+  let changed = 0;
+
+  offerLines(dealRow(), transport, () => changed++)[0].does();
+  contexts[0].send({ gold: 5 });
+  expect(
+    'sent, it goes as an offer does, with nothing to refuse',
+    [contexts[0].offer, contexts[0].civilization, sent.splice(0), changed],
+    [
+      null,
+      'Mongol',
+      [{ name: 'MakeOffer', civilization: 'Mongol', put: { gold: 5 } }],
+      1,
+    ]
+  );
+
+  let dealAnswered = 0;
+
+  answerOffer(withDeal, transport, () => dealAnswered++);
+  expect(
+    'theirs opens in its window, rather than a message',
+    [contexts[1].offer?.id, open().length, sent.length, dealAnswered],
+    ['Offer-6', 0, 0, 0]
+  );
+  contexts[1].answer(true);
+  contexts[1].send({ gold: 6 });
+  expect(
+    'accepted there, or refused with another in its place',
+    [sent.splice(0), dealAnswered],
+    [
+      [
+        { name: 'AnswerOffer', id: 'Offer-6', accept: true },
+        { name: 'AnswerOffer', id: 'Offer-6', accept: false },
+        { name: 'MakeOffer', civilization: 'Mongol', put: { gold: 6 } },
+      ],
+      2,
+    ]
+  );
+  closeOpened();
+  expect('its windows go with the game', opened.closed, 2);
+
+  let refusal = 0;
+
+  for (const entry of [deals, { words: deals.words }, { open: deals.open }]) {
+    try {
+      offerDeals.register('another', entry as OfferDeals);
+    } catch {
+      refusal++;
+    }
+  }
+
+  expect('one plugin has them, with a window and words', refusal, 3);
+  unregister();
+
+  const error = console.error,
+    failing = offerDeals.register('failing', {
+      words: () => {
+        throw new Error('no words');
+      },
+      open: () => {
+        throw new Error('no window');
+      },
+    });
+
+  console.error = () => {};
+  answerOffer(withDeal, transport);
+  await settle();
+  expect(
+    'one that fails leaves an offer to be answered as any is',
+    open().pop()!.textContent!.includes('The Mongols offer us GoldTerm.'),
+    true
+  );
+  console.error = error;
+  failing();
 
   finished = true;
 

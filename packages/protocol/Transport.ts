@@ -300,12 +300,11 @@ declare global {
       id: string;
       accept: boolean;
     };
-    // Offers another person a treaty, by their civilization and the name of its kind of term, and takes an offer back by
-    //  its id.
-    MakeOffer: {
-      civilization: string;
-      kind: string;
-    };
+    // Offers another person a treaty, by their civilization and the name of its kind of term, or a whole deal, as a
+    //  plugin's page part says it (`put`); and takes an offer back by its id.
+    MakeOffer:
+      | { civilization: string; kind: string }
+      | { civilization: string; put: unknown };
     WithdrawOffer: {
       id: string;
     };

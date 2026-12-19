@@ -64,14 +64,22 @@ export type IntelligenceDetails = {
   age?: string | null;
 };
 
-/** Offers between the player and another person (#1835), each by the name of the kinds of term it has (`PeaceTerm`). */
+/**
+ * An offer, by the name of the kinds of term it has (`PeaceTerm`). `deal` is what the plugin that made it says is on it,
+ *  for its page part to word (`Contribution.offers`), or null for a treaty alone.
+ */
+export type OfferTold = { id: string; kinds: string[]; deal?: unknown };
+
+/** Offers between the player and another person (#1835). */
 export type OfferKinds = {
   // What they may be offered now: nothing while it isn't the player's turn.
   may: string[];
   // What the player has offered them, still standing.
-  made: { id: string; kinds: string[] } | null;
+  made: OfferTold | null;
   // What they have offered the player, waiting on an answer.
-  put: { id: string; kinds: string[] } | null;
+  put: OfferTold | null;
+  // Whether they may be offered a whole deal, put together in a plugin's window.
+  deals?: boolean;
 };
 
 export type IntelligenceRow = {

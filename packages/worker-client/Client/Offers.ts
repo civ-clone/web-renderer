@@ -17,6 +17,7 @@ import { ClientContext } from './ClientContext';
 import { InteractionRegistry } from '@civ-clone/core-diplomacy/InteractionRegistry';
 import { RuleRegistry } from '@civ-clone/core-rule/RuleRegistry';
 import Turn from '@civ-clone/core-turn-based-game/Turn';
+import { contributedDealTold } from '../contributions';
 import { isMinded } from '../lib/people';
 import { kindsOf } from '../lib/AnswerOffer';
 
@@ -109,7 +110,11 @@ export class Offers {
     this.#context.notifier.notify(
       new Notification(
         `Offers.${what}`,
-        { player: other, kinds: kindsOf(offer) },
+        {
+          player: other,
+          deal: contributedDealTold(offer, this.#context.player()),
+          kinds: kindsOf(offer),
+        },
         true
       )
     );

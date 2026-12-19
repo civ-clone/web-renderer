@@ -363,6 +363,13 @@ The aim is that a plugin ships as little worker code as possible, and that no ne
   answers with it. The data comes from the page, so check it: take things of the game's by id from what's on offer,
   never as they're described. One that throws, or whose answer isn't plain data, is a failed request. A watcher's page is
   never answered.
+  `offers` (#2133) has people offer each other whole deals ([network-play.md](network-play.md)), and is one plugin's
+  alone. `deal(put, player, other)` makes a `Deal` of what the page sent, or null; as with a request, take things of
+  the game's by id and never as they're described. `told(offer, player)` says what is on an offer as that player has it,
+  or null for a treaty alone, which the page words itself. What may be on one is for `base-diplomacy`'s `TermOffered`
+  rules. On the page, `registerOfferDeals` (`@civ-clone/ui-client/lib/offerDeals`) gives the window that puts a deal
+  together or answers one, and the words for one in a sentence; the page has the rest (the Intelligence Report, the
+  offer among the player's actions, and the notices).
   These guard against a plugin's mistakes, not against a plugin meant to do harm: a UI package's worker part runs in
   the worker with all the access the worker has, so installing one is trusting it.
   `ui-worker-client` is a peer dependency of a UI package, never its own copy: the contributions live in its module. The handler still finds the action in `player.actions()` first. An action's id is new each time the actions
@@ -573,7 +580,7 @@ Built so far:
   Irrigation, Farmland, Mine, Fortress, Airbase, Pollution) can't be given a look. The page hands the registry over as
   it does `landmarkLooks`, read as each square is laid. On the 2D map the same improvement is drawn from its pack's
   sprite (`improvements/<name>`, #1884). A hosted set of models can draw it with a model of its own (`names.improvement:
-  { HolySite: '<model id>' }`, docs/3d-renderer.md §10), in place of the look on the same spot; the look is still
+{ HolySite: '<model id>' }`, docs/3d-renderer.md §10), in place of the look on the same spot; the look is still
   needed, as it says the room it takes and whether it clears and takes its ground.
 - **Natural wonders.** A plugin's natural wonder is a terrain feature in the engine, as a special is, and it's drawn as
   one through `naturalWonderLooks` (`packages/map/lib/naturalWonderLooks.ts`), by the engine's class name of the
@@ -677,7 +684,7 @@ own)` gives the text, already translated, or `null` to leave it to the translati
   plugin's yield, made content by its own rules with nothing to draw, is named by a translation, with no registry:
   `City.Happiness.reason.<the yield's class name>` in the plugin's `translations/en.ts`, in the `default` namespace,
   with the yield as `reason` to say more from, so `'City.Happiness.reason.PeacefulTeachingsContent': 'Peaceful
-  Teachings'`, or `'… ({{reason.value}})'`. With no key of its own it's the yield's name (`<class name>.name` in
+Teachings'`, or `'… ({{reason.value}})'`. With no key of its own it's the yield's name (`<class name>.name` in
   `yield`), and with neither, its class name as words ("Population unhappiness"), never the class name as it is.
   `happinessReasonLabel` in `@civ-clone/ui-city/components/lib/cityYields` is what both reports call.
 - **Typing.** `GameScope.register` types an entry by its registry (`NoInfer`), so a literal such as `above: 'yields'`
@@ -697,7 +704,9 @@ the yield's icon there:
 import yieldMark from '@civ-clone/ui-protocol/yieldMark';
 
 i18next.addResources('en', 'default', {
-  'Belief.text.TempleChantsBelief': `A Temple makes 2 ${yieldMark('Culture')}culture a turn.`,
+  'Belief.text.TempleChantsBelief': `A Temple makes 2 ${yieldMark(
+    'Culture'
+  )}culture a turn.`,
 });
 ```
 

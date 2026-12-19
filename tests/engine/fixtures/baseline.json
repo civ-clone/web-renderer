@@ -114,7 +114,7 @@
       "randomCalls": 8600,
       "mathRandomCalls": 0,
       "rules": {
-        "total": 1329,
+        "total": 1330,
         "byType": {
           "Action": 14,
           "Action #2": 8,
@@ -265,6 +265,7 @@
           "TermCarriedOut": 5,
           "TermChoices": 3,
           "TermInRules": 4,
+          "TermOffered": 1,
           "TermOrder": 3,
           "TermPicked": 1,
           "TermValid": 3,
@@ -441,7 +442,7 @@
       "randomCalls": 8630,
       "mathRandomCalls": 0,
       "rules": {
-        "total": 1329,
+        "total": 1330,
         "byType": {
           "Action": 14,
           "Action #2": 8,
@@ -592,6 +593,7 @@
           "TermCarriedOut": 5,
           "TermChoices": 3,
           "TermInRules": 4,
+          "TermOffered": 1,
           "TermOrder": 3,
           "TermPicked": 1,
           "TermValid": 3,
@@ -988,7 +990,7 @@
       "randomCalls": 8836,
       "mathRandomCalls": 0,
       "rules": {
-        "total": 1329,
+        "total": 1330,
         "byType": {
           "Action": 14,
           "Action #2": 8,
@@ -1139,6 +1141,7 @@
           "TermCarriedOut": 5,
           "TermChoices": 3,
           "TermInRules": 4,
+          "TermOffered": 1,
           "TermOrder": 3,
           "TermPicked": 1,
           "TermValid": 3,

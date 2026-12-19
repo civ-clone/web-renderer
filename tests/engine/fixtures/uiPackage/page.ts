@@ -8,6 +8,7 @@ import { citySections } from '@civ-clone/ui-client/lib/citySections';
 import { registerPlayerAction as registerAction } from '@civ-clone/ui-client/lib/playerActionBehaviours';
 import { registerReport as registerLinesReport } from '@civ-clone/ui-client/lib/pluginReports';
 import { registerInteractionWords } from '@civ-clone/ui-client/lib/interactionWords';
+import { registerOfferDeals } from '@civ-clone/ui-client/lib/offerDeals';
 import { registerTalksChoice } from '@civ-clone/ui-client/lib/talksChoices';
 import PluginRequest from '@civ-clone/ui-protocol/Requests/PluginRequest';
 import { playerGold } from '@civ-clone/ui-client/lib/playerGold';
@@ -123,6 +124,11 @@ export default (scope: GameScope): void => {
 
       return { close: () => {}, on: () => {} };
     },
+  });
+  // Whole deals between two people, put together in a window of its own.
+  registerOfferDeals(scope, 'fixtureIndulgences', {
+    words: () => 'an indulgence',
+    open: () => ({ close: () => {}, on: () => {} }),
   });
   registerLinesReport(scope, 'fixtureShrines', {
     label: 'fixtureUiPackage:shrines',

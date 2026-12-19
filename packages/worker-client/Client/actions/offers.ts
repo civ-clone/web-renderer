@@ -14,6 +14,7 @@ import { InteractionRegistry } from '@civ-clone/core-diplomacy/InteractionRegist
 import Notification from '@civ-clone/ui-protocol/Notification';
 import { RuleRegistry } from '@civ-clone/core-rule/RuleRegistry';
 import Turn from '@civ-clone/core-turn-based-game/Turn';
+import { contributedDeal, contributedDealTold } from '../../contributions';
 import { talksWith } from './talks';
 import { treatyOffered } from '../../lib/offers';
 
@@ -23,16 +24,32 @@ const dependenciesOf = (ctx: ActionContext) => ({
   turn: ctx.turn as Turn,
 });
 
-/** Offers the civilization the page names a treaty of the kind it names. Never ends the turn. */
+/**
+ * Offers the civilization the page names a treaty of the kind it names, or the deal a plugin makes of what it `put`. Never
+ *  ends the turn.
+ */
 export const handleMakeOffer = async (
   ctx: ActionContext,
-  { civilization, kind }: { civilization?: unknown; kind?: unknown }
+  {
+    civilization,
+    kind,
+    put,
+  }: { civilization?: unknown; kind?: unknown; put?: unknown }
 ): Promise<boolean> => {
   const other = talksWith(ctx, civilization),
-    deal = other === null ? null : treatyOffered(ctx.player(), other, kind);
+    deal =
+      other === null
+        ? null
+        : put === undefined
+        ? treatyOffered(ctx.player(), other, kind)
+        : contributedDeal(put, ctx.player(), other);
 
   if (other === null || deal === null) {
-    console.warn(`${String(kind)} can't be offered to ${String(civilization)}`);
+    console.warn(
+      `${
+        put === undefined ? String(kind) : 'A deal'
+      } can't be offered to ${String(civilization)}`
+    );
 
     return false;
   }
@@ -83,6 +100,7 @@ export const handleAnswerOffer: ActionHandler<AnswerOffer> = async (
     ctx.notifier.notify(
       new Notification(accept ? 'Offers.too-late' : 'Offers.bound', {
         player: offer.by(),
+        deal: contributedDealTold(offer, ctx.player()),
         kinds: kindsOf(offer),
       })
     );

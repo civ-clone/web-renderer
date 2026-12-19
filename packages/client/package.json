@@ -82,6 +82,7 @@
     "./lib/nextTurnQueue": "./lib/nextTurnQueue.ts",
     "./lib/noticeText": "./lib/noticeText.ts",
     "./lib/offerText": "./lib/offerText.ts",
+    "./lib/offerDeals": "./lib/offerDeals.ts",
     "./lib/offers": "./lib/offers.ts",
     "./lib/openCity": "./lib/openCity.ts",
     "./lib/parseBooleanParam": "./lib/parseBooleanParam.ts",

@@ -484,6 +484,11 @@ Everything here comes from a guest's page, so the worker checks all of it.
   (`MakeOffer`), and for a gift what is given: an amount of gold, an advance, or a unit. The worker
   checks that the rules allow that kind to that player now, that the gold is a whole number above nothing and no more
   than the treasury, and that the advance or unit is the sender's.
+- **A whole deal.** A plugin can have people send each other more than a treaty
+  ([plugin-design.md](plugin-design.md), `offers`). Its window puts the deal together, and the page sends what is on it
+  as `put` in the same `MakeOffer`, for the plugin's worker part to make a deal of. It is sent, answered, withdrawn and
+  told of as any other offer is. Only the sender's own side is checked as it is sent: whether the receiver can give what
+  is asked of them is theirs to know, so it shows only when they accept, by the offer lapsing.
 - **Answering.** The receiver's page is given their standing offers with the game. `AnswerOffer` carries an offer's
   id and yes or no. The worker checks that the offer is to that player and still stands.
 - **Checked again when accepted.** Things change between the offer and the answer: the gold is spent, the unit is

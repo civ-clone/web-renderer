@@ -35,6 +35,7 @@ import {
   Contribution,
   clearContributions,
   answerPluginRequest,
+  offersDeals,
   contribute,
   contributedForeignCityNarrowing,
   contributedOwnerOnlyUnitKeys,
@@ -1438,6 +1439,28 @@ const run = async (): Promise<void> => {
         refused('ui-other', null),
       ],
       [true, true, true, false]
+    );
+
+    const offersOf = (offers: unknown) => (): void =>
+        contribute('ui-offers', { offers } as Contribution),
+      deals = { deal: () => null, told: () => null };
+
+    expect(
+      'deals for people to offer need what one is, and what is told of it',
+      [null, {}, { deal: deals.deal }, { told: deals.told }].map(
+        (offers) => refusal(offersOf(offers)) !== null
+      ),
+      [true, true, true, true]
+    );
+    expect('and are one plugin’s', offersDeals(), false);
+    offersOf(deals)();
+    expect(
+      'alone',
+      [
+        offersDeals(),
+        refusal(() => contribute('ui-more-offers', { offers: deals })) !== null,
+      ],
+      [true, true]
     );
 
     // Over the transport, to the player alone.
