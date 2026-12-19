@@ -256,8 +256,7 @@ const run = async (): Promise<void> => {
       `its answers are in order, the first the main one or the one that backs out (${look})`,
       Array.from(open()[0]!.querySelectorAll('button'))
         .filter(({ textContent }) => /Keep|Break/.test(textContent ?? ''))
-        .map(({ className }) => /btn-(\w+)/.exec(className)?.[1])
-        .sort(),
+        .map(({ className }) => /btn-(\w+)/.exec(className)?.[1]),
       ['quiet', 'secondary']
     );
     button('Break').click();
@@ -320,9 +319,11 @@ const run = async (): Promise<void> => {
 
   const first = told.length;
 
-  heard.splice(0).forEach((closed) => closed());
+  notifications.receive({ key: 'fixture.third', data: {} });
+  // Said twice, as an interface might: the second's still open.
+  heard.splice(0).forEach((closed) => (closed(), closed()));
   expect(
-    'the next notification waits for the last to close',
+    'the next notification waits for the last to close, however often it says so',
     [first, told.length],
     [1, 2]
   );

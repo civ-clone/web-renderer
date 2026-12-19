@@ -29,6 +29,7 @@ import Transport from '@civ-clone/ui-client/Transport';
 import entryLink from '@civ-clone/ui-reports/components/lib/entryLink';
 import { effectLine } from '@civ-clone/ui-reports/components/lib/effects';
 import CityBuildUnavailableWindow, {
+  openCityBuildUnavailable,
   reasons,
 } from '@civ-clone/ui-reports/components/CityBuildUnavailableWindow';
 import { CivilopediaEntry } from '@civ-clone/ui-protocol/civilopedia';
@@ -448,6 +449,24 @@ const run = async (): Promise<void> => {
       data
     ).map(text),
     ['Not available in this city']
+  );
+
+  let listClosed = (): void => {};
+
+  openCityBuildUnavailable(
+    { close: () => {}, on: (_event, listener) => (listClosed = listener) },
+    { id: 'city-build-1', city: {} } as any,
+    transport
+  );
+
+  const shown = document.querySelector('dialog.city-build-unavailable');
+
+  await wait();
+  listClosed();
+  expect(
+    'what a city can’t build closes with the list it was opened from',
+    [shown !== null, shown?.isConnected],
+    [true, false]
   );
 
   const unavailable = new CityBuildUnavailableWindow(

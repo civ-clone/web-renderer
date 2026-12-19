@@ -176,6 +176,13 @@ const run = async (): Promise<void> => {
     names.forEach((given) => given('Eridu'));
 
     expect('and an answer to it sends nothing', sent, []);
+
+    closed.splice(0);
+    model.keep({ close: () => void closed.push('late'), on: () => {} });
+
+    expect('one opened once the screen has gone closes at once', closed, [
+      'late',
+    ]);
   }
 
   // Followed, stepped and lost.
@@ -364,7 +371,7 @@ const run = async (): Promise<void> => {
 
   // What's asked first.
   {
-    const { model, sent, asked, names, said } = open(ur);
+    const { model, sent, asked, names, said, closed } = open(ur);
 
     model.completeProduction(gold);
     model.sellImprovement(
@@ -394,6 +401,9 @@ const run = async (): Promise<void> => {
 
     model.rename();
     model.step(1);
+
+    expect('what was asked stays open as the screen steps on', closed, []);
+
     asked.forEach(({ yes }) => yes());
     names[0]!('Ur');
     names[0]!('Uruk II');

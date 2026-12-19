@@ -937,6 +937,31 @@ const run = async (): Promise<void> => {
       ['chooseFromList', 'table'],
     ]);
 
+    // Nothing to close, or only a promise of it, is no window either.
+    console.error = (...args: unknown[]) => errors.push(args);
+
+    for (const opened of [undefined, Promise.resolve(null)]) {
+      unregister();
+      unregister = talksChoices.register('FixtureTable', {
+        open: () => opened as never,
+      });
+      errors.splice(0);
+      reset();
+      step();
+      choose('table');
+
+      expect(
+        `nor can it give back ${
+          opened === undefined ? 'nothing' : 'a promise'
+        }`,
+        [open().length, errors.length, sent],
+        [1, 1, []]
+      );
+      choose('bye');
+    }
+
+    console.error = error;
+
     // What a plugin's own proposal says, in the player's answers.
     const silence = interactionWords.register('FixtureTable', (_, own) =>
       own ? 'Let us put it on the table.' : null

@@ -14,7 +14,7 @@ import { chooseGovernment } from './playerActions/chooseGovernment';
 import { chooseResearch } from './playerActions/chooseResearch';
 import { cityBuild } from './playerActions/cityBuild';
 import { civilDisorder } from './playerActions/civilDisorder';
-import { confirmRevolution } from '../components/Actions/Revolution';
+import { confirmRevolution } from './playerActions/revolution';
 import endTurn from '@civ-clone/ui-client/lib/endTurn';
 import { openNotice } from './playerActions/notice';
 import { openSpaceship } from '@civ-clone/ui-client/lib/spaceship';

@@ -56,7 +56,15 @@ export class Notifications extends NotificationQueue<Notification> {
         open = true;
 
         try {
+          let heard = false;
+
           openWindow(notification).on('close', () => {
+            // Once, however often the interface says so: the next may be open by then.
+            if (heard) {
+              return;
+            }
+
+            heard = true;
             open = false;
 
             closed();
