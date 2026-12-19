@@ -717,6 +717,17 @@ const run = async (): Promise<void> => {
     0
   );
 
+  // Nor one who asked before a person took its seat, as a saved game may have it.
+  const seated = computerPlayer(Aztec);
+
+  computers.set(seated, new Client(seated) as SimpleAIClient);
+  held = count();
+  freshTurn();
+  talks.audienceDue(seated);
+  await talks.holdAudiences();
+
+  expect('no audience with a person', count() - held, 0);
+
   // Asked for while automation plays the turn, twice: kept, once, for the first hand-over the person plays.
   const automated = registerTalkEvents(engine, {
     view: stubView(() => us),

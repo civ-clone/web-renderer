@@ -551,7 +551,8 @@ an offer holds a deal instead.
   is for the network play design to settle.
 
 **What is built.** People can send each other whole deals with the add-on, and peace without it. What may be on one is
-each kind of term's own `TermOffered` rule to say. Still to come: an advance left open for the receiver to pick,
+each kind of term's own `TermOffered` rule to say. Joint research needs the sender to have an embassy: how much can go
+into it tells what the other's next advance costs. Still to come: an advance left open for the receiver to pick,
 alliances and ceasefires between people, and paying one for a war or for ending a treaty.
 
 ## Saving
