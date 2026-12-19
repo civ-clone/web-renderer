@@ -135,6 +135,12 @@ i18next.addResources('en', 'notification', {
   'City.captured-from-us.body':
     'Our city {{- city, cityName}} has been captured by $t(Generic.civilization-name.nation, { "civilization": "{{capturingPlayer.civilization._}}", "ns": "default" })!',
   'City.captured-from-us.title': 'City captured!',
+  'City.given-by-us.body':
+    'Our city {{- city, cityName}} now belongs to $t({{player.civilization._}}.nation, { "defaultValue": "{{player.civilization._}}", "ns": "civilization" }).',
+  'City.given-by-us.title': 'City handed over',
+  'City.given-to-us.body':
+    '{{- city, cityName}} is ours, given by $t({{previousPlayer.civilization._}}.nation, { "defaultValue": "{{previousPlayer.civilization._}}", "ns": "civilization" }).',
+  'City.given-to-us.title': 'A new city',
   'City.abandoned.body':
     '{{- city, cityName}} has been abandoned as its Settlers set out.',
   'City.abandoned.title': 'City abandoned!',

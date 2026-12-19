@@ -274,6 +274,24 @@ export const cityNotifications: NotificationTable = [
         : null,
   ],
 
+  // A city given on a deal (#2133), told to both who have it and who had it: either may have agreed to it earlier.
+  [
+    'city:transferred',
+    (
+      ctx: NotificationContext,
+      city: City,
+      player: Player,
+      previousPlayer: Player
+    ) =>
+      ctx.view.owns(player) === ctx.view.owns(previousPlayer)
+        ? null
+        : new Notification(
+            ctx.view.owns(player) ? 'City.given-to-us' : 'City.given-by-us',
+            { city, player, previousPlayer },
+            true
+          ),
+  ],
+
   // "Pollution near Rome." (#32).
   ['city:polluted', ours('City.polluted')],
 

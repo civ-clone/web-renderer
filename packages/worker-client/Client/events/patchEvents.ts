@@ -559,12 +559,15 @@ export const registerPatchEvents = (
     }
   });
 
-  // A civil war (base-civil-war, M2e) hands cities and units to the rebels as they are, with no capture and no move:
-  //  each city goes again, with the squares around it where its units may stand, and a side that's ours goes in full.
-  //  So do the squares each city works, up to two away: they say which city works them, ours or a rival's stand-in,
-  //  and as it goes on working them nothing else sends them (#645).
-  on('player:civil-war', (loser: Player, rebels: Player, cities: City[]) => {
+  // Cities and units handed over as they are, with no capture and no move: each city goes again, with the tiles around
+  //  it where its units may stand, and a side that's ours goes in full. So do the tiles each city works, up to two
+  //  away: they say which city works them, ours or a rival's stand-in, and as it goes on working them nothing else
+  //  sends them (#645). Our units go in full too, as one away from a city of ours that goes is homed in another, which
+  //  nothing else says.
+  const handedOver = (players: Player[], cities: City[]): void => {
     cities.forEach((city: City) => {
+      // Now, as the notice of it names the city by its stand-in before the patch is built.
+      knownUnknownCity(city)?.update(city);
       cityChanged(city, false, true);
       city
         .tile()
@@ -572,7 +575,7 @@ export const registerPatchEvents = (
         .forEach((tile: Tile) => ctx.patches.tile(tile));
     });
 
-    if ([loser, rebels].some((player) => ctx.view.owns(player))) {
+    if (players.some((player) => ctx.view.owns(player))) {
       cities.forEach((city: City) =>
         city
           .tilesWorked()
@@ -581,10 +584,18 @@ export const registerPatchEvents = (
       );
       ctx.patches.cities();
       ctx.patches.wholePlayer(
-        filterToReferenceAllExcept(Player, PlayerAction, Civilization)
+        filterToReference(PlayerWorld, PlayerTile, Tile, City)
       );
     }
-  });
+  };
+
+  // To the rebels of a civil war (base-civil-war, M2e), or on a deal (base-deal-term-city, #2133).
+  on('player:civil-war', (loser: Player, rebels: Player, cities: City[]) =>
+    handedOver([loser, rebels], cities)
+  );
+  on('city:transferred', (city: City, player: Player, previousPlayer: Player) =>
+    handedOver([player, previousPlayer], [city])
+  );
 
   // Both cities' trade changes (#411). The player is told of it in `Client/notifications/unit.ts`.
   on(
@@ -693,7 +704,7 @@ export const registerPatchEvents = (
   };
 
   // A Wonder can be walls in all its owner's cities (Civ2's Great Wall, #1069), so a city changing hands or lost
-  //  changes both players' others: a capture, a city lost, a civil war. Ours go in full on those already (#515).
+  //  changes both players' others: a capture, a city lost, a civil war, a deal. Ours go in full on those already (#515).
   const citiesOf = (...players: (Player | null)[]): City[] =>
     players
       .filter(
@@ -710,6 +721,9 @@ export const registerPatchEvents = (
   );
   on('player:civil-war', (loser: Player, rebels: Player) =>
     redrawRivalCitiesLater(citiesOf(loser, rebels))
+  );
+  on('city:transferred', (city: City, player: Player, previousPlayer: Player) =>
+    redrawRivalCitiesLater(citiesOf(player, previousPlayer))
   );
   // A building lost, sabotaged by a Diplomat or Spy (City Walls among the targets), sold for want of gold to keep it, or
   //  lost to a disaster, which can also take the food and shields (#150): that city alone, a rival's or ours, which a

@@ -576,6 +576,11 @@ const run = async (): Promise<void> => {
     ].map(noticeCategory),
     ['gold', 'gold', 'gold', 'gold']
   );
+  expect(
+    'a city handed over is tinted as diplomacy',
+    ['City.given-by-us', 'City.given-to-us'].map(noticeCategory),
+    ['diplomacy', 'diplomacy']
+  );
 
   expect(
     'British spellings where they differ',

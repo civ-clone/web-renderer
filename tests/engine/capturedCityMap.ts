@@ -7,6 +7,8 @@
 //    and from our units, in the map the page holds as well (#286).
 // - A city we take from a computer player stops building what the computer chose, in the city the page holds as
 //    well, so we choose, and what we choose costs our price, not the computer's difficulty-inflated one (#670, #500).
+// - A city handed over on a deal, with no capture (#2133), is its new owner's in the page, whether that's a rival or
+//    us, with the tiles it works.
 //
 // Drives a seeded game with a human `DataTransferClient`, as `lostCityCorruption` does, and applies what it sends to
 //  an object map with the page's own `applyDataPatches`.
@@ -24,6 +26,7 @@ import Player from '@civ-clone/core-player/Player';
 import SimpleAIClient from '@civ-clone/simple-ai-client/SimpleAIClient';
 import { Settlers, Warrior } from '@civ-clone/civ1-unit/Units';
 import Tile from '@civ-clone/core-world/Tile';
+import WorkedTile from '@civ-clone/core-city/WorkedTile';
 import { ObjectMap } from '@civ-clone/core-data-object/DataObject';
 import applyDataPatches from '@civ-clone/ui-client/lib/applyDataPatches';
 import { Chieftain } from '@civ-clone/civ1-difficulty/Difficulties';
@@ -36,6 +39,7 @@ import { instance as gameDifficultyRegistryInstance } from '@civ-clone/core-diff
 import { instance as playerRegistryInstance } from '@civ-clone/core-player/PlayerRegistry';
 import { instance as playerWorldRegistryInstance } from '@civ-clone/core-player-world/PlayerWorldRegistry';
 import { instance as unitRegistryInstance } from '@civ-clone/core-unit/UnitRegistry';
+import { instance as workedTileRegistryInstance } from '@civ-clone/core-city/WorkedTileRegistry';
 import { unknownPlayerOf } from '@civ-clone/ui-worker-client/Client/standIns';
 import { actionHandled, sendAction } from './lib/sendAction';
 
@@ -230,6 +234,104 @@ const run = async (): Promise<void> => {
       (unit: any) => ref(unit) === supported.id()
     ),
     'the page still lists the disbanded unit among ours'
+  );
+
+  // Handed over, as a deal does it: no `Captured` rule runs, and the engine says only this.
+  const given = new City(firstRival, site(capital.tile()), 'Given'),
+    handOver = async (to: Player, also = (): void => {}): Promise<void> => {
+      const from = given.player();
+
+      given.transfer(to);
+      also();
+      engine.emit('city:transferred', given, to, from);
+      await flush();
+    },
+    listed = (): boolean =>
+      (held(humanPlayer!.id())?.cities ?? []).some(
+        (city: any) => ref(city) === given.id()
+      ),
+    // Two away, as one beside the city goes with it.
+    worked = given
+      .tiles()
+      .entries()
+      .find(
+        (tile) =>
+          tile.distanceFrom(given.tile()) >= 2 &&
+          !workedTileRegistryInstance.getByTile(tile)
+      )!;
+
+  playerWorldRegistryInstance
+    .getByPlayer(humanPlayer!)
+    .register(...given.tiles().entries());
+  workedTileRegistryInstance.register(new WorkedTile(worked, given));
+  await flush();
+
+  const holders = (): (string | undefined)[] => [
+    ref(held(ref(heldTile(given.tile()).city))?.player),
+    ref(held(ref(heldTile(worked).workedBy))?.player),
+  ];
+
+  check(
+    !listed() &&
+      holders().every((id) => id === unknownPlayerOf(firstRival).id()),
+    `the page doesn't hold the rival's city, and the tile it works, as theirs before it's given (${holders()})`
+  );
+
+  // Between two rivals, we only see whose it is.
+  await handOver(secondRival);
+  check(
+    !listed() &&
+      ref(held(ref(heldTile(given.tile()).city))?.player) ===
+        unknownPlayerOf(secondRival).id(),
+    'the page misses a city one rival gives another'
+  );
+
+  // What a hand-over has to send again: the tiles beside the city, where its units may stand, and our other cities,
+  //  whose corruption it may change.
+  const beside = given.tile().getNeighbours()[0],
+    stale = { '#ref': 'stale' };
+
+  heldTile(beside).units = [stale];
+  held(capital.id()).name = 'stale';
+
+  await handOver(humanPlayer!);
+  check(
+    !(heldTile(beside).units ?? []).some((unit: any) => ref(unit) === 'stale'),
+    "the tiles beside a city we're given weren't sent again"
+  );
+  check(
+    held(capital.id()).name === capital.name(),
+    "our other cities weren't sent again with a city we're given"
+  );
+  check(
+    ref(heldTile(worked).workedBy) === given.id(),
+    'the tile a city we were given works still names its stand-in'
+  );
+  check(listed(), "the page doesn't list the city we were given among ours");
+  check(
+    holders().every((id) => id === humanPlayer!.id()),
+    `the page holds the city we were given, or the tile it works, as ${holders()}'s`
+  );
+
+  // Away from it, so it stays ours, with a new home that nothing else tells the page.
+  const homed = new Warrior(given, humanPlayer!, beside);
+
+  await flush();
+  await handOver(secondRival, () => homed.setCity(capital));
+  check(
+    ref(held(homed.id())?.city) === capital.id(),
+    `the page homes a unit we kept in ${ref(
+      held(homed.id())?.city
+    )}, not in the city it now has`
+  );
+  check(
+    ref(heldTile(worked).workedBy) !== given.id(),
+    'the tile a city we gave works still names it as ours'
+  );
+  check(!listed(), 'the page still lists the city we gave among ours');
+  check(
+    holders().every((id) => id === unknownPlayerOf(secondRival).id()),
+    `the page holds the city we gave, or the tile it works, as ${holders()}'s`
   );
 
   // A computer's city captured part way through a build, on a level where the computer pays more (#670, #500). The
