@@ -257,14 +257,16 @@ export class Talks {
     this.#countUntilSettled();
   }
 
-  // Each audience asked for since the last hand-over, a computer player's talks as it leads them: not with one no longer
-  //  in the game, or one no longer in contact, nor one the game had waiting that it no longer has, asked again as it
+  // Each audience asked for since the last hand-over, a computer player's talks as it leads them: not with one a person
+  //  plays now, as may be where a save keeps that it asked (#162, as in `talkToPlayersMet`), nor one no longer in the game,
+  //  or one no longer in contact, nor one the game had waiting that it no longer has, asked again as it
   //  comes to be held.
   async holdAudiences(): Promise<void> {
     const waiting = new Set(this.#waiting),
       computers = Array.from(this.#audiences).filter(
         (computer) =>
           this.#context.players.entries().includes(computer) &&
+          this.#isComputer(computer) &&
           this.#context.interactions
             .getByPlayers(computer, this.player())
             .some((interaction) => interaction instanceof Contact)

@@ -1,0 +1,1 @@
+{"version":"0.1.0@37c65d58","date":"2026-12-19T05:47:37.000Z","localChanges":["When another player's offer is waiting for you in a game you've loaded or just joined, your turn no longer ends by itself before you've answered it (closes #2259)."],"externalChanges":{}}
