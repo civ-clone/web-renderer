@@ -1,6 +1,6 @@
 import { PlayerAction, PlayerGovernment } from '@civ-clone/ui-protocol/types';
 import { PlayerActionBehaviourContext } from '../playerActionBehaviours';
-import { openChoice } from '../../components/choiceList';
+import { openChoice } from '@civ-clone/ui-client/lib/choiceList';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { t } from 'i18next';
 

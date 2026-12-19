@@ -731,16 +731,12 @@ const run = async (): Promise<void> => {
         },
       }),
       windowSays = (held: (string | null)[]) => {
-        const container = document.createElement('div');
-
-        document.body.append(container);
         new Notifications().receive(notice(held));
 
         const window = document.querySelector('.notificationWindow'),
           said = text(window);
 
         window?.remove();
-        container.remove();
 
         return said;
       };

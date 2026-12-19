@@ -1,9 +1,13 @@
 import {
   Picture,
+  ShownCell,
   ShownEntry,
   ShownLine,
+  ShownTable,
 } from '@civ-clone/ui-client/lib/shownLines';
 import { ask } from '@civ-clone/ui-client/lib/messages';
+import ReportTable from '@civ-clone/ui-component-report-table/ReportTable';
+import { instance as localeProvider } from '@civ-clone/ui-platform/LocaleProvider';
 import { Opened } from '@civ-clone/ui-platform/lib/opened';
 import { escape } from '@civ-clone/ui-widgets/lib/html';
 import { button } from '@civ-clone/ui-component-button/button';
@@ -25,7 +29,8 @@ export const drawPicture = (picture: Picture): HTMLElement =>
     ? yieldIcon(picture.yield)
     : spriteIcon(picture.sprite, picture.initial);
 
-const withText = (
+/** Puts `content` in `element`, after its picture where it has one. */
+export const withText = (
   element: HTMLElement,
   content: string | Node,
   picture?: Picture
@@ -36,6 +41,58 @@ const withText = (
   );
 
   return element;
+};
+
+// What a cell is sorted by: an amount as one, what it names as it reads, and nothing as no words.
+const sortedBy = (cell: ShownCell): string | number =>
+  Array.isArray(cell) ? cell.map(({ text }) => text).join(', ') : cell ?? '';
+
+const drawTable = (
+  { columns, label, rows }: ShownTable,
+  drawEntry: DrawEntry
+): HTMLElement => {
+  const drawCell = (cell: ShownCell): string | number | Node | null =>
+      Array.isArray(cell)
+        ? s(
+            '<span class="ui-report-table-list"></span>',
+            ...cell.flatMap(({ entry, picture, text }, index) => [
+              ...(index > 0 ? [', '] : []),
+              withText(
+                s('<span></span>'),
+                entry === undefined ? text : drawEntry(entry, text),
+                picture
+              ),
+            ])
+          )
+        : typeof cell === 'number'
+        ? localeProvider.number(cell, { maximumFractionDigits: 2 })
+        : cell,
+    table = new ReportTable<{ row: ShownTable['rows'][number]; key: string }>({
+      columns: columns.map((heading, column) => ({
+        key: String(column),
+        heading,
+        header: column === 0,
+        // Amounts, if that's all it says.
+        kind:
+          rows.some(({ cells }) => typeof cells[column] === 'number') &&
+          rows.every(({ cells }) =>
+            [null, 'number'].includes(
+              cells[column] == null ? null : typeof cells[column]
+            )
+          )
+            ? 'number'
+            : 'text',
+        cell: ({ row }) => drawCell(row.cells[column] ?? null),
+        sortValue: ({ row }) => sortedBy(row.cells[column] ?? null),
+      })),
+      current: ({ row }) => row.own === true,
+      label,
+      rowKey: ({ key }) => key,
+    });
+
+  table.update(rows.map((row, index) => ({ row, key: String(index) })));
+
+  return table.element();
 };
 
 const drawLine = (
@@ -69,6 +126,9 @@ const drawLine = (
         '<ul></ul>',
         ...line.items.map((item) => withText(s('<li></li>'), item))
       );
+
+    case 'table':
+      return drawTable(line, drawEntry);
 
     case 'command': {
       const { confirm, disabled = false, label, run } = line,

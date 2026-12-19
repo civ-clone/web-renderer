@@ -44,7 +44,7 @@ import Units from '@civ-clone/ui-map/components/Map/Units';
 import ActiveUnit from '@civ-clone/ui-map/components/Map/ActiveUnit';
 import { Coordinate, Tile, Unit } from '@civ-clone/ui-protocol/types';
 import { TransportHandledAction } from '@civ-clone/ui-protocol/Transport';
-import { unitActionPrompts } from '@civ-clone/ui-hud/lib/unitActionPrompts';
+import { unitActionPrompts } from '@civ-clone/ui-client/lib/unitActionPrompts';
 
 const failures: string[] = [];
 let checks = 0;

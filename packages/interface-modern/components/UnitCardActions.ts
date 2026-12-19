@@ -14,7 +14,7 @@ import tooltip, {
 import button from '@civ-clone/ui-component-button/button';
 import ScaledCanvases from '@civ-clone/ui-assets/lib/scaledCanvases';
 import { keyName } from '@civ-clone/ui-client/lib/unitActionKeys';
-import { performWithPrompts } from '@civ-clone/ui-hud/lib/unitActionPrompts';
+import { performWithPrompts } from '@civ-clone/ui-client/lib/unitActionPrompts';
 import {
   unitButtonGroups,
   unitButtons,

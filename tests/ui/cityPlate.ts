@@ -3,7 +3,7 @@
 import './lib/dom';
 import { City } from '@civ-clone/ui-protocol/types';
 import { cityPlate, cityPlateSummary } from '@civ-clone/ui-map/lib/cityPlate';
-import { cityPlateBadges } from '@civ-clone/ui-map/lib/cityPlateBadges';
+import { cityPlateBadges } from '@civ-clone/ui-client/lib/cityPlateBadges';
 import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
 import i18next from 'i18next';
 

@@ -3,7 +3,7 @@ import { choiceModel, isTalks } from '@civ-clone/ui-client/lib/choiceModel';
 import DebugFlags from '@civ-clone/ui-client/debug/DebugFlags';
 import { PendingMeeting } from '@civ-clone/ui-hud/components/turnControls';
 import Transport from '@civ-clone/ui-client/Transport';
-import { openChoice } from '@civ-clone/ui-hud/components/choiceList';
+import { openChoice } from '@civ-clone/ui-client/lib/choiceList';
 import { rememberDifficulty } from '@civ-clone/ui-client/lib/difficulty';
 import talks from '@civ-clone/ui-hud/components/talks';
 import talksChoices, {

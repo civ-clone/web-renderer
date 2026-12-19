@@ -24,7 +24,7 @@ import { City, Tile, Unit, UnitAction } from '@civ-clone/ui-protocol/types';
 import {
   openArrivalWindow,
   performWithPrompts,
-} from '@civ-clone/ui-hud/lib/unitActionPrompts';
+} from '@civ-clone/ui-client/lib/unitActionPrompts';
 import i18next, { t } from 'i18next';
 import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
 import { renderTradeRoutes } from '@civ-clone/ui-city/components/City';

@@ -800,6 +800,9 @@ importers:
       '@civ-clone/ui-component-progress-bar':
         specifier: workspace:*
         version: link:../component-progress-bar
+      '@civ-clone/ui-component-report-table':
+        specifier: workspace:*
+        version: link:../component-report-table
       '@civ-clone/ui-component-window':
         specifier: workspace:*
         version: link:../component-window

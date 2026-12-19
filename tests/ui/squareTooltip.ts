@@ -26,7 +26,7 @@ import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
 import { instance as options } from '@civ-clone/ui-platform/GameOptionsRegistry';
 import squareTooltip from '@civ-clone/ui-hud/components/Map/squareTooltip';
 import { tooltipSubject } from '@civ-clone/ui-client/lib/tileTooltip';
-import squareTooltipRows from '@civ-clone/ui-hud/components/Map/squareTooltipRows';
+import squareTooltipRows from '@civ-clone/ui-client/lib/squareTooltipRows';
 
 const failures: string[] = [];
 let checks = 0,
@@ -499,7 +499,10 @@ const run = async (): Promise<void> => {
   const unregister = [
     squareTooltipRows.register('later', {
       order: 2,
-      rows: () => [['Later', 'two']],
+      rows: () => [
+        ['Later', 'two'],
+        ['Pictured', { text: 'A <b>shrine</b>', picture: { yield: 'Trade' } }],
+      ],
     }),
     squareTooltipRows.register('held', {
       order: 1,
@@ -521,6 +524,10 @@ const run = async (): Promise<void> => {
       order: 3,
       rows: () => [['only a label']] as any,
     }),
+    squareTooltipRows.register('unpictured', {
+      order: 4,
+      rows: () => [['Nothing to draw', { text: 'x', picture: null }]] as any,
+    }),
   ];
 
   expect(
@@ -529,20 +536,33 @@ const run = async (): Promise<void> => {
     [
       ['Held by', 'Babylon'],
       ['Later', 'two'],
+      ['Pictured', 'A <b>shrine</b>'],
     ]
   );
+
+  const pictured = squareTooltip(hills, 'Player-1').rows.at(-1)![1] as Element;
+
+  expect(
+    'words with a picture have it before them',
+    pictured.firstElementChild?.className.includes('yield-icon'),
+    true
+  );
+  asked.pop();
   expect('a provider is given the square and who is looking', asked, [
     [hills.x, hills.y, 'Player-1'],
   ]);
   expect(
     "a provider's rows can be none for a square",
-    plain(squareTooltip(ocean, 'Player-1')).rows.slice(-1),
-    [['Later', 'two']]
+    plain(squareTooltip(ocean, 'Player-1')).rows.slice(-2),
+    [
+      ['Later', 'two'],
+      ['Pictured', 'A <b>shrine</b>'],
+    ]
   );
   expect(
     'a failing provider is said once, however often it fails',
     errors.length,
-    2
+    3
   );
   expect(
     'an entry without rows, or without an order, is refused',

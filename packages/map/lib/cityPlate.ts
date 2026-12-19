@@ -1,4 +1,7 @@
-import { DrawnPlateBadge, plateBadgesFor } from './cityPlateBadges';
+import {
+  DrawnPlateBadge,
+  plateBadgesFor,
+} from '@civ-clone/ui-client/lib/cityPlateBadges';
 import { City } from '@civ-clone/ui-protocol/types';
 import { buildOutlook } from '@civ-clone/ui-client/lib/cityTurns';
 import { cityName } from '@civ-clone/ui-client/components/lib/city';

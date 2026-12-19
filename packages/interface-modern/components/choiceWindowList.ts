@@ -1,5 +1,5 @@
 import ChoiceWindow from '@civ-clone/ui-component-choice-window/ChoiceWindow';
-import { OpenChoice } from '@civ-clone/ui-hud/components/choiceList';
+import { OpenChoice } from '@civ-clone/ui-client/lib/choiceList';
 import entryDetails from './choiceDetails';
 import { listIntro } from '@civ-clone/ui-hud/components/lib/listLines';
 import { yieldIcon } from '@civ-clone/ui-city/components/lib/cityYields';

@@ -13,7 +13,7 @@ import { reduceKnownYield } from '@civ-clone/ui-client/lib/yieldMap';
 import {
   cityPlateBadges,
   plateBadgesFor,
-} from '@civ-clone/ui-map/lib/cityPlateBadges';
+} from '@civ-clone/ui-client/lib/cityPlateBadges';
 import { t } from 'i18next';
 
 // What a city's banner sums up, in full (#747): what it's building, how far along and in how many turns, how it

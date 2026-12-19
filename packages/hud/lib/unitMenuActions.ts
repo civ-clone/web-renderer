@@ -8,7 +8,7 @@ import {
 } from '@civ-clone/ui-client/lib/unitActions';
 import distantActions from '@civ-clone/ui-client/lib/distantActions';
 import isNeighbour from '@civ-clone/ui-client/lib/isNeighbour';
-import { performWithPrompts } from './unitActionPrompts';
+import { performWithPrompts } from '@civ-clone/ui-client/lib/unitActionPrompts';
 import Transport from '@civ-clone/ui-client/Transport';
 
 /** An order the long press menu offers, named as the player reads it, and what giving it does. */

@@ -44,7 +44,7 @@ import { HOOVER_DAM_PLANT_RULE_PREFIX } from '@civ-clone/civ1-wonder/RuleIds';
 import { RequirementData } from '@civ-clone/ui-protocol/requirements';
 import i18next from 'i18next';
 import { GameScope } from '@civ-clone/ui-platform/lib/registry';
-import civilopediaKinds from '@civ-clone/ui-reports/components/lib/civilopediaKinds';
+import civilopediaKinds from '@civ-clone/ui-client/lib/civilopediaKinds';
 import yieldKinds from '@civ-clone/ui-assets/lib/yieldKinds';
 import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
 

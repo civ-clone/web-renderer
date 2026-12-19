@@ -14,14 +14,14 @@ import { yieldFigure } from '@civ-clone/ui-client/lib/playerStats';
 import { playerStats } from '@civ-clone/ui-hud/components/PlayerDetails';
 import { registerPlayerAction } from '@civ-clone/ui-hud/components/Actions';
 import Action from '@civ-clone/ui-hud/components/Actions/Action';
-import { openCarriedOrder } from '@civ-clone/ui-hud/lib/carriedOrder';
+import { openCarriedOrder } from '@civ-clone/ui-client/lib/carriedOrder';
 import { registerReport } from '@civ-clone/ui-reports/components/reports';
-import civilopediaKinds from '@civ-clone/ui-reports/components/lib/civilopediaKinds';
-import { squareTooltipRows } from '@civ-clone/ui-hud/components/Map/squareTooltipRows';
+import civilopediaKinds from '@civ-clone/ui-client/lib/civilopediaKinds';
+import { squareTooltipRows } from '@civ-clone/ui-client/lib/squareTooltipRows';
 import {
   cityMapExtents,
   cityTileActions,
-} from '@civ-clone/ui-city/components/lib/cityMapTiles';
+} from '@civ-clone/ui-client/lib/cityMapTiles';
 
 /** What the fixture's commands have done, in order: for the tests. */
 export const done: string[] = [];
@@ -129,6 +129,28 @@ export default (scope: GameScope): void => {
         label: 'Close them',
         confirm: { title: 'Shrines', body: 'Close every shrine?' },
         run: () => void done.push('closed'),
+      },
+      {
+        kind: 'table',
+        label: 'The world’s shrines',
+        columns: ['Shrine', 'Relics', 'Pilgrims'],
+        rows: [
+          {
+            cells: [
+              'Holy <i>Well</i>',
+              [
+                {
+                  text: 'Grail',
+                  entry: { name: 'Shrine', kinds: ['concept'] },
+                },
+                { text: 'Bell', picture: { yield: 'Trade' } },
+              ],
+              900,
+            ],
+          },
+          { cells: ['Barrow', null, null] },
+          { cells: ['Cairn', null, 12345.5], own: true },
+        ],
       },
     ],
   });

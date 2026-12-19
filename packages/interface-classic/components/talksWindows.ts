@@ -7,7 +7,7 @@ import { Interactions } from '@civ-clone/ui-protocol/types';
 import { OpenTalksStep } from '@civ-clone/ui-hud/components/talks';
 import instanceOf from '@civ-clone/ui-client/lib/instanceOf';
 import listLines from '@civ-clone/ui-hud/components/lib/listLines';
-import { openChoice } from '@civ-clone/ui-hud/components/choiceList';
+import { openChoice } from '@civ-clone/ui-client/lib/choiceList';
 import { talksGroupLabel, talksMenu } from '@civ-clone/ui-client/lib/talksMenu';
 import { t } from 'i18next';
 

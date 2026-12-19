@@ -18,7 +18,7 @@ import startScreen from './lib/startScreen';
 import Portal from '@civ-clone/ui-map/components/Portal';
 import Transport from '@civ-clone/ui-client/Transport';
 import { applyInterface } from '@civ-clone/ui-platform/lib/interfaceMode';
-import { unitActionPrompts } from '@civ-clone/ui-hud/lib/unitActionPrompts';
+import { unitActionPrompts } from '@civ-clone/ui-client/lib/unitActionPrompts';
 import { assetStore } from '@civ-clone/ui-assets/AssetStore';
 import addFormatters from '@civ-clone/ui-game/app/i18nFormatters';
 import i18next from 'i18next';

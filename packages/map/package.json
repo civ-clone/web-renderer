@@ -53,7 +53,8 @@
     "./lib/landmarkLooks": "./lib/landmarkLooks.ts",
     "./lib/improvementLooks": "./lib/improvementLooks.ts",
     "./lib/naturalWonderLooks": "./lib/naturalWonderLooks.ts",
-    "./components/Map/TileMarks": "./components/Map/TileMarks.ts"
+    "./components/Map/TileMarks": "./components/Map/TileMarks.ts",
+    "./lib/drawPlateBadge": "./lib/drawPlateBadge.ts"
   },
   "peerDependencies": {
     "@civ-clone/core-registry": "^0.1.6",

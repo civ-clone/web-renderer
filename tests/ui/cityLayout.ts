@@ -62,7 +62,7 @@ import {
   cityMapExtents,
   cityMapUnusable,
   cityTileActions,
-} from '@civ-clone/ui-city/components/lib/cityMapTiles';
+} from '@civ-clone/ui-client/lib/cityMapTiles';
 import TileMarks from '@civ-clone/ui-map/components/Map/TileMarks';
 import { pluginArt } from '@civ-clone/ui-assets/lib/pluginArt';
 import { tileMarks } from '@civ-clone/ui-client/lib/tileMarks';

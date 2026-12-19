@@ -151,13 +151,21 @@ const choiceWindowRoot = join(packagesRoot, 'component-choice-window'),
     return found;
   };
 
+// So is most of what a plugin registers (#2238). `ui-client` can't import anything that draws, so only the page's own types
+//  are left to look for in its modules.
 expect(
-  'what a list to choose from says is data: its slot names no node, and takes nothing that draws',
-  drawnBy(
-    readFileSync(
-      join(packagesRoot, 'hud', 'components', 'choiceList.ts'),
-      'utf8'
-    )
+  "a list to choose from, and what a plugin puts on a plate, a city's map, an order and the Civilopedia's index, name no node",
+  [
+    'carriedOrder',
+    'choiceList',
+    'cityMapTiles',
+    'cityPlateBadges',
+    'civilopediaKinds',
+    'unitActionPrompts',
+  ].flatMap((name) =>
+    drawnBy(
+      readFileSync(join(packagesRoot, 'client', 'lib', `${name}.ts`), 'utf8')
+    ).filter((found) => !found.startsWith('.'))
   ),
   []
 );

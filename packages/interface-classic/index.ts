@@ -25,7 +25,7 @@ import UnitActions from './components/UnitActions';
 import UnitDetails from './components/UnitDetails';
 import UnitSelectionWindow from './components/UnitSelectionWindow';
 import WondersReport from './components/WondersReport';
-import { ListRow, choiceList } from '@civ-clone/ui-hud/components/choiceList';
+import { ListRow, choiceList } from '@civ-clone/ui-client/lib/choiceList';
 import { listIntro } from '@civ-clone/ui-hud/components/lib/listLines';
 import { choices } from '@civ-clone/ui-city/components/choices';
 import gameLayout from '@civ-clone/ui-hud/components/gameLayout';
