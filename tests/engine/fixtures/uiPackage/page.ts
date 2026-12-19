@@ -7,6 +7,9 @@ import { Unit } from '@civ-clone/ui-protocol/types';
 import { citySections } from '@civ-clone/ui-client/lib/citySections';
 import { registerPlayerAction as registerAction } from '@civ-clone/ui-client/lib/playerActionBehaviours';
 import { registerReport as registerLinesReport } from '@civ-clone/ui-client/lib/pluginReports';
+import { registerInteractionWords } from '@civ-clone/ui-client/lib/interactionWords';
+import { registerTalksChoice } from '@civ-clone/ui-client/lib/talksChoices';
+import PluginRequest from '@civ-clone/ui-protocol/Requests/PluginRequest';
 import { yieldFigure } from '@civ-clone/ui-client/lib/playerStats';
 import { playerStats } from '@civ-clone/ui-hud/components/PlayerDetails';
 import { registerPlayerAction } from '@civ-clone/ui-hud/components/Actions';
@@ -104,6 +107,17 @@ export default (scope: GameScope): void => {
         run: () => void done.push(`lit ${city.name}`),
       },
     ],
+  });
+  // A choice in the talks with a window of its own, what it says, and what it asks the package's worker part (#2133).
+  registerInteractionWords(scope, 'FixturePilgrimage', () => 'Let us pray.');
+  registerTalksChoice(scope, 'FixturePilgrimage', {
+    open: ({ choice, transport }) => {
+      void transport
+        .request(new PluginRequest<string>('fixture:shrine', choice.id))
+        .then((shrine) => done.push(`visited ${shrine}`));
+
+      return { close: () => {}, on: () => {} };
+    },
   });
   registerLinesReport(scope, 'fixtureShrines', {
     label: 'fixtureUiPackage:shrines',

@@ -6,6 +6,7 @@ import {
   Resolution,
 } from '@civ-clone/ui-protocol/types';
 import instanceOf from './instanceOf';
+import { interactionWords } from './interactionWords';
 import { titledLeader } from './relations';
 import { t } from 'i18next';
 
@@ -18,6 +19,23 @@ export interface NegotiationLine {
 
 // What a step of the talks with another leader says, and what each of the player's answers to it says. Used by
 //  `choiceModel` and the windows that show the talks.
+
+// Those that have failed, each logged once: the talks are drawn often.
+const failed = new Set<string>();
+
+// What a plugin has its own kind of proposal say. One that fails is logged, and the translations say it.
+const wordsOf = (interaction: Interactions, own: boolean): string | null => {
+  try {
+    return interactionWords.get(interaction._)?.(interaction, own) ?? null;
+  } catch (error) {
+    if (!failed.has(interaction._)) {
+      failed.add(interaction._);
+      console.error(`What ${interaction._} says couldn't be read:`, error);
+    }
+
+    return null;
+  }
+};
 
 // The wording can depend on what kind of proposal it is (a demand for gold or for an advance, say) and on whether
 //  it's one of our own choices (#427). i18next's `context` picks `key_own-gold`, or failing that `key` itself: it does
@@ -43,7 +61,12 @@ export const interactionContext = (
     own = false,
     answer = false
   ) => {
-    const context = interactionContext(interaction, own);
+    const context = interactionContext(interaction, own),
+      words = wordsOf(interaction, own);
+
+    if (words !== null) {
+      return words;
+    }
 
     if (instanceOf(interaction, 'Dialogue')) {
       return t(`${interaction._}.${(interaction as Dialogue).key}`, {

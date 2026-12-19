@@ -24,6 +24,7 @@
     "./Requests/Military": "./Requests/Military.ts",
     "./Requests/ObserveCity": "./Requests/ObserveCity.ts",
     "./Requests/Options": "./Requests/Options.ts",
+    "./Requests/PluginRequest": "./Requests/PluginRequest.ts",
     "./Requests/PluginSets": "./Requests/PluginSets.ts",
     "./Requests/Requirements": "./Requests/Requirements.ts",
     "./Requests/RuleSets": "./Requests/RuleSets.ts",

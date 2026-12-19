@@ -6,6 +6,7 @@
 //  citizens' moods, the rating) stay the set's.
 
 import City from '@civ-clone/core-city/City';
+import type { ChoiceMeta } from '@civ-clone/core-client/ChoiceMeta';
 import type Player from '@civ-clone/core-player/Player';
 import type Game from '@civ-clone/core-game/Game';
 import type { ActionHandler } from './Client/actions/ActionContext';
@@ -169,7 +170,28 @@ export type Contribution = {
    *  tile: one on `Tile` is given the tile alone, and sends everyone the same.
    */
   tilesChangedBy?: [event: string, tiles: ChangedTiles][];
+  /**
+   * What the plugin's page part can ask (`PluginRequest`), by a name of the plugin's own (`deals:table`), and what
+   *  answers it with plain data, now or as a promise. Only the player's own page is answered, never a watcher's. The
+   *  answer goes to that player alone, so it must hold nothing they may not know. One that throws is a failed request.
+   */
+  requests?: { [name: string]: PluginRequestHandler };
 };
+
+/** Who is asking, and what they're being asked. */
+export type PluginRequestContext = {
+  player: Player;
+  /**
+   * The question still open on their page that offers the choice with this id, or null. Its choices are the very
+   *  objects the answer is taken from.
+   */
+  asking: (choiceId: string) => ChoiceMeta<any> | null;
+};
+
+export type PluginRequestHandler = (
+  data: any,
+  context: PluginRequestContext
+) => ForeignValue | Promise<ForeignValue>;
 
 /** Which tiles have changed for `viewer`, given what the event was raised with. */
 export type ChangedTiles = (viewer: TileViewer, ...args: any[]) => Tile[];
@@ -383,6 +405,12 @@ export const contribute = (name: string, given: Contribution): void => {
       }
     ),
     civilopedia = given.civilopedia,
+    requests: unknown = given.requests ?? {},
+    ownRequests = Object.entries(
+      requests !== null && typeof requests === 'object'
+        ? requests
+        : { '': null }
+    ),
     contribution: Contribution = {
       actionHandlers,
       unitOrders,
@@ -405,6 +433,7 @@ export const contribute = (name: string, given: Contribution): void => {
       },
       playerKeys: Object.freeze(ownPlayerKeys),
       tilesChangedBy,
+      requests: Object.fromEntries(ownRequests),
     },
     others = [...contributed.entries()],
     actions = actionHandlers.map(([action]) => action),
@@ -431,6 +460,24 @@ export const contribute = (name: string, given: Contribution): void => {
       `${name}'s Civilopedia entries must be a function of the game.`
     );
   }
+
+  ownRequests.forEach(([request, handler]) => {
+    if (request === '' || typeof handler !== 'function') {
+      throw new TypeError(
+        `${name}'s requests must each be a name and what answers it.`
+      );
+    }
+
+    const owner = others.find(([, other]) =>
+      Object.hasOwn(other.requests ?? {}, request)
+    );
+
+    if (owner !== undefined) {
+      throw new TypeError(
+        `${name} can't answer '${request}': ${owner[0]} already does.`
+      );
+    }
+  });
 
   fields.forEach(([key, valueOf]) => {
     if (reservedCityKey(key)) {
@@ -748,5 +795,31 @@ export const contributedTileChanges = (): [string, ChangedTiles][] =>
       },
     ])
   );
+
+/**
+ * Answers what a plugin's page part asks, by name, with a copy of the plain data its worker part gives. Throws for a name
+ *  nobody answers, what isn't plain data, and whatever the plugin throws.
+ */
+export const answerPluginRequest = (
+  name: string,
+  data: unknown,
+  context: PluginRequestContext
+): ForeignValue | Promise<ForeignValue> => {
+  const handler = contributions()
+    .map(({ requests }) =>
+      Object.hasOwn(requests ?? {}, name) ? requests![name] : undefined
+    )
+    .find((one) => one !== undefined);
+
+  if (handler === undefined) {
+    throw new TypeError(`No plugin answers '${name}'.`);
+  }
+
+  const answer = handler(data, context);
+
+  return answer instanceof Promise
+    ? answer.then((value) => plainData(value))
+    : plainData(answer);
+};
 
 export default contribute;

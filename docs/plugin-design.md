@@ -311,6 +311,7 @@ The aim is that a plugin ships as little worker code as possible, and that no ne
     //  `foreign: { Unit: { improvements: (i) => i instanceof Promotion, changedBy: ['promotions:promotion-taken'] } }`
     // the player's own data, sent again whenever it changes, and the tiles an event changes for a player, as
     //  ui-strategic-resources does: `playerKeys: ['resources'], tilesChangedBy: [['player:research-complete', shown]]`
+    // what its page part can ask it, as ui-deals does: `requests: { 'deals:put': (deal, { player, asking }) => … }`
   });
   ```
 
@@ -352,6 +353,15 @@ The aim is that a plugin ships as little worker code as possible, and that no ne
   (#2088) names a player action about a unit and the order it carries: while the engine offers the player the one for a
   unit of theirs, and that unit the other on its own tile, the page can give it with a choice that's on offer, and the
   unit, asleep, fortified or out of moves, is left as it was. Nothing else is taken (`carriedOrder.ts`).
+  `requests` (#2133) answers what the plugin's page part asks with
+  `transport.request(new PluginRequest(name, data))` (`@civ-clone/ui-protocol/Requests/PluginRequest`), by a name of
+  the plugin's own (`deals:put`); one another plugin answers is refused. The handler is given the data and
+  `{ player, asking }`, and gives back plain data, now or as a promise, which goes to that player's page alone: so leave
+  out of it what they may not know. `asking(choiceId)` is the `ChoiceMeta` still open on their page that offers that
+  choice, whose choices are the very objects the answer is taken from, so a window can fill one in before the page
+  answers with it. The data comes from the page, so check it: take things of the game's by id from what's on offer,
+  never as they're described. One that throws, or whose answer isn't plain data, is a failed request. A watcher's page is
+  never answered.
   These guard against a plugin's mistakes, not against a plugin meant to do harm: a UI package's worker part runs in
   the worker with all the access the worker has, so installing one is trusting it.
   `ui-worker-client` is a peer dependency of a UI package, never its own copy: the contributions live in its module. The handler still finds the action in `player.actions()` first. An action's id is new each time the actions
@@ -634,6 +644,18 @@ Built so far:
   only, as the 3D map has no classic label. Where the interface has tooltips on the map (the modern one), your own
   city's banner tooltip and the city row of a square's tooltip have a row for each. What a label's update clears grows
   with how many there are. One that fails is logged once and left out.
+- **Talks (#2133).** A choice in the talks can have a window of its own, as a deal is put together on a table before
+  it's put: `registerTalksChoice(scope, name, { open, opensFirst })` in `@civ-clone/ui-client/lib/talksChoices`, by the
+  choice's class, for both interfaces. The step is shown as it always is, and choosing that choice calls `open` in place
+  of answering, with the `choice`, all the step's `choices`, the `negotiation`, `us`, the `transport` and
+  `answer(choiceId)`, which answers the talks, once, with any of them. It gives back what it opened (`Opened`), with
+  `show` to bring it to the front from the Next Turn button. Answering closes it, or it can close itself and answer
+  at once; closed without an answer, the step is shown again. `opensFirst(context)` says when it opens at once, in place of the step, as where the talks are already
+  about a deal. One that fails is logged, and the choice is answered as any other. The stress runner never opens one.
+- **What's said in the talks (#2133).** A plugin's own kind of proposal or answer is worded by its translations in the
+  `diplomacy` namespace, as the set's are. One they can't say, as a deal lists what's on it, is worded by
+  `registerInteractionWords(scope, name, words)` in `@civ-clone/ui-client/lib/interactionWords`: `words(interaction,
+own)` gives the text, already translated, or `null` to leave it to the translations.
 - **Happiness reasons.** The Happiness reports, in both interfaces, list each Happiness or Unhappiness yield the
   engine sends with a city's citizens (`citizens.causes`) by what made it: the building, the unit, the luxuries. A
   plugin's yield, made content by its own rules with nothing to draw, is named by a translation, with no registry:

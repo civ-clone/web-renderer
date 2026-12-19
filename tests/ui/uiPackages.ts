@@ -32,6 +32,8 @@ import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
 import fixturePage, { done, opened } from '../engine/fixtures/uiPackage/page';
 import { forgetUnitActionAnswers } from '@civ-clone/ui-hud/lib/unitActionPrompts';
 import { createAction } from '@civ-clone/ui-hud/components/Actions';
+import { interactionWords } from '@civ-clone/ui-client/lib/interactionWords';
+import { talksChoices } from '@civ-clone/ui-client/lib/talksChoices';
 import { closeOpened } from '@civ-clone/ui-platform/lib/opened';
 import { citySections } from '@civ-clone/ui-client/lib/citySections';
 import { playerStats } from '@civ-clone/ui-client/lib/playerStats';
@@ -223,6 +225,32 @@ const run = async (): Promise<void> => {
         );
       }
 
+      // Its choice in the talks (#2133): what it says, its window, and what that asks the worker part.
+      const pilgrimage = {
+        _: 'FixturePilgrimage',
+        __: ['FixturePilgrimage', 'Proposal', 'Interaction'],
+      } as any;
+
+      talksChoices.get('FixturePilgrimage')?.open({
+        choice: { id: 'choice-1', value: pilgrimage },
+        choices: [],
+        negotiation: null,
+        us: null,
+        transport: {
+          request: async (request: any) =>
+            `${request.channel()} ${JSON.stringify(request.args()[0])}`,
+        } as any,
+        answer: () => {},
+      });
+      await Promise.resolve();
+      check(
+        `a game with it has its choice in the talks, and asks its worker part (game ${round})`,
+        interactionWords.get('FixturePilgrimage')?.(pilgrimage, true) ===
+          'Let us pray.' &&
+          done.splice(0).join() ===
+            'visited pluginRequest {"name":"fixture:shrine","data":"choice-1"}'
+      );
+
       scope.dispose();
       // As the page does as a game is left: never answered, it doesn't keep the next game's from being asked.
       forgetUnitActionAnswers();
@@ -235,6 +263,8 @@ const run = async (): Promise<void> => {
           !playerActions.has('FixtureBlessing') &&
           !playerStats.has('fixtureZeal') &&
           !citySections.has('fixtureShrine') &&
+          !talksChoices.has('FixturePilgrimage') &&
+          !interactionWords.has('FixturePilgrimage') &&
           reportForKey('F10') === null &&
           pluginSquareRows({ x: 0, y: 0 } as Tile, null).length === 0 &&
           !kindsInOrder().includes('fixtureRelic') &&
