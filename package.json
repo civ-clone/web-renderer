@@ -618,7 +618,7 @@
     "@civ-clone/base-city-improvement-capitalization": "^0.1.0",
     "@civ-clone/base-city-improvement-monument": "github:civ-clone/plugin-culture#105db31da92779a78575bb19b592a33be09c8ef1&path:/packages/base-city-improvement-monument",
     "@civ-clone/base-civilization-barbarian": "^0.1.1",
-    "@civ-clone/base-diplomacy": "^0.1.11",
+    "@civ-clone/base-diplomacy": "^0.1.12",
     "@civ-clone/base-diplomacy-interaction-contact": "^0.1.3",
     "@civ-clone/base-global-warming": "^0.1.0",
     "@civ-clone/base-government-change": "^0.1.3",

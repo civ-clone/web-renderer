@@ -656,6 +656,13 @@ Built so far:
   `show` to bring it to the front from the Next Turn button. Answering closes it, or it can close itself and answer
   at once; closed without an answer, the step is shown again. `opensFirst(context)` says when it opens at once, in place of the step, as where the talks are already
   about a deal. One that fails is logged, and the choice is answered as any other. The stress runner never opens one.
+- **Opening talks (#2133).** Under a rule set in which only computer players open talks, as in Civilization, an add-on
+  can let a person open them from the Intelligence Report, with a `MayOpenTalks` rule (`base-diplomacy`): they may
+  where one rule or more answers for the pair, and every answer is `true`. The talks are `OpenedTalks`, a kind of
+  `Negotiation` of their own, saved as that, with the person first. The rule set has no steps for them, so the add-on
+  brings every one. Where the rule set itself lets them talk to that player (`WorkerRules.mayOpenTalks`), it's one of
+  its own meetings, whatever the rules say. Have the rule say no to another person's player: a step waits for its
+  answer, so talks between two people would hold both up.
 - **What's said in the talks (#2133).** A plugin's own kind of proposal or answer is worded by its translations in the
   `diplomacy` namespace, as the set's are. One they can't say, as a deal lists what's on it, is worded by
   `registerInteractionWords(scope, name, words)` in `@civ-clone/ui-client/lib/interactionWords`: `words(interaction,

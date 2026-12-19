@@ -50,6 +50,7 @@ import {
   NormalMilitarism,
 } from '@civ-clone/library-civilization/Traits';
 import { RelationRegistries, currentWorkerRules } from '../workerRules';
+import mayOpenTalks from './mayOpenTalks';
 import { Gold } from '@civ-clone/library-city/Yields';
 import { Palace } from '@civ-clone/library-city/CityImprovements';
 import { Peace } from '@civ-clone/library-diplomacy/Declarations';
@@ -343,11 +344,6 @@ export const intelligenceRows = (
         )
           ? details(reader, player, hasMet, dependencies)
           : null,
-        talks:
-          currentWorkerRules()?.mayOpenTalks?.(
-            reader,
-            player,
-            relationRegistries(dependencies)
-          ) ?? false,
+        talks: mayOpenTalks(reader, player, relationRegistries(dependencies)),
       };
     });

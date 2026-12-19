@@ -28,6 +28,7 @@ import { Contact } from '@civ-clone/library-diplomacy/Interactions';
 import Embassy from '@civ-clone/base-unit-action-establish-embassy/Embassy';
 import { Gold } from '@civ-clone/library-city/Yields';
 import LastContactRecord from '@civ-clone/base-diplomacy/Records/LastContactRecord';
+import OpenedTalks from '@civ-clone/base-diplomacy/OpenedTalks';
 import PatienceRecord from '@civ-clone/base-diplomacy/Records/PatienceRecord';
 import { Game } from '@civ-clone/core-game/Game';
 import { SaveableClass } from '@civ-clone/core-data-object/ClassRegistry';
@@ -75,6 +76,8 @@ export const registerDiplomacyClasses = (game: Game): void =>
       OfferPeace,
       // A peace offer sweetened with an advance or gold (#427).
       OfferPeaceWithGift,
+      // Talks an add-on let a person open (#2133).
+      OpenedTalks,
       PatienceRecord,
       Peace,
       ProposeAlliance,

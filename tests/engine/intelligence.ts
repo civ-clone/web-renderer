@@ -60,6 +60,7 @@ import {
   attitude as attitudes,
   reputation as reputations,
 } from '@civ-clone/civ2-diplomacy/lib/relations';
+import MayOpenTalks from '@civ-clone/base-diplomacy/Rules/MayOpenTalks';
 import Effect from '@civ-clone/core-rule/Effect';
 import LeaderTitle from '@civ-clone/core-civilization/Rules/LeaderTitle';
 
@@ -131,6 +132,7 @@ const palace = Object.assign(Object.create(Palace.prototype), {
       }),
     },
     playerRegistry,
+    ruleRegistry,
     playerResearchRegistry: {
       getByPlayer: () => ({
         complete: () => [
@@ -245,6 +247,38 @@ expect(
     'Militaristic',
   ]
 );
+
+// Whether the player may open talks with each, which no rule here lets them until an add-on's does (`MayOpenTalks`).
+{
+  const talksWith = (...extra: MayOpenTalks[]): boolean[] => {
+    const ruleRegistry = new RuleRegistry();
+
+    ruleRegistry.register(...extra);
+
+    return intelligenceRows(
+      reader,
+      (other) => [rival, metOnly].includes(other),
+      { ...dependencies, ruleRegistry } as IntelligenceDependencies
+    ).map(({ talks }) => talks);
+  };
+
+  expect('talks are offered with nobody by default', talksWith(), [
+    false,
+    false,
+  ]);
+  expect(
+    'and with whoever an add-on’s rule allows',
+    talksWith(
+      new MayOpenTalks(
+        new Effect(
+          (player: Player, other: Player): boolean =>
+            player === reader && other === rival
+        )
+      )
+    ),
+    [true, false]
+  );
+}
 
 // Under Civ2's rules (M2d, #1007): the treaty between us has a ceasefire and an alliance, a row says how they feel
 //  toward us and what their leader is called, and the embassy's details give their reputation.

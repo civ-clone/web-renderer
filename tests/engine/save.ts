@@ -54,6 +54,7 @@ import Embassy from '@civ-clone/base-unit-action-establish-embassy/Embassy';
 import DiplomatAudience from '@civ-clone/civ1-diplomacy/Records/DiplomatAudience';
 import FoughtRecord from '@civ-clone/civ1-diplomacy/Records/FoughtRecord';
 import WarCall from '@civ-clone/civ1-diplomacy/Records/WarCall';
+import OpenedTalks from '@civ-clone/base-diplomacy/OpenedTalks';
 import Negotiation from '@civ-clone/core-diplomacy/Negotiation';
 import {
   changeSpecialist,
@@ -407,6 +408,20 @@ const report = (): void => {
   if (audienceMeeting && audience) {
     defaultGame.interactions.register(audience as never);
     defaultGame.interactions.register(audienceMeeting as never);
+  }
+
+  // Talks an add-on let the player open (#2133), which the rule set tells from its own meetings by their kind.
+  const openedTalks =
+    routeHome && routePartner
+      ? new OpenedTalks(
+          routePartner.player(),
+          routeHome.player(),
+          defaultGame.rules
+        )
+      : null;
+
+  if (openedTalks) {
+    defaultGame.interactions.register(openedTalks as never);
   }
 
   // Who has fought whom, and a leader's calls to war (#1788): one waiting for an audience, and one made in the
@@ -774,6 +789,18 @@ const report = (): void => {
           return [restored.holder().id(), restored.host().id()];
         }),
     embassy ? [[embassy.holder().id(), embassy.host().id()]] : null
+  );
+
+  push(
+    'talks the player opened come back as that, with whoever opened them first',
+    () =>
+      target.interactions
+        .entries()
+        .filter((interaction) => interaction instanceof OpenedTalks)
+        .map((interaction) =>
+          interaction.players().map((player) => player.id())
+        ),
+    openedTalks ? [openedTalks.players().map((player) => player.id())] : null
   );
 
   // The audience, after the round trip: the meeting it names is one of the meetings loaded.

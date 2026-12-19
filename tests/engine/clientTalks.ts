@@ -16,6 +16,16 @@ import Deal from '@civ-clone/core-deal/Deal';
 import Effect from '@civ-clone/core-rule/Effect';
 import Meets from '@civ-clone/library-diplomacy/Rules/Unit/Meets';
 import Initiate from '@civ-clone/core-diplomacy/Negotiation/Initiate';
+import { ActionContext } from '@civ-clone/ui-worker-client/Client/actions/ActionContext';
+import handleOpenTalks from '@civ-clone/ui-worker-client/Client/actions/talks';
+import Civilization from '@civ-clone/core-civilization/Civilization';
+import MayOpenTalks from '@civ-clone/base-diplomacy/Rules/MayOpenTalks';
+import OpenedTalks from '@civ-clone/base-diplomacy/OpenedTalks';
+import {
+  WorkerRules,
+  currentWorkerRules,
+  setWorkerRules,
+} from '@civ-clone/ui-worker-client/workerRules';
 import Negotiation from '@civ-clone/core-diplomacy/Negotiation';
 import ProposeDeal from '@civ-clone/core-diplomacy/Negotiation/ProposeDeal';
 import Step from '@civ-clone/core-diplomacy/Rules/Negotiation/Step';
@@ -480,6 +490,112 @@ playerResearchRegistryInstance.register(new PlayerResearch(ours));
       "a deal accepted that can't be carried out lapses, with nothing given, and isn't put again",
       await held(false),
       { given: 0, steps: ['Initiate', 'ProposeDeal', 'Lapsed', 'Terminate'] }
+    );
+  }
+
+  // Talks the player opens: refused, and said so, unless a rule set or an add-on's rule (`MayOpenTalks`) allows them. An
+  //  add-on's are of a kind of their own, with the player first, so the rule set can tell them from its own meetings.
+  {
+    class Roman extends Civilization {}
+
+    rival.setCivilization(new Roman());
+
+    const opening = async (
+      workerRules: WorkerRules | null,
+      ...answers: boolean[]
+    ): Promise<unknown> => {
+      const openRules = new RuleRegistry(),
+        held: Negotiation[] = [],
+        notices: string[] = [],
+        before = currentWorkerRules();
+
+      openRules.register(
+        ...answers.map(
+          (answer) =>
+            new MayOpenTalks(
+              new Effect((player: Player, other: Player): boolean => {
+                return player === ours && other === rival && answer;
+              })
+            )
+        )
+      );
+      setWorkerRules(workerRules as WorkerRules);
+
+      const opener = new Talks({
+        player: () => ours,
+        clients: { getByPlayer: () => client },
+        interactions: {
+          register: (negotiation: Negotiation) => held.push(negotiation),
+        },
+        notifier: {
+          notify: (notice: any) => notices.push(notice.key()),
+        },
+        patches,
+        rules: openRules,
+        transport,
+        turn: { value: () => 1 },
+        units: { getByPlayer: () => [], getByTile: () => [] },
+      } as unknown as TalksContext);
+
+      step.onChoose = () => {};
+      // As the report's button asks.
+      await handleOpenTalks(
+        {
+          hasMet: () => true,
+          player: () => ours,
+          players: { entries: () => [ours, rival] },
+          talks: opener,
+        } as unknown as ActionContext,
+        {
+          civilization: 'Roman',
+        }
+      );
+      setWorkerRules(before as WorkerRules);
+
+      return [
+        notices.length,
+        held.map((negotiation) => [
+          negotiation.constructor === OpenedTalks,
+          negotiation.initiator() === ours,
+        ]),
+      ];
+    };
+
+    expect(
+      'talks the player opens are refused with no rule for them',
+      await opening(null),
+      [1, []]
+    );
+    expect(
+      'an add-on’s rule lets them, as talks of a kind of their own',
+      await opening({} as WorkerRules, true),
+      [0, [[true, true]]]
+    );
+    expect(
+      'but not where another of its rules says no',
+      await opening({} as WorkerRules, true, false),
+      [1, []]
+    );
+    expect(
+      'a rule set that lets them has its own kind of meeting',
+      await opening({ mayOpenTalks: () => true } as unknown as WorkerRules),
+      [0, [[false, true]]]
+    );
+    expect(
+      'whatever an add-on’s rule says',
+      await opening(
+        { mayOpenTalks: () => true } as unknown as WorkerRules,
+        true
+      ),
+      [0, [[false, true]]]
+    );
+    expect(
+      'one that doesn’t let them with this player leaves it to the add-on, in talks of its kind',
+      await opening(
+        { mayOpenTalks: () => false } as unknown as WorkerRules,
+        true
+      ),
+      [0, [[true, true]]]
     );
   }
 
