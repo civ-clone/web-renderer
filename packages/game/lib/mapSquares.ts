@@ -124,8 +124,8 @@ export const mapSquares: MapSquares = {
     mapMenus.current().unitMenu(launcher, x, y, unit, tile, transport, pressed),
   menuOnRightClick: () => mapMenus.current().unitMenuOnRightClick,
   menuOpen: () => mapMenus.current().isOpen(),
-  // As the 2D map's (`GamePortal`): your city's tooltip (#747), with its square's where the interface has them and the
-  //  player hasn't turned them off (#748), or the square's alone.
+  // As the 2D map's (`GamePortal`): your city's tooltip (#747), with its tile's where the interface has them and the
+  //  player hasn't turned them off (#748), or the tile's alone.
   tooltip: (over, tile, playerId, box, world) => {
     const subject = tooltipAbout(tile, tile.city ?? null);
 

@@ -20,6 +20,7 @@ import { applyInterface } from '@civ-clone/ui-platform/lib/interfaceMode';
 import {
   TooltipContent,
   TooltipText,
+  hideTooltip,
 } from '@civ-clone/ui-component-tooltip/Tooltip';
 import i18next from 'i18next';
 import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
@@ -28,6 +29,7 @@ import squareTooltip, {
   cityTileTooltip,
 } from '@civ-clone/ui-hud/components/Map/squareTooltip';
 import { tooltipSubject } from '@civ-clone/ui-client/lib/tileTooltip';
+import mapSquares from '@civ-clone/ui-game/lib/mapSquares';
 import squareTooltipRows from '@civ-clone/ui-client/lib/squareTooltipRows';
 
 const failures: string[] = [];
@@ -420,6 +422,20 @@ const run = async (): Promise<void> => {
           ['Improvements', 'Mine'],
         ],
       },
+    ]
+  );
+  expect(
+    'but whose it is, where someone watching several civilizations sees a city of another’s in full',
+    plain(
+      cityTileTooltip(
+        { ...thebes, build: { building: null } } as unknown as City,
+        { ...grassland, city: thebes } as Tile,
+        'Player-1'
+      ).under!
+    ).rows.slice(2),
+    [
+      ['Improvements', 'Road'],
+      ['Owner', 'Egyptians'],
     ]
   );
   expect(
@@ -883,7 +899,26 @@ const run = async (): Promise<void> => {
   );
   await rest(...thebesAt!);
 
-  const overTile = [shown(), titles(), panel()?.style.left];
+  const overTile = [shown(), titles(), panel()?.style.left],
+    cityTile = tiles.find((tile) => tile.x === 6 && tile.y === 6),
+    { city: standing } = cityTile;
+
+  cityTile.city = null;
+  portal.build([cityTile]);
+
+  const lost = [shown(), titles()];
+
+  cityTile.city = standing;
+  portal.build([cityTile]);
+
+  expect(
+    'the city lost while it’s open over its tile: the tile’s alone, and both again with a city there',
+    [lost, [shown(), titles()]],
+    [
+      [true, ['Hills']],
+      [true, ['Babylon', 'Hills']],
+    ]
+  );
 
   banner = { ...building, tile: { x: 6, y: 6 } } as unknown as City;
   pointer('pointermove', ...thebesAt!);
@@ -921,6 +956,24 @@ const run = async (): Promise<void> => {
       false,
     ]
   );
+
+  // And what the 3D map is given to open.
+  hideTooltip();
+
+  const opened = mapSquares.tooltip(
+    canvas,
+    cityTile,
+    'Player-1',
+    { left: 10, top: 20, bottom: 30 } as any,
+    new World({ width: 8, height: 8, tiles } as any)
+  );
+
+  expect(
+    'on the 3D map, your city has its tile under it too',
+    [opened, shown(), titles()],
+    [true, true, ['Babylon', 'Hills']]
+  );
+  hideTooltip();
 
   finished = true;
 

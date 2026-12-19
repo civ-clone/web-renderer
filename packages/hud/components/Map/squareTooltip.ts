@@ -63,7 +63,8 @@ export const squareTooltip = (
   playerId: string | null,
   // What a game's plugins can ask about the square (#1992).
   context?: SquareTooltipContext,
-  // Whether it says what city is on it: not under that city's own tooltip (`cityTileTooltip`).
+  // Whether it says what city is on it: not under that city's own tooltip (`cityTileTooltip`), which doesn't say whose it
+  //  is, as it's yours, but for someone watching several civilizations.
   withCity = true
 ): TooltipContent => {
   const {
@@ -135,8 +136,10 @@ export const squareTooltip = (
     ]);
   }
 
-  if (city && withCity) {
-    rows.push([plainText('SquareTooltip.city'), cityNameText(city)]);
+  if (city) {
+    if (withCity) {
+      rows.push([plainText('SquareTooltip.city'), cityNameText(city)]);
+    }
 
     // A rival's city says whose it is, which the map otherwise shows only in the colour around it (#2004).
     if (rival) {
@@ -151,7 +154,9 @@ export const squareTooltip = (
       ]);
     }
 
-    rows.push(...plateBadgeRows(city));
+    if (withCity) {
+      rows.push(...plateBadgeRows(city));
+    }
   } else if (workedBy) {
     rows.push([plainText('SquareTooltip.worked-by'), cityNameText(workedBy)]);
   }
@@ -182,7 +187,7 @@ export const squareTooltip = (
   };
 };
 
-/** One of your own cities, as its banner's tooltip has it, and under it the tile it's on. */
+/** A city seen in full, as your own are, as its banner's tooltip has it, and under it the tile it's on. */
 export const cityTileTooltip = (
   city: City,
   tile: Tile,

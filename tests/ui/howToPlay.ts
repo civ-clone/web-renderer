@@ -199,7 +199,7 @@ const run = async (): Promise<void> => {
     'the modern interface tells of its right-click and square tooltips',
     [
       body(help).textContent!.includes('Right-click a square'),
-      body(help).textContent!.includes('on a square to see what’s there'),
+      body(help).textContent!.includes('on any tile to see what’s there'),
     ],
     [true, true]
   );
@@ -213,7 +213,7 @@ const run = async (): Promise<void> => {
     [
       body(help).textContent!.includes('Right-click'),
       body(help).textContent!.includes('Press and hold on a square'),
-      body(help).textContent!.includes('on a square to see what’s there'),
+      body(help).textContent!.includes('on any tile to see what’s there'),
     ],
     [false, true, false]
   );

@@ -415,7 +415,7 @@ i18next.addResources('en', 'default', {
   'HowToPlay.desktop.hover':
     'Rest the pointer on one of your cities to see what it’s building.',
   'HowToPlay.desktop.hover_squares':
-    'Rest the pointer on one of your cities to see what it’s building, or on a square to see what’s there.',
+    'Rest the pointer on one of your cities to see what it’s building and the tile it’s on, or on any tile to see what’s there.',
   'HowToPlay.keys.intro':
     'The arrow keys, and the numeric keypad, move the active unit.',
   'HowToPlay.keys.move.straight':
