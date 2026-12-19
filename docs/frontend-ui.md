@@ -328,6 +328,10 @@ What surrounds the map in play (the actions, notices, details, sidebar lists, un
   which `ui-component-window` defines: classic's plain title bar
   (`plainChrome`), or modern's eyebrow, footer of actions and focus return
   (`framedChrome`, #738).
+- Questions and notices: shared code makes none of those windows for words and
+  buttons. It says what to ask (`ask`) or tell (`tell`) as text and answers,
+  from `@civ-clone/ui-client/lib/messages`, and the interface's `messages` slot
+  draws it (#2236). Both interfaces use `messageWindows` in `ui-hud`.
 
 ### Map rendering
 

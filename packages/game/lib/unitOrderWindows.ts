@@ -6,11 +6,11 @@ import {
   openArrivalWindow,
   performWithPrompts,
 } from '@civ-clone/ui-hud/lib/unitActionPrompts';
-import NotificationWindow from '@civ-clone/ui-component-window/NotificationWindow';
+import { tell } from '@civ-clone/ui-client/lib/messages';
+import plainText from '@civ-clone/ui-platform/lib/plainText';
 import UnitOrderPrompts from '@civ-clone/ui-client/game/UnitOrderPrompts';
 import chooseNeighbourTarget from '@civ-clone/ui-hud/lib/neighbourOrders';
 import { cityNameText } from '@civ-clone/ui-client/components/lib/city';
-import { t } from 'i18next';
 
 // What this page asks the player about a unit's orders (#2178), in its windows and on its map.
 
@@ -47,15 +47,13 @@ export const unitOrderWindows = ({
     return arrival !== null;
   },
   joinRefused: ({ reason, ...details }, city): void => {
-    new NotificationWindow(
-      t(`JoinCity.${reason}.title`),
-      document.createTextNode(
-        t(`JoinCity.${reason}.body`, {
-          ...details,
-          city: city ? cityNameText(city) : '',
-        })
-      )
-    );
+    tell({
+      title: plainText(`JoinCity.${reason}.title`),
+      text: plainText(`JoinCity.${reason}.body`, {
+        ...details,
+        city: city ? cityNameText(city) : '',
+      }),
+    });
   },
 });
 

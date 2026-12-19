@@ -477,6 +477,24 @@ const run = async (): Promise<void> => {
       [list, picked.length],
       [null, 1]
     );
+    // Text, for a message (`tell`) to show as it is.
+    const named = i18next.getResource('en', 'unit', 'Action.Paradrop.name');
+    let prompt = '';
+
+    i18next.addResource('en', 'unit', 'Action.Paradrop.name', "Drop & 'hold'");
+    chooseDistantTarget(
+      paratrooper,
+      'Paradrop',
+      tiles,
+      (_accept, _onPick, words) => (prompt = words),
+      () => {}
+    );
+    i18next.addResource('en', 'unit', 'Action.Paradrop.name', named);
+    expect(
+      'it’s asked in text, whatever the order is called',
+      prompt.includes("Drop & 'hold'"),
+      true
+    );
     expect(
       'which takes only the squares in reach',
       tiles.map((tile) => picked[0]!.accept(tile)),

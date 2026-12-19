@@ -1,8 +1,7 @@
-import NotificationWindow from '@civ-clone/ui-component-window/NotificationWindow';
+import { tell } from '@civ-clone/ui-client/lib/messages';
 import Transport from '@civ-clone/ui-client/Transport';
 import { endAllProgress } from '@civ-clone/ui-platform/lib/progress';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
-import { t } from 'i18next';
 
 export interface WorkerFailuresDeps {
   // `window.alert` and `location.reload`, which a test stands in for.
@@ -33,38 +32,32 @@ export const WorkerFailures = {
     }: Partial<WorkerFailuresDeps> = {}
   ): () => void {
     // What is being said now, by what it says: a long turn can go quiet more than once, and a failure can repeat.
-    const showing = new Map<string, NotificationWindow>(),
+    const showing = new Set<string>(),
       show = (message: string, notAnswering?: boolean): void => {
         const saying = `${notAnswering ? 'quiet' : 'error'}|${message}`;
 
         // Whatever was waited for isn't coming, or not soon: the loading bar (#1715) would be over what this says.
         endAllProgress();
 
-        // Said, and still on the page: once is enough (#859).
-        if (showing.get(saying)?.element().isConnected) {
+        // Said, and still open: once is enough (#859).
+        if (showing.has(saying)) {
           return;
         }
 
-        const body = document.createElement('div'),
-          what = document.createElement('p');
+        const said = tell({
+          title: plainText('WorkerFailure.title'),
+          text: [
+            plainText(
+              notAnswering
+                ? 'WorkerFailure.not-answering'
+                : 'WorkerFailure.body'
+            ),
+            ...(message ? [message] : []),
+          ],
+        });
 
-        what.textContent = t(
-          notAnswering ? 'WorkerFailure.not-answering' : 'WorkerFailure.body'
-        );
-        body.append(what);
-
-        if (message) {
-          const detail = document.createElement('p');
-
-          detail.textContent = message;
-          body.append(detail);
-        }
-
-        const said = new NotificationWindow(t('WorkerFailure.title'), body);
-
-        showing.set(saying, said);
+        showing.add(saying);
         said.on('close', () => showing.delete(saying));
-        said.display();
       },
       disposers = [
         transport.receive('workerError', ({ message, notAnswering }): void =>

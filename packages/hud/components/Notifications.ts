@@ -1,15 +1,14 @@
 import NotificationQueue, {
   Notification as GameNotification,
 } from '@civ-clone/ui-client/game/NotificationQueue';
-import NotificationWindow from '@civ-clone/ui-component-window/NotificationWindow';
-import type Window from '@civ-clone/ui-component-window/Window';
-import { heldNoticeData } from '@civ-clone/ui-client/components/lib/cityBuild';
-import { t } from 'i18next';
+import { Opened } from '@civ-clone/ui-platform/lib/opened';
+import { noticeText } from '@civ-clone/ui-client/lib/noticeText';
+import { tell } from '@civ-clone/ui-client/lib/messages';
 
 export interface Notification extends GameNotification {
   // A window of its own rather than the key's title and body: the game's help (#1295), which waits its turn as the
   //  game's notices do. Not one of the game's notices, so not heard as one.
-  open?: (container: HTMLElement) => Window;
+  open?: (container: HTMLElement) => Opened;
 }
 
 // The windows the help waits behind, besides the notices: choices (classic's selections are action windows), questions,
@@ -36,37 +35,41 @@ const busy = ({ open }: Notification): boolean =>
 const openWindow = (
   notification: Notification,
   container: HTMLElement
-): Window => {
+): Opened => {
   if (notification.open) {
     return notification.open(container);
   }
 
-  const { data, key } = notification,
-    options = {
-      ...data,
-      ...heldNoticeData(notification),
-      ns: 'notification',
-      skipOnVariables: false,
-    },
-    message = t(`${key}.body`, options) as unknown as string,
-    title = t(`${key}.title`, {
-      ...options,
-      defaultValue: t('Notification.title'),
-    }) as unknown as string;
-
-  return new NotificationWindow(title, message, {
+  return tell({
+    title: noticeText(notification, 'title', true),
+    text: noticeText(notification, 'body', true),
     modal: true,
-    parent: container,
   });
 };
 
-/** The game's notifications, a window each, in `container`. */
+/** The game's notifications, one at a time: the help's windows in `container`. */
 export class Notifications extends NotificationQueue<Notification> {
   constructor(container: HTMLElement = document.body) {
+    // Whether the last one shown is still open, whatever the interface makes it of: it may be no window on the page.
+    let open = false;
+
     super({
-      busy,
+      busy: (next) => open || busy(next),
       show: (notification, closed): void => {
-        openWindow(notification, container).on('close', closed);
+        open = true;
+
+        try {
+          openWindow(notification, container).on('close', () => {
+            open = false;
+
+            closed();
+          });
+        } catch (error) {
+          // Nothing opened, so nothing to wait for.
+          open = false;
+
+          throw error;
+        }
       },
     });
   }

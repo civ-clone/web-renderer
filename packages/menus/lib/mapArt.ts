@@ -3,7 +3,7 @@ import {
   ensureMapArt,
   retryHostedTilesets,
 } from '@civ-clone/ui-assets/lib/installPacks';
-import NotificationWindow from '@civ-clone/ui-component-window/NotificationWindow';
+import { tell } from '@civ-clone/ui-client/lib/messages';
 import { followSavedRuleSet, gameFailed } from './pluginSets';
 import Transport from '@civ-clone/ui-client/Transport';
 import { savedTopologyId } from './savedGame';
@@ -19,15 +19,14 @@ export const sayMapArtFellBack = ({ tileset, failed }: MapArt): void => {
     return;
   }
 
-  const body = document.createElement('p');
-
-  body.textContent = plainText('MapArt.fell-back', {
-    failed: failed.map(({ tileset }) => tileset.name),
-    used: tileset.name,
-    reason: failed[0]!.reason,
+  tell({
+    title: plainText('MapArt.fell-back-title'),
+    text: plainText('MapArt.fell-back', {
+      failed: failed.map(({ tileset }) => tileset.name),
+      used: tileset.name,
+      reason: failed[0]!.reason,
+    }),
   });
-
-  new NotificationWindow(t('MapArt.fell-back-title'), body).display();
 };
 
 /**

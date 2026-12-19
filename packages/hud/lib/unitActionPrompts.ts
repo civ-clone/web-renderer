@@ -3,11 +3,10 @@ import {
   Unit as UnitData,
   UnitAction,
 } from '@civ-clone/ui-protocol/types';
-import ActionWindow from '@civ-clone/ui-component-window/ActionWindow';
-import ConfirmationWindow from '@civ-clone/ui-component-window/ConfirmationWindow';
-import NotificationWindow from '@civ-clone/ui-component-window/NotificationWindow';
+import { NoticeAnswer, ask, tell } from '@civ-clone/ui-client/lib/messages';
+import { cityNameText } from '@civ-clone/ui-client/components/lib/city';
 import { ChoiceList, openChoice } from '../components/choiceList';
-import Window from '@civ-clone/ui-component-window/Window';
+import { Opened } from '@civ-clone/ui-platform/lib/opened';
 import { nameOf, neighbourOrders } from '@civ-clone/ui-client/lib/unitActions';
 import { Registry } from '@civ-clone/ui-platform/lib/registry';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
@@ -275,7 +274,10 @@ const breakTreaty = (action: UnitAction, perform: Perform): void => {
     return;
   }
 
-  new NotificationWindow(t('Senate.title'), t('Senate.overruled'));
+  tell({
+    title: plainText('Senate.title'),
+    text: plainText('Senate.overruled'),
+  });
 
   perform(action);
 };
@@ -290,7 +292,9 @@ const consequenceOf = (action: UnitAction): string | null =>
 
 // The line added where the rules say the incident could bring the government down (Civ2's Senate scandal).
 const scandalLine = (action: UnitAction): string[] =>
-  asked(action).scandal === true ? [t('Diplomat.treaty-mission.scandal')] : [];
+  asked(action).scandal === true
+    ? [plainText('Diplomat.treaty-mission.scandal')]
+    : [];
 
 const confirmSneak = (action: UnitAction, perform: Perform): void => {
   const { _: name, enemy } = asked(action) as EnemyAction;
@@ -303,71 +307,62 @@ const confirmSneak = (action: UnitAction, perform: Perform): void => {
     consequence === 'incident-if-lost' ||
     consequence === 'incident-certain'
   ) {
-    const certain = consequence === 'incident-certain',
-      confirmation: ConfirmationWindow = new ConfirmationWindow(
-        t('Diplomat.treaty-mission.title'),
-        [
-          t(
-            certain
-              ? 'Diplomat.treaty-mission.certain'
-              : 'Diplomat.treaty-mission.body',
-            { nation: civilization(enemy, 'plural') }
-          ),
-          ...scandalLine(action),
-        ].join(' '),
-        () => {
-          confirmation.close();
+    const certain = consequence === 'incident-certain';
 
-          perform(action);
-        },
-        {
-          okLabel: certain
-            ? 'Diplomat.break-treaty'
-            : 'Diplomat.treaty-mission.go-ahead',
-          cancelLabel: 'Diplomat.cancel-action',
-        }
-      );
+    ask({
+      title: plainText('Diplomat.treaty-mission.title'),
+      text: [
+        plainText(
+          certain
+            ? 'Diplomat.treaty-mission.certain'
+            : 'Diplomat.treaty-mission.body',
+          { nation: civilization(enemy, 'plural') }
+        ),
+        ...scandalLine(action),
+      ].join(' '),
+      yes: plainText(
+        certain ? 'Diplomat.break-treaty' : 'Diplomat.treaty-mission.go-ahead'
+      ),
+      no: plainText('Diplomat.cancel-action'),
+      onYes: () => perform(action),
+    });
 
     return;
   }
 
-  // Closed before the treaty is broken: breaking it can open the part-of-a-move question, and closing this window after
-  //  that would take the focus back from it, so a second Enter dismissed it without attacking.
-  const confirmation: ConfirmationWindow = new ConfirmationWindow(
-    t(
+  // Breaking the treaty can open the part-of-a-move question: a question goes before what agreeing to it does, so it
+  //  doesn't take the focus back from that one.
+  ask({
+    title: plainText(
       undeclaredActions.includes(name)
         ? 'UndeclaredAttack.title'
         : 'SneakAttack.title'
     ),
-    undeclaredActions.includes(name)
-      ? t('UndeclaredAttack.body', {
+    text: undeclaredActions.includes(name)
+      ? plainText('UndeclaredAttack.body', {
           nation: t(`${enemy.civilization._}.nation`, {
             defaultValue: enemy.civilization._,
             ns: 'civilization',
           }),
         })
       : missionSneakActions.includes(name)
-      ? t('Diplomat.peace-treaty', {
+      ? plainText('Diplomat.peace-treaty', {
           nation: civilization(enemy, 'plural'),
         })
-      : t('SneakAttack.body', {
+      : plainText('SneakAttack.body', {
           nation: t(`${enemy.civilization._}.nation`, {
             defaultValue: enemy.civilization._,
             ns: 'civilization',
           }),
         }),
-    () => {
-      confirmation.close();
-
-      breakTreaty(action, perform);
-    },
-    missionSneakActions.includes(name)
+    ...(missionSneakActions.includes(name)
       ? {
-          okLabel: 'Diplomat.break-treaty',
-          cancelLabel: 'Diplomat.cancel-action',
+          yes: plainText('Diplomat.break-treaty'),
+          no: plainText('Diplomat.cancel-action'),
         }
-      : {}
-  );
+      : {}),
+    onYes: () => breakTreaty(action, perform),
+  });
 };
 
 // "We have signed a peace treaty with the Babylonians! Cancel action. Break treaty." (v474.05 `F0_29f3_0c9e`): moving
@@ -377,38 +372,32 @@ const treatyWindow = (
   action: UnitAction,
   actionsOnTile: UnitAction[],
   perform: Perform
-): ActionWindow => {
+): Opened => {
   const { enemy } = asked(action) as EnemyAction,
     abort = actionsOnTile.find((tileAction) => tileAction._ === 'AbortMove');
 
-  return new ActionWindow(
-    t('Treaty.title'),
-    t('Diplomat.peace-treaty', { nation: civilization(enemy, 'plural') }),
-    {
-      canClose: false,
-      actions: {
-        primary: {
-          label: t('Diplomat.cancel-action'),
-          cancel: true,
-          action: (window) => {
-            window.close();
-
-            if (abort) {
-              perform(abort);
-            }
-          },
-        },
-        break: {
-          label: t('Diplomat.break-treaty'),
-          action: (window) => {
-            window.close();
-
-            breakTreaty(action, perform);
-          },
+  return tell({
+    title: plainText('Treaty.title'),
+    text: plainText('Diplomat.peace-treaty', {
+      nation: civilization(enemy, 'plural'),
+    }),
+    mustAnswer: true,
+    answers: [
+      {
+        label: plainText('Diplomat.cancel-action'),
+        cancel: true,
+        does: () => {
+          if (abort) {
+            perform(abort);
+          }
         },
       },
-    }
-  );
+      {
+        label: plainText('Diplomat.break-treaty'),
+        does: () => breakTreaty(action, perform),
+      },
+    ],
+  });
 };
 
 // "Dissidents in Babylon will revolt for 900 coins.": Forget it, Incite revolt if it's affordable, and Subvert city
@@ -426,53 +415,44 @@ const inciteWindow = (
     ) as CostedAction[],
     { cost } = (incite ? asked(incite) : subvert) as CostedAction,
     // Asked with one or the other, as `cost` is.
-    city = cityName((incite ?? subvert)!);
+    city = cityNameText((incite ?? subvert)!.to.city!);
 
   // What inciting at each price does to a treaty, where the rules say (Civ2's, M2d part 2).
   const consequences = [incite, subvert]
     .map((action) => (action ? consequenceOf(action) : null))
     .filter((consequence): consequence is string => consequence !== null)
-    .map((consequence) => t(`Diplomat.incite.${consequence}`))
+    .map((consequence) => plainText(`Diplomat.incite.${consequence}`))
     .concat(incite ? scandalLine(incite) : []);
 
-  new ActionWindow(
-    t('Diplomat.incite.title'),
-    [t('Diplomat.incite.body', { city, cost }), ...consequences].join(' '),
-    {
-      actions: {
-        primary: {
-          label: t('Diplomat.incite.forget'),
-          action: (window) => window.close(),
-        },
-        ...(incite && gold >= cost
-          ? {
-              incite: {
-                label: t('Diplomat.incite.incite'),
-                action: (window) => {
-                  window.close();
+  const answers: NoticeAnswer[] = [
+    { label: plainText('Diplomat.incite.forget') },
+  ];
 
-                  nameOf(incite) === 'SneakInciteRevolt'
-                    ? confirmSneak(incite, perform)
-                    : perform(incite);
-                },
-              },
-            }
-          : {}),
-        ...(subvert && gold >= subvert.cost
-          ? {
-              subvert: {
-                label: t('Diplomat.incite.subvert', { cost: subvert.cost }),
-                action: (window) => {
-                  window.close();
+  if (incite && gold >= cost) {
+    answers.push({
+      label: plainText('Diplomat.incite.incite'),
+      does: () =>
+        nameOf(incite) === 'SneakInciteRevolt'
+          ? confirmSneak(incite, perform)
+          : perform(incite),
+    });
+  }
 
-                  perform(subvert);
-                },
-              },
-            }
-          : {}),
-      },
-    }
-  );
+  if (subvert && gold >= subvert.cost) {
+    answers.push({
+      label: plainText('Diplomat.incite.subvert', { cost: subvert.cost }),
+      does: () => perform(subvert),
+    });
+  }
+
+  tell({
+    title: plainText('Diplomat.incite.title'),
+    text: [
+      plainText('Diplomat.incite.body', { city, cost }),
+      ...consequences,
+    ].join(' '),
+    answers,
+  });
 };
 
 // "Babylonian Chariot will desert for 120 coins. Our treasury currently contains 300 coins." (v474.05
@@ -484,8 +464,8 @@ const bribeWindow = (
   perform: Perform
 ): void => {
   const [target] = action.to.units,
-    title = t('Diplomat.bribe.title'),
-    body = t('Diplomat.bribe.body', {
+    title = plainText('Diplomat.bribe.title'),
+    text = plainText('Diplomat.bribe.body', {
       nation: target ? civilization(target.player, 'name') : '',
       unit: target
         ? t(`${target._}.name`, { defaultValue: target._, ns: 'unit' })
@@ -495,33 +475,22 @@ const bribeWindow = (
     });
 
   if (gold < action.cost) {
-    new ActionWindow(title, body, {
-      actions: {
-        primary: {
-          label: t('Diplomat.cancel-action'),
-          cancel: true,
-          action: (window) => window.close(),
-        },
-      },
+    tell({
+      title,
+      text,
+      answers: [{ label: plainText('Diplomat.cancel-action'), cancel: true }],
     });
 
     return;
   }
 
-  // Closed before the order is sent, so a window the order opens keeps the focus.
-  const confirmation: ConfirmationWindow = new ConfirmationWindow(
+  ask({
     title,
-    body,
-    () => {
-      confirmation.close();
-
-      perform(action);
-    },
-    {
-      okLabel: 'Diplomat.bribe.bribe',
-      cancelLabel: 'Diplomat.cancel-action',
-    }
-  );
+    text,
+    yes: plainText('Diplomat.bribe.bribe'),
+    no: plainText('Diplomat.cancel-action'),
+    onYes: () => perform(action),
+  });
 };
 
 unitActionPrompts.register('BribeUnit', {
@@ -542,14 +511,14 @@ const confirmPartialMove =
       return;
     }
 
-    new ConfirmationWindow(
-      t('PartialMoveAttack.title'),
-      t('PartialMoveAttack.body', {
+    ask({
+      title: plainText('PartialMoveAttack.title'),
+      text: plainText('PartialMoveAttack.body', {
         unit: t(`${unit._}.name`, { defaultValue: unit._, ns: 'unit' }),
       }),
-      () => perform(chosen),
-      { okLabel: 'PartialMoveAttack.attack' }
-    );
+      yes: plainText('PartialMoveAttack.attack'),
+      onYes: () => perform(chosen),
+    });
   };
 
 // Sends an action that offers a choice (its `targets`, such as what a Pillage takes, M2b) with the player's, asked when
@@ -650,24 +619,20 @@ export const performWithPrompts = (
 
   // Planting a nuclear device asks first, saying what the rules say may follow (Civ2's discovery).
   if (action._ === 'PlantNuclearDevice') {
-    const confirmation: ConfirmationWindow = new ConfirmationWindow(
-      t('Diplomat.plant-device.title'),
-      [
-        t('Diplomat.plant-device.body', { city: cityName(action) }),
+    ask({
+      title: plainText('Diplomat.plant-device.title'),
+      text: [
+        plainText('Diplomat.plant-device.body', {
+          city: cityNameText(action.to.city!),
+        }),
         ...(consequenceOf(action) === 'device-may-be-found'
-          ? [t('Diplomat.plant-device.may-be-found')]
+          ? [plainText('Diplomat.plant-device.may-be-found')]
           : []),
       ].join(' '),
-      () => {
-        confirmation.close();
-
-        perform(action);
-      },
-      {
-        okLabel: 'Diplomat.plant-device.go-ahead',
-        cancelLabel: 'Diplomat.cancel-action',
-      }
-    );
+      yes: plainText('Diplomat.plant-device.go-ahead'),
+      no: plainText('Diplomat.cancel-action'),
+      onYes: () => perform(action),
+    });
 
     return;
   }
@@ -724,7 +689,7 @@ export const openArrivalWindow = (
   // Whether it's the end of a GoTo the engine stopped short of the square, beside the choice there, rather than a move
   //  the player is making: a neighbour order is offered there whatever moving that way would do first.
   { halted = false }: { halted?: boolean } = {}
-): Window | ChoiceList | null => {
+): Opened | ChoiceList | null => {
   const treaty = actionsOnTile.find((action) => nameOf(action) === 'SneakMove');
 
   if (treaty) {

@@ -21,7 +21,7 @@ import CityScreenModel, {
 import { openCityBuild } from './choices';
 import showUnit from './showUnit';
 import CityNameWindow from './CityNameWindow';
-import ConfirmationWindow from '@civ-clone/ui-component-window/ConfirmationWindow';
+import { ask } from '@civ-clone/ui-client/lib/messages';
 import MapPortal, { CityOnMap } from '@civ-clone/ui-map/MapPortal';
 import Transport from '@civ-clone/ui-client/Transport';
 import { Opened } from '@civ-clone/ui-platform/lib/opened';
@@ -194,7 +194,7 @@ const heldNoteId = (city: CityData): string => `city-held-${city.id}`,
   // What the player is asked before gold is spent, or gained.
   questionText = (question: CityQuestion): string => {
     if (question.kind === 'sellImprovement') {
-      return t('City.SellImprovement.body', {
+      return plainText('City.SellImprovement.body', {
         item: getLabelForBuildableEntity(question.improvement),
         saleValue: question.saleValue,
       });
@@ -203,7 +203,7 @@ const heldNoteId = (city: CityData): string => `city-held-${city.id}`,
     const { hold, spendCost, treasury } = question,
       item = getLabelForBuildableEntity(question.item);
 
-    return t('City.CompleteProduction.body', {
+    return plainText('City.CompleteProduction.body', {
       item,
       spendCost,
       treasury,
@@ -279,11 +279,11 @@ export class City extends Window {
               this.element().focus()
             ),
           confirm: (question, yes) =>
-            new ConfirmationWindow(
-              t('ConfirmationWindow.Generic.title'),
-              questionText(question),
-              yes
-            ),
+            ask({
+              title: plainText('ConfirmationWindow.Generic.title'),
+              text: questionText(question),
+              onYes: yes,
+            }),
           askName: (name, given) => new CityNameWindow(name, given),
         },
         { readOnly }

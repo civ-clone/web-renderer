@@ -3,7 +3,7 @@ import {
   ShownEntry,
   ShownLine,
 } from '@civ-clone/ui-client/lib/shownLines';
-import ConfirmationWindow from '@civ-clone/ui-component-window/ConfirmationWindow';
+import { ask } from '@civ-clone/ui-client/lib/messages';
 import { Opened } from '@civ-clone/ui-platform/lib/opened';
 import { escape } from '@civ-clone/ui-widgets/lib/html';
 import { button } from '@civ-clone/ui-component-button/button';
@@ -88,13 +88,7 @@ const drawLine = (
           return;
         }
 
-        keep(
-          new ConfirmationWindow(
-            escape(confirm.title),
-            escape(confirm.body),
-            run
-          )
-        );
+        keep(ask({ title: confirm.title, text: confirm.body, onYes: run }));
       });
 
       return element;

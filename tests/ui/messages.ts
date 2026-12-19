@@ -1,0 +1,295 @@
+// What the game asks and tells the player (#2236, `client/lib/messages`): said as data by whoever asks, and drawn by the
+//  interface's `messages` slot, a window in both of these. Its words are shown as text; a question or an answer goes
+//  before what it does; Escape backs out; one that must be answered can't be closed; and each goes with the game. And
+//  the shared code makes none of those windows itself, so an interface can draw every one its own way.
+
+// Must stay first: `Window.ts` reads `document.body` as it loads.
+import './lib/dom';
+import './lib/interfaces';
+
+import { ask, messages, tell } from '@civ-clone/ui-client/lib/messages';
+import { readFileSync, readdirSync } from 'fs';
+import { applyInterface } from '@civ-clone/ui-platform/lib/interfaceMode';
+import { closeOpened } from '@civ-clone/ui-platform/lib/opened';
+import Notifications from '@civ-clone/ui-hud/components/Notifications';
+import i18next from 'i18next';
+import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
+import { join } from 'path';
+
+const failures: string[] = [];
+let checks = 0,
+  finished = false;
+
+const expect = (description: string, actual: unknown, expected: unknown) => {
+  checks++;
+
+  if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+    failures.push(
+      `${description}\n    expected: ${JSON.stringify(
+        expected
+      )}\n    actual:   ${JSON.stringify(actual)}`
+    );
+  }
+};
+
+// A suite that stops before its checks would otherwise exit 0 (#473).
+process.on('exit', (code: number): void => {
+  if (code === 0 && !finished) {
+    process.stderr.write(`FAIL messages: stopped after ${checks} checks\n`);
+    process.exitCode = 1;
+  }
+});
+
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0)),
+  open = (): HTMLElement[] =>
+    Array.from(
+      document.querySelectorAll<HTMLElement>(
+        'dialog.window:not(.ui-window-ghost)'
+      )
+    ),
+  button = (label: string): HTMLElement => {
+    const buttons = Array.from(
+        open().pop()!.querySelectorAll<HTMLElement>('button')
+      ),
+      found = buttons.find(({ textContent }) => textContent?.includes(label));
+
+    if (found === undefined) {
+      throw new Error(
+        `no '${label}' among: ${buttons.map(({ textContent }) => textContent)}`
+      );
+    }
+
+    return found;
+  },
+  said = (): (string | undefined)[] =>
+    Array.from(open().pop()!.querySelectorAll('.body p')).map(
+      ({ textContent }) => textContent?.trim()
+    ),
+  escape = (): void => {
+    const event = new KeyboardEvent('keydown', {
+      bubbles: true,
+      cancelable: true,
+      key: 'Escape',
+    });
+
+    open().pop()!.dispatchEvent(event);
+  };
+
+const run = async (): Promise<void> => {
+  await i18next.init({ ...i18nOptions, lng: 'en' });
+  await import('./lib/strings');
+
+  for (const look of ['classic', 'modern']) {
+    applyInterface(look, null);
+
+    const did: unknown[] = [];
+
+    ask({
+      title: 'Buy <b>it</b>?',
+      text: 'For <i>5</i> & more',
+      yes: 'Buy & keep',
+      onYes: () => did.push(['bought', open().length]),
+    });
+    await settle();
+
+    expect(
+      `a question's words are text (${look})`,
+      [
+        open()[0]?.querySelector('h3')?.textContent?.trim(),
+        said().includes('For <i>5</i> & more'),
+        button('Buy & keep') !== undefined,
+        button('Cancel') !== undefined,
+      ],
+      ['Buy <b>it</b>?', true, true, true]
+    );
+
+    button('Buy & keep').click();
+    expect(
+      `agreed to, it goes, and then it's done, once (${look})`,
+      [did.splice(0), open().length],
+      [[['bought', 0]], 0]
+    );
+
+    ask({ title: 'Sure?', text: 'Is it?', onYes: () => did.push('yes') });
+    await settle();
+    button('Cancel').click();
+    expect(
+      `declined, nothing's done (${look})`,
+      [did.splice(0), open().length],
+      [[], 0]
+    );
+
+    let closed = 0;
+
+    tell({ title: 'News', text: ['One <u>1</u>', 'Two'] }).on(
+      'close',
+      () => closed++
+    );
+    await settle();
+    expect(
+      `something to read has a paragraph for each of its own (${look})`,
+      said().filter((line) => line !== 'News'),
+      ['One <u>1</u>', 'Two']
+    );
+    escape();
+    expect(
+      `read, it's closed, and says so (${look})`,
+      [open().length, closed],
+      [0, 1]
+    );
+
+    const choice = (mustAnswer: boolean) =>
+      tell({
+        title: 'Treaty',
+        text: 'We have signed it.',
+        mustAnswer,
+        name: 'pick-tile',
+        answers: [
+          { label: 'Keep', cancel: true, does: () => did.push('kept') },
+          { label: 'Break', does: () => did.push(['broke', open().length]) },
+        ],
+      });
+
+    choice(true);
+    await settle();
+    expect(
+      `one that must be answered has no way to close it, and is known by its name (${look})`,
+      [
+        open()[0]!.querySelector('button.close') === null,
+        open()[0]!.classList.contains('pick-tile'),
+      ],
+      [true, true]
+    );
+    escape();
+    expect(
+      `Escape is the answer that backs out (${look})`,
+      [did.splice(0), open().length],
+      [['kept'], 0]
+    );
+
+    choice(false);
+    await settle();
+    expect(
+      `its answers are in order, the first the main one or the one that backs out (${look})`,
+      Array.from(open()[0]!.querySelectorAll('button'))
+        .filter(({ textContent }) => /Keep|Break/.test(textContent ?? ''))
+        .map(({ className }) => /btn-(\w+)/.exec(className)?.[1])
+        .sort(),
+      ['quiet', 'secondary']
+    );
+    button('Break').click();
+    expect(`an answer goes before what it does (${look})`, did.splice(0), [
+      ['broke', 0],
+    ]);
+
+    choice(true);
+    ask({ title: 'Sure?', text: 'Is it?', onYes: () => did.push('yes') });
+    closeOpened();
+    expect(
+      `left, the game takes them with it, unanswered (${look})`,
+      [open().length, did.splice(0)],
+      [0, []]
+    );
+  }
+
+  // An interface with no windows at all is told the same.
+  const told: string[] = [],
+    heard: (() => void)[] = [];
+
+  messages.provide('windows', {
+    ask: ({ title }) => {
+      told.push(`asked ${title}`);
+
+      return { close: () => {}, on: () => {} };
+    },
+    tell: ({ title }) => {
+      told.push(`told ${title}`);
+
+      return {
+        close: () => {},
+        on: (_event, listener) => heard.push(listener),
+      };
+    },
+  });
+  ask({ title: 'A', text: '', onYes: () => {} });
+  tell({ title: 'B', text: '' });
+  expect(
+    'an interface can do it without a window',
+    [told.splice(0), open().length],
+    [['asked A', 'told B'], 0]
+  );
+
+  // And the game's notifications still come one at a time, with no window on the page to say that one's open.
+  heard.splice(0);
+
+  const notifications = new Notifications();
+
+  notifications.receive({ key: 'fixture.first', data: {} });
+  notifications.receive({ key: 'fixture.second', data: {} });
+
+  // Longer than it waits between looking for room.
+  await new Promise((resolve) => setTimeout(resolve, 700));
+
+  const first = told.length;
+
+  heard.splice(0).forEach((closed) => closed());
+  expect(
+    'the next notification waits for the last to close',
+    [first, told.length],
+    [1, 2]
+  );
+  heard.splice(0).forEach((closed) => closed());
+
+  // Which shared files still make such a window: those that show more than words and buttons, or are asked on the title
+  //  screen, or before there's an interface to ask.
+  const root = join(process.cwd(), 'packages'),
+    sources = (directory: string): string[] =>
+      readdirSync(directory, { withFileTypes: true }).flatMap((entry) =>
+        entry.name === 'node_modules'
+          ? []
+          : entry.isDirectory()
+          ? sources(join(directory, entry.name))
+          : entry.name.endsWith('.ts')
+          ? [join(directory, entry.name)]
+          : []
+      );
+
+  expect(
+    'shared code that asks or tells in words and buttons goes through the slot',
+    sources(root)
+      .filter((path) =>
+        /component-window\/(Action|Confirmation|Notification)Window'/.test(
+          readFileSync(path, 'utf8')
+        )
+      )
+      .map((path) => path.slice(root.length + 1))
+      .filter((path) => !/^(component|interface)-/.test(path))
+      .sort(),
+    [
+      'city/components/CityNameWindow.ts',
+      'hud/components/messageWindows.ts',
+      'menus/components/GameTips.ts',
+      'menus/components/LoadGameWindow.ts',
+      'menus/components/repairSave.ts',
+      'network/components/HostWindow.ts',
+    ]
+  );
+
+  finished = true;
+
+  if (failures.length) {
+    process.stderr.write(
+      `FAIL messages (${
+        failures.length
+      } of ${checks} checks)\n  - ${failures.join('\n  - ')}\n`
+    );
+    process.exit(1);
+  }
+
+  process.stdout.write(`PASS messages (${checks} checks)\n`);
+};
+
+run().catch((error: unknown) => {
+  console.error(error);
+  process.exit(1);
+});

@@ -557,7 +557,9 @@ const run = async (): Promise<void> => {
             { id: 'government', rechoose } as any,
             revolutionTransport
           ),
-          dialog = window.element(),
+          dialog = Array.from(
+            document.querySelectorAll('dialog.confirmationWindow')
+          ).pop()!,
           words = [
             dialog.querySelector('p')?.textContent?.trim() ?? '',
             ...Array.from(dialog.querySelectorAll('footer button')).map(

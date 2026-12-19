@@ -1,3 +1,4 @@
+import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { City as CityData } from '@civ-clone/ui-protocol/types';
 import { assetStore } from '@civ-clone/ui-assets/AssetStore';
 import pluginArt from '@civ-clone/ui-assets/lib/pluginArt';
@@ -26,7 +27,7 @@ import {
   provideGameHandOver,
 } from '@civ-clone/ui-client/lib/gameHandOver';
 import { isSupportedTopology } from '@civ-clone/ui-map/lib/supportedTopologies';
-import NotificationWindow from '@civ-clone/ui-component-window/NotificationWindow';
+import { tell } from '@civ-clone/ui-client/lib/messages';
 import Notices from '@civ-clone/ui-client/game/Notices';
 import Notifications, {
   Notification,
@@ -453,18 +454,19 @@ export class GameSession {
         startHelp = gameState.data().startHelp,
         helped =
           startHelp === undefined
-            ? ''
-            : `<p>${t(startHelpKey(startHelp), {
-                advances: startHelp.advances.map(advanceName),
-              })}</p>`,
-        welcome = new NotificationWindow(
-          'Welcome',
-          s(
-            `<div class="welcome">
-<p>${t('Welcome.you-have-risen', {
+            ? []
+            : [
+                plainText(startHelpKey(startHelp), {
+                  advances: startHelp.advances.map(advanceName),
+                }),
+              ],
+        welcome = tell({
+          title: 'Welcome',
+          text: [
+            plainText('Welcome.you-have-risen', {
               player: gameState.data().player,
-            })}</p>
-<p>${t('Welcome.your-people-have-knowledge-of', {
+            }),
+            plainText('Welcome.your-people-have-knowledge-of', {
               advances: [
                 'Irrigation',
                 'Mining',
@@ -475,10 +477,11 @@ export class GameSession {
                     advanceName(advance._)
                   ),
               ],
-            })}</p>${helped}
-</div>`
-          )
-        );
+            }),
+            ...helped,
+          ],
+          name: 'welcome',
+        });
 
       // The civilization's own theme, as Civ1 plays it over the welcome, faded as it closes (#126).
       sounds?.newGame();

@@ -7,6 +7,7 @@
 // Must stay first: the components read `document` as they load.
 import './lib/dom';
 import './lib/interfaces';
+import { closeOpened } from '@civ-clone/ui-platform/lib/opened';
 
 import i18next from 'i18next';
 import Transport from '@civ-clone/ui-client/Transport';
@@ -168,14 +169,10 @@ const run = async (): Promise<void> => {
     [2, 3]
   );
 
-  closeAll();
+  closeOpened();
   deliver('workerError', { message: 'Another did.' });
 
-  expect(
-    'and one taken off the page some other way is too',
-    windows().length,
-    1
-  );
+  expect('and one closed as a game is left is too', windows().length, 1);
 
   closeAll();
   deliver('loadFailed', { message: "needs <plugin> 'x'" });

@@ -77,7 +77,7 @@ export const chooseDistantTarget = (
           perform(action);
         }
       },
-      t('DistantOrder.square.prompt', { action: actionName(name) })
+      plainText('DistantOrder.square.prompt', { action: actionName(name) })
     );
   }
 

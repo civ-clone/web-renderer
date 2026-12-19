@@ -58,6 +58,7 @@
     "./lib/mainMenu": "./lib/mainMenu.ts",
     "./lib/map3dChoice": "./lib/map3dChoice.ts",
     "./lib/map3dOptions": "./lib/map3dOptions.ts",
+    "./lib/messages": "./lib/messages.ts",
     "./lib/names": "./lib/names.ts",
     "./lib/nextTurnQueue": "./lib/nextTurnQueue.ts",
     "./lib/noticeText": "./lib/noticeText.ts",

@@ -23,6 +23,7 @@ export const SLOTS = [
   'choices',
   'choiceList',
   'talks',
+  'messages',
   'mapMenus',
   'windowChrome',
   'orderIcons',

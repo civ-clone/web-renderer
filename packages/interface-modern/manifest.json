@@ -12,6 +12,7 @@
     "choices": "choiceWindows",
     "choiceList": "choiceWindow",
     "talks": "meetingWindow",
+    "messages": "windows",
     "mapMenus": "shared",
     "windowChrome": "framed",
     "orderIcons": "gameArt"

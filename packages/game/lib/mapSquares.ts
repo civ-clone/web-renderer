@@ -6,7 +6,8 @@ import { City, Tile, Unit } from '@civ-clone/ui-protocol/types';
 import { MapPortal } from '@civ-clone/ui-map/MapPortal';
 import { MapSquares } from '@civ-clone/ui-map/MapView3DFactory';
 import { openUnitSelection } from '@civ-clone/ui-city/components/choices';
-import ActionWindow from '@civ-clone/ui-component-window/ActionWindow';
+import { tell } from '@civ-clone/ui-client/lib/messages';
+import plainText from '@civ-clone/ui-platform/lib/plainText';
 import mapMenus from '@civ-clone/ui-menus/components/mapMenus';
 import {
   TooltipContent,
@@ -25,7 +26,6 @@ import {
   TooltipSubject,
   tooltipSubject,
 } from '@civ-clone/ui-client/lib/tileTooltip';
-import { t } from 'i18next';
 
 /** Carries out what a click on `tile`, or on `bannerCity`'s banner, does (`clickAnswers`): the first that can be done. */
 export const clickSquare = (
@@ -92,20 +92,16 @@ export const pickPrompt = (
   prompt: string,
   closed: () => void
 ): { close(): void } => {
-  const window = new ActionWindow(t('DistantOrder.square.title'), prompt, {
-    classes: ['actionWindow', 'pick-tile'],
-    actions: {
-      primary: {
-        label: t('Generic.cancel'),
-        cancel: true,
-        action: (opened) => opened.close(),
-      },
-    },
+  const asked = tell({
+    title: plainText('DistantOrder.square.title'),
+    text: prompt,
+    answers: [{ label: plainText('Generic.cancel'), cancel: true }],
+    name: 'pick-tile',
   });
 
-  window.on('close', closed);
+  asked.on('close', closed);
 
-  return window;
+  return asked;
 };
 
 /** What a square does on the 3D map, as on the 2D map: the page's, handed to the 3D map's script. */
