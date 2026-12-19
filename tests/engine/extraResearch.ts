@@ -5,7 +5,7 @@
 //   Program), and its research sends `extraResearchFor`, the advances that's toward: those another civilization
 //   already discovered, among those offered while choosing, or the one being researched;
 // - neither is sent for a computer player, nor above Chieftain, nor under Anarchy, when a city adds no research;
-// - any city that adds no research sends `addsNoResearch` (#1680).
+// - any city that adds no research sends `addsNoResearch` (#1680), and one whose gold isn't collected, `addsNoGold`.
 
 import './lib/seed';
 import '@civ-clone/ui-worker-client/Game';
@@ -179,6 +179,11 @@ const run = async (): Promise<void> => {
     [additional(ours, 'addsNoResearch'), additional(theirs, 'addsNoResearch')],
     [undefined, undefined]
   );
+  expect(
+    'nor does one whose gold is collected',
+    additional(ours, 'addsNoGold'),
+    undefined
+  );
 
   defaultGame.playerGovernments.getByPlayer(us).set(new Anarchy());
 
@@ -195,6 +200,11 @@ const run = async (): Promise<void> => {
       additional(theirs, 'addsNoResearch'),
     ],
     [true, true, undefined]
+  );
+  expect(
+    'and that none of its gold is collected',
+    [additional(ours, 'addsNoGold'), additional(theirs, 'addsNoGold')],
+    [true, undefined]
   );
 
   defaultGame.playerGovernments.getByPlayer(us).set(new Despotism());

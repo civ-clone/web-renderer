@@ -12,7 +12,7 @@ import {
   refreshTradeRates,
   tradeRatesKey,
 } from '@civ-clone/ui-client/lib/tradeRates';
-import { empireTotals } from '@civ-clone/ui-client/lib/empireTotals';
+import { addsGold, empireTotals } from '@civ-clone/ui-client/lib/empireTotals';
 import { rateClasses, ratePosition } from '../lib/empire';
 import { researchingName } from '@civ-clone/ui-client/lib/advances';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
@@ -153,6 +153,7 @@ export class PlayerDetails extends Element {
         anarchy,
         gold: totalGold,
         goldElsewhere,
+        goldStopped,
         research: totalResearch,
         researchContext,
         researchTurns,
@@ -174,12 +175,6 @@ export class PlayerDetails extends Element {
       }),
     });
 
-    // Under Anarchy cities bring in nothing and cost nothing, so it's only what comes from elsewhere, if anything does.
-    const goldStopped = anarchy && goldElsewhere.length === 0,
-      goldPerTurn = anarchy
-        ? goldElsewhere.reduce((total, { perTurn }) => total + perTurn, 0)
-        : totalGold;
-
     const gold = reportStat(
       'gold',
       plainText('PlayerDetails.Treasury.title'),
@@ -187,14 +182,14 @@ export class PlayerDetails extends Element {
       // Every player keeps a treasury of gold.
       plainText('PlayerDetails.Treasury.value', { value: goldTreasury!.value }),
       plainText('PlayerDetails.Treasury.detail', {
-        perTurn: goldPerTurn,
+        perTurn: totalGold,
         context: goldStopped ? 'anarchy' : undefined,
       }),
       goldStopped
         ? null
-        : goldPerTurn < 0
+        : totalGold < 0
         ? 'negative'
-        : goldPerTurn > 0
+        : totalGold > 0
         ? 'positive'
         : null,
       yieldIcon('Gold')
@@ -204,7 +199,7 @@ export class PlayerDetails extends Element {
     tooltip(
       gold,
       () => {
-        const { income, upkeep } = goldTotals(cities);
+        const { income, upkeep } = goldTotals(cities.filter(addsGold));
 
         return {
           title: plainText('PlayerDetails.Treasury.title'),
@@ -215,18 +210,14 @@ export class PlayerDetails extends Element {
                 value: goldTreasury!.value,
               }),
             ],
-            ...(anarchy && !goldStopped
-              ? []
-              : ([
-                  [
-                    plainText('PlayerDetails.Treasury.Breakdown.income'),
-                    plainText('Progress.per-turn', { count: income }),
-                  ],
-                  [
-                    plainText('PlayerDetails.Treasury.Breakdown.upkeep'),
-                    plainText('Progress.per-turn', { count: upkeep }),
-                  ],
-                ] as [string, string][])),
+            [
+              plainText('PlayerDetails.Treasury.Breakdown.income'),
+              plainText('Progress.per-turn', { count: income }),
+            ],
+            [
+              plainText('PlayerDetails.Treasury.Breakdown.upkeep'),
+              plainText('Progress.per-turn', { count: upkeep }),
+            ],
             // What agreements come to, say, where a plugin has them.
             ...goldElsewhere.map(({ label, perTurn }): [string, string] => [
               label,
@@ -235,9 +226,7 @@ export class PlayerDetails extends Element {
           ],
           total: [
             plainText('PlayerDetails.Treasury.Breakdown.net'),
-            plainText('City.Progress.per-turn', {
-              count: goldStopped ? totalGold : goldPerTurn,
-            }),
+            plainText('City.Progress.per-turn', { count: totalGold }),
           ],
         };
       },

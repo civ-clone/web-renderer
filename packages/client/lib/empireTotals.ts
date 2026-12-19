@@ -9,15 +9,20 @@ export type EmpireTotals = {
   anarchy: boolean;
   // Cities that would riot as things stand.
   disorder: number;
-  // The cities', with what comes from elsewhere.
+  // The cities', with what comes from elsewhere, leaving out cities the rules say add none (`addsNoGold`).
   gold: number;
   // What comes from elsewhere, or is paid there (`playerGold`).
   goldElsewhere: PlayerGoldFigure[];
+  // Whether no gold can come in or be paid: no city adds any, and none comes from elsewhere.
+  goldStopped: boolean;
   research: number;
   // The `PlayerDetails.Researching.detail` context: researching or not, and in Anarchy or not.
   researchContext: string;
   researchTurns: number;
 };
+
+/** Whether the treasury has `city`'s gold and pays its upkeep: not where the rules say it does neither. */
+export const addsGold = (city: City): boolean => city.addsNoGold !== true;
 
 /**
  * What the empire makes a turn, its cities' from their yields as the engine sends them (#274): the gold and research, the
@@ -27,7 +32,7 @@ export type EmpireTotals = {
 export const empireTotals = (player: Player): EmpireTotals => {
   const { cities, research } = player,
     goldElsewhere = playerGoldFigures(player),
-    gold = cities.reduce(
+    gold = cities.filter(addsGold).reduce(
       (gold, city: City): number =>
         gold + reduceKnownYields(city.yields, 'Gold')[0],
       goldElsewhere.reduce((total, { perTurn }) => total + perTurn, 0)
@@ -41,6 +46,10 @@ export const empireTotals = (player: Player): EmpireTotals => {
     disorder: cities.filter((city) => city.civilDisorder).length,
     gold,
     goldElsewhere,
+    goldStopped:
+      anarchy &&
+      !cities.some(addsGold) &&
+      goldElsewhere.every(({ perTurn }) => perTurn === 0),
     research: perTurn,
     researchContext: `${research.researching ? '' : 'not'}researching${
       anarchy ? '-anarchy' : ''

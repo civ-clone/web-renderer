@@ -186,6 +186,8 @@ export type PluginRequestContext = {
    *  objects the answer is taken from.
    */
   asking: (choiceId: string) => ChoiceMeta<any> | null;
+  /** Whether it's their turn, handed over to them: the only time an order from their page is heard. */
+  isOnTurn: () => boolean;
 };
 
 export type PluginRequestHandler = (

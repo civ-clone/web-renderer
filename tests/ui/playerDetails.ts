@@ -360,21 +360,37 @@ const run = async (): Promise<void> => {
         ]
       );
 
-      const inAnarchy = build(
-        player({ government: 'Anarchy', anarchyTurns: 2 })
-      );
+      const uncollected = [
+          { ...cityYielding(5, 4), addsNoGold: true },
+          { ...cityYielding(-8, 2), addsNoGold: true },
+        ],
+        inAnarchy = build(
+          player({
+            government: 'Anarchy',
+            anarchyTurns: 2,
+            cities: uncollected,
+          })
+        ),
+        taxed = build(player({ government: 'Anarchy', anarchyTurns: 2 }));
 
       expect(
-        'in Anarchy it is all there is, as cities bring in and cost nothing',
+        'in Anarchy, where the rules collect nothing from cities, it is all there is',
         [perTurn(inAnarchy), breakdown('.gold', inAnarchy).rows],
         [
           '-6 / turn',
           [
             ['In the treasury', '120'],
+            ['Income', '0 / turn'],
+            ['Upkeep', '0 / turn'],
             ['Agreements', '-6 / turn'],
             ['Net', '-6 / turn'],
           ],
         ]
+      );
+      expect(
+        'and where they go on collecting it, it is with the cities’',
+        perTurn(taxed),
+        '-9 / turn'
       );
       expect(
         'one that fails is said',
@@ -526,7 +542,15 @@ const run = async (): Promise<void> => {
 
   {
     const element = build(
-      player({ government: 'Anarchy', anarchyTurns: 2, actions: [] })
+      player({
+        government: 'Anarchy',
+        anarchyTurns: 2,
+        actions: [],
+        cities: [
+          { ...cityYielding(5, 4), addsNoGold: true },
+          { ...cityYielding(-8, 2), addsNoGold: true },
+        ],
+      })
     );
 
     expect(
