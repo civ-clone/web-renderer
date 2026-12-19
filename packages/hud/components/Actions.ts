@@ -1,6 +1,7 @@
 import { Element, s } from '@dom111/element';
 import Action from './Actions/Action';
 import AdjustTradeRates from './Actions/AdjustTradeRates';
+import AnswerOffer from './Actions/AnswerOffer';
 import ChooseGovernment from './Actions/ChooseGovernment';
 import ChooseResearch from './Actions/ChooseResearch';
 import CityBuild from './Actions/CityBuild';
@@ -64,6 +65,7 @@ export const playerActionComponents = new Registry<PlayerActionComponent>(
 (
   [
     ['AdjustTradeRates', AdjustTradeRates],
+    ['AnswerOffer', AnswerOffer],
     ['ChooseGovernment', ChooseGovernment],
     ['ChooseResearch', ChooseResearch],
     ['CityBuild', CityBuild],

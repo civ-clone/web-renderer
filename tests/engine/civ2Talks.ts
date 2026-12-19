@@ -640,6 +640,8 @@ const run = async (): Promise<void> => {
       view: stubView(() => us),
       talks,
       automation: { enabled: false } as any,
+      isPerson: () => false,
+      transport: { send: () => {} } as any,
     }),
     before = negotiations.length;
 
@@ -720,6 +722,8 @@ const run = async (): Promise<void> => {
     view: stubView(() => us),
     talks,
     automation: { enabled: true } as any,
+    isPerson: () => false,
+    transport: { send: () => {} } as any,
   });
 
   held = count();

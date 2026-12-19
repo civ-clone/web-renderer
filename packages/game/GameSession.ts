@@ -823,6 +823,12 @@ export class GameSession {
         (civilization): void =>
           void openIntelligenceReport(transport, civilization)
       ),
+      // Or asks to meet a leader whom a person plays (#1835): it has what may be offered them.
+      transport.receive(
+        'meetWithPerson',
+        (civilization): void =>
+          void openIntelligenceReport(transport, civilization)
+      ),
       transport.receive(
         'investigateCity',
         (city): void =>

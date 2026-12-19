@@ -15,6 +15,7 @@
 import { config } from './lib/seed';
 import './lib/spawnedClients';
 
+import Deal from '@civ-clone/core-deal/Deal';
 import Negotiation from '@civ-clone/core-diplomacy/Negotiation';
 import Never from '@civ-clone/core-diplomacy/Expiries/Never';
 import {
@@ -23,6 +24,8 @@ import {
   Vendetta,
 } from '@civ-clone/library-diplomacy/Declarations';
 import { hasVendetta, heldBy } from '@civ-clone/library-diplomacy/lib/holds';
+import Offer from '@civ-clone/base-diplomacy/Offer';
+import PeaceTerm from '@civ-clone/base-deal-term-peace/PeaceTerm';
 import Player from '@civ-clone/core-player/Player';
 import { SaveGame } from '@civ-clone/core-save-game/SaveGame';
 import SimpleAIClient from '@civ-clone/simple-ai-client/SimpleAIClient';
@@ -31,6 +34,7 @@ import { instance as clientRegistryInstance } from '@civ-clone/core-client/Clien
 import { instance as engine } from '@civ-clone/core-engine/Engine';
 import { instance as playerRegistryInstance } from '@civ-clone/core-player/PlayerRegistry';
 import { restoreGame, resumeGame } from '@civ-clone/ui-worker-client/loadGame';
+import { offersPutTo } from '@civ-clone/base-diplomacy/lib/offers';
 import { plugins } from '../../src/js/plugins';
 import { readFileSync, writeFileSync } from 'fs';
 import { registerClasses } from '@civ-clone/core-save-game/registerClasses';
@@ -111,6 +115,21 @@ if (mode === 'save') {
       new ShamPeace(first, second, new Never(), defaultGame.rules)
     );
 
+    // A peace offered, and put to the other for an answer (#1835).
+    const offer = new Offer(
+      new Deal(
+        first,
+        second,
+        new PeaceTerm(first, second),
+        new PeaceTerm(second, first)
+      ),
+      defaultGame.rules,
+      defaultGame.turn
+    );
+
+    offer.put();
+    defaultGame.interactions.register(offer);
+
     const saved = save(defaultGame, { name: 'diplomacy-suite', createdAt: 0 });
 
     writeFileSync(file, JSON.stringify(saved));
@@ -187,6 +206,18 @@ if (mode === 'save') {
         !hasVendetta(first, second, defaultGame.interactions) &&
         heldBy(ShamPeace, first, second, defaultGame.interactions) !== null &&
         heldBy(ShamPeace, second, first, defaultGame.interactions) === null;
+
+      const [offer] = offersPutTo(
+        { interactionRegistry: defaultGame.interactions },
+        second
+      );
+
+      report.offer =
+        offer !== undefined &&
+        offer.by() === first &&
+        offer.to() === second &&
+        offer.deal().terms().length === 2 &&
+        offer.deal().terms()[0] instanceof PeaceTerm;
 
       // Carry the negotiation on to its end, as the players would have.
       for (let i = 0; i < 20 && !loaded.terminated(); i++) {

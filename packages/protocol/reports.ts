@@ -64,6 +64,16 @@ export type IntelligenceDetails = {
   age?: string | null;
 };
 
+/** Offers between the player and another person (#1835), each by the name of the kinds of term it has (`PeaceTerm`). */
+export type OfferKinds = {
+  // What they may be offered now: nothing while it isn't the player's turn.
+  may: string[];
+  // What the player has offered them, still standing.
+  made: { id: string; kinds: string[] } | null;
+  // What they have offered the player, waiting on an answer.
+  put: { id: string; kinds: string[] } | null;
+};
+
 export type IntelligenceRow = {
   civilization: string;
   colors: [string, string] | null;
@@ -86,6 +96,8 @@ export type IntelligenceRow = {
   details: IntelligenceDetails | null;
   // Whether the player may open talks with them from the report, under rules where a person can (Civ2's, M2d).
   talks: boolean;
+  // Offers between the two, where a person plays them too, or `null`.
+  offers?: OfferKinds | null;
 };
 
 export type MilitaryStatusRow = {

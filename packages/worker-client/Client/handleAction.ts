@@ -29,6 +29,12 @@ import {
 import { ActionContext, ActionHandler } from './actions/ActionContext';
 import handleCarriedOrder from './actions/carriedOrder';
 import handleOpenTalks from './actions/talks';
+import {
+  handleAnswerOffer,
+  handleMakeOffer,
+  handleWithdrawOffer,
+} from './actions/offers';
+import AnswerOffer from '../lib/AnswerOffer';
 import AdjustTradeRates from '@civ-clone/base-player-action-adjust-trade-rates/AdjustTradeRates';
 import ChangeSpecialist from '@civ-clone/core-city/PlayerActions/ChangeSpecialist';
 import ChangeWorkedTile from '@civ-clone/core-city/PlayerActions/ChangeWorkedTile';
@@ -51,6 +57,7 @@ export const sharedActionHandlers: [PlayerActionType, ActionHandler<any>][] = [
   [ChangeWorkedTile, handleChangeWorkedTile],
   [ChangeSpecialist, handleChangeSpecialist],
   [LaunchSpaceship, handleLaunchSpaceship],
+  [AnswerOffer, handleAnswerOffer],
 ];
 
 // Those, then the rule set's own (#865), which its worker rules hand in, then the plugins' own (#1819), each of which
@@ -99,6 +106,15 @@ const dispatchAction = (
   // Talks with another civilization, from the Foreign Advisor (M2d).
   if (name === 'OpenTalks') {
     return handleOpenTalks(ctx, action);
+  }
+
+  // An offer to another person, and taking one back (#1835).
+  if (name === 'MakeOffer') {
+    return handleMakeOffer(ctx, action);
+  }
+
+  if (name === 'WithdrawOffer') {
+    return handleWithdrawOffer(ctx, action);
   }
 
   // A unit's order that one of the player's actions carries, from a plugin's (#2088).

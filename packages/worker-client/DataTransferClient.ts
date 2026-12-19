@@ -49,6 +49,8 @@ import registerRequests, {
 import registerGameEnd, { gameOver as gameOverFor } from './Client/gameEnd';
 import registerNotifications from './Client/notifications/registerNotifications';
 import registerPatchEvents from './Client/events/patchEvents';
+import Offers from './Client/Offers';
+import { isPersonsSeat, setMinded } from './lib/people';
 import Talks, { registerTalkEvents } from './Client/Talks';
 import registerIncidentOffers from './Client/incidentOffers';
 import registerRevolutionOffers from './Client/revolutionOffers';
@@ -71,6 +73,7 @@ export class DataTransferClient extends Client implements IClient {
   // What the client's modules share: the player, the transport, the patches, the notifications, automation, the talks
   //  and the registries (see `Client/ClientContext.ts`). Made once, in the constructor.
   #context: ClientContext;
+  #offers: Offers;
   // Set by `dispose`: a choice or the initial data asked for from then on is never sent.
   #disposed: boolean = false;
   // What undoes each registration below: the engine listeners and the transport receivers (`dispose`).
@@ -165,6 +168,7 @@ export class DataTransferClient extends Client implements IClient {
       talks: new Talks(context),
     });
 
+    this.#offers = new Offers(this.#context);
     this.#choicePrompt = new ChoicePrompt(transport, dataFilter);
 
     // The turn handed to the UI and back: it listens for the UI's `action`s, and holds our notifications until the
@@ -195,8 +199,11 @@ export class DataTransferClient extends Client implements IClient {
     }
 
     this.#disposers.push(
-      registerRequests(transport, this.#context, (choiceId) =>
-        this.#choicePrompt.asking(choiceId)
+      registerRequests(
+        transport,
+        this.#context,
+        (choiceId) => this.#choicePrompt.asking(choiceId),
+        () => this.#turnHandover.handedOver
       )
     );
 
@@ -209,7 +216,10 @@ export class DataTransferClient extends Client implements IClient {
     if (!readOnly) {
       this.#disposers.push(
         registerBattleEvents(engineInstance, this.#context),
-        registerTalkEvents(engineInstance, this.#context),
+        registerTalkEvents(engineInstance, {
+          ...this.#context,
+          isPerson: (other) => isPersonsSeat(other, registries.clients),
+        }),
         // A revolution the rules offer (Civ2's, M2d), asked as any other choice.
         registerRevolutionOffers(engineInstance, {
           ...this.#context,
@@ -319,6 +329,7 @@ export class DataTransferClient extends Client implements IClient {
    * `setAutomationEnabled(false)` when they are back.
    */
   leave(): void {
+    setMinded(this.player(), true);
     this.#context.automation.setEnabled(true);
     this.#choicePrompt.abandon();
     this.#turnHandover.playOut();
@@ -333,6 +344,7 @@ export class DataTransferClient extends Client implements IClient {
       return;
     }
 
+    setMinded(this.player(), false);
     this.#context.automation.setEnabled(false);
 
     if (game) {
@@ -483,9 +495,10 @@ export class DataTransferClient extends Client implements IClient {
     return serialiseCity(this.#context.dataFilter, city);
   }
 
-  // The player's turn, handed to the UI, or played by automation (see `Client/TurnHandover.ts`).
+  // The player's turn, handed to the UI, or played by automation (see `Client/TurnHandover.ts`), with the offers people
+  //  have sent them put to them first (see `Client/Offers.ts`).
   override takeTurn(): Promise<void> {
-    return this.#turnHandover.takeTurn();
+    return this.#offers.aroundTurn(() => this.#turnHandover.takeTurn());
   }
 }
 

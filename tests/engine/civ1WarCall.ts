@@ -226,6 +226,8 @@ const run = async (): Promise<void> => {
       view: stubView(() => us),
       talks,
       automation: { enabled: false } as any,
+      isPerson: () => false,
+      transport: { send: () => {} } as any,
     }),
     // The caller's turn of the 32, from a number for its civilization that holds all game.
     callersTurn = (civilizationNumber(caller) % 8) * 4;

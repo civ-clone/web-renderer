@@ -185,7 +185,9 @@ export const registerRequests = (
   transport: Transport<TransportDataMap>,
   ctx: RequestsContext,
   // The questions open on the player's page, which a plugin may be asked about (`PluginRequestContext`).
-  asking: PluginRequestContext['asking'] = () => null
+  asking: PluginRequestContext['asking'] = () => null,
+  // Whether the turn is the player's to play just now, the only time an offer can be sent (#1835).
+  isOnTurn: () => boolean = () => false
 ): TransportDisposer => {
   const disposers: TransportDisposer[] = [];
 
@@ -280,7 +282,12 @@ export const registerRequests = (
   // The intelligence report (F3, #58), worked out here for the same reason as the Top Cities.
   disposers.push(
     answer(transport, 'intelligence', () =>
-      intelligenceRows(ctx.player(), (player) => ctx.hasMet(player))
+      intelligenceRows(
+        ctx.player(),
+        (player) => ctx.hasMet(player),
+        undefined,
+        isOnTurn()
+      )
     )
   );
 

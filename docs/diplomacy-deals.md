@@ -520,7 +520,7 @@ an offer holds a deal instead.
   of the game, and anyone could look up others' deals in theirs. That conflicts with "only its two players see it", and
   is for the network play design to settle.
 
-I'd update `network-play.md` in the PR that builds offers, not before.
+`network-play.md` says what has been built: peace, so far.
 
 ## Saving
 

@@ -168,6 +168,18 @@ i18next.addResources('en', 'default', {
     '{{- advance}} was acquired before its research finished',
   'Actions.ChooseResearch.cleared.completed':
     'Research complete: {{- advance}}',
+  // Offers between people (#1835), each kind by its term's name.
+  'Offers.accept': 'Accept',
+  'Offers.answer': 'Answer',
+  'Offers.decline': 'Decline',
+  'Offers.lapses':
+    'If you don’t answer, the offer lapses at the end of your turn.',
+  'Offers.later': 'Later',
+  'Offers.made': 'We have offered the {{nation}} {{offered}}.',
+  'Offers.make': 'Offer {{offered}}',
+  'Offers.put': 'The {{nation}} offer us {{offered}}',
+  'Offers.title': 'An offer',
+  'Offers.withdraw': 'Withdraw offer',
   // The year and an amount a turn, as the HUD, the reports and the meeting window all show them.
   'GameDetails.year_bce': '{{year, number(useGrouping: false)}} BCE',
   'GameDetails.year_ce': '{{year, number(useGrouping: false)}} CE',
