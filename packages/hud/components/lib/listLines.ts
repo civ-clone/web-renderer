@@ -1,4 +1,4 @@
-import { ListLine } from '../choiceList';
+import { ListLine } from '@civ-clone/ui-client/lib/choiceList';
 import { s } from '@dom111/element';
 import { t } from 'i18next';
 

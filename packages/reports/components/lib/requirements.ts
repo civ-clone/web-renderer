@@ -4,7 +4,7 @@
 //  its own wording, keyed by its id (`ruleKey`), as a condition has (#965).
 
 import { CivilopediaEntry } from '@civ-clone/ui-protocol/civilopedia';
-import { kindName } from './civilopediaKinds';
+import { kindName } from '@civ-clone/ui-client/lib/civilopediaKinds';
 import {
   RequirementData,
   RequirementTargetData,

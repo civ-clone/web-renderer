@@ -5,7 +5,7 @@ import {
   chooseUnitAction,
   openArrivalWindow,
   performWithPrompts,
-} from '@civ-clone/ui-hud/lib/unitActionPrompts';
+} from '@civ-clone/ui-client/lib/unitActionPrompts';
 import { tell } from '@civ-clone/ui-client/lib/messages';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
 import UnitOrderPrompts from '@civ-clone/ui-client/game/UnitOrderPrompts';

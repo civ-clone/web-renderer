@@ -27,9 +27,9 @@ import NextTurn from '@civ-clone/ui-interface-modern/components/NextTurn';
 import { PlayerAction } from '@civ-clone/ui-protocol/types';
 import { actionTitle } from '@civ-clone/ui-client/lib/playerActions';
 import { activatePlayerAction } from '@civ-clone/ui-hud/lib/playerActionBehaviours';
-import { choiceList } from '@civ-clone/ui-hud/components/choiceList';
+import { choiceList } from '@civ-clone/ui-client/lib/choiceList';
 import { choices } from '@civ-clone/ui-city/components/choices';
-import { forgetUnitActionAnswers } from '@civ-clone/ui-hud/lib/unitActionPrompts';
+import { forgetUnitActionAnswers } from '@civ-clone/ui-client/lib/unitActionPrompts';
 import {
   createAction,
   registerPlayerAction,

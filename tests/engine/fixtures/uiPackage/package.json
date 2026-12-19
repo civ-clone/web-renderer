@@ -18,6 +18,7 @@
     "@civ-clone/ui-city": "*",
     "@civ-clone/ui-client": "*",
     "@civ-clone/ui-hud": "*",
+    "@civ-clone/ui-map": "*",
     "@civ-clone/ui-platform": "*",
     "@civ-clone/ui-protocol": "*",
     "@civ-clone/ui-reports": "*",

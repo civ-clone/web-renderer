@@ -1,11 +1,11 @@
-import { ChoiceList, openChoice } from '../components/choiceList';
+import { ChoiceList, openChoice } from '@civ-clone/ui-client/lib/choiceList';
 import { Unit, UnitAction } from '@civ-clone/ui-protocol/types';
 import { cityNameText } from '@civ-clone/ui-client/components/lib/city';
 import {
   nameOf,
   neighbourOrderActions,
 } from '@civ-clone/ui-client/lib/unitActions';
-import { performWithPrompts } from './unitActionPrompts';
+import { performWithPrompts } from '@civ-clone/ui-client/lib/unitActionPrompts';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
 
 // Where an order for a square beside the unit goes (`neighbourOrders`, #166), given from its button or its key rather

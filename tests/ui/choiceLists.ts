@@ -19,7 +19,7 @@ import DebugFlags from '@civ-clone/ui-client/debug/DebugFlags';
 import { applyInterface } from '@civ-clone/ui-platform/lib/interfaceMode';
 import { askNewGame } from '@civ-clone/ui-menus/components/newGame';
 import { instance as dataChanges } from '@civ-clone/ui-client/lib/DataChanges';
-import { openArrivalWindow } from '@civ-clone/ui-hud/lib/unitActionPrompts';
+import { openArrivalWindow } from '@civ-clone/ui-client/lib/unitActionPrompts';
 import { openUnitSelection } from '@civ-clone/ui-city/components/choices';
 import { assetStore } from '@civ-clone/ui-assets/AssetStore';
 import i18next from 'i18next';

@@ -12,7 +12,7 @@ import { keyForAction, keyName } from '@civ-clone/ui-client/lib/unitActionKeys';
 import Transport from '@civ-clone/ui-client/Transport';
 import UiMenu from './UiMenu';
 import Unit from '@civ-clone/ui-hud/components/Unit';
-import { nameOf } from '@civ-clone/ui-hud/lib/unitActionPrompts';
+import { nameOf } from '@civ-clone/ui-client/lib/unitActionPrompts';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { t } from 'i18next';
 import { unitName } from '@civ-clone/ui-hud/lib/unitLabel';

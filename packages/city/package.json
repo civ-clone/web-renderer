@@ -10,6 +10,7 @@
     "@civ-clone/ui-component-button": "workspace:*",
     "@civ-clone/ui-component-choice-window": "workspace:*",
     "@civ-clone/ui-component-progress-bar": "workspace:*",
+    "@civ-clone/ui-component-report-table": "workspace:*",
     "@civ-clone/ui-component-window": "workspace:*",
     "@civ-clone/ui-map": "workspace:*",
     "@civ-clone/ui-platform": "workspace:*",

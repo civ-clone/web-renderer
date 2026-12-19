@@ -21,8 +21,8 @@ import {
   performWithPrompts,
   unitActionAnswered,
   unitActionPrompts,
-} from '@civ-clone/ui-hud/lib/unitActionPrompts';
-import openCarriedOrder from '@civ-clone/ui-hud/lib/carriedOrder';
+} from '@civ-clone/ui-client/lib/unitActionPrompts';
+import openCarriedOrder from '@civ-clone/ui-client/lib/carriedOrder';
 import { RequestFailed } from '@civ-clone/core-data-client/AbstractTransport';
 import { Unit as UnitData, UnitAction } from '@civ-clone/ui-protocol/types';
 import playUnitKey from '@civ-clone/ui-client/game/playUnitKey';

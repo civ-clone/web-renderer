@@ -1,5 +1,5 @@
 import { Tile, Unit, UnitAction } from '@civ-clone/ui-protocol/types';
-import { ChoiceList, openChoice } from '../components/choiceList';
+import { ChoiceList, openChoice } from '@civ-clone/ui-client/lib/choiceList';
 import { cityNameText } from '@civ-clone/ui-client/components/lib/city';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { t } from 'i18next';

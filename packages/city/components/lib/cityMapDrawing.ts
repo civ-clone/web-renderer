@@ -11,7 +11,10 @@ import Unworkable from '@civ-clone/ui-map/components/Map/Unworkable';
 import { mapTileset, nativeTileSize } from '@civ-clone/ui-assets/lib/tilesets';
 import World from '@civ-clone/ui-client/lib/World';
 import Yields from '@civ-clone/ui-map/components/Map/Yields';
-import { type CityTileActionContext, cityMapExtra } from './cityMapTiles';
+import {
+  type CityTileActionContext,
+  cityMapExtra,
+} from '@civ-clone/ui-client/lib/cityMapTiles';
 import CityMapShade from '@civ-clone/ui-map/components/Map/CityMapShade';
 import { assetStore } from '@civ-clone/ui-assets/AssetStore';
 import cityMapLayout from '@civ-clone/ui-map/lib/cityMapLayout';

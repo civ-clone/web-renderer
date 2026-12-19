@@ -304,6 +304,13 @@
     white-space: normal;
   }
 
+  // So does a plugin's cell of several things (`drawnLines.ts`).
+  .ui-report-table-list {
+    display: block;
+    min-width: 10em;
+    white-space: normal;
+  }
+
   // A row of your own among everyone's, as the sidebar's Power list marks yours.
   //  As the row's tint, so the name cell has it too, and the pointer's still shows over it.
   tbody tr[aria-current='true'] {

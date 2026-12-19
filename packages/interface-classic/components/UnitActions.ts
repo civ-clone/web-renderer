@@ -7,7 +7,7 @@ import { currentOrderIcons } from '@civ-clone/ui-assets/lib/orderIcons';
 import { Tile, Unit, UnitAction } from '@civ-clone/ui-protocol/types';
 import { Element, s } from '@dom111/element';
 import ScaledCanvases from '@civ-clone/ui-assets/lib/scaledCanvases';
-import { performWithPrompts } from '@civ-clone/ui-hud/lib/unitActionPrompts';
+import { performWithPrompts } from '@civ-clone/ui-client/lib/unitActionPrompts';
 import { t } from 'i18next';
 import {
   unitButtons,

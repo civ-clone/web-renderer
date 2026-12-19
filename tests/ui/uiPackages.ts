@@ -30,7 +30,10 @@ import { execFileSync } from 'child_process';
 import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
 // Its page part, as the generated list imports it; its text comes once i18next is set up, as the page loads it.
 import fixturePage, { done, opened } from '../engine/fixtures/uiPackage/page';
-import { forgetUnitActionAnswers } from '@civ-clone/ui-hud/lib/unitActionPrompts';
+import {
+  forgetUnitActionAnswers,
+  unitActionPrompts,
+} from '@civ-clone/ui-client/lib/unitActionPrompts';
 import { createAction } from '@civ-clone/ui-hud/components/Actions';
 import { interactionWords } from '@civ-clone/ui-client/lib/interactionWords';
 import { talksChoices } from '@civ-clone/ui-client/lib/talksChoices';
@@ -39,15 +42,25 @@ import { citySections } from '@civ-clone/ui-client/lib/citySections';
 import { playerStats } from '@civ-clone/ui-client/lib/playerStats';
 import { applyInterface } from '@civ-clone/ui-platform/lib/interfaceMode';
 import { playerActions } from '@civ-clone/ui-client/lib/playerActions';
-import { pluginSquareRows } from '@civ-clone/ui-hud/components/Map/squareTooltipRows';
 import {
+  pluginSquareRows,
+  squareTooltipRows,
+} from '@civ-clone/ui-client/lib/squareTooltipRows';
+import civilopediaKinds, {
   kindName,
   kindsInOrder,
-} from '@civ-clone/ui-reports/components/lib/civilopediaKinds';
+} from '@civ-clone/ui-client/lib/civilopediaKinds';
+import cityPlateBadges from '@civ-clone/ui-client/lib/cityPlateBadges';
+import { drawPlateBadge } from '@civ-clone/ui-map/lib/drawPlateBadge';
+import { openChoice } from '@civ-clone/ui-client/lib/choiceList';
+import { openCarriedOrder } from '@civ-clone/ui-client/lib/carriedOrder';
+import * as oldPaths from '../engine/fixtures/uiPackage/oldPaths';
 import {
+  cityMapExtents,
   cityMapExtra,
+  cityTileActions,
   cityTileActionsFor,
-} from '@civ-clone/ui-city/components/lib/cityMapTiles';
+} from '@civ-clone/ui-client/lib/cityMapTiles';
 import {
   City as CityData,
   PlayerTile,
@@ -210,8 +223,56 @@ const run = async (): Promise<void> => {
             report.querySelector('h3, h2, header')?.textContent?.trim() ===
               'Shrines & <b>altars</b>'
         );
+
+        const table = report?.querySelector('table'),
+          tableRows = () =>
+            Array.from(table?.querySelectorAll('tbody tr') ?? []).map((row) =>
+              Array.from(row.children).map((cell) => cell.textContent)
+            ),
+          opens = tableRows();
+
+        table
+          ?.querySelectorAll<HTMLElement>('thead th')[2]
+          ?.querySelector('button')
+          ?.click();
+        check(
+          `its table says what it's of, in its own order until it's sorted, most first, with the player's own marked (${look}, game ${round})`,
+          JSON.stringify([
+            table?.getAttribute('aria-label'),
+            opens,
+            tableRows(),
+            table?.querySelectorAll('tbody [aria-current]').length,
+            table?.querySelectorAll('.ui-report-table-list .yield-icon').length,
+            table?.querySelector('.entry-link')?.textContent,
+          ]) ===
+            JSON.stringify([
+              'The world’s shrines',
+              [
+                ['Holy <i>Well</i>', 'Grail,  Bell', '900'],
+                ['Barrow', '', ''],
+                ['Cairn', '', '12,345.5'],
+              ],
+              [
+                ['Cairn', '', '12,345.5'],
+                ['Holy <i>Well</i>', 'Grail,  Bell', '900'],
+                ['Barrow', '', ''],
+              ],
+              1,
+              1,
+              'Grail',
+            ])
+        );
+        table
+          ?.querySelectorAll<HTMLElement>('thead th')[2]
+          ?.querySelector('button')
+          ?.click();
+        check(
+          `and the other way, with nothing before any amount (${look}, game ${round})`,
+          JSON.stringify(tableRows().map(([name]) => name)) ===
+            JSON.stringify(['Barrow', 'Holy <i>Well</i>', 'Cairn'])
+        );
         report
-          ?.querySelector<HTMLButtonElement>('.shown-lines button')
+          ?.querySelector<HTMLButtonElement>('.shown-lines > button')
           ?.click();
 
         const asked = document.querySelector('dialog.confirmationWindow');
@@ -274,6 +335,21 @@ const run = async (): Promise<void> => {
           }).length === 0
       );
     }
+
+    check(
+      'what a plugin registers is found where it used to be, as the same one',
+      [
+        [oldPaths.carriedOrder.openCarriedOrder, openCarriedOrder],
+        [oldPaths.choiceList.openChoice, openChoice],
+        [oldPaths.cityMapTiles.cityMapExtents, cityMapExtents],
+        [oldPaths.cityMapTiles.cityTileActions, cityTileActions],
+        [oldPaths.cityPlateBadges.cityPlateBadges, cityPlateBadges],
+        [oldPaths.cityPlateBadges.drawPlateBadge, drawPlateBadge],
+        [oldPaths.civilopediaKinds.default, civilopediaKinds],
+        [oldPaths.squareTooltipRows.squareTooltipRows, squareTooltipRows],
+        [oldPaths.unitActionPrompts.unitActionPrompts, unitActionPrompts],
+      ].every(([old, now]) => old === now && now !== undefined)
+    );
 
     check(
       'one that fails is said, and the others are started',

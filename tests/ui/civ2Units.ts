@@ -25,7 +25,7 @@ import {
 import {
   openArrivalWindow,
   performWithPrompts,
-} from '@civ-clone/ui-hud/lib/unitActionPrompts';
+} from '@civ-clone/ui-client/lib/unitActionPrompts';
 import ActiveUnitController from '@civ-clone/ui-client/game/ActiveUnitController';
 import unitOrderWindows from '@civ-clone/ui-game/lib/unitOrderWindows';
 import HaltedUnits from '@civ-clone/ui-client/lib/haltedUnits';

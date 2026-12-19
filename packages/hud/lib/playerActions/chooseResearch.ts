@@ -6,7 +6,7 @@ import {
   researchClearedLabel,
 } from '@civ-clone/ui-client/lib/advances';
 import { instance as localeProvider } from '@civ-clone/ui-platform/LocaleProvider';
-import { ListRow, openChoice } from '../../components/choiceList';
+import { ListRow, openChoice } from '@civ-clone/ui-client/lib/choiceList';
 import { researchPerTurn } from '@civ-clone/ui-client/lib/playerYields';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { t } from 'i18next';

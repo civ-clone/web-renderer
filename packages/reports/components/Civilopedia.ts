@@ -21,7 +21,7 @@ import FilterableWindow from '@civ-clone/ui-component-window/FilterableWindow';
 import { escape, h } from '@civ-clone/ui-widgets/lib/html';
 import { s } from '@dom111/element';
 import i18next, { t } from 'i18next';
-import { kindsInOrder } from './lib/civilopediaKinds';
+import { kindsInOrder } from '@civ-clone/ui-client/lib/civilopediaKinds';
 
 // The Civilopedia (#183): an entry for everything the game knows, each saying what it needs, what it leads to, what
 //  makes it obsolete, what replaces it and what makes it work better, linked to one another. Civ1 grouped its entries

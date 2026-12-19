@@ -12,7 +12,7 @@ import {
   cityMapExtra,
   cityMapUnusable,
   cityTileActionsFor,
-} from './cityMapTiles';
+} from '@civ-clone/ui-client/lib/cityMapTiles';
 import tileHolders from '@civ-clone/ui-map/lib/tileHolders';
 import { s } from '@dom111/element';
 import { setYieldText } from './yieldText';

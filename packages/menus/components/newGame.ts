@@ -23,7 +23,7 @@ import WorldSizes from '@civ-clone/ui-protocol/Requests/WorldSizes';
 import Request from '@civ-clone/core-data-client/Request';
 import { TopologyId } from '@civ-clone/ui-client/lib/topologyFor';
 import Transport from '@civ-clone/ui-client/Transport';
-import { ListRow, openChoice } from '@civ-clone/ui-hud/components/choiceList';
+import { ListRow, openChoice } from '@civ-clone/ui-client/lib/choiceList';
 import supportedTopologies from '@civ-clone/ui-map/lib/supportedTopologies';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { t } from 'i18next';

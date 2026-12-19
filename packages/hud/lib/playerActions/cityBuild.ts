@@ -1,7 +1,7 @@
 import { CityBuild, PlayerAction } from '@civ-clone/ui-protocol/types';
 import CityBuildAvailable from '@civ-clone/ui-protocol/Requests/CityBuildAvailable';
 import { PlayerActionBehaviourContext } from '../playerActionBehaviours';
-import { answersEra } from '../unitActionPrompts';
+import { answersEra } from '@civ-clone/ui-client/lib/unitActionPrompts';
 import { openCityBuild } from '@civ-clone/ui-city/components/choices';
 import showCityAction from '../../components/lib/showCityAction';
 import showCityOnMapAction from '../../components/lib/showCityOnMap';

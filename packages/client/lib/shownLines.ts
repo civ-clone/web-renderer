@@ -10,8 +10,33 @@ import { CivilopediaKind } from '@civ-clone/ui-protocol/civilopedia';
  */
 export type Picture = { yield: string } | { sprite: string; initial?: string };
 
-/** The Civilopedia entry a fact's value has: by its class's name, among the kinds it could be. */
+/** The Civilopedia entry some words are the name of: by its class's name, among the kinds it could be. */
 export type ShownEntry = { name: string; kinds: CivilopediaKind[] };
+
+/** Some words, after a picture of what they're about. */
+export type PicturedText = { text: string; picture?: Picture };
+
+/**
+ * What a table's cell says: words, an amount, or the things it names, one after another (a religion's beliefs), each
+ *  with its picture or its Civilopedia entry where it has one. `null` says nothing.
+ */
+export type ShownCell =
+  | string
+  | number
+  | (PicturedText & { entry?: ShownEntry })[]
+  | null;
+
+/**
+ * A table: a cell in each row for each of its `columns`, the first naming the row. An interface may let the player sort
+ *  it by any column. `own` marks the rows that are the player's, among everyone's.
+ */
+export type ShownTable = {
+  kind: 'table';
+  /** What it's a table of, for a screen reader. */
+  label: string;
+  columns: string[];
+  rows: { cells: ShownCell[]; own?: boolean }[];
+};
 
 /** Something the player can do. With `confirm`, they're asked first. */
 export type ShownCommand = {
@@ -34,4 +59,5 @@ export type ShownLine =
       entry?: ShownEntry;
     }
   | { kind: 'list'; items: string[] }
+  | ShownTable
   | ShownCommand;

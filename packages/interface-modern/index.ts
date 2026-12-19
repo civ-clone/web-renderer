@@ -25,7 +25,7 @@ import UnitCard from './components/UnitCard';
 import UnitCardActions from './components/UnitCardActions';
 import UnitStackChoice from './components/UnitStackChoice';
 import WondersTable from './components/WondersTable';
-import { choiceList } from '@civ-clone/ui-hud/components/choiceList';
+import { choiceList } from '@civ-clone/ui-client/lib/choiceList';
 import choiceWindowList from './components/choiceWindowList';
 import { choices } from '@civ-clone/ui-city/components/choices';
 import gameLayout from '@civ-clone/ui-hud/components/gameLayout';

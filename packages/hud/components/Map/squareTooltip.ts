@@ -8,7 +8,12 @@ import { Tile } from '@civ-clone/ui-protocol/types';
 import { cityNameText } from '@civ-clone/ui-client/components/lib/city';
 import tileSummary from '@civ-clone/ui-client/lib/tileTooltip';
 import { plateBadgeRows } from './cityBannerTooltip';
-import { SquareTooltipContext, pluginSquareRows } from './squareTooltipRows';
+import {
+  SquareTooltipContext,
+  SquareTooltipText,
+  pluginSquareRows,
+} from '@civ-clone/ui-client/lib/squareTooltipRows';
+import { withText } from '@civ-clone/ui-city/components/lib/drawnLines';
 import { s } from '@dom111/element';
 import { yieldIcon } from '@civ-clone/ui-city/components/lib/cityYields';
 
@@ -42,6 +47,16 @@ const stat = (value: string, name: GlyphName): TooltipText => {
 
   return element;
 };
+
+// What a plugin's row says, as the tooltip shows it: its words, after their picture.
+const said = (text: SquareTooltipText): TooltipText =>
+  typeof text === 'string' || text instanceof Node
+    ? text
+    : withText(
+        s('<span class="yield-amount"></span>'),
+        text.text,
+        text.picture
+      );
 
 export const squareTooltip = (
   tile: Tile,
@@ -140,7 +155,14 @@ export const squareTooltip = (
   }
 
   // A game's plugins' rows, such as who holds the square (#1992).
-  rows.push(...pluginSquareRows(tile, playerId, context));
+  rows.push(
+    ...pluginSquareRows(tile, playerId, context).map(
+      ([label, value]): TooltipContent['rows'][number] => [
+        said(label),
+        said(value),
+      ]
+    )
+  );
 
   return {
     title: plainText('SquareTooltip.list', {

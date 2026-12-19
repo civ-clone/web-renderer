@@ -17,9 +17,9 @@ import CityBanners, {
 import { Tile } from '@civ-clone/ui-protocol/types';
 import World from '@civ-clone/ui-client/lib/World';
 import cityPlateBadges, {
-  drawPlateBadge,
   plateBadgesFor,
-} from '@civ-clone/ui-map/lib/cityPlateBadges';
+} from '@civ-clone/ui-client/lib/cityPlateBadges';
+import { drawPlateBadge } from '@civ-clone/ui-map/lib/drawPlateBadge';
 import { cityBannerTooltip } from '@civ-clone/ui-hud/components/Map/cityBannerTooltip';
 import { tooltipSubject } from '@civ-clone/ui-client/lib/tileTooltip';
 import squareTooltip from '@civ-clone/ui-hud/components/Map/squareTooltip';

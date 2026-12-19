@@ -3,7 +3,7 @@ import { Notice, noticeOrder } from '@civ-clone/ui-client/game/Notices';
 import { tell } from '@civ-clone/ui-client/lib/messages';
 import { PlayerActionBehaviourContext } from '../playerActionBehaviours';
 import { noticeText } from '@civ-clone/ui-client/lib/noticeText';
-import { openCarriedOrder } from '../carriedOrder';
+import { openCarriedOrder } from '@civ-clone/ui-client/lib/carriedOrder';
 import cityAnswers from './cityAnswers';
 
 const openWindow = (

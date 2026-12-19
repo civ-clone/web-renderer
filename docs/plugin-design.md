@@ -412,9 +412,13 @@ Built so far:
   data, from `@civ-clone/ui-client` alone, importing nothing that draws: each interface draws them, so a new one needs
   no change to the plugin. Prefer this form; those that draw are kept for what it can't say. `ShownLine`, in
   `lib/shownLines`, is what a section and a report are made of: a `heading`, a `text`, a `fact` (a label and a value,
-  which may have a Civilopedia `entry`), a `list`, or a `command` (a label and what it does, with `confirm` to ask
-  first). A `Picture` is a yield's, or an interface sprite's by name (`pluginArt` brings a plugin's own). All are text,
-  never markup, already translated. There's no table yet.
+  which may have a Civilopedia `entry`), a `list`, a `table` (its columns, and rows of words, amounts or things with a
+  picture or an entry; a sort the player chooses isn't kept as a city section is drawn again), or a `command` (a label
+  and what it does, with `confirm` to ask first). A `Picture` is a yield's, or an interface sprite's by name
+  (`pluginArt` brings a plugin's own). All are text, never markup, already translated. What else a plugin registers
+  that's data is in `ui-client` too (#2238); the addresses it was at before still work, for the plugins that use them.
+  What names art or a model's looks (`pluginArt`, the order icons, the yields, and the 3D map's looks) stays with what
+  draws it: a page without those has no use for it, and one with art of its own has its own.
 - **Player actions.** Where each goes and what it's called is `@civ-clone/ui-client/lib/playerActions`, so the panels
   and the Next Turn queue read it without loading what draws it. What each does is `playerActionBehaviours` in
   `@civ-clone/ui-client/lib/playerActionBehaviours` (#2180), and what draws its orb is `playerActionComponents` in
@@ -441,12 +445,12 @@ Built so far:
   `actionLabel` in `@civ-clone/ui-client/lib/unitActions`: its translation `Action.<name>.label`, given the action, so
   it can say the action's own values (an upgrade's price and target), or else its name, `Action.<name>.name`. It is
   text, never markup: the long press menu writes it as text. A window an order opens before it's sent (the bribe
-  window, a plugin's price to confirm) is `unitActionPrompts` in `@civ-clone/ui-hud/lib/unitActionPrompts`, by the
+  window, a plugin's price to confirm) is `unitActionPrompts` in `@civ-clone/ui-client/lib/unitActionPrompts`, by the
   order's name: `{prompt}`, given the unit, the action, the tile's other actions and what sends one, `perform`. That
   resolves once the worker has answered, with the unit's actions as they are now (or `null` where the page doesn't
   hold them, the unit is gone, or nothing was answered before the turn ended), so a window can open again for what's
   still to choose. One that throws sends nothing, and is logged. An order one of the player's actions carries (`unitOrders`, section 6) is opened the same way by
-  `openCarriedOrder` in `@civ-clone/ui-hud/lib/carriedOrder`, for any of the player's units, without making it active,
+  `openCarriedOrder` in `@civ-clone/ui-client/lib/carriedOrder`, for any of the player's units, without making it active,
   and by a notice whose data names its `unit` and `order`. The orders whose windows are built in ahead of it (an incitement, a nuclear device, a
   treaty broken, a sneak or undeclared attack, the Senate's `Overruled`) are reserved: registering one is refused.
   An order the engine offers only towards a square beside the unit (Religion's Spread religion, from beside a city) is
@@ -522,7 +526,7 @@ Built so far:
   function of the game giving each class, the kind it's listed under and the classes its page links to. A class with an
   entry already (a unit its rules make available) keeps it, with the links added. There is a new built-in kind,
   `concept`, for how something works or what something is. On the page, `civilopediaKinds` in
-  `packages/reports/components/lib/civilopediaKinds.ts` (`@civ-clone/ui-reports/components/lib/civilopediaKinds`)
+  `packages/client/lib/civilopediaKinds.ts` (`@civ-clone/ui-client/lib/civilopediaKinds`)
   orders the index's sections and names each kind's entries. A plugin registers its own kinds there through its
   `GameScope`, with an `order` that puts its section where it belongs among the built-in ones (units are 50,
   governments 60, concepts 100); one nobody registered is still listed, under its own name, after the rest. Any
@@ -587,18 +591,18 @@ Built so far:
   commands), or a `render(city, context)` that draws it. The modern screen puts it at the foot of
   that column, with its own section heading; the classic screen puts all of them under its details, after the trade
   routes. One that fails is logged and left out.
-- **Square tooltip rows.** A plugin adds rows to the tooltip over a map square (#1992), such as who holds it, through
-  `squareTooltipRows` in `@civ-clone/ui-hud/components/Map/squareTooltipRows`: an `order`, and
-  `rows(tile, playerId, context)` giving the rows, each a label and a value (text or a node), for the square as the page
-  last saw it, or none. `context.holder()` is the city whose `territory` takes the square in, or none, or none the
-  player knows of; it's worked out only if asked, once for the tooltip. `tile.holder` is the player holding the square,
-  whether or not the player looking knows the city, where the plugin's data sends it, and what the borders are drawn
-  from. The rows follow the square's own, on both maps, where the interface has square tooltips (the modern one) and the
-  player hasn't turned them off. A square never seen has no tooltip, so `rows` isn't asked about one. One that fails is
-  logged once, until the entries change, and left out.
+- **Square tooltip rows.** A plugin adds rows to the tooltip over a map tile (#1992), such as who holds it, through
+  `squareTooltipRows` in `@civ-clone/ui-client/lib/squareTooltipRows`: an `order`, and `rows(tile, playerId, context)`
+  giving the rows, each a label and a value (text, `{text, picture}` for text after a picture, or a node), for the
+  tile as the page last saw it, or none. `context.holder()` is the city whose `territory` takes the tile in, or
+  none, or none the player knows of; it's worked out only if asked, once for the tooltip. `tile.holder` is the player
+  holding the tile, whether or not the player looking knows the city, where the plugin's data sends it, and what the
+  borders are drawn from. The rows follow the tile's own, on both maps, where the interface has square tooltips (the
+  modern one) and the player hasn't turned them off. A tile never seen has no tooltip, so `rows` isn't asked about
+  one. One that fails is logged once, until the entries change, and left out.
 - **The city map's tiles (#1976).** A plugin has the city screen's map show tiles beyond the city's own, such as
   the ring its borders could still grow into, through `cityMapExtents` in
-  `@civ-clone/ui-city/components/lib/cityMapTiles`: an `order`, and `tiles(city)` giving them by where they are in
+  `@civ-clone/ui-client/lib/cityMapTiles`: an `order`, and `tiles(city)` giving them by where they are in
   the world. Those the player has seen are drawn round the city's own, each someone holds tinted in its holder's
   colour (this city's and a rival's plainly, another of the player's cities' lightly), with a button saying in words
   who holds it. They work nothing. An entry's optional `unusable(city)` names tiles of the city's own that it can't
@@ -632,7 +636,7 @@ Built so far:
   the start of a game. A layer that can't be made is logged and left out, as one that fails to draw already was (#32).
   The 3D map doesn't draw them yet.
 - **City plate badges.** A plugin shows a city's status on its plate on the map, beside its size, through
-  `cityPlateBadges` in `@civ-clone/ui-map/lib/cityPlateBadges`: an `order`, a `title()` naming it in the city's tooltips,
+  `cityPlateBadges` in `@civ-clone/ui-client/lib/cityPlateBadges`: an `order`, a `title()` naming it in the city's tooltips,
   and a `badge(city)` that gives, from what the city's data carries, a disc's `colour` (a hex colour), the interface's
   `icon` or else a `glyph` (a character or two) drawn on it, a `ring` for a city that stands out (a holy city), and the
   `tooltip` it says, or nothing for a city it has nothing to show for. A pixel-art icon is drawn across the disc to the

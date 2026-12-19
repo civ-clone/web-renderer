@@ -15,9 +15,9 @@ import { readableOn } from '@civ-clone/ui-widgets/lib/contrast';
 import { drawHoldGlyph } from '@civ-clone/ui-platform/lib/glyphs';
 import {
   DrawnPlateBadge,
-  drawPlateBadge,
   plateBadgesKey,
-} from '@civ-clone/ui-map/lib/cityPlateBadges';
+} from '@civ-clone/ui-client/lib/cityPlateBadges';
+import { drawPlateBadge } from '@civ-clone/ui-map/lib/drawPlateBadge';
 
 // The cities on the map under the new interface (#747): a banner below each city's square, as Civ V draws them, so the
 //  empire reads without opening anything. The theme says which, through `--ui-city-banner`: `full` draws the banner,

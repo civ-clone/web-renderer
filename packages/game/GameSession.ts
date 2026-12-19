@@ -65,7 +65,7 @@ import NotificationBar from './app/NotificationBar';
 import {
   forgetUnitActionAnswers,
   unitActionAnswered,
-} from '@civ-clone/ui-hud/lib/unitActionPrompts';
+} from '@civ-clone/ui-client/lib/unitActionPrompts';
 import {
   observerCityOpener,
   playerCityOpener,

@@ -8,9 +8,9 @@ import citySprite from '@civ-clone/ui-assets/lib/citySprite';
 import { resolveAnchor } from '@civ-clone/ui-assets/lib/spriteAnchors';
 import {
   DrawnPlateBadge,
-  drawPlateBadge,
   plateBadgeCount,
-} from '../../lib/cityPlateBadges';
+} from '@civ-clone/ui-client/lib/cityPlateBadges';
+import { drawPlateBadge } from '../../lib/drawPlateBadge';
 import { cityPlateSummary } from '../../lib/cityPlate';
 
 const disorderIconPath = 'city/people_unhappy_m';
