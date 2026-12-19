@@ -329,12 +329,18 @@ What surrounds the map in play (the actions, notices, details, sidebar lists, un
   (`plainChrome`), or modern's eyebrow, footer of actions and focus return
   (`framedChrome`, #738).
 - Questions and notices: shared code makes none of those windows for words and
-  buttons. It says what to ask (`ask`) or tell (`tell`) as text and answers,
+  buttons. It says what to ask (`ask`, or `askText` for a name) or tell (`tell`)
+  as text and answers,
   from `@civ-clone/ui-client/lib/messages`, and the interface's `messages` slot
   draws it (#2236). Both interfaces use `messageWindows` in `ui-hud`.
-- A game's own windows, the trade rates and the spaceship, are the
-  `gameWindows` slot's (#2237), given a model or data from `ui-client` to draw.
-  The Civilopedia and the Science Report are the `reports` slot's.
+- A game's own windows, the trade rates, the spaceship, Find City and the
+  game's end, are the `gameWindows` slot's (#2237), given a model or data from
+  `ui-client` to draw. What must happen whatever draws them is done there too:
+  the game's end enters the Hall of Fame in `openGameOver`, say. The Civilopedia
+  and the Science Report are the `reports` slot's.
+- What the Game menu opens that isn't of the game itself, the options, the saves
+  and How to play, is the `menuWindows` slot's, in `ui-menus` (#2237). A title
+  screen opens its own.
 
 ### Map rendering
 

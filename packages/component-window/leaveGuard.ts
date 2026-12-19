@@ -1,5 +1,9 @@
-import { t } from 'i18next';
 import { withoutForgottenParams } from '@civ-clone/ui-platform/lib/forgetVisitParam';
+
+/** Asks the player whether to leave the game, calling `leave` if so, and says when it's no longer asking (`close`). */
+export type AskToLeave = (leave: () => void) => {
+  on(event: 'close', listener: () => void): unknown;
+};
 
 /**
  * Stops Back, or closing the tab, from silently ending a game in progress.
@@ -10,13 +14,11 @@ import { withoutForgottenParams } from '@civ-clone/ui-platform/lib/forgetVisitPa
  *
  * The page's own reloads — the reload shortcut, loading a save — have already asked, so they call `allowLeaving()`
  *  first rather than asking twice.
- *
- * `ConfirmationWindow` is imported only when it is needed: it builds DOM at import, and `savedGame` — which the node
- *  tests load — imports this module.
  */
 let guarding = false,
   leaving = false,
-  asking = false;
+  asking = false,
+  ask: AskToLeave = () => ({ on: () => {} });
 
 const pushGuardEntry = (): void =>
     // Back lands on the entry beneath, whose address can hold a `?interface=` the player has since chosen over.
@@ -39,28 +41,13 @@ const pushGuardEntry = (): void =>
 
     asking = true;
 
-    import('./ConfirmationWindow').then(({ ConfirmationWindow }) => {
-      // The game went while this was on its way (`stopGuarding`): nothing to ask about.
-      if (!guarding || !asking) {
-        asking = false;
+    ask(() => {
+      allowLeaving();
 
-        return;
-      }
-
-      const confirmation = new ConfirmationWindow(
-        t('LeaveGuard.title'),
-        t('LeaveGuard.body'),
-        () => {
-          allowLeaving();
-
-          // Past our entry and the one beneath it, to wherever Back was going.
-          history.go(-2);
-        }
-      );
-
-      confirmation.on('close', () => {
-        asking = false;
-      });
+      // Past our entry and the one beneath it, to wherever Back was going.
+      history.go(-2);
+    }).on('close', () => {
+      asking = false;
     });
   },
   beforeUnloadHandler = (event: BeforeUnloadEvent): void => {
@@ -72,7 +59,10 @@ const pushGuardEntry = (): void =>
     event.returnValue = '';
   };
 
-export const guardLeaving = (): void => {
+/** Guards the game from here on, asking with `askToLeave`. */
+export const guardLeaving = (askToLeave: AskToLeave): void => {
+  ask = askToLeave;
+
   if (guarding) {
     return;
   }

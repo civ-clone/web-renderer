@@ -13,8 +13,26 @@ export interface Question {
   yes?: string;
   /** What declining says: by default "Cancel". */
   no?: string;
+  /** Over everything else, which waits until it's gone. */
+  modal?: boolean;
+  /** Which question it is, for an interface that shows some its own way. */
+  name?: 'repair-save';
   /** Done once the player agrees, with the question gone, so that what it opens isn't behind it. */
   onYes: () => void;
+}
+
+/** Something to be called, in the player's own words. */
+export interface TextQuestion {
+  title: string;
+  /** What's being asked for. */
+  label: string;
+  /** What it starts with. */
+  value: string;
+  maxLength: number;
+  /** Given what was typed, trimmed, with the question gone. Not called for nothing at all. */
+  onGiven: (text: string) => void;
+  /** Which question it is, for an interface that shows some its own way. */
+  name?: 'city-name';
 }
 
 /** One way to answer a notice. It goes, and then `does` is done, where there's something to do. */
@@ -39,10 +57,13 @@ export interface Notice {
   /** Which notice it is, for an interface that shows some its own way: `pick-tile` is answered on the map, so it's best
    *  kept out of the map's way. */
   name?: 'pick-tile' | 'welcome';
+  /** A tip (#1295), and which: it can be told that no more are wanted, which is done as it closes. */
+  tip?: { name: string; stopLabel: string; stop: () => void };
 }
 
 export interface Messages {
   ask(question: Question): Opened;
+  askText(question: TextQuestion): Opened;
   tell(notice: Notice): Opened;
 }
 
@@ -52,6 +73,21 @@ export const messages = defineSlot<Messages>('messages');
 /** Asks the player something. */
 export const ask = (question: Question): Opened =>
   closesWithGame(messages.current().ask(question));
+
+/** Asks the player for some words. */
+export const askText = ({ onGiven, ...question }: TextQuestion): Opened =>
+  closesWithGame(
+    messages.current().askText({
+      ...question,
+      onGiven: (given) => {
+        const text = given.trim();
+
+        if (text !== '') {
+          onGiven(text);
+        }
+      },
+    })
+  );
 
 /** Tells the player something. */
 export const tell = (notice: Notice): Opened =>

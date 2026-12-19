@@ -9,13 +9,12 @@ import {
   tipsDue,
 } from '../lib/gameTips';
 import type { Player, Unit } from '@civ-clone/ui-protocol/types';
-import NotificationWindow from '@civ-clone/ui-component-window/NotificationWindow';
 import type Notifications from '@civ-clone/ui-hud/components/Notifications';
 import cannotHover from '@civ-clone/ui-widgets/lib/cannotHover';
 import { keyName, keyForAction } from '@civ-clone/ui-client/lib/unitActionKeys';
 import { instance as options } from '@civ-clone/ui-platform/GameOptionsRegistry';
-import { s } from '@dom111/element';
-import { t } from 'i18next';
+import plainText from '@civ-clone/ui-platform/lib/plainText';
+import { tell } from '@civ-clone/ui-client/lib/messages';
 
 const notificationKey = 'GameTip';
 
@@ -33,37 +32,10 @@ const keyFor = (action: string): string => keyName(keyForAction(action) ?? '');
 /** A tip's words, for the device in hand. */
 export const tipText = (tip: GameTip): string =>
   byDevice.includes(tip)
-    ? t(`GameTip.${tip}_${cannotHover() ? 'touch' : 'desktop'}`, {
+    ? plainText(`GameTip.${tip}_${cannotHover() ? 'touch' : 'desktop'}`, {
         key: keyFor(tip === 'fortify' ? 'Fortify' : 'FoundCity'),
       })
-    : t(`GameTip.${tip}`);
-
-/** Shows a tip, in the queue's container, with "Don't show help again". */
-export const tipWindow = (
-  tip: GameTip,
-  container: HTMLElement
-): NotificationWindow => {
-  const text = document.createElement('p'),
-    stop = s<HTMLInputElement>('<input type="checkbox">'),
-    label = s('<label class="game-tip-stop"></label>', stop);
-
-  text.textContent = tipText(tip);
-  label.append(` ${t('GameTip.stop')}`);
-
-  const window = new NotificationWindow(
-    t('GameTip.title'),
-    s(`<div class="game-tip" data-tip="${tip}"></div>`, text, label),
-    { modal: true, parent: container }
-  );
-
-  window.on('close', () => {
-    if (stop.checked) {
-      options.set('showHelp', false);
-    }
-  });
-
-  return window;
-};
+    : plainText(`GameTip.${tip}`);
 
 export class GameTips {
   #notifications: Notifications;
@@ -116,18 +88,27 @@ export class GameTips {
     this.#notifications.receive({
       key: notificationKey,
       data: { tip },
-      open: (container) => {
+      open: () => {
         // Seen once shown, not once queued: a page closed with it waiting shows it next time.
         this.#queued.delete(tip);
         options.set('helpSeen', [...this.#seen(), tip]);
 
         this.#reading.add(tip);
 
-        const window = tipWindow(tip, container);
+        const shown = tell({
+          title: plainText('GameTip.title'),
+          text: tipText(tip),
+          modal: true,
+          tip: {
+            name: tip,
+            stopLabel: plainText('GameTip.stop'),
+            stop: () => void options.set('showHelp', false),
+          },
+        });
 
-        window.on('close', () => this.#reading.delete(tip));
+        shown.on('close', () => this.#reading.delete(tip));
 
-        return window;
+        return shown;
       },
     });
   }

@@ -1,3 +1,9 @@
+import GameOptions from '@civ-clone/ui-menus/components/GameOptions';
+import GameOverWindow from '@civ-clone/ui-reports/components/GameOverWindow';
+import HowToPlay from '@civ-clone/ui-menus/components/HowToPlay';
+import { chooseSave } from '@civ-clone/ui-menus/components/LoadGameWindow';
+import findCityWindow from '@civ-clone/ui-city/components/FindCity';
+import menuWindows from '@civ-clone/ui-menus/components/menuWindows';
 import { gameWindows } from '@civ-clone/ui-client/lib/gameWindows';
 import SpaceshipWindow from '@civ-clone/ui-hud/components/SpaceshipWindow';
 import tradeRatesWindow from '@civ-clone/ui-hud/components/TradeRatesWindow';
@@ -152,6 +158,14 @@ messages.provide('windows', messageWindows);
 gameWindows.provide('windows', {
   tradeRates: tradeRatesWindow,
   spaceship: (ship) => new SpaceshipWindow(ship),
+  gameOver: (ending) => new GameOverWindow(ending),
+  findCity: findCityWindow,
+});
+
+menuWindows.provide('windows', {
+  options: (portal) => void new GameOptions(portal),
+  loadGame: (transport) => void chooseSave(transport),
+  howToPlay: () => void HowToPlay.open(),
 });
 
 mapMenus.provide('shared', sharedMenus);

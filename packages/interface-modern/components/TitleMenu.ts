@@ -13,9 +13,8 @@ import GameOptions from '@civ-clone/ui-menus/components/GameOptions';
 import HowToPlay from '@civ-clone/ui-menus/components/HowToPlay';
 import howToPlayPrompt from '@civ-clone/ui-menus/components/howToPlayPrompt';
 import GameSetupForm from './GameSetupForm';
-import HallOfFameWindow, {
-  yearLabel,
-} from '@civ-clone/ui-reports/components/HallOfFameWindow';
+import HallOfFameWindow from '@civ-clone/ui-reports/components/HallOfFameWindow';
+import yearLabel from '@civ-clone/ui-client/lib/yearLabel';
 import ResumeGameWindow from '@civ-clone/ui-menus/components/ResumeGameWindow';
 import Transport from '@civ-clone/ui-client/Transport';
 import { canLoad, cantPlayReason } from '@civ-clone/ui-menus/lib/playable';

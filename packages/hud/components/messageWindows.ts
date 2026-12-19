@@ -2,8 +2,9 @@ import ActionWindow, {
   ActionWindowActions,
 } from '@civ-clone/ui-component-window/ActionWindow';
 import ConfirmationWindow from '@civ-clone/ui-component-window/ConfirmationWindow';
-import { Messages } from '@civ-clone/ui-client/lib/messages';
+import { Messages, Notice } from '@civ-clone/ui-client/lib/messages';
 import NotificationWindow from '@civ-clone/ui-component-window/NotificationWindow';
+import TextQuestionWindow from './TextQuestionWindow';
 import { escape } from '@civ-clone/ui-widgets/lib/html';
 import { s } from '@dom111/element';
 import { t } from 'i18next';
@@ -17,9 +18,38 @@ const bodyOf = (text: string | string[]): string | Node => {
   return s('<div></div>', ...text.map((line) => s(`<p>${escape(line)}</p>`)));
 };
 
+// A tip, with a box to tick for no more of them.
+const tipWindow = (
+  { title, text, modal }: Notice,
+  { name, stopLabel, stop }: NonNullable<Notice['tip']>
+): NotificationWindow => {
+  const box = s<HTMLInputElement>('<input type="checkbox">'),
+    label = s('<label class="game-tip-stop"></label>', box);
+
+  label.append(` ${stopLabel}`);
+
+  const window = new NotificationWindow(
+    escape(title),
+    s(
+      `<div class="game-tip" data-tip="${escape(name)}"></div>`,
+      ...[text].flat().map((line) => s(`<p>${escape(line)}</p>`)),
+      label
+    ),
+    { modal: modal === true }
+  );
+
+  window.on('close', () => {
+    if (box.checked) {
+      stop();
+    }
+  });
+
+  return window;
+};
+
 /** The game's questions and notices (`client/lib/messages`), a window each, in the interface's own frame. */
 export const messageWindows: Messages = {
-  ask: ({ title, text, yes, no, onYes }) => {
+  ask: ({ title, text, yes, no, modal, name, onYes }) => {
     const asked: ConfirmationWindow = new ConfirmationWindow(
       escape(title),
       escape(text),
@@ -31,12 +61,24 @@ export const messageWindows: Messages = {
       {
         okText: escape(yes ?? t('Generic.ok')),
         cancelText: escape(no ?? t('Generic.cancel')),
+        ...(modal === undefined ? {} : { modal }),
+        classes: [
+          'confirmationWindow',
+          ...(name === undefined ? [] : [`${name}-window`]),
+        ],
       }
     );
 
     return asked;
   },
-  tell: ({ title, text, answers = [], mustAnswer, modal, name }) => {
+  askText: (question) => new TextQuestionWindow(question),
+  tell: (notice) => {
+    const { title, text, answers = [], mustAnswer, modal, name, tip } = notice;
+
+    if (tip !== undefined) {
+      return tipWindow(notice, tip);
+    }
+
     const body = bodyOf(text),
       named = name === undefined ? [] : [name],
       options = {

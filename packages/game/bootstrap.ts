@@ -1,7 +1,7 @@
 import { t } from 'i18next';
 import { ObjectMap } from '@civ-clone/core-data-object/DataObject';
 import GameSession from './GameSession';
-import GameOverWindow from '@civ-clone/ui-reports/components/GameOverWindow';
+import openGameOver from '@civ-clone/ui-client/lib/gameOver';
 import { forgetCivilopedia } from '@civ-clone/ui-client/lib/civilopedia';
 import { ObserverState } from '@civ-clone/ui-protocol/observer';
 import titleScreen from '@civ-clone/ui-menus/components/titleScreen';
@@ -443,8 +443,9 @@ export class Renderer {
             sounds.gameOver(details);
           }
 
-          new GameOverWindow(details, transport, {
+          openGameOver(details, transport, {
             observer: observerState !== null,
+            leaving: allowLeaving,
           }).on('close', () => sounds.gameOverClosed());
         })
       );

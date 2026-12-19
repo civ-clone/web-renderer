@@ -10,16 +10,14 @@ import gameMenuEntries, {
   GameMenuRows,
 } from '@civ-clone/ui-client/lib/gameMenu';
 import GameSaves from '@civ-clone/ui-client/game/GameSaves';
-import HowToPlay from './HowToPlay';
 import { openSpaceship } from '@civ-clone/ui-client/lib/spaceship';
 import { ask } from '@civ-clone/ui-client/lib/messages';
-import GameOptions from './GameOptions';
 import { Player } from '@civ-clone/ui-protocol/types';
 import MapPortal from '@civ-clone/ui-map/MapPortal';
 import Transport from '@civ-clone/ui-client/Transport';
 import { returnToMainMenu } from '@civ-clone/ui-client/lib/mainMenu';
 import { allowLeaving } from '@civ-clone/ui-component-window/leaveGuard';
-import { chooseSave } from './LoadGameWindow';
+import menuWindows from './menuWindows';
 import { t } from 'i18next';
 
 // What the Game menu offers (`gameMenuEntries`), and what each entry opens or sends. The interface draws the menu, and
@@ -114,12 +112,12 @@ export class GameMenu {
         return this.#saves.save();
 
       case 'loadGame':
-        void chooseSave(this.#transport);
+        menuWindows.current().loadGame(this.#transport);
 
         return;
 
       case 'openOptions':
-        new GameOptions(this.#portal);
+        menuWindows.current().options(this.#portal);
 
         return;
 
@@ -139,7 +137,7 @@ export class GameMenu {
         return this.#findCity();
 
       case 'openHowToPlay':
-        HowToPlay.open();
+        menuWindows.current().howToPlay();
 
         return;
 

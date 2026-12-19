@@ -8,14 +8,20 @@ import './lib/interfaces';
 import './lib/classicInterface';
 
 import { City, Tile } from '@civ-clone/ui-protocol/types';
+import { findCityRows } from '@civ-clone/ui-city/components/FindCity';
 import {
-  findCityRows,
-  openFindCity,
-} from '@civ-clone/ui-city/components/FindCity';
+  knownCities,
+  openFindCity as open,
+} from '@civ-clone/ui-client/lib/findCity';
+import ChoiceWindow from '@civ-clone/ui-component-choice-window/ChoiceWindow';
 import eyebrowFor from '@civ-clone/ui-component-window/windowEyebrows';
 import { matchRank } from '@civ-clone/ui-widgets/lib/filterRows';
 import i18next from 'i18next';
 import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
+
+// What this suite looks at is the window both interfaces draw it as.
+const openFindCity = (...args: Parameters<typeof open>): ChoiceWindow =>
+  open(...args) as unknown as ChoiceWindow;
 
 const failures: string[] = [];
 let checks = 0;
@@ -92,7 +98,7 @@ const run = async (): Promise<void> => {
     [0, 1, 2, 3]
   );
 
-  const rows = findCityRows(tiles);
+  const rows = findCityRows(knownCities(tiles));
 
   expect(
     'only the squares with a city, by name',

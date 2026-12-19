@@ -1,0 +1,134 @@
+import {
+  CivilizationScore,
+  GameOverDetails,
+} from '@civ-clone/ui-protocol/reports';
+import {
+  HallOfFameEntry,
+  enterHallOfFame,
+  hallOfFameEntry,
+} from './hallOfFame';
+import { Opened, closesWithGame } from '@civ-clone/ui-platform/lib/opened';
+import { civilizationPlural, leaderName } from './names';
+import Transport from '../Transport';
+import { gameWindows } from './gameWindows';
+import plainText from '@civ-clone/ui-platform/lib/plainText';
+import { returnToMainMenu } from './mainMenu';
+import yearLabel from './yearLabel';
+
+// How the game ended (#176), as what's to be shown of it (#2237): the ending, your Civilization Score and rating, and the
+//  Hall of Fame (#179), which it's entered in whatever draws it. You can keep playing after every ending but your own
+//  destruction, with no further score; or go back to the main menu. The engine works it all out.
+
+export type ShownEnding = {
+  /** Which ending it is, for an interface that shows each its own way. */
+  reason: string;
+  title: string;
+  text: string;
+  score: CivilizationScore | null;
+  rating: string | null;
+  /** Whether the score was final already, from an ending before this one. */
+  scoringComplete: boolean;
+  /** The Hall of Fame with this game in it, best first, and which one is this game: empty where it earned no entry. */
+  hallOfFame: { entries: HallOfFameEntry[]; current: string | null };
+  /** Goes on with the game, and closes this: `null` where it can't go on. */
+  keepPlaying: (() => void) | null;
+  /** Leaves the game for the main menu. */
+  toMainMenu: () => void;
+};
+
+// The ending's text: who won, if anyone did and you know them. A spaceship landing reads differently for you, for a
+//  civilization you know and for one you don't.
+const endingText = ({
+    discovery,
+    reason,
+    winner,
+    you,
+    year,
+  }: GameOverDetails): string =>
+    plainText(`GameOver.${reason}.body`, {
+      context:
+        reason === 'destroyed' && discovery === null
+          ? 'none'
+          : winner === null
+          ? undefined
+          : winner.you
+          ? 'you'
+          : winner.known
+          ? 'known'
+          : 'unknown',
+      discovery:
+        discovery === null
+          ? ''
+          : plainText(`${discovery}.name`, {
+              defaultValue: discovery,
+              ns: 'science',
+            }),
+      leader: you.leader === null ? '' : leaderName(you.leader),
+      nation: civilizationPlural(you.civilization),
+      winner:
+        winner === null || !winner.known
+          ? ''
+          : civilizationPlural(winner.civilization),
+      year: yearLabel(year),
+    }),
+  // Under rules that rank by titles (Civ2's, M2e), the title the rating earns; under the others, the leader it's like.
+  ratingText = ({ famousLeader, rating, title }: GameOverDetails): string =>
+    title !== undefined && title !== null
+      ? plainText('GameOver.rating', {
+          context: 'title',
+          title: plainText(`RatingTitle.${title}`, { defaultValue: title }),
+          rating,
+        })
+      : plainText('GameOver.rating', {
+          context: famousLeader === null ? 'none' : undefined,
+          famousLeader:
+            famousLeader === null
+              ? ''
+              : plainText(`FamousLeader.${famousLeader}`, {
+                  defaultValue: famousLeader,
+                }),
+          rating,
+        });
+
+/**
+ * Says how the game ended. `leaving` is called before the page goes back to the main menu, as the player has chosen to.
+ *  A watched game's ending (#607) is nobody's own: no Hall of Fame entry, and no keeping playing.
+ */
+export const openGameOver = (
+  details: GameOverDetails,
+  transport: Transport,
+  { observer = false, leaving }: { observer?: boolean; leaving: () => void }
+): Opened => {
+  const entry = observer ? null : hallOfFameEntry(details, Date.now()),
+    opened: Opened = closesWithGame(
+      gameWindows.current().gameOver({
+        reason: details.reason,
+        title: plainText(`GameOver.${details.reason}.title`),
+        text: endingText(details),
+        score: details.score,
+        rating: details.rating === null ? null : ratingText(details),
+        scoringComplete: details.scoringComplete,
+        hallOfFame: {
+          entries: entry === null ? [] : enterHallOfFame(entry),
+          current: entry?.id ?? null,
+        },
+        keepPlaying:
+          details.keepPlaying && !observer
+            ? (): void => {
+                transport.send('gameContinue', null);
+
+                opened.close();
+              }
+            : null,
+        toMainMenu: (): void => {
+          leaving();
+          // On this page, where the game can be taken down and the menu opened again (#673).
+          returnToMainMenu();
+        },
+      })
+    );
+
+  return opened;
+};
+
+export default openGameOver;

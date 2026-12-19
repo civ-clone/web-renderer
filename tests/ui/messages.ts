@@ -7,7 +7,13 @@
 import './lib/dom';
 import './lib/interfaces';
 
-import { ask, messages, tell } from '@civ-clone/ui-client/lib/messages';
+import {
+  ask,
+  askText,
+  messages,
+  tell,
+} from '@civ-clone/ui-client/lib/messages';
+import askToRepair from '@civ-clone/ui-menus/components/repairSave';
 import { readFileSync, readdirSync } from 'fs';
 import { applyInterface } from '@civ-clone/ui-platform/lib/interfaceMode';
 import { closeOpened } from '@civ-clone/ui-platform/lib/opened';
@@ -15,6 +21,9 @@ import Notifications from '@civ-clone/ui-hud/components/Notifications';
 import i18next from 'i18next';
 import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
 import { join } from 'path';
+
+// linkedom doesn't select a field's text.
+(globalThis as any).HTMLInputElement.prototype.select = () => {};
 
 const failures: string[] = [];
 let checks = 0,
@@ -167,6 +176,80 @@ const run = async (): Promise<void> => {
       [['kept'], 0]
     );
 
+    const named: string[] = [],
+      name = () =>
+        askText({
+          title: 'Call it?',
+          label: 'A <b>name</b>',
+          value: 'Old & good',
+          maxLength: 12,
+          onGiven: (text) => named.push(`${text} ${open().length}`),
+        });
+
+    name();
+    await settle();
+
+    const box = open()[0]!.querySelector('input')!,
+      asked = [box.value, box.getAttribute('maxlength')],
+      label = open()[0]!.querySelector('label')?.textContent?.trim();
+
+    box.value = '  New  ';
+    button('OK').click();
+    name();
+    await settle();
+    open()[0]!.querySelector('input')!.value = '   ';
+    button('OK').click();
+    expect(
+      `words asked for come back trimmed, once it’s gone, and none at all aren’t given (${look})`,
+      [asked, label, named, open().length],
+      [['Old & good', '12'], 'A <b>name</b>', ['New 0'], 0]
+    );
+
+    const stopped: string[] = [],
+      tip = () =>
+        tell({
+          title: 'Tip',
+          text: 'Found a <city>',
+          tip: {
+            name: 'found-city',
+            stopLabel: 'No more',
+            stop: () => stopped.push('stop'),
+          },
+        });
+
+    tip();
+    await settle();
+
+    const words = open()[0]!.querySelector('.game-tip p')?.textContent;
+
+    escape();
+    tip();
+    await settle();
+    open()[0]!.querySelector<HTMLInputElement>('.game-tip input')!.checked =
+      true;
+    escape();
+    expect(
+      `a tip can be told there are to be no more, as it closes (${look})`,
+      [words, stopped, open().length],
+      ['Found a <city>', ['stop'], 0]
+    );
+
+    const repaired = [askToRepair(), null as unknown as Promise<boolean>];
+
+    await settle();
+
+    const isModal = open()[0]!.classList.contains('modal');
+
+    button('fix').click();
+    repaired[1] = askToRepair();
+    await settle();
+    escape();
+    expect(
+      `fixing a save is agreed to, or not, whichever way it closes (${look})`,
+      [isModal, await Promise.all(repaired)],
+      [true, [true, false]]
+    );
+
     choice(false);
     await settle();
     expect(
@@ -199,6 +282,11 @@ const run = async (): Promise<void> => {
   messages.provide('windows', {
     ask: ({ title }) => {
       told.push(`asked ${title}`);
+
+      return { close: () => {}, on: () => {} };
+    },
+    askText: ({ title }) => {
+      told.push(`asked for ${title}`);
 
       return { close: () => {}, on: () => {} };
     },
@@ -266,11 +354,9 @@ const run = async (): Promise<void> => {
       .filter((path) => !/^(component|interface)-/.test(path))
       .sort(),
     [
-      'city/components/CityNameWindow.ts',
+      'hud/components/TextQuestionWindow.ts',
       'hud/components/messageWindows.ts',
-      'menus/components/GameTips.ts',
       'menus/components/LoadGameWindow.ts',
-      'menus/components/repairSave.ts',
       'network/components/HostWindow.ts',
     ]
   );

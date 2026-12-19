@@ -399,7 +399,7 @@ Object.assign(globalThis, {
       },
     });
 
-    guardLeaving();
+    guardLeaving(() => ({ on: () => {} }));
     allowLeaving();
 
     expect('the guard entry leaves it off', pushed, [

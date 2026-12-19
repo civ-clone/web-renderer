@@ -734,7 +734,7 @@ const run = async (): Promise<void> => {
         const container = document.createElement('div');
 
         document.body.append(container);
-        new Notifications(container).receive(notice(held));
+        new Notifications().receive(notice(held));
 
         const window = document.querySelector('.notificationWindow'),
           said = text(window);
