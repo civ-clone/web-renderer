@@ -276,7 +276,7 @@ const run = async (): Promise<void> => {
   expect(
     'it holds a turn that would end by itself',
     playerActions.get('AnswerOffer')?.holdsAutoEndTurn,
-    true
+    'offered'
   );
   expect(
     'what becomes of one is news of diplomacy',

@@ -29,6 +29,7 @@ export const shouldAutoEndTurn = (
     !player.actions.some(
       (action) =>
         (autoEndOfTurnExceptions.includes(action._) && !dismissed(action)) ||
+        playerActions.get(action._)?.holdsAutoEndTurn === 'offered' ||
         (Boolean(playerActions.get(action._)?.holdsAutoEndTurn) &&
           raised(action))
     )
