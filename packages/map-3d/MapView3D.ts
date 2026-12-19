@@ -5268,8 +5268,8 @@ export class MapView3D implements MapRenderer {
   }
 
   // The badges of what a game's plugins mark each tile with (`tileMarks`), laid out, whether or not the yields are
-  //  shown: every mark's, or only those of the marks drawn as no special, as the player chose (`tileIcons`), and any
-  //  under a city.
+  //  shown: every mark's, or only those of the marks drawn as no special, as the player chose (`tileIcons`),
+  //  under a city too, where no special is drawn (`overlayFor`).
   //  While none marks any, the tiles aren't gone through: any tile patched brings this here, the yields shown or not.
   #laidMarks(): LaidYields[] {
     const marksFor = this.#marksOf();
@@ -5281,9 +5281,8 @@ export class MapView3D implements MapRenderer {
     const all = this.#tileIcons();
 
     return this.world.tiles().flatMap((tile) => {
-      // A special isn't drawn under a city (`overlayFor`), so there the badge is all that shows it.
       const looks = marksFor(tile).filter(
-        ({ special }) => all || special === undefined || !!tile.city
+        ({ special }) => all || special === undefined
       );
 
       if (looks.length === 0) {

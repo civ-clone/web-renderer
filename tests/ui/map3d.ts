@@ -2676,7 +2676,8 @@ chooseMapTileset('square', '');
       );
     }
 
-    // A mark drawn as a special has no badge, but while the player has the icons shown; one drawn no other way always has.
+    // A mark drawn as a special has no badge, but while the player has the icons shown, under a city
+    //  too; one drawn no other way always has.
     {
       const draw = (): void => {},
         [seen, other, built] = given!.world
@@ -2738,12 +2739,12 @@ chooseMapTileset('square', '');
       (built as { city: unknown }).city = null;
 
       expect(
-        'a mark drawn as a special has a badge only with the icons shown, but under a city, and one that isn’t always has; nothing heard once the map’s gone',
+        'a mark drawn as a special has a badge only with the icons shown, under a city too, and one that isn’t always has; nothing heard once the map’s gone',
         [asItComes, chosen, hiddenAgain, listener],
         [
-          [['mark:built', 'mark:plain']],
+          [['mark:plain']],
           [['mark:built', 'mark:iron', 'mark:plain']],
-          [['mark:built', 'mark:plain']],
+          [['mark:plain']],
           null,
         ]
       );
