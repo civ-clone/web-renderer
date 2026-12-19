@@ -189,7 +189,8 @@ a player accepts, and only then record the answer:
 Civilization rules, the meeting ends, so the same deal is never put again.
 
 On the add-on's table, a computer player checks a deal before judging it, and answers one that fails with a plain
-refusal, never a different deal, so a person can't learn from its answer what it lacks. A person whose deal lapses is
+refusal, never a different deal. The refusal doesn't say why, but a person who keeps asking can work out roughly how
+much gold it has, at the cost of its patience. A person whose deal lapses is
 told only that it couldn't be carried out, where network play would say why.
 
 Then the Accept is recorded, and what it does follows. A new rule in `core-diplomacy`, `BeforeCarriedOut`, comes first,

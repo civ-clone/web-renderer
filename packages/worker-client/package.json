@@ -19,7 +19,7 @@
   },
   "peerDependencies": {
     "@civ-clone/base-civilization-barbarian": "^0.1.1",
-    "@civ-clone/base-diplomacy": "^0.1.11",
+    "@civ-clone/base-diplomacy": "^0.1.12",
     "@civ-clone/base-diplomacy-interaction-contact": "^0.1.3",
     "@civ-clone/base-government-change": "^0.1.3",
     "@civ-clone/base-player-action-adjust-trade-rates": "^0.1.1",

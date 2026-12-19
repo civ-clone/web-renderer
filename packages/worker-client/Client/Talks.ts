@@ -28,7 +28,9 @@ import { ClientContext, Disposer, Registries } from './ClientContext';
 import Timeout from '../Error/Timeout';
 import { awaitTimeout } from './refs';
 import { describeError } from '../answer';
-import { currentWorkerRules } from '../workerRules';
+import { RelationRegistries, currentWorkerRules } from '../workerRules';
+import OpenedTalks from '@civ-clone/base-diplomacy/OpenedTalks';
+import mayOpenTalks, { isOpenedByRule } from '../lib/mayOpenTalks';
 import Notification from '@civ-clone/ui-protocol/Notification';
 import { Contact } from '@civ-clone/library-diplomacy/Interactions';
 import { InteractionRegistry } from '@civ-clone/core-diplomacy/InteractionRegistry';
@@ -174,16 +176,15 @@ export class Talks {
   }
 
   #mayOpenTalks(other: Player): boolean {
-    const mayOpenTalks = currentWorkerRules()?.mayOpenTalks;
+    return mayOpenTalks(this.player(), other, this.#registries());
+  }
 
-    return (
-      mayOpenTalks !== undefined &&
-      mayOpenTalks(this.player(), other, {
-        interactionRegistry: this.#context.interactions as InteractionRegistry,
-        ruleRegistry: this.#context.rules,
-        turn: this.#context.turn as Turn,
-      })
-    );
+  #registries(): RelationRegistries {
+    return {
+      interactionRegistry: this.#context.interactions as InteractionRegistry,
+      ruleRegistry: this.#context.rules,
+      turn: this.#context.turn as Turn,
+    };
   }
 
   // The player's turn has started, by hand (`handOver`) or played by automation (`TurnHandover.takeTurn`): what is asked
@@ -387,10 +388,15 @@ export class Talks {
   }
 
   async #negotiate(player: Player, leads: boolean): Promise<Negotiation> {
-    // Whoever opens them comes first (`initiator()`), and asks for the audience.
-    const negotiation = leads
-      ? new Negotiation(this.player(), player, this.#context.rules)
-      : new Negotiation(player, this.player(), this.#context.rules);
+    // Whoever opens them comes first (`initiator()`), and asks for the audience. Talks only an add-on lets the player
+    //  open are marked as that (`OpenedTalks`), so the rule set keeps its own meetings' rules out of them.
+    const NegotiationType =
+        leads && isOpenedByRule(this.player(), player, this.#registries())
+          ? OpenedTalks
+          : Negotiation,
+      negotiation = leads
+        ? new NegotiationType(this.player(), player, this.#context.rules)
+        : new NegotiationType(player, this.player(), this.#context.rules);
 
     negotiation.proceed(
       new Initiate(

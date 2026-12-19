@@ -1,9 +1,9 @@
-// Talks the player opens with another civilization from the Foreign Advisor (M2d, #1007), under rules where a person
-//  can (`WorkerRules.mayOpenTalks`, Civ2's): the UI names the civilization, as the Intelligence Report keys its rows.
+// Talks the player opens with another civilization from the Foreign Advisor (M2d, #1007), where a person can
+//  (`lib/mayOpenTalks`): under Civ2's rules, or with an add-on that lets them. The UI names the civilization, as the
+//  Intelligence Report keys its rows.
 
 import { ActionContext } from './ActionContext';
 import Player from '@civ-clone/core-player/Player';
-import { currentWorkerRules } from '../../workerRules';
 import { typeNameOf } from '@civ-clone/core-data-object/DataObject';
 
 /** The other player the UI means: the one whose civilization is `civilization`, met and not the player. */
@@ -22,7 +22,7 @@ export const talksWith = (
     ) ?? null;
 
 /**
- * Opens talks with the civilization the UI names, under rules where a person can (`mayOpenTalks`, asked as they
+ * Opens talks with the civilization the UI names, where a person can (`mayOpenTalks`, asked as they
  *  start), and waits for them: the turn doesn't end while they're open, as it doesn't for a Meet with Leader's. Never
  *  ends the turn.
  */
@@ -32,7 +32,7 @@ export const handleOpenTalks = (
 ): Promise<boolean> => {
   const other = talksWith(ctx, civilization);
 
-  if (other === null || !currentWorkerRules()?.mayOpenTalks) {
+  if (other === null) {
     console.warn(`talks with ${String(civilization)} can't be opened`);
 
     return Promise.resolve(false);

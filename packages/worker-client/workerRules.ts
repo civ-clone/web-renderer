@@ -231,7 +231,8 @@ export type WorkerRules = {
   tradeRouteGoods?: (holder: City, partner: City) => string | null;
   /**
    * Whether `player` may open talks with `other` (from the Foreign Advisor), under rules where a person can (Civ2's).
-   *  Not by default: in Civ1 only the computer players open talks (#1071).
+   *  Not by default: in Civ1 only the computer players open talks (#1071). A `MayOpenTalks` rule may allow it too, such
+   *  as an add-on's (`lib/mayOpenTalks`).
    */
   mayOpenTalks?: (
     player: Player,
