@@ -42,9 +42,10 @@ export type PlayerActionPlacement = {
    *  brought up, with no chance to take it otherwise, as a promotion won with a last move is. They take it, and the
    *  turn ends, or end the turn themselves. One kept from an earlier turn never has it wait, nor one a loaded game had.
    *  Where one action can stand for several things to take (the levels a unit is owed), a function says how many, and
-   *  it's raised again when there are more.
+   *  it's raised again when there are more. `'offered'` for one that never outlasts the turn, so is never one kept: it
+   *  holds however it came, in a loaded game too.
    */
-  holdsAutoEndTurn?: boolean | ((action: PlayerAction) => number);
+  holdsAutoEndTurn?: boolean | 'offered' | ((action: PlayerAction) => number);
   /**
    * What the action is called, where that says what it's about (the city, the notice), as text rather than HTML.
    *  Without one, it's the translation `Actions.<name>.title` (`actionTitle`).
@@ -119,10 +120,11 @@ export const playerActions = new Registry<PlayerActionPlacement>(
     if (
       holdsAutoEndTurn !== undefined &&
       typeof holdsAutoEndTurn !== 'boolean' &&
+      holdsAutoEndTurn !== 'offered' &&
       typeof holdsAutoEndTurn !== 'function'
     ) {
       throw new TypeError(
-        `${name}'s holdsAutoEndTurn must be true, false or a function, not ${String(
+        `${name}'s holdsAutoEndTurn must be true, false, 'offered' or a function, not ${String(
           holdsAutoEndTurn
         )}.`
       );
@@ -195,7 +197,7 @@ export const playerActions = new Registry<PlayerActionPlacement>(
         priority: 7,
         queue: 65,
         leavesQueueOnceOpened: true,
-        holdsAutoEndTurn: true,
+        holdsAutoEndTurn: 'offered',
         title: ({ value }) => offerText(value as unknown as PutOffer),
       },
     ],

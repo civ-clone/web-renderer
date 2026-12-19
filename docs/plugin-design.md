@@ -443,7 +443,8 @@ Built so far:
   drops one that can't be activated as it's pressed. With `holdsAutoEndTurn`, the turn doesn't end by itself while one
   raised since the player last ended a turn is still offered (#2088), as their last order, or a rival's turn, may have
   brought it up. It can be a function of the action, giving how many it stands for (the levels a unit is owed): it's
-  raised again when there are more.
+  raised again when there are more. `'offered'` is for an action that never outlasts the turn, such as another person's
+  offer: it holds however it came, in a loaded game too.
 - **Unit actions.** Each order's key is `unitActionKeys` in `@civ-clone/ui-client/lib/unitActionKeys`, read through
   `keyToActions()` and `keyForAction`; a plugin's order under a key the built-in ones use is tried after them. A key that
   is the game's own (`gameKeys`) or moves a unit is refused. Each order's picture is `unitActionIcons` in

@@ -282,6 +282,36 @@ check(
   );
 }
 
+// One that never outlasts the turn holds it however it came: another person's offer waiting in a loaded game (#2259).
+{
+  const raised = new RaisedActions(),
+    offer = {
+      _: 'AnswerOffer',
+      id: 'AnswerOffer-1',
+      value: { id: 'o' },
+    } as any,
+    ends = (actions: PlayerAction[]): boolean => {
+      raised.update(actions, 1, false);
+
+      return shouldAutoEndTurn(
+        {
+          actions: [...actions, action('EndTurn')],
+          mandatoryActions: [action('EndTurn')],
+        },
+        optionsWith({ autoEndOfTurn: true }),
+        false,
+        undefined,
+        (offered) => raised.has(offered)
+      );
+    },
+    answers = [ends([offer]), ends([])];
+
+  check(
+    `an offer a loaded game had holds the turn until it's answered (${answers.join()})`,
+    answers.join() === [false, true].join()
+  );
+}
+
 // Dismissed for the turn (#416): an exception the player has dismissed no longer holds it back; one still there does.
 {
   const exceptions = optionsWith({
