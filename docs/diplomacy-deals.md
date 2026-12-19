@@ -5,9 +5,9 @@ a table where two players each put down what they give, and the deal is made or 
 today becomes a deal too, so there is one way for players to agree anything. An add-on can put its own things on the
 table.
 
-Steps 1 and 2 of [the order below](#in-what-order) are built: the engine's deals and terms, and the Civilization rules'
-talks on them. [What building them changed](#what-building-it-changed) says where the code differs from the first
-design. The rest is still to come.
+Steps 1 to 3 of [the order below](#in-what-order) are built: the engine's deals and terms, and both rule sets' talks on
+them. Steps 4 and 5 are being built in their own repositories. [What building them changed](#what-building-it-changed)
+says where the code differs from the first design. The rest is still to come.
 
 ## Where this stands
 
@@ -107,7 +107,8 @@ From reading `core-diplomacy`, `library-diplomacy`, `base-diplomacy`, `civ1-dipl
 ## The engine: `core-deal` and `core-diplomacy`
 
 `core-deal` is new. It knows players and rules, and nothing of talks or of any rule set. `core-diplomacy` depends on it
-and adds what puts a deal to another player and keeps it running. That way round, nothing depends on itself in a circle.
+and adds what puts a deal to another player. `core-agreement` keeps a deal's running terms going, and depends on
+`core-deal` alone. That way round, nothing depends on itself in a circle.
 
 In `core-deal`:
 
@@ -136,7 +137,7 @@ In `core-deal`:
     in all is no more than they can spare.
   - `TermOrder(term, deal)`: when in a deal a term is carried out. Each kind of term answers for itself, so an add-on's
     finds its own place, and a rule set can replace the answer.
-  - `DealRuns(deal)`: what becomes of the terms that run over time. `core-diplomacy` makes an agreement of them.
+  - `DealRuns(deal)`: what becomes of the terms that run over time. `core-agreement` makes an agreement of them.
   - `TermCarriedOut(term, deal)`: what giving it does. Each rule has an id, so a rule set replaces a term's own rule
     with its own (`civ2-diplomacy` making peace its way) rather than adding to it. It is given the whole deal, with who
     put it, as that can matter: a computer player hired for a war goes to it quietly, where a person asked to one
@@ -153,9 +154,13 @@ In `core-diplomacy`:
   - **A notice** needs no agreement, and is carried out as it is put: ending an alliance.
 - **`Lapsed`**: a resolution beside Accept and Decline, for a deal that was accepted but couldn't be carried out. No
   rule for answers hears it: not `Resolved`, `Accepted` or `Declined`. Any of them would take it for a refusal.
-- **`Agreement`**: a `Declaration` between the two players, holding the running terms of an accepted deal. It sits in
-  the `InteractionRegistry` like a peace treaty, so it is saved with the game. It ends on a count of turns rather than a
-  turn number, as each player's turn starts at a different point in a round.
+  In `core-agreement`, a package of its own:
+
+- **`Agreement`**: the running terms of an accepted deal between two players. It is in a list of its own that the game
+  saves, rather than being a `Declaration`: a treaty changes what two players may do to each
+  other, and this doesn't. It ends on a count of turns rather than a turn number, as each player's turn starts at a
+  different point in a round. War between the two ends it (`base-agreement-ends-at-war`), broken by whoever started it,
+  and two at war can't make one unless the same deal brings a treaty.
 - **`BrokenAgreement`**: a record, between two players, that one broke an agreement with the other, and when. Saved, so
   a rule set with no reputation of its own (the Civilization rules) has something for a computer player to remember.
 - **Its rules:**
@@ -188,9 +193,9 @@ refusal, never a different deal, so a person can't learn from its answer what it
 told only that it couldn't be carried out, where network play would say why.
 
 Then the Accept is recorded, and what it does follows. A new rule in `core-diplomacy`, `BeforeCarriedOut`, comes first,
-for what needs to see how things stood: Civilization II notes a ceasefire that peace is about to end, which it does in a
-`Resolved` rule today. Then the deal is carried out (steps 4 and 5), then the rule sets' `Resolved` rules run, and then
-`Accepted`, which can count on it all being done.
+for what needs to see how things stood: Civilization II notes a ceasefire that peace is about to end. Then the deal is
+carried out (steps 4 and 5), then the rule sets' `Resolved` rules run, and then `Accepted`, which can count on it all
+being done.
 
 4. **Terms are carried out in order** (`TermOrder`). Unless a rule set says otherwise: treaties between the two (peace,
    a ceasefire, an alliance) first, then what is handed over (gold, advances, units, maps), then anything to do with a
@@ -215,7 +220,7 @@ peace they sweeten.
   Gold each turn is first paid at the start of the giver's next turn.
 - **It ends,** at once and for every term in it, and both players are told:
   - when its length is up;
-  - when the two go to war (a rule `base-diplomacy` adds, as `core-diplomacy` knows nothing of war), or either is
+  - when the two go to war (`base-agreement-ends-at-war`, as `core-agreement` knows nothing of war), or either is
     destroyed;
   - when a term can't be carried out at the start of its giver's turn: the gold isn't there, or the giver's deposits no
     longer cover what they lend;
@@ -226,9 +231,8 @@ peace they sweeten.
   then stop paying.
 - **Who broke it:** the player who ended it, who didn't pay, or who attacked. A lender whose deposit is lost to a third
   player's attack, or pillaged by one, has broken nothing. Nobody has when its length is up or a player is destroyed.
-- **Ending it calls the declaration's own `expire()`**, so its `Expired` rules are heard. The rule sets' treaty
-  announcements leave agreements out (`base-diplomacy`'s and each rule set's), and agreements have a notice of their
-  own.
+- **Ending it isn't a treaty ending,** so none of the rule sets' rules for those hear it. `core-agreement` says that it
+  ended, and why, and agreements have a notice of their own.
 - **A seat the computer is minding** keeps its agreements running: paying and lending are rules, not choices, so nothing
   waits on the player. It ends none of them, and makes no new ones: it puts no deals and takes none, as network play has
   it.
@@ -386,12 +390,18 @@ and after without being rewritten; games between computer players from the same 
 before and after; and saves from before load and play on. One rule set at a time, Civilization first, as its talks are
 smaller.
 
-**Civilization's, done:** its 214 tests from before pass, with nothing they expect changed. 18 games between computer players (160 turns, from
-the same seeds, 12 of them under Civilization's talks) had the same meetings, word for word, and ended the same. So did
-6,600 meetings between a computer player and a person set up and answered at random, with what each gained and lost.
+**Civilization's, done:** its 214 tests from before pass, with nothing they expect changed. 18 games
+between computer players (160 turns, from the same seeds, 12 of them under Civilization's talks) had the same meetings,
+word for word, and ended the same. So did 6,600 meetings between a computer player and a person set up and answered at
+random, with what each gained and lost.
 
-**What has to open up.** `civ2-diplomacy`'s menu, answers and agenda are inside one closure, and neither rule set's
-`Step` rules have ids. Both need ids, though Civilization's can wait for step 6, the first thing to need them. Civilization
+**Civilization II's, done:** its tests from before pass the same way, with more written first for every way its talks can
+end. 4,000 meetings set up and answered at random came out the same, with what each gained and lost. Its `Step` rules
+have ids, and `lib/talks` gives its own answer to any proposal (`answerTo`) to whoever asks, which is how the add-on
+prices a treaty.
+
+**What had to open up.** `civ2-diplomacy`'s menu, answers and agenda were inside one closure, and neither rule set's
+`Step` rules had ids. Both need ids, though Civilization's can wait for step 6, the first thing to need them. Civilization
 II's agenda and its judgement of peace and war need to be reachable from outside the closure. Done as part of this, the
 add-on then has something to put its table in place of.
 
@@ -429,13 +439,13 @@ With the add-on ticked, they do this from the start.
 - **At the start of its turn,** a computer player looks at what it wants most, such as a resource it is short of, and at
   which players it knows could give it. It puts one deal to one of them, and both judge it by the same values as they
   would a person's. No meeting is opened and nobody waits. The deal is judged by both and carried out directly, with no
-  `Negotiation`, so it doesn't count as the two having met and leaves nothing in the save but what it did, or that it
-  was refused. A seat the computer is minding takes no part.
+  `Negotiation`, so it doesn't count as the two having met and leaves nothing in the save but what it did. A seat the
+  computer is minding takes no part.
 - **Both must come out ahead,** so the floor holds for both. Two at war can only deal in a peace or a ceasefire, with
   whatever goes with it.
 - **Not too often.** One deal a turn for each computer player, and a pair that has just refused each other leaves it a
-  while, which is saved, so loading a game doesn't start them asking again. That keeps turns quick, and a game's
-  advances from all spreading at once.
+  while. As built, each two look at each other on a fixed turn in every ten, so there is nothing to save. That keeps
+  turns quick, and a game's advances from all spreading at once.
 - **What a rule set already does between computer players stays,** such as Civilization II's allies swapping advances.
   Advances are the term most likely to change how a game goes. They are traded from the start like the rest, and I'd
   measure games with and without the add-on before it is offered, to set how highly computer players value them.
@@ -513,20 +523,22 @@ I'd update `network-play.md` in the PR that builds offers, not before.
 
 ## Saving
 
-`Term` and its kinds, `Deal`, `ProposeDeal`, `Lapsed`, `Agreement`, `BrokenAgreement` and the add-on's record of
-refusals between computer players are registered with `core-save-game`, each named so it can't clash with another class
-a game loads: `GoldTerm`, not `Gold`. Agreements are in the interaction registry, so a save carries them, with how many
-times each has run. A save from before the add-on loads with no agreements.
+`Term` and its kinds, `Deal`, `ProposeDeal` and `Lapsed` are registered with `core-save-game`, each named so it can't
+clash with another class a game loads: `GoldTerm`, not `Gold`. `core-agreement` adds `Agreement` and `BrokenAgreement`
+to the game as lists of its own, so a save carries them, with how many times each has run. A save from before the add-on
+loads with no agreements.
 
 ## Packages
 
 | Package                            | Holds                                                                                                                                                                                      |
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `core-deal` (new)                  | `Term`, `Deal`, `settle`, `carryOut` and their rules, `TermValue` among them                                                                                                               |
-| `core-diplomacy`                   | `ProposeDeal`, `Lapsed`, `Agreement`, `BrokenAgreement` and their rules                                                                                                                    |
+| `core-diplomacy`                   | `ProposeDeal` and `Lapsed`, and their rules                                                                                                                                                |
+| `core-agreement` (new)             | `Agreement`, `BrokenAgreement` and their rules                                                                                                                                             |
+| `base-agreement-ends-at-war` (new) | Agreements ending on war                                                                                                                                                                   |
 | `base-deal-term-*` (new)           | One kind of term each                                                                                                                                                                      |
 | `library-diplomacy`                | Today's proposals, each a `ProposeDeal`                                                                                                                                                    |
-| `base-diplomacy`                   | What making each treaty and going to war does; agreements ending on war, and left out of its treaty announcements                                                                          |
+| `base-diplomacy`                   | What making each treaty and going to war does                                                                                                                                              |
 | `civ1-diplomacy`, `civ2-diplomacy` | Which terms each rule set has, carrying out treaties and war, its Senate, what refusing a demand leads to, and ids on its steps                                                            |
 | `simple-ai-client`                 | Running a deal's acceptance in computer players' meetings, passing a deal to whoever judges it, and keeping back gold for agreements                                                       |
 | `core-resource`                    | `ResourceLent`, and `held` counting it                                                                                                                                                     |
@@ -535,7 +547,7 @@ times each has run. A save from before the add-on loads with no agreements.
 | `plugin-strategic-resources`       | A new `strategic-resources-deals`: the resource term                                                                                                                                       |
 | web-renderer                       | Sending terms and taking deals back in the worker; the add-on in New Game                                                                                                                  |
 
-The engine packages need releasing for this, which waits on my go each time.
+The engine packages are released as each step is ready.
 
 ## In what order
 
