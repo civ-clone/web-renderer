@@ -189,9 +189,10 @@ a player accepts, and only then record the answer:
 Civilization rules, the meeting ends, so the same deal is never put again.
 
 On the add-on's table, a computer player checks a deal before judging it, and answers one that fails with a plain
-refusal, never a different deal. The refusal doesn't say why, but a person who keeps asking can work out roughly how
-much gold it has, at the cost of its patience. A person whose deal lapses is
-told only that it couldn't be carried out, where network play would say why.
+refusal, never a different deal. The refusal doesn't say why, but a person can still work out roughly how much gold it
+has, by putting one deal after another, which costs its patience, or by asking what would make each work, which doesn't.
+I'd rather that than have people guess. A person whose deal lapses is told only that it couldn't be carried out, where
+network play would say why.
 
 Then the Accept is recorded, and what it does follows. A new rule in `core-diplomacy`, `BeforeCarriedOut`, comes first,
 for what needs to see how things stood: Civilization II notes a ceasefire that peace is about to end. Then the deal is
@@ -458,6 +459,11 @@ A computer player answers a deal by weighing what it gets against what it gives.
 - **It may answer with a different deal.** In place of no, it can take a term off, or add one it wants, and put that
   back: "not Bronze Working, but I'll sell it for 100 gold". This replaces Civilization II's asking for something in
   return. The person accepts that deal, or doesn't.
+- **It says what would work, if it's asked.** Before putting a deal, a person can ask what would make it work. What it
+  would take goes on the table in its place, or it says that nothing would do, and what is in the way. Where Civilization
+  II's talks would only name a price once the deal is put, it says that it would want something for it. Asking is no part of
+  the talks and costs no patience. If that deal is put next, it is agreed to. Without an embassy, it never says that gold
+  is what it hasn't got, only that it won't.
 - **It makes deals of its own,** where it has something it wants: a resource it is short of, an advance it lacks, peace
   it wants. These go on the table when it holds an audience.
 - **If a rule set's talks already decide something,** they still do. The add-on's values are for deals a player puts
