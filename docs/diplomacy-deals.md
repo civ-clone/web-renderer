@@ -283,8 +283,28 @@ one way only: `core-deal`, the terms and `core-diplomacy`, `library-diplomacy`, 
 | A gift of the giver's choosing | Open: the giver fills it in with a term of their own, or nothing                                           | No             | Yes                   |
 | Gold each turn                 | Moves the amount at the start of the giver's turn                                                          | Yes            | No                    |
 | A strategic resource           | The giver lends an amount of a resource while the agreement runs                                           | Yes            | No                    |
+| Joint research                 | Both put gold in each turn, and each gets research worth all of it when the agreement is done              | Yes            | No                    |
+| A city                         | The city becomes the other's as it stands                                                                  | No             | No                    |
 
-Research agreements and cities can follow as terms of their own.
+### Joint research and cities, as built
+
+**Joint research.** Each player puts in an amount every turn. When the agreement is done, each gets research worth
+everything both put in. If it ends early, neither gets anything.
+
+- The most either can put in comes to about what the next advance costs whichever of them it costs less.
+- A computer player agrees only with the gold for all it would owe. It wants more from a rival it would help to catch up.
+
+**A city** goes with its people, its buildings, its wonders and its giver's units in it. None of what a capture does
+happens to it.
+
+- It is handed over before anything else on the deal, so a unit given for it doesn't go back with it.
+- A player can't give their capital, or the last city they have.
+- The list shows only cities on tiles the other player has found.
+- A computer player takes a city for 20 gold a citizen and half of what its buildings cost, less what it doubts of the
+  giver. It never gives one.
+
+**To settle by playing:** the numbers above; whether one player should have joint research with several others at once, as
+they can now; and whether a computer player should ever sell a city.
 
 The resource term lives in `plugin-strategic-resources`, in a package that loads whenever Strategic resources is ticked
 and `core-deal` is there, as its `-civ1` and `-civ2` glue does now. That way offers between people can carry a resource
@@ -317,6 +337,8 @@ without the add-on.
   deposits give, before any lending, with everything they lend. `held` has the loans taken off already, so comparing
   with that would end sound agreements. Until then the borrower counts it, and the lender may hold less than nothing,
   which counts as being short.
+- **Paid for as it runs.** A computer player doesn't pay gold at once for what the other could stop giving, so it offers
+  gold each turn for a loan. It asks for as much as it has a use for, not all there is.
 - **When an agreement ends,** a borrower who then uses more than they hold is short, with what Strategic resources
   already does about that.
 
@@ -545,7 +567,7 @@ loads with no agreements.
 | `core-resource`                    | `ResourceLent`, and `held` counting it                                                                                                                                                     |
 | `core-save-game`                   | The new classes                                                                                                                                                                            |
 | `plugin-deals` (new repository)    | `deals`: audiences, values, the computer's answers and its own deals; `deals-civ1`, `deals-civ2`: the glue that puts the table in each rule set's meetings; `ui-deals`: the table's window |
-| `plugin-strategic-resources`       | A new `strategic-resources-deals`: the resource term                                                                                                                                       |
+| `plugin-strategic-resources`       | New `strategic-resources-deals`: the resource term, and `strategic-resources-table`: asking for one on the table                                                                           |
 | web-renderer                       | Sending terms and taking deals back in the worker; the add-on in New Game                                                                                                                  |
 
 The engine packages are released as each step is ready.
