@@ -24,7 +24,7 @@ import {
 } from '@civ-clone/ui-client/lib/civilopedia';
 import { currentInterface } from '@civ-clone/ui-platform/lib/interfaceMode';
 import CivilopediaModel from '@civ-clone/ui-client/game/CivilopediaModel';
-import { civilopedia, reports } from '@civ-clone/ui-reports/components/reports';
+import { civilopedia, reports } from '@civ-clone/ui-client/lib/reports';
 import Transport from '@civ-clone/ui-client/Transport';
 import entryLink from '@civ-clone/ui-reports/components/lib/entryLink';
 import { effectLine } from '@civ-clone/ui-reports/components/lib/effects';

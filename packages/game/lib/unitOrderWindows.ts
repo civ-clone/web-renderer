@@ -1,6 +1,6 @@
 import chooseDistantTarget, {
   PickTile,
-} from '@civ-clone/ui-hud/lib/distantOrders';
+} from '@civ-clone/ui-client/lib/distantOrders';
 import {
   chooseUnitAction,
   openArrivalWindow,
@@ -9,7 +9,7 @@ import {
 import { tell } from '@civ-clone/ui-client/lib/messages';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
 import UnitOrderPrompts from '@civ-clone/ui-client/game/UnitOrderPrompts';
-import chooseNeighbourTarget from '@civ-clone/ui-hud/lib/neighbourOrders';
+import chooseNeighbourTarget from '@civ-clone/ui-client/lib/neighbourOrders';
 import { cityNameText } from '@civ-clone/ui-client/components/lib/city';
 
 // What this page asks the player about a unit's orders (#2178), in its windows and on its map.

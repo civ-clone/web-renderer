@@ -30,7 +30,7 @@ import {
   openReport,
   registerReport,
   reportOpeners,
-} from '@civ-clone/ui-reports/components/reports';
+} from '@civ-clone/ui-client/lib/reports';
 import { Opened } from '@civ-clone/ui-platform/lib/opened';
 import { windowKey } from '@civ-clone/ui-component-window/windowEyebrows';
 import { PlayerAction, Unit, UnitAction } from '@civ-clone/ui-protocol/types';
@@ -55,7 +55,7 @@ import playerActions, {
 import {
   activatePlayerAction,
   playerActionBehaviours,
-} from '@civ-clone/ui-hud/lib/playerActionBehaviours';
+} from '@civ-clone/ui-client/lib/builtInActions';
 
 const failures: string[] = [];
 let checks = 0,

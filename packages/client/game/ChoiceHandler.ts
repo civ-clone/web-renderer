@@ -1,17 +1,16 @@
 import { Interactions, Negotiation } from '@civ-clone/ui-protocol/types';
-import { choiceModel, isTalks } from '@civ-clone/ui-client/lib/choiceModel';
-import DebugFlags from '@civ-clone/ui-client/debug/DebugFlags';
-import { PendingMeeting } from '@civ-clone/ui-hud/components/turnControls';
-import Transport from '@civ-clone/ui-client/Transport';
-import { openChoice } from '@civ-clone/ui-client/lib/choiceList';
-import { rememberDifficulty } from '@civ-clone/ui-client/lib/difficulty';
-import talks from '@civ-clone/ui-hud/components/talks';
+import { choiceModel, isTalks } from '../lib/choiceModel';
+import DebugFlags from '../debug/DebugFlags';
+import Transport from '../Transport';
+import { openChoice } from '../lib/choiceList';
+import { rememberDifficulty } from '../lib/difficulty';
+import talks, { PendingMeeting } from '../lib/talks';
 import talksChoices, {
   TalksChoice,
   TalksChoiceContext,
-} from '@civ-clone/ui-client/lib/talksChoices';
+} from '../lib/talksChoices';
 import { closesWithGame } from '@civ-clone/ui-platform/lib/opened';
-import { playerName } from '@civ-clone/ui-client/lib/interactionLabels';
+import { playerName } from '../lib/interactionLabels';
 
 export interface ChoiceHandlerDeps {
   // Forgets the keys `PendingMove` kept while a move was being answered.

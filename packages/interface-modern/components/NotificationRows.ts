@@ -9,7 +9,7 @@ import Transport from '@civ-clone/ui-client/Transport';
 import { actionKey } from '@civ-clone/ui-client/lib/nextTurnQueue';
 import button from '@civ-clone/ui-component-button/button';
 import { actionTitle } from '@civ-clone/ui-client/lib/playerActions';
-import { activatePlayerAction } from '@civ-clone/ui-hud/lib/playerActionBehaviours';
+import { activatePlayerAction } from '@civ-clone/ui-client/lib/builtInActions';
 import { glyph } from '@civ-clone/ui-platform/lib/glyphs';
 import { setNoticeCategory } from './lib/noticeCategory';
 import { t } from 'i18next';

@@ -23,9 +23,7 @@ import {
 } from '@civ-clone/ui-city/components/lib/cityYields';
 import { s } from '@dom111/element';
 import { t } from 'i18next';
-import watchPlayer, {
-  cityIds,
-} from '@civ-clone/ui-reports/components/lib/watchPlayer';
+import watchPlayer, { cityIds } from '@civ-clone/ui-client/lib/watchPlayer';
 
 // What made a change to a city's citizens: the improvement, the unit keeping order or causing unrest, the luxuries, or
 //  else its name.

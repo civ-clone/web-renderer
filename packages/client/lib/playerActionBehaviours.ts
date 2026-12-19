@@ -6,7 +6,7 @@ import Transport from '../Transport';
 // What each of the player's actions does when it's activated (#2180), however the player is offered it: the orbs, the
 //  Next Turn button and the notification rows all activate it here, and draw nothing to do so. What it's called and
 //  where it goes is `playerActions`. The built-in ones, which open the interface's windows, are added by
-//  `@civ-clone/ui-hud/lib/playerActionBehaviours`.
+//  `@civ-clone/ui-client/lib/builtInActions`.
 
 /** What an action is given: the view of the map, the transport to the worker, and the player, if known. */
 export type PlayerActionContext = {
@@ -30,7 +30,7 @@ export type Completes = { complete: () => void };
 export type PlayerActionBehaviour = {
   // A method's type, so that a built-in one, which asks for the whole of the page's map, is one of these too. The
   //  compiler can't hold a caller to that: this page's is `activatePlayerAction` in
-  //  `@civ-clone/ui-hud/lib/playerActionBehaviours`, which asks for the map, and an interface that has other built-in
+  //  `@civ-clone/ui-client/lib/builtInActions`, which asks for the map, and an interface that has other built-in
   //  ones registers its own.
   does(
     action: PlayerAction,

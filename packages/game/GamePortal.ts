@@ -28,7 +28,7 @@ import { instance as options } from '@civ-clone/ui-platform/GameOptionsRegistry'
 import Portal from '@civ-clone/ui-map/components/Portal';
 import { Rect } from '@civ-clone/ui-map/lib/viewport';
 import prefersReducedMotion from '@civ-clone/ui-map/lib/reducedMotion';
-import mapMenus from '@civ-clone/ui-menus/components/mapMenus';
+import mapMenus from '@civ-clone/ui-client/lib/mapMenus';
 import { on } from '@dom111/element';
 import { t } from 'i18next';
 

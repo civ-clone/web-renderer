@@ -3,7 +3,10 @@ import {
   entryNamed,
   loadedCivilopedia,
 } from '@civ-clone/ui-client/lib/civilopedia';
-import { OpenedCivilopedia, civilopedia } from '../reports';
+import {
+  OpenedCivilopedia,
+  civilopedia,
+} from '@civ-clone/ui-client/lib/reports';
 import { CivilopediaKind } from '@civ-clone/ui-protocol/civilopedia';
 import { ShownEntry } from '@civ-clone/ui-client/lib/shownLines';
 import Transport from '@civ-clone/ui-client/Transport';

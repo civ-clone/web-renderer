@@ -1,7 +1,7 @@
 import { Opened } from '@civ-clone/ui-platform/lib/opened';
 import { PlayerGovernment } from '@civ-clone/ui-protocol/types';
-import Transport from '@civ-clone/ui-client/Transport';
-import { ask } from '@civ-clone/ui-client/lib/messages';
+import Transport from '../../Transport';
+import { ask } from '../messages';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
 
 /**

@@ -44,7 +44,7 @@ import entryLink, {
   yieldEntryLink,
 } from '@civ-clone/ui-reports/components/lib/entryLink';
 import tooltip from '@civ-clone/ui-component-tooltip/Tooltip';
-import unitLabel from '@civ-clone/ui-hud/lib/unitLabel';
+import unitLabel from '@civ-clone/ui-client/lib/unitLabel';
 import unitSummary from '@civ-clone/ui-hud/lib/unitSummary';
 import { drawCitySections } from '@civ-clone/ui-city/components/lib/citySections';
 import instanceOf from '@civ-clone/ui-client/lib/instanceOf';

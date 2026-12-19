@@ -1,10 +1,10 @@
 import { City as CityData } from '@civ-clone/ui-protocol/types';
 import { Opened } from '@civ-clone/ui-platform/lib/opened';
-import MapPortal from '@civ-clone/ui-map/MapPortal';
-import { cityName } from '@civ-clone/ui-client/components/lib/city';
+import GameMap from './GameMap';
+import { cityName } from '../components/lib/city';
 import { t } from 'i18next';
 
-export const showCityOnMapAction = (city: CityData, portal: MapPortal) => ({
+export const showCityOnMapAction = (city: CityData, portal: GameMap) => ({
   label: t('Actions.ShowOnMap.label', {
     cityName: cityName(city),
   }),

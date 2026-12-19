@@ -13,7 +13,8 @@ import {
   ReportContext,
   openReport,
   reportOpeners,
-} from '@civ-clone/ui-reports/components/reports';
+  registerReport,
+} from '@civ-clone/ui-client/lib/reports';
 import {
   setUiPageParts,
   startUiPackages,
@@ -53,6 +54,7 @@ import civilopediaKinds, {
 import cityPlateBadges from '@civ-clone/ui-client/lib/cityPlateBadges';
 import { drawPlateBadge } from '@civ-clone/ui-map/lib/drawPlateBadge';
 import { openChoice } from '@civ-clone/ui-client/lib/choiceList';
+import watchPlayer from '@civ-clone/ui-client/lib/watchPlayer';
 import { openCarriedOrder } from '@civ-clone/ui-client/lib/carriedOrder';
 import * as oldPaths from '../engine/fixtures/uiPackage/oldPaths';
 import {
@@ -346,8 +348,10 @@ const run = async (): Promise<void> => {
         [oldPaths.cityPlateBadges.cityPlateBadges, cityPlateBadges],
         [oldPaths.cityPlateBadges.drawPlateBadge, drawPlateBadge],
         [oldPaths.civilopediaKinds.default, civilopediaKinds],
+        [oldPaths.reports.registerReport, registerReport],
         [oldPaths.squareTooltipRows.squareTooltipRows, squareTooltipRows],
         [oldPaths.unitActionPrompts.unitActionPrompts, unitActionPrompts],
+        [oldPaths.watchPlayer.default, watchPlayer],
       ].every(([old, now]) => old === now && now !== undefined)
     );
 
@@ -502,7 +506,7 @@ const run = async (): Promise<void> => {
       stdin: {
         contents: [
           "import '@civ-clone/ui-platform/lib/registry';",
-          "import '@civ-clone/ui-reports/components/reports';",
+          "import '@civ-clone/ui-client/lib/reports';",
           "import './tests/engine/fixtures/uiPackage/page';",
         ].join('\n'),
         resolveDir: process.cwd(),
@@ -572,8 +576,8 @@ const run = async (): Promise<void> => {
     "the package's imports are the page's own modules, one copy of each",
     inputs.filter((path) => /platform\/lib\/registry\.ts$/.test(path))
       .length === 1 &&
-      inputs.filter((path) => /reports\/components\/reports\.ts$/.test(path))
-        .length === 1
+      inputs.filter((path) => /client\/lib\/reports\.ts$/.test(path)).length ===
+        1
   );
 };
 

@@ -4,7 +4,7 @@ import {
 } from '@civ-clone/ui-client/lib/interactionLabels';
 import ActionWindow from '@civ-clone/ui-component-window/ActionWindow';
 import { Interactions } from '@civ-clone/ui-protocol/types';
-import { OpenTalksStep } from '@civ-clone/ui-hud/components/talks';
+import { OpenTalksStep } from '@civ-clone/ui-client/lib/talks';
 import instanceOf from '@civ-clone/ui-client/lib/instanceOf';
 import listLines from '@civ-clone/ui-hud/components/lib/listLines';
 import { openChoice } from '@civ-clone/ui-client/lib/choiceList';

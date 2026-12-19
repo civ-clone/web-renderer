@@ -15,8 +15,8 @@ import Unit from '@civ-clone/ui-hud/components/Unit';
 import { nameOf } from '@civ-clone/ui-client/lib/unitActionPrompts';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { t } from 'i18next';
-import { unitName } from '@civ-clone/ui-hud/lib/unitLabel';
-import unitMenuActions from '@civ-clone/ui-hud/lib/unitMenuActions';
+import { unitName } from '@civ-clone/ui-client/lib/unitLabel';
+import unitMenuActions from '@civ-clone/ui-client/lib/unitMenuActions';
 
 /** What the header says of the square: its terrain, and which way it is when it's a neighbour. */
 export const squareLine = (tile: Tile, direction: string | null): string => {

@@ -1,5 +1,5 @@
 import plainText from '@civ-clone/ui-platform/lib/plainText';
-import { isPromotion, promotionsOf } from '@civ-clone/ui-client/lib/promotions';
+import { isPromotion, promotionsOf } from './promotions';
 import { Unit } from '@civ-clone/ui-protocol/types';
 
 /** The unit's name, as its type is translated: `Musketman`. */

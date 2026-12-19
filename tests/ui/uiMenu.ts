@@ -21,7 +21,7 @@ import openUnitMenu, {
   squareLine,
 } from '@civ-clone/ui-interface-modern/components/UiUnitMenu';
 import { Tile, Unit, UnitAction } from '@civ-clone/ui-protocol/types';
-import { closeViewWindows } from '@civ-clone/ui-reports/components/reports';
+import { closeViewWindows } from '@civ-clone/ui-client/lib/reports';
 import { provideMainMenuReturn } from '@civ-clone/ui-client/lib/mainMenu';
 import GameMenu from '@civ-clone/ui-menus/components/GameMenu';
 import { dropDownGameMenu } from '@civ-clone/ui-interface-modern/components/sharedMenus';

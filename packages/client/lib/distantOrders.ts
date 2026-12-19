@@ -1,9 +1,9 @@
 import { Tile, Unit, UnitAction } from '@civ-clone/ui-protocol/types';
-import { ChoiceList, openChoice } from '@civ-clone/ui-client/lib/choiceList';
-import { cityNameText } from '@civ-clone/ui-client/components/lib/city';
+import { ChoiceList, openChoice } from './choiceList';
+import { cityNameText } from '../components/lib/city';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { t } from 'i18next';
-import { targetedActions } from '@civ-clone/ui-client/lib/unitActions';
+import { targetedActions } from './unitActions';
 
 // Where a long-range order goes (M2b): Civ2's Paradrop to any square in range, Airlift to another city. The engine
 //  sends the squares each reaches (`actionTargets`), and the order is sent for the one chosen, as a move towards a

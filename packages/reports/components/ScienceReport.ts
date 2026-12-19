@@ -13,7 +13,7 @@ import { researchPerTurn } from '@civ-clone/ui-client/lib/playerYields';
 import { turnsAt } from '@civ-clone/ui-city/components/lib/cityYields';
 import { s } from '@dom111/element';
 import { t } from 'i18next';
-import watchPlayer, { researchIds } from './lib/watchPlayer';
+import watchPlayer, { researchIds } from '@civ-clone/ui-client/lib/watchPlayer';
 
 // `perTurn` with what counts twice toward the advance too, where research can (#174).
 const template = async (playerResearch: PlayerResearch, perTurn: number) => {

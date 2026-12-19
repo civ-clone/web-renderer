@@ -4,7 +4,7 @@ import { directionKeyTables } from './unitActionKeys';
 
 // The reports, and the reference windows opened beside them, as the Game menu lists them and their keys open them
 //  (#166): pure data, here so the keys can be checked against a unit's orders'. What opens each is the reports'
-//  (`reportOpeners` in `@civ-clone/ui-reports/components/reports`); `registerReport` adds both for a game.
+//  (`reportOpeners` in `@civ-clone/ui-client/lib/reports`); `registerReport` adds both for a game.
 
 export type ReportEntry = {
   /** The translation key of its name in the Game menu. */

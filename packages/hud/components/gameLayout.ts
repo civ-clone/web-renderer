@@ -9,7 +9,7 @@ import PowerList from './PowerList';
 import SidebarSection from '@civ-clone/ui-widgets/components/SidebarSection';
 import { TurnControls, TurnControlsDeps } from './turnControls';
 import { UnitPanel, UnitPanelDeps } from './unitPanel';
-import { openReport } from '@civ-clone/ui-reports/components/reports';
+import { openReport } from '@civ-clone/ui-client/lib/reports';
 import reportEntries from '@civ-clone/ui-client/lib/reportEntries';
 import { s } from '@dom111/element';
 import { t } from 'i18next';

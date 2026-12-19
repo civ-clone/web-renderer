@@ -18,7 +18,6 @@
     "@civ-clone/ui-models-hosted": "workspace:*",
     "@civ-clone/ui-platform": "workspace:*",
     "@civ-clone/ui-protocol": "workspace:*",
-    "@civ-clone/ui-reports": "workspace:*",
     "@civ-clone/ui-widgets": "workspace:*"
   },
   "exports": {

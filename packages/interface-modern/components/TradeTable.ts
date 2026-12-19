@@ -8,9 +8,7 @@ import { cityName } from '@civ-clone/ui-client/components/lib/city';
 import isAnarchy from '@civ-clone/ui-client/lib/government';
 import { s } from '@dom111/element';
 import { t } from 'i18next';
-import watchPlayer, {
-  cityRowIds,
-} from '@civ-clone/ui-reports/components/lib/watchPlayer';
+import watchPlayer, { cityRowIds } from '@civ-clone/ui-client/lib/watchPlayer';
 import {
   MaintenanceRow,
   cityGold,

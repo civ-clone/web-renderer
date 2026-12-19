@@ -1,6 +1,6 @@
 import { City, PlayerAction } from '@civ-clone/ui-protocol/types';
-import { tell } from '@civ-clone/ui-client/lib/messages';
-import { PlayerActionBehaviourContext } from '../playerActionBehaviours';
+import { tell } from '../messages';
+import { PlayerActionBehaviourContext } from '.';
 import cityAnswers from './cityAnswers';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
 

@@ -1,7 +1,7 @@
 import plainText from '@civ-clone/ui-platform/lib/plainText';
 import glyph, { GlyphName } from '@civ-clone/ui-platform/lib/glyphs';
 import { promotionsOf } from '@civ-clone/ui-client/lib/promotions';
-import { unitName, unitStates } from './unitLabel';
+import { unitName, unitStates } from '@civ-clone/ui-client/lib/unitLabel';
 import Unit from '../components/Unit';
 import { Unit as UnitData } from '@civ-clone/ui-protocol/types';
 import { s } from '@dom111/element';

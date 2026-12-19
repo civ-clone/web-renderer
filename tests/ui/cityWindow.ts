@@ -23,13 +23,13 @@ import './lib/artPacks';
 import openCityScreen, {
   CityScreen,
   cityScreen,
-} from '@civ-clone/ui-city/components/openCity';
+} from '@civ-clone/ui-client/lib/openCity';
 import {
   Choices,
   choices,
   openCityBuild,
   openUnitSelection,
-} from '@civ-clone/ui-city/components/choices';
+} from '@civ-clone/ui-client/lib/choices';
 import modern from '@civ-clone/ui-interface-modern/manifest.json';
 import {
   applyInterface,
@@ -40,7 +40,7 @@ import { City as CityData, GameData } from '@civ-clone/ui-protocol/types';
 import i18next from 'i18next';
 import City from '@civ-clone/ui-city/components/City';
 import openCity from './lib/openCity';
-import { activatePlayerAction } from '@civ-clone/ui-hud/lib/playerActionBehaviours';
+import { activatePlayerAction } from '@civ-clone/ui-client/lib/builtInActions';
 import progressBar from '@civ-clone/ui-component-progress-bar/ProgressBar';
 import { turnsLeft } from '@civ-clone/ui-city/components/lib/cityYields';
 import Portal from '@civ-clone/ui-map/components/Portal';

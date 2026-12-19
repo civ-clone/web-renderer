@@ -80,7 +80,7 @@ import { allowLeaving } from '@civ-clone/ui-component-window/leaveGuard';
 import { installGlyphs } from '@civ-clone/ui-platform/lib/glyphs';
 import ReloadGuard from './app/ReloadGuard';
 import NotificationBar from './app/NotificationBar';
-import ChoiceHandler from './app/ChoiceHandler';
+import ChoiceHandler from '@civ-clone/ui-client/game/ChoiceHandler';
 import WorkerFailures from './app/WorkerFailures';
 import music from './app/music';
 import showStartFailure from './app/startFailure';

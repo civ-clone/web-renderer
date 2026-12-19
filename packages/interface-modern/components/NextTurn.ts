@@ -1,7 +1,7 @@
 import { Player } from '@civ-clone/ui-protocol/types';
 import { Element, s } from '@dom111/element';
 import { NextTurnItem } from '@civ-clone/ui-client/lib/nextTurnQueue';
-import { PendingMeeting } from '@civ-clone/ui-hud/components/turnControls';
+import { PendingMeeting } from '@civ-clone/ui-client/lib/talks';
 import MapPortal from '@civ-clone/ui-map/MapPortal';
 import Transport from '@civ-clone/ui-client/Transport';
 import { TransportTranslatedNotice } from '@civ-clone/ui-protocol/Transport';
@@ -9,7 +9,7 @@ import button from '@civ-clone/ui-component-button/button';
 import {
   activatePlayerAction,
   playerActionBehaviours,
-} from '@civ-clone/ui-hud/lib/playerActionBehaviours';
+} from '@civ-clone/ui-client/lib/builtInActions';
 import endTurn from '@civ-clone/ui-client/lib/endTurn';
 import playerActions, {
   actionTitle,

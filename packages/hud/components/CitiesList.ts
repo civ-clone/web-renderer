@@ -15,9 +15,7 @@ import { turnsText } from '@civ-clone/ui-city/components/lib/cityYields';
 import DataChanges, {
   instance as dataChanges,
 } from '@civ-clone/ui-client/lib/DataChanges';
-import watchPlayer, {
-  rowIdsOf,
-} from '@civ-clone/ui-reports/components/lib/watchPlayer';
+import watchPlayer, { rowIdsOf } from '@civ-clone/ui-client/lib/watchPlayer';
 import MapPortal from '@civ-clone/ui-map/MapPortal';
 import { cityName } from '@civ-clone/ui-client/components/lib/city';
 import { glyph } from '@civ-clone/ui-platform/lib/glyphs';

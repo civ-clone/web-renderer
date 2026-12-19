@@ -18,8 +18,8 @@ import CityScreenModel, {
   CityQuestion,
   CityShown,
 } from '@civ-clone/ui-client/game/CityScreenModel';
-import { openCityBuild } from './choices';
-import showUnit from './showUnit';
+import { openCityBuild } from '@civ-clone/ui-client/lib/choices';
+import showUnit from '@civ-clone/ui-client/lib/showUnit';
 import { ask, askText } from '@civ-clone/ui-client/lib/messages';
 import MapPortal, { CityOnMap } from '@civ-clone/ui-map/MapPortal';
 import Transport from '@civ-clone/ui-client/Transport';
@@ -37,7 +37,7 @@ import { reduceKnownYield } from '@civ-clone/ui-client/lib/yieldMap';
 import progressBar from '@civ-clone/ui-component-progress-bar/ProgressBar';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { t } from 'i18next';
-import type { CityScreen } from './openCity';
+import type { CityScreen } from '@civ-clone/ui-client/lib/openCity';
 import { instance as options } from '@civ-clone/ui-platform/GameOptionsRegistry';
 import { mapTilesetOption } from '@civ-clone/ui-assets/lib/tilesets';
 

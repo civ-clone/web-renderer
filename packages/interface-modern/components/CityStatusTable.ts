@@ -35,9 +35,7 @@ import { progressBar } from '@civ-clone/ui-component-progress-bar/ProgressBar';
 import { reduceKnownYield } from '@civ-clone/ui-client/lib/yieldMap';
 import { s } from '@dom111/element';
 import { t } from 'i18next';
-import watchPlayer, {
-  cityRowIds,
-} from '@civ-clone/ui-reports/components/lib/watchPlayer';
+import watchPlayer, { cityRowIds } from '@civ-clone/ui-client/lib/watchPlayer';
 
 // A figure, its bar and the turns left, in one cell. With no turns, as when nothing is being built, neither the bar nor
 //  the turns.

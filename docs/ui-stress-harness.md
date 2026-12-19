@@ -84,7 +84,7 @@ When enabled, the harness runs on a 1.2 s tick, taking at most one player action
 Implementation:
 
 - `packages/game/lib/UIStressRunner.ts`
-- integrated in `packages/game/debug/DebugPanel.ts` and `packages/game/app/ChoiceHandler.ts`
+- integrated in `packages/game/debug/DebugPanel.ts` and `packages/client/game/ChoiceHandler.ts`
 
 ## Notes on determinism
 
