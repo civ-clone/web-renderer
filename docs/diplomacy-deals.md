@@ -522,12 +522,12 @@ it has nothing better to offer.
 
 - **Built from what the engine sends.** The worker sends each kind of term the game has (`TermInRules`), and for the
   person's side the choices they may put down (`TermChoices`, less what `TermAvailable` refuses). For the other side it
-  doesn't say what is refused, which would tell the person about their Senate. As choices it sends only what the person
-  can already see: the other's advances where the Intelligence Report shows them, and otherwise every advance the person
-  lacks. An amount of gold may be asked for without seeing their treasury. The page adds and takes away terms, and sends
-  the deal back to be checked as a whole.
-- **Putting an advance down tells the other player you have it,** as exchanging knowledge does now. An open advance term
-  tells them nothing until it is filled in.
+  doesn't say what is refused, which would tell the person about their Senate. The advances listed are those the other
+  has and the person lacks, with or without an embassy, as in the original. An amount of gold may be asked for without
+  seeing their treasury, which still takes an embassy. The page adds and takes away terms, and sends the deal back to be
+  checked as a whole.
+- **Each can see which advances the other has and they lack,** as the table lists them. An open advance term doesn't say
+  which it will be until it is filled in.
 - **A kind of term the page hasn't seen** shows with its name, from its add-on's translations, and its choices as a
   list. An add-on needs its own window part only for a term with something special to show.
 - **The window is a UI package of its own,** used by the add-on in both interfaces. It is not part of the add-on's rules
@@ -540,7 +540,7 @@ an offer holds a deal instead.
 
 - `MakeOffer` carries a deal. As it is sent, the worker checks only the sender's side: what they may offer, and that
   they have it. The receiver's side is checked when they accept, as refusing it earlier would tell the sender what they
-  have.
+  have, such as how much gold.
 - "What may be offered" becomes `TermInRules` and `TermAvailable`, rather than a rule of its own.
 - Ending an alliance, an order there, becomes a notice: the same thing, put as a deal.
 - "One offer of each kind stands" becomes one deal from one player to another: sending another replaces it.
