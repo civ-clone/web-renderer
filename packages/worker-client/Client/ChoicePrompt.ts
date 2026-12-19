@@ -93,6 +93,15 @@ export class ChoicePrompt {
     });
   }
 
+  // The question still open that offers the choice with this id, or null.
+  asking(choiceId: string): ChoiceMeta<any> | null {
+    return (
+      [...this.#open].find(({ meta }) =>
+        meta.choices().some((choice) => choice.id() === choiceId)
+      )?.meta ?? null
+    );
+  }
+
   // Sends every prompt open again, in the order they were first sent: whoever was asked is at a page that has never
   //  seen them (#162), and what waits on their answers would otherwise wait for good.
   askAgain(): void {

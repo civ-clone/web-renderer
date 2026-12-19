@@ -34,6 +34,7 @@ import {
   CivilopediaItem,
   Contribution,
   clearContributions,
+  answerPluginRequest,
   contribute,
   contributedForeignCityNarrowing,
   contributedOwnerOnlyUnitKeys,
@@ -67,6 +68,7 @@ import { stubView } from './lib/view';
 import DataObject from '@civ-clone/core-data-object/DataObject';
 import { unknownCityOf } from '@civ-clone/ui-worker-client/Client/standIns';
 import foreignForViewer from '@civ-clone/ui-worker-client/Client/foreignForViewer';
+import { registerRequests } from '@civ-clone/ui-worker-client/Client/requests';
 import { registerPatchEvents } from '@civ-clone/ui-worker-client/Client/events/patchEvents';
 import { cityInFull } from '@civ-clone/ui-worker-client/Client/cityInFull';
 import World from '@civ-clone/core-world/World';
@@ -1358,6 +1360,114 @@ const run = async (): Promise<void> => {
         refused({ read: () => 1, forViewer: () => 1, onTile: true }),
       ],
       [true, true]
+    );
+  }
+
+  // What a plugin's page part asks its worker part (#2133).
+  {
+    const player = new Player(defaultGame.rules),
+      other = new Player(defaultGame.rules),
+      context = { player, asking: () => null },
+      kept = { given: ['Pottery'] },
+      given: unknown[] = [],
+      replies: unknown[][] = [],
+      handlers: {
+        [channel: string]: (data: unknown, meta: object) => unknown;
+      } = {},
+      transport = {
+        receive: (
+          channel: string,
+          handler: (data: unknown, meta: object) => unknown
+        ) => {
+          handlers[channel] = handler;
+
+          return () => {};
+        },
+        reply: (...args: unknown[]) => replies.push(args),
+        send: (...args: unknown[]) => replies.push(args),
+      },
+      refused = (name: string, requests: unknown): boolean =>
+        refusal(() => contribute(name, { requests } as Contribution)) !== null;
+
+    contribute('ui-asked', {
+      requests: {
+        'asked:table': (data, asked) => {
+          given.push([data, asked.player === player, asked.asking('any')]);
+
+          return kept;
+        },
+        'asked:player': (_, asked) => asked.player as never,
+        'asked:later': async () => kept,
+        'asked:failing': () => {
+          throw new Error('no table');
+        },
+      },
+    });
+
+    const answer = answerPluginRequest('asked:table', { by: 1 }, context);
+
+    expect(
+      'a plugin is asked by name, with what it is asked and who asks, and answers with a copy',
+      [given, answer, answer !== (kept as unknown)],
+      [[[{ by: 1 }, true, null]], { given: ['Pottery'] }, true]
+    );
+    expect(
+      'now or later',
+      await answerPluginRequest('asked:later', null, context),
+      kept
+    );
+    expect(
+      'one nobody answers, one that fails, and an answer that is not plain data are failures',
+      ['asked:nothing', 'toString', 'asked:failing', 'asked:player'].map(
+        (name) =>
+          refusal(() => answerPluginRequest(name, null, context)) !== null
+      ),
+      [true, true, true, true]
+    );
+    expect(
+      "another plugin's request, one with no name, and one answered by no function are refused",
+      [
+        refused('ui-other', { 'asked:table': () => null }),
+        refused('ui-other', { '': () => null }),
+        refused('ui-other', { 'other:table': 'yes' }),
+        refused('ui-other', null),
+      ],
+      [true, true, true, false]
+    );
+
+    // Over the transport, to the player alone.
+    let viewed = player,
+      watching = false;
+
+    registerRequests(
+      transport as never,
+      {
+        player: () => viewed,
+        view: { owns: (one: Player) => one === player },
+        get watching() {
+          return watching;
+        },
+      } as never
+    );
+
+    const asked = (name: string): unknown =>
+        handlers.pluginRequest!({ name, data: null }, { id: name }),
+      error = console.error;
+
+    console.error = () => {};
+    asked('asked:table');
+    viewed = other;
+    asked('asked:table');
+    // A watcher's view owns the player it follows.
+    viewed = player;
+    watching = true;
+    asked('asked:table');
+    console.error = error;
+
+    expect(
+      "the client answers its own player's page, and not one watching another",
+      replies.map(([channel]) => channel),
+      ['pluginRequest', 'requestFailed', 'requestFailed']
     );
   }
 

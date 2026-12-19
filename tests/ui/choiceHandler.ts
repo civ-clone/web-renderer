@@ -19,6 +19,13 @@ import DebugFlags, {
   StressRunnerHandle,
 } from '@civ-clone/ui-client/debug/DebugFlags';
 import Transport from '@civ-clone/ui-client/Transport';
+import { Window } from '@civ-clone/ui-component-window/Window';
+import {
+  TalksChoice,
+  TalksChoiceContext,
+  talksChoices,
+} from '@civ-clone/ui-client/lib/talksChoices';
+import { interactionWords } from '@civ-clone/ui-client/lib/interactionWords';
 import i18next from 'i18next';
 import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
 
@@ -745,7 +752,241 @@ const run = async (): Promise<void> => {
   debugFlags.uiStressRunner = null;
   open().forEach((window) => window.remove());
 
-  dispose();
+  // A choice a plugin has a window for (#2133), by its class: choosing it opens the window and answers nothing; the
+  //  window answers, with any choice of the step; closed without an answer, the step is back.
+  {
+    const given: TalksChoiceContext[] = [],
+      windows: Window[] = [],
+      table: TalksChoice = {
+        open: (context) => {
+          const window = new Window('The table', 'On it', {
+            classes: ['fixture-table'],
+          });
+
+          given.push(context);
+          windows.push(window);
+
+          return window;
+        },
+      },
+      tables = (): number =>
+        document.querySelectorAll('dialog.fixture-table[open]').length,
+      step = (): void =>
+        ask(
+          'negotiation.next-step',
+          [
+            { id: 'bye', value: terminate },
+            { id: 'table', value: proposal('FixtureTable') },
+          ],
+          negotiation
+        ),
+      errors: unknown[] = [],
+      error = console.error,
+      // Closed, a window may still answer until the microtasks are done.
+      settled = (): Promise<void> => new Promise((done) => setTimeout(done));
+
+    let unregister = talksChoices.register('FixtureTable', table);
+
+    reset();
+    step();
+
+    expect(
+      'a step with such a choice is shown as any other',
+      [open().length, tables()],
+      [1, 0]
+    );
+
+    choose('table');
+
+    expect(
+      'choosing it opens its window, and answers nothing',
+      [
+        open().length,
+        tables(),
+        sent,
+        given[0]!.choice.id,
+        given[0]!.choices.map(({ id }) => id),
+      ],
+      [1, 1, [], 'table', ['bye', 'table']]
+    );
+
+    windows[0]!.close();
+    await settled();
+
+    expect(
+      'closed without an answer, the step is shown again',
+      [open().length, tables(), sent],
+      [1, 0, []]
+    );
+
+    choose('table');
+    given[1]!.answer('table');
+    given[1]!.answer('bye');
+
+    expect(
+      'its answer is sent once, and closes it, with no step after it',
+      [open().length, sent],
+      [0, [['chooseFromList', 'table']]]
+    );
+
+    // As the interfaces' own windows do.
+    reset();
+    step();
+    choose('table');
+    windows.at(-1)!.close();
+    given.at(-1)!.answer('table');
+    await settled();
+
+    expect(
+      'one that closes itself and then answers is heard',
+      [open().length, sent],
+      [0, [['chooseFromList', 'table']]]
+    );
+
+    reset();
+    step();
+    choose('table');
+
+    const refused = ((): boolean => {
+      try {
+        given.at(-1)!.answer('nope');
+
+        return false;
+      } catch {
+        return true;
+      }
+    })();
+
+    expect(
+      'an answer that was never offered is refused, and its window stays',
+      [refused, tables(), sent],
+      [true, 1, []]
+    );
+
+    given.at(-1)!.answer('bye');
+
+    expect('and it can still answer', sent, [['chooseFromList', 'bye']]);
+
+    reset();
+    step();
+    choose('bye');
+
+    expect(
+      'the other choices answer as they did',
+      [open().length, sent],
+      [0, [['chooseFromList', 'bye']]]
+    );
+
+    unregister();
+    unregister = talksChoices.register('FixtureTable', {
+      ...table,
+      opensFirst: ({ choices }) => choices.length === 2,
+    });
+    reset();
+    step();
+
+    expect(
+      'one that opens first is shown in place of the step',
+      [open().length, tables()],
+      [1, 1]
+    );
+
+    windows.at(-1)!.close();
+    await settled();
+
+    expect(
+      'and the step is behind it',
+      [open().length, tables(), sent],
+      [1, 0, []]
+    );
+
+    choose('bye');
+
+    // A window that can't be opened leaves the step as it is without one.
+    unregister();
+    unregister = talksChoices.register('FixtureTable', {
+      open: (context) => {
+        given.push(context);
+
+        throw new Error('no table');
+      },
+    });
+    console.error = (...args: unknown[]) => errors.push(args);
+    reset();
+    step();
+    choose('table');
+
+    expect(
+      'a window that fails is logged, and the step shown again',
+      [open().length, errors.length, sent],
+      [1, 1, []]
+    );
+
+    given.at(-1)!.answer('table');
+
+    expect(
+      'what it left behind answers nothing',
+      [open().length, sent],
+      [1, []]
+    );
+
+    choose('table');
+    console.error = error;
+
+    expect('where the choice is then answered as any other', sent, [
+      ['chooseFromList', 'table'],
+    ]);
+
+    // What a plugin's own proposal says, in the player's answers.
+    const silence = interactionWords.register('FixtureTable', (_, own) =>
+      own ? 'Let us put it on the table.' : null
+    );
+
+    reset();
+    step();
+
+    expect(
+      'a plugin words its own proposal',
+      labels().includes('Let us put it on the table.'),
+      true
+    );
+
+    choose('bye');
+    silence();
+
+    // The stress runner answers the steps themselves.
+    unregister();
+    unregister = talksChoices.register('FixtureTable', {
+      ...table,
+      opensFirst: () => true,
+    });
+    debugFlags.uiStressRunner = {
+      isAutomatingChoice: () => false,
+      automateChoice: () => {},
+    } as unknown as StressRunnerHandle;
+    step();
+
+    expect('under the stress runner no such window opens', tables(), 0);
+
+    debugFlags.uiStressRunner = null;
+    open().forEach((window) => window.remove());
+    reset();
+    step();
+
+    expect('its window is open as the game is left', tables(), 1);
+
+    dispose();
+    windows.at(-1)!.close();
+    await settled();
+
+    expect(
+      'closed with the game, it brings no step back',
+      [open().length, sent],
+      [0, []]
+    );
+
+    unregister();
+  }
 
   expect('the disposer stops listening', receiver, null);
 

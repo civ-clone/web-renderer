@@ -168,6 +168,8 @@ declare global {
     investigateCity: TransportData<ObjectMap, never>;
     // Every requirement entry (#37), for the civilopedia (#183).
     getRequirements: TransportData<RequirementData[], null>;
+    // What a plugin's page part asks its worker part (#2133): plain data, as the plugin has it.
+    pluginRequest: TransportData<unknown, { name: string; data: unknown }>;
     // Every entry the civilopedia shows (#183).
     getCivilopedia: TransportData<CivilopediaEntry[], null>;
     // An entry's effects as they stand for the local player, by its save key, or `null` with no player to ask about (#1310).

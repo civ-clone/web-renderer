@@ -221,6 +221,16 @@ const promptsAlone = async (): Promise<void> => {
   const [first, firstChosen] = ask(['A', 'B'], 'first'),
     [second, secondChosen] = ask(['C', 'D'], 'second');
 
+  // Which of them offers a choice (`PluginRequestContext.asking`): the very one, so its choices are those answered from.
+  expect(
+    'the open prompt that offers a choice is found by the choice',
+    [
+      choicePrompt.asking(idOf(second, 'D')) === second,
+      choicePrompt.asking('no-such-choice'),
+    ],
+    [true, null]
+  );
+
   transport.deliver('chooseFromList', 'no-such-choice');
   expect(
     '(d) an unknown answer with two prompts open settles neither',
@@ -233,6 +243,11 @@ const promptsAlone = async (): Promise<void> => {
 
   transport.deliver('chooseFromList', idOf(second, 'D'));
   transport.deliver('chooseFromList', idOf(first, 'B'));
+  expect(
+    'and not once it is answered',
+    choicePrompt.asking(idOf(second, 'D')),
+    null
+  );
   expect(
     '(d) both are answered after it',
     [await settled(firstChosen), await settled(secondChosen)],

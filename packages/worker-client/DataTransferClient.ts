@@ -194,7 +194,11 @@ export class DataTransferClient extends Client implements IClient {
       this.#disposers.push(registerCheats(transport, this.#context));
     }
 
-    this.#disposers.push(registerRequests(transport, this.#context));
+    this.#disposers.push(
+      registerRequests(transport, this.#context, (choiceId) =>
+        this.#choicePrompt.asking(choiceId)
+      )
+    );
 
     on('engine:plugins:load:failed', (packagePath, error) => {
       console.log(packagePath + ' failed to load');

@@ -41,12 +41,15 @@ import { standalone } from './refs';
 import { carriedOrders } from './actions/carriedOrder';
 import answer from '../answer';
 import { workerRules } from '../workerRules';
+import { PluginRequestContext, answerPluginRequest } from '../contributions';
 
 export type RequestsContext = Pick<
   ClientContext,
   | 'player'
   // Which players are our own.
   | 'view'
+  // Whether it's only watched, with nothing to ask as the player.
+  | 'watching'
   // Whether the view has met a player and seen a square, which say what the reports may show of them.
   | 'hasMet'
   | 'hasSeen'
@@ -180,7 +183,9 @@ export const cityBuildAvailable = (
 
 export const registerRequests = (
   transport: Transport<TransportDataMap>,
-  ctx: RequestsContext
+  ctx: RequestsContext,
+  // The questions open on the player's page, which a plugin may be asked about (`PluginRequestContext`).
+  asking: PluginRequestContext['asking'] = () => null
 ): TransportDisposer => {
   const disposers: TransportDisposer[] = [];
 
@@ -282,6 +287,19 @@ export const registerRequests = (
   // The Military report (F2, #405): our own units and losses only.
   disposers.push(
     answer(transport, 'military', () => militaryReport(ctx.player(), ctx))
+  );
+
+  // What a plugin's page part asks its worker part (#2133). A watcher isn't the player, and is told nothing as them.
+  disposers.push(
+    answer(transport, 'pluginRequest', (asked) => {
+      const player = ctx.player();
+
+      if (ctx.watching || !ctx.view.owns(player)) {
+        throw new TypeError('Only a player may ask a plugin this.');
+      }
+
+      return answerPluginRequest(asked?.name, asked?.data, { player, asking });
+    })
   );
 
   return () => disposers.forEach((dispose) => dispose());
