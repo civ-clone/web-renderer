@@ -490,9 +490,9 @@ export class GamePortal extends Portal {
     }
   }
 
-  // What has a tooltip under the canvas pixel at `x`, `y`: one of your cities' banners, with what it's building, or else
-  //  the square, with what it is, where the interface has it and its option is on. A banner with nothing more to say (a rival's)
-  //  is about its city's square.
+  // What has a tooltip under the canvas pixel at `x`, `y`: one of your cities, by its banner or its square, with what
+  //  it's building, or else the square, with what it is, where the interface has it and its option is on: your city has its
+  //  square's then too. A banner with nothing more to say (a rival's) is about its city's square.
   #subjectAt(x: number, y: number): HoverSubject | null {
     const banner = this.bannerAt(x, y),
       square = banner === null ? this.squareAt(x, y) : null,
@@ -514,7 +514,13 @@ export class GamePortal extends Portal {
     if (subject.about === 'city') {
       const { city } = subject;
 
-      return { key: `city ${city.id}`, tile: city.tile, box, content };
+      return {
+        // Its banner and its square say the same, but each has it over itself.
+        key: `city ${city.id}${banner === null ? ' square' : ''}`,
+        tile: city.tile,
+        box,
+        content,
+      };
     }
 
     const { tile } = subject;

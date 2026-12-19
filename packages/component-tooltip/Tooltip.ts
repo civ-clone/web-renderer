@@ -15,6 +15,8 @@ export interface TooltipContent {
   body?: Node | null;
   rows: [label: TooltipText, value: TooltipText][];
   total?: [label: TooltipText, value: TooltipText] | null;
+  // What else it's about, under all that, with a title of its own: the tile a city is on.
+  under?: Pick<TooltipContent, 'title' | 'rows'> | null;
 }
 
 export interface TooltipOptions {
@@ -72,10 +74,13 @@ const matches = (
 };
 
 // Set as text, not markup: the figures come with names in them. An element is added as it is.
-const fill = (
-  element: HTMLElement,
-  { title, body, rows, total }: TooltipContent
-) => {
+const drawn = ({
+  title,
+  body,
+  rows,
+  total,
+  under,
+}: TooltipContent): HTMLElement[] => {
   const heading = document.createElement('h4'),
     list = document.createElement('dl');
 
@@ -103,15 +108,16 @@ const fill = (
     content.append(body);
   }
 
-  element.replaceChildren(
+  return [
     ...(title ? [heading] : []),
     ...(body ? [content] : []),
-    list
-  );
+    list,
+    ...(under ? drawn(under) : []),
+  ];
 };
 
-// Below the anchor, or above it where there's no room below, and kept inside the window. Measured from the corner,
-//  so where it was last time doesn't squeeze it.
+// Below the anchor, or above it where there's no room below, and kept inside the window, over the anchor where it fits
+//  neither way (the pointer goes through it). Measured from the corner, so where it was last time doesn't squeeze it.
 const place = (element: HTMLElement, box: Box) => {
   element.style.left = element.style.top = '0';
 
@@ -121,7 +127,7 @@ const place = (element: HTMLElement, box: Box) => {
     top =
       below + height > window.innerHeight && box.top - gap - height >= 0
         ? box.top - gap - height
-        : below;
+        : Math.max(gap, Math.min(below, window.innerHeight - height - gap));
 
   element.style.left = `${Math.max(
     gap,
@@ -161,7 +167,7 @@ const show = (current: Open) => {
 
   open = current;
 
-  fill(element, current.content());
+  element.replaceChildren(...drawn(current.content()));
   // Last, each time, so it's drawn over whatever was added since.
   document.body.append(element);
   element.hidden = false;

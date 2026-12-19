@@ -17,7 +17,9 @@ import {
 } from '@civ-clone/ui-component-tooltip/Tooltip';
 import cityBannerTooltip from '@civ-clone/ui-hud/components/Map/cityBannerTooltip';
 import { squareHolder } from '@civ-clone/ui-map/lib/territory';
-import squareTooltip from '@civ-clone/ui-hud/components/Map/squareTooltip';
+import squareTooltip, {
+  cityTileTooltip,
+} from '@civ-clone/ui-hud/components/Map/squareTooltip';
 import { hasFeature } from '@civ-clone/ui-platform/lib/interfaceMode';
 import { instance as options } from '@civ-clone/ui-platform/GameOptionsRegistry';
 import World from '@civ-clone/ui-client/lib/World';
@@ -77,12 +79,21 @@ export const tooltipContent = (
   subject: TooltipSubject,
   playerId: string | null,
   world: World
-): TooltipContent =>
-  subject.about === 'city'
+): TooltipContent => {
+  const { tile } = subject,
+    context = {
+      holder: () =>
+        tile === null ? null : squareHolder(world, tile.x, tile.y),
+    };
+
+  if (subject.about === 'tile') {
+    return squareTooltip(subject.tile, playerId, context);
+  }
+
+  return tile === null
     ? cityBannerTooltip(subject.city)
-    : squareTooltip(subject.tile, playerId, {
-        holder: () => squareHolder(world, subject.tile.x, subject.tile.y),
-      });
+    : cityTileTooltip(subject.city, tile, playerId, context);
+};
 
 /**
  * The window that says what a square is being chosen for (a long-range order's target, M2b), whose Cancel, or Escape,
@@ -113,8 +124,8 @@ export const mapSquares: MapSquares = {
     mapMenus.current().unitMenu(launcher, x, y, unit, tile, transport, pressed),
   menuOnRightClick: () => mapMenus.current().unitMenuOnRightClick,
   menuOpen: () => mapMenus.current().isOpen(),
-  // As the 2D map's (`GamePortal`): your city's banner's tooltip (#747), or the square's where the interface has them and
-  //  the player hasn't turned them off (#748).
+  // As the 2D map's (`GamePortal`): your city's tooltip (#747), with its square's where the interface has them and the
+  //  player hasn't turned them off (#748), or the square's alone.
   tooltip: (over, tile, playerId, box, world) => {
     const subject = tooltipAbout(tile, tile.city ?? null);
 

@@ -372,7 +372,9 @@ through `Portal.cityAt()` before it looks up the tile under the pointer.
 `Map.bannerAt()` gives the banner's box as well: a mouse resting on one of
 your cities' banners opens the shared tooltip over that box
 (`showTooltipOver`), with what the city is building and how it grows
-(`Map/cityBannerTooltip`). Elsewhere under the modern interface, a mouse resting
+(`Map/cityBannerTooltip`). Under the modern interface the tile it's on follows,
+under a title of its own (`cityTileTooltip`), and a mouse resting on that tile
+says the same. Elsewhere under it, a mouse resting
 on a square opens it over the square's box (`Portal.squareAt()`), with what the
 square is, yields and has on it (`Map/squareTooltip`, #748), unless the
 `squareTooltips` option is off. A rival's banner is about its city's square.

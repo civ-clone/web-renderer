@@ -4,10 +4,10 @@ import {
   TooltipContent,
   TooltipText,
 } from '@civ-clone/ui-component-tooltip/Tooltip';
-import { Tile } from '@civ-clone/ui-protocol/types';
+import { City, Tile } from '@civ-clone/ui-protocol/types';
 import { cityNameText } from '@civ-clone/ui-client/components/lib/city';
 import tileSummary from '@civ-clone/ui-client/lib/tileTooltip';
-import { plateBadgeRows } from './cityBannerTooltip';
+import cityBannerTooltip, { plateBadgeRows } from './cityBannerTooltip';
 import {
   SquareTooltipContext,
   SquareTooltipText,
@@ -62,7 +62,9 @@ export const squareTooltip = (
   tile: Tile,
   playerId: string | null,
   // What a game's plugins can ask about the square (#1992).
-  context?: SquareTooltipContext
+  context?: SquareTooltipContext,
+  // Whether it says what city is on it: not under that city's own tooltip (`cityTileTooltip`).
+  withCity = true
 ): TooltipContent => {
   const {
       city,
@@ -133,7 +135,7 @@ export const squareTooltip = (
     ]);
   }
 
-  if (city) {
+  if (city && withCity) {
     rows.push([plainText('SquareTooltip.city'), cityNameText(city)]);
 
     // A rival's city says whose it is, which the map otherwise shows only in the colour around it (#2004).
@@ -178,6 +180,18 @@ export const squareTooltip = (
     }),
     rows,
   };
+};
+
+/** One of your own cities, as its banner's tooltip has it, and under it the tile it's on. */
+export const cityTileTooltip = (
+  city: City,
+  tile: Tile,
+  playerId: string | null,
+  context?: SquareTooltipContext
+): TooltipContent => {
+  const { title, rows } = squareTooltip(tile, playerId, context, false);
+
+  return { ...cityBannerTooltip(city), under: { title, rows } };
 };
 
 export default squareTooltip;

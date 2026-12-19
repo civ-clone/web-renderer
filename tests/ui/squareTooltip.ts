@@ -24,7 +24,9 @@ import {
 import i18next from 'i18next';
 import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
 import { instance as options } from '@civ-clone/ui-platform/GameOptionsRegistry';
-import squareTooltip from '@civ-clone/ui-hud/components/Map/squareTooltip';
+import squareTooltip, {
+  cityTileTooltip,
+} from '@civ-clone/ui-hud/components/Map/squareTooltip';
 import { tooltipSubject } from '@civ-clone/ui-client/lib/tileTooltip';
 import squareTooltipRows from '@civ-clone/ui-client/lib/squareTooltipRows';
 
@@ -97,6 +99,8 @@ const yieldOf = (_: string, value: number) =>
     originalPlayer: { civilization: { _: 'Babylonian' } },
     tile: { x: 1, y: 1 },
   } as unknown as City,
+  // The same, seen in full, as your own is: building nothing.
+  building = { ...babylon, build: { building: null } } as unknown as City,
   // A rival's city, whose banner has nothing more to say (#274).
   thebes = {
     id: 'City-2',
@@ -392,6 +396,31 @@ const run = async (): Promise<void> => {
       squareTooltip({ ...grassland, city: babylon } as Tile, 'Player-1')
     ).rows.map(([label]) => label),
     ['Yields', 'Movement cost', 'Improvements', 'City']
+  );
+  expect(
+    'under the city’s own tooltip, the tile says all it does but the city',
+    (() => {
+      const { title, rows, under } = cityTileTooltip(
+        building,
+        { ...hills, city: building } as Tile,
+        'Player-1'
+      );
+
+      return [title, rows.length, plain(under!)];
+    })(),
+    [
+      'Babylon',
+      1,
+      {
+        title: 'Hills, Coal',
+        rows: [
+          ['Yields', 'Food: 1, Production: 5'],
+          ['Defense', '+100%'],
+          ['Movement cost', '2'],
+          ['Improvements', 'Mine'],
+        ],
+      },
+    ]
   );
   expect(
     "a rival's city names its owner (#2004)",
@@ -840,6 +869,57 @@ const run = async (): Promise<void> => {
     'which opens over the square',
     [shown(), says().title, panel()?.style.left],
     [true, 'Hills', `${100 + portal.squareAt(...thebesAt!)!.box.x}px`]
+  );
+
+  // One of your own cities: the city's tooltip with its tile's under it, by its banner or its tile.
+  const titles = () =>
+    [...(panel()?.querySelectorAll('h4') ?? [])].map(
+      ({ textContent }) => textContent
+    );
+
+  Object.assign(
+    tiles.find((tile) => tile.x === 6 && tile.y === 6),
+    { city: { ...building, tile: { x: 6, y: 6 } } }
+  );
+  await rest(...thebesAt!);
+
+  const overTile = [shown(), titles(), panel()?.style.left];
+
+  banner = { ...building, tile: { x: 6, y: 6 } } as unknown as City;
+  pointer('pointermove', ...thebesAt!);
+
+  const ontoBanner = shown();
+
+  await wait(450);
+
+  const overBanner = [shown(), titles(), panel()?.style.left];
+
+  options.set('squareTooltips', false);
+  await rest(...thebesAt!);
+
+  const bannerAlone = [shown(), titles()];
+
+  banner = null;
+  await rest(...thebesAt!);
+
+  const tileAlone = shown();
+
+  options.set('squareTooltips', true);
+
+  expect(
+    'your city: its tile under it, over either, and from one to the other is a new hover; with tiles’ off, its banner’s alone',
+    [overTile, ontoBanner, overBanner, bannerAlone, tileAlone],
+    [
+      [
+        true,
+        ['Babylon', 'Hills'],
+        `${100 + portal.squareAt(...thebesAt!)!.box.x}px`,
+      ],
+      false,
+      [true, ['Babylon', 'Hills'], '130px'],
+      [true, ['Babylon']],
+      false,
+    ]
   );
 
   finished = true;

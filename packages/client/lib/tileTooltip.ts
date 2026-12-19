@@ -5,28 +5,30 @@ import { isSeen } from './tileFacts';
 // What the tooltips over the map are about, and what's true of the tile one describes (#2183): an interface words them
 //  and draws them.
 
-/** What a tooltip over the map is about. */
+/** What a tooltip over the map is about: a city comes with the tile it's on, where tiles have tooltips. */
 export type TooltipSubject =
-  | { about: 'city'; city: City }
+  | { about: 'city'; city: City; tile: Tile | null }
   | { about: 'tile'; tile: Tile };
 
 /**
  * What a tooltip is about, over `city`'s banner, if it's over one, and `tile`: a city seen in full, which is one of the
  *  player's own, has what it's building (#747), and any other has nothing more to say than its tile (#274). A tile has one
- *  where `tiles` says they're shown (#748), and the player has seen it.
+ *  where `tiles` says they're shown (#748), and the player has seen it. With one of the player's own cities on it, it's
+ *  about both, as its banner is.
  */
 export const tooltipSubject = (
   tile: Tile | null,
   city: City | null,
   tiles: boolean
 ): TooltipSubject | null => {
-  if (city?.build) {
-    return { about: 'city', city };
+  const shown = tiles && tile !== null && isSeen(tile) ? tile : null,
+    own = [city, shown?.city].find((on) => on?.build);
+
+  if (own) {
+    return { about: 'city', city: own, tile: shown };
   }
 
-  return tiles && tile !== null && isSeen(tile)
-    ? { about: 'tile', tile }
-    : null;
+  return shown === null ? null : { about: 'tile', tile: shown };
 };
 
 /** What a tile's tooltip says of it. Names are the engine's, for the interface to word. */
