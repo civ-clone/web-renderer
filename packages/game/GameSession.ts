@@ -6,7 +6,7 @@ import { startUiPackages } from './lib/uiPackages';
 import { s } from '@dom111/element';
 import { t } from 'i18next';
 import { ObjectMap } from '@civ-clone/core-data-object/DataObject';
-import openCity from '@civ-clone/ui-city/components/openCity';
+import openCity from '@civ-clone/ui-client/lib/openCity';
 import { provideTradeRates } from '@civ-clone/ui-client/lib/tradeRates';
 import { redrawWindowUnits } from '@civ-clone/ui-hud/components/Unit';
 import GameMenu from '@civ-clone/ui-menus/components/GameMenu';
@@ -35,7 +35,7 @@ import Notifications, {
 import {
   closeViewWindows,
   openIntelligenceReport,
-} from '@civ-clone/ui-reports/components/reports';
+} from '@civ-clone/ui-client/lib/reports';
 import HaltedUnits from '@civ-clone/ui-client/lib/haltedUnits';
 import Transport from '@civ-clone/ui-client/Transport';
 import gameScreen, {
@@ -60,7 +60,7 @@ import DebugFlags from '@civ-clone/ui-client/debug/DebugFlags';
 import DebugPanel from './debug/DebugPanel';
 import EventSounds from '@civ-clone/ui-audio/eventSounds';
 import { AppElements } from './app/elements';
-import { PendingMeeting } from '@civ-clone/ui-hud/components/turnControls';
+import { PendingMeeting } from '@civ-clone/ui-client/lib/talks';
 import NotificationBar from './app/NotificationBar';
 import {
   forgetUnitActionAnswers,
@@ -69,9 +69,9 @@ import {
 import {
   observerCityOpener,
   playerCityOpener,
-} from '@civ-clone/ui-hud/lib/cityOpeners';
+} from '@civ-clone/ui-client/lib/cityOpeners';
 import { ObserverState } from '@civ-clone/ui-protocol/observer';
-import watchedCities from '@civ-clone/ui-hud/lib/watchedCities';
+import watchedCities from '@civ-clone/ui-client/lib/watchedCities';
 import {
   followMapArt,
   interfaceArt,

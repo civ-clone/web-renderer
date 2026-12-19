@@ -45,7 +45,7 @@ import openCity from './lib/openCity';
 import Notifications from '@civ-clone/ui-hud/components/Notifications';
 import Notices from '@civ-clone/ui-client/game/Notices';
 import { noticeText } from '@civ-clone/ui-client/lib/noticeText';
-import { openCityBuild } from '@civ-clone/ui-city/components/choices';
+import { openCityBuild } from '@civ-clone/ui-client/lib/choices';
 
 const failures: string[] = [];
 let checks = 0,

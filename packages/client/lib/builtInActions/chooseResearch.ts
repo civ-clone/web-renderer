@@ -1,16 +1,12 @@
 import { PlayerAction, PlayerResearch } from '@civ-clone/ui-protocol/types';
-import { PlayerActionBehaviourContext } from '../playerActionBehaviours';
-import {
-  advanceName,
-  held,
-  researchClearedLabel,
-} from '@civ-clone/ui-client/lib/advances';
+import { PlayerActionBehaviourContext } from '.';
+import { advanceName, held, researchClearedLabel } from '../advances';
 import { instance as localeProvider } from '@civ-clone/ui-platform/LocaleProvider';
-import { ListRow, openChoice } from '@civ-clone/ui-client/lib/choiceList';
-import { researchPerTurn } from '@civ-clone/ui-client/lib/playerYields';
+import { ListRow, openChoice } from '../choiceList';
+import { researchPerTurn } from '../playerYields';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { t } from 'i18next';
-import { turnsAt } from '@civ-clone/ui-client/lib/cityTurns';
+import { turnsAt } from '../cityTurns';
 
 /** Asks which advance to research next, each with the turns it would take `player`, where that's known. */
 export const chooseResearch = (

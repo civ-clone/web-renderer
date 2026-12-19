@@ -1,5 +1,5 @@
-import MapPortal from '@civ-clone/ui-map/MapPortal';
-import Transport from '@civ-clone/ui-client/Transport';
+import GameMap from './GameMap';
+import Transport from '../Transport';
 import { Unit as UnitData } from '@civ-clone/ui-protocol/types';
 import { openUnitSelection } from './choices';
 
@@ -12,7 +12,7 @@ import { openUnitSelection } from './choices';
  */
 export const showUnit = (
   unit: UnitData,
-  portal: Pick<MapPortal, 'emit' | 'setCenter'>,
+  portal: Pick<GameMap, 'emit' | 'setCenter'>,
   transport: Transport
 ): void => {
   portal.setCenter(unit.tile.x, unit.tile.y);

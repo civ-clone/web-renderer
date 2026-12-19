@@ -15,7 +15,7 @@ import { playerStats } from '@civ-clone/ui-hud/components/PlayerDetails';
 import { registerPlayerAction } from '@civ-clone/ui-hud/components/Actions';
 import Action from '@civ-clone/ui-hud/components/Actions/Action';
 import { openCarriedOrder } from '@civ-clone/ui-client/lib/carriedOrder';
-import { registerReport } from '@civ-clone/ui-reports/components/reports';
+import { registerReport } from '@civ-clone/ui-client/lib/reports';
 import civilopediaKinds from '@civ-clone/ui-client/lib/civilopediaKinds';
 import { squareTooltipRows } from '@civ-clone/ui-client/lib/squareTooltipRows';
 import {

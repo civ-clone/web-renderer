@@ -31,8 +31,8 @@ import {
   unitActionKeys,
 } from '@civ-clone/ui-client/lib/unitActionKeys';
 import topologyFor from '@civ-clone/ui-client/lib/topologyFor';
-import unitMenuActions from '@civ-clone/ui-hud/lib/unitMenuActions';
-import chooseNeighbourTarget from '@civ-clone/ui-hud/lib/neighbourOrders';
+import unitMenuActions from '@civ-clone/ui-client/lib/unitMenuActions';
+import chooseNeighbourTarget from '@civ-clone/ui-client/lib/neighbourOrders';
 import ActiveUnitController from '@civ-clone/ui-client/game/ActiveUnitController';
 import unitOrderWindows from '@civ-clone/ui-game/lib/unitOrderWindows';
 import HaltedUnits from '@civ-clone/ui-client/lib/haltedUnits';

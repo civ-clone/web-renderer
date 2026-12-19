@@ -32,7 +32,7 @@ import modernCityLayout from '@civ-clone/ui-interface-modern/components/CityLayo
 import { City as CityData, GameData } from '@civ-clone/ui-protocol/types';
 import MapPortal, { CitySquare } from '@civ-clone/ui-map/MapPortal';
 import Portal from '@civ-clone/ui-map/components/Portal';
-import { civilopedia } from '@civ-clone/ui-reports/components/reports';
+import { civilopedia } from '@civ-clone/ui-client/lib/reports';
 import {
   hideTooltip,
   tooltipOpenOver,

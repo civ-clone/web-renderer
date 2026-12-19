@@ -29,7 +29,7 @@ import startHelpKey from '@civ-clone/ui-game/lib/startHelpKey';
 import {
   observerCityOpener,
   playerCityOpener,
-} from '@civ-clone/ui-hud/lib/cityOpeners';
+} from '@civ-clone/ui-client/lib/cityOpeners';
 import { ObserverState } from '@civ-clone/ui-protocol/observer';
 import Portal from '@civ-clone/ui-map/components/Portal';
 import { City as CityData, Tile } from '@civ-clone/ui-protocol/types';
@@ -50,7 +50,7 @@ import {
   currentInterface,
   registerInterface,
 } from '@civ-clone/ui-platform/lib/interfaceMode';
-import { closeViewWindows } from '@civ-clone/ui-reports/components/reports';
+import { closeViewWindows } from '@civ-clone/ui-client/lib/reports';
 import { assetStore } from '@civ-clone/ui-assets/AssetStore';
 import { playerActions } from '@civ-clone/ui-client/lib/playerActions';
 import { setUiPageParts } from '@civ-clone/ui-game/lib/uiPackages';

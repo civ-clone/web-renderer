@@ -81,7 +81,7 @@ Each path below is inside one of the workspace packages under `packages/` (see `
 - `bootstrap.ts`: page start-up, the `Renderer` class `frontend.ts` starts; hands each game to `game/GameSession`.
 - `game/*` (in `client`): one game with no page (#2176): `GameCore`, and the parts it puts together, `GameState` (patches and rebuilds), `RenderPump`, `EndTurnFlow`, `GameWaiting`, `GameUpdates` and `GameFeed`; `ActiveUnitController`, the unit awaiting orders and its keys (#2178); `GameKeyboard`, what each key does (#2183); `GameSaves`, the saves it asks for (#2184), with what the Game menu offers in `lib/gameMenu`; and `Notices` and `NotificationQueue`, what the game tells the player (#2179).
 - `game/*`: one game on the page: `GameSession`, `MapView2D` (the 2D map, behind `MapRenderer`), `InputController`, and `GamePortal`, the map's input (click, drag, tooltips).
-- `app/*`: the page's elements, i18n, assets, options, reload guard, notification bar, choice windows and the windows that say what went wrong in the worker (`WorkerFailures`, #470).
+- `app/*`: the page's elements, i18n, assets, options, reload guard, notification bar and the windows that say what went wrong in the worker (`WorkerFailures`, #470).
 - `debug/*`: the `?debug=1` flags and panel, and the Game menu's cheat items and their windows (`cheats.ts`).
 - `Transport.ts`: UI-oriented transport type mapping.
 - `AssetStore.ts`: IndexedDB + image caches.
@@ -97,7 +97,7 @@ Each path below is inside one of the workspace packages under `packages/` (see `
 - `components/Portal.ts`, `lib/World.ts` (in `client`) and `Minimap.ts` (in `map-square`, `map-isometric` and `map-hex`, one per grid; the isometric and hexagonal ones on `map`'s `StaggeredMinimap` and `StaggeredOverview`): compositing the layers, the minimap, and the tile lookup (with stand-ins for tiles the player has not seen).
 - `lib/*`: utility helpers (reconstitution, object-map pruning, key mapping, image scaling/recolouring, viewport geometry, saved games, etc.).
 - `lib/IncrementalReconstituter.ts`: rebuilds the game data from the object map, touching only the ids a patch changed.
-- `lib/DataChanges.ts`: tells the open windows watching ids that one of them changed, once per render (#344); `watchCity.ts` (in `packages/client/lib`) and `watchPlayer.ts` (in `packages/reports/components/lib`) do it for the city screen and the reports.
+- `lib/DataChanges.ts`: tells the open windows watching ids that one of them changed, once per render (#344); `watchCity.ts` and `watchPlayer.ts` (in `packages/client/lib`) do it for the city screen and the reports.
 - `lib/pruneObjectMap.ts`: drops object-map entries nothing reachable refers to.
 - `lib/unitActions.ts`: asks the worker for the active unit's actions (`unitActions`).
 - `lib/names.ts`: what units, Wonders, civilizations, leaders and a report's cities are called, as text.

@@ -447,7 +447,7 @@ expect(
     edges.some(
       ({ path, target }) =>
         relative(packagesRoot, path) === 'city/components/City.ts' &&
-        relative(packagesRoot, target) === 'city/components/showUnit.ts'
+        relative(packagesRoot, target) === 'client/lib/showUnit.ts'
     ),
     edges.some(({ from, to }) => from === 'menus' && to === 'client'),
   ],

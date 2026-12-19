@@ -2,7 +2,7 @@ import {
   drawYieldIcons,
   entryHtml,
 } from '@civ-clone/ui-reports/components/Civilopedia';
-import { civilopedia } from '@civ-clone/ui-reports/components/reports';
+import { civilopedia } from '@civ-clone/ui-client/lib/reports';
 import {
   entryNamed,
   loadCivilopedia,

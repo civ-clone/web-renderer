@@ -5,10 +5,10 @@
 import { City, Tile, Unit } from '@civ-clone/ui-protocol/types';
 import { MapPortal } from '@civ-clone/ui-map/MapPortal';
 import { MapSquares } from '@civ-clone/ui-map/MapView3DFactory';
-import { openUnitSelection } from '@civ-clone/ui-city/components/choices';
+import { openUnitSelection } from '@civ-clone/ui-client/lib/choices';
 import { tell } from '@civ-clone/ui-client/lib/messages';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
-import mapMenus from '@civ-clone/ui-menus/components/mapMenus';
+import mapMenus from '@civ-clone/ui-client/lib/mapMenus';
 import {
   TooltipContent,
   hideTooltip,

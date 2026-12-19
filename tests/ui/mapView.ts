@@ -26,7 +26,7 @@ import {
   toggleTileIcons,
 } from '@civ-clone/ui-client/lib/tileIcons';
 import Cities from '@civ-clone/ui-map/components/Map/Cities';
-import { playerCityOpener } from '@civ-clone/ui-hud/lib/cityOpeners';
+import { playerCityOpener } from '@civ-clone/ui-client/lib/cityOpeners';
 import Transport from '@civ-clone/ui-client/Transport';
 import { applyInterface } from '@civ-clone/ui-platform/lib/interfaceMode';
 import {

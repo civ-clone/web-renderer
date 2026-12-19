@@ -12,15 +12,15 @@ import './lib/interfaces';
 import './lib/grids';
 import './lib/artPacks';
 
-import ChoiceHandler from '@civ-clone/ui-game/app/ChoiceHandler';
-import { activatePlayerAction } from '@civ-clone/ui-hud/lib/playerActionBehaviours';
+import ChoiceHandler from '@civ-clone/ui-client/game/ChoiceHandler';
+import { activatePlayerAction } from '@civ-clone/ui-client/lib/builtInActions';
 import { CivilopediaEntry } from '@civ-clone/ui-protocol/civilopedia';
 import DebugFlags from '@civ-clone/ui-client/debug/DebugFlags';
 import { applyInterface } from '@civ-clone/ui-platform/lib/interfaceMode';
 import { askNewGame } from '@civ-clone/ui-menus/components/newGame';
 import { instance as dataChanges } from '@civ-clone/ui-client/lib/DataChanges';
 import { openArrivalWindow } from '@civ-clone/ui-client/lib/unitActionPrompts';
-import { openUnitSelection } from '@civ-clone/ui-city/components/choices';
+import { openUnitSelection } from '@civ-clone/ui-client/lib/choices';
 import { assetStore } from '@civ-clone/ui-assets/AssetStore';
 import i18next from 'i18next';
 import addFormatters from '@civ-clone/ui-game/app/i18nFormatters';

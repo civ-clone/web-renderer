@@ -1,5 +1,5 @@
 import { Tile, Unit } from '@civ-clone/ui-protocol/types';
-import Transport from '@civ-clone/ui-client/Transport';
+import Transport from '../Transport';
 import { defineSlot } from '@civ-clone/ui-platform/lib/interfaceMode';
 
 // The interface's `mapMenus` slot (#860): the unit's menu, which a long press on the map opens. The classic interface has

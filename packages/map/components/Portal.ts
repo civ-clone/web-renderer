@@ -52,7 +52,7 @@ export interface IPortal {
 }
 
 export interface PortalSettings {
-  // How a city opens from here, and which do (`lib/cityOpeners.ts`): none, for a portal nothing opens from.
+  // How a city opens from here, and which do (`cityOpeners` in `ui-client`): none, for a portal nothing opens from.
   cityOpener: CityOpener | null;
   lockVerticalEdges: boolean;
   // Whose map it is, or how to ask, where that can change: a watcher's change of view puts another player's game in

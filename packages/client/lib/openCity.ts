@@ -1,7 +1,7 @@
 import { City } from '@civ-clone/ui-protocol/types';
-import MapPortal from '@civ-clone/ui-map/MapPortal';
+import GameMap from './GameMap';
 import { Opened, closesWithGame } from '@civ-clone/ui-platform/lib/opened';
-import Transport from '@civ-clone/ui-client/Transport';
+import Transport from '../Transport';
 import { defineSlot } from '@civ-clone/ui-platform/lib/interfaceMode';
 
 /**
@@ -10,7 +10,7 @@ import { defineSlot } from '@civ-clone/ui-platform/lib/interfaceMode';
  */
 export type CityScreen = (
   city: City,
-  portal: MapPortal,
+  portal: GameMap,
   transport: Transport,
   // For a city that can't be changed, as a Diplomat's investigation sends one (#58).
   options: { readOnly: boolean }
@@ -21,7 +21,7 @@ export const cityScreen = defineSlot<CityScreen>('cityScreen');
 /** Every way a city's screen opens comes here (#735). */
 export const openCity = (
   city: City,
-  portal: MapPortal,
+  portal: GameMap,
   transport: Transport,
   { readOnly = false }: { readOnly?: boolean } = {}
 ): Opened =>

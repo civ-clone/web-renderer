@@ -10,13 +10,13 @@ import { document } from './lib/dom';
 import plainJson from './lib/plainJson';
 import './lib/interfaces';
 
-import ChoiceHandler from '@civ-clone/ui-game/app/ChoiceHandler';
+import ChoiceHandler from '@civ-clone/ui-client/game/ChoiceHandler';
 import DebugFlags, {
   StressRunnerHandle,
 } from '@civ-clone/ui-client/debug/DebugFlags';
 import { IntelligenceRow } from '@civ-clone/ui-protocol/reports';
 import Transport from '@civ-clone/ui-client/Transport';
-import { PendingMeeting } from '@civ-clone/ui-hud/components/turnControls';
+import { PendingMeeting } from '@civ-clone/ui-client/lib/talks';
 import { applyInterface } from '@civ-clone/ui-platform/lib/interfaceMode';
 import i18next from 'i18next';
 import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';

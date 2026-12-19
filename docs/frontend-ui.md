@@ -71,7 +71,7 @@ and its tokens are in its own `styles/` (`interface-modern/styles/_slate.scss`,
 default (Slate and brass) is the one `app.scss` draws on `:root` with no `data-ui-theme`; the others are named by it.
 
 - **Slots** are parts of the interface with more than one implementation. Shared code calls `defineSlot` where the part
-  is put together, such as `reports.ts` (in `packages/reports/components`), and uses whatever the interface in use provided. A manifest's `slots` says
+  is put together, such as `reports.ts` (in `packages/client/lib`), and uses whatever the interface in use provided. A manifest's `slots` says
   which implementation to use.
 - **Features** are behaviours inside a shared component that an interface has or doesn't, read with `hasFeature`.
 - **What's its own:** a window or map piece that only one interface uses lives in that interface's package
@@ -134,7 +134,7 @@ messages, which `frontend.ts` and `backend.ts` start, telling the page's end tha
 | `worker-client`     | The game as the worker runs it for the page, which `backend.ts` starts                                                                                                                      | protocol                                                              |
 | `rules-civ1`        | What the worker client needs that only Civ1's rules have, which the plugin list hands it                                                                                                    | worker-client                                                         |
 | `rules-civ2`        | What the worker client needs that only Civ2's rules have, which the plugin list hands it                                                                                                    | worker-client                                                         |
-| `client`            | The game as the page holds it, drawing nothing: transport, state, saves                                                                                                                     | protocol, platform                                                    |
+| `client`            | The game as the page holds it, drawing nothing: transport, state, saves, what the player's actions do, and the slots an interface fills                                                     | protocol, platform                                                    |
 | `assets`            | Sprites, tilesets and sounds, and drawing a sprite; the registries the art packs register their tilesets and imports with                                                                   | protocol, platform                                                    |
 | `tileset-civ1`      | Civ1's art pack: its tileset, the square map's and the interface's, and importing it from the player's copy                                                                                 | assets                                                                |
 | `tileset-civ2`      | Civ2's art pack: its tileset, the staggered isometric map's, and importing it from the player's copy of Civilization II                                                                     | assets                                                                |
@@ -146,11 +146,11 @@ messages, which `frontend.ts` and `backend.ts` start, telling the page's end tha
 | `map-isometric`     | The staggered isometric grid: its projection (diamond hit test, tall sprites' reach) and minimap; drawn with civ.one's pixel art, or Civ2's once imported                                   | assets, map                                                           |
 | `map-hex`           | The hexagonal grid (pointy tops, odd rows shifted): its projection (hex hit test) and minimap; offered once a hex tileset is installed                                                      | assets, map                                                           |
 | `audio`             | Civ1's music and sounds: the AdLib driver, the OPL2 synth, the worklet, and which tune each moment gets                                                                                     | protocol, client                                                      |
-| `city`              | The city screen and its parts (the squares, the yields, the citizens), renaming a city and Find City, and the `choices` slot every pick-one list opens through                              | protocol, platform, client, assets, widgets, map                      |
-| `reports`           | The reports, the Civilopedia (and why a city can't build something), the Hall of Fame and the game's end                                                                                    | protocol, platform, client, assets, widgets, map, city                |
-| `hud`               | The screen a game is played on, and what's around its map: the actions and notices, the top bar's year and empire, the sidebar's lists, the observer's bar, the unit and its prompts, and the map's tooltips            | protocol, platform, client, assets, widgets, map, city, reports       |
-| `menus`             | The game's menus, options and saves: the Game menu, the options, a new game, loading, resuming and importing, the release notes and the title screen                                        | protocol, platform, client, assets, widgets, map, audio, reports, hud |
-| `game`              | The page itself: starting up, a game in play, the keys, the debug tools                                                                                                                     | everything above it but the worker's                                  |
+| `city`              | The city screen and its parts (the squares, the yields, the citizens), renaming a city and Find City                                                                                        | protocol, platform, client, assets, widgets, map                      |
+| `reports`           | The reports, the Civilopedia (and why a city can't build something), the Hall of Fame and the game's end                                                                                    | protocol, platform, client, assets, widgets, city                     |
+| `hud`               | The screen a game is played on, and what's around its map: the actions and notices, the top bar's year and empire, the sidebar's lists, the observer's bar, the unit and its prompts, and the map's tooltips            | protocol, platform, client, assets, widgets, map, city                |
+| `menus`             | The game's menus, options and saves: the Game menu, the options, a new game, loading, resuming and importing, the release notes and the title screen                                        | protocol, platform, client, assets, widgets, map, audio, hud          |
+| `game`              | The page itself: starting up, a game in play, the keys, the debug tools                                                                                                                     | everything above it but the worker's and `reports`                    |
 | `interface-modern`  | The modern interface, with Slate and brass, see above                                                                                                                                       | the page's packages but `game`                                        |
 | `interface-classic` | The classic interface, with Civ1 classic, see above                                                                                                                                         | the page's packages but `game`                                        |
 
@@ -253,7 +253,7 @@ What surrounds the map in play (the actions, notices, details, sidebar lists, un
   `Cities`, `Units`, `Yields`, `Unworkable`). Clicking a tile changes which
   tiles the city works; keys 1–8 change specialists, `c` changes production and
   `b` buys. `CityBuildSelectionWindow` chooses production. Every way in goes
-  through `openCity` (`packages/city/components/openCity.ts`), which opens the
+  through `openCity` (`packages/client/lib/openCity.ts`), which opens the
   interface's `cityScreen` slot. What the screen does is `CityScreenModel`'s
   (`packages/client/game`, #2184), with no page in it: following the city,
   stepping to the next, and sending what the player chooses, asking first where
@@ -280,7 +280,7 @@ What surrounds the map in play (the actions, notices, details, sidebar lists, un
 - Details: `PlayerDetails`, `GameDetails`, and the active unit's panel, which
   is each interface's part of the layout (#2184): classic's
   `UnitDetails` and strip, or modern's `UnitCard`. `UnitDetails` is the
-  active unit's card (#699): its icon, name and state (`lib/unitLabel.ts`, as
+  active unit's card (#699): its icon, name and state (`packages/client/lib/unitLabel.ts`, as
   the stack window's rows say it, #694), its moves as pips, attack, defence and
   visibility, its home city (a button that opens it), the square, and the other
   units there as a strip that opens `UnitSelectionWindow`. It is kept for the

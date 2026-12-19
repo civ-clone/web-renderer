@@ -23,6 +23,7 @@ import {
   closesWithGame,
 } from '@civ-clone/ui-platform/lib/opened';
 import i18next from 'i18next';
+import { playerActionBehaviours } from '@civ-clone/ui-client/lib/builtInActions';
 import { RequestFailed } from '@civ-clone/core-data-client/AbstractTransport';
 import { instance as dataChanges } from '@civ-clone/ui-client/lib/DataChanges';
 
@@ -145,6 +146,21 @@ const run = async (): Promise<void> => {
   await i18next.init({ lng: 'en', resources: {} });
 
   expect('there is no page', typeof document, 'undefined');
+  expect(
+    'and what the built-in actions do is there without one',
+    [
+      'AdjustTradeRates',
+      'ChooseGovernment',
+      'ChooseResearch',
+      'CityBuild',
+      'CivilDisorder',
+      'EndTurn',
+      'LaunchSpaceship',
+      'Notice',
+      'Revolution',
+    ].filter((name) => !playerActionBehaviours.has(name)),
+    []
+  );
 
   const [ur, kish, uruk] = [city('Ur'), city('Kish'), city('Uruk')];
 

@@ -38,9 +38,7 @@ import interfaceArt, {
   interfaceSpriteKey,
 } from '@civ-clone/ui-assets/lib/interfaceArt';
 import { t } from 'i18next';
-import watchPlayer, {
-  cityIds,
-} from '@civ-clone/ui-reports/components/lib/watchPlayer';
+import watchPlayer, { cityIds } from '@civ-clone/ui-client/lib/watchPlayer';
 
 const moodCount = (city: CityData, mood: CitizenMood): number =>
   citizenMoods(city).filter((cityMood) => cityMood === mood).length;

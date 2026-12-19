@@ -49,7 +49,7 @@ export const shownReport = (
 /**
  * Adds a report for a game: its name, group and key, and what it says (`lines`). Both go when the game is left.
  *  Refused, adding neither, for an id there is already, or an entry or lines that aren't. A report with a window of its
- *  own is `registerReport`'s in `@civ-clone/ui-reports/components/reports`.
+ *  own is `registerReport`'s in `@civ-clone/ui-client/lib/reports`.
  */
 export const registerReport = (
   scope: GameScope,

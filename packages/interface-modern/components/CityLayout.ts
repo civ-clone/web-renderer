@@ -55,7 +55,7 @@ import {
 import { escape, h } from '@civ-clone/ui-widgets/lib/html';
 import instanceOf from '@civ-clone/ui-client/lib/instanceOf';
 import { instance as localeProvider } from '@civ-clone/ui-platform/LocaleProvider';
-import { openUnitSelection } from '@civ-clone/ui-city/components/choices';
+import { openUnitSelection } from '@civ-clone/ui-client/lib/choices';
 import progressBar from '@civ-clone/ui-component-progress-bar/ProgressBar';
 import { reduceKnownYield } from '@civ-clone/ui-client/lib/yieldMap';
 import {
@@ -65,7 +65,7 @@ import {
 import { s } from '@dom111/element';
 import { t } from 'i18next';
 import tooltip from '@civ-clone/ui-component-tooltip/Tooltip';
-import unitLabel from '@civ-clone/ui-hud/lib/unitLabel';
+import unitLabel from '@civ-clone/ui-client/lib/unitLabel';
 import unitSummary from '@civ-clone/ui-hud/lib/unitSummary';
 
 // The city screen under the new interface (#746): a window over the map, with a strip across the top for the city's

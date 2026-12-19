@@ -11,7 +11,7 @@ import { keyName, keyToActions } from '@civ-clone/ui-client/lib/unitActionKeys';
 import Window from '@civ-clone/ui-component-window/Window';
 import cannotHover from '@civ-clone/ui-widgets/lib/cannotHover';
 import { hasFeature } from '@civ-clone/ui-platform/lib/interfaceMode';
-import { mapMenus } from './mapMenus';
+import { mapMenus } from '@civ-clone/ui-client/lib/mapMenus';
 import { markHowToPlaySeen } from '../lib/howToPlaySeen';
 import { h } from '@civ-clone/ui-widgets/lib/html';
 import { s } from '@dom111/element';

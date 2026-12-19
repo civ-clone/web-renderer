@@ -1,9 +1,9 @@
 import { PlayerAction, Unit } from '@civ-clone/ui-protocol/types';
-import { Notice, noticeOrder } from '@civ-clone/ui-client/game/Notices';
-import { tell } from '@civ-clone/ui-client/lib/messages';
-import { PlayerActionBehaviourContext } from '../playerActionBehaviours';
-import { noticeText } from '@civ-clone/ui-client/lib/noticeText';
-import { openCarriedOrder } from '@civ-clone/ui-client/lib/carriedOrder';
+import { Notice, noticeOrder } from '../../game/Notices';
+import { tell } from '../messages';
+import { PlayerActionBehaviourContext } from '.';
+import { noticeText } from '../noticeText';
+import { openCarriedOrder } from '../carriedOrder';
 import cityAnswers from './cityAnswers';
 
 const openWindow = (

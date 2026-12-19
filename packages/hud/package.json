@@ -2,7 +2,7 @@
   "name": "@civ-clone/ui-hud",
   "version": "0.1.0",
   "private": true,
-  "description": "What's on screen around the map while a game is played: the actions and notices, the top bar's year and empire, the sidebar's power list and cities, the observer's bar, the unit and its prompts, the map's tooltips, the layout the interfaces share, and the `gameScreen` and `talks` slots.",
+  "description": "What's on screen around the map while a game is played: the actions and notices, the top bar's year and empire, the sidebar's power list and cities, the observer's bar, the unit and its prompts, the map's tooltips, the layout the interfaces share, and the `gameScreen` slot.",
   "license": "MIT",
   "dependencies": {
     "@civ-clone/ui-assets": "workspace:*",
@@ -16,7 +16,6 @@
     "@civ-clone/ui-map": "workspace:*",
     "@civ-clone/ui-platform": "workspace:*",
     "@civ-clone/ui-protocol": "workspace:*",
-    "@civ-clone/ui-reports": "workspace:*",
     "@civ-clone/ui-widgets": "workspace:*"
   },
   "exports": {
@@ -31,25 +30,16 @@
     "./components/SupportedUnit": "./components/SupportedUnit.ts",
     "./components/TradeRatesWindow": "./components/TradeRatesWindow.ts",
     "./components/Unit": "./components/Unit.ts",
+    "./components/choiceList": "./components/choiceList.ts",
     "./components/gameLayout": "./components/gameLayout.ts",
     "./components/gameScreen": "./components/gameScreen.ts",
     "./components/lib/listLines": "./components/lib/listLines.ts",
-    "./components/talks": "./components/talks.ts",
-    "./components/turnControls": "./components/turnControls.ts",
+    "./components/messageWindows": "./components/messageWindows.ts",
     "./components/unitPanel": "./components/unitPanel.ts",
     "./lib/carriedOrder": "./lib/carriedOrder.ts",
-    "./lib/cityOpeners": "./lib/cityOpeners.ts",
-    "./lib/distantOrders": "./lib/distantOrders.ts",
-    "./lib/neighbourOrders": "./lib/neighbourOrders.ts",
-    "./lib/playerActionBehaviours": "./lib/playerActionBehaviours.ts",
-    "./lib/unitDetailsList": "./lib/unitDetailsList.ts",
     "./lib/unitActionPrompts": "./lib/unitActionPrompts.ts",
-    "./lib/unitLabel": "./lib/unitLabel.ts",
-    "./lib/unitMenuActions": "./lib/unitMenuActions.ts",
-    "./lib/unitSummary": "./lib/unitSummary.ts",
-    "./lib/watchedCities": "./lib/watchedCities.ts",
-    "./components/messageWindows": "./components/messageWindows.ts",
-    "./components/choiceList": "./components/choiceList.ts"
+    "./lib/unitDetailsList": "./lib/unitDetailsList.ts",
+    "./lib/unitSummary": "./lib/unitSummary.ts"
   },
   "peerDependencies": {
     "@dom111/element": "^0.2.0",

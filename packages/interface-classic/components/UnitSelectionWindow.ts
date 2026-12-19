@@ -7,7 +7,7 @@ import { h } from '@civ-clone/ui-widgets/lib/html';
 import { s } from '@dom111/element';
 import { t } from 'i18next';
 import { instance as dataChanges } from '@civ-clone/ui-client/lib/DataChanges';
-import unitLabel from '@civ-clone/ui-hud/lib/unitLabel';
+import unitLabel from '@civ-clone/ui-client/lib/unitLabel';
 
 type OnComplete = (unit: UnitData) => void;
 

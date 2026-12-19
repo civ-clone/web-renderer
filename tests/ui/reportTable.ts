@@ -30,7 +30,7 @@ import {
   openTopCities,
   openTradeReport,
   openWondersReport,
-} from '@civ-clone/ui-reports/components/reports';
+} from '@civ-clone/ui-client/lib/reports';
 import CivilizationScoreTable from '@civ-clone/ui-interface-modern/components/CivilizationScoreTable';
 import IntelligenceTable from '@civ-clone/ui-interface-modern/components/IntelligenceTable';
 import HappinessTable from '@civ-clone/ui-interface-modern/components/HappinessTable';

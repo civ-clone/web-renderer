@@ -21,9 +21,7 @@ import {
 } from '@civ-clone/ui-client/components/lib/cityBuild';
 import { buildOutlook } from '@civ-clone/ui-client/lib/cityTurns';
 import { cityName } from '@civ-clone/ui-client/components/lib/city';
-import watchPlayer, {
-  cityRowIds,
-} from '@civ-clone/ui-reports/components/lib/watchPlayer';
+import watchPlayer, { cityRowIds } from '@civ-clone/ui-client/lib/watchPlayer';
 
 const buildCityRow = async (city: CityData): Promise<HTMLElement[]> => {
   // What it waits for in place of its turns, while a rule holds its build once paid for (#959).

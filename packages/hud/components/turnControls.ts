@@ -1,4 +1,5 @@
 import { Player, PlayerAction } from '@civ-clone/ui-protocol/types';
+import { PendingMeeting } from '@civ-clone/ui-client/lib/talks';
 import MapPortal from '@civ-clone/ui-map/MapPortal';
 import Transport from '@civ-clone/ui-client/Transport';
 import { TransportTranslatedNotice } from '@civ-clone/ui-protocol/Transport';
@@ -6,9 +7,6 @@ import { TransportTranslatedNotice } from '@civ-clone/ui-protocol/Transport';
 // What fills the shared layout's end-turn area (`gameLayout`) with the player's actions, and ends the turn (#860). The
 //  classic interface has its orbs; the modern one the notification rows over the Next Turn button (#416,
 //  #702).
-
-/** Talks the engine is waiting on an answer to (#702): who they're with, and how to bring their window back. */
-export type PendingMeeting = { leader: string; show: () => void };
 
 /** A single control for the turn, which Enter presses and Shift+Enter skips (`InputController`). */
 export type NextTurnControl = {

@@ -7,13 +7,13 @@ import {
   UnitAction,
 } from '@civ-clone/ui-protocol/types';
 import CityBuildAvailable from '@civ-clone/ui-protocol/Requests/CityBuildAvailable';
-import openCity from '@civ-clone/ui-city/components/openCity';
+import openCity from '@civ-clone/ui-client/lib/openCity';
 import {
   openCityStatus,
   openScienceReport,
   openHappinessReport,
   openTradeReport,
-} from '@civ-clone/ui-reports/components/reports';
+} from '@civ-clone/ui-client/lib/reports';
 import MapPortal from '@civ-clone/ui-map/MapPortal';
 import Transport from '@civ-clone/ui-client/Transport';
 import endTurn from '@civ-clone/ui-client/lib/endTurn';

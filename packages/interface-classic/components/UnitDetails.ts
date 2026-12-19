@@ -5,9 +5,9 @@ import { spritesGeneration } from '@civ-clone/ui-assets/lib/getPreloadedImage';
 import { UnitPanelDeps } from '@civ-clone/ui-hud/components/unitPanel';
 import Unit from '@civ-clone/ui-hud/components/Unit';
 import { mapTileset } from '@civ-clone/ui-assets/lib/tilesets';
-import { openUnitSelection } from '@civ-clone/ui-city/components/choices';
+import { openUnitSelection } from '@civ-clone/ui-client/lib/choices';
 import { cityName } from '@civ-clone/ui-client/components/lib/city';
-import unitLabel from '@civ-clone/ui-hud/lib/unitLabel';
+import unitLabel from '@civ-clone/ui-client/lib/unitLabel';
 import { unitDetailsFor } from '@civ-clone/ui-client/lib/unitDetailRows';
 import {
   combatFigures,

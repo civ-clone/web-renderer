@@ -9,7 +9,7 @@ import { instance as dataChanges } from '@civ-clone/ui-client/lib/DataChanges';
 import { instance as localeProvider } from '@civ-clone/ui-platform/LocaleProvider';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { t } from 'i18next';
-import unitLabel, { unitName } from '@civ-clone/ui-hud/lib/unitLabel';
+import unitLabel, { unitName } from '@civ-clone/ui-client/lib/unitLabel';
 
 type OnComplete = (unit: UnitData) => void;
 

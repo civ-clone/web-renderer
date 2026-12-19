@@ -2,7 +2,7 @@ import {
   CivilopediaData,
   loadCivilopedia,
 } from '@civ-clone/ui-client/lib/civilopedia';
-import { civilopedia } from './reports';
+import { civilopedia } from '@civ-clone/ui-client/lib/reports';
 import { classLink, subjectLine, whereHtml } from './lib/requirements';
 import { CityBuild } from '@civ-clone/ui-protocol/types';
 import CityBuildUnavailable from '@civ-clone/ui-protocol/Requests/CityBuildUnavailable';

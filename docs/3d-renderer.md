@@ -289,8 +289,9 @@ layers [verified]. The game used a small part of it:
 - **The city screen:** it draws its own map in 2D, sized from the game portal's `zoom()` and the art for the world's grid
   (`cityMapDrawing.ts`). On the 3D map, the new interface's screen opens onto the map instead (`holdCity`, §2.2).
 
-That use is now two interfaces, which both views implement (slice 0.1). Both are in `packages/map`, so the 3D view's
-package can implement them without depending on the game's:
+That use is now two interfaces, which both views implement (slice 0.1): `MapRenderer`, and `MapPortal`, which extends
+`GameMap`. The first two are in `packages/map` and `GameMap` is in `client`, so the 3D view's package can implement them
+without depending on the game's:
 
 - **`MapRenderer`** (`packages/map/MapRenderer.ts`): what `GameSession`, `InputController` and `ActiveUnitController`
   use. The layers' own calls are methods on it, so the game no longer reaches into layers the 3D view doesn't have:
@@ -308,9 +309,10 @@ package can implement them without depending on the game's:
   - **Debugging:** `debugViewModes`, what the `?debug=1` stress runner flips between.
 
   `pickTile` and the rest of `GamePortal`'s own are here rather than on `MapPortal`. That's because the 2D portal hands
-  itself, a plain `Portal`, to the city openers, which have only `MapPortal`'s members.
+  itself, a plain `Portal`, to the city openers, which have only `GameMap`'s members.
 
-- **`MapPortal`** (`packages/map/MapPortal.ts`): what everything else holds the portal for. `Portal` implements it.
+- **`GameMap`** (`packages/client/lib/GameMap.ts`): what everything else holds the portal for, and **`MapPortal`**
+  (`packages/map/MapPortal.ts`), which adds `holdCity`, the one part that names an element. `Portal` implements it.
   It's the part of `IPortal` others call, plus the two events they use, and its event methods take only those two:
 
   - **The HUD, reports and menus:** `openCity` and `setCenter`; `center` (the cheats); `playerId` and `transport`

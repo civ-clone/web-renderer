@@ -2,7 +2,7 @@
   "name": "@civ-clone/ui-city",
   "version": "0.1.0",
   "private": true,
-  "description": "The city screen and what it is made of (its map of squares, yields, citizens and keeping the focus as it redraws), renaming a city, Find City, and the `choices` slot every pick-one list (what a city builds, which unit in a stack) opens through.",
+  "description": "The city screen and what it is made of (its map of squares, yields, citizens and keeping the focus as it redraws), renaming a city, and Find City.",
   "license": "MIT",
   "dependencies": {
     "@civ-clone/ui-assets": "workspace:*",
@@ -20,7 +20,6 @@
   "exports": {
     "./components/City": "./components/City.ts",
     "./components/FindCity": "./components/FindCity.ts",
-    "./components/choices": "./components/choices.ts",
     "./components/lib/cityMapDrawing": "./components/lib/cityMapDrawing.ts",
     "./components/lib/cityMapTiles": "./components/lib/cityMapTiles.ts",
     "./components/lib/citySections": "./components/lib/citySections.ts",
@@ -28,9 +27,7 @@
     "./components/lib/cityYieldRows": "./components/lib/cityYieldRows.ts",
     "./components/lib/cityYields": "./components/lib/cityYields.ts",
     "./components/lib/drawnLines": "./components/lib/drawnLines.ts",
-    "./components/lib/yieldText": "./components/lib/yieldText.ts",
-    "./components/openCity": "./components/openCity.ts",
-    "./components/showUnit": "./components/showUnit.ts"
+    "./components/lib/yieldText": "./components/lib/yieldText.ts"
   },
   "peerDependencies": {
     "@dom111/element": "^0.2.0",

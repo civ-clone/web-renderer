@@ -4,21 +4,21 @@ import {
   PlayerTradeRates,
   Spaceship,
 } from '@civ-clone/ui-protocol/types';
-import MapPortal from '@civ-clone/ui-map/MapPortal';
+import GameMap from '../GameMap';
 import activate, {
   Completes,
   PlayerActionContext as ActionContext,
   playerActionBehaviours,
-} from '@civ-clone/ui-client/lib/playerActionBehaviours';
-import { chooseGovernment } from './playerActions/chooseGovernment';
-import { chooseResearch } from './playerActions/chooseResearch';
-import { cityBuild } from './playerActions/cityBuild';
-import { civilDisorder } from './playerActions/civilDisorder';
-import { confirmRevolution } from './playerActions/revolution';
-import endTurn from '@civ-clone/ui-client/lib/endTurn';
-import { openNotice } from './playerActions/notice';
-import { openSpaceship } from '@civ-clone/ui-client/lib/spaceship';
-import { openTradeRates } from '@civ-clone/ui-client/lib/tradeRates';
+} from '../playerActionBehaviours';
+import { chooseGovernment } from './chooseGovernment';
+import { chooseResearch } from './chooseResearch';
+import { cityBuild } from './cityBuild';
+import { civilDisorder } from './civilDisorder';
+import { confirmRevolution } from './revolution';
+import endTurn from '../endTurn';
+import { openNotice } from './notice';
+import { openSpaceship } from '../spaceship';
+import { openTradeRates } from '../tradeRates';
 
 // What the built-in actions do (#2180), each opening its window, added to `playerActionBehaviours` in
 //  `@civ-clone/ui-client/lib/playerActionBehaviours`, which says what one is. Whatever activates an action comes
@@ -26,7 +26,7 @@ import { openTradeRates } from '@civ-clone/ui-client/lib/tradeRates';
 
 /** What every action is given on this page: the whole map, where a plugin's is promised only its view. */
 export type PlayerActionContext = Omit<ActionContext, 'portal'> & {
-  portal: MapPortal;
+  portal: GameMap;
 };
 
 export type PlayerActionBehaviourContext = PlayerActionContext & Completes;

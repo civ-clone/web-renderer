@@ -14,7 +14,7 @@ import { document } from './lib/dom';
 import './lib/interfaces';
 import './lib/classicInterface';
 
-import ChoiceHandler from '@civ-clone/ui-game/app/ChoiceHandler';
+import ChoiceHandler from '@civ-clone/ui-client/game/ChoiceHandler';
 import DebugFlags, {
   StressRunnerHandle,
 } from '@civ-clone/ui-client/debug/DebugFlags';

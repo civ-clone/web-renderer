@@ -34,14 +34,14 @@ import topologyFor from '@civ-clone/ui-client/lib/topologyFor';
 import UnitCard from '@civ-clone/ui-interface-modern/components/UnitCard';
 import UnitCardActions from '@civ-clone/ui-interface-modern/components/UnitCardActions';
 import UnitDetails from '@civ-clone/ui-interface-classic/components/UnitDetails';
-import chooseDistantTarget from '@civ-clone/ui-hud/lib/distantOrders';
+import chooseDistantTarget from '@civ-clone/ui-client/lib/distantOrders';
 import { drawUnitHitPoints } from '@civ-clone/ui-assets/lib/renderUnit';
 import i18next from 'i18next';
 import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
 import { keyForAction } from '@civ-clone/ui-client/lib/unitActionKeys';
 import playUnitKey from '@civ-clone/ui-client/game/playUnitKey';
-import { unitStates } from '@civ-clone/ui-hud/lib/unitLabel';
-import unitMenuActions from '@civ-clone/ui-hud/lib/unitMenuActions';
+import { unitStates } from '@civ-clone/ui-client/lib/unitLabel';
+import unitMenuActions from '@civ-clone/ui-client/lib/unitMenuActions';
 import { veteranChain } from './lib/promotions';
 
 const failures: string[] = [];

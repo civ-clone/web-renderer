@@ -943,9 +943,6 @@ importers:
       '@civ-clone/ui-protocol':
         specifier: workspace:*
         version: link:../protocol
-      '@civ-clone/ui-reports':
-        specifier: workspace:*
-        version: link:../reports
       '@civ-clone/ui-widgets':
         specifier: workspace:*
         version: link:../widgets
@@ -985,9 +982,6 @@ importers:
       '@civ-clone/ui-protocol':
         specifier: workspace:*
         version: link:../protocol
-      '@civ-clone/ui-reports':
-        specifier: workspace:*
-        version: link:../reports
       '@civ-clone/ui-widgets':
         specifier: workspace:*
         version: link:../widgets
@@ -1195,9 +1189,6 @@ importers:
       '@civ-clone/ui-protocol':
         specifier: workspace:*
         version: link:../protocol
-      '@civ-clone/ui-reports':
-        specifier: workspace:*
-        version: link:../reports
       '@civ-clone/ui-widgets':
         specifier: workspace:*
         version: link:../widgets
@@ -1245,9 +1236,6 @@ importers:
       '@civ-clone/ui-component-window':
         specifier: workspace:*
         version: link:../component-window
-      '@civ-clone/ui-map':
-        specifier: workspace:*
-        version: link:../map
       '@civ-clone/ui-platform':
         specifier: workspace:*
         version: link:../platform

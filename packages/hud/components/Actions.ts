@@ -23,7 +23,7 @@ import {
   PlayerActionContext,
   activatePlayerAction,
   playerActionBehaviours,
-} from '../lib/playerActionBehaviours';
+} from '@civ-clone/ui-client/lib/builtInActions';
 import { PlayerActionBehaviour } from '@civ-clone/ui-client/lib/playerActionBehaviours';
 import { hideTooltipWithin } from '@civ-clone/ui-component-tooltip/Tooltip';
 

@@ -1,5 +1,5 @@
 import { Negotiation, Player } from '@civ-clone/ui-protocol/types';
-import Transport from '@civ-clone/ui-client/Transport';
+import Transport from '../Transport';
 import { defineSlot } from '@civ-clone/ui-platform/lib/interfaceMode';
 
 // The interface's `talks` slot (#860): how a step of the talks with another leader is shown, and answered. The classic
@@ -31,12 +31,12 @@ export type TalksStep = {
   transport: Transport;
 };
 
-/** Talks waiting on the player's answer, for the Next Turn button (#702). */
-export type OpenTalks = {
-  // Who they're with.
-  leader: string;
-  // Brings their window to the front.
-  show: () => void;
+/** Talks waiting on the player's answer, as the Next Turn button has them (#702): who they're with, and what brings their
+ *  window to the front. */
+export type PendingMeeting = { leader: string; show: () => void };
+
+/** Talks shown as waiting on the player's answer. */
+export type OpenTalks = PendingMeeting & {
   // Called once their window has gone, answered or not.
   closed: (callback: () => void) => void;
 };

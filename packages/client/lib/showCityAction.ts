@@ -1,12 +1,12 @@
 import { City as CityData } from '@civ-clone/ui-protocol/types';
 import { Opened } from '@civ-clone/ui-platform/lib/opened';
-import MapPortal from '@civ-clone/ui-map/MapPortal';
-import Transport from '@civ-clone/ui-client/Transport';
+import GameMap from './GameMap';
+import Transport from '../Transport';
 import { t } from 'i18next';
 
 export const showCityAction = (
   city: CityData,
-  portal: MapPortal,
+  portal: GameMap,
   transport: Transport
 ) => ({
   label: t('Actions.ShowCity.label', {

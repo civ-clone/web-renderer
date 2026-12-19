@@ -1,8 +1,5 @@
 import plainText from '@civ-clone/ui-platform/lib/plainText';
-import {
-  closeWithView,
-  openReport,
-} from '@civ-clone/ui-reports/components/reports';
+import { closeWithView, openReport } from '@civ-clone/ui-client/lib/reports';
 import gameMenuEntries, {
   GameMenuCommand,
   GameMenuEntry,
@@ -17,7 +14,7 @@ import MapPortal from '@civ-clone/ui-map/MapPortal';
 import Transport from '@civ-clone/ui-client/Transport';
 import { returnToMainMenu } from '@civ-clone/ui-client/lib/mainMenu';
 import { allowLeaving } from '@civ-clone/ui-component-window/leaveGuard';
-import menuWindows from './menuWindows';
+import menuWindows from '@civ-clone/ui-client/lib/menuWindows';
 import { t } from 'i18next';
 
 // What the Game menu offers (`gameMenuEntries`), and what each entry opens or sends. The interface draws the menu, and

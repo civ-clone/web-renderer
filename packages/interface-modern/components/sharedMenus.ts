@@ -1,6 +1,6 @@
 import UiMenu, { openMenu } from './UiMenu';
 import { GameMenuRows } from '@civ-clone/ui-client/lib/gameMenu';
-import { MapMenus } from '@civ-clone/ui-menus/components/mapMenus';
+import { MapMenus } from '@civ-clone/ui-client/lib/mapMenus';
 import gameMenuButton from '@civ-clone/ui-menus/components/gameMenuButton';
 import { h } from '@civ-clone/ui-widgets/lib/html';
 import openUnitMenu from './UiUnitMenu';

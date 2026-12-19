@@ -15,7 +15,7 @@ import { DataChanges } from '@civ-clone/ui-client/lib/DataChanges';
 import { ObserverState } from '@civ-clone/ui-protocol/observer';
 import i18next from 'i18next';
 import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
-import { watchedCities } from '@civ-clone/ui-hud/lib/watchedCities';
+import { watchedCities } from '@civ-clone/ui-client/lib/watchedCities';
 
 const failures: string[] = [];
 let checks = 0,

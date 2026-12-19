@@ -7,7 +7,7 @@ import ReportTable, {
   ReportColumn,
 } from '@civ-clone/ui-component-report-table/ReportTable';
 import { GlyphName, glyph } from '@civ-clone/ui-platform/lib/glyphs';
-import { civilopedia } from '@civ-clone/ui-reports/components/reports';
+import { civilopedia } from '@civ-clone/ui-client/lib/reports';
 import FilterableWindow from '@civ-clone/ui-component-window/FilterableWindow';
 import Military from '@civ-clone/ui-protocol/Requests/Military';
 import Transport from '@civ-clone/ui-client/Transport';
@@ -19,9 +19,9 @@ import { unlessRequestFailed } from '@civ-clone/ui-client/lib/unlessRequestFaile
 import { Player, Unit as UnitData } from '@civ-clone/ui-protocol/types';
 import MapPortal from '@civ-clone/ui-map/MapPortal';
 import { cityNameText } from '@civ-clone/ui-client/components/lib/city';
-import { unitStates } from '@civ-clone/ui-hud/lib/unitLabel';
-import showUnit from '@civ-clone/ui-city/components/showUnit';
-import watchPlayer from '@civ-clone/ui-reports/components/lib/watchPlayer';
+import { unitStates } from '@civ-clone/ui-client/lib/unitLabel';
+import showUnit from '@civ-clone/ui-client/lib/showUnit';
+import watchPlayer from '@civ-clone/ui-client/lib/watchPlayer';
 
 const unitColumn = <Row extends { unit: string }>(): ReportColumn<Row> => ({
   key: 'unit',

@@ -2,7 +2,7 @@ import PopupMenu, {
   hasPopupMenu,
 } from '@civ-clone/ui-component-popup-menu/PopupMenu';
 import { GameMenuRows } from '@civ-clone/ui-client/lib/gameMenu';
-import { MapMenus } from '@civ-clone/ui-menus/components/mapMenus';
+import { MapMenus } from '@civ-clone/ui-client/lib/mapMenus';
 import UnitActionMenu from './UnitActionMenu';
 import gameMenuButton from '@civ-clone/ui-menus/components/gameMenuButton';
 import { h } from '@civ-clone/ui-widgets/lib/html';
