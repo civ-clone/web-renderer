@@ -1,3 +1,6 @@
+import { gameWindows } from '@civ-clone/ui-client/lib/gameWindows';
+import SpaceshipWindow from '@civ-clone/ui-hud/components/SpaceshipWindow';
+import tradeRatesWindow from '@civ-clone/ui-hud/components/TradeRatesWindow';
 import messageWindows from '@civ-clone/ui-hud/components/messageWindows';
 import { messages } from '@civ-clone/ui-client/lib/messages';
 import CityBanners from './components/CityBanners';
@@ -145,6 +148,11 @@ choiceList.provide('choiceWindow', choiceWindowList);
 talks.provide('meetingWindow', meetingTalks);
 
 messages.provide('windows', messageWindows);
+
+gameWindows.provide('windows', {
+  tradeRates: tradeRatesWindow,
+  spaceship: (ship) => new SpaceshipWindow(ship),
+});
 
 mapMenus.provide('shared', sharedMenus);
 

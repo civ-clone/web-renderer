@@ -17,8 +17,8 @@ import { civilDisorder } from './playerActions/civilDisorder';
 import { confirmRevolution } from '../components/Actions/Revolution';
 import endTurn from '@civ-clone/ui-client/lib/endTurn';
 import { openNotice } from './playerActions/notice';
-import { openSpaceshipWindow } from '../components/Actions/Spaceship';
-import { openTradeRates } from '../components/Actions/AdjustTradeRates';
+import { openSpaceship } from '@civ-clone/ui-client/lib/spaceship';
+import { openTradeRates } from '@civ-clone/ui-client/lib/tradeRates';
 
 // What the built-in actions do (#2180), each opening its window, added to `playerActionBehaviours` in
 //  `@civ-clone/ui-client/lib/playerActionBehaviours`, which says what one is. Whatever activates an action comes
@@ -52,7 +52,7 @@ export type PlayerActionBehaviour = (
     [
       'LaunchSpaceship',
       ({ value }, { transport }) =>
-        void openSpaceshipWindow(value as Spaceship, transport, true),
+        void openSpaceship(value as Spaceship, transport, true),
     ],
     ['Notice', openNotice],
     [

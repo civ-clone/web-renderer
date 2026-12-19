@@ -7,7 +7,7 @@ import { s } from '@dom111/element';
 import { t } from 'i18next';
 import { ObjectMap } from '@civ-clone/core-data-object/DataObject';
 import openCity from '@civ-clone/ui-city/components/openCity';
-import { provideTradeRates } from '@civ-clone/ui-hud/components/Actions/AdjustTradeRates';
+import { provideTradeRates } from '@civ-clone/ui-client/lib/tradeRates';
 import { redrawWindowUnits } from '@civ-clone/ui-hud/components/Unit';
 import GameMenu from '@civ-clone/ui-menus/components/GameMenu';
 import GameTips from '@civ-clone/ui-menus/components/GameTips';

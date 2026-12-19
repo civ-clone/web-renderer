@@ -748,6 +748,64 @@ const run = async (): Promise<void> => {
     );
   }
 
+  // Entries that never come; one asked for that there isn't; and where the page is read from: its top for another entry,
+  //  and where it was for more of the same one (#1310).
+  {
+    const answers = (inForce: unknown) =>
+        ({
+          request: async (request: { channel(): string }) =>
+            request.channel() === 'getCivilopedia'
+              ? [...entries, effects]
+              : request.channel() === 'getRequirements'
+              ? requirements
+              : inForce,
+        } as any),
+      failing = new Civilopedia(
+        new CivilopediaModel({
+          request: () => Promise.reject(new Error('refused')),
+        } as any)
+      ),
+      unknownModel = new CivilopediaModel(answers(null), 'NoSuchEntry'),
+      unknown = new Civilopedia(unknownModel),
+      model = new CivilopediaModel(answers([]), 'Temple'),
+      shown = new Civilopedia(model),
+      page = (): HTMLElement => shown.element().querySelector('.entry')!;
+
+    await wait();
+    await wait();
+
+    page().scrollTop = 40;
+    model.toggleEveryCase();
+
+    const afterMore = page().scrollTop,
+      narrow = shown.element().classList.contains('showing-entry');
+
+    model.show('Musketman');
+
+    const afterAnother = page().scrollTop;
+
+    model.back();
+    model.back();
+
+    expect(
+      'it says its entries never came, shows the index for one there isn’t, and keeps its place but for another entry',
+      [
+        failing
+          .element()
+          .textContent?.includes(i18next.t('Civilopedia.failed') as string),
+        unknownModel.shown(),
+        unknown.element().querySelector('.entry .choose') !== null,
+        afterMore,
+        afterAnother,
+        narrow,
+        shown.element().classList.contains('showing-entry'),
+      ],
+      [true, null, true, 40, 0, true, false]
+    );
+
+    [failing, unknown, shown].forEach((window) => window.close());
+  }
+
   // An interface draws it its own way (#2237), used again while it's open, and told only of what changed.
   {
     const answers = {
@@ -762,7 +820,7 @@ const run = async (): Promise<void> => {
       windows = (): number =>
         document.querySelectorAll('dialog.civilopedia').length,
       before = windows();
-    let closed = (): void => {};
+    let closed: (() => void)[] = [];
 
     const slot = currentInterface().slots.reports!,
       usual = reports.current();
@@ -776,9 +834,9 @@ const run = async (): Promise<void> => {
         );
 
         return {
-          close: () => closed(),
+          close: () => closed.splice(0).forEach((listener) => listener()),
           focus: () => drawn.push('focus'),
-          on: (_event: 'close', listener: () => void) => (closed = listener),
+          on: (_event: 'close', listener: () => void) => closed.push(listener),
         };
       },
     });
