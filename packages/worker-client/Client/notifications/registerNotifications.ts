@@ -30,6 +30,7 @@ export const notificationTables: NotificationTable[] = [
 //  listeners makes a difference, and each event has one here, but this keeps it plain that nothing has moved.
 export const registrationOrder: string[] = [
   'city:captured',
+  'city:transferred',
   'unit:nuclear-detonation',
   'city:polluted',
   'city:sdi-protected',

@@ -244,16 +244,16 @@ const run = async (): Promise<void> => {
     [added, receivedOn],
     [
       // 1 for a plugin that fails to load, 1 for battles, 2 for the talks, 1 for a halted GoTo, 2 for moves and battles
-      //  as they happen (`Client/mapEvents.ts`), 46 for the patches (a capital moved, #460, a city lost, #627, a
+      //  as they happen (`Client/mapEvents.ts`), 48 for the patches (a capital moved, #460, a city lost, #627, a
       //  warming and a civil war among them, M2e, a hut a warming took, #365, a dropped build, #978, 7 for a rival's
       //  walls, #688 and #1069: a
       //  Wonder built or obsolete, a city captured or lost, a civil war, a building sabotaged or lost for want of gold,
-      //  and the rubble of cities destroyed breaking down each turn),
+      //  and the rubble of cities destroyed breaking down each turn; 2 for a city handed over, #2133),
       //  2 for a Diplomat's reports, 1 for famine, 1 for what a poor start was given, kept for the welcome (#1781), 1
-      //  for who has just come into the game (#2077), 3 for the game's end, 49 notifications, a Diplomat finding
+      //  for who has just come into the game (#2077), 3 for the game's end, 50 notifications, a city handed over, a Diplomat finding
       //  nothing to steal, a cancelled build and another civilization's government (#972, #787, #1840) among them, and a
       //  city disaster's patch and notice (#150).
-      112,
+      115,
       [
         'action',
         'cheat',

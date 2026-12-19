@@ -736,6 +736,7 @@ const run = async (): Promise<void> => {
         ['city:captured', second, [theirs, us, them]],
         ['city:destroyed', second, [theirs, us]],
         ['player:civil-war', second, [them, them, []]],
+        ['city:transferred', second, [second, them, them]],
         ['city:sabotaged', theirs, [theirs, us, theirWalls]],
         ['city:unsupported-improvement', theirs, [theirs, theirWalls]],
         // An earthquake or fire (#150), which the patch takes no more than the city from.

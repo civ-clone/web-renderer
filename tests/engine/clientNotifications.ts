@@ -290,6 +290,22 @@ const contextOf = ({
     null
   );
 
+  expect('a city given to us', city('city:transferred', [ourCity, us, rival]), [
+    'City.given-to-us',
+    true,
+    { city: 'Rome', player: 'us', previousPlayer: 'rival' },
+  ]);
+  expect('a city we give', city('city:transferred', [rivalCity, rival, us]), [
+    'City.given-by-us',
+    true,
+    { city: 'Babylon', player: 'rival', previousPlayer: 'us' },
+  ]);
+  expect(
+    'a city one rival gives another',
+    city('city:transferred', [rivalCity, rival, other]),
+    null
+  );
+
   expect('pollution near our city', city('city:polluted', [ourCity]), [
     'City.polluted',
     false,
@@ -1826,6 +1842,8 @@ const contextOf = ({
     'City.disaster.seen.corruption',
     'City.disaster.seen.riot',
     'City.disaster.seen.scandal',
+    'City.given-by-us',
+    'City.given-to-us',
     'City.improvement-unsupported',
     'City.leader-celebration',
     'City.leader-celebration-ended',
@@ -1977,6 +1995,7 @@ const contextOf = ({
     listening.map(([event]) => event),
     [
       'city:captured',
+      'city:transferred',
       'unit:nuclear-detonation',
       'city:polluted',
       'city:sdi-protected',
