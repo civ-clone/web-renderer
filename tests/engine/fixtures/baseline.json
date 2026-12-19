@@ -114,7 +114,7 @@
       "randomCalls": 8600,
       "mathRandomCalls": 0,
       "rules": {
-        "total": 1328,
+        "total": 1329,
         "byType": {
           "Action": 14,
           "Action #2": 8,
@@ -274,8 +274,8 @@
           "Tiles": 1,
           "TileWorked": 1,
           "TradeRouteEstablished": 2,
-          "Transferred": 3,
-          "Transferred #2": 1,
+          "Transferred": 2,
+          "Transferred #2": 3,
           "TurnEnd": 1,
           "TurnStart": 15,
           "Unit": 1,
@@ -441,7 +441,7 @@
       "randomCalls": 8630,
       "mathRandomCalls": 0,
       "rules": {
-        "total": 1328,
+        "total": 1329,
         "byType": {
           "Action": 14,
           "Action #2": 8,
@@ -601,8 +601,8 @@
           "Tiles": 1,
           "TileWorked": 1,
           "TradeRouteEstablished": 2,
-          "Transferred": 3,
-          "Transferred #2": 1,
+          "Transferred": 2,
+          "Transferred #2": 3,
           "TurnEnd": 1,
           "TurnStart": 15,
           "Unit": 1,
@@ -988,7 +988,7 @@
       "randomCalls": 8836,
       "mathRandomCalls": 0,
       "rules": {
-        "total": 1328,
+        "total": 1329,
         "byType": {
           "Action": 14,
           "Action #2": 8,
@@ -1148,8 +1148,8 @@
           "Tiles": 1,
           "TileWorked": 1,
           "TradeRouteEstablished": 2,
-          "Transferred": 3,
-          "Transferred #2": 1,
+          "Transferred": 2,
+          "Transferred #2": 3,
           "TurnEnd": 1,
           "TurnStart": 15,
           "Unit": 1,
