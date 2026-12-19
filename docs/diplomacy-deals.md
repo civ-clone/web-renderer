@@ -5,9 +5,9 @@ a table where two players each put down what they give, and the deal is made or 
 today becomes a deal too, so there is one way for players to agree anything. An add-on can put its own things on the
 table.
 
-Steps 1 to 3 of [the order below](#in-what-order) are built: the engine's deals and terms, and both rule sets' talks on
-them. Steps 4 and 5 are being built in their own repositories. [What building them changed](#what-building-it-changed)
-says where the code differs from the first design. The rest is still to come.
+Every step of [the order below](#in-what-order) is built, the add-on in its own repository,
+[plugin-deals](https://github.com/civ-clone/plugin-deals). It isn't offered on civ.one yet.
+[What building them changed](#what-building-it-changed) says where the code differs from the first design.
 
 ## Where this stands
 
@@ -550,7 +550,9 @@ an offer holds a deal instead.
   of the game, and anyone could look up others' deals in theirs. That conflicts with "only its two players see it", and
   is for the network play design to settle.
 
-`network-play.md` says what has been built: peace, so far.
+**What is built.** People can send each other whole deals with the add-on, and peace without it. What may be on one is
+each kind of term's own `TermOffered` rule to say. Still to come: an advance left open for the receiver to pick,
+alliances and ceasefires between people, and paying one for a war or for ending a treaty.
 
 ## Saving
 

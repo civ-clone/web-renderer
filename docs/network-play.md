@@ -27,10 +27,9 @@ less than is commonly claimed for it, that is said here.
   they are back. What it doesn't do yet is in civ-clone/web-renderer#1830. It also has no setting yet for ICE servers
   or the rendezvous, and doesn't keep the host's signing key, so a host that loads its page again makes a new link.
 - **Played by hand in civ.one:** a Chrome host and a Firefox guest on one machine, past turn 80.
-- **Talks between two people are designed and not built** ([below](#talks-between-two-people)). The talks there are
-  were written for a person facing a computer player. Between two people nothing opens of its own accord for now; a
-  Diplomat's Meet with Leader still opens the scripted talks under the Civilization rules. Two people can't yet
-  choose to make peace.
+- **Talks between two people are built in part** ([below](#talks-between-two-people)): one sends an offer and the other
+  answers it on their own turn. Without a plugin, the offer is peace. With the Deals add-on, not offered yet, it can be a
+  whole deal ([diplomacy-deals.md](diplomacy-deals.md)).
 - **Shown by its tests:** three isolated browser contexts of one Chromium, sharing nothing but the link, find each
   other through a WebTorrent tracker run locally, connect over real WebRTC data channels, and play a game to its end,
   with none of them sent another's hand. A live run through the public trackers and public STUN servers, also on one
@@ -438,7 +437,8 @@ answered, withdrawn, or lapses. `Offer` is in `base-diplomacy`, with what sends,
 ### What may be offered
 
 The rules say, and the page shows what it is given. `MayOffer` answers whether one player may send another anything, and
-`TermAvailable` whether a term may be on it. Each rule set registers its own. Only peace is built:
+`TermAvailable` whether a term may be on it. Each rule set registers its own. Of these, only peace
+is built without the Deals add-on, which adds gold, advances and more:
 
 |                              | Civilization            | Civilization II        |
 | ---------------------------- | ----------------------- | ---------------------- |
