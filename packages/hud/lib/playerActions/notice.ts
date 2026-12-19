@@ -1,28 +1,20 @@
 import { PlayerAction, Unit } from '@civ-clone/ui-protocol/types';
 import { Notice, noticeOrder } from '@civ-clone/ui-client/game/Notices';
-import ActionWindow from '@civ-clone/ui-component-window/ActionWindow';
+import { tell } from '@civ-clone/ui-client/lib/messages';
 import { PlayerActionBehaviourContext } from '../playerActionBehaviours';
 import { noticeText } from '@civ-clone/ui-client/lib/noticeText';
 import { openCarriedOrder } from '../carriedOrder';
-import showCityAction from '../../components/lib/showCityAction';
-import showCityOnMapAction from '../../components/lib/showCityOnMap';
+import cityAnswers from './cityAnswers';
 
 const openWindow = (
   { city, notification }: Notice,
-  { portal, transport }: PlayerActionBehaviourContext
+  { portal }: PlayerActionBehaviourContext
 ): void => {
-  new ActionWindow(
-    noticeText(notification, 'title'),
-    noticeText(notification, 'body'),
-    {
-      actions: city
-        ? {
-            showCity: showCityAction(city, portal, transport),
-            showCityOnMap: showCityOnMapAction(city, portal),
-          }
-        : {},
-    }
-  );
+  tell({
+    title: noticeText(notification, 'title', true),
+    text: noticeText(notification, 'body', true),
+    answers: cityAnswers(city, portal),
+  });
 };
 
 // A notice that gives its unit an order (a promotion to choose): the order's own window, rather than one saying so. One

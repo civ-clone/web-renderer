@@ -1,3 +1,5 @@
+import messageWindows from '@civ-clone/ui-hud/components/messageWindows';
+import { messages } from '@civ-clone/ui-client/lib/messages';
 import CityBanners from './components/CityBanners';
 import CityBuildChoice from './components/CityBuildChoice';
 import CityStatusTable from './components/CityStatusTable';
@@ -137,6 +139,8 @@ choices.provide('choiceWindows', {
 choiceList.provide('choiceWindow', choiceWindowList);
 
 talks.provide('meetingWindow', meetingTalks);
+
+messages.provide('windows', messageWindows);
 
 mapMenus.provide('shared', sharedMenus);
 

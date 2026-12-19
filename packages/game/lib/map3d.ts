@@ -7,9 +7,10 @@
 //  failing anything, the map is 2D, and the player is told why once, in a window, as the map's art falling back is
 //  (`sayMapArtFellBack`).
 
+import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { t } from 'i18next';
 import { beginProgress } from '@civ-clone/ui-platform/lib/progress';
-import NotificationWindow from '@civ-clone/ui-component-window/NotificationWindow';
+import { tell as tellPlayer } from '@civ-clone/ui-client/lib/messages';
 import type { Notification } from '@civ-clone/ui-hud/components/Notifications';
 import build from '@civ-clone/ui-client/lib/build';
 import hostedModelSets from '@civ-clone/ui-models-hosted';
@@ -154,11 +155,7 @@ export const loadMap3DScript = (
 
 /** Tells the player why the map is 2D, in a window that stays until it's closed. */
 export const sayMap3DFellBack = (text: string): void => {
-  const body = document.createElement('p');
-
-  body.textContent = text;
-
-  new NotificationWindow(t('Map3D.fell-back-title'), body).display();
+  tellPlayer({ title: plainText('Map3D.fell-back-title'), text });
 };
 
 /** What the player's told with, once the 3D map has timed itself and draws less (`keepMeasuredQuality`). */
@@ -172,25 +169,17 @@ export const DETAIL_LOWERED_NOTICE = 'Map3D.detail-lowered';
 export const sayLater =
   (notify?: (notification: Notification) => void) =>
   (title: string, text: string): void => {
-    const window = (parent?: HTMLElement): NotificationWindow => {
-      const body = document.createElement('p');
-
-      body.textContent = text;
-
-      return new NotificationWindow(
-        title,
-        body,
-        parent === undefined ? {} : { modal: true, parent }
-      );
-    };
-
     if (notify === undefined) {
-      window().display();
+      tellPlayer({ title, text });
 
       return;
     }
 
-    notify({ key: DETAIL_LOWERED_NOTICE, data: {}, open: window });
+    notify({
+      key: DETAIL_LOWERED_NOTICE,
+      data: {},
+      open: () => tellPlayer({ title, text, modal: true }),
+    });
   };
 
 /**

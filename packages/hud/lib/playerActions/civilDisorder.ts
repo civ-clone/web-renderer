@@ -1,27 +1,21 @@
 import { City, PlayerAction } from '@civ-clone/ui-protocol/types';
-import ActionWindow from '@civ-clone/ui-component-window/ActionWindow';
+import { tell } from '@civ-clone/ui-client/lib/messages';
 import { PlayerActionBehaviourContext } from '../playerActionBehaviours';
-import showCityAction from '../../components/lib/showCityAction';
-import showCityOnMapAction from '../../components/lib/showCityOnMap';
-import { t } from 'i18next';
+import cityAnswers from './cityAnswers';
+import plainText from '@civ-clone/ui-platform/lib/plainText';
 
 /** Says a city is in disorder, with ways to it. */
 export const civilDisorder = (
   { value }: PlayerAction,
-  { portal, transport }: PlayerActionBehaviourContext
+  { portal }: PlayerActionBehaviourContext
 ): void => {
   const city = value as City;
 
-  new ActionWindow(
-    t('Actions.CivilDisorder.title', { city }),
-    t('Actions.CivilDisorder.body', { city })!,
-    {
-      actions: {
-        showCity: showCityAction(city, portal, transport),
-        showCityOnMap: showCityOnMapAction(city, portal),
-      },
-    }
-  );
+  tell({
+    title: plainText('Actions.CivilDisorder.title', { city }),
+    text: plainText('Actions.CivilDisorder.body', { city }),
+    answers: cityAnswers(city, portal),
+  });
 };
 
 export default civilDisorder;

@@ -12,6 +12,7 @@
     "choices": "classic",
     "choiceList": "selectionWindow",
     "talks": "windows",
+    "messages": "windows",
     "mapMenus": "popups",
     "windowChrome": "plain",
     "orderIcons": "gameArt"

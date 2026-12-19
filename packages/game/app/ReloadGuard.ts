@@ -1,7 +1,7 @@
 import { off, on } from '@dom111/element';
-import ConfirmationWindow from '@civ-clone/ui-component-window/ConfirmationWindow';
+import { ask } from '@civ-clone/ui-client/lib/messages';
+import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { allowLeaving } from '@civ-clone/ui-component-window/leaveGuard';
-import { t } from 'i18next';
 
 // F5 and Ctrl/Cmd+R ask before reloading. Once a game is running, F5 is a
 // leader-screen shortcut (TradeReport), not a reload; only Ctrl/Cmd+R stays a
@@ -19,15 +19,15 @@ export class ReloadGuard {
     ) {
       event.preventDefault();
 
-      new ConfirmationWindow(
-        t('ReloadGuard.title'),
-        t('ReloadGuard.body'),
-        () => {
+      ask({
+        title: plainText('ReloadGuard.title'),
+        text: plainText('ReloadGuard.body'),
+        onYes: () => {
           allowLeaving();
 
           window.location.reload();
-        }
-      );
+        },
+      });
 
       return;
     }

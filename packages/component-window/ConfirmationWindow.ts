@@ -8,8 +8,11 @@ import { s } from '@dom111/element';
 import { t } from 'i18next';
 
 export interface ConfirmationWindowOptions extends NotificationWindowOptions {
+  // What its buttons say: the keys of their translations, or the words themselves, as markup.
   okLabel?: string;
+  okText?: string;
   cancelLabel?: string;
+  cancelText?: string;
 }
 
 // Enter or Space on one of its buttons presses it, once: a key held from the button that opened the window, which the
@@ -44,7 +47,9 @@ export class ConfirmationWindow extends NotificationWindow {
       },
       cancel = (): void => this.close(),
       confirmationButton = h(
-        button(t(options.okLabel ?? 'Generic.ok'), { variant: 'primary' }),
+        button(options.okText ?? t(options.okLabel ?? 'Generic.ok'), {
+          variant: 'primary',
+        }),
         {
           click: confirm,
           keydown: pressedBy(confirm),
@@ -59,10 +64,13 @@ export class ConfirmationWindow extends NotificationWindow {
           '<footer></footer>',
           confirmationButton,
           h(
-            button(t(options.cancelLabel ?? 'Generic.cancel'), {
-              variant: 'quiet',
-              hotkey: 'Escape',
-            }),
+            button(
+              options.cancelText ?? t(options.cancelLabel ?? 'Generic.cancel'),
+              {
+                variant: 'quiet',
+                hotkey: 'Escape',
+              }
+            ),
             {
               click: cancel,
               keydown: pressedBy(cancel),

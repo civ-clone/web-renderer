@@ -1,3 +1,4 @@
+import plainText from '@civ-clone/ui-platform/lib/plainText';
 import {
   closeWithView,
   openReport,
@@ -11,7 +12,7 @@ import gameMenuEntries, {
 import GameSaves from '@civ-clone/ui-client/game/GameSaves';
 import HowToPlay from './HowToPlay';
 import { openSpaceshipWindow } from '@civ-clone/ui-hud/components/Actions/Spaceship';
-import ConfirmationWindow from '@civ-clone/ui-component-window/ConfirmationWindow';
+import { ask } from '@civ-clone/ui-client/lib/messages';
 import GameOptions from './GameOptions';
 import { Player } from '@civ-clone/ui-protocol/types';
 import MapPortal from '@civ-clone/ui-map/MapPortal';
@@ -98,7 +99,11 @@ export class GameMenu {
           return;
         }
 
-        new ConfirmationWindow(t(label), t(confirm), carryOut);
+        ask({
+          title: plainText(label),
+          text: plainText(confirm),
+          onYes: carryOut,
+        });
       },
     };
   }

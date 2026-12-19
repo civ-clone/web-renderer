@@ -1,3 +1,4 @@
+import plainText from '@civ-clone/ui-platform/lib/plainText';
 import PluginSets, {
   AddOnOption,
   PluginSetOption,
@@ -23,7 +24,7 @@ import WorldSizes from '@civ-clone/ui-protocol/Requests/WorldSizes';
 import { TopologyId } from '@civ-clone/ui-client/lib/topologyFor';
 import Transport from '@civ-clone/ui-client/Transport';
 import { isReplaceable } from '@civ-clone/ui-client/ReplaceableTransport';
-import NotificationWindow from '@civ-clone/ui-component-window/NotificationWindow';
+import { tell } from '@civ-clone/ui-client/lib/messages';
 import { RequestFailed } from '@civ-clone/core-data-client/AbstractTransport';
 import { gameName } from './gameNames';
 import { t } from 'i18next';
@@ -497,11 +498,10 @@ export const gameFailed = (error: unknown): void => {
     return;
   }
 
-  const body = document.createElement('p');
-
-  body.textContent = t('GameSetup.game-failed', {
-    error: (error as Error)?.message ?? String(error),
+  tell({
+    title: plainText('GameSetup.game-failed-title'),
+    text: plainText('GameSetup.game-failed', {
+      error: (error as Error)?.message ?? String(error),
+    }),
   });
-
-  new NotificationWindow(t('GameSetup.game-failed-title'), body).display();
 };
