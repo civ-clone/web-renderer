@@ -3,8 +3,6 @@ import i18next from 'i18next';
 import yieldMark from '@civ-clone/ui-protocol/yieldMark';
 
 i18next.addResources('en', 'default', {
-  'ChoiceWindow.ChooseFromList.choose-difficulty.primary':
-    'Play at {{- choice}} level',
   'ChoiceWindow.NewGame.start': 'Start with {{- players}}',
   'CustomizeWorld.height': '$t(Generic.height)',
   'CustomizeWorld.land-coverage': 'Land coverage',
@@ -12,31 +10,7 @@ i18next.addResources('en', 'default', {
   'CustomizeWorld.max-iterations': 'Max iterations',
   'CustomizeWorld.width': '$t(Generic.width)',
   'DifficultyWindow.title': 'Difficulty level',
-  'GameMenu.city-status': 'City Status',
-  'GameMenu.find-city': 'Find City',
-  'GameMenu.happiness-report': 'Happiness Report',
-  'GameMenu.intelligence-report': 'Intelligence Report',
   'GameMenu.label': 'Game menu',
-  'GameMenu.load-game': 'Load Game',
-  'GameMenu.load-game-confirm':
-    'Loading a saved game will end the game in progress. Any unsaved progress will be lost.',
-  'GameMenu.military-report': 'Military Report',
-  'GameMenu.options': 'Options',
-  'GameMenu.quit': 'Quit',
-  'GameMenu.quit-confirm':
-    'Quitting will end the game in progress and return to the main menu. Any unsaved progress will be lost.',
-  'GameMenu.retire': 'Retire',
-  'GameMenu.retire-confirm':
-    'Retiring ends the game now, and you see your Civilization Score. You can keep playing afterwards, but nothing more is scored.',
-  'GameMenu.save-game': 'Save Game',
-  'GameMenu.save-name': 'The {{player}}, turn {{turn}}, {{date}}',
-  'GameMenu.science-report': 'Science Report',
-  'GameMenu.top-cities': 'Top Cities in the World',
-  'GameMenu.civilization-score': 'Civilization Score',
-  'GameMenu.spaceship': 'Spaceship',
-  'GameMenu.civilopedia': 'Civilopedia',
-  'GameMenu.trade-report': 'Trade Report',
-  'GameMenu.wonders-report': 'Wonders of the World',
   'GameOptions.title': '$t(GameMenu.options)',
   'GameOptions.auto-end-turn': 'Auto End of Turn?',
   // The window's tabs.
@@ -395,7 +369,6 @@ i18next.addResources('en', 'default', {
   // Said to assistive technology after each link's name.
   'About.new-tab': '(opens in a new tab)',
   // How to play (#1270): the first turns and the controls, by device. Keys are shown from what the game binds.
-  'HowToPlay.title': 'How to play',
   'HowToPlay.or': ' or ',
   'HowToPlay.device.label': 'Describe the controls for',
   'HowToPlay.device.touch': 'Touch screen',

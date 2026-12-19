@@ -899,6 +899,86 @@ expect(
   [true, []]
 );
 
+// What the packages that draw nothing say, a new interface says too, without the packages that draw (#2248): so every
+//  key they name, whole (`'Generic.yes'`) or in part (`Diplomat.incite.${treaty}`), comes with them.
+const keysNamedIn = (source: string): string[] => {
+    const found: string[] = [],
+      visit = (node: ts.Node): void => {
+        if (ts.isStringLiteralLike(node) && node.text.includes('.')) {
+          found.push(...namedBy(node.text));
+        } else if (
+          ts.isTemplateExpression(node) &&
+          /^[A-Z][\w-]*\./.test(node.head.text)
+        ) {
+          const matching = new RegExp(
+            `^${[
+              node.head.text,
+              ...node.templateSpans.map(({ literal }) => literal.text),
+            ]
+              .map((part) => part.replace(/[^\w-]/g, '\\$&'))
+              .join('[\\w.-]+')}(_\\w+)?$`
+          );
+
+          found.push(
+            ...[...stringOwner.keys()].filter((key) => matching.test(key))
+          );
+        }
+
+        ts.forEachChild(node, visit);
+      };
+
+    visit(
+      ts.createSourceFile('source.ts', source, ts.ScriptTarget.Latest, true)
+    );
+
+    return found;
+  },
+  silent = ['client', 'platform', 'protocol'],
+  namedBySilent = silent.flatMap((name) =>
+    sourcesUnder(join(packagesRoot, name))
+      .filter((path) => !path.includes('/translations/'))
+      .flatMap((path) =>
+        keysNamedIn(readFileSync(path, 'utf8')).map((key) => ({ name, key }))
+      )
+  );
+
+expect(
+  'a package that draws nothing names only strings that it, or one it depends on, brings',
+  [
+    new Set(namedBySilent.map(({ key }) => key)).size > 250,
+    [
+      ...new Set(
+        namedBySilent
+          .filter(
+            ({ name, key }) => !dependsOnAll(name).has(stringOwner.get(key)!)
+          )
+          .map(
+            ({ name, key }) => `${name}: ${key} (in ${stringOwner.get(key)})`
+          )
+      ),
+    ],
+  ],
+  [true, []]
+);
+
+expect(
+  'the check finds a key named whole, with its plural forms, and in part',
+  keysNamedIn(
+    "t('Generic.yes'); t(`GameOver.${how}.title`); t('Progress.turns', { count });"
+  ).sort(),
+  [
+    'GameOver.conquest.title',
+    'GameOver.date.title',
+    'GameOver.destroyed.title',
+    'GameOver.retired.title',
+    'GameOver.spaceship.title',
+    'Generic.yes',
+    'Progress.turns_one',
+    'Progress.turns_other',
+    'Progress.turns_zero',
+  ]
+);
+
 // Each package brings its own styles too (`styles/_*.scss`), which civ.one's stylesheet, `src/css/app.scss`, puts
 //  together in cascade order: every partial a package has is in it, once.
 const imported = [

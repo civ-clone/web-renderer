@@ -13,10 +13,14 @@ import { RequirementData } from '@civ-clone/ui-protocol/requirements';
 import { clauses } from '@civ-clone/ui-reports/components/lib/effects';
 
 const translations = (): string =>
-  readFileSync(
-    join(process.cwd(), 'packages/reports/translations/en.ts'),
-    'utf8'
-  );
+  ['client', 'reports']
+    .map((name) =>
+      readFileSync(
+        join(process.cwd(), 'packages', name, 'translations/en.ts'),
+        'utf8'
+      )
+    )
+    .join('\n');
 
 const has = (source: string, key: string): boolean =>
   source.includes(`'${key}'`);

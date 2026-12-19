@@ -14,9 +14,7 @@ i18next.addResources('en', 'default', {
   'Loading.imported': 'Putting what you imported to use…',
   'Loading.loading': 'Loading…',
   'Loading.map-3d': 'Fetching the 3D map…',
-  'Loading.preparing': 'Getting ready…',
   'Loading.saved-game': 'Loading the saved game…',
-  'Loading.world': 'Building the world…',
   // The 3D map, chosen in Options (Map), which this browser can't draw, couldn't be fetched, or couldn't be made on the
   //  map's canvas: the game is drawn in 2D instead.
   // Said once, in the first game on the 3D map, where it timed itself and found it slow: it now draws less. The
@@ -67,17 +65,6 @@ i18next.addResources('en', 'default', {
   'WorkerFailure.not-answering':
     'The game has stopped answering. It may be busy and carry on; if nothing happens, reload the page.',
   'WorkerFailure.title': 'Something went wrong',
-  'ChoiceWindow.ChooseFromList.capture-city.palace-escape.primary':
-    '{{- choice}}',
-  'ChoiceWindow.ChooseFromList.capture-city.steal-advance.primary':
-    'Acquire {{- choice}}',
-  'ChoiceWindow.ChooseFromList.choose-civilization.primary':
-    'Play as the {{- choice}}',
-  'ChoiceWindow.ChooseFromList.choose-civilization.random':
-    'Play as a random civilization',
-  'ChoiceWindow.ChooseFromList.choose-leader.primary': 'Play as {{- choice}}',
-  'ChoiceWindow.ChooseFromList.diplomacy.exchange-knowledge.primary':
-    'Take {{- choice}}',
   'GameMenu.cheat.choose-advances': 'Advances',
   'GameMenu.cheat.click-map': 'Click the map to fill in the coordinates.',
   'GameMenu.cheat.create': 'Create',

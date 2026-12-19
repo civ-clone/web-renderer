@@ -7,4 +7,22 @@ i18next.addResources('en-GB', 'default', {
   'CustomizeWorld.title': 'Customise world',
   'NewGameWindow.civilizations_one': '1 civilisation',
   'NewGameWindow.civilizations_other': '{{count}} civilisations',
+  'ChoiceWindow.ChooseFromList.choose-civilization.random':
+    'Play as a random civilisation',
+  'GameMenu.retire-confirm':
+    'Retiring ends the game now, and you see your Civilisation Score. You can keep playing afterwards, but nothing more is scored.',
+  'GameMenu.civilization-score': 'Civilisation Score',
+  'GameOver.destroyed.title': 'Your civilisation is destroyed',
+  'GameOver.rating':
+    'Sire, your Civilisation Rating of {{rating}}% exceeds even that of {{famousLeader}}!',
+  'GameOver.rating_none': 'Sire, your Civilisation Rating is {{rating}}%.',
+  'GameOver.rating_title':
+    'Sire, your Civilisation Rating of {{rating}}% ranks you alongside {{title}}.',
+  'GameOver.spaceship.body_unknown':
+    'A civilisation we have never met has reached Alpha Centauri first. The stars will have to wait for the {{nation}}.',
+  'Actions.Revolution.body':
+    'Overthrow your government? Your civilisation will fall into Anarchy for a few turns before you can choose a new one, unless you have the Pyramids.',
+  'Senate.overruled': 'Overruled by the Senate. Action cancelled.',
+  'Diplomat.plant-device.may-be-found':
+    'If the world finds out who planted it, every civilisation in contact with us will declare war on us.',
 });

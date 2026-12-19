@@ -29,15 +29,7 @@ i18next.addResources('en-GB', 'default', {
   'Civilopedia.world.obsoletedBy': '{{line}}, once any civilisation has it',
   'Civilopedia.world.other': '{{line}}, for any civilisation',
   'CivilizationScoreReport.title': 'Civilisation Score',
-  'GameOver.destroyed.title': 'Your civilisation is destroyed',
-  'GameOver.rating':
-    'Sire, your Civilisation Rating of {{rating}}% exceeds even that of {{famousLeader}}!',
-  'GameOver.rating_none': 'Sire, your Civilisation Rating is {{rating}}%.',
-  'GameOver.rating_title':
-    'Sire, your Civilisation Rating of {{rating}}% ranks you alongside {{title}}.',
   'GameOver.score': 'Civilisation Score: {{score, number}}',
-  'GameOver.spaceship.body_unknown':
-    'A civilisation we have never met has reached Alpha Centauri first. The stars will have to wait for the {{nation}}.',
   'HallOfFame.column.civilization': 'Civilisation',
   'IntelligenceReport.empty': 'We have not met any other civilisations yet.',
   'IntelligenceReport.no-foreign-affairs':

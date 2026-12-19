@@ -116,7 +116,8 @@ Each path below is inside one of the workspace packages under `packages/` (see `
 
 ## Localization
 
-- `translations/*`: namespaced translation modules.
+- `packages/*/translations/*`: each package's own text (#825). What `client`, `platform` and `protocol` name is theirs, or
+  a package's they depend on, so an interface without the others has every word it needs (#2248, held by `test:packages`).
 - `src/js/translations.ts`: generated import fan-in file.
 
 ## Changelog and release notes
