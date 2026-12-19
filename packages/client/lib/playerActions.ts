@@ -3,6 +3,7 @@ import { Notice } from '../game/Notices';
 import { Picture } from './shownLines';
 import { Registry } from '@civ-clone/ui-platform/lib/registry';
 import { noticeText } from './noticeText';
+import { PutOffer, offerText } from './offerText';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { t } from 'i18next';
 
@@ -184,6 +185,18 @@ export const playerActions = new Registry<PlayerActionPlacement>(
         leavesQueueOnceOpened: true,
         title: ({ value }) =>
           noticeText((value as unknown as Notice).notification, 'title', true),
+      },
+    ],
+    [
+      'AnswerOffer',
+      {
+        // Another person's offer (#1835): it can be left for later, and lapses with the turn.
+        panel: 'primary',
+        priority: 7,
+        queue: 65,
+        leavesQueueOnceOpened: true,
+        holdsAutoEndTurn: true,
+        title: ({ value }) => offerText(value as unknown as PutOffer),
       },
     ],
     ['EndTurn', { panel: 'primary', priority: 100, queue: 70 }],

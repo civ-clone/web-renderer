@@ -26,6 +26,7 @@ import DataQueue from '@civ-clone/core-data-client/DataQueue';
 import Transport from '@civ-clone/core-data-client/Transport';
 import ActionsState, { diffActions } from './ActionsState';
 import { View } from './View';
+import { PutOffer } from '../lib/AnswerOffer';
 import type UnknownCity from '../UnknownObjects/City';
 import { contributedPlayerKeys, plainData } from '../contributions';
 import { currentWorkerRules } from '../workerRules';
@@ -306,7 +307,8 @@ export class PlayerPatches {
   /**
    * The player's actions, which can change after every action, as updates of `actions` and `mandatoryActions` rather
    *  than the whole player (#411). What each acts on goes as a ref: units, cities, builds, research, government and
-   *  rates are all held by the frontend and sent whenever they change. An action the frontend already holds, one in
+   *  rates are all held by the frontend and sent whenever they change. All but an offer (#1835), which is sent nowhere
+   *  else, so goes in full with its action. An action the frontend already holds, one in
    *  the list it was last sent, goes as a ref too: `actions()` makes every one afresh, with a new id, so the one sent
    *  before stands in for it. Nothing goes when the list is as it was, as after most moves. The mandatory ones are
    *  the same objects (`mandatoryActions()` is `actions()` filtered), and are worked out with them: their patch comes
@@ -332,6 +334,8 @@ export class PlayerPatches {
               ? held !== null && held.get(actionKey(object)) === object
                 ? referenceObject(object)
                 : object
+              : object instanceof PutOffer
+              ? object
               : referenceObject(object),
           serialise = (list: PlayerAction[]): ObjectMap => {
             this.#actions.serialising = true;

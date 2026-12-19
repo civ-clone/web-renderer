@@ -15,6 +15,8 @@ import { chooseResearch } from './chooseResearch';
 import { cityBuild } from './cityBuild';
 import { civilDisorder } from './civilDisorder';
 import { confirmRevolution } from './revolution';
+import { PutOffer } from '../offerText';
+import { answerOffer } from '../offers';
 import endTurn from '../endTurn';
 import { openNotice } from './notice';
 import { openSpaceship } from '../spaceship';
@@ -48,6 +50,11 @@ export type PlayerActionBehaviour = (
     ['ChooseResearch', chooseResearch],
     ['CityBuild', cityBuild],
     ['CivilDisorder', civilDisorder],
+    [
+      'AnswerOffer',
+      ({ value }, { transport, complete }) =>
+        answerOffer(value as unknown as PutOffer, transport, complete),
+    ],
     ['EndTurn', (action, { transport }) => endTurn(transport)],
     [
       'LaunchSpaceship',

@@ -81,6 +81,8 @@
     "./lib/neighbourOrders": "./lib/neighbourOrders.ts",
     "./lib/nextTurnQueue": "./lib/nextTurnQueue.ts",
     "./lib/noticeText": "./lib/noticeText.ts",
+    "./lib/offerText": "./lib/offerText.ts",
+    "./lib/offers": "./lib/offers.ts",
     "./lib/openCity": "./lib/openCity.ts",
     "./lib/parseBooleanParam": "./lib/parseBooleanParam.ts",
     "./lib/playerActionBehaviours": "./lib/playerActionBehaviours.ts",

@@ -51,6 +51,7 @@ import {
 } from '@civ-clone/library-civilization/Traits';
 import { RelationRegistries, currentWorkerRules } from '../workerRules';
 import mayOpenTalks from './mayOpenTalks';
+import { offersTo } from './offers';
 import { Gold } from '@civ-clone/library-city/Yields';
 import { Palace } from '@civ-clone/library-city/CityImprovements';
 import { Peace } from '@civ-clone/library-diplomacy/Declarations';
@@ -299,7 +300,9 @@ const details = (
 export const intelligenceRows = (
   reader: Player,
   hasMet: (player: Player) => boolean,
-  dependencies: IntelligenceDependencies = defaultDependencies
+  dependencies: IntelligenceDependencies = defaultDependencies,
+  // Whether it's the reader's turn, the only time an offer can be sent.
+  canSend: boolean = false
 ): IntelligenceRow[] =>
   dependencies.playerRegistry
     .entries()
@@ -345,5 +348,11 @@ export const intelligenceRows = (
           ? details(reader, player, hasMet, dependencies)
           : null,
         talks: mayOpenTalks(reader, player, relationRegistries(dependencies)),
+        offers: offersTo(
+          reader,
+          player,
+          relationRegistries(dependencies),
+          canSend
+        ),
       };
     });

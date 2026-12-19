@@ -50,7 +50,7 @@ export interface ClientRegistries {
   cityBuilds: Pick<CityBuildRegistry, 'getBy'>;
   cityGrowths: Pick<CityGrowthRegistry, 'getByCity'>;
   cityImprovements: CityImprovementRegistry;
-  clients: Pick<ClientRegistry, 'getByPlayer'>;
+  clients: Pick<ClientRegistry, 'getBy' | 'getByPlayer'>;
   currentPlayers: Pick<CurrentPlayerRegistry, 'entries'>;
   difficulties: GameDifficultyRegistry;
   gameResults: GameResultRegistry;

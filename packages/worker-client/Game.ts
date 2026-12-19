@@ -1,5 +1,6 @@
 import Client from '@civ-clone/core-client/Client';
 import DataTransferClient from './DataTransferClient';
+import { registerPeopleRules } from './lib/people';
 import RemoteSeatTransport from './RemoteSeatTransport';
 import { REMOTE_SEATS, RemoteInbound } from '@civ-clone/ui-protocol/lib/remote';
 import Player from '@civ-clone/core-player/Player';
@@ -964,6 +965,14 @@ export class Game implements IGame {
   }
 
   #makeClient(player: Player, seat: Seat, paced: boolean): Client {
+    // However many people play: the rule sets leave it to the host to say who is one, or a leader could be sent an offer
+    //  (#1835). Once, however many clients are made.
+    registerPeopleRules({
+      clients: defaultGame.clients,
+      interactions: defaultGame.interactions,
+      rules: defaultGame.rules,
+    });
+
     // The barbarians (#169) are never the human's: `civ1-barbarians` spawns their player, and it asks for a client
     //  with `player:spawned` like any player added mid-game.
     if (isBarbarian(player)) {

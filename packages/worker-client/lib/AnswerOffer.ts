@@ -1,0 +1,62 @@
+import DataObject from '@civ-clone/core-data-object/DataObject';
+import Offer from '@civ-clone/base-diplomacy/Offer';
+import PlayerAction from '@civ-clone/core-player/PlayerAction';
+import Term from '@civ-clone/core-deal/Term';
+import { typeNameOf } from '@civ-clone/core-data-object/DataObject';
+
+/** The kinds of term `offer` has, by name, each once: a treaty is signed by both, and is one thing offered. */
+export const kindsOf = (offer: Offer): string[] => [
+  ...new Set(
+    offer
+      .deal()
+      .terms()
+      .map((term: Term) => typeNameOf(term.sourceClass()))
+  ),
+];
+
+/**
+ * An offer as the player it's put to is sent it: who it's from and what it names, and nothing else of either. It has the
+ *  offer's own id, for the answer to name.
+ */
+export class PutOffer extends DataObject {
+  #offer: Offer;
+
+  constructor(offer: Offer) {
+    super();
+
+    this.#offer = offer;
+    this.addKey('civilization', 'kinds');
+  }
+
+  override id(): string {
+    return this.#offer.id();
+  }
+
+  civilization(): string {
+    return typeNameOf(this.#offer.by().civilization().sourceClass());
+  }
+
+  kinds(): string[] {
+    return kindsOf(this.#offer);
+  }
+
+  offer(): Offer {
+    return this.#offer;
+  }
+}
+
+const put: WeakMap<Offer, PutOffer> = new WeakMap();
+
+/** The same one each time it's asked for, so the player's actions are the same until something changes. */
+export const putTo = (offer: Offer): PutOffer => {
+  if (!put.has(offer)) {
+    put.set(offer, new PutOffer(offer));
+  }
+
+  return put.get(offer)!;
+};
+
+/** Accepting or declining an offer put to the player (#1835). It doesn't hold up the turn: left alone, it lapses. */
+export class AnswerOffer extends PlayerAction<PutOffer> {}
+
+export default AnswerOffer;

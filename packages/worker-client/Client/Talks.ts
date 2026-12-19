@@ -17,6 +17,7 @@ import Negotiation from '@civ-clone/core-diplomacy/Negotiation';
 import Player from '@civ-clone/core-player/Player';
 import Resolution from '@civ-clone/core-diplomacy/Proposal/Resolution';
 import Unit from '@civ-clone/core-unit/Unit';
+import { typeNameOf } from '@civ-clone/core-data-object/DataObject';
 import answer from '@civ-clone/core-diplomacy/Negotiation/answer';
 import { choosers } from '@civ-clone/simple-ai-client/lib/Diplomacy/negotiate';
 import mayNegotiate from '@civ-clone/library-diplomacy/lib/mayNegotiate';
@@ -510,10 +511,12 @@ export class Talks {
 //  `unit:moved` listener is registered before the patches' (`events/patchEvents.ts`), which flushes.
 export const registerTalkEvents = (
   engine: Pick<Engine, 'on' | 'off'>,
-  ctx: Pick<ClientContext, 'view'> & {
+  ctx: Pick<ClientContext, 'view' | 'transport'> & {
     talks: Pick<Talks, 'meetNeighboursOf' | 'meetWithLeader' | 'audienceDue'>;
     // Whether automation is on, read as each unit moves: it is turned on and off mid-game.
     automation: Pick<Automation, 'enabled'>;
+    // Whether a person plays another player, whoever is minding their seat.
+    isPerson: (player: Player) => boolean;
   }
 ): Disposer => {
   const listeners: [string, (...args: any[]) => void][] = [],
@@ -534,6 +537,19 @@ export const registerTalkEvents = (
 
   on('player:meet-with-leader', (player: Player, other: Player) => {
     if (!ctx.view.owns(player)) {
+      return;
+    }
+
+    // Not with another person (#1835): the talks are a computer player's script. The report on them opens instead, which
+    //  has what may be offered them, where the player gave the order themselves.
+    if (ctx.isPerson(other)) {
+      if (!ctx.automation.enabled) {
+        ctx.transport.send(
+          'meetWithPerson',
+          typeNameOf(other.civilization().sourceClass())
+        );
+      }
+
       return;
     }
 

@@ -50,7 +50,8 @@
     --next-turn-tint: var(--ui-action-units);
   }
 
-  // Talks waiting on an answer, in diplomacy's tint (#702).
+  // Talks waiting on an answer, in diplomacy's tint (#702), and an offer from another person (#1835).
+  &[data-kind='AnswerOffer'],
   &[data-kind='meeting'] {
     --next-turn-tint: var(--ui-notice-diplomacy);
   }

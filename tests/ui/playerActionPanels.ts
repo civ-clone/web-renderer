@@ -122,7 +122,7 @@ const action = (_: string, id: string = _): PlayerAction =>
 check(
   `the primary list (${primaryActionList.join()})`,
   primaryActionList.join() ===
-    'ChooseGovernment,ChooseResearch,CityBuild,CivilDisorder,EndTurn,Notice'
+    'AnswerOffer,ChooseGovernment,ChooseResearch,CityBuild,CivilDisorder,EndTurn,Notice'
 );
 check(
   `the ignored list (${ignoredActionList.join()})`,

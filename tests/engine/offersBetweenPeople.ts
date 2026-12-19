@@ -1,0 +1,746 @@
+// Peace one person offers another (#1835), through the worker's own `Game`: a host and a guest whose page is somewhere
+//  else (#162), both playing by hand over stubs of their pages, and a computer player.
+//
+// - What each is told: the report has what may be offered, and an offer put to a player is an action of theirs, and
+//   nobody else's.
+// - Accepted, declined, withdrawn, left alone and accepted by a Senate, with the sender told once, as their turn starts.
+// - What a page somewhere else may not do: answer its own offer or one withdrawn, offer what can't be, or at all when it
+//   isn't its turn.
+// - A guest who has gone: the computer answers nothing for them, and no leader meets with their seat.
+// - A Diplomat's Meet with Leader against a person opens the report rather than a computer player's script.
+
+// Must stay first: it seeds the engine's random source before any engine module evaluates.
+import './lib/seed';
+
+import Democracy from '@civ-clone/base-government-democracy/Democracy';
+import Despotism from '@civ-clone/base-government-despotism/Despotism';
+import Effect from '@civ-clone/core-rule/Effect';
+import Game from '@civ-clone/ui-worker-client/Game';
+import Offer from '@civ-clone/base-diplomacy/Offer';
+import Player from '@civ-clone/core-player/Player';
+import TermCarriedOut from '@civ-clone/core-deal/Rules/TermCarriedOut';
+import { ObjectMap } from '@civ-clone/core-data-object/DataObject';
+import applyDataPatches from '@civ-clone/ui-client/lib/applyDataPatches';
+import civOnePlugins from './lib/plugins';
+import { instance as clientRegistryInstance } from '@civ-clone/core-client/ClientRegistry';
+import { defaultGame } from '@civ-clone/core-game';
+import { instance as engine } from '@civ-clone/core-engine/Engine';
+import makeContact from '@civ-clone/base-diplomacy-interaction-contact/makeContact';
+import mayNegotiate from '@civ-clone/library-diplomacy/lib/mayNegotiate';
+import { Peace } from '@civ-clone/library-diplomacy/Declarations';
+import reconstituteData from '@civ-clone/core-data-client/reconstituteData';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
+import { join } from 'path';
+import { spawnSync } from 'child_process';
+import { tmpdir } from 'os';
+import { typeNameOf } from '@civ-clone/core-data-object/DataObject';
+
+type Message = { channel: string; data?: any; id?: number };
+
+const failures: string[] = [];
+let checks = 0,
+  finished = false;
+
+const expect = (description: string, actual: unknown, expected: unknown) => {
+    checks++;
+
+    const [a, e] = [actual, expected].map((value) => JSON.stringify(value));
+
+    if (a !== e) {
+      failures.push(`${description}\n    expected: ${e}\n    actual:   ${a}`);
+    }
+  },
+  finish = (): never => {
+    finished = true;
+
+    if (failures.length > 0) {
+      process.stderr.write(
+        `FAIL offersBetweenPeople: ${
+          failures.length
+        } of ${checks}\n  ${failures.join('\n  ')}\n`
+      );
+      process.exit(1);
+    }
+
+    process.stdout.write(`PASS offersBetweenPeople: ${checks} checks\n`);
+    process.exit(0);
+  };
+
+// A run that stops before it reports has checked nothing (#473).
+process.on('exit', (code: number): void => {
+  if (code === 0 && !finished) {
+    process.stderr.write(
+      'FAIL offersBetweenPeople: stopped before the checks ran\n'
+    );
+    process.exitCode = 1;
+  }
+});
+
+const until = async (done: () => boolean, what: string): Promise<void> => {
+  for (let i = 0; i < 6000; i++) {
+    if (done()) {
+      return;
+    }
+
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+
+  failures.push(`waited too long for ${what}`);
+  finish();
+};
+
+const receivers = new Map<string, (data: any, meta?: any) => void>();
+
+// One person at their page: what it has been sent, and how it sends.
+class Page {
+  messages: Message[] = [];
+  player: Player | null = null;
+  #held: ObjectMap | null = null;
+  #id = 0;
+
+  constructor(
+    readonly say: (channel: string, data: unknown, id?: number) => void
+  ) {}
+
+  heard(message: Message): void {
+    this.messages.push(message);
+
+    // What the page holds of the game, kept as the page keeps it.
+    if (message.channel === 'gameData') {
+      this.#held = structuredClone(message.data);
+    }
+
+    if (message.channel === 'gameDataPatch') {
+      applyDataPatches(this.#held!, structuredClone(message.data), {
+        changed: () => {},
+      });
+    }
+
+    // Whatever they're asked to choose, they take the first.
+    if (message.channel === 'chooseFromList') {
+      const [choice] = (reconstituteData(message.data) as any).choices;
+
+      setTimeout(() => this.say('chooseFromList', choice.id));
+    }
+  }
+
+  count(channel: string): number {
+    return this.messages.filter((message) => message.channel === channel)
+      .length;
+  }
+
+  async act(action: { name: string; [key: string]: any }): Promise<void> {
+    const handled = this.count('actionHandled');
+
+    this.say('action', action);
+    await until(
+      () => this.count('actionHandled') > handled,
+      `the answer to ${JSON.stringify(action)}`
+    );
+  }
+
+  async report(): Promise<any[]> {
+    const id = ++this.#id + 1000;
+
+    this.say('intelligence', null, id);
+    await until(
+      () => this.messages.some((message) => message.id === id),
+      'the report'
+    );
+
+    return this.messages.find((message) => message.id === id)!.data;
+  }
+
+  // What the report has of offers with `other`.
+  async offers(other: Page): Promise<any> {
+    return (await this.report()).find(
+      ({ civilization }) => civilization === other.civilization()
+    )?.offers;
+  }
+
+  civilization(): string {
+    return typeNameOf(this.player!.civilization().sourceClass());
+  }
+
+  // The offers the page has to show its player, by what it was sent: an action's offer is sent with it.
+  shown(): any[] {
+    const { objects } = this.#held!,
+      of = (ref: any) => objects[ref['#ref']];
+
+    return of({ '#ref': this.player!.id() })!
+      .actions.map(of)
+      .filter((action: any) => action._ === 'AnswerOffer')
+      .map((action: any) => {
+        const { id, civilization, kinds } = of(action.value) ?? {};
+
+        return { id, civilization, kinds };
+      });
+  }
+
+  // The offers among the player's actions.
+  toAnswer(): any[] {
+    return this.player!.actions()
+      .filter((action) => action.constructor.name === 'AnswerOffer')
+      .map((action) => action.value());
+  }
+
+  // What they've been told of offers, each with who it's about.
+  told(): [string, string][] {
+    return this.messages
+      .filter(
+        ({ channel, data }) =>
+          channel === 'gameNotification' &&
+          JSON.stringify(data).includes('"Offers.')
+      )
+      .map(({ data }) => {
+        const { key, data: about } = reconstituteData(data) as any;
+
+        return [key, about.player.civilization._];
+      });
+  }
+
+  // Their turn's other business, and its end.
+  async endTurn(): Promise<void> {
+    for (let step = 0; step < 60; step++) {
+      const mandatory = this.player!.mandatoryActions().find(
+        (action) => action.constructor.name !== 'EndTurn'
+      );
+
+      if (mandatory === undefined) {
+        const ended = this.count('turnEnded');
+
+        await this.act({ name: 'EndTurn' });
+        await until(() => this.count('turnEnded') > ended, 'the turn to end');
+
+        return;
+      }
+
+      const name = mandatory.constructor.name,
+        value: any = mandatory.value();
+
+      await this.act(
+        name === 'ChooseResearch'
+          ? { name, id: value.id(), chosen: value.available()[0].name }
+          : {
+              name: 'ActiveUnit',
+              id: value.id(),
+              unitAction: 'NoOrders',
+              target: defaultGame.playerWorlds
+                .getByPlayer(this.player!)
+                .getByTile(value.tile())!
+                .id(),
+            }
+      );
+    }
+
+    failures.push('a turn that never ran out of things to do');
+  }
+}
+
+const host = new Page((channel, data, id) =>
+    receivers.get(channel)!(data, { id })
+  ),
+  guest = new Page((channel, data, id) =>
+    receivers.get('remote')!({
+      seat: 'guest',
+      message: structuredClone({ channel, data, id }),
+    })
+  ),
+  transport: any = {
+    receive: (channel: string, handler: (data: any, meta?: any) => void) => {
+      receivers.set(channel, handler);
+
+      return () => receivers.delete(channel);
+    },
+    receiveOnce: (channel: string, handler: (data: any) => void) => {
+      const dispose = transport.receive(channel, (data: any): void => {
+        dispose();
+        handler(data);
+      });
+
+      return dispose;
+    },
+    reply: (channel: string, data: any, id: number) =>
+      host.heard({ channel, data, id }),
+    request: () => new Promise(() => {}),
+    send: (channel: string, data: any, id?: number) =>
+      channel === 'remote'
+        ? guest.heard(structuredClone(data.message))
+        : host.heard({
+            channel,
+            data: data?.toPlainObject ? data.toPlainObject() : data,
+            id,
+          }),
+  };
+
+new Game(transport, civOnePlugins);
+
+const atPeace = (): boolean =>
+    defaultGame.interactions
+      .getByPlayers(host.player!, guest.player!)
+      .some(
+        (interaction) => interaction instanceof Peace && interaction.active()
+      ),
+  endPeace = (): void =>
+    defaultGame.interactions
+      .getByPlayers(host.player!, guest.player!)
+      .forEach((interaction) => {
+        if (interaction instanceof Peace && interaction.active()) {
+          interaction.expire(host.player!);
+        }
+      }),
+  kept = (): number =>
+    defaultGame.interactions
+      .entries()
+      .filter((interaction) => interaction instanceof Offer).length,
+  // Ends `page`'s turn, and waits for the other's.
+  pass = async (page: Page, to: Page): Promise<void> => {
+    const started = to.count('turnStarted');
+
+    await page.endTurn();
+    await until(() => to.count('turnStarted') > started, 'the next turn');
+  },
+  offerPeace = async (by: Page, to: Page): Promise<void> =>
+    by.act({
+      name: 'MakeOffer',
+      civilization: to.civilization(),
+      kind: 'PeaceTerm',
+    }),
+  govern = (page: Page, GovernmentType: any): void =>
+    defaultGame.playerGovernments
+      .getByPlayer(page.player!)
+      .set(new GovernmentType());
+
+// The save this suite makes at its end, in a process of its own, as loading needs an engine that has played nothing. Its
+//  guest isn't back, so a computer player has their seat.
+const answerInLoadedGame = async (save: string): Promise<void> => {
+  receivers.get('load')!({ data: readFileSync(save, 'utf8') });
+  await until(() => host.count('turnStarted') > 0, 'the loaded game');
+
+  const offer = defaultGame.interactions
+    .entries()
+    .find((interaction): interaction is Offer => interaction instanceof Offer)!;
+
+  host.player = offer.to();
+  guest.player = offer.by();
+
+  const report = await host.offers(guest),
+    [waiting] = host.toAnswer();
+
+  await host.act({ name: 'AnswerOffer', id: waiting?.id(), accept: true });
+  finished = true;
+  process.stdout.write(
+    `${JSON.stringify([report, offer.outcome(), host.told().at(-1)?.[0]])}\n`
+  );
+  process.exit(0);
+};
+
+(async (): Promise<void> => {
+  if (process.env.OFFERS_SAVE) {
+    return answerInLoadedGame(process.env.OFFERS_SAVE);
+  }
+
+  receivers.get('setOption')!({ name: 'remoteSeats', value: ['guest'] });
+  Object.entries({
+    width: 40,
+    height: 30,
+    difficulty: 'Chieftain',
+    players: 3,
+  }).forEach(([name, value]) => receivers.get('setOption')!({ name, value }));
+  receivers.get('start')!(null);
+
+  await until(() => host.count('turnStarted') > 0, "the host's first turn");
+
+  const [first, second, computer] = defaultGame.players.entries();
+
+  host.player = first!;
+  guest.player = second!;
+  expect(
+    'the seats',
+    [first, second, computer].map(
+      (player) =>
+        clientRegistryInstance.getBy('player', player)[0]?.constructor.name
+    ),
+    ['DataTransferClient', 'DataTransferClient', 'SimpleAIClient']
+  );
+
+  await offerPeace(host, guest);
+  expect('nothing can be offered to someone not met', kept(), 0);
+
+  [second!, computer!].forEach((other) =>
+    makeContact(defaultGame.interactions, first!, other, defaultGame.rules)
+  );
+
+  expect(
+    'no leader meets with another person',
+    mayNegotiate(first!, second!),
+    false
+  );
+  expect(
+    'who may meet with a computer player as ever',
+    mayNegotiate(computer!, first!),
+    true
+  );
+
+  // What may be offered, and to whom.
+  expect('what may be offered to the guest', await host.offers(guest), {
+    may: ['PeaceTerm'],
+    made: null,
+    put: null,
+  });
+  expect(
+    'and nothing to a computer player',
+    (await host.report()).find(
+      ({ civilization }) =>
+        civilization === typeNameOf(computer!.civilization().sourceClass())
+    ).offers,
+    null
+  );
+  expect(
+    "nor by the guest, whose turn it isn't",
+    (await guest.offers(host)).may,
+    []
+  );
+
+  // Accepted.
+  await host.act({
+    name: 'MakeOffer',
+    civilization: guest.civilization(),
+    kind: 'GoldTerm',
+  });
+  await host.act({
+    name: 'MakeOffer',
+    civilization: guest.civilization(),
+    kind: 'constructor',
+  });
+  expect('nothing else can be offered', kept(), 0);
+
+  await offerPeace(host, guest);
+
+  const [made] = [(await host.offers(guest)).made];
+
+  expect('the offer stands, as its sender is told', made?.kinds, ['PeaceTerm']);
+  expect(
+    'the guest is told nothing of it yet',
+    [guest.toAnswer().length, (await guest.offers(host)).put],
+    [0, null]
+  );
+
+  guest.say('action', { name: 'AnswerOffer', id: made.id, accept: true });
+  await host.act({ name: 'AnswerOffer', id: made.id, accept: true });
+  expect(
+    'not answered by its sender, nor out of turn',
+    [kept(), atPeace()],
+    [1, false]
+  );
+
+  await pass(host, guest);
+
+  const [toAnswer] = guest.toAnswer();
+
+  expect(
+    'it is put to the guest as their turn starts',
+    [toAnswer?.id(), toAnswer?.civilization(), toAnswer?.kinds()],
+    [made.id, host.civilization(), ['PeaceTerm']]
+  );
+  expect('and their page is sent what it says', guest.shown(), [
+    { id: made.id, civilization: host.civilization(), kinds: ['PeaceTerm'] },
+  ]);
+  expect(
+    'and their page is sent it',
+    JSON.stringify(
+      guest.messages.filter(({ channel }) => channel === 'gameDataPatch')
+    ).includes(made.id),
+    true
+  );
+  expect(
+    "and not the host's",
+    JSON.stringify(
+      host.messages.filter(({ channel }) => channel === 'gameDataPatch')
+    ).includes(made.id),
+    false
+  );
+  expect(
+    'nor the computer player',
+    computer!
+      .actions()
+      .some((action) => action.constructor.name === 'AnswerOffer'),
+    false
+  );
+
+  await guest.act({ name: 'WithdrawOffer', id: made.id });
+  await guest.act({ name: 'AnswerOffer', id: made.id, accept: 'yes' });
+  expect(
+    'not withdrawn by the one it is to, nor taken by what is no answer',
+    [kept(), atPeace()],
+    [1, false]
+  );
+
+  await guest.act({ name: 'AnswerOffer', id: made.id, accept: true });
+  expect('accepted, they are at peace', atPeace(), true);
+  expect(
+    'with nothing left to answer',
+    [guest.toAnswer().length, guest.shown()],
+    [0, []]
+  );
+  await guest.act({ name: 'AnswerOffer', id: made.id, accept: false });
+  expect('and it stays made', atPeace(), true);
+  expect('the host is told nothing yet', host.told(), []);
+
+  await pass(guest, host);
+  expect('the host is told as their turn starts', host.told(), [
+    ['Offers.accepted', guest.civilization()],
+  ]);
+  expect('and it is kept no longer', kept(), 0);
+  expect(
+    'at peace, there is no peace to offer',
+    (await host.offers(guest)).may,
+    []
+  );
+  await offerPeace(host, guest);
+  expect('nor any sent', kept(), 0);
+  expect('which the host is told', host.told().at(-1)?.[0], 'Offers.refused');
+
+  // Declined, by the host this time.
+  endPeace();
+  await pass(host, guest);
+  await offerPeace(guest, host);
+  await pass(guest, host);
+
+  const [theirs] = host.toAnswer();
+
+  expect("the host's page is sent it too", host.shown(), [
+    {
+      id: theirs.id(),
+      civilization: guest.civilization(),
+      kinds: ['PeaceTerm'],
+    },
+  ]);
+  expect('the report has it to answer', (await host.offers(guest)).put, {
+    id: theirs.id(),
+    kinds: ['PeaceTerm'],
+  });
+  await host.act({ name: 'AnswerOffer', id: theirs.id(), accept: false });
+  await pass(host, guest);
+  expect(
+    'declined, the guest is told',
+    [guest.told(), atPeace()],
+    [[['Offers.declined', host.civilization()]], false]
+  );
+
+  // Withdrawn, and one sent in its place left alone.
+  await pass(guest, host);
+  await offerPeace(host, guest);
+  await host.act({
+    name: 'WithdrawOffer',
+    id: (await host.offers(guest)).made.id,
+  });
+  expect('withdrawn, nothing is left', kept(), 0);
+  await offerPeace(host, guest);
+  await offerPeace(host, guest);
+  expect('sent again, only one stands', kept(), 1);
+
+  const alone = defaultGame.interactions
+      .entries()
+      .find(
+        (interaction): interaction is Offer => interaction instanceof Offer
+      )!,
+    outcomes: (string | null)[] = [],
+    asComputerStarts = (player: Player): void => {
+      if (player === computer) {
+        outcomes.push(alone.outcome());
+      }
+    };
+
+  engine.on('player:turn-start', asComputerStarts);
+  await pass(host, guest);
+  await pass(guest, host);
+  expect("it's over as their turn ends", outcomes, ['lapsed']);
+  expect(
+    'left alone, it lapses',
+    [host.told().at(-1), atPeace(), kept()],
+    [['Offers.lapsed', guest.civilization()], false, 0]
+  );
+
+  // A Senate.
+  govern(guest, Democracy);
+  await offerPeace(host, guest);
+  await pass(host, guest);
+  expect(
+    "a Democracy's Senate accepts it for them",
+    [atPeace(), guest.toAnswer().length, guest.told().at(-1)],
+    [true, 0, ['Offers.bound', host.civilization()]]
+  );
+  await pass(guest, host);
+  expect('and the host is told it was accepted', host.told().at(-1), [
+    'Offers.accepted',
+    guest.civilization(),
+  ]);
+  govern(guest, Despotism);
+  endPeace();
+
+  // A Senate there is by the time they answer.
+  await offerPeace(host, guest);
+  await pass(host, guest);
+  govern(guest, Democracy);
+  await guest.act({
+    name: 'AnswerOffer',
+    id: guest.toAnswer()[0].id(),
+    accept: false,
+  });
+  expect(
+    'and whatever they answer themselves',
+    [atPeace(), guest.told().at(-1)],
+    [true, ['Offers.bound', host.civilization()]]
+  );
+  await pass(guest, host);
+  govern(guest, Despotism);
+  endPeace();
+
+  // A rule that breaks as the Senate's peace is made.
+  const breaks = new TermCarriedOut(
+      'test:breaks',
+      new Effect((): void => {
+        throw new RangeError('It broke.');
+      })
+    ),
+    { error } = console,
+    reported: unknown[] = [];
+
+  defaultGame.rules.register(breaks);
+  console.error = (...all: unknown[]): number => reported.push(all[0]);
+  govern(guest, Democracy);
+
+  const toldBefore = guest.told().length;
+
+  await offerPeace(host, guest);
+  await pass(host, guest);
+  console.error = error;
+  defaultGame.rules.unregister(breaks);
+  expect(
+    'something going wrong is reported, and they are still told what their Senate did',
+    [
+      reported.map((one) => (one as Error).name),
+      guest.told().slice(toldBefore),
+    ],
+    [['RangeError'], [['Offers.bound', host.civilization()]]]
+  );
+  await pass(guest, host);
+  govern(guest, Despotism);
+  endPeace();
+
+  // The guest goes: the computer answers nothing for them, and no leader meets with them.
+  await offerPeace(host, guest);
+  receivers.get('remote')!({ seat: 'guest', gone: true });
+  expect(
+    'no leader meets with a seat being minded',
+    mayNegotiate(computer!, second!),
+    false
+  );
+
+  const started = host.count('turnStarted');
+
+  govern(guest, Democracy);
+  await host.endTurn();
+  await until(
+    () => host.count('turnStarted') > started,
+    "the host's next turn"
+  );
+  expect(
+    'the computer makes no agreement for someone away, nor does their Senate',
+    [host.told().at(-1), atPeace()],
+    [['Offers.lapsed', guest.civilization()], false]
+  );
+  govern(guest, Despotism);
+  receivers.get('remote')!({ seat: 'guest', here: true });
+  expect(
+    'a leader may again once they are back',
+    mayNegotiate(computer!, second!),
+    true
+  );
+
+  // A Diplomat's Meet with Leader.
+  const asked = host.count('chooseFromList');
+
+  engine.emit('player:meet-with-leader', first, second);
+  expect(
+    'meeting a person opens the report on them',
+    host.messages
+      .filter(({ channel }) => channel === 'meetWithPerson')
+      .map(({ data }) => data),
+    [guest.civilization()]
+  );
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect('and no talks', host.count('chooseFromList'), asked);
+
+  // With the computer playing the host's turns, what became of their offer waits until they play one.
+  await offerPeace(host, guest);
+  await pass(host, guest);
+  await guest.act({
+    name: 'AnswerOffer',
+    id: guest.toAnswer()[0].id(),
+    accept: false,
+  });
+  receivers.get('setOption')!({ name: 'automateLocalPlayer', value: true });
+
+  const before = host.told().length;
+
+  await pass(guest, guest);
+  expect(
+    'nothing is told on a turn the computer plays',
+    [host.told().length, kept()],
+    [before, 1]
+  );
+  engine.emit('player:meet-with-leader', first, second);
+  expect(
+    'nor is the report opened',
+    host.messages.filter(({ channel }) => channel === 'meetWithPerson').length,
+    1
+  );
+  receivers.get('setOption')!({ name: 'automateLocalPlayer', value: false });
+  await pass(guest, host);
+  expect(
+    'it is at the next they play',
+    [host.told().slice(before), kept()],
+    [[['Offers.declined', guest.civilization()]], 0]
+  );
+
+  // In a save, waiting on the host's answer.
+  await pass(host, guest);
+  await offerPeace(guest, host);
+  await pass(guest, host);
+  receivers.get('save')!({ name: 'ours' });
+  await until(() => host.count('saveGame') > 0, 'the save');
+  expect(
+    'a save has the offer',
+    host.messages
+      .find(({ channel }) => channel === 'saveGame')!
+      .data.data.includes('"Offer"'),
+    true
+  );
+
+  const directory = mkdtempSync(join(tmpdir(), 'offers-')),
+    file = join(directory, 'save.json');
+
+  writeFileSync(
+    file,
+    host.messages.find(({ channel }) => channel === 'saveGame')!.data.data
+  );
+
+  const loaded = spawnSync(process.execPath, [process.argv[1]], {
+    encoding: 'utf8',
+    env: { ...process.env, OFFERS_SAVE: file },
+  });
+
+  rmSync(directory, { recursive: true });
+  expect(
+    'loaded with the guest away, it can be answered, and has lapsed',
+    loaded.stdout.trim().split('\n').at(-1),
+    JSON.stringify([null, 'lapsed', 'Offers.too-late'])
+  );
+
+  finish();
+})().catch((error) => {
+  failures.push(String(error?.stack ?? error));
+  finish();
+});

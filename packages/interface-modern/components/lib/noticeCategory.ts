@@ -91,6 +91,8 @@ const categories: [NoticeCategory, string[]][] = [
     [
       // Civ2's treaties, wars and Senate (M2d).
       'Diplomacy',
+      // What became of an offer to another person (#1835).
+      'Offers',
       'Player.declaration-broken',
       'Player.declaration-expired',
       // Another civilization's government, told through an embassy (#1840).

@@ -10,6 +10,7 @@ import { advanceNames } from '@civ-clone/ui-client/lib/advances';
 import { cityNameText } from '@civ-clone/ui-client/components/lib/city';
 import { button } from '@civ-clone/ui-component-button/button';
 import { civilizationPlural, leaderName } from '@civ-clone/ui-client/lib/names';
+import { OfferLine, offerLines } from '@civ-clone/ui-client/lib/offers';
 import { nationCell } from './lib/nationCell';
 import { s } from '@dom111/element';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
@@ -93,7 +94,9 @@ const line = (text: string): HTMLElement => s('<p></p>', text);
  */
 export const renderIntelligenceDetails = (
   row: IntelligenceRow,
-  onTalks: ((row: IntelligenceRow) => void) | null = null
+  onTalks: ((row: IntelligenceRow) => void) | null = null,
+  // Offers with them, where a person plays them (#1835).
+  offers: OfferLine[] = []
 ): HTMLElement => {
   const section = s(
     '<section class="ui-report-details"></section>',
@@ -117,6 +120,20 @@ export const renderIntelligenceDetails = (
     talks.addEventListener('click', () => onTalks(row));
     section.append(s('<p></p>', talks));
   }
+
+  offers.forEach(({ text, label, does }) => {
+    const offer = button(label, {
+      className: 'ui-report-offer',
+    }) as HTMLButtonElement;
+
+    offer.addEventListener('click', does);
+
+    if (text !== null) {
+      section.append(line(text));
+    }
+
+    section.append(s('<p></p>', offer));
+  });
 
   return section;
 };
@@ -193,6 +210,10 @@ const embassyDetails = ({
  *  what our embassy tells us of its foreign affairs and technologies, under the table.
  */
 export class IntelligenceTable extends FilterableWindow {
+  // The civilization shown under the table, once an offer has been made, withdrawn or answered there.
+  #chosen: string | null = null;
+  // Whether the report is being asked for again as something was done about an offer.
+  #focusOffer = false;
   #civilization: string | null;
   #details: HTMLElement = s(
     '<div class="ui-report-details-area" aria-live="polite"></div>'
@@ -292,9 +313,22 @@ export class IntelligenceTable extends FilterableWindow {
     this.#table.element().hidden = shown.length === 0;
     this.#table.update(shown);
 
-    // An embassy just established: what it tells us, straight away.
-    if (this.#civilization !== null && shown.length === 1) {
-      this.#showDetails(shown[0]!);
+    // An embassy just established: what it tells us, straight away. Or the one whose offers have changed.
+    const chosen = shown.find(
+      ({ civilization }) =>
+        civilization === (this.#chosen ?? this.#civilization)
+    );
+
+    if (chosen !== undefined) {
+      this.#showDetails(chosen);
+    }
+
+    // The button pressed is gone, with what can be done now in its place.
+    if (this.#focusOffer) {
+      this.#focusOffer = false;
+      this.#details
+        .querySelector<HTMLElement>('button.ui-report-offer')
+        ?.focus();
     }
 
     this.reread();
@@ -302,8 +336,19 @@ export class IntelligenceTable extends FilterableWindow {
 
   #showDetails(row: IntelligenceRow): void {
     this.#details.replaceChildren(
-      renderIntelligenceDetails(row, (chosen) => this.#openTalks(chosen))
+      renderIntelligenceDetails(
+        row,
+        (chosen) => this.#openTalks(chosen),
+        offerLines(row, this.#transport, () => this.#offersChanged(row))
+      )
     );
+  }
+
+  // Asks again for what an offer made, withdrawn or answered has changed, with the same civilization shown.
+  #offersChanged({ civilization }: IntelligenceRow): void {
+    this.#chosen = civilization;
+    this.#focusOffer = true;
+    this.update();
   }
 
   // Sends an emissary (M2d): the talks open in their own window, so the report makes way for them.

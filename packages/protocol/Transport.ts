@@ -152,6 +152,9 @@ declare global {
     >;
     // A Diplomat has established an embassy (#58): the civilization it's with, to open the intelligence report on.
     embassyEstablished: TransportData<string, never>;
+    // A Diplomat has asked to meet a leader whom a person plays (#1835): the civilization, to open the report on, which
+    //  has what may be offered them.
+    meetWithPerson: TransportData<string, never>;
     // Keep playing after the game has ended (#176).
     gameContinue: TransportData<never, null>;
     // The map as it is sent, not rebuilt: the UI builds its game data from it once, itself (#333).
@@ -291,6 +294,20 @@ declare global {
       id: string;
       unitAction: string;
       choice?: string;
+    };
+    // Answers an offer put to the player (#1835), by its id.
+    AnswerOffer: {
+      id: string;
+      accept: boolean;
+    };
+    // Offers another person a treaty, by their civilization and the name of its kind of term, and takes an offer back by
+    //  its id.
+    MakeOffer: {
+      civilization: string;
+      kind: string;
+    };
+    WithdrawOffer: {
+      id: string;
     };
     // `chosen` starts that build and takes the city off Auto; `auto` puts the city on Auto, or takes it off and leaves
     //  its build as it is (#194); `lock` locks its production, so it starts the same again once it's finished, taking

@@ -28,6 +28,8 @@ i18next.addResources('en', 'default', {
   'Game.progress.turn': 'Turn {{turn, number}}',
   'Game.progress.unmet-player': 'An unknown civilization is moving…',
   'Notification.title': 'Notification',
+  // What an offer between people is of, in a sentence (#1835).
+  'Offers.kind.PeaceTerm': 'peace',
   'SavedGame.autosave-failed': 'This turn could not be autosaved: {{- error}}',
   'Diplomat.establish-embassy': 'Establish Embassy',
   'Diplomat.investigate-city': 'Investigate City',
@@ -308,6 +310,28 @@ i18next.addResources('en', 'notification', {
   'Talks.refused.body':
     'Our emissary cannot reach $t(Generic.civilization-name.nation, { "civilization": "{{player.civilization._}}", "ns": "default" }) now.',
   'Talks.refused.title': 'No talks',
+  // What became of an offer to another person (#1835), and of one to us.
+  'Offers.accepted.body':
+    '$t(Generic.civilization-name.nation-start, { "civilization": "{{player.civilization._}}", "ns": "default" }) accepted our offer of $t(Offers.kind.{{kinds.0}}, { "ns": "default" }).',
+  'Offers.accepted.title': 'Offer accepted',
+  'Offers.bound.body':
+    'The Senate has accepted the offer of $t(Offers.kind.{{kinds.0}}, { "ns": "default" }) from $t(Generic.civilization-name.nation, { "civilization": "{{player.civilization._}}", "ns": "default" }).',
+  'Offers.bound.title': 'Senate accepts',
+  'Offers.bound-lapsed.body':
+    'The Senate would have accepted the offer of $t(Offers.kind.{{kinds.0}}, { "ns": "default" }) from $t(Generic.civilization-name.nation, { "civilization": "{{player.civilization._}}", "ns": "default" }), but it can no longer be made.',
+  'Offers.bound-lapsed.title': 'Offer lapsed',
+  'Offers.declined.body':
+    '$t(Generic.civilization-name.nation-start, { "civilization": "{{player.civilization._}}", "ns": "default" }) declined our offer of $t(Offers.kind.{{kinds.0}}, { "ns": "default" }).',
+  'Offers.declined.title': 'Offer declined',
+  'Offers.lapsed.body':
+    'Our offer of $t(Offers.kind.{{kinds.0}}, { "ns": "default" }) to $t(Generic.civilization-name.nation, { "civilization": "{{player.civilization._}}", "ns": "default" }) has lapsed.',
+  'Offers.lapsed.title': 'Offer lapsed',
+  'Offers.refused.body':
+    'That cannot be offered to $t(Generic.civilization-name.nation, { "civilization": "{{player.civilization._}}", "ns": "default" }) now.',
+  'Offers.refused.title': 'No offer',
+  'Offers.too-late.body':
+    'The offer from $t(Generic.civilization-name.nation, { "civilization": "{{player.civilization._}}", "ns": "default" }) can no longer be accepted.',
+  'Offers.too-late.title': 'Offer lapsed',
   'Player.declaration-broken.body':
     'We have broken our $t(Declaration.{{declaration._}}, { "defaultValue": "{{declaration._}}", "ns": "diplomacy" }) with $t(Generic.civilization-name.nation, { "civilization": "{{enemy.civilization._}}", "ns": "default" }).',
   'Player.declaration-broken.title': 'Treaty broken',

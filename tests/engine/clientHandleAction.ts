@@ -43,6 +43,8 @@ import {
   handleSellImprovement,
 } from '@civ-clone/ui-worker-client/Client/actions/city';
 import { ActionContext } from '@civ-clone/ui-worker-client/Client/actions/ActionContext';
+import AnswerOffer from '@civ-clone/ui-worker-client/lib/AnswerOffer';
+import { handleAnswerOffer } from '@civ-clone/ui-worker-client/Client/actions/offers';
 import ActionsState from '@civ-clone/ui-worker-client/Client/ActionsState';
 import { AdjustTradeRates } from '@civ-clone/civ1-trade-rate/PlayerActions';
 import ChangeSpecialist from '@civ-clone/core-city/PlayerActions/ChangeSpecialist';
@@ -170,6 +172,7 @@ const expectedTable: [Function, Function][] = [
   [ChangeWorkedTile, handleChangeWorkedTile],
   [ChangeSpecialist, handleChangeSpecialist],
   [LaunchSpaceship, handleLaunchSpaceship],
+  [AnswerOffer, handleAnswerOffer],
   [CompleteProduction, handleCompleteProduction],
   [SellImprovement, handleSellImprovement],
   [Revolution, handleRevolution],

@@ -7,6 +7,7 @@ import Transport from '@civ-clone/ui-client/Transport';
 import FilterableWindow from '@civ-clone/ui-component-window/FilterableWindow';
 import { advanceNames } from '@civ-clone/ui-client/lib/advances';
 import { yieldIcon } from '@civ-clone/ui-city/components/lib/cityYields';
+import { OfferLine, offerLines } from '@civ-clone/ui-client/lib/offers';
 import { civilizationPlural, leaderName } from '@civ-clone/ui-client/lib/names';
 import { s } from '@dom111/element';
 import { t } from 'i18next';
@@ -127,7 +128,9 @@ const renderDetails = ({
 // `onTalks` sends an emissary, where the rules let the player open talks with them (`talks`, Civ2's, M2d).
 export const renderIntelligenceRow = (
   row: IntelligenceRow,
-  onTalks: ((row: IntelligenceRow) => void) | null = null
+  onTalks: ((row: IntelligenceRow) => void) | null = null,
+  // Offers with them, where a person plays them (#1835).
+  offers: OfferLine[] = []
 ): HTMLElement => {
   const element = s(
     `<section class="civilization${
@@ -165,6 +168,24 @@ export const renderIntelligenceRow = (
     element.append(s('<p></p>', talks));
   }
 
+  offers.forEach(({ text, label, does }) => {
+    const offer = s<HTMLButtonElement>(
+      '<button type="button" class="btn-secondary offer"></button>'
+    );
+
+    offer.textContent = label;
+    offer.addEventListener('click', does);
+
+    if (text !== null) {
+      const said = s('<p></p>');
+
+      said.textContent = text;
+      element.append(said);
+    }
+
+    element.append(s('<p></p>', offer));
+  });
+
   if (row.colors) {
     const [primary, secondary] = row.colors;
 
@@ -194,6 +215,11 @@ export class IntelligenceReport extends FilterableWindow {
 
   // Asked for afresh each time the report opens; it doesn't follow the game while it's open.
   override update(): void {
+    this.#draw(null);
+  }
+
+  // With the keyboard left on what can be done now about offers with `focused`, as the button pressed is gone.
+  #draw(focused: string | null): void {
     this.#transport
       .request(new Intelligence())
       .then((rows: IntelligenceRow[]) => {
@@ -208,17 +234,33 @@ export class IntelligenceReport extends FilterableWindow {
             : s(
                 '<div></div>',
                 ...shown.map((row) =>
-                  renderIntelligenceRow(row, (chosen) => {
-                    this.#transport.send('action', {
-                      name: 'OpenTalks',
-                      civilization: chosen.civilization,
-                    });
+                  renderIntelligenceRow(
+                    row,
+                    (chosen) => {
+                      this.#transport.send('action', {
+                        name: 'OpenTalks',
+                        civilization: chosen.civilization,
+                      });
 
-                    this.close();
-                  })
+                      this.close();
+                    },
+                    offerLines(row, this.#transport, () =>
+                      this.#draw(row.civilization)
+                    )
+                  )
                 )
               )
         );
+
+        if (focused !== null) {
+          this.element()
+            .querySelectorAll('section.civilization')
+            .item(
+              shown.findIndex(({ civilization }) => civilization === focused)
+            )
+            ?.querySelector<HTMLElement>('button.offer')
+            ?.focus();
+        }
       })
       // Not answered: the player has been told, and an empty report would only be in the way (#580).
       .catch((error) => {
