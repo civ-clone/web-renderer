@@ -294,14 +294,16 @@ everything both put in. If it ends early, neither gets anything.
 - The most either can put in comes to about what the next advance costs whichever of them it costs less.
 - A computer player agrees only with the gold for all it would owe. It wants more from a rival it would help to catch up.
 
-**A city** goes with its people, its buildings, its wonders and its giver's units in it. None of what a capture does
-happens to it.
+**A city** goes with its people, its buildings, its wonders and its giver's units in it. It isn't plundered or damaged as
+a captured city is, but what its last owner had going in it ends: disorder or celebration, its build queue and, under the
+Civilization II rules, Auto mode and its units' orders. Its units that are away get another home.
 
 - It is handed over before anything else on the deal, so a unit given for it doesn't go back with it.
 - A player can't give their capital, or the last city they have.
 - The list shows only cities on tiles the other player has found.
 - A computer player takes a city for 20 gold a citizen and half of what its buildings cost, less what it doubts of the
-  giver. It never gives one.
+  giver. It never gives one. It gives nothing for a city that the same player has given away before, or one could be sold,
+  taken back and sold again.
 
 **To settle by playing:** the numbers above; whether one player should have joint research with several others at once, as
 they can now; and whether a computer player should ever sell a city.
@@ -337,6 +339,11 @@ without the add-on.
   deposits give, before any lending, with everything they lend. `held` has the loans taken off already, so comparing
   with that would end sound agreements. Until then the borrower counts it, and the lender may hold less than nothing,
   which counts as being short.
+- **They also end if the lender is left short,** with less than their own units and buildings use. A lender can't bring
+  that about by building, as a build needs one that is free.
+- **The last one is dear.** A computer player lends what it has to spare for little, but wants more for the last it has.
+  Otherwise one would lend its last, then borrow it back for more.
+- **A player can ask only for resources they have discovered,** embassy or not.
 - **Paid for as it runs.** A computer player doesn't pay gold at once for what the other could stop giving, so it offers
   gold each turn for a loan. It asks for as much as it has a use for, not all there is.
 - **When an agreement ends,** a borrower who then uses more than they hold is short, with what Strategic resources
