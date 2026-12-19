@@ -55,6 +55,7 @@ import {
   chooseFromListTitle,
 } from '@civ-clone/ui-client/lib/chooseFromList';
 import { readFileSync, readdirSync, statSync } from 'fs';
+import ts from 'typescript';
 import i18next, { t } from 'i18next';
 import {
   advanceName,
@@ -756,6 +757,37 @@ const expect = (description: string, actual: string, expected: string) => {
       flatten(i18next.getResourceBundle('en', ns))
     ),
     literalKeys = new Set<string>(),
+    // A key given to `t` or `plainText` by name, or either of two a condition chooses between. A list's are left out:
+    //  its earlier ones may be missing, as the last is what they fall back to.
+    keysLookedUp = (source: string): string[] => {
+      const found: string[] = [],
+        named = (node: ts.Expression | undefined): void => {
+          if (node && ts.isStringLiteralLike(node)) {
+            found.push(node.text);
+          } else if (node && ts.isParenthesizedExpression(node)) {
+            named(node.expression);
+          } else if (node && ts.isConditionalExpression(node)) {
+            named(node.whenTrue);
+            named(node.whenFalse);
+          }
+        },
+        visit = (node: ts.Node): void => {
+          if (
+            ts.isCallExpression(node) &&
+            /(^|\.)(t|plainText)$/.test(node.expression.getText())
+          ) {
+            named(node.arguments[0]);
+          }
+
+          ts.forEachChild(node, visit);
+        };
+
+      visit(
+        ts.createSourceFile('source.ts', source, ts.ScriptTarget.Latest, true)
+      );
+
+      return found;
+    },
     scanUI = (directory: string): void =>
       readdirSync(directory).forEach((name) => {
         const path = join(directory, name);
@@ -774,14 +806,20 @@ const expect = (description: string, actual: string, expected: string) => {
           return;
         }
 
-        for (const [, key] of readFileSync(path, 'utf8').matchAll(
-          /\b(?:t|plainText)\(\s*'([^']+)'/g
-        )) {
-          literalKeys.add(key);
-        }
+        keysLookedUp(readFileSync(path, 'utf8')).forEach((key) =>
+          literalKeys.add(key)
+        );
       });
 
   scanUI('packages');
+
+  expect(
+    'the scan finds a key named outright, and either of two chosen between',
+    keysLookedUp(
+      "t('A.a'); plainText(x ? 'B.a' : y ? 'B.b' : 'B.c', { x }); t(['C.a', 'C.b']); t(key); at('D.a');"
+    ).join(' '),
+    'A.a B.a B.b B.c'
+  );
 
   if (literalKeys.size < 100) {
     failures.push(`t() scan: only ${literalKeys.size} keys found`);
