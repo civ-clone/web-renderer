@@ -1,9 +1,12 @@
-import Civilopedia, {
+import {
+  drawYieldIcons,
   entryHtml,
+} from '@civ-clone/ui-reports/components/Civilopedia';
+import { civilopedia } from '@civ-clone/ui-reports/components/reports';
+import {
   entryNamed,
   loadCivilopedia,
-  drawYieldIcons,
-} from '@civ-clone/ui-reports/components/Civilopedia';
+} from '@civ-clone/ui-client/lib/civilopedia';
 import { CivilopediaKind } from '@civ-clone/ui-protocol/civilopedia';
 import Transport from '@civ-clone/ui-client/Transport';
 import { escape, h } from '@civ-clone/ui-widgets/lib/html';
@@ -51,7 +54,7 @@ export const entryDetails = (
 
         event.preventDefault();
 
-        Civilopedia.open(transport, link.dataset.key!);
+        civilopedia.open(transport, link.dataset.key!);
       },
     });
   });

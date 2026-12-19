@@ -12,14 +12,19 @@ import './lib/interfaces';
 import './lib/artPacks';
 
 import Civilopedia, {
-  CivilopediaData,
   drawYieldIcons,
   entryHtml,
+  indexHtml,
+} from '@civ-clone/ui-reports/components/Civilopedia';
+import {
+  CivilopediaData,
   entryNamed,
   forgetCivilopedia,
-  indexHtml,
   loadCivilopedia,
-} from '@civ-clone/ui-reports/components/Civilopedia';
+} from '@civ-clone/ui-client/lib/civilopedia';
+import { currentInterface } from '@civ-clone/ui-platform/lib/interfaceMode';
+import CivilopediaModel from '@civ-clone/ui-client/game/CivilopediaModel';
+import { civilopedia, reports } from '@civ-clone/ui-reports/components/reports';
 import Transport from '@civ-clone/ui-client/Transport';
 import entryLink from '@civ-clone/ui-reports/components/lib/entryLink';
 import { effectLine } from '@civ-clone/ui-reports/components/lib/effects';
@@ -364,7 +369,8 @@ const run = async (): Promise<void> => {
         throw new Error(`unexpected request ${channel}`);
       },
     } as any,
-    window = new Civilopedia(transport);
+    model = new CivilopediaModel(transport),
+    window = new Civilopedia(model);
 
   await wait();
 
@@ -390,30 +396,31 @@ const run = async (): Promise<void> => {
 
   click('.index a[data-key="Musketman"]');
 
-  expect('a link in the index shows its entry', window.shown(), 'Musketman');
+  expect('a link in the index shows its entry', model.shown(), 'Musketman');
 
   click('.entry a[data-key="Gunpowder"]');
 
-  expect('a link on a page shows that entry', window.shown(), 'Gunpowder');
+  expect('a link on a page shows that entry', model.shown(), 'Gunpowder');
 
   click('.entry button.back');
 
-  expect('Back returns to the entry before', window.shown(), 'Musketman');
+  expect('Back returns to the entry before', model.shown(), 'Musketman');
 
   click('.entry button.back');
 
-  expect('and then to the index', window.shown(), null);
+  expect('and then to the index', model.shown(), null);
 
   window.close();
 
   expect(
     'opening at an entry shows it',
     await (async () => {
-      const opened = new Civilopedia(transport, 'Pyramids');
+      const read = new CivilopediaModel(transport, 'Pyramids'),
+        opened = new Civilopedia(read);
 
       await wait();
 
-      const shown = opened.shown();
+      const shown = read.shown();
 
       opened.close();
 
@@ -708,10 +715,10 @@ const run = async (): Promise<void> => {
     await wait();
     await wait();
 
-    const openedWindow = Civilopedia.open(linkTransport),
-      openedKey = openedWindow
-        .element()
-        .querySelector('.entry-name')?.textContent;
+    const openedWindow = civilopedia.open(linkTransport),
+      openedKey = document.querySelector(
+        'dialog.civilopedia .entry-name'
+      )?.textContent;
 
     openedWindow.close();
     await wait();
@@ -728,7 +735,7 @@ const run = async (): Promise<void> => {
 
     over.className = 'window';
     document.body.append(over);
-    Civilopedia.open(linkTransport).close();
+    civilopedia.open(linkTransport).close();
     await wait();
     over.remove();
 
@@ -738,6 +745,80 @@ const run = async (): Promise<void> => {
       'a name links to its entry where there is one, and is plain text where there isn’t, without asking for it to draw',
       [unasked, clicked, tags(after), openedKey, refocusedAlone, refocused],
       [[], ['SPAN'], ['BUTTON', 'SPAN'], 'Musketman', true, false]
+    );
+  }
+
+  // An interface draws it its own way (#2237), used again while it's open, and told only of what changed.
+  {
+    const answers = {
+        request: async (request: { channel(): string }) =>
+          request.channel() === 'getCivilopedia'
+            ? entries
+            : request.channel() === 'getRequirements'
+            ? requirements
+            : null,
+      } as any,
+      drawn: string[] = [],
+      windows = (): number =>
+        document.querySelectorAll('dialog.civilopedia').length,
+      before = windows();
+    let closed = (): void => {};
+
+    const slot = currentInterface().slots.reports!,
+      usual = reports.current();
+
+    reports.provide(slot, {
+      ...usual,
+      civilopedia: (model) => {
+        drawn.push(`opened ${model.status()}`);
+        model.onChange((what) =>
+          drawn.push(`${what} ${model.page()?.entry.key ?? 'index'}`)
+        );
+
+        return {
+          close: () => closed(),
+          focus: () => drawn.push('focus'),
+          on: (_event: 'close', listener: () => void) => (closed = listener),
+        };
+      },
+    });
+
+    const first = civilopedia.open(answers, 'Musketman');
+
+    await wait();
+    await wait();
+
+    const again = civilopedia.open(answers, 'Gunpowder');
+
+    await wait();
+    civilopedia.open(answers, 'NoSuchEntry');
+    first.close();
+
+    const next = civilopedia.open(answers);
+
+    await wait();
+    next.close();
+    reports.provide(slot, usual);
+
+    expect(
+      'an interface can draw it without the window: one at a time, at the entry asked for',
+      [drawn, again === first, next === first, windows() - before],
+      [
+        [
+          'opened loading',
+          'loaded Musketman',
+          'effects Musketman',
+          'entry Gunpowder',
+          'focus',
+          'effects Gunpowder',
+          'focus',
+          'opened loading',
+          'loaded index',
+        ],
+        true,
+        false,
+        0,
+      ]
     );
   }
 
@@ -779,7 +860,8 @@ const run = async (): Promise<void> => {
       )
         .split('What it does')[1]
         ?.split('Requirements')[0] ?? '',
-    inGame = new Civilopedia(inForceTransport, 'Temple');
+    inGameModel = new CivilopediaModel(inForceTransport, 'Temple'),
+    inGame = new Civilopedia(inGameModel);
 
   await wait();
   await wait();
@@ -806,7 +888,7 @@ const run = async (): Promise<void> => {
     [true, 'Show what applies to you']
   );
 
-  inGame.show('Musketman');
+  inGameModel.show('Musketman');
 
   await wait();
 
@@ -817,7 +899,7 @@ const run = async (): Promise<void> => {
   );
 
   inGame.close();
-  new Civilopedia(inForceTransport, 'Temple').close();
+  new Civilopedia(new CivilopediaModel(inForceTransport, 'Temple')).close();
 
   await wait();
 

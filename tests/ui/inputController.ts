@@ -19,6 +19,7 @@ import gameKeys, { helpCommands } from '@civ-clone/ui-client/lib/gameKeys';
 import MapPortal from '@civ-clone/ui-map/MapPortal';
 import { tileIconsShown } from '@civ-clone/ui-client/lib/tileIcons';
 import { tileMarks } from '@civ-clone/ui-client/lib/tileMarks';
+import { closeOpened } from '@civ-clone/ui-platform/lib/opened';
 import { onEndTurn } from '@civ-clone/ui-client/lib/endTurn';
 import Transport from '@civ-clone/ui-client/Transport';
 
@@ -748,9 +749,7 @@ const run = async (): Promise<void> => {
     [1, true]
   );
 
-  document
-    .querySelectorAll('dialog.civilopedia')
-    .forEach((dialog) => dialog.remove());
+  closeOpened();
 
   // `+` and `-` open the Adjust trade rates window (#662), when the engine offers it.
   const tradeRatesWindows = (): number =>
@@ -970,9 +969,7 @@ const run = async (): Promise<void> => {
       [[], ['findCity'], 1]
     );
 
-    document
-      .querySelectorAll('dialog.civilopedia')
-      .forEach((dialog) => dialog.remove());
+    closeOpened();
 
     turns.splice(0);
 

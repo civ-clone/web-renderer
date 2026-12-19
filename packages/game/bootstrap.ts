@@ -2,7 +2,7 @@ import { t } from 'i18next';
 import { ObjectMap } from '@civ-clone/core-data-object/DataObject';
 import GameSession from './GameSession';
 import GameOverWindow from '@civ-clone/ui-reports/components/GameOverWindow';
-import { forgetCivilopedia } from '@civ-clone/ui-reports/components/Civilopedia';
+import { forgetCivilopedia } from '@civ-clone/ui-client/lib/civilopedia';
 import { ObserverState } from '@civ-clone/ui-protocol/observer';
 import titleScreen from '@civ-clone/ui-menus/components/titleScreen';
 import { provideImportFinisher } from '@civ-clone/ui-menus/components/ImportAssetsWindow';
