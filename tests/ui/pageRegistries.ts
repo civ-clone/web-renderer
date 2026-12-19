@@ -14,6 +14,8 @@ import {
   playerActionComponents,
   registerPlayerAction,
 } from '@civ-clone/ui-hud/components/Actions';
+import './lib/artPacks';
+import { registerPlayerAction as registerDataAction } from '@civ-clone/ui-client/lib/playerActionBehaviours';
 import Action from '@civ-clone/ui-hud/components/Actions/Action';
 import Window from '@civ-clone/ui-component-window/Window';
 import MapPortal from '@civ-clone/ui-map/MapPortal';
@@ -47,6 +49,7 @@ import Transport from '@civ-clone/ui-client/Transport';
 import nextTurnQueue from '@civ-clone/ui-client/lib/nextTurnQueue';
 import partitionActions from '@civ-clone/ui-client/lib/playerActionPanels';
 import playerActions, {
+  PlayerActionPlacement,
   actionTitle,
 } from '@civ-clone/ui-client/lib/playerActions';
 import {
@@ -1032,6 +1035,44 @@ check(
 
 // What an action does may fail once it's under way, as one that asks the worker first may (#2180).
 const failsLater = async (): Promise<void> => {
+  // One with nothing that draws it (#2184): an orb the size of its panel's, with its name's initial where it has no
+  //  picture, or none the art has.
+  const dataScope = new GameScope();
+
+  for (const [name, placement] of [
+    ['FixtureBeside', { panel: 'secondary' }],
+    ['FixtureUnpictured', { panel: 'primary', queue: 44 }],
+    [
+      'FixtureLost',
+      {
+        panel: 'primary',
+        queue: 45,
+        picture: { sprite: 'city/fixture-none' },
+      },
+    ],
+  ] as [string, PlayerActionPlacement][]) {
+    registerDataAction(dataScope, name, {
+      ...placement,
+      title: () => 'zeal',
+      activate: () => {},
+    });
+
+    const button = createAction(action(name), portal, transport)!
+      .element()
+      .querySelector('button')!;
+
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    check(
+      `${name}'s orb has its initial, and its panel's size (${button.className}, ${button.textContent})`,
+      button.textContent === 'Z' &&
+        button.classList.contains('small') ===
+          (placement.panel === 'secondary') &&
+        button.classList.contains('large') === (placement.panel === 'primary')
+    );
+  }
+
+  dataScope.dispose();
+
   const laterScope = new GameScope(),
     { error } = console,
     seen: string[] = [];

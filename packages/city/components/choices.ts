@@ -3,7 +3,11 @@ import {
   CityBuild,
   Unit as UnitData,
 } from '@civ-clone/ui-protocol/types';
-import { Opened, OpenedActions } from '@civ-clone/ui-platform/lib/opened';
+import {
+  Opened,
+  OpenedActions,
+  closesWithGame,
+} from '@civ-clone/ui-platform/lib/opened';
 import Transport from '@civ-clone/ui-client/Transport';
 import { defineSlot } from '@civ-clone/ui-platform/lib/interfaceMode';
 
@@ -36,13 +40,16 @@ export const openCityBuild = (
   onComplete: (hasSelected: boolean) => void = () => {},
   additionalActions: OpenedActions = {}
 ): Opened =>
-  choices
-    .current()
-    .cityBuild(cityBuild, available, transport, onComplete, additionalActions);
+  closesWithGame(
+    choices
+      .current()
+      .cityBuild(cityBuild, available, transport, onComplete, additionalActions)
+  );
 
 /** Which unit in a stack to make active. */
 export const openUnitSelection = (
   units: UnitData[],
   transport: Transport,
   onComplete: (unit: UnitData) => void = () => {}
-): Opened => choices.current().unitSelection(units, transport, onComplete);
+): Opened =>
+  closesWithGame(choices.current().unitSelection(units, transport, onComplete));

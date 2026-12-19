@@ -3,4 +3,5 @@ import i18next from 'i18next';
 
 i18next.addResources('en', 'fixtureUiPackage', {
   faith: 'Faith',
+  shrines: 'Shrines & <b>altars</b>',
 });

@@ -12,12 +12,7 @@ import {
   refreshTradeRates,
   tradeRatesKey,
 } from './Actions/AdjustTradeRates';
-import {
-  empireTotals,
-  empireYield,
-  rateClasses,
-  ratePosition,
-} from '../lib/empire';
+import { empireTotals, rateClasses, ratePosition } from '../lib/empire';
 import { researchingName } from '@civ-clone/ui-client/lib/advances';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { t } from 'i18next';
@@ -32,7 +27,13 @@ import statPill, {
   StatPillTone,
 } from '@civ-clone/ui-component-stat-pill/StatPill';
 import tooltip from '@civ-clone/ui-component-tooltip/Tooltip';
-import { Registry } from '@civ-clone/ui-platform/lib/registry';
+import playerStats, {
+  PlayerStat,
+  PlayerStatContext,
+  PlayerStatFigure,
+  yieldFigure,
+} from '@civ-clone/ui-client/lib/playerStats';
+import { drawPicture } from '@civ-clone/ui-city/components/lib/drawnLines';
 
 // An item that opens a report when clicked, when there is one to open (#698), or a plain item: a stat pill (#742).
 const reportStat = (
@@ -60,95 +61,47 @@ const reportStat = (
     onClick: report?.open ?? null,
   });
 
-/** What a player stat's pill is drawn from: the player, and the transport to the worker, if there is one. */
-export type PlayerStatContext = {
-  player: Player;
-  transport: Transport | null;
-};
-
-/**
- * One of the empire's stats in the top bar (#166), in `order`, lowest first. A game's plugin draws its own (`pill`,
- *  with `statPill` from `@civ-clone/ui-component-stat-pill/StatPill`, say), or nothing for a player it has nothing to
- *  show for. The built-in ones (research 10, age 20, warming 30, treasury 40, government 50, trade rates 60) are drawn
- *  here, from what they share, and only take their place from the registry.
- */
-export type PlayerStat = {
-  order: number;
-  pill?: (context: PlayerStatContext) => HTMLElement | null;
-};
-
-const builtInStats = [
-  'research',
-  'age',
-  'warming',
-  'treasury',
-  'government',
-  'tradeRates',
-];
-
-export const playerStats = new Registry<PlayerStat>(
-  'player stat',
-  (stat, id): void => {
-    const { order, pill } = (stat ?? {}) as Partial<PlayerStat>;
-
-    if (!Number.isFinite(order)) {
-      throw new TypeError(`${id}'s order must be a number.`);
-    }
-
-    // Only the built-in ones, drawn here, have none.
-    if (
-      (pill !== undefined || !builtInStats.includes(id)) &&
-      typeof pill !== 'function'
-    ) {
-      throw new TypeError(`${id}'s pill must be a function.`);
-    }
+// A plugin's stat drawn as the built-in ones are: a pill, with its breakdown as its tooltip.
+const figurePill = (
+  id: string,
+  className: string,
+  { activate, breakdown, picture, value, ...figure }: PlayerStatFigure
+): HTMLElement => {
+  if (typeof figure.label !== 'string' || typeof value !== 'string') {
+    throw new TypeError('Its label and value must be text.');
   }
-);
 
-(
-  [
-    ['research', 10],
-    ['age', 20],
-    ['warming', 30],
-    ['treasury', 40],
-    ['government', 50],
-    ['tradeRates', 60],
-  ] as [string, number][]
-).forEach(([id, order]) => playerStats.register(id, { order }));
+  const pill = statPill({
+    ...figure,
+    className,
+    value,
+    before: picture === undefined ? [] : [drawPicture(picture)],
+    onClick: activate ?? null,
+  });
+
+  return breakdown === undefined
+    ? pill
+    : tooltip(pill, () => ({ title: figure.label, ...breakdown }), {
+        key: `player-stat:${id}`,
+      });
+};
 
 /**
- * A stat's pill for a yield the empire makes (a game's plugin's `Faith`, say, #1820): its icon, its name, and what the
- *  empire's cities make of it a turn, for `playerStats`' `pill`:
- *  `scope.register(playerStats, 'faith', { order: 45, pill: yieldStatPill('Faith') })`.
- *
- * Given `stored`, what the player has of it (a store the plugin sends with the player, say), the pill shows that as the
- *  treasury's shows its gold, formatted for the player's language, with what's made a turn, signed, as its detail
- *  (#1981): `yieldStatPill('Faith', (player) => player.faith)`. A player `stored` gives no number for has the pill
- *  without it.
+ * A yield's stat (`yieldFigure`) as a pill, for `playerStats`' `pill`: from before a stat could be data (#2184), and
+ *  kept for the plugins that use it.
  */
-export const yieldStatPill =
-  (
-    yieldName: string,
-    stored?: (player: Player) => unknown
-  ): PlayerStat['pill'] =>
-  ({ player }) => {
-    const perTurn = empireYield(player, yieldName),
-      store = stored?.(player),
-      hasStore = typeof store === 'number' && Number.isFinite(store);
+export const yieldStatPill = (
+  yieldName: string,
+  stored?: (player: Player) => unknown
+): ((context: PlayerStatContext) => HTMLElement | null) => {
+  const figure = yieldFigure(yieldName, stored);
 
-    return statPill({
-      className: 'yield-stat',
-      label: t(`${yieldName}.name`, { defaultValue: yieldName, ns: 'yield' }),
-      ...(hasStore
-        ? {
-            value: plainText('PlayerDetails.Yield.value', { value: store }),
-            detail: plainText('PlayerDetails.Yield.detail', { perTurn }),
-          }
-        : { value: plainText('Progress.per-turn', { count: perTurn }) }),
-      tone: perTurn < 0 ? 'negative' : perTurn > 0 ? 'positive' : null,
-      before: [yieldIcon(yieldName)],
-    });
-  };
+  return (context) => figurePill(yieldName, 'yield-stat', figure(context));
+};
+
+// Where plugins have imported them from.
+export { playerStats };
+export type { PlayerStat, PlayerStatContext };
 
 // A report an item opens: its title and key for the tooltip, and how to open it.
 export type Report = {
@@ -420,12 +373,21 @@ export class PlayerDetails extends Element {
     playerStats
       .entries()
       .sort(([, a], [, b]) => a.order - b.order)
-      .forEach(([id, { pill }]) => {
-        let element: HTMLElement | null | undefined = builtIn.get(id);
+      .forEach(([id, { figure, pill }]) => {
+        let element: object | null | undefined = builtIn.get(id);
 
-        if (pill !== undefined) {
+        if (figure !== undefined || pill !== undefined) {
+          const context = { player: this.#player, transport };
+
           try {
-            element = pill({ player: this.#player, transport });
+            if (figure !== undefined) {
+              const shown = figure(context);
+
+              element =
+                shown === null ? null : figurePill(id, 'plugin-stat', shown);
+            } else {
+              element = pill!(context);
+            }
 
             if (element !== null && !(element instanceof HTMLElement)) {
               throw new TypeError(`${String(element)} is no element.`);
@@ -437,7 +399,7 @@ export class PlayerDetails extends Element {
           }
         }
 
-        if (element) {
+        if (element instanceof HTMLElement) {
           this.append(element);
         }
       });

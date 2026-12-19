@@ -1,5 +1,6 @@
 import { CityBuild, PlayerAction } from '@civ-clone/ui-protocol/types';
 import { Notice } from '../game/Notices';
+import { Picture } from './shownLines';
 import { Registry } from '@civ-clone/ui-platform/lib/registry';
 import { noticeText } from './noticeText';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
@@ -7,7 +8,7 @@ import { t } from 'i18next';
 
 // The player's actions as the page places them (#166): which panel each goes to, in what order, and where it comes in
 //  the Next Turn button's queue (#702), and what it's called. Read by `partitionActions` and `nextTurnQueue`, and drawn
-//  by nothing here: what each does is `playerActionBehaviours` in `@civ-clone/ui-hud/lib/playerActionBehaviours`, and
+//  by nothing here: what each does is `playerActionBehaviours`, and
 //  what draws its orb is `playerActionComponents` in `@civ-clone/ui-hud/components/Actions`. Built in here, so whatever
 //  reads it has the built-in ones without importing anything else.
 
@@ -48,6 +49,8 @@ export type PlayerActionPlacement = {
    *  Without one, it's the translation `Actions.<name>.title` (`actionTitle`).
    */
   title?: (action: PlayerAction) => string;
+  /** Its picture, for an interface that offers it as one, where nothing else draws it (#2184). */
+  picture?: Picture;
 };
 
 /** Where the units awaiting orders come in the Next Turn button's queue: before the cities in disorder. */

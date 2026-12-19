@@ -20,6 +20,7 @@ import Transport from '@civ-clone/ui-client/Transport';
 import { assetStore } from '@civ-clone/ui-assets/AssetStore';
 import i18next from 'i18next';
 import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
+import { closeOpened } from '@civ-clone/ui-platform/lib/opened';
 import {
   openCityStatus,
   openCivilizationScore,
@@ -1871,7 +1872,18 @@ const run = async (): Promise<void> => {
     ]
   );
 
-  [...classic, ...modern].forEach((report) => report.close());
+  const closed: string[] = [];
+
+  [...classic, ...modern].forEach((report) =>
+    report.on('close', () => closed.push(report.constructor.name))
+  );
+  closeOpened();
+
+  expect(
+    'each goes with the game as it’s left, opened by a key or not',
+    closed.length,
+    16
+  );
 
   finished = true;
 

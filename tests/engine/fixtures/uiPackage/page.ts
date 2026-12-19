@@ -4,6 +4,10 @@
 
 import { GameScope } from '@civ-clone/ui-platform/lib/registry';
 import { Unit } from '@civ-clone/ui-protocol/types';
+import { citySections } from '@civ-clone/ui-client/lib/citySections';
+import { registerPlayerAction as registerAction } from '@civ-clone/ui-client/lib/playerActionBehaviours';
+import { registerReport as registerLinesReport } from '@civ-clone/ui-client/lib/pluginReports';
+import { yieldFigure } from '@civ-clone/ui-client/lib/playerStats';
 import { playerStats } from '@civ-clone/ui-hud/components/PlayerDetails';
 import { registerPlayerAction } from '@civ-clone/ui-hud/components/Actions';
 import Action from '@civ-clone/ui-hud/components/Actions/Action';
@@ -15,6 +19,9 @@ import {
   cityMapExtents,
   cityTileActions,
 } from '@civ-clone/ui-city/components/lib/cityMapTiles';
+
+/** What the fixture's commands have done, in order: for the tests. */
+export const done: string[] = [];
 
 /** What the fixture's report window was opened with, each time: for the tests. */
 export const opened: unknown[] = [];
@@ -68,5 +75,47 @@ export default (scope: GameScope): void => {
       tile.x === 0 && tile.y === 0
         ? { enabled: true, label: 'Buy', run: () => {} }
         : null,
+  });
+  // The same as data (#2184), importing nothing that draws: an action, a stat, a section of the city screen and a
+  //  report, each interface drawing them its own way.
+  registerAction(scope, 'FixtureBlessing', {
+    panel: 'primary',
+    queue: 46,
+    title: () => 'A blessing',
+    picture: { yield: 'Food' },
+    activate: ({ value }, { complete }) => {
+      done.push(`blessed ${(value as Unit).id}`);
+      complete();
+    },
+  });
+  scope.register(playerStats, 'fixtureZeal', {
+    order: 46,
+    figure: yieldFigure('FixtureZeal'),
+  });
+  scope.register(citySections, 'fixtureShrine', {
+    column: 'yields',
+    order: 1,
+    title: () => 'Shrine',
+    lines: (city) => [
+      { kind: 'fact', label: 'Keeper', value: city.name },
+      {
+        kind: 'command',
+        label: 'Light a candle',
+        run: () => void done.push(`lit ${city.name}`),
+      },
+    ],
+  });
+  registerLinesReport(scope, 'fixtureShrines', {
+    label: 'fixtureUiPackage:shrines',
+    group: 'reports',
+    lines: ({ player }) => [
+      { kind: 'text', text: `Shrines: ${player.cities.length}` },
+      {
+        kind: 'command',
+        label: 'Close them',
+        confirm: { title: 'Shrines', body: 'Close every shrine?' },
+        run: () => void done.push('closed'),
+      },
+    ],
   });
 };

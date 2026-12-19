@@ -338,18 +338,25 @@ export const yieldIcon = (group: string): HTMLElement => {
 
   // A yield with no picture (a game's plugin's, #1820): its initial, so there's something to see where the others
   //  have an icon.
+  return initialIcon(yieldInitial(group));
+};
+
+/** The first letter of `name`, as a capital. */
+export const initialOf = (name: string): string =>
+  Array.from(name)[0]?.toLocaleUpperCase() ?? '?';
+
+/** The first letter of `name`, as an icon, for something with no picture. Decorative, as `yieldIcon` is. */
+export const initialIcon = (name: string): HTMLElement => {
   const icon = s('<span class="yield-icon"></span>');
 
-  showInitial(icon, yieldInitial(group));
+  showInitial(icon, initialOf(name));
 
   return icon;
 };
 
 // A yield's initial, in the player's language.
 const yieldInitial = (group: string): string =>
-  Array.from(
-    t(`${group}.name`, { defaultValue: group, ns: 'yield' })
-  )[0]?.toLocaleUpperCase() ?? '?';
+  initialOf(t(`${group}.name`, { defaultValue: group, ns: 'yield' }));
 
 // Shows `initial` in `icon` in place of a picture. Decorative, as an icon is: the name is said beside it.
 const showInitial = (icon: HTMLElement, initial: string): void => {

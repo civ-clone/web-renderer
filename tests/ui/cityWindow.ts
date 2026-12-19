@@ -20,6 +20,22 @@ import './lib/classicInterface';
 import './lib/grids';
 import './lib/artPacks';
 
+import openCityScreen, {
+  CityScreen,
+  cityScreen,
+} from '@civ-clone/ui-city/components/openCity';
+import {
+  Choices,
+  choices,
+  openCityBuild,
+  openUnitSelection,
+} from '@civ-clone/ui-city/components/choices';
+import modern from '@civ-clone/ui-interface-modern/manifest.json';
+import {
+  applyInterface,
+  registerInterface,
+} from '@civ-clone/ui-platform/lib/interfaceMode';
+import { closeOpened } from '@civ-clone/ui-platform/lib/opened';
 import { City as CityData, GameData } from '@civ-clone/ui-protocol/types';
 import i18next from 'i18next';
 import City from '@civ-clone/ui-city/components/City';
@@ -1199,6 +1215,38 @@ const run = async (): Promise<void> => {
       'none known, as in an older save',
       await reasonShown(undefined),
       null
+    );
+  }
+
+  // Leaving the game takes what an interface opened with it, whatever it made it of (#2184): the slots' openers keep
+  //  it, not the window.
+  {
+    const gone: string[] = [],
+      made = (name: string) => () => ({
+        close: () => void gone.push(name),
+        on: () => {},
+      });
+
+    cityScreen.provide('fixture', made('city') as unknown as CityScreen);
+    choices.provide('fixture', {
+      cityBuild: made('build'),
+      unitSelection: made('unit'),
+    } as unknown as Choices);
+    registerInterface({
+      ...modern,
+      id: 'fixtureScreens',
+      slots: { ...modern.slots, choices: 'fixture', cityScreen: 'fixture' },
+    });
+    applyInterface('fixtureScreens', null);
+    openCityScreen(cityData([]), portal, transport);
+    openCityBuild(cityData([]).build, [], transport);
+    openUnitSelection([], transport);
+    closeOpened();
+
+    expect(
+      'what isn’t a window goes with the game too, the last opened first',
+      gone,
+      ['unit', 'build', 'city']
     );
   }
 

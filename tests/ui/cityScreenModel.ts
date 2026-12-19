@@ -93,6 +93,18 @@ const open = (shown: City, readOnly = false) => {
     answers: Answer[] = [],
     asked: { question: CityQuestion; yes: () => void }[] = [],
     names: ((name: string) => void)[] = [],
+    closed: string[] = [],
+    asking = (what: string): Opened => {
+      let heard = (): void => {};
+
+      return {
+        close: () => {
+          closed.push(what);
+          heard();
+        },
+        on: (_event, listener) => (heard = listener),
+      };
+    },
     model = new CityScreenModel(
       shown,
       {
@@ -103,11 +115,21 @@ const open = (shown: City, readOnly = false) => {
       {
         show: ({ id }, why) => void said.push([why, id]),
         lost: () => void said.push('lost'),
-        chooseBuild: ({ id }, available) => void said.push([id, available]),
-        confirm: (question, yes) => void asked.push({ question, yes }),
+        chooseBuild: ({ id }, available) => {
+          said.push([id, available]);
+
+          return asking('builds');
+        },
+        confirm: (question, yes) => {
+          asked.push({ question, yes });
+
+          return asking(question.kind);
+        },
         askName: (name, given) => {
           said.push(`name: ${name}`);
           names.push(given);
+
+          return asking('name');
         },
       },
       { readOnly }
@@ -115,7 +137,7 @@ const open = (shown: City, readOnly = false) => {
 
   model.follow();
 
-  return { model, said, sent, answers, asked, names };
+  return { model, said, sent, answers, asked, names, closed };
 };
 
 const run = async (): Promise<void> => {
@@ -127,6 +149,34 @@ const run = async (): Promise<void> => {
   const [ur, kish, uruk] = [city('Ur'), city('Kish'), city('Uruk')];
 
   player.cities = [ur, kish, uruk];
+
+  // Lost with its questions still open: they close with it, and an answer that comes even so does nothing.
+  {
+    const { model, sent, answers, asked, names, closed } = open(uruk);
+
+    model.completeProduction(gold);
+    model.sellImprovement({ id: 'Temple-1' } as CityImprovement, gold);
+    model.rename();
+    void model.chooseProduction();
+    answers[0]!.resolve([]);
+    await settle();
+
+    expect('a question stays while the screen does', closed, []);
+
+    model.close();
+
+    expect('what was asked closes with the screen, the last first', closed, [
+      'builds',
+      'name',
+      'sellImprovement',
+      'completeProduction',
+    ]);
+
+    asked.forEach(({ yes }) => yes());
+    names.forEach((given) => given('Eridu'));
+
+    expect('and an answer to it sends nothing', sent, []);
+  }
 
   // Followed, stepped and lost.
   {
@@ -190,7 +240,7 @@ const run = async (): Promise<void> => {
 
   // What can be built.
   {
-    const { model, said, answers } = open(ur);
+    const { model, said, answers, sent } = open(ur);
 
     void model.chooseProduction();
     void model.chooseProduction();
@@ -255,6 +305,16 @@ const run = async (): Promise<void> => {
     await settle();
 
     expect('closed, nothing more is offered or shown', said, []);
+
+    // As a screen that takes its time to go may still be clicked on.
+    model.rename();
+    model.toggleAuto();
+    model.toggleLock();
+    model.changeSpecialist({ id: 'Entertainer-Ur' } as Specialist);
+    model.completeProduction({} as SpendCost);
+    model.sellImprovement({} as CityImprovement, {} as SpendCost);
+
+    expect('nor asked, nor sent', [said, sent], [[], []]);
   }
 
   // What's sent.
@@ -403,6 +463,19 @@ const run = async (): Promise<void> => {
     });
     opened('closed');
     listeners[2]!();
+
+    // A window used again while it's open, as the Civilopedia's is.
+    const again = opened('again'),
+      before = listeners.length;
+
+    closesWithGame(again);
+
+    expect(
+      'one opened again while it’s open is kept once',
+      listeners.length,
+      before
+    );
+    listeners[before - 1]!();
     console.error = () => {};
     closeOpened();
     closeOpened();

@@ -710,6 +710,85 @@ const run = async (): Promise<void> => {
       true
     );
 
+    // One that's data (#2184): drawn as the built-in ones are, its words as text, with what it's made of as its
+    //  tooltip; nothing for a player it has nothing for; and one that isn't text is said and left out.
+    const pressed: string[] = [];
+
+    scope.register(playerStats, 'fixtureIron', {
+      order: 46,
+      figure: ({ player }) => ({
+        label: 'Iron & <b>ore</b>',
+        value: String(player.cities.length),
+        detail: 'of 4',
+        tone: 'negative',
+        picture: { yield: 'FixtureIron' },
+        breakdown: { rows: [['Held', '4']] },
+        activate: () => pressed.push('iron'),
+      }),
+    });
+    scope.register(playerStats, 'fixtureNone', {
+      order: 47,
+      figure: () => null,
+    });
+    scope.register(playerStats, 'fixtureNoText', {
+      order: 48,
+      figure: () => ({ label: 'Tin', value: 7 as unknown as string }),
+    });
+    errors.splice(0);
+    console.error = (...args: unknown[]) => errors.push(args.join(' '));
+
+    let drawn: HTMLElement;
+
+    try {
+      drawn = build(player());
+    } finally {
+      console.error = error;
+    }
+
+    const iron = Array.from(
+      drawn.querySelectorAll<HTMLElement>('.plugin-stat')
+    );
+
+    iron[0]?.click();
+
+    // On the page, as a tooltip opens only over an item that is (#742).
+    document.body.append(drawn);
+    iron[0]?.dispatchEvent(new Event('focus'));
+
+    const made = document.getElementById('tooltip');
+
+    expect(
+      'and what it’s made of is its tooltip, as text',
+      [
+        made?.querySelector('h4')?.textContent,
+        made?.querySelector('dt')?.textContent,
+        made?.querySelector('dd')?.textContent,
+      ],
+      ['Iron & <b>ore</b>', 'Held', '4']
+    );
+    iron[0]?.dispatchEvent(new Event('blur'));
+    drawn.remove();
+
+    expect(
+      "a plugin's stat that's data is drawn as a pill, and pressed",
+      [
+        iron.length,
+        iron[0]?.tagName,
+        iron[0]?.querySelector('.visually-hidden')?.textContent,
+        iron[0]?.querySelector('.value')?.textContent,
+        iron[0]?.querySelector('.detail')?.textContent,
+        iron[0]?.querySelector('.yield-initial')?.textContent,
+        iron[0]?.classList.contains('negative'),
+        pressed,
+      ],
+      [1, 'BUTTON', 'Iron & <b>ore</b>: ', '2', 'of 4', 'F', true, ['iron']]
+    );
+    expect(
+      "a plugin's stat that isn't text is said, and left out",
+      errors.filter((line) => line.includes('fixtureNoText')).length,
+      1
+    );
+
     let refused = false;
 
     try {

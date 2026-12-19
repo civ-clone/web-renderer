@@ -379,8 +379,8 @@ moved onto it:
 | Player actions       | `createAction`'s switch (`hud/components/Actions.ts`), `playerActionPanels.ts`, `nextTurnQueue.ts` | action's class name, component, whether it is primary, its place in the queue |
 | Unit actions         | `unitActionKeys.ts`, `unitActionIcon.ts`'s switch, `unitActionPrompts.ts`'s bribe window           | action's class name, key; its picture; label; the window it opens first       |
 | Reports              | `reports.ts`, the menu's literal items, `gameKeys.ts`                                              | id, title key, how to open it, menu group, key                                |
-| City screen sections | none today                                                                                         | id, column, order, title, what it draws                                       |
-| HUD player stats     | the order of the stats in `PlayerDetails.ts`                                                       | id, order, the pill it draws from the player                                  |
+| City screen sections | none today                                                                                         | id, column, order, title, its lines, or what it draws                         |
+| HUD player stats     | the order of the stats in `PlayerDetails.ts`                                                       | id, order, its figure from the player, or the pill it draws                   |
 | Map layers           | `MapView2D`'s fixed list                                                                           | layer, the map's own layer it goes above, order                               |
 
 - **Two lifetimes.** What is built in registers when the page loads and stays. What a plugin registers belongs to the
@@ -398,21 +398,30 @@ Built so far:
   built in or not, and so is an entry the registry's own check refuses, adding nothing. In `platform`, so every page
   package can keep one. A game's scope (`GameSession#scope`) takes out all it added when the game is left, by `dispose`,
   which every route out of a game reaches, and refuses more after.
+- **What a plugin shows, as data (#2184).** A player's action, a stat, a city section and a report can each be given as
+  data, from `@civ-clone/ui-client` alone, importing nothing that draws: each interface draws them, so a new one needs
+  no change to the plugin. Prefer this form; those that draw are kept for what it can't say. `ShownLine`, in
+  `lib/shownLines`, is what a section and a report are made of: a `heading`, a `text`, a `fact` (a label and a value,
+  which may have a Civilopedia `entry`), a `list`, or a `command` (a label and what it does, with `confirm` to ask
+  first). A `Picture` is a yield's, or an interface sprite's by name (`pluginArt` brings a plugin's own). All are text,
+  never markup, already translated. There's no table yet.
 - **Player actions.** Where each goes and what it's called is `@civ-clone/ui-client/lib/playerActions`, so the panels
   and the Next Turn queue read it without loading what draws it. What each does is `playerActionBehaviours` in
-  `@civ-clone/ui-hud/lib/playerActionBehaviours` (#2180), and what draws its orb is `playerActionComponents` in
-  `@civ-clone/ui-hud/components/Actions`. `registerPlayerAction(scope, name, {panel, priority, queue, title, activate,
-component})` adds them all in one call. `activate(action, context)` is what pressing it does, whatever was pressed (an
-  orb, the Next Turn button, a notification row), and calls `context.complete()` once the player has answered; the
-  component only draws the orb. `activatePlayerAction` runs it, and `actionTitle` gives its name: `title(action)`, as
-  text, or else its translation `Actions.<name>.title`. An action registered with no `activate` has its component made
-  and its `activate()` called, as before #2180, but afresh for each press of the Next Turn button, so anything it must
-  remember from one press to the next (that its window is opening, say) is kept outside it. A component that throws, or makes no
-  `Action`, is logged and left out, and the rest of the panel is drawn. The Next Turn button queues only what does
-  something, and drops one that can't be activated as it's pressed. With
-  `holdsAutoEndTurn`, the turn doesn't end by itself while one raised since the player last ended a turn is still
-  offered (#2088), as their last order, or a rival's turn, may have brought it up. It can be a function of the action, giving
-  how many it stands for (the levels a unit is owed): it's raised again when there are more.
+  `@civ-clone/ui-client/lib/playerActionBehaviours` (#2180), and what draws its orb is `playerActionComponents` in
+  `@civ-clone/ui-hud/components/Actions`. As data, `registerPlayerAction` beside the behaviours takes the placement, a
+  `title`, a `picture` and `activate`, and its orb is drawn from those. The one in `Actions`,
+  `registerPlayerAction(scope, name, {panel, priority, queue, title, activate, component})` adds them all in one call.
+  `activate(action, context)` is what pressing it does, whatever was pressed (an orb, the Next Turn button, a
+  notification row), and calls `context.complete()` once the player has answered; the component only draws the orb.
+  `activatePlayerAction` runs it, and `actionTitle` gives its name: `title(action)`, as text, or else its translation
+  `Actions.<name>.title`. An action registered with no `activate` has its component made and its `activate()` called,
+  as before #2180, but afresh for each press of the Next Turn button, so anything it must remember from one press to
+  the next (that its window is opening, say) is kept outside it. A component that throws, or makes no `Action`, is
+  logged and left out, and the rest of the panel is drawn. The Next Turn button queues only what does something, and
+  drops one that can't be activated as it's pressed. With `holdsAutoEndTurn`, the turn doesn't end by itself while one
+  raised since the player last ended a turn is still offered (#2088), as their last order, or a rival's turn, may have
+  brought it up. It can be a function of the action, giving how many it stands for (the levels a unit is owed): it's
+  raised again when there are more.
 - **Unit actions.** Each order's key is `unitActionKeys` in `@civ-clone/ui-client/lib/unitActionKeys`, read through
   `keyToActions()` and `keyForAction`; a plugin's order under a key the built-in ones use is tried after them. A key that
   is the game's own (`gameKeys`) or moves a unit is refused. Each order's picture is `unitActionIcons` in
@@ -471,7 +480,9 @@ component})` adds them all in one call. `activate(action, context)` is what pres
 - **Reports.** Each report's Game menu label, group (`reports` or `reference`) and key is `reportEntries` in
   `@civ-clone/ui-client/lib/reportEntries`; what opens it is `reportOpeners` in
   `@civ-clone/ui-reports/components/reports`, the built-in ones through the interface's `reports` slot.
-  `registerReport(scope, id, {label, group, key, open})` adds both. A report is one civilization's, and isn't offered to
+  `registerReport(scope, id, {label, group, key, open})` adds both. As data, `registerReport` in
+  `@civ-clone/ui-client/lib/pluginReports` takes `lines({player, transport})` in place of `open`, what it says as it's
+  opened, shown by the `reports` slot's `lines`. A report is one civilization's, and isn't offered to
   a watcher of the whole map, unless its entry says it's `everyones`, as the Wonders' does. `open` returns the report's
   window, or anything that can be closed and says when it has been (`Opened`, in `@civ-clone/ui-platform/lib/opened`),
   which closes when a watcher changes the view. The keys and the Game menu read them as they're used, and
@@ -479,16 +490,19 @@ component})` adds them all in one call. `activate(action, context)` is what pres
   which each key registry lists its keys to), so a report's key and a unit order's can't clash either way. Not yet: How
   to play lists only the built-in reports' keys, a plugin's window has no eyebrow key.
 - **HUD player stats.** The top bar's stats take their order from `playerStats` in
-  `@civ-clone/ui-hud/components/PlayerDetails`: research is 10, age 20, warming 30, treasury 40, government 50 and
-  trade rates 60. A plugin's stat draws its own pill from the player (`statPill` does the drawing); one that fails is
-  logged and left out. The built-in ones are still drawn by `PlayerDetails` from the totals they share, and only take their place
-  from the registry. The Science and Trade pills open their reports through `openReport`, with the reports' own keys.
+  `@civ-clone/ui-client/lib/playerStats`: research is 10, age 20, warming 30, treasury 40, government 50 and
+  trade rates 60. A plugin's stat says what it is (`figure({player, transport})`: a label, a value, a detail and its
+  tone, a picture, what it's made up of, what choosing it does), or draws its own `pill` (`statPill` does the
+  drawing); one that fails is logged and left out. The built-in ones are still drawn by `PlayerDetails` from the
+  totals they share, and only take their place from the registry. The Science and Trade pills open their reports
+  through `openReport`, with the reports' own keys.
 - **Yields (#1820).** `yieldKinds` in `@civ-clone/ui-assets/lib/yieldKinds` says how the page shows each kind of
   yield, by the engine's class name for it: its `icon` (an interface sprite), whether the city screen gives it a
   `row`, and the row's `order`. The built-in ones are registered there. A plugin's yield with a row is drawn with the
   others, with its bar; one with no icon shows its initial, in the page and on the map's yield overlay. A yield with no
-  entry is still listed by name under the rows. `yieldStatPill(name)` in `@civ-clone/ui-hud/components/PlayerDetails`
-  draws a top-bar stat of what the empire's cities make of a yield each turn, for `playerStats`. Its own art comes with
+  entry is still listed by name under the rows. `yieldFigure(name)`, beside `playerStats`, gives
+  a top-bar stat of what the empire's cities make of a yield each turn (`yieldStatPill(name)` in
+  `@civ-clone/ui-hud/components/PlayerDetails` draws it). Its own art comes with
   #1822. On the 3D map, where the built-in yields are drawn in code (#1463), an entry's `drawn` is the plugin's own
   drawing: `{ version, draw(context) }`, drawing in a box one unit across from its top left. It stands in for the
   yield's token on the land and for its `icon` in every screen while that map is in use, kept by a key with its
@@ -558,8 +572,9 @@ component})` adds them all in one call. `activate(action, context)` is what pres
   Civ2's packs (its class name in lower case, such as `terrain/mountfuji`), which the plugin brings through
   `pluginArt`, a tile's size, as a special's is; nothing is drawn, and nothing said missing, on a pack without one.
 - **City screen sections.** A plugin adds a section to the city screen through `citySections` in
-  `@civ-clone/ui-city/components/lib/citySections`: a `column` (`yields` or `production`), an `order`, a `title(city)`
-  and a `render(city, context)` that draws what goes under it, or nothing. The modern screen puts it at the foot of
+  `@civ-clone/ui-client/lib/citySections`: a `column` (`yields` or `production`), an `order`, a `title(city)`
+  and `lines(city, {readOnly, transport})`, what goes under it, or nothing (a city that can't be changed shows no
+  commands), or a `render(city, context)` that draws it. The modern screen puts it at the foot of
   that column, with its own section heading; the classic screen puts all of them under its details, after the trade
   routes. One that fails is logged and left out.
 - **Square tooltip rows.** A plugin adds rows to the tooltip over a map square (#1992), such as who holds it, through
