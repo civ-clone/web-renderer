@@ -152,6 +152,7 @@ export class PlayerDetails extends Element {
     const {
         anarchy,
         gold: totalGold,
+        goldElsewhere,
         research: totalResearch,
         researchContext,
         researchTurns,
@@ -193,11 +194,11 @@ export class PlayerDetails extends Element {
       yieldIcon('Gold')
     );
 
-    // What the cities bring in, what their improvements cost, and what's left, as the Trade report counts them (#742).
+    // What the cities bring in and what their improvements cost, as the Trade report counts them (#742), and what's left.
     tooltip(
       gold,
       () => {
-        const { income, upkeep, left } = goldTotals(cities);
+        const { income, upkeep } = goldTotals(cities);
 
         return {
           title: plainText('PlayerDetails.Treasury.title'),
@@ -216,10 +217,15 @@ export class PlayerDetails extends Element {
               plainText('PlayerDetails.Treasury.Breakdown.upkeep'),
               plainText('Progress.per-turn', { count: upkeep }),
             ],
+            // What agreements come to, say, where a plugin has them.
+            ...goldElsewhere.map(({ label, perTurn }): [string, string] => [
+              label,
+              plainText('City.Progress.per-turn', { count: perTurn }),
+            ]),
           ],
           total: [
             plainText('PlayerDetails.Treasury.Breakdown.net'),
-            plainText('City.Progress.per-turn', { count: left }),
+            plainText('City.Progress.per-turn', { count: totalGold }),
           ],
         };
       },

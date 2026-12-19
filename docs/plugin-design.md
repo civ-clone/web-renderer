@@ -510,6 +510,9 @@ Built so far:
   drawing); one that fails is logged and left out. The built-in ones are still drawn by `PlayerDetails` from the
   totals they share, and only take their place from the registry. The Science and Trade pills open their reports
   through `openReport`, with the reports' own keys.
+- **Gold from elsewhere (#2133).** What a player gains or pays each turn outside their cities is `playerGold` in
+  `@civ-clone/ui-client/lib/playerGold`: a function of the player giving a label and an amount, less than 0 where it's
+  paid, or `null`. It's counted in the treasury's amount each turn and named in its breakdown.
 - **Yields (#1820).** `yieldKinds` in `@civ-clone/ui-assets/lib/yieldKinds` says how the page shows each kind of
   yield, by the engine's class name for it: its `icon` (an interface sprite), whether the city screen gives it a
   `row`, and the row's `order`. The built-in ones are registered there. A plugin's yield with a row is drawn with the
