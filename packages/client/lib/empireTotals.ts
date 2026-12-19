@@ -24,6 +24,10 @@ export type EmpireTotals = {
 /** Whether the treasury has `city`'s gold and pays its upkeep: not where the rules say it does neither. */
 export const addsGold = (city: City): boolean => city.addsNoGold !== true;
 
+/** Whether `player`'s taxes have stopped: under Anarchy, where the rules collect none then. */
+export const collectsNoGold = (player: Player): boolean =>
+  isAnarchy(player) && !player.cities.some(addsGold);
+
 /**
  * What the empire makes a turn, its cities' from their yields as the engine sends them (#274): the gold and research, the
  *  turns to the next advance, and how many cities would riot. The top bar shows them, and the trade rates window shows
@@ -47,8 +51,7 @@ export const empireTotals = (player: Player): EmpireTotals => {
     gold,
     goldElsewhere,
     goldStopped:
-      anarchy &&
-      !cities.some(addsGold) &&
+      collectsNoGold(player) &&
       goldElsewhere.every(({ perTurn }) => perTurn === 0),
     research: perTurn,
     researchContext: `${research.researching ? '' : 'not'}researching${

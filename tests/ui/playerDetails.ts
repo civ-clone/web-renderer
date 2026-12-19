@@ -9,6 +9,7 @@ import './lib/interfaces';
 import './lib/artPacks';
 
 import { Player, PlayerAction } from '@civ-clone/ui-protocol/types';
+import { collectsNoGold } from '@civ-clone/ui-client/lib/empireTotals';
 import { playerGold } from '@civ-clone/ui-client/lib/playerGold';
 import { GameScope } from '@civ-clone/ui-platform/lib/registry';
 import { yieldKinds } from '@civ-clone/ui-assets/lib/yieldKinds';
@@ -391,6 +392,17 @@ const run = async (): Promise<void> => {
         'and where they go on collecting it, it is with the cities’',
         perTurn(taxed),
         '-9 / turn'
+      );
+      expect(
+        'the reports and the city screen say taxes have stopped only where the rules have them stop',
+        [
+          collectsNoGold(
+            player({ government: 'Anarchy', cities: uncollected }) as never
+          ),
+          collectsNoGold(player({ government: 'Anarchy' }) as never),
+          collectsNoGold(player({}) as never),
+        ],
+        [true, false, false]
       );
       expect(
         'one that fails is said',
