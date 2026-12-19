@@ -45,10 +45,12 @@
     "./lib/drawnIcons": "./lib/drawnIcons.ts",
     "./lib/empireTotals": "./lib/empireTotals.ts",
     "./lib/endTurn": "./lib/endTurn.ts",
+    "./lib/findCity": "./lib/findCity.ts",
     "./lib/gameHandOver": "./lib/gameHandOver.ts",
     "./lib/gameKeys": "./lib/gameKeys.ts",
     "./lib/gameMenu": "./lib/gameMenu.ts",
     "./lib/gameOptions": "./lib/gameOptions.ts",
+    "./lib/gameOver": "./lib/gameOver.ts",
     "./lib/gameSetup": "./lib/gameSetup.ts",
     "./lib/gameWindows": "./lib/gameWindows.ts",
     "./lib/government": "./lib/government.ts",
@@ -99,6 +101,7 @@
     "./lib/unitMarks": "./lib/unitMarks.ts",
     "./lib/unlessRequestFailed": "./lib/unlessRequestFailed.ts",
     "./lib/worldSizes": "./lib/worldSizes.ts",
+    "./lib/yearLabel": "./lib/yearLabel.ts",
     "./lib/yieldMap": "./lib/yieldMap.ts"
   },
   "peerDependencies": {

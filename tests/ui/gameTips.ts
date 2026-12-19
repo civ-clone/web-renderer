@@ -117,7 +117,7 @@ const run = async (): Promise<void> => {
   await import('./lib/strings');
   await import('../../translations/civ1-unit/en');
 
-  const notifications = new Notifications(document.body);
+  const notifications = new Notifications();
 
   // A new game.
   let tips = new GameTips(notifications, true);

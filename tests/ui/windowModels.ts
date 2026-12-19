@@ -7,7 +7,19 @@ import {
   Player,
   PlayerTradeRates,
   Spaceship,
+  Tile,
 } from '@civ-clone/ui-protocol/types';
+import { KnownCity, openFindCity } from '@civ-clone/ui-client/lib/findCity';
+import { ShownEnding, openGameOver } from '@civ-clone/ui-client/lib/gameOver';
+import { GameOverDetails } from '@civ-clone/ui-protocol/reports';
+import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
+import i18next from 'i18next';
+import {
+  guardLeaving,
+  stopGuarding,
+} from '@civ-clone/ui-component-window/leaveGuard';
+import { hallOfFame } from '@civ-clone/ui-client/lib/hallOfFame';
+import { provideMainMenuReturn } from '@civ-clone/ui-client/lib/mainMenu';
 import { gameWindows } from '@civ-clone/ui-client/lib/gameWindows';
 import CivilopediaModel from '@civ-clone/ui-client/game/CivilopediaModel';
 import {
@@ -161,14 +173,19 @@ const rates = (tax: number, science: number, max?: number): PlayerTradeRates =>
     return {
       sent,
       transport: {
-        send: (_: string, { value, name }: { value?: unknown; name: string }) =>
-          sent.push(value ?? name),
+        send: (
+          channel: string,
+          given: { value?: unknown; name: string } | null
+        ) => sent.push(given === null ? channel : given.value ?? given.name),
       } as unknown as Transport,
     };
   };
 
 // An interface that draws nothing, and keeps what it was given.
-let model: TradeRatesModel, ship: ShownSpaceship;
+let model: TradeRatesModel,
+  ship: ShownSpaceship,
+  ending: ShownEnding,
+  found: { cities: KnownCity[]; show: (tile: Tile) => void };
 
 const there = { shown: true },
   opened = () => {
@@ -421,7 +438,169 @@ const spaceship = (): void => {
   );
 };
 
+// The ending of a game (#176): entered in the Hall of Fame whatever draws it, where it's the player's own.
+const gameOver = (): void => {
+  const stored = new Map<string, string>(),
+    { sent, transport } = sentBy(),
+    details = {
+      id: 'GameResult-1',
+      reason: 'retired',
+      discovery: null,
+      winner: null,
+      you: { civilization: "R'man", leader: null, you: true, known: true },
+      year: 1900,
+      turn: 100,
+      difficulty: null,
+      score: { terms: [], bonus: null, total: 10 },
+      rating: 20,
+      famousLeader: null,
+      keepPlaying: true,
+      scoringComplete: false,
+    } as unknown as GameOverDetails,
+    did: string[] = [],
+    open = (observer: boolean) =>
+      openGameOver(details, transport, {
+        observer,
+        leaving: () => void did.push('leaving'),
+      });
+
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: {
+      getItem: (key: string) => stored.get(key) ?? null,
+      setItem: (key: string, value: string) => void stored.set(key, value),
+    },
+  });
+
+  open(true);
+
+  expect(
+    'a watched game’s ending is in no Hall of Fame, and isn’t gone on from',
+    [hallOfFame().length, ending.hallOfFame, ending.keepPlaying],
+    [0, { entries: [], current: null }, null]
+  );
+
+  let closed = 0;
+
+  open(false).on('close', () => closed++);
+
+  const { hallOfFame: fame, keepPlaying } = ending;
+
+  expect(
+    'the player’s own is entered as it’s shown, and says which it is',
+    [hallOfFame().length, fame.entries.length, fame.entries[0]?.id],
+    [1, 1, fame.current]
+  );
+
+  keepPlaying?.();
+  expect(
+    'going on says so to the game, and closes it',
+    [sent, closed],
+    [['gameContinue'], 1]
+  );
+
+  provideMainMenuReturn(() => void did.push('menu'));
+  open(false);
+  ending.toMainMenu();
+  expect(
+    'and leaving allows it first, and goes to the main menu',
+    [did, hallOfFame().length],
+    [['leaving', 'menu'], 1]
+  );
+  provideMainMenuReturn(null);
+};
+
+// Find City (#346): the cities there are to find, by name, one list at a time.
+const findCity = (): void => {
+  const tile = (id: string, name: string | null): Tile =>
+      ({
+        id,
+        city:
+          name === null
+            ? null
+            : { name, originalPlayer: { civilization: { _: 'Roman' } } },
+      } as unknown as Tile),
+    shown: string[] = [],
+    first = openFindCity(
+      [tile('1', 'Veii'), tile('2', null), tile('3', 'Cumae')],
+      ({ id }) => shown.push(id)
+    ),
+    again = openFindCity([], () => {});
+
+  found.show(found.cities[0]!.tile);
+
+  expect(
+    'the cities are given by name, and asked for again it’s the same list',
+    [found.cities.map(({ tile }) => tile.id), shown, first === again],
+    [['3', '1'], ['3'], true]
+  );
+
+  first.close();
+  expect(
+    'closed, the next is a new one',
+    openFindCity([], () => {}) === first,
+    false
+  );
+};
+
+// The question Back asks in a game (`leaveGuard`), put by whatever the game gives it.
+const leaving = (): void => {
+  const went: unknown[] = [],
+    asked: { leave: () => void; close: () => void }[] = [];
+
+  let back = (): void => {};
+
+  Object.assign(globalThis, {
+    history: {
+      state: null,
+      go: (by: number) => went.push(by),
+      pushState: () => went.push('kept'),
+    },
+    location: { href: 'https://civ.one/' },
+    window: {
+      addEventListener: (event: string, listener: () => void) => {
+        if (event === 'popstate') {
+          back = listener;
+        }
+      },
+      removeEventListener: () => {},
+    },
+  });
+
+  guardLeaving((leave) => ({
+    on: (_, close) => void asked.push({ leave, close }),
+  }));
+  back();
+  back();
+
+  const once = asked.length;
+
+  asked[0]!.close();
+  back();
+
+  const again = asked.length;
+
+  went.splice(0);
+  asked[1]!.close();
+  asked[1]!.leave();
+  back();
+
+  expect(
+    'Back asks once at a time, again once it’s been answered, and goes where it was going if so',
+    [once, again, went, asked.length],
+    [1, 2, [-2], 2]
+  );
+
+  stopGuarding();
+  ['history', 'location', 'window'].forEach((name) =>
+    Reflect.deleteProperty(globalThis, name)
+  );
+};
+
 const run = async (): Promise<void> => {
+  await i18next.init({ ...i18nOptions, lng: 'en' });
+  await import('./lib/strings');
+
   registerInterface({
     schema: 1,
     id: 'nothing',
@@ -441,6 +620,16 @@ const run = async (): Promise<void> => {
 
       return opened();
     },
+    gameOver: (given) => {
+      ending = given;
+
+      return opened();
+    },
+    findCity: (given, show) => {
+      found = { cities: given, show };
+
+      return opened();
+    },
   });
 
   expect('there is no page', typeof document, 'undefined');
@@ -448,6 +637,9 @@ const run = async (): Promise<void> => {
   await civilopedia();
   await tradeRates();
   spaceship();
+  gameOver();
+  findCity();
+  leaving();
 
   finished = true;
 

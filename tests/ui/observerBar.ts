@@ -18,7 +18,7 @@ import { ObjectMap } from '@civ-clone/core-data-object/DataObject';
 import { ObserverState } from '@civ-clone/ui-protocol/observer';
 import i18next from 'i18next';
 import DebugFlags from '@civ-clone/ui-client/debug/DebugFlags';
-import GameOverWindow from '@civ-clone/ui-reports/components/GameOverWindow';
+import openGameOver from '@civ-clone/ui-client/lib/gameOver';
 import GameSession from '@civ-clone/ui-game/GameSession';
 import HaltedUnits from '@civ-clone/ui-client/lib/haltedUnits';
 import NotificationBar from '@civ-clone/ui-game/app/NotificationBar';
@@ -639,7 +639,9 @@ const run = async (): Promise<void> => {
   );
 
   // The ending of a game watched, and of one played.
-  new GameOverWindow(details(), transport, { observer: true });
+  const leaving = (): void => {};
+
+  openGameOver(details(), transport, { observer: true, leaving });
 
   expect('a watched game ends with the main menu alone', buttonTexts(), [
     'Main menu',
@@ -650,7 +652,7 @@ const run = async (): Promise<void> => {
     .querySelectorAll('dialog.window')
     .forEach((window) => window.remove());
 
-  new GameOverWindow(details(), transport);
+  openGameOver(details(), transport, { leaving });
 
   expect('a game played that can go on offers Keep playing', buttonTexts(), [
     'Keep playing',
@@ -662,8 +664,9 @@ const run = async (): Promise<void> => {
     .querySelectorAll('dialog.window')
     .forEach((window) => window.remove());
 
-  new GameOverWindow(details({ keepPlaying: false }), transport, {
+  openGameOver(details({ keepPlaying: false }), transport, {
     observer: true,
+    leaving,
   });
 
   expect(

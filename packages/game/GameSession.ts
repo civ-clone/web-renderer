@@ -13,7 +13,7 @@ import GameMenu from '@civ-clone/ui-menus/components/GameMenu';
 import GameTips from '@civ-clone/ui-menus/components/GameTips';
 import { GameMenuItem } from '@civ-clone/ui-client/lib/gameMenu';
 import cheatRows from './debug/cheats';
-import openFindCity from '@civ-clone/ui-city/components/FindCity';
+import openFindCity from '@civ-clone/ui-client/lib/findCity';
 import {
   allowLeaving,
   guardLeaving,
@@ -27,7 +27,7 @@ import {
   provideGameHandOver,
 } from '@civ-clone/ui-client/lib/gameHandOver';
 import { isSupportedTopology } from '@civ-clone/ui-map/lib/supportedTopologies';
-import { tell } from '@civ-clone/ui-client/lib/messages';
+import { ask, tell } from '@civ-clone/ui-client/lib/messages';
 import Notices from '@civ-clone/ui-client/game/Notices';
 import Notifications, {
   Notification,
@@ -398,7 +398,13 @@ export class GameSession {
     );
 
     if (!this.#observing) {
-      guardLeaving();
+      guardLeaving((leave) =>
+        ask({
+          title: plainText('LeaveGuard.title'),
+          text: plainText('LeaveGuard.body'),
+          onYes: leave,
+        })
+      );
     }
   }
 

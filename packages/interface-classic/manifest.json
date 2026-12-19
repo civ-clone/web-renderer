@@ -15,6 +15,7 @@
     "messages": "windows",
     "gameWindows": "windows",
     "mapMenus": "popups",
+    "menuWindows": "windows",
     "windowChrome": "plain",
     "orderIcons": "gameArt"
   },

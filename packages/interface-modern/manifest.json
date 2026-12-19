@@ -15,6 +15,7 @@
     "messages": "windows",
     "gameWindows": "windows",
     "mapMenus": "shared",
+    "menuWindows": "windows",
     "windowChrome": "framed",
     "orderIcons": "gameArt"
   },

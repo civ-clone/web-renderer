@@ -20,8 +20,7 @@ import CityScreenModel, {
 } from '@civ-clone/ui-client/game/CityScreenModel';
 import { openCityBuild } from './choices';
 import showUnit from './showUnit';
-import CityNameWindow from './CityNameWindow';
-import { ask } from '@civ-clone/ui-client/lib/messages';
+import { ask, askText } from '@civ-clone/ui-client/lib/messages';
 import MapPortal, { CityOnMap } from '@civ-clone/ui-map/MapPortal';
 import Transport from '@civ-clone/ui-client/Transport';
 import { Opened } from '@civ-clone/ui-platform/lib/opened';
@@ -249,6 +248,9 @@ export interface CityLayout {
   window: WindowOptions;
 }
 
+// Civ1's limit (`F23_0000_0000_CityNameDialog`). The worker holds to it too: this only stops a longer name being typed.
+const cityNameMaxLength = 12;
+
 /** A city's screen in a window, for `CityScreenModel`: an interface that wants one gives it a layout (`cityWindow`). */
 export class City extends Window {
   #context: CityScreenContext;
@@ -284,7 +286,15 @@ export class City extends Window {
               text: questionText(question),
               onYes: yes,
             }),
-          askName: (name, given) => new CityNameWindow(name, given),
+          askName: (name, given) =>
+            askText({
+              title: plainText('City.Rename.title'),
+              label: plainText('City.Rename.label'),
+              value: name,
+              maxLength: cityNameMaxLength,
+              onGiven: given,
+              name: 'city-name',
+            }),
         },
         { readOnly }
       ),

@@ -26,6 +26,7 @@ export const SLOTS = [
   'messages',
   'gameWindows',
   'mapMenus',
+  'menuWindows',
   'windowChrome',
   'orderIcons',
 ] as const;

@@ -219,7 +219,7 @@ const run = async (): Promise<void> => {
 
   // Three notices together. Escape on the first opens the second at once; if the browser closes that one too, the
   //  third is still shown, and nothing is left in the page.
-  const notifications = new Notifications(document.body),
+  const notifications = new Notifications(),
     notices = (): HTMLElement[] =>
       Array.from(document.querySelectorAll('dialog.notificationWindow'));
 
@@ -264,7 +264,7 @@ const run = async (): Promise<void> => {
     }
   };
 
-  const faded = new Notifications(document.body);
+  const faded = new Notifications();
 
   ['fourth', 'fifth', 'sixth'].forEach((key) =>
     faded.receive({ key, data: {} })

@@ -2,13 +2,15 @@ import ChoiceWindow, {
   ChoiceRow,
 } from '@civ-clone/ui-component-choice-window/ChoiceWindow';
 import { City, Tile } from '@civ-clone/ui-protocol/types';
+import { KnownCity } from '@civ-clone/ui-client/lib/findCity';
+import { OpenedFindCity } from '@civ-clone/ui-client/lib/gameWindows';
 import { cityName } from '@civ-clone/ui-client/components/lib/city';
 import { playerColours } from '@civ-clone/ui-assets/lib/renderUnit';
 import { s } from '@dom111/element';
 import { t } from 'i18next';
 
-// Find City (#346): every city on the squares the player holds, their own and the rivals' they've seen, by name. What
-//  the map already knows, so nothing is asked of the engine (#274).
+// Find City (#346) as a list that can be typed in, for the interface's `gameWindows` slot, in either interface: the classic
+//  one has none of its own.
 
 const swatch = (city: City): Node => {
   const element = s<HTMLElement>(
@@ -23,73 +25,52 @@ const swatch = (city: City): Node => {
   return element;
 };
 
-/** A row for each city on `tiles`, by name, the owner under it so that two cities of one name can be told apart. */
-export const findCityRows = (tiles: Tile[]): ChoiceRow[] =>
-  tiles
-    .filter((tile) => tile.city)
-    .map((tile): ChoiceRow => {
-      const city = tile.city as City;
-
-      return {
-        value: tile.id,
-        label: cityName(city),
-        sprite: () => swatch(city),
-        meta: t('Generic.civilization-name.nation-start', {
-          civilization: city.player.civilization._,
-        }),
-        facts: [
-          {
-            label: t('ReportTable.CityStatus.size'),
-            value: t('City.size', { size: city.growth.size }),
-          },
-        ],
-        primary: t('Actions.ShowOnMap.label'),
-      };
+/** A row for each city, the owner under its name so that two cities of one name can be told apart. */
+export const findCityRows = (cities: KnownCity[]): ChoiceRow[] =>
+  cities.map(
+    ({ city, tile }): ChoiceRow => ({
+      value: tile.id,
+      label: cityName(city),
+      sprite: () => swatch(city),
+      meta: t('Generic.civilization-name.nation-start', {
+        civilization: city.player.civilization._,
+      }),
+      facts: [
+        {
+          label: t('ReportTable.CityStatus.size'),
+          value: t('City.size', { size: city.growth.size }),
+        },
+      ],
+      primary: t('Actions.ShowOnMap.label'),
     })
-    .sort((a, b) => a.label.localeCompare(b.label));
+  );
 
-// The list open now: the menu's row can ask again while it's up, and two would only be in each other's way.
-let open: ChoiceWindow | null = null;
-
-/** Opens the list, in either interface: the classic one has no list that can be typed in. */
-export const openFindCity = (
-  tiles: Tile[],
+export const findCityWindow = (
+  cities: KnownCity[],
   show: (tile: Tile) => void
-): ChoiceWindow => {
-  if (open !== null) {
-    open.focusFilter();
-
-    return open;
-  }
-
-  const rows = findCityRows(tiles);
-
+): ChoiceWindow & OpenedFindCity => {
   const window = new ChoiceWindow(
     t('FindCity.title'),
-    rows,
+    findCityRows(cities),
     (id) => {
-      const tile = tiles.find((candidate) => candidate.id === id);
+      const found = cities.find(({ tile }) => tile.id === id);
 
-      if (tile) {
-        show(tile);
+      if (found) {
+        show(found.tile);
       }
     },
     {
       autoChooseSingle: false,
       classes: ['find-city'],
-      intro: rows.length === 0 ? s(`<p>${t('FindCity.no-cities')}</p>`) : null,
+      intro:
+        cities.length === 0 ? s(`<p>${t('FindCity.no-cities')}</p>`) : null,
       // Over everything: a click on the page would take the focus, and the keys meant for the list, to the game.
       modal: true,
       typeAhead: true,
     }
   );
 
-  open = window;
-  window.on('close', () => {
-    open = null;
-  });
-
-  return window;
+  return Object.assign(window, { focus: (): void => window.focusFilter() });
 };
 
-export default openFindCity;
+export default findCityWindow;

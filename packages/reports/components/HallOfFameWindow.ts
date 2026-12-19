@@ -3,16 +3,10 @@ import {
   hallOfFame,
 } from '@civ-clone/ui-client/lib/hallOfFame';
 import { s } from '@dom111/element';
+import yearLabel from '@civ-clone/ui-client/lib/yearLabel';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { t } from 'i18next';
 import FilterableWindow from '@civ-clone/ui-component-window/FilterableWindow';
-
-// A year as the status window shows it: 4000 BCE, 1 CE.
-export const yearLabel = (year: number): string =>
-  t('GameDetails.year', {
-    year: Math.abs(year) || 1,
-    context: year < 0 ? 'bce' : 'ce',
-  });
 
 const cell = (text: string, className: string = ''): HTMLTableCellElement => {
   const element = document.createElement('td');

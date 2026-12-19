@@ -8,7 +8,7 @@ import { tell } from '@civ-clone/ui-client/lib/messages';
 export interface Notification extends GameNotification {
   // A window of its own rather than the key's title and body: the game's help (#1295), which waits its turn as the
   //  game's notices do. Not one of the game's notices, so not heard as one.
-  open?: (container: HTMLElement) => Opened;
+  open?: () => Opened;
 }
 
 // The windows the help waits behind, besides the notices: choices (classic's selections are action windows), questions,
@@ -32,12 +32,9 @@ const busy = ({ open }: Notification): boolean =>
     null ||
   (open !== undefined && document.querySelector(helpWaitsFor) !== null);
 
-const openWindow = (
-  notification: Notification,
-  container: HTMLElement
-): Opened => {
+const openWindow = (notification: Notification): Opened => {
   if (notification.open) {
-    return notification.open(container);
+    return notification.open();
   }
 
   return tell({
@@ -47,9 +44,9 @@ const openWindow = (
   });
 };
 
-/** The game's notifications, one at a time: the help's windows in `container`. */
+/** The game's notifications, one at a time. */
 export class Notifications extends NotificationQueue<Notification> {
-  constructor(container: HTMLElement = document.body) {
+  constructor() {
     // Whether the last one shown is still open, whatever the interface makes it of: it may be no window on the page.
     let open = false;
 
@@ -59,7 +56,7 @@ export class Notifications extends NotificationQueue<Notification> {
         open = true;
 
         try {
-          openWindow(notification, container).on('close', () => {
+          openWindow(notification).on('close', () => {
             open = false;
 
             closed();

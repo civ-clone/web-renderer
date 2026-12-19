@@ -1,19 +1,5 @@
-import ConfirmationWindow from '@civ-clone/ui-component-window/ConfirmationWindow';
-import { t } from 'i18next';
-
-// Text as text, in the window's markup.
-const escaped = (text: string): string =>
-  text.replace(
-    /[&<>"']/g,
-    (character) =>
-      ({
-        '&': '&amp;',
-        '<': '&lt;',
-        '>': '&gt;',
-        '"': '&quot;',
-        "'": '&#39;',
-      }[character]!)
-  );
+import { ask } from '@civ-clone/ui-client/lib/messages';
+import plainText from '@civ-clone/ui-platform/lib/plainText';
 
 /**
  * Says that a save was made by an older version and can't be loaded as it is, and offers to try to fix it: settles
@@ -22,20 +8,19 @@ const escaped = (text: string): string =>
  */
 export const askToRepair = (): Promise<boolean> =>
   new Promise<boolean>((resolve): void => {
-    const asked = new ConfirmationWindow(
-      t('SavedGame.repair.title'),
-      escaped(t('SavedGame.repair.body')),
-      (): void => resolve(true),
-      {
-        okLabel: 'SavedGame.repair.fix',
-        cancelLabel: 'Generic.cancel',
-        classes: ['confirmationWindow', 'repair-save-window'],
-        modal: true,
-      }
-    );
+    let fix = false;
 
-    // After OK has settled it, this settles nothing.
-    asked.on('close', (): void => resolve(false));
+    ask({
+      title: plainText('SavedGame.repair.title'),
+      text: plainText('SavedGame.repair.body'),
+      yes: plainText('SavedGame.repair.fix'),
+      onYes: (): void => {
+        fix = true;
+      },
+      modal: true,
+      name: 'repair-save',
+      // It closes before it's agreed to, at once: so it's settled just after.
+    }).on('close', () => queueMicrotask(() => resolve(fix)));
   });
 
 // The name a fixed copy of a save is kept under: in the saves' own file, which has no windows, and said here too.
