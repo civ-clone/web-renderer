@@ -11,7 +11,7 @@ import gameMenuEntries, {
 } from '@civ-clone/ui-client/lib/gameMenu';
 import GameSaves from '@civ-clone/ui-client/game/GameSaves';
 import HowToPlay from './HowToPlay';
-import { openSpaceshipWindow } from '@civ-clone/ui-hud/components/Actions/Spaceship';
+import { openSpaceship } from '@civ-clone/ui-client/lib/spaceship';
 import { ask } from '@civ-clone/ui-client/lib/messages';
 import GameOptions from './GameOptions';
 import { Player } from '@civ-clone/ui-protocol/types';
@@ -166,7 +166,7 @@ export class GameMenu {
     }
 
     closeWithView(
-      openSpaceshipWindow(
+      openSpaceship(
         spaceship,
         this.#transport,
         [...actions, ...mandatoryActions].some(

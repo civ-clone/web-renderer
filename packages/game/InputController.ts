@@ -12,7 +12,7 @@ import Transport from '@civ-clone/ui-client/Transport';
 import endTurn from '@civ-clone/ui-client/lib/endTurn';
 import { mappedKeyFromEvent } from '@civ-clone/ui-platform/lib/mappedKey';
 import { openReport } from '@civ-clone/ui-reports/components/reports';
-import { openTradeRates } from '@civ-clone/ui-hud/components/Actions/AdjustTradeRates';
+import { openTradeRates } from '@civ-clone/ui-client/lib/tradeRates';
 import { t } from 'i18next';
 import { toggleTileIcons } from '@civ-clone/ui-client/lib/tileIcons';
 

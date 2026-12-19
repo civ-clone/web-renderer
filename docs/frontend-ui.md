@@ -332,6 +332,9 @@ What surrounds the map in play (the actions, notices, details, sidebar lists, un
   buttons. It says what to ask (`ask`) or tell (`tell`) as text and answers,
   from `@civ-clone/ui-client/lib/messages`, and the interface's `messages` slot
   draws it (#2236). Both interfaces use `messageWindows` in `ui-hud`.
+- A game's own windows, the trade rates and the spaceship, are the
+  `gameWindows` slot's (#2237), given a model or data from `ui-client` to draw.
+  The Civilopedia and the Science Report are the `reports` slot's.
 
 ### Map rendering
 

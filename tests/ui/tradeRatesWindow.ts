@@ -10,15 +10,20 @@ import './lib/artPacks';
 import { assetStore } from '@civ-clone/ui-assets/AssetStore';
 
 import {
-  openTradeRates,
+  openTradeRates as open,
   provideTradeRates,
   refreshTradeRates,
-  tradeRatesDelay,
-} from '@civ-clone/ui-hud/components/Actions/AdjustTradeRates';
+} from '@civ-clone/ui-client/lib/tradeRates';
+import { tradeRatesDelay } from '@civ-clone/ui-client/game/TradeRatesModel';
+import Window from '@civ-clone/ui-component-window/Window';
 import TradeRatesGate from '@civ-clone/ui-client/game/TradeRatesGate';
 import { Player, PlayerTradeRates } from '@civ-clone/ui-protocol/types';
 import Transport from '@civ-clone/ui-client/Transport';
 import { beforeEndTurn } from '@civ-clone/ui-client/lib/endTurn';
+
+// What this suite looks at is the window both interfaces draw them as.
+const openTradeRates = (...args: Parameters<typeof open>): Window =>
+  open(...args) as unknown as Window;
 
 // The game's side of the window, as `GameCore` has it.
 let closedCount = 0;

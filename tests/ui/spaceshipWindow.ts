@@ -12,7 +12,8 @@ import { Spaceship } from '@civ-clone/ui-protocol/types';
 import Transport from '@civ-clone/ui-client/Transport';
 import i18next from 'i18next';
 import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
-import { openSpaceshipWindow } from '@civ-clone/ui-hud/components/Actions/Spaceship';
+import { openSpaceship } from '@civ-clone/ui-client/lib/spaceship';
+import Window from '@civ-clone/ui-component-window/Window';
 
 const failures: string[] = [];
 let checks = 0;
@@ -28,6 +29,11 @@ const expect = (description: string, actual: unknown, expected: unknown) => {
     );
   }
 };
+
+// What this suite looks at is the window both interfaces draw it as.
+const openSpaceshipWindow = (
+  ...args: Parameters<typeof openSpaceship>
+): Window => openSpaceship(...args) as unknown as Window;
 
 const part = (_: string) => ({ _, yields: [] }),
   ship = (overrides: Partial<Spaceship> = {}): Spaceship =>

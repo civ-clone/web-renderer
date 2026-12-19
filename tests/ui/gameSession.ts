@@ -41,7 +41,8 @@ import Notifications from '@civ-clone/ui-hud/components/Notifications';
 import NotificationBar from '@civ-clone/ui-game/app/NotificationBar';
 import Transport from '@civ-clone/ui-client/Transport';
 import { PlayerTradeRates } from '@civ-clone/ui-protocol/types';
-import { openTradeRates } from '@civ-clone/ui-hud/components/Actions/AdjustTradeRates';
+import { openTradeRates as openRates } from '@civ-clone/ui-client/lib/tradeRates';
+import Window from '@civ-clone/ui-component-window/Window';
 import appElements from '@civ-clone/ui-game/app/elements';
 import gameScreen from '@civ-clone/ui-hud/components/gameScreen';
 import {
@@ -55,6 +56,10 @@ import { playerActions } from '@civ-clone/ui-client/lib/playerActions';
 import { setUiPageParts } from '@civ-clone/ui-game/lib/uiPackages';
 import { ObjectMap, PlainObject } from '@civ-clone/core-data-object/DataObject';
 import { instance as options } from '@civ-clone/ui-platform/GameOptionsRegistry';
+
+// What is looked at is the window both interfaces draw them as.
+const openTradeRates = (...args: Parameters<typeof openRates>): Window =>
+  openRates(...args) as unknown as Window;
 
 const failures: string[] = [];
 let checks = 0,

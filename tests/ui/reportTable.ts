@@ -872,7 +872,7 @@ const run = async (): Promise<void> => {
     true
   );
 
-  civilopedia?.remove();
+  closeOpened();
 
   military.show({
     status: [],

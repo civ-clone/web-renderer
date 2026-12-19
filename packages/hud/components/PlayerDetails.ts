@@ -11,8 +11,9 @@ import {
   openTradeRates,
   refreshTradeRates,
   tradeRatesKey,
-} from './Actions/AdjustTradeRates';
-import { empireTotals, rateClasses, ratePosition } from '../lib/empire';
+} from '@civ-clone/ui-client/lib/tradeRates';
+import { empireTotals } from '@civ-clone/ui-client/lib/empireTotals';
+import { rateClasses, ratePosition } from '../lib/empire';
 import { researchingName } from '@civ-clone/ui-client/lib/advances';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { t } from 'i18next';
