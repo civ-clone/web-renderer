@@ -1,4 +1,8 @@
-import Civilopedia, { CivilopediaData, loadCivilopedia } from './Civilopedia';
+import {
+  CivilopediaData,
+  loadCivilopedia,
+} from '@civ-clone/ui-client/lib/civilopedia';
+import { civilopedia } from './reports';
 import { classLink, subjectLine, whereHtml } from './lib/requirements';
 import { CityBuild } from '@civ-clone/ui-protocol/types';
 import CityBuildUnavailable from '@civ-clone/ui-protocol/Requests/CityBuildUnavailable';
@@ -81,7 +85,7 @@ export class CityBuildUnavailableWindow extends Window {
 
             event.preventDefault();
 
-            Civilopedia.open(transport, link.dataset.key!);
+            civilopedia.open(transport, link.dataset.key!);
           },
         });
       },

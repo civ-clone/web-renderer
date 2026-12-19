@@ -32,7 +32,7 @@ import modernCityLayout from '@civ-clone/ui-interface-modern/components/CityLayo
 import { City as CityData, GameData } from '@civ-clone/ui-protocol/types';
 import MapPortal, { CitySquare } from '@civ-clone/ui-map/MapPortal';
 import Portal from '@civ-clone/ui-map/components/Portal';
-import Civilopedia from '@civ-clone/ui-reports/components/Civilopedia';
+import { civilopedia } from '@civ-clone/ui-reports/components/reports';
 import {
   hideTooltip,
   tooltipOpenOver,
@@ -278,9 +278,9 @@ const run = async (): Promise<void> => {
   // Its improvements' names open their Civilopedia entries too (#1232).
   {
     const openedClassic: string[] = [],
-      openNamed = Civilopedia.openNamed;
+      openNamed = civilopedia.openNamed;
 
-    Civilopedia.openNamed = (_, name) => {
+    civilopedia.openNamed = (_, name) => {
       openedClassic.push(name);
 
       return Promise.resolve({ on: () => {} } as any);
@@ -291,7 +291,7 @@ const run = async (): Promise<void> => {
       .querySelectorAll<HTMLElement>('.improvement button.entry-link')
       .forEach((link) => link.click());
 
-    Civilopedia.openNamed = openNamed;
+    civilopedia.openNamed = openNamed;
 
     expect(
       'the classic screen’s improvements’ names open their entries',
@@ -388,10 +388,10 @@ const run = async (): Promise<void> => {
 
     hideTooltip();
 
-    const openNamed = Civilopedia.openNamed;
+    const openNamed = civilopedia.openNamed;
 
     // A name with no entry, found out on a click, is plain text from then on, and the keyboard stays where it was.
-    Civilopedia.openNamed = () => Promise.resolve(null);
+    civilopedia.openNamed = () => Promise.resolve(null);
 
     const barracks = qa('.improvement button.entry-link')[0]!,
       food = q('.yield-row[data-yield="Food"] .yield-link')!;
@@ -419,7 +419,7 @@ const run = async (): Promise<void> => {
     // The screen drawn again while an entry's open: closing it goes back to the link drawn in its place (#1957).
     let closed: (() => void) | null = null;
 
-    Civilopedia.openNamed = () =>
+    civilopedia.openNamed = () =>
       Promise.resolve({
         on: (_: string, handler: () => void) => (closed = handler),
       } as any);
@@ -447,7 +447,7 @@ const run = async (): Promise<void> => {
       [false, true, 'Palace']
     );
 
-    Civilopedia.openNamed = openNamed;
+    civilopedia.openNamed = openNamed;
 
     // A supported unit in classic is a button that closes the screen and brings it into view (#2007).
     centred.length = 0;
@@ -613,9 +613,9 @@ const run = async (): Promise<void> => {
   // Each name opens its Civilopedia entry (#1232), found by its class name among the improvements and Wonders, from a
   //  button of its own (one Tab reaches, as a button is); Sell doesn't.
   const openedEntries: [string, string[]][] = [],
-    openNamed = Civilopedia.openNamed;
+    openNamed = civilopedia.openNamed;
 
-  Civilopedia.openNamed = (_, name, kinds) => {
+  civilopedia.openNamed = (_, name, kinds) => {
     openedEntries.push([name, [...kinds]]);
 
     return Promise.resolve({ on: () => {} } as any);
@@ -626,7 +626,7 @@ const run = async (): Promise<void> => {
   click(rows[0].querySelector('button.sell'));
   clearConfirmations();
 
-  Civilopedia.openNamed = openNamed;
+  civilopedia.openNamed = openNamed;
 
   expect(
     'each improvement’s and Wonder’s name opens its Civilopedia entry, from a button; Sell doesn’t',

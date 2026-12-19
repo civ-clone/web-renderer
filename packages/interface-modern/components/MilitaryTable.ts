@@ -7,7 +7,7 @@ import ReportTable, {
   ReportColumn,
 } from '@civ-clone/ui-component-report-table/ReportTable';
 import { GlyphName, glyph } from '@civ-clone/ui-platform/lib/glyphs';
-import Civilopedia from '@civ-clone/ui-reports/components/Civilopedia';
+import { civilopedia } from '@civ-clone/ui-reports/components/reports';
 import FilterableWindow from '@civ-clone/ui-component-window/FilterableWindow';
 import Military from '@civ-clone/ui-protocol/Requests/Military';
 import Transport from '@civ-clone/ui-client/Transport';
@@ -135,7 +135,7 @@ export class MilitaryTable extends FilterableWindow {
       rowSelector: 'tbody tr',
     });
 
-    const open = ({ key }: { key: string }) => Civilopedia.open(transport, key);
+    const open = ({ key }: { key: string }) => civilopedia.open(transport, key);
 
     this.#transport = transport;
     this.#status = new ReportTable<MilitaryStatusRow>({

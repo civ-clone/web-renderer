@@ -14,12 +14,21 @@ import {
   ShownReport,
   shownReport,
 } from '@civ-clone/ui-client/lib/pluginReports';
-import Civilopedia from './Civilopedia';
-import ScienceReport from './ScienceReport';
+import CivilopediaModel from '@civ-clone/ui-client/game/CivilopediaModel';
+import { CivilopediaKind } from '@civ-clone/ui-protocol/civilopedia';
+import {
+  entryNamed,
+  loadCivilopedia,
+} from '@civ-clone/ui-client/lib/civilopedia';
 import { defineSlot } from '@civ-clone/ui-platform/lib/interfaceMode';
 
 // Where the reports are put together (#735): the interface's `reports` slot (#824), which each interface in
 //  `interfaces/` fills (#825): the classic ones or the ones drawn with the report table (#744). Every key, menu item and button that opens a report comes here.
+
+/** The Civilopedia as it's been opened: used again while it's open, so it can be brought back to the player. */
+export interface OpenedCivilopedia extends Opened {
+  focus(): void;
+}
 
 export interface Reports {
   cityStatus(player: Player, portal: MapPortal, transport: Transport): Opened;
@@ -30,6 +39,9 @@ export interface Reports {
   happiness(player: Player, portal: MapPortal, transport: Transport): Opened;
   topCities(player: Player, portal: MapPortal, transport: Transport): Opened;
   wonders(player: Player, portal: MapPortal, transport: Transport): Opened;
+  science(player: Player): Opened;
+  /** What `model` has, drawn again as it says. */
+  civilopedia(model: CivilopediaModel): OpenedCivilopedia;
   /** A plugin's, which says what it has to as data (#2184). */
   lines(report: ShownReport): Opened;
 }
@@ -96,6 +108,65 @@ export const openTopCities = (
 ): Opened =>
   closesWithGame(reports.current().topCities(player, portal, transport));
 
+/** The Science Report (F6). */
+export const openScienceReport = (player: Player): Opened =>
+  closesWithGame(reports.current().science(player));
+
+// The Civilopedia that's open, which the menu, the `?` key and every link to an entry use again rather than piling up
+//  another.
+let openCivilopedia: {
+  model: CivilopediaModel;
+  opened: OpenedCivilopedia;
+} | null = null;
+
+/** The Civilopedia (`?`, and every link to one of its entries). */
+export const civilopedia = {
+  /** The one that's open, at the entry with save key `key` where there is one, or a new one. */
+  open(transport: Transport, key: string | null = null): OpenedCivilopedia {
+    if (openCivilopedia !== null) {
+      const { model, opened } = openCivilopedia;
+
+      if (key !== null) {
+        model.show(key);
+      }
+
+      opened.focus();
+
+      return opened;
+    }
+
+    const model = new CivilopediaModel(transport, key),
+      opened = closesWithGame(reports.current().civilopedia(model));
+
+    openCivilopedia = { model, opened };
+    opened.on('close', () => {
+      if (openCivilopedia?.opened === opened) {
+        openCivilopedia = null;
+      }
+    });
+
+    return opened;
+  },
+
+  /**
+   * At the entry `name` names among `kinds` (`entryNamed`), as a city's improvement opens its own (#1232); `null`, with
+   *  nothing opened, where there's none.
+   */
+  openNamed(
+    transport: Transport,
+    name: string,
+    kinds: CivilopediaKind[]
+  ): Promise<OpenedCivilopedia | null> {
+    return loadCivilopedia(transport).then((data) => {
+      const entry = entryNamed(data, name, kinds);
+
+      return entry === undefined
+        ? null
+        : civilopedia.open(transport, entry.key);
+    });
+  },
+};
+
 /** What a report is opened with: the player whose it is, the map, and the transport to the worker. */
 export type ReportContext = {
   player: Player;
@@ -146,7 +217,7 @@ export const reportOpeners = new Registry<ReportOpener>(
       ({ player, portal, transport }) =>
         openTradeReport(player, portal, transport),
     ],
-    ['scienceReport', ({ player }) => new ScienceReport(player)],
+    ['scienceReport', ({ player }) => openScienceReport(player)],
     [
       'wondersReport',
       ({ player, portal, transport }) =>
@@ -158,7 +229,7 @@ export const reportOpeners = new Registry<ReportOpener>(
         openTopCities(player, portal, transport),
     ],
     ['civilizationScore', ({ transport }) => openCivilizationScore(transport)],
-    ['civilopedia', ({ transport }) => Civilopedia.open(transport)],
+    ['civilopedia', ({ transport }) => civilopedia.open(transport)],
   ] as [string, ReportOpener][]
 ).forEach(([id, opener]) => reportOpeners.register(id, opener));
 

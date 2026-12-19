@@ -10,11 +10,11 @@ import CityBuildAvailable from '@civ-clone/ui-protocol/Requests/CityBuildAvailab
 import openCity from '@civ-clone/ui-city/components/openCity';
 import {
   openCityStatus,
+  openScienceReport,
   openHappinessReport,
   openTradeReport,
 } from '@civ-clone/ui-reports/components/reports';
 import MapPortal from '@civ-clone/ui-map/MapPortal';
-import ScienceReport from '@civ-clone/ui-reports/components/ScienceReport';
 import Transport from '@civ-clone/ui-client/Transport';
 import endTurn from '@civ-clone/ui-client/lib/endTurn';
 import {
@@ -299,7 +299,7 @@ export class UIStressRunner {
     this.closeWindows();
 
     const factories: (() => WindowLike | null)[] = [
-      () => new ScienceReport(data.player),
+      () => openScienceReport(data.player),
       () => openCityStatus(data.player, this.#portal, this.#transport),
       () => openHappinessReport(data.player, this.#portal, this.#transport),
       () => openTradeReport(data.player, this.#portal, this.#transport),

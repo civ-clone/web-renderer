@@ -1,5 +1,9 @@
 // A thing's name as a link to its Civilopedia entry (#1232): a city's improvement or Wonder, on the city screen.
-import Civilopedia, { entryNamed, loadedCivilopedia } from '../Civilopedia';
+import {
+  entryNamed,
+  loadedCivilopedia,
+} from '@civ-clone/ui-client/lib/civilopedia';
+import { OpenedCivilopedia, civilopedia } from '../reports';
 import { CivilopediaKind } from '@civ-clone/ui-protocol/civilopedia';
 import { ShownEntry } from '@civ-clone/ui-client/lib/shownLines';
 import Transport from '@civ-clone/ui-client/Transport';
@@ -33,7 +37,7 @@ export const entryLink = (
   }
 
   // The windows this name has asked to hear the closing of.
-  const listening = new WeakSet<Civilopedia>();
+  const listening = new WeakSet<OpenedCivilopedia>();
 
   const link = h(
     s(
@@ -51,7 +55,7 @@ export const entryLink = (
 
         // One with no entry is its name alone from then on. Closing the entry comes back here (#1232), on the city
         //  screen in either interface: after the window has put focus on the window under it, as a plain one does.
-        Civilopedia.openNamed(transport, name, kinds).then(
+        civilopedia.openNamed(transport, name, kinds).then(
           (opened) => {
             if (opened === null) {
               const named = plain(),
