@@ -6,7 +6,10 @@
 import './lib/dom';
 import './lib/interfaces';
 
-import tooltip, { hideTooltip } from '@civ-clone/ui-component-tooltip/Tooltip';
+import tooltip, {
+  hideTooltip,
+  showTooltipOver,
+} from '@civ-clone/ui-component-tooltip/Tooltip';
 import Window from '@civ-clone/ui-component-window/Window';
 
 const failures: string[] = [];
@@ -449,6 +452,64 @@ const run = async () => {
     );
 
     hideTooltip();
+  }
+
+  {
+    // Two in one, and kept in the window where it fits neither under nor over what it's about.
+    const prototype = HTMLElement.prototype,
+      was = Object.getOwnPropertyDescriptor(prototype, 'offsetHeight'),
+      wasHeight = window.innerHeight,
+      about = anchor();
+
+    Object.defineProperty(prototype, 'offsetHeight', {
+      get: () => 300,
+      configurable: true,
+    });
+    Object.defineProperty(window, 'innerHeight', {
+      value: 400,
+      configurable: true,
+      writable: true,
+    });
+
+    const topsAt = (top: number): string => {
+      showTooltipOver(
+        about,
+        () => ({ left: 0, top, bottom: top + 20 }),
+        () => ({
+          title: 'Babylon',
+          rows: [['Bank', '20 / 120']],
+          under: { title: 'Hills', rows: [['Movement cost', '2']] },
+        })
+      );
+
+      return panel()!.style.top;
+    };
+
+    expect(
+      'under what it’s about, or over it, or where it fits neither way as low as the window has room for',
+      [topsAt(50), topsAt(350), topsAt(200)],
+      ['74px', '46px', '96px']
+    );
+    expect(
+      'what it has under it follows, with a title and rows of its own',
+      [...panel()!.children].map((part) => [part.tagName, part.textContent]),
+      [
+        ['H4', 'Babylon'],
+        ['DL', 'Bank20 / 120'],
+        ['H4', 'Hills'],
+        ['DL', 'Movement cost2'],
+      ]
+    );
+
+    hideTooltip();
+
+    if (was) {
+      Object.defineProperty(prototype, 'offsetHeight', was);
+    } else {
+      delete (prototype as any).offsetHeight;
+    }
+
+    Object.assign(window, { innerHeight: wasHeight });
   }
 
   {

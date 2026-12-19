@@ -20,12 +20,16 @@ import { applyInterface } from '@civ-clone/ui-platform/lib/interfaceMode';
 import {
   TooltipContent,
   TooltipText,
+  hideTooltip,
 } from '@civ-clone/ui-component-tooltip/Tooltip';
 import i18next from 'i18next';
 import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
 import { instance as options } from '@civ-clone/ui-platform/GameOptionsRegistry';
-import squareTooltip from '@civ-clone/ui-hud/components/Map/squareTooltip';
+import squareTooltip, {
+  cityTileTooltip,
+} from '@civ-clone/ui-hud/components/Map/squareTooltip';
 import { tooltipSubject } from '@civ-clone/ui-client/lib/tileTooltip';
+import mapSquares from '@civ-clone/ui-game/lib/mapSquares';
 import squareTooltipRows from '@civ-clone/ui-client/lib/squareTooltipRows';
 
 const failures: string[] = [];
@@ -97,6 +101,8 @@ const yieldOf = (_: string, value: number) =>
     originalPlayer: { civilization: { _: 'Babylonian' } },
     tile: { x: 1, y: 1 },
   } as unknown as City,
+  // The same, seen in full, as your own is: building nothing.
+  building = { ...babylon, build: { building: null } } as unknown as City,
   // A rival's city, whose banner has nothing more to say (#274).
   thebes = {
     id: 'City-2',
@@ -392,6 +398,45 @@ const run = async (): Promise<void> => {
       squareTooltip({ ...grassland, city: babylon } as Tile, 'Player-1')
     ).rows.map(([label]) => label),
     ['Yields', 'Movement cost', 'Improvements', 'City']
+  );
+  expect(
+    'under the city’s own tooltip, the tile says all it does but the city',
+    (() => {
+      const { title, rows, under } = cityTileTooltip(
+        building,
+        { ...hills, city: building } as Tile,
+        'Player-1'
+      );
+
+      return [title, rows.length, plain(under!)];
+    })(),
+    [
+      'Babylon',
+      1,
+      {
+        title: 'Hills, Coal',
+        rows: [
+          ['Yields', 'Food: 1, Production: 5'],
+          ['Defense', '+100%'],
+          ['Movement cost', '2'],
+          ['Improvements', 'Mine'],
+        ],
+      },
+    ]
+  );
+  expect(
+    'but whose it is, where someone watching several civilizations sees a city of another’s in full',
+    plain(
+      cityTileTooltip(
+        { ...thebes, build: { building: null } } as unknown as City,
+        { ...grassland, city: thebes } as Tile,
+        'Player-1'
+      ).under!
+    ).rows.slice(2),
+    [
+      ['Improvements', 'Road'],
+      ['Owner', 'Egyptians'],
+    ]
   );
   expect(
     "a rival's city names its owner (#2004)",
@@ -841,6 +886,94 @@ const run = async (): Promise<void> => {
     [shown(), says().title, panel()?.style.left],
     [true, 'Hills', `${100 + portal.squareAt(...thebesAt!)!.box.x}px`]
   );
+
+  // One of your own cities: the city's tooltip with its tile's under it, by its banner or its tile.
+  const titles = () =>
+    [...(panel()?.querySelectorAll('h4') ?? [])].map(
+      ({ textContent }) => textContent
+    );
+
+  Object.assign(
+    tiles.find((tile) => tile.x === 6 && tile.y === 6),
+    { city: { ...building, tile: { x: 6, y: 6 } } }
+  );
+  await rest(...thebesAt!);
+
+  const overTile = [shown(), titles(), panel()?.style.left],
+    cityTile = tiles.find((tile) => tile.x === 6 && tile.y === 6),
+    { city: standing } = cityTile;
+
+  cityTile.city = null;
+  portal.build([cityTile]);
+
+  const lost = [shown(), titles()];
+
+  cityTile.city = standing;
+  portal.build([cityTile]);
+
+  expect(
+    'the city lost while it’s open over its tile: the tile’s alone, and both again with a city there',
+    [lost, [shown(), titles()]],
+    [
+      [true, ['Hills']],
+      [true, ['Babylon', 'Hills']],
+    ]
+  );
+
+  banner = { ...building, tile: { x: 6, y: 6 } } as unknown as City;
+  pointer('pointermove', ...thebesAt!);
+
+  const ontoBanner = shown();
+
+  await wait(450);
+
+  const overBanner = [shown(), titles(), panel()?.style.left];
+
+  options.set('squareTooltips', false);
+  await rest(...thebesAt!);
+
+  const bannerAlone = [shown(), titles()];
+
+  banner = null;
+  await rest(...thebesAt!);
+
+  const tileAlone = shown();
+
+  options.set('squareTooltips', true);
+
+  expect(
+    'your city: its tile under it, over either, and from one to the other is a new hover; with tiles’ off, its banner’s alone',
+    [overTile, ontoBanner, overBanner, bannerAlone, tileAlone],
+    [
+      [
+        true,
+        ['Babylon', 'Hills'],
+        `${100 + portal.squareAt(...thebesAt!)!.box.x}px`,
+      ],
+      false,
+      [true, ['Babylon', 'Hills'], '130px'],
+      [true, ['Babylon']],
+      false,
+    ]
+  );
+
+  // And what the 3D map is given to open.
+  hideTooltip();
+
+  const opened = mapSquares.tooltip(
+    canvas,
+    cityTile,
+    'Player-1',
+    { left: 10, top: 20, bottom: 30 } as any,
+    new World({ width: 8, height: 8, tiles } as any)
+  );
+
+  expect(
+    'on the 3D map, your city has its tile under it too',
+    [opened, shown(), titles()],
+    [true, true, ['Babylon', 'Hills']]
+  );
+  hideTooltip();
 
   finished = true;
 

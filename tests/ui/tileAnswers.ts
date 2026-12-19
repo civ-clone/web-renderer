@@ -141,6 +141,28 @@ expect(
   ['city', 'city', 'tile', null]
 );
 
+const withTile = (
+  tile: Tile | null,
+  city: City | null,
+  tiles: boolean
+): [string, boolean] | null => {
+  const subject = tooltipSubject(tile, city, tiles);
+
+  return subject && [subject.about, subject.tile === tile];
+};
+
+expect(
+  'your city has its tile with it, pointed at by its banner or its tile, but where tiles have none; a rival’s is its tile’s',
+  [
+    withTile(tileOf({ city: mine }), mine, true),
+    withTile(tileOf({ city: mine }), null, true),
+    withTile(tileOf({ city: mine }), mine, false),
+    withTile(tileOf({ city: mine }), null, false),
+    withTile(tileOf({ city: theirs }), null, true),
+  ],
+  [['city', true], ['city', true], ['city', false], null, ['tile', true]]
+);
+
 expect(
   'and about a tile you’ve seen, where tiles have them',
   [
