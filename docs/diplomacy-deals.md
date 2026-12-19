@@ -460,7 +460,8 @@ A computer player answers a deal by weighing what it gets against what it gives.
   back: "not Bronze Working, but I'll sell it for 100 gold". This replaces Civilization II's asking for something in
   return. The person accepts that deal, or doesn't.
 - **It says what would work, if it's asked.** Before putting a deal, a person can ask what would make it work. What it
-  would take goes on the table in its place, or it says that nothing would do, and what is in the way. Asking is no part of
+  would take goes on the table in its place, or it says that nothing would do, and what is in the way. Where Civilization
+  II's talks would only name a price once the deal is put, it says that it would want something for it. Asking is no part of
   the talks and costs no patience. If that deal is put next, it is agreed to. Without an embassy, it never says that gold
   is what it hasn't got, only that it won't.
 - **It makes deals of its own,** where it has something it wants: a resource it is short of, an advance it lacks, peace
