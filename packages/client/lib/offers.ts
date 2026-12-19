@@ -34,9 +34,13 @@ const openDeal = (
       offer,
       transport,
       send: (put) => {
-        // One of their own in its place is a no to it.
-        answer(false);
-        transport.send('action', { name: 'MakeOffer', civilization, put });
+        // One of their own in its place is a no to theirs, but only once it's been sent.
+        transport.send('action', {
+          name: 'MakeOffer',
+          civilization,
+          put,
+          ...(offer === null ? {} : { instead: offer.id }),
+        });
         done();
       },
       answer: (accept) => {
@@ -146,7 +150,10 @@ export const offerLines = (
         ]),
     // Offering what stands already would only put the same in its place.
     ...may
-      .filter((kind) => made === null || !made.kinds.includes(kind))
+      .filter(
+        (kind) =>
+          made === null || made.kinds.some((another) => another !== kind)
+      )
       .map((kind) => ({
         text: null,
         label: plainText('Offers.make', {

@@ -6,11 +6,13 @@ import {
   answerOffer,
   makeOffer,
   offersOf,
+  offersPutTo,
   withdrawOffer,
 } from '@civ-clone/base-diplomacy/lib/offers';
 import { ActionContext, ActionHandler } from './ActionContext';
 import AnswerOffer, { kindsOf } from '../../lib/AnswerOffer';
 import { InteractionRegistry } from '@civ-clone/core-diplomacy/InteractionRegistry';
+import Offer from '@civ-clone/base-diplomacy/Offer';
 import Notification from '@civ-clone/ui-protocol/Notification';
 import { RuleRegistry } from '@civ-clone/core-rule/RuleRegistry';
 import Turn from '@civ-clone/core-turn-based-game/Turn';
@@ -24,9 +26,30 @@ const dependenciesOf = (ctx: ActionContext) => ({
   turn: ctx.turn as Turn,
 });
 
+// `offer` answered for the player it's to.
+const answer = async (
+  ctx: ActionContext,
+  offer: Offer,
+  accept: boolean
+): Promise<void> => {
+  const outcome = await answerOffer(dependenciesOf(ctx), offer, accept);
+
+  // What they asked for needs no telling. It's otherwise where the deal can no longer be made, or their Senate has them
+  //  accept, whatever they say.
+  if (accept ? outcome === 'lapsed' : outcome === 'accepted') {
+    ctx.notifier.notify(
+      new Notification(accept ? 'Offers.too-late' : 'Offers.bound', {
+        player: offer.by(),
+        deal: contributedDealTold(offer, ctx.player()),
+        kinds: kindsOf(offer),
+      })
+    );
+  }
+};
+
 /**
- * Offers the civilization the page names a treaty of the kind it names, or the deal a plugin makes of what it `put`. Never
- *  ends the turn.
+ * Offers the civilization the page names a treaty of the kind it names, or the deal a plugin makes of what it `put`, which may
+ *  be sent back `instead` of one of theirs: that is declined, but only once this one stands. Never ends the turn.
  */
 export const handleMakeOffer = async (
   ctx: ActionContext,
@@ -34,7 +57,13 @@ export const handleMakeOffer = async (
     civilization,
     kind,
     put,
-  }: { civilization?: unknown; kind?: unknown; put?: unknown }
+    instead,
+  }: {
+    civilization?: unknown;
+    kind?: unknown;
+    put?: unknown;
+    instead?: unknown;
+  }
 ): Promise<boolean> => {
   const other = talksWith(ctx, civilization),
     deal =
@@ -44,6 +73,10 @@ export const handleMakeOffer = async (
         ? treatyOffered(ctx.player(), other, kind)
         : contributedDeal(put, ctx.player(), other);
 
+  // What the page was shown has changed since: said, rather than nothing happening.
+  const refused = (): void =>
+    ctx.notifier.notify(new Notification('Offers.refused', { player: other }));
+
   if (other === null || deal === null) {
     console.warn(
       `${
@@ -51,12 +84,25 @@ export const handleMakeOffer = async (
       } can't be offered to ${String(civilization)}`
     );
 
+    if (other !== null && put !== undefined) {
+      refused();
+    }
+
     return false;
   }
 
   if (makeOffer(dependenciesOf(ctx), deal) instanceof OfferRefused) {
-    // What the page was shown has changed since: said, rather than nothing happening.
-    ctx.notifier.notify(new Notification('Offers.refused', { player: other }));
+    refused();
+
+    return false;
+  }
+
+  const theirs = offersPutTo(dependenciesOf(ctx), ctx.player()).find(
+    (offer) => offer.id() === instead && offer.by() === other
+  );
+
+  if (theirs !== undefined) {
+    await answer(ctx, theirs, false);
   }
 
   return false;
@@ -91,20 +137,7 @@ export const handleAnswerOffer: ActionHandler<AnswerOffer> = async (
     return false;
   }
 
-  const offer = playerAction.value().offer(),
-    outcome = await answerOffer(dependenciesOf(ctx), offer, accept);
-
-  // What they asked for needs no telling. It's otherwise where the deal can no longer be made, or their Senate has them
-  //  accept, whatever they say.
-  if (accept ? outcome === 'lapsed' : outcome === 'accepted') {
-    ctx.notifier.notify(
-      new Notification(accept ? 'Offers.too-late' : 'Offers.bound', {
-        player: offer.by(),
-        deal: contributedDealTold(offer, ctx.player()),
-        kinds: kindsOf(offer),
-      })
-    );
-  }
+  await answer(ctx, playerAction.value().offer(), accept);
 
   return false;
 };

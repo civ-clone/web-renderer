@@ -734,8 +734,18 @@ const answerInLoadedGame = async (save: string): Promise<void> => {
   // A whole deal, which a plugin makes of what its page part sent (`Contribution.offers`): here, gold.
   const purse = (page: Page) =>
       defaultGame.playerTreasuries.getByPlayerAndType(page.player!, Gold),
-    offerDeal = (by: Page, to: Page, put: unknown): Promise<void> =>
-      by.act({ name: 'MakeOffer', civilization: to.civilization(), put });
+    offerDeal = (
+      by: Page,
+      to: Page,
+      put: unknown,
+      instead?: string
+    ): Promise<void> =>
+      by.act({
+        name: 'MakeOffer',
+        civilization: to.civilization(),
+        put,
+        ...(instead === undefined ? {} : { instead }),
+      });
 
   purse(host).set(100);
   await offerDeal(host, guest, { gold: 40 });
@@ -744,7 +754,11 @@ const answerInLoadedGame = async (save: string): Promise<void> => {
   contribute('fixture-offers', {
     offers: {
       deal: (put: any, player, other) =>
-        new Deal(player, other, new GoldTerm(player, other, put.gold)),
+        put.swapped
+          ? new Deal(other, player, new GoldTerm(other, player, put.gold))
+          : put.later
+          ? (Promise.resolve(null) as any)
+          : new Deal(player, other, new GoldTerm(player, other, put.gold)),
       told: (offer, player) => {
         const [term] = offer.deal().terms();
 
@@ -817,6 +831,61 @@ const answerInLoadedGame = async (save: string): Promise<void> => {
     [host.told().at(-1)?.[0], host.lastNews().deal],
     ['Offers.accepted', { gold: 40, ours: true }]
   );
+
+  // One sent back in answer to theirs: theirs is declined once it stands, and left alone if it can't be sent.
+  await offerDeal(host, guest, { gold: 10 });
+  await pass(host, guest);
+
+  const put = guest.toAnswer()[0].id(),
+    heard = guest.told().length;
+
+  console.error = () => {};
+
+  for (const bad of [
+    { gold: 5000 },
+    null,
+    { gold: 10, swapped: true },
+    { later: true },
+  ]) {
+    await offerDeal(guest, host, bad, put);
+  }
+
+  console.error = complain;
+  expect(
+    'one that can’t be sent back leaves theirs to be answered, and is said each time',
+    [
+      guest.toAnswer().map((offer) => offer.id()),
+      (await guest.offers(host)).made,
+      guest
+        .told()
+        .slice(heard)
+        .map(([key]) => key),
+    ],
+    [[put], null, Array(4).fill('Offers.refused')]
+  );
+  await offerDeal(guest, host, { gold: 11 }, 'another');
+  expect(
+    'one that answers no offer of theirs declines none',
+    [guest.toAnswer().length, (await guest.offers(host)).made?.deal],
+    [1, { gold: 11, ours: true }]
+  );
+  await offerDeal(guest, host, { gold: 12 }, put);
+  expect(
+    'and one that can is in its place',
+    [guest.toAnswer().length, (await guest.offers(host)).made?.deal],
+    [0, { gold: 12, ours: true }]
+  );
+  await pass(guest, host);
+  expect(
+    'of which the host is told, and has it to answer',
+    [host.told().at(-1)?.[0], host.shownDeal()],
+    ['Offers.declined', { gold: 12, ours: false }]
+  );
+  await host.act({
+    name: 'AnswerOffer',
+    id: host.toAnswer()[0].id(),
+    accept: false,
+  });
 
   // In a save, waiting on the host's answer.
   await pass(host, guest);

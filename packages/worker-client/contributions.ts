@@ -9,7 +9,7 @@ import City from '@civ-clone/core-city/City';
 import type { ChoiceMeta } from '@civ-clone/core-client/ChoiceMeta';
 import type Player from '@civ-clone/core-player/Player';
 import type Game from '@civ-clone/core-game/Game';
-import type Deal from '@civ-clone/core-deal/Deal';
+import Deal from '@civ-clone/core-deal/Deal';
 import type Offer from '@civ-clone/base-diplomacy/Offer';
 import type { ActionHandler } from './Client/actions/ActionContext';
 // Read when a plugin contributes, never as this is imported: each of these imports this.
@@ -854,7 +854,16 @@ export const contributedDeal = (
   other: Player
 ): Deal | null => {
   try {
-    return offeredDeals()?.deal(put, player, other) ?? null;
+    const deal = offeredDeals()?.deal(put, player, other) ?? null;
+
+    if (
+      deal !== null &&
+      !(deal instanceof Deal && deal.by() === player && deal.other() === other)
+    ) {
+      throw new TypeError('It isn’t a deal between the two.');
+    }
+
+    return deal;
   } catch (error) {
     console.error("A plugin couldn't make a deal of an offer:", error);
 

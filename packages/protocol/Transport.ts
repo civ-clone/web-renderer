@@ -304,7 +304,8 @@ declare global {
     //  plugin's page part says it (`put`); and takes an offer back by its id.
     MakeOffer:
       | { civilization: string; kind: string }
-      | { civilization: string; put: unknown };
+      // `instead`: the id of one of theirs that this is the answer to, declined once this is sent and not before.
+      | { civilization: string; put: unknown; instead?: string };
     WithdrawOffer: {
       id: string;
     };

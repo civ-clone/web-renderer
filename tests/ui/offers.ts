@@ -351,6 +351,15 @@ const run = async (): Promise<void> => {
     ]
   );
   expect(
+    'a treaty can be offered alone in place of one with more on it, and not of itself',
+    [['GoldTerm', 'PeaceTerm'], ['PeaceTerm']].map((kinds) =>
+      labelsOf(
+        rowWith({ may: ['PeaceTerm'], made: { id: 'o', kinds }, put: null })
+      )
+    ),
+    [['Withdraw offer', 'Offer peace'], ['Withdraw offer']]
+  );
+  expect(
     'but not out of turn',
     labelsOf(rowWith({ may: [], made: null, put: null })),
     []
@@ -392,8 +401,12 @@ const run = async (): Promise<void> => {
     [
       [
         { name: 'AnswerOffer', id: 'Offer-6', accept: true },
-        { name: 'AnswerOffer', id: 'Offer-6', accept: false },
-        { name: 'MakeOffer', civilization: 'Mongol', put: { gold: 6 } },
+        {
+          name: 'MakeOffer',
+          civilization: 'Mongol',
+          put: { gold: 6 },
+          instead: 'Offer-6',
+        },
       ],
       2,
     ]

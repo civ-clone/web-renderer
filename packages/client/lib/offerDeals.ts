@@ -13,7 +13,10 @@ export type OfferDealContext = {
   /** Theirs, to be answered, or null where the player is starting one, or changing their own. */
   offer: PutOffer | null;
   transport: Transport;
-  /** Sends what is `put`, as the plugin's worker part reads it (`Contribution.offers`), refusing theirs if there is one. */
+  /**
+   * Sends what is `put`, as the plugin's worker part reads it (`Contribution.offers`). Theirs, if there is one, is declined
+   *  once this has been sent. Nothing is heard out of turn, so ask the worker part first (`isOnTurn`).
+   */
   send: (put: unknown) => void;
   /** Accepts or declines theirs. */
   answer: (accept: boolean) => void;

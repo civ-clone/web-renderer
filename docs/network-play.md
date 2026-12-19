@@ -488,7 +488,8 @@ Everything here comes from a guest's page, so the worker checks all of it.
   ([plugin-design.md](plugin-design.md), `offers`). Its window puts the deal together, and the page sends what is on it
   as `put` in the same `MakeOffer`, for the plugin's worker part to make a deal of. It is sent, answered, withdrawn and
   told of as any other offer is. Only the sender's own side is checked as it is sent: whether the receiver can give what
-  is asked of them is theirs to know, so it shows only when they accept, by the offer lapsing.
+  is asked of them is theirs to know, so it shows only when they accept, by the offer lapsing. One sent back in answer
+  to theirs names it (`instead`), and theirs is declined only once the new one stands.
 - **Answering.** The receiver's page is given their standing offers with the game. `AnswerOffer` carries an offer's
   id and yes or no. The worker checks that the offer is to that player and still stands.
 - **Checked again when accepted.** Things change between the offer and the answer: the gold is spent, the unit is
