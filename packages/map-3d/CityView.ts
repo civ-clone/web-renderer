@@ -254,6 +254,15 @@ export class CityView implements CityOnMap {
         ([u, v]) => this.#deps.heightAt(u, v)
       );
 
+    // No more steps than make a difference, as near as it goes or as far, so a turn back the other way is seen at once.
+    while (
+      this.#steps !== 0 &&
+      zoomed(orbit, this.#steps - Math.sign(this.#steps)).distance ===
+        zoomed(orbit, this.#steps).distance
+    ) {
+      this.#steps -= Math.sign(this.#steps);
+    }
+
     const near = this.#steps === 0 ? orbit : zoomed(orbit, this.#steps),
       ground = ([u, v]: readonly [number, number]): number =>
         this.#deps.heightAt(u, v);

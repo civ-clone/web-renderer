@@ -6918,21 +6918,56 @@ chooseMapTileset('square', '');
 
       const noRoom = turnOver(redrawn.opening, redrawnButtons);
 
+      // Brought as near as it goes, and further: a turn back draws it back at once.
+      Object.assign(redrawn.box, { width: 300, height: 200 });
+      told(3, 3);
+      runFrames();
+      const widthBefore = boxesOf(redrawnButtons)[0]![2]!;
+
+      Array.from({ length: 40 }, () =>
+        turnOver(redrawn.opening, redrawnButtons)
+      );
+
+      // Made wide and low, where it's fitted nearer: still a turn back draws it back at once.
+      Object.assign(redrawn.box, { width: 900, height: 200 });
+      told(3, 3);
+      runFrames();
+
+      const atOnce = turnOver(redrawn.opening, redrawnButtons, 120);
+
+      Object.assign(redrawn.box, { width: 300, height: 200 });
+      told(3, 3);
+      runFrames();
+
+      // And back as it was.
+      for (
+        let turns = 0;
+        turns < 60 && boxesOf(redrawnButtons)[0]![2]! > widthBefore + 0.01;
+        turns++
+      ) {
+        turnOver(redrawn.opening, redrawnButtons, 120);
+      }
+
+      Object.assign(redrawn.box, { width: 0, height: 0 });
+      told(3, 3);
+      runFrames();
+
       Object.assign(redrawn.box, { width: 300, height: 200 });
       told(3, 3);
       runFrames();
 
       expect(
-        'the wheel over a city’s view brings its camera nearer about its middle, or draws it back, and scrolls nothing, the map’s camera where it was; with no room for the view it’s the page’s; and the opening it was drawn in before isn’t heard',
+        'the wheel over a city’s view brings its camera nearer about its middle, or draws it back, and scrolls nothing, the map’s camera where it was; with no room for the view it’s the page’s; turned as near as it goes and further, then made wide and low, a turn back draws it back at once; and the opening it was drawn in before isn’t heard',
         [
           nearer,
           stayed === JSON.stringify(focus),
           further,
           JSON.stringify(hovered.orbit()) === mapNow,
           noRoom,
+          atOnce,
           turnOver(first.opening, redrawnButtons),
         ],
-        [[true, 1], true, [true, -1], true, [false, 0], [false, 0]]
+        [[true, 1], true, [true, -1], true, [false, 0], [true, -1], [false, 0]]
       );
     }
 
