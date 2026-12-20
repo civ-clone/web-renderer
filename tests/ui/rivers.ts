@@ -338,6 +338,35 @@ const near = (a: number, b: number, within = 1e-9): boolean =>
   );
 }
 
+// A course beside the sea keeps its bow off it (#2275): to the side it's told, as far as it would have bowed by its seed,
+//  whichever way that was; not at all with the sea either side; by its seed where it's not told.
+{
+  const sides = (away: number | null) =>
+      Array.from({ length: 40 }, (_, n) =>
+        courseFrom(n, 3, 1, 0, { seed: 7, away }).points.filter(
+          (_, at) => at % 2 === 1
+        )
+      ),
+    seeded = sides(null),
+    most = (each: number[][]) =>
+      each.map((side) =>
+        side.reduce((far, n) => (Math.abs(n) > Math.abs(far) ? n : far), 0)
+      );
+
+  expect(
+    'a course beside the sea bows away from it, as far as by its seed, and not at all with the sea either side',
+    [
+      sides(1).every((side) => side.every((n) => n >= -1e-12)),
+      sides(-1).every((side) => side.every((n) => n <= 1e-12)),
+      sides(0).every((side) => side.every((n) => Math.abs(n) < 1e-12)),
+      most(sides(1)).every((n, at) => near(n, Math.abs(most(seeded)[at]!))),
+      seeded.some((side) => side.some((n) => n < 0)) &&
+        seeded.some((side) => side.some((n) => n > 0)),
+    ],
+    [true, true, true, true, true]
+  );
+}
+
 // A river's way through a square, given how far it may turn off each way (`RIVER_TURN`): round a hex's sharpest corner,
 //  its two edges side by side (`RIVER_SHARPEST`, #2275), each of its two ways leaves the middle within it of its own
 //  way, back to back, however it's swayed, where without it, some sway further; and straight on, it sways as far as

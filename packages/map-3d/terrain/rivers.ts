@@ -403,7 +403,9 @@ export const bendsOf = (points: readonly number[]): number[] => {
  *  coast, which is halfway, and on into the sea (`mouthWidthAt`). Half its water's width is `widths[0]` at its first
  *  end and `widths[1]` at its last, and between, from one to the other, so every course to a square's middle is as
  *  wide there as the river through it (`RIVER_WIDTHS`); a mouth's is `widths[0]` but for its flare. `tu` and `tv` both
- *  0 make a pool, or, as `pond` says, a pond (`pondShore`), its widths its shore's furthest.
+ *  0 make a pool, or, as `pond` says, a pond (`pondShore`), its widths its shore's furthest. Where the sea's beside
+ *  it, `away` says which way its bow goes, so it keeps off the coast rather than leaving a sliver of land between
+ *  (#2275): to its left (1), its right (-1), or none, with the sea either side (0); by the seed where it's not given.
  */
 export const courseFrom = (
   x: number,
@@ -418,6 +420,7 @@ export const courseFrom = (
     end = null,
     pond = false,
     widths: [first, last] = [RIVER_WIDTH, RIVER_WIDTH],
+    away = null,
   }: {
     widths?: readonly [number, number];
     mouth?: boolean;
@@ -426,12 +429,15 @@ export const courseFrom = (
     start?: readonly [number, number] | null;
     end?: readonly [number, number] | null;
     pond?: boolean;
+    away?: number | null;
   } = {}
 ): Course => {
   const length = Math.hypot(tu, tv),
     pool = length === 0,
     shore = pool && pond ? pondShore(x, y, seed) : null,
-    bend = pool ? 0 : (chance(x, y, seed, salt) * 2 - 1) * MEANDER,
+    seeded = (chance(x, y, seed, salt) * 2 - 1) * MEANDER,
+    // Kept off the sea (`away`): as far as seeded, but to the side away from it, or none between two.
+    bend = pool ? 0 : away === null ? seeded : Math.abs(seeded) * away,
     // Across the line between its ends, a unit, to its left.
     nu = pool ? 0 : -tv / length,
     nv = pool ? 0 : tu / length,

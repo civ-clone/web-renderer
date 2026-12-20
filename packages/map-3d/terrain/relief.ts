@@ -74,6 +74,10 @@ import {
  */
 const LAKE_WATER_WEIGHT = 8;
 
+// How far to either side of a river's course the land's looked at for water, to keep its bow off the sea (#2275): past
+//  halfway to a tile's edge, into the tiles beside it.
+const SEA_LOOK = 0.6;
+
 /** What the relief needs of the world: its size, each square's terrain, and each square's neighbours. */
 export type ReliefSource = {
   width: number;
@@ -1940,8 +1944,47 @@ export const createRelief = ({
         },
         [dx, dy],
         [...steps.values()].map(([sx, sy]): [number, number] => [sx, sy]),
-        { sway: RIVER_SWAY, turn: RIVER_TURN, sharpest: RIVER_SHARPEST }
+        {
+          // Beside the sea, unswayed, so it doesn't swing towards the coast (#2275).
+          sway: edgeNeighbours(x, y).some(([nx, ny]) => {
+            const there = index(nx, ny);
+
+            return there !== null && water[there] === true;
+          })
+            ? 0
+            : RIVER_SWAY,
+          turn: RIVER_TURN,
+          sharpest: RIVER_SHARPEST,
+        }
       );
+    };
+
+    // Which way a course from (`cu`, `cv`) to (`tu`, `tv`) bows to keep off the sea beside it (`courseFrom`'s `away`,
+    //  #2275): the land a little to either side of it, along it, looked at for water; away from the side that has any,
+    //  not at all where both do, or by its seed where neither does.
+    const awayFrom = (
+      cu: number,
+      cv: number,
+      tu: number,
+      tv: number
+    ): number | null => {
+      const du = tu - cu,
+        dv = tv - cv,
+        length = Math.hypot(du, dv),
+        wet = (side: number): boolean =>
+          [0.25, 0.5, 0.75].some((t) => {
+            const [sx, sy] = layout.tileAt(
+                cu + du * t - (dv / length) * SEA_LOOK * side,
+                cv + dv * t + (du / length) * SEA_LOOK * side
+              ),
+              there = index(sx, sy);
+
+            return there !== null && water[there] === true;
+          }),
+        left = wet(1),
+        right = wet(-1);
+
+      return left && right ? 0 : left ? -1 : right ? 1 : null;
     };
 
     // Which way a course from the square `at` comes to its neighbour `there`, (`ou`, `ov`) from its middle: the way the
@@ -2014,6 +2057,7 @@ export const createRelief = ({
             seed,
             start: leaving(at, dx, dy),
             end: mouth ? null : arriving(there, tu - cu, tv - cv),
+            away: mouth ? null : awayFrom(cu, cv, tu, tv),
           }),
           x,
           y,
