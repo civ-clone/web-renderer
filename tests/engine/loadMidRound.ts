@@ -150,7 +150,7 @@ const play = (): void => {
     await clientRegistryInstance
       .entries()
       .find(({ constructor }) => constructor.name === 'DataTransferClient')!
-      .chooseFromList(new ChoiceMeta(['yes', 'no'], 'load-mid-round') as any);
+      .chooseFromList(new ChoiceMeta<any>([true, false], 'load-mid-round'));
   };
 
   receivers.get('load')!({ data: readFileSync(file, 'utf8') });
