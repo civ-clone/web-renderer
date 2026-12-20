@@ -923,3 +923,13 @@ The checksums (`3fa76a42 / 64f1d95e / 6b7fc403`), state, DTO and random-call cou
 - **Nothing else moves:** every checksum, state hash, DTO hash, count and random-call count is as it was.
 - `client-transcript.json` is re-recorded: eight of its messages show a proposal, which now has `about`, `deal`,
   `manner` and `settled`, and the deal itself. With those taken out again, the first to change hashes as it did before.
+
+## Accepted change: what a treasury gains each turn, as the rules count it (#2280)
+
+- **Rules (1333 → 1334 at every checkpoint):** civ1-treasury's `Income` (`treasury/income/cities`, core-treasury 0.1.11).
+- **The DTO grows:** each treasury carries its `income`, the parts of what it gains each turn.
+- **What else moves:** turn 50's checksum and state hash. Working out `income` for the turn-10 DTO reads the cities'
+  yields, and those yields take ids, so entities made after it are numbered differently, as with the sale values in
+  #31. Play is the same: the random calls and the entity and field counts are as they were.
+- `client-transcript.json` is re-recorded: the treasuries in it carry `income`, and a city's patch takes its player's
+  treasury with it. The messages and their order are as they were.

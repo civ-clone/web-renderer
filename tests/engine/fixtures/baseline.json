@@ -16,7 +16,7 @@
   "checksums": {
     "1": "fffab976",
     "10": "43e80fad",
-    "50": "58688990"
+    "50": "69c6735a"
   },
   "snapshots": {
     "1": {
@@ -28,8 +28,8 @@
       },
       "dto": {
         "objects": 824,
-        "bytes": 148425,
-        "hash": "ce54289e"
+        "bytes": 148993,
+        "hash": "709fff60"
       },
       "registries": {
         "cities": 0,
@@ -114,7 +114,7 @@
       "randomCalls": 8600,
       "mathRandomCalls": 0,
       "rules": {
-        "total": 1333,
+        "total": 1334,
         "byType": {
           "Action": 14,
           "Action #2": 8,
@@ -201,6 +201,7 @@
           "Halted": 1,
           "Hold": 2,
           "Impassable": 1,
+          "Income": 1,
           "Interaction": 3,
           "KnowsCity": 2,
           "Landed": 2,
@@ -315,8 +316,8 @@
       },
       "dto": {
         "objects": 2573,
-        "bytes": 452603,
-        "hash": "365e46ce"
+        "bytes": 453526,
+        "hash": "e3c065a4"
       },
       "registries": {
         "cities": 4,
@@ -443,7 +444,7 @@
       "randomCalls": 8630,
       "mathRandomCalls": 0,
       "rules": {
-        "total": 1333,
+        "total": 1334,
         "byType": {
           "Action": 14,
           "Action #2": 8,
@@ -530,6 +531,7 @@
           "Halted": 1,
           "Hold": 2,
           "Impassable": 1,
+          "Income": 1,
           "Interaction": 3,
           "KnowsCity": 2,
           "Landed": 2,
@@ -640,12 +642,12 @@
       "state": {
         "entities": 2507,
         "fields": 10075,
-        "hash": "ddf30671"
+        "hash": "23799f05"
       },
       "dto": {
         "objects": 36613,
-        "bytes": 6443749,
-        "hash": "56958885"
+        "bytes": 6447189,
+        "hash": "491fb93f"
       },
       "registries": {
         "cities": 5,
@@ -992,7 +994,7 @@
       "randomCalls": 8836,
       "mathRandomCalls": 0,
       "rules": {
-        "total": 1333,
+        "total": 1334,
         "byType": {
           "Action": 14,
           "Action #2": 8,
@@ -1079,6 +1081,7 @@
           "Halted": 1,
           "Hold": 2,
           "Impassable": 1,
+          "Income": 1,
           "Interaction": 3,
           "KnowsCity": 2,
           "Landed": 2,
