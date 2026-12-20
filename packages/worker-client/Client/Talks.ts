@@ -380,12 +380,12 @@ export class Talks {
     player: Player,
     leads: boolean = false
   ): Promise<Negotiation> {
-    const before = this.#context.patches.playerState();
+    const before = this.#context.patches.playerState(true);
 
     try {
       return await this.#negotiate(player, leads);
     } finally {
-      this.#context.patches.playerStateChanged(before);
+      this.#context.patches.playerStateChanged(before, true);
       this.#context.patches.flush();
     }
   }

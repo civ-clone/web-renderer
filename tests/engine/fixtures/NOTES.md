@@ -932,4 +932,4 @@ The checksums (`3fa76a42 / 64f1d95e / 6b7fc403`), state, DTO and random-call cou
   yields, and those yields take ids, so entities made after it are numbered differently, as with the sale values in
   #31. Play is the same: the random calls and the entity and field counts are as they were.
 - `client-transcript.json` is re-recorded: the treasuries in it carry `income`, and a city's patch takes its player's
-  treasury with it. The messages and their order are as they were.
+  treasury with it, as the cities of a capture do. The messages and their order are as they were.
