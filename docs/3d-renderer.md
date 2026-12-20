@@ -373,12 +373,13 @@ And:
     closed.
   - **Where there's no opening:** laid out narrower than 60em or shorter than 30em, the screen draws the city's own 2D
     map, and the camera isn't moved: both are in the page, and the stylesheet shows one. It does the same where
-    something other than the map lies just under the middle of the opening, as a window the screen was opened over would
-    (`#openingCovered`, which marks the opening `data-covered`); what's over the screen, as its own production list is,
-    doesn't count. Something under a corner of the opening, as a notice at the edge of the page can be once the window's
-    dragged over it, still shows through. A rival's city (a Diplomat's investigation), the classic interface's screen,
-    and a second screen opened while another's city is shown, draw their own map too; a screen that isn't showing its
-    city gives way to the next.
+    something other than the map lies just under the middle of the opening (`#openingCovered`, which marks the opening
+    `data-covered`); what's over the screen, as its own production list is, doesn't count. Something under a corner of
+    the opening, as a notice at the edge of the page can be once the window's dragged over it, still shows through. A
+    rival's city (a Diplomat's investigation) and the classic interface's screen draw their own map too.
+  - **Over other windows** (#2270): the windows a screen with an opening was opened over, as a report that lists the
+    cities, would show through it, so the stylesheet hides them until it closes. A second city's screen opened over the
+    first has the map, and the first has it back once the second closes (`#heldUnder`).
   - **Squares another city works:** each is washed in red stripes, as the 2D city map washes it red, by
     its button (`data-state="taken"`, the state its label says in words; #1692): the map itself draws nothing for it.
 - **The minimap and the overview:** these draw the world, not the view. Today the overview gets its tiles by riding

@@ -331,6 +331,25 @@ const sized = (
   return canvas;
 };
 
+// A city's screen opened onto the map (`MapView3D#held`, #1444).
+type HeldScreen = {
+  hold: CityOnMap;
+  key: string;
+  own: readonly string[];
+  opening: HTMLElement;
+  squares: readonly CitySquare[];
+  back: Orbit;
+  stay: boolean;
+  zoom: number;
+  zoomed: boolean;
+  shown: boolean;
+  covered: boolean;
+  framed: string | null;
+  seen: string;
+  placed: string;
+  attached: boolean;
+};
+
 export class MapView3D implements MapRenderer {
   readonly portal: MapPortal3D;
   readonly world: World;
@@ -445,23 +464,10 @@ export class MapView3D implements MapRenderer {
   //  view, as another is glided to and the same one, its opening moved, is followed at once; and the city and the
   //  opening's place as last looked at, and the buttons' as last placed, to do either again only once they change;
   //  and whether the opening has been seen in the page, as it isn't yet when the screen's drawn, to tell when it's gone.
-  #held: {
-    hold: CityOnMap;
-    key: string;
-    own: readonly string[];
-    opening: HTMLElement;
-    squares: readonly CitySquare[];
-    back: Orbit;
-    stay: boolean;
-    zoom: number;
-    zoomed: boolean;
-    shown: boolean;
-    covered: boolean;
-    framed: string | null;
-    seen: string;
-    placed: string;
-    attached: boolean;
-  } | null = null;
+  #held: HeldScreen | null = null;
+  // The screens opened onto the map before the one it's held for, the last of them last (#2270): each has the map back
+  //  once those opened over it have closed (`#letGo`).
+  #heldUnder: HeldScreen[] = [];
   // The canvas the opening's zones are drawn on before they're softened (`#shadeHeld`), kept from one drawing to the
   //  next.
   #zoneScratch: HTMLCanvasElement | null = null;
@@ -1471,6 +1477,7 @@ export class MapView3D implements MapRenderer {
     this.#bannerHidden.clear();
     this.#endHover();
     this.#held = null;
+    this.#heldUnder = [];
     this.#hearWheelOn(null);
 
     if (
@@ -3915,7 +3922,10 @@ export class MapView3D implements MapRenderer {
       [toU, toV] = (this.#glide?.to ?? this.#orbit).focus;
 
     if (this.#held?.shown) {
-      this.#held.back = { ...this.#held.back, focus: [u, v] };
+      // Every screen's, so the camera goes there once the last of them closes (#2270).
+      [this.#held, ...this.#heldUnder].forEach((held) => {
+        held.back = { ...held.back, focus: [u, v] };
+      });
       this.#held.stay = false;
       this.#held.zoom = 0;
       this.#held.zoomed = false;
@@ -3983,26 +3993,37 @@ export class MapView3D implements MapRenderer {
     }
   }
 
-  // For a city's screen to open onto the map (`CityOnMap`, #1444): one at a time, so a second screen opened meanwhile
-  //  draws its own map. The opening's not in the page yet as the screen's drawn, so it's looked for on the next frame
+  // For a city's screen to open onto the map (`CityOnMap`, #1444): one at a time, the last opened. Those opened before
+  //  it wait under it (`#heldUnder`, #2270), not seen, as the stylesheet has it. The opening's not in the page yet as the screen's drawn, so it's looked for on the next frame
   //  (`#watchHeld`), and from then on, as the window's moved, made bigger, or laid out again with no opening at all.
   #holdCity(): CityOnMap {
     const hold: CityOnMap = {
       show: (city, opening, squares) => {
-        // Another screen's, while its city's shown or it's yet to be looked at: not this one's too. One in the page
-        //  that isn't showing its city, as one laid out too small or covered isn't, gives way, its opening marked
-        //  covered so its screen keeps to its own map however it's laid out from now on.
-        const other = this.#held !== null && this.#held.hold !== hold;
-
-        if (
-          this.#disposed ||
-          (other && (this.#held!.shown || !this.#held!.attached))
-        ) {
+        if (this.#disposed) {
           return false;
         }
 
+        const waiting = this.#heldUnder.find((under) => under.hold === hold);
+
+        // Drawn again while it waits under another: what it shows once it has the map back.
+        if (waiting !== undefined) {
+          opening.setAttribute('data-covered', '');
+          Object.assign(waiting, {
+            key: `${city.tile.x},${city.tile.y}`,
+            own: framedSquares(city, squares),
+            opening,
+            squares,
+          });
+
+          return true;
+        }
+
+        // Another's: it waits under this one, its opening marked covered.
+        const other = this.#held !== null && this.#held.hold !== hold;
+
         if (other) {
           this.#held!.opening.setAttribute('data-covered', '');
+          this.#heldUnder.push(this.#held!);
         }
 
         const held = other ? null : this.#held;
@@ -4040,6 +4061,8 @@ export class MapView3D implements MapRenderer {
         return true;
       },
       release: () => {
+        this.#leaveUnder((under) => under.hold === hold);
+
         if (this.#held?.hold === hold) {
           this.#letGo();
         }
@@ -4065,7 +4088,8 @@ export class MapView3D implements MapRenderer {
 
   // The screen opened onto the map has gone: nothing's held, its city's squares are no longer lit, and the camera
   //  goes back where it was; or, moved by the player meanwhile, stays where they've put it, drawn back to the distance
-  //  and pitch it had unless they've chosen a distance since.
+  //  and pitch it had unless they've chosen a distance since. Where another screen waits under it, that one has the map
+  //  again (#2270).
   #letGo(): void {
     const held = this.#held;
 
@@ -4073,8 +4097,12 @@ export class MapView3D implements MapRenderer {
       return;
     }
 
-    this.#held = null;
-    this.#hearWheelOn(null);
+    // Those taken out of the page meanwhile without closing.
+    this.#leaveUnder(
+      ({ attached, opening }) => attached && !opening.isConnected
+    );
+    this.#held = this.#screenUnder();
+    this.#hearWheelOn(this.#held?.opening ?? null);
     this.#lightWorked(null);
 
     if (held.shown && !(held.stay && held.zoomed)) {
@@ -4089,12 +4117,48 @@ export class MapView3D implements MapRenderer {
       );
     }
 
+    if (this.#held !== null && this.#heldWatch === null) {
+      this.#watchHeld();
+    }
+
     this.#draw();
   }
 
-  // Whether something other than the map lies just under the screen at the middle of the opening's column: another
-  //  window the screen was opened over, as a report that lists the cities is, which would show through the opening in
-  //  the map's place. The opening's marked so (`data-covered`), and the screen's stylesheet then shows the city's own
+  // The screens waiting under another that have `gone`, forgotten: the one over each goes back, as it closes, to where
+  //  that one would have, rather than to its city, which the camera was on as the other opened.
+  #leaveUnder(gone: (under: HeldScreen) => boolean): void {
+    this.#heldUnder = this.#heldUnder.filter((under, index, all) => {
+      if (!gone(under)) {
+        return true;
+      }
+
+      const over = all[index + 1] ?? this.#held;
+
+      if (under.shown && over !== null) {
+        over.back = under.back;
+      }
+
+      return false;
+    });
+  }
+
+  // The last opened of the screens waiting under the one that's gone, to have the map again: its city's brought round
+  //  afresh, gliding.
+  #screenUnder(): HeldScreen | null {
+    const under = this.#heldUnder.pop();
+
+    if (under === undefined) {
+      return null;
+    }
+
+    under.opening.removeAttribute('data-covered');
+
+    return { ...under, covered: false, framed: null, placed: '', seen: '' };
+  }
+
+  // Whether something other than the map lies just under the screen at the middle of the opening's column, as part of
+  //  the page's own screen can once the window's dragged over it, which would show through the opening in the map's
+  //  place. Not a window the screen was opened over, which the stylesheet hides meanwhile (#2270). The opening's marked so (`data-covered`), and the screen's stylesheet then shows the city's own
   //  map. By its column, which is there whether or not the opening is.
   #openingCovered(opening: HTMLElement): boolean {
     const column = opening.parentElement,
