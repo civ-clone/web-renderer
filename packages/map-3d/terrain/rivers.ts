@@ -11,8 +11,9 @@
 // - **Into the sea:** to a neighbour across an edge that's water, where its network's mouth is, it runs on into the sea, opening out as it comes to
 //   the coast (`FLARE`).
 // - **Alone:** a river square with neither is a pool.
-// - **Where it rises:** the end of a river that nothing runs into is a spring, a small pool (`SPRING`), where relief
-//   says it is (`Course#spring`).
+// - **Where it rises:** the end of a river that nothing runs into is a spring, where relief says it is
+//   (`Course#spring`): the river narrows into it (`TAPER`), as it does to any end nothing else meets (`Course#lone`),
+//   and the ground round it's damp (`SPRING`).
 // - **Level:** what its channel's cut under, at each point along it: under the land round it as it would be with no
 //   rivers (`underLand`), so the channel's always a channel; but never under `OVER_SEA` (**The sea**, below), which
 //   wins where the land's lower than that, by the coast, where there's no cut. Where courses meet, they're at one level at the square's
@@ -181,11 +182,19 @@ export const riverWidthOf = (through: number): number => {
 export const POOL_WIDTH = 0.12;
 
 /**
- * A spring (#1590): where a river rises, at the end of it that nothing runs into, its water's a small round pool
- *  `radius` out from its middle rather than the river's end, as narrow as it is there (`RIVER_WIDTHS`). Its water alone:
- *  it lies on the channel's bed, which is flat that far out and further (`bedWidthOf`), so the land's as it was.
+ * A spring (#1590): where a river rises, at the end of it that nothing runs into. Once a small round pool; now the river
+ *  narrows into it (`TAPER`, #2275), and the ground round it's damp, darker than a river's banks, out to about `damp`
+ *  from it, fading.
  */
-export const SPRING = { radius: 0.1 } as const;
+export const SPRING = { damp: 0.3 } as const;
+
+/**
+ * How a river narrows to its end where nothing else meets it (`Course#lone`, #2275): a spring, or a river that stops
+ *  inland. Rather than a round end, its water narrows over the last `along` of its points to `least` of its width, so
+ *  it rises out of the ground, or soaks into it, rather than ending in a round pool. Its channel's cut as it always was,
+ *  under its level all the way, so its water lies as flat to its end, and doesn't break white climbing out of it.
+ */
+export const TAPER = { along: 3, least: 0.15 } as const;
 
 /**
  * A pond (#1509): a river square with no river or water beside it, and every square beside it seen, has a pond round
@@ -281,6 +290,9 @@ export type Course = {
   // Which of its points the river rises at, as a spring (`SPRING`): its first or its last, or none. Relief's to say
   //  (`relief.ts`), once it knows which way every course flows.
   spring: number | null;
+  // Which of its points are a river's ends that nothing else meets (`TAPER`): its first, its last, both (a river two
+  //  squares long on its own) or neither; a spring's among them. Relief's to say, as for `spring`.
+  lone: number[];
 };
 
 /**
@@ -466,8 +478,8 @@ export const courseFrom = (
 
   for (let step = 0; step <= STEPS; step++) {
     // Along the line from its first end to its last evenly, and across it 0 at both ends, leaving the first at `m0`
-    //  and coming to the last at `m1` (`leaveAt`), and the bow, which is flat at both: each straight at both ends, so
-    //  courses meeting at a square's middle bend no more there than along either.
+    //  and coming to the last at `m1` (`leaveAt`), and the bow, which is flat at both, so courses meeting at a square's
+    //  middle go the same way there.
     const t = step / STEPS,
       side =
         m0 * leaveAt(t) -
@@ -530,6 +542,7 @@ export const courseFrom = (
     reach: reach * reach,
     pond: shore,
     spring: null,
+    lone: [],
   };
 };
 
@@ -577,6 +590,22 @@ export const alongOf = (values: readonly number[], along: number): number => {
 
   return (values[step] ?? 0) * (1 - t) + (values[step + 1] ?? 0) * t;
 };
+
+// How far from 0 at its nearest lone end (`Course#lone`) to 1 `over` points from it a point `along` `course` is,
+//  smoothly; 1 with no lone end.
+const fromLone = (course: Course, along: number, over: number): number =>
+  course.lone.reduce(
+    (least, end) => Math.min(least, smooth(Math.abs(along - end) / over)),
+    1
+  );
+
+/**
+ * How wide `course`'s water is either side `along` it (`nearestOn`): its width there (`Course#widths`), narrowing to
+ *  its lone end, if it has one (`TAPER`).
+ */
+export const widthAlong = (course: Course, along: number): number =>
+  alongOf(course.widths, along) *
+  (TAPER.least + (1 - TAPER.least) * fromLone(course, along, TAPER.along));
 
 /**
  * How far along a mouth, by its `levels`, its level first comes down to the sea's, between the two points either side:
@@ -706,10 +735,28 @@ export const cutBy = (
     // A pond's as far out as its shore is that way round.
     width =
       course.pond === null
-        ? alongOf(course.widths, along)
+        ? widthAlong(course, along)
         : pondAt(course.pond, Math.atan2(pv, pu)),
     floor = bedWidthOf(width),
-    wet = 1 - smooth((distance - width) / (FLOOR + BANK / 2)),
+    // Damp round a spring (`SPRING`), as well as by its water.
+    spring =
+      course.spring === null
+        ? 0
+        : (() => {
+            const [su, sv] = pointAlong(course, course.spring);
+
+            return 1 - smooth(Math.hypot(pu - su, pv - sv) / SPRING.damp);
+          })(),
+    // Its banks as wet as a river's full width would leave them, where it narrows to an end too (`TAPER`), and damper
+    //  still round a spring.
+    banks =
+      1 -
+      smooth(
+        (distance -
+          (course.pond === null ? alongOf(course.widths, along) : width)) /
+          (FLOOR + BANK / 2)
+      ),
+    wet = 1 - (1 - banks) * (1 - spring),
     sand = (() => {
       const bend = course.pond === null ? alongOf(course.bends, along) : 0,
         sharp = sharpnessOf(bend);
@@ -746,7 +793,7 @@ export const cutBy = (
     })();
 
   if (distance >= floor + BANK) {
-    return [height, 0, 0];
+    return [height, spring, 0];
   }
 
   // A mouth's bed in a dip under the sea's level before it last comes down to it, at the sea's level, so the sea's

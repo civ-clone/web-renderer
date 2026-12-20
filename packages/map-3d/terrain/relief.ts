@@ -1247,9 +1247,17 @@ export const createRelief = ({
       //  with every square beside it seen, so it's not a river running on into the unknown, and a spring doesn't come
       //  and go as the world's found; and nothing built on it, as a pond's. Worked out again over every river, as their
       //  flows are, and the squares a course whose spring has come or gone reaches into have changed too.
-      const meeting = new Map<number, [course: Course, end: number][]>(),
-        meets = (at: number, course: Course, end: number): void => {
-          meeting.set(at, [...(meeting.get(at) ?? []), [course, end]]);
+      const meeting = new Map<
+          number,
+          [course: Course, end: number, rises: boolean][]
+        >(),
+        meets = (
+          at: number,
+          course: Course,
+          end: number,
+          rises: boolean
+        ): void => {
+          meeting.set(at, [...(meeting.get(at) ?? []), [course, end, rises]]);
         },
         // Each river square's network, by one square of it, and the networks that meet water.
         network = new Map<number, number>(),
@@ -1284,35 +1292,45 @@ export const createRelief = ({
           drained.add(networkOf(from));
         }
 
-        // A pool, a pond or a mouth is no river's end to rise at.
+        // A pool or a pond is no river's end; a mouth's no river's end to rise at, though its first may be one nothing
+        //  else meets (`Course#lone`).
         meets(
           from,
           course,
-          to !== null && into === null && flow === 1 ? 0 : -1
+          to === null && into === null ? -1 : 0,
+          to !== null && into === null && flow === 1
         );
 
         if (to !== null) {
-          meets(to, course, flow === -1 ? STEPS : -1);
+          meets(to, course, STEPS, flow === -1);
         }
       });
 
       meeting.forEach((courses, at) => {
-        const [[course, end]] = courses as [[Course, number]],
+        const [[course, end, rises]] = courses as [[Course, number, boolean]],
           x = at % width,
           y = Math.floor(at / width);
 
+        // A river's end that nothing else meets narrows to it (`TAPER`, #2275), with every square beside it seen, so
+        //  it's not a river running on into the unknown.
         if (
           courses.length === 1 &&
           end >= 0 &&
-          drained.has(networkOf(at)) &&
-          source.builtAt?.(x, y) !== true &&
           (source.edgeNeighbours?.(x, y) ?? []).every(([nx, ny]) => {
             const there = index(nx, ny);
 
             return there === null || squares[there]?.unknown !== true;
           })
         ) {
-          course.spring = end;
+          course.lone = [...course.lone, end];
+
+          if (
+            rises &&
+            drained.has(networkOf(at)) &&
+            source.builtAt?.(x, y) !== true
+          ) {
+            course.spring = end;
+          }
         }
       });
 
@@ -1320,7 +1338,11 @@ export const createRelief = ({
         const before = old.get(key);
 
         // One newly made, or made again, has had its squares taken as changed already, by how it's drawn.
-        if (before !== undefined && before.course.spring !== course.spring) {
+        if (
+          before !== undefined &&
+          (before.course.spring !== course.spring ||
+            before.course.lone.join() !== course.lone.join())
+        ) {
           into.forEach((at) =>
             reshaped.set(`${at % width},${Math.floor(at / width)}`, [
               at % width,

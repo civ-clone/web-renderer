@@ -11,7 +11,6 @@ import {
   MOUTH,
   PlacedCourse,
   RIVER_WIDTH,
-  SPRING,
   STEPS,
   alongOf,
   leavesForSea,
@@ -19,6 +18,7 @@ import {
   nearestOn,
   pointAlong,
   pondAt,
+  widthAlong,
 } from './rivers';
 
 export { leavesForSea, meetsSea } from './rivers';
@@ -389,17 +389,8 @@ const waterAt = (
   }
 
   const [off, along] = nearestOn(course, cu - u, cv - v),
-    width = alongOf(course.widths, along),
-    // Where it rises as a spring (`SPRING`), its pool's too, from its middle out to its edge.
-    [su, sv] =
-      course.spring === null ? [0, 0] : pointAlong(course, course.spring),
-    deep = Math.max(
-      0,
-      1 - off / Math.max(width, 1e-9),
-      course.spring === null
-        ? 0
-        : 1 - Math.hypot(cu - u - su, cv - v - sv) / SPRING.radius
-    ),
+    width = widthAlong(course, along),
+    deep = Math.max(0, 1 - off / Math.max(width, 1e-9)),
     start = course.levels[0] ?? 0,
     // How much the sea's its water is across here: none up a river. Down a mouth, from none at its square's middle to
     //  all of it where its level first comes down to the sea's (`meetsSea`, by the coast, halfway along it), smoothly along it
@@ -675,21 +666,17 @@ export const ribbonOf = (
     return;
   }
 
-  // Its ends, where they're over the sea: not a mouth's in the sea.
+  // Its ends, where they're over the sea: not a mouth's in the sea, nor one nothing else meets, which narrows to its
+  //  end (`TAPER`) rather than ending round.
   [0, STEPS].forEach((end) => {
-    if (above(end) && (end === 0 || !course.mouth)) {
+    if (
+      above(end) &&
+      (end === 0 || !course.mouth) &&
+      !course.lone.includes(end)
+    ) {
       const [pu, pv] = pointAlong(course, end);
 
-      // Its end, or where it rises there, a spring's pool (`SPRING`).
-      shapes.push(
-        ...disc(
-          u + pu,
-          v + pv,
-          end === course.spring
-            ? Math.max(SPRING.radius, widths[end] ?? 0)
-            : widths[end] ?? 0
-        )
-      );
+      shapes.push(...disc(u + pu, v + pv, widths[end] ?? 0));
     }
   });
 
@@ -717,7 +704,7 @@ export const ribbonOf = (
       [bu, bv] = pointAlong(course, Math.max(0, along - 0.5)),
       [au, av] = pointAlong(course, Math.min(STEPS, along + 0.5)),
       length = Math.hypot(au - bu, av - bv) || 1,
-      width = alongOf(widths, along),
+      width = widthAlong(course, along),
       // Across, to its left as it runs.
       lu = ((av - bv) / length) * width,
       lv = (-(au - bu) / length) * width,
