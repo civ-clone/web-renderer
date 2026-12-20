@@ -157,6 +157,12 @@ export class PlayerPatches {
     this.#dataQueue.update(city.id(), () =>
       serialiseCity(this.#dataFilter, city)
     );
+
+    // What the city yields is part of what its player's treasuries gain each turn (core-treasury's `Income`), which they
+    //  carry: they go again with it, though what they hold is the same.
+    playerTreasuryRegistryInstance
+      .getByPlayer(city.player())
+      .forEach((playerTreasury) => this.playerObject(playerTreasury));
   }
 
   // A rival's city as the player last saw it, its stand-in (`unknownCityOf`), sent again for what they may now know of
@@ -448,9 +454,11 @@ export class PlayerPatches {
     return new Map<PlayerResearch | PlayerTreasury, string>([
       ...playerTreasuryRegistryInstance
         .getByPlayer(this.#view().primary())
+        // What it holds, and what it gains each turn (core-treasury's `Income`), which an agreement made in talks can
+        //  change on its own.
         .map((playerTreasury): [PlayerTreasury, string] => [
           playerTreasury,
-          String(playerTreasury.value()),
+          JSON.stringify([playerTreasury.value(), playerTreasury.income()]),
         ]),
       [
         playerResearch,

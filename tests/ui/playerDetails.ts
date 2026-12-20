@@ -10,7 +10,6 @@ import './lib/artPacks';
 
 import { Player, PlayerAction } from '@civ-clone/ui-protocol/types';
 import { collectsNoGold } from '@civ-clone/ui-client/lib/empireTotals';
-import { playerGold } from '@civ-clone/ui-client/lib/playerGold';
 import { GameScope } from '@civ-clone/ui-platform/lib/registry';
 import { yieldKinds } from '@civ-clone/ui-assets/lib/yieldKinds';
 import statPill from '@civ-clone/ui-component-stat-pill/StatPill';
@@ -58,7 +57,33 @@ process.on('exit', (code: number): void => {
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-const cityYielding = (gold: number, research: number) => ({
+// The cities' parts of the treasury's gain each turn, as civ1-treasury counts them: none where none is collected.
+const cityIncome = (cities: any[]): { source: string; value: number }[] => {
+    const collected = cities.filter((city) => city.addsNoGold !== true),
+      gold = collected.flatMap((city) =>
+        (city.yields ?? [])
+          .filter((cityYield: any) => cityYield._ === 'Gold')
+          .map((cityYield: any) => cityYield.value)
+      );
+
+    return collected.length === 0
+      ? []
+      : [
+          {
+            source: 'income',
+            value: gold
+              .filter((value: number) => value > 0)
+              .reduce((a: number, b: number) => a + b, 0),
+          },
+          {
+            source: 'upkeep',
+            value: gold
+              .filter((value: number) => value < 0)
+              .reduce((a: number, b: number) => a + b, 0),
+          },
+        ];
+  },
+  cityYielding = (gold: number, research: number) => ({
     yields: [
       { _: 'Gold', __: ['Gold', 'Yield'], value: gold },
       { _: 'Research', __: ['Research', 'Yield'], value: research },
@@ -91,6 +116,7 @@ const cityYielding = (gold: number, research: number) => ({
     researching = 'Writing' as string | null,
     progress = 12,
     extraResearchFor = undefined as string[] | undefined,
+    elsewhere = [] as { source: string; value: number }[],
   }: {
     actions?: PlayerAction[];
     government?: string;
@@ -100,6 +126,8 @@ const cityYielding = (gold: number, research: number) => ({
     researching?: string | null;
     progress?: number;
     extraResearchFor?: string[];
+    // What the treasury gains each turn besides the cities' (core-treasury's `Income`), such as a plugin's agreements.
+    elsewhere?: { source: string; value: number }[];
   } = {}): Player =>
     ({
       id: 'Player-1',
@@ -114,7 +142,13 @@ const cityYielding = (gold: number, research: number) => ({
         researching: researching === null ? null : { _: researching },
         extraResearchFor,
       },
-      treasuries: [{ yield: { _: 'Gold' }, value: gold }],
+      treasuries: [
+        {
+          yield: { _: 'Gold' },
+          value: gold,
+          income: [...cityIncome(cities), ...elsewhere],
+        },
+      ],
     } as unknown as Player);
 
 let sent: unknown[] = [];
@@ -324,27 +358,20 @@ const run = async (): Promise<void> => {
         total: 'Net',
       }
     );
-    // Gold from outside the cities (#2133), as a plugin's agreements have it. One that fails is said, and left out.
+    // Gold from outside the cities (#2133), as a plugin's agreements have it, named by the plugin.
     {
-      const scope = new GameScope(),
-        perTurn = (within: HTMLElement) => text(within, '.gold .detail'),
+      // An add-on's label for its part, as ui-deals gives one.
+      i18next.addResource(
+        'en',
+        'default',
+        'PlayerDetails.Treasury.Breakdown.agreements',
+        'Agreements'
+      );
+
+      const perTurn = (within: HTMLElement) => text(within, '.gold .detail'),
         alone = perTurn(build(player())),
-        logged = console.error,
-        errors: unknown[] = [];
-
-      scope.register(playerGold, 'agreements', (): any => ({
-        label: 'Agreements',
-        perTurn: -6,
-      }));
-      scope.register(playerGold, 'none', () => null);
-      scope.register(playerGold, 'wrong', (): any => ({
-        label: 'Wrong',
-        perTurn: NaN,
-      }));
-      console.error = (...args: unknown[]) => errors.push(args[0]);
-
-      const withMore = build(player());
-
+        agreements = [{ source: 'agreements', value: -6 }],
+        withMore = build(player({ elsewhere: agreements }));
       expect(
         'gold from elsewhere is counted each turn, and named',
         [alone, perTurn(withMore), breakdown('.gold', withMore).rows],
@@ -370,9 +397,16 @@ const run = async (): Promise<void> => {
             government: 'Anarchy',
             anarchyTurns: 2,
             cities: uncollected,
+            elsewhere: agreements,
           })
         ),
-        taxed = build(player({ government: 'Anarchy', anarchyTurns: 2 }));
+        taxed = build(
+          player({
+            government: 'Anarchy',
+            anarchyTurns: 2,
+            elsewhere: agreements,
+          })
+        );
 
       expect(
         'in Anarchy, where the rules collect nothing from cities, it is all there is',
@@ -403,18 +437,6 @@ const run = async (): Promise<void> => {
           collectsNoGold(player({}) as never),
         ],
         [true, false, false]
-      );
-      expect(
-        'one that fails is said',
-        [errors[0]],
-        ["The player's gold 'wrong' couldn't be counted:"]
-      );
-      console.error = logged;
-      scope.dispose();
-      expect(
-        'and it goes when the game is left',
-        perTurn(build(player())),
-        alone
       );
     }
 

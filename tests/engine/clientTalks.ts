@@ -34,7 +34,9 @@ import TermCarriedOut from '@civ-clone/core-deal/Rules/TermCarriedOut';
 import TermInRules from '@civ-clone/core-deal/Rules/TermInRules';
 import TermValid from '@civ-clone/core-deal/Rules/TermValid';
 import PlayerResearch from '@civ-clone/core-science/PlayerResearch';
+import Income, { IncomePart } from '@civ-clone/core-treasury/Rules/Income';
 import PlayerTreasury from '@civ-clone/core-treasury/PlayerTreasury';
+import { instance as ruleRegistryInstance } from '@civ-clone/core-rule/RuleRegistry';
 import RuleRegistry from '@civ-clone/core-rule/RuleRegistry';
 import Talks, { TalksContext } from '@civ-clone/ui-worker-client/Client/Talks';
 import Timeout from '@civ-clone/ui-worker-client/Error/Timeout';
@@ -139,6 +141,30 @@ playerResearchRegistryInstance.register(new PlayerResearch(ours));
   await talks.handleNegotiation(rival);
 
   expect('talks that change no gold send no treasury', treasuryPatches(), []);
+
+  sent.splice(0);
+
+  // An agreement made in the talks changes only what the treasury gains each turn (core-treasury's `Income`): it is sent.
+  let agreed = 0;
+
+  ruleRegistryInstance.register(
+    new Income(
+      new Effect((): IncomePart[] =>
+        agreed === 0 ? [] : [{ source: 'agreements', value: agreed }]
+      )
+    )
+  );
+  step.onChoose = () => {
+    agreed = 3;
+  };
+
+  await talks.handleNegotiation(rival);
+
+  expect(
+    'talks that change only what the treasury gains each turn send it',
+    treasuryPatches().length,
+    1
+  );
 
   sent.splice(0);
 

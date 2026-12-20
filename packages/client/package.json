@@ -89,7 +89,6 @@
     "./lib/parseBooleanParam": "./lib/parseBooleanParam.ts",
     "./lib/playerActionBehaviours": "./lib/playerActionBehaviours.ts",
     "./lib/playerActions": "./lib/playerActions.ts",
-    "./lib/playerGold": "./lib/playerGold.ts",
     "./lib/playerStats": "./lib/playerStats.ts",
     "./lib/playerYields": "./lib/playerYields.ts",
     "./lib/pluginReports": "./lib/pluginReports.ts",

@@ -373,8 +373,8 @@ export class Talks {
   }
 
   // Gold given or taken in the talks moves without an event to say so (`civ1-diplomacy`'s `give`), so the player's
-  //  treasuries and research are compared before and after, and what changed is sent (#492). Inside an action the flush
-  //  is held, and goes with the action's patch.
+  //  treasuries (with what they gain each turn, which an agreement changes) and research are compared before and after,
+  //  and what changed is sent (#492). Inside an action the flush is held, and goes with the action's patch.
   // `player` leads them, as every meeting did before Civ2's, unless the player `leads` them (talks they open).
   async handleNegotiation(
     player: Player,
