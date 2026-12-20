@@ -117,7 +117,10 @@ const play = (): void => {
     engine.on('turn:end', (): void => {
       setTimeout((): void => {
         receivers.get('save')!({ name: 'ending' });
-        finish([...saved, 'ending']);
+        finish([
+          ...saved,
+          gameResultRegistryInstance.pending() ? 'ending' : 'not ended',
+        ]);
       }, 0);
     });
 
