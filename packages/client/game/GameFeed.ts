@@ -43,7 +43,7 @@ export type GameFeedPage = {
   turnStarted(): void;
   /** Saves the game in the browser (#653), as it starts or every few turns. */
   autosave(kind: 'start' | 'autosave'): void;
-  /** Where the map opens on the first turn handed over. */
+  /** Where the map opens: on the first turn handed over, or before it, while the other players move. */
   openMapAt(tile: Tile): void;
   /** The game's news: a window to read, or, for a `bubble`, something that waits to be opened beside End Turn. */
   notification(notice: ReceivedNotice): void;
@@ -85,6 +85,8 @@ export type GameFeedPorts = {
 
 export class GameFeed {
   #firstTurn: boolean = true;
+  // Whether the map has been opened where the player's own are, which is done once.
+  #opened: boolean = false;
   #ports: GameFeedPorts;
 
   constructor(ports: GameFeedPorts) {
@@ -115,6 +117,9 @@ export class GameFeed {
       transport.receive('turnEnded', (): void => {
         page.forgetUnitActions();
         this.#ports.waiting.turnEnded();
+        // Told before the first turn is handed over, where a loaded game goes on with another player's (#2266): the map
+        //  is there to look at until then.
+        this.#openMap();
       }),
       transport.receive('turnStarted', (): void => this.#turnStarted()),
       transport.receive('gameDataPatch', (patches): void => {
@@ -135,6 +140,21 @@ export class GameFeed {
         }
       }),
     ];
+  }
+
+  // Opens the map on what's the player's, the first time there is something of theirs to open it on.
+  #openMap(): void {
+    const { loaded, observing, page, state } = this.#ports,
+      opening = openingTile(state.data().player, {
+        firstTurn: !this.#opened,
+        loaded,
+        observing,
+      });
+
+    if (opening) {
+      this.#opened = true;
+      page.openMapAt(opening);
+    }
   }
 
   #actionHandled(action: TransportHandledAction): void {
@@ -192,16 +212,10 @@ export class GameFeed {
       page.autosave(autosave);
     }
 
-    const opening = openingTile(state.data().player, {
-      firstTurn,
-      loaded,
-      observing,
-    });
+    this.#openMap();
 
-    if (opening) {
-      page.openMapAt(opening);
-    }
-
+    // A player with nothing to open it on by now has the map left where it is.
+    this.#opened = true;
     this.#firstTurn = false;
 
     // Now rather than next frame: the turn's messages follow straight away, and should open over the new turn, not the

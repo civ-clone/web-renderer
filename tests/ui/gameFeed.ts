@@ -274,11 +274,17 @@ const started = [
 {
   const { send } = setup({ autosave: '5' });
 
+  send('turnStarted');
   expect(
     'a turn ending has no more answers to its orders, then waits',
     send('turnEnded'),
     ['page.forgetUnitActions', 'waiting.turnEnded']
   );
+}
+
+{
+  const { send } = setup({ autosave: '5' });
+
   expect(
     "a new game's first turn is told to each part, updated, saved and opened on the first unit, then drawn at once",
     send('turnStarted'),
@@ -330,8 +336,27 @@ expect(
 );
 
 {
+  const { send } = setup({ loaded: true });
+
+  expect(
+    "a game loaded on another player's turn opens on the first city while it waits (#2266)",
+    send('turnEnded'),
+    ['page.forgetUnitActions', 'waiting.turnEnded', 'page.openMapAt:city-tile']
+  );
+  expect(
+    'and is left where the player has moved it since, as its first turn starts',
+    send('turnStarted'),
+    [...started, 'render.now']
+  );
+}
+
+{
   const { send, world } = setup({ autosave: '5', observing: true });
 
+  expect('a game being watched is not moved as it waits', send('turnEnded'), [
+    'page.forgetUnitActions',
+    'waiting.turnEnded',
+  ]);
   expect(
     'a game being watched is not saved, and its map stays where it is',
     send('turnStarted'),
