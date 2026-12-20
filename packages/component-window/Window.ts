@@ -90,6 +90,31 @@ export const closeAllWindows = (): void => {
   }
 };
 
+// The windows that wait for an answer (a choice, a question, a notice, talks, trade rates being set, anything modal),
+//  which the player hasn't put aside by asking to go to the map.
+const waitingForAnswer = [
+  '.actionWindow',
+  '.confirmationWindow',
+  '.notificationWindow',
+  '.ui-choice-window',
+  '.negotiation',
+  '.adjust-trade-rates',
+  '.modal',
+].join(', ');
+
+/**
+ * Closes every window that isn't waiting for an answer (a report, a city's screen), the last shown first, each as its own
+ *  `close()` does: for going to somewhere on the map, which they'd cover (#2272). One waiting for an answer stays, to
+ *  be answered.
+ */
+export const closeWindowsToTheMap = (): void =>
+  Array.from(document.querySelectorAll('dialog.window'))
+    .filter((dialog) => !dialog.matches(waitingForAnswer))
+    .map((dialog) => windows.get(dialog))
+    .filter((found): found is Window => found !== undefined)
+    .reverse()
+    .forEach((found) => found.close());
+
 export class Window
   extends TransientElement<
     HTMLDialogElement,

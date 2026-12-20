@@ -562,13 +562,14 @@ const renderUnits = (
   );
 };
 
-// The other cities and renaming this one (#676, #678), and Exit (#2003), as the window's own buttons: the chrome puts
-//  them in its footer. A rival's city, shown as it was sent, has only Exit.
+// The other cities and renaming this one (#676, #678), the city on the map (#2272), and Exit (#2003), as the window's
+//  own buttons: the chrome puts them in its footer. A rival's city, shown as it was sent, has only the map and Exit.
 const renderCityButtons = ({
   readOnly,
   step,
   rename,
   close,
+  showOnMap,
 }: CityScreenContext): HTMLElement =>
   s(
     '<footer></footer>',
@@ -594,6 +595,9 @@ const renderCityButtons = ({
             }
           ),
         ]),
+    h(button(t('City.show-on-map'), { className: 'show-on-map' }), {
+      click: () => showOnMap(),
+    }),
     h(button(t('City.exit'), { className: 'exit' }), {
       click: () => close(),
     })

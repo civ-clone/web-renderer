@@ -13,7 +13,10 @@ import {
 } from '@civ-clone/ui-client/components/lib/cityBuild';
 import { buildHold } from '@civ-clone/ui-client/lib/cityTurns';
 import { renderFigures, turnsLeft, yieldImages } from './lib/cityYields';
-import Window, { WindowOptions } from '@civ-clone/ui-component-window/Window';
+import Window, {
+  WindowOptions,
+  closeWindowsToTheMap,
+} from '@civ-clone/ui-component-window/Window';
 import CityScreenModel, {
   CityQuestion,
   CityShown,
@@ -237,6 +240,9 @@ export interface CityScreenContext {
   // The screen closed and `unit`, one the city supports, brought into view on the map, and made the active unit there,
   //  as a click on it there does, if it can still move this turn (#2003). Nothing on a rival's city.
   showUnit(unit: UnitData): void;
+  // The screen closed, with any report or city screen it was opened over, and the map centred on the city it shows now
+  //  (#2272). A rival's city too, as it changes nothing.
+  showOnMap(): void;
 }
 
 /**
@@ -321,6 +327,14 @@ export class City extends Window {
 
           this.close();
           showUnit(unit, portal, transport);
+        },
+        showOnMap: () => {
+          // The city shown now, which Previous and Next change without opening the screen again.
+          const { x, y } = model.city().tile;
+
+          this.close();
+          closeWindowsToTheMap();
+          portal.setCenter(x, y);
         },
       };
 

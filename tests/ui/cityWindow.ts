@@ -38,6 +38,8 @@ import {
 import { closeOpened } from '@civ-clone/ui-platform/lib/opened';
 import { City as CityData, GameData } from '@civ-clone/ui-protocol/types';
 import i18next from 'i18next';
+import ActionWindow from '@civ-clone/ui-component-window/ActionWindow';
+import Window from '@civ-clone/ui-component-window/Window';
 import City from '@civ-clone/ui-city/components/City';
 import openCity from './lib/openCity';
 import { activatePlayerAction } from '@civ-clone/ui-client/lib/builtInActions';
@@ -759,14 +761,72 @@ const run = async (): Promise<void> => {
     const rival = openCity(first, portal, transport, { readOnly: true });
 
     expect(
-      'a read-only screen has no city buttons but Exit (#2003)',
+      'a read-only screen has no city buttons but Show on map (#2272) and Exit (#2003)',
       Array.from(rival.element().querySelectorAll('.city-actions button')).map(
         (button) => button.className
       ),
-      ['btn-secondary exit']
+      ['btn-secondary show-on-map', 'btn-secondary exit']
     );
 
-    rival.close();
+    // Show on map (#2272): the screen closes, with the city screen it was opened over, but not a question waiting to
+    //  be answered, and the map centres on the city shown now, after a step too.
+    const centred: number[][] = [];
+
+    (portal as any).setCenter = (x: number, y: number) => centred.push([x, y]);
+
+    rival
+      .element()
+      .querySelector('.city-actions button.show-on-map')!
+      .dispatchEvent(new Event('click'));
+
+    expect(
+      "a rival's city is shown on the map too",
+      [rival.element().isConnected, centred],
+      [false, [[2, 2]]]
+    );
+
+    const mapOwner = { ...player, cities: [] as CityData[] },
+      [north, south] = [
+        named('City-N', 'Nippur', mapOwner as any),
+        named('City-S', 'Eridu', mapOwner as any),
+      ];
+
+    (north as any).tile = { ...north.tile, x: 3, y: 4 };
+    (south as any).tile = { ...south.tile, x: 9, y: 11 };
+    mapOwner.cities.push(north, south);
+
+    const question = new ActionWindow('Waiting', 'For an answer'),
+      // Talks in the modern interface, which aren't modal (review of #2272).
+      talks = new Window('Talks', 'Under way', { classes: 'negotiation' }),
+      under = openCity(south, portal, transport),
+      over = openCity(north, portal, transport);
+
+    question.display();
+    talks.display();
+
+    key(over.element(), 'ArrowRight');
+
+    centred.splice(0);
+    over
+      .element()
+      .querySelector('.city-actions button.show-on-map')!
+      .dispatchEvent(new Event('click'));
+
+    expect(
+      'Show on map closes the screens, keeps the question, and centres on the city stepped to',
+      [
+        over.element().isConnected,
+        under.element().isConnected,
+        question.element().isConnected,
+        talks.element().isConnected,
+        centred,
+      ],
+      [false, false, true, true, [[9, 11]]]
+    );
+
+    question.close();
+    talks.close();
+    delete (portal as any).setCenter;
   }
 
   // A sellable improvement has a Sell button naming what it fetches; one that can't be sold has none (#684).

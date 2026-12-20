@@ -83,6 +83,8 @@ i18next.addResources('en', 'default', {
   'City.SellImprovement.sell': 'Sell',
   'City.Growth.size': 'Size {{size, number}}',
   'City.exit': 'Exit',
+  // Closes the screen, and what it was opened over, to the city on the map (#2272): as Find City says it.
+  'City.show-on-map': 'Show on map',
   'City.next': 'Next city',
   'City.previous': 'Previous city',
   'City.rename': 'Rename',
