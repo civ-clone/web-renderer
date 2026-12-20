@@ -9,7 +9,7 @@ import {
   drawZoneShade,
   featherOf,
 } from '@civ-clone/ui-map/lib/zoneShade';
-import { Orbit, ScenePoint, toScreen, zoomed } from './camera/orbit';
+import { Orbit, ScenePoint, clearOf, toScreen, zoomed } from './camera/orbit';
 import { City as CityData } from '@civ-clone/ui-protocol/types';
 import { WheelTurn } from '@civ-clone/ui-widgets/lib/mapGestures';
 import { framed } from './camera/frame';
@@ -99,6 +99,8 @@ export class CityView implements CityOnMap {
   #unplaced = true;
   #undrawn = true;
   #drawnAt = -Infinity;
+  // Whether a frame's passed it over that drew something it may show, so it's to be drawn once it's due (`owe`).
+  #owed = false;
   #closed = false;
   // Told as the screen's laid out, resized, or made too small for the view. Nothing's drawn for a window only moved.
   #watching =
@@ -220,9 +222,20 @@ export class CityView implements CityOnMap {
     return this.#undrawn || now - this.#drawnAt >= every;
   }
 
+  /** Passed over in a frame that drew what it may show too, as a unit that's walked, or art that's come. */
+  owe(): void {
+    this.#owed = true;
+  }
+
+  /** When it's to be drawn for what it was passed over for (`owe`), drawn every `every` milliseconds; or never. */
+  owedAt(every: number): number | null {
+    return this.#owed ? this.#drawnAt + every : null;
+  }
+
   /** Drawn `now`, by `draw`. */
   drawn(now: number, draw: DrawView): void {
     this.#undrawn = false;
+    this.#owed = false;
     this.#drawnAt = now;
     draw(this.orbit(), this.#look, this.#size, this.#canvas);
   }
@@ -241,8 +254,16 @@ export class CityView implements CityOnMap {
         ([u, v]) => this.#deps.heightAt(u, v)
       );
 
-    this.#orbit = this.#steps === 0 ? orbit : zoomed(orbit, this.#steps);
-    this.#look = this.#deps.heightAt(...orbit.focus);
+    const near = this.#steps === 0 ? orbit : zoomed(orbit, this.#steps),
+      ground = ([u, v]: readonly [number, number]): number =>
+        this.#deps.heightAt(u, v);
+
+    this.#look = ground(orbit.focus);
+    // Over the land under it, so close in and tilted low it's not inside a hill behind the city.
+    this.#orbit = {
+      ...near,
+      pitch: clearOf(near, this.#look, (u, v) => ground([u, v])),
+    };
   }
 
   // The wheel over the city, where it lands on its squares' buttons: the camera brought nearer or drawn back about the

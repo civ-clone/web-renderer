@@ -358,7 +358,8 @@ And:
   - **What both cameras see is there for both** (`sightOfAll`): the copies of the world in sight of either are kept, as
     making them again at each turn from one to the other took longer than drawing the view.
   - **When it's drawn:** as soon as what it shows changes, and otherwise as often as what idles is (`IDLE_FRAME`), so
-    not for every frame of the map moving. One under another keeps its picture till what it shows changes. What moves
+    not for every frame of the map moving. One under another is drawn at most twice a second, and only
+    after a frame the map drew, as a unit may have walked there or art come. What moves
     by itself is still chosen by the map's camera (§9): with the map over land where nothing does, a city's sea is still.
   - **The camera:** the city and every square it may work fill the view, as large as they'll go (`framed`): turned as
     the map was when the screen opened, looking down at least 65°. It's there at once, for a city stepped to too, and
@@ -983,7 +984,7 @@ blended across squares.
     square among them.
   - **Its squares' yields:** while the mouse rests on the city, the yields' tokens stand over the squares it works and
     no others, one under a battle's light among them: what each yields that city, as the city screen shows it
-    (`squareYields`, with the city's own figures where the rules have them). With its screen opened onto the map (§2.2)
+    (`squareYields`, with the city's own figures where the rules have them). In its screen's own view (§2.2)
     they're the same, the squares it works and no others, changing as squares are worked and freed. Only on squares the
     player has seen: what one never seen yields isn't for the map to tell, as `y` doesn't (§11's yields), though Civ2's
     rules send a figure for it. None once the hover ends or the screen closes. The cities' banners give way only to

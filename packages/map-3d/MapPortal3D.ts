@@ -2,8 +2,8 @@
 //  and the city screens.
 //
 // Its centre is the square the view's camera looks at, and centring it glides the camera there; it opens cities, and
-//  a city's screen has a view of its own of it (`cityView`, #2273). A screen that draws its own map still does with the 2D art,
-//  so the `zoom` it reads is that art's, as the page's bundle reads it (`MapView3DDeps['art']`).
+//  a city's screen has a view of its own of it (`cityView`, #2273). A screen that draws its own map still does with
+//  the 2D art, so the `zoom` it reads is that art's, as the page's bundle reads it (`MapView3DDeps['art']`).
 
 import { City as CityData, Coordinate } from '@civ-clone/ui-protocol/types';
 import { EventEmitter } from '@dom111/typed-event-emitter';

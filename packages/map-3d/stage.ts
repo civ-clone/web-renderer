@@ -2698,9 +2698,22 @@ export const createStage: StageFactory = (
           canvas.width / width,
           canvas.height / down
         ),
-        pixels = [width, down].map((side) =>
-          Math.max(1, Math.floor(side * ratio))
-        ) as [number, number],
+        // Whole pixels that three.js gives back as they are, once taken in the page's pixels: it rounds a viewport
+        //  down when it's set again, as it is after the shadows are drawn, which would leave a line at the edge undrawn.
+        pixels = [width, down].map((side) => {
+          let whole = Math.max(1, Math.floor(side * ratio));
+
+          while (
+            whole > 1 &&
+            Math.floor(
+              (whole / renderer.getPixelRatio()) * renderer.getPixelRatio()
+            ) !== whole
+          ) {
+            whole--;
+          }
+
+          return whole;
+        }) as [number, number],
         [across, tall] = pixels,
         // three.js takes these in the page's pixels, and makes them the canvas's.
         box = pixels.map((side) => side / renderer.getPixelRatio()) as [

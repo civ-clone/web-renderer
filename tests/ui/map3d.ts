@@ -6960,7 +6960,20 @@ chooseMapTileset('square', '');
       runFrames();
 
       const moving = new Set(asidesDrawn.slice(settled).map(({ id }) => id)),
+        owedFrom = asidesDrawn.length;
+
+      // What it may show has changed meanwhile, so the one beneath is owed a drawing, in a frame asked for once it's
+      //  due, and nothing more after it.
+      now += 500;
+      await new Promise((resolve) => setTimeout(resolve, 600));
+
+      const owedFrames = runFrames(),
+        owed = asidesDrawn.slice(owedFrom).map(({ id }) => id),
         told2 = asidesDrawn.length;
+
+      await new Promise((resolve) => setTimeout(resolve, 600));
+
+      const owedAfter = [runFrames(), asidesDrawn.length - told2];
 
       told(1, 1);
       runFrames();
@@ -6971,11 +6984,12 @@ chooseMapTileset('square', '');
       runFrames();
 
       expect(
-        'a second city’s screen opened over the first: each has its own view, as big as its own opening; the one beneath drawn again only as what it shows changes; and once the second’s closed its view is gone and the first’s is as it was',
+        'a second city’s screen opened over the first: each has its own view, as big as its own opening; the one beneath not drawn for every frame the map moves, but owed a drawing for them, in a frame of its own once due, and drawn again as what it shows changes; and once the second’s closed its view is gone and the first’s is as it was',
         [
           shownToo,
           both,
           [...moving].map((id) => id === secondId),
+          [owedFrames > 0, owed.includes(firstId), owedAfter],
           changed.size,
           asidesSet.at(-1)![0] === secondId && asidesSet.at(-1)![1] === null,
           second.opening.childElementCount,
@@ -6987,6 +7001,7 @@ chooseMapTileset('square', '');
           true,
           [true, 2, [true, true, true], [true, true, true]],
           [true],
+          [true, true, [0, 0]],
           2,
           true,
           0,

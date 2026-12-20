@@ -293,6 +293,10 @@ const everyHalfSecond = (tick: () => void): (() => void) => {
   return (): void => clearInterval(interval);
 };
 
+// How often the view of a city whose screen is under another's (`CityView`) is drawn for what moves in it, at most, in
+//  milliseconds: it may have changed in any frame the map draws, as a unit walks there, but it's not the one looked at.
+const UNDER_FRAME = 500;
+
 // A city as what a square yields it is read for (`squareYields`), or none.
 type YieldsCity = Parameters<typeof squareYields>[1];
 
@@ -406,6 +410,10 @@ export class MapView3D implements MapRenderer {
   #cityViews: CityView[] = [];
   #asidesLaid = new Set<string>();
   #nextAside = 1;
+  // The frame asked for a city view that's owed one (`#drawAsides`), till it's asked for; and whether the frame asked
+  //  for is for them alone.
+  #viewsDue: ReturnType<typeof setTimeout> | null = null;
+  #forViews = false;
   // Units arriving or leaving with no move (`fades.ts`): the units each square's marked with, and the square each unit's
   //  marked on, to tell, as tiles are taken, which have come and which have gone; those fading out, drawn where they
   //  stood as they were; and those fading in, by the square they're marked on. Not till the view's drawn once.
@@ -1381,6 +1389,11 @@ export class MapView3D implements MapRenderer {
     this.#minimap?.dispose();
     window.removeEventListener('resize', this.#resizeHandler);
     this.#resizeObserver?.disconnect();
+
+    if (this.#viewsDue !== null) {
+      clearTimeout(this.#viewsDue);
+      this.#viewsDue = null;
+    }
 
     if (this.#frame !== null && typeof cancelAnimationFrame === 'function') {
       cancelAnimationFrame(this.#frame);
@@ -3902,22 +3915,40 @@ export class MapView3D implements MapRenderer {
   //  what moves in the last opened, as often as what idles is drawn and no more, however often the map is as it moves.
   //  One under another keeps what was last drawn of it. Whether the last is still to be, in a frame to come, for what
   //  may have changed in this one.
-  #drawAsides(views: readonly CityView[], now: number): boolean {
-    let waiting = false;
+  #drawAsides(views: readonly CityView[], now: number): void {
+    // Whether this frame drew anything but what's owed to the views, so those passed over owe it a drawing.
+    const changed = !this.#forViews;
+    let owed = Infinity;
 
+    this.#forViews = false;
     views.forEach((view, index) => {
-      const last = index === views.length - 1;
+      const every = index === views.length - 1 ? IDLE_FRAME : UNDER_FRAME,
+        // A frame that's begun a little before the time it was asked for still draws what's owed then.
+        paid = !changed && (view.owedAt(every) ?? Infinity) <= now + IDLE_FRAME;
 
-      if (view.due(now, last ? IDLE_FRAME : Infinity)) {
+      if (paid || view.due(now, every)) {
         view.drawn(now, (...drawing) =>
           this.#stage.drawAside?.(view.id, ...drawing)
         );
-      } else {
-        waiting ||= last;
+
+        return;
       }
+
+      if (changed) {
+        view.owe();
+      }
+
+      owed = Math.min(owed, view.owedAt(every) ?? Infinity);
     });
 
-    return waiting && typeof requestAnimationFrame === 'function';
+    // A frame when the first's due, asked for alone, so it's not owed again: what's drawn then changes nothing else.
+    if (owed < Infinity && this.#viewsDue === null) {
+      this.#viewsDue = setTimeout(() => {
+        this.#viewsDue = null;
+        this.#forViews = this.#frame === null;
+        this.#ask();
+      }, Math.max(0, owed - now));
+    }
   }
 
   // The corners of the square at (`x`, `y`) in the scene, on the land as high as it is there: the copy of it nearest
@@ -4802,13 +4833,12 @@ export class MapView3D implements MapRenderer {
     if (idleOnly) {
       const idling = this.#idle(started, false);
 
-      const waiting = this.#drawAsides(this.#viewsShown(), started);
-
+      this.#drawAsides(this.#viewsShown(), started);
       this.#stage.render();
       this.#frameTime = performance.now() - started;
       this.#showStats();
 
-      if (idling || waiting || this.#swaying()) {
+      if (idling || this.#swaying()) {
         this.#ask();
       }
 
@@ -4874,7 +4904,7 @@ export class MapView3D implements MapRenderer {
 
     const idling = this.#idle(started, true);
 
-    const waiting = this.#drawAsides(views, started);
+    this.#drawAsides(views, started);
 
     this.#stage.render();
     this.#drawBanners();
@@ -4924,7 +4954,7 @@ export class MapView3D implements MapRenderer {
       rising
     ) {
       this.#draw();
-    } else if (idling || waiting || this.#swaying()) {
+    } else if (idling || this.#swaying()) {
       this.#ask();
     }
   }
@@ -5456,6 +5486,7 @@ export class MapView3D implements MapRenderer {
 
       if (this.#wanted) {
         this.#wanted = false;
+        this.#forViews = false;
         this.#drawnAt = began;
         this.#frameDrawn(BUILD_BUDGET);
 
