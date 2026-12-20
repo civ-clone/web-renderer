@@ -45,42 +45,50 @@ export const RIVER_SWAY = 0.35;
 
 /**
  * How far a course leaves either end off the straight line between its ends, at most, in radians (`Leaving#turn`):
- *  a right-angle bend's 45°, with a little sway.
+ *  a right-angle bend's 45°, or the sharpest turn it sweeps round's 60° (`RIVER_SHARPEST`), with a little sway.
  */
-export const RIVER_TURN = (50 * Math.PI) / 180;
+export const RIVER_TURN = (65 * Math.PI) / 180;
+
+/**
+ * The sharpest turn a river sweeps round through a square, as the least angle between the two ways it joins there
+ *  (`Leaving#sharpest`, #2275): a hex's two edges side by side, 60° apart, so a river turning back on itself there bends
+ *  round through its middle rather than meeting itself at a corner. A square's two edges at 45° are still a corner.
+ */
+export const RIVER_SHARPEST = Math.PI / 3 - 1e-6;
 
 /**
  * How far a course `length` long can bend off the line between its ends, at most, in world units: as far as leaving
- *  both ends `RIVER_TURN` off it, the same way round, takes it (five-sixteenths of its length times the turn's tangent,
- *  at its middle, by `leaveAt`), and `MEANDER` more.
+ *  both ends `RIVER_TURN` off it, the same way round, takes it (a quarter of its length times the turn's tangent, at
+ *  its middle, by `leaveAt`), and `MEANDER` more.
  */
 export const bendOf = (length: number): number =>
-  (Math.tan(RIVER_TURN) * length * 5) / 16 + MEANDER;
+  (Math.tan(RIVER_TURN) * length) / 4 + MEANDER;
 
 /**
  * How far off the line between a course's ends it is at `t` along it for leaving its first end at a slope of 1 (a share
- *  of its length), the last flat: a quintic that's 0 at both ends, straight at both (no curve there), and flat at the
- *  last. So where two courses meet at a square's middle, the river neither turns nor bends more there than along
- *  either. The last end's is the same, back from it: `leaveAt(1 - t)`.
+ *  of its length), the last flat: a cubic that's 0 at both ends and flat at the last, as a cubic curve between two ways
+ *  is, so a bend's spread along the whole course, nearly a circle's arc, and sweeps round (#2275). Where two courses meet
+ *  at a square's middle they go the same way, so the river doesn't turn there; once, a quintic straight at both ends
+ *  kept them from bending there too, but squeezed every bend into the course between, too tight. The last end's is the
+ *  same, back from it: `leaveAt(1 - t)`.
  */
-export const leaveAt = (t: number): number =>
-  t - 6 * t ** 3 + 8 * t ** 4 - 3 * t ** 5;
+export const leaveAt = (t: number): number => t * (1 - t) ** 2;
 
 /**
- * How tightly a course may curve, at its tightest, as the radius of its bend, in world units: wider than a route along
- *  its bank keeps from it (`BANK_ROOM`, 0.22, in `overlay/banks.ts`), so its bank never folds back on itself round the
- *  inside of a bend. A course's seeded bow is cut down as far as it takes to keep to it; where how it leaves its ends
+ * How tightly a course may curve, at its tightest, as the radius of its bend, in world units: as broadly as a river
+ *  sweeps round a bend (#2275), and wider than a route along its bank keeps from it (`BANK_ROOM`, 0.22, in
+ *  `overlay/banks.ts`), so its bank never folds back on itself round the inside of a bend. A course's seeded bow is cut down as far as it takes to keep to it; where how it leaves its ends
  *  alone curves it tighter (a corner turned sharply), as little bow as curves it least.
  */
-export const RIVER_RADIUS = 0.25;
+export const RIVER_RADIUS = 0.45;
 
 // How far off the line between a course's ends it is at `t`, how fast that changes and how fast that does, for leaving
 //  its ends at slopes `m0` and `m1` with a bow `bend` (as `courseFrom` lays it), by t.
 const sideOf = (t: number, m0: number, m1: number, bend: number) => {
   const h = t * (1 - t),
     s = 1 - t,
-    slopeOf = (at: number) => 1 - 18 * at ** 2 + 32 * at ** 3 - 15 * at ** 4,
-    curveOf = (at: number) => -36 * at + 96 * at ** 2 - 60 * at ** 3;
+    slopeOf = (at: number) => 1 - 4 * at + 3 * at ** 2,
+    curveOf = (at: number) => -4 + 6 * at;
 
   return {
     slope:
@@ -342,7 +350,7 @@ export const riverSeed = (x: number, y: number, seed: number): number =>
 
 /**
  * How a river's width varies along a course, so it's not one width all the way (#1906): wider round a bend, as a river
- *  scours the outside of one, by up to `bend` of its width where it bends as sharply as `RIVER_RADIUS`, and more or less
+ *  scours the outside of one, by up to `bend` of its width, by how sharp the bend is (`sharpnessOf`), and more or less
  *  as its own, by up to `wobble` of it either way, once along it. Neither at its ends, the squares' middles, so courses
  *  meeting there are as wide as each other; most halfway. Not a mouth's, which opens out (`FLARE`), nor a pool's.
  */
@@ -485,7 +493,7 @@ export const courseFrom = (
         width *
         (1 +
           Math.sin(Math.PI * t) *
-            (WIDEN.bend * Math.min(1, Math.abs(bends[step]!) * RIVER_RADIUS) +
+            (WIDEN.bend * sharpnessOf(bends[step]!) +
               WIDEN.wobble * Math.sin(Math.PI * 2 * t + phase)));
     });
   }
@@ -651,18 +659,25 @@ export const chordAlong = (course: Course, pu: number, pv: number): number => {
 
 /**
  * Sand on the inside of a river's bends (#1906), where it slows and drops what it carries, as the outside's scoured
- *  (`WIDEN`): none where it bends no more sharply than `from` of as sharply as `RIVER_RADIUS`, all of `share` from
- *  `full` of it; across its water and out from its edge as far as `out`, times how much there is, so a sharp bend's is
+ *  (`WIDEN`): as much of `share` as the bend's sharp (`sharpnessOf`); across its water and out from its edge as far as `out`, times how much there is, so a sharp bend's is
  *  a wide bar of it and a gentle one's a strip; across its water from none at its middle line, and none at its ends,
  *  coming in over `ends` of its points.
  */
 export const SAND = {
-  from: 0.3,
-  full: 0.8,
+  from: 0.7,
+  full: 1.5,
   share: 0.85,
   out: 0.16,
   ends: 1.5,
 } as const;
+
+/**
+ * How sharp a bend `bend` sharp (`bendsOf`) is, for how much it's scoured (`WIDEN`) and sanded (`SAND`): none where it
+ *  bends no more sharply than `SAND.from` of as sharply as `RIVER_RADIUS` (a straight run's seeded bow, `MEANDER`, or a
+ *  gentle turn), all from `SAND.full` of it (a turn of a hex's two edges side by side, say), smoothly between.
+ */
+export const sharpnessOf = (bend: number): number =>
+  smooth((Math.abs(bend) * RIVER_RADIUS - SAND.from) / (SAND.full - SAND.from));
 
 /**
  * The land at (`pu`, `pv`), `height` high, as `course` cuts it, from the middle of the square that made it: down to
@@ -691,9 +706,7 @@ export const cutBy = (
     wet = 1 - smooth((distance - width) / (FLOOR + BANK / 2)),
     sand = (() => {
       const bend = course.pond === null ? alongOf(course.bends, along) : 0,
-        sharp = smooth(
-          (Math.abs(bend) * RIVER_RADIUS - SAND.from) / (SAND.full - SAND.from)
-        );
+        sharp = sharpnessOf(bend);
 
       if (sharp === 0) {
         return 0;

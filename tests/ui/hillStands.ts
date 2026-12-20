@@ -371,8 +371,9 @@ const synthetic = (topologyId: Id, shift: number) => {
       samples >= 100,
       // Over 0.3, but on the staggered grid since rivers joined as trees (#1903): there, these rivers wander into each
       //  other, so they're one network, and the pieces that joined them off the hills, which had the most rapids,
-      //  aren't made (0.317 to 0.290 of the way); on the others, it's as it was.
-      white / samples > (topologyId === 'staggered-iso' ? 0.28 : 0.3),
+      //  aren't made (0.317 to 0.290 of the way); on the others, it's as it was. And since rivers sweep round their
+      //  bends (#2275), crossing the hills' slopes in other places there: 0.256.
+      white / samples > (topologyId === 'staggered-iso' ? 0.24 : 0.3),
     ],
     [true, true, true, true, true, true, true]
   );

@@ -29,6 +29,7 @@ import {
   MOUTH,
   POND,
   POOL_WIDTH,
+  RIVER_SHARPEST,
   RIVER_SWAY,
   RIVER_TURN,
   RIVER_WIDTH,
@@ -51,6 +52,7 @@ import {
   pondAt,
   pondShore,
   riverWidthOf,
+  sharpnessOf,
   underLand,
 } from '@civ-clone/ui-map-3d/terrain/rivers';
 import { leavingWay } from '@civ-clone/ui-map-3d/ways';
@@ -276,8 +278,9 @@ const near = (a: number, b: number, within = 1e-9): boolean =>
     at = (step: number) => course.points.slice(step * 2, step * 2 + 2),
     // How much further off the line the point after an end is for leaning `angle` there than for leaning none, on a
     //  course `length` long, as a share of that length: the term for that end alone, the angle's tangent times
-    //  `leaveAt` at t = 1 / STEPS from the end, and the other way round at the last end, as it comes to it.
-    lean = (angle: number, last = false, length = 1) => {
+    //  `leaveAt` at t = 1 / STEPS from the end, and the other way round at the last end, as it comes to it. Two long,
+    //  so its seeded bow's cut no differently for leaning (`RIVER_RADIUS`).
+    lean = (angle: number, last = false, length = 2) => {
       const off = (leaning: number) =>
         courseFrom(0, 0, length, 0, {
           seed: 3,
@@ -296,8 +299,8 @@ const near = (a: number, b: number, within = 1e-9): boolean =>
       ...Array.from({ length: 200 }, (_, n) => {
         const { points } = courseFrom(n, 2, 1, 0, {
           seed: 5,
-          start: way(((n * 37) % 100) / 50 - 1),
-          end: way(((n * 61) % 100) / 50 - 1),
+          start: way((((n * 37) % 100) / 50 - 1) * 1.3),
+          end: way((((n * 61) % 100) / 50 - 1) * 1.3),
         });
 
         return Math.max(
@@ -321,8 +324,8 @@ const near = (a: number, b: number, within = 1e-9): boolean =>
         lean(-0.3),
         lean(0.4, true),
         lean(-0.2, true),
-        lean(0.3, false, 2),
-        lean(0.3, true, 2),
+        lean(0.3, false, 3),
+        lean(0.3, true, 3),
       ].every((n, at) =>
         near(n, Math.tan([0.5, -0.3, 0.4, -0.2, 0.3, 0.3][at]!))
       ),
@@ -335,9 +338,11 @@ const near = (a: number, b: number, within = 1e-9): boolean =>
   );
 }
 
-// A river's way through a square, given how far it may turn off each way (`RIVER_TURN`): round a right-angle corner,
-//  each of its two ways leaves the middle within it of its own way, back to back, however it's swayed, where without
-//  it, some sway further; and straight on, it sways as far as `RIVER_SWAY`.
+// A river's way through a square, given how far it may turn off each way (`RIVER_TURN`): round a hex's sharpest corner,
+//  its two edges side by side (`RIVER_SHARPEST`, #2275), each of its two ways leaves the middle within it of its own
+//  way, back to back, however it's swayed, where without it, some sway further; and straight on, it sways as far as
+//  `RIVER_SWAY`. A road doesn't go round that corner (a right angle's its sharpest), and a river round a square's
+//  sharpest, 45°, doesn't either.
 {
   const placeOf = (seed: number) => ({
       centre: [0, 0] as const,
@@ -346,7 +351,7 @@ const near = (a: number, b: number, within = 1e-9): boolean =>
     }),
     corner: [number, number][] = [
       [1, 0],
-      [0, 1],
+      [Math.cos(Math.PI / 3), Math.sin(Math.PI / 3)],
     ],
     straight: [number, number][] = [
       [1, 0],
@@ -357,6 +362,7 @@ const near = (a: number, b: number, within = 1e-9): boolean =>
         const [lu, lv] = leavingWay(placeOf(seed), own, ways, {
           sway: RIVER_SWAY,
           turn,
+          sharpest: RIVER_SHARPEST,
         })!;
 
         return [Math.acos(Math.min(1, lu * own[0] + lv * own[1])), lu, lv];
@@ -380,8 +386,21 @@ const near = (a: number, b: number, within = 1e-9): boolean =>
       ),
       free.some(([a, b]) => Math.max(a![0]!, b![0]!) > RIVER_TURN + 0.05),
       swayed <= RIVER_SWAY + 1e-9 && swayed > RIVER_SWAY * 0.8,
+      leavingWay(placeOf(1), corner[0]!, corner, { sway: RIVER_SWAY }),
+      leavingWay(
+        placeOf(1),
+        [1, 0],
+        [
+          [1, 0],
+          [Math.SQRT1_2, Math.SQRT1_2],
+        ],
+        {
+          sway: RIVER_SWAY,
+          sharpest: RIVER_SHARPEST,
+        }
+      ),
     ],
-    [true, true, true]
+    [true, true, true, null, null]
   );
 }
 
@@ -1721,7 +1740,7 @@ ids.forEach((topologyId) =>
         ({ course }) =>
           !course.mouth &&
           course.points.some((n) => n !== 0) &&
-          Math.abs(course.bends[STEPS / 2]!) * RIVER_RADIUS < SAND.from
+          sharpnessOf(course.bends[STEPS / 2]!) === 0
       ),
       [mu, mv] = middle === undefined ? [0, 0] : pointOf(middle, STEPS / 2),
       shade = (sample: { colour: number[] }) =>
@@ -1777,7 +1796,7 @@ ids.forEach((topologyId) =>
           ({ course }) =>
             !course.mouth &&
             course.points.some((n) => n !== 0) &&
-            Math.abs(course.bends[STEPS / 2]!) * RIVER_RADIUS < SAND.from
+            sharpnessOf(course.bends[STEPS / 2]!) === 0
         );
     let underSea = 0,
       stained = 0;

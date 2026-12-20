@@ -48,6 +48,10 @@ export type Leaving = {
   // How far a way through may leave the middle off the straight line to the way it's leaving by, at most, in
   //  radians: its sway's no more than lets both its halves keep to it. Unbounded where it's not given.
   turn?: number;
+  // The sharpest turn a way through may make, as the least angle between the two ways it joins, in radians: a
+  //  right angle's turn where it's not given (a sharper turn's no way through, but a hairpin). A river's sweeps round
+  //  sharper turns, as a road doesn't.
+  sharpest?: number;
   // Where its ways meet, off the square's middle (on a mountain, beside its peak: `junctionOf`), as a point on the
   //  ground, as `WayPlace#centre` is (not an offset from it, as `SquareOverlay#junction` is): which ways are paired is
   //  as from the middle, but each way's line, and so how it leaves, is from there. The middle where it's not given.
@@ -79,8 +83,8 @@ const between = (
 /**
  * Which way the path out of a square towards its neighbour `offset` away leaves the square's middle, as a unit, given
  *  all the ways (`ways`) its paths leave it: so the two halves of a way through the square are one smooth curve. Its
- *  ways are paired, the most nearly opposite first, where they turn no more than a right angle (a sharper turn's no way
- *  through, but a hairpin): each pair's halves leave the middle back to back, along the line from one way to the other,
+ *  ways are paired, the most nearly opposite first, where they turn no more sharply than `Leaving#sharpest` (a right
+ *  angle, where it's not given: a sharper turn's no way through, but a hairpin): each pair's halves leave the middle back to back, along the line from one way to the other,
  *  swayed a seeded way (`Leaving#sway`, no more than `Leaving#turn` allows). A way left over leaves it halfway between
  *  its own way and the nearer way of the pairs', so it merges into the way through rather than meeting it square on;
  *  or, with no way through it can merge into, nothing: it's the path's own to bend. The same for every way out of the
@@ -90,7 +94,15 @@ export const leavingWay = (
   place: WayPlace,
   offset: readonly [number, number],
   ways: readonly (readonly [number, number])[],
-  { sway: most, turn = Infinity, from, end, adjust, adjustLeft }: Leaving
+  {
+    sway: most,
+    turn = Infinity,
+    sharpest = Math.PI / 2,
+    from,
+    end,
+    adjust,
+    adjustLeft,
+  }: Leaving
 ): [number, number] | null => {
   const [u, v] = place.centre,
     // The unit way from (`fu`, `fv`) to where `way` leaves the square, halfway or where it says, or nothing where
@@ -136,12 +148,13 @@ export const leavingWay = (
 
   const dot = (a: readonly [number, number], b: readonly [number, number]) =>
       a[0] * b[0] + a[1] * b[1],
-    // Every two ways that turn no more than a right angle, the most nearly opposite first.
+    // Every two ways that turn no more sharply than `sharpest` allows, the most nearly opposite first.
+    least = Math.cos(sharpest) + 1e-9,
     candidates = out
       .flatMap((a, index) =>
         out.slice(index + 1).map((b) => ({ a, b, dot: dot(a.way, b.way) }))
       )
-      .filter(({ dot }) => dot <= 1e-9)
+      .filter(({ dot }) => dot <= least)
       .sort(
         (one, other) =>
           one.dot - other.dot ||

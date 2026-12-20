@@ -37,6 +37,7 @@ import {
   POND,
   POOL_WIDTH,
   PlacedCourse,
+  RIVER_SHARPEST,
   RIVER_SWAY,
   RIVER_TURN,
   RIVER_WIDTH,
@@ -1939,7 +1940,7 @@ export const createRelief = ({
         },
         [dx, dy],
         [...steps.values()].map(([sx, sy]): [number, number] => [sx, sy]),
-        { sway: RIVER_SWAY, turn: RIVER_TURN }
+        { sway: RIVER_SWAY, turn: RIVER_TURN, sharpest: RIVER_SHARPEST }
       );
     };
 
