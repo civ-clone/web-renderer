@@ -409,8 +409,9 @@ export class DataTransferClient extends Client implements IClient {
   }
 
   /**
-   * The game, for a player somewhere else, as soon as there is one to send (#162), and that the turn isn't theirs yet:
-   * their page would otherwise take orders nobody is listening for, and wait on answers that never come.
+   * The game, for a player somewhere else, as soon as there is one to send (#162), or for one whose loaded game goes on
+   * with another player's turn (#2266), and that the turn isn't theirs yet: their page would otherwise take orders
+   * nobody is listening for, and wait on answers that never come.
    */
   greet(): void {
     if (this.#disposed) {

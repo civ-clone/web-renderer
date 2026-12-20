@@ -1153,6 +1153,8 @@ export class Game implements IGame {
                   : { details: repair.details }),
               });
             }
+
+            this.#greetLocalPlayer();
           },
           repairs
         );
@@ -1168,6 +1170,24 @@ export class Game implements IGame {
         //  matches is offered for fixing, above, as no repair would change what went wrong with any other.
         this.#transport.send('loadFailed', { message: describeError(error) });
       });
+  }
+
+  // The loaded game, for the page, where it goes on with anything but the person's own turn, which sends it: a computer
+  //  player can meet them, or the rules ask them something, before that comes, and the page needs the game, and what its
+  //  plugins bring to the page, to ask it (#2266). Not for a game waiting at its ending, which the page is told of alone.
+  #greetLocalPlayer(): void {
+    const client = this.#localPlayerClient,
+      [current] = defaultGame.currentPlayers.entries();
+
+    if (
+      client === null ||
+      current === client.player() ||
+      (current === undefined && defaultGame.gameResult.pending())
+    ) {
+      return;
+    }
+
+    client.greet();
   }
 
   start(): void {
