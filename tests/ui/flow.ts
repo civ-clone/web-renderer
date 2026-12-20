@@ -21,10 +21,16 @@ import {
   flowsOf,
 } from '@civ-clone/ui-map-3d/terrain/flow';
 import {
+  BANK,
+  FLOOR,
   SPRING,
   STEPS,
+  TAPER,
+  alongOf,
+  cutBy,
   nearestOn,
   pointAlong,
+  widthAlong,
 } from '@civ-clone/ui-map-3d/terrain/rivers';
 import {
   RibbonMesh,
@@ -698,6 +704,215 @@ const foldArea = (laid: RibbonMesh, carry: number): [number, number] => {
     [false, true, true, false, [], false, true]
   );
 
+  // Built on, it's no spring, but its river still narrows to its end there (`Course#lone`, #2275), as the inland
+  //  river does to both of its, which meet no water and nothing else.
+  const lone = (row: string) =>
+    relief
+      .courses()
+      .flatMap(({ course, u, v }) =>
+        course.lone.map((end) => {
+          const [pu, pv] = pointAlong(course, end),
+            at = [...Array(width * height).keys()].find((square) => {
+              const [cu, cv] = layout.centre(
+                square % width,
+                Math.floor(square / width)
+              );
+
+              return Math.hypot(cu - u - pu, cv - v - pv) < 1e-6;
+            })!;
+
+          return `${at % width},${Math.floor(at / width)}`;
+        })
+      )
+      .filter((square) => square.endsWith(row))
+      .sort();
+
+  expect(
+    `${topologyId}: a river narrows to an end that nothing else meets, where it rises or not, built on or not`,
+    [lone(',4'), lone(',7')],
+    [['6,4'], ['3,7', '6,7']]
+  );
+
+  // A river two squares long on its own is one course, both its ends lone: it narrows to each, with no disc at either.
+  const pair = createRelief({
+      layout,
+      source: sourceFor(
+        topology,
+        () => 'Grassland',
+        (x, y) => y === 4 && (x === 5 || x === 6)
+      ),
+    }),
+    paired = (pair.refresh(), pair.courses()),
+    [only] = paired,
+    pairLaid: RibbonMesh = {
+      positions: [],
+      indices: [],
+      foam: [],
+      deep: [],
+      toSea: [],
+      land: [],
+      flow: [],
+    };
+
+  if (only !== undefined) {
+    ribbonOf(
+      only.course,
+      only.u,
+      only.v,
+      pairLaid,
+      { at: (u, v) => pair.height(u, v), spacingU: 0.125, spacingV: 0.125 },
+      waterOf(paired)
+    );
+  }
+
+  // How far past each end, back along its line, any of its water's laid.
+  const past = (end: number): number => {
+    if (only === undefined) {
+      return Infinity;
+    }
+
+    const [eu, ev] = pointAlong(only.course, end),
+      [ou, ov] = pointAlong(only.course, STEPS - end);
+    let furthest = 0;
+
+    for (let point = 0; point < pairLaid.positions.length; point += 3) {
+      const pu = pairLaid.positions[point]! - only.u - eu,
+        pv = pairLaid.positions[point + 2]! - only.v - ev;
+
+      // Beyond the end, away from the other.
+      if (pu * (eu - ou) + pv * (ev - ov) > 0) {
+        furthest = Math.max(furthest, Math.hypot(pu, pv));
+      }
+    }
+
+    return furthest;
+  };
+
+  // How wide its water's laid within half a point of each end, at most, across its line; and whether any's laid there.
+  const nearEnd = (end: number): [widest: number, laid: boolean] => {
+    if (only === undefined) {
+      return [Infinity, false];
+    }
+
+    let widest = 0,
+      laid = false;
+
+    for (let point = 0; point < pairLaid.positions.length; point += 3) {
+      const [distance, along] = nearestOn(
+        only.course,
+        pairLaid.positions[point]! - only.u,
+        pairLaid.positions[point + 2]! - only.v
+      );
+
+      if (Math.abs(along - end) <= 0.5) {
+        widest = Math.max(widest, distance);
+        laid = true;
+      }
+    }
+
+    return [widest, laid];
+  };
+
+  expect(
+    `${topologyId}: a river two squares long on its own narrows to both its ends, with no disc at either`,
+    [
+      paired.length,
+      only?.course.lone.slice().sort((a, b) => a - b),
+      [0, STEPS].every(
+        (end) =>
+          past(end) <= (only?.course.widths[end] ?? 0) * TAPER.least + 1e-6
+      ),
+      // Its water laid at both ends, and no wider within half a point of them than it narrows to a point in, well short of
+      //  its full width.
+      [0, STEPS].every((end) => {
+        const [widest, laid] = nearEnd(end),
+          inward = widthAlong(only!.course, end === 0 ? 1 : STEPS - 1);
+
+        return (
+          laid &&
+          widest <= inward + 1e-6 &&
+          inward < (only!.course.widths[end] ?? 0) / 2
+        );
+      }),
+    ],
+    [1, [0, STEPS], true, true]
+  );
+
+  // A river along the coast keeps off the sea (#2275): along row 4 with the sea along row 3 above it, every course
+  //  between its squares bows down, away from the sea, if at all; and with the sea below instead, up. But for the
+  //  courses meeting its mouth's square, which lean to turn into the sea there.
+  const alongCoast = (sea: number) => {
+    const coast = createRelief({
+      layout,
+      source: sourceFor(
+        topology,
+        (x, y) => (y === sea && x >= 2 && x <= 8 ? 'Ocean' : 'Grassland'),
+        (x, y) => y === 4 && x >= 3 && x <= 7
+      ),
+    });
+
+    coast.refresh();
+
+    // Not those that meet its mouth's square, which lean to turn into the sea there.
+    const mouths = coast
+      .courses()
+      .filter(({ course }) => course.mouth)
+      .map(({ u, v }) => [u, v]);
+
+    return coast
+      .courses()
+      .filter(
+        ({ course, u, v }) =>
+          !course.mouth &&
+          course.points.some((n) => n !== 0) &&
+          [0, STEPS].every((end) =>
+            mouths.every(
+              ([mu, mv]) =>
+                Math.hypot(
+                  u + course.points[end * 2]! - mu!,
+                  v + course.points[end * 2 + 1]! - mv!
+                ) > 1e-6
+            )
+          )
+      )
+      .map(({ course }) => {
+        const tu = course.points[STEPS * 2]!,
+          tv = course.points[STEPS * 2 + 1]!,
+          length = Math.hypot(tu, tv);
+
+        // How far to its left of the line between its ends each point is, as courses measure it, the most either way.
+        return course.points
+          .filter((_, at) => at % 2 === 0)
+          .map(
+            (pu, at) => (-tv * pu + tu * course.points[at * 2 + 1]!) / length
+          );
+      });
+  };
+
+  // Which way the sea is from the river, by the courses' own left: whether row 3 is to their left as they run.
+  const leftOfCoast = (() => {
+    const [au, av] = layout.centre(3, 4),
+      [bu, bv] = layout.centre(4, 4),
+      [su, sv] = layout.centre(3, 3);
+
+    return Math.sign((bu - au) * (sv - av) - (bv - av) * (su - au));
+  })();
+
+  expect(
+    `${topologyId}: a river along the coast bows away from the sea, on whichever side it is`,
+    [3, 5].map((sea) => {
+      const away = sea === 3 ? -leftOfCoast : leftOfCoast,
+        sides = alongCoast(sea);
+
+      return (
+        sides.length >= 2 &&
+        sides.every((side) => side.every((n) => n * away >= -1e-9)) &&
+        sides.some((side) => side.some((n) => Math.abs(n) > 0.01))
+      );
+    }),
+    [true, true]
+  );
+
   built.delete('6,4');
 
   const cleared = relief.refresh([[6, 4]]).map(([x, y]) => `${x},${y}`);
@@ -733,15 +948,30 @@ const foldArea = (laid: RibbonMesh, carry: number): [number, number] => {
     [true, true, [0], [true]]
   );
 
-  // Its water: a pool as far out as `SPRING.radius` every way round where it rises, deepest at its middle, where the
-  //  river's own end is narrower; and none of it at the river's other end.
+  const near = (a: number, b: number) => Math.abs(a - b) < 1e-9,
+    // Smoothly from 0 to 1 as `t` goes from 0 to 1, as `cutBy` wets a bank.
+    smooth = (t: number): number => {
+      const clamped = Math.max(0, Math.min(1, t));
+
+      return clamped * clamped * (3 - 2 * clamped);
+    };
+
+  // Its water (#2275): no pool where it rises, but the river narrowing to it (`TAPER`), as deep down its middle there
+  //  as anywhere, laid no further out than its narrow end; and the ground round it damp, a little past the wet of its
+  //  banks.
   const courses = relief.courses(),
     rising = courses.find(({ course }) => course.spring !== null)!,
-    [su, sv] = pointAlong(rising.course, rising.course.spring!),
+    end = rising.course.spring!,
+    [su, sv, du, dv] = pointAlong(rising.course, end),
     water = waterOf(courses),
-    narrow = rising.course.widths[rising.course.spring!]!,
-    out = (narrow + SPRING.radius) / 2,
-    round = [0, 1, 2, 3, 4, 5, 6, 7].map((n) => (n / 8) * Math.PI * 2),
+    full = rising.course.widths[end]!,
+    // Back from its end, away from the way it runs on.
+    back = (by: number): [number, number] => {
+      const length = Math.hypot(du, dv),
+        sign = end === 0 ? -1 : 1;
+
+      return [su + (du / length) * by * sign, sv + (dv / length) * by * sign];
+    },
     laid: RibbonMesh = {
       positions: [],
       indices: [],
@@ -765,15 +995,15 @@ const foldArea = (laid: RibbonMesh, carry: number): [number, number] => {
     let furthest = 0;
 
     for (let point = 0; point < laid.positions.length; point += 3) {
-      const [du, dv] = [
-          laid.positions[point]! - rising.u - su,
-          laid.positions[point + 2]! - rising.v - sv,
+      const [pu, pv] = [
+          laid.positions[point]! - rising.u,
+          laid.positions[point + 2]! - rising.v,
         ],
-        [, along] = nearestOn(rising.course, du + su, dv + sv);
+        [, along] = nearestOn(rising.course, pu, pv);
 
-      // Past the river's end, where it rises, so of the pool's alone, not the river's as it runs on.
-      if (Math.abs(along - rising.course.spring!) < 1e-9) {
-        furthest = Math.max(furthest, Math.hypot(du, dv));
+      // Past the river's end, where it rises, so of its end alone, not the river's as it runs on.
+      if (Math.abs(along - end) < 1e-9) {
+        furthest = Math.max(furthest, Math.hypot(pu - su, pv - sv));
       }
     }
 
@@ -781,35 +1011,27 @@ const foldArea = (laid: RibbonMesh, carry: number): [number, number] => {
   };
 
   expect(
-    `${topologyId}: a spring's pool is wider than the river's end, as deep at its middle as the river's, shallower out to its edge every way round, and laid as far out as that`,
+    `${topologyId}: a river narrows to where it rises, with no pool there, as deep down its middle there, laid no further out than its narrow end; the ground round it damp past its banks' wet`,
     [
-      narrow < SPRING.radius,
-      water.deep(rising.u + su, rising.v + sv),
-      round.every((angle) => {
-        const deep = water.deep(
-          rising.u + su + Math.cos(angle) * out,
-          rising.v + sv + Math.sin(angle) * out
-        );
-
-        return deep > 0 && deep < 1;
-      }),
-      round.every(
-        (angle) =>
-          water.deep(
-            rising.u + su + Math.cos(angle) * (SPRING.radius + 0.01),
-            rising.v + sv + Math.sin(angle) * (SPRING.radius + 0.01)
-          ) === 0 ||
-          // But along the river itself, which runs on from it.
-          nearestOn(
-            rising.course,
-            su + Math.cos(angle) * (SPRING.radius + 0.01),
-            sv + Math.sin(angle) * (SPRING.radius + 0.01)
-          )[0] <
-            narrow + 0.01
+      rising.course.lone.includes(end),
+      near(widthAlong(rising.course, end), full * TAPER.least),
+      near(
+        widthAlong(rising.course, Math.abs(end - TAPER.along)),
+        alongOf(rising.course.widths, Math.abs(end - TAPER.along))
       ),
-      Math.abs(reach() - SPRING.radius) < 1e-6,
+      water.deep(rising.u + su, rising.v + sv),
+      reach() <= full * TAPER.least + 1e-6,
+      cutBy(rising.course, ...back(SPRING.damp * 0.9), 1)[1] > 0,
+      // Damper than a full river's banks are as far out from its water.
+      [0.15, 0.25].every(
+        (by) =>
+          cutBy(rising.course, ...back(by), 1)[1] >
+          1 - smooth((by - full) / (FLOOR + BANK / 2)) + 0.03
+      ),
+      cutBy(rising.course, ...back(SPRING.damp + 0.01), 1)[1] <
+        1 - smooth((SPRING.damp + 0.01 - full) / (FLOOR + BANK / 2)) + 1e-9,
     ],
-    [true, 1, true, true, true]
+    [true, true, true, 1, true, true, true, true]
   );
 });
 

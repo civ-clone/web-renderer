@@ -37,6 +37,7 @@ import {
   POND,
   POOL_WIDTH,
   PlacedCourse,
+  RIVER_SHARPEST,
   RIVER_SWAY,
   RIVER_TURN,
   RIVER_WIDTH,
@@ -72,6 +73,10 @@ import {
  *  that a lake's own water stays a lake's beside land that's beside the sea too.
  */
 const LAKE_WATER_WEIGHT = 8;
+
+// How far to either side of a river's course the land's looked at for water, to keep its bow off the sea (#2275): past
+//  halfway to a tile's edge, into the tiles beside it.
+const SEA_LOOK = 0.6;
 
 /** What the relief needs of the world: its size, each square's terrain, and each square's neighbours. */
 export type ReliefSource = {
@@ -1242,9 +1247,17 @@ export const createRelief = ({
       //  with every square beside it seen, so it's not a river running on into the unknown, and a spring doesn't come
       //  and go as the world's found; and nothing built on it, as a pond's. Worked out again over every river, as their
       //  flows are, and the squares a course whose spring has come or gone reaches into have changed too.
-      const meeting = new Map<number, [course: Course, end: number][]>(),
-        meets = (at: number, course: Course, end: number): void => {
-          meeting.set(at, [...(meeting.get(at) ?? []), [course, end]]);
+      const meeting = new Map<
+          number,
+          [course: Course, end: number, rises: boolean][]
+        >(),
+        meets = (
+          at: number,
+          course: Course,
+          end: number,
+          rises: boolean
+        ): void => {
+          meeting.set(at, [...(meeting.get(at) ?? []), [course, end, rises]]);
         },
         // Each river square's network, by one square of it, and the networks that meet water.
         network = new Map<number, number>(),
@@ -1279,35 +1292,45 @@ export const createRelief = ({
           drained.add(networkOf(from));
         }
 
-        // A pool, a pond or a mouth is no river's end to rise at.
+        // A pool or a pond is no river's end; a mouth's no river's end to rise at, though its first may be one nothing
+        //  else meets (`Course#lone`).
         meets(
           from,
           course,
-          to !== null && into === null && flow === 1 ? 0 : -1
+          to === null && into === null ? -1 : 0,
+          to !== null && into === null && flow === 1
         );
 
         if (to !== null) {
-          meets(to, course, flow === -1 ? STEPS : -1);
+          meets(to, course, STEPS, flow === -1);
         }
       });
 
       meeting.forEach((courses, at) => {
-        const [[course, end]] = courses as [[Course, number]],
+        const [[course, end, rises]] = courses as [[Course, number, boolean]],
           x = at % width,
           y = Math.floor(at / width);
 
+        // A river's end that nothing else meets narrows to it (`TAPER`, #2275), with every square beside it seen, so
+        //  it's not a river running on into the unknown.
         if (
           courses.length === 1 &&
           end >= 0 &&
-          drained.has(networkOf(at)) &&
-          source.builtAt?.(x, y) !== true &&
           (source.edgeNeighbours?.(x, y) ?? []).every(([nx, ny]) => {
             const there = index(nx, ny);
 
             return there === null || squares[there]?.unknown !== true;
           })
         ) {
-          course.spring = end;
+          course.lone = [...course.lone, end];
+
+          if (
+            rises &&
+            drained.has(networkOf(at)) &&
+            source.builtAt?.(x, y) !== true
+          ) {
+            course.spring = end;
+          }
         }
       });
 
@@ -1315,7 +1338,11 @@ export const createRelief = ({
         const before = old.get(key);
 
         // One newly made, or made again, has had its squares taken as changed already, by how it's drawn.
-        if (before !== undefined && before.course.spring !== course.spring) {
+        if (
+          before !== undefined &&
+          (before.course.spring !== course.spring ||
+            before.course.lone.join() !== course.lone.join())
+        ) {
           into.forEach((at) =>
             reshaped.set(`${at % width},${Math.floor(at / width)}`, [
               at % width,
@@ -1939,8 +1966,47 @@ export const createRelief = ({
         },
         [dx, dy],
         [...steps.values()].map(([sx, sy]): [number, number] => [sx, sy]),
-        { sway: RIVER_SWAY, turn: RIVER_TURN }
+        {
+          // Beside the sea, unswayed, so it doesn't swing towards the coast (#2275).
+          sway: edgeNeighbours(x, y).some(([nx, ny]) => {
+            const there = index(nx, ny);
+
+            return there !== null && water[there] === true;
+          })
+            ? 0
+            : RIVER_SWAY,
+          turn: RIVER_TURN,
+          sharpest: RIVER_SHARPEST,
+        }
       );
+    };
+
+    // Which way a course from (`cu`, `cv`) to (`tu`, `tv`) bows to keep off the sea beside it (`courseFrom`'s `away`,
+    //  #2275): the land a little to either side of it, along it, looked at for water; away from the side that has any,
+    //  not at all where both do, or by its seed where neither does.
+    const awayFrom = (
+      cu: number,
+      cv: number,
+      tu: number,
+      tv: number
+    ): number | null => {
+      const du = tu - cu,
+        dv = tv - cv,
+        length = Math.hypot(du, dv),
+        wet = (side: number): boolean =>
+          [0.25, 0.5, 0.75].some((t) => {
+            const [sx, sy] = layout.tileAt(
+                cu + du * t - (dv / length) * SEA_LOOK * side,
+                cv + dv * t + (du / length) * SEA_LOOK * side
+              ),
+              there = index(sx, sy);
+
+            return there !== null && water[there] === true;
+          }),
+        left = wet(1),
+        right = wet(-1);
+
+      return left && right ? 0 : left ? -1 : right ? 1 : null;
     };
 
     // Which way a course from the square `at` comes to its neighbour `there`, (`ou`, `ov`) from its middle: the way the
@@ -2013,6 +2079,7 @@ export const createRelief = ({
             seed,
             start: leaving(at, dx, dy),
             end: mouth ? null : arriving(there, tu - cu, tv - cv),
+            away: mouth ? null : awayFrom(cu, cv, tu, tv),
           }),
           x,
           y,

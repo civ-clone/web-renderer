@@ -11,8 +11,9 @@
 // - **Into the sea:** to a neighbour across an edge that's water, where its network's mouth is, it runs on into the sea, opening out as it comes to
 //   the coast (`FLARE`).
 // - **Alone:** a river square with neither is a pool.
-// - **Where it rises:** the end of a river that nothing runs into is a spring, a small pool (`SPRING`), where relief
-//   says it is (`Course#spring`).
+// - **Where it rises:** the end of a river that nothing runs into is a spring, where relief says it is
+//   (`Course#spring`): the river narrows into it (`TAPER`), as it does to any end nothing else meets (`Course#lone`),
+//   and the ground round it's damp (`SPRING`).
 // - **Level:** what its channel's cut under, at each point along it: under the land round it as it would be with no
 //   rivers (`underLand`), so the channel's always a channel; but never under `OVER_SEA` (**The sea**, below), which
 //   wins where the land's lower than that, by the coast, where there's no cut. Where courses meet, they're at one level at the square's
@@ -45,42 +46,50 @@ export const RIVER_SWAY = 0.35;
 
 /**
  * How far a course leaves either end off the straight line between its ends, at most, in radians (`Leaving#turn`):
- *  a right-angle bend's 45°, with a little sway.
+ *  a right-angle bend's 45°, or the sharpest turn it sweeps round's 60° (`RIVER_SHARPEST`), with a little sway.
  */
-export const RIVER_TURN = (50 * Math.PI) / 180;
+export const RIVER_TURN = (65 * Math.PI) / 180;
+
+/**
+ * The sharpest turn a river sweeps round through a square, as the least angle between the two ways it joins there
+ *  (`Leaving#sharpest`, #2275): a hex's two edges side by side, 60° apart, so a river turning back on itself there bends
+ *  round through its middle rather than meeting itself at a corner. A square's two edges at 45° are still a corner.
+ */
+export const RIVER_SHARPEST = Math.PI / 3 - 1e-6;
 
 /**
  * How far a course `length` long can bend off the line between its ends, at most, in world units: as far as leaving
- *  both ends `RIVER_TURN` off it, the same way round, takes it (five-sixteenths of its length times the turn's tangent,
- *  at its middle, by `leaveAt`), and `MEANDER` more.
+ *  both ends `RIVER_TURN` off it, the same way round, takes it (a quarter of its length times the turn's tangent, at
+ *  its middle, by `leaveAt`), and `MEANDER` more.
  */
 export const bendOf = (length: number): number =>
-  (Math.tan(RIVER_TURN) * length * 5) / 16 + MEANDER;
+  (Math.tan(RIVER_TURN) * length) / 4 + MEANDER;
 
 /**
  * How far off the line between a course's ends it is at `t` along it for leaving its first end at a slope of 1 (a share
- *  of its length), the last flat: a quintic that's 0 at both ends, straight at both (no curve there), and flat at the
- *  last. So where two courses meet at a square's middle, the river neither turns nor bends more there than along
- *  either. The last end's is the same, back from it: `leaveAt(1 - t)`.
+ *  of its length), the last flat: a cubic that's 0 at both ends and flat at the last, as a cubic curve between two ways
+ *  is, so a bend's spread along the whole course, nearly a circle's arc, and sweeps round (#2275). Where two courses meet
+ *  at a square's middle they go the same way, so the river doesn't turn there; once, a quintic straight at both ends
+ *  kept them from bending there too, but squeezed every bend into the course between, too tight. The last end's is the
+ *  same, back from it: `leaveAt(1 - t)`.
  */
-export const leaveAt = (t: number): number =>
-  t - 6 * t ** 3 + 8 * t ** 4 - 3 * t ** 5;
+export const leaveAt = (t: number): number => t * (1 - t) ** 2;
 
 /**
- * How tightly a course may curve, at its tightest, as the radius of its bend, in world units: wider than a route along
- *  its bank keeps from it (`BANK_ROOM`, 0.22, in `overlay/banks.ts`), so its bank never folds back on itself round the
- *  inside of a bend. A course's seeded bow is cut down as far as it takes to keep to it; where how it leaves its ends
+ * How tightly a course may curve, at its tightest, as the radius of its bend, in world units: as broadly as a river
+ *  sweeps round a bend (#2275), and wider than a route along its bank keeps from it (`BANK_ROOM`, 0.22, in
+ *  `overlay/banks.ts`), so its bank never folds back on itself round the inside of a bend. A course's seeded bow is cut down as far as it takes to keep to it; where how it leaves its ends
  *  alone curves it tighter (a corner turned sharply), as little bow as curves it least.
  */
-export const RIVER_RADIUS = 0.25;
+export const RIVER_RADIUS = 0.45;
 
 // How far off the line between a course's ends it is at `t`, how fast that changes and how fast that does, for leaving
 //  its ends at slopes `m0` and `m1` with a bow `bend` (as `courseFrom` lays it), by t.
 const sideOf = (t: number, m0: number, m1: number, bend: number) => {
   const h = t * (1 - t),
     s = 1 - t,
-    slopeOf = (at: number) => 1 - 18 * at ** 2 + 32 * at ** 3 - 15 * at ** 4,
-    curveOf = (at: number) => -36 * at + 96 * at ** 2 - 60 * at ** 3;
+    slopeOf = (at: number) => 1 - 4 * at + 3 * at ** 2,
+    curveOf = (at: number) => -4 + 6 * at;
 
   return {
     slope:
@@ -173,11 +182,19 @@ export const riverWidthOf = (through: number): number => {
 export const POOL_WIDTH = 0.12;
 
 /**
- * A spring (#1590): where a river rises, at the end of it that nothing runs into, its water's a small round pool
- *  `radius` out from its middle rather than the river's end, as narrow as it is there (`RIVER_WIDTHS`). Its water alone:
- *  it lies on the channel's bed, which is flat that far out and further (`bedWidthOf`), so the land's as it was.
+ * A spring (#1590): where a river rises, at the end of it that nothing runs into. Once a small round pool; now the river
+ *  narrows into it (`TAPER`, #2275), and the ground round it's damp, darker than a river's banks, out to about `damp`
+ *  from it, fading.
  */
-export const SPRING = { radius: 0.1 } as const;
+export const SPRING = { damp: 0.3 } as const;
+
+/**
+ * How a river narrows to its end where nothing else meets it (`Course#lone`, #2275): a spring, or a river that stops
+ *  inland. Rather than a round end, its water narrows over the last `along` of its points to `least` of its width, so
+ *  it rises out of the ground, or soaks into it, rather than ending in a round pool. Its channel's cut as it always was,
+ *  under its level all the way, so its water lies as flat to its end, and doesn't break white climbing out of it.
+ */
+export const TAPER = { along: 3, least: 0.15 } as const;
 
 /**
  * A pond (#1509): a river square with no river or water beside it, and every square beside it seen, has a pond round
@@ -273,6 +290,9 @@ export type Course = {
   // Which of its points the river rises at, as a spring (`SPRING`): its first or its last, or none. Relief's to say
   //  (`relief.ts`), once it knows which way every course flows.
   spring: number | null;
+  // Which of its points are a river's ends that nothing else meets (`TAPER`): its first, its last, both (a river two
+  //  squares long on its own) or neither; a spring's among them. Relief's to say, as for `spring`.
+  lone: number[];
 };
 
 /**
@@ -342,7 +362,7 @@ export const riverSeed = (x: number, y: number, seed: number): number =>
 
 /**
  * How a river's width varies along a course, so it's not one width all the way (#1906): wider round a bend, as a river
- *  scours the outside of one, by up to `bend` of its width where it bends as sharply as `RIVER_RADIUS`, and more or less
+ *  scours the outside of one, by up to `bend` of its width, by how sharp the bend is (`sharpnessOf`), and more or less
  *  as its own, by up to `wobble` of it either way, once along it. Neither at its ends, the squares' middles, so courses
  *  meeting there are as wide as each other; most halfway. Not a mouth's, which opens out (`FLARE`), nor a pool's.
  */
@@ -395,7 +415,9 @@ export const bendsOf = (points: readonly number[]): number[] => {
  *  coast, which is halfway, and on into the sea (`mouthWidthAt`). Half its water's width is `widths[0]` at its first
  *  end and `widths[1]` at its last, and between, from one to the other, so every course to a square's middle is as
  *  wide there as the river through it (`RIVER_WIDTHS`); a mouth's is `widths[0]` but for its flare. `tu` and `tv` both
- *  0 make a pool, or, as `pond` says, a pond (`pondShore`), its widths its shore's furthest.
+ *  0 make a pool, or, as `pond` says, a pond (`pondShore`), its widths its shore's furthest. Where the sea's beside
+ *  it, `away` says which way its bow goes, so it keeps off the coast rather than leaving a sliver of land between
+ *  (#2275): to its left (1), its right (-1), or none, with the sea either side (0); by the seed where it's not given.
  */
 export const courseFrom = (
   x: number,
@@ -410,6 +432,7 @@ export const courseFrom = (
     end = null,
     pond = false,
     widths: [first, last] = [RIVER_WIDTH, RIVER_WIDTH],
+    away = null,
   }: {
     widths?: readonly [number, number];
     mouth?: boolean;
@@ -418,12 +441,15 @@ export const courseFrom = (
     start?: readonly [number, number] | null;
     end?: readonly [number, number] | null;
     pond?: boolean;
+    away?: number | null;
   } = {}
 ): Course => {
   const length = Math.hypot(tu, tv),
     pool = length === 0,
     shore = pool && pond ? pondShore(x, y, seed) : null,
-    bend = pool ? 0 : (chance(x, y, seed, salt) * 2 - 1) * MEANDER,
+    seeded = (chance(x, y, seed, salt) * 2 - 1) * MEANDER,
+    // Kept off the sea (`away`): as far as seeded, but to the side away from it, or none between two.
+    bend = pool ? 0 : away === null ? seeded : Math.abs(seeded) * away,
     // Across the line between its ends, a unit, to its left.
     nu = pool ? 0 : -tv / length,
     nv = pool ? 0 : tu / length,
@@ -452,8 +478,8 @@ export const courseFrom = (
 
   for (let step = 0; step <= STEPS; step++) {
     // Along the line from its first end to its last evenly, and across it 0 at both ends, leaving the first at `m0`
-    //  and coming to the last at `m1` (`leaveAt`), and the bow, which is flat at both: each straight at both ends, so
-    //  courses meeting at a square's middle bend no more there than along either.
+    //  and coming to the last at `m1` (`leaveAt`), and the bow, which is flat at both, so courses meeting at a square's
+    //  middle go the same way there.
     const t = step / STEPS,
       side =
         m0 * leaveAt(t) -
@@ -485,7 +511,7 @@ export const courseFrom = (
         width *
         (1 +
           Math.sin(Math.PI * t) *
-            (WIDEN.bend * Math.min(1, Math.abs(bends[step]!) * RIVER_RADIUS) +
+            (WIDEN.bend * sharpnessOf(bends[step]!) +
               WIDEN.wobble * Math.sin(Math.PI * 2 * t + phase)));
     });
   }
@@ -516,6 +542,7 @@ export const courseFrom = (
     reach: reach * reach,
     pond: shore,
     spring: null,
+    lone: [],
   };
 };
 
@@ -563,6 +590,22 @@ export const alongOf = (values: readonly number[], along: number): number => {
 
   return (values[step] ?? 0) * (1 - t) + (values[step + 1] ?? 0) * t;
 };
+
+// How far from 0 at its nearest lone end (`Course#lone`) to 1 `over` points from it a point `along` `course` is,
+//  smoothly; 1 with no lone end.
+const fromLone = (course: Course, along: number, over: number): number =>
+  course.lone.reduce(
+    (least, end) => Math.min(least, smooth(Math.abs(along - end) / over)),
+    1
+  );
+
+/**
+ * How wide `course`'s water is either side `along` it (`nearestOn`): its width there (`Course#widths`), narrowing to
+ *  its lone end, if it has one (`TAPER`).
+ */
+export const widthAlong = (course: Course, along: number): number =>
+  alongOf(course.widths, along) *
+  (TAPER.least + (1 - TAPER.least) * fromLone(course, along, TAPER.along));
 
 /**
  * How far along a mouth, by its `levels`, its level first comes down to the sea's, between the two points either side:
@@ -651,18 +694,25 @@ export const chordAlong = (course: Course, pu: number, pv: number): number => {
 
 /**
  * Sand on the inside of a river's bends (#1906), where it slows and drops what it carries, as the outside's scoured
- *  (`WIDEN`): none where it bends no more sharply than `from` of as sharply as `RIVER_RADIUS`, all of `share` from
- *  `full` of it; across its water and out from its edge as far as `out`, times how much there is, so a sharp bend's is
+ *  (`WIDEN`): as much of `share` as the bend's sharp (`sharpnessOf`); across its water and out from its edge as far as `out`, times how much there is, so a sharp bend's is
  *  a wide bar of it and a gentle one's a strip; across its water from none at its middle line, and none at its ends,
  *  coming in over `ends` of its points.
  */
 export const SAND = {
-  from: 0.3,
-  full: 0.8,
+  from: 0.7,
+  full: 1.5,
   share: 0.85,
   out: 0.16,
   ends: 1.5,
 } as const;
+
+/**
+ * How sharp a bend `bend` sharp (`bendsOf`) is, for how much it's scoured (`WIDEN`) and sanded (`SAND`): none where it
+ *  bends no more sharply than `SAND.from` of as sharply as `RIVER_RADIUS` (a straight run's seeded bow, `MEANDER`, or a
+ *  gentle turn), all from `SAND.full` of it (a turn of a hex's two edges side by side, say), smoothly between.
+ */
+export const sharpnessOf = (bend: number): number =>
+  smooth((Math.abs(bend) * RIVER_RADIUS - SAND.from) / (SAND.full - SAND.from));
 
 /**
  * The land at (`pu`, `pv`), `height` high, as `course` cuts it, from the middle of the square that made it: down to
@@ -685,15 +735,31 @@ export const cutBy = (
     // A pond's as far out as its shore is that way round.
     width =
       course.pond === null
-        ? alongOf(course.widths, along)
+        ? widthAlong(course, along)
         : pondAt(course.pond, Math.atan2(pv, pu)),
     floor = bedWidthOf(width),
-    wet = 1 - smooth((distance - width) / (FLOOR + BANK / 2)),
+    // Damp round a spring (`SPRING`), as well as by its water.
+    spring =
+      course.spring === null
+        ? 0
+        : (() => {
+            const [su, sv] = pointAlong(course, course.spring);
+
+            return 1 - smooth(Math.hypot(pu - su, pv - sv) / SPRING.damp);
+          })(),
+    // Its banks as wet as a river's full width would leave them, where it narrows to an end too (`TAPER`), and damper
+    //  still round a spring.
+    banks =
+      1 -
+      smooth(
+        (distance -
+          (course.pond === null ? alongOf(course.widths, along) : width)) /
+          (FLOOR + BANK / 2)
+      ),
+    wet = 1 - (1 - banks) * (1 - spring),
     sand = (() => {
       const bend = course.pond === null ? alongOf(course.bends, along) : 0,
-        sharp = smooth(
-          (Math.abs(bend) * RIVER_RADIUS - SAND.from) / (SAND.full - SAND.from)
-        );
+        sharp = sharpnessOf(bend);
 
       if (sharp === 0) {
         return 0;
@@ -727,7 +793,7 @@ export const cutBy = (
     })();
 
   if (distance >= floor + BANK) {
-    return [height, 0, 0];
+    return [height, spring, 0];
   }
 
   // A mouth's bed in a dip under the sea's level before it last comes down to it, at the sea's level, so the sea's
