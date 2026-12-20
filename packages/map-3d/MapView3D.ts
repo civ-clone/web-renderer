@@ -350,6 +350,16 @@ type HeldScreen = {
   attached: boolean;
 };
 
+// What a screen that has the map keeps of the camera: where it goes back to once the last of them closes, and what the
+//  player's done with it since. One screen hands it to the next (#2270), as the camera's theirs in turn.
+const cameraOf = ({ back, shown, stay, zoom, zoomed }: HeldScreen) => ({
+  back,
+  shown,
+  stay,
+  zoom,
+  zoomed,
+});
+
 export class MapView3D implements MapRenderer {
   readonly portal: MapPortal3D;
   readonly world: World;
@@ -3922,10 +3932,7 @@ export class MapView3D implements MapRenderer {
       [toU, toV] = (this.#glide?.to ?? this.#orbit).focus;
 
     if (this.#held?.shown) {
-      // Every screen's, so the camera goes there once the last of them closes (#2270).
-      [this.#held, ...this.#heldUnder].forEach((held) => {
-        held.back = { ...held.back, focus: [u, v] };
-      });
+      this.#held.back = { ...this.#held.back, focus: [u, v] };
       this.#held.stay = false;
       this.#held.zoom = 0;
       this.#held.zoomed = false;
@@ -3993,9 +4000,10 @@ export class MapView3D implements MapRenderer {
     }
   }
 
-  // For a city's screen to open onto the map (`CityOnMap`, #1444): one at a time, the last opened. Those opened before
-  //  it wait under it (`#heldUnder`, #2270), not seen, as the stylesheet has it. The opening's not in the page yet as the screen's drawn, so it's looked for on the next frame
-  //  (`#watchHeld`), and from then on, as the window's moved, made bigger, or laid out again with no opening at all.
+  // For a city's screen to open onto the map (`CityOnMap`, #1444): one at a time, the last opened. Those opened
+  //  before it wait under it (`#heldUnder`, #2270), not seen, as the stylesheet has it. The opening's not in the page
+  //  yet as the screen's drawn, so it's looked for on the next frame (`#watchHeld`), and from then on, as the window's
+  //  moved, made bigger, or laid out again with no opening at all.
   #holdCity(): CityOnMap {
     const hold: CityOnMap = {
       show: (city, opening, squares) => {
@@ -4026,10 +4034,14 @@ export class MapView3D implements MapRenderer {
           this.#heldUnder.push(this.#held!);
         }
 
-        const held = other ? null : this.#held;
+        // Over another, it starts from where that one had the camera go back to, as its own (`cameraOf`).
+        const held = other ? cameraOf(this.#held!) : this.#held;
 
         // Covered when it was last looked at: the new opening too, from the start, rather than shown for a frame.
-        opening.toggleAttribute('data-covered', held?.covered ?? false);
+        opening.toggleAttribute(
+          'data-covered',
+          !other && this.#held?.covered === true
+        );
 
         this.#held = {
           back: this.#glide?.to ?? this.#orbit,
@@ -4061,7 +4073,9 @@ export class MapView3D implements MapRenderer {
         return true;
       },
       release: () => {
-        this.#leaveUnder((under) => under.hold === hold);
+        this.#heldUnder = this.#heldUnder.filter(
+          (under) => under.hold !== hold
+        );
 
         if (this.#held?.hold === hold) {
           this.#letGo();
@@ -4097,13 +4111,20 @@ export class MapView3D implements MapRenderer {
       return;
     }
 
-    // Those taken out of the page meanwhile without closing.
-    this.#leaveUnder(
-      ({ attached, opening }) => attached && !opening.isConnected
-    );
-    this.#held = this.#screenUnder();
+    this.#held = this.#screenUnder(held);
     this.#hearWheelOn(this.#held?.opening ?? null);
     this.#lightWorked(null);
+
+    // The camera's the next screen's, to bring its own city into view from where it is.
+    if (this.#held !== null) {
+      if (this.#heldWatch === null) {
+        this.#watchHeld();
+      }
+
+      this.#draw();
+
+      return;
+    }
 
     if (held.shown && !(held.stay && held.zoomed)) {
       this.#go(
@@ -4117,34 +4138,17 @@ export class MapView3D implements MapRenderer {
       );
     }
 
-    if (this.#held !== null && this.#heldWatch === null) {
-      this.#watchHeld();
-    }
-
     this.#draw();
   }
 
-  // The screens waiting under another that have `gone`, forgotten: the one over each goes back, as it closes, to where
-  //  that one would have, rather than to its city, which the camera was on as the other opened.
-  #leaveUnder(gone: (under: HeldScreen) => boolean): void {
-    this.#heldUnder = this.#heldUnder.filter((under, index, all) => {
-      if (!gone(under)) {
-        return true;
-      }
+  // The last opened of the screens waiting under `closed`, to have the map again: its city's brought round afresh,
+  //  gliding, and the camera goes back where it would have for `closed`. Not one taken out of the page meanwhile
+  //  without closing.
+  #screenUnder(closed: HeldScreen): HeldScreen | null {
+    this.#heldUnder = this.#heldUnder.filter(
+      ({ attached, opening }) => !attached || opening.isConnected
+    );
 
-      const over = all[index + 1] ?? this.#held;
-
-      if (under.shown && over !== null) {
-        over.back = under.back;
-      }
-
-      return false;
-    });
-  }
-
-  // The last opened of the screens waiting under the one that's gone, to have the map again: its city's brought round
-  //  afresh, gliding.
-  #screenUnder(): HeldScreen | null {
     const under = this.#heldUnder.pop();
 
     if (under === undefined) {
@@ -4153,13 +4157,21 @@ export class MapView3D implements MapRenderer {
 
     under.opening.removeAttribute('data-covered');
 
-    return { ...under, covered: false, framed: null, placed: '', seen: '' };
+    return {
+      ...under,
+      ...cameraOf(closed),
+      covered: false,
+      framed: null,
+      placed: '',
+      seen: '',
+    };
   }
 
   // Whether something other than the map lies just under the screen at the middle of the opening's column, as part of
   //  the page's own screen can once the window's dragged over it, which would show through the opening in the map's
-  //  place. Not a window the screen was opened over, which the stylesheet hides meanwhile (#2270). The opening's marked so (`data-covered`), and the screen's stylesheet then shows the city's own
-  //  map. By its column, which is there whether or not the opening is.
+  //  place. Not a window the screen was opened over, which the stylesheet hides meanwhile (#2270). The opening's
+  //  marked so (`data-covered`), and the screen's stylesheet then shows the city's own map. By its column, which is
+  //  there whether or not the opening is.
   #openingCovered(opening: HTMLElement): boolean {
     const column = opening.parentElement,
       own = opening.closest('dialog');

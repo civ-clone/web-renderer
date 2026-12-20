@@ -368,7 +368,8 @@ And:
   - **Whose camera:** while the city's shown, the game's own centring (`setCenter`) is kept for later. When the screen
     closes the camera goes back to the distance and pitch it had, looking where it did, or where the game last asked. If
     the player has moved or turned the camera meanwhile, it stays where they've put it, drawn back to the distance and
-    pitch it had; if they've changed the distance too, it stays just as it is, and that distance is kept as theirs. The
+    pitch it had; if they've changed the distance too, it stays just as it is, and that distance is kept as theirs.
+    That's only since it was last brought round: to another city, or as the window moved, it's as if they hadn't. The
     distance brought in for a city never is. A screen taken out of the page without closing is let go as if it had
     closed.
   - **Where there's no opening:** laid out narrower than 60em or shorter than 30em, the screen draws the city's own 2D
@@ -379,7 +380,8 @@ And:
     rival's city (a Diplomat's investigation) and the classic interface's screen draw their own map too.
   - **Over other windows** (#2270): the windows a screen with an opening was opened over, as a report that lists the
     cities, would show through it, so the stylesheet hides them until it closes. A second city's screen opened over the
-    first has the map, and the first has it back once the second closes (`#heldUnder`).
+    first has the map, and the first has it back once the second closes (`#heldUnder`); the camera goes back once the
+    last of them does.
   - **Squares another city works:** each is washed in red stripes, as the 2D city map washes it red, by
     its button (`data-state="taken"`, the state its label says in words; #1692): the map itself draws nothing for it.
 - **The minimap and the overview:** these draw the world, not the view. Today the overview gets its tiles by riding

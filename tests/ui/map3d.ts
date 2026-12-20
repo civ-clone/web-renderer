@@ -6979,12 +6979,70 @@ chooseMapTileset('square', '');
       return [litNow(), same(hovered.orbit(), before), frames.size];
     });
 
+    // The second closed and the first in the same frame; the first gone before the second's first frame; and the game
+    //  asking to look elsewhere while the second has no opening laid out: back where it was, or where it was asked.
+    const hurried = (
+      steps: (
+        first: ReturnType<typeof hovered.portal.holdCity>,
+        next: ReturnType<typeof hovered.portal.holdCity>
+      ) => boolean | void
+    ): boolean => {
+      const [first, next] = [0, 1].map(() => hovered.portal.holdCity()) as [
+          ReturnType<typeof hovered.portal.holdCity>,
+          ReturnType<typeof hovered.portal.holdCity>
+        ],
+        before = hovered.orbit();
+
+      first.show(cityOf, firstOpening, squareButtons);
+      runFrames();
+
+      const askedFor = steps(first, next) === true;
+
+      runFrames();
+
+      const back = askedFor ? wentBack(3, 3) : same(hovered.orbit(), before);
+
+      hovered.setOrbit(before);
+      runFrames();
+
+      return back;
+    };
+
+    const inAHurry = [
+      hurried((first, next) => {
+        next.show(cityOf, secondOpening, squareButtons);
+        runFrames();
+        next.release();
+        first.release();
+      }),
+      hurried((first, next) => {
+        next.show(cityOf, secondOpening, squareButtons);
+        first.release();
+        runFrames();
+        next.release();
+      }),
+      hurried((first, next) => {
+        next.show(
+          cityOf,
+          boxed({ left: 0, top: 0, width: 0, height: 0 }),
+          squareButtons
+        );
+        runFrames();
+        hovered.portal.setCenter(3, 3);
+        runFrames();
+        next.release();
+        first.release();
+
+        return true;
+      }),
+    ];
+
     [firstOpening, firstRedrawn, secondOpening].forEach((element) =>
       element.remove()
     );
 
     expect(
-      'a city’s screen opened onto the map: shown; every square’s button in the opening, filling it one way, clipped to its square; its worked squares lit, with what each yields it and no other square’s; the camera turned as it was, and moved; not moved by the game meanwhile; following the opening as it moves; where it was when the screen’s drawn again; back, where the game asked, with no opening, nothing lit; moved by the game while there’s none; in the opening again once there is one; back to where it was moved once the screen closes, nothing lit, and no frames asked for; and the second screen shown once the first has closed, then back again; turned by the player meanwhile, it stays turned where it is, at the distance and pitch it had; brought nearer too, it stays as it is; over another window, it’s marked covered, the camera not moved, and gives way to another screen; with the map under it, shown; taken out of the page unclosed, it’s let go; a second screen opened over it has the map, and it has it back, its squares lit, once that closes, the camera then where it was before either or where the game asked; and not if it has closed or gone meanwhile, the camera still where it was before either',
+      'a city’s screen opened onto the map: shown; every square’s button in the opening, filling it one way, clipped to its square; its worked squares lit, with what each yields it and no other square’s; the camera turned as it was, and moved; not moved by the game meanwhile; following the opening as it moves; where it was when the screen’s drawn again; back, where the game asked, with no opening, nothing lit; moved by the game while there’s none; in the opening again once there is one; back to where it was moved once the screen closes, nothing lit, and no frames asked for; and the second screen shown once the first has closed, then back again; turned by the player meanwhile, it stays turned where it is, at the distance and pitch it had; brought nearer too, it stays as it is; over something other than the map, it’s marked covered, the camera not moved, and gives way to another screen; with the map under it, shown; taken out of the page unclosed, it’s let go; a second screen opened over it has the map, and it has it back, its squares lit, once that closes, the camera then where it was before either or where the game asked; and not if it has closed or gone meanwhile, the camera still where it was before either, however close together they open and close',
       [
         shown,
         asked,
@@ -7003,6 +7061,7 @@ chooseMapTileset('square', '');
         vanished,
         overOne,
         goneUnder,
+        inAHurry,
       ],
       [
         [
@@ -7044,6 +7103,7 @@ chooseMapTileset('square', '');
           [null, true, 0],
           [null, true, 0],
         ],
+        [true, true, true],
       ]
     );
 
