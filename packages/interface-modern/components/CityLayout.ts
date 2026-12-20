@@ -635,7 +635,7 @@ const renderCentre = (city: CityData, context: CityScreenContext): Node[] => {
   const { element, squares } = renderMapSquares(city, context.transport),
     opening = s('<div class="ui-city-opening"></div>', element);
 
-  // Another screen's opened onto the map already.
+  // The map can't show it, as one that's gone can't.
   if (!context.onMap.show(city, opening, squares)) {
     return [map];
   }

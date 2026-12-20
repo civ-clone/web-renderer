@@ -6630,7 +6630,7 @@ chooseMapTileset('square', '');
     //  opening, its worked squares lit with no mouse on it, and a button over each square; asked to look elsewhere
     //  meanwhile, it stays; it follows the opening as it moves; with no opening, as the screen laid out too small for
     //  one has none, it goes where it was asked, and comes back with the opening; and once the screen closes it goes
-    //  there, the squares no longer lit. A second screen isn't shown while the first is, and is once it's closed.
+    //  there, the squares no longer lit. A second screen opened over it: below (#2270).
     Object.defineProperty(ownCanvas, 'getBoundingClientRect', {
       value: () => ({
         left: 0,
@@ -6704,10 +6704,7 @@ chooseMapTileset('square', '');
 
     workedSet.splice(0);
 
-    const opened = [
-      hold.show(cityOf, opening, squareButtons),
-      second.show(cityOf, opening, squareButtons),
-    ];
+    const opened = hold.show(cityOf, opening, squareButtons);
 
     runFrames();
 
@@ -6820,8 +6817,8 @@ chooseMapTileset('square', '');
       ];
     };
 
-    // Opened over another window, which lies under the middle of the opening's column: marked covered, the camera
-    //  not moved, and another screen may be shown instead; with the map under it again, shown. Then taken out of the
+    // Something other than the map under the middle of the opening's column: marked covered, the camera not moved, and
+    //  another screen may be shown over it; with the map under it again, shown. Then taken out of the
     //  page with no word that the screen closed: let go, the camera back, no frames asked for.
     const column = Object.defineProperty(
         document.createElement('div'),
@@ -6870,8 +6867,6 @@ chooseMapTileset('square', '');
     const uncovered = [
       opening.hasAttribute('data-covered'),
       same(hovered.orbit(), resting),
-      fifth.show(cityOf, otherOpening, squareButtons),
-      otherOpening.hasAttribute('data-covered'),
     ];
 
     column.remove();
@@ -6881,57 +6876,193 @@ chooseMapTileset('square', '');
 
     delete (document as { elementsFromPoint?: unknown }).elementsFromPoint;
 
-    // Two screens. One in the page with no opening laid out, as one too small has none, gives way to the next: its
-    //  opening's marked covered, its own closing changes nothing, and the next, shown, gives way to no one. One not
-    //  yet looked at in the page doesn't give way.
-    const boxed = (box: object, into?: HTMLElement): HTMLElement => {
+    // A second city's screen opened over the first (#2270): it has the map, the first's opening marked covered. Drawn
+    //  again meanwhile, the first stays under it. The second closed, the first has the map back, its city in its
+    //  opening; and once it's closed too, the camera's where it was before either, or where the game asked meanwhile.
+    const boxed = (box: object): HTMLElement => {
         const element = Object.defineProperty(
           document.createElement('div'),
           'getBoundingClientRect',
           { value: () => box }
         ) as HTMLElement;
 
-        into?.append(element);
+        document.body.append(element);
 
         return element;
       },
-      none = { left: 0, top: 0, width: 0, height: 0 },
-      small = boxed(none, document.body),
-      [sixth, seventh, eighth] = [0, 1, 2].map(() =>
-        hovered.portal.holdCity()
-      ) as [
-        ReturnType<typeof hovered.portal.holdCity>,
-        ReturnType<typeof hovered.portal.holdCity>,
-        ReturnType<typeof hovered.portal.holdCity>
+      firstOpening = boxed(openingBox),
+      firstRedrawn = boxed(openingBox),
+      secondOpening = boxed({ left: 220, top: 20, width: 200, height: 200 }),
+      over = (ask: boolean): unknown[] => {
+        const [first, next] = [0, 1].map(() => hovered.portal.holdCity()) as [
+            ReturnType<typeof hovered.portal.holdCity>,
+            ReturnType<typeof hovered.portal.holdCity>
+          ],
+          before = hovered.orbit();
+
+        first.show(cityOf, firstOpening, squareButtons);
+        runFrames();
+
+        const firstIn = hovered.orbit(),
+          taken = next.show(cityOf, secondOpening, squareButtons);
+
+        runFrames();
+
+        const nextIn = hovered.orbit(),
+          under = firstOpening.hasAttribute('data-covered'),
+          drawnUnder = first.show(cityOf, firstRedrawn, squareButtons);
+
+        runFrames();
+
+        const stays = [
+          firstRedrawn.hasAttribute('data-covered'),
+          secondOpening.hasAttribute('data-covered'),
+          same(hovered.orbit(), nextIn),
+        ];
+
+        if (ask) {
+          hovered.portal.setCenter(3, 3);
+        }
+
+        next.release();
+        runFrames();
+
+        const backIn = [
+          firstRedrawn.hasAttribute('data-covered'),
+          same(hovered.orbit(), firstIn),
+          litNow() === bandOf([1, 1], [2, 1]),
+        ];
+
+        first.release();
+        runFrames();
+
+        const end = ask ? wentBack(3, 3) : same(hovered.orbit(), before);
+
+        hovered.setOrbit(before);
+        runFrames();
+
+        return [
+          taken,
+          same(nextIn, firstIn),
+          under,
+          drawnUnder,
+          stays,
+          backIn,
+          end,
+          frames.size,
+        ];
+      },
+      overOne = [over(false), over(true)];
+
+    // The first closed, or taken out of the page, while it's under the second: never given the map back.
+    const goneUnder = [true, false].map((closes) => {
+      const [first, next] = [0, 1].map(() => hovered.portal.holdCity()) as [
+          ReturnType<typeof hovered.portal.holdCity>,
+          ReturnType<typeof hovered.portal.holdCity>
+        ],
+        before = hovered.orbit(),
+        theirs = boxed(openingBox);
+
+      first.show(cityOf, theirs, squareButtons);
+      runFrames();
+      next.show(cityOf, secondOpening, squareButtons);
+      runFrames();
+
+      if (closes) {
+        first.release();
+      }
+
+      theirs.remove();
+      next.release();
+      runFrames();
+
+      return [litNow(), same(hovered.orbit(), before), frames.size];
+    });
+
+    // The second closed and the first in the same frame; the first gone before the second's first frame; and the game
+    //  asking to look elsewhere while the second has no opening laid out: back where it was, or where it was asked.
+    const hurried = (
+      steps: (
+        first: ReturnType<typeof hovered.portal.holdCity>,
+        next: ReturnType<typeof hovered.portal.holdCity>
+      ) => boolean | void
+    ): boolean => {
+      const [first, next] = [0, 1].map(() => hovered.portal.holdCity()) as [
+          ReturnType<typeof hovered.portal.holdCity>,
+          ReturnType<typeof hovered.portal.holdCity>
+        ],
+        before = hovered.orbit();
+
+      first.show(cityOf, firstOpening, squareButtons);
+      runFrames();
+
+      const askedFor = steps(first, next) === true;
+
+      runFrames();
+
+      const back = askedFor ? wentBack(3, 3) : same(hovered.orbit(), before);
+
+      hovered.setOrbit(before);
+      runFrames();
+
+      return back;
+    };
+
+    const unlaid = boxed({ left: 0, top: 0, width: 0, height: 0 }),
+      inAHurry = [
+        hurried((first, next) => {
+          next.show(cityOf, secondOpening, squareButtons);
+          runFrames();
+          next.release();
+          first.release();
+        }),
+        hurried((first, next) => {
+          next.show(cityOf, secondOpening, squareButtons);
+          first.release();
+          runFrames();
+          next.release();
+        }),
+        hurried((first, next) => {
+          next.show(cityOf, unlaid, squareButtons);
+          runFrames();
+          hovered.portal.setCenter(3, 3);
+          runFrames();
+          next.release();
+          first.release();
+
+          return true;
+        }),
       ];
 
-    sixth.show(cityOf, small, squareButtons);
+    // One covered before its first frame, then taken out of the page unclosed: not given the map back, which would
+    //  look for its opening each frame for good.
+    const [unlooked, above] = [0, 1].map(() => hovered.portal.holdCity()) as [
+        ReturnType<typeof hovered.portal.holdCity>,
+        ReturnType<typeof hovered.portal.holdCity>
+      ],
+      neverSeen = boxed(openingBox);
+
+    // Put in the page once it's drawn, as a window is.
+    neverSeen.remove();
+    unlooked.show(cityOf, neverSeen, squareButtons);
+    document.body.append(neverSeen);
+    above.show(cityOf, secondOpening, squareButtons);
+    runFrames();
+    neverSeen.remove();
+    above.release();
     runFrames();
 
-    const gaveWay = [
-      small.hasAttribute('data-covered'),
-      seventh.show(cityOf, boxed(openingBox, document.body), squareButtons),
-      small.hasAttribute('data-covered'),
-    ];
+    const framesAfter = frames.size;
 
-    runFrames();
-    sixth.release();
-    gaveWay.push(eighth.show(cityOf, boxed(none), squareButtons));
-    seventh.release();
+    unlooked.release();
     runFrames();
 
-    // Not in the page, and with no box: never looked at.
-    sixth.show(cityOf, boxed(none), squareButtons);
-    runFrames();
-
-    const notLookedAt = seventh.show(cityOf, boxed(openingBox), squareButtons);
-
-    sixth.release();
-    runFrames();
-    small.remove();
+    [firstOpening, firstRedrawn, secondOpening, unlaid].forEach((element) =>
+      element.remove()
+    );
 
     expect(
-      'a city’s screen opened onto the map: shown for the first screen and not a second; every square’s button in the opening, filling it one way, clipped to its square; its worked squares lit, with what each yields it and no other square’s; the camera turned as it was, and moved; not moved by the game meanwhile; following the opening as it moves; where it was when the screen’s drawn again; back, where the game asked, with no opening, nothing lit; moved by the game while there’s none; in the opening again once there is one; back to where it was moved once the screen closes, nothing lit, and no frames asked for; and the second screen shown once the first has closed, then back again; turned by the player meanwhile, it stays turned where it is, at the distance and pitch it had; brought nearer too, it stays as it is; over another window, it’s marked covered, the camera not moved, and gives way to another screen; with the map under it, shown, and no other is; taken out of the page unclosed, it’s let go; a screen in the page with no opening gives way to the next, its opening marked covered, and its closing leaves the next in place; one not yet looked at gives way to no one',
+      'a city’s screen opened onto the map: shown; every square’s button in the opening, filling it one way, clipped to its square; its worked squares lit, with what each yields it and no other square’s; the camera turned as it was, and moved; not moved by the game meanwhile; following the opening as it moves; where it was when the screen’s drawn again; back, where the game asked, with no opening, nothing lit; moved by the game while there’s none; in the opening again once there is one; back to where it was moved once the screen closes, nothing lit, and no frames asked for; and the second screen shown once the first has closed, then back again; turned by the player meanwhile, it stays turned where it is, at the distance and pitch it had; brought nearer too, it stays as it is; over something other than the map, it’s marked covered, the camera not moved, and gives way to another screen; with the map under it, shown; taken out of the page unclosed, it’s let go; a second screen opened over it has the map, and it has it back, its squares lit, once that closes, the camera then where it was before either or where the game asked; and not if it has closed or gone meanwhile, the camera still where it was before either, however close together they open and close',
       [
         shown,
         asked,
@@ -6948,12 +7079,14 @@ chooseMapTileset('square', '');
         coveredNow,
         uncovered,
         vanished,
-        gaveWay,
-        notLookedAt,
+        overOne,
+        goneUnder,
+        inAHurry,
+        framesAfter,
       ],
       [
         [
-          [true, false],
+          true,
           [true, true, true],
           true,
           true,
@@ -6975,10 +7108,24 @@ chooseMapTileset('square', '');
         [true, true, false, true, false, true],
         [true, true, false, false, true, false],
         [true, true, true],
-        [false, false, false, false],
+        [false, false],
         [true, 0],
-        [false, true, true, false],
-        false,
+        [false, true].map(() => [
+          true,
+          false,
+          true,
+          true,
+          [true, false, true],
+          [false, true, true],
+          true,
+          0,
+        ]),
+        [
+          [null, true, 0],
+          [null, true, 0],
+        ],
+        [true, true, true],
+        0,
       ]
     );
 

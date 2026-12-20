@@ -28,8 +28,9 @@ export type CityOnMap = {
   /**
    * Brings `city` and the squares it may work into view in `opening`, an element of the screen the map shows through,
    *  lights the squares it works, and keeps `squares`' buttons over their squares as they're drawn. Again for each
-   *  time the screen is drawn, and for another city as the screen steps to it. Whether the map does: not while
-   *  another screen is opened onto it, when the screen draws its own map.
+   *  time the screen is drawn, and for another city as the screen steps to it. Whether the map does: where it
+   *  doesn't, the screen draws its own map. The screen opened last is the one shown, and those opened before it are
+   *  shown again in turn as it closes (#2270).
    */
   show(city: CityData, opening: HTMLElement, squares: CitySquare[]): boolean;
   /** The screen has closed: the map goes back to where it was, or to wherever it's been asked to look since. */

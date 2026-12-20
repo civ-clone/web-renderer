@@ -167,12 +167,12 @@
 
   [aria-sort='ascending'] .ui-report-table-sort-mark {
     border-bottom: 0.35em solid currentColor;
-    visibility: visible;
+    visibility: inherit;
   }
 
   [aria-sort='descending'] .ui-report-table-sort-mark {
     border-top: 0.35em solid currentColor;
-    visibility: visible;
+    visibility: inherit;
   }
 
   .ui-report-table-negative {
