@@ -7008,36 +7008,56 @@ chooseMapTileset('square', '');
       return back;
     };
 
-    const inAHurry = [
-      hurried((first, next) => {
-        next.show(cityOf, secondOpening, squareButtons);
-        runFrames();
-        next.release();
-        first.release();
-      }),
-      hurried((first, next) => {
-        next.show(cityOf, secondOpening, squareButtons);
-        first.release();
-        runFrames();
-        next.release();
-      }),
-      hurried((first, next) => {
-        next.show(
-          cityOf,
-          boxed({ left: 0, top: 0, width: 0, height: 0 }),
-          squareButtons
-        );
-        runFrames();
-        hovered.portal.setCenter(3, 3);
-        runFrames();
-        next.release();
-        first.release();
+    const unlaid = boxed({ left: 0, top: 0, width: 0, height: 0 }),
+      inAHurry = [
+        hurried((first, next) => {
+          next.show(cityOf, secondOpening, squareButtons);
+          runFrames();
+          next.release();
+          first.release();
+        }),
+        hurried((first, next) => {
+          next.show(cityOf, secondOpening, squareButtons);
+          first.release();
+          runFrames();
+          next.release();
+        }),
+        hurried((first, next) => {
+          next.show(cityOf, unlaid, squareButtons);
+          runFrames();
+          hovered.portal.setCenter(3, 3);
+          runFrames();
+          next.release();
+          first.release();
 
-        return true;
-      }),
-    ];
+          return true;
+        }),
+      ];
 
-    [firstOpening, firstRedrawn, secondOpening].forEach((element) =>
+    // One covered before its first frame, then taken out of the page unclosed: not given the map back, which would
+    //  look for its opening each frame for good.
+    const [unlooked, above] = [0, 1].map(() => hovered.portal.holdCity()) as [
+        ReturnType<typeof hovered.portal.holdCity>,
+        ReturnType<typeof hovered.portal.holdCity>
+      ],
+      neverSeen = boxed(openingBox);
+
+    // Put in the page once it's drawn, as a window is.
+    neverSeen.remove();
+    unlooked.show(cityOf, neverSeen, squareButtons);
+    document.body.append(neverSeen);
+    above.show(cityOf, secondOpening, squareButtons);
+    runFrames();
+    neverSeen.remove();
+    above.release();
+    runFrames();
+
+    const framesAfter = frames.size;
+
+    unlooked.release();
+    runFrames();
+
+    [firstOpening, firstRedrawn, secondOpening, unlaid].forEach((element) =>
       element.remove()
     );
 
@@ -7062,6 +7082,7 @@ chooseMapTileset('square', '');
         overOne,
         goneUnder,
         inAHurry,
+        framesAfter,
       ],
       [
         [
@@ -7104,6 +7125,7 @@ chooseMapTileset('square', '');
           [null, true, 0],
         ],
         [true, true, true],
+        0,
       ]
     );
 

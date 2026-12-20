@@ -4026,11 +4026,13 @@ export class MapView3D implements MapRenderer {
           return true;
         }
 
-        // Another's: it waits under this one, its opening marked covered.
+        // Another's: it waits under this one, its opening marked covered. It's no longer looked at each frame, so
+        //  whether it's in the page is noted now, for one covered before its first.
         const other = this.#held !== null && this.#held.hold !== hold;
 
         if (other) {
           this.#held!.opening.setAttribute('data-covered', '');
+          this.#held!.attached ||= this.#held!.opening.isConnected;
           this.#heldUnder.push(this.#held!);
         }
 
