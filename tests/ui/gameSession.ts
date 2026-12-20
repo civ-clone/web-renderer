@@ -1044,6 +1044,8 @@ const run = async (): Promise<void> => {
     transportDisposers: [],
   }).start(endTurnMap);
 
+  deliver('turnStarted');
+
   expect('with only End Turn left, the turn is ended', endTurns(), 1);
 
   deliver('gameDataPatch', [

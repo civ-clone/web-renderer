@@ -202,14 +202,30 @@ const setup = (actions: string[], optional: string[] = []) => {
   const stops = core.start(units);
 
   expect(
-    "starting looks at the game as it is, and ends a turn that's nothing left to do",
+    "starting looks at the game as it is, and doesn't end a turn not yet handed over (#2266)",
     told(),
-    [...updated, 'beforeEndTurn', 'send:action,EndTurn']
+    updated
   );
   expect('and listens on every channel', receivers.size, 10);
   expect('it is drawn when the frame comes, for the first time', frame(), [
     'render:true',
   ]);
+
+  expect(
+    "the first turn is handed over, ended as there's nothing left to do, saved, opened on the unit and drawn at once",
+    send('turnStarted'),
+    [
+      'forgetUnitActions',
+      'showWaiting:null',
+      'turnStarted',
+      ...updated,
+      'beforeEndTurn',
+      'send:action,EndTurn',
+      'autosave:start',
+      'openMapAt:Tile-1',
+      'render:false',
+    ]
+  );
 
   expect(
     'an End Turn is not sent again while its answer is on its way, nor the game carried over',
@@ -236,7 +252,7 @@ const setup = (actions: string[], optional: string[] = []) => {
   );
 
   expect(
-    'the next turn is handed over, saved, opened on the unit and drawn at once',
+    'the next turn is handed over, ended and drawn at once',
     send('turnStarted'),
     [
       'forgetUnitActions',
@@ -245,8 +261,6 @@ const setup = (actions: string[], optional: string[] = []) => {
       ...updated,
       'beforeEndTurn',
       'send:action,EndTurn',
-      'autosave:start',
-      'openMapAt:Tile-1',
       'render:false',
     ]
   );
@@ -261,10 +275,13 @@ const setup = (actions: string[], optional: string[] = []) => {
 
 // Held by a notification the player has asked to be stopped for, until it's dismissed.
 {
-  const { core, told, units } = setup(['EndTurn'], ['ChooseResearch']);
+  const { core, send, told, units } = setup(['EndTurn'], ['ChooseResearch']);
 
   core.start(units);
-  expect("a turn with something to see to isn't ended", told(), [...updated]);
+  told();
+  send('turnStarted');
+  core.endTurn.check();
+  expect("a turn with something to see to isn't ended", told(), []);
 
   const research = core.state
     .data()
@@ -305,7 +322,12 @@ const heldByRates = async (): Promise<void> => {
     close = editRates();
 
   core.start(units);
-  expect('a turn the trade rates hold is not ended', told(), updated);
+  told();
+  expect(
+    'a turn the trade rates hold is not ended',
+    send('turnStarted').includes('send:action,EndTurn'),
+    false
+  );
 
   close();
   expect('nor while they are closing', told(), []);
@@ -331,11 +353,11 @@ const heldByRates = async (): Promise<void> => {
 
 // The game has gone, with its turn held by the trade rates alone: they close after it.
 const gone = async (): Promise<void> => {
-  const { core, editRates, frame, told, units } = setup(['EndTurn']),
+  const { core, editRates, frame, send, told, units } = setup(['EndTurn']),
     close = editRates();
 
   core.start(units);
-  told();
+  send('turnStarted');
   core.dispose();
   close([['Tax', 70]]);
   await Promise.resolve();

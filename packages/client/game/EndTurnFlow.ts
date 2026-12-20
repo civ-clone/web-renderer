@@ -9,6 +9,10 @@ import shouldAutoEndTurn, { AutoEndTurnOptions } from '../lib/autoEndTurn';
 //  would send a second one, which could end the next turn before it started (#151). A new turn clears it too: an End
 //  Turn sent before the turn was handed over is never answered, as the worker wasn't listening.
 //
+// Nor is the turn ended for the player before one has been handed over: a loaded game can be sent while another player's
+//  turn goes on (#2266), and an End Turn sent as it arrives, the player having nothing left to do, could reach the worker
+//  once the next turn had started, and end it unseen.
+//
 // The trade rates take part: the turn isn't ended while they're being tried out or their answer is on its way, as
 //  moving them can clear the disorder that held the turn, and the figures until the answer are from before them
 //  (#1058); and they wait for End Turn's answer before sending what they hold (#1169).
@@ -47,6 +51,8 @@ export type EndTurnFlowPorts = {
 
 export class EndTurnFlow {
   #disposed: boolean = false;
+  // Whether any turn has been handed over yet.
+  #handedOver: boolean = false;
   #ports: EndTurnFlowPorts;
   #sent: boolean = false;
 
@@ -71,6 +77,7 @@ export class EndTurnFlow {
 
     if (
       this.#disposed ||
+      !this.#handedOver ||
       this.#sent ||
       ports.tradeRates.settling() ||
       !shouldAutoEndTurn(
@@ -118,6 +125,7 @@ export class EndTurnFlow {
 
   /** The next turn has been handed over: an End Turn sent before it is never answered. */
   turnStarted(): void {
+    this.#handedOver = true;
     this.#sent = false;
   }
 
