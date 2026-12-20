@@ -30,7 +30,7 @@ import {
   toScreen,
   zoomed,
 } from '@civ-clone/ui-map-3d/camera/orbit';
-import { copiesNear, sightOf } from '@civ-clone/ui-map-3d/stage';
+import { copiesNear, sightOf, sightOfAll } from '@civ-clone/ui-map-3d/stage';
 
 const failures: string[] = [];
 let checks = 0;
@@ -521,6 +521,47 @@ expect(
           .length,
     ],
     [154, true, true, true]
+  );
+}
+
+// Drawn through two cameras (`sightOfAll`): the haze as the first has it, and the copies of the world either sees, each
+//  once and in the same order whichever comes first, so going from one to the other makes none again; for one alone,
+//  what it sees.
+{
+  const at = (u: number, v: number): Orbit => ({
+      ...defaultOrbit([u, v]),
+      distance: 10,
+    }),
+    [west, east] = [at(1, 1), at(wide.u - 1, (wide.v ?? 80) - 1)],
+    both = sightOfAll([west, east], wide),
+    other = sightOfAll([east, west], wide),
+    keys = (copies: [number, number][]): string[] =>
+      copies.map((copy) => copy.join());
+
+  expect(
+    'two cameras at once see every copy of the world either does, each once, in one order, with the first’s haze; one alone, its own',
+    [
+      [both.near, both.far],
+      keys(both.land),
+      new Set(keys(both.land)).size === both.land.length,
+      [west, east].every((orbit) =>
+        (['land', 'markers'] as const).every((of) =>
+          keys(sightOf(orbit, wide)[of]).every((key) =>
+            keys(both[of]).includes(key)
+          )
+        )
+      ),
+      both.land.length > sightOf(west, wide).land.length,
+      sightOfAll([west], wide),
+    ],
+    [
+      [sightOf(west, wide).near, sightOf(west, wide).far],
+      keys(other.land),
+      true,
+      true,
+      true,
+      sightOf(west, wide),
+    ]
   );
 }
 

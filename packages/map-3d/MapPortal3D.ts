@@ -2,7 +2,7 @@
 //  and the city screens.
 //
 // Its centre is the square the view's camera looks at, and centring it glides the camera there; it opens cities, and
-//  a city's screen can open onto it (`holdCity`, #1444). A screen that draws its own map still does with the 2D art,
+//  a city's screen has a view of its own of it (`cityView`, #2273). A screen that draws its own map still does with the 2D art,
 //  so the `zoom` it reads is that art's, as the page's bundle reads it (`MapView3DDeps['art']`).
 
 import { City as CityData, Coordinate } from '@civ-clone/ui-protocol/types';
@@ -26,8 +26,8 @@ export type MapPortal3DCamera = {
   centre(): Coordinate;
   // Look at the square at (`x`, `y`).
   centreOn(x: number, y: number): void;
-  // A city's screen opened onto the map (`CityOnMap`).
-  holdCity(): CityOnMap;
+  // A city's screen's own view of its city on the map (`CityOnMap`).
+  cityView(): CityOnMap;
   // Something has changed: draw again.
   changed(): void;
   // Whether the square at (`x`, `y`) is on the screen, `margin` squares in from its edges, and not under what floats
@@ -55,9 +55,9 @@ export class MapPortal3D
     return this.#camera.centre();
   }
 
-  /** For a city's screen to open onto the map: the camera brings the city into view in its opening (#1444). */
-  holdCity(): CityOnMap {
-    return this.#camera.holdCity();
+  /** A view of its city for a city's screen, apart from the map's own (#2273). */
+  cityView(): CityOnMap {
+    return this.#camera.cityView();
   }
 
   /** Whether the square is on the screen, `margin` squares in from its edges, and not under what floats over the map. */

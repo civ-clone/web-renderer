@@ -48,6 +48,8 @@ export type BadgeInstance = {
 };
 
 const vertexShader = /* glsl */ `
+  uniform float scaled;
+
   attribute vec3 anchor;
   attribute vec2 size;
   attribute vec2 centre;
@@ -63,7 +65,7 @@ const vertexShader = /* glsl */ `
   void main() {
     // As three.js draws a sprite that isn't sized by its distance (sprite.glsl.js): the same size on the screen.
     vec4 mvPosition = viewMatrix * vec4(anchor, 1.0);
-    vec2 scale = size;
+    vec2 scale = size * scaled;
 
     if (isPerspectiveMatrix(projectionMatrix)) {
       scale *= -mvPosition.z;
@@ -456,7 +458,7 @@ export class Badges {
   readonly material = new ShaderMaterial({
     uniforms: UniformsUtils.merge([
       UniformsLib.fog,
-      { atlas: { value: null } },
+      { atlas: { value: null }, scaled: { value: 1 } },
     ]),
     vertexShader,
     fragmentShader,
@@ -522,6 +524,14 @@ export class Badges {
     this.#fill(badges);
 
     return badges.length;
+  }
+
+  /**
+   * Draws them `by` times as big, till told otherwise. Their size is a share of the view's height, so a view that's
+   *  shorter than the map's (`Stage#drawAside`) draws them bigger to have them the size they are there.
+   */
+  scaled(by: number): void {
+    this.material.uniforms['scaled']!.value = by;
   }
 
   dispose(): void {

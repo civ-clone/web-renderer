@@ -42,6 +42,7 @@ import {
   interfaceMode,
 } from '@civ-clone/ui-platform/lib/interfaceMode';
 import {
+  Orbit,
   CLEARANCE,
   DISTANCE_MAX,
   DISTANCE_MIN,
@@ -259,6 +260,20 @@ const staged: string[] = [],
   // The land's chunks the stage was given, and where its camera looked last, apart from what's drawn.
   chunksSet = new Set<string>(),
   lookedAt: number[] = [],
+  // What each city's screen's view is given to show, as it's given; each time one's drawn; and the cameras of those
+  //  the map was last drawn with.
+  asidesSet: [
+    string,
+    { worked: HighlightMesh | null; yields: YieldMesh | null } | null
+  ][] = [],
+  asidesDrawn: {
+    id: string;
+    orbit: Orbit;
+    height: number;
+    size: number[];
+    to: HTMLCanvasElement;
+  }[] = [],
+  asidesSeen: Orbit[] = [],
   // How far down the world the stage was asked to draw it round, each time it was asked for a view.
   seenDown: (number | null | undefined)[] = [],
   // Every chunk of land built, in order, again or not.
@@ -544,6 +559,9 @@ const staged: string[] = [],
     lightBattle: (key, mesh, strength) =>
       void battlesLit.push([key, mesh, strength]),
     setWorked: (mesh) => void workedSet.push(mesh),
+    setAside: (id, shows) => void asidesSet.push([id, shows]),
+    drawAside: (id, orbit, height, size, to) =>
+      void asidesDrawn.push({ id, orbit, height, size: [...size], to }),
     setBorders: (mesh) => void bordersSet.push(mesh),
     showGrid: (shown) => void gridsShown.push(shown),
     quality: (quality) => void qualitiesSet.push(quality),
@@ -551,7 +569,8 @@ const staged: string[] = [],
       coloursSet.push(colours);
       qualitiesAtColours.push(qualitiesSet.length);
     },
-    view: (orbit, height, period) => {
+    view: (orbit, height, period, asides = []) => {
+      asidesSeen.splice(0, asidesSeen.length, ...asides);
       lookedAt.splice(0, 3, orbit.focus[0], orbit.focus[1], height);
       seenDown.push(period?.v);
 
@@ -6445,9 +6464,9 @@ chooseMapTileset('square', '');
     runFrames();
 
     // The squares whose yields were last given to the stage, by where their icons stand, each with how many, or none.
-    const yieldsAt = () => {
-      const mesh = yieldsSet.at(-1);
-
+    const yieldsAt = (
+      mesh: YieldMesh | null | undefined = yieldsSet.at(-1)
+    ) => {
       if (mesh === null || mesh === undefined) {
         return mesh;
       }
@@ -6626,58 +6645,55 @@ chooseMapTileset('square', '');
 
     const left = highlightsSet.splice(0);
 
-    // Ur's screen opened onto the map (#1444): the camera brings the city and all its squares into the screen's
-    //  opening, its worked squares lit with no mouse on it, and a button over each square; asked to look elsewhere
-    //  meanwhile, it stays; it follows the opening as it moves; with no opening, as the screen laid out too small for
-    //  one has none, it goes where it was asked, and comes back with the opening; and once the screen closes it goes
-    //  there, the squares no longer lit. A second screen opened over it: below (#2270).
-    Object.defineProperty(ownCanvas, 'getBoundingClientRect', {
-      value: () => ({
-        left: 0,
-        top: 0,
-        right: box.width,
-        bottom: box.height,
-        width: box.width,
-        height: box.height,
-      }),
-      configurable: true,
-    });
+    // Ur's screen's own view of it (#2273): a camera of its own brings the city and all its squares into the screen's
+    //  opening, those it works lit there and no others' yields shown, with a button over each; the map's own camera, and
+    //  what's lit on the map, are as they were.
+    const openings: HTMLElement[] = [],
+      roomFor = (width: number, height: number) => {
+        const box = { left: 20, top: 30, width, height },
+          opening = Object.defineProperty(
+            document.createElement('div'),
+            'getBoundingClientRect',
+            { value: () => box }
+          ) as HTMLElement;
 
-    let openingBox = { left: 200, top: 100, width: 240, height: 300 };
+        document.body.append(opening);
+        openings.push(opening);
 
-    const opening = Object.defineProperty(
-        document.createElement('div'),
-        'getBoundingClientRect',
-        { value: () => openingBox }
-      ) as HTMLElement,
-      squareButtons = ur.tiles.map(({ x, y }) => ({
-        x,
-        y,
-        button: document.createElement('button') as HTMLElement,
-      })),
-      // Whether every button is within the opening, and whether they fill it one way: each by its own box, from the
-      //  opening's top left corner.
-      placedIn = (): boolean[] => {
-        const boxes = squareButtons.map(({ button }) =>
-            ['left', 'top', 'width', 'height'].map((side) =>
-              parseFloat(button.style.getPropertyValue(side))
-            )
-          ),
-          leftmost = Math.min(...boxes.map(([across]) => across!)),
-          rightmost = Math.max(
-            ...boxes.map(([across, , wide]) => across! + wide!)
-          ),
-          highest = Math.min(...boxes.map(([, down]) => down!)),
-          lowest = Math.max(...boxes.map(([, down, , tall]) => down! + tall!));
+        return { box, opening };
+      },
+      buttonsFor = () =>
+        ur.tiles.map(({ x, y }) => ({
+          x,
+          y,
+          button: document.createElement('button') as HTMLElement,
+        })),
+      // Each button's box, from the opening's top left corner.
+      boxesOf = (squares: { button: HTMLElement }[]): number[][] =>
+        squares.map(({ button }) =>
+          ['left', 'top', 'width', 'height'].map((side) =>
+            parseFloat(button.style.getPropertyValue(side))
+          )
+        ),
+      // Whether every button is within a room `width` by `height`, fills it one way, and is clipped to its square.
+      placedIn = (
+        squares: { button: HTMLElement }[],
+        { width, height }: { width: number; height: number }
+      ): boolean[] => {
+        const boxes = boxesOf(squares),
+          leftmost = Math.min(...boxes.map(([left]) => left!)),
+          rightmost = Math.max(...boxes.map(([left, , wide]) => left! + wide!)),
+          highest = Math.min(...boxes.map(([, top]) => top!)),
+          lowest = Math.max(...boxes.map(([, top, , tall]) => top! + tall!));
 
         return [
           leftmost >= -0.5 &&
             highest >= -0.5 &&
-            rightmost <= openingBox.width + 0.5 &&
-            lowest <= openingBox.height + 0.5,
-          (rightmost - leftmost) / openingBox.width > 0.9 ||
-            (lowest - highest) / openingBox.height > 0.9,
-          squareButtons.every(
+            rightmost <= width + 0.5 &&
+            lowest <= height + 0.5,
+          (rightmost - leftmost) / width > 0.9 ||
+            (lowest - highest) / height > 0.9,
+          squares.every(
             ({ button }) =>
               !button.hidden &&
               button.classList.contains('outlined') &&
@@ -6685,582 +6701,340 @@ chooseMapTileset('square', '');
           ),
         ];
       },
-      // The same camera, to a thousandth: brought round from elsewhere, it's found by steps.
-      same = (a: unknown, b: unknown): boolean => {
-        const rounded = (orbit: unknown): string =>
-          JSON.stringify(orbit, (_, value) =>
-            typeof value === 'number' ? Math.round(value * 1000) / 1000 : value
-          );
-
-        return rounded(a) === rounded(b);
-      },
-      litNow = (): string | null | undefined => pointsOf(workedSet.at(-1)),
       cityOf = { ...ur, tile: at(1, 1) } as unknown as Parameters<
-        ReturnType<NonNullable<typeof hovered.portal.holdCity>>['show']
+        ReturnType<NonNullable<typeof hovered.portal.cityView>>['show']
       >[0],
-      hold = hovered.portal.holdCity(),
-      second = hovered.portal.holdCity(),
-      awayFrom = hovered.orbit();
+      first = roomFor(240, 300),
+      firstButtons = buttonsFor(),
+      firstView = hovered.portal.cityView(),
+      mapBefore = JSON.stringify(hovered.orbit());
 
     workedSet.splice(0);
+    yieldsSet.splice(0);
 
-    const opened = hold.show(cityOf, opening, squareButtons);
-
-    runFrames();
-
-    const shownIn = hovered.orbit(),
-      shown = [
-        opened,
-        placedIn(),
-        litNow() === bandOf([1, 1], [2, 1]),
-        shownIn.yaw === awayFrom.yaw,
-        same(shownIn, awayFrom),
-        // The squares it works, and no others: not 0,1 or 1,2, its own but not worked.
-        yieldsAt(),
-      ];
-
-    // The game asks to look at 3,3: not while the city's shown.
-    hovered.portal.setCenter(3, 3);
-    runFrames();
-
-    const asked = same(hovered.orbit(), shownIn);
-
-    // The window dragged: the opening elsewhere.
-    openingBox = { left: 20, top: 150, width: 300, height: 200 };
-    runFrames();
-
-    const followed = [same(hovered.orbit(), shownIn), placedIn()];
-
-    // Drawn again, as for each update, with new buttons: placed, and the camera where it was.
-    const again = hovered.orbit();
-
-    squareButtons.forEach(
-      (square) => (square.button = document.createElement('button'))
-    );
-    hold.show(cityOf, opening, squareButtons);
-    runFrames();
-
-    const redrawn = [same(hovered.orbit(), again), placedIn()];
-
-    // No opening: back to the distance and pitch it had, looking where the game asked.
-    const narrow = openingBox;
-
-    openingBox = { left: 0, top: 0, width: 0, height: 0 };
-    workedSet.splice(0);
-    runFrames();
-
-    const wentBack = (x: number, y: number): boolean =>
-        same(hovered.orbit(), {
-          ...awayFrom,
-          focus: hovered.land().layout.centre(x, y),
-        }),
-      without = [wentBack(3, 3), litNow()];
-
-    // Asked to look at 2,2 with no opening: there at once, and that's where it goes back to from now on.
-    hovered.portal.setCenter(2, 2);
-    runFrames();
-
-    const moved = wentBack(2, 2);
-
-    openingBox = narrow;
-    runFrames();
-
-    const withAgain = [same(hovered.orbit(), again), placedIn()];
-
-    workedSet.splice(0);
-    hold.release();
-    runFrames();
-
-    const closed = [wentBack(2, 2), litNow(), frames.size];
-
-    // The second screen, now the first has closed, and closed in its turn.
-    const secondShown = second.show(cityOf, opening, squareButtons);
+    const opened = firstView.show(cityOf, first.opening, firstButtons);
 
     runFrames();
-    second.release();
-    runFrames();
 
-    const secondClosed = wentBack(2, 2);
-
-    // Turned by the player while a city's shown: it stays turned, where it is, once the screen closes, drawn back to
-    //  the distance and pitch it had. Brought nearer too: it stays as near.
-    const kept = (zoom: boolean) => {
-      const third = hovered.portal.holdCity();
-
-      third.show(cityOf, opening, squareButtons);
-      runFrames();
-      hovered.turnBy(2);
-
-      if (zoom) {
-        hovered.zoomBy(1);
-      }
-
-      runFrames();
-
-      const during = hovered.orbit();
-
-      third.release();
-      runFrames();
-
-      const after = hovered.orbit();
-
-      hovered.setOrbit(awayFrom);
-      runFrames();
-
-      return [
-        same(after.focus, during.focus),
-        same(after.yaw, during.yaw),
-        same(after.yaw, awayFrom.yaw),
-        same(after.distance, awayFrom.distance),
-        same(after.distance, during.distance),
-        same(after.pitch, awayFrom.pitch),
-      ];
-    };
-
-    // Something other than the map under the middle of the opening's column: marked covered, the camera not moved, and
-    //  another screen may be shown over it; with the map under it again, shown. Then taken out of the
-    //  page with no word that the screen closed: let go, the camera back, no frames asked for.
-    const column = Object.defineProperty(
-        document.createElement('div'),
-        'getBoundingClientRect',
-        { value: () => openingBox }
-      ) as HTMLElement,
-      beneath = document.createElement('div'),
-      fourth = hovered.portal.holdCity(),
-      fifth = hovered.portal.holdCity(),
-      resting = hovered.orbit();
-    let under: Element = beneath;
-
-    column.append(opening);
-    document.body.append(column);
-    Object.assign(document, {
-      elementsFromPoint: () => [
-        squareButtons[0]!.button,
-        opening,
-        column,
-        under,
-      ],
-    });
-    fourth.show(cityOf, opening, squareButtons);
-    runFrames();
-
-    // The other screen's opening, somewhere the map's under it.
-    const otherColumn = Object.defineProperty(
-        document.createElement('div'),
-        'getBoundingClientRect',
-        { value: () => openingBox }
-      ) as HTMLElement,
-      otherOpening = otherColumn.cloneNode() as HTMLElement;
-
-    const coveredNow = [
-      opening.hasAttribute('data-covered'),
-      same(hovered.orbit(), resting),
-      fifth.show(cityOf, otherOpening, squareButtons),
-    ];
-
-    fifth.release();
-    opening.removeAttribute('data-covered');
-    under = ownCanvas;
-    fourth.show(cityOf, opening, squareButtons);
-    runFrames();
-
-    const uncovered = [
-      opening.hasAttribute('data-covered'),
-      same(hovered.orbit(), resting),
-    ];
-
-    column.remove();
-    runFrames();
-
-    const vanished = [same(hovered.orbit(), resting), frames.size];
-
-    delete (document as { elementsFromPoint?: unknown }).elementsFromPoint;
-
-    // A second city's screen opened over the first (#2270): it has the map, the first's opening marked covered. Drawn
-    //  again meanwhile, the first stays under it. The second closed, the first has the map back, its city in its
-    //  opening; and once it's closed too, the camera's where it was before either, or where the game asked meanwhile.
-    const boxed = (box: object): HTMLElement => {
-        const element = Object.defineProperty(
-          document.createElement('div'),
-          'getBoundingClientRect',
-          { value: () => box }
-        ) as HTMLElement;
-
-        document.body.append(element);
-
-        return element;
-      },
-      firstOpening = boxed(openingBox),
-      firstRedrawn = boxed(openingBox),
-      secondOpening = boxed({ left: 220, top: 20, width: 200, height: 200 }),
-      over = (ask: boolean): unknown[] => {
-        const [first, next] = [0, 1].map(() => hovered.portal.holdCity()) as [
-            ReturnType<typeof hovered.portal.holdCity>,
-            ReturnType<typeof hovered.portal.holdCity>
-          ],
-          before = hovered.orbit();
-
-        first.show(cityOf, firstOpening, squareButtons);
-        runFrames();
-
-        const firstIn = hovered.orbit(),
-          taken = next.show(cityOf, secondOpening, squareButtons);
-
-        runFrames();
-
-        const nextIn = hovered.orbit(),
-          under = firstOpening.hasAttribute('data-covered'),
-          drawnUnder = first.show(cityOf, firstRedrawn, squareButtons);
-
-        runFrames();
-
-        const stays = [
-          firstRedrawn.hasAttribute('data-covered'),
-          secondOpening.hasAttribute('data-covered'),
-          same(hovered.orbit(), nextIn),
-        ];
-
-        if (ask) {
-          hovered.portal.setCenter(3, 3);
-        }
-
-        next.release();
-        runFrames();
-
-        const backIn = [
-          firstRedrawn.hasAttribute('data-covered'),
-          same(hovered.orbit(), firstIn),
-          litNow() === bandOf([1, 1], [2, 1]),
-        ];
-
-        first.release();
-        runFrames();
-
-        const end = ask ? wentBack(3, 3) : same(hovered.orbit(), before);
-
-        hovered.setOrbit(before);
-        runFrames();
-
-        return [
-          taken,
-          same(nextIn, firstIn),
-          under,
-          drawnUnder,
-          stays,
-          backIn,
-          end,
-          frames.size,
-        ];
-      },
-      overOne = [over(false), over(true)];
-
-    // The first closed, or taken out of the page, while it's under the second: never given the map back.
-    const goneUnder = [true, false].map((closes) => {
-      const [first, next] = [0, 1].map(() => hovered.portal.holdCity()) as [
-          ReturnType<typeof hovered.portal.holdCity>,
-          ReturnType<typeof hovered.portal.holdCity>
-        ],
-        before = hovered.orbit(),
-        theirs = boxed(openingBox);
-
-      first.show(cityOf, theirs, squareButtons);
-      runFrames();
-      next.show(cityOf, secondOpening, squareButtons);
-      runFrames();
-
-      if (closes) {
-        first.release();
-      }
-
-      theirs.remove();
-      next.release();
-      runFrames();
-
-      return [litNow(), same(hovered.orbit(), before), frames.size];
-    });
-
-    // The second closed and the first in the same frame; the first gone before the second's first frame; and the game
-    //  asking to look elsewhere while the second has no opening laid out: back where it was, or where it was asked.
-    const hurried = (
-      steps: (
-        first: ReturnType<typeof hovered.portal.holdCity>,
-        next: ReturnType<typeof hovered.portal.holdCity>
-      ) => boolean | void
-    ): boolean => {
-      const [first, next] = [0, 1].map(() => hovered.portal.holdCity()) as [
-          ReturnType<typeof hovered.portal.holdCity>,
-          ReturnType<typeof hovered.portal.holdCity>
-        ],
-        before = hovered.orbit();
-
-      first.show(cityOf, firstOpening, squareButtons);
-      runFrames();
-
-      const askedFor = steps(first, next) === true;
-
-      runFrames();
-
-      const back = askedFor ? wentBack(3, 3) : same(hovered.orbit(), before);
-
-      hovered.setOrbit(before);
-      runFrames();
-
-      return back;
-    };
-
-    const unlaid = boxed({ left: 0, top: 0, width: 0, height: 0 }),
-      inAHurry = [
-        hurried((first, next) => {
-          next.show(cityOf, secondOpening, squareButtons);
-          runFrames();
-          next.release();
-          first.release();
-        }),
-        hurried((first, next) => {
-          next.show(cityOf, secondOpening, squareButtons);
-          first.release();
-          runFrames();
-          next.release();
-        }),
-        hurried((first, next) => {
-          next.show(cityOf, unlaid, squareButtons);
-          runFrames();
-          hovered.portal.setCenter(3, 3);
-          runFrames();
-          next.release();
-          first.release();
-
-          return true;
-        }),
-      ];
-
-    // One covered before its first frame, then taken out of the page unclosed: not given the map back, which would
-    //  look for its opening each frame for good.
-    const [unlooked, above] = [0, 1].map(() => hovered.portal.holdCity()) as [
-        ReturnType<typeof hovered.portal.holdCity>,
-        ReturnType<typeof hovered.portal.holdCity>
-      ],
-      neverSeen = boxed(openingBox);
-
-    // Put in the page once it's drawn, as a window is.
-    neverSeen.remove();
-    unlooked.show(cityOf, neverSeen, squareButtons);
-    document.body.append(neverSeen);
-    above.show(cityOf, secondOpening, squareButtons);
-    runFrames();
-    neverSeen.remove();
-    above.release();
-    runFrames();
-
-    const framesAfter = frames.size;
-
-    unlooked.release();
-    runFrames();
-
-    [firstOpening, firstRedrawn, secondOpening, unlaid].forEach((element) =>
-      element.remove()
-    );
+    const [firstId, firstShows] = asidesSet.at(-1)!,
+      firstDrawn = asidesDrawn.at(-1)!;
 
     expect(
-      'a city’s screen opened onto the map: shown; every square’s button in the opening, filling it one way, clipped to its square; its worked squares lit, with what each yields it and no other square’s; the camera turned as it was, and moved; not moved by the game meanwhile; following the opening as it moves; where it was when the screen’s drawn again; back, where the game asked, with no opening, nothing lit; moved by the game while there’s none; in the opening again once there is one; back to where it was moved once the screen closes, nothing lit, and no frames asked for; and the second screen shown once the first has closed, then back again; turned by the player meanwhile, it stays turned where it is, at the distance and pitch it had; brought nearer too, it stays as it is; over something other than the map, it’s marked covered, the camera not moved, and gives way to another screen; with the map under it, shown; taken out of the page unclosed, it’s let go; a second screen opened over it has the map, and it has it back, its squares lit, once that closes, the camera then where it was before either or where the game asked; and not if it has closed or gone meanwhile, the camera still where it was before either, however close together they open and close',
+      'a city’s screen’s own view of it: shown; every square’s button in its opening, filling it one way, clipped to its square; the squares it works lit in it, with what each yields it and no other square’s; drawn as big as the opening is, on a canvas at its back, turned as the map was, the world there for it too; the map’s camera where it was, nothing lit on it; and no frames asked for',
       [
-        shown,
-        asked,
-        followed,
-        redrawn,
-        without,
-        moved,
-        withAgain,
-        closed,
-        secondShown,
-        secondClosed,
-        kept(false),
-        kept(true),
-        coveredNow,
-        uncovered,
-        vanished,
-        overOne,
-        goneUnder,
-        inAHurry,
-        framesAfter,
+        opened,
+        placedIn(firstButtons, first.box),
+        asidesSet.length,
+        pointsOf(firstShows?.worked) === bandOf([1, 1], [2, 1]),
+        yieldsAt(firstShows?.yields),
+        firstDrawn.id === firstId,
+        firstDrawn.size,
+        first.opening.firstElementChild === firstDrawn.to,
+        firstDrawn.orbit.yaw === hovered.orbit().yaw,
+        JSON.stringify(asidesSeen) === JSON.stringify([firstDrawn.orbit]),
+        JSON.stringify(hovered.orbit()) === mapBefore,
+        workedSet.length,
+        frames.size,
       ],
       [
+        true,
+        [true, true, true],
+        1,
+        true,
         [
-          true,
-          [true, true, true],
-          true,
-          true,
-          false,
-          [
-            ['1,1', 2],
-            ['2,1', 1],
-          ],
+          ['1,1', 2],
+          ['2,1', 1],
         ],
         true,
-        [false, [true, true, true]],
-        [true, [true, true, true]],
-        [true, null],
-        true,
-        [true, [true, true, true]],
-        [true, null, 0],
+        [240, 300],
         true,
         true,
-        [true, true, false, true, false, true],
-        [true, true, false, false, true, false],
-        [true, true, true],
-        [false, false],
-        [true, 0],
-        [false, true].map(() => [
-          true,
-          false,
-          true,
-          true,
-          [true, false, true],
-          [false, true, true],
-          true,
-          0,
-        ]),
-        [
-          [null, true, 0],
-          [null, true, 0],
-        ],
-        [true, true, true],
+        true,
+        true,
+        0,
         0,
       ]
     );
 
-    // The wheel over the opening (#1692), where it lands on the squares' buttons: it brings the camera nearer while
-    //  the city's shown there, about the opening's middle, so what's in an opening off the map's middle stays
-    //  round its own, and scrolls nothing; where the screen draws its own map, with no opening, it's left to the page; drawn
-    //  again with another opening, the one before is no longer heard; nor is either once the screen's closed.
+    // The map moved, turned and zoomed, by the player and by the game.
     {
-      const wheeling = hovered.portal.holdCity(),
-        turnOver = (over: HTMLElement): [boolean, boolean] => {
-          const before = hovered.orbit().distance,
-            event = Object.assign(
-              new Event('wheel', { cancelable: true, bubbles: true }),
-              { deltaMode: 0, deltaY: -120, ctrlKey: false }
-            );
+      const boxes = JSON.stringify(boxesOf(firstButtons)),
+        drawnBefore = asidesDrawn.length;
 
-          over.dispatchEvent(event);
-          runFrames();
-
-          return [event.defaultPrevented, hovered.orbit().distance < before];
-        },
-        // Where the city's own button is in the opening: its middle.
-        cityAt = (): [number, number] => {
-          const [left, top, wide, tall] = [
-            'left',
-            'top',
-            'width',
-            'height',
-          ].map((side) =>
-            parseFloat(
-              squareButtons
-                .find(({ x, y }) => x === 1 && y === 1)!
-                .button.style.getPropertyValue(side)
-            )
-          ) as [number, number, number, number];
-
-          return [left + wide / 2, top + tall / 2];
-        },
-        another = Object.defineProperty(
-          document.createElement('div'),
-          'getBoundingClientRect',
-          { value: () => openingBox }
-        ) as HTMLElement;
-
-      if (!opening.isConnected) {
-        document.body.append(opening);
-      }
-
-      document.body.append(another);
-      // Well off the middle of the map, 640 by 480.
-      openingBox = { left: 20, top: 150, width: 300, height: 200 };
-      wheeling.show(cityOf, opening, squareButtons);
-
-      // Turned while the camera's still gliding to the city: it scrolls nothing, and the camera goes on to where it
-      //  was going, no nearer.
-      runFrames(2);
-
-      const midGlide = hovered.moving(),
-        early = Object.assign(
-          new Event('wheel', { cancelable: true, bubbles: true }),
-          { deltaMode: 0, deltaY: -120, ctrlKey: false }
-        );
-
-      opening.dispatchEvent(early);
+      hovered.portal.setCenter(3, 3);
       runFrames();
-
-      const arrived = hovered.orbit();
-
-      wheeling.release();
+      hovered.turnBy(2);
+      hovered.zoomBy(1);
       runFrames();
-      wheeling.show(cityOf, opening, squareButtons);
-      runFrames();
-
-      const gliding = [
-        midGlide,
-        early.defaultPrevented,
-        same(hovered.orbit(), arrived),
-      ];
-
-      const cityBefore = cityAt(),
-        focusBefore = hovered.orbit().focus,
-        overCity = turnOver(opening),
-        cityAfter = cityAt(),
-        // How much further from the opening's middle the city's button is, across and down: as much each way, so
-        //  it's about that point that all in the opening has grown, and the city's squares stay round it.
-        grown = [0, 1].map(
-          (way) =>
-            (cityAfter[way]! - [150, 100][way]!) /
-            (cityBefore[way]! - [150, 100][way]!)
-        ) as [number, number],
-        stayed = [
-          grown[0] > 1.05 && grown[0] < 1.2,
-          Math.abs(grown[0] - grown[1]) < 0.02,
-          // Not about the map's middle, which would leave the camera looking where it did.
-          same(hovered.orbit().focus, focusBefore),
-        ];
-
-      openingBox = { left: 0, top: 0, width: 0, height: 0 };
-      runFrames();
-
-      const noOpening = turnOver(opening);
-
-      // Drawn again with another opening: heard there, and not on the one before.
-      openingBox = { left: 20, top: 150, width: 300, height: 200 };
-      opening.remove();
-      wheeling.show(cityOf, another, squareButtons);
-      runFrames();
-
-      const redrawnOver = [turnOver(opening), turnOver(another)];
-
-      wheeling.release();
-      runFrames();
-
-      const closedOver = turnOver(another);
-
-      another.remove();
 
       expect(
-        'the wheel over a city screen’s opening brings the camera nearer about the opening’s middle, what’s in it growing from there, and scrolls nothing while the city’s shown there; with no opening it’s the page’s; turned while the camera’s gliding to the city, it only scrolls nothing; drawn again, the opening before isn’t heard; and none is once the screen’s closed',
-        [gliding, overCity, stayed, noOpening, redrawnOver, closedOver],
+        'the map moved, turned and zoomed while a city’s screen is open: it does, and the city’s view stays as it was, its buttons too; drawn again for what moves in it, but not for every frame the map’s drawn',
         [
-          [true, true, true],
-          [true, true],
-          [true, true, false],
-          [false, false],
+          JSON.stringify(hovered.orbit()) === mapBefore,
+          asidesDrawn.length > drawnBefore,
+          asidesDrawn
+            .slice(drawnBefore)
+            .every(
+              ({ orbit }) =>
+                JSON.stringify(orbit) === JSON.stringify(firstDrawn.orbit)
+            ),
+          JSON.stringify(boxesOf(firstButtons)) === boxes,
+          asidesSet.length,
+        ],
+        [false, true, true, true, 1]
+      );
+
+      const started = asidesDrawn.length;
+
+      hovered.portal.setCenter(0, 0);
+
+      const mapDrawn = runFrames();
+
+      expect(
+        'a city’s view drawn at most every other frame while the map glides',
+        [
+          asidesDrawn.length - started > 1,
+          asidesDrawn.length - started <= Math.ceil(mapDrawn / 2) + 1,
+        ],
+        [true, true]
+      );
+    }
+
+    // Which squares it works changed: lit again, without the map's being.
+    {
+      Object.assign(at(2, 1), { workedBy: null });
+      told(2, 1);
+      runFrames();
+
+      const [, unworked] = asidesSet.at(-1)!;
+
+      Object.assign(at(2, 1), { workedBy: ur });
+      told(2, 1);
+      runFrames();
+
+      expect(
+        'a square a city no longer works, no longer lit in its view; worked again, lit again; nothing lit on the map',
+        [
+          pointsOf(unworked?.worked) === bandOf([1, 1]),
+          pointsOf(asidesSet.at(-1)![1]?.worked) === bandOf([1, 1], [2, 1]),
+          workedSet.length,
+        ],
+        [true, true, 0]
+      );
+    }
+
+    // The screen's drawn again, in another opening with other buttons; then given another shape; then no room, as laid
+    //  out too small for a view; then room again.
+    const redrawn = roomFor(240, 300),
+      redrawnButtons = buttonsFor();
+
+    {
+      firstView.show(cityOf, redrawn.opening, redrawnButtons);
+      first.opening.remove();
+      runFrames();
+
+      const again = [
+        redrawn.opening.firstElementChild === firstDrawn.to,
+        JSON.stringify(asidesDrawn.at(-1)!.orbit) ===
+          JSON.stringify(firstDrawn.orbit),
+        placedIn(redrawnButtons, redrawn.box),
+      ];
+
+      Object.assign(redrawn.box, { width: 300, height: 200 });
+      told(3, 3);
+      runFrames();
+
+      const reshaped = [
+        asidesDrawn.at(-1)!.size,
+        placedIn(redrawnButtons, redrawn.box),
+      ];
+
+      Object.assign(redrawn.box, { width: 0, height: 0 });
+      told(3, 3);
+      runFrames();
+
+      const before = asidesDrawn.length;
+
+      told(3, 3);
+      runFrames();
+
+      const without = [asidesDrawn.length - before, asidesSeen.length];
+
+      Object.assign(redrawn.box, { width: 300, height: 200 });
+      told(3, 3);
+      runFrames();
+
+      expect(
+        'a city’s screen drawn again: the same canvas in its new opening, the view as it was, its new buttons placed; its opening reshaped, the city fitted in it afresh; with no room, not drawn, nor the world kept there for it; and drawn once there’s room again',
+        [
+          again,
+          reshaped,
+          without,
+          asidesDrawn.length > before,
+          placedIn(redrawnButtons, redrawn.box),
+        ],
+        [
+          [true, true, [true, true, true]],
           [
-            [false, false],
-            [true, true],
+            [300, 200],
+            [true, true, true],
           ],
-          [false, false],
+          [0, 0],
+          true,
+          [true, true, true],
         ]
       );
     }
 
-    hovered.dispose();
+    // The wheel over the opening (#1692), where it lands on the squares' buttons.
+    const turnOver = (
+      over: HTMLElement,
+      squares: { button: HTMLElement }[],
+      deltaY = -120
+    ): [boolean, number] => {
+      const widthNow = () => boxesOf(squares)[0]![2]!,
+        before = widthNow(),
+        event = Object.assign(
+          new Event('wheel', { cancelable: true, bubbles: true }),
+          { deltaMode: 0, deltaY, ctrlKey: false }
+        );
+
+      over.dispatchEvent(event);
+      runFrames();
+
+      return [event.defaultPrevented, Math.sign(widthNow() - before)];
+    };
+
+    {
+      const mapNow = JSON.stringify(hovered.orbit()),
+        { focus } = asidesDrawn.at(-1)!.orbit,
+        nearer = turnOver(redrawn.opening, redrawnButtons),
+        stayed = JSON.stringify(asidesDrawn.at(-1)!.orbit.focus),
+        further = turnOver(redrawn.opening, redrawnButtons, 120);
+
+      Object.assign(redrawn.box, { width: 0, height: 0 });
+      told(3, 3);
+      runFrames();
+
+      const noRoom = turnOver(redrawn.opening, redrawnButtons);
+
+      Object.assign(redrawn.box, { width: 300, height: 200 });
+      told(3, 3);
+      runFrames();
+
+      expect(
+        'the wheel over a city’s view brings its camera nearer about its middle, or draws it back, and scrolls nothing, the map’s camera where it was; with no room for the view it’s the page’s; and the opening it was drawn in before isn’t heard',
+        [
+          nearer,
+          stayed === JSON.stringify(focus),
+          further,
+          JSON.stringify(hovered.orbit()) === mapNow,
+          noRoom,
+          turnOver(first.opening, redrawnButtons),
+        ],
+        [[true, 1], true, [true, -1], true, [false, 0], [false, 0]]
+      );
+    }
+
+    // A second city's screen opened over the first: each with its own view.
+    {
+      const second = roomFor(200, 200),
+        secondButtons = buttonsFor(),
+        secondView = hovered.portal.cityView(),
+        firstOrbit = JSON.stringify(asidesDrawn.at(-1)!.orbit),
+        shownToo = secondView.show(cityOf, second.opening, secondButtons);
+
+      runFrames();
+
+      const secondId = asidesDrawn.at(-1)!.id,
+        both = [
+          secondId !== firstId,
+          asidesSeen.length,
+          placedIn(secondButtons, second.box),
+          placedIn(redrawnButtons, redrawn.box),
+        ],
+        settled = asidesDrawn.length;
+
+      // The map moves: only the one on top is drawn for what moves in it. Then tiles come: both are.
+      hovered.portal.setCenter(3, 3);
+      runFrames();
+
+      const moving = new Set(asidesDrawn.slice(settled).map(({ id }) => id)),
+        told2 = asidesDrawn.length;
+
+      told(1, 1);
+      runFrames();
+
+      const changed = new Set(asidesDrawn.slice(told2).map(({ id }) => id));
+
+      secondView.release();
+      runFrames();
+
+      expect(
+        'a second city’s screen opened over the first: each has its own view, as big as its own opening; the one beneath drawn again only as what it shows changes; and once the second’s closed its view is gone and the first’s is as it was',
+        [
+          shownToo,
+          both,
+          [...moving].map((id) => id === secondId),
+          changed.size,
+          asidesSet.at(-1)![0] === secondId && asidesSet.at(-1)![1] === null,
+          second.opening.childElementCount,
+          asidesSeen.length,
+          JSON.stringify(asidesSeen[0]) === firstOrbit,
+          frames.size,
+        ],
+        [
+          true,
+          [true, 2, [true, true, true], [true, true, true]],
+          [true],
+          2,
+          true,
+          0,
+          1,
+          true,
+          0,
+        ]
+      );
+    }
+
+    // The screen closed: nothing of its view is left, and it can't be shown again. Then one left open as the map goes.
+    {
+      const mapNow = JSON.stringify(hovered.orbit());
+
+      firstView.release();
+      firstView.release();
+      runFrames();
+
+      const closed = [
+          asidesSet.filter(([id, shows]) => id === firstId && shows === null)
+            .length,
+          redrawn.opening.childElementCount,
+          asidesSeen.length,
+          JSON.stringify(hovered.orbit()) === mapNow,
+          firstView.show(cityOf, redrawn.opening, redrawnButtons),
+          turnOver(redrawn.opening, redrawnButtons),
+          frames.size,
+        ],
+        left = hovered.portal.cityView();
+
+      left.show(cityOf, redrawn.opening, redrawnButtons);
+      runFrames();
+      hovered.dispose();
+
+      expect(
+        'a city’s screen closed: its view gone, once, the map’s camera where it was, the wheel no longer heard, and no frames asked for; and one left open as the map’s taken down goes with it, and can’t be shown again',
+        [
+          closed,
+          asidesSet.at(-1)![1],
+          redrawn.opening.childElementCount,
+          left.show(cityOf, redrawn.opening, redrawnButtons),
+          frames.size,
+        ],
+        [[1, 0, 0, true, false, [false, 0], 0], null, 0, false, 0]
+      );
+      openings.forEach((opening) => opening.remove());
+    }
+
     Object.assign(at(1, 1), {
       city: null,
       workedBy: null,

@@ -390,39 +390,20 @@ button.ui-city-unit {
   }
 }
 
-// Opened onto the 3D map (#1444): the map shows the city through the middle column, so the window itself paints
-//  nothing, and what's round the opening, under the title bar, paints the window's colour, each with the space the
-//  screen otherwise leaves round and between them, so nothing else of the map shows. The opening is as big as its
-//  column, the middle of the three, with a button over each of the city's squares where the map draws it
-//  (`renderCentre`); the city's own map isn't shown. Only where there's the width and height for three columns: laid
-//  out any smaller (below), the screen has no opening and shows the city's own map, and the map sees there's none; as
-//  it does where the map finds something else under the opening (`data-covered`), which the windows the screen was
-//  opened over never are, hidden until it closes (#2270): a report that lists the cities, or another city's screen.
-//  Only where `:has` is known, too, so the opening is never there with the window still painted over the map.
+// With the city on the 3D map (#2273): the map draws it in the middle column, in the opening, as big as the column is,
+//  with a button over each of the city's squares where it draws them (`renderCentre`); the city's own map isn't shown.
+//  It comes right up to what's round it, each part of which has the space the screen otherwise leaves between them.
+//  Only where there's the width and height for three columns: laid out any smaller (below), the screen has no opening
+//  and shows the city's own map, and the map sees there's no room for it.
 .ui-city-opening {
   display: none;
 }
 
 @media (min-width: 60.01em) and (min-height: 30.01em) {
-  // Whether or not the opening's covered: the map can only tell once they're out of the way. `visibility`, so they keep
-  //  their place, their size and where they're scrolled to. Not a modal one, which is over the city's, and hidden would
-  //  leave a page that takes no clicks.
-  .window:not(.modal):has(~ .ui-city-window .ui-city-opening) {
-    visibility: hidden;
-  }
-
-  .window.ui-city-window:has(.ui-city-opening:not([data-covered])) {
-    background: none;
-
+  .window.ui-city-window:has(.ui-city-opening) {
     .ui-city {
       gap: 0;
       padding: 0;
-    }
-
-    .ui-city-header,
-    .ui-city-left,
-    .ui-city-right {
-      background: var(--ui-bg-2);
     }
 
     .ui-city-header {
@@ -460,6 +441,14 @@ button.ui-city-unit {
       inset: 0;
       position: absolute;
 
+      > canvas.city-view {
+        display: block;
+        height: 100%;
+        inset: 0;
+        position: absolute;
+        width: 100%;
+      }
+
       > .city-squares {
         inset: 0;
         position: absolute;
@@ -476,8 +465,8 @@ button.ui-city-unit {
         );
       }
 
-      // The city's tiles shaded in zones as its own map shades them (#1976), drawn by the map on a canvas at the back
-      //  of the opening (`MapView3D`), under the buttons, which take the clicks.
+      // The city's tiles shaded in zones as its own map shades them (#1976), drawn by the map on a canvas over the
+      //  city's (`CityView`), under the buttons, which take the clicks.
       > canvas.city-map-zones {
         height: 100%;
         inset: 0;
