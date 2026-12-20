@@ -451,9 +451,10 @@ export class PlayerPatches {
   }
 
   // What an action can change of the player's own as a side effect, a hut's gold or advance, a trade route's bonus, a
-  //  bribe, cheaply enough to compare before and after each one (#411). `withIncome`, for talks, adds what each treasury
-  //  gains each turn (core-treasury's `Income`), which an agreement made in them changes on its own: it reads every
-  //  city's yields, too dear for every action, whose changes to a city send its treasury with it (`city`).
+  //  bribe, cheaply enough to compare before and after each one (#411). `withIncome`, for talks and the player's own actions, adds
+  //  what each treasury gains each turn (core-treasury's `Income`), which an agreement made or ended changes on its own:
+  //  it reads every city's yields, too dear for each of a unit's orders, whose changes to a city send its treasury with
+  //  it (`city`).
   playerState(
     withIncome: boolean = false
   ): Map<PlayerResearch | PlayerTreasury, string> {

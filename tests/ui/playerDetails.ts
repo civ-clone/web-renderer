@@ -438,6 +438,30 @@ const run = async (): Promise<void> => {
         ],
         [true, false, false]
       );
+
+      // Civ2's cities building Capitalization, named as the improvement is, in each language.
+      await import('../../translations/civ2-city-improvement/en');
+      await import('../../translations/civ2-city-improvement/en-GB');
+
+      const capitalization = (): string[] =>
+        breakdown(
+          '.gold',
+          build(player({ elsewhere: [{ source: 'capitalization', value: 4 }] }))
+        ).rows.map(([label]) => label ?? '');
+
+      expect(
+        'what cities building Capitalization pay in is named for it',
+        capitalization(),
+        ['In the treasury', 'Income', 'Upkeep', 'Capitalization', 'Net']
+      );
+
+      await i18next.changeLanguage('en-GB');
+      expect(
+        'and spelt as in each language',
+        capitalization()[3],
+        'Capitalisation'
+      );
+      await i18next.changeLanguage('en');
     }
 
     expect('and the research its progress', breakdown('.research'), {
