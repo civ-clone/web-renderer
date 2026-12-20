@@ -437,12 +437,35 @@ export interface Stage {
   lightBattle?(key: string, mesh: HighlightMesh | null, strength: number): void;
   /**
    * The camera, round its focus raised to `height`, the land's there; and the world drawn as far round as `period`
-   *  says, if the view's stopped at the poles, rather than as the world wraps.
+   *  says, if the view's stopped at the poles, rather than as the world wraps. With `asides`, the other cameras it's to
+   *  be drawn through too (`drawAside`): the world's copies any of them sees are all there for each, as making them
+   *  again at each turn from one to the next takes longer than drawing them.
    */
   view(
     orbit: Orbit,
     height: number,
-    period?: { u: number; v: number | null }
+    period?: { u: number; v: number | null },
+    asides?: readonly Orbit[]
+  ): void;
+  /**
+   * What's lit, and the yields shown, in the aside `id` (`drawAside`) alone, in place of those the map shows itself
+   *  (`setWorked`, `setHighlight`, `setYields`); or, for none, the aside's gone.
+   */
+  setAside?(
+    id: string,
+    shows: { worked: HighlightMesh | null; yields: YieldMesh | null } | null
+  ): void;
+  /**
+   * The scene drawn through another camera, as a city's screen shows its city (#2273), on `to`, a canvas of its own,
+   *  `size` of the page's pixels across and down. It's drawn on the map's own canvas first, so the map's to be drawn
+   *  again after it (`render`), in the same frame.
+   */
+  drawAside?(
+    id: string,
+    orbit: Orbit,
+    height: number,
+    size: readonly [number, number],
+    to: HTMLCanvasElement
   ): void;
   stats(): StageStats;
   /**
@@ -787,6 +810,34 @@ export const sightOf = (
   };
 };
 
+/**
+ * What any of the cameras at `orbits` sees (`sightOf`): the haze as the first has it, and every copy of the world that's
+ *  drawn for any of them, each once, in the same order whichever comes first, so they're the same copies as before.
+ */
+export const sightOfAll = (
+  orbits: readonly [Orbit, ...Orbit[]],
+  period: { u: number; v: number | null }
+): ReturnType<typeof sightOf> => {
+  const [first, ...others] = orbits,
+    own = sightOf(first, period);
+
+  if (others.length === 0) {
+    return own;
+  }
+
+  const sights = [own, ...others.map((orbit) => sightOf(orbit, period))],
+    all = (of: 'land' | 'markers'): [number, number][] =>
+      [
+        ...new Map(
+          sights.flatMap((sight) =>
+            sight[of].map((at): [string, [number, number]] => [at.join(), at])
+          )
+        ).values(),
+      ].sort(([u, v], [otherU, otherV]) => u - otherU || v - otherV);
+
+  return { ...own, land: all('land'), markers: all('markers') };
+};
+
 /** The planes that keep what lies between the poles, from 0 to `extent` down the ground: three.js keeps n·p + c ≥ 0. */
 export const polesAt = (extent: number): Plane[] => [
   new Plane(new Vector3(0, 0, 1), 0),
@@ -928,6 +979,15 @@ export const TONES = {
 // The shadow camera's own across and up, in the world, as `aimCameras` reads them.
 const ACROSS = new Vector3(),
   UP = new Vector3();
+
+// What an aside shows alone (`Stage#setAside`): its group, its yields' icons, the shape of its band of squares lit, and
+//  each of them placed at every copy of the world.
+type Aside = {
+  group: Group;
+  yields: YieldIcons;
+  worked: BufferGeometry | null;
+  placed: Placed[];
+};
 
 /**
  * The scene's `camera` placed and aimed for `orbit`, at its focus raised to `height`, on a world that repeats every
@@ -1363,6 +1423,10 @@ export const createStage: StageFactory = (
       strength: number;
     }
   >();
+
+  // What each aside (`drawAside`) shows alone, by its id: the squares lit there, and its yields' icons, in a group
+  //  that's seen only while it's drawn.
+  const asides = new Map<string, Aside>();
 
   // Taken down: models loaded after are let go of.
   let disposed = false;
@@ -2010,13 +2074,14 @@ export const createStage: StageFactory = (
     }
   };
 
-  const view = (
+  // The camera placed for `orbit`, and what follows it: the sun, the haze, the sea and the cloud, how fine the land's
+  //  drawn, and how the yields' icons lean. Whichever of the cameras it's for.
+  const aim = (
     orbit: Orbit,
     height: number,
-    seen: { u: number; v: number | null } = period
+    seen: { u: number; v: number | null }
   ): void => {
     const [u, v] = orbit.focus,
-      sight = sightOf(orbit, seen),
       heights = landHeights(),
       { near, far } = aimCameras(camera, sun, orbit, height, seen, heights);
 
@@ -2044,6 +2109,25 @@ export const createStage: StageFactory = (
       sun.position.clone().sub(sun.target.position)
     );
     clouds.follow(u, v, far * 2.2);
+
+    // The yields' icons are smaller, the lower the camera looks, so they still fit their squares.
+    yields.lean(orbit.pitch);
+    asides.forEach((aside) => aside.yields.lean(orbit.pitch));
+  };
+
+  // The map's own camera, as last placed (`view`), to go back to once an aside's drawn.
+  let mapView: Parameters<typeof aim> | null = null;
+
+  const view = (
+    orbit: Orbit,
+    height: number,
+    seen: { u: number; v: number | null } = period,
+    others: readonly Orbit[] = []
+  ): void => {
+    const sight = sightOfAll([orbit, ...others], seen);
+
+    mapView = [orbit, height, seen];
+    aim(orbit, height, seen);
 
     // Stopped at the poles: nothing past them, as the 2D map shows nothing past its locked edges.
     water.pastThePoles(seen.v !== null);
@@ -2118,10 +2202,13 @@ export const createStage: StageFactory = (
       battleLightsPlaced.forEach((placed) => {
         placed.drawn = copiesKept(placed, highlightGroup, placed.drawn);
       });
-    }
 
-    // The yields' icons are smaller, the lower the camera looks, so they still fit their squares.
-    yields.lean(orbit.pitch);
+      asides.forEach(({ group, placed }) =>
+        placed.forEach((each) => {
+          each.drawn = copiesKept(each, group, each.drawn);
+        })
+      );
+    }
 
     if (markersKey !== markerCopiesKey) {
       markerCopies = markersInSight;
@@ -2467,30 +2554,234 @@ export const createStage: StageFactory = (
       walkers.forEach(({ drawn }) => drawn.forEach(shadeMarker));
     };
 
-  return {
-    render: (): void => {
-      // Where everything is now, once, here rather than as three.js draws (`matrixWorldAutoUpdate`): the plants are
-      //  thinned and the badges gathered by it. And where the camera is, which three.js works out itself as well.
-      placeAll();
-      camera.updateMatrixWorld();
-      thinPlants();
-      shadeLand();
-      // What the markers draw together, gathered at once: their badges, and their meshes as instances, as the camera
-      //  sees them and the sun's shadows fall.
-      const drawn = gatherCopies(
-        markersGroup,
-        (copy) => copy.userData[MODELS] !== false
-      );
+  // The scene drawn through the camera as it's placed now.
+  const drawScene = (): void => {
+    // Where everything is now, once, here rather than as three.js draws (`matrixWorldAutoUpdate`): the plants are
+    //  thinned and the badges gathered by it. And where the camera is, which three.js works out itself as well.
+    placeAll();
+    camera.updateMatrixWorld();
+    thinPlants();
+    shadeLand();
+    // What the markers draw together, gathered at once: their badges, and their meshes as instances, as the camera
+    //  sees them and the sun's shadows fall.
+    const drawn = gatherCopies(
+      markersGroup,
+      (copy) => copy.userData[MODELS] !== false
+    );
 
-      badges.draw(drawn.sprites, camera);
-      instances.draw(
-        modelsSeen(drawn.meshes),
-        camera,
-        sun.shadow.camera,
-        undefined,
-        castsNow
-      );
-      renderer.render(scene, camera);
+    badges.draw(drawn.sprites, camera);
+    instances.draw(
+      modelsSeen(drawn.meshes),
+      camera,
+      sun.shadow.camera,
+      undefined,
+      castsNow
+    );
+    renderer.render(scene, camera);
+  };
+
+  // A band of squares lit for a city (`setWorked`), as one, from the world's origin, as its points are, drawn as a
+  //  battle's square is.
+  const workedBand = (
+    mesh: HighlightMesh
+  ): Placed & { geometry: BufferGeometry } => {
+    const geometry = new BufferGeometry();
+
+    geometry.setAttribute('position', new BufferAttribute(mesh.positions, 3));
+    geometry.setAttribute(
+      'color',
+      new BufferAttribute(
+        litColours(mesh.brightness, WORKED_TONES, WORKED_LIGHT),
+        4
+      )
+    );
+    geometry.setIndex(new BufferAttribute(mesh.indices, 1));
+    geometry.computeBoundingSphere();
+
+    return {
+      geometry,
+      at: [0, 0, 0],
+      make: () => {
+        const band = new Mesh(geometry, highlightMaterial),
+          through = new Mesh(geometry, battleThroughMaterial);
+
+        band.renderOrder = HIGHLIGHT_ORDER;
+        through.renderOrder = HIGHLIGHT_ORDER;
+        band.add(through);
+
+        return band;
+      },
+      drawn: [],
+    };
+  };
+
+  // What an aside shows taken away, its own yields' icons kept, to be shown again.
+  const clearAside = (aside: Aside): void => {
+    aside.group.clear();
+    aside.worked?.dispose();
+    aside.worked = null;
+    aside.placed = [];
+  };
+
+  const letGoOfAside = (id: string): void => {
+    const aside = asides.get(id);
+
+    if (aside === undefined) {
+      return;
+    }
+
+    clearAside(aside);
+    aside.yields.dispose();
+    scene.remove(aside.group);
+    asides.delete(id);
+  };
+
+  return {
+    render: drawScene,
+    setAside: (id, shows): void => {
+      if (shows === null) {
+        letGoOfAside(id);
+
+        return;
+      }
+
+      let aside = asides.get(id);
+
+      if (aside === undefined) {
+        aside = {
+          group: new Group(),
+          yields: new YieldIcons(
+            yieldIcon ?? ((): null => null),
+            yieldDrawing ?? ((): null => null)
+          ),
+          worked: null,
+          placed: [],
+        };
+        aside.group.visible = false;
+        scene.add(aside.group);
+        asides.set(id, aside);
+      }
+
+      clearAside(aside);
+
+      const { group, yields: icons } = aside;
+
+      if (shows.worked !== null && shows.worked.indices.length > 0) {
+        const band = workedBand(shows.worked);
+
+        aside.worked = band.geometry;
+        aside.placed.push(band);
+      }
+
+      if (icons.set(shows.yields) !== null) {
+        aside.placed.push({
+          at: [0, 0, 0],
+          make: () => icons.make(),
+          drawn: [],
+        });
+      }
+
+      aside.placed.forEach((placed) => {
+        placed.drawn = copiesOf(placed, group);
+      });
+    },
+    drawAside: (id, orbit, height, [width, down], to): void => {
+      const on = to.getContext('2d');
+
+      if (on === null || mapView === null || !(width > 0) || !(down > 0)) {
+        return;
+      }
+
+      // As sharp as the map is, or less where it's bigger than the map's canvas, which it's drawn on first.
+      const ratio = Math.min(
+          renderer.getPixelRatio(),
+          canvas.width / width,
+          canvas.height / down
+        ),
+        // Whole pixels that three.js gives back as they are, once taken in the page's pixels: it rounds a viewport
+        //  down when it's set again, as it is after the shadows are drawn, which would leave a line at the edge undrawn.
+        pixels = [width, down].map((side) => {
+          let whole = Math.max(1, Math.floor(side * ratio));
+
+          while (
+            whole > 1 &&
+            Math.floor(
+              (whole / renderer.getPixelRatio()) * renderer.getPixelRatio()
+            ) !== whole
+          ) {
+            whole--;
+          }
+
+          return whole;
+        }) as [number, number],
+        [across, tall] = pixels,
+        // three.js takes these in the page's pixels, and makes them the canvas's.
+        box = pixels.map((side) => side / renderer.getPixelRatio()) as [
+          number,
+          number
+        ],
+        map = {
+          aspect: camera.aspect,
+          viewHeight,
+          size: renderer.getSize(new Vector2()),
+        },
+        own = asides.get(id)?.group,
+        // The map's own lit squares and yields, not shown here.
+        hidden = [
+          yieldsGroup,
+          ...(highlightPlaced?.drawn ?? []),
+          ...(workedPlaced?.drawn ?? []),
+        ].filter(({ visible }) => visible);
+
+      viewHeight = down;
+      camera.aspect = width / down;
+      badges.scaled(map.viewHeight / down);
+      hidden.forEach((drawn) => (drawn.visible = false));
+
+      if (own !== undefined) {
+        own.visible = true;
+      }
+
+      renderer.setViewport(0, 0, ...box);
+      renderer.setScissor(0, 0, ...box);
+      renderer.setScissorTest(true);
+
+      try {
+        aim(orbit, height, mapView[2]);
+        drawScene();
+
+        if (to.width !== across || to.height !== tall) {
+          to.width = across;
+          to.height = tall;
+        }
+
+        // At once, while it's still there: the canvas isn't kept from one frame to the next.
+        on.drawImage(
+          canvas,
+          0,
+          canvas.height - tall,
+          across,
+          tall,
+          0,
+          0,
+          across,
+          tall
+        );
+      } finally {
+        // The map's own again, as it was.
+        renderer.setScissorTest(false);
+        renderer.setViewport(0, 0, map.size.x, map.size.y);
+
+        if (own !== undefined) {
+          own.visible = false;
+        }
+
+        hidden.forEach((drawn) => (drawn.visible = true));
+        badges.scaled(1);
+        viewHeight = map.viewHeight;
+        camera.aspect = map.aspect;
+        aim(...mapView);
+      }
     },
     clearCloud: (now, seconds): boolean => water.clear(now, seconds),
     quality: ({ shadowMap, plants, wind }): void => {
@@ -3562,35 +3853,7 @@ export const createStage: StageFactory = (
         return;
       }
 
-      const geometry = new BufferGeometry();
-
-      geometry.setAttribute('position', new BufferAttribute(mesh.positions, 3));
-      geometry.setAttribute(
-        'color',
-        new BufferAttribute(
-          litColours(mesh.brightness, WORKED_TONES, WORKED_LIGHT),
-          4
-        )
-      );
-      geometry.setIndex(new BufferAttribute(mesh.indices, 1));
-      geometry.computeBoundingSphere();
-
-      // From the world's origin, as its points are, drawn as a battle's square is.
-      workedPlaced = {
-        geometry,
-        at: [0, 0, 0],
-        make: () => {
-          const band = new Mesh(geometry, highlightMaterial),
-            through = new Mesh(geometry, battleThroughMaterial);
-
-          band.renderOrder = HIGHLIGHT_ORDER;
-          through.renderOrder = HIGHLIGHT_ORDER;
-          band.add(through);
-
-          return band;
-        },
-        drawn: [],
-      };
+      workedPlaced = workedBand(mesh);
       workedPlaced.drawn = copiesOf(workedPlaced, highlightGroup);
     },
     setBorders: (mesh): void => {
@@ -3907,6 +4170,7 @@ export const createStage: StageFactory = (
     dispose: (): void => {
       disposed = true;
       canvas.removeEventListener('webglcontextrestored', restored);
+      [...asides.keys()].forEach(letGoOfAside);
       chunks.forEach(({ geometry, river }) => {
         geometry.dispose();
         river?.dispose();

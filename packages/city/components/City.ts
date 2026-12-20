@@ -214,9 +214,9 @@ const heldNoteId = (city: CityData): string => `city-held-${city.id}`,
 /** What a layout of the city screen is given to draw it with: the screen's own actions, for its buttons and clicks. */
 export interface CityScreenContext {
   portal: MapPortal;
-  // For a layout that opens the screen onto the map rather than drawing the city's map itself (#1444), where the map
-  //  can show a city through one, as the 3D map can: none on the 2D map, nor for a rival's city, which the map may
-  //  not have as it was sent.
+  // For a layout that shows the city on the map, in a view of the screen's own (#2273), rather than drawing the city's
+  //  map itself, where the map can draw one, as the 3D map can: none on the 2D map, nor for a rival's city, which the
+  //  map may not have as it was sent.
   onMap: CityOnMap | null;
   transport: Transport;
   // A rival's city, as a Diplomat investigates it (#58): shown, with nothing to change.
@@ -300,7 +300,7 @@ export class City extends Window {
       ),
       context: CityScreenContext = {
         portal,
-        onMap: readOnly ? null : portal.holdCity?.() ?? null,
+        onMap: readOnly ? null : portal.cityView?.() ?? null,
         transport,
         readOnly,
         chooseProduction: () => void model.chooseProduction(),
@@ -438,7 +438,7 @@ export class City extends Window {
   }
 
   override close(): void {
-    // The map goes back to where it was, if the screen was opened onto it (#1444).
+    // The screen's own view of the map goes with it (#2273).
     this.#context.onMap?.release();
     this.#model.close();
     this.#stopFollowingArt();

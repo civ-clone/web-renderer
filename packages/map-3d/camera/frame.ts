@@ -1,5 +1,5 @@
 // The camera brought round to show some of the land in a part of the screen (#1444): a city and the squares it may
-//  work, in the opening its screen leaves onto the map. Pure: the view says what to show and where, and moves there.
+//  work, in its screen's own view of the map. Pure: the view says what to show and where, and moves there.
 
 import {
   DISTANCE_MAX,

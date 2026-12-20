@@ -620,11 +620,10 @@ const renderCityMap = (
   return map;
 };
 
-// The middle column: the city's map, or, where the screen can open onto the map (the 3D map, #1444), an opening the
-//  map shows the city through, with a button over each of its squares (`renderMapSquares`), which the map keeps over
+// The middle column: the city's map, or, where the map can draw the screen a view of its own (the 3D map, #2273), the
+//  opening it's drawn in, with a button over each of the city's squares (`renderMapSquares`), which the map keeps over
 //  the squares as it draws them. The city's own map is drawn as well, for where the screen is laid out without the
-//  opening (the stylesheet shows one or the other): the map looks for the opening, and shows the city in it while
-//  it's there.
+//  opening (the stylesheet shows one or the other): the map draws the city in the opening while there's room for it.
 const renderCentre = (city: CityData, context: CityScreenContext): Node[] => {
   const map = renderCityMap(city, context);
 

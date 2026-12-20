@@ -3,8 +3,8 @@
 //  2D map's portal (`Portal`), or the 3D view.
 //
 // What only the 2D map has (its layers, its canvas, building tiles into it) isn't here: the 2D view keeps those, and
-//  what the game itself asks of its map is `MapRenderer`'s. Nor is what names an element of the page, a city's screen
-//  opened onto the map, which `MapPortal` in `ui-map` adds.
+//  what the game itself asks of its map is `MapRenderer`'s. Nor is what names an element of the page, a city's
+//  screen's own view of the map, which `MapPortal` in `ui-map` adds.
 
 import {
   City as CityData,

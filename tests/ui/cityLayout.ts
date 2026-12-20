@@ -1501,7 +1501,7 @@ const run = async (): Promise<void> => {
         held = { made: 0, released: 0, taken: false },
         onMap = {
           ...portal,
-          holdCity: () => {
+          cityView: () => {
             held.made++;
 
             return {
