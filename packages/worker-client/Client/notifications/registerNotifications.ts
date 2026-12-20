@@ -15,6 +15,7 @@ import cityNotifications from './city';
 import diplomatNotifications from './diplomat';
 import playerNotifications from './player';
 import unitNotifications from './unit';
+import { withPlace } from './place';
 import { currentWorkerRules } from '../../workerRules';
 import { contributedNotifications } from '../../contributions';
 
@@ -79,6 +80,8 @@ export const registrationOrder: string[] = [
   'player:spaceship:lost',
   'player:spaceship:landed',
   'player:declaration-expired',
+  // #2283
+  'player:sneak-attacked',
   // #1840
   'player:government:changed',
   'barbarians:landed',
@@ -134,7 +137,10 @@ export const registerNotifications = (
             (Array.isArray(notification)
               ? notification
               : [notification]
-            ).forEach((notification) => ctx.notifier.notify(notification));
+            ).forEach((notification) =>
+              // Where it happened, for its "Show on map" (#2283).
+              ctx.notifier.notify(withPlace(ctx, notification))
+            );
           },
           listener = fromPlugins.has(handler)
             ? (...args: any[]): void => {

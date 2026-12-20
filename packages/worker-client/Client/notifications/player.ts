@@ -2,6 +2,7 @@
 //  arising, governments, spaceships and declarations (#449), moved out of `DataTransferClient`. What these events
 //  change goes out as patches, which the client queues itself, before these.
 
+import Action from '@civ-clone/core-unit/Action';
 import Advance from '@civ-clone/core-science/Advance';
 import Age from '@civ-clone/base-science-age/Age';
 import City from '@civ-clone/core-city/City';
@@ -11,6 +12,7 @@ import { NotificationContext, NotificationTable } from './NotificationContext';
 import Notification from '@civ-clone/ui-protocol/Notification';
 import Player from '@civ-clone/core-player/Player';
 import PlayerResearch from '@civ-clone/core-science/PlayerResearch';
+import { placeOf } from './place';
 
 export const playerNotifications: NotificationTable = [
   [
@@ -215,6 +217,20 @@ export const playerNotifications: NotificationTable = [
                 .filter((declarationPlayer) => declarationPlayer !== player)[0],
             }
           ),
+  ],
+
+  // The first battle after a computer player dropped a peace it only pretended to keep (#2283), told as Civ1 tells it,
+  //  whoever won: "Sneak attack by Babylonian forces!", with where it was.
+  [
+    'player:sneak-attacked',
+    (ctx: NotificationContext, player: Player, enemy: Player, action: Action) =>
+      !ctx.view.owns(player)
+        ? null
+        : // The attacker is `player`, as the text's civilization falls back to its (`Generic.civilization-name`).
+          new Notification('Player.sneak-attacked', {
+            player: enemy,
+            ...(action instanceof Action ? placeOf(ctx, action.to()) : {}),
+          }),
   ],
 ];
 

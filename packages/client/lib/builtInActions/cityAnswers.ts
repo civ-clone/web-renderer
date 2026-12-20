@@ -7,7 +7,7 @@ import plainText from '@civ-clone/ui-platform/lib/plainText';
 /** What can be done about a notice: nothing, and where it's about a city, opening it or finding it on the map. */
 export const cityAnswers = (
   city: City | null | undefined,
-  portal: GameMap
+  portal: Pick<GameMap, 'openCity' | 'setCenter'>
 ): NoticeAnswer[] => [
   { label: plainText('Generic.ok') },
   ...(city
@@ -25,5 +25,39 @@ export const cityAnswers = (
       ]
     : []),
 ];
+
+/** Where a notice happened (#2283), as the worker gives it: a tile the player has seen. */
+export interface NoticePlace {
+  x: number;
+  y: number;
+}
+
+/** A notice's place, from its data, where it has one. */
+export const noticePlace = (data: unknown): NoticePlace | null => {
+  const at = (data as { at?: Partial<NoticePlace> } | null)?.at;
+
+  return typeof at?.x === 'number' && typeof at.y === 'number'
+    ? { x: at.x, y: at.y }
+    : null;
+};
+
+/**
+ * What can be done about a notice (#2283): as `cityAnswers` for one about a city of ours, and otherwise, where it
+ *  happened somewhere the player has seen (a city lost, a battle), finding that on the map.
+ */
+export const noticeAnswers = (
+  city: City | null | undefined,
+  place: NoticePlace | null,
+  portal: Pick<GameMap, 'openCity' | 'setCenter'>
+): NoticeAnswer[] =>
+  city || place === null
+    ? cityAnswers(city, portal)
+    : [
+        { label: plainText('Generic.ok') },
+        {
+          label: plainText('Actions.ShowOnMap.label'),
+          does: () => portal.setCenter(place.x, place.y),
+        },
+      ];
 
 export default cityAnswers;

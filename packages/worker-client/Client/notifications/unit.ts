@@ -8,6 +8,7 @@ import { NotificationContext, NotificationTable } from './NotificationContext';
 import Notification from '@civ-clone/ui-protocol/Notification';
 import Player from '@civ-clone/core-player/Player';
 import Unit from '@civ-clone/core-unit/Unit';
+import { placeOf } from './place';
 import { workerRules } from '../../workerRules';
 
 // How much a hut's outcome gave, for one that says (its gold, by `amount()`): the action itself is a plain object, sent
@@ -25,7 +26,10 @@ const stoppedNuclearAttacks = new WeakSet<Unit>(),
   // The attack each unit last won (`unit:defeated`), and the attacks a shrinking city has been told of: one notice for
   //  the defender lost, however many of the rules shrink the city for it, by the attack or by the unit that won it.
   lastWin = new WeakMap<Unit, Action>(),
-  toldShrinks = new WeakSet<Action>();
+  toldShrinks = new WeakSet<Action>(),
+  // Our units told of as lost defending (#2283): once each, though `unit:defeated` can come twice (civ2-city still emits
+  //  it beside civ2-unit).
+  toldLosses = new WeakSet<Unit>();
 /** Whether `unit`'s nuclear attack was stopped by a missile defence (`unit:nuclear-stopped`), for a rule set's own notice. */
 export const nuclearAttackStopped = (unit: Unit): boolean =>
   stoppedNuclearAttacks.has(unit);
@@ -195,11 +199,38 @@ export const unitNotifications: NotificationTable = [
   [
     'unit:defeated',
     (ctx: NotificationContext, loser: Unit, winner: Unit, action?: Action) => {
-      if (action instanceof Action) {
-        lastWin.set(winner, action);
+      if (!(action instanceof Action)) {
+        return null;
       }
 
-      return null;
+      lastWin.set(winner, action);
+
+      // A unit of ours lost defending against an attack (#2283), as news that needn't stop play: where it was, and
+      //  what by, its civilization named only once met (#59). One that lost its own attack was seen to.
+      if (
+        !ctx.view.owns(loser.player()) ||
+        action.unit() !== winner ||
+        ctx.view.owns(winner.player()) ||
+        toldLosses.has(loser)
+      ) {
+        return null;
+      }
+
+      toldLosses.add(loser);
+
+      const data = {
+        unit: loser,
+        by: { _: winner.sourceClass().name },
+        ...placeOf(ctx, action.to()),
+      };
+
+      return ctx.hasMet(winner.player())
+        ? new Notification(
+            'Unit.defeated',
+            { ...data, player: winner.player() },
+            true
+          )
+        : new Notification('Unit.defeated.unmet', data, true);
     },
   ],
 

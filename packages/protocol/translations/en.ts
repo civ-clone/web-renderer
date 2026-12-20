@@ -345,6 +345,11 @@ i18next.addResources('en', 'notification', {
     'Our $t(Declaration.{{declaration._}}, { "defaultValue": "{{declaration._}}", "ns": "diplomacy" }) with $t(Generic.civilization-name.nation, { "civilization": "{{enemy.civilization._}}", "ns": "default" }) has been canceled!',
   'Player.declaration-expired.title':
     'Sneak attack by $t(Generic.civilization-name.nation, { "civilization": "{{enemy.civilization._}}", "ns": "default" })!',
+  // The first battle after a peace a computer player only pretended to keep (#2283), as Civ1 says it: `player` is the
+  //  attacker.
+  'Player.sneak-attacked.body':
+    'Sneak attack by $t(Generic.civilization-name.name, { "civilization": "{{player.civilization._}}", "ns": "default" }) forces!',
+  'Player.sneak-attacked.title': 'Sneak attack!',
   'Player.defeated.by.body':
     '$t(Generic.civilization-name.nation-start, { "civilization": "{{defeatedPlayer.civilization._}}", "ns": "default" }) has been defeated by $t(Generic.civilization-name.nation, { "civilization": "{{player.civilization._}}", "ns": "default" })!',
   'Player.defeated.by.title': 'Defeated!',
@@ -441,6 +446,11 @@ i18next.addResources('en', 'notification', {
   'Diplomat.sabotaged.production.spaceship-part.title': 'Industrial sabotage!',
   'Diplomat.unit-bribed.body': `$t({{previousOwner.civilization._}}.name, { "defaultValue": "{{previousOwner.civilization._}}", "ns": "civilization" }) $t({{unit}}.name, { "defaultValue": "{{unit}}", "ns": "unit" }) unit bribed by $t({{briber.civilization._}}.plural, { "defaultValue": "{{briber.civilization._}}", "ns": "civilization" })!`,
   'Diplomat.unit-bribed.title': 'Unit bribed!',
+  // A unit of ours lost defending against an attack (#2283), by whom only once met (#59).
+  'Unit.defeated.body': `$t(Generic.civilization-name.name, { "civilization": "{{player.civilization._}}", "ns": "default" }) $t({{by._}}.name, { "defaultValue": "{{by._}}", "ns": "unit" }) defeated our $t({{unit._}}.name, { "defaultValue": "{{unit._}}", "ns": "unit" }).`,
+  'Unit.defeated.title': 'Unit lost',
+  'Unit.defeated.unmet.body': `Enemy $t({{by._}}.name, { "defaultValue": "{{by._}}", "ns": "unit" }) defeated our $t({{unit._}}.name, { "defaultValue": "{{unit._}}", "ns": "unit" }).`,
+  'Unit.defeated.unmet.title': 'Unit lost',
   // M2b's (#1007): an airlift shot down, by a player met or not (#59), a missile defense's stop told to the missile's
   //  player and to everyone else, and a unit promoted after a win.
   'Unit.airlift-shot-down.body': `Our $t({{unit._}}.name, { "defaultValue": "{{unit._}}", "ns": "unit" }) was shot down by $t(Generic.civilization-name.nation, { "civilization": "{{player.civilization._}}", "ns": "default" }) while being airlifted.`,
