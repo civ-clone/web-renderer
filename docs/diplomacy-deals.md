@@ -462,8 +462,9 @@ A computer player answers a deal by weighing what it gets against what it gives.
 - **It says what would work, if it's asked.** Before putting a deal, a person can ask what would make it work. What it
   would take goes on the table in its place, or it says that nothing would do, and what is in the way. Where Civilization
   II's talks would only name a price once the deal is put, it says that it would want something for it. Asking is no part of
-  the talks and costs no patience. If that deal is put next, it is agreed to. Without an embassy, it never says that gold
-  is what it hasn't got, only that it won't.
+  the talks and costs no patience. If that deal is put next, it is agreed to. With something on only one side of the
+  table, what is asked is what they would give for it, or want for it. A one-sided deal that is put is still a present.
+  Without an embassy, it never says that gold is what it hasn't got, only that it won't.
 - **It makes deals of its own,** where it has something it wants: a resource it is short of, an advance it lacks, peace
   it wants. These go on the table when it holds an audience.
 - **If a rule set's talks already decide something,** they still do. The add-on's values are for deals a player puts

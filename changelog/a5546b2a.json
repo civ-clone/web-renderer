@@ -1,0 +1,1 @@
+{"version":"0.1.0@a5546b2a","date":"2026-12-20T13:57:21.000Z","localChanges":["Loading a game saved while another civilization was moving now shows your map straight away, opened on your first city, so a leader waiting to talk is met with your game behind them, not over an empty page (closes #2266)."],"externalChanges":{}}
