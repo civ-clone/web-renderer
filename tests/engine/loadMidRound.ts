@@ -3,10 +3,10 @@
 //  and nothing a plugin brings to the page for it.
 //
 // Played through the worker's own `Game` over a stub transport. The game is saved as a computer player's turn starts,
-//  and as the person's does, and each save is loaded in a process of its own, where the computer players do nothing but
+//  as the person's does, and waiting at its ending, which is then played on from, and each save is loaded in a process of its own, where the computer players do nothing but
 //  ask the person one thing, once.
 //
-//   --scenario save <file>   save to <file>.computer and <file>.person
+//   --scenario save <file>   save to <file>.computer, <file>.person and <file>.ending
 //   --scenario load <file>   load <file>, until the person's turn is handed over
 
 // Must stay first: seeds `Math.random` before any engine module evaluates.
@@ -20,6 +20,7 @@ import SimpleAIClient from '@civ-clone/simple-ai-client/SimpleAIClient';
 import civOnePlugins from './lib/plugins';
 import { instance as clientRegistryInstance } from '@civ-clone/core-client/ClientRegistry';
 import { dirname, join } from 'path';
+import { instance as gameResultRegistryInstance } from '@civ-clone/core-turn-based-game/GameResultRegistry';
 import { instance as engine } from '@civ-clone/core-engine/Engine';
 import { execFileSync } from 'child_process';
 import { tmpdir } from 'os';
@@ -60,6 +61,16 @@ const play = (): void => {
           finish([`loadFailed: ${data.message}`]);
         }
 
+        // Loaded at its ending: the person keeps playing.
+        if (
+          scenario === 'load' &&
+          channel === 'notification' &&
+          String(data).startsWith('loaded ') &&
+          gameResultRegistryInstance.pending()
+        ) {
+          setTimeout(() => receivers.get('gameContinue')!(null), 1);
+        }
+
         if (scenario !== 'load' || !HEARD.includes(channel)) {
           return;
         }
@@ -98,8 +109,16 @@ const play = (): void => {
       receivers.get('save')!({ name });
 
       if (saved.size === 2) {
-        finish([...saved]);
+        receivers.get('retire')!(null);
       }
+    });
+
+    // The game stops at the end of the turn it ended in, and is saved there once it has.
+    engine.on('turn:end', (): void => {
+      setTimeout((): void => {
+        receivers.get('save')!({ name: 'ending' });
+        finish([...saved, 'ending']);
+      }, 0);
     });
 
     // The person's seat plays itself, so that nobody need answer its choices.
@@ -108,7 +127,8 @@ const play = (): void => {
       width: 40,
       height: 25,
       difficulty: 'Chieftain',
-      seats: [{ kind: 'human' }, { kind: 'computer' }, { kind: 'computer' }],
+      // A computer player first, so that one moves before the person as each turn starts.
+      seats: [{ kind: 'computer' }, { kind: 'human' }, { kind: 'computer' }],
     }).forEach(([name, value]) => receivers.get('setOption')!({ name, value }));
     receivers.get('start')!(null);
 
@@ -171,9 +191,9 @@ if (scenario !== null) {
 
   try {
     expect(
-      'a game is saved as each kind of player’s turn starts',
+      'a game is saved as each kind of player’s turn starts, and at its ending',
       run('save', path).sort(),
-      ['computer', 'person']
+      ['computer', 'ending', 'person']
     );
     expect(
       'loaded on a computer player’s turn, the page has the game, and that the turn isn’t the person’s, before it’s asked anything',
@@ -184,6 +204,11 @@ if (scenario !== null) {
       'loaded on the person’s own turn, it’s sent the game once, with the turn',
       run('load', `${path}.person`),
       ['gameData', 'turnStarted']
+    );
+    expect(
+      'loaded at its ending and played on from, the page has the game before a computer player asks anything',
+      run('load', `${path}.ending`),
+      ['gameData', 'turnEnded', 'chooseFromList', 'turnStarted']
     );
   } finally {
     rmSync(dirname(path), { recursive: true, force: true });

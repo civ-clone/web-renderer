@@ -54,7 +54,10 @@ type World = {
   };
 };
 
-const setup = (overrides: Partial<EndTurnFlowPorts> = {}): World => {
+const setup = (
+  overrides: Partial<EndTurnFlowPorts> = {},
+  handedOver: boolean = true
+): World => {
   const dismissedAsked: number[] = [],
     endingTurn: boolean[] = [],
     state: World['state'] = {
@@ -104,8 +107,29 @@ const setup = (overrides: Partial<EndTurnFlowPorts> = {}): World => {
     ...overrides,
   });
 
+  if (handedOver) {
+    flow.turnStarted();
+  }
+
   return { dismissedAsked, endingTurn, flow, order, sent: () => sent, state };
 };
+
+// Not before a turn is handed over: a loaded game can arrive while another player's goes on.
+{
+  const { flow, sent } = setup({}, false);
+
+  flow.check();
+
+  check(
+    'a turn not yet handed over is not ended (#2266)',
+    sent() === 0 && !flow.pending()
+  );
+
+  flow.turnStarted();
+  flow.check();
+
+  check('and is once it has been', sent() === 1);
+}
 
 // Sent once, until answered.
 {

@@ -1174,16 +1174,12 @@ export class Game implements IGame {
 
   // The loaded game, for the page, where it goes on with anything but the person's own turn, which sends it: a computer
   //  player can meet them, or the rules ask them something, before that comes, and the page needs the game, and what its
-  //  plugins bring to the page, to ask it (#2266). Not for a game waiting at its ending, which the page is told of alone.
+  //  plugins bring to the page, to ask it (#2266). One waiting at its ending is sent too, as keeping playing starts a turn.
   #greetLocalPlayer(): void {
     const client = this.#localPlayerClient,
       [current] = defaultGame.currentPlayers.entries();
 
-    if (
-      client === null ||
-      current === client.player() ||
-      (current === undefined && defaultGame.gameResult.pending())
-    ) {
+    if (client === null || current === client.player()) {
       return;
     }
 
