@@ -13,7 +13,7 @@ import Yield from '@civ-clone/core-yield/Yield';
 import { currentWorkerRules } from '../workerRules';
 
 /** A tile's yields as the city that works it gets them: by name and amount, as the map draws a tile's. */
-export type SquareYields = {
+export type TileYields = {
   x: number;
   y: number;
   yields: { _: string; value: number }[];
@@ -25,14 +25,14 @@ export type SquareYields = {
  *  differs from what the tile yields on its own (`Tile#yields`), which the map and the tooltip otherwise show.
  */
 export const citySquareYields = (): AdditionalData =>
-  new AdditionalData(City, 'squareYields', (city: City): SquareYields[] => {
+  new AdditionalData(City, 'squareYields', (city: City): TileYields[] => {
     const rules = city.tileYieldRules();
 
     return city
       .tiles()
       .entries()
       .map(
-        (tile: Tile): SquareYields => ({
+        (tile: Tile): TileYields => ({
           x: tile.x(),
           y: tile.y(),
           yields: city.tileYields(tile, rules).map((tileYield: Yield) => ({
