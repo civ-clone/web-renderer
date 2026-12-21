@@ -71,7 +71,9 @@ export const goToTurns = (
       );
 
       // Certain with no rule, as the path finder assumes; an answer that isn't a number would never settle the walk.
-      return likely !== undefined && Number.isFinite(likely) ? likely : 1;
+      return likely !== undefined && Number.isFinite(likely)
+        ? Math.min(1, Math.max(0, likely))
+        : 1;
     };
 
   if (movement <= stopsAt) {

@@ -223,11 +223,12 @@ const run = async (): Promise<void> => {
   expect("nor to a tile the player doesn't know", asked(ours, hidden), [
     ['goToTurns', { route: false, turns: null }],
   ]);
-  expect(
-    'and says when there is no route',
-    asked(warrior(8, 14), world.get(10, 14)),
-    [['goToTurns', { route: false, turns: null }]]
-  );
+  const ashore = warrior(8, 14);
+
+  units.push(ashore);
+  expect('and says when there is no route', asked(ashore, world.get(10, 14)), [
+    ['goToTurns', { route: false, turns: null }],
+  ]);
 
   class Failing {
     constructor() {
@@ -238,16 +239,20 @@ const run = async (): Promise<void> => {
   const error = console.error;
 
   console.error = () => {};
-  registerRequests(
-    transport as never,
-    context({ entries: () => [Failing] } as never)
-  );
-  expect(
-    'a search that fails leaves the row bare, rather than failing the request',
-    asked(ours, world.get(5, 16)),
-    [['goToTurns', { route: true, turns: null }]]
-  );
-  console.error = error;
+
+  try {
+    registerRequests(
+      transport as never,
+      context({ entries: () => [Failing] } as never)
+    );
+    expect(
+      'a search that fails leaves the row bare, rather than failing the request',
+      asked(ours, world.get(5, 16)),
+      [['goToTurns', { route: true, turns: null }]]
+    );
+  } finally {
+    console.error = error;
+  }
 
   if (failures.length > 0) {
     process.stderr.write(
