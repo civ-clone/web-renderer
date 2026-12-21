@@ -5,7 +5,9 @@
 // - a unit with no moves left counts from next turn; one with a move of two left counts this turn;
 // - a step a unit is short of moves for is entered this turn when that's more likely than not, and otherwise tried
 //   again next turn;
-// - there's no route onto the sea for a land unit, and the reply says so.
+// - there's no route onto the sea for a land unit;
+// - the worker answers only for the player's own unit and a tile the player knows, and a search that fails leaves the
+//   row bare rather than failing the request.
 
 import './lib/seed';
 import '@civ-clone/ui-worker-client/Game';
@@ -25,6 +27,7 @@ import { goToTurns } from '@civ-clone/ui-worker-client/lib/goToTurns';
 import pluginSets from '../../src/js/pluginSets';
 import { pluginsFrom } from '@civ-clone/ui-worker-client/Plugins';
 import { registries } from '@civ-clone/ui-worker-client/Client/registries';
+import { registerRequests } from '@civ-clone/ui-worker-client/Client/requests';
 
 const failures: string[] = [];
 let checks = 0,
@@ -149,6 +152,102 @@ const run = async (): Promise<void> => {
     turns(warrior(8, 14), world.get(10, 14)),
     null
   );
+
+  // Over the transport, as the page asks (#2290).
+  const handlers: {
+      [channel: string]: (data: unknown, meta: object) => unknown;
+    } = {},
+    replies: unknown[][] = [],
+    them = new Player(defaultGame.rules),
+    theirWorld = new PlayerWorld(them, world, defaultGame.rules),
+    ours = warrior(2, 16),
+    hidden = world.get(6, 16),
+    units: Unit[] = [ours],
+    context = (pathFinders = registries.pathFinders) =>
+      ({
+        units: {
+          getBy: (_key: string, id: unknown) =>
+            units.filter((unit) => unit.id() === id),
+        },
+        view: {
+          owns: (player: Player) => player === us,
+          world: () =>
+            playerWorld
+              .entries()
+              .filter((playerTile) => playerTile.tile() !== hidden),
+        },
+        pathFinders,
+        rules: registries.rules,
+      } as never),
+    transport = {
+      receive: (
+        channel: string,
+        handler: (data: unknown, meta: object) => unknown
+      ) => {
+        handlers[channel] = handler;
+
+        return () => {};
+      },
+      reply: (...args: unknown[]) => replies.push(args),
+      send: (...args: unknown[]) => replies.push(args),
+    },
+    asked = (unit: Unit, tile: Tile): unknown => {
+      replies.length = 0;
+      // The page knows a tile by its `PlayerTile`, as the map sends it.
+      handlers.goToTurns!(
+        { unit: unit.id(), tile: playerWorld.getByTile(tile)!.id() },
+        { id: 1 }
+      );
+
+      return replies.map(([channel, value]) => [channel, value]);
+    };
+
+  defaultGame.players.register(them);
+  defaultGame.playerWorlds.register(theirWorld);
+
+  const theirs = new Warrior(null, them, world.get(3, 16), defaultGame.rules);
+
+  units.push(theirs);
+  registerRequests(transport as never, context());
+
+  expect(
+    "the worker answers for the player's own unit",
+    asked(ours, world.get(5, 16)),
+    [['goToTurns', { route: true, turns: 3 }]]
+  );
+  expect(
+    "and not for another player's, as though there were no route",
+    asked(theirs, world.get(5, 16)),
+    [['goToTurns', { route: false, turns: null }]]
+  );
+  expect("nor to a tile the player doesn't know", asked(ours, hidden), [
+    ['goToTurns', { route: false, turns: null }],
+  ]);
+  expect(
+    'and says when there is no route',
+    asked(warrior(8, 14), world.get(10, 14)),
+    [['goToTurns', { route: false, turns: null }]]
+  );
+
+  class Failing {
+    constructor() {
+      throw new Error('no search');
+    }
+  }
+
+  const error = console.error;
+
+  console.error = () => {};
+  registerRequests(
+    transport as never,
+    context({ entries: () => [Failing] } as never)
+  );
+  expect(
+    'a search that fails leaves the row bare, rather than failing the request',
+    asked(ours, world.get(5, 16)),
+    [['goToTurns', { route: true, turns: null }]]
+  );
+  console.error = error;
 
   if (failures.length > 0) {
     process.stderr.write(

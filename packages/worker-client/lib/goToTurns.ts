@@ -9,7 +9,9 @@ import { RuleRegistry } from '@civ-clone/core-rule/RuleRegistry';
 import Tile from '@civ-clone/core-world/Tile';
 import Unit from '@civ-clone/core-unit/Unit';
 
-// A unit on a GoTo moves on while it has more than this left (`moveAlongPath`, base-unit-action-goto).
+// A unit on a GoTo moves on while it has more than this left (`moveAlongPath`, base-unit-action-goto). The Moved rules
+//  end a unit's moves when a step leaves it under 0.3 (`end-moves-when-exhausted`), which only differs from this for
+//  a step that doesn't cost a whole number of thirds: none does yet.
 export const stopsAt = 0.25;
 
 // Moves compared to a millionth, as routes are (`toCostKey`, simple-world-path): three road steps of a third each spend
@@ -68,7 +70,8 @@ export const goToTurns = (
         cost
       );
 
-      return likely ?? 1;
+      // Certain with no rule, as the path finder assumes; an answer that isn't a number would never settle the walk.
+      return likely !== undefined && Number.isFinite(likely) ? likely : 1;
     };
 
   if (movement <= stopsAt) {

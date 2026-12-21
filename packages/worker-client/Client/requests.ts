@@ -283,14 +283,21 @@ export const registerRequests = (
         return { route: false, turns: null };
       }
 
-      const turns = goToTurns(
-        unit,
-        playerTile.tile(),
-        ctx.pathFinders,
-        ctx.rules
-      );
+      // Only a hint for the menu: a rule that throws leaves the row bare, rather than reporting a failure (#470).
+      try {
+        const turns = goToTurns(
+          unit,
+          playerTile.tile(),
+          ctx.pathFinders,
+          ctx.rules
+        );
 
-      return { route: turns !== null, turns: turns ?? null };
+        return { route: turns !== null, turns: turns ?? null };
+      } catch (error) {
+        console.error(error);
+
+        return { route: true, turns: null };
+      }
     })
   );
 
