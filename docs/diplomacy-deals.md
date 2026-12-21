@@ -6,7 +6,7 @@ today becomes a deal too, so there is one way for players to agree anything. An 
 table.
 
 Every step of [the order below](#in-what-order) is built, the add-on in its own repository,
-[plugin-deals](https://github.com/civ-clone/plugin-deals). It isn't offered on civ.one yet.
+[plugin-deals](https://github.com/civ-clone/plugin-deals), and it is offered on civ.one.
 [What building them changed](#what-building-it-changed) says where the code differs from the first design.
 
 ## Where this stands

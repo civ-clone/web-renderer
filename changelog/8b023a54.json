@@ -1,0 +1,1 @@
+{"version":"0.1.0@8b023a54","date":"2026-12-21T11:21:53.000Z","localChanges":["On the city screen, a city with nothing in production says how many shields it's keeping for the next item as one line, rather than spread across the whole production card (closes #2295)."],"externalChanges":{}}
