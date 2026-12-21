@@ -9,12 +9,11 @@ import {
 import AdditionalData from '@civ-clone/core-data-object/AdditionalData';
 import City from '@civ-clone/core-city/City';
 import CityBuild from '@civ-clone/core-city-build/CityBuild';
-import Tile from '@civ-clone/core-world/Tile';
-import Yield from '@civ-clone/core-yield/Yield';
 import { availableSpecialists } from '@civ-clone/library-city/lib/assignWorkers';
 import { IBuildable as Buildable } from '@civ-clone/core-city-build/Buildable';
 import { autoModeOf } from '@civ-clone/civ2-city/lib/autoMode';
 import capitalizationGoldOf from '@civ-clone/civ2-city/lib/capitalizationGold';
+import citySquareYields from '@civ-clone/ui-worker-client/AdditionalData/cityTileYields';
 import cityStyle from '../lib/cityStyle';
 import progressAfterChange from '../lib/productionChange';
 import {
@@ -23,38 +22,8 @@ import {
 } from '@civ-clone/base-city-improvement-capitalization/lib/capitalizationRules';
 
 // What Civ2's cities send the interface (M2c, #1007). Only Civ2's rules register these, so a Civ1 city's payload has
-//  none of the keys and is as it was.
-
-/** A square's yields as the city that works it gets them: by name and amount, as the map draws a square's. */
-export type SquareYields = {
-  x: number;
-  y: number;
-  yields: { _: string; value: number }[];
-};
-
-/**
- * Each square in the city's radius, with what it yields this city (`City#tileYields`, civ2-city's per-square steps:
- *  the Harbour, the Supermarket, Colossus, celebration and the rest), which differs from what the square yields on its
- *  own (`Tile#yields`), which the map and the tooltip otherwise show.
- */
-export const citySquareYields = (): AdditionalData =>
-  new AdditionalData(City, 'squareYields', (city: City): SquareYields[] => {
-    const rules = city.tileYieldRules();
-
-    return city
-      .tiles()
-      .entries()
-      .map(
-        (tile: Tile): SquareYields => ({
-          x: tile.x(),
-          y: tile.y(),
-          yields: city.tileYields(tile, rules).map((tileYield: Yield) => ({
-            _: tileYield.constructor.name,
-            value: tileYield.value(),
-          })),
-        })
-      );
-  });
+//  none of the keys and is as it was, unless a plugin's rule changes what a tile yields a city, when it has
+//  `squareYields` too (`shareTileYields`).
 
 /** The city's style row and citizens' row, from its owner's advances, and whether it's drawn a size larger. */
 export const cityStyleData = (): AdditionalData =>
@@ -106,6 +75,8 @@ export const cityAutoMode = (): AdditionalData =>
   );
 
 export const cities = (): AdditionalData[] => [
+  // What each tile in the city's radius yields it (`squareYields`), as a Civ1 game's cities send it once a plugin's
+  //  rule changes what a tile yields a city.
   citySquareYields(),
   cityStyleData(),
   citySpecialistsAvailable(),

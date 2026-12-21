@@ -386,6 +386,11 @@ The aim is that a plugin ships as little worker code as possible, and that no ne
   to the game. An add-on changes them only through engine rules those answers already read.
 - **Additional data** needs nothing: the engine's registry is open, and the plugin's engine packages register their
   own.
+- **What a tile yields its city** needs nothing either. A plugin's `CityTileYield` rule (a golden age's, a belief's)
+  changes it in any rule set, and from when a game first has one, even mid-game, each of the player's cities sends
+  `squareYields` (`shareTileYields` in `@civ-clone/ui-worker-client/AdditionalData/cityTileYields`), as Civ2's always
+  do, so the city screen and the map show each tile's yields as the city gets them. A Civ1 game without one sends
+  its cities as it always has.
 
 ## 7. The page's registries (#166)
 

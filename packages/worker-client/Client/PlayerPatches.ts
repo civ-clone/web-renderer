@@ -31,6 +31,10 @@ import type UnknownCity from '../UnknownObjects/City';
 import { contributedPlayerKeys, plainData } from '../contributions';
 import { currentWorkerRules } from '../workerRules';
 import {
+  sendsTileYields,
+  shareTileYields,
+} from '../AdditionalData/cityTileYields';
+import {
   actionKey,
   filterToReference,
   filterToReferenceAllExcept,
@@ -89,6 +93,11 @@ export class PlayerPatches {
   #playerKeysStale = false;
   // Those that couldn't be worked out, each said once rather than with every patch: again once it can be.
   #playerKeysFailed = new Set<string>();
+  // Whether the player's cities have gone with what their tiles yield them since a plugin's rule brought it
+  //  (`#tileYields`).
+  #tileYieldsSent = false;
+  // Whether the player's first data has gone, with their cities in full (`citiesSent`).
+  #citiesSentInFull = false;
   #transport: Transport<TransportDataMap>;
   // Whose units and cities are own, and what is known of each square, asked for on every use (#613).
   #view: () => View;
@@ -590,6 +599,15 @@ export class PlayerPatches {
     this.#playerKeysStale = true;
   }
 
+  /**
+   * The player's cities have gone in full, as the game's first data: with what their tiles yield them, where they're
+   *  sent so.
+   */
+  citiesSent(): void {
+    this.#citiesSentInFull = true;
+    this.#tileYieldsSent ||= sendsTileYields();
+  }
+
   // What the plugins have the player sent of themself, where it isn't as it was last sent: whatever is being sent may be
   //  why, or anything done since the last patch. Where one has changed, what each city is building goes too: whether
   //  it's held back may turn on it (a resource freed by a unit disbanded elsewhere), and nothing
@@ -669,6 +687,18 @@ export class PlayerPatches {
     this.#holds.clear();
   }
 
+  // From when a plugin's rule changes what a tile yields a city in a game whose rules don't send it (Civ1's): each of
+  //  the player's cities goes again, now with what its tiles yield it (`shareTileYields`), as it doesn't by
+  //  itself until it next changes. Once for each player, and not before their first data, which has them.
+  #tileYields(): void {
+    if (!this.#citiesSentInFull || this.#tileYieldsSent || !shareTileYields()) {
+      return;
+    }
+
+    this.#tileYieldsSent = true;
+    this.cities();
+  }
+
   flush(): void {
     if (this.#holds.size > 0) {
       // The queue keeps accumulating, and the listener flushes it all in one go when the action is done.
@@ -684,6 +714,7 @@ export class PlayerPatches {
    */
   flushNow(): void {
     this.#contributedKeys();
+    this.#tileYields();
 
     // Taken out of the queue before it is built, so it is emptied whether it goes or not: kept, what couldn't be sent
     //  would stop every later patch the same way (#470). A patch queued while these are built (by one of their value

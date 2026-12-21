@@ -8,6 +8,7 @@
     "@civ-clone/ui-protocol": "workspace:*"
   },
   "exports": {
+    "./AdditionalData/cityTileYields": "./AdditionalData/cityTileYields.ts",
     "./Client/actions/ActionContext": "./Client/actions/ActionContext.ts",
     "./Client/actions/city": "./Client/actions/city.ts",
     "./Client/notifications/unit": "./Client/notifications/unit.ts",
