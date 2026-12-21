@@ -33,6 +33,7 @@ import World from '@civ-clone/ui-client/lib/World';
 import topologyFor from '@civ-clone/ui-client/lib/topologyFor';
 import Yields from '@civ-clone/ui-map/components/Map/Yields';
 import cityMapLayout from '@civ-clone/ui-map/lib/cityMapLayout';
+import { compareRecordings, serialise } from './lib/recordingDiff';
 import { tileBounds } from '@civ-clone/ui-map/lib/projection';
 
 const update = process.argv.includes('--update'),
@@ -1203,64 +1204,6 @@ const compact = (value: unknown): unknown => {
   return value;
 };
 
-// One line per step, so a difference reads as the step it is in.
-const serialise = (recording: { [key: string]: unknown }): string =>
-  `{\n${Object.entries(recording)
-    .map(
-      ([key, steps]) =>
-        `${JSON.stringify(key)}: [\n${(Array.isArray(steps) ? steps : [steps])
-          .map((step) => JSON.stringify(step))
-          .join(',\n')}\n]`
-    )
-    .join(',\n')}\n}\n`;
-
-// The first few places two recordings differ, by path.
-const compare = (
-  expected: unknown,
-  actual: unknown,
-  at: string = '',
-  differences: string[] = []
-): string[] => {
-  if (differences.length >= 5) {
-    return differences;
-  }
-
-  if (
-    expected !== null &&
-    actual !== null &&
-    typeof expected === 'object' &&
-    typeof actual === 'object'
-  ) {
-    const keys = [
-      ...new Set([
-        ...Object.keys(expected as object),
-        ...Object.keys(actual as object),
-      ]),
-    ];
-
-    keys.forEach((key) =>
-      compare(
-        (expected as any)[key],
-        (actual as any)[key],
-        `${at}${Array.isArray(expected) ? `[${key}]` : `.${key}`}`,
-        differences
-      )
-    );
-
-    return differences;
-  }
-
-  if (JSON.stringify(expected) !== JSON.stringify(actual)) {
-    differences.push(
-      `  ${at}\n    expected: ${JSON.stringify(
-        expected
-      )}\n    actual:   ${JSON.stringify(actual)}`
-    );
-  }
-
-  return differences;
-};
-
 const main = (): void => {
   try {
     const full = record(),
@@ -1315,7 +1258,7 @@ const main = (): void => {
 
       dump(file);
 
-      const differences = compare(JSON.parse(expected), actual);
+      const differences = compareRecordings(JSON.parse(expected), actual);
 
       fail(
         `what the map drew or worked out changed (all of it, in full, is in ${file}):\n${
