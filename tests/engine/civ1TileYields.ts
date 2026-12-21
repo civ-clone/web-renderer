@@ -4,7 +4,8 @@
 //  that rule, once. In a hot-seat game, the other person's cities go again too, by their next hand-over.
 //
 // Drives a seeded game of the default set with two human `DataTransferClient`s, as `cityNews` drives one: each founds
-//  a city on their first turn, and the rule comes on the first person's second.
+//  a city on their first turn, and the rule comes on the first person's second. On the first person's first turn, the
+//  research they choose is theirs by the time the worker says it has handled the choice.
 
 // Must stay first: it seeds the engine's random source before any engine module evaluates.
 import { config } from './lib/seed';
@@ -213,6 +214,25 @@ const turn = async (seat: Seat): Promise<void> => {
       seat.citiesSent.filter((sent) => 'squareYields' in sent).length,
       0
     );
+
+    // What a unit order's window waits for before it sends the order (`completeOnceHandled` on the page): by the
+    //  worker's word that it has handled the research chosen, the player is researching it.
+    if (seat === first) {
+      const research = playerResearchRegistryInstance.getByPlayer(seat.player),
+        [advance] = research.available();
+
+      await sendAction(seat.actionHandler!, {
+        name: 'ChooseResearch',
+        id: research.id(),
+        chosen: advance!.name,
+      });
+
+      expect(
+        'by the time the worker says it has handled the research chosen, the player is researching it',
+        research.researching() === advance,
+        true
+      );
+    }
 
     const city = await foundCity(seat);
 
