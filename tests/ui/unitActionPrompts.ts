@@ -16,6 +16,7 @@ import './lib/artPacks';
 import {
   PromptPerform,
   chooseUnitAction,
+  completeOnceHandled,
   forgetUnitActionAnswers,
   offeredPlayerAction,
   openArrivalWindow,
@@ -666,6 +667,147 @@ const latest = () => {
       // Its game gone, an older one's stop does nothing to the next.
       stop();
       unregisterResearch();
+    }
+
+    // What the game's opener waits for (`completeOnceHandled`): the player's answer, and then the worker's word that it
+    //  has handled what that sent, which follows the patch with its result, so an order sent then is acted on with the
+    //  choice made. Whichever comes first.
+    {
+      const listening: ((handled: any) => void)[] = [],
+        stopped: number[] = [],
+        sentOn: unknown[] = [],
+        worker = {
+          receive: (channel: string, handler: (handled: any) => void) => {
+            if (channel === 'actionHandled') {
+              listening.push(handler);
+            }
+
+            return (): void => {
+              stopped.push(listening.indexOf(handler));
+              listening.splice(listening.indexOf(handler), 1);
+            };
+          },
+          send: (channel: string, data: any) =>
+            sentOn.push([channel, data.name]),
+        } as any,
+        handled = (name: string): void =>
+          listening.slice().forEach((handler) => handler({ name, id: 'r' })),
+        completed: string[] = [];
+
+      let answer: () => void = () => {};
+
+      // An answer sent with what it's given.
+      const sends = (sending: any, complete: () => void): boolean => {
+        answer = (): void => {
+          sending.send('action', { name: 'ChooseResearch', id: 'r' });
+          complete();
+        };
+
+        return true;
+      };
+
+      expect(
+        'it opens as what it opens does',
+        completeOnceHandled(worker, 'ChooseResearch', sends, () =>
+          completed.push('first')
+        ),
+        true
+      );
+
+      answer();
+
+      expect(
+        'answered, what it sent goes to the worker, and it waits for the worker',
+        [sentOn.splice(0), completed],
+        [[['action', 'ChooseResearch']], []]
+      );
+
+      handled('EndTurn');
+
+      expect('another action handled is not its answer', completed, []);
+
+      handled('ChooseResearch');
+
+      expect(
+        'once the worker has handled it, it is complete, and stops listening',
+        [completed.splice(0), listening.length],
+        [['first'], 0]
+      );
+
+      // The worker's word first, on a transport that answers at once: complete as soon as it's answered.
+      completeOnceHandled(
+        worker,
+        'ChooseResearch',
+        (sending, complete) => {
+          answer = (): void => {
+            sending.send('action', { name: 'ChooseResearch', id: 'r' });
+            handled('ChooseResearch');
+            complete();
+          };
+
+          return true;
+        },
+        () => completed.push('at once')
+      );
+      answer();
+
+      expect('handled before it is answered', completed.splice(0), ['at once']);
+
+      // Answered by another window already open, which sent with its own transport: the worker's word on one of the
+      //  same name.
+      completeOnceHandled(
+        worker,
+        'ChooseResearch',
+        (sending, complete) => {
+          answer = complete;
+
+          return true;
+        },
+        () => completed.push('reused')
+      );
+      answer();
+
+      expect('answered elsewhere, it waits all the same', completed, []);
+
+      handled('ChooseResearch');
+
+      expect('until one of its name is handled', completed.splice(0), [
+        'reused',
+      ]);
+
+      // One that doesn't open stops listening, and is never complete.
+      stopped.splice(0);
+
+      expect(
+        'one that does not open says so',
+        [
+          completeOnceHandled(
+            worker,
+            'ChooseResearch',
+            () => false,
+            () => completed.push('never')
+          ),
+          listening.length,
+          stopped.length,
+        ],
+        [false, 0, 1]
+      );
+
+      // A behaviour that never calls its `complete` (`AdjustTradeRates` among the built-in ones) opens, but is never
+      //  complete: the order waiting on it isn't sent.
+      expect(
+        'one whose window never says it is answered opens, and is never complete',
+        [
+          completeOnceHandled(
+            worker,
+            'AdjustTradeRates',
+            () => true,
+            () => completed.push('never')
+          ),
+          (handled('AdjustTradeRates'), completed),
+        ],
+        [true, []]
+      );
     }
 
     // What it sends with tells it the unit's actions once the worker has answered (plugin-promotions#4), so it can

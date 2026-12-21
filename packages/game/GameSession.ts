@@ -53,6 +53,7 @@ import { instance as dataChanges } from '@civ-clone/ui-client/lib/DataChanges';
 import ActiveUnitController from '@civ-clone/ui-client/game/ActiveUnitController';
 import unitOrderWindows from './lib/unitOrderWindows';
 import {
+  completeOnceHandled,
   offeredPlayerAction,
   providePlayerActions,
 } from '@civ-clone/ui-client/lib/unitActionPrompts';
@@ -690,7 +691,8 @@ export class GameSession {
     });
 
     // What a unit order's own window can open first, one of the player's actions, as pressing it does: the research
-    //  choice, say. Not while waiting for the turn, as the player's actions aren't theirs to take then.
+    //  choice, say. Not while waiting for the turn, as the player's actions aren't theirs to take then. Answered once
+    //  the worker has handled the answer, so the order that follows is acted on with it.
     transportDisposers.push(
       providePlayerActions((name, complete = (): void => {}): boolean => {
         const player = gameState.data().player,
@@ -700,7 +702,18 @@ export class GameSession {
 
         return (
           action !== null &&
-          activatePlayerAction(action, { portal, transport, player, complete })
+          completeOnceHandled(
+            transport,
+            name,
+            (sending, answered) =>
+              activatePlayerAction(action, {
+                portal,
+                transport: sending,
+                player,
+                complete: answered,
+              }),
+            complete
+          )
         );
       })
     );
