@@ -2,17 +2,36 @@ import { PlayerAction, PlayerResearch } from '@civ-clone/ui-protocol/types';
 import { PlayerActionBehaviourContext } from '.';
 import { advanceName, held, researchClearedLabel } from '../advances';
 import { instance as localeProvider } from '@civ-clone/ui-platform/LocaleProvider';
-import { ListRow, openChoice } from '../choiceList';
+import { ChoiceList, ListRow, openChoice } from '../choiceList';
 import { researchPerTurn } from '../playerYields';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { t } from 'i18next';
 import { turnsAt } from '../cityTurns';
 
-/** Asks which advance to research next, each with the turns it would take `player`, where that's known. */
+// The research choice open now, and what's to be told once it's answered: each that asked for it while it was open.
+let open: { completes: (() => void)[] } | null = null;
+
+/**
+ * Asks which advance to research next, each with the turns it would take `player`, where that's known. While it's
+ *  open, asking again opens no second one: the one open answers for both.
+ */
 export const chooseResearch = (
   { value }: PlayerAction,
   { transport, player, complete }: PlayerActionBehaviourContext
 ): void => {
+  if (open !== null) {
+    open.completes.push(complete);
+
+    return;
+  }
+
+  const asking: { completes: (() => void)[] } = { completes: [complete] },
+    closed = (): void => {
+      if (open === asking) {
+        open = null;
+      }
+    };
+
   const playerResearch = value as PlayerResearch,
     // Each at its own rate, as research can count for more toward some advances than others (#174).
     turns = (advance: string): number | null => {
@@ -69,43 +88,64 @@ export const chooseResearch = (
       }
     );
 
-  openChoice(
-    t('Actions.ChooseResearch.title'),
-    rows,
-    (selection) => {
-      if (!selection) {
-        return;
-      }
+  let list: ChoiceList;
 
-      transport.send('action', {
-        name: 'ChooseResearch',
-        id: playerResearch.id,
-        chosen: selection,
-      });
+  open = asking;
 
-      complete();
-    },
-    {
-      // What was just researched, when that's why it has opened (#726), above the question.
-      intro: [
-        ...(cleared === null ? [] : [{ text: cleared }]),
-        { text: t('Actions.ChooseResearch.body') },
-      ],
-      classes: ['choose-research'],
-      // What the advance needs and leads to (#183).
-      entries: { transport, kinds: ['advance'] },
-      plainLabel: ({ value, label }) => {
-        const left = turns(value);
+  // One that fails to open leaves none open.
+  try {
+    list = openChoice(
+      t('Actions.ChooseResearch.title'),
+      rows,
+      (selection) => {
+        if (!selection) {
+          return;
+        }
 
-        return left === null
-          ? label
-          : t('Actions.ChooseResearch.choice', {
-              advance: label,
-              turns: left,
-            });
+        transport.send('action', {
+          name: 'ChooseResearch',
+          id: playerResearch.id,
+          chosen: selection,
+        });
+
+        closed();
+        asking.completes.splice(0).forEach((answered) => answered());
       },
-    }
-  );
+      {
+        // What was just researched, when that's why it has opened (#726), above the question.
+        intro: [
+          ...(cleared === null ? [] : [{ text: cleared }]),
+          { text: t('Actions.ChooseResearch.body') },
+        ],
+        classes: ['choose-research'],
+        // What the advance needs and leads to (#183).
+        entries: { transport, kinds: ['advance'] },
+        plainLabel: ({ value, label }) => {
+          const left = turns(value);
+
+          return left === null
+            ? label
+            : t('Actions.ChooseResearch.choice', {
+                advance: label,
+                turns: left,
+              });
+        },
+      }
+    );
+  } catch (error) {
+    closed();
+
+    throw error;
+  }
+
+  // Answered as it opened, having one row, or once it's closed: another can open.
+  if (list.autoChosen()) {
+    closed();
+
+    return;
+  }
+
+  list.on('close', closed);
 };
 
 export default chooseResearch;

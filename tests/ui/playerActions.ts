@@ -187,6 +187,24 @@ const run = async (): Promise<void> => {
     ['ChooseResearch', { id: 'research-1', chosen: 'Alphabet' }],
     'complete',
   ]);
+
+  // Asked again while it's open (an orb, then a unit's order): no second list, and the answer is both's.
+  activate('ChooseResearch', research);
+  activate('ChooseResearch', research);
+  expect('asked again while open, no second list opens', told(), [
+    'Choose research',
+  ]);
+  choose('Alphabet');
+  expect('and its one answer completes both', told(), [
+    ['ChooseResearch', { id: 'research-1', chosen: 'Alphabet' }],
+    'complete',
+    'complete',
+  ]);
+  activate('ChooseResearch', research);
+  expect('once answered, the next opens', told(), ['Choose research']);
+  choose('Alphabet');
+  told();
+
   activate('ChooseResearch', research);
   expect(
     'with no player known, it says no turns',

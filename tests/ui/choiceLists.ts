@@ -17,6 +17,7 @@ import { activatePlayerAction } from '@civ-clone/ui-client/lib/builtInActions';
 import { CivilopediaEntry } from '@civ-clone/ui-protocol/civilopedia';
 import DebugFlags from '@civ-clone/ui-client/debug/DebugFlags';
 import { applyInterface } from '@civ-clone/ui-platform/lib/interfaceMode';
+import { closeOpened } from '@civ-clone/ui-platform/lib/opened';
 import { askNewGame } from '@civ-clone/ui-menus/components/newGame';
 import { instance as dataChanges } from '@civ-clone/ui-client/lib/DataChanges';
 import { openArrivalWindow } from '@civ-clone/ui-client/lib/unitActionPrompts';
@@ -672,6 +673,23 @@ const run = async (): Promise<void> => {
     ['Alphabet (4 turns)', 'BronzeWorking (100 turns)']
   );
 
+  const researchLists = (): number =>
+    Array.from(document.querySelectorAll('dialog.window[open]')).filter(
+      (window) => window.textContent?.includes('Alphabet (4 turns)')
+    ).length;
+
+  activatePlayerAction(action('ChooseResearch', research), {
+    portal: {} as any,
+    transport,
+    player: player as any,
+  });
+
+  expect(
+    'classic research: asked again while it is open, no second list opens',
+    researchLists(),
+    1
+  );
+
   ask(
     'capture-city.steal-advance',
     ['Alphabet', 'Pottery'].map((name) => ({
@@ -695,6 +713,8 @@ const run = async (): Promise<void> => {
   );
 
   dispose();
+  // The research list left open, closed, as a new turn's would be: the next opens.
+  closeOpened();
 
   await settle();
 
