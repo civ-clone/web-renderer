@@ -151,6 +151,8 @@
     "test:isolation": "node tools/run-suite.js engine isolation",
     "test:transient": "node tools/run-suite.js engine transient",
     "test:go-to-arrival": "node tools/run-suite.js engine goToArrival",
+    "test:go-to-turns": "node tools/run-suite.js engine goToTurns",
+    "test:go-to-turns-civ2": "node tools/run-suite.js engine goToTurnsCiv2",
     "test:road-to": "node tools/run-suite.js engine roadTo",
     "test:halted-units": "node tools/run-suite.js ui haltedUnits",
     "test:nuclear": "node tools/run-suite.js engine nuclear",

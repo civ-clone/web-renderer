@@ -3,7 +3,7 @@
 //  (`stepMovementCost`, simple-world-path), and the steps are walked as `moveAlongPath` walks them, through the rules,
 //  so nothing of a rule set's is written here.
 
-import ExpectedMovementCost from '@civ-clone/core-world-path/Rules/ExpectedMovementCost';
+import ShortStepChance from '@civ-clone/core-world-path/Rules/ShortStepChance';
 import { PathFinderRegistry } from '@civ-clone/core-world-path/PathFinderRegistry';
 import { RuleRegistry } from '@civ-clone/core-rule/RuleRegistry';
 import Tile from '@civ-clone/core-world/Tile';
@@ -29,10 +29,9 @@ const pricesSteps = (pathFinder: object): pathFinder is StepPricing =>
  *  this turn, or next turn when it has none left now. `null` when there's no route; `undefined` when there's a route but no way to price its steps.
  *
  * A step costing no more than the moves left spends them. A step it's short of moves for is tried with what's left,
- *  which ends its turn: it gets there with the chance `left / worth`, where `worth` is what the `ExpectedMovementCost`
- *  rules say the step is worth with those moves (certain with no rule, as the path finder assumes). It's counted as
- *  entered when that's more likely than not. Otherwise it's tried again next turn, and a step still unlikely with a
- *  whole turn's moves adds the turns it takes on average.
+ *  which ends its turn: it gets there with the chance the `ShortStepChance` rules give (certain with no rule, as the
+ *  path finder assumes a step costs a turn). It's counted as entered when that's more likely than not. Otherwise it's
+ *  tried again next turn, and a step still unlikely with a whole turn's moves adds the turns it takes on average.
  */
 export const goToTurns = (
   unit: Unit,
@@ -61,9 +60,15 @@ export const goToTurns = (
     movement = unit.movement().value(),
     // The chance of getting onto a step costing `cost` with `left` moves.
     chance = (cost: number, left: number): number => {
-      const [worth] = rules.process(ExpectedMovementCost, unit, cost, left);
+      const [likely] = rules.process(
+        ShortStepChance,
+        unit,
+        left,
+        movement,
+        cost
+      );
 
-      return worth === undefined || worth <= left ? 1 : left / worth;
+      return likely ?? 1;
     };
 
   if (movement <= stopsAt) {
