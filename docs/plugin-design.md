@@ -468,11 +468,12 @@ Built so far:
   still to choose. One that throws sends nothing, and is logged. It can open one of the player's actions first, by name, as pressing it does
   (`openPlayerAction(name, complete)`: the research choice, for an order that finishes the advance being researched
   when none is), where the player is offered it now; it says whether it opened, and `complete` is called once the player
-  has answered it and the worker has handled their answer (its `actionHandled`, which follows the patch with what it
-  changed), so the window can then send the order and have it acted on with the choice made. It's never called for one
-  closed unanswered, nor for an action whose behaviour never calls its own `complete`: of the built-in ones,
-  `ChooseResearch`, `ChooseGovernment`, `CityBuild`, `Revolution`, `AnswerOffer` and `Notice` call it. The research
-  choice opens once: asked for while it's open, the one open answers for both. An order one of the player's actions carries (`unitOrders`, section 6) is opened the same way by
+  has answered it and the worker has handled what that sent (its `actionHandled`, which follows the patch with what it
+  changed; at once where nothing was sent), so the window can then send the order and have it acted on with the choice
+  made. Handled isn't taken: the worker answers a choice it refused too. It's never called for one closed unanswered,
+  nor for an action whose behaviour never calls its own `complete`: of the built-in ones, `ChooseResearch`,
+  `ChooseGovernment`, `CityBuild`, `Revolution`, `AnswerOffer` and `Notice` call it. There's only one research choice
+  open at a time: asked for while one is, that one is closed, unanswered, and the new one answers. An order one of the player's actions carries (`unitOrders`, section 6) is opened the same way by
   `openCarriedOrder` in `@civ-clone/ui-client/lib/carriedOrder`, for any of the player's units, without making it active,
   and by a notice whose data names its `unit` and `order`. The orders whose windows are built in ahead of it (an incitement, a nuclear device, a
   treaty broken, a sneak or undeclared attack, the Senate's `Overruled`) are reserved: registering one is refused.

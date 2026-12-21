@@ -685,7 +685,7 @@ const run = async (): Promise<void> => {
   });
 
   expect(
-    'classic research: asked again while it is open, no second list opens',
+    'classic research: asked again while it is open, the one open is closed first',
     researchLists(),
     1
   );

@@ -41,10 +41,10 @@ export type PromptPerform = (
  * Opens the player's action `name` (`ChooseResearch`), where they're offered it now, as pressing it does, and says
  *  whether it was opened: `false` where it isn't on offer, or can't be opened. `complete` is called once the player has
  *  answered it (an advance chosen) and the worker has handled what that sent (`actionHandled`, which follows the patch
- *  with its result), so an order sent then is acted on with the choice made. It's never called where they close it
- *  without answering, nor for an action whose window doesn't say it's been answered: of the built-in ones, only
- *  `ChooseResearch`, `ChooseGovernment`, `CityBuild`, `Revolution`, `AnswerOffer` and `Notice` do. A plugin's does
- *  where its behaviour calls its `complete`.
+ *  with its result), so an order sent then is acted on with the choice made, where the worker took it. It's never
+ *  called where they close it without answering, nor for an action whose window doesn't say it's been answered: of the
+ *  built-in ones, only `ChooseResearch`, `ChooseGovernment`, `CityBuild`, `Revolution`, `AnswerOffer` and `Notice` do.
+ *  A plugin's does where its behaviour calls its `complete`.
  */
 export type OpenPlayerAction = (name: string, complete?: () => void) => boolean;
 
@@ -85,30 +85,34 @@ export const providePlayerActions = (
 };
 
 /**
- * Opens the player's action `name` with `open`, given `transport` to send its answer with, and calls `complete` once
- *  `open`'s own `complete` has been called and the worker has said it's handled what was sent (`actionHandled`, which
- *  follows the patch with its result): each action sent with that transport, or, where none was, as another window
- *  already open answered for it, one named `name`. Says whether it opened, as `open` does. For `providePlayerActions`.
+ * Opens one of the player's actions with `open`, given `transport` to send its answer with, and calls `complete` once
+ *  `open`'s own `complete` has been called and the worker has said it's handled each action sent with that transport
+ *  (`actionHandled`, which follows the patch with its result), or at once where none was. Handled isn't taken: the
+ *  worker answers one it refused too. Says whether it opened, as `open` does. While it waits it's in `listening`, to
+ *  stop with the game. For `providePlayerActions`.
  */
 export const completeOnceHandled = (
   transport: Transport,
-  name: string,
   open: (transport: Transport, complete: () => void) => boolean,
-  complete: () => void
+  complete: () => void,
+  listening: Set<() => void> = new Set()
 ): boolean => {
-  // The names of what's been sent and not yet handled, until it's answered; then, of what it waits for.
+  // The names of what's been sent and not yet handled.
   const waiting: unknown[] = [];
   let answered = false,
-    done = false,
-    sent = false;
+    done = false;
 
-  const finish = (): void => {
+  const stop = (): void => {
+      done = true;
+      listening.delete(stop);
+      stopListening();
+    },
+    finish = (): void => {
       if (done || !answered || waiting.length > 0) {
         return;
       }
 
-      done = true;
-      stopListening();
+      stop();
       complete();
     },
     stopListening = transport.receive('actionHandled', (handled): void => {
@@ -127,7 +131,6 @@ export const completeOnceHandled = (
         if (property === 'send') {
           return (channel: string, data: any, ...rest: unknown[]): unknown => {
             if (channel === 'action' && !answered) {
-              sent = true;
               waiting.push(data?.name);
             }
 
@@ -144,26 +147,18 @@ export const completeOnceHandled = (
       },
     });
 
+  listening.add(stop);
+
   let opened = false;
 
   try {
     opened = open(sending, (): void => {
-      if (answered) {
-        return;
-      }
-
       answered = true;
-
-      if (!sent && waiting.length === 0) {
-        waiting.push(name);
-      }
-
       finish();
     });
   } finally {
     if (!opened) {
-      done = true;
-      stopListening();
+      stop();
     }
   }
 

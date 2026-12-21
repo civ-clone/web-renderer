@@ -692,31 +692,38 @@ export class GameSession {
 
     // What a unit order's own window can open first, one of the player's actions, as pressing it does: the research
     //  choice, say. Not while waiting for the turn, as the player's actions aren't theirs to take then. Answered once
-    //  the worker has handled the answer, so the order that follows is acted on with it.
-    transportDisposers.push(
-      providePlayerActions((name, complete = (): void => {}): boolean => {
-        const player = gameState.data().player,
-          action = gameState.waiting()
-            ? null
-            : offeredPlayerAction(player, name);
+    //  the worker has handled the answer, so the order that follows is acted on with it; still waiting, as the game
+    //  goes, no longer.
+    const answering = new Set<() => void>(),
+      stopOpening = providePlayerActions(
+        (name, complete = (): void => {}): boolean => {
+          const player = gameState.data().player,
+            action = gameState.waiting()
+              ? null
+              : offeredPlayerAction(player, name);
 
-        return (
-          action !== null &&
-          completeOnceHandled(
-            transport,
-            name,
-            (sending, answered) =>
-              activatePlayerAction(action, {
-                portal,
-                transport: sending,
-                player,
-                complete: answered,
-              }),
-            complete
-          )
-        );
-      })
-    );
+          return (
+            action !== null &&
+            completeOnceHandled(
+              transport,
+              (sending, answered) =>
+                activatePlayerAction(action, {
+                  portal,
+                  transport: sending,
+                  player,
+                  complete: answered,
+                }),
+              complete,
+              answering
+            )
+          );
+        }
+      );
+
+    transportDisposers.push((): void => {
+      stopOpening();
+      Array.from(answering).forEach((stop) => stop());
+    });
   }
 
   // The `?debug=1` panel, hotkeys and memory testbed. Built before
