@@ -1,5 +1,6 @@
 import {
   Player,
+  PlayerAction,
   Unit as UnitData,
   UnitAction,
 } from '@civ-clone/ui-protocol/types';
@@ -35,6 +36,13 @@ export type PromptPerform = (
   action: UnitAction
 ) => Promise<UnitAction[] | null>;
 
+/**
+ * Opens the player's action `name` (`ChooseResearch`), where they're offered it now, as pressing it does, and says
+ *  whether it was opened: `false` where it isn't on offer, or can't be opened. `complete` is called once the player has
+ *  answered it (an advance chosen), and never where they close it without answering.
+ */
+export type OpenPlayerAction = (name: string, complete?: () => void) => boolean;
+
 /** What a unit action's own window is given: the unit, the action, the unit's other actions there, and what sends it. */
 export type UnitActionPromptContext = {
   unit: UnitData;
@@ -45,6 +53,50 @@ export type UnitActionPromptContext = {
    *  with the unit's actions once the worker has answered (`PromptPerform`).
    */
   perform: PromptPerform;
+  /**
+   * Opens one of the player's actions first (`OpenPlayerAction`), for an order that needs a choice the player makes
+   *  there: the research choice, for an order that finishes the advance being researched when none is.
+   */
+  openPlayerAction: OpenPlayerAction;
+};
+
+// What opens the player's actions for the game being played (`providePlayerActions`), if one is.
+let playerActionOpener: OpenPlayerAction | null = null;
+
+/**
+ * Has unit orders' own windows open the player's actions with `opener` (`UnitActionPromptContext.openPlayerAction`), for
+ *  the game it's the page's: until what's returned is called, as that game goes. Until then, and after, none is opened.
+ */
+export const providePlayerActions = (
+  opener: OpenPlayerAction
+): (() => void) => {
+  playerActionOpener = opener;
+
+  return (): void => {
+    if (playerActionOpener === opener) {
+      playerActionOpener = null;
+    }
+  };
+};
+
+/** The player's action named `name` that they're offered now, one they must answer first; or null for none. */
+export const offeredPlayerAction = (
+  player: Pick<Player, 'actions' | 'mandatoryActions'>,
+  name: string
+): PlayerAction | null =>
+  [...(player.mandatoryActions ?? []), ...(player.actions ?? [])].find(
+    ({ _ }) => _ === name
+  ) ?? null;
+
+// Opens a player's action for an order's window, as the game provides: one that fails to open is logged, and wasn't.
+const openPlayerAction: OpenPlayerAction = (name, complete) => {
+  try {
+    return playerActionOpener?.(name, complete) ?? false;
+  } catch (error) {
+    console.error(`${name} couldn't be opened:`, error);
+
+    return false;
+  }
 };
 
 // The windows waiting for the worker's answer to an action they sent, by the unit's id and the action's name, which
@@ -652,7 +704,13 @@ export const performWithPrompts = (
     };
 
     try {
-      own.prompt({ unit, action, actionsOnTile, perform: promptPerform });
+      own.prompt({
+        unit,
+        action,
+        actionsOnTile,
+        perform: promptPerform,
+        openPlayerAction,
+      });
     } catch (error) {
       // Nothing is sent: an action that wanted asking about isn't done without it.
       console.error(`${action._}'s window failed to open:`, error);

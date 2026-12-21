@@ -463,7 +463,10 @@ Built so far:
   order's name: `{prompt}`, given the unit, the action, the tile's other actions and what sends one, `perform`. That
   resolves once the worker has answered, with the unit's actions as they are now (or `null` where the page doesn't
   hold them, the unit is gone, or nothing was answered before the turn ended), so a window can open again for what's
-  still to choose. One that throws sends nothing, and is logged. An order one of the player's actions carries (`unitOrders`, section 6) is opened the same way by
+  still to choose. One that throws sends nothing, and is logged. It can open one of the player's actions first, by name, as pressing it does
+  (`openPlayerAction(name, complete)`: the research choice, for an order that finishes the advance being researched
+  when none is), where the player is offered it now; it says whether it opened, and `complete` is called once the player
+  has answered it, so the window can then send the order. An order one of the player's actions carries (`unitOrders`, section 6) is opened the same way by
   `openCarriedOrder` in `@civ-clone/ui-client/lib/carriedOrder`, for any of the player's units, without making it active,
   and by a notice whose data names its `unit` and `order`. The orders whose windows are built in ahead of it (an incitement, a nuclear device, a
   treaty broken, a sneak or undeclared attack, the Senate's `Overruled`) are reserved: registering one is refused.

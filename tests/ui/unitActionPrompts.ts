@@ -17,8 +17,10 @@ import {
   PromptPerform,
   chooseUnitAction,
   forgetUnitActionAnswers,
+  offeredPlayerAction,
   openArrivalWindow,
   performWithPrompts,
+  providePlayerActions,
   unitActionAnswered,
   unitActionPrompts,
 } from '@civ-clone/ui-client/lib/unitActionPrompts';
@@ -558,6 +560,113 @@ const latest = () => {
       'PluginOrder of 2',
     ]);
     expect('and sends it once it says so', sent.slice(-1), ['PluginOrder']);
+
+    // Its window can open one of the player's actions first, by name (`openPlayerAction`): the research choice, for an
+    //  order that finishes the advance being researched when none is. Only where the game provides them, and only one
+    //  the player is offered now; one that fails to open is said, and wasn't opened.
+    {
+      const opened: string[] = [],
+        results: boolean[] = [],
+        player = {
+          mandatoryActions: [{ _: 'ChooseResearch', id: 'research' }],
+          actions: [{ _: 'EndTurn', id: 'end' }],
+        } as any,
+        unregisterResearch = unitActionPrompts.register('ResearchOrder', {
+          prompt: ({ action: asking, openPlayerAction, perform: send }) => {
+            results.push(
+              openPlayerAction('ChooseResearch', () => void send(asking)),
+              openPlayerAction('Revolution')
+            );
+          },
+        }),
+        give = (): void =>
+          performWithPrompts(
+            roman(0),
+            action('ResearchOrder'),
+            [action('ResearchOrder')],
+            perform
+          );
+
+      give();
+
+      expect(
+        'with no game providing them, no player action opens',
+        results.splice(0),
+        [false, false]
+      );
+
+      let answer: (() => void) | undefined;
+
+      const stop = providePlayerActions((name, complete) => {
+        const offered = offeredPlayerAction(player, name);
+
+        if (offered === null) {
+          return false;
+        }
+
+        opened.push(offered.id);
+        answer = complete;
+
+        return true;
+      });
+
+      give();
+
+      expect(
+        'an action on offer opens, and one not on offer does not',
+        [results.splice(0), opened.splice(0)],
+        [[true, false], ['research']]
+      );
+      expect('nothing is sent before it is answered', sent.slice(-1), [
+        'PluginOrder',
+      ]);
+
+      answer!();
+
+      expect('once it is answered, the order can be sent', sent.slice(-1), [
+        'ResearchOrder',
+      ]);
+      expect(
+        "the player's actions are found by name, those they must answer first first",
+        [
+          offeredPlayerAction(player, 'EndTurn')?.id,
+          offeredPlayerAction(
+            {
+              mandatoryActions: [{ _: 'EndTurn', id: 'mandatory' }],
+              actions: [{ _: 'EndTurn', id: 'optional' }],
+            } as any,
+            'EndTurn'
+          )?.id,
+          offeredPlayerAction(player, 'Unheard'),
+        ],
+        ['end', 'mandatory', null]
+      );
+
+      stop();
+
+      const stopFailing = providePlayerActions(() => {
+          throw new Error('failing');
+        }),
+        loggedBefore = console.error;
+      let logged = 0;
+
+      console.error = () => {
+        logged++;
+      };
+      give();
+      console.error = loggedBefore;
+
+      expect(
+        'one that fails to open is said, and was not opened',
+        [results.splice(0), logged],
+        [[false, false], 2]
+      );
+
+      stopFailing();
+      // Its game gone, an older one's stop does nothing to the next.
+      stop();
+      unregisterResearch();
+    }
 
     // What it sends with tells it the unit's actions once the worker has answered (plugin-promotions#4), so it can
     //  open again for what's still to choose: only from the answer to what it sent, and only where the page holds the

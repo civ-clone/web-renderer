@@ -52,6 +52,11 @@ import GameSaves from '@civ-clone/ui-client/game/GameSaves';
 import { instance as dataChanges } from '@civ-clone/ui-client/lib/DataChanges';
 import ActiveUnitController from '@civ-clone/ui-client/game/ActiveUnitController';
 import unitOrderWindows from './lib/unitOrderWindows';
+import {
+  offeredPlayerAction,
+  providePlayerActions,
+} from '@civ-clone/ui-client/lib/unitActionPrompts';
+import { activatePlayerAction } from '@civ-clone/ui-client/lib/builtInActions';
 import MapRenderer from '@civ-clone/ui-map/MapRenderer';
 import { makeMapView, map3dReady } from './lib/map3d';
 import useDrawnArt from './lib/drawnArt';
@@ -683,6 +688,22 @@ export class GameSession {
         void unitController.act(unitId, unitAction, choice),
       gameMenu: () => gameMenu.rows(),
     });
+
+    // What a unit order's own window can open first, one of the player's actions, as pressing it does: the research
+    //  choice, say. Not while waiting for the turn, as the player's actions aren't theirs to take then.
+    transportDisposers.push(
+      providePlayerActions((name, complete = (): void => {}): boolean => {
+        const player = gameState.data().player,
+          action = gameState.waiting()
+            ? null
+            : offeredPlayerAction(player, name);
+
+        return (
+          action !== null &&
+          activatePlayerAction(action, { portal, transport, player, complete })
+        );
+      })
+    );
   }
 
   // The `?debug=1` panel, hotkeys and memory testbed. Built before
