@@ -84,7 +84,9 @@ const heldNoteId = (city: CityData): string => `city-held-${city.id}`,
 
     return [
       s(
-        `<p class="figures">${t('City.Build.stored', { count: progress })}</p>`
+        `<p class="figures kept">${t('City.Build.stored', {
+          count: progress,
+        })}</p>`
       ),
     ];
   },

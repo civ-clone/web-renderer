@@ -1034,7 +1034,7 @@ const run = async (): Promise<void> => {
       'with no item, the shields stored are said, with no meter',
       [
         meterOf(meters, 'build'),
-        meters.element().querySelector('.build .figures')?.textContent,
+        meters.element().querySelector('.build .figures.kept')?.textContent,
       ],
       [null, 'City.Build.stored']
     );

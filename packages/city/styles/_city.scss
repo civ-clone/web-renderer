@@ -91,6 +91,12 @@
     .turns {
       margin-left: auto;
     }
+
+    // The shields kept with nothing chosen (#687) are one sentence, its shield drawn in the text, not a row of figures
+    //  spread apart (#2295).
+    &.kept {
+      display: block;
+    }
   }
 
   // A build that will wait once paid for (#959): said beneath its figures, where the Buy buttons point.
