@@ -17,6 +17,9 @@ import {
 import { citizenCounts } from '@civ-clone/ui-client/lib/citizens';
 import i18next from 'i18next';
 import { assetStore } from '@civ-clone/ui-assets/AssetStore';
+import { GameScope } from '@civ-clone/ui-platform/lib/registry';
+import { interfaceSpriteKey } from '@civ-clone/ui-assets/lib/interfaceArt';
+import { specialistKinds } from '@civ-clone/ui-client/lib/specialists';
 
 const failures: string[] = [];
 let checks = 0;
@@ -36,10 +39,14 @@ const expect = (description: string, actual: unknown, expected: unknown) => {
 // No IndexedDB under node: every face is the same blank image. The assets are an import from before the women
 //  specialists were added (#334), so those are missing.
 const drawn: string[] = [],
-  missing = /people_(luxury|science|tax)_f\.png$/;
+  missing = /people_(luxury|science|tax)_f\.png$/,
+  // A plugin's specialist's icon that the art hasn't.
+  noArt = /no-art/;
 
 (assetStore as any).get = (path: string) =>
-  Promise.resolve(missing.test(path) ? undefined : { name: path, uri: '' });
+  Promise.resolve(
+    missing.test(path) || noArt.test(path) ? undefined : { name: path, uri: '' }
+  );
 (assetStore as any).shownAtURL = (path: string) => {
   drawn.push(path);
 
@@ -172,6 +179,55 @@ const settle = () => new Promise((resolve) => setTimeout(resolve));
     faces.filter((face) => face.getAttribute('alt') !== '').length,
     0
   );
+
+  // A plugin's specialist (`specialistKinds`) is drawn with its own icon, where the art has it (one a plugin brings
+  //  through `pluginArt`, as the pack's own), and named by its translation, or its class's; with none, as an
+  //  Entertainer.
+  {
+    const scope = new GameScope();
+
+    scope.register(specialistKinds, 'EngineerSpecialist', {
+      order: 40,
+      icon: 'great-people/engineer-specialist',
+    });
+    scope.register(specialistKinds, 'ArtlessSpecialist', {
+      order: 50,
+      icon: 'plugin/no-art',
+    });
+
+    const from = drawn.length,
+      plugins = renderPopulation(
+        {
+          name: 'Rome',
+          specialists: [
+            { _: 'ArtlessSpecialist' },
+            { _: 'EngineerSpecialist' },
+            { _: 'Scientist' },
+          ],
+        } as any,
+        [],
+        () => {}
+      ) as HTMLElement;
+
+    await settle();
+
+    const shown = drawn.slice(from);
+
+    expect(
+      "a plugin's specialists are drawn after the built-in ones, each with its own icon where the art has it",
+      [shown.length, shown[1], /people_luxury(_f)?\.png$/.test(shown[2] ?? '')],
+      [3, interfaceSpriteKey('great-people/engineer-specialist'), true]
+    );
+    expect(
+      'and named by their class where they have no name in the language',
+      [...plugins.querySelectorAll('.specialist')].map((element) =>
+        element.getAttribute('title')
+      ),
+      ['Scientist', 'EngineerSpecialist', 'ArtlessSpecialist']
+    );
+
+    scope.dispose();
+  }
 
   if (failures.length > 0) {
     process.stderr.write(

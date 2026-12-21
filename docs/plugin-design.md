@@ -535,6 +535,14 @@ Built so far:
   yield's token on the land and for its `icon` in every screen while that map is in use, kept by a key with its
   `version`, so change the version with the drawing. `EDGE`, `EDGE_WIDTH`, `solid` and `line` in
   `@civ-clone/ui-client/lib/drawnIcons` draw in the built-in tokens' style. A built-in yield keeps its own drawing.
+- **Specialists.** How the city screen draws each kind of specialist is `specialistKinds` in
+  `@civ-clone/ui-client/lib/specialists`, by the engine's class name for it: `{order, icon, womanIcon?, face?, faces?}`.
+  `order` places it among the city's specialists, and so which number key picks it: the Entertainer is 10, the Tax
+  collector 20 and the Scientist 30, and a kind with no entry comes last. `icon` is the interface's sprite for it (one
+  the plugin brings through `pluginArt`), with `womanIcon` tried first for a woman; art without it draws an
+  Entertainer. `face` is a pack's own face for it where the pack has its own citizens (the `{face}` of its `people`
+  sprite, Civ2's), or a man's and a woman's, `{male, female}`, taken in turn as the workers' are; `faces` gives one for
+  each such pack by its id, before `face`. Its name is `City.Specialist.<name>`, or else the class's.
 - **Civilopedia (#1821).** A plugin's worker part lists its own entries with `contribute(name, { civilopedia })`, a
   function of the game giving each class, the kind it's listed under and the classes its page links to. A class with an
   entry already (a unit its rules make available) keeps it, with the links added. There is a new built-in kind,

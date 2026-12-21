@@ -4,7 +4,7 @@
 // what it is short by, so the shortfall can be drawn in its own colour (#188).
 // A yield is grouped by the ancestry the engine sends with it, so one the UI has
 // never heard of still counts with its group.
-// Keys 1–8 pick a specialist in the order the roster draws them (#107).
+// Keys 1–8 pick a specialist in the order the roster draws them (#107), a plugin's kinds (`specialistKinds`) among them.
 // The citizens drawn are the moods the engine sends, in order, one sprite each.
 // The Auto button and the A key send the action that turns Auto the other way (#194).
 // A polluted square's halved yields are drawn as what each nets to, or the city map runs out of icon slots (#32).
@@ -19,12 +19,16 @@
 import {
   citizenMoods,
   citizenSprites,
+  specialistPeopleFaces,
   specialistSprites,
 } from '@civ-clone/ui-client/lib/citizens';
 import {
   orderSpecialists,
   specialistForKey,
+  specialistIcons,
+  specialistKinds,
 } from '@civ-clone/ui-client/lib/specialists';
+import { GameScope } from '@civ-clone/ui-platform/lib/registry';
 import { CitizenMood, Yield } from '@civ-clone/ui-protocol/types';
 import {
   netTileYields,
@@ -283,7 +287,11 @@ const specialistSeeds = ['Rome', 'Babylon', 'Zimbabwe', 'Thebes'],
   face = (path: string) => (/_f$/.test(path) ? 'f' : 'm');
 
 specialistSeeds.forEach((seed) => {
-  const sprites = specialistSprites(['tax', 'science', 'luxury'], 3, seed);
+  const sprites = specialistSprites(
+    ['TaxCollector', 'Scientist', 'Entertainer'],
+    3,
+    seed
+  );
 
   expect(
     `${seed}: each specialist is the face a worker in their place would have`,
@@ -292,8 +300,13 @@ specialistSeeds.forEach((seed) => {
   );
   expect(
     `${seed}: every specialist falls back to the man's sprite`,
-    sprites.map((paths) => paths[paths.length - 1]),
+    sprites.map((paths) => paths.find((path) => face(path) === 'm')),
     ['city/people_tax', 'city/people_science', 'city/people_luxury']
+  );
+  expect(
+    `${seed}: and then to the Entertainer's`,
+    sprites.map((paths) => paths[paths.length - 1]),
+    ['city/people_luxury', 'city/people_luxury', 'city/people_luxury']
   );
 });
 
@@ -302,8 +315,8 @@ expect(
   [
     ...new Set(
       specialistSeeds.flatMap((seed) =>
-        specialistSprites(new Array(8).fill('tax'), 0, seed).map(([path]) =>
-          face(path)
+        specialistSprites(new Array(8).fill('TaxCollector'), 0, seed).map(
+          ([path]) => face(path)
         )
       )
     ),
@@ -312,11 +325,118 @@ expect(
 );
 expect(
   "a woman specialist is tried before the man's sprite",
-  specialistSprites(new Array(8).fill('science'), 0, 'Rome').find(
-    (paths) => paths.length === 2
-  ),
+  specialistSprites(new Array(8).fill('Scientist'), 0, 'Rome')
+    .find(([path]) => face(path) === 'f')
+    ?.slice(0, 2),
   ['city/people_science_f', 'city/people_science']
 );
+
+// A plugin's specialists (`specialistKinds`): drawn after the built-in ones in their order, with their own icons, and
+//  the faces a pack has for them; one with no entry is drawn last, as an Entertainer.
+{
+  const scope = new GameScope();
+
+  scope.register(specialistKinds, 'Engineer', {
+    order: 40,
+    icon: 'great-people/engineer-specialist',
+    faces: { civ2: { male: 'engineer-male', female: 'engineer-female' } },
+  });
+  scope.register(specialistKinds, 'Priest', {
+    order: 5,
+    icon: 'religion/priest',
+    womanIcon: 'religion/priest_f',
+    face: 'priest',
+  });
+
+  const mixed = [
+    { _: 'Unheard', id: 'unheard' },
+    { _: 'Engineer', id: 'engineer' },
+    { _: 'Scientist', id: 'scientist' },
+    { _: 'Priest', id: 'priest' },
+    { _: 'Entertainer', id: 'entertainer' },
+  ];
+
+  expect(
+    "a plugin's specialists take their order, and one with no entry comes last",
+    orderSpecialists(mixed).map(({ id }) => id),
+    ['priest', 'entertainer', 'scientist', 'engineer', 'unheard']
+  );
+  expect(
+    'the number keys follow that order',
+    ['1', '4', '5'].map((key) => specialistForKey(key, mixed)?.id),
+    ['priest', 'engineer', 'unheard']
+  );
+  expect(
+    "a plugin's specialist is drawn with its own icon, then as an Entertainer",
+    specialistIcons('Engineer', false),
+    ['great-people/engineer-specialist', 'city/people_luxury']
+  );
+  expect(
+    "a woman is drawn with a plugin's woman's icon first",
+    specialistIcons('Priest', true),
+    [
+      'religion/priest_f',
+      'religion/priest',
+      'city/people_luxury_f',
+      'city/people_luxury',
+    ]
+  );
+  expect(
+    'one with no entry is drawn as an Entertainer',
+    specialistIcons('Unheard', true),
+    ['city/people_luxury_f', 'city/people_luxury']
+  );
+  expect(
+    "a pack's faces for a plugin's specialist: a man's and a woman's in turn, after the workers",
+    specialistPeopleFaces(['Engineer', 'Engineer', 'Engineer'], 'civ2', 3),
+    ['engineer-female', 'engineer-male', 'engineer-female']
+  );
+  expect(
+    'a face for any pack, and none for a pack a plugin names none for',
+    [
+      specialistPeopleFaces(['Priest', 'Engineer'], 'other', 0),
+      specialistPeopleFaces(['Unheard'], 'civ2', 0),
+    ],
+    [['priest', null], [null]]
+  );
+  expect(
+    "the built-in specialists keep Civ2's faces in any pack",
+    specialistPeopleFaces(['Entertainer', 'TaxCollector', 'Scientist'], 'x', 1),
+    ['entertainer', 'tax-collector', 'scientist']
+  );
+
+  [
+    ['an order that is not a number', { icon: 'a/b' }],
+    ['no icon', { order: 1 }],
+    ['a face without a woman', { order: 1, icon: 'a/b', face: { male: 'm' } }],
+    [
+      'a pack face that is not one',
+      { order: 1, icon: 'a/b', faces: { civ2: 3 } },
+    ],
+  ].forEach(([what, entry]) =>
+    expect(
+      `a specialist kind with ${what} is refused`,
+      (() => {
+        try {
+          scope.register(specialistKinds, 'Refused', entry as any);
+
+          return 'registered';
+        } catch (error) {
+          return error instanceof TypeError;
+        }
+      })(),
+      true
+    )
+  );
+
+  scope.dispose();
+
+  expect(
+    "a game's specialists go when it is left",
+    [specialistKinds.has('Engineer'), specialistKinds.has('Priest')],
+    [false, false]
+  );
+}
 
 // What toggling Auto sends: the `CityBuild` action while the city builds nothing, `ChangeProduction` otherwise.
 const autoSent = (auto: boolean, building: object | null): unknown => {
