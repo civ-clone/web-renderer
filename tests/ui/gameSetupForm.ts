@@ -139,6 +139,22 @@ const fakeWorker = (aiClients: string[] = ['SimpleAIClient']) => {
             return difficulties;
           case 'getOptions':
             return {};
+          // As the rules answer it (#2298): on the Earth, the Romans and the Babylonians can't play together.
+          case 'civilizationsRuledOut': {
+            const [{ map, seats }] = request.args() as [
+              { map: { earth: boolean }; seats: (string | null)[] }
+            ];
+
+            return seats.map((own, index) => {
+              const others = seats.filter(
+                (name, other) => other !== index && name !== null
+              );
+
+              return map.earth && others.includes('Roman')
+                ? ['Babylonian']
+                : [];
+            });
+          }
           default:
             return undefined;
         }
@@ -540,6 +556,27 @@ const run = async (): Promise<void> => {
       .map(({ channel }) => channel)
       .filter((channel) => ['setOptions', 'start'].includes(channel)),
     ['setOptions', 'start']
+  );
+
+  // The civilizations the rules keep off the map beside another seat's are greyed out too (#2298).
+
+  view = await open();
+
+  choose(
+    view.map(),
+    Array.from(view.map().querySelectorAll('option'))
+      .map((option) => (option as HTMLOptionElement).value)
+      .find((value) => value.startsWith('earth:'))!
+  );
+  choose(view.civilization(view.rows()[0]!), 'Roman');
+  await settle();
+
+  expect(
+    "on the Earth, a civilization the rules keep off the map beside another seat's is greyed out",
+    Array.from(view.civilization(view.rows()[1]!).querySelectorAll('option'))
+      .filter((option) => (option as HTMLOptionElement).disabled)
+      .map((option) => (option as HTMLOptionElement).value),
+    ['Babylonian', 'Roman']
   );
 
   applyInterface('classic', null, document.documentElement);

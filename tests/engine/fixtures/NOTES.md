@@ -944,3 +944,15 @@ The checksums (`3fa76a42 / 64f1d95e / 6b7fc403`), state, DTO and random-call cou
   `buildingStyle`) take other ids. Only the DTO's bytes and hash change.
 - `client-transcript.json` is re-recorded for the same reason: 68 of its 338 messages carry a civilization's
   attributes. With the `Attribute` ids taken out, every message is as it was.
+
+## Accepted change: Civilization II's four join the Civilizations add-on (#2298)
+
+- **The seats are drawn from 30 civilizations, not 26:** the add-on now brings the Carthaginians, Celts, Persians and
+  Spanish to Civilization's rules too, so the seeded draw seats others. In `baseline.json` the Spanish (Philip II) and
+  the Germans (Frederick the Great) play where the Chukchi and the French did, with their cities' names, and the
+  states, DTOs and their hashes follow from that.
+- **One more rule:** the add-on registers `CivilizationAllowed`, which keeps two civilizations whose Earth starts are
+  too near off the same Earth map. The conformance game is played on a random map, where it allows everything, so the
+  rule only adds one to the counts.
+- `client-transcript.json` is re-recorded for the same reason: its rival is now the Greeks, not the Germans, and the
+  game that follows differs (331 messages, not 337).

@@ -13,6 +13,7 @@ import { instance as clientRegistryInstance } from '@civ-clone/core-client/Clien
 import { instance as engine } from '@civ-clone/core-engine/Engine';
 import { instance as playerRegistryInstance } from '@civ-clone/core-player/PlayerRegistry';
 import answer, { describeError } from './answer';
+import civilizationsRuledOut from './lib/civilizationsRuledOut';
 import loadGame from './loadGame';
 import { repairSave } from './saveRepair';
 import {
@@ -608,6 +609,18 @@ export class Game implements IGame {
               .find((attribute) => attribute.name() === 'colors')
               ?.value() ?? [],
         }))
+      )
+    );
+
+    // For each seat of a game being set up, the civilizations the rules keep off its map beside the other seats'
+    //  (#2298), for the setup to grey out. Answered as `civilizations` is.
+    answer(this.#transport, 'civilizationsRuledOut', (query) =>
+      this.#load().then(() =>
+        civilizationsRuledOut(
+          query,
+          defaultGame.civilizations,
+          defaultGame.rules
+        )
       )
     );
 

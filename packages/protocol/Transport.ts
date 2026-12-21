@@ -3,6 +3,7 @@ import type { SaveRepairRequest } from './lib/saveRepairs';
 import { RemoteInbound, RemoteOutbound } from './lib/remote';
 import { CheatPlayersResult } from './Requests/CheatPlayers';
 import { CivilizationOption } from './Requests/Civilizations';
+import { CivilizationsRuledOutQuery } from './Requests/CivilizationsRuledOut';
 import { ObserverState, ObserverChoice } from './observer';
 import { DifficultyOption } from './Requests/Difficulties';
 import { RuleSetsAnswer, RuleSetsQuery } from './Requests/RuleSets';
@@ -133,6 +134,11 @@ declare global {
     resume: TransportData<never, null>;
     // The civilizations still to be chosen, with their leaders, for the game setup (#604).
     civilizations: TransportData<CivilizationOption[], null>;
+    // For each seat of a game being set up, the civilizations it can't have beside the other seats' on its map (#2298).
+    civilizationsRuledOut: TransportData<
+      string[][],
+      CivilizationsRuledOutQuery
+    >;
     // A battle the player sees or fights (#126): what it sounds like, for the page to play.
     battle: TransportData<BattleSound, never>;
     // A move or a battle the player sees, as it happens, before the tile patches that show where things are after it

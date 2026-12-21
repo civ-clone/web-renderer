@@ -466,6 +466,12 @@ export class GameSetupForm extends Window {
   }
 
   #renderSeats(): void {
+    // Once the map or a choice has changed, the civilizations the rules keep off the map beside the others' (#2298):
+    //  the seats are drawn again when they're answered, if they changed.
+    this.#setup
+      .askRuledOut(this.#transport)
+      .then((changed) => changed && !this.#setup.closed && this.#renderSeats());
+
     const setup = this.#setup,
       // The rows are rebuilt, so whatever had the focus is put back by its row and control: the toggle by its checked
       //  radio, which the arrow keys have just moved to, and anything else by its name.
@@ -514,6 +520,7 @@ export class GameSetupForm extends Window {
       data = setup.data,
       number = index + 1,
       taken = setup.taken(seat),
+      ruledOut = setup.ruledOut(seat),
       civilization = setup.civilization(seat),
       leaders = civilization?.leaders ?? [],
       // A segmented toggle of radio buttons, named for the row so each row is its own group: the browser's own keys
@@ -561,7 +568,7 @@ export class GameSetupForm extends Window {
         ...data.civilizations.map(({ name }) =>
           option(name, civilizationName(name), {
             selected: seat.civilization === name,
-            disabled: taken.has(name),
+            disabled: taken.has(name) || ruledOut.has(name),
           })
         ),
       ]),

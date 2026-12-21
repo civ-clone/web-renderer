@@ -101,6 +101,9 @@ const civilizations = [
 type Sent = { channel: string; args: unknown[] };
 
 // The worker's answers, and everything the window sent or requested, in order.
+// While set, the worker's answers to `civilizationsRuledOut` wait for it (#2298).
+let ruledOutHeld: Promise<void> | null = null;
+
 const fakeWorker = ({
   aiClients = ['SimpleAIClient'],
   civilizationList = civilizations,
@@ -126,6 +129,27 @@ const fakeWorker = ({
             return difficulties;
           case 'getOptions':
             return {};
+          // As the rules answer it (#2298): on the Earth, the Romans and the Greeks start too near to play together.
+          case 'civilizationsRuledOut': {
+            await ruledOutHeld;
+
+            const [{ map, seats }] = request.args() as [
+              { map: { earth: boolean }; seats: (string | null)[] }
+            ];
+
+            return seats.map((own, index) => {
+              const others = seats.filter(
+                (name, other) => other !== index && name !== null
+              );
+
+              return map.earth
+                ? [
+                    ...(others.includes('Roman') ? ['Greek'] : []),
+                    ...(others.includes('Greek') ? ['Roman'] : []),
+                  ]
+                : [];
+            });
+          }
           default:
             return undefined;
         }
@@ -939,6 +963,131 @@ const run = async (): Promise<void> => {
   await settle();
 
   expect('the seats sent are the trimmed ones', view.options().seats.length, 4);
+
+  // The civilizations the rules keep off the map beside another seat's (#2298).
+
+  view = await open();
+
+  const earth = view
+      .values(view.map())
+      .find((value) => value.startsWith('earth:'))!,
+    random = view
+      .values(view.map())
+      .find((value) => value.startsWith('size:'))!,
+    asked = () =>
+      view.log.filter(({ channel }) => channel === 'civilizationsRuledOut');
+
+  expect('with every seat left to chance, nothing is asked', asked().length, 0);
+
+  choose(view.map(), earth);
+  choose(view.cell(view.rows()[0]!, 'civilization'), 'Roman');
+  await settle();
+
+  expect(
+    "on the Earth, a civilization the rules keep off the map beside another seat's is greyed out",
+    view.disabled(view.cell(view.rows()[1]!, 'civilization')),
+    ['Roman', 'Greek']
+  );
+  expect(
+    'it asks with the map and every seat',
+    [
+      (asked().at(-1)?.args[0] as any)?.map?.earth,
+      (asked().at(-1)?.args[0] as any)?.seats?.slice(0, 2),
+    ],
+    [true, ['Roman', null]]
+  );
+
+  choose(view.map(), random);
+  await settle();
+
+  expect(
+    'on a random map, it is chosen again',
+    view.disabled(view.cell(view.rows()[1]!, 'civilization')),
+    ['Roman']
+  );
+
+  choose(view.cell(view.rows()[1]!, 'civilization'), 'Greek');
+  await settle();
+  choose(view.map(), earth);
+  await settle();
+
+  expect(
+    "back on the Earth, the later of two that can't play together goes back to chance",
+    table(view)
+      .slice(0, 2)
+      .map(({ civilization }) => civilization),
+    ['Roman', 'random']
+  );
+
+  choose(view.cell(view.rows()[0]!, 'civilization'), 'random');
+  await settle();
+
+  expect(
+    'with the Romans gone back to chance, the Greeks can be chosen again',
+    view.disabled(view.cell(view.rows()[1]!, 'civilization')),
+    []
+  );
+
+  view.window.close();
+
+  // The civilization chosen last goes back to chance, wherever its seat is.
+
+  view = await open();
+  choose(view.cell(view.rows()[1]!, 'civilization'), 'Greek');
+  await settle();
+  choose(view.cell(view.rows()[0]!, 'civilization'), 'Roman');
+  await settle();
+  choose(
+    view.map(),
+    view.values(view.map()).find((value) => value.startsWith('earth:'))!
+  );
+
+  for (let i = 0; i < 5; i++) {
+    await settle();
+  }
+
+  expect(
+    "of two that can't play together, the one chosen later goes back to chance, though its seat is higher",
+    table(view)
+      .slice(0, 2)
+      .map(({ civilization }) => civilization),
+    ['random', 'Greek']
+  );
+
+  view.window.close();
+
+  // An answer that comes after a seat has changed is for seats that aren't there now.
+
+  view = await open();
+  choose(view.cell(view.rows()[0]!, 'civilization'), 'Roman');
+  choose(view.cell(view.rows()[1]!, 'civilization'), 'Greek');
+  await settle();
+
+  let release = (): void => {};
+
+  ruledOutHeld = new Promise((resolve) => (release = resolve));
+  choose(
+    view.map(),
+    view.values(view.map()).find((value) => value.startsWith('earth:'))!
+  );
+  await settle();
+  choose(view.cell(view.rows()[0]!, 'civilization'), 'Zulu');
+  release();
+  ruledOutHeld = null;
+
+  for (let i = 0; i < 5; i++) {
+    await settle();
+  }
+
+  expect(
+    "a choice changed while it's asked isn't sent back to Random by the answer for the one before",
+    table(view)
+      .slice(0, 2)
+      .map(({ civilization }) => civilization),
+    ['Zulu', 'Greek']
+  );
+
+  view.window.close();
 
   finished = true;
 
