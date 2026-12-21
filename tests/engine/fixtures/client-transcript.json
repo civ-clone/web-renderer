@@ -2,7 +2,7 @@
   "turns": 21,
   "sequence": {
     "count": 337,
-    "hash": "f6f0e7c1c4b66ef8213142568f922de9e603f132ba4ee5c5f5a4e3c603de1829"
+    "hash": "2f82663bafecbeb44fa9dfc1a36be6ed1875640849b3d5a2de6898c6e33909f7"
   },
   "channels": {
     "actionHandled": {
@@ -35,7 +35,7 @@
     },
     "gameNotification": {
       "count": 1,
-      "hash": "ab31c4e60e03422b4c2acbb3bdfee0447fcb7403071ff0f9b694487e3c2e2fe1"
+      "hash": "093da61e7a874c3fc74848383a208918503e90631696aea2394131de2f2d9a49"
     },
     "intelligence": {
       "count": 2,
@@ -349,7 +349,7 @@
     "gameDataPatch 7638a5385e31 update PlayerTile-34, update PlayerTile-1z",
     "gameDataPatch aadc7d44e72e update CityBuild-1, update Turn-1, update Year-1, add Player-1, update Player-1[actions], update Player-1[mandatoryActions]",
     "turnStarted 74234e98afe7 null",
-    "gameNotification ab31c4e60e03 {\"hierarchy\":{\"#ref\":\"Notification-1\"},\"objects\":{\"Notification-1\":{\"_\":\"Noti...",
+    "gameNotification 093da61e7a87 {\"hierarchy\":{\"#ref\":\"Notification-1\"},\"objects\":{\"Notification-1\":{\"_\":\"Noti...",
     "gameDataPatch 521380f55632 update CityBuild-1, update Player-1[actions], update Player-1[mandatoryActions]",
     "actionHandled cd3bdd60ffb4 {\"name\":\"CityBuild\",\"id\":\"CityBuild-1\",\"unitAction\":\"[undefined]\",\"target\":\"[...",
     "mapEvent 0ba87536dfb4 {\"kind\":\"moved\",\"unit\":{\"id\":\"Warrior-1\",\"type\":\"Warrior\",\"player\":\"Player-1\"...",
