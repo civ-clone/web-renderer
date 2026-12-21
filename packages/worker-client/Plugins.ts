@@ -32,6 +32,11 @@ export type PluginSet = {
    *  and they can't be cleared. A save records them as it records any add-on.
    */
   coreAddOns: string[];
+  /**
+   * The add-ons a new game of the set has ticked unless the player clears them (`civ-clone.sets.<id>.defaultAddOns`,
+   *  #2298), by id. A save records them as it records any add-on, so a load has them only if its game did.
+   */
+  defaultAddOns: string[];
   /** Imports the set's plugins, which registers their rules: resolves once they are all in. Once is enough. */
   load: () => Promise<unknown>;
 };
@@ -76,7 +81,8 @@ export type Plugins = {
   /**
    * The game played with `set` and `addOns` (#1817). With `also` left out, the plugins that come with them are worked
    *  out from what each waits for, as for a new game; given, they are exactly those, as for a save, which goes on
-   *  being played with what it was played with whatever is installed since. Throws for a set or add-on there isn't,
+   *  being played with what it was played with whatever is installed since. With `addOns` left out as well, a new game
+   *  has the set's default add-ons (#2298). Throws for a set or add-on there isn't,
    *  an add-on that can't be ticked on that set or with another, and a plugin that isn't installed.
    */
   compose?: (set: string, addOns?: string[], also?: string[]) => Composition;
@@ -114,6 +120,8 @@ export type PluginSetData = {
     has?: string[];
     /** The add-ons its rules are played with (`civ-clone.sets.<id>.addOns`), by id. */
     coreAddOns?: string[];
+    /** Those a new game of it has ticked unless they're cleared (`civ-clone.sets.<id>.defaultAddOns`), by id. */
+    defaultAddOns?: string[];
     manifest: PluginManifest;
   }[];
   /** Each add-on (#1817): its package, everything that brings (in order), and the versions of those. */
@@ -187,6 +195,7 @@ export const pluginsFrom = (data: PluginSetData): Plugins => {
         manifest,
         has,
         coreAddOns,
+        defaultAddOns,
       }): PluginSet => {
         let loading: Promise<unknown> | null = null;
 
@@ -197,6 +206,7 @@ export const pluginsFrom = (data: PluginSetData): Plugins => {
           tilesets: Array.isArray(tilesets) ? [...tilesets] : [],
           original: typeof original === 'string' ? original : null,
           coreAddOns: Array.isArray(coreAddOns) ? [...coreAddOns] : [],
+          defaultAddOns: Array.isArray(defaultAddOns) ? [...defaultAddOns] : [],
           load: (): Promise<unknown> => {
             if (loading === null) {
               loading = importAll(id, [
@@ -218,7 +228,7 @@ export const pluginsFrom = (data: PluginSetData): Plugins => {
 
   const compose = (
     setId: string,
-    chosen: string[] = [],
+    chosen?: string[],
     recorded?: string[]
   ): Composition => {
     const set = sets.find(({ id }) => id === setId),
@@ -228,11 +238,13 @@ export const pluginsFrom = (data: PluginSetData): Plugins => {
       throw new Error(`There are no ${JSON.stringify(setId)} rules here.`);
     }
 
-    // A new game of the set has its core add-ons, whatever else is ticked; a save has what it records.
+    // A new game of the set has its core add-ons, whatever else is ticked, and with nothing chosen its default ones
+    //  (#2298): a choice, even of none, is what the player ticked. A save has what it records.
     // A save's add-on that its set has had built in since is in the game anyway, as a plugin that came with it is.
     const ids = [
         ...new Set([
-          ...chosen,
+          ...(chosen ??
+            (recorded === undefined ? details.defaultAddOns ?? [] : [])),
           ...(recorded === undefined ? details.coreAddOns ?? [] : []),
         ]),
       ]
@@ -437,18 +449,19 @@ export const pluginsFrom = (data: PluginSetData): Plugins => {
 export const composition = (
   plugins: Plugins,
   set: PluginSet,
-  addOns: string[] = [],
+  // Left out, a new game's are its set's core and default add-ons (#2298).
+  addOns?: string[],
   also?: string[]
 ): Composition => {
   if (plugins.compose !== undefined) {
     return plugins.compose(set.id, addOns, also);
   }
 
-  if (addOns.length > 0 || (also ?? []).length > 0) {
+  if ((addOns ?? []).length > 0 || (also ?? []).length > 0) {
     throw new Error(
-      `There is no ${JSON.stringify(addOns[0] ?? also?.[0])} add-on here: the ${
-        set.id
-      } rules have none.`
+      `There is no ${JSON.stringify(
+        addOns?.[0] ?? also?.[0]
+      )} add-on here: the ${set.id} rules have none.`
     );
   }
 

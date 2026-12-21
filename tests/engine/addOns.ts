@@ -49,6 +49,8 @@ const ADD_ON = '@civ-clone/test-add-on',
 // civ.one's own sets, with the test-only add-on installed beside them: offered for the default set alone.
 const withAddOn = (): PluginSetData => ({
   ...pluginSets,
+  // In place of civ.one's add-ons, so none of theirs is ticked for a new game (the default add-ons are below).
+  sets: pluginSets.sets.map(({ defaultAddOns, ...set }) => set),
   loaders: {
     ...pluginSets.loaders,
     [ADD_ON]: () => import('./fixtures/addOn/plugin'),
@@ -813,6 +815,132 @@ if (scenario === 'classes') {
     [['guilds', 'trade'], []]
   );
 
+  // --- Default add-ons: those a new game of a set has ticked unless they're cleared (#2298) ---------------------------
+
+  const withDefaults = {
+      ...sets,
+      usual: { extends: 'one', defaultAddOns: ['guilds'] },
+      // Its own, and those of the set it extends; and a core add-on beside them.
+      busy: { extends: 'usual', addOns: ['trade'], defaultAddOns: ['guilds'] },
+    },
+    defaults = resolvePluginSets(withDefaults, installed, libraries, {
+      '@c/two-city': ['@c/trade'],
+    });
+
+  expect(
+    'a set may name the add-ons a new game of it has ticked',
+    defaults.problems,
+    []
+  );
+  expect(
+    "a set's default add-ons are its own and those of the set it extends, each once, in id order, apart from its core ones",
+    defaults.sets.map(({ id, coreAddOns, defaultAddOns }: any) => [
+      id,
+      coreAddOns,
+      defaultAddOns,
+    ]),
+    [
+      ['one', [], []],
+      ['two', [], []],
+      ['faithful', [], []],
+      ['usual', [], ['guilds']],
+      ['busy', ['trade'], ['guilds']],
+    ]
+  );
+  expect(
+    "a default add-on that isn't one, isn't offered for the set, is a core one too, or can't be played with another is a problem",
+    [
+      problemsOf(installed, {
+        ...sets,
+        odd: { extends: 'one', defaultAddOns: ['none'] },
+      }),
+      problemsOf(installed, {
+        ...sets,
+        odd: { extends: 'faithful', defaultAddOns: ['faith'] },
+      }),
+      problemsOf(installed, {
+        ...sets,
+        odd: { extends: 'one', defaultAddOns: ['heresy', 'faith'] },
+      }),
+      problemsOf(installed, {
+        ...sets,
+        odd: { extends: 'one', addOns: ['heresy'], defaultAddOns: ['faith'] },
+      }),
+      problemsOf(installed, {
+        ...sets,
+        odd: { extends: 'one', addOns: ['guilds'], defaultAddOns: ['guilds'] },
+      }),
+      problemsOf(installed, {
+        ...sets,
+        odd: { extends: 'one', defaultAddOns: 'guilds' },
+      }),
+    ].map((problems) =>
+      problems.filter((problem) => problem.startsWith('set odd'))
+    ),
+    [
+      ["set odd has the default add-on none, which isn't an add-on"],
+      [
+        "set odd has the default add-on faith, which can't be added to it: it has it already, or has a plugin it conflicts with",
+      ],
+      [
+        "set odd has the add-ons faith and heresy ticked for a new game, which can't be played together",
+      ],
+      [
+        "set odd has the add-ons faith and heresy ticked for a new game, which can't be played together",
+      ],
+      [
+        "set odd has guilds as a core add-on and a default one: it's one or the other",
+      ],
+      [
+        'set odd has `defaultAddOns` "guilds", which isn\'t a list of add-on ids',
+      ],
+    ]
+  );
+
+  const defaultPlugins = pluginsFrom({
+      loaders: Object.fromEntries(
+        [...installed.map(({ name }) => name), 'rules-one', 'rules-two'].map(
+          (name) => [name, async () => {}]
+        )
+      ),
+      sets: defaults.sets.map((set: any) => ({
+        ...set,
+        manifest: Object.fromEntries(
+          set.plugins.map((name: string) => [name, '1'])
+        ),
+      })),
+      addOns: defaults.addOns.map((addOn: any) => ({
+        ...addOn,
+        manifest: Object.fromEntries(
+          addOn.plugins.map((name: string) => [name, '1'])
+        ),
+      })),
+      also: defaults.also.map((waiting: any) => ({ ...waiting, version: '1' })),
+      default: 'one',
+      withoutOne: 'one',
+    }),
+    busy = defaultPlugins.sets.find(({ id }) => id === 'busy')!;
+
+  expect('the set knows its default add-ons', busy.defaultAddOns, ['guilds']);
+  expect(
+    'a new game of the set has them when nothing is chosen, and only what is chosen otherwise, with its core add-ons either way',
+    [
+      defaultPlugins.compose!('busy').addOns,
+      defaultPlugins.compose!('busy', []).addOns,
+      defaultPlugins.compose!('usual', []).addOns,
+      defaultPlugins.compose!('usual', ['guilds']).addOns,
+    ],
+    [['guilds', 'trade'], ['trade'], [], ['guilds']]
+  );
+  expect(
+    'a save of the set has what it records, as any save does',
+    [
+      defaultPlugins.compose!('usual', undefined, []).addOns,
+      defaultPlugins.compose!('usual', ['guilds'], []).addOns,
+    ],
+    [[], ['guilds']]
+  );
+
   // --- What the worker composes ---------------------------------------------------------------------------------------
 
   const order: string[] = [],
@@ -1036,22 +1164,36 @@ if (scenario === 'classes') {
     // --- civ.one's own build -----------------------------------------------------------------------------------------
 
     expect(
-      'civ.one has Culture, Deals, Natural Wonders, Promotions, Religion, Strategic resources and Upgrades, each offered for every set, with the glue that waits on each',
+      'civ.one has Civilizations, offered for Civ1 until it has glue for Civ2, and Culture, Deals, Natural Wonders, Promotions, Religion, Strategic resources and Upgrades, each offered for every set, with the glue that waits on each',
       [
         pluginSets.addOns.map(({ id, sets }) => [id, sets]),
         pluginSets.also.map(({ name, when }) => [name, when]),
       ],
       [
         [
-          'culture',
-          'deals',
-          'natural-wonders',
-          'promotions',
-          'religion',
-          'strategic-resources',
-          'upgrades',
-        ].map((id) => [id, ['civ1', 'civ1-enhanced', 'civ2', 'civ2-enhanced']]),
+          ['civilizations', ['civ1', 'civ1-enhanced']],
+          ...[
+            'culture',
+            'deals',
+            'natural-wonders',
+            'promotions',
+            'religion',
+            'strategic-resources',
+            'upgrades',
+          ].map((id) => [
+            id,
+            ['civ1', 'civ1-enhanced', 'civ2', 'civ2-enhanced'],
+          ]),
+        ],
         [
+          [
+            '@civ-clone/civilizations-civ1',
+            [
+              '@civ-clone/civilizations',
+              '@civ-clone/civ1-civilization',
+              '@civ-clone/civ1-earth-generator',
+            ],
+          ],
           [
             '@civ-clone/culture-religion',
             ['@civ-clone/culture', '@civ-clone/religion'],
@@ -1127,7 +1269,7 @@ if (scenario === 'classes') {
       [true, []]
     );
     expect(
-      'so each of its sets is played as itself',
+      'so each of its sets is played as itself, but civ1-enhanced, which ticks Civilizations for a new game (#2298)',
       pluginSets.sets.map(({ id }) =>
         (({ addOns, also, manifest }) => [
           addOns,
@@ -1138,7 +1280,11 @@ if (scenario === 'classes') {
             ),
         ])(pluginsFrom(pluginSets).compose!(id))
       ),
-      pluginSets.sets.map(() => [[], [], true])
+      pluginSets.sets.map(({ id }) =>
+        id === 'civ1-enhanced'
+          ? [['civilizations'], ['@civ-clone/civilizations-civ1'], false]
+          : [[], [], true]
+      )
     );
 
     // --- Games ---------------------------------------------------------------------------------------------------------

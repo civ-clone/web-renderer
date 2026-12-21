@@ -36,6 +36,7 @@ import {
   disposedMessage,
 } from '@civ-clone/core-data-client/AbstractTransport';
 import {
+  addOnsToKeep,
   lastNewGame,
   rememberAddOns,
   rememberNewGame,
@@ -192,6 +193,8 @@ const fakeWorkers = () => {
       chosenAddOns: [] as string[],
       // Each set's core add-ons, those its rules are played with, by set: none by default.
       core: {} as { [set: string]: string[] },
+      // And those a new game of it has ticked unless they're cleared (#2298), by set: none by default.
+      defaults: {} as { [set: string]: string[] },
       // Only the default set, with no original rules beside it: one game, and nothing else to choose.
       single: false,
     },
@@ -279,6 +282,9 @@ const fakeWorkers = () => {
                   ...(worker.core[id] === undefined
                     ? {}
                     : { coreAddOns: worker.core[id] }),
+                  ...(worker.defaults[id] === undefined
+                    ? {}
+                    : { defaultAddOns: worker.defaults[id] }),
                 })),
               default: 'civ1-enhanced',
               chosen: worker.chosen,
@@ -874,6 +880,85 @@ const civ2Metadata: PackMetadata = {
       );
     }
 
+    // Default add-ons (#2298): ticked for a new game of the set unless the player has cleared them.
+    {
+      const withDefaults = gameChoices({
+          sets: [
+            { id: 'civ1-enhanced', tileset: null, defaultAddOns: ['fame'] },
+            { id: 'civ1', tileset: null },
+          ],
+          default: 'civ1-enhanced',
+          chosen: null,
+          addOns: offer.map((addOn) =>
+            addOn.id === 'fame'
+              ? { ...addOn, sets: ['civ1-enhanced', 'civ1'] }
+              : addOn
+          ),
+        }),
+        played = async (id: string, addOns: string[]): Promise<string[]> => {
+          const sent: string[] = [],
+            transport = {
+              request: (request: Request): Promise<unknown> => {
+                sent.push(
+                  `${request.channel()} ${JSON.stringify(request.args()[0])}`
+                );
+
+                return Promise.resolve(id);
+              },
+            } as unknown as Transport;
+
+          await playGame(transport, id, withDefaults, addOns);
+
+          return sent;
+        };
+
+      expect(
+        "a set's default add-ons are usable unless cleared, after its core ones and before the rest",
+        [
+          usableAddOns(withDefaults, 'civ1-enhanced'),
+          usableAddOns(withDefaults, 'civ1-enhanced', [], ['fame']),
+          usableAddOns(withDefaults, 'civ1-enhanced', ['religion']),
+          usableAddOns(withDefaults, 'civ1'),
+          usableAddOns(withDefaults, 'civ1', ['fame']),
+        ],
+        [['fame'], [], ['fame', 'religion'], [], ['fame']]
+      );
+      expect(
+        'the default with its default add-ons: they are chosen with it, so the setup fixes them',
+        await played('civ1-enhanced', ['fame']),
+        ['choosePluginSet {"id":"civ1-enhanced","addOns":["fame"]}']
+      );
+      expect(
+        'the default with them cleared: none is asked for, not the set alone',
+        await played('civ1-enhanced', []),
+        ['choosePluginSet {"id":"civ1-enhanced","addOns":[]}']
+      );
+      expect(
+        'another set without add-ons of its own, and none wanted, is asked for by its id, as it always was',
+        await played('civ1', []),
+        ['choosePluginSet "civ1"']
+      );
+      expect(
+        "what is kept of a game's add-ons: not its rules' defaults, which come with them, and those cleared",
+        [
+          addOnsToKeep(['fame', 'religion'], ['fame']),
+          addOnsToKeep(['religion'], ['fame']),
+          // One kept ticked from rules that don't have it as a default stays kept; one cleared on other rules stays
+          //  cleared.
+          addOnsToKeep(['fame'], ['fame'], { addOns: ['fame'] }),
+          addOnsToKeep([], [], { clearedAddOns: ['fame'] }),
+          addOnsToKeep(['fame'], ['fame'], { clearedAddOns: ['fame'] }),
+        ],
+        [
+          { addOns: ['religion'], clearedAddOns: [] },
+          { addOns: ['religion'], clearedAddOns: ['fame'] },
+          { addOns: ['fame'], clearedAddOns: [] },
+          { addOns: [], clearedAddOns: ['fame'] },
+          { addOns: [], clearedAddOns: [] },
+        ]
+      );
+    }
+
     // With an add-on installed, and no art: the worker is asked, one game is still something to tick on.
     setInstalledAddOns(['religion', 'fame', 'schism', 'senate']);
     expect('an installed add-on may be offered', mayOfferOtherGames(), true);
@@ -1185,6 +1270,73 @@ const civ2Metadata: PackMetadata = {
       closeAll();
     }
 
+    // A set's default add-ons (#2298) are ticked for a new game, can be cleared, and stay cleared once they are.
+    for (const [name, ask] of [
+      ['classic', GameSetupWindow.ask.bind(GameSetupWindow)],
+      ['modern', GameSetupForm.ask.bind(GameSetupForm)],
+    ] as const) {
+      const opened = async (): Promise<
+        [unknown, (string | boolean | undefined)[][]]
+      > => {
+        closeAll();
+
+        const { log, transport, worker } = fakeWorkers();
+
+        worker.single = true;
+        worker.addOns = offer;
+        worker.defaults = { 'civ1-enhanced': ['fame'] };
+
+        await ask(transport, () => {});
+
+        const boxes = Array.from(
+          openDialogs()
+            .find((dialog) => dialog.classList.contains('game-setup-window'))
+            ?.querySelectorAll<HTMLInputElement>('input[data-add-on]') ?? []
+        ).map(({ dataset, checked, disabled }) => [
+          dataset.addOn,
+          checked,
+          disabled,
+        ]);
+
+        closeAll();
+
+        return [log.find(([channel]) => channel === 'choosePluginSet'), boxes];
+      };
+
+      stored.clear();
+      // A game last started before the default was one: what it kept says nothing of it.
+      rememberAddOns('civ1-enhanced', []);
+
+      expect(
+        `${name}: a default add-on is ticked, and can be cleared, for a game started before it was one`,
+        await opened(),
+        [
+          ['choosePluginSet', { id: 'civ1-enhanced', addOns: ['fame'] }],
+          [
+            ['religion', false, false],
+            ['fame', true, false],
+            ['schism', false, false],
+          ],
+        ]
+      );
+
+      stored.clear();
+      rememberAddOns('civ1-enhanced', [], undefined, ['fame']);
+
+      expect(
+        `${name}: a default add-on the player cleared stays cleared`,
+        await opened(),
+        [
+          ['choosePluginSet', { id: 'civ1-enhanced', addOns: [] }],
+          [
+            ['religion', false, false],
+            ['fame', false, false],
+            ['schism', false, false],
+          ],
+        ]
+      );
+    }
+
     // Quick start and Earth play the default with the add-ons the last game had, where they are still offered.
     {
       const { log, transport, worker } = fakeWorkers();
@@ -1281,6 +1433,7 @@ const civ2Metadata: PackMetadata = {
             id: string;
             ticked: boolean;
             core?: boolean;
+            default?: boolean;
             conflictsWith: string[];
           }[]
         ) =>
@@ -1450,6 +1603,35 @@ const civ2Metadata: PackMetadata = {
         'a start of a game that never had an add-on writes nothing of them',
         never !== null && 'addOns' in never,
         false
+      );
+
+      // Default add-ons (#2298): left ticked, they come with the rules and aren't kept as ticked; cleared, they're kept
+      //  as cleared, and the original rules, which have none, leave that as it was.
+      const withDefault = (on: boolean) =>
+          data('civ1-enhanced', [
+            { id: 'religion', ticked: false, conflictsWith: [] },
+            { id: 'fame', ticked: on, default: true, conflictsWith: [] },
+          ]),
+        leftTicked = (await started(
+          new GameSetup(withDefault(true), {})
+        )) as any,
+        clearedDefault = (await started(
+          new GameSetup(withDefault(false), {})
+        )) as any,
+        originalAfter = (await started(new GameSetup(data('civ1', []), {}), {
+          ...last,
+          addOns: [],
+          clearedAddOns: ['fame'],
+        })) as any;
+
+      expect(
+        'a start keeps a default add-on left ticked as nothing, and one cleared as cleared; rules without it leave that be',
+        [
+          [leftTicked?.addOns, leftTicked?.clearedAddOns],
+          [clearedDefault?.addOns, clearedDefault?.clearedAddOns],
+          originalAfter?.clearedAddOns,
+        ],
+        [[[], []], [[], ['fame']], ['fame']]
       );
     }
 

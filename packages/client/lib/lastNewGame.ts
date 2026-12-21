@@ -15,6 +15,11 @@ export type LastNewGame = {
   players?: number;
   /** The add-ons it had (#1817), by id, which quick start and Earth play it with where they are still offered. */
   addOns?: string[];
+  /**
+   * The default add-ons of its rules (#2298) the player cleared, by id, which stay cleared. Its rules' other default
+   *  add-ons are ticked whatever `addOns` says, so a default that is new since is ticked.
+   */
+  clearedAddOns?: string[];
 };
 
 const storageKey = 'civ.newGame';
@@ -69,20 +74,42 @@ export const lastNewGame = (
     last.players = stored.players;
   }
 
-  if (
-    Array.isArray(stored.addOns) &&
-    stored.addOns.every((id) => typeof id === 'string')
-  ) {
-    last.addOns = [...stored.addOns];
-  }
+  (['addOns', 'clearedAddOns'] as const).forEach((key) => {
+    const ids: unknown = stored[key];
+
+    if (Array.isArray(ids) && ids.every((id) => typeof id === 'string')) {
+      last[key] = [...ids];
+    }
+  });
 
   return last;
 };
 
+/**
+ * What to keep of the add-ons a game was started with (#1817), when its rules tick `defaults` unless they're cleared
+ *  (#2298), given what it was last started with: those ticked, but a default, which comes with the rules and isn't
+ *  taken to the game's other rules unless it was kept ticked before; and the defaults left unticked, with those of
+ *  its other rules cleared before.
+ */
+export const addOnsToKeep = (
+  ticked: string[],
+  defaults: string[],
+  last: Pick<LastNewGame, 'addOns' | 'clearedAddOns'> = {}
+): Required<Pick<LastNewGame, 'addOns' | 'clearedAddOns'>> => ({
+  addOns: ticked.filter(
+    (id) => !defaults.includes(id) || (last.addOns ?? []).includes(id)
+  ),
+  clearedAddOns: [
+    ...(last.clearedAddOns ?? []).filter((id) => !defaults.includes(id)),
+    ...defaults.filter((id) => !ticked.includes(id)),
+  ],
+});
+
 /** Keeps what `game` was started with, for New Game to start it with next time. */
 export const rememberNewGame = (
   game: string,
-  choices: Required<Omit<LastNewGame, 'addOns'>> & Pick<LastNewGame, 'addOns'>,
+  choices: Required<Omit<LastNewGame, 'addOns' | 'clearedAddOns'>> &
+    Pick<LastNewGame, 'addOns' | 'clearedAddOns'>,
   storage: () => LastNewGameStorage | null = browserStorage
 ): void => {
   try {
@@ -102,7 +129,9 @@ export const rememberNewGame = (
 export const rememberAddOns = (
   game: string,
   addOns: string[],
-  storage: () => LastNewGameStorage | null = browserStorage
+  storage: () => LastNewGameStorage | null = browserStorage,
+  // The default add-ons cleared (#2298), where the game's rules have any.
+  clearedAddOns?: string[]
 ): void => {
   try {
     const all = readAll(storage),
@@ -115,6 +144,7 @@ export const rememberAddOns = (
         [game]: {
           ...(stored !== null && typeof stored === 'object' ? stored : {}),
           addOns,
+          ...(clearedAddOns === undefined ? {} : { clearedAddOns }),
         },
       })
     );

@@ -33,7 +33,12 @@ import {
 } from '@civ-clone/ui-protocol/Requests/WorldSizes';
 import { TopologyId } from './topologyFor';
 import Transport from '../Transport';
-import { lastNewGame, rememberAddOns, rememberNewGame } from './lastNewGame';
+import {
+  addOnsToKeep,
+  lastNewGame,
+  rememberAddOns,
+  rememberNewGame,
+} from './lastNewGame';
 import { preselectedDifficulty, rememberDifficulty } from './difficulty';
 import { t } from 'i18next';
 import { unlessRequestFailed } from './unlessRequestFailed';
@@ -54,6 +59,12 @@ export type GameSetupPreset = {
    *  ticked together. A game without an entry opens as it was last started.
    */
   addOns?: { [game: string]: string[] };
+  /**
+   * The default add-ons cleared (#2298), by id, for each game a setup before this one had them for: they stay cleared,
+   *  where the rest of this game's rules' defaults are ticked. A game without an entry has what it was last started
+   *  with.
+   */
+  clearedAddOns?: { [game: string]: string[] };
   /**
    * The seats a setup for another game, or the same game's other rules, had (#668, #1248): who plays each, a person's
    *  name, and each one's civilization, leader and AI, kept where this game has them, and otherwise left to chance and
@@ -104,12 +115,14 @@ export type GameChoice = {
   grids?: TopologyId[] | null;
   /**
    * The add-ons offered for the set chosen (#1817), each ticked or not, with those it can't be ticked with. Empty when
-   *  the game offers none. A core add-on (`core`) is one the set's rules are played with: always ticked, and fixed.
+   *  the game offers none. A core add-on (`core`) is one the set's rules are played with: always ticked, and fixed. A
+   *  default one (`default`, #2298) is ticked for a new game unless the player clears it.
    */
   addOns: {
     id: string;
     ticked: boolean;
     core?: boolean;
+    default?: boolean;
     conflictsWith: string[];
   }[];
 };
@@ -198,6 +211,8 @@ export class GameSetup {
   readonly data: SetupData;
   // The add-ons the setup before this one had, by game (#1817): what a start remembers where these rules offer none.
   readonly #addOnsBefore: GameSetupPreset['addOns'];
+  // And the default add-ons it had cleared (#2298).
+  readonly #clearedBefore: GameSetupPreset['clearedAddOns'];
 
   topologyId: TopologyId = 'square';
   earth: boolean = false;
@@ -244,6 +259,7 @@ export class GameSetup {
   constructor(data: SetupData, preset: GameSetupPreset = {}) {
     this.data = data;
     this.#addOnsBefore = preset.addOns;
+    this.#clearedBefore = preset.clearedAddOns;
 
     this.difficulty =
       preset.difficulty !== undefined &&
@@ -466,6 +482,7 @@ export class GameSetup {
     | 'height'
     | 'ruleSetChoices'
     | 'addOns'
+    | 'clearedAddOns'
   > {
     const known = new Set<string>(),
       collect = (nodes: RuleSetNode[]): void =>
@@ -506,6 +523,9 @@ export class GameSetup {
       ...(this.offersAddOns() || preset.addOns !== undefined
         ? { addOns: this.keptAddOns(preset) }
         : {}),
+      ...(this.offersAddOns() || preset.clearedAddOns !== undefined
+        ? { clearedAddOns: this.keptClearedAddOns(preset) }
+        : {}),
     };
   }
 
@@ -527,7 +547,7 @@ export class GameSetup {
       had = before ?? lastNewGame(game).addOns ?? [],
       offered = new Set((this.data.game?.addOns ?? []).map(({ id }) => id)),
       // A core add-on comes with these rules, not from a tick, so it isn't taken to the game's other rules, unless it
-      //  was ticked there already.
+      //  was ticked there already. A default one (#2298) is kept by `keptClearedAddOns` when it's cleared, and the same.
       core = new Set(
         (this.data.game?.addOns ?? [])
           .filter(({ core }) => core === true)
@@ -540,11 +560,41 @@ export class GameSetup {
         ? {
             [game]: [
               ...had.filter((id) => !offered.has(id)),
-              ...ticked.filter((id) => !core.has(id) || had.includes(id)),
+              ...addOnsToKeep(
+                ticked.filter((id) => !core.has(id) || had.includes(id)),
+                this.defaultAddOns(),
+                { addOns: had }
+              ).addOns,
             ],
           }
         : {}),
     };
+  }
+
+  /**
+   * The default add-ons cleared (#2298) for each game a setup has had: this game's from what is ticked here, with
+   *  those of its other rules a setup before had cleared, or it was last started with; the other games' as they were.
+   */
+  keptClearedAddOns(
+    preset: Pick<GameSetupPreset, 'clearedAddOns'>,
+    ticked: string[] = this.addOns()
+  ): { [game: string]: string[] } {
+    const game = this.gameKey();
+
+    return {
+      ...preset.clearedAddOns,
+      [game]: addOnsToKeep(ticked, this.defaultAddOns(), {
+        clearedAddOns:
+          preset.clearedAddOns?.[game] ?? lastNewGame(game).clearedAddOns,
+      }).clearedAddOns,
+    };
+  }
+
+  /** The add-ons these rules tick for a new game unless the player clears them (#2298), by id. */
+  defaultAddOns(): string[] {
+    return (this.data.game?.addOns ?? [])
+      .filter((addOn) => addOn.default === true)
+      .map(({ id }) => id);
   }
 
   #newSeat(kind: SeatKind): SeatState {
@@ -1115,7 +1165,13 @@ export class GameSetup {
       //  cleared), or else what it was last started with, so its original rules don't forget its enhanced rules'.
       addOns =
         this.keptAddOns({ addOns: this.#addOnsBefore })[game] ??
-        lastNewGame(game).addOns;
+        lastNewGame(game).addOns,
+      // And the default add-ons cleared (#2298), where these rules have any or a setup before had cleared some.
+      clearedAddOns =
+        this.defaultAddOns().length > 0 ||
+        this.#clearedBefore?.[game] !== undefined
+          ? this.keptClearedAddOns({ clearedAddOns: this.#clearedBefore })[game]
+          : lastNewGame(game).clearedAddOns;
 
     if (!this.earth && this.size !== null) {
       rememberNewGame(game, {
@@ -1124,6 +1180,7 @@ export class GameSetup {
         players: this.seats.length,
         // Only for a game that has had any (#1817): one without keeps what it always kept.
         ...(addOns === undefined ? {} : { addOns }),
+        ...(clearedAddOns === undefined ? {} : { clearedAddOns }),
       });
     } else if (
       this.offersAddOns() ||
@@ -1131,7 +1188,7 @@ export class GameSetup {
     ) {
       // On Earth or a size typed in, the add-ons are still what the game is played with next time (#1817): the rest
       //  stays as the last game that set it left it.
-      rememberAddOns(game, addOns ?? []);
+      rememberAddOns(game, addOns ?? [], undefined, clearedAddOns);
     }
 
     if (onFinished) {

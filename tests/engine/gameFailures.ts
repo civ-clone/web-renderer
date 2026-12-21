@@ -14,6 +14,7 @@ import {
   RawSave,
   repairFile,
   repairsNeeded,
+  saveRepairs,
 } from '@civ-clone/ui-protocol/lib/saveRepairs';
 import civOnePlugins, { civOneManifest } from './lib/plugins';
 import { instance as engine } from '@civ-clone/core-engine/Engine';
@@ -297,6 +298,62 @@ engine.on = on;
     'keeping the higher counter where both are there',
     (renamed({ MeetWithKing: 108, MeetWithLeader: 200 }) as unknown[])[1],
     { MeetWithLeader: 200, Unit: 352 }
+  );
+
+  // A save from before the Civilizations add-on (#2298) names the package its twelve extra civilizations came from: it's
+  //  mended without asking, played with the add-on ticked and its Civ1 glue, and saved again it needs nothing.
+  const fromWorld = (rest: object = {}) => {
+    const file = {
+      engine: {
+        plugins: {
+          '@civ-clone/civ1-world-civilizations': '0.1.4',
+          '@civ-clone/core-unit': '0.1.30',
+        },
+      },
+      pluginSet: 'civ1-enhanced',
+      ...rest,
+    } as unknown as RawSave;
+    const needed = repairsNeeded(file);
+
+    repairFile(file, ['world-civilizations']);
+
+    return [
+      needed.includes('world-civilizations'),
+      file.engine?.plugins,
+      file.addOns,
+      file.also,
+      repairsNeeded(file).includes('world-civilizations'),
+    ];
+  };
+
+  expect(
+    "an old save's extra civilizations come from the Civilizations add-on, quietly",
+    [
+      fromWorld(),
+      fromWorld({ addOns: ['religion'], also: ['@civ-clone/religion-civ1'] }),
+      (
+        saveRepairs.find(({ id }) => id === 'world-civilizations') as
+          | { quiet?: boolean }
+          | undefined
+      )?.quiet,
+    ],
+    [
+      [
+        true,
+        { '@civ-clone/core-unit': '0.1.30' },
+        ['civilizations'],
+        ['@civ-clone/civilizations-civ1'],
+        false,
+      ],
+      [
+        true,
+        { '@civ-clone/core-unit': '0.1.30' },
+        ['religion', 'civilizations'],
+        ['@civ-clone/religion-civ1', '@civ-clone/civilizations-civ1'],
+        false,
+      ],
+      true,
+    ]
   );
 
   // A save's rule sets (#954): two sets that replace one rule, the second off to start with, so that a save that

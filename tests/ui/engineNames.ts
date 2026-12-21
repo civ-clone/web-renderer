@@ -34,8 +34,8 @@ import * as Civ2TileImprovements from '@civ-clone/civ2-world/TileImprovements';
 import * as Civ2UnitActions from '@civ-clone/civ2-unit/Actions';
 import * as Civ2Units from '@civ-clone/civ2-unit/Units';
 import * as Civ2Wonders from '@civ-clone/civ2-wonder/Wonders';
-import * as WorldCivilizations from '@civ-clone/civ1-world-civilizations/Civilizations';
-import * as WorldLeaders from '@civ-clone/civ1-world-civilizations/Leaders';
+import * as WorldCivilizations from '@civ-clone/civilizations/Civilizations';
+import * as WorldLeaders from '@civ-clone/civilizations/Leaders';
 
 let finished = false;
 
