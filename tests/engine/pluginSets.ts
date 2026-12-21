@@ -1305,9 +1305,9 @@ if (scenario !== null) {
     .map(([name]) => name);
 
   expect(
-    'civ.one installs the 39 packages of Religion, Natural Wonders, Promotions, Culture, Upgrades and Strategic resources from their own repositories',
+    'civ.one installs the 45 packages of Religion, Natural Wonders, Promotions, Culture, Upgrades, Strategic resources and Deals from their own repositories',
     fromPluginRepositories.length,
-    39
+    45
   );
   expect(
     "a set loads a package from a plugin's repository only where it says so, by name: Civ2's Leonardo's Workshop, which is the Upgrades plugin's",

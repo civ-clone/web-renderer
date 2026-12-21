@@ -1036,7 +1036,7 @@ if (scenario === 'classes') {
     // --- civ.one's own build -----------------------------------------------------------------------------------------
 
     expect(
-      'civ.one has Culture, Natural Wonders, Promotions, Religion, Strategic resources and Upgrades, each offered for every set, with the glue that waits on each',
+      'civ.one has Culture, Deals, Natural Wonders, Promotions, Religion, Strategic resources and Upgrades, each offered for every set, with the glue that waits on each',
       [
         pluginSets.addOns.map(({ id, sets }) => [id, sets]),
         pluginSets.also.map(({ name, when }) => [name, when]),
@@ -1044,6 +1044,7 @@ if (scenario === 'classes') {
       [
         [
           'culture',
+          'deals',
           'natural-wonders',
           'promotions',
           'religion',
@@ -1054,6 +1055,14 @@ if (scenario === 'classes') {
           [
             '@civ-clone/culture-religion',
             ['@civ-clone/culture', '@civ-clone/religion'],
+          ],
+          [
+            '@civ-clone/deals-civ1',
+            ['@civ-clone/deals', '@civ-clone/civ1-diplomacy'],
+          ],
+          [
+            '@civ-clone/deals-civ2',
+            ['@civ-clone/deals', '@civ-clone/civ2-diplomacy'],
           ],
           [
             '@civ-clone/natural-wonders-civ1-earth',
@@ -1082,6 +1091,18 @@ if (scenario === 'classes') {
           [
             '@civ-clone/strategic-resources-civ2',
             ['@civ-clone/strategic-resources', '@civ-clone/civ2-unit'],
+          ],
+          [
+            '@civ-clone/strategic-resources-deals',
+            ['@civ-clone/strategic-resources', '@civ-clone/core-agreement'],
+          ],
+          [
+            '@civ-clone/strategic-resources-table',
+            [
+              '@civ-clone/strategic-resources',
+              '@civ-clone/strategic-resources-deals',
+              '@civ-clone/deals',
+            ],
           ],
           [
             '@civ-clone/upgrades-civ1',

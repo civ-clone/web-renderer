@@ -28,7 +28,7 @@ less than is commonly claimed for it, that is said here.
   or the rendezvous, and doesn't keep the host's signing key, so a host that loads its page again makes a new link.
 - **Played by hand in civ.one:** a Chrome host and a Firefox guest on one machine, past turn 80.
 - **Talks between two people are built in part** ([below](#talks-between-two-people)): one sends an offer and the other
-  answers it on their own turn. Without a plugin, the offer is peace. With the Deals add-on, not offered yet, it can be a
+  answers it on their own turn. Without a plugin, the offer is peace. With the Deals add-on, it can be a
   whole deal ([diplomacy-deals.md](diplomacy-deals.md)).
 - **Shown by its tests:** three isolated browser contexts of one Chromium, sharing nothing but the link, find each
   other through a WebTorrent tracker run locally, connect over real WebRTC data channels, and play a game to its end,
