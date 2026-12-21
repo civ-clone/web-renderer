@@ -34,6 +34,7 @@ import {
   citizenSpriteChoices,
   citizenSummary,
   peopleFaces,
+  specialistName,
   specialistPeopleFaces,
   specialistSprites,
 } from '@civ-clone/ui-client/lib/citizens';
@@ -213,9 +214,7 @@ const drawCitizens = <SpecialistType extends { _: string }>(
 
   specialists.forEach((specialist, index) => {
     // A plugin's specialist with no name in the player's language is still named, by its class's.
-    const name = t(`City.Specialist.${specialist._}`, {
-        defaultValue: specialist._,
-      }),
+    const name = specialistName(specialist._),
       face = specialistFaces[index] ?? null,
       citizen = renderCitizen(
         // One for each specialist.

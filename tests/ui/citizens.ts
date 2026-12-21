@@ -219,11 +219,16 @@ const settle = () => new Promise((resolve) => setTimeout(resolve));
       [3, interfaceSpriteKey('great-people/engineer-specialist'), true]
     );
     expect(
-      'and named by their class where they have no name in the language',
+      'and named by their class, in words, where they have no name in the language',
       [...plugins.querySelectorAll('.specialist')].map((element) =>
         element.getAttribute('title')
       ),
-      ['Scientist', 'EngineerSpecialist', 'ArtlessSpecialist']
+      ['Scientist', 'Engineer Specialist', 'Artless Specialist']
+    );
+    expect(
+      'and so in the words for a screen reader',
+      plugins.querySelector('.visually-hidden')?.textContent,
+      '1 Scientist, 1 Engineer Specialist, 1 Artless Specialist'
     );
 
     scope.dispose();

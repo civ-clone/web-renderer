@@ -552,7 +552,7 @@ Built so far:
   the plugin brings through `pluginArt`), with `womanIcon` tried first for a woman; art without it draws an
   Entertainer. `face` is a pack's own face for it where the pack has its own citizens (the `{face}` of its `people`
   sprite, Civ2's), or a man's and a woman's, `{male, female}`, taken in turn as the workers' are; `faces` gives one for
-  each such pack by its id, before `face`. Its name is `City.Specialist.<name>`, or else the class's.
+  each such pack by its id, before `face`. Its name is `City.Specialist.<name>`, or else the class's in words (`EngineerSpecialist` is "Engineer Specialist").
 - **Civilopedia (#1821).** A plugin's worker part lists its own entries with `contribute(name, { civilopedia })`, a
   function of the game giving each class, the kind it's listed under and the classes its page links to. A class with an
   entry already (a unit its rules make available) keeps it, with the links added. There is a new built-in kind,

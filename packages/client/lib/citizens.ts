@@ -83,6 +83,15 @@ export const specialistPeopleFaces = (
     specialistFace(kind, pack, (workers + index) % 2 === 0)
   );
 
+/**
+ * A kind of specialist's name, `City.Specialist.<kind>`: for a plugin's with none in the player's language, its class's
+ *  name in words ("Engineer Specialist" for `EngineerSpecialist`).
+ */
+export const specialistName = (kind: string): string =>
+  t(`City.Specialist.${kind}`, {
+    defaultValue: kind.replace(/([a-z0-9])([A-Z])/g, '$1 $2'),
+  });
+
 /** How many of a city's citizens are alike: in one mood, or one kind of specialist, by its type name. */
 export type CitizenCount =
   | { mood: CitizenMood; count: number }
@@ -125,9 +134,8 @@ export const citizenSummary = (
         : t(`City.Citizens.Specialist.${counted.specialist}`, {
             count: counted.count,
             // A specialist from a plugin still reads as a number and its name.
-            defaultValue: `${counted.count} ${t(
-              `City.Specialist.${counted.specialist}`,
-              { defaultValue: counted.specialist }
+            defaultValue: `${counted.count} ${specialistName(
+              counted.specialist
             )}`,
           })
     )
