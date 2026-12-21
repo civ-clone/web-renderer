@@ -16,6 +16,7 @@
 //   computer player's building nothing (#1828).
 
 import './lib/seed';
+import { instance as playerTreasuryRegistryInstance } from '@civ-clone/core-treasury/PlayerTreasuryRegistry';
 import '@civ-clone/ui-worker-client/Game';
 import {
   Automobile,
@@ -439,9 +440,13 @@ const run = async (): Promise<void> => {
     patches.cityBuild(build);
     patches.flush();
 
-    expect('a choice of build: the build, and its city', sent, [
+    // With the city go its player's treasuries, whose income its build can change (Capitalization).
+    expect('a choice of build: the build, its city, and its treasury', sent, [
       build.id(),
       inland.id(),
+      ...playerTreasuryRegistryInstance
+        .getByPlayer(inland.player())
+        .map((treasury) => treasury.id()),
     ]);
   }
 

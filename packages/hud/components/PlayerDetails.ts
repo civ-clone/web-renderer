@@ -12,7 +12,7 @@ import {
   refreshTradeRates,
   tradeRatesKey,
 } from '@civ-clone/ui-client/lib/tradeRates';
-import { addsGold, empireTotals } from '@civ-clone/ui-client/lib/empireTotals';
+import { empireTotals } from '@civ-clone/ui-client/lib/empireTotals';
 import { rateClasses, ratePosition } from '../lib/empire';
 import { researchingName } from '@civ-clone/ui-client/lib/advances';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
@@ -22,7 +22,6 @@ import {
   turnsText,
   yieldIcon,
 } from '@civ-clone/ui-city/components/lib/cityYields';
-import { totalGold as goldTotals } from '@civ-clone/ui-client/lib/tradeFigures';
 import progressBar from '@civ-clone/ui-component-progress-bar/ProgressBar';
 import statPill, {
   StatPillTone,
@@ -143,7 +142,7 @@ export class PlayerDetails extends Element {
   build(): void {
     this.empty();
 
-    const { actions, civilization, government, treasuries, research, cities } =
+    const { actions, civilization, government, treasuries, research } =
         this.#player,
       [goldTreasury] = treasuries.filter(
         (treasury) => treasury.yield._ === 'Gold'
@@ -153,6 +152,7 @@ export class PlayerDetails extends Element {
         anarchy,
         gold: totalGold,
         goldElsewhere,
+        goldFromCities,
         goldStopped,
         research: totalResearch,
         researchContext,
@@ -195,11 +195,11 @@ export class PlayerDetails extends Element {
       yieldIcon('Gold')
     );
 
-    // What the cities bring in and what their improvements cost, as the Trade report counts them (#742), and what's left.
+    // What the cities bring in and what their improvements cost, as the treasury counts them (#742), and what's left.
     tooltip(
       gold,
       () => {
-        const { income, upkeep } = goldTotals(cities.filter(addsGold));
+        const { income, upkeep } = goldFromCities;
 
         return {
           title: plainText('PlayerDetails.Treasury.title'),
@@ -218,9 +218,11 @@ export class PlayerDetails extends Element {
               plainText('PlayerDetails.Treasury.Breakdown.upkeep'),
               plainText('Progress.per-turn', { count: upkeep }),
             ],
-            // What agreements come to, say, where a plugin has them.
-            ...goldElsewhere.map(({ label, perTurn }): [string, string] => [
-              label,
+            // What agreements come to, say, where a plugin has them, named as the plugin names its part.
+            ...goldElsewhere.map(({ source, perTurn }): [string, string] => [
+              plainText(`PlayerDetails.Treasury.Breakdown.${source}`, {
+                defaultValue: source,
+              }),
               plainText('City.Progress.per-turn', { count: perTurn }),
             ]),
           ],

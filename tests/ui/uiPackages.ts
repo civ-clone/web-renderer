@@ -40,7 +40,6 @@ import { interactionWords } from '@civ-clone/ui-client/lib/interactionWords';
 import { talksChoices } from '@civ-clone/ui-client/lib/talksChoices';
 import { closeOpened } from '@civ-clone/ui-platform/lib/opened';
 import { citySections } from '@civ-clone/ui-client/lib/citySections';
-import { playerGold } from '@civ-clone/ui-client/lib/playerGold';
 import { playerStats } from '@civ-clone/ui-client/lib/playerStats';
 import { applyInterface } from '@civ-clone/ui-platform/lib/interfaceMode';
 import { playerActions } from '@civ-clone/ui-client/lib/playerActions';
@@ -325,7 +324,6 @@ const run = async (): Promise<void> => {
           !reportOpeners.has('fixtureFaith') &&
           !playerActions.has('FixtureHaloOwed') &&
           !playerActions.has('FixtureBlessing') &&
-          !playerGold.has('fixtureTithe') &&
           !playerStats.has('fixtureZeal') &&
           !citySections.has('fixtureShrine') &&
           !talksChoices.has('FixturePilgrimage') &&

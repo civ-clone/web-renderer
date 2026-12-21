@@ -11,7 +11,6 @@ import { registerInteractionWords } from '@civ-clone/ui-client/lib/interactionWo
 import { registerOfferDeals } from '@civ-clone/ui-client/lib/offerDeals';
 import { registerTalksChoice } from '@civ-clone/ui-client/lib/talksChoices';
 import PluginRequest from '@civ-clone/ui-protocol/Requests/PluginRequest';
-import { playerGold } from '@civ-clone/ui-client/lib/playerGold';
 import { yieldFigure } from '@civ-clone/ui-client/lib/playerStats';
 import { playerStats } from '@civ-clone/ui-hud/components/PlayerDetails';
 import { registerPlayerAction } from '@civ-clone/ui-hud/components/Actions';
@@ -97,10 +96,6 @@ export default (scope: GameScope): void => {
     order: 46,
     figure: yieldFigure('FixtureZeal'),
   });
-  scope.register(playerGold, 'fixtureTithe', () => ({
-    label: 'Tithe',
-    perTurn: 1,
-  }));
   scope.register(citySections, 'fixtureShrine', {
     column: 'yields',
     order: 1,

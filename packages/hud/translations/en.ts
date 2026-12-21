@@ -79,6 +79,9 @@ i18next.addResources('en', 'default', {
   'PlayerDetails.TradeRates.rate': '{{name}} {{value, number}}%',
   'PlayerDetails.TradeRates.title':
     '$t(Actions.AdjustTradeRates.title) ({{key}})',
+  // Civ2's cities building Capitalization, as civ2-city's `Income` names them.
+  'PlayerDetails.Treasury.Breakdown.capitalization':
+    '$t(city:Improvement.Capitalization.name)',
   'PlayerDetails.Treasury.Breakdown.income': 'Income',
   'PlayerDetails.Treasury.Breakdown.net': 'Net',
   'PlayerDetails.Treasury.Breakdown.treasury': 'In the treasury',

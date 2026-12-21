@@ -157,6 +157,12 @@ export class PlayerPatches {
     this.#dataQueue.update(city.id(), () =>
       serialiseCity(this.#dataFilter, city)
     );
+
+    // What the city yields is part of what its player's treasuries gain each turn (core-treasury's `Income`), which they
+    //  carry: they go again with it, though what they hold is the same.
+    playerTreasuryRegistryInstance
+      .getByPlayer(city.player())
+      .forEach((playerTreasury) => this.playerObject(playerTreasury));
   }
 
   // A rival's city as the player last saw it, its stand-in (`unknownCityOf`), sent again for what they may now know of
@@ -185,6 +191,12 @@ export class PlayerPatches {
     cityRegistryInstance
       .getByPlayer(this.#view().primary())
       .forEach((city) => this.city(city));
+
+    // Its treasuries, which each city takes with it, go even with no city left to take them: the last one lost takes
+    //  what it brought in with it (core-treasury's `Income`).
+    playerTreasuryRegistryInstance
+      .getByPlayer(this.#view().primary())
+      .forEach((playerTreasury) => this.playerObject(playerTreasury));
   }
 
   // What one of the player's cities is building, for a change to that alone: a new choice, or a purchase (#411). The
@@ -439,8 +451,13 @@ export class PlayerPatches {
   }
 
   // What an action can change of the player's own as a side effect, a hut's gold or advance, a trade route's bonus, a
-  //  bribe, cheaply enough to compare before and after each one (#411).
-  playerState(): Map<PlayerResearch | PlayerTreasury, string> {
+  //  bribe, cheaply enough to compare before and after each one (#411). `withIncome`, for talks and the player's own actions, adds
+  //  what each treasury gains each turn (core-treasury's `Income`), which an agreement made or ended changes on its own:
+  //  it reads every city's yields, too dear for each of a unit's orders, whose changes to a city send its treasury with
+  //  it (`city`).
+  playerState(
+    withIncome: boolean = false
+  ): Map<PlayerResearch | PlayerTreasury, string> {
     const playerResearch = playerResearchRegistryInstance.getByPlayer(
       this.#view().primary()
     );
@@ -450,7 +467,9 @@ export class PlayerPatches {
         .getByPlayer(this.#view().primary())
         .map((playerTreasury): [PlayerTreasury, string] => [
           playerTreasury,
-          String(playerTreasury.value()),
+          withIncome
+            ? JSON.stringify([playerTreasury.value(), playerTreasury.income()])
+            : String(playerTreasury.value()),
         ]),
       [
         playerResearch,
@@ -466,9 +485,10 @@ export class PlayerPatches {
 
   // Each of them that has changed since `before`.
   playerStateChanged(
-    before: Map<PlayerResearch | PlayerTreasury, string>
+    before: Map<PlayerResearch | PlayerTreasury, string>,
+    withIncome: boolean = false
   ): void {
-    this.playerState().forEach((state, object) => {
+    this.playerState(withIncome).forEach((state, object) => {
       if (before.get(object) !== state) {
         this.playerObject(object);
       }

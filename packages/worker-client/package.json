@@ -63,7 +63,7 @@
     "@civ-clone/core-terrain": "^0.1.4",
     "@civ-clone/core-tile-improvement": "^0.1.6",
     "@civ-clone/core-trade-rate": "^0.1.7",
-    "@civ-clone/core-treasury": "^0.1.10",
+    "@civ-clone/core-treasury": "^0.1.11",
     "@civ-clone/core-turn-based-game": "^0.1.10",
     "@civ-clone/core-unit": "^0.1.36",
     "@civ-clone/core-unit-improvement": "^0.1.3",

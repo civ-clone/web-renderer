@@ -255,6 +255,14 @@ export interface Player extends EntityInstance {
 export interface PlayerTreasury extends EntityInstance<'Gold'> {
   value: number;
   yield: Entity;
+  // What it gains each turn, by where that comes from, as the rules count it (core-treasury's `Income`): `income` and
+  //  `upkeep` for the cities, and a key of its own for anything else, such as a plugin's `agreements`.
+  income?: TreasuryIncomePart[];
+}
+
+export interface TreasuryIncomePart {
+  source: string;
+  value: number;
 }
 
 export interface PlayerAction<

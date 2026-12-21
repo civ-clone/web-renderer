@@ -7,19 +7,16 @@ import {
   instance as ruleRegistryInstance,
 } from '@civ-clone/core-rule/RuleRegistry';
 import AdditionalData from '@civ-clone/core-data-object/AdditionalData';
-import { ANARCHY } from '@civ-clone/civ2-rules/data/governments';
 import City from '@civ-clone/core-city/City';
 import CityBuild from '@civ-clone/core-city-build/CityBuild';
-import CivilDisorder from '@civ-clone/core-city-happiness/Rules/CivilDisorder';
-import { Production } from '@civ-clone/civ2-city/Yields';
 import Tile from '@civ-clone/core-world/Tile';
 import Yield from '@civ-clone/core-yield/Yield';
 import { availableSpecialists } from '@civ-clone/library-city/lib/assignWorkers';
 import { IBuildable as Buildable } from '@civ-clone/core-city-build/Buildable';
 import { autoModeOf } from '@civ-clone/civ2-city/lib/autoMode';
+import capitalizationGoldOf from '@civ-clone/civ2-city/lib/capitalizationGold';
 import cityStyle from '../lib/cityStyle';
 import progressAfterChange from '../lib/productionChange';
-import governmentOf from '@civ-clone/civ2-city/lib/government';
 import {
   isBuildingCapitalization,
   isCapitalization,
@@ -68,34 +65,6 @@ export const citySpecialistsAvailable = (): AdditionalData =>
   new AdditionalData(City, 'specialistsAvailable', (city: City): string[] =>
     availableSpecialists(city).map((SpecialistType) => SpecialistType.name)
   );
-
-/**
- * The gold `city` makes each turn building Capitalization: its shields after its units' support and waste, one for
- *  one, as civ2-city's production step pays them; none under Anarchy or in civil disorder.
- */
-export const capitalizationGoldOf = (
-  city: City,
-  ruleRegistry: RuleRegistry = ruleRegistryInstance,
-  playerGovernmentRegistry: PlayerGovernmentRegistry = playerGovernmentRegistryInstance
-): number => {
-  const yields = city.yields();
-
-  if (
-    governmentOf(city.player(), playerGovernmentRegistry) === ANARCHY ||
-    ruleRegistry
-      .process(CivilDisorder, city, yields)
-      .some((result: boolean) => result)
-  ) {
-    return 0;
-  }
-
-  return Math.max(
-    0,
-    yields
-      .filter((cityYield) => cityYield instanceof Production)
-      .reduce((total, cityYield) => total + cityYield.value(), 0)
-  );
-};
 
 /** The gold a city building Capitalization makes each turn (`capitalizationGoldOf`); `null` for any other build. */
 export const capitalizationGold = (

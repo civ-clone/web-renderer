@@ -189,12 +189,16 @@ const patches = new PlayerPatches(
 );
 
 // The real hold and flush; what the rest queue is recorded.
+// Whether each comparison of the player's state reads what the treasuries gain each turn (#2280).
+const incomeAsked: boolean[] = [];
+
 Object.assign(patches, {
   update: (id: string) => record(`patches.update(${id})`),
   wholePlayer: (_filter: unknown, type?: string) =>
     record(`patches.wholePlayer(${type ?? ''})`),
-  playerState: () => {
+  playerState: (withIncome = false) => {
     record('patches.playerState');
+    incomeAsked.push(withIncome);
 
     return 'state';
   },
@@ -381,6 +385,12 @@ const run = async (): Promise<void> => {
     'unitHalted(unit-1)@5',
   ]);
 
+  expect(
+    "a unit's action doesn't read what the treasuries gain each turn",
+    incomeAsked.splice(0),
+    [false]
+  );
+
   // End Turn: one patch, `actionHandled` and `turnEnded`, and the turn is over 10 ms later.
   actions = () => [new EndTurn(player, null)];
   startCounting();
@@ -393,6 +403,11 @@ const run = async (): Promise<void> => {
     'actionHandled@2',
     'turnEnded@2',
   ]);
+  expect(
+    "the player's own action does, as an add-on's breaking off an agreement can change it",
+    incomeAsked.splice(0),
+    [true]
+  );
   expect(
     "the answers say which ended the turn, for the page's trade rates window (#1169)",
     handled.slice(-2).map(({ name, turnEnded }) => [name, turnEnded ?? false]),

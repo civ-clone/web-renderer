@@ -402,8 +402,15 @@ export class TurnHandover {
         const waitedForTalks =
           args[0]?.name === 'EndTurn' && this.#context.talks.underWay;
 
+        // What the treasuries gain each turn is compared too, but not around a unit's orders, the most of them by far: it
+        //  reads every city's yields, and a unit changes a city only by a patch of it, which takes its treasury (#2280).
+        //  A player's own action, such as an add-on's breaking off an agreement, can change it with no city to say so.
+        const withIncome = !['ActiveUnit', 'CarriedOrder'].includes(
+          args[0]?.name
+        );
+
         try {
-          playerState = patches.playerState();
+          playerState = patches.playerState(withIncome);
 
           // Every flush is held while the action is handled (#321). `hold` is `async`, so what follows runs a microtask
           //  after the hold is let go, one later than when the listener let go of it itself (before #518): a patch then
@@ -441,7 +448,7 @@ export class TurnHandover {
           // Not the whole player, which in a large game is hundreds of KB and most of the time an action takes: what
           //  the action changed has been sent by now, by the action and the events it raised, and the player's actions
           //  are sent if they changed (#411). And its research and treasury if the action changed them on the way.
-          patches.playerStateChanged(playerState);
+          patches.playerStateChanged(playerState, withIncome);
           patches.actions();
 
           patches.flushNow();
@@ -476,7 +483,7 @@ export class TurnHandover {
             if (playerState !== null) {
               const before = playerState;
 
-              attempt(() => patches.playerStateChanged(before));
+              attempt(() => patches.playerStateChanged(before, withIncome));
             }
 
             attempt(() => patches.actions());

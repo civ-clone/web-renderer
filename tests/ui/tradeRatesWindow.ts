@@ -86,9 +86,16 @@ const ok = (element: HTMLElement): HTMLButtonElement =>
   cancel = (element: HTMLElement): HTMLButtonElement =>
     element.querySelector('footer .btn-quiet') as HTMLButtonElement,
   wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms)),
-  // A player of one city, making `gold` and `research` a turn, in disorder or not.
+  // A player of one city, making `gold` and `research` a turn, in disorder or not: the gold as its treasury counts it.
   playerWith = (gold: number, research: number, disorder = false): Player =>
     ({
+      treasuries: [
+        {
+          yield: { _: 'Gold' },
+          value: 0,
+          income: [{ source: 'income', value: gold }],
+        },
+      ],
       cities: [
         {
           civilDisorder: disorder,
