@@ -703,9 +703,9 @@ const run = async (): Promise<void> => {
     texts(element.querySelectorAll(':scope > .ui-window-footer button'));
 
   expect(
-    'Previous, Rename, Next and Exit are the window’s footer',
+    'Previous, Rename, Next, Show on map and Exit are the window’s footer',
     footerButtons(),
-    ['Previous city', 'Rename', 'Next city', 'Exit']
+    ['Previous city', 'Rename', 'Next city', 'Show on map', 'Exit']
   );
 
   expect(
@@ -729,7 +729,7 @@ const run = async (): Promise<void> => {
   expect(
     'Next shows the next city, and the footer still has its buttons',
     [text(q(':scope > header h3')), footerButtons()],
-    ['Ur', ['Previous city', 'Rename', 'Next city', 'Exit']]
+    ['Ur', ['Previous city', 'Rename', 'Next city', 'Show on map', 'Exit']]
   );
 
   click(element.querySelector(':scope > .ui-window-footer button.exit'));
@@ -883,7 +883,7 @@ const run = async (): Promise<void> => {
   await settle();
 
   expect(
-    'a rival’s city: no specialists, Sell, production buttons, unit buttons, or cities to step to',
+    'a rival’s city: no specialists, Sell, production buttons, unit buttons, or cities to step to, but Show on map (#2272)',
     [
       shown.querySelectorAll('.specialist.clickable').length,
       shown.querySelectorAll('button.sell').length,
@@ -891,7 +891,7 @@ const run = async (): Promise<void> => {
       shown.querySelectorAll('button.ui-city-unit').length,
       texts(shown.querySelectorAll(':scope > .ui-window-footer button')),
     ],
-    [0, 0, 0, 0, ['Exit']]
+    [0, 0, 0, 0, ['Show on map', 'Exit']]
   );
 
   investigated.close();
