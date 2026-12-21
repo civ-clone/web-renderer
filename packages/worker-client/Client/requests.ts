@@ -33,6 +33,7 @@ import {
   serialiseUnit,
 } from './visibilityFilter';
 import { intelligenceRows } from '../lib/intelligence';
+import { goToTurns } from '../lib/goToTurns';
 import { militaryReport } from '../lib/military';
 import { buildListDetails, inBuildListOrder } from '../lib/buildList';
 import { RuleRegistry } from '@civ-clone/core-rule/RuleRegistry';
@@ -70,6 +71,8 @@ export type RequestsContext = Pick<
   | 'wonders'
   // The Military report's (#405).
   | 'availableCityBuildItems'
+  // The route a GoTo would take, for its turns (#2290).
+  | 'pathFinders'
   // Every Wonder ever built, standing or lost, for the Wonders report (#971, #992).
   | 'cityImprovements'
 > &
@@ -263,6 +266,38 @@ export const registerRequests = (
       });
 
       ctx.patches.flush();
+    })
+  );
+
+  // About how many turns a GoTo would take (#2290), for the unit menu's Go to row: our own units only, to a tile the
+  //  player knows. Asked when the menu opens, as it searches for a route (#307).
+  disposers.push(
+    answer(transport, 'goToTurns', (asked) => {
+      // The tile as the player knows it, as an order names it (`handleActiveUnit`).
+      const [unit] = ctx.units.getBy('id', asked?.unit),
+        [playerTile] = ctx.view
+          .world()
+          .filter((tile) => tile.id() === asked?.tile);
+
+      if (!unit || !playerTile || !ctx.view.owns(unit.player())) {
+        return { route: false, turns: null };
+      }
+
+      // Only a hint for the menu: a rule that throws leaves the row bare, rather than reporting a failure (#470).
+      try {
+        const turns = goToTurns(
+          unit,
+          playerTile.tile(),
+          ctx.pathFinders,
+          ctx.rules
+        );
+
+        return { route: turns !== null, turns: turns ?? null };
+      } catch (error) {
+        console.error(error);
+
+        return { route: true, turns: null };
+      }
     })
   );
 

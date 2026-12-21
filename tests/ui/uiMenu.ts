@@ -28,6 +28,7 @@ import { dropDownGameMenu } from '@civ-clone/ui-interface-modern/components/shar
 import { popupGameMenu } from '@civ-clone/ui-interface-classic/components/popupMenus';
 import cheatRows from '@civ-clone/ui-game/debug/cheats';
 import PopupMenu from '@civ-clone/ui-component-popup-menu/PopupMenu';
+import UnitActionMenu from '@civ-clone/ui-interface-classic/components/UnitActionMenu';
 import { applyInterface } from '@civ-clone/ui-platform/lib/interfaceMode';
 import i18next from 'i18next';
 import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
@@ -1605,7 +1606,21 @@ const menuOf = (options: Partial<UiMenuOptions> = {}, ran: string[] = []) =>
         routeOrders: [],
       } as unknown as Unit,
       sent: unknown[] = [],
-      transport = { send: (...args: unknown[]) => sent.push(args) } as any,
+      // Go to's turns (#2290): asked for when the menu opens on a far tile, answered when `answer` says.
+      asked: unknown[] = [],
+      answers: ((reply: unknown) => void)[] = [],
+      transport = {
+        send: (...args: unknown[]) => sent.push(args),
+        request: (request: any) => {
+          asked.push([request.channel(), ...request.args()]);
+
+          return new Promise((resolve) => answers.push(resolve));
+        },
+      } as any,
+      answer = async (reply: unknown): Promise<void> => {
+        answers.shift()!(reply);
+        await new Promise((resolve) => setTimeout(resolve));
+      },
       noDraw = () => {};
 
     const own = openUnitMenu(100, 100, unit, grassland, transport, {
@@ -1678,7 +1693,91 @@ const menuOf = (options: Partial<UiMenuOptions> = {}, ran: string[] = []) =>
       ],
       ['Ocean', ['Go to']]
     );
+
+    const detail = (menu: UiMenu): (string | null)[] =>
+      rows(menu).map(
+        (row) => row.querySelector('.ui-menu-detail')?.textContent ?? null
+      );
+
+    expect('a distant tile: its turns asked for', asked, [
+      ['goToTurns', { unit: 'Unit-1', tile: 'Tile-3' }],
+    ]);
+    await answer({ route: true, turns: 3 });
+    expect('and shown beside Go to once answered', detail(distant), [
+      '3 turns',
+    ]);
     distant.close();
+
+    const noRoute = openUnitMenu(100, 100, unit, ocean, transport, {
+      draw: noDraw,
+    })!;
+
+    await answer({ route: false, turns: null });
+    expect('no route there, said so', detail(noRoute), ['No route']);
+    noRoute.close();
+
+    const closed = openUnitMenu(100, 100, unit, ocean, transport, {
+      draw: noDraw,
+    })!;
+
+    closed.close();
+    await answer({ route: true, turns: 1 });
+    expect('answered after it closed: left alone', detail(closed), [null]);
+
+    asked.length = 0;
+    openUnitMenu(100, 100, unit, hills, transport, { draw: noDraw })!.close();
+    openUnitMenu(100, 100, unit, grassland, transport, {
+      draw: noDraw,
+    })!.close();
+    expect('nearer tiles: nothing asked', asked, []);
+
+    // The classic interface's menu puts the turns in Go to's label.
+    {
+      const launcher = {},
+        classic = new UnitActionMenu(
+          launcher,
+          100,
+          100,
+          unit,
+          ocean,
+          transport
+        ),
+        labels = (): string[] =>
+          Array.from(
+            classic
+              .element()
+              .querySelectorAll<HTMLButtonElement>(
+                ':scope > button:not(.close)'
+              )
+          ).map((button) => button.textContent!);
+
+      expect('classic: Go to, until answered', labels(), ['Go to']);
+      await answer({ route: true, turns: 2 });
+      expect('classic: with its turns once answered', labels(), [
+        'Go to (2 turns)',
+      ]);
+      classic.remove();
+
+      const closedClassic = new UnitActionMenu(
+          launcher,
+          100,
+          100,
+          unit,
+          ocean,
+          transport
+        ),
+        goTo = closedClassic
+          .element()
+          .querySelector<HTMLButtonElement>(':scope > button')!;
+
+      closedClassic.remove();
+      await answer({ route: true, turns: 2 });
+      expect(
+        'classic: answered after it closed, while it fades: left alone',
+        goTo.textContent,
+        'Go to'
+      );
+    }
 
     // Only a far square's opens on its first row for a held press (#814): nearer, the orders can't be undone.
     const stub = (document as any).elementFromPoint,

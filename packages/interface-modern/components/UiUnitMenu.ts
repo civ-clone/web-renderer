@@ -126,6 +126,16 @@ export const openUnitMenu = (
       ],
     });
 
+  // What's worked out after it opens, such as Go to's turns (#2290), while it's still open: the rows are its one
+  //  section's, in order.
+  actions.forEach(({ detail }, index) =>
+    detail?.().then((text) => {
+      if (menu.isOpen()) {
+        menu.setDetail(index, text);
+      }
+    })
+  );
+
   // Drawn once they're in the page, at the size it shows them (#352).
   icons.forEach(([canvas, layers]) => {
     draw(canvas, layers);

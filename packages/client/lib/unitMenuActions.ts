@@ -9,14 +9,44 @@ import {
 import distantActions from './distantActions';
 import isNeighbour from './isNeighbour';
 import { performWithPrompts } from './unitActionPrompts';
+import GoToTurns from '@civ-clone/ui-protocol/Requests/GoToTurns';
 import Transport from '../Transport';
+import { t } from 'i18next';
+import unlessRequestFailed from './unlessRequestFailed';
 
 /** An order the long press menu offers, named as the player reads it, and what giving it does. */
 export interface UnitMenuAction {
   action: UnitAction;
   label: string;
   run: () => void;
+  /** Asks for more to show beside the label, worked out by the worker once the menu opens: Go to's turns on a far tile
+   *  (#2290). Resolves to nothing when there's nothing to add. Only a menu that shows it asks: it's a path search. */
+  detail?: () => Promise<string | null>;
 }
+
+/**
+ * About how many turns Go to would take `unit` to `tile`, as the row shows it, or that there's no route. Asked of the
+ *  worker, as it's a path search (#307); nothing when it can't say or couldn't answer.
+ */
+export const goToDetail = (
+  unit: Unit,
+  tile: Tile,
+  transport: Transport
+): Promise<string | null> =>
+  transport
+    .request(new GoToTurns(unit.id, tile.id))
+    .then(({ route, turns }): string | null =>
+      !route
+        ? t('DistantOrder.no-route')
+        : turns === null
+        ? null
+        : t('Progress.turns', { count: turns })
+    )
+    .catch((error: unknown): null => {
+      unlessRequestFailed(error);
+
+      return null;
+    });
 
 /**
  * The orders the long press menu offers `unit` for `tile` (#808): its own when it's the unit's square, what it can do
@@ -47,12 +77,15 @@ export const unitMenuActions = (
 
   // Not for a tile beside it that it can do nothing to (a sea beside a land unit, a zone of control): the engine gives no
   //  order to go to a neighbour, so it would be refused (#1235).
+  let far = false;
+
   if (
     tile !== unit.tile &&
     !actions.length &&
     !isNeighbour(unit.player.world, unit.tile, tile)
   ) {
     actions = distantActions(unit, tile);
+    far = true;
   }
 
   // A long-range order that reaches the square (M2b's Paradrop and Airlift), first: it's what the square is for.
@@ -69,6 +102,9 @@ export const unitMenuActions = (
       .map((action) => ({
         action,
         label: actionLabel(action),
+        ...(far && action._ === 'GoTo'
+          ? { detail: () => goToDetail(unit, tile, transport) }
+          : {}),
         // Through the same windows as the arrow keys: a confirmation that would break a treaty, a Diplomat's incite
         //  and bribe windows (#58).
         run: () =>

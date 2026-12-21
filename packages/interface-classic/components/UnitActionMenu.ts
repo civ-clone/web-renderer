@@ -5,21 +5,24 @@ import {
 import { Tile, Unit as UnitData } from '@civ-clone/ui-protocol/types';
 import Transport from '@civ-clone/ui-client/Transport';
 import { off, on } from '@dom111/element';
-import unitMenuActions from '@civ-clone/ui-client/lib/unitMenuActions';
+import unitMenuActions, {
+  UnitMenuAction,
+} from '@civ-clone/ui-client/lib/unitMenuActions';
+import { t } from 'i18next';
 
 // The orders, as the new interface's menu has them too (#808).
-const buildActions = (
-  tile: Tile,
-  unit: UnitData,
-  transport: Transport
-): PopupMenuAction[] =>
-  unitMenuActions(tile, unit, transport).actions.map(({ label, run }) => ({
+const buildActions = (orders: UnitMenuAction[]): PopupMenuAction[] =>
+  orders.map(({ label, run }) => ({
     label,
     action: run,
   }));
 
 // TODO: This won't work as a private property of UnitActionMenu... Why?
 let bodyListener: (event: PointerEvent) => void = () => {};
+
+// The menus closed: one stays in the page a moment while it fades, so being in the page doesn't say it's open. Not a
+//  private field, as `remove` can run inside `PopupMenu`'s constructor, before the fields are.
+const closed = new WeakSet<UnitActionMenu>();
 
 export class UnitActionMenu extends PopupMenu {
   constructor(
@@ -30,11 +33,31 @@ export class UnitActionMenu extends PopupMenu {
     tile: Tile,
     transport: Transport
   ) {
-    super(launcher, centerX, centerY, buildActions(tile, unit, transport), {
+    const orders = unitMenuActions(tile, unit, transport).actions;
+
+    super(launcher, centerX, centerY, buildActions(orders), {
       align: 'center',
     });
 
     this.addClass('unit-actions');
+
+    // What's worked out after it opens, such as Go to's turns (#2290), in the row's label while the menu's still up.
+    //  The rows are the orders', in order, then Close.
+    orders.forEach(({ label, detail }, index) =>
+      detail?.().then((text) => {
+        const button =
+          this.element().querySelectorAll<HTMLButtonElement>(':scope > button')[
+            index
+          ];
+
+        if (text && button && !closed.has(this)) {
+          button.textContent = t('UnitMenu.with-detail', {
+            label,
+            detail: text,
+          });
+        }
+      })
+    );
   }
 
   override build() {
@@ -56,6 +79,7 @@ export class UnitActionMenu extends PopupMenu {
   }
 
   override remove() {
+    closed.add(this);
     super.remove();
 
     off(document.body, 'pointerup', bodyListener);

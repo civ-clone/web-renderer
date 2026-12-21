@@ -251,6 +251,27 @@ export class UiMenu {
     return this.#hover === null ? null : this.#items[this.#hover]!.label;
   }
 
+  /**
+   * Shows `detail` beside the row at `index` (its place among all the rows), in place of any it had, or none with
+   *  `null`: something worked out after the menu opened, such as Go to's turns (#2290). The menu stays where it is, so
+   *  a row isn't moved from under a press.
+   */
+  setDetail(index: number, detail: string | null): void {
+    const row = this.#rows[index],
+      item = this.#items[index];
+
+    if (!row || !item) {
+      return;
+    }
+
+    item.detail = detail;
+    row.querySelector('.ui-menu-detail')?.remove();
+
+    if (detail) {
+      row.querySelector('.ui-menu-label')!.after(this.#detail(detail));
+    }
+  }
+
   close({ restoreFocus = false }: { restoreFocus?: boolean } = {}): void {
     if (this.#closed) {
       return;
@@ -370,11 +391,7 @@ export class UiMenu {
     row.append(icon, label);
 
     if (item.detail) {
-      const detail = document.createElement('span');
-
-      detail.className = 'ui-menu-detail';
-      detail.textContent = item.detail;
-      row.append(detail);
+      row.append(this.#detail(item.detail));
     }
 
     if (item.key) {
@@ -391,6 +408,15 @@ export class UiMenu {
     this.#items.push(item);
 
     return row;
+  }
+
+  #detail(text: string): HTMLSpanElement {
+    const detail = document.createElement('span');
+
+    detail.className = 'ui-menu-detail';
+    detail.textContent = text;
+
+    return detail;
   }
 
   #place(): void {
