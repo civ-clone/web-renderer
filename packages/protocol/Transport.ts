@@ -8,6 +8,7 @@ import { DifficultyOption } from './Requests/Difficulties';
 import { RuleSetsAnswer, RuleSetsQuery } from './Requests/RuleSets';
 import { PluginSetsAnswer } from './Requests/PluginSets';
 import { WorldSizesAnswer } from './Requests/WorldSizes';
+import { GoToTurnsAnswer, GoToTurnsAsked } from './Requests/GoToTurns';
 import {
   IntelligenceRow,
   MilitaryReport,
@@ -163,6 +164,8 @@ declare global {
     gameNotification: TransportData<Notification, Notification>;
     // How the game ended, for the ending window (#176).
     gameOver: TransportData<GameOverDetails, never>;
+    // About how many turns a GoTo to a tile would take, for the unit menu's Go to row (#2290).
+    goToTurns: TransportData<GoToTurnsAnswer, GoToTurnsAsked>;
     // The intelligence report (F3, #58).
     intelligence: TransportData<IntelligenceRow[], null>;
     // The Military report (F2, #405).

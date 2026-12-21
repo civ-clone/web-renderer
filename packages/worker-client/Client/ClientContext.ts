@@ -14,6 +14,7 @@ import { CurrentPlayerRegistry } from '@civ-clone/core-player/CurrentPlayerRegis
 import { GameDifficultyRegistry } from '@civ-clone/core-difficulty/GameDifficultyRegistry';
 import { GameResultRegistry } from '@civ-clone/core-turn-based-game/GameResultRegistry';
 import { InteractionRegistry } from '@civ-clone/core-diplomacy/InteractionRegistry';
+import { PathFinderRegistry } from '@civ-clone/core-world-path/PathFinderRegistry';
 import Player from '@civ-clone/core-player/Player';
 import Government from '@civ-clone/core-government/Government';
 import PlayerGovernment from '@civ-clone/core-government/PlayerGovernment';
@@ -55,6 +56,7 @@ export interface ClientRegistries {
   difficulties: GameDifficultyRegistry;
   gameResults: GameResultRegistry;
   interactions: InteractionRegistry;
+  pathFinders: Pick<PathFinderRegistry, 'entries'>;
   players: Pick<PlayerRegistry, 'entries'>;
   playerResearches: Pick<PlayerResearchRegistry, 'getByPlayer'>;
   playerTreasuries: Pick<

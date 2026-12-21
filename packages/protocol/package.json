@@ -20,6 +20,7 @@
     "./Requests/Civilopedia": "./Requests/Civilopedia.ts",
     "./Requests/CivilopediaInForce": "./Requests/CivilopediaInForce.ts",
     "./Requests/Difficulties": "./Requests/Difficulties.ts",
+    "./Requests/GoToTurns": "./Requests/GoToTurns.ts",
     "./Requests/Intelligence": "./Requests/Intelligence.ts",
     "./Requests/Military": "./Requests/Military.ts",
     "./Requests/ObserveCity": "./Requests/ObserveCity.ts",

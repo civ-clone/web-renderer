@@ -2,6 +2,8 @@
 import i18next from 'i18next';
 
 i18next.addResources('en', 'default', {
+  // A unit menu row with what was worked out for it after the menu opened: Go to's turns (#2290).
+  'UnitMenu.with-detail': '{{- label}} ({{- detail}})',
   'City.Build.build-item':
     '{{- item}} (Cost: {{cost, number}} / $t(Progress.turns, {"count": {{turns}} }))',
   'City.Build.build-unit':

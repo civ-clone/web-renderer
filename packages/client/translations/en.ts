@@ -436,6 +436,9 @@ i18next.addResources('en', 'default', {
   'DistantOrder.city.title': '{{action}} to which city?',
   'DistantOrder.square.prompt':
     '{{action}}: click the square to go to. Squares out of reach are ignored.',
+  // Beside Go to in the unit menu, for a far tile there's no way to (#2290). Where there is, the turns it would take
+  //  (`Progress.turns`).
+  'DistantOrder.no-route': 'No route',
   // An order for a square beside the unit (#166), as a plugin's Spread religion: what moving that way would do, and,
   //  given from its button or key where it's offered for more than one, which square.
   'NeighbourOrder.arrives-city': 'What will your {{- unit}} do at {{- city}}?',
