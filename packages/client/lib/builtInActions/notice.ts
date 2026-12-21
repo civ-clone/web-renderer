@@ -4,7 +4,7 @@ import { tell } from '../messages';
 import { PlayerActionBehaviourContext } from '.';
 import { noticeText } from '../noticeText';
 import { openCarriedOrder } from '../carriedOrder';
-import cityAnswers from './cityAnswers';
+import { noticeAnswers, noticePlace } from './cityAnswers';
 
 const openWindow = (
   { city, notification }: Notice,
@@ -13,7 +13,7 @@ const openWindow = (
   tell({
     title: noticeText(notification, 'title', true),
     text: noticeText(notification, 'body', true),
-    answers: cityAnswers(city, portal),
+    answers: noticeAnswers(city, noticePlace(notification.data), portal),
   });
 };
 

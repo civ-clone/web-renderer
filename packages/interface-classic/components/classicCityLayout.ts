@@ -447,10 +447,22 @@ const buildEntry = (city: CityData, transport: Transport): Node | string => {
     step,
     rename,
     close,
+    showOnMap,
   }: CityScreenContext): Node =>
     s(
       '<div class="city-actions"></div>',
       ...(readOnly ? [] : renderSteps(step, rename)),
+      // The city on the map (#2272), a rival's too.
+      h(
+        s(
+          `<button class="btn-secondary show-on-map">${t(
+            'City.show-on-map'
+          )}</button>`
+        ),
+        {
+          click: () => showOnMap(),
+        }
+      ),
       h(s(`<button class="btn-secondary exit">${t('City.exit')}</button>`), {
         click: () => close(),
       })

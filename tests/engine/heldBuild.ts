@@ -589,6 +589,7 @@ const originals = async (): Promise<void> => {
       disposeWatcher = registerNotifications(engine, {
         view: group.view,
         turn: turnInstance,
+        hasSeen: () => false,
         notifier: {
           notify: (notification: any) =>
             watcherTold.push([

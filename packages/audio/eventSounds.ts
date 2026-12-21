@@ -97,6 +97,8 @@ export const notificationTune = (
 
     case 'Player.declaration-expired':
     case 'Player.declaration-broken':
+    // A peace that was a sham, ended in battle (#2283).
+    case 'Player.sneak-attacked':
       return tunes.prepareForWar;
 
     case 'City.leader-celebration':

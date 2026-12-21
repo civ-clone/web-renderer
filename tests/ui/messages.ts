@@ -18,6 +18,11 @@ import { readFileSync, readdirSync } from 'fs';
 import { applyInterface } from '@civ-clone/ui-platform/lib/interfaceMode';
 import { closeOpened } from '@civ-clone/ui-platform/lib/opened';
 import Notifications from '@civ-clone/ui-hud/components/Notifications';
+import { NoticeAnswer } from '@civ-clone/ui-client/lib/messages';
+import {
+  noticeAnswers,
+  noticePlace,
+} from '@civ-clone/ui-client/lib/builtInActions/cityAnswers';
 import i18next from 'i18next';
 import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
 import { join } from 'path';
@@ -328,6 +333,96 @@ const run = async (): Promise<void> => {
     [1, 2]
   );
   heard.splice(0).forEach((closed) => closed());
+
+  // A notice that says where it happened (#2283) can be found on the map, once there's a map: its answers are OK and
+  //  Show on map, which centres it there.
+  const answered: (NoticeAnswer[] | undefined)[] = [],
+    centred: number[][] = [];
+
+  messages.provide('windows', {
+    ask: () => ({ close: () => {}, on: () => {} }),
+    askText: () => ({ close: () => {}, on: () => {} }),
+    tell: ({ answers }) => {
+      answered.push(answers);
+
+      return {
+        close: () => {},
+        on: (_event, listener) => heard.push(listener),
+      };
+    },
+  });
+
+  const placed = new Notifications(),
+    at = { x: 4, y: 7 };
+
+  placed.receive({ key: 'fixture.no-map', data: { at } });
+  await new Promise((resolve) => setImmediate(resolve));
+  heard.splice(0).forEach((closed) => closed());
+
+  placed.showPlacesWith((x, y) => centred.push([x, y]));
+  placed.receive({ key: 'fixture.placed', data: { at } });
+  placed.receive({ key: 'fixture.nowhere', data: {} });
+  await new Promise((resolve) => setTimeout(resolve, 700));
+  heard.splice(0).forEach((closed) => closed());
+  await new Promise((resolve) => setTimeout(resolve, 700));
+  heard.splice(0).forEach((closed) => closed());
+
+  answered[1]?.[1]?.does?.();
+
+  expect(
+    'a notice with a place offers Show on map once there is a map, and none without one',
+    [
+      answered.map((answers) => answers?.map(({ label }) => label) ?? null),
+      centred,
+    ],
+    [[null, ['OK', 'Show on map'], null], [[4, 7]]]
+  );
+
+  placed.dispose();
+
+  // A held notice (#2283): one about a city of ours opens it or finds it, as before; one about somewhere else that was
+  //  seen, a city lost or a battle, finds that.
+  const portal = {
+      openCity: () => true,
+      setCenter: (x: number, y: number) => centred.push([x, y]),
+    },
+    labels = (answers: NoticeAnswer[]) =>
+      answers.map(({ label }) => label.replace(/^View .*/, 'View')),
+    elsewhere = noticeAnswers(
+      null,
+      noticePlace({ at: { x: 1, y: 2 } }),
+      portal
+    );
+
+  centred.splice(0);
+  elsewhere[1].does?.();
+
+  expect(
+    'a held notice about somewhere seen offers Show on map there',
+    [labels(elsewhere), centred],
+    [['OK', 'Show on map'], [[1, 2]]]
+  );
+  expect(
+    'one about a city of ours offers the city first',
+    labels(
+      noticeAnswers(
+        {
+          name: 'Ur',
+          tile: { x: 5, y: 5 },
+          originalPlayer: { civilization: { _: 'Babylonian' } },
+        } as any,
+        noticePlace({ at: { x: 1, y: 2 } }),
+        portal
+      )
+    ),
+    // The city's name is formatted by the game's own, which this suite hasn't.
+    ['OK', 'View', 'Show on map']
+  );
+  expect(
+    'one about nowhere offers nothing',
+    labels(noticeAnswers(null, noticePlace({}), portal)),
+    ['OK']
+  );
 
   // Which shared files still make such a window: those that show more than words and buttons, or are asked on the title
   //  screen, or before there's an interface to ask.

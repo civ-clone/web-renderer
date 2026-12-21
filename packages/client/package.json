@@ -36,6 +36,7 @@
     "./lib/build": "./lib/build.ts",
     "./lib/buildOptions": "./lib/buildOptions.ts",
     "./lib/builtInActions": "./lib/builtInActions/index.ts",
+    "./lib/builtInActions/cityAnswers": "./lib/builtInActions/cityAnswers.ts",
     "./lib/builtInActions/revolution": "./lib/builtInActions/revolution.ts",
     "./lib/carriedOrder": "./lib/carriedOrder.ts",
     "./lib/choiceList": "./lib/choiceList.ts",

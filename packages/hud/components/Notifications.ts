@@ -3,6 +3,8 @@ import NotificationQueue, {
 } from '@civ-clone/ui-client/game/NotificationQueue';
 import { Opened } from '@civ-clone/ui-platform/lib/opened';
 import { noticeText } from '@civ-clone/ui-client/lib/noticeText';
+import { noticePlace } from '@civ-clone/ui-client/lib/builtInActions/cityAnswers';
+import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { tell } from '@civ-clone/ui-client/lib/messages';
 
 export interface Notification extends GameNotification {
@@ -32,21 +34,46 @@ const busy = ({ open }: Notification): boolean =>
     null ||
   (open !== undefined && document.querySelector(helpWaitsFor) !== null);
 
-const openWindow = (notification: Notification): Opened => {
+/** Shows a place on the game's map: `GameMap`'s `setCenter`. */
+export type ShowPlace = (x: number, y: number) => void;
+
+// Where a notice happened (#2283), it can be found on the map, once there's a map to find it on.
+const openWindow = (
+  notification: Notification,
+  showPlace: ShowPlace | null
+): Opened => {
   if (notification.open) {
     return notification.open();
   }
+
+  const place = showPlace === null ? null : noticePlace(notification.data);
 
   return tell({
     title: noticeText(notification, 'title', true),
     text: noticeText(notification, 'body', true),
     modal: true,
+    ...(place === null
+      ? {}
+      : {
+          answers: [
+            { label: plainText('Generic.ok') },
+            {
+              label: plainText('Actions.ShowOnMap.label'),
+              does: () => showPlace!(place.x, place.y),
+            },
+          ],
+        }),
   });
 };
 
 /** The game's notifications, one at a time. */
 export class Notifications extends NotificationQueue<Notification> {
+  // Shared with the windows the queue opens, which are told of before `this` is.
+  #places: { show: ShowPlace | null };
+
   constructor() {
+    const places: { show: ShowPlace | null } = { show: null };
+
     // Whether the last one shown is still open, whatever the interface makes it of: it may be no window on the page.
     let open = false;
 
@@ -58,7 +85,7 @@ export class Notifications extends NotificationQueue<Notification> {
         try {
           let heard = false;
 
-          openWindow(notification).on('close', () => {
+          openWindow(notification, places.show).on('close', () => {
             // Once, however often the interface says so: the next may be open by then.
             if (heard) {
               return;
@@ -77,6 +104,20 @@ export class Notifications extends NotificationQueue<Notification> {
         }
       },
     });
+
+    this.#places = places;
+  }
+
+  /** How a notice's place is shown on the map (#2283), once the game has one: until then, a notice offers none. */
+  showPlacesWith(showPlace: ShowPlace | null): void {
+    this.#places.show = showPlace;
+  }
+
+  /** Gone with the game, and its map. */
+  override dispose(): void {
+    this.#places.show = null;
+
+    super.dispose();
   }
 
   /** Told of each of the game's own as its window opens: not one with a window of its own (`open`). */

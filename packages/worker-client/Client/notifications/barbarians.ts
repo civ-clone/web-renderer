@@ -6,6 +6,7 @@
 import { NotificationContext, NotificationTable } from './NotificationContext';
 import City from '@civ-clone/core-city/City';
 import Notification from '@civ-clone/ui-protocol/Notification';
+import { placeOf } from './place';
 import Player from '@civ-clone/core-player/Player';
 import Tile from '@civ-clone/core-world/Tile';
 import Unit from '@civ-clone/core-unit/Unit';
@@ -15,7 +16,11 @@ export const barbarianNotifications: NotificationTable = [
     'barbarians:landed',
     (ctx: NotificationContext, player: Player, city: City, tile: Tile) =>
       ctx.view.owns(city.player()) && ctx.hasSeen(tile)
-        ? new Notification('Barbarians.landing', { city })
+        ? // Where they landed (#2283), not the city they're near.
+          new Notification('Barbarians.landing', {
+            city,
+            ...placeOf(ctx, tile),
+          })
         : null,
   ],
 
@@ -31,7 +36,7 @@ export const barbarianNotifications: NotificationTable = [
       ctx.view.owns(city.player()) && ctx.hasSeen(tile)
         ? new Notification(
             guerrilla ? 'Barbarians.uprising.guerrilla' : 'Barbarians.uprising',
-            { city }
+            { city, ...placeOf(ctx, tile) }
           )
         : null,
   ],

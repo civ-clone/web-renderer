@@ -61,7 +61,10 @@ const categories: [NoticeCategory, string[]][] = [
       'Player.civil-war',
       'Player.civil-war-ours',
       'Player.defeated',
+      // A sneak attack, and a unit lost defending (#2283).
+      'Player.sneak-attacked',
       'Unit.airlift-shot-down',
+      'Unit.defeated',
       'Unit.lost-at-sea',
       'Unit.nuclear-attack',
       'Unit.nuclear-stopped',

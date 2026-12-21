@@ -1,4 +1,5 @@
 import plainText from '@civ-clone/ui-platform/lib/plainText';
+import { closeWindowsToTheMap } from '@civ-clone/ui-component-window/Window';
 import { City as CityData } from '@civ-clone/ui-protocol/types';
 import { assetStore } from '@civ-clone/ui-assets/AssetStore';
 import pluginArt from '@civ-clone/ui-assets/lib/pluginArt';
@@ -596,6 +597,13 @@ export class GameSession {
         }),
         world,
       });
+
+    // A notice's "Show on map" (#2283), now that there's one: with what covers the map closed, as the City screen's
+    //  does (#2272), but not what waits for an answer.
+    this.#deps.notifications.showPlacesWith((x, y): void => {
+      closeWindowsToTheMap();
+      portal.setCenter(x, y);
+    });
 
     const screenModel = new ScreenModel({
         changed: (): void => {

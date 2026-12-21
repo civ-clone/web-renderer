@@ -67,6 +67,8 @@ import diplomatNotifications, {
 } from '@civ-clone/ui-worker-client/Client/notifications/diplomat';
 import i18next from 'i18next';
 import playerNotifications from '@civ-clone/ui-worker-client/Client/notifications/player';
+import { barbarianNotifications } from '@civ-clone/ui-worker-client/Client/notifications/barbarians';
+import { withPlace } from '@civ-clone/ui-worker-client/Client/notifications/place';
 import unitNotifications from '@civ-clone/ui-worker-client/Client/notifications/unit';
 // Civ1's worker rules, which the client asks for once it acts (#865).
 import civ1Rules from '@civ-clone/ui-rules-civ1';
@@ -139,6 +141,9 @@ const named = <T = any>(
   describeValue = (value: any): unknown =>
     value === null || typeof value !== 'object'
       ? value
+      : // Where a notice happened (#2283), as plain coordinates.
+      typeof value.x === 'number' && typeof value.y === 'number'
+      ? `${value.x},${value.y}`
       : typeof value.name === 'string'
       ? value.name
       : '_' in value
@@ -1197,12 +1202,131 @@ const contextOf = ({
   const secondAttack = attackOn(ourCity, rivalAttacker);
 
   expect(
-    'a battle won is recorded, telling nothing',
+    'a battle won is recorded, telling of our unit lost, by a rival not met (#2283, #59)',
     unit('unit:defeated', [
       unitOf(us, Warrior.prototype),
       rivalAttacker,
       secondAttack,
     ]),
+    [
+      'Unit.defeated.unmet',
+      true,
+      { unit: 'Warrior of us', by: { _: 'Warrior' } },
+    ]
+  );
+
+  // A tile, which says where it is.
+  const battlefield = named('battlefield', { x: () => 3, y: () => 4 }),
+    attackAt = (by: unknown) =>
+      named(
+        `attack by ${by}`,
+        { to: () => battlefield, unit: () => by },
+        Action.prototype
+      ),
+    ourDefender = unitOf(us, Warrior.prototype),
+    // Not the attacker above, whose last win the shrinking city below reads.
+    raider = unitOf(rival, Warrior.prototype);
+
+  expect(
+    'our unit lost defending, to a rival met, where we have seen (#2283)',
+    unit('unit:defeated', [ourDefender, raider, attackAt(raider)], {
+      met: [rival],
+      seen: [battlefield],
+    }),
+    [
+      'Unit.defeated',
+      true,
+      {
+        unit: 'Warrior of us',
+        by: { _: 'Warrior' },
+        at: '3,4',
+        player: 'rival',
+      },
+    ]
+  );
+  expect(
+    'and once only, though Civ2 says so twice',
+    unit('unit:defeated', [ourDefender, raider, attackAt(raider)], {
+      met: [rival],
+      seen: [battlefield],
+    }),
+    null
+  );
+  expect(
+    'with no place where we have not seen it',
+    unit(
+      'unit:defeated',
+      [unitOf(us, Warrior.prototype), raider, attackAt(raider)],
+      { met: [rival] }
+    ),
+    [
+      'Unit.defeated',
+      true,
+      { unit: 'Warrior of us', by: { _: 'Warrior' }, player: 'rival' },
+    ]
+  );
+  // Where the barbarians landed (Copilot on #2284), not the city they're near.
+  expect(
+    'barbarians landing near our city, where they landed',
+    // The barbarians' notices aren't among the keys checked above, so the handler is called directly.
+    describe(
+      handlerOf(barbarianNotifications, 'barbarians:landed')(
+        contextOf({ seen: [battlefield] }),
+        rival,
+        ourCity,
+        battlefield
+      ) as Notification
+    ),
+    ['Barbarians.landing', false, { city: 'Rome', at: '3,4' }]
+  );
+
+  // A build's city and a goody hut say where they are too (Copilot on #2284).
+  const hutTile = named('hut', { x: () => 8, y: () => 9 }),
+    placed = (data: object) =>
+      describe(
+        withPlace(
+          contextOf({ seen: [battlefield, hutTile] }),
+          new Notification('Fixture', data)
+        )
+      );
+
+  expect(
+    "a build is placed at its city's tile",
+    placed({
+      cityBuild: named('build', {
+        city: () => named('Ur', { tile: () => battlefield }),
+      }),
+    }),
+    ['Fixture', false, { cityBuild: 'build', at: '3,4' }]
+  );
+  expect(
+    'a goody hut at its own',
+    placed({ goodyHut: named('hut outcome', { tile: () => hutTile }) }),
+    ['Fixture', false, { goodyHut: 'hut outcome', at: '8,9' }]
+  );
+  expect(
+    'and nothing where it was never seen',
+    placed({
+      goodyHut: named('hidden', {
+        tile: () => named('elsewhere', { x: () => 0, y: () => 0 }),
+      }),
+    }),
+    ['Fixture', false, { goodyHut: 'hidden' }]
+  );
+
+  expect(
+    'our unit lost attacking, which we saw',
+    unit('unit:defeated', [ourDefender, raider, attackAt(ourDefender)]),
+    null
+  );
+  expect(
+    "a rival's unit lost to ours",
+    unit('unit:defeated', [raider, ourDefender, attackAt(ourDefender)]),
+    null
+  );
+  expect(
+    'a unit lost with no attack (a rule set of its own)',
+    unit('unit:defeated', [ourDefender, raider]),
     null
   );
   expect(
@@ -1788,6 +1912,26 @@ const contextOf = ({
       { player: 'us', declaration: 'Peace', enemy: 'rival' },
     ]
   );
+  // Civ1's sneak attack (#2283): the first battle after a peace a computer player only pretended to keep.
+  const sneakAttack = named(
+    'sneak attack',
+    { to: () => battlefield, unit: () => raider },
+    Action.prototype
+  );
+
+  expect(
+    'a sneak attack on us, where we have seen',
+    player('player:sneak-attacked', [us, rival, sneakAttack], {
+      seen: [battlefield],
+    }),
+    ['Player.sneak-attacked', false, { player: 'rival', at: '3,4' }]
+  );
+  expect(
+    'a sneak attack on a rival',
+    player('player:sneak-attacked', [rival, us, sneakAttack]),
+    null
+  );
+
   expect(
     'our declaration broken by us (#641)',
     player('player:declaration-expired', [us, peace, us]),
@@ -1891,6 +2035,7 @@ const contextOf = ({
     'Player.research-complete',
     'Player.respawned',
     'Player.respawned.unmet',
+    'Player.sneak-attacked',
     'Player.spaceship-landed',
     'Spaceship.cancelled',
     'Spaceship.part-built',
@@ -1898,6 +2043,8 @@ const contextOf = ({
     'Spaceship.returned',
     'Unit.airlift-shot-down',
     'Unit.airlift-shot-down.unmet',
+    'Unit.defeated',
+    'Unit.defeated.unmet',
     'Unit.lost-at-sea',
     'Unit.nuclear-attack',
     'Unit.nuclear-stopped',
@@ -1981,8 +2128,11 @@ const contextOf = ({
         .filter(([listeningEvent]) => listeningEvent === event)
         .forEach(([, listener]) => listener(...args)),
     notified: unknown[] = [],
+    // A city of ours on a tile we have seen, whose notices say where it is (#2283).
+    urTile = named('Ur tile', { x: () => 5, y: () => 6 }),
+    ur = named('Ur', { player: () => us, tile: () => urTile }),
     dispose = registerNotifications(engine as any, {
-      ...contextOf(),
+      ...contextOf({ seen: [urTile] }),
       notifier: {
         notify: (notification: Notification) =>
           notified.push(describe(notification)),
@@ -2039,6 +2189,7 @@ const contextOf = ({
       'player:spaceship:lost',
       'player:spaceship:landed',
       'player:declaration-expired',
+      'player:sneak-attacked',
       'player:government:changed',
       'barbarians:landed',
       'barbarians:uprising',
@@ -2054,10 +2205,13 @@ const contextOf = ({
   emit('city:polluted', ourCity);
   emit('city:polluted', rivalCity);
   emit('game:retirement-warning');
+  emit('city:polluted', ur);
 
   expect('a notice is sent for each handler that makes one', notified, [
     ['City.polluted', false, { city: 'Rome' }],
     ['Game.retirement-warning', false, { player: 'us' }],
+    // Where it happened, from its city, on a tile we have seen (#2283).
+    ['City.polluted', false, { city: 'Ur', at: '5,6' }],
   ]);
 
   dispose();
