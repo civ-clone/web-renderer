@@ -48,10 +48,13 @@ export const setupSwitch = (
         const next = await open({
           ...setup.carried(preset),
           // The add-ons as a tick has them (#1817), or else as the setup has them now: with either, those kept for
-          //  another game.
+          //  another game, and the default add-ons cleared (#2298).
           ...(ticked === undefined
             ? {}
-            : { addOns: setup.keptAddOns(preset, ticked) }),
+            : {
+                addOns: setup.keptAddOns(preset, ticked),
+                clearedAddOns: setup.keptClearedAddOns(preset, ticked),
+              }),
           pluginSet: game,
         });
 

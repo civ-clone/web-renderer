@@ -409,8 +409,8 @@ process.on('unhandledRejection', (error) => fail('unhandled rejection', error));
 
 engine.start();
 
-// The set (#668), the default unless `options.set` names another, as the worker loads it: each plugin imported in its
-//  turn, in name order.
+// The set (#668), the default unless `options.set` names another, as the worker loads it for a new game: each plugin
+//  imported in its turn, in name order, then the add-ons it starts with.
 const plugins = pluginsFrom(pluginSets),
   setId = options.set ?? plugins.default,
   set = plugins.sets.find(({ id }) => id === setId);
@@ -451,7 +451,8 @@ const measure = async (): Promise<void> => {
     .sort();
 };
 
-set!
+// Composed as a new game is (#2298): with the set's core add-ons and those it ticks for a new game.
+(plugins.compose?.(set!.id) ?? set!)
   .load()
   .then(async (): Promise<void> => {
     if (options.report) {

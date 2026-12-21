@@ -933,3 +933,14 @@ The checksums (`3fa76a42 / 64f1d95e / 6b7fc403`), state, DTO and random-call cou
   #31. Play is the same: the random calls and the entity and field counts are as they were.
 - `client-transcript.json` is re-recorded: the treasuries in it carry `income`, and a city's patch takes its player's
   treasury with it, as the cities of a capture do. The messages and their order are as they were.
+
+## Accepted change: the twelve extra civilizations come from the Civilizations add-on (#2298)
+
+- **The game is played as before:** civ1-enhanced ticks the add-on for a new game, and the run composes the set as a
+  new game does (`plugins.compose`). The players, their civilizations, every state hash and checksum, the counts and
+  the random calls are as they were.
+- **The DTO moves by a few bytes:** the add-on registers its civilizations' attributes after Civ1's rules, where
+  civ1-enhanced loaded the old package before them, so Civ1's civilizations' later attributes (`nationalTheme`,
+  `buildingStyle`) take other ids. Only the DTO's bytes and hash change.
+- `client-transcript.json` is re-recorded for the same reason: 68 of its 338 messages carry a civilization's
+  attributes. With the `Attribute` ids taken out, every message is as it was.

@@ -254,13 +254,29 @@ const write = (target, contents) => {
   }
 };
 
-// What a game of the default set has beyond its plugins without being asked (#1817): each `when` plugin that has all it
-//  waits for, in name order, and again while what one brought lets another in, as the worker works it out (`compose`
-//  in `packages/worker-client/Plugins.ts`). The engine suites import these too, to play the game civ.one plays.
+// What a game of the default set has beyond its plugins without being asked (#1817): its core and default add-ons'
+//  plugins (#2298), then each `when` plugin that has all it waits for, in name order, and again while what one brought
+//  lets another in, as the worker works it out (`compose` in `packages/worker-client/Plugins.ts`). The engine suites
+//  import these too, to play the game civ.one plays.
 const { came: defaultAlso, present: defaultPresent } = (() => {
   const included = new Set(defaultSet.plugins),
     present = new Set([...defaultSet.plugins, ...(defaultSet.has ?? [])]),
     came = [];
+
+  [...new Set([...defaultSet.coreAddOns, ...defaultSet.defaultAddOns])]
+    .sort()
+    .map((id) => addOns.find((addOn) => addOn.id === id))
+    .filter((addOn) => addOn !== undefined)
+    .forEach((addOn) => {
+      addOn.plugins.forEach((name) => {
+        if (!included.has(name)) {
+          included.add(name);
+          present.add(name);
+          came.push(name);
+        }
+      });
+      addOn.has.forEach((other) => present.add(other));
+    });
 
   for (;;) {
     const ready = also.filter(
@@ -353,6 +369,7 @@ const sets: {
   original: string | null;
   has: string[];
   coreAddOns: string[];
+  defaultAddOns: string[];
   manifest: { [name: string]: string };
 }[] = ${JSON.stringify(
     sets.map(
@@ -365,6 +382,7 @@ const sets: {
         original,
         has,
         coreAddOns,
+        defaultAddOns,
       }) => ({
         id,
         plugins,
@@ -374,6 +392,7 @@ const sets: {
         original,
         has: askedOf(has),
         coreAddOns,
+        defaultAddOns,
         manifest: manifestOf(plugins),
       })
     ),

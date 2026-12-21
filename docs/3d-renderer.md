@@ -2245,7 +2245,7 @@ How the kit is made:
   - Each civilization builds in its own tradition (`STYLES`, by its `buildingStyle` attribute, `BuildingStyle`) until
     the industrial age, after which every city builds alike, as in Civ2. Civ1's fourteen are in the tradition Civ2
     draws them in (its city styles, RULES.TXT's @LEADERS); under Civ2's rules each tribe's city style gives it; the
-    rest of the world's (`civ1-world-civilizations`) as Civ2 draws those it has (Japanese, Viking, Sioux), the others
+    rest of the world's (the Civilizations add-on's, `ui-civilizations`) as Civ2 draws those it has (Japanese, Viking, Sioux), the others
     by where they are. Where a tradition has nothing of its own for an era, its buildings are the era's (`LOOKS`), and
     none of its houses is taller than the era's, so its landmarks still stand over them. A civilization without one (a
     mod's, say) builds as timber does. Landmarks keep to the era alone; fires in disorder and flags celebrating stand

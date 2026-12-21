@@ -760,6 +760,9 @@ const play = (name: string, path: string): void => {
 
     if (name === 'load-without') {
       delete read.pluginSet;
+      // As every plugin installed was loaded before there were sets, its twelve extra civilizations' package among them,
+      //  which the Civilizations add-on has taken the place of (#2298).
+      read.engine.plugins['@civ-clone/civ1-world-civilizations'] = '0.1.4';
     }
 
     if (name === 'load-unknown') {
@@ -1226,9 +1229,14 @@ if (scenario !== null) {
     // What a set has of its own and an add-on brings to the others: Leonardo's Workshop, Civ2's and Upgrades'.
     sharedWithAddOns = ['@civ-clone/leonardos-workshop'],
     // civ2-enhanced is the civ2-enhanced set's own, as civ1-enhanced is civ1-enhanced's.
-    civ2SetOnly = civ2Only.filter(
-      (name) => name !== '@civ-clone/civ2-enhanced'
-    );
+    civ2SetOnly = [
+      ...civ2Only.filter((name) => name !== '@civ-clone/civ2-enhanced'),
+      // Civ2's own civilizations that Civ1's rules have only from the Civilizations add-on (#2298).
+      ...['Japanese', 'Sioux', 'Viking'].map(
+        (civilization) =>
+          `@civ-clone/base-civilization-${civilization.toLowerCase()}`
+      ),
+    ].sort(byPackageName);
 
   expect(
     'civ.one has civ1, civ1-enhanced, civ2 and civ2-enhanced, and plays civ1-enhanced, as are saves from before sets',
@@ -1305,9 +1313,9 @@ if (scenario !== null) {
     .map(([name]) => name);
 
   expect(
-    'civ.one installs the 45 packages of Religion, Natural Wonders, Promotions, Culture, Upgrades, Strategic resources and Deals from their own repositories',
+    'civ.one installs the 48 packages of Religion, Natural Wonders, Promotions, Culture, Upgrades, Strategic resources, Deals and Civilizations from their own repositories',
     fromPluginRepositories.length,
-    45
+    48
   );
   expect(
     "a set loads a package from a plugin's repository only where it says so, by name: Civ2's Leonardo's Workshop, which is the Upgrades plugin's",
@@ -1360,13 +1368,9 @@ if (scenario !== null) {
       .sort(byPackageName)
   );
   expect(
-    'civ1 is the same but civ1-enhanced, the world civilizations, and their twelve civilizations',
+    "civ1 is the same but civ1-enhanced: the twelve civilizations Civilization hasn't are the Civilizations add-on's (#2298)",
     enhanced.plugins.filter((name) => !civ1.plugins.includes(name)).sort(),
-    [
-      ...extras,
-      '@civ-clone/civ1-enhanced',
-      '@civ-clone/civ1-world-civilizations',
-    ].sort()
+    ['@civ-clone/civ1-enhanced']
   );
   expect(
     'civ2 has the civ2 plugins and the traits only it uses, and shares the rest with civ1-enhanced: no civ1 plugin and no library aggregate',

@@ -1,6 +1,6 @@
 // An Earth game is played on the Earth map for the size asked for: Normal (80 × 50) is Civilization's own map, and
 // Large (104 × 65) and Huge (128 × 80) have larger maps of their own. Every civilization starts on its start tile
-// for that size, Civilization's own 14 and any a plugin adds (civ1-world-civilizations, #466), which all register
+// for that size, Civilization's own 14 and any a plugin adds (the Civilizations add-on, #466, #2298), which all register
 // their start tiles. `tools/earth.js` runs this once per size, with 14 civilizations.
 
 // Must stay first: it seeds the engine's random source before any engine module evaluates.

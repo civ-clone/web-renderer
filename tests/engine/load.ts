@@ -39,6 +39,7 @@ import {
 } from '@civ-clone/ui-worker-client/saveRepair';
 import { repairsNeeded } from '@civ-clone/ui-protocol/lib/saveRepairs';
 import pluginSets from '../../src/js/pluginSets';
+import { pluginsFrom } from '@civ-clone/ui-worker-client/Plugins';
 import ChoiceMeta from '@civ-clone/core-client/ChoiceMeta';
 import Client from '@civ-clone/core-client/Client';
 import { typeNameOf } from '@civ-clone/core-data-object/DataObject';
@@ -246,10 +247,17 @@ engine.on('turn:start', (turn: number): void => {
     //
     // And which set of plugins it's played with, as the worker records it (#668): `save` can't know, and a save that
     //  doesn't say is one made by an older version, which isn't loaded as it is.
-    const saved = {
-      ...save(defaultGame, { name: 'load-suite', createdAt: 0 }),
-      pluginSet: pluginSets.default,
-    };
+    //  As are the add-ons it starts a new game with, and the plugins that came with them (#2298), which
+    //  `src/js/plugins` plays too.
+    const { addOns, also } = pluginsFrom(pluginSets).compose!(
+        pluginSets.default
+      ),
+      saved = {
+        ...save(defaultGame, { name: 'load-suite', createdAt: 0 }),
+        pluginSet: pluginSets.default,
+        ...(addOns.length > 0 ? { addOns: [...addOns] } : {}),
+        ...(also.length > 0 ? { also: [...also] } : {}),
+      };
 
     writeFileSync(file, JSON.stringify(saved));
 

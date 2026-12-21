@@ -167,13 +167,13 @@ export class Game implements IGame {
 
   /**
    * What this game is played with: the set asked for (#668) and the add-ons ticked on it (#1817), or what is already
-   *  loaded, or the default set with no add-on. The first fixes it. Plugins register their rules into the engine's
+   *  loaded, or the default set with the add-ons it starts a new game with (#2298). The first fixes it. Plugins register their rules into the engine's
    *  registries as they are imported, and can't be taken out again, so one can't be swapped for another, nor an
    *  add-on put on or taken off: asked for, it is refused, not loaded on top. `also` is a save's own record of the
    *  plugins that came with those, which it goes on being played with; a new game's are worked out.
    */
-  #choose(id?: unknown, addOns: string[] = [], also?: string[]): Composition {
-    // Asked for nothing in particular: what is fixed already, or the default set with no add-on.
+  #choose(id?: unknown, addOns?: string[], also?: string[]): Composition {
+    // Asked for nothing in particular: what is fixed already, or the default set with its core and default add-ons.
     if (id === undefined) {
       if (this.#composition !== null) {
         return this.#composition;
@@ -240,7 +240,7 @@ export class Game implements IGame {
       resolve(
         this.#choose(
           id,
-          stringsOf(addOns, 'add-ons') ?? [],
+          stringsOf(addOns, 'add-ons'),
           stringsOf(also, 'plugins')
         )
       )
@@ -534,6 +534,7 @@ export class Game implements IGame {
             ? set.original
             : null,
           coreAddOns: [...set.coreAddOns],
+          defaultAddOns: [...set.defaultAddOns],
         })),
         default: this.#plugins.default,
         chosen: this.#composition?.set.id ?? null,

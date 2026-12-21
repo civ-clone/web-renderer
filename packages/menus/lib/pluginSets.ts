@@ -248,18 +248,37 @@ export const coreAddOnsOf = (
 ): string[] => (sets ?? []).find((set) => set.id === id)?.coreAddOns ?? [];
 
 /**
- * The add-ons of `wanted` that a game with the set `id` can have (#1817): the set's core add-ons first, then the rest
- *  in the order asked for, those offered for the set, and not one that can't be ticked with another kept before it.
+ * The add-ons a new game of the set `id` has ticked unless the player clears them (#2298): none for a set there isn't,
+ *  or from an older worker.
+ */
+export const defaultAddOnsOf = (
+  { sets }: Partial<Pick<GameChoices, 'sets'>>,
+  id: string
+): string[] => (sets ?? []).find((set) => set.id === id)?.defaultAddOns ?? [];
+
+/**
+ * The add-ons of `wanted` that a game with the set `id` can have (#1817): the set's core add-ons first, then its
+ *  default add-ons but those the player has cleared (`cleared`, #2298), then the rest in the order asked for, those
+ *  offered for the set, and not one that can't be ticked with another kept before it.
  */
 export const usableAddOns = (
   choices: Pick<GameChoices, 'addOns'> & Partial<Pick<GameChoices, 'sets'>>,
   id: string,
-  wanted: string[] = []
+  wanted: string[] = [],
+  cleared: string[] = []
 ): string[] => {
   const { addOns } = choices,
     kept: AddOnOption[] = [];
 
-  [...new Set([...coreAddOnsOf(choices, id), ...wanted])].forEach((addOn) => {
+  [
+    ...new Set([
+      ...coreAddOnsOf(choices, id),
+      ...defaultAddOnsOf(choices, id).filter(
+        (addOn) => !cleared.includes(addOn)
+      ),
+      ...wanted,
+    ]),
+  ].forEach((addOn) => {
     const offered = addOns.find(
       (option) => option.id === addOn && option.sets.includes(id)
     );
@@ -283,7 +302,7 @@ export const usableAddOns = (
  * Makes the worker's game, the set `id` with the add-ons ticked on it (#1817), before anything is asked of it. A worker
  *  that has fixed another game (another set, or the same with other add-ons) is replaced with a new one, as plugins
  *  can't be unloaded (`ReplaceableTransport`); one that hasn't fixed any is told which, unless it is the default
- *  without add-ons, which the setup's first question loads as it always has. The request is the first the new worker
+ *  without add-ons, and with none of its own (#2298), which the setup's first question loads as it always has. The request is the first the new worker
  *  gets: any other would fix the default.
  */
 export const playGame = async (
@@ -300,12 +319,28 @@ export const playGame = async (
     )
   );
 
-  const wanted = [...new Set(addOns)].sort(),
-    fixed = [...(choices.chosenAddOns ?? [])].sort();
+  // What a set is played with when it's asked for alone: its core and default add-ons (#2298).
+  const unaskedFor = (set: string): string =>
+      JSON.stringify(
+        [
+          ...new Set([
+            ...coreAddOnsOf(choices, set),
+            ...defaultAddOnsOf(choices, set),
+          ]),
+        ].sort()
+      ),
+    wanted = [...new Set(addOns)].sort(),
+    fixed = [...(choices.chosenAddOns ?? [])].sort(),
+    // A worker that has fixed no game plays the default when asked nothing, as it always has, but is told the default
+    //  is wanted when it has add-ons of its own, so that it is the setup that fixes them.
+    asksNothing =
+      id === choices.default &&
+      wanted.length === 0 &&
+      unaskedFor(choices.default) === '[]';
 
   if (
     choices.chosen === null
-      ? id === choices.default && wanted.length === 0
+      ? asksNothing
       : choices.chosen === id &&
         JSON.stringify(wanted) === JSON.stringify(fixed)
   ) {
@@ -322,8 +357,15 @@ export const playGame = async (
     transport.replace();
   }
 
-  if (id !== choices.default || wanted.length > 0) {
-    await transport.request(new ChoosePluginSet(id, wanted));
+  if (!asksNothing) {
+    // A set alone, as it always was, where none is wanted and it has none of its own; otherwise exactly those wanted,
+    //  none included, as a set alone would have its default ones.
+    await transport.request(
+      new ChoosePluginSet(
+        id,
+        wanted.length === 0 && unaskedFor(id) === '[]' ? undefined : wanted
+      )
+    );
   }
 };
 
@@ -400,10 +442,12 @@ export const requestGameSetupData = async (
     // The add-ons a setup before this one had for the game, where these rules offer them (#1817), as the worker plays
     //  them. A game none had any for, as when the setup is opened afresh or another game is looked at, has what it
     //  was last started with, as quick start has: not none, which starting from it would then remember.
+    //  Its rules' default add-ons are ticked too, but those cleared (#2298).
     addOns = usableAddOns(
       choices,
       id,
-      preset.addOns?.[game] ?? lastNewGame(game).addOns
+      preset.addOns?.[game] ?? lastNewGame(game).addOns,
+      preset.clearedAddOns?.[game] ?? lastNewGame(game).clearedAddOns
     ),
     offered = choices.addOns.filter(({ sets }) => sets.includes(id));
 
@@ -437,6 +481,9 @@ export const requestGameSetupData = async (
             ticked: addOns.includes(addOn),
             ...(coreAddOnsOf(choices, id).includes(addOn)
               ? { core: true }
+              : {}),
+            ...(defaultAddOnsOf(choices, id).includes(addOn)
+              ? { default: true }
               : {}),
             conflictsWith,
           })),

@@ -34,6 +34,8 @@ export type RawSave = {
   clients?: { playerId?: unknown; kind?: unknown; module?: unknown }[];
   cityNames?: unknown;
   pluginSet?: unknown;
+  addOns?: unknown;
+  also?: unknown;
 };
 
 /** What the worker knows of itself that a repair needs: the set every plugin was in before there were sets (#668). */
@@ -165,6 +167,9 @@ const missingKeys = (
 
 // Plugins replaced by another under a new name, and the classes renamed with them: a save made before records the old
 //  ones. Diplomats meet a leader, not a king (#304, #915).
+// The package the twelve civilizations Civ1 lacks came from, before the Civilizations add-on (#2298).
+const WORLD_CIVILIZATIONS = '@civ-clone/civ1-world-civilizations';
+
 const renamedPlugins: { [plugin: string]: string } = {
     '@civ-clone/base-unit-action-meet-with-king':
       '@civ-clone/base-unit-action-meet-with-leader',
@@ -493,6 +498,34 @@ export const saveRepairs = [
       if (setForSavesWithoutOne !== undefined) {
         file.pluginSet = setForSavesWithoutOne;
       }
+    },
+  },
+  // The twelve civilizations `civ1-world-civilizations` brought, now the Civilizations add-on's (#2298): a game that had
+  //  them goes on with the add-on ticked, and its glue for Civ1's rules, in place of the package, which isn't installed.
+  //  Saved again, the file records the add-on and no longer names the package.
+  {
+    id: 'world-civilizations',
+    issue: '#2298',
+    added: '2026-12-21',
+    stage: 'file',
+    quiet: true,
+    quietUntil: '2027-01-31',
+    needs: (file) =>
+      WORLD_CIVILIZATIONS in (file.engine?.plugins ?? {}) &&
+      [file.addOns ?? [], file.also ?? []].every(Array.isArray),
+    repair: (file) => {
+      const plugins = file.engine!.plugins!,
+        addOns = (file.addOns as unknown[] | undefined) ?? [],
+        also = (file.also as unknown[] | undefined) ?? [];
+
+      delete plugins[WORLD_CIVILIZATIONS];
+
+      file.addOns = addOns.includes('civilizations')
+        ? addOns
+        : [...addOns, 'civilizations'];
+      file.also = also.includes('@civ-clone/civilizations-civ1')
+        ? also
+        : [...also, '@civ-clone/civilizations-civ1'];
     },
   },
   // The advances a player started with (`core-science` 6137b7e).

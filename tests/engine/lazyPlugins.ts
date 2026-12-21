@@ -43,6 +43,7 @@ new Game(transport, {
       tilesets: [],
       original: null,
       coreAddOns: [],
+      defaultAddOns: [],
       load: () => {
         loads++;
 

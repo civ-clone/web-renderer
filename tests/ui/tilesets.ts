@@ -54,7 +54,7 @@ import isoJson from './fixtures/iso-tileset.json';
 import civ2Json from '@civ-clone/ui-tileset-civ2/civ2.json';
 import civ2ExtractData from '@civ-clone/civ2-asset-extractor/extract-data.json';
 import * as Civilizations from '@civ-clone/civ1-civilization/Civilizations';
-import * as WorldCivilizations from '@civ-clone/civ1-world-civilizations/Civilizations';
+import * as WorldCivilizations from '@civ-clone/civilizations/Civilizations';
 import { Barbarian } from '@civ-clone/base-civilization-barbarian/Barbarian';
 import { civ2Pack } from '@civ-clone/ui-tileset-civ2/lib/civ2Import';
 import { createTopology } from '@civ-clone/core-world/topologies';

@@ -35,7 +35,7 @@
 // wherever it's shown, the map's `cityName` included (#359).
 
 import * as Civ1Civilizations from '@civ-clone/civ1-civilization/Civilizations';
-import * as WorldCivilizations from '@civ-clone/civ1-world-civilizations/Civilizations';
+import * as WorldCivilizations from '@civ-clone/civilizations/Civilizations';
 import * as Civ2Civilizations from '@civ-clone/civ2-civilization/Civilizations';
 import {
   Aztec,
@@ -116,7 +116,7 @@ const expect = (description: string, actual: string, expected: string) => {
   await import('../../translations/civ1-spaceship/en');
   await import('../../translations/civ1-trade-rate/en');
   await import('../../translations/civ1-world/en');
-  await import('../../translations/civ1-world-civilizations/en');
+  await import('@civ-clone/ui-civilizations/translations/en');
   await import('../../translations/base-civilization-barbarian/en');
   await import('../../translations/civ2-civilization/en');
 

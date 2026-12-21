@@ -38,7 +38,7 @@ import {
   Roman,
   Zulu,
 } from '@civ-clone/civ1-civilization/Civilizations';
-import { Viking } from '@civ-clone/civ1-world-civilizations/Civilizations';
+import { Viking } from '@civ-clone/civilizations/Civilizations';
 import {
   knownUnknownCity,
   unknownCityOf,
@@ -114,9 +114,8 @@ const run = async (): Promise<void> => {
     // A third player, with no cities, whose advances walk the tiers.
     walker = addPlayer();
 
-  await pluginsFrom(pluginSets)
-    .sets.find(({ id }) => id === 'civ1')!
-    .load();
+  // The plain civ1 set, with the Civilizations add-on ticked (#2298) for the rest of the world's civilizations.
+  await pluginsFrom(pluginSets).compose!('civ1', ['civilizations']).load();
   await import('@civ-clone/ui-rules-civ1');
 
   // No advances to start with: Civ1's own rules give none as a player is added (#1646), where a random one would

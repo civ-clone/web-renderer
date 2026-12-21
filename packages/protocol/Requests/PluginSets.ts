@@ -26,6 +26,11 @@ export type PluginSetOption = {
    *  or left out by an older worker, for a set with none.
    */
   coreAddOns?: string[];
+  /**
+   * The add-ons a new game of it has ticked unless the player clears them (#2298), by id. Empty, or left out by an older
+   *  worker, for a set with none.
+   */
+  defaultAddOns?: string[];
 };
 
 /** An add-on (#1817) as the worker offers it: plugins a new game can be played with on top of its set. */

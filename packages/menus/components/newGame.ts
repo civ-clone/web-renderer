@@ -30,6 +30,7 @@ import { t } from 'i18next';
 import { unlessRequestFailed } from '@civ-clone/ui-client/lib/unlessRequestFailed';
 import {
   askGameChoices,
+  defaultAddOnsOf,
   gameFailed,
   gameGrid,
   gameGrids,
@@ -41,6 +42,7 @@ import {
 import { gameTitle } from '../lib/gameNames';
 import {
   LastNewGame,
+  addOnsToKeep,
   lastNewGame,
   rememberNewGame,
 } from '@civ-clone/ui-client/lib/lastNewGame';
@@ -53,13 +55,20 @@ import {
 export type FinishedHandler = () => void;
 
 /**
- * The add-ons the game `id` was last started with (#1817), where it still offers them: quick start and Earth play the
- *  game as it was last, as they keep its other enhanced options.
+ * The add-ons the game `id` was last started with (#1817), where it still offers them, and its rules' default ones
+ *  but those cleared (#2298): quick start and Earth play the game as it was last, as they keep its other enhanced
+ *  options.
  */
 const lastAddOns = (
   choices: Parameters<typeof usableAddOns>[0],
   id: string
-): string[] => usableAddOns(choices, id, lastNewGame(id).addOns);
+): string[] =>
+  usableAddOns(
+    choices,
+    id,
+    lastNewGame(id).addOns,
+    lastNewGame(id).clearedAddOns
+  );
 
 /** The game setup, for the game chosen last, or the default, as Customise… opens it (#1247). */
 export type CustomiseHandler = () => void;
@@ -456,6 +465,10 @@ const startChosenGame = (
               size: size.key,
               players,
               ...(addOns === undefined ? {} : { addOns }),
+              // The default add-ons cleared (#2298) stay cleared: quick start clears none.
+              ...(last.clearedAddOns === undefined
+                ? {}
+                : { clearedAddOns: last.clearedAddOns }),
             });
           }
         })
@@ -585,6 +598,7 @@ export const askNewGame = (
                   onFinished,
                   // Where the game offers none now, what it had is kept, as the setup keeps it.
                   //  Where it offers some, so are those it had that these rules don't offer: its other rules'.
+                  //  Its rules' default add-ons (#2298) come with them, as they did here, and aren't kept as ticked.
                   choices.addOns.some(({ sets }) => sets.includes(id))
                     ? [
                         ...(lastNewGame(id).addOns ?? []).filter(
@@ -594,7 +608,11 @@ export const askNewGame = (
                                 option.id === addOn && option.sets.includes(id)
                             )
                         ),
-                        ...addOns,
+                        ...addOnsToKeep(
+                          addOns,
+                          defaultAddOnsOf(choices, id),
+                          lastNewGame(id)
+                        ).addOns,
                       ]
                     : lastNewGame(id).addOns
                 )

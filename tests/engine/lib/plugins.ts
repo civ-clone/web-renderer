@@ -18,6 +18,7 @@ export const civOnePlugins: Plugins = {
       tilesets: [],
       original: null,
       coreAddOns: [],
+      defaultAddOns: [],
       load: () => import('../../../src/js/plugins'),
     },
   ],
