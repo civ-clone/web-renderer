@@ -16,6 +16,21 @@ So write each message for a player when you commit, not at release time. Once co
 
 `docs/build-and-release.md` has the full sequence. Pushing to `main` deploys to civ.one, and the deploy build generates the release notes itself. There is no release commit. The next commit made on top of `main` carries the generated `changelog/` files: run `npm run release:changelog` on an up-to-date `main` and include them in that commit, usually the first commit of the next branch.
 
+## Security settings: never change them quietly
+
+- **Never turn off, loosen or work round a security check as a side step of other work.** This covers pnpm's
+  `minimumReleaseAge`, `minimumReleaseAgeStrict`, `blockExoticSubdeps` and `strictDepBuilds`/`allowBuilds`, lock file
+  pinning, `npm audit`, tokens and their scopes, Actions permissions and branch protection.
+- **If one is in your way, stop and ask me in a message of its own,** starting with "SECURITY:". Say what the check
+  protects, what changing it would expose, and the narrowest change that would do (for example, exempting only
+  `@civ-clone/*` rather than turning a check off). Don't tuck it into a list of other questions, a PR body or a commit.
+- **Once I've agreed, make it visible:** say so in the PR title and body, and leave a comment in the code saying what
+  is relaxed and why.
+- **Don't copy a relaxation you find.** Flag it to me, the same way, rather than spreading it to new repos.
+- **The current rule:** pnpm waits a day before installing any new release, strictly (`minimumReleaseAge: 1440`,
+  `minimumReleaseAgeStrict: true`). Only our own packages are exempt (`minimumReleaseAgeExclude: ['@civ-clone/*']`).
+  Never use `minimumReleaseAge: 0` or `--config.minimum-release-age=0` (#2312, #2313, #2314; 2026-12-22).
+
 ## Working practice
 
 - **Work in a worktree,** never in the shared checkout, as several sessions work in this repository at once. To run
