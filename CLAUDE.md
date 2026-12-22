@@ -19,17 +19,29 @@ So write each message for a player when you commit, not at release time. Once co
 ## Security settings: never change them quietly
 
 - **Never turn off, loosen or work round a security check as a side step of other work.** This covers pnpm's
-  `minimumReleaseAge`, `minimumReleaseAgeStrict`, `blockExoticSubdeps` and `strictDepBuilds`/`allowBuilds`, lock file
-  pinning, `npm audit`, tokens and their scopes, Actions permissions and branch protection.
+  `minimumReleaseAge`, `minimumReleaseAgeStrict`, `blockExoticSubdeps` and `strictDepBuilds`/`allowBuilds`, lockfile
+  pinning, `npm audit`, tokens and their scopes, Actions permissions and branch protection. Pinning engine commits back
+  by hand in the lockfile (see Lockfile drag-ins) is tightening, not loosening, and is fine.
 - **If one is in your way, stop and ask me in a message of its own,** starting with "SECURITY:". Say what the check
   protects, what changing it would expose, and the narrowest change that would do (for example, exempting only
   `@civ-clone/*` rather than turning a check off). Don't tuck it into a list of other questions, a PR body or a commit.
 - **Once I've agreed, make it visible:** say so in the PR title and body, and leave a comment in the code saying what
   is relaxed and why.
-- **Don't copy a relaxation you find.** Flag it to me, the same way, rather than spreading it to new repos.
-- **The current rule:** pnpm waits a day before installing any new release, strictly (`minimumReleaseAge: 1440`,
-  `minimumReleaseAgeStrict: true`). Only our own packages are exempt (`minimumReleaseAgeExclude: ['@civ-clone/*']`).
-  Never use `minimumReleaseAge: 0` or `--config.minimum-release-age=0` (#2312, #2313, #2314; 2026-12-22).
+- **Don't copy a relaxation you find.** Flag it to me, the same way, rather than spreading it to new repos, unless it's
+  on the list of known ones below.
+- **The rule I want for pnpm's wait:** pnpm waits a day before installing any new release, strictly
+  (`minimumReleaseAge: 1440`, `minimumReleaseAgeStrict: true`), and only our own packages are exempt
+  (`minimumReleaseAgeExclude: ['@civ-clone/*']`). New work never uses `minimumReleaseAge: 0` or
+  `--config.minimum-release-age=0`.
+- **Known relaxations, which need no flag:**
+  - `minimumReleaseAge: 0` or `--config.minimum-release-age=0` is still in web-renderer's `pnpm-workspace.yaml`, the
+    engine repos' CI and the plugins' CI until #2312, #2313 and #2314 replace it. Leave it to those
+    tickets, and don't copy it.
+  - `blockExoticSubdeps: false` (`--config.block-exotic-subdeps=false`) is agreed: several `@civ-clone` packages depend
+    on each other as `github:` URLs.
+  - `strict-dep-builds=false` in the engine and plugin CI is existing: nothing there needs a dependency's build script.
+  - An `allowBuilds` entry set to `false` is fine to add. Setting one to `true` lets that package run code at install
+    time, so ask first.
 
 ## Working practice
 
