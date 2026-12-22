@@ -8,10 +8,14 @@ import './lib/dom';
 import './lib/interfaces';
 
 import { RequestFailed } from '@civ-clone/core-data-client/AbstractTransport';
+import GameSetup from '@civ-clone/ui-client/lib/gameSetup';
 import TopCitiesReport from '@civ-clone/ui-interface-classic/components/TopCitiesReport';
 import WondersReport from '@civ-clone/ui-interface-classic/components/WondersReport';
 import WondersTable from '@civ-clone/ui-interface-modern/components/WondersTable';
 import Transport from '@civ-clone/ui-client/Transport';
+import { PlayerAction } from '@civ-clone/ui-protocol/types';
+import { cheatRows } from '@civ-clone/ui-game/debug/cheats';
+import cityBuild from '@civ-clone/ui-client/lib/builtInActions/cityBuild';
 import i18next from 'i18next';
 import unlessRequestFailed from '@civ-clone/ui-client/lib/unlessRequestFailed';
 
@@ -111,6 +115,169 @@ const failingWith = (error: Error): Transport =>
     'the Wonders of the World, unanswered, closes in both interfaces, with nothing unhandled',
     [document.querySelectorAll('dialog.wonders-report').length, unhandled],
     [0, ['a bug']]
+  );
+
+  // linkedom's select doesn't track selected state when `value` is assigned.
+  const selectPrototype = Object.getPrototypeOf(
+    document.createElement('select')
+  );
+
+  Object.defineProperty(selectPrototype, 'value', {
+    configurable: true,
+    get(this: HTMLSelectElement): string {
+      return (
+        (this.querySelector('option[selected]') as HTMLOptionElement | null)
+          ?.value ??
+        (this.querySelector('option') as HTMLOptionElement | null)?.value ??
+        ''
+      );
+    },
+    set(this: HTMLSelectElement, value: string) {
+      for (const option of Array.from(this.querySelectorAll('option'))) {
+        const opt = option as HTMLOptionElement;
+
+        if (opt.value === value) {
+          opt.setAttribute('selected', '');
+          opt.selected = true;
+        } else {
+          opt.removeAttribute('selected');
+          opt.selected = false;
+        }
+      }
+    },
+  });
+
+  // GameSetup#start: a rejected `setOptions` returns without finishing or sending `start`.
+  const sent: string[] = [];
+  let setOptionsCalls = 0,
+    setupFinished = false;
+  const setup = new GameSetup(
+      {
+        aiClients: ['SimpleAIClient'],
+        civilizations: [],
+        difficulties: [],
+        existing: {},
+        game: {
+          id: 'civ1-enhanced',
+          games: ['civ1-enhanced'],
+          originals: {},
+          grid: null,
+          addOns: [],
+        },
+      } as any,
+      {}
+    ),
+    startResult = await setup.start(
+      {
+        request: (req: { channel(): string }) => {
+          if (req.channel() === 'setOptions') {
+            setOptionsCalls++;
+
+            return Promise.reject(new RequestFailed('setOptions', 'no answer'));
+          }
+
+          return Promise.reject(
+            new Error(`unexpected request: ${req.channel()}`)
+          );
+        },
+        send: (name: string) => sent.push(name),
+      } as unknown as Transport,
+      () => {
+        setupFinished = true;
+      }
+    );
+
+  await settle();
+
+  expect(
+    'GameSetup#start: rejected setOptions keeps the menu open without sending start',
+    [setOptionsCalls, startResult, setupFinished, sent, unhandled],
+    [1, true, false, [], ['a bug']]
+  );
+
+  // cityBuild: a rejected CityBuildAvailable resets the busy flag so pressing again retries.
+  let cityBuildRequests = 0;
+  const cityBuildTransport = {
+      request: () => {
+        cityBuildRequests++;
+
+        return Promise.reject(
+          new RequestFailed('CityBuildAvailable', 'no answer')
+        );
+      },
+    } as unknown as Transport,
+    cityBuildAction = {
+      value: { id: 'build-1', city: { id: 'city-1' } },
+    } as unknown as PlayerAction,
+    cityBuildContext = {
+      portal: {} as any,
+      transport: cityBuildTransport,
+      complete: () => {},
+    };
+
+  await cityBuild(cityBuildAction, cityBuildContext);
+  await cityBuild(cityBuildAction, cityBuildContext);
+  await settle();
+
+  expect(
+    'cityBuild: a rejected request resets the busy flag so the button works again',
+    [cityBuildRequests, unhandled],
+    [2, ['a bug']]
+  );
+
+  // cheatGrantWindow: a failed player change restores the select to the player whose list is shown.
+  let p2Requests = 0;
+  const cheatTransport = {
+      request: (req: { channel(): string; args(): unknown[] }) => {
+        if (req.channel() === 'cheatPlayers') {
+          return Promise.resolve([
+            { id: 'p1', isLocal: true, civilization: 'Roman' },
+            { id: 'p2', isLocal: false, civilization: 'Greek' },
+          ]);
+        }
+
+        if (req.channel() === 'cheatAdvances') {
+          if (req.args()[0] === 'p2') {
+            p2Requests++;
+
+            return Promise.reject(
+              new RequestFailed('cheatAdvances', 'no answer')
+            );
+          }
+
+          return Promise.resolve(['Alphabet']);
+        }
+
+        return Promise.reject(
+          new Error(`unexpected request: ${req.channel()}`)
+        );
+      },
+    } as unknown as Transport,
+    grantAdvance = cheatRows({} as any, cheatTransport)[1]!;
+
+  grantAdvance.action();
+  await settle();
+
+  const dialogs = document.querySelectorAll('dialog'),
+    cheatDialog = dialogs[dialogs.length - 1]!,
+    playerSelect = cheatDialog.querySelector('select:not([multiple])') as HTMLSelectElement,
+    advancesSelect = cheatDialog.querySelector('select[multiple]') as HTMLSelectElement,
+    optionsBefore = Array.from(advancesSelect.querySelectorAll('option')).map(
+      (option) => (option as HTMLOptionElement).value
+    );
+
+  playerSelect.value = 'p2';
+  playerSelect.dispatchEvent(new Event('change'));
+  await settle();
+
+  const optionsAfter = Array.from(advancesSelect.querySelectorAll('option')).map(
+    (option) => (option as HTMLOptionElement).value
+  );
+
+  expect(
+    'cheatGrantWindow: a failed player change puts the select back and keeps the shown list',
+    [p2Requests, playerSelect.value, playerSelect.disabled, optionsBefore, optionsAfter, unhandled],
+    [1, '', false, ['Alphabet'], ['Alphabet'], ['a bug']]
   );
 
   finished = true;
