@@ -466,6 +466,11 @@ i18next.addResources('en', 'default', {
   // A unit's name, then its state, in the stack window and the active unit's card (#694).
   'UnitLabel.label': '{{unit}}',
   'UnitLabel.label_state': '{{unit}} ({{states, list(type: unit)}})',
+  // A unit's own name (#2301), with its kind: `Ada, Great Scientist`.
+  'UnitLabel.named': '{{name}}, {{unit}}',
+  // The box a unit is named in (#2301).
+  'UnitName.title': 'Unit name',
+  'UnitName.label': 'A name for your {{unit}}, or none',
   // More than one promotion, in place of their names.
   'UnitLabel.promotions_one': '{{count, number}} promotion',
   'UnitLabel.promotions_other': '{{count, number}} promotions',

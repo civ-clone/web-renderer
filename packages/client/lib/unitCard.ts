@@ -100,6 +100,8 @@ export const unitCardSignature = (unit: Unit): string =>
   JSON.stringify([
     unit.id,
     unit._,
+    // Its own name (#2301), which a rename changes.
+    unit.name ?? null,
     unit.busy?._,
     unit.improvements.map(({ _ }) => _),
     unit.moves.value,
@@ -120,9 +122,10 @@ export const unitCardSignature = (unit: Unit): string =>
     // A plugin's line can be a node, which `JSON.stringify` would make `{}` of.
     unitDetailsSignature(unitDetailsFor(unit)),
     // Another player's unit has no `busy` or `improvements` (#1233): it's a stand-in.
-    unit.tile.units.map(({ id, _, busy, improvements }) => [
+    unit.tile.units.map(({ id, _, busy, improvements, name }) => [
       id,
       _,
+      name ?? null,
       busy?._,
       (improvements ?? []).map(({ _ }) => _),
     ]),

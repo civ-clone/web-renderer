@@ -11,6 +11,8 @@ import UnitAction from '@civ-clone/core-unit/Action';
 import { ActionContext, ActionHandler } from './ActionContext';
 import Notification from '@civ-clone/ui-protocol/Notification';
 import { instance as additionalDataRegistryInstance } from '@civ-clone/core-data-object/AdditionalDataRegistry';
+import { unitNameMaxLength } from '@civ-clone/ui-protocol/unitName';
+import { withoutTagCharacters } from '@civ-clone/ui-protocol/yieldMark';
 
 // The choices an action offers the player, as the rules registered say (`targets`, AdditionalData): none for most.
 export const offeredChoices = (action: UnitAction): unknown[] => {
@@ -147,6 +149,42 @@ export const handleInactiveUnit: ActionHandler<InactiveUnit> = async (
   }
 
   // Built when the patch is sent, so as it is now it is active (#411).
+  ctx.patches.unit(unit);
+
+  return false;
+};
+
+// Renaming one of the player's units, or with an empty name taking its name away (#2301). Not one of the player's
+//  actions, so looked for by name, as `RenameCity` is. A unit that isn't the player's, one that's gone, or a name that
+//  is too long or isn't text changes nothing.
+export const handleRenameUnit = async (
+  ctx: ActionContext,
+  action: any
+): Promise<boolean> => {
+  const [unit] = ctx.units.getBy('id', action.id),
+    // Never a yield's mark (#1995), whole or in part: tag characters are invisible. Nor any other control, format or line
+    //  breaking character (those that turn text round, zero-width spaces), which would leave a name blank or reading
+    //  oddly wherever it's shown, as it is to whoever takes the unit. The joiners some scripts and emoji need are kept.
+    name =
+      typeof action.unitName === 'string'
+        ? withoutTagCharacters(action.unitName)
+            .replace(/(?![\u200C\u200D])[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, '')
+            .trim()
+        : null;
+
+  if (
+    !unit ||
+    unit.destroyed() ||
+    unit.player() !== ctx.player() ||
+    name === null ||
+    name.length > unitNameMaxLength ||
+    (unit.name() ?? '') === name
+  ) {
+    return false;
+  }
+
+  unit.setName(name === '' ? null : name);
+
   ctx.patches.unit(unit);
 
   return false;

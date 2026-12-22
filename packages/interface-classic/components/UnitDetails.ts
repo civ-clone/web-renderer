@@ -18,6 +18,9 @@ import {
   unitCardSignature,
 } from '@civ-clone/ui-client/lib/unitCard';
 import unitDetailsList from '@civ-clone/ui-hud/lib/unitDetailsList';
+import glyph from '@civ-clone/ui-platform/lib/glyphs';
+import renameUnit from '@civ-clone/ui-client/lib/renameUnit';
+import { unitName } from '@civ-clone/ui-client/lib/unitLabel';
 
 export type UnitDetailsDeps = Omit<UnitPanelDeps, 'unitAction'>;
 
@@ -175,6 +178,20 @@ export class UnitDetails extends Element {
 
     header.prepend(new Unit(unit).element());
     header.querySelector('.label')!.textContent = unitLabel(unit);
+
+    // Naming the unit (#2301), by its name.
+    const rename = s<HTMLButtonElement>(
+      `<button type="button" class="btn-bare rename">${glyph(
+        'rename'
+      )}</button>`
+    );
+
+    rename.title = plainText('UnitDetails.rename', { unit: unitName(unit) });
+    rename.setAttribute('aria-label', rename.title);
+    rename.addEventListener('click', () =>
+      renameUnit(unit, this.#deps.transport)
+    );
+    header.append(rename);
 
     this.append(header, movePips(unit), stats(unit));
 

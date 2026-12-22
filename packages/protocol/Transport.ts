@@ -371,6 +371,11 @@ declare global {
       id: string;
       cityName: string;
     };
+    // A name for one of the player's units, or `''` to take its name away (#2301).
+    RenameUnit: {
+      id: string;
+      unitName: string;
+    };
     Revolution: {
       id: string;
     };

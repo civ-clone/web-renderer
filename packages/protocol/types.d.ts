@@ -358,6 +358,9 @@ export interface Unit extends EntityInstance {
   //  sent by rules without them.
   hitPoints?: { current: number; max: number } | null;
   improvements: EntityInstance[];
+  // The unit's own name, given by an add-on or the player (#2301): only sent for a unit that has had one, and `null`
+  //  once it's taken away. Shown in place of its kind's name. Another player's unit never says.
+  name?: string | null;
   // Why the engine won't let this unit join the city it stands in (#279).
   joinCityRefusal?: { reason: string; [detail: string]: unknown } | null;
   movement: Yield;

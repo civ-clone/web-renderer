@@ -19,7 +19,7 @@ import { unlessRequestFailed } from '@civ-clone/ui-client/lib/unlessRequestFaile
 import { Player, Unit as UnitData } from '@civ-clone/ui-protocol/types';
 import MapPortal from '@civ-clone/ui-map/MapPortal';
 import { cityNameText } from '@civ-clone/ui-client/components/lib/city';
-import { unitStates } from '@civ-clone/ui-client/lib/unitLabel';
+import { unitFullName, unitStates } from '@civ-clone/ui-client/lib/unitLabel';
 import showUnit from '@civ-clone/ui-client/lib/showUnit';
 import watchPlayer from '@civ-clone/ui-client/lib/watchPlayer';
 
@@ -69,7 +69,8 @@ const unitsColumns = (): ReportColumn<UnitData>[] => [
     key: 'unit',
     heading: t('ReportTable.Military.unit'),
     header: true,
-    cell: (unit) => unitTypeName(unit._),
+    // With its own name, where it has one (#2301): `Ada, Great Scientist`. Still in order of kind.
+    cell: (unit) => unitFullName(unit),
     sortValue: (unit) => unitTypeName(unit._),
   },
   {

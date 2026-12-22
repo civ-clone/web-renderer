@@ -506,6 +506,37 @@ const run = async (): Promise<void> => {
     [false, true]
   );
 
+  // A unit named after it was first sent (#2301): its stand-in is made again with the new key, or the name would never
+  //  go out with it until a load.
+  const sentBefore = unitWithoutActions(paratrooper);
+
+  paratrooper.setName('Ada');
+
+  const sentAfter = unitWithoutActions(paratrooper);
+
+  expect(
+    'a unit named after it was first sent goes with its name',
+    [
+      sentAfter !== sentBefore,
+      (sentAfter.keys() as string[]).includes('name'),
+      sentAfter.name(),
+    ],
+    [true, true, 'Ada']
+  );
+  expect(
+    'and the same stand-in serves it until it changes again',
+    unitWithoutActions(paratrooper) === sentAfter,
+    true
+  );
+
+  paratrooper.setName(null);
+
+  expect(
+    'and goes with none once its name is taken away',
+    unitWithoutActions(paratrooper).name(),
+    null
+  );
+
   // Pillage, with a choice.
 
   const pillaged = world.get(14, 14);

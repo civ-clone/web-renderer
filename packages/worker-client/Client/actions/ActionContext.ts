@@ -28,6 +28,7 @@ export type ActionContext = Pick<
     cityImprovements: 'getByCity';
     playerTreasuries: 'getBy';
     players: 'entries';
+    units: 'getBy';
   }> & {
     // The talks a unit's action waits for, and those it offers with the players it met on the way. `EndTurn` waits for
     //  those under way too.

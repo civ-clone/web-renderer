@@ -29,10 +29,12 @@ export interface TextQuestion {
   /** What it starts with. */
   value: string;
   maxLength: number;
-  /** Given what was typed, trimmed, with the question gone. Not called for nothing at all. */
+  /** Given what was typed, trimmed, with the question gone. Not called for nothing at all, unless `emptyAllowed`. */
   onGiven: (text: string) => void;
+  /** Whether nothing at all is an answer too, as it is for a unit's name, which it takes away (#2301). */
+  emptyAllowed?: boolean;
   /** Which question it is, for an interface that shows some its own way. */
-  name?: 'city-name';
+  name?: 'city-name' | 'unit-name';
 }
 
 /** One way to answer a notice. It goes, and then `does` is done, where there's something to do. */
@@ -82,7 +84,7 @@ export const askText = ({ onGiven, ...question }: TextQuestion): Opened =>
       onGiven: (given) => {
         const text = given.trim();
 
-        if (text !== '') {
+        if (text !== '' || question.emptyAllowed === true) {
           onGiven(text);
         }
       },

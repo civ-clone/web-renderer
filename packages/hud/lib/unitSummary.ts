@@ -1,7 +1,12 @@
 import plainText from '@civ-clone/ui-platform/lib/plainText';
 import glyph, { GlyphName } from '@civ-clone/ui-platform/lib/glyphs';
 import { promotionsOf } from '@civ-clone/ui-client/lib/promotions';
-import { unitName, unitStates } from '@civ-clone/ui-client/lib/unitLabel';
+import {
+  ownName,
+  unitKindName,
+  unitName,
+  unitStates,
+} from '@civ-clone/ui-client/lib/unitLabel';
 import Unit from '../components/Unit';
 import { Unit as UnitData } from '@civ-clone/ui-protocol/types';
 import { s } from '@dom111/element';
@@ -50,7 +55,11 @@ export const unitHeader = (
       '<div class="ui-unit-card-header"><div class="ui-unit-card-heading"><p class="ui-unit-card-name"></p></div></div>'
     ),
     line = s('<p class="ui-unit-card-status"></p>'),
-    states = unitStates(unit);
+    // A unit with a name of its own (#2301) says what kind it is first, as its name no longer does.
+    states = [
+      ...(ownName(unit) === null ? [] : [unitKindName(unit)]),
+      ...unitStates(unit),
+    ];
 
   header.prepend(unitPortrait(unit));
   header.querySelector('.ui-unit-card-name')!.textContent = unitName(unit);

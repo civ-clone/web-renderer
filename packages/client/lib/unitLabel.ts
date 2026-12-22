@@ -2,12 +2,36 @@ import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { isPromotion, promotionsOf } from './promotions';
 import { Unit } from '@civ-clone/ui-protocol/types';
 
-/** The unit's name, as its type is translated: `Musketman`. */
-export const unitName = (unit: Pick<Unit, '_'>): string =>
+/** What kind of unit it is, as its type is translated: `Musketman`. */
+export const unitKindName = (unit: Pick<Unit, '_'>): string =>
   plainText(`${unit._}.name`, {
     defaultValue: unit._,
     ns: 'unit',
   });
+
+// The unit's own name (#2301), given by an add-on or the player, or `null` where it has none. Another player's unit
+//  never comes with one.
+export const ownName = (unit: Partial<Pick<Unit, 'name'>>): string | null =>
+  typeof unit.name === 'string' && unit.name !== '' ? unit.name : null;
+
+/** What the unit is called: its own name (#2301), `Ada`, or else its kind's, `Musketman`. */
+export const unitName = (
+  unit: Pick<Unit, '_'> & Partial<Pick<Unit, 'name'>>
+): string => ownName(unit) ?? unitKindName(unit);
+
+/**
+ * The unit's own name with its kind, `Ada, Great Scientist` (#2301), or its kind's alone where it has no name of its
+ *  own: for a line that has nothing else to say what it is.
+ */
+export const unitFullName = (
+  unit: Pick<Unit, '_'> & Partial<Pick<Unit, 'name'>>
+): string => {
+  const name = ownName(unit);
+
+  return name === null
+    ? unitKindName(unit)
+    : plainText('UnitLabel.named', { name, unit: unitKindName(unit) });
+};
 
 // Improvements the engine keeps on a unit as marks for its rules, not as anything it has earned or is doing (M2b):
 //  that it moved this turn (for healing), its turns out of fuel (`Aloft`, which the card shows as fuel), and that it
@@ -62,16 +86,17 @@ export const unitStates = (
 };
 
 /**
- * The unit's name, then its state in brackets: `Musketman (Fortified, Veteran)` (#694). The stack window and the active
+ * The unit's name, then its state in brackets: `Musketman (Fortified, Veteran)` (#694), or `Ada, Musketman (Fortified)`
+ *  where it has a name of its own (#2301). The stack window and the active
  *  unit's card both say it this way (#699). As text, for `textContent`.
  */
 export const unitLabel = (
-  unit: Pick<Unit, '_'> & Partial<Pick<Unit, 'busy' | 'improvements'>>
+  unit: Pick<Unit, '_'> & Partial<Pick<Unit, 'busy' | 'improvements' | 'name'>>
 ): string => {
   const states = unitStates(unit);
 
   return plainText('UnitLabel.label', {
-    unit: unitName(unit),
+    unit: unitFullName(unit),
     states,
     context: states.length ? 'state' : undefined,
   });

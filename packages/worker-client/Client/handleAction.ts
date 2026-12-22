@@ -13,7 +13,11 @@ import {
 } from '@civ-clone/core-city-build/PlayerActions';
 import { PlayerActionType, workerRules } from '../workerRules';
 import { contributedActionHandlers } from '../contributions';
-import { handleActiveUnit, handleInactiveUnit } from './actions/unit';
+import {
+  handleActiveUnit,
+  handleInactiveUnit,
+  handleRenameUnit,
+} from './actions/unit';
 import {
   handleAdjustTradeRates,
   handleChooseResearch,
@@ -101,6 +105,11 @@ const dispatchAction = (
 
   if (name === 'RenameCity') {
     return handleRenameCity(ctx, action);
+  }
+
+  // Naming one of the player's units (#2301).
+  if (name === 'RenameUnit') {
+    return handleRenameUnit(ctx, action);
   }
 
   // Talks with another civilization, from the Foreign Advisor (M2d).

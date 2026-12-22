@@ -178,6 +178,23 @@
     canvas {
       flex: none;
     }
+
+    // Naming the unit (#2301), after its name.
+    .rename {
+      appearance: none;
+      background: none;
+      border: 0;
+      color: inherit;
+      cursor: pointer;
+      display: inline-flex;
+      flex: none;
+      padding: 0;
+
+      .glyph {
+        height: 0.9em;
+        width: 0.9em;
+      }
+    }
   }
 
   // A pip a move, the moves left lit.

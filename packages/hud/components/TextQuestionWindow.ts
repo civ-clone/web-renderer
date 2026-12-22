@@ -24,9 +24,10 @@ const pressed =
 export class TextQuestionWindow extends NotificationWindow {
   constructor({ title, label, value, maxLength, onGiven, name }: TextQuestion) {
     const input = s<HTMLInputElement>(
-        `<input type="text" name="name" maxlength="${maxLength}" value="${escape(
-          value
-        )}" aria-label="${escape(label)}">`
+        `<input type="text" name="name" maxlength="${maxLength}" size="${Math.max(
+          20,
+          maxLength
+        )}" value="${escape(value)}" aria-label="${escape(label)}">`
       ),
       ok = () => {
         const given = input.value;

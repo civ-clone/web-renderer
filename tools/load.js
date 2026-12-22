@@ -171,6 +171,18 @@ const playSeed = (seed) => {
     loaded.cargoAtLoad,
     played.cargoAtSave,
   ]);
+  // A unit's own name (#2301), read from the units at the save as the ship's cargo is.
+  checks.push([
+    'a unit with a name of its own is saved',
+    played.namedAtSave.split(',').includes(played.unitNamed) ||
+      `${played.unitNamed} not in "${played.namedAtSave}"`,
+    true,
+  ]);
+  checks.push([
+    'and comes back with its name',
+    loaded.namedAtLoad,
+    played.namedAtSave,
+  ]);
   // Zero on both sides, so a failure the uninterrupted game shares can't hide
   // one the loaded game has.
   checks.push([
