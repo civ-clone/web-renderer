@@ -63,6 +63,8 @@ const glyphs = {
         `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`
     )
     .join('')}`,
+  // Feather's edit-2 pencil, for naming a unit (#2301).
+  rename: '<path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/>',
   veteran:
     '<polyline points="17 11 12 6 7 11"/><polyline points="17 18 12 13 7 18"/>',
 };

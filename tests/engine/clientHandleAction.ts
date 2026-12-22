@@ -229,6 +229,7 @@ const patchesCalls: string[] = [],
       actions: new ActionsState(),
       talks: { pending: Promise.resolve(), talkAfterAction: async () => {} },
       cities: { getBy: () => [], getByPlayer: () => [] },
+      units: { getBy: () => [] },
       cityImprovements: { getByCity: () => [] },
       playerTreasuries: { getBy: () => [] },
       rules: {},
@@ -863,6 +864,110 @@ const run = async (): Promise<void> => {
       'and one that is only tag characters is no name',
       [await rename('city-own', '\u{E0001}\u{E007F}'), own.name()],
       [[], 'Uruk']
+    );
+  }
+
+  // Naming a unit (#2301): looked for by name, for the player's own unit, with a name of up to 24 letters, or none.
+  {
+    const rival: any = {},
+      unitOf = (id: string, owner: any, destroyed = false) => {
+        let name: string | null = null;
+
+        return {
+          id: () => id,
+          name: () => name,
+          player: () => owner,
+          destroyed: () => destroyed,
+          setName: (newName: string | null) => {
+            name = newName;
+          },
+        };
+      },
+      own = unitOf('unit-own', player),
+      theirs = unitOf('unit-theirs', rival),
+      gone = unitOf('unit-gone', player, true),
+      units = [own, theirs, gone],
+      rename = async (id: string, unitName: unknown): Promise<string[]> => {
+        patchesCalls.length = 0;
+
+        await handleAction(
+          plainContext({
+            units: {
+              getBy: (_: string, value: string) =>
+                units.filter((unit) => unit.id() === value),
+            } as any,
+          }),
+          { name: 'RenameUnit', id, unitName }
+        );
+
+        return patchesCalls.splice(0);
+      };
+
+    player.actions = () => [];
+
+    expect(
+      'a name for the player’s unit patches it',
+      await rename('unit-own', '  Ada Lovelace '),
+      ['unit']
+    );
+    expect('and the name is set, trimmed', own.name(), 'Ada Lovelace');
+    expect(
+      'the same name again changes nothing',
+      await rename('unit-own', 'Ada Lovelace'),
+      []
+    );
+    expect(
+      'a rival’s unit is not named',
+      [await rename('unit-theirs', 'Ada'), theirs.name()],
+      [[], null]
+    );
+    expect(
+      'nor one that has gone',
+      [await rename('unit-gone', 'Ada'), gone.name()],
+      [[], null]
+    );
+    expect(
+      'nor a unit that isn’t there',
+      await rename('unit-nowhere', 'Ada'),
+      []
+    );
+    expect(
+      'nor with 25 letters',
+      [await rename('unit-own', 'Leonardo di ser Piero daV'), own.name()],
+      [[], 'Ada Lovelace']
+    );
+    expect(
+      'but 24 are enough',
+      [await rename('unit-own', 'Leonardo di ser Piero da'), own.name()],
+      [['unit'], 'Leonardo di ser Piero da']
+    );
+    expect(
+      'nor to something that isn’t a name',
+      [await rename('unit-own', 42), own.name()],
+      [[], 'Leonardo di ser Piero da']
+    );
+    expect(
+      'a name is kept free of tag characters',
+      [await rename('unit-own', 'Gr\u{E0001}\u{E0047}ace'), own.name()],
+      [['unit'], 'Grace']
+    );
+    expect(
+      'and of control characters, those that turn text round and invisible ones',
+      [
+        await rename('unit-own', 'Ada\u202E\n\u0007\u200B\u2028 Byron'),
+        own.name(),
+      ],
+      [['unit'], 'Ada Byron']
+    );
+    expect(
+      'and an empty name takes the name away',
+      [await rename('unit-own', '   '), own.name()],
+      [['unit'], null]
+    );
+    expect(
+      'which, once gone, there is nothing more to take',
+      await rename('unit-own', ''),
+      []
     );
   }
 

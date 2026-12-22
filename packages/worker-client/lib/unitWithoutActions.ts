@@ -12,7 +12,8 @@ class UnitWithoutActions {}
 // `actionTargets` too, an AdditionalData key (the distant squares a rule set's long-range orders reach, M2b): the same
 //  kind of answer as `actions`, asked of every square in range.
 const omitted = ['actions', 'actionsForNeighbours', 'actionTargets'],
-  standIns: WeakMap<Unit, Unit> = new WeakMap(),
+  // Each unit's stand-in, with how many keys the unit had when it was made.
+  standIns: WeakMap<Unit, [Unit, number]> = new WeakMap(),
   isStandIn: WeakSet<Unit> = new WeakSet();
 
 // A unit serialises as this stand-in without `actions` and `actionsForNeighbours` (#323). The UI only reads them for
@@ -32,8 +33,11 @@ export const unitWithoutActions = (
 ): Unit => {
   const existing = standIns.get(unit);
 
-  if (existing) {
-    return existing;
+  // Made again for a unit that has taken a key since, such as `name` the first time it's named (#2301): the stand-in's
+  //  keys are the unit's as they were, so through the old one the new key would never be sent. Keys are only ever
+  //  added, so a count that has changed is enough to tell.
+  if (existing && existing[1] === unit.keys().length) {
+    return existing[0];
   }
 
   const keys = (unit.keys() as string[]).filter(
@@ -72,7 +76,7 @@ export const unitWithoutActions = (
     ),
   });
 
-  standIns.set(unit, standIn);
+  standIns.set(unit, [standIn, unit.keys().length]);
   isStandIn.add(standIn);
 
   return standIn;

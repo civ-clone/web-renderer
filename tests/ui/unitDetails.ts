@@ -49,6 +49,9 @@ process.on('exit', (code: number): void => {
 // The unit sprites aren't loaded, which is logged.
 console.error = () => {};
 
+// linkedom's inputs can't select their text, which the name box does as it opens.
+(globalThis as any).HTMLInputElement.prototype.select ??= () => {};
+
 // linkedom has no canvas context: one that draws nothing, and reads back no pixels.
 (globalThis as any).HTMLCanvasElement.prototype.getContext = () =>
   new Proxy(
@@ -193,6 +196,34 @@ const run = async (): Promise<void> => {
     (element.querySelector('button.home-city') as HTMLButtonElement).click();
 
     expect('which opens the city', opened, ['Roma']);
+
+    // Naming the unit (#2301): the pencil after its name asks for one, and sends it.
+    const nameWindow = () =>
+        Array.from(document.querySelectorAll('.unit-name-window')).pop(),
+      nameBox = () =>
+        nameWindow()!.querySelector('input[name="name"]') as HTMLInputElement;
+
+    sent.length = 0;
+    (
+      element.querySelector('.unit-header button.rename') as HTMLButtonElement
+    ).click();
+    nameBox().value = 'Ada';
+    (nameWindow()!.querySelector('footer button') as HTMLButtonElement).click();
+
+    expect('a pencil after the name renames the unit', sent, [
+      ['action', { name: 'RenameUnit', id: active.id, unitName: 'Ada' }],
+    ]);
+
+    details.update({ ...active, name: 'Ada' } as unknown as Unit);
+
+    expect(
+      'a named unit is called by its name, with its kind',
+      text(element, '.unit-header .label')?.startsWith('Ada, Musketman'),
+      true
+    );
+
+    details.update(active as unknown as Unit);
+    sent.length = 0;
     expect(
       'the square: its terrain, features, improvements and where it is',
       text(element, '.tile'),

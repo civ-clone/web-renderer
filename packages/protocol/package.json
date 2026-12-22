@@ -46,6 +46,7 @@
     "./requirements": "./requirements.ts",
     "./topology": "./topology.ts",
     "./types": "./types.d.ts",
+    "./unitName": "./unitName.ts",
     "./yieldMark": "./yieldMark.ts"
   },
   "peerDependencies": {

@@ -245,6 +245,7 @@ const byName = [
   'OpenTalks',
   'ReassignWorkers',
   'RenameCity',
+  'RenameUnit',
 ];
 
 // Whether a handler for `taken` would be found for an action of class `action` before one for `action` itself:

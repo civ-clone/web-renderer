@@ -215,6 +215,8 @@ i18next.addResources('en', 'default', {
   'UnitCard.moves':
     '{{remaining, number(minimumFractionDigits: 0; maximumFractionDigits: 2)}}/{{total, number}}',
   'UnitCard.states': '{{states, list(type: unit)}}',
+  // The pencil by a unit's name (#2301).
+  'UnitCard.rename': 'Rename {{unit}}',
   'UnitCard.value': '{{value, number}}',
   'UnitMenu.direction.e': 'E',
   'UnitMenu.direction.n': 'N',

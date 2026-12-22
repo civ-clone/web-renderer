@@ -2,9 +2,10 @@
 //  a veteran's mark on its corner, the name over its state and home city, the figures as pills, the moves as pips, the
 //  square, the actions in groups, and the other units on the square. Everything from the theme's tokens.
 .ui-unit-card {
-  // A button that reads as part of the card: the home city and the other units.
+  // A button that reads as part of the card: the home city, the other units and the pencil by the name.
   .ui-unit-card-home,
-  .ui-unit-card-others {
+  .ui-unit-card-others,
+  .ui-unit-card-rename {
     appearance: none;
     background: none;
     border: 0;
@@ -75,6 +76,23 @@
   .ui-unit-card-home {
     color: var(--ui-accent);
     text-decoration: underline;
+  }
+
+  // Naming the unit (#2301): quiet beside its name until pointed at.
+  .ui-unit-card-rename {
+    color: var(--ui-fg-muted);
+    display: inline-flex;
+    margin-left: 0.4em;
+    vertical-align: -0.1em;
+
+    &:hover {
+      color: var(--ui-fg);
+    }
+
+    .glyph {
+      height: 0.9em;
+      width: 0.9em;
+    }
   }
 
   // One line of figures: one that doesn't fit (visibility, last, on a narrow card) wraps out of sight rather than

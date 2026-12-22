@@ -23,6 +23,8 @@ import {
   unitCardSignature,
 } from '@civ-clone/ui-client/lib/unitCard';
 import unitDetailsList from '@civ-clone/ui-hud/lib/unitDetailsList';
+import renameUnit from '@civ-clone/ui-client/lib/renameUnit';
+import { unitName } from '@civ-clone/ui-client/lib/unitLabel';
 
 export type UnitCardDeps = Omit<UnitPanelDeps, 'unitAction'>;
 
@@ -312,7 +314,20 @@ export class UnitCard extends Element {
     }
 
     // The top of the card, as the City screen's units show it too (#2003).
-    const header = unitHeader(unit, status);
+    const header = unitHeader(unit, status),
+      // Naming the unit (#2301), by its name.
+      rename = s<HTMLButtonElement>(
+        `<button type="button" class="btn-bare ui-unit-card-rename">${glyph(
+          'rename'
+        )}</button>`
+      );
+
+    rename.title = plainText('UnitCard.rename', { unit: unitName(unit) });
+    rename.setAttribute('aria-label', rename.title);
+    rename.addEventListener('click', () =>
+      renameUnit(unit, this.#deps.transport)
+    );
+    header.querySelector('.ui-unit-card-name')!.append(rename);
 
     element.insertBefore(header, this.#actions);
     element.insertBefore(unitStats(unit), this.#actions);

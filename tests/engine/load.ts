@@ -148,6 +148,29 @@ const cargo = (): string =>
     .sort()
     .join(',');
 
+// Each unit with a name of its own (#2301), by its id, as `id:name`.
+const namedUnits = (): string =>
+  unitRegistryInstance
+    .entries()
+    .filter((unit) => unit.name() !== null)
+    .map((unit) => `${unit.id()}:${unit.name()}`)
+    .sort()
+    .join(',');
+
+// A name for the first player's first unit, put there directly as nothing in the game names one yet.
+const nameUnit = (): string => {
+  const [player] = playerRegistryInstance.entries(),
+    [unit] = unitRegistryInstance.getByPlayer(player);
+
+  if (!unit) {
+    return 'no unit to name';
+  }
+
+  unit.setName('Ada Lovelace');
+
+  return `${unit.id()}:${unit.name()}`;
+};
+
 // A Trireme with a Warrior aboard, both the first player's, on the coast
 // nearest their first city. Put there directly, as the computer players don't
 // build one this early, and the Warrior made for it, as there may be no unit
@@ -236,6 +259,7 @@ engine.on('turn:start', (turn: number): void => {
 
   if (mode === 'save' && turn === until) {
     report.shipLaunched = launchShip();
+    report.unitNamed = nameUnit();
 
     // Saved *before* the digest is taken, because taking one is not free: its
     // DTO half calls `toPlainObject`, which processes yield and support rules,
@@ -270,6 +294,7 @@ engine.on('turn:start', (turn: number): void => {
     report.difficultyAtSave = difficulty();
     report.namePoolAtSave = namePool();
     report.cargoAtSave = cargo();
+    report.namedAtSave = namedUnits();
 
     errors = 0;
     shields = 0;
@@ -465,6 +490,7 @@ if (mode === 'load') {
       report.atLoad = digest();
       report.namePoolAtLoad = namePool();
       report.cargoAtLoad = cargo();
+      report.namedAtLoad = namedUnits();
 
       errors = 0;
       shields = 0;

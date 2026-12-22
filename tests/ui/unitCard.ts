@@ -50,6 +50,9 @@ process.on('exit', (code: number): void => {
 // The unit sprites aren't loaded, which is logged.
 console.error = () => {};
 
+// linkedom's inputs can't select their text, which the name box does as it opens.
+(globalThis as any).HTMLInputElement.prototype.select ??= () => {};
+
 // linkedom has no canvas context: one that draws nothing, and reads back no pixels.
 (globalThis as any).HTMLCanvasElement.prototype.getContext = () =>
   new Proxy(
@@ -216,6 +219,67 @@ const run = async (): Promise<void> => {
     ).click();
 
     expect('which opens the city', opened, ['Roma']);
+
+    // Naming the unit (#2301): the pencil by its name asks for one, and sends it.
+    const renameButton = () =>
+        element.querySelector(
+          'button.ui-unit-card-rename'
+        ) as HTMLButtonElement | null,
+      // The box last opened.
+      nameWindow = () =>
+        Array.from(document.querySelectorAll('.unit-name-window')).pop(),
+      nameBox = () =>
+        (nameWindow()?.querySelector('input[name="name"]') ??
+          null) as HTMLInputElement | null,
+      okButton = () =>
+        nameWindow()!.querySelector('footer button') as HTMLButtonElement;
+
+    expect(
+      'a pencil by the name renames the unit',
+      renameButton()?.getAttribute('aria-label'),
+      'Rename Musketman'
+    );
+
+    sent.length = 0;
+    renameButton()!.click();
+
+    expect('which asks for a name, starting empty', nameBox()?.value, '');
+
+    nameBox()!.value = '  Ada  ';
+    okButton().click();
+
+    expect('and sends the name given', sent, [
+      ['action', { name: 'RenameUnit', id: active.id, unitName: 'Ada' }],
+    ]);
+
+    details.update({ ...active, name: 'Ada' } as unknown as Unit);
+
+    expect(
+      'a named unit is called by its name',
+      element.querySelector('.ui-unit-card-name')?.firstChild?.textContent,
+      'Ada'
+    );
+
+    sent.length = 0;
+    renameButton()!.click();
+
+    expect('the box starts with its name', nameBox()?.value, 'Ada');
+
+    nameBox()!.value = '';
+    okButton().click();
+
+    expect('and an empty one takes it away', sent, [
+      ['action', { name: 'RenameUnit', id: active.id, unitName: '' }],
+    ]);
+
+    sent.length = 0;
+    renameButton()!.click();
+    nameBox()!.value = 'Ada';
+    okButton().click();
+
+    expect('the same name again sends nothing', sent, []);
+
+    details.update(active as unknown as Unit);
 
     details.update({
       ...active,

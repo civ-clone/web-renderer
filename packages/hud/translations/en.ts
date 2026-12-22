@@ -132,6 +132,8 @@ i18next.addResources('en', 'default', {
   'Game.art-next-load':
     'The new art’s units and cities are stacked as they should be from the next time the page loads.',
   'UnitDetails.home-city': 'Home city: {{city}} (opens the city)',
+  // The pencil by a unit's name (#2301).
+  'UnitDetails.rename': 'Rename {{unit}}',
   'UnitDetails.tile-units_one':
     '{{count, number}} other unit here (choose a unit)',
   'UnitDetails.tile-units_other':
