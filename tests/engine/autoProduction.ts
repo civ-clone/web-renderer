@@ -152,7 +152,10 @@ const sentCityBuilds = (): Map<string, any> => {
 const expectNotice = (key: string, item: string | null): void => {
   const told = notices.splice(0);
 
-  if (JSON.stringify(told) !== JSON.stringify([[key, item, 'London']])) {
+  // Of the human's city, whatever the seeded draw named it.
+  const [city] = cityRegistryInstance.getByPlayer(humanPlayer!);
+
+  if (JSON.stringify(told) !== JSON.stringify([[key, item, city?.name()]])) {
     fail(`expected to be told ${key} of ${item}, not ${JSON.stringify(told)}`);
   }
 };

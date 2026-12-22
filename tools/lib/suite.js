@@ -23,6 +23,11 @@ const { webRenderer } = require('./paths');
 
 const DEFAULT_TIMEOUT = 5 * 60 * 1000;
 
+// Suites that play more games than five minutes holds on CI's runners, by name. addOns composes and plays a game for
+//  each add-on and each pair of them, each game with every civilization the add-ons bring (64 under Civilizations,
+//  #2298), and took 259s before the last 34 came. `SUITE_TIMEOUT_MS` still overrides these.
+const SUITE_TIMEOUTS = { addOns: 10 * 60 * 1000 };
+
 const passLine = /^(?:PASS|UPDATED)\b/m;
 
 const kebab = (name) => name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
@@ -230,7 +235,10 @@ const runSuite = async (
       ? await bundle(kind, name, { esbuild, entryPoint })
       : { directory: null, outfile: ready };
 
-  const timeout = Number(process.env.SUITE_TIMEOUT_MS) || DEFAULT_TIMEOUT;
+  const timeout =
+    Number(process.env.SUITE_TIMEOUT_MS) ||
+    SUITE_TIMEOUTS[name] ||
+    DEFAULT_TIMEOUT;
 
   let failed = [];
 
