@@ -14,9 +14,9 @@
   },
   "note": "Stage 4 checksum: every non-transient field of every saveable entity, via stateKeys(). The Stage 0 numbers (7d6b6b04 / 73a0cc05 / 3431063b) held unchanged through Stages 1-3 and are NOT comparable with these — the widening is what ended that comparability, and it was done in a commit of its own so the discontinuity has exactly one cause. snapshots.*.state carries the entity and field counts beside the hash, so a drift says how much moved as well as that something did. Regenerated once in Stage 5: tagging `base-trade-rate-research` as `ResearchTradeRate` changed that entity`s id prefix, since ids key on the tag. Verified to be the only difference by normalising ids out of both DTO dumps and comparing — `_` still reports `Research`, so nothing the renderer reads moved. Regenerated again in Stage 6: `Rule` gained an `_id` field, and a rule is reachable through `Unit._busy`, so `_id: null` now appears in the DTO for every fortified unit. Turn 1 is unchanged because nothing is fortified yet. That leak is what fixing `_busy` removes, which will move these numbers once more and shrink them. Since then it has been regenerated whenever a change was meant to alter play (each such PR says so). #253 widened it again, in a commit of its own: the city builds and city growth registries are now hashed too, so all three checkpoints moved with play unchanged. #194 then changed play (Auto, and computer players choosing improvements by need), regenerated in the lockfile commit that brought it in, and #378 again (computer players ranking units with improvements and Wonders), likewise, as did #30 (the Great Wall and the United Nations keeping other leaders peaceful towards their owner), #31 (the terrain, City Walls and fortified defence bonuses of Civ1 in combat), #115 with #236 (Isaac Newton's College and Hoover Dam taking effect, Michelangelo's Chapel and J.S. Bach's Cathedral as in v474.05), and #241 with #380 (buy prices as in v474.05, and no unit purchases in civil disorder: one Spend rule fewer, and the prices in the DTO change, but play does not). #31 (selling an improvement: a Sell and a Sold rule more, and each improvement's saleValue in the DTO) changes no play, though turn 50's state hash moves: the sale values built for the turn-10 DTO take ids, so entities created after it are numbered differently. Random calls and entity and field counts are unchanged. #459 shrinks the DTO: a player's units no longer include its destroyed ones. Play does not change. #965 changes no play either, though turn 50's checksum, state hash and DTO move: the rule dropping obsolete builds at a discovery no longer lists everything each city could build, and those items took ids, so entities created after it are numbered differently. Random calls and entity and field counts are unchanged (tests/engine/fixtures/NOTES.md).",
   "checksums": {
-    "1": "e06ad083",
-    "10": "2d5843ce",
-    "50": "18905048"
+    "1": "15a2c3b4",
+    "10": "09961d5a",
+    "50": "d95977e1"
   },
   "snapshots": {
     "1": {
@@ -24,12 +24,12 @@
       "state": {
         "entities": 2459,
         "fields": 9740,
-        "hash": "f2d53def"
+        "hash": "e6bc94f8"
       },
       "dto": {
-        "objects": 824,
-        "bytes": 148995,
-        "hash": "1fdfac9c"
+        "objects": 826,
+        "bytes": 149355,
+        "hash": "35132584"
       },
       "registries": {
         "cities": 0,
@@ -53,23 +53,23 @@
       "players": [
         [
           "Player-1",
+          "Russian",
+          "JosephStalin"
+        ],
+        [
+          "Player-2",
           "English",
           "ElizabethI"
         ],
         [
-          "Player-2",
-          "Babylonian",
-          "Hammurabi"
-        ],
-        [
           "Player-3",
-          "Spanish",
-          "PhilipII"
+          "Irish",
+          "EamonDeValera"
         ],
         [
           "Player-4",
-          "German",
-          "FrederickTheGreat"
+          "Sioux",
+          "SittingBull"
         ]
       ],
       "cities": [],
@@ -313,12 +313,12 @@
       "state": {
         "entities": 2484,
         "fields": 9841,
-        "hash": "cf6da21b"
+        "hash": "aaf26064"
       },
       "dto": {
-        "objects": 2573,
-        "bytes": 453532,
-        "hash": "fec6afd9"
+        "objects": 2576,
+        "bytes": 454101,
+        "hash": "cea1015a"
       },
       "registries": {
         "cities": 4,
@@ -342,23 +342,23 @@
       "players": [
         [
           "Player-1",
+          "Russian",
+          "JosephStalin"
+        ],
+        [
+          "Player-2",
           "English",
           "ElizabethI"
         ],
         [
-          "Player-2",
-          "Babylonian",
-          "Hammurabi"
-        ],
-        [
           "Player-3",
-          "Spanish",
-          "PhilipII"
+          "Irish",
+          "EamonDeValera"
         ],
         [
           "Player-4",
-          "German",
-          "FrederickTheGreat"
+          "Sioux",
+          "SittingBull"
         ]
       ],
       "cities": [
@@ -366,7 +366,7 @@
           "City-1",
           "City",
           "Player-1",
-          "London",
+          "Moscow",
           "47",
           "33"
         ],
@@ -374,7 +374,7 @@
           "City-2",
           "City",
           "Player-2",
-          "Babilim",
+          "London",
           "53",
           "22"
         ],
@@ -382,7 +382,7 @@
           "City-3",
           "City",
           "Player-3",
-          "Madrid",
+          "Dublin",
           "6",
           "26"
         ],
@@ -390,7 +390,7 @@
           "City-4",
           "City",
           "Player-4",
-          "Berlin",
+          "Paha Sapa",
           "35",
           "25"
         ]
@@ -642,21 +642,21 @@
     "50": {
       "turn": 50,
       "state": {
-        "entities": 2507,
-        "fields": 10075,
-        "hash": "242f1ba0"
+        "entities": 2506,
+        "fields": 10058,
+        "hash": "8f666d73"
       },
       "dto": {
-        "objects": 36613,
-        "bytes": 6447447,
-        "hash": "85c48ec9"
+        "objects": 32433,
+        "bytes": 5744535,
+        "hash": "002de444"
       },
       "registries": {
-        "cities": 5,
-        "cityBuilds": 5,
-        "cityGrowth": 5,
+        "cities": 4,
+        "cityBuilds": 4,
+        "cityGrowth": 4,
         "cityImprovements": 4,
-        "goodyHuts": 24,
+        "goodyHuts": 26,
         "playerGovernments": 5,
         "playerResearch": 5,
         "playerTreasuries": 5,
@@ -673,23 +673,23 @@
       "players": [
         [
           "Player-1",
+          "Russian",
+          "JosephStalin"
+        ],
+        [
+          "Player-2",
           "English",
           "ElizabethI"
         ],
         [
-          "Player-2",
-          "Babylonian",
-          "Hammurabi"
-        ],
-        [
           "Player-3",
-          "Spanish",
-          "PhilipII"
+          "Irish",
+          "EamonDeValera"
         ],
         [
           "Player-4",
-          "German",
-          "FrederickTheGreat"
+          "Sioux",
+          "SittingBull"
         ],
         [
           "Player-5",
@@ -702,7 +702,7 @@
           "City-1",
           "City",
           "Player-1",
-          "London",
+          "Moscow",
           "47",
           "33"
         ],
@@ -710,7 +710,7 @@
           "City-2",
           "City",
           "Player-2",
-          "Babilim",
+          "London",
           "53",
           "22"
         ],
@@ -718,7 +718,7 @@
           "City-3",
           "City",
           "Player-3",
-          "Madrid",
+          "Dublin",
           "6",
           "26"
         ],
@@ -726,17 +726,9 @@
           "City-4",
           "City",
           "Player-4",
-          "Berlin",
+          "Paha Sapa",
           "35",
           "25"
-        ],
-        [
-          "City-5",
-          "City",
-          "Player-3",
-          "Girona",
-          "1",
-          "16"
         ]
       ],
       "units": [
@@ -744,8 +736,8 @@
           "Horseman-1",
           "Horseman",
           "Player-5",
-          "50",
-          "21",
+          "49",
+          "23",
           "false",
           "true"
         ],
@@ -753,17 +745,8 @@
           "Horseman-2",
           "Horseman",
           "Player-5",
-          "57",
-          "23",
-          "false",
-          "false"
-        ],
-        [
-          "Horseman-3",
-          "Horseman",
-          "Player-5",
-          "6",
-          "16",
+          "50",
+          "21",
           "false",
           "true"
         ],
@@ -806,27 +789,9 @@
         [
           "Settlers-5",
           "Settlers",
-          "Player-2",
-          "52",
-          "21",
-          "false",
-          "false"
-        ],
-        [
-          "Settlers-6",
-          "Settlers",
           "Player-3",
-          "5",
+          "4",
           "25",
-          "false",
-          "false"
-        ],
-        [
-          "Settlers-7",
-          "Settlers",
-          "Player-1",
-          "47",
-          "32",
           "false",
           "false"
         ],
@@ -834,35 +799,35 @@
           "Spearman-1",
           "Spearman",
           "Player-2",
-          "50",
-          "13",
+          "48",
+          "15",
           "false",
           "false"
         ],
         [
           "Swordman-1",
           "Swordman",
-          "Player-5",
-          "54",
-          "23",
+          "Player-2",
+          "50",
+          "17",
           "false",
-          "true"
+          "false"
         ],
         [
           "Warrior-1",
           "Warrior",
           "Player-1",
-          "47",
-          "33",
+          "35",
+          "24",
           "false",
-          "false"
+          "true"
         ],
         [
           "Warrior-2",
           "Warrior",
           "Player-1",
-          "35",
-          "23",
+          "38",
+          "25",
           "false",
           "true"
         ],
@@ -870,7 +835,7 @@
           "Warrior-3",
           "Warrior",
           "Player-3",
-          "1",
+          "6",
           "16",
           "false",
           "false"
@@ -882,14 +847,14 @@
           "35",
           "25",
           "false",
-          "false"
+          "true"
         ],
         [
           "Warrior-5",
           "Warrior",
           "Player-3",
-          "58",
-          "13",
+          "3",
+          "12",
           "false",
           "false"
         ],
@@ -906,17 +871,17 @@
           "Warrior-7",
           "Warrior",
           "Player-3",
-          "8",
-          "19",
+          "2",
+          "15",
           "false",
-          "false"
+          "true"
         ],
         [
           "Warrior-8",
           "Warrior",
           "Player-1",
-          "41",
-          "18",
+          "43",
+          "27",
           "false",
           "true"
         ],
@@ -924,19 +889,19 @@
           "Warrior-9",
           "Warrior",
           "Player-2",
-          "49",
-          "13",
+          "50",
+          "25",
           "false",
-          "false"
+          "true"
         ],
         [
           "Warrior-a",
           "Warrior",
           "Player-4",
-          "39",
-          "24",
+          "43",
+          "28",
           "false",
-          "false"
+          "true"
         ],
         [
           "Warrior-b",
@@ -951,49 +916,76 @@
           "Warrior-c",
           "Warrior",
           "Player-1",
-          "41",
-          "25",
+          "47",
+          "33",
           "false",
-          "true"
+          "false"
         ],
         [
           "Warrior-d",
           "Warrior",
           "Player-2",
-          "58",
+          "50",
+          "24",
+          "false",
+          "false"
+        ],
+        [
+          "Warrior-e",
+          "Warrior",
+          "Player-1",
+          "36",
           "24",
           "false",
           "true"
         ],
         [
-          "Warrior-e",
+          "Warrior-f",
+          "Warrior",
+          "Player-2",
+          "50",
+          "13",
+          "false",
+          "false"
+        ],
+        [
+          "Warrior-g",
+          "Warrior",
+          "Player-4",
+          "38",
+          "25",
+          "false",
+          "true"
+        ],
+        [
+          "Warrior-h",
+          "Warrior",
+          "Player-1",
+          "37",
+          "24",
+          "false",
+          "false"
+        ],
+        [
+          "Warrior-i",
+          "Warrior",
+          "Player-4",
+          "35",
+          "25",
+          "false",
+          "true"
+        ],
+        [
+          "Warrior-j",
           "Warrior",
           "Player-4",
           "35",
           "25",
           "false",
           "false"
-        ],
-        [
-          "Warrior-f",
-          "Warrior",
-          "Player-4",
-          "33",
-          "24",
-          "false",
-          "true"
-        ],
-        [
-          "Warrior-g",
-          "Warrior",
-          "Player-3",
-          "3",
-          "14",
-          "false",
-          "false"
         ]
       ],
-      "randomCalls": 8836,
+      "randomCalls": 8760,
       "mathRandomCalls": 0,
       "rules": {
         "total": 1335,

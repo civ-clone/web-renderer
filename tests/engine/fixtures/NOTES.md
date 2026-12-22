@@ -956,3 +956,14 @@ The checksums (`3fa76a42 / 64f1d95e / 6b7fc403`), state, DTO and random-call cou
   rule only adds one to the counts.
 - `client-transcript.json` is re-recorded for the same reason: its rival is now the Greeks, not the Germans, and the
   game that follows differs (331 messages, not 337).
+
+## Accepted change: base-civilizations' 34 join the Civilizations add-on (#2298)
+
+- **The seats are drawn from 64 civilizations, not 30:** the add-on now brings base-civilizations' 34 (the Afghans to
+  the Yoruba), so the seeded draw seats others. In `baseline.json` the Russians (Stalin), English (Elizabeth I), Irish
+  (Éamon de Valera) and Sioux (Sitting Bull) play where the English, Babylonians, Spanish and Germans did, with their
+  cities' names, and the states, DTOs and their hashes follow from that.
+- **City names move:** the new civilizations take the names they share with Civilization's spare names (Dublin,
+  Prague, Lisbon…) out of the spares, and Sumer takes its cities from the Babylonian list, which gains 14 of its own.
+- `client-transcript.json` is re-recorded for the same reason: its rival is now the Malians, not the Greeks (331
+  messages, as before).

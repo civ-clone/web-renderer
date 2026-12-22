@@ -45,6 +45,8 @@ const scripts = require(path.join(webRenderer, 'package.json')).scripts,
   //  package.json they start late, and everything waits for them at the end. Shared out between shards in turn, so
   //  each gets its share of the long ones.
   LONGEST_FIRST = [
+    // A game for each add-on and each pair of them: about 350s on CI with Civilizations' 64 (#2298).
+    'test:add-ons',
     'test:chunks',
     'test:sprawl',
     'test:townsHidden',

@@ -1544,7 +1544,7 @@ if (scenario !== null) {
       without.ruleSets.includes('civ1-enhanced'),
       without.civilizations.length,
     ],
-    [null, 'civ1-enhanced', true, true, 30]
+    [null, 'civ1-enhanced', true, true, 64]
   );
 
   const unknown = run('load-unknown');
