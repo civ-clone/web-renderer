@@ -5634,7 +5634,7 @@ const barracks = (
   layer: Layer,
   site: Site,
   look: EraLook,
-  colours?: readonly [string, string]
+  colours?: readonly [string, string, string?]
 ): Roof[] => {
   const { facing, width, depth } = site,
     { low, base } = siteGround(layer, site),

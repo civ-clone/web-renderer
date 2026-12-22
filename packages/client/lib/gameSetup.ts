@@ -74,7 +74,7 @@ export type GameSetupPreset = {
    *  the default.
    */
   seats?: (Pick<SeatState, 'kind' | 'name'> &
-    Partial<Pick<SeatState, 'civilization' | 'leader' | 'ai'>>)[];
+    Partial<Pick<SeatState, 'civilization' | 'leader' | 'ai' | 'cityState'>>)[];
   /**
    * The grid the player chose (#1248), kept where this game can be on it: by a game with no grid of its own, or by one
    *  with a grid of its own (Civ2's, #1249) only from a setup for the same game (`game`), its other rules.
@@ -145,12 +145,16 @@ export type SeatState = {
   civilization: string;
   leader: string;
   ai: string;
+  /** Played by the computer as a city state (#2299), with a single city. These come after every other seat. */
+  cityState?: true;
 };
 
 /** What the worker answers before the setup is built. */
 export type SetupData = {
   aiClients: string[];
   civilizations: CivilizationOption[];
+  /** The civilizations a city state's seat can have beside those (#2299). None, for a game with no city states. */
+  cityStates?: CivilizationOption[];
   difficulties: DifficultyOption[];
   existing: { [key: string]: any };
   /** The rule sets a new game can switch (#158), as they start. None, from a worker that offers none. */
@@ -186,7 +190,7 @@ export const requestSetupData = async (
   // The rule sets switched in a setup before this one (#1248): those the rules know are made.
   ruleSetChoices: RuleSetChoice[] = []
 ): Promise<SetupData> => {
-  const [civilizations, aiClients, difficulties, ruleSets, existing] =
+  const [playable, aiClients, difficulties, ruleSets, existing] =
     await Promise.all([
       transport.request(new Civilizations()),
       transport.request(new AIClients()),
@@ -207,7 +211,14 @@ export const requestSetupData = async (
       ),
     ]);
 
-  return { aiClients, civilizations, difficulties, existing, ruleSets };
+  return {
+    aiClients,
+    civilizations: playable.filter(({ cityStateOnly }) => !cityStateOnly),
+    cityStates: playable.filter(({ cityStateOnly }) => cityStateOnly),
+    difficulties,
+    existing,
+    ruleSets,
+  };
 };
 
 export class GameSetup {
@@ -428,7 +439,10 @@ export class GameSetup {
 
     // Another game's seats, kept as far as this one has room: who plays each, and the names typed. Where there's no
     //  room for them all, the human's is kept, in place of the last that fits.
-    const carried = preset.seats ?? [],
+    //  A city state's seat goes where this game has no city states.
+    const carried = (preset.seats ?? []).filter(
+        ({ cityState }) => !cityState || this.offersCityStates()
+      ),
       room = this.maxSeats(),
       human = carried.findIndex(({ kind }) => kind === 'human'),
       kept =
@@ -437,9 +451,10 @@ export class GameSetup {
           : carried.slice(0, room);
 
     if (kept.length > 0) {
-      this.seats = kept.map(({ kind, name, civilization, leader, ai }) => {
-        const seat = this.#newSeat(kind),
-          found = data.civilizations.find(
+      this.seats = kept.map((from) => {
+        const { kind, name, civilization, leader, ai, cityState } = from,
+          seat = this.#newSeat(kind),
+          found = this.civilizationsFor(from).find(
             (option) => option.name === civilization
           );
 
@@ -453,6 +468,7 @@ export class GameSetup {
               ? leader!
               : RANDOM,
           ai: ai !== undefined && data.aiClients.includes(ai) ? ai : seat.ai,
+          ...(cityState ? { cityState } : {}),
         };
       });
     }
@@ -509,13 +525,16 @@ export class GameSetup {
       difficulty: this.difficulty,
       land: { ...this.land },
       earth: this.earth,
-      seats: this.seats.map(({ kind, name, civilization, leader, ai }) => ({
-        kind,
-        name,
-        civilization,
-        leader,
-        ai,
-      })),
+      seats: this.seats.map(
+        ({ kind, name, civilization, leader, ai, cityState }) => ({
+          kind,
+          name,
+          civilization,
+          leader,
+          ai,
+          ...(cityState ? { cityState } : {}),
+        })
+      ),
       // Only a grid the player chose: one of the game's own (Civ2's) isn't the player's to carry to another game, nor is
       //  the one it starts on, unless the player picked it (#1249).
       ...(this.fixedGrid() === null &&
@@ -924,8 +943,41 @@ export class GameSetup {
 
   addSeat(): void {
     if (this.canAddSeat()) {
-      this.seats.push(this.#newSeat('computer'));
+      this.#insertSeat();
     }
+  }
+
+  // A computer's seat after the last that isn't a city state's: those come after the rest.
+  #insertSeat(): void {
+    this.seats.splice(this.#playerSeats(), 0, this.#newSeat('computer'));
+  }
+
+  // How many seats aren't a city state's.
+  #playerSeats(): number {
+    return this.seats.filter(({ cityState }) => !cityState).length;
+  }
+
+  /** Whether the game can have city states (#2299): its rules have some to play. */
+  offersCityStates(): boolean {
+    return (this.data.cityStates ?? []).length > 0;
+  }
+
+  canAddCityState(): boolean {
+    return this.offersCityStates() && this.canAddSeat();
+  }
+
+  /** A seat for a city state, in room the map has for another player. */
+  addCityState(): void {
+    if (this.canAddCityState()) {
+      this.seats.push({ ...this.#newSeat('computer'), cityState: true });
+    }
+  }
+
+  /** The civilizations `seat` can have: a city state's, those only ever one, and then any other. */
+  civilizationsFor(seat: Pick<SeatState, 'cityState'>): CivilizationOption[] {
+    return seat.cityState
+      ? [...(this.data.cityStates ?? []), ...this.data.civilizations]
+      : this.data.civilizations;
   }
 
   /**
@@ -946,32 +998,34 @@ export class GameSetup {
     );
   }
 
-  // Computer seats added at the end, up to the fewest the game has, as far as there's room.
+  // Computer seats added after the rest, up to the fewest the game has, as far as there's room. A city state isn't one of
+  //  those.
   #fillSeats(): void {
     while (
-      this.seats.length < this.minSeats() &&
+      this.#playerSeats() < this.minSeats() &&
       this.seats.length < this.maxSeats()
     ) {
-      this.seats.push(this.#newSeat('computer'));
+      this.#insertSeat();
     }
   }
 
-  /** The fewest seats stay: a game needs one, and the rules may need more. */
-  canRemoveSeat(): boolean {
-    return this.seats.length > this.minSeats();
+  /** The fewest seats stay: a game needs one, and the rules may need more. A city state's isn't one of them. */
+  canRemoveSeat(seat: Pick<SeatState, 'cityState'> = {}): boolean {
+    return Boolean(seat.cityState) || this.#playerSeats() > this.minSeats();
   }
 
   removeSeat(index: number): void {
-    if (this.canRemoveSeat()) {
+    if (this.canRemoveSeat(this.seats[index])) {
       this.seats.splice(index, 1);
     }
   }
 
-  /** One human player for now (#161): a seat can be made human only while no other one is. */
+  /** One human player for now (#161): a seat can be made human only while no other one is, and never a city state's. */
   canBeHuman(seat: SeatState): boolean {
     return (
       seat.kind === 'human' ||
-      !this.seats.some((other) => other !== seat && other.kind === 'human')
+      (!seat.cityState &&
+        !this.seats.some((other) => other !== seat && other.kind === 'human'))
     );
   }
 
@@ -1112,8 +1166,9 @@ export class GameSetup {
 
   civilization(seat: SeatState): CivilizationOption | null {
     return (
-      this.data.civilizations.find(({ name }) => name === seat.civilization) ??
-      null
+      this.civilizationsFor(seat).find(
+        ({ name }) => name === seat.civilization
+      ) ?? null
     );
   }
 
@@ -1161,6 +1216,7 @@ export class GameSetup {
       seat.ai !== this.data.aiClients[0]
         ? { ai: seat.ai }
         : {}),
+      ...(seat.cityState ? { cityState: true } : {}),
     }));
   }
 
@@ -1305,7 +1361,7 @@ export class GameSetup {
       rememberNewGame(game, {
         topologyId: this.topologyId,
         size: this.size.key,
-        players: this.seats.length,
+        players: this.#playerSeats(),
         // Only for a game that has had any (#1817): one without keeps what it always kept.
         ...(addOns === undefined ? {} : { addOns }),
         ...(clearedAddOns === undefined ? {} : { clearedAddOns }),

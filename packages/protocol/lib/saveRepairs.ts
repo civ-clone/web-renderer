@@ -169,6 +169,8 @@ const missingKeys = (
 //  ones. Diplomats meet a leader, not a king (#304, #915).
 // The package the twelve civilizations Civ1 lacks came from, before the Civilizations add-on (#2298).
 const WORLD_CIVILIZATIONS = '@civ-clone/civ1-world-civilizations';
+// The rules of a game with city states, which only the City states add-on brings (#2299).
+const CITY_STATE_RULES = '@civ-clone/base-city-state';
 
 const renamedPlugins: { [plugin: string]: string } = {
     '@civ-clone/base-unit-action-meet-with-king':
@@ -526,6 +528,30 @@ export const saveRepairs = [
       file.also = also.includes('@civ-clone/civilizations-civ1')
         ? also
         : [...also, '@civ-clone/civilizations-civ1'];
+    },
+  },
+  // City states came with the Civilizations add-on before they had one of their own (#2299), on beta alone: a game from
+  //  then records their rules, and goes on with the add-on that has them now ticked, and its glue for Civ1's rules.
+  {
+    id: 'city-states-add-on',
+    issue: '#2299',
+    added: '2026-12-23',
+    stage: 'file',
+    quiet: true,
+    quietUntil: '2027-01-31',
+    needs: (file) =>
+      CITY_STATE_RULES in (file.engine?.plugins ?? {}) &&
+      Array.isArray(file.addOns) &&
+      file.addOns.includes('civilizations') &&
+      !file.addOns.includes('city-states') &&
+      (file.also === undefined || Array.isArray(file.also)),
+    repair: (file) => {
+      const also = (file.also as unknown[] | undefined) ?? [];
+
+      file.addOns = [...(file.addOns as unknown[]), 'city-states'];
+      file.also = also.includes('@civ-clone/city-states-civ1')
+        ? also
+        : [...also, '@civ-clone/city-states-civ1'];
     },
   },
   // The advances a player started with (`core-science` 6137b7e).

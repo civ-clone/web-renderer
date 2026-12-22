@@ -29,8 +29,8 @@ import {
   UnitLook,
 } from '@civ-clone/ui-models-builtin/units';
 
-/** A unit's two colours, its owner's first and second. */
-export type FigureColours = readonly [string, string];
+/** A unit's two colours, its owner's first and second, and its stand's where that isn't the second (a city state's). */
+export type FigureColours = readonly [string, string, string?];
 
 // Colours that aren't the owner's: skin, cloth, leather, wood, metal, and a modern army's drab.
 const SKIN = '#c79a72',
@@ -1212,7 +1212,7 @@ export const unitBodyGeometry = (
   if (!afloat) {
     parts.push({
       shape: standShape,
-      colour: colours[1],
+      colour: colours[2] ?? colours[1],
       at: [0, stand / 2, 0],
       size: [1, stand, 1],
     });

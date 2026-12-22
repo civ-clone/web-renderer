@@ -12,6 +12,10 @@ import { imageSize } from '@civ-clone/ui-assets/lib/imageSize';
 import { instance as localeProvider } from '@civ-clone/ui-platform/LocaleProvider';
 import { playerColours } from '@civ-clone/ui-assets/lib/renderUnit';
 import { readableOn } from '@civ-clone/ui-widgets/lib/contrast';
+import {
+  cityStateColour,
+  isCityState,
+} from '@civ-clone/ui-protocol/lib/cityState';
 import { drawHoldGlyph } from '@civ-clone/ui-platform/lib/glyphs';
 import {
   DrawnPlateBadge,
@@ -98,6 +102,7 @@ type BannerContent = {
   flags: string[];
   food: CityPlate['food'];
   colours: string[];
+  cityState: boolean;
 };
 
 export class CityBanners extends CityNames {
@@ -306,6 +311,7 @@ export class CityBanners extends CityNames {
           ],
       food: plate.food,
       colours: playerColours(city.player),
+      cityState: isCityState(city.player),
     };
   }
 
@@ -467,10 +473,28 @@ export class CityBanners extends CityNames {
     context.fill();
     context.stroke();
 
+    // A city state's badge is in a black ring (#2299), so it's told from a civilization's whatever its colours.
+    const ring = isCityState(tile.city!.player)
+      ? Math.max(2, Math.round(this.scale() * 1.5))
+      : 0;
+
+    if (ring > 0) {
+      context.fillStyle = cityStateColour;
+      context.beginPath();
+      context.roundRect(badge.x, badge.y, badge.width, badge.height, radius);
+      context.fill();
+    }
+
     // Every civilization has at least one colour.
     context.fillStyle = primary!;
     context.beginPath();
-    context.roundRect(badge.x, badge.y, badge.width, badge.height, radius);
+    context.roundRect(
+      badge.x + ring,
+      badge.y + ring,
+      badge.width - ring * 2,
+      badge.height - ring * 2,
+      Math.max(0, radius - ring)
+    );
     context.fill();
 
     // The size in the civilization's second colour, where it reads on its first, which a sliver of a city's sprite

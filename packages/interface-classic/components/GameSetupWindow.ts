@@ -18,7 +18,7 @@ import startFromSetup, {
 } from '@civ-clone/ui-menus/lib/setupStart';
 import {
   cell,
-  civilizationName,
+  civilizationOptions,
   leaderName,
   option,
   select,
@@ -74,6 +74,7 @@ export class GameSetupWindow extends Window {
   #heightInput!: HTMLInputElement;
   #landInputs: HTMLInputElement[] = [];
   #seatsBody!: HTMLTableSectionElement;
+  #addCityState!: HTMLButtonElement;
   #addSeat!: HTMLButtonElement;
   #startButton!: HTMLButtonElement;
 
@@ -240,6 +241,20 @@ export class GameSetupWindow extends Window {
       }
     );
 
+    this.#addCityState = h(
+      s<HTMLButtonElement>(
+        `<button class="btn-secondary">${t(
+          'GameSetup.add-city-state'
+        )}</button>`
+      ),
+      {
+        click: () => {
+          setup.addCityState();
+
+          this.#renderSeats();
+        },
+      }
+    );
     table.append(this.#seatsBody);
 
     h(difficultySelect, {
@@ -332,7 +347,12 @@ export class GameSetupWindow extends Window {
         ),
         s(`<h4>${t('GameSetup.seats')}</h4>`),
         table,
-        s('<div class="actions"></div>', this.#addSeat),
+        s(
+          '<div class="actions"></div>',
+          this.#addSeat,
+          // Only where the game's rules have city states (#2299).
+          ...(setup.offersCityStates() ? [this.#addCityState] : [])
+        ),
         this.#startButton
       )
     );
@@ -421,9 +441,7 @@ export class GameSetupWindow extends Window {
 
     this.#seatsBody.replaceChildren(
       ...setup.seats.map((seat, index) => {
-        const taken = setup.taken(seat),
-          ruledOut = setup.ruledOut(seat),
-          civilization = setup.civilization(seat),
+        const civilization = setup.civilization(seat),
           kindSelect = select('kind', [
             option('human', t('GameSetup.human'), {
               selected: seat.kind === 'human',
@@ -439,17 +457,10 @@ export class GameSetupWindow extends Window {
               'GameSetup.name'
             )}"${seat.kind === 'human' ? '' : ' hidden'}>`
           ),
-          civilizationSelect = select('civilization', [
-            option(RANDOM, t('GameSetup.random'), {
-              selected: seat.civilization === RANDOM,
-            }),
-            ...data.civilizations.map(({ name }) =>
-              option(name, civilizationName(name), {
-                selected: seat.civilization === name,
-                disabled: taken.has(name) || ruledOut.has(name),
-              })
-            ),
-          ]),
+          civilizationSelect = select(
+            'civilization',
+            civilizationOptions(setup, seat)
+          ),
           leaderSelect = select('leader', [
             option(RANDOM, t('GameSetup.random'), {
               selected: seat.leader === RANDOM,
@@ -494,7 +505,7 @@ export class GameSetupWindow extends Window {
         ).forEach(([element, key]) =>
           element.setAttribute('aria-label', `${t(key)} ${index + 1}`)
         );
-        remove.disabled = !setup.canRemoveSeat();
+        remove.disabled = !setup.canRemoveSeat(seat);
 
         h(kindSelect, {
           change: () => {
@@ -515,13 +526,16 @@ export class GameSetupWindow extends Window {
         h(aiSelect, { change: () => (seat.ai = aiSelect.value) });
 
         const row = document.createElement('tr'),
-          number = cell();
+          number = cell(),
+          cityState = cell();
 
         number.textContent = String(index + 1);
+        cityState.textContent = t('GameSetup.city-state');
 
         row.append(
           number,
-          cell(kindSelect),
+          // A city state's is always the computer's.
+          seat.cityState ? cityState : cell(kindSelect),
           cell(nameInput),
           cell(civilizationSelect),
           cell(leaderSelect),
@@ -534,6 +548,7 @@ export class GameSetupWindow extends Window {
     );
 
     this.#addSeat.disabled = !setup.canAddSeat();
+    this.#addCityState.disabled = !setup.canAddCityState();
 
     if (focused) {
       const row = this.#seatsBody.children[focused.row];
