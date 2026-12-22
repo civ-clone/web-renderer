@@ -689,8 +689,8 @@ const latest = () => {
           send: (channel: string, data: any) =>
             sentOn.push([channel, data.name]),
         } as any,
-        handled = (name: string): void =>
-          listening.slice().forEach((handler) => handler({ name, id: 'r' })),
+        handled = (name: string, id = 'r'): void =>
+          listening.slice().forEach((handler) => handler({ name, id })),
         completed: string[] = [],
         waiting = new Set<() => void>();
 
@@ -752,6 +752,33 @@ const latest = () => {
       answer();
 
       expect('handled before it is answered', completed.splice(0), ['at once']);
+      sentOn.splice(0);
+
+      // Another of the same name still in flight (an offer answered just before): its answer is not this one's.
+      completeOnceHandled(
+        worker,
+        (sending, complete) => {
+          answer = (): void => {
+            sending.send('action', { name: 'AnswerOffer', id: 'offer-2' });
+            complete();
+          };
+
+          return true;
+        },
+        () => completed.push('this offer')
+      );
+      answer();
+      handled('AnswerOffer', 'offer-1');
+
+      expect(
+        "the worker's answer to another of the same name is not its answer",
+        completed,
+        []
+      );
+
+      handled('AnswerOffer', 'offer-2');
+
+      expect('its own is', completed.splice(0), ['this offer']);
       sentOn.splice(0);
 
       // A notice, which sends nothing as it's opened.

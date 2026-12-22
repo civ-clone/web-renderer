@@ -84,6 +84,19 @@ export const providePlayerActions = (
   };
 };
 
+// What the worker's `actionHandled` echoes of the action it answers, to tell it from another of the same name.
+type Answered = {
+  name: unknown;
+  id?: unknown;
+  unitAction?: unknown;
+  target?: unknown;
+};
+
+const answers = (sent: Answered, handled: Answered): boolean =>
+  (['name', 'id', 'unitAction', 'target'] as const).every(
+    (key) => sent[key] === handled[key]
+  );
+
 /**
  * Opens one of the player's actions with `open`, given `transport` to send its answer with, and calls `complete` once
  *  `open`'s own `complete` has been called and the worker has said it's handled each action sent with that transport
@@ -97,8 +110,8 @@ export const completeOnceHandled = (
   complete: () => void,
   listening: Set<() => void> = new Set()
 ): boolean => {
-  // The names of what's been sent and not yet handled.
-  const waiting: unknown[] = [];
+  // What's been sent and not yet handled, by what its answer echoes of it: its name, id, order and target.
+  const waiting: Answered[] = [];
   let answered = false,
     done = false;
 
@@ -116,7 +129,7 @@ export const completeOnceHandled = (
       complete();
     },
     stopListening = transport.receive('actionHandled', (handled): void => {
-      const index = waiting.indexOf(handled.name);
+      const index = waiting.findIndex((sent) => answers(sent, handled));
 
       if (index !== -1) {
         waiting.splice(index, 1);
@@ -131,7 +144,12 @@ export const completeOnceHandled = (
         if (property === 'send') {
           return (channel: string, data: any, ...rest: unknown[]): unknown => {
             if (channel === 'action' && !answered) {
-              waiting.push(data?.name);
+              waiting.push({
+                name: data?.name,
+                id: data?.id,
+                unitAction: data?.unitAction,
+                target: data?.target,
+              });
             }
 
             return (value as (...args: unknown[]) => unknown).call(
