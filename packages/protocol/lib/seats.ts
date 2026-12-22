@@ -21,6 +21,9 @@ export type Seat = {
   name?: string;
   // A human seat played from another page (#162): who is connected there, as the host's page names them.
   remote?: string;
+  // A computer seat that plays as a city state (#2299): it holds a single city. Its civilization is one of the game's city
+  //  states or any other, and one of its city states when left to chance.
+  cityState?: true;
 };
 
 const KINDS: SeatKind[] = ['human', 'computer'];
@@ -33,7 +36,10 @@ export const isSeat = (value: unknown): value is Seat =>
     (key: string): boolean =>
       (value as Record<string, unknown>)[key] === undefined ||
       typeof (value as Record<string, unknown>)[key] === 'string'
-  );
+  ) &&
+  ((value as Seat).cityState === undefined ||
+    ((value as Seat).cityState === true &&
+      (value as Seat).kind === 'computer'));
 
 /**
  * `seat` with the names a person typed for it (theirs, and who is connected for it) kept free of tag characters, as

@@ -2,7 +2,13 @@
 //  page, a select made of options whose text is set as text, so a name with a quote or a bracket is safe (#3), and
 //  holding the setup while it switches games (#668).
 
+import GameSetup, {
+  RANDOM,
+  SeatState,
+} from '@civ-clone/ui-client/lib/gameSetup';
+import { civilizationName } from '@civ-clone/ui-client/lib/names';
 import { s } from '@dom111/element';
+import { t } from 'i18next';
 
 export { civilizationName, leaderName } from '@civ-clone/ui-client/lib/names';
 
@@ -23,13 +29,56 @@ export const option = (
 
 export const select = (
   name: string,
-  options: HTMLOptionElement[]
+  options: (HTMLOptionElement | HTMLOptGroupElement)[]
 ): HTMLSelectElement => {
   const element = s<HTMLSelectElement>(`<select name="${name}"></select>`);
 
   element.append(...options);
 
   return element;
+};
+
+/**
+ * What a seat's civilization is chosen from: chance, then those it can have, one another seat has or the rules keep off
+ *  the map shown but not to be picked. A city state's (#2299) are in two groups, those only ever one first.
+ */
+export const civilizationOptions = (
+  setup: GameSetup,
+  seat: SeatState
+): (HTMLOptionElement | HTMLOptGroupElement)[] => {
+  const taken = setup.taken(seat),
+    ruledOut = setup.ruledOut(seat),
+    options = setup.civilizationsFor(seat).map(({ name, cityStateOnly }) => ({
+      cityStateOnly,
+      element: option(name, civilizationName(name), {
+        selected: seat.civilization === name,
+        disabled: taken.has(name) || ruledOut.has(name),
+      }),
+    })),
+    group = (key: string, only: boolean): HTMLOptGroupElement => {
+      const element = document.createElement('optgroup');
+
+      element.label = t(key);
+      element.append(
+        ...options
+          .filter(({ cityStateOnly }) => Boolean(cityStateOnly) === only)
+          .map(({ element }) => element)
+      );
+
+      return element;
+    };
+
+  return [
+    option(RANDOM, t('GameSetup.random'), {
+      selected: seat.civilization === RANDOM,
+    }),
+    ...(seat.cityState
+      ? [
+          group('GameSetup.city-states', true),
+          group('GameSetup.civilizations', false),
+        ]
+      : options.map(({ element }) => element)),
+  ];
 };
 
 /** A table cell holding `children`, made rather than parsed: `s()` parses inside a `<div>`, which drops table parts. */

@@ -157,6 +157,19 @@ expect(
   true
 );
 
+expect(
+  'a city state is not ranked with the civilizations (#2299), and the ranks close up',
+  civilizationPowerRows(reader, {
+    ...dependencies,
+    isCityState: (player: Player) => player === met,
+  }).map(({ rank, civilization }) => [rank, civilization]),
+  [
+    [1, null],
+    [2, 'Babylonian'],
+    [3, 'Roman'],
+  ]
+);
+
 // A defeated player is unregistered (civ1-player's `Defeated` rules), so it drops out of the list.
 players.unregister(unmet);
 
