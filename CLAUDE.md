@@ -42,7 +42,7 @@ So write each message for a player when you commit, not at release time. Once co
     on each other as `github:` URLs.
   - `strict-dep-builds=false` in the engine and plugin CI is agreed for now: nothing there needs a dependency's build
     script.
-  - web-renderer's `allowBuilds` has `esbuild: true`, which is agreed: esbuild's install fetches its platform binary.
+  - web-renderer's `allowBuilds` has `esbuild: true`, which is needed and known: esbuild's install fetches its platform binary.
     Adding an entry set to `false` is fine. Setting a new one to `true` lets that package run code at install time,
     so ask first.
 
