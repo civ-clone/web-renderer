@@ -401,6 +401,12 @@ export class GameSetupWindow extends Window {
     const setup = this.#setup,
       data = setup.data;
 
+    // Once the map or a choice has changed, the civilizations the rules keep off the map beside the others' (#2298):
+    //  the seats are drawn again when they're answered, if they changed.
+    setup
+      .askRuledOut(this.#transport)
+      .then((changed) => changed && !setup.closed && this.#renderSeats());
+
     // The rows are rebuilt, so whatever had the focus is put back by its row and control.
     const active = document.activeElement,
       focused =
@@ -416,6 +422,7 @@ export class GameSetupWindow extends Window {
     this.#seatsBody.replaceChildren(
       ...setup.seats.map((seat, index) => {
         const taken = setup.taken(seat),
+          ruledOut = setup.ruledOut(seat),
           civilization = setup.civilization(seat),
           kindSelect = select('kind', [
             option('human', t('GameSetup.human'), {
@@ -439,7 +446,7 @@ export class GameSetupWindow extends Window {
             ...data.civilizations.map(({ name }) =>
               option(name, civilizationName(name), {
                 selected: seat.civilization === name,
-                disabled: taken.has(name),
+                disabled: taken.has(name) || ruledOut.has(name),
               })
             ),
           ]),

@@ -13,6 +13,9 @@ import {
   worldSizesFor,
 } from './worldSizes';
 import AIClients from '@civ-clone/ui-protocol/Requests/AIClients';
+import CivilizationsRuledOut, {
+  CivilizationsRuledOutQuery,
+} from '@civ-clone/ui-protocol/Requests/CivilizationsRuledOut';
 import Civilizations, {
   CivilizationOption,
 } from '@civ-clone/ui-protocol/Requests/Civilizations';
@@ -251,6 +254,15 @@ export class GameSetup {
   #gridChosen: boolean = false;
   /** The setup's window has closed (#1248): a switch on its way opens nothing. */
   closed: boolean = false;
+  // For each seat, the civilizations it can't have beside the other seats' on the map (#2298), as the worker last
+  //  answered for `#ruledOutAsked`; the answer on its way, one at a time.
+  #ruledOut: string[][] = [];
+  #ruledOutAsked: string = '';
+  #ruledOutAsk: Promise<boolean> = Promise.resolve(false);
+  // When each seat's civilization was chosen, in order, as `askRuledOut` has seen them: one there before it first asks
+  //  counts as chosen first.
+  #chosenAt = new WeakMap<SeatState, { civilization: string; at: number }>();
+  #choices = 0;
   // From Start until the game goes ahead, or doesn't (#954): Start is held meanwhile.
   #starting: boolean = false;
   // The setup closed while a start waited on a change: nothing is sent.
@@ -976,6 +988,119 @@ export class GameSetup {
     return !this.seats.some((seat) => seat.kind === 'human');
   }
 
+  /** The civilizations the rules keep off the map beside the other seats' choices (#2298), which this one can't have. */
+  ruledOut(seat: SeatState): Set<string> {
+    // Answered for as many seats as there are, or not yet for these.
+    if (this.#ruledOut.length !== this.seats.length) {
+      return new Set();
+    }
+
+    return new Set(this.#ruledOut[this.seats.indexOf(seat)] ?? []);
+  }
+
+  // What the worker is asked about: the map, and each seat's civilization, `null` where it's left to chance.
+  #ruledOutQuery(): CivilizationsRuledOutQuery {
+    return {
+      map: {
+        topologyId: this.topologyId,
+        earth: this.earth,
+        width: this.width,
+        height: this.height,
+      },
+      seats: this.seats.map(({ civilization }) =>
+        civilization === RANDOM ? null : civilization
+      ),
+    };
+  }
+
+  /**
+   * Asks the worker which civilizations each seat can't have beside the others' on the map (#2298), once the map or a
+   *  seat's civilization has changed since it last asked, and resolves whether `ruledOut` changed, for the seats to be
+   *  drawn again. A seat whose own choice is ruled out goes back to chance: the later of two that can't play together,
+   *  so the one chosen first stays. With no civilization chosen, nothing is ruled out, and nothing is asked. Never
+   *  rejects: an answer that doesn't come leaves nothing ruled out.
+   */
+  askRuledOut(transport: Transport): Promise<boolean> {
+    const made = this.#ruledOutAsk.then(async (): Promise<boolean> => {
+      let changed = false;
+
+      for (;;) {
+        this.seats.forEach((seat) => {
+          if (this.#chosenAt.get(seat)?.civilization !== seat.civilization) {
+            this.#chosenAt.set(seat, {
+              civilization: seat.civilization,
+              at: this.#choices++,
+            });
+          }
+        });
+
+        const query = this.#ruledOutQuery(),
+          asked = JSON.stringify(query);
+
+        if (asked === this.#ruledOutAsked) {
+          return changed;
+        }
+
+        this.#ruledOutAsked = asked;
+
+        let answer: string[][] = [];
+
+        if (query.seats.some((civilization) => civilization !== null)) {
+          try {
+            answer =
+              (await transport.request(new CivilizationsRuledOut(query))) ?? [];
+          } catch (error) {
+            // Asked again next time, rather than taken as nothing ruled out.
+            this.#ruledOutAsked = '';
+
+            unlessRequestFailed(error);
+
+            return changed;
+          }
+        }
+
+        // The map or a seat changed while it was asked: the answer is for seats that aren't there now, so it's asked
+        //  again for those that are.
+        if (JSON.stringify(this.#ruledOutQuery()) !== asked) {
+          continue;
+        }
+
+        if (JSON.stringify(answer) !== JSON.stringify(this.#ruledOut)) {
+          this.#ruledOut = answer;
+          changed = true;
+        }
+
+        // Of the seats whose choice can't play beside the others', the one chosen last.
+        const latest = this.seats
+          .filter(
+            (seat, index) =>
+              seat.civilization !== RANDOM &&
+              (answer[index] ?? []).includes(seat.civilization)
+          )
+          .reduce<SeatState | null>(
+            (latest, seat) =>
+              latest === null ||
+              (this.#chosenAt.get(seat)?.at ?? 0) >=
+                (this.#chosenAt.get(latest)?.at ?? 0)
+                ? seat
+                : latest,
+            null
+          );
+
+        if (latest === null) {
+          return changed;
+        }
+
+        this.setCivilization(latest, RANDOM);
+        changed = true;
+      }
+    });
+
+    this.#ruledOutAsk = made.catch((): boolean => false);
+
+    return this.#ruledOutAsk;
+  }
+
   /** The civilizations the other seats have chosen, which this one can't. */
   taken(except: SeatState): Set<string> {
     return new Set(
@@ -1118,6 +1243,9 @@ export class GameSetup {
 
       await pending;
     } while (pending !== this.#ruleSetChange);
+
+    // A seat that can't play beside the others has gone back to chance before anything is sent (#2298).
+    await this.#ruledOutAsk;
 
     if (this.#changeFailed || this.#cancelled || this.ruleSetsBlockStart()) {
       this.#starting = false;

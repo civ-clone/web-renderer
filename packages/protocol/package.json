@@ -17,6 +17,7 @@
     "./Requests/CivilizationPower": "./Requests/CivilizationPower.ts",
     "./Requests/CivilizationScore": "./Requests/CivilizationScore.ts",
     "./Requests/Civilizations": "./Requests/Civilizations.ts",
+    "./Requests/CivilizationsRuledOut": "./Requests/CivilizationsRuledOut.ts",
     "./Requests/Civilopedia": "./Requests/Civilopedia.ts",
     "./Requests/CivilopediaInForce": "./Requests/CivilopediaInForce.ts",
     "./Requests/Difficulties": "./Requests/Difficulties.ts",
