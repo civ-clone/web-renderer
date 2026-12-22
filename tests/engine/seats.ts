@@ -97,6 +97,13 @@ const SCENARIOS: { [name: string]: Setup } = {
     ],
   },
   players: { players: 3 },
+  // Two whose reds look alike (#2298): the later plays in an away kit.
+  kits: {
+    seats: [
+      { kind: 'computer', civilization: 'Russian' },
+      { kind: 'computer', civilization: 'Spanish' },
+    ],
+  },
   computers: {
     seats: [{ kind: 'computer' }, { kind: 'computer' }, { kind: 'computer' }],
   },
@@ -113,7 +120,12 @@ const SCENARIOS: { [name: string]: Setup } = {
 
 type Report = {
   // The players when the game started, in order: each one's client, civilization and leader.
-  players: { client: string; civilization: string; leader: string | null }[];
+  players: {
+    client: string;
+    civilization: string;
+    leader: string | null;
+    colours: unknown;
+  }[];
   turnStarts: number;
   // Which of `engine:start` and `game:start` were heard, in the order they came.
   started: string[];
@@ -173,6 +185,17 @@ const play = (name: string, setup: Setup): void => {
       return false;
     },
     finish = (): never => {
+      // The colours each wears, as every page is sent them (#2298).
+      report.players.forEach((entry, index) => {
+        entry.colours =
+          playerRegistryInstance
+            .entries()
+            [index]?.civilization()
+            .attributes()
+            .find((attribute) => attribute.name() === 'colors')
+            ?.value() ?? null;
+      });
+
       process.stdout.write(JSON.stringify(report) + '\n');
       process.exit(0);
     };
@@ -191,6 +214,7 @@ const play = (name: string, setup: Setup): void => {
         '',
       civilization: named(player.civilization()),
       leader: named(player.civilization().leader()) || null,
+      colours: null,
     }));
   });
 
@@ -381,6 +405,23 @@ if (scenario !== null) {
   }
 
   // Without seats, as before.
+  // Two whose reds look alike (#2298), and whose colours reversed are the Russians' red and gold the other way round.
+  {
+    const report = run('kits');
+
+    expect(
+      'the Russians wear their own colours and the Spanish, seated after them, a fill made up for them with their own edge',
+      report.players.map(({ civilization, colours }) => [
+        civilization,
+        colours,
+      ]),
+      [
+        ['Russian', ['#8E2420', '#F5C342']],
+        ['Spanish', ['#555555', '#F1BF00']],
+      ]
+    );
+  }
+
   {
     const report = run('players');
 

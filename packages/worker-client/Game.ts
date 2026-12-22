@@ -51,6 +51,7 @@ import { DescribedClient, save } from '@civ-clone/core-save-game/save';
 import Civilization from '@civ-clone/core-civilization/Civilization';
 import { typeNameOf } from '@civ-clone/core-data-object/DataObject';
 import requirementsData from './lib/requirements';
+import { instance as kitsInstance } from './lib/wearKits';
 import {
   applyRuleSets,
   checkSavedRuleSets,
@@ -147,6 +148,7 @@ export class Game implements IGame {
     this.#plugins = plugins;
 
     this.#spawnClients();
+    this.#wearKitsAsPlayersJoin();
     this.#warnOfUnknownRuleSets();
     this.#reportTurns();
     this.#keepRubble();
@@ -263,6 +265,23 @@ export class Game implements IGame {
     });
   }
 
+  // Each player in its away kit (#2298), so no two look alike: as the game starts and as each turn does, which a new
+  //  game's players have all joined by, chosen civilizations and all, and as one joins mid-game, before anyone is sent
+  //  it. A player keeps its kit for the game (`lib/wearKits.ts`), and a loaded game is given them again as it loads
+  //  (`#loadReceived`). Bound before any observer, so a watched game's first view has them.
+  #wearKitsAsPlayersJoin(): void {
+    const wear = (): void =>
+      kitsInstance.wear(
+        playerRegistryInstance.entries(),
+        defaultGame.attributes
+      );
+
+    engine.on('game:start', wear);
+    engine.on('turn:start', wear);
+    engine.on('player:spawned', wear);
+    engine.on('player:respawned', wear);
+  }
+
   // A loaded game chose a rule set this build has no such set for (#158): it is played without, and says which.
   #warnOfUnknownRuleSets(): void {
     engine.on(
@@ -365,6 +384,7 @@ export class Game implements IGame {
         addOns?: string[];
         also?: string[];
         rubble?: ReturnType<typeof rubbleInstance.toJSON>;
+        kits?: ReturnType<typeof kitsInstance.toJSON>;
       } = save(defaultGame, {
         name,
         describeClient: (client: unknown): DescribedClient =>
@@ -389,6 +409,10 @@ export class Game implements IGame {
 
       // The turn each city destroyed went, for its rubble (`lib/rubble.ts`), which the game itself doesn't keep.
       file.rubble = rubbleInstance.toJSON(turnInstance.value());
+
+      // Each player's away kit (`lib/wearKits.ts`), which the game doesn't keep either, so each wears the same one
+      //  after a load.
+      file.kits = kitsInstance.toJSON();
 
       data = JSON.stringify(file);
     } catch (error) {
@@ -1143,6 +1167,10 @@ export class Game implements IGame {
           (file as SaveGame & { rubble?: unknown }).rubble
         );
 
+        // Each player's away kit, worn as the game loads: none in a save made before there were any, whose players
+        //  are given theirs again.
+        kitsInstance.restore((file as SaveGame & { kits?: unknown }).kits);
+
         // Each client from the seat the save records, or the one the page reassigned it to (#608): a person's
         //  again, or the AI that served it.
         return loadGame(
@@ -1155,6 +1183,11 @@ export class Game implements IGame {
             ),
           manifest,
           (): void => {
+            kitsInstance.wear(
+              playerRegistryInstance.entries(),
+              defaultGame.attributes
+            );
+
             this.#observer?.observeFirst();
 
             // The fixed game, as it is now, kept beside the save it was fixed from, which is left as it was: saved
@@ -1230,6 +1263,7 @@ export class Game implements IGame {
 
     // No rubble but what this game's cities leave.
     rubbleInstance.clear();
+    kitsInstance.clear();
 
     // A game nobody here plays is watched instead (#607): the page sees it as one of its players, and can hold the
     //  turns. Made before the engine starts, so it hears the game start.

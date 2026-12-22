@@ -303,6 +303,7 @@
     "test:civilization-score": "node tools/run-suite.js engine civilizationScore",
     "test:civilization-power": "node tools/run-suite.js engine civilizationPower",
     "test:game-end": "node tools/game-end.js",
+    "test:away-kits": "node tools/run-suite.js engine awayKits",
     "test:has-met": "node tools/run-suite.js engine hasMet",
     "test:civ1-loaded": "node tools/run-suite.js engine civ1Loaded",
     "test:civ2-loaded": "node tools/run-suite.js engine civ2Loaded",
