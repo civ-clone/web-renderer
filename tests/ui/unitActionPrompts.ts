@@ -759,7 +759,11 @@ const latest = () => {
         worker,
         (sending, complete) => {
           answer = (): void => {
-            sending.send('action', { name: 'AnswerOffer', id: 'offer-2' });
+            sending.send('action', {
+              name: 'AnswerOffer',
+              id: 'offer-2',
+              accept: true,
+            });
             complete();
           };
 
