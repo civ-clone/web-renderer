@@ -34,14 +34,17 @@ So write each message for a player when you commit, not at release time. Once co
   (`minimumReleaseAgeExclude: ['@civ-clone/*']`). New work never uses `minimumReleaseAge: 0` or
   `--config.minimum-release-age=0`.
 - **Known relaxations, which need no flag:**
-  - `minimumReleaseAge: 0` or `--config.minimum-release-age=0` is still in web-renderer's `pnpm-workspace.yaml`, the
-    engine repos' CI and the plugins' CI until #2312, #2313 and #2314 replace it. Leave it to those
-    tickets, and don't copy it.
+  - `minimumReleaseAge: 0` or `--config.minimum-release-age=0` is still in web-renderer's `pnpm-workspace.yaml`, in
+    every engine, rule-set and library repo's `build-on-push.yml` that hasn't been changed yet, and in the plugins' CI,
+    until #2312, #2313 and #2314 replace it. Change it only as part of those tickets, and don't copy it. The plugins'
+    web-renderer job also installs with `--ignore-workspace`, which skips the workspace file; #2314 removes that too.
   - `blockExoticSubdeps: false` (`--config.block-exotic-subdeps=false`) is agreed: several `@civ-clone` packages depend
     on each other as `github:` URLs.
-  - `strict-dep-builds=false` in the engine and plugin CI is existing: nothing there needs a dependency's build script.
-  - An `allowBuilds` entry set to `false` is fine to add. Setting one to `true` lets that package run code at install
-    time, so ask first.
+  - `strict-dep-builds=false` in the engine and plugin CI is agreed for now: nothing there needs a dependency's build
+    script.
+  - web-renderer's `allowBuilds` has `esbuild: true`, which is agreed: esbuild's install fetches its platform binary.
+    Adding an entry set to `false` is fine. Setting a new one to `true` lets that package run code at install time,
+    so ask first.
 
 ## Working practice
 
