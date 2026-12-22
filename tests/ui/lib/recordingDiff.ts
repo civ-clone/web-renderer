@@ -15,7 +15,7 @@ export const serialise = (recording: { [key: string]: unknown }): string =>
     .join(',\n')}\n}\n`;
 
 // The first few places two recordings differ, by path.
-export const compare = (
+const compare = (
   expected: unknown,
   actual: unknown,
   at: string = '',
