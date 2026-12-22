@@ -2,17 +2,36 @@ import { PlayerAction, PlayerResearch } from '@civ-clone/ui-protocol/types';
 import { PlayerActionBehaviourContext } from '.';
 import { advanceName, held, researchClearedLabel } from '../advances';
 import { instance as localeProvider } from '@civ-clone/ui-platform/LocaleProvider';
-import { ListRow, openChoice } from '../choiceList';
+import { ChoiceList, ListRow, openChoice } from '../choiceList';
 import { researchPerTurn } from '../playerYields';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { t } from 'i18next';
 import { turnsAt } from '../cityTurns';
 
-/** Asks which advance to research next, each with the turns it would take `player`, where that's known. */
+// The research choice open now, if any.
+let open: { list: ChoiceList | null } | null = null;
+
+/**
+ * Asks which advance to research next, each with the turns it would take `player`, where that's known. Asked again
+ *  while it's open, it closes the one open first, unanswered, so there's only ever one, which answers whoever asked
+ *  last.
+ */
 export const chooseResearch = (
   { value }: PlayerAction,
   { transport, player, complete }: PlayerActionBehaviourContext
 ): void => {
+  open?.list?.close();
+
+  // Until it's answered or closed. One that fails to open has no list to close.
+  const asking: { list: ChoiceList | null } = { list: null },
+    closed = (): void => {
+      if (open === asking) {
+        open = null;
+      }
+    };
+
+  open = asking;
+
   const playerResearch = value as PlayerResearch,
     // Each at its own rate, as research can count for more toward some advances than others (#174).
     turns = (advance: string): number | null => {
@@ -69,7 +88,7 @@ export const chooseResearch = (
       }
     );
 
-  openChoice(
+  const list = openChoice(
     t('Actions.ChooseResearch.title'),
     rows,
     (selection) => {
@@ -83,6 +102,7 @@ export const chooseResearch = (
         chosen: selection,
       });
 
+      closed();
       complete();
     },
     {
@@ -106,6 +126,17 @@ export const chooseResearch = (
       },
     }
   );
+
+  asking.list = list;
+
+  // Answered as it opened, having one row, or once it's closed: another can open.
+  if (list.autoChosen()) {
+    closed();
+
+    return;
+  }
+
+  list.on('close', closed);
 };
 
 export default chooseResearch;

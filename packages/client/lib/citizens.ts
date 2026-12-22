@@ -2,6 +2,7 @@
 // imports so it can be tested in Node.
 
 import { CitizenMood } from '@civ-clone/ui-protocol/types';
+import { specialistFace, specialistIcons } from './specialists';
 import { t } from 'i18next';
 
 // Which citizens are drawn as women and which as men: a pattern taken from `seed` (a city's name), so the same city
@@ -55,26 +56,41 @@ export const peopleFaces = (
     (mood, index) => `${mood}-${(index + offset) % 2 === 0 ? 'male' : 'female'}`
   );
 
-/** A pack's own face for a specialist, by its type name (Civ2's people, M2c). */
-export const specialistFaces: { [specialist: string]: string } = {
-  Entertainer: 'entertainer',
-  TaxCollector: 'tax-collector',
-  Scientist: 'scientist',
-};
-
 /**
- * The sprites to try for each specialist (by its sprite name, e.g. `tax`), carrying the seed's mask on after the
- * `workers` (#334). A woman's sprite comes with the man's after it, for assets imported before the women were added.
+ * The sprites to try for each specialist, by its kind (`Entertainer`, a plugin's), carrying the seed's mask on after the
+ * `workers` (#334): its icons (`specialistIcons`), a woman's first, as a woman's comes with the man's after it, for
+ * assets imported before the women were added.
  */
 export const specialistSprites = (
-  sprites: string[],
+  kinds: string[],
   workers: number,
   seed: string
 ): string[][] =>
-  sprites.map((sprite, index) => [
-    ...(isWoman(seed, workers + index) ? [`city/people_${sprite}_f`] : []),
-    `city/people_${sprite}`,
-  ]);
+  kinds.map((kind, index) =>
+    specialistIcons(kind, isWoman(seed, workers + index))
+  );
+
+/**
+ * A pack's own face for each specialist (Civ2's people, M2c), by its kind, for the pack `pack`, or null for one it has
+ *  none for: men and women in turn after the `workers`, as `peopleFaces` draws the workers.
+ */
+export const specialistPeopleFaces = (
+  kinds: string[],
+  pack: string,
+  workers: number
+): (string | null)[] =>
+  kinds.map((kind, index) =>
+    specialistFace(kind, pack, (workers + index) % 2 === 0)
+  );
+
+/**
+ * A kind of specialist's name, `City.Specialist.<kind>`: for a plugin's with none in the player's language, its class's
+ *  name in words ("Engineer Specialist" for `EngineerSpecialist`).
+ */
+export const specialistName = (kind: string): string =>
+  t(`City.Specialist.${kind}`, {
+    defaultValue: kind.replace(/([a-z0-9])([A-Z])/g, '$1 $2'),
+  });
 
 /** How many of a city's citizens are alike: in one mood, or one kind of specialist, by its type name. */
 export type CitizenCount =
@@ -118,9 +134,8 @@ export const citizenSummary = (
         : t(`City.Citizens.Specialist.${counted.specialist}`, {
             count: counted.count,
             // A specialist from a plugin still reads as a number and its name.
-            defaultValue: `${counted.count} ${t(
-              `City.Specialist.${counted.specialist}`,
-              { defaultValue: counted.specialist }
+            defaultValue: `${counted.count} ${specialistName(
+              counted.specialist
             )}`,
           })
     )

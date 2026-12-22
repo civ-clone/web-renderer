@@ -21,6 +21,7 @@ import { ClientContext, Disposer, Registries } from './ClientContext';
 import { filterToReference } from './refs';
 import { describeError } from '../answer';
 import { gameUiPackages } from '../lib/gameUiPackages';
+import { shareTileYields } from '../AdditionalData/cityTileYields';
 
 export type TurnHandoverContext = Pick<
   ClientContext,
@@ -151,6 +152,9 @@ export class TurnHandover {
   }
 
   sendInitialData(): void {
+    // With what each city's tiles yield it, where a plugin's rule has brought that to rules that don't send it.
+    shareTileYields();
+
     // Through the visibility filter, as every patch is. Sent as it was, `toPlainObject` was called on it with no filter, so
     //  every other player went out in full, and with them their `world`: every tile each civilization knows. Reached from
     //  our units' and cities' `player`/`originalPlayer`, a tile's `units`/`city`/`workedBy` and a unit's actions (#328).
@@ -175,6 +179,7 @@ export class TurnHandover {
 
     this.#sentInitialData = true;
     this.#context.patches.playerSent();
+    this.#context.patches.citiesSent();
 
     // What was held for it, unless it is still held for the hand-over.
     if (!this.holdsNotifications()) {

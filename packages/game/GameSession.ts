@@ -52,6 +52,12 @@ import GameSaves from '@civ-clone/ui-client/game/GameSaves';
 import { instance as dataChanges } from '@civ-clone/ui-client/lib/DataChanges';
 import ActiveUnitController from '@civ-clone/ui-client/game/ActiveUnitController';
 import unitOrderWindows from './lib/unitOrderWindows';
+import {
+  completeOnceHandled,
+  offeredPlayerAction,
+  providePlayerActions,
+} from '@civ-clone/ui-client/lib/unitActionPrompts';
+import { activatePlayerAction } from '@civ-clone/ui-client/lib/builtInActions';
 import MapRenderer from '@civ-clone/ui-map/MapRenderer';
 import { makeMapView, map3dReady } from './lib/map3d';
 import useDrawnArt from './lib/drawnArt';
@@ -682,6 +688,41 @@ export class GameSession {
       unitAction: (unitId, unitAction, choice): void =>
         void unitController.act(unitId, unitAction, choice),
       gameMenu: () => gameMenu.rows(),
+    });
+
+    // What a unit order's own window can open first, one of the player's actions, as pressing it does: the research
+    //  choice, say. Not while waiting for the turn, as the player's actions aren't theirs to take then. Answered once
+    //  the worker has handled the answer, so the order that follows is acted on with it; still waiting, as the game
+    //  goes, no longer.
+    const answering = new Set<() => void>(),
+      stopOpening = providePlayerActions(
+        (name, complete = (): void => {}): boolean => {
+          const player = gameState.data().player,
+            action = gameState.waiting()
+              ? null
+              : offeredPlayerAction(player, name);
+
+          return (
+            action !== null &&
+            completeOnceHandled(
+              transport,
+              (sending, answered) =>
+                activatePlayerAction(action, {
+                  portal,
+                  transport: sending,
+                  player,
+                  complete: answered,
+                }),
+              complete,
+              answering
+            )
+          );
+        }
+      );
+
+    transportDisposers.push((): void => {
+      stopOpening();
+      Array.from(answering).forEach((stop) => stop());
     });
   }
 

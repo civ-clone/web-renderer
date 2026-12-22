@@ -35,6 +35,7 @@ import {
 } from '../../contributions';
 import { narrowedOnTile, wasSentTo } from '../foreignForViewer';
 import { Rubble, instance as rubbleInstance } from '../../lib/rubble';
+import { sendsTileYields } from '../../AdditionalData/cityTileYields';
 import type UnknownCity from '../../UnknownObjects/City';
 import {
   type WorkerRules,
@@ -322,10 +323,10 @@ export const registerPatchEvents = (
     on(event, (tile: Tile) => {
       ctx.patches.tile(tile);
 
-      // Under rules where a square yields its city something of its own (Civ2's `squareYields`, M2c), each of our
-      //  cities with the square in its radius goes again too, with its figures. Not under Civ1's, whose payload and
-      //  cost stay as they were.
-      if (workerRules().citySquareYields !== true) {
+      // Under rules where a tile yields its city something of its own (Civ2's `squareYields`, M2c, or a plugin's
+      //  in a Civ1 game), each of our cities with the tile in its radius goes again too, with its figures. Not under
+      //  Civ1's alone, whose payload and cost stay as they were.
+      if (!sendsTileYields()) {
         return;
       }
 

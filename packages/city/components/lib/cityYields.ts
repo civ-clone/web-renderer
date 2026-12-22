@@ -34,7 +34,8 @@ import {
   citizenSpriteChoices,
   citizenSummary,
   peopleFaces,
-  specialistFaces,
+  specialistName,
+  specialistPeopleFaces,
   specialistSprites,
 } from '@civ-clone/ui-client/lib/citizens';
 import { orderSpecialists } from '@civ-clone/ui-client/lib/specialists';
@@ -50,12 +51,6 @@ export {
 } from '@civ-clone/ui-client/lib/cityTurns';
 export { happinessReasonLabel } from '@civ-clone/ui-client/lib/happinessCauses';
 export type { YieldTotals } from '@civ-clone/ui-client/lib/yieldMap';
-
-const specialistIcons: { [key: string]: string } = {
-  Entertainer: 'luxury',
-  TaxCollector: 'tax',
-  Scientist: 'science',
-};
 
 // The installed pack with citizens of its own (Civ2's people, M2c), if any.
 const peoplePack = (): TilesetDescriptor | null =>
@@ -209,21 +204,24 @@ const drawCitizens = <SpecialistType extends { _: string }>(
     )
   );
 
-  const sprites = specialistSprites(
-    specialists.map(({ _ }) => specialistIcons[_] ?? 'luxury'),
-    moods.length,
-    seed
-  );
+  const kinds = specialists.map(({ _ }) => _),
+    sprites = specialistSprites(kinds, moods.length, seed),
+    specialistFaces = specialistPeopleFaces(
+      kinds,
+      peoplePack()?.id ?? '',
+      moods.length
+    );
 
   specialists.forEach((specialist, index) => {
-    const citizen = renderCitizen(
-      // One for each specialist.
-      sprites[index]!,
-      t(`City.Specialist.${specialist._}`),
-      specialistFaces[specialist._]
-        ? peopleKeys(specialistFaces[specialist._]!, era)
-        : []
-    );
+    // A plugin's specialist with no name in the player's language is still named, by its class's.
+    const name = specialistName(specialist._),
+      face = specialistFaces[index] ?? null,
+      citizen = renderCitizen(
+        // One for each specialist.
+        sprites[index]!,
+        name,
+        face === null ? [] : peopleKeys(face, era)
+      );
 
     citizen.classList.add('specialist');
 
@@ -235,7 +233,7 @@ const drawCitizens = <SpecialistType extends { _: string }>(
       citizen.setAttribute(
         'aria-label',
         t('City.Specialist.change', {
-          specialist: t(`City.Specialist.${specialist._}`),
+          specialist: name,
         })
       );
 

@@ -386,6 +386,13 @@ The aim is that a plugin ships as little worker code as possible, and that no ne
   to the game. An add-on changes them only through engine rules those answers already read.
 - **Additional data** needs nothing: the engine's registry is open, and the plugin's engine packages register their
   own.
+- **What a tile yields its city** needs nothing either. A plugin's `CityTileYield` rule (a golden age's, a belief's)
+  changes it in any rule set, and from when a game first has one, even mid-game, each of the player's cities sends
+  `squareYields` (`shareTileYields` in `@civ-clone/ui-worker-client/AdditionalData/cityTileYields`), as Civ2's always
+  do, so the city screen and the map show each tile's yields as the city gets them. A plugin that registers one as
+  its game starts (Great people's golden age does, as it's loaded) has a Civ1 game send them from the first turn,
+  whether or not the rule changes anything yet; one registered later (Religion's, once a tile belief is held) from
+  then on. A Civ1 game without one sends its cities as it always has.
 
 ## 7. The page's registries (#166)
 
@@ -458,7 +465,15 @@ Built so far:
   order's name: `{prompt}`, given the unit, the action, the tile's other actions and what sends one, `perform`. That
   resolves once the worker has answered, with the unit's actions as they are now (or `null` where the page doesn't
   hold them, the unit is gone, or nothing was answered before the turn ended), so a window can open again for what's
-  still to choose. One that throws sends nothing, and is logged. An order one of the player's actions carries (`unitOrders`, section 6) is opened the same way by
+  still to choose. One that throws sends nothing, and is logged. It can open one of the player's actions first, by name, as pressing it does
+  (`openPlayerAction(name, complete)`: the research choice, for an order that finishes the advance being researched
+  when none is), where the player is offered it now; it says whether it opened, and `complete` is called once the player
+  has answered it and the worker has handled what that sent (its `actionHandled`, which follows the patch with what it
+  changed; at once where nothing was sent), so the window can then send the order and have it acted on with the choice
+  made. Handled isn't taken: the worker answers a choice it refused too. It's never called for one closed unanswered,
+  nor for an action whose behaviour never calls its own `complete`: of the built-in ones, `ChooseResearch`,
+  `ChooseGovernment`, `CityBuild`, `Revolution`, `AnswerOffer` and `Notice` call it. There's only one research choice
+  open at a time: asked for while one is, that one is closed, unanswered, and the new one answers. An order one of the player's actions carries (`unitOrders`, section 6) is opened the same way by
   `openCarriedOrder` in `@civ-clone/ui-client/lib/carriedOrder`, for any of the player's units, without making it active,
   and by a notice whose data names its `unit` and `order`. The orders whose windows are built in ahead of it (an incitement, a nuclear device, a
   treaty broken, a sneak or undeclared attack, the Senate's `Overruled`) are reserved: registering one is refused.
@@ -535,6 +550,14 @@ Built so far:
   yield's token on the land and for its `icon` in every screen while that map is in use, kept by a key with its
   `version`, so change the version with the drawing. `EDGE`, `EDGE_WIDTH`, `solid` and `line` in
   `@civ-clone/ui-client/lib/drawnIcons` draw in the built-in tokens' style. A built-in yield keeps its own drawing.
+- **Specialists.** How the city screen draws each kind of specialist is `specialistKinds` in
+  `@civ-clone/ui-client/lib/specialists`, by the engine's class name for it: `{order, icon, womanIcon?, face?, faces?}`.
+  `order` places it among the city's specialists, and so which number key picks it: the Entertainer is 10, the Tax
+  collector 20 and the Scientist 30, and a kind with no entry comes last. `icon` is the interface's sprite for it (one
+  the plugin brings through `pluginArt`), with `womanIcon` tried first for a woman; art without it draws an
+  Entertainer. `face` is a pack's own face for it where the pack has its own citizens (the `{face}` of its `people`
+  sprite, Civ2's), or a man's and a woman's, `{male, female}`, taken in turn as the workers' are; `faces` gives one for
+  each such pack by its id, before `face`. Its name is `City.Specialist.<name>`, or else the class's in words (`EngineerSpecialist` is "Engineer Specialist").
 - **Civilopedia (#1821).** A plugin's worker part lists its own entries with `contribute(name, { civilopedia })`, a
   function of the game giving each class, the kind it's listed under and the classes its page links to. A class with an
   entry already (a unit its rules make available) keeps it, with the links added. There is a new built-in kind,

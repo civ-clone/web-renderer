@@ -1,5 +1,6 @@
 import {
   Player,
+  PlayerAction,
   Unit as UnitData,
   UnitAction,
 } from '@civ-clone/ui-protocol/types';
@@ -11,6 +12,7 @@ import { nameOf, neighbourOrders } from './unitActions';
 import { Registry } from '@civ-clone/ui-platform/lib/registry';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { t } from 'i18next';
+import Transport from '../Transport';
 
 // The windows a unit action can need before it's sent: a sneak attack's confirmation, an attack with part of a move
 //  left, a treaty partner's land (#287), a Caravan's "Will you?" (#57), a Diplomat's arrival, incite and bribe windows
@@ -35,6 +37,17 @@ export type PromptPerform = (
   action: UnitAction
 ) => Promise<UnitAction[] | null>;
 
+/**
+ * Opens the player's action `name` (`ChooseResearch`), where they're offered it now, as pressing it does, and says
+ *  whether it was opened: `false` where it isn't on offer, or can't be opened. `complete` is called once the player has
+ *  answered it (an advance chosen) and the worker has handled what that sent (`actionHandled`, which follows the patch
+ *  with its result), so an order sent then is acted on with the choice made, where the worker took it. It's never
+ *  called where they close it without answering, nor for an action whose window doesn't say it's been answered: of the
+ *  built-in ones, only `ChooseResearch`, `ChooseGovernment`, `CityBuild`, `Revolution`, `AnswerOffer` and `Notice` do.
+ *  A plugin's does where its behaviour calls its `complete`.
+ */
+export type OpenPlayerAction = (name: string, complete?: () => void) => boolean;
+
 /** What a unit action's own window is given: the unit, the action, the unit's other actions there, and what sends it. */
 export type UnitActionPromptContext = {
   unit: UnitData;
@@ -45,6 +58,149 @@ export type UnitActionPromptContext = {
    *  with the unit's actions once the worker has answered (`PromptPerform`).
    */
   perform: PromptPerform;
+  /**
+   * Opens one of the player's actions first (`OpenPlayerAction`), for an order that needs a choice the player makes
+   *  there: the research choice, for an order that finishes the advance being researched when none is.
+   */
+  openPlayerAction: OpenPlayerAction;
+};
+
+// What opens the player's actions for the game being played (`providePlayerActions`), if one is.
+let playerActionOpener: OpenPlayerAction | null = null;
+
+/**
+ * Has unit orders' own windows open the player's actions with `opener` (`UnitActionPromptContext.openPlayerAction`), for
+ *  the game it's the page's: until what's returned is called, as that game goes. Until then, and after, none is opened.
+ */
+export const providePlayerActions = (
+  opener: OpenPlayerAction
+): (() => void) => {
+  playerActionOpener = opener;
+
+  return (): void => {
+    if (playerActionOpener === opener) {
+      playerActionOpener = null;
+    }
+  };
+};
+
+// What the worker's `actionHandled` echoes of the action it answers, to tell it from another of the same name.
+type Answered = {
+  name: unknown;
+  id?: unknown;
+  unitAction?: unknown;
+  target?: unknown;
+};
+
+const answers = (sent: Answered, handled: Answered): boolean =>
+  (['name', 'id', 'unitAction', 'target'] as const).every(
+    (key) => sent[key] === handled[key]
+  );
+
+/**
+ * Opens one of the player's actions with `open`, given `transport` to send its answer with, and calls `complete` once
+ *  `open`'s own `complete` has been called and the worker has said it's handled each action sent with that transport
+ *  (`actionHandled`, which follows the patch with its result), or at once where none was. Handled isn't taken: the
+ *  worker answers one it refused too. Says whether it opened, as `open` does. While it waits it's in `listening`, to
+ *  stop with the game. For `providePlayerActions`.
+ */
+export const completeOnceHandled = (
+  transport: Transport,
+  open: (transport: Transport, complete: () => void) => boolean,
+  complete: () => void,
+  listening: Set<() => void> = new Set()
+): boolean => {
+  // What's been sent and not yet handled, by what its answer echoes of it: its name, id, order and target.
+  const waiting: Answered[] = [];
+  let answered = false,
+    done = false;
+
+  const stop = (): void => {
+      done = true;
+      listening.delete(stop);
+      stopListening();
+    },
+    finish = (): void => {
+      if (done || !answered || waiting.length > 0) {
+        return;
+      }
+
+      stop();
+      complete();
+    },
+    stopListening = transport.receive('actionHandled', (handled): void => {
+      const index = waiting.findIndex((sent) => answers(sent, handled));
+
+      if (index !== -1) {
+        waiting.splice(index, 1);
+        finish();
+      }
+    }),
+    // The page's transport, but what's sent on `action` is kept, to wait for its answer.
+    sending = new Proxy(transport, {
+      get: (target, property) => {
+        const value = Reflect.get(target, property, target);
+
+        if (property === 'send') {
+          return (channel: string, data: any, ...rest: unknown[]): unknown => {
+            if (channel === 'action' && !answered) {
+              waiting.push({
+                name: data?.name,
+                id: data?.id,
+                unitAction: data?.unitAction,
+                target: data?.target,
+              });
+            }
+
+            return (value as (...args: unknown[]) => unknown).call(
+              target,
+              channel,
+              data,
+              ...rest
+            );
+          };
+        }
+
+        return typeof value === 'function' ? value.bind(target) : value;
+      },
+    });
+
+  listening.add(stop);
+
+  let opened = false;
+
+  try {
+    opened = open(sending, (): void => {
+      answered = true;
+      finish();
+    });
+  } finally {
+    if (!opened) {
+      stop();
+    }
+  }
+
+  return opened;
+};
+
+/** The player's action named `name` that they're offered now, one they must answer first; or null for none. */
+export const offeredPlayerAction = (
+  player: Pick<Player, 'actions' | 'mandatoryActions'>,
+  name: string
+): PlayerAction | null =>
+  [...(player.mandatoryActions ?? []), ...(player.actions ?? [])].find(
+    ({ _ }) => _ === name
+  ) ?? null;
+
+// Opens a player's action for an order's window, as the game provides: one that fails to open is logged, and wasn't.
+const openPlayerAction: OpenPlayerAction = (name, complete) => {
+  try {
+    return playerActionOpener?.(name, complete) ?? false;
+  } catch (error) {
+    console.error(`${name} couldn't be opened:`, error);
+
+    return false;
+  }
 };
 
 // The windows waiting for the worker's answer to an action they sent, by the unit's id and the action's name, which
@@ -652,7 +808,13 @@ export const performWithPrompts = (
     };
 
     try {
-      own.prompt({ unit, action, actionsOnTile, perform: promptPerform });
+      own.prompt({
+        unit,
+        action,
+        actionsOnTile,
+        perform: promptPerform,
+        openPlayerAction,
+      });
     } catch (error) {
       // Nothing is sent: an action that wanted asking about isn't done without it.
       console.error(`${action._}'s window failed to open:`, error);

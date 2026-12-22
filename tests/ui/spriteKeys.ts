@@ -385,8 +385,16 @@ const tilesetSprites = interfaceNames.map(({ name }) => name),
     ...Object.values(groupIcons),
     ...citizenSprites(['happy', 'content', 'unhappy'], 'Rome'),
     ...citizenSprites(['happy', 'content', 'unhappy'], 'Babylon'),
-    ...specialistSprites(['tax', 'science', 'luxury'], 0, 'Rome').flat(),
-    ...specialistSprites(['tax', 'science', 'luxury'], 0, 'Babylon').flat(),
+    ...specialistSprites(
+      ['TaxCollector', 'Scientist', 'Entertainer'],
+      0,
+      'Rome'
+    ).flat(),
+    ...specialistSprites(
+      ['TaxCollector', 'Scientist', 'Entertainer'],
+      0,
+      'Babylon'
+    ).flat(),
     ...writtenOut,
   ];
 

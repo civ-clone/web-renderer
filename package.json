@@ -54,6 +54,8 @@
     "test:carried-order": "node tools/run-suite.js engine carriedOrder",
     "test:choose-prompts": "node tools/run-suite.js engine choosePrompts",
     "test:client-player-patches": "node tools/run-suite.js engine clientPlayerPatches",
+    "test:shared-tile-yields": "node tools/run-suite.js engine sharedTileYields",
+    "test:civ1-tile-yields": "node tools/run-suite.js engine civ1TileYields",
     "test:plugin-player-data": "node tools/run-suite.js engine pluginPlayerData",
     "test:client-talks": "node tools/run-suite.js engine clientTalks",
     "test:client-refs": "node tools/run-suite.js engine clientRefs",

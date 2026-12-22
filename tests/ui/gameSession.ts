@@ -54,6 +54,11 @@ import { closeViewWindows } from '@civ-clone/ui-client/lib/reports';
 import { assetStore } from '@civ-clone/ui-assets/AssetStore';
 import { playerActions } from '@civ-clone/ui-client/lib/playerActions';
 import { setUiPageParts } from '@civ-clone/ui-game/lib/uiPackages';
+import {
+  OpenPlayerAction,
+  performWithPrompts,
+  unitActionPrompts,
+} from '@civ-clone/ui-client/lib/unitActionPrompts';
 import { ObjectMap, PlainObject } from '@civ-clone/core-data-object/DataObject';
 import { instance as options } from '@civ-clone/ui-platform/GameOptionsRegistry';
 
@@ -418,9 +423,9 @@ const run = async (): Promise<void> => {
     ]
   );
   expect(
-    "the page's disposers stay first, then the screen's (#2184), the help's (#1295), the render frame's, the state's, one per receiver, the plugins' art's (#1822), and the map's art's and the hand-over's, and the trade rates window's close (#1058)",
+    "the page's disposers stay first, then the screen's (#2184), the help's (#1295), the render frame's, the state's, one per receiver, the plugins' art's (#1822), what opens the player's actions for a unit order's window, and the map's art's and the hand-over's, and the trade rates window's close (#1058)",
     transportDisposers.length,
-    1 + 1 + 3 + 15 + 1 + 1 + 2 + 1
+    1 + 1 + 3 + 15 + 1 + 1 + 1 + 2 + 1
   );
   expect('nothing went wrong starting', errors, []);
   expect('the game has started', gameStarted, true);
@@ -650,6 +655,120 @@ const run = async (): Promise<void> => {
     deliver('saveFailed', { message: 'full', handOver: true });
     MapView2D.prototype.redrawArt = redrawArt;
     window.alert = alert;
+  }
+
+  // What a unit order's own window opens first (`openPlayerAction`), as the session provides it: the research choice,
+  //  where the player must choose one; complete once it's answered and the worker has handled the answer, so the order
+  //  sent then is acted on with the advance chosen. Nothing for an action handled elsewhere, or while waiting.
+  let openAction: OpenPlayerAction | null = null;
+
+  const unregisterOrder = unitActionPrompts.register('SessionOrder', {
+      prompt: ({ openPlayerAction }): void => {
+        openAction = openPlayerAction;
+      },
+    }),
+    playerNow = makeMap(2).objects['Player-1'] as PlainObject,
+    researchAction = (id: string, name: string, value: unknown) => ({
+      _: name,
+      id,
+      value,
+    });
+
+  performWithPrompts(
+    { id: 'Unit-1', player: {} } as any,
+    { _: 'SessionOrder' } as any,
+    [],
+    () => {}
+  );
+  deliver('gameDataPatch', [
+    {
+      'Player-1': {
+        type: 'update',
+        value: {
+          hierarchy: {
+            ...playerNow,
+            mandatoryActions: [ref('Action-1')],
+            actions: [ref('Action-2')],
+          },
+          objects: {
+            'Action-1': researchAction('Action-1', 'ChooseResearch', {
+              ...(makeMap(2).objects['Research-1'] as PlainObject),
+              available: [{ _: 'Pottery' }, { _: 'Masonry' }],
+            }),
+            'Action-2': researchAction('Action-2', 'ChangeSpecialist', {}),
+          },
+        },
+      },
+    },
+  ]);
+
+  {
+    const completed: string[] = [],
+      before = sent.length,
+      researchList = (): Element | undefined =>
+        Array.from(document.querySelectorAll('dialog.window[open]')).find(
+          (window) =>
+            window.querySelector('h3')?.textContent ===
+            'Actions.ChooseResearch.title'
+        );
+
+    expect(
+      'an action handled elsewhere, or not offered, is not opened',
+      [
+        openAction!('ChangeSpecialist', () => completed.push('elsewhere')),
+        openAction!('ChooseGovernment'),
+      ],
+      [false, false]
+    );
+    expect(
+      'the research choice the player is offered opens',
+      [
+        openAction!('ChooseResearch', () => completed.push('chosen')),
+        researchList() !== undefined,
+      ],
+      [true, true]
+    );
+
+    // The interface's list, answered with its first advance: linkedom's list has none chosen.
+    const list = researchList()!.querySelector('select')!;
+
+    Object.defineProperty(list, 'value', { value: 'Pottery' });
+    list.dispatchEvent(
+      new (globalThis as any).KeyboardEvent('keydown', {
+        key: 'Enter',
+        bubbles: true,
+      })
+    );
+
+    expect(
+      'answered, the advance goes to the worker, but it is not complete before the worker has handled it',
+      [sent.slice(before), completed],
+      [
+        [
+          [
+            'action',
+            { name: 'ChooseResearch', id: 'Research-1', chosen: 'Pottery' },
+          ],
+        ],
+        [],
+      ]
+    );
+
+    deliver('actionHandled', { name: 'ChooseResearch', id: 'Research-1' });
+
+    expect('and complete once it has', completed, ['chosen']);
+
+    deliver('turnEnded');
+
+    expect(
+      'nothing is opened while waiting for the turn',
+      openAction!('ChooseResearch', () => completed.push('waiting')),
+      false
+    );
+
+    unregisterOrder();
+    // What the opener listened for, stopped once it was answered.
+    disposed.splice(0);
   }
 
   deliver('turnEnded');

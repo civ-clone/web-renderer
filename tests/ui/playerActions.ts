@@ -102,6 +102,7 @@ const log: unknown[] = [],
 
 // The lists an interface draws, answered by the test.
 let choose: (value: string) => void = () => {},
+  listClosed: () => void = () => {},
   labels: string[] = [],
   built: () => void = () => {};
 
@@ -110,7 +111,7 @@ choiceList.provide('fixture', (title, rows, onChoose, options) => {
   labels = rows.map((row) => options?.plainLabel?.(row) ?? row.label);
   log.push(title);
 
-  return { autoChosen: () => false, close: () => {}, on: () => {} };
+  return { autoChosen: () => false, close: () => listClosed(), on: () => {} };
 });
 choices.provide('fixture', {
   cityBuild: (build, available, _, onComplete) => {
@@ -187,6 +188,34 @@ const run = async (): Promise<void> => {
     ['ChooseResearch', { id: 'research-1', chosen: 'Alphabet' }],
     'complete',
   ]);
+
+  // Asked again while it's open (an orb, then a unit's order): the one open is closed first, so there's only one, and
+  //  it answers whoever asked last.
+  const closedLists: number[] = [];
+
+  listClosed = () => closedLists.push(closedLists.length);
+  activate('ChooseResearch', research);
+  activate('ChooseResearch', research);
+  expect(
+    'asked again while open, the one open is closed first',
+    [told(), closedLists],
+    [['Choose research', 'Choose research'], [0]]
+  );
+  choose('Alphabet');
+  expect('and the one left answers', told(), [
+    ['ChooseResearch', { id: 'research-1', chosen: 'Alphabet' }],
+    'complete',
+  ]);
+  activate('ChooseResearch', research);
+  expect(
+    'once answered, the next opens without closing any',
+    [told(), closedLists],
+    [['Choose research'], [0]]
+  );
+  choose('Alphabet');
+  told();
+  listClosed = () => {};
+
   activate('ChooseResearch', research);
   expect(
     'with no player known, it says no turns',
