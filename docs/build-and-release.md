@@ -257,7 +257,8 @@ workflow's `GITHUB_TOKEN` for the engine commit logs): four run a quarter of
 `npm test` each (`--shard`), and the fifth runs `npm run build` and hands the
 build on. When all five have passed, a last job mirrors `dist/` and `index.html` into
 [`civ-clone/civ-clone.github.io`](https://github.com/civ-clone/civ-clone.github.io)
-and commits "Updates from build `<sha>` of web-renderer." GitHub Pages serves
+and commits "Updates from build `<sha>` of web-renderer." A further job then
+[publishes the build to itch.io](#itchio), once that is set up. GitHub Pages serves
 that repository's `master` at the root, with `CNAME` pointing at `civ.one`.
 Watch it with `gh run watch`; it can also be re-run by hand from the Actions tab
 (`workflow_dispatch`). Only one deploy runs at a time, and a newer push waits for
@@ -293,6 +294,31 @@ docker compose up    # http://localhost:8080
 check, `prettier:format` over `src/`, and `build.json`. Every generated file is
 git-ignored, so `git status` should still be clean afterwards; if prettier
 changed tracked source, commit that before pushing.
+
+### itch.io
+
+The same build also goes to itch.io, by the deploy workflow's `itch` job, which
+runs after civ.one is published. It pushes `index.html` and `dist/`, less the
+source maps, to the `html5` channel with
+[butler](https://itch.io/docs/butler/), naming the upload with `build.json`'s
+version. A failure there doesn't undo the civ.one publish, but it turns the run
+red, and the next deploy waits for the job to end. The job is skipped until the repository has an `ITCH_TARGET` variable,
+so set it up like this:
+
+1. On itch.io, create the project, with **Kind of project** set to **HTML**.
+2. Make an API key at <https://itch.io/user/settings/api-keys> (treat it as a
+   key to the whole account) and store it as a secret (the command asks for it):
+   `gh secret set BUTLER_API_KEY --repo civ-clone/web-renderer`
+3. Name the project, in lower case:
+   `gh variable set ITCH_TARGET --body <user>/<game> --repo civ-clone/web-renderer`
+4. Run the deploy (`gh workflow run deploy.yml --repo civ-clone/web-renderer`), or push to `main`.
+5. After the first upload, on the project's **Edit game** page tick **This file
+   will be played in the browser** beside it, choose how it is shown (**Click to
+   launch in fullscreen** suits the game best), and save. A new project is a
+   draft: set its **Visibility** to **Public** when it's ready to be seen.
+
+Saves and options are kept by the browser for the address the game is served
+from, so those on itch.io are separate from civ.one's.
 
 ### Deploying by hand
 

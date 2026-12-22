@@ -29,7 +29,7 @@ concurrency:
 permissions:
   contents: read
 
-# Three kinds of job. The suites run in four jobs side by side, a quarter each
+# Three kinds of job for civ.one, and one for itch.io after them. The suites run in four jobs side by side, a quarter each
 # (`npm test -- --shard`), and the build runs alongside them: one after another
 # in a single job, they took eight minutes, and a suite that grew timed a deploy
 # out. `publish` waits for all of them, so nothing reaches the site unless every
@@ -200,3 +200,42 @@ jobs:
           git add -A
           git commit -m "Updates from build ${BUILD::7} of web-renderer."
           git push
+
+  # The same build on itch.io, as an HTML5 game. Skipped unless the repository
+  # has an `ITCH_TARGET` variable (`user/game`); the key is the
+  # `BUTLER_API_KEY` secret. After `publish`, so a failure here can't hold
+  # civ.one back. See docs/build-and-release.md.
+  itch:
+    needs: publish
+    if: vars.ITCH_TARGET != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: build
+          path: build
+
+      # itch.io's own uploader, from its own download server, held to one
+      # version and checksum as it is handed the key.
+      - name: Install butler
+        env:
+          BUTLER_VERSION: 15.32.0
+          BUTLER_SHA256: 2335971394ef6596f95ded0833e85ee28755e13761716ef4c91d6b11f69162f5
+        run: |
+          curl -fsSL -o butler.zip "https://broth.itch.zone/butler/linux-amd64/${BUTLER_VERSION}/archive/default"
+          echo "${BUTLER_SHA256}  butler.zip" | sha256sum -c -
+          unzip -q butler.zip -d butler
+          chmod +x butler/butler
+
+      # `index.html` goes as it is: itch.io serves each upload from an address
+      # of its own, so it needs no `?v=`. The source maps are left out.
+      - name: Publish to itch.io
+        env:
+          BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
+          ITCH_TARGET: ${{ vars.ITCH_TARGET }}
+        run: |
+          VERSION="$(node -p "require('./build/build.json').version")"
+          rm build/build.json
+          butler/butler push build "${ITCH_TARGET}:html5" --userversion "$VERSION" --ignore '*.map'
