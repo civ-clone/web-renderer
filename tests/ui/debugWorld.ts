@@ -5,7 +5,8 @@
 //  - its gallery: every unit type the built-in set names, once each, nearest the middle first, ships at sea and the rest
 //    on land, never on squares unseen, and no cities;
 //  - its specials: every special the built-in set draws, and a cairn, once each, likewise, each on its own square;
-//  - the land built over it, every chunk once, and the nearest to where the map is centred first, after it moves too.
+//  - the land built over it, every chunk once, and the nearest to where the map is centred first, after it moves too;
+//  - the page's `g`, which shows and hides the grid's lines (#1754).
 
 import { ChunkMesh } from '@civ-clone/ui-map-3d/terrain/chunks';
 import { Stage } from '@civ-clone/ui-map-3d/stage';
@@ -13,6 +14,11 @@ import { TopologyName } from '@civ-clone/ui-client/lib/topologyFor';
 import { terrainTable } from '@civ-clone/ui-models-builtin/terrain';
 import Land from '@civ-clone/ui-map-3d/Land';
 import World from '@civ-clone/ui-client/lib/World';
+import './lib/dom';
+import {
+  MAP3D_GLOBAL,
+  MapView3DDeps,
+} from '@civ-clone/ui-map/MapView3DFactory';
 import generateWorld from '@civ-clone/ui-map-3d/debug/generateWorld';
 import pageOptions from '@civ-clone/ui-map-3d/debug/pageOptions';
 import populate, {
@@ -574,6 +580,64 @@ expect(
   ],
   [true, 0]
 );
+
+// The page's own `g` (#1754): the page is run over a stand-in for the 3D map, which keeps what it's given.
+{
+  document.body.innerHTML = '<div id="map"><canvas></canvas></div>';
+
+  const addresses: string[] = [],
+    later: (() => void)[] = [],
+    drawn: boolean[] = [];
+  let grid: MapView3DDeps['grid'];
+
+  Object.assign(globalThis, {
+    location: { search: '?width=20&height=20' },
+    history: {
+      replaceState: (_: unknown, __: string, to: string) =>
+        void addresses.push(to),
+    },
+    [MAP3D_GLOBAL]: {
+      createMapView3D: (deps: MapView3DDeps) => {
+        grid = deps.grid;
+        grid!.onChange(() => void drawn.push(grid!.get()));
+
+        return {
+          centre: () => {},
+          toggleGrid: () => grid!.toggle?.(),
+        };
+      },
+    },
+  });
+  // Its timers: the address's run here by hand, and the one that watches the centre not at all.
+  Object.assign(window, {
+    setInterval: () => 0,
+    setTimeout: (callback: () => void) => later.push(callback),
+  });
+
+  require('@civ-clone/ui-map-3d/debug/map3d-debug');
+
+  const press = (repeat = false): void => {
+    const event = new KeyboardEvent('keydown', { bubbles: true, key: 'g' });
+
+    Object.defineProperty(event, 'repeat', { value: repeat });
+    document.body.dispatchEvent(event);
+  };
+
+  press();
+  press(true);
+  later.splice(0).forEach((callback) => callback());
+  press();
+  later.splice(0).forEach((callback) => callback());
+
+  expect(
+    'g on the debug page shows the grid’s lines and hides them again, once for a held key, and keeps it in the address',
+    [drawn, addresses],
+    [
+      [true, false],
+      ['?width=20&height=20&lines=1', '?width=20&height=20&lines=0'],
+    ]
+  );
+}
 
 if (failures.length > 0) {
   process.stderr.write(
