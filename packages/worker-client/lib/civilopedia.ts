@@ -70,6 +70,8 @@ const pluginKinds: [CivilopediaKind, Class][] = [
 const isPluginKindOf = (Item: Class, kind: CivilopediaKind): boolean =>
   kind === 'advance' || kind === 'age'
     ? false
+    : kind === 'yield'
+    ? yieldGroupClassOf(Item) !== null
     : kinds.some(([name]) => name === kind)
     ? kindOf(Item) === kind
     : pluginKinds.some(([name]) => name === kind)
@@ -77,6 +79,10 @@ const isPluginKindOf = (Item: Class, kind: CivilopediaKind): boolean =>
         ([name, Base]) => name === kind && Item.prototype instanceof Base
       )
     : true;
+
+// A yield's entry is under a key of its own, apart from every other kind's (#1276).
+const keyOf = (Item: Class, kind: CivilopediaKind): string =>
+  kind === 'yield' ? yieldEntryKey(Item.name) : typeNameOf(Item);
 
 // Those in force, as `requirementsData` sends them: an entry left out there must not be named here.
 const ids = (entries: Requirement[], kept: Set<Requirement>): string[] =>
@@ -484,7 +490,7 @@ export const civilopediaData = (
       buildable: boolean = false
     ): CivilopediaEntry => {
       const made: CivilopediaEntry = {
-        key: typeNameOf(Item),
+        key: keyOf(Item, kind),
         name: Item.name,
         kind,
         requires: ids(game.requirements.for(Item as any), kept),
@@ -494,7 +500,13 @@ export const civilopediaData = (
         effects: [],
       };
 
-      entryClasses.add(Item);
+      // A yield's entry is no entry of its class's own: what names the yield links to it as a yield.
+      if (kind !== 'yield') {
+        entryClasses.add(Item);
+      } else {
+        made.yield = yieldGroupClassOf(Item)?.name;
+      }
+
       itemOf.set(made.key, Item);
 
       return made;
@@ -541,7 +553,7 @@ export const civilopediaData = (
   //  One that can't be made (a plain class listed as a unit, say) is logged and left out, so the rest are sent.
   contributedCivilopedia(game).forEach(({ Item, kind, links = [], values }) => {
     try {
-      const key = typeNameOf(Item as Class),
+      const key = keyOf(Item as Class, kind),
         linked = links.map((Link) => typeNameOf(Link as Class)),
         found = all.find((made) => made.key === key);
 
@@ -623,6 +635,11 @@ export const civilopediaData = (
 
   all.forEach(({ effects }) => named(effects));
 
+  // And each a plugin lists as a yield itself, named by an effect or not.
+  all
+    .filter(({ kind }) => kind === 'yield')
+    .forEach(({ name, yield: group }) => yields.set(name, group!));
+
   // A yield of its own, too, where only yields within it are named.
   [...yields.values()].forEach((group) => {
     if (!yields.has(group)) {
@@ -647,6 +664,19 @@ export const civilopediaData = (
     about.forEach((made) => {
       made.links = [...new Set([...(made.links ?? []), key])];
     });
+
+    // A plugin's own entry for it is the one entry, so it's listed once (#2009).
+    const own = all.find((made) => made.key === key);
+
+    if (own !== undefined) {
+      if (about.length > 0) {
+        own.links = [
+          ...new Set([...(own.links ?? []), ...about.map(({ key }) => key)]),
+        ];
+      }
+
+      return;
+    }
 
     all.push({
       key,

@@ -190,7 +190,12 @@ export const entryHtml = (
     // What a game's plugin points it to (#1821).
     section(
       t('Civilopedia.heading.links'),
-      unique((entry.links ?? []).map((key) => classLink(key, entries)))
+      unique(
+        (entry.links ?? [])
+          // Not to an entry the page doesn't list: a yield within another, with no words of its own (#2009).
+          .filter((key) => entries.has(key))
+          .map((key) => classLink(key, entries))
+      )
     ),
     section(
       t('Civilopedia.heading.goes-here'),

@@ -986,7 +986,7 @@ const run = async (): Promise<void> => {
       }
       class FixturePiety extends FixtureDevotion {}
 
-      const rule = new Rule('fixture:piety-upkeep', new Effect(() => 0), {
+      let rule = new Rule('fixture:piety-upkeep', new Effect(() => 0), {
           effects: () => [
             {
               type: 'upkeep',
@@ -1028,6 +1028,54 @@ const run = async (): Promise<void> => {
             ['FixtureDevotionYield'],
             ['Yield-FixtureDevotion'],
             false,
+          ]
+        );
+      } finally {
+        defaultGame.rules.unregister(rule);
+      }
+
+      // Listed as a yield itself, it's still listed once (#2009), and every yield's entry has one key.
+      class FixtureGrace extends Yield {}
+
+      contribute('@civ-clone/ui-yield-kind-plugin', {
+        civilopedia: () => [
+          { Item: FixtureGrace, kind: 'yield', links: [FixtureMissionary] },
+          { Item: FixtureGrace, kind: 'concept' },
+        ],
+      });
+      defaultGame.rules.register(
+        (rule = new Rule('fixture:grace-upkeep', new Effect(() => 0), {
+          effects: () => [
+            {
+              type: 'upkeep',
+              subject: FixtureMissionary,
+              yield: FixtureGrace,
+              value: 1,
+            },
+          ],
+        } as unknown as Description))
+      );
+
+      try {
+        const data = civilopediaData(defaultGame),
+          yields = data.filter(
+            ({ kind, name }) => kind === 'yield' && name === 'FixtureGrace'
+          ),
+          links = yields[0]?.links?.slice().sort();
+
+        expect(
+          'a yield a plugin lists as a yield is listed once, under Yields, with its links',
+          [
+            yields.map(({ key, yield: group }) => [key, group]),
+            links,
+            data
+              .filter(({ key }) => key === 'FixtureGrace')
+              .map((made) => made.kind),
+          ],
+          [
+            [['Yield-FixtureGrace', 'FixtureGrace']],
+            ['FixtureGrace', 'FixtureMissionary'],
+            ['concept'],
           ]
         );
       } finally {

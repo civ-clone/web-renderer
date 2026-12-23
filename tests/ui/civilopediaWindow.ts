@@ -1484,6 +1484,20 @@ const run = async (): Promise<void> => {
       'UnitsFixtureMissionaryReligionsBuddhismConceptsFaithfixtureUnknownFixtureOdd'
     );
 
+    // A yield within another with no words of its own isn't listed, so nothing points to it by its key (#2009).
+    const dangling = entryHtml(
+      entry('FixtureTemple', 'improvement', {
+        links: ['Yield-Devotion', 'FixtureMissionary'],
+      }),
+      plugin
+    );
+
+    expect(
+      'a link to an entry the page doesn’t list is left out, not drawn as its key',
+      [text(dangling).includes('Yield-Devotion'), links(dangling)],
+      [false, ['FixtureMissionary']]
+    );
+
     let refused = false;
 
     try {

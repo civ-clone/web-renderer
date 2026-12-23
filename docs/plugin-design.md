@@ -565,7 +565,8 @@ Built so far:
   `packages/client/lib/civilopediaKinds.ts` (`@civ-clone/ui-client/lib/civilopediaKinds`)
   orders the index's sections and names each kind's entries. A plugin registers its own kinds there through its
   `GameScope`, with an `order` that puts its section where it belongs among the built-in ones (units are 50,
-  governments 60, concepts 100); one nobody registered is still listed, under its own name, after the rest. Any
+  governments 60, concepts 100); one nobody registered is still listed, under its own name, after the rest. A
+  yield listed as a `yield` has the one entry every yield has, keyed `Yield-<class name>`. Any
   entry shows `Civilopedia.text.<key>` from the translations when there is one, and its links under "See also".
 - **Art (#1822).** A plugin registers sprites for packs that exist through `pluginArt` in
   `packages/assets/lib/pluginArt.ts`: the ids of the packs they suit, and each image (a URL, or what loads it) by the
