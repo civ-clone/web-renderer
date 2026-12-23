@@ -60,8 +60,14 @@ export const cleanSeat = (seat: Seat): Seat => ({
 /**
  * The seats a game starts with: the `seats` option as given, or, without one, the `players` count as one human seat
  * followed by computer seats, which is how every game was set up before #604. A game can have no human seat.
+ *
+ * With `players`, `cityStates` city states follow them (#2299), all left to chance. A list of seats has its own.
  */
-export const seatsFromOptions = (seats: unknown, players: unknown): Seat[] => {
+export const seatsFromOptions = (
+  seats: unknown,
+  players: unknown,
+  cityStates: number = 0
+): Seat[] => {
   if (seats !== undefined && seats !== null) {
     if (!Array.isArray(seats) || seats.length === 0 || !seats.every(isSeat)) {
       throw new TypeError(
@@ -80,9 +86,14 @@ export const seatsFromOptions = (seats: unknown, players: unknown): Seat[] => {
     );
   }
 
-  return new Array(count).fill(0).map(
-    (value: 0, index: number): Seat => ({
-      kind: index === 0 ? 'human' : 'computer',
-    })
-  );
+  return [
+    ...new Array(count).fill(0).map(
+      (value: 0, index: number): Seat => ({
+        kind: index === 0 ? 'human' : 'computer',
+      })
+    ),
+    ...new Array(cityStates)
+      .fill(0)
+      .map((): Seat => ({ kind: 'computer', cityState: true })),
+  ];
 };

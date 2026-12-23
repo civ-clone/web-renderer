@@ -119,10 +119,15 @@
   overflow: auto;
 }
 
-// The rules or Advanced open: every seat is shown, the body scrolling to them, with no second scrollbar inside it. The
-//  setup keeps its full height rather than shrinking to the body, so its padding stays below Add a seat. The table can
-//  still be wider than a phone, so it keeps its own scroll across, and its heading scrolls away with the rows.
-.ui-game-setup:has(.ui-game-setup-rules[open], .ui-game-setup-advanced[open]) {
+// The rules, Advanced or the city states open: every seat is shown, the body scrolling to them, with no second scrollbar
+//  inside it. The setup keeps its full height rather than shrinking to the body, so its padding stays below Add a seat.
+//  The table can still be wider than a phone, so it keeps its own scroll across, and its heading scrolls away with the
+//  rows.
+.ui-game-setup:has(
+    .ui-game-setup-rules[open],
+    .ui-game-setup-advanced[open],
+    .game-setup-choose-city-states[open]
+  ) {
   flex: none;
 
   .ui-game-setup-table {
@@ -178,13 +183,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0.5em;
-}
-
-// In both interfaces' tables, apart from the choice of its type beside it: `td >` for as much weight as the margin the
-//  modern one takes off everything in a cell.
-td > .game-setup-city-state {
-  color: var(--ui-fg-muted);
-  margin-right: 0.5em;
 }
 
 .ui-game-setup-civilization {

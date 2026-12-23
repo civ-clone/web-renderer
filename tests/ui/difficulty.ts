@@ -169,6 +169,17 @@ const levels = [
       { size: 'large' }
     );
 
+    // How many city states it had (#2299), none being a number too.
+    expect(
+      'the number of city states is kept, unless it isn’t one',
+      [0, 24, -1, 2.5, '7'].map((cityStates) => {
+        items['civ.newGame'] = JSON.stringify({ civ1: { cityStates } });
+
+        return lastNewGame('civ1', () => storage).cityStates ?? null;
+      }),
+      [0, 24, null, null, null]
+    );
+
     items['civ.newGame'] = 'not JSON';
 
     expect(

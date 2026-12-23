@@ -895,8 +895,20 @@ export class Game implements IGame {
     ];
   }
 
+  // How many city states the game asks for beside its `players` (#2299), which rules without any have none of.
+  #cityStateCount(): number {
+    const count = Number(engine.option('cityStates', 0));
+
+    return cityStateTypes(defaultGame).length > 0 &&
+      Number.isInteger(count) &&
+      count > 0
+      ? count
+      : 0;
+  }
+
   // A city state's seat left to chance is drawn one before the world's built (#2299), beside the civilizations every
-  //  other seat has chosen: the rules seat the rest beside it. Nothing's drawn for a game without one.
+  //  other seat has chosen: the rules seat the rest beside it, so it leaves them room. One the map has no room for (an
+  //  Earth, where each starts in its own place) isn't played. Nothing's drawn for a game without one.
   #drawCityStates(seats: ResolvedSeat[]): ResolvedSeat[] {
     const earth = engine.option('earth', false),
       map = {
@@ -913,29 +925,33 @@ export class Game implements IGame {
         CivilizationType === null
           ? []
           : [CivilizationType as typeof Civilization]
-      );
+      ),
+      // The players who are yet to choose, or be given, a civilization.
+      waiting = seats.filter(
+        ({ seat, choice }) =>
+          !seat.cityState && choice.CivilizationType === null
+      ).length;
 
-    return seats.map(({ seat, choice }): ResolvedSeat => {
+    return seats.flatMap(({ seat, choice }): ResolvedSeat[] => {
       if (!seat.cityState || choice.CivilizationType !== null) {
-        return { seat, choice };
+        return [{ seat, choice }];
       }
 
       const CivilizationType = drawCityState(
         defaultGame,
         chosen,
         map,
-        defaultGame.rng
+        defaultGame.rng,
+        waiting
       );
 
       if (CivilizationType === null) {
-        throw new TypeError(
-          'There is no city state left to play on this map beside the others.'
-        );
+        return [];
       }
 
       chosen.push(CivilizationType);
 
-      return { seat, choice: { CivilizationType, LeaderType: null } };
+      return [{ seat, choice: { CivilizationType, LeaderType: null } }];
     });
   }
 
@@ -943,7 +959,11 @@ export class Game implements IGame {
   //  and says why, rather than leaving a partly set up game running (#470).
   #resolveSeats(): ResolvedSeat[] {
     const seats = this.#withRemoteSeats(
-        seatsFromOptions(engine.option('seats'), engine.option('players'))
+        seatsFromOptions(
+          engine.option('seats'),
+          engine.option('players'),
+          this.#cityStateCount()
+        )
       ),
       taken: TakenCivilizations = new Set();
 
@@ -970,9 +990,29 @@ export class Game implements IGame {
       return { seat, choice: resolveSeatChoice(seat, defaultGame, taken) };
     });
 
-    return seats.some(({ cityState }) => cityState)
-      ? this.#drawCityStates(resolved)
-      : resolved;
+    if (!seats.some(({ cityState }) => cityState)) {
+      return resolved;
+    }
+
+    // Each player needs a civilization, whatever the city states have chosen (#2299).
+    if (
+      (defaultGame.civilizations.entries() as (typeof Civilization)[]).filter(
+        (CivilizationType) =>
+          !resolved.some(
+            ({ choice }) => choice.CivilizationType === CivilizationType
+          )
+      ).length <
+      resolved.filter(
+        ({ seat, choice }) =>
+          !seat.cityState && choice.CivilizationType === null
+      ).length
+    ) {
+      throw new TypeError(
+        'The city states have chosen civilizations the players need.'
+      );
+    }
+
+    return this.#drawCityStates(resolved);
   }
 
   // Each player connected from somewhere else (#162) takes a computer's seat, in order, as that seat was set up:

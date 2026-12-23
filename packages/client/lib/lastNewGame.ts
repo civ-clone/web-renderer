@@ -13,6 +13,8 @@ export type LastNewGame = {
   /** The world size's key: `normal`, `large`… */
   size?: string;
   players?: number;
+  /** How many city states (#2299), of rules that have them. */
+  cityStates?: number;
   /** The add-ons it had (#1817), by id, which quick start and Earth play it with where they are still offered. */
   addOns?: string[];
   /**
@@ -74,6 +76,14 @@ export const lastNewGame = (
     last.players = stored.players;
   }
 
+  if (
+    typeof stored.cityStates === 'number' &&
+    Number.isInteger(stored.cityStates) &&
+    stored.cityStates >= 0
+  ) {
+    last.cityStates = stored.cityStates;
+  }
+
   (['addOns', 'clearedAddOns'] as const).forEach((key) => {
     const ids: unknown = stored[key];
 
@@ -108,8 +118,8 @@ export const addOnsToKeep = (
 /** Keeps what `game` was started with, for New Game to start it with next time. */
 export const rememberNewGame = (
   game: string,
-  choices: Required<Omit<LastNewGame, 'addOns' | 'clearedAddOns'>> &
-    Pick<LastNewGame, 'addOns' | 'clearedAddOns'>,
+  choices: Required<Pick<LastNewGame, 'topologyId' | 'size' | 'players'>> &
+    Pick<LastNewGame, 'addOns' | 'cityStates' | 'clearedAddOns'>,
   storage: () => LastNewGameStorage | null = browserStorage
 ): void => {
   try {
@@ -131,7 +141,9 @@ export const rememberAddOns = (
   addOns: string[],
   storage: () => LastNewGameStorage | null = browserStorage,
   // The default add-ons cleared (#2298), where the game's rules have any.
-  clearedAddOns?: string[]
+  clearedAddOns?: string[],
+  // How many city states it had (#2299), where the game's rules have any.
+  cityStates?: number
 ): void => {
   try {
     const all = readAll(storage),
@@ -145,6 +157,7 @@ export const rememberAddOns = (
           ...(stored !== null && typeof stored === 'object' ? stored : {}),
           addOns,
           ...(clearedAddOns === undefined ? {} : { clearedAddOns }),
+          ...(cityStates === undefined ? {} : { cityStates }),
         },
       })
     );
