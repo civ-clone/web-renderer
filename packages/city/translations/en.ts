@@ -68,6 +68,7 @@ i18next.addResources('en', 'default', {
   'FindCity.title': 'Find City',
   'ReportTable.CityStatus.size': 'Size',
   'Progress.data': '{{progress, number}} / {{total, number}}',
+  'Progress.amount': '{{progress, number}}',
   'SquareTooltip.list': '{{items, list(type: unit)}}',
   // The production lock (#1815): the toggle's name, its tooltip off and on, and the marker beside the city's build.
   'City.Build.lock': 'Lock production',

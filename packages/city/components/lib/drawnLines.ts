@@ -3,6 +3,7 @@ import {
   ShownCell,
   ShownEntry,
   ShownLine,
+  ShownProgress,
   ShownTable,
 } from '@civ-clone/ui-client/lib/shownLines';
 import { ask } from '@civ-clone/ui-client/lib/messages';
@@ -12,7 +13,9 @@ import { Opened } from '@civ-clone/ui-platform/lib/opened';
 import { escape } from '@civ-clone/ui-widgets/lib/html';
 import { button } from '@civ-clone/ui-component-button/button';
 import { s } from '@dom111/element';
-import { spriteIcon, yieldIcon } from './cityYields';
+import { renderAmounts, spriteIcon, turnsText, yieldIcon } from './cityYields';
+import progressBar from '@civ-clone/ui-component-progress-bar/ProgressBar';
+import { turnsAt } from '@civ-clone/ui-client/lib/cityTurns';
 
 // A plugin's lines (`client/lib/shownLines`, #2184) drawn, for a section of the city screen and for a report: shared by
 //  the interfaces, which put them where they want them. What they say is set as text.
@@ -95,6 +98,42 @@ const drawTable = (
   return table.element();
 };
 
+// A meter, as the city screen's food and production are drawn: its name, the bar and the figures, which say all the bar
+//  does, so it's decorative.
+const drawProgress = ({
+  capacity: given,
+  label,
+  perTurn,
+  stored,
+  yield: group,
+}: ShownProgress): HTMLElement => {
+  // A goal of nothing, or of no count, is no goal: the amount alone.
+  const capacity =
+    given !== null && Number.isFinite(given) && given > 0 ? given : null;
+
+  return s(
+    '<div class="shown-progress"></div>',
+    withText(s('<span class="shown-label"></span>'), label),
+    ...(capacity === null
+      ? []
+      : [progressBar({ group, stored, capacity, perTurn })]),
+    renderAmounts(
+      group,
+      stored,
+      capacity,
+      perTurn,
+      capacity === null
+        ? null
+        : turnsText(
+            turnsAt(
+              { cost: { value: capacity }, progress: { value: stored } },
+              perTurn
+            )
+          )
+    )
+  );
+};
+
 const drawLine = (
   line: ShownLine,
   drawEntry: DrawEntry,
@@ -126,6 +165,9 @@ const drawLine = (
         '<ul></ul>',
         ...line.items.map((item) => withText(s('<li></li>'), item))
       );
+
+    case 'progress':
+      return drawProgress(line);
 
     case 'table':
       return drawTable(line, drawEntry);

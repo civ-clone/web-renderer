@@ -438,21 +438,43 @@ export const renderFigures = (
   turns: number,
   until: string | null = null
 ): HTMLElement =>
+  renderAmounts(
+    group,
+    data.progress.value,
+    data.cost.value,
+    perTurn,
+    until === null ? turnsText(turns) : until
+  );
+
+/**
+ * `renderFigures`' figures, from the amounts: `stored` out of `total`, or `stored` alone with no `total`; what comes in
+ *  each turn; and `turns`, what's said of the turns left, if anything.
+ */
+export const renderAmounts = (
+  group: string,
+  stored: number,
+  total: number | null,
+  perTurn: number,
+  turns: string | null
+): HTMLElement =>
   s(
     `<p class="figures"></p>`,
     s(
       `<span class="stored"></span>`,
+      // Set as text, not markup: a plugin's yield with no name in the player's language is named as its plugin names it.
       s(
-        `<span class="visually-hidden">${t(`${group}.name`, {
-          defaultValue: group,
-          ns: 'yield',
-        })}: </span>`
+        '<span class="visually-hidden"></span>',
+        document.createTextNode(
+          `${t(`${group}.name`, { defaultValue: group, ns: 'yield' })}: `
+        )
       ),
       yieldIcon(group),
-      t('Progress.data', {
-        progress: data.progress.value,
-        total: data.cost.value,
-      }) as string
+      total === null
+        ? (t('Progress.amount', { progress: stored }) as string)
+        : (t('Progress.data', {
+            progress: stored,
+            total,
+          }) as string)
     ),
     s(
       `<span class="per-turn${perTurn < 0 ? ' negative' : ''}">${t(
@@ -460,9 +482,9 @@ export const renderFigures = (
         { count: perTurn }
       )}</span>`
     ),
-    until === null
-      ? s(`<span class="turns">${turnsText(turns)}</span>`)
-      : s('<span class="turns"></span>', document.createTextNode(until))
+    ...(turns === null
+      ? []
+      : [s('<span class="turns"></span>', document.createTextNode(turns))])
   );
 
 export const yieldImages = (

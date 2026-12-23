@@ -3603,6 +3603,97 @@ const run = async (): Promise<void> => {
     scope.dispose();
   }
 
+  // A plugin's meter (#2184): a bar of its yield's, then its figures, as the food and production meters are; with no
+  //  capacity, or one of 0, no bar, only the amount and what each turn adds.
+  {
+    const scope = new GameScope();
+
+    scope.register(citySections, 'fixtureProgress', {
+      column: 'yields',
+      order: 1,
+      title: () => 'Meter',
+      lines: () => [
+        {
+          kind: 'progress',
+          label: 'Towards <b>one</b>',
+          yield: 'FixtureFaith',
+          stored: 30,
+          capacity: 100,
+          perTurn: 5,
+        },
+        {
+          kind: 'progress',
+          label: 'Open',
+          yield: 'FixtureFaith',
+          stored: 12.5,
+          capacity: null,
+          perTurn: 0,
+        },
+        {
+          kind: 'progress',
+          label: 'Nothing',
+          yield: 'FixtureFaith',
+          stored: 4,
+          capacity: 0,
+          perTurn: 1,
+        },
+      ],
+    });
+
+    for (const [name, layout] of [
+      ['modern', modernCityLayout],
+      ['classic', classicCityLayout],
+    ] as [string, typeof classicCityLayout][]) {
+      const window = new City(
+          cityData('City-G', 'Nineveh'),
+          portal,
+          transport,
+          { layout }
+        ),
+        [meter, open, nothing] = Array.from(
+          window.element().querySelectorAll<HTMLElement>('.shown-progress')
+        ),
+        bar = meter?.querySelector<HTMLElement>('.progress-bar');
+
+      expect(
+        `the ${name} screen draws a plugin's meter as a bar with its figures`,
+        [
+          meter?.querySelector('.shown-label')?.textContent,
+          bar?.dataset.yield,
+          bar?.querySelector<HTMLElement>('.fill')?.style.width,
+          bar?.querySelector<HTMLElement>('.next')?.style.width,
+          meter?.querySelector('.stored')?.textContent?.replace(/\s+/g, ' '),
+          meter?.querySelector('.per-turn')?.textContent,
+          meter?.querySelector('.turns')?.textContent,
+          open?.querySelector('.progress-bar'),
+          open?.querySelector('.stored')?.textContent?.replace(/\s+/g, ' '),
+          open?.querySelector('.turns'),
+          nothing?.querySelector('.progress-bar'),
+          nothing?.querySelector('.stored')?.textContent?.replace(/\s+/g, ' '),
+          nothing?.querySelector('.turns'),
+        ],
+        [
+          'Towards <b>one</b>',
+          'FixtureFaith',
+          '30%',
+          '5%',
+          'FixtureFaith: F30 / 100',
+          '+5 / turn',
+          '14 turns',
+          null,
+          'FixtureFaith: F12.5',
+          null,
+          null,
+          'FixtureFaith: F4',
+          null,
+        ]
+      );
+      window.close();
+    }
+
+    scope.dispose();
+  }
+
   // A game's plugin's yield (#1820): a row of its own in its place under both layouts, with its icon, or its initial
   //  where it has none; gone, and shown by name with the others the screen has no row for, once the game is left.
   {
