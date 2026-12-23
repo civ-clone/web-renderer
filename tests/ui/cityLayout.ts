@@ -66,6 +66,7 @@ import {
 import TileMarks from '@civ-clone/ui-map/components/Map/TileMarks';
 import { pluginArt } from '@civ-clone/ui-assets/lib/pluginArt';
 import { tileMarks } from '@civ-clone/ui-client/lib/tileMarks';
+import { toggleTileIcons } from '@civ-clone/ui-client/lib/tileIcons';
 import Yields from '@civ-clone/ui-map/components/Map/Yields';
 import CityMapShade from '@civ-clone/ui-map/components/Map/CityMapShade';
 import yieldMark, { withoutYieldMarks } from '@civ-clone/ui-protocol/yieldMark';
@@ -3279,6 +3280,61 @@ const run = async (): Promise<void> => {
       { width: 32, height: 32 },
       { width: 16, height: 16 },
     ]);
+  }
+
+  // A plugin's marks' icons shown or hidden with a city's screen open (#2160) has it drawn again, in either interface,
+  //  and no longer once it's closed.
+  {
+    const counted = [classicCityLayout, modernCityLayout].map((layout) => {
+      const scope = new GameScope();
+      let renders = 0;
+
+      const open = () =>
+          new City(cityData('City-I', 'Ur'), portal, transport, {
+            layout: {
+              render: (city, context) => {
+                renders++;
+
+                return layout.render(city, context);
+              },
+              window: layout.window,
+            },
+          }),
+        unmarked = open();
+
+      toggleTileIcons();
+
+      const withoutMarks = renders;
+
+      unmarked.close();
+      scope.register(tileMarks, 'fixtureMark', { order: 1, mark: () => null });
+
+      const window = open(),
+        opened = renders;
+
+      toggleTileIcons();
+
+      const changed = renders;
+
+      window.close();
+      toggleTileIcons();
+
+      const closed = renders;
+
+      toggleTileIcons();
+      scope.dispose();
+
+      return [withoutMarks, opened, changed, closed];
+    });
+
+    expect(
+      "a city's screen is drawn again as the marks' icons are shown or hidden, where there are marks, and not once closed",
+      counted,
+      [
+        [1, 2, 3, 3],
+        [1, 2, 3, 3],
+      ]
+    );
   }
 
   // A game's plugin's sections (#166): drawn in their column under the modern layout, under the details under the
