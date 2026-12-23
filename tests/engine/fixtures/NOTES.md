@@ -990,3 +990,12 @@ The checksums (`3fa76a42 / 64f1d95e / 6b7fc403`), state, DTO and random-call cou
 - **The DTO's hash moves,** and not its size: the add-on's eight civilizations, which only ever play as city states, have
   attributes too, and it loads before the Civilizations add-on, so attributes made after theirs take other ids.
 - `client-transcript.json` is re-recorded for the same reason. The messages and their order are as they were.
+
+## Accepted change: influence with city states (#2299)
+
+- **The game is played as before:** no seat is a city state's, so the players, every state hash and checksum and the
+  random calls are as they were.
+- **36 more rules** in the counts: `base-city-state-influence`'s and the City states add-on's, for influence, gifts, what
+  each type gives, and peace and war with city states. They change nothing for a player who has met none.
+- **The DTO grows by 16 bytes a player:** each says which city states it has met, `"cityStates":[]` here.
+- `client-transcript.json` is re-recorded for the same reason. The messages and their order are as they were.

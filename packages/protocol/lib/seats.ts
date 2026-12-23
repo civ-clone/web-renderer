@@ -24,6 +24,8 @@ export type Seat = {
   // A computer seat that plays as a city state (#2299): it holds a single city. Its civilization is one of the game's city
   //  states or any other, and one of its city states when left to chance.
   cityState?: true;
+  // That city state's type, which says what it gives its friends, by class name, or `random` (the default).
+  cityStateType?: string;
 };
 
 const KINDS: SeatKind[] = ['human', 'computer'];
@@ -32,14 +34,16 @@ export const isSeat = (value: unknown): value is Seat =>
   typeof value === 'object' &&
   value !== null &&
   KINDS.includes((value as Seat).kind) &&
-  ['civilization', 'leader', 'ai', 'name', 'remote'].every(
+  ['civilization', 'leader', 'ai', 'name', 'remote', 'cityStateType'].every(
     (key: string): boolean =>
       (value as Record<string, unknown>)[key] === undefined ||
       typeof (value as Record<string, unknown>)[key] === 'string'
   ) &&
   ((value as Seat).cityState === undefined ||
     ((value as Seat).cityState === true &&
-      (value as Seat).kind === 'computer'));
+      (value as Seat).kind === 'computer')) &&
+  ((value as Seat).cityStateType === undefined ||
+    (value as Seat).cityState === true);
 
 /**
  * `seat` with the names a person typed for it (theirs, and who is connected for it) kept free of tag characters, as

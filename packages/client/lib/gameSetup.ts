@@ -13,6 +13,7 @@ import {
   worldSizesFor,
 } from './worldSizes';
 import AIClients from '@civ-clone/ui-protocol/Requests/AIClients';
+import CityStateTypes from '@civ-clone/ui-protocol/Requests/CityStateTypes';
 import CivilizationsRuledOut, {
   CivilizationsRuledOutQuery,
 } from '@civ-clone/ui-protocol/Requests/CivilizationsRuledOut';
@@ -74,7 +75,12 @@ export type GameSetupPreset = {
    *  the default.
    */
   seats?: (Pick<SeatState, 'kind' | 'name'> &
-    Partial<Pick<SeatState, 'civilization' | 'leader' | 'ai' | 'cityState'>>)[];
+    Partial<
+      Pick<
+        SeatState,
+        'civilization' | 'leader' | 'ai' | 'cityState' | 'cityStateType'
+      >
+    >)[];
   /**
    * The grid the player chose (#1248), kept where this game can be on it: by a game with no grid of its own, or by one
    *  with a grid of its own (Civ2's, #1249) only from a setup for the same game (`game`), its other rules.
@@ -147,6 +153,8 @@ export type SeatState = {
   ai: string;
   /** Played by the computer as a city state (#2299), with a single city. These come after every other seat. */
   cityState?: true;
+  /** That city state's type, or `random` (as when it's left out). */
+  cityStateType?: string;
 };
 
 /** What the worker answers before the setup is built. */
@@ -155,6 +163,8 @@ export type SetupData = {
   civilizations: CivilizationOption[];
   /** The civilizations a city state's seat can have beside those (#2299). None, for a game with no city states. */
   cityStates?: CivilizationOption[];
+  /** The types a city state can be. None, for a game with no city states. */
+  cityStateTypes?: string[];
   difficulties: DifficultyOption[];
   existing: { [key: string]: any };
   /** The rule sets a new game can switch (#158), as they start. None, from a worker that offers none. */
@@ -211,10 +221,17 @@ export const requestSetupData = async (
       ),
     ]);
 
+  const cityStates = playable.filter(({ cityStateOnly }) => cityStateOnly);
+
   return {
     aiClients,
     civilizations: playable.filter(({ cityStateOnly }) => !cityStateOnly),
-    cityStates: playable.filter(({ cityStateOnly }) => cityStateOnly),
+    cityStates,
+    // Asked only of a game that has some to play.
+    cityStateTypes:
+      cityStates.length === 0
+        ? []
+        : await transport.request(new CityStateTypes()),
     difficulties,
     existing,
     ruleSets,
@@ -453,6 +470,7 @@ export class GameSetup {
     if (kept.length > 0) {
       this.seats = kept.map((from) => {
         const { kind, name, civilization, leader, ai, cityState } = from,
+          cityStateType = from.cityStateType ?? RANDOM,
           seat = this.#newSeat(kind),
           found = this.civilizationsFor(from).find(
             (option) => option.name === civilization
@@ -469,6 +487,9 @@ export class GameSetup {
               : RANDOM,
           ai: ai !== undefined && data.aiClients.includes(ai) ? ai : seat.ai,
           ...(cityState ? { cityState } : {}),
+          ...(cityState && this.cityStateTypes().includes(cityStateType)
+            ? { cityStateType }
+            : {}),
         };
       });
     }
@@ -526,13 +547,22 @@ export class GameSetup {
       land: { ...this.land },
       earth: this.earth,
       seats: this.seats.map(
-        ({ kind, name, civilization, leader, ai, cityState }) => ({
+        ({
+          kind,
+          name,
+          civilization,
+          leader,
+          ai,
+          cityState,
+          cityStateType,
+        }) => ({
           kind,
           name,
           civilization,
           leader,
           ai,
           ...(cityState ? { cityState } : {}),
+          ...(cityStateType === undefined ? {} : { cityStateType }),
         })
       ),
       // Only a grid the player chose: one of the game's own (Civ2's) isn't the player's to carry to another game, nor is
@@ -962,6 +992,11 @@ export class GameSetup {
     return (this.data.cityStates ?? []).length > 0;
   }
 
+  /** The types a city state's seat chooses from, beside leaving it to chance. */
+  cityStateTypes(): string[] {
+    return this.data.cityStateTypes ?? [];
+  }
+
   canAddCityState(): boolean {
     return this.offersCityStates() && this.canAddSeat();
   }
@@ -1217,6 +1252,9 @@ export class GameSetup {
         ? { ai: seat.ai }
         : {}),
       ...(seat.cityState ? { cityState: true } : {}),
+      ...(seat.cityState && (seat.cityStateType ?? RANDOM) !== RANDOM
+        ? { cityStateType: seat.cityStateType }
+        : {}),
     }));
   }
 

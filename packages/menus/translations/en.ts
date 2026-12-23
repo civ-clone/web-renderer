@@ -102,6 +102,8 @@ i18next.addResources('en', 'default', {
   'GameSetup.ai': 'AI',
   'GameSetup.civilization': 'Civilization',
   'GameSetup.city-state': 'City state',
+  'GameSetup.city-state-type': 'City state type',
+  'GameSetup.city-state-type-random': 'Any type',
   'GameSetup.city-states': 'City states',
   'GameSetup.civilizations': 'Civilizations',
   'GameSetup.computer': 'Computer',
