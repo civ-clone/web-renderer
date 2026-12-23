@@ -27,6 +27,10 @@ export const buildingIcon = (_: string, wonder: boolean): HTMLElement => {
 
   assetStore
     .has(key)
+    // A game's plugin's own picture may still be loading (#1926): asked for again once the plugins' art is here.
+    .then(
+      (has) => has || assetStore.pluginArtReady.then(() => assetStore.has(key))
+    )
     .then((has) =>
       has ? assetStore.shownAtURL(key, BUILDING_ICON_WIDTH) : null
     )

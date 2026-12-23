@@ -16,6 +16,8 @@ import getPreloadedImage, {
   onPreloadedImagesChanged,
 } from '@civ-clone/ui-assets/lib/getPreloadedImage';
 import pluginArt from '@civ-clone/ui-assets/lib/pluginArt';
+import buildingIcon from '@civ-clone/ui-assets/components/lib/buildingIcon';
+import { interfaceArt } from '@civ-clone/ui-assets/lib/interfaceArt';
 import {
   lookUpPluginUnits,
   unitLook,
@@ -542,6 +544,45 @@ const run = async (): Promise<void> => {
       } finally {
         assetStore.pluginArtTimeout = timeout;
         hangingScope.dispose();
+        await assetStore.pluginArtReady;
+      }
+    }
+
+    // A city screen's picture of a plugin's building, asked for while its art is still loading, is there once it is
+    //  (#1926).
+    {
+      const { shownAtURL } = assetStore,
+        buildingScope = new GameScope();
+      let load: (image: CanvasImageSource) => void = () => {};
+
+      assetStore.shownAtURL = async (key: string) => `sprite:${key}`;
+
+      try {
+        buildingScope.register(pluginArt, 'fixtureBuildingArt', {
+          packs: [interfaceArt().id],
+          sprites: {
+            'city-improvements/fixtureshrine': () =>
+              new Promise((resolve) => (load = resolve)),
+          },
+        });
+
+        const icon = buildingIcon('FixtureShrine', false);
+
+        await new Promise((resolve) => setTimeout(resolve, 10));
+
+        const early = icon.querySelector('img');
+
+        load(sprite);
+        await assetStore.pluginArtReady;
+        await new Promise((resolve) => setTimeout(resolve, 10));
+
+        check(
+          "a building's picture from a plugin still loading is put in once it's here",
+          early === null && icon.querySelector('img') !== null
+        );
+      } finally {
+        assetStore.shownAtURL = shownAtURL;
+        buildingScope.dispose();
         await assetStore.pluginArtReady;
       }
     }
