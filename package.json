@@ -311,6 +311,7 @@
     "test:repeated-contacts": "node tools/run-suite.js engine repeatedContacts",
     "test:chieftain-peace-defeat": "node tools/run-suite.js engine chieftainPeaceDefeat",
     "test:talks-before-an-empty-city": "node tools/run-suite.js engine talksBeforeAnEmptyCity",
+    "test:contact-by-any-unit": "node tools/run-suite.js engine contactByAnyUnit",
     "test:meet-each-turn": "node tools/run-suite.js engine meetEachTurn",
     "test:add-player": "node tools/run-suite.js engine addPlayer",
     "test:religion-advance": "node tools/run-suite.js engine religionAdvance",

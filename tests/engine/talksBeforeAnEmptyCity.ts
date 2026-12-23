@@ -2,7 +2,8 @@
 //  playing as it does in a game (simple-ai-client): its unit beside a person's empty city meets the person before it
 //  moves, while Civ1 Enhanced's "talks before an empty city" is on, and doesn't once it's off, as in the original.
 //  Then the person's side, through the client's own `Talks`: a unit of theirs beside a computer player's empty city
-//  meets its owner, and neither side is met again while the rules say they've only just talked.
+//  meets its owner, and neither side is met again while the rules say they've only just talked. A ship or an aircraft of
+//  theirs that moves beside one meets its owner too (#1916).
 
 // Must stay first: seeds `Math.random` before any engine module evaluates.
 import './lib/seed';
@@ -13,19 +14,27 @@ import {
   Greek,
   Roman,
 } from '@civ-clone/civ1-civilization/Civilizations';
-import { Horseman, Warrior } from '@civ-clone/civ1-unit/Units';
+import {
+  Fighter,
+  Horseman,
+  Trireme,
+  Warrior,
+} from '@civ-clone/civ1-unit/Units';
 import Added from '@civ-clone/core-player/Rules/Added';
 import City from '@civ-clone/core-city/City';
 import Civilization from '@civ-clone/core-civilization/Civilization';
 import Client from '@civ-clone/core-client/Client';
 import FillGenerator from '@civ-clone/simple-world-generator/tests/lib/FillGenerator';
-import { Grassland } from '@civ-clone/civ1-world/Terrains';
+import { Grassland, Ocean } from '@civ-clone/civ1-world/Terrains';
 import Negotiation from '@civ-clone/core-diplomacy/Negotiation';
 import Peace from '@civ-clone/base-diplomacy-declaration-peace/Peace';
 import Player from '@civ-clone/core-player/Player';
 import PlayerWorld from '@civ-clone/core-player-world/PlayerWorld';
 import SimpleAIClient from '@civ-clone/simple-ai-client/SimpleAIClient';
-import Talks, { TalksContext } from '@civ-clone/ui-worker-client/Client/Talks';
+import Talks, {
+  TalksContext,
+  registerTalkEvents,
+} from '@civ-clone/ui-worker-client/Client/Talks';
 import Unit from '@civ-clone/core-unit/Unit';
 import World from '@civ-clone/core-world/World';
 import { defaultGame } from '@civ-clone/core-game/defaultGame';
@@ -338,6 +347,40 @@ const run = async (): Promise<void> => {
     [talksWith(third).length, theirs.player() === third],
     [1, true]
   );
+
+  // A ship or an aircraft that has moved beside one meets its owner too (#1916), through the client's own `unit:moved`
+  //  listener, which a guard for land units there would stop.
+  const dispose = registerTalkEvents(engine, {
+    view: { owns: (player: Player) => player === us },
+    transport: { send: () => {} },
+    talks,
+    automation: { enabled: false },
+    isPerson: () => false,
+  } as unknown as Parameters<typeof registerTalkEvents>[1]);
+
+  [Trireme, Fighter].forEach((UnitType, i) => {
+    const owner = computerPlayer(new Babylonian(), 30 + i * 3),
+      x = 5 + i * 10;
+
+    new City(owner, world.get(x, 22), `Coast-${i}`, defaultGame.rules);
+
+    // The ship is at sea.
+    world.get(x + 1, 22).setTerrain(new Ocean());
+
+    talks.metOnTheWay.clear();
+    engine.emit(
+      'unit:moved',
+      new UnitType(null, us, world.get(x + 1, 22), defaultGame.rules)
+    );
+
+    expect(
+      `the person’s ${UnitType.name} beside a computer player’s empty city meets its owner`,
+      [...talks.metOnTheWay].map((player) => player === owner),
+      [true]
+    );
+  });
+
+  dispose();
 
   expect('with nothing thrown', reported, []);
 
