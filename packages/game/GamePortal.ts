@@ -29,7 +29,6 @@ import Portal from '@civ-clone/ui-map/components/Portal';
 import { Rect } from '@civ-clone/ui-map/lib/viewport';
 import prefersReducedMotion from '@civ-clone/ui-map/lib/reducedMotion';
 import mapMenus from '@civ-clone/ui-client/lib/mapMenus';
-import { on } from '@dom111/element';
 import { t } from 'i18next';
 
 // What a press, the wheel and a pinch do to the map is shared with the 3D map (`@civ-clone/ui-widgets/lib/mapGestures`).
@@ -161,9 +160,9 @@ export class GamePortal extends Portal {
   protected override bindEvents(): void {
     // A tooltip goes with anything that moves the map under it, a press, a key, or the mouse leaving.
     this.on('focus-changed', () => this.endHover());
-    on(this.canvas(), 'pointerleave', () => this.endHover());
+    this.listen('pointerleave', () => this.endHover());
 
-    on(this.canvas(), 'pointerup', (event) => {
+    this.listen('pointerup', (event) => {
       // Only the primary pointer drives the map: a second finger landing or
       // lifting mid-gesture must not end the first finger's drag, or count as
       // a click of its own.
@@ -174,7 +173,7 @@ export class GamePortal extends Portal {
 
     // A right-click opens the same menu at once, without the hold, in place of the browser's own, where the interface's
     //  does (#808).
-    on(this.canvas(), 'contextmenu', (event) => {
+    this.listen('contextmenu', (event) => {
       const menus = mapMenus.current();
 
       if (!menus.unitMenuOnRightClick) {
@@ -212,34 +211,31 @@ export class GamePortal extends Portal {
 
     // The wheel, or a trackpad's pinch, zooms the map about the pointer (#1101). Not passive: over the map, it's the
     //  map's, and neither scrolls the page nor, with Ctrl as a pinch sends it, zooms the page.
-    on(this.canvas(), 'wheel', (event: WheelEvent) => this.#wheel(event), {
+    this.listen('wheel', (event: WheelEvent) => this.#wheel(event), {
       passive: false,
     });
 
     // Safari's trackpad pinch comes as gestures instead (#1138), which would zoom the page.
-    on(
-      this.canvas(),
+    this.listen(
       'gesturestart',
       (event: Event) => this.#pinch(event as GestureEvent, 'start'),
       { passive: false }
     );
-    on(
-      this.canvas(),
+    this.listen(
       'gesturechange',
       (event: Event) => this.#pinch(event as GestureEvent, 'change'),
       { passive: false }
     );
-    on(
-      this.canvas(),
+    this.listen(
       'gestureend',
       (event: Event) => this.#pinch(event as GestureEvent, 'end'),
       { passive: false }
     );
 
     // Prevent dragging address bar down by accident
-    on(this.canvas(), 'touchstart', (event) => event.preventDefault());
+    this.listen('touchstart', (event) => event.preventDefault());
 
-    on(this.canvas(), 'pointerdown', (event) => {
+    this.listen('pointerdown', (event) => {
       event.preventDefault();
 
       this.endHover();
@@ -269,7 +265,7 @@ export class GamePortal extends Portal {
       this.canvas().setPointerCapture(event.pointerId);
     });
 
-    on(this.canvas(), 'pointermove', (event) => {
+    this.listen('pointermove', (event) => {
       if (this.#press.pressed()) {
         this.#press.move(event);
 
@@ -286,7 +282,7 @@ export class GamePortal extends Portal {
       this.hover(event);
     });
 
-    on(this.canvas(), 'pointercancel', (event) => {
+    this.listen('pointercancel', (event) => {
       if (event.isPrimary) {
         this.#press.cancel(event);
       }
@@ -665,6 +661,19 @@ export class GamePortal extends Portal {
 
   private stopGlide(): void {
     this.#glide.stop();
+  }
+
+  /** Stops hearing the canvas, and anything waiting to happen on it: the map is gone (#1202). */
+  override dispose(): void {
+    super.dispose();
+
+    this.endHover();
+    this.stopGlide();
+
+    if (this.#zoomFrame !== null) {
+      window.cancelAnimationFrame(this.#zoomFrame);
+      this.#zoomFrame = null;
+    }
   }
 
   setActiveUnit(unit: Unit | null = null) {
