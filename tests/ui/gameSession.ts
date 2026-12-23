@@ -658,10 +658,37 @@ const run = async (): Promise<void> => {
       },
     };
 
+    // What's been raised this turn is kept for the new page (#2107), and dropped as the game doesn't go.
+    const kept: string[] = [],
+      session = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage'),
+      keeps = (what: string) => (key: string) =>
+        void (key === 'civ-clone:raised-actions' && kept.push(what));
+
+    Object.defineProperty(globalThis, 'sessionStorage', {
+      configurable: true,
+      value: {
+        getItem: () => null,
+        setItem: keeps('kept'),
+        removeItem: keeps('dropped'),
+      },
+    });
+
     deliver('handOverGame', { data: 'a save' });
     await new Promise((resolve) => setTimeout(resolve, 0));
 
     (globalThis as { indexedDB?: unknown }).indexedDB = indexedDB;
+
+    if (session) {
+      Object.defineProperty(globalThis, 'sessionStorage', session);
+    } else {
+      delete (globalThis as { sessionStorage?: unknown }).sessionStorage;
+    }
+
+    expect(
+      'a hand-over keeps what was raised this turn, and drops it where the game stays',
+      kept,
+      ['kept', 'dropped']
+    );
 
     // The refusal is logged as the game is handed back: expected here.
     const logged = errors.splice(0);

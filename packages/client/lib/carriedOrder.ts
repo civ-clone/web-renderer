@@ -20,6 +20,16 @@ export type CarriedOrderOutcome =
 //  turn (or game) too, so that one never answered doesn't keep the next turn's closed.
 const opening = new Set<string>();
 
+// Set as the map's been moved to a unit for its order's window, until there's no window left.
+let mapHeld = false;
+
+/**
+ * Whether the map is to stay where an order's window brought it, rather than going back to the active unit behind it
+ *  (#2107): from the move until `windowOpen` says there's nothing open any more.
+ */
+export const mapHeldForOrder = (windowOpen: () => boolean): boolean =>
+  (mapHeld &&= windowOpen());
+
 /** The map, to bring the unit into sight on: as much of one as this needs. */
 export type OrderMap = {
   isVisible(x: number, y: number): boolean;
@@ -88,6 +98,7 @@ export const openCarriedOrder = async (
 
   if (!portal.isVisible(x, y)) {
     portal.setCenter(x, y);
+    mapHeld = true;
   }
 
   performWithPrompts(

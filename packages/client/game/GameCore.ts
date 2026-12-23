@@ -7,7 +7,10 @@ import { FrameScheduler, animationFrames } from './FrameScheduler';
 import { ObjectMap } from '@civ-clone/core-data-object/DataObject';
 import { AutoEndTurnOptions } from '../lib/autoEndTurn';
 import Dismissals from '../lib/dismissals';
-import RaisedActions from '../lib/raisedActions';
+import RaisedActions, {
+  storeCarriedRaised,
+  takeCarriedRaised,
+} from '../lib/raisedActions';
 import RenderPump from './RenderPump';
 import TradeRatesGate from './TradeRatesGate';
 import Transport from '../Transport';
@@ -83,6 +86,14 @@ export class GameCore {
     const { frames = animationFrames, options, page, transport } = ports;
 
     this.#ports = ports;
+
+    // Taken whatever started, so that it's only ever the next game's; carried on only where that's a loaded one.
+    const carried = takeCarriedRaised();
+
+    if (carried !== null && ports.loaded) {
+      this.#raisedActions.carryOn(carried);
+    }
+
     this.state = new GameState(objectMap, { frames, tiles: page.tiles });
     this.render = new RenderPump((first): void => page.render(first), frames);
     this.endTurn = new EndTurnFlow({
@@ -108,6 +119,14 @@ export class GameCore {
       saveToCarryOver: (): void =>
         transport.send('save', { name: 'hand-over', handOver: true }),
     });
+  }
+
+  /**
+   * Keeps what's been raised this turn for the page a game carried over reloads into (#2107), or, given false, drops it:
+   *  the game didn't go after all.
+   */
+  carryRaised(carry: boolean): void {
+    storeCarriedRaised(carry ? this.#raisedActions.carried() : null);
   }
 
   /** The turn the data is on. */

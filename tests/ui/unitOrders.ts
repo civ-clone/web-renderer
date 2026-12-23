@@ -5,6 +5,7 @@
 
 import { Tile, Unit, UnitAction } from '@civ-clone/ui-protocol/types';
 import ActiveUnitController from '@civ-clone/ui-client/game/ActiveUnitController';
+import openCarriedOrder from '@civ-clone/ui-client/lib/carriedOrder';
 import HaltedUnits from '@civ-clone/ui-client/lib/haltedUnits';
 import { TransportHandledAction } from '@civ-clone/ui-protocol/Transport';
 import UnitOrderPrompts from '@civ-clone/ui-client/game/UnitOrderPrompts';
@@ -66,6 +67,7 @@ const setup = (first: Unit[], asks: string[] = []) => {
     asked: Asked[] = [],
     log: string[] = [],
     open = { modal: false, keys: false },
+    view = { visible: true },
     closeArrival: (() => void)[] = [],
     haltedUnits = new HaltedUnits(),
     ask = (
@@ -116,7 +118,11 @@ const setup = (first: Unit[], asks: string[] = []) => {
       haltedUnits,
       map: { setActiveUnit: () => {}, showActiveUnit: () => {} },
       options: { get: (key: string, fallback: any = null) => fallback },
-      portal: { isVisible: () => true, render: () => {}, setCenter: () => {} },
+      portal: {
+        isVisible: () => view.visible,
+        render: () => {},
+        setCenter: (x) => void log.push(`setCenter:${x}`),
+      },
       scheduleRender: () => {},
       showUnitDetails: () => {},
       transport: {
@@ -162,6 +168,7 @@ const setup = (first: Unit[], asks: string[] = []) => {
     open,
     sent: () => sent.splice(0),
     update,
+    view,
   };
 };
 
@@ -182,6 +189,50 @@ expect('there is no page', typeof document, 'undefined');
   expect('then played where the unit is now', sent(), ['A Fortify tile-1']);
   expect('any other key is not the unit’s', controller.pressKey('z'), false);
 }
+
+// An order's window brings the map to its unit (#2088), which stays there, not going back to the active unit behind
+//  the window, until there's no window (#2107).
+const mapStays = async (): Promise<void> => {
+  const { controller, log, open, view } = setup([makeUnit('A', 0)]),
+    active = controller.active()!,
+    promoted = makeUnit('B', 3),
+    drawn = (): string[] => {
+      controller.render(active);
+
+      return log.splice(0);
+    };
+
+  view.visible = false;
+
+  await openCarriedOrder(promoted, 'FixtureOrder', {
+    portal: {
+      isVisible: () => false,
+      setCenter: (x) => void log.push(`order:${x}`),
+    },
+    transport: {
+      request: async () => [act('FixtureOrder', 3)] as any,
+      send: () => {},
+    },
+  });
+
+  open.keys = true;
+
+  expect(
+    'the map is brought to the order’s unit, and stays while its window is open',
+    [log.splice(0), drawn()],
+    [['order:3'], []]
+  );
+
+  open.keys = false;
+
+  expect('with the window gone, back to the active unit', drawn(), [
+    'setCenter:0',
+  ]);
+
+  open.keys = true;
+
+  expect('and another window doesn’t hold it', drawn(), ['setCenter:0']);
+};
 
 // Refused: the keys after it were for a unit that moved.
 {
@@ -425,15 +476,17 @@ expect('there is no page', typeof document, 'undefined');
   );
 }
 
-finished = true;
+mapStays().then(() => {
+  finished = true;
 
-if (failures.length > 0) {
-  process.stderr.write(
-    `FAIL unit-orders (${failures.length} of ${checks} checks)\n${failures
-      .map((failure) => `  - ${failure}`)
-      .join('\n')}\n`
-  );
-  process.exitCode = 1;
-} else {
-  process.stdout.write(`PASS unit-orders (${checks} checks)\n`);
-}
+  if (failures.length > 0) {
+    process.stderr.write(
+      `FAIL unit-orders (${failures.length} of ${checks} checks)\n${failures
+        .map((failure) => `  - ${failure}`)
+        .join('\n')}\n`
+    );
+    process.exitCode = 1;
+  } else {
+    process.stdout.write(`PASS unit-orders (${checks} checks)\n`);
+  }
+});

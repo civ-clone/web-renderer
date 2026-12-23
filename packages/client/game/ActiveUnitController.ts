@@ -28,6 +28,7 @@ import {
 import ActiveUnitTiles from '../lib/ActiveUnitTiles';
 import PendingMove from '../lib/PendingMove';
 import UnitOrderPrompts from './UnitOrderPrompts';
+import { mapHeldForOrder } from '../lib/carriedOrder';
 import playUnitKey, { PlayedKey } from './playUnitKey';
 import { Topology } from '../lib/topologyFor';
 
@@ -659,8 +660,12 @@ export class ActiveUnitController {
     const tile = this.#pendingMove.destination(unit.id) ?? unit.tile;
 
     // A unit on the very edge of the map is visible but easily missed,
-    // so it is brought back to the middle before it gets that far.
-    if (!portal.isVisible(tile.x, tile.y, options.get('unitEdgeMargin', 0))) {
+    // so it is brought back to the middle before it gets that far. But not
+    // from behind an order's window, away from the unit it's about (#2107).
+    if (
+      !mapHeldForOrder(() => this.#deps.prompts.keysTaken()) &&
+      !portal.isVisible(tile.x, tile.y, options.get('unitEdgeMargin', 0))
+    ) {
       portal.setCenter(tile.x, tile.y);
     }
 

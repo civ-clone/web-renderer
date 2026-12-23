@@ -12,6 +12,8 @@ import GameCore, {
 import { Rates } from '@civ-clone/ui-client/game/TradeRatesGate';
 import { ObjectMap } from '@civ-clone/core-data-object/DataObject';
 import { actionKey } from '@civ-clone/ui-client/lib/nextTurnQueue';
+import playerActions from '@civ-clone/ui-client/lib/playerActions';
+import RaisedActions from '@civ-clone/ui-client/lib/raisedActions';
 
 const failures: string[] = [];
 let checks = 0,
@@ -78,7 +80,7 @@ const makeMap = (
   },
 });
 
-const setup = (actions: string[], optional: string[] = []) => {
+const setup = (actions: string[], optional: string[] = [], loaded = false) => {
   const log: string[] = [],
     receivers = new Map<string, (value: any) => void>(),
     frames = new Map<number, () => void>();
@@ -137,7 +139,7 @@ const setup = (actions: string[], optional: string[] = []) => {
       },
       haltedUnits: { add: () => {} },
       page,
-      loaded: false,
+      loaded,
       observing: false,
       frames: {
         request: (callback: () => void): number => {
@@ -188,6 +190,76 @@ const setup = (actions: string[], optional: string[] = []) => {
     },
   };
 };
+
+// A game carried over to a new page takes what was raised this turn with it (#2107), so the turn still waits.
+{
+  const stored = new Map<string, string>();
+
+  Object.defineProperty(globalThis, 'sessionStorage', {
+    configurable: true,
+    value: {
+      getItem: (key: string) => stored.get(key) ?? null,
+      setItem: (key: string, value: string) => void stored.set(key, value),
+      removeItem: (key: string) => void stored.delete(key),
+    },
+  });
+
+  playerActions.register('FixtureOwed', {
+    panel: 'primary',
+    queue: 48,
+    holdsAutoEndTurn: true,
+  });
+
+  // Raised in turn 1: not among the actions when it began.
+  const before = setup(['EndTurn']);
+
+  before.core.start(before.units);
+  before.told();
+
+  const owed = { _: 'FixtureOwed', id: 'FixtureOwed', value: null } as any,
+    raised = new RaisedActions();
+
+  raised.update([], 1, false);
+  raised.update([owed], 1, false);
+
+  const ends = (loaded: boolean, carry: boolean): boolean => {
+    if (carry) {
+      stored.set('civ-clone:raised-actions', JSON.stringify(raised.carried()));
+    }
+
+    const game = setup(['EndTurn'], [], loaded);
+
+    game.core.state.data().player.actions.push(owed);
+    game.core.start(game.units);
+    game.told();
+
+    // The turn handed over, without which nothing is ended (#2266).
+    return game.send('turnStarted').includes('send:action,EndTurn');
+  };
+
+  expect(
+    'a loaded game ends the turn over what it finds, but not one carried over with something raised',
+    [ends(true, false), ends(true, true), ends(true, false)],
+    [true, false, true]
+  );
+  expect(
+    'and a new game takes nothing from before, which is gone',
+    [ends(false, true), stored.size],
+    [true, 0]
+  );
+
+  before.core.carryRaised(true);
+
+  const kept = stored.size;
+
+  before.core.carryRaised(false);
+
+  expect(
+    'kept for the reload, and dropped if it never comes',
+    [kept, stored.size],
+    [1, 0]
+  );
+}
 
 // A turn ended by itself, waited out, and the next.
 {

@@ -918,9 +918,14 @@ export class GameSession {
     transportDisposers.push(
       (): void => provideGameHandOver(null),
       transport.receive('handOverGame', ({ data }): void => {
+        // With what was raised this turn, so the turn still waits for it on the other side (#2107).
+        this.#core.carryRaised(true);
+
         handOverSave(data, {}, 'SavedGame.could-not-carry-over').catch(
           (error): void => {
             console.error(error);
+
+            this.#core.carryRaised(false);
 
             this.#core.waiting.carryOverFailed();
           }
