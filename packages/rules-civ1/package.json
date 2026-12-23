@@ -30,7 +30,7 @@
     "@civ-clone/civ1-unit": "*",
     "@civ-clone/civ1-wonder": "*",
     "@civ-clone/civ1-world": "*",
-    "@civ-clone/core-city": "^0.1.28",
+    "@civ-clone/core-city": "^0.1.29",
     "@civ-clone/core-city-improvement": "^0.1.7",
     "@civ-clone/core-civilization": "^0.1.10",
     "@civ-clone/core-client": "^0.1.4",
