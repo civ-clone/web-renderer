@@ -421,6 +421,9 @@ i18next.addResources('en', 'notification', {
   'Diplomat.no-technology-found.title': 'Nothing to steal',
   'Diplomat.incited.body': `$t({{originalPlayer.civilization._}}.plural, { "defaultValue": "{{originalPlayer.civilization._}}", "ns": "civilization" }) rebel! Civil War in {{- city, cityName}}. $t({{inciter.civilization._}}.name, { "defaultValue": "{{inciter.civilization._}}", "ns": "civilization" }) influence suspected.`,
   'Diplomat.incited.title': 'Civil war!',
+  // To the barbarians (#1712).
+  'Diplomat.incited.independence.body': `{{- city, cityName}} has declared independence!`,
+  'Diplomat.incited.independence.title': 'Independence declared!',
   'Diplomat.sabotaged.improvement.body': `$t(Improvement.{{improvement}}.name, { "defaultValue": "{{improvement}}", "ns": "city" }) destroyed in {{- city, cityName}}.`,
   'Diplomat.sabotaged.improvement.title': 'Industrial sabotage!',
   'Diplomat.sabotaged.production.body': `${yieldMark(

@@ -58,6 +58,7 @@ import Effect from '@civ-clone/core-rule/Effect';
 import Rule from '@civ-clone/core-rule/Rule';
 import RuleRegistry from '@civ-clone/core-rule/RuleRegistry';
 import { stubView } from './lib/view';
+import Barbarian from '@civ-clone/base-civilization-barbarian/Barbarian';
 import CityNewsCollector from '@civ-clone/ui-worker-client/Client/cityNews';
 import { Pyramids } from '@civ-clone/civ1-wonder/Wonders';
 import { Structural } from '@civ-clone/civ1-spaceship/Parts';
@@ -1668,6 +1669,21 @@ const contextOf = ({
     null
   );
 
+  // A city that goes over to the barbarians declares independence (#1712).
+  const barbarians = named('barbarians', {
+    civilization: () => Object.create(Barbarian.prototype),
+  });
+
+  expect(
+    'our city going over to the barbarians',
+    diplomat('city:incited', [ourCity, barbarians, us]),
+    [
+      'Diplomat.incited.independence',
+      false,
+      { city: 'Rome', inciter: 'barbarians', originalPlayer: 'us' },
+    ]
+  );
+
   expect(
     'our unit bribed',
     diplomat('unit:bribed', [unitOf(rival), rival, us]),
@@ -2079,6 +2095,7 @@ const contextOf = ({
     'CityImprovement.obsolete',
     'Diplomat.advance-stolen',
     'Diplomat.incited',
+    'Diplomat.incited.independence',
     'Diplomat.no-technology-found',
     'Diplomat.sabotaged.improvement',
     'Diplomat.sabotaged.production',
