@@ -2303,6 +2303,178 @@ const hullOf = (points: readonly Point[]): Point[] => {
         );
       }
 
+      // The Great Wall's run reaching into a chunk its gate isn't in, where none of the tiles beside its city or its
+      //  gate are (#1485): hidden with the towns (`t`), and laid again when a mine under its gate moves it.
+      {
+        const gateOf = (from: Land) =>
+            [...from.wallPieces()].find(([, { gate }]) => gate)?.[0],
+          tileOf = (key: string) =>
+            key.split(',').map(Number) as [number, number],
+          // Whether any of `keys` is in a chunk none of the tiles on or beside `near` are.
+          apartFrom = (
+            from: Land,
+            world: World,
+            keys: string[],
+            near: string[]
+          ): boolean => {
+            const topology = world.topology(),
+              chunks = new Set(
+                near.map(tileOf).flatMap(([x, y]) =>
+                  [
+                    [x, y] as [number, number],
+                    ...topology
+                      .directions()
+                      .map((direction) => topology.neighbour(x, y, direction))
+                      .filter(
+                        (next): next is [number, number] => next !== null
+                      ),
+                  ].map(([nx, ny]) => from.overlayKeyOf(nx, ny))
+                )
+              );
+
+            return keys.some(
+              (key) => !chunks.has(from.overlayKeyOf(...tileOf(key)))
+            );
+          },
+          // Every place the city might stand, along the rows, of the land's tiles two from its edges.
+          centres = Array.from(
+            { length: (size - 4) * (size - 8) },
+            (_, index): [number, number] => [
+              2 + (index % (size - 4)),
+              2 + Math.floor(index / (size - 4)),
+            ]
+          ),
+          // A city there with the Wall, a mine under `mined`.
+          walledAt = (centre: [number, number], mined?: string) => {
+            const made = worldOf(topologyId, centre, ['GreatWall'], 8);
+
+            if (mined !== undefined) {
+              const [x, y] = tileOf(mined);
+
+              made.tiles[y * size + x]!.improvements.push({ _: 'Mine' });
+            }
+
+            const land = new Land(made.world);
+
+            return { ...made, land, gate: gateOf(land) };
+          },
+          // Where the run has a tile to hide apart from the city and the gate: as it's first laid, or as it is with a
+          //  mine under that gate, which not every grid has of the first.
+          hiding = (() => {
+            for (const centre of centres) {
+              const first = walledAt(centre).gate;
+
+              for (const mined of [undefined, first]) {
+                const made = walledAt(centre, mined);
+
+                if (
+                  made.gate !== undefined &&
+                  apartFrom(
+                    made.land,
+                    made.world,
+                    [...made.land.wallPieces().keys()],
+                    [`${centre[0]},${centre[1]}`, made.gate]
+                  )
+                ) {
+                  return made;
+                }
+              }
+            }
+          })()!,
+          { overlays, stage } = recording(),
+          // The chunks with any of the Wall's stone on them.
+          walled = () => {
+            const colour = rgb(GREAT_WALL_STONE);
+
+            return [...overlays]
+              .filter(([, mesh]) =>
+                mesh?.colours.some(
+                  (_, index) =>
+                    index % 3 === 0 &&
+                    colour.every(
+                      (part, n) =>
+                        Math.abs(mesh.colours[index + n]! - part) < 1e-4
+                    )
+                )
+              )
+              .map(([key]) => key)
+              .sort();
+          };
+
+        hiding.land.queueAll(0, 0);
+        hiding.land.build(stage, null);
+
+        const shown = walled();
+
+        hiding.land.showTowns(false, 0, 0);
+        hiding.land.build(stage, null);
+
+        const hidden = walled();
+
+        hiding.land.showTowns(true, 0, 0);
+        hiding.land.build(stage, null);
+        expect(
+          `${topologyId}: the Great Wall’s run in a chunk away from its city and gate, hidden with the towns, and shown again`,
+          [shown.length > 1, hidden, walled()],
+          [true, [], shown]
+        );
+
+        // Where the run a mine under its gate moves changes apart from the gate, old and new.
+        const moving = (() => {
+            for (const centre of centres) {
+              const made = walledAt(centre);
+
+              if (made.gate === undefined) {
+                continue;
+              }
+
+              const after = walledAt(centre, made.gate),
+                was = [...made.land.wallPieces().keys()],
+                is = [...after.land.wallPieces().keys()];
+
+              if (
+                after.gate !== undefined &&
+                apartFrom(
+                  made.land,
+                  made.world,
+                  [
+                    ...was.filter((key) => !is.includes(key)),
+                    ...is.filter((key) => !was.includes(key)),
+                  ],
+                  [made.gate, after.gate]
+                )
+              ) {
+                return made;
+              }
+            }
+          })()!,
+          [x, y] = tileOf(moving.gate!),
+          played = recording();
+
+        moving.land.queueAll(0, 0);
+        moving.land.build(played.stage, null);
+        moving.tiles[y * size + x]!.improvements.push({ _: 'Mine' });
+        moving.land.changed([[x, y]], 0, 0);
+        moving.land.build(played.stage, null);
+
+        const fresh = new Land(moving.world),
+          loaded = recording(),
+          mine = written(played.overlays);
+
+        fresh.queueAll(0, 0);
+        fresh.build(loaded.stage, null);
+        expect(
+          `${topologyId}: a mine under the Great Wall’s gate moves its run, laid in every chunk as a fresh map lays it`,
+          [
+            gateOf(moving.land) !== moving.gate,
+            [...written(loaded.overlays)]
+              .filter(([key, laid]) => laid !== mine.get(key))
+              .map(([key]) => key),
+          ],
+          [true, []]
+        );
+      }
+
       // A city on the coast: one neighbour of sea, the square its quay's street runs down to, and the sea all round
       //  two out; a hill beside it with a hut on it. The Colossus at sea two out, not on its quay; the Lighthouse on
       //  the coast; the Oracle not on the hill the hut takes. And what's worked out again: only for a change near a
