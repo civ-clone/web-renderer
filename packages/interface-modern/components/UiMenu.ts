@@ -638,7 +638,7 @@ export class UiMenu {
       event.stopImmediatePropagation();
 
       if (event.key === ' ') {
-        cancelSpaceUp();
+        cancelSpaceUp(event);
       }
     };
 

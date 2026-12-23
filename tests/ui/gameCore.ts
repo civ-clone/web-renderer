@@ -222,9 +222,16 @@ const setup = (actions: string[], optional: string[] = [], loaded = false) => {
   raised.update([], 1, false);
   raised.update([owed], 1, false);
 
-  const ends = (loaded: boolean, carry: boolean): boolean => {
+  const ends = (
+    loaded: boolean,
+    carry: boolean,
+    player = 'Player-1'
+  ): boolean => {
     if (carry) {
-      stored.set('civ-clone:raised-actions', JSON.stringify(raised.carried()));
+      stored.set(
+        'civ-clone:raised-actions',
+        JSON.stringify({ ...raised.carried(), player })
+      );
     }
 
     const game = setup(['EndTurn'], [], loaded);
@@ -241,6 +248,11 @@ const setup = (actions: string[], optional: string[] = [], loaded = false) => {
     'a loaded game ends the turn over what it finds, but not one carried over with something raised',
     [ends(true, false), ends(true, true), ends(true, false)],
     [true, false, true]
+  );
+  expect(
+    'nor does another player take what was raised for this one',
+    ends(true, true, 'Player-2'),
+    true
   );
   expect(
     'and a new game takes nothing from before, which is gone',

@@ -663,7 +663,7 @@ export class ActiveUnitController {
     // so it is brought back to the middle before it gets that far. But not
     // from behind an order's window, away from the unit it's about (#2107).
     if (
-      !mapHeldForOrder(() => this.#deps.prompts.keysTaken()) &&
+      !mapHeldForOrder() &&
       !portal.isVisible(tile.x, tile.y, options.get('unitEdgeMargin', 0))
     ) {
       portal.setCenter(tile.x, tile.y);

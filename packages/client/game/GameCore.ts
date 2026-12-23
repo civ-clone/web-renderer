@@ -87,14 +87,20 @@ export class GameCore {
 
     this.#ports = ports;
 
-    // Taken whatever started, so that it's only ever the next game's; carried on only where that's a loaded one.
+    this.state = new GameState(objectMap, { frames, tiles: page.tiles });
+
+    // Taken whatever started, so that it's only ever the next game's; carried on only where that's a loaded one, played
+    //  by the same player.
     const carried = takeCarriedRaised();
 
-    if (carried !== null && ports.loaded) {
+    if (
+      carried !== null &&
+      ports.loaded &&
+      carried.player === this.state.data().player.id
+    ) {
       this.#raisedActions.carryOn(carried);
     }
 
-    this.state = new GameState(objectMap, { frames, tiles: page.tiles });
     this.render = new RenderPump((first): void => page.render(first), frames);
     this.endTurn = new EndTurnFlow({
       player: () => this.state.data().player,
@@ -126,7 +132,11 @@ export class GameCore {
    *  the game didn't go after all.
    */
   carryRaised(carry: boolean): void {
-    storeCarriedRaised(carry ? this.#raisedActions.carried() : null);
+    const carried = carry ? this.#raisedActions.carried() : null;
+
+    storeCarriedRaised(
+      carried && { ...carried, player: this.state.data().player.id }
+    );
   }
 
   /** The turn the data is on. */

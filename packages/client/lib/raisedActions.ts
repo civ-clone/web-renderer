@@ -26,8 +26,15 @@ export const countOf = (action: PlayerAction): number => {
   }
 };
 
-/** What a game carried over to a new page takes with it (#2107): `RaisedActions`'s kept, and the turn they're of. */
-export type CarriedRaised = { turn: number; kept: [string, number][] };
+/**
+ * What a game carried over to a new page takes with it (#2107): `RaisedActions`'s kept, the turn they're of, and whose
+ *  they are.
+ */
+export type CarriedRaised = {
+  turn: number;
+  kept: [string, number][];
+  player: string;
+};
 
 const storageKey = 'civ-clone:raised-actions';
 
@@ -58,7 +65,9 @@ export const takeCarriedRaised = (): CarriedRaised | null => {
 
     const carried = stored === null ? null : JSON.parse(stored);
 
-    return typeof carried?.turn === 'number' && Array.isArray(carried.kept)
+    return typeof carried?.turn === 'number' &&
+      typeof carried.player === 'string' &&
+      Array.isArray(carried.kept)
       ? carried
       : null;
   } catch {
@@ -108,14 +117,14 @@ export class RaisedActions {
   }
 
   /** What to carry over to a new page, or null before the player's first turn. */
-  carried(): CarriedRaised | null {
+  carried(): Omit<CarriedRaised, 'player'> | null {
     return this.#turn === null
       ? null
       : { turn: this.#turn, kept: [...this.#kept] };
   }
 
   /** Carries on from `carried`, before the first update: the game is the same one, in the same turn (#2107). */
-  carryOn({ turn, kept }: CarriedRaised): void {
+  carryOn({ turn, kept }: Omit<CarriedRaised, 'player'>): void {
     this.#turn = turn;
     this.#kept = new Map(kept);
   }

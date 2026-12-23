@@ -284,7 +284,7 @@ export class Actions extends Element implements IActions {
 
       // What it opens takes the focus (the Revolution question's OK), before the key is let go (#2149).
       if (key === ' ' && action) {
-        cancelSpaceUp();
+        cancelSpaceUp(event);
       }
 
       action?.activate();
