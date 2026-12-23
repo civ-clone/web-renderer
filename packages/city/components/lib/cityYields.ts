@@ -18,6 +18,7 @@ import {
 } from '@civ-clone/ui-client/lib/yieldMap';
 import { happinessStages } from '@civ-clone/ui-client/lib/happinessCauses';
 import { assetStore } from '@civ-clone/ui-assets/AssetStore';
+import { instance as localeProvider } from '@civ-clone/ui-platform/LocaleProvider';
 import interfaceArt, {
   followInterfaceArt,
   interfaceSprite,
@@ -438,6 +439,25 @@ export const renderFigures = (
   turns: number,
   until: string | null = null
 ): HTMLElement =>
+  renderAmounts(
+    group,
+    data.progress.value,
+    data.cost.value,
+    perTurn,
+    until === null ? turnsText(turns) : until
+  );
+
+/**
+ * `renderFigures`' figures, from the amounts: `stored` out of `total`, or `stored` alone with no `total`; what comes in
+ *  each turn; and `turns`, what's said of the turns left, if anything.
+ */
+export const renderAmounts = (
+  group: string,
+  stored: number,
+  total: number | null,
+  perTurn: number,
+  turns: string | null
+): HTMLElement =>
   s(
     `<p class="figures"></p>`,
     s(
@@ -449,10 +469,12 @@ export const renderFigures = (
         })}: </span>`
       ),
       yieldIcon(group),
-      t('Progress.data', {
-        progress: data.progress.value,
-        total: data.cost.value,
-      }) as string
+      total === null
+        ? localeProvider.number(stored)
+        : (t('Progress.data', {
+            progress: stored,
+            total,
+          }) as string)
     ),
     s(
       `<span class="per-turn${perTurn < 0 ? ' negative' : ''}">${t(
@@ -460,9 +482,9 @@ export const renderFigures = (
         { count: perTurn }
       )}</span>`
     ),
-    until === null
-      ? s(`<span class="turns">${turnsText(turns)}</span>`)
-      : s('<span class="turns"></span>', document.createTextNode(until))
+    ...(turns === null
+      ? []
+      : [s('<span class="turns"></span>', document.createTextNode(turns))])
   );
 
 export const yieldImages = (

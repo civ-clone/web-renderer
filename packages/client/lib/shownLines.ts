@@ -47,6 +47,21 @@ export type ShownCommand = {
   disabled?: boolean;
 };
 
+/**
+ * How far something is towards its goal, as the city screen's food and production meters show it: a bar, then the
+ *  amount stored out of what's needed, what each turn adds and the turns left. `yield` is the group it's counted in
+ *  (`Food`, a plugin's `GreatPersonPoints`), which gives the bar its colour and the amount its icon. With no
+ *  `capacity`, there's no bar: just the amount and what each turn adds.
+ */
+export type ShownProgress = {
+  kind: 'progress';
+  label: string;
+  yield: string;
+  stored: number;
+  capacity: number | null;
+  perTurn: number;
+};
+
 export type ShownLine =
   | { kind: 'heading'; text: string }
   | { kind: 'text'; text: string; picture?: Picture }
@@ -59,5 +74,6 @@ export type ShownLine =
       entry?: ShownEntry;
     }
   | { kind: 'list'; items: string[] }
+  | ShownProgress
   | ShownTable
   | ShownCommand;
