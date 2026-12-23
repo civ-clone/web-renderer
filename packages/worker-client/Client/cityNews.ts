@@ -1,5 +1,6 @@
 // What happened to each city during one engine call, told to the player once it is over (#400, #420, #449), moved out
-//  of `DataTransferClient`: a city lost or starved gets one notice. A loss is told as the engine tells it, once, as
+//  of `DataTransferClient`: a city lost or starved gets one notice. So does a defender lost in a city that shrinks for
+//  it (#2288). A loss is told as the engine tells it, once, as
 //  `city:lost` (#627): a size 1 city razed in its capture is one loss, by the capturer. A size 1 city that its own
 //  Settlers remove is said to be abandoned, once, rather than to have built Settlers and then been destroyed (#969).
 //  The gold plundered in a capture is told after the capture, though the engine takes it first (#1612).
@@ -40,6 +41,13 @@ export type CityNews = {
   abandoned: boolean;
   // Plundered in its capture, if it was (#1612).
   plundered: CityPlunder | null;
+};
+
+// A defender of ours lost to `attack`, and the city that shrank for it, if one has. `tell` words the one notice.
+type LostDefender = {
+  attack: object;
+  city: City | null;
+  tell: (city: City | null) => Notification;
 };
 
 // A lost city waits beside End Turn, as an improvement going obsolete does (#420). Famine stops play, as in Civ1.
@@ -142,6 +150,7 @@ export const cityNewsNotifications = (
 };
 
 export class CityNewsCollector {
+  #defenders: LostDefender[] = [];
   #news: Map<City, CityNews> = new Map();
   #notify: (notification: Notification) => void;
   #owns: (other: Player) => boolean;
@@ -171,14 +180,32 @@ export class CityNewsCollector {
       });
     }
 
-    if (!this.#queued) {
-      this.#queued = true;
-
-      // The engine handles a capture, a turn's famines and the rest synchronously, so this runs once they are done.
-      queueMicrotask(() => this.#send());
-    }
+    this.#queue();
 
     return this.#news.get(city)!;
+  }
+
+  // A defender of ours lost to `attack` (#2283). Its notice waits for the engine call to be over, as the city may yet
+  //  shrink for it (#2288): the rules shrink it after they say the unit is defeated.
+  lostDefender(attack: object, tell: LostDefender['tell']): void {
+    this.#defenders.push({ attack, city: null, tell });
+    this.#queue();
+  }
+
+  // `city` shrank as its defender lost to `attack`. Answers whether that defender's notice is still to go, and will say
+  //  so; otherwise the city's shrinking is for the caller to tell.
+  shrankFor(attack: object, city: City): boolean {
+    const defender = this.#defenders.find(
+      (defender) => defender.attack === attack && defender.city === null
+    );
+
+    if (defender === undefined) {
+      return false;
+    }
+
+    defender.city = city;
+
+    return true;
   }
 
   // Whether `city` was abandoned in the engine call under way (#969), without making news of it.
@@ -186,11 +213,26 @@ export class CityNewsCollector {
     return this.#news.get(city)?.abandoned ?? false;
   }
 
+  #queue(): void {
+    if (this.#queued) {
+      return;
+    }
+
+    this.#queued = true;
+
+    // The engine handles a capture, a battle, a turn's famines and the rest synchronously, so this runs once they are
+    //  done.
+    queueMicrotask(() => this.#send());
+  }
+
   #send(): void {
-    const news = Array.from(this.#news);
+    const news = Array.from(this.#news),
+      defenders = this.#defenders.splice(0);
 
     this.#news.clear();
     this.#queued = false;
+
+    defenders.forEach(({ city, tell }) => this.#notify(tell(city)));
 
     cityNewsNotifications(news, this.#player(), this.#owns).forEach(
       (notification) => this.#notify(notification)

@@ -1,5 +1,6 @@
 // What a player is told about their cities (#400, #420). A city that grows or shrinks goes out to the UI with its new
 //  size, and says nothing more: it shrinks for Settlers built and for want of an Aqueduct as well. Famine is announced.
+//  A defender lost in a city that shrinks for it is one notice (#2288).
 //  A city lost to a rival, captured or (at size 1) destroyed by the capture, leaves one bubble notice beside End Turn,
 //  and so does one destroyed some other way. A rival's city tells us nothing, and nor does one we capture beyond
 //  the capture itself (#501). And what a captured city goes on building (#954): as the game starts, a city we capture
@@ -18,7 +19,8 @@ import {
   CAPTURED_CITY_BUILD,
   ENHANCED,
 } from '@civ-clone/civ1-enhanced/RuleSets';
-import { Settlers, Warrior } from '@civ-clone/civ1-unit/Units';
+import { Settlers, Tank, Warrior } from '@civ-clone/civ1-unit/Units';
+import { Attack } from '@civ-clone/civ1-unit/Actions';
 import ChoiceMeta from '@civ-clone/core-client/ChoiceMeta';
 import City from '@civ-clone/core-city/City';
 import DataTransferClient from '@civ-clone/ui-worker-client/DataTransferClient';
@@ -29,7 +31,7 @@ import Tile from '@civ-clone/core-world/Tile';
 import { applyRuleSets } from '@civ-clone/ui-worker-client/lib/ruleSets';
 import { instance as cityBuildRegistryInstance } from '@civ-clone/core-city-build/CityBuildRegistry';
 import { instance as gameDifficultyRegistryInstance } from '@civ-clone/core-difficulty/GameDifficultyRegistry';
-import { Chieftain } from '@civ-clone/civ1-difficulty/Difficulties';
+import { Chieftain, King } from '@civ-clone/civ1-difficulty/Difficulties';
 import { instance as cityGrowthRegistryInstance } from '@civ-clone/core-city-growth/CityGrowthRegistry';
 import { instance as cityRegistryInstance } from '@civ-clone/core-city/CityRegistry';
 import { instance as clientRegistryInstance } from '@civ-clone/core-client/ClientRegistry';
@@ -271,6 +273,61 @@ const run = async (): Promise<void> => {
   capitalGrowth.shrink();
   await settle();
 
+  // A defender lost in a city that shrinks for it (#2288): one notice for the two, through a real attack. On King, as
+  //  on Chieftain a person's city isn't shrunk.
+  gameDifficultyRegistryInstance.set(King);
+  growTo(capital, 3);
+
+  const defender = new Warrior(capital, humanPlayer!, capital.tile()),
+    beside = capital
+      .tile()
+      .getNeighbours()
+      .find(
+        (tile) =>
+          tile.isLand() && unitRegistryInstance.getByTile(tile).length === 0
+      );
+
+  if (!beside) {
+    fail('there is no land beside the capital to attack from');
+  }
+
+  await settle();
+  clear();
+
+  // The odds are heavily the Tanks’, and the seed settles them.
+  for (let attempts = 0; attempts < 5 && !defender.destroyed(); attempts++) {
+    const tank = new Tank(null, rival, beside!);
+
+    tank
+      .actions(capital.tile())
+      .find((action) => action instanceof Attack)
+      ?.perform();
+  }
+
+  await settle();
+  flush();
+
+  if (!defender.destroyed() || capitalGrowth.size() !== 2) {
+    fail('the attack did not take the defender and a citizen');
+  }
+
+  const [lost, ...others] = notificationsSent.filter(({ key }) =>
+    /defeated|shrink/.test(key)
+  );
+
+  if (
+    others.length > 0 ||
+    !/^Unit\.defeated(\.unmet)?\.shrunk$/.test(lost?.key) ||
+    lost.data.city?.name !== capital.name() ||
+    lost.data.unit?._ !== 'Warrior'
+  ) {
+    fail(
+      `a defender lost in a shrinking city: expected one notice, got ${describe(
+        notificationsSent
+      )}`
+    );
+  }
+
   // Captured by a rival: one notice, beside End Turn.
   const captured = new City(humanPlayer!, site(capital.tile()), 'Captured');
 
@@ -482,7 +539,7 @@ const run = async (): Promise<void> => {
   });
 
   console.log(
-    "PASS cityNews (a city growing or shrinking goes out with its size, famine is announced, with the Settlers it costs, a city lost leaves one notice, a rival's city says nothing, nor one we capture; a city we capture stops building as the game starts, and keeps its build at our price with the enhanced rule off; a computer player's capture stops building either way)"
+    "PASS cityNews (a city growing or shrinking goes out with its size, famine is announced, with the Settlers it costs, a city lost leaves one notice, as does a defender lost in a city that shrinks for it, a rival's city says nothing, nor one we capture; a city we capture stops building as the game starts, and keeps its build at our price with the enhanced rule off; a computer player's capture stops building either way)"
   );
 
   process.exit(0);

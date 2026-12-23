@@ -58,6 +58,7 @@ import Effect from '@civ-clone/core-rule/Effect';
 import Rule from '@civ-clone/core-rule/Rule';
 import RuleRegistry from '@civ-clone/core-rule/RuleRegistry';
 import { stubView } from './lib/view';
+import CityNewsCollector from '@civ-clone/ui-worker-client/Client/cityNews';
 import { Pyramids } from '@civ-clone/civ1-wonder/Wonders';
 import { Structural } from '@civ-clone/civ1-spaceship/Parts';
 import { buildingCompleteKind } from '@civ-clone/ui-worker-client/Client/notifications/city';
@@ -188,6 +189,13 @@ type World = {
 // The turn the context says it is (M2c's upgrades are told once a turn for each type).
 let turn = 1;
 
+// The notices of defenders lost, which go once the engine call they were lost in is over (#2288).
+const defeatNotices: Notification[] = [],
+  defenders = new CityNewsCollector(
+    () => us as unknown as Player,
+    (notification) => defeatNotices.push(notification)
+  );
+
 const contextOf = ({
     met = [],
     embassy = [],
@@ -212,7 +220,11 @@ const contextOf = ({
       isInterim: (government: { name: string }) =>
         government.name === Anarchy.name,
       governmentChoiceDue: () => choiceDue,
-      cityNews: { abandoned: (city: unknown) => abandoned.includes(city) },
+      cityNews: {
+        abandoned: (city: unknown) => abandoned.includes(city),
+        lostDefender: defenders.lostDefender.bind(defenders),
+        shrankFor: defenders.shrankFor.bind(defenders),
+      },
       turn: { value: () => turn },
     } as unknown as NotificationContext),
   handlerOf = (table: NotificationTable, event: string) => {
@@ -248,7 +260,23 @@ const contextOf = ({
   city = told(cityNotifications),
   unit = told(unitNotifications),
   diplomat = told(diplomatNotifications),
-  player = told(playerNotifications);
+  player = told(playerNotifications),
+  // What has gone of the defenders lost, once the call is over.
+  lost = async () => {
+    await Promise.resolve();
+
+    const notifications = defeatNotices.splice(0);
+
+    notifications.forEach((notification) => keysMade.add(notification.key()));
+
+    return notifications.map(describe);
+  },
+  // `unit:defeated`, and what it then tells.
+  defeated = async (args: unknown[], world: Partial<World> = {}) => {
+    unit('unit:defeated', args, world);
+
+    return (await lost())[0] ?? null;
+  };
 
 (async () => {
   // city
@@ -1214,7 +1242,7 @@ const contextOf = ({
 
   expect(
     'a battle won is recorded, telling of our unit lost, by a rival not met (#2283, #59)',
-    unit('unit:defeated', [
+    await defeated([
       unitOf(us, Warrior.prototype),
       rivalAttacker,
       secondAttack,
@@ -1240,7 +1268,7 @@ const contextOf = ({
 
   expect(
     'our unit lost defending, to a rival met, where we have seen (#2283)',
-    unit('unit:defeated', [ourDefender, raider, attackAt(raider)], {
+    await defeated([ourDefender, raider, attackAt(raider)], {
       met: [rival],
       seen: [battlefield],
     }),
@@ -1257,7 +1285,7 @@ const contextOf = ({
   );
   expect(
     'and once only, though Civ2 says so twice',
-    unit('unit:defeated', [ourDefender, raider, attackAt(raider)], {
+    await defeated([ourDefender, raider, attackAt(raider)], {
       met: [rival],
       seen: [battlefield],
     }),
@@ -1265,11 +1293,9 @@ const contextOf = ({
   );
   expect(
     'with no place where we have not seen it',
-    unit(
-      'unit:defeated',
-      [unitOf(us, Warrior.prototype), raider, attackAt(raider)],
-      { met: [rival] }
-    ),
+    await defeated([unitOf(us, Warrior.prototype), raider, attackAt(raider)], {
+      met: [rival],
+    }),
     [
       'Unit.defeated',
       true,
@@ -1327,17 +1353,17 @@ const contextOf = ({
 
   expect(
     'our unit lost attacking, which we saw',
-    unit('unit:defeated', [ourDefender, raider, attackAt(ourDefender)]),
+    await defeated([ourDefender, raider, attackAt(ourDefender)]),
     null
   );
   expect(
     "a rival's unit lost to ours",
-    unit('unit:defeated', [raider, ourDefender, attackAt(ourDefender)]),
+    await defeated([raider, ourDefender, attackAt(ourDefender)]),
     null
   );
   expect(
     'a unit lost with no attack (a rule set of its own)',
-    unit('unit:defeated', [ourDefender, raider]),
+    await defeated([ourDefender, raider]),
     null
   );
   expect(
@@ -1355,6 +1381,41 @@ const contextOf = ({
     unit('city:shrink', [ourCity, rivalMissile]),
     null
   );
+  // A defender lost in a city that shrinks for it is one notice, by the attack or the unit that won it (#2288).
+  for (const [name, cause, met, key] of [
+    ['the attack (Civ1)', 'attack', [], 'Unit.defeated.unmet.shrunk'],
+    ['the unit that won (Civ2)', 'winner', [rival], 'Unit.defeated.shrunk'],
+  ] as const) {
+    const winner = unitOf(rival, Warrior.prototype),
+      onCity = attackOn(ourCity, winner),
+      context = contextOf({ met: [...met], seen: [ourCity.tile()] });
+
+    handlerOf(unitNotifications, 'unit:defeated')(
+      context,
+      unitOf(us, Warrior.prototype),
+      winner,
+      onCity
+    );
+
+    const shrunk = handlerOf(unitNotifications, 'city:shrink')(
+      context,
+      ourCity,
+      cause === 'attack' ? onCity : winner
+    );
+
+    expect(
+      `one notice for the defender and the citizen lost, by ${name}`,
+      [
+        shrunk,
+        (await lost()).map((told) => [
+          told?.[0],
+          (told?.[2] as { city?: unknown }).city,
+        ]),
+      ],
+      [null, [[key, 'Rome']]]
+    );
+  }
+
   expect(
     'our city shrinks from famine',
     unit('city:shrink', [ourCity, 'FoodExhausted']),
@@ -2055,7 +2116,9 @@ const contextOf = ({
     'Unit.airlift-shot-down',
     'Unit.airlift-shot-down.unmet',
     'Unit.defeated',
+    'Unit.defeated.shrunk',
     'Unit.defeated.unmet',
+    'Unit.defeated.unmet.shrunk',
     'Unit.lost-at-sea',
     'Unit.nuclear-attack',
     'Unit.nuclear-stopped',

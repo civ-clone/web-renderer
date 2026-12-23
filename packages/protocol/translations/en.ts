@@ -449,8 +449,13 @@ i18next.addResources('en', 'notification', {
   // A unit of ours lost defending against an attack (#2283), by whom only once met (#59).
   'Unit.defeated.body': `$t(Generic.civilization-name.name, { "civilization": "{{player.civilization._}}", "ns": "default" }) $t({{by._}}.name, { "defaultValue": "{{by._}}", "ns": "unit" }) defeated our $t({{unit._}}.name, { "defaultValue": "{{unit._}}", "ns": "unit" }).`,
   'Unit.defeated.title': 'Unit lost',
+  // With the citizen the city lost with it (#2288).
+  'Unit.defeated.shrunk.body': `$t(Generic.civilization-name.name, { "civilization": "{{player.civilization._}}", "ns": "default" }) $t({{by._}}.name, { "defaultValue": "{{by._}}", "ns": "unit" }) defeated our $t({{unit._}}.name, { "defaultValue": "{{unit._}}", "ns": "unit" }); {{- city, cityName}} lost population.`,
+  'Unit.defeated.shrunk.title': 'Unit and population lost',
   'Unit.defeated.unmet.body': `Enemy $t({{by._}}.name, { "defaultValue": "{{by._}}", "ns": "unit" }) defeated our $t({{unit._}}.name, { "defaultValue": "{{unit._}}", "ns": "unit" }).`,
   'Unit.defeated.unmet.title': 'Unit lost',
+  'Unit.defeated.unmet.shrunk.body': `Enemy $t({{by._}}.name, { "defaultValue": "{{by._}}", "ns": "unit" }) defeated our $t({{unit._}}.name, { "defaultValue": "{{unit._}}", "ns": "unit" }); {{- city, cityName}} lost population.`,
+  'Unit.defeated.unmet.shrunk.title': 'Unit and population lost',
   // M2b's (#1007): an airlift shot down, by a player met or not (#59), a missile defense's stop told to the missile's
   //  player and to everyone else, and a unit promoted after a win.
   'Unit.airlift-shot-down.body': `Our $t({{unit._}}.name, { "defaultValue": "{{unit._}}", "ns": "unit" }) was shot down by $t(Generic.civilization-name.nation, { "civilization": "{{player.civilization._}}", "ns": "default" }) while being airlifted.`,
