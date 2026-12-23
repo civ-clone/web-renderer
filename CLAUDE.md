@@ -57,6 +57,15 @@ So write each message for a player when you commit, not at release time. Once co
   - `main` asks for a code owner's approval too. Once the reviews above are done and CI is green on the exact head,
     merge with `gh pr merge --squash --admin --match-head-commit <sha>`: you act as me, so there is nobody else to
     approve. `--admin` is for that approval only, never to pass a failing check or an unresolved thread.
+- **Fix problems you come across as part of the work.** A failing build, a broken test, a stale fixture or an error
+  you hit along the way gets fixed in the same piece of work, even when your change didn't cause it, rather than worked
+  round, skipped or left for later.
+  - If it belongs to another session's work, tell that session and agree who fixes it. If that session has been quiet
+    for over an hour, fix it yourself.
+  - A flaky test counts too: rerunning it alone tells you whether your change broke it, and a known flake is still
+    fixed or raised as an issue.
+  - If the fix needs a go these rules ask for (a security check, a release, a beta deploy), ask first.
+  - Only something too big to fix alongside is raised as an issue instead, and the PR says so.
 - **Write as dom111.** You act as my account, so PRs, issues, comments and docs speak in the first person and don't
   refer to me in the third person.
 - **Don't avoid bumping dependencies.** When a bump makes the work easier or better, weigh it against the cost of
