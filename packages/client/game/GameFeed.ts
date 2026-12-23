@@ -10,6 +10,7 @@ import { Halt } from '../lib/haltedUnits';
 import { autosaveDue } from '../lib/browserSaves';
 import GameState from './GameState';
 import openingTile from './openingTile';
+import { closeOfferWindows } from '../lib/offers';
 
 // What the worker sends during a game, told to the game's parts and to the page in the order they need it (#2176),
 //  drawing nothing. The parts (the data, the units' orders, the end of the turn, waiting, the redraws) behave alike
@@ -116,6 +117,7 @@ export class GameFeed {
       }),
       transport.receive('turnEnded', (): void => {
         page.forgetUnitActions();
+        closeOfferWindows();
         this.#ports.waiting.turnEnded();
         // Told before the first turn is handed over, where a loaded game goes on with another player's (#2266): the map
         //  is there to look at until then.

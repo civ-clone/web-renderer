@@ -13,7 +13,12 @@ import playerActions, {
 import { PlayerAction } from '@civ-clone/ui-protocol/types';
 import Transport from '@civ-clone/ui-client/Transport';
 import addFormatters from '@civ-clone/ui-game/app/i18nFormatters';
-import { answerOffer, offerLines } from '@civ-clone/ui-client/lib/offers';
+import {
+  answerOffer,
+  closeOfferWindows,
+  offerLines,
+} from '@civ-clone/ui-client/lib/offers';
+import GameFeed, { GameFeedPorts } from '@civ-clone/ui-client/game/GameFeed';
 import { closeOpened } from '@civ-clone/ui-platform/lib/opened';
 import { applyInterface } from '@civ-clone/ui-platform/lib/interfaceMode';
 import i18next from 'i18next';
@@ -192,6 +197,43 @@ const run = async (): Promise<void> => {
       [sent.splice(0), answered, open().length],
       [[{ name: 'AnswerOffer', id: 'Offer-3', accept: true }], 1, 0]
     );
+  }
+
+  // Left open past the turn's end, its window goes, as the offer has lapsed (#2253).
+  {
+    const received: { [channel: string]: () => void } = {};
+
+    new GameFeed({
+      transport: {
+        receive: (channel: string, handler: () => void) => {
+          received[channel] = handler;
+
+          return () => {};
+        },
+      },
+      page: { forgetUnitActions: () => {} },
+      waiting: { turnEnded: () => {} },
+      state: { data: () => ({ player: { cities: [], units: [] } }) },
+    } as unknown as GameFeedPorts).start();
+
+    for (const look of ['classic', 'modern'] as const) {
+      applyInterface(look, null);
+      answerOffer(
+        { id: 'Offer-7', civilization: 'Mongol', kinds: ['PeaceTerm'] },
+        transport
+      );
+      await settle();
+
+      const before = open().length;
+
+      received.turnEnded!();
+      await settle();
+      expect(
+        `left open past the end of the turn, it closes, and nothing is sent (${look})`,
+        [before, open().length, sent.splice(0)],
+        [1, 0, []]
+      );
+    }
   }
 
   // The report itself, as one is sent: the button pressed goes, so the keyboard is put on what may be done now. The page
@@ -413,6 +455,17 @@ const run = async (): Promise<void> => {
   );
   closeOpened();
   expect('its windows go with the game', opened.closed, 2);
+
+  answerOffer(withDeal, transport);
+
+  const closedBefore = opened.closed;
+
+  closeOfferWindows();
+  expect(
+    'and one left open as the turn ends goes then',
+    opened.closed > closedBefore,
+    true
+  );
 
   let refusal = 0;
 
