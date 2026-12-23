@@ -7094,6 +7094,63 @@ chooseMapTileset('square', '');
       );
     }
 
+    // The zones of a city whose screen shows tiles beyond its own (#1976, #2018): their canvas in the opening, after the
+    //  view's and before the buttons, which take the clicks; as big as the opening; and gone with nothing to shade.
+    {
+      const zonedRoom = roomFor(200, 160),
+        button = document.createElement('button'),
+        zonedView = hovered.portal.cityView!(),
+        shadedButtons = () =>
+          buttonsFor().map((square) => ({ ...square, shade: 0.5 })),
+        zones = () =>
+          zonedRoom.opening.querySelector<HTMLCanvasElement>(
+            'canvas.city-map-zones'
+          ),
+        order = () =>
+          Array.from(zonedRoom.opening.children).map(
+            (child) => child.getAttribute('class') || child.tagName
+          );
+
+      zonedRoom.opening.append(button);
+      zonedView.show(cityOf, zonedRoom.opening, shadedButtons());
+      runFrames();
+
+      const shaded = [
+        order(),
+        zones()?.getAttribute('aria-hidden'),
+        zones()?.width,
+        zones()?.height,
+      ];
+
+      zonedRoom.box.width = 320;
+      zonedView.show(cityOf, zonedRoom.opening, shadedButtons());
+      runFrames();
+
+      const reshaped = [zones()?.width, zones()?.height];
+
+      zonedView.show(cityOf, zonedRoom.opening, buttonsFor());
+      runFrames();
+
+      expect(
+        'the zones’ canvas is over the view’s and under the buttons, as big as the opening, and removed once nothing is shaded',
+        [shaded, reshaped, order()],
+        [
+          [['city-view', 'city-map-zones', 'BUTTON'], 'true', 200, 160],
+          [320, 160],
+          ['city-view', 'BUTTON'],
+        ]
+      );
+      expect(
+        'and lets the pointer through to what’s under it',
+        /> canvas\.city-map-zones \{[^}]*\bpointer-events: none;/.test(
+          readFileSync('packages/interface-modern/styles/_ui-city.scss', 'utf8')
+        ),
+        true
+      );
+      zonedView.release();
+      runFrames();
+    }
+
     // The screen closed: nothing of its view is left, and it can't be shown again. Then one left open as the map goes.
     {
       const mapNow = JSON.stringify(hovered.orbit());

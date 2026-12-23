@@ -26,6 +26,7 @@ import { s } from '@dom111/element';
 import { tileBounds } from '@civ-clone/ui-map/lib/projection';
 import {
   type Beyond,
+  type CityOffers,
   beyondOf,
   cityMapZones,
   HOLDER_TINT,
@@ -53,7 +54,8 @@ const renderSquares = (
   canvas: HTMLCanvasElement,
   toggle: (tile: PlayerTile) => void,
   beyond: Beyond,
-  context: CityTileActionContext
+  context: CityTileActionContext,
+  offers: CityOffers
 ): HTMLElement => {
   const outline = cityPortal.projection().outline?.(),
     corners = (outline ?? []).map(([x, y]) => `${x * 100}% ${y * 100}%`),
@@ -106,7 +108,8 @@ const renderSquares = (
     },
     'square',
     beyond,
-    context
+    context,
+    offers
   );
 };
 
@@ -135,7 +138,8 @@ export const renderMap = (
   transport: Transport,
   readOnly: boolean,
   makePortal: CityPortalFactory = newPortal,
-  scale: number = cityMapScale(portal)
+  scale: number = cityMapScale(portal),
+  offers: CityOffers = new Map()
 ): Node => {
   // Remap the city's tiles into a small local coordinate space so each layer
   // canvas is sized to the city's squares rather than the full world (a full
@@ -158,7 +162,12 @@ export const renderMap = (
         : ((byId) => localBeyond.map(({ id }) => byId.get(id)!))(
             new Map(city.player.world.tiles.map((tile) => [tile.id, tile]))
           ),
-    zones = cityMapZones(city, outside, readOnly ? null : { transport }),
+    zones = cityMapZones(
+      city,
+      outside,
+      readOnly ? null : { transport },
+      offers
+    ),
     // Only where there are tiles beyond the city's own, or a plugin marks one of its own, is there shading to draw,
     //  so a game with no plugin asking draws the map as it always has.
     shaded =
@@ -292,9 +301,16 @@ export const renderMap = (
       portalCanvas,
       readOnly
         ? ''
-        : renderSquares(city, cityPortal, drawn, portalCanvas, toggle, beyond, {
-            transport,
-          })
+        : renderSquares(
+            city,
+            cityPortal,
+            drawn,
+            portalCanvas,
+            toggle,
+            beyond,
+            { transport },
+            offers
+          )
     )
   );
 };

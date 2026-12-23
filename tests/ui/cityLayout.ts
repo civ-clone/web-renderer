@@ -13,6 +13,8 @@
 import {
   chooseMapTileset,
   installTilesets,
+  mapTileset,
+  nativeTileSize,
 } from '@civ-clone/ui-assets/lib/tilesets';
 import { document } from './lib/dom';
 import plainJson from './lib/plainJson';
@@ -2503,6 +2505,7 @@ const run = async (): Promise<void> => {
             ['build', 'Units 0', 'Yields 1', 'Unworkable 21', 'render'],
           ]
         );
+
         // Nor one gone from the page before the art came: replaced, or its screen closed (#2135).
         markScope.register(pluginArt, 'fixtureLateArt', {
           packs: ['civ2'],
@@ -2935,6 +2938,71 @@ const run = async (): Promise<void> => {
         [true, true]
       );
 
+      // Each tile's offers asked for once a drawing, shared by the shading, the buttons and, with the city on the map,
+      //  the map drawn under it (#2018).
+      {
+        const counting = new GameScope(),
+          asked = new Map<string, number>(),
+          asks = (draw: () => void): [number, number] => {
+            asked.clear();
+            draw();
+
+            return [asked.size, Math.max(...asked.values())];
+          };
+
+        counting.register(cityTileActions, 'fixtureCount', {
+          order: 0,
+          action: (tile) => {
+            asked.set(tile.id, (asked.get(tile.id) ?? 0) + 1);
+
+            return null;
+          },
+        });
+
+        expect(
+          'what a plugin offers for a tile is asked once for each drawing: of the map, of the buttons alone, and of the screen with both',
+          [
+            asks(() => drawn(held)),
+            asks(() => renderMapSquares(held, transport)),
+            asks(() =>
+              modernCityLayout.render(held, {
+                portal: isoPortal,
+                onMap: { show: () => true, release: () => {} },
+                transport,
+                readOnly: false,
+                closesWithScreen: <Open>(opened: Open): Open => opened,
+              } as unknown as Parameters<typeof modernCityLayout.render>[1])
+            ),
+          ],
+          [1, 2, 3].map(() => [21 + ring.length, 1])
+        );
+        counting.dispose();
+      }
+
+      // The mark kept from one asking is the one on the button, so its yields' icons reach it as they arrive (#2018).
+      {
+        const { shownAtURL } = assetStore,
+          offers = new Map();
+
+        assetStore.shownAtURL = (path) => Promise.resolve(path);
+
+        const marks = [
+          drawn(held).map,
+          renderMapSquares(held, transport, offers).element,
+          // Drawn a second time from the same offers: each its own.
+          renderMapSquares(held, transport, offers).element,
+        ].map((map) => map.querySelector('.city-square-mark')!);
+
+        await new Promise((resolve) => setTimeout(resolve, 0));
+
+        expect(
+          "a tile's mark has its yield's icon once it arrives, on every button it's put on",
+          marks.map((mark) => mark.querySelector('img') !== null),
+          [true, true, true]
+        );
+        assetStore.shownAtURL = shownAtURL;
+      }
+
       scope.dispose();
 
       expect(
@@ -3323,6 +3391,51 @@ const run = async (): Promise<void> => {
       { width: 32, height: 32 },
       { width: 16, height: 16 },
     ]);
+  }
+
+  // A region of the city map's shading drawn again, as a scroll would have it, is one drawing of the whole, kept to the
+  //  region (#2018): where tiles are squares, and where they overlap, as the isometric grid's diamonds do.
+  {
+    const drawings = ['square', 'staggered-iso'].map((topologyId) => {
+      const tiles = Array.from({ length: 16 }, (_, index) => ({
+          id: `Tile-${index}`,
+          x: index % 4,
+          y: Math.floor(index / 4),
+        })) as unknown as PlayerTile[],
+        world = new World({
+          width: 4,
+          height: 4,
+          tiles,
+          topologyId,
+        } as any),
+        layer = new CityMapShade(
+          world,
+          1,
+          nativeTileSize(mapTileset(topologyId))
+        ),
+        render = layer.render.bind(layer);
+      let drawn = 0;
+
+      layer.render(tiles);
+      layer.render = (given) => {
+        drawn++;
+        render(given);
+      };
+      (layer as unknown as { renderRegion(rect: object): void }).renderRegion({
+        x: 0,
+        y: 0,
+        width: 32,
+        height: 32,
+      });
+
+      return drawn;
+    });
+
+    expect(
+      "a region of the city map's shading drawn again draws the whole once, whatever the grid",
+      drawings,
+      [1, 1]
+    );
   }
 
   // A plugin's marks' icons shown or hidden with a city's screen open (#2160) has it drawn again, in either interface,

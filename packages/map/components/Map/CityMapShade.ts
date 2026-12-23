@@ -1,5 +1,6 @@
 import { Tile } from '@civ-clone/ui-protocol/types';
 import Map from '../Map';
+import { Rect } from '../../lib/viewport';
 import { ShadedTile, drawZoneShade, featherOf } from '../../lib/zoneShade';
 
 /**
@@ -68,6 +69,19 @@ export class CityMapShade extends Map {
 
   override update(): void {
     this.render(this.#drawn);
+  }
+
+  // A region drawn again, as a scroll uncovers one, is the whole map drawn once, kept to the region: not once for each
+  //  tile in it (#2018), nor tile by tile where tiles overlap, which would draw no zones at all.
+  protected override renderRegion(rect: Rect): void {
+    const context = this.context();
+
+    context.save();
+    context.beginPath();
+    context.rect(rect.x, rect.y, rect.width, rect.height);
+    context.clip();
+    this.render(this.#drawn);
+    context.restore();
   }
 
   // The outline of the tile drawn at `at`: its own shape where it isn't its box, as fractions of the box, a diamond on
