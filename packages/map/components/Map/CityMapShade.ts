@@ -80,8 +80,12 @@ export class CityMapShade extends Map {
     context.beginPath();
     context.rect(rect.x, rect.y, rect.width, rect.height);
     context.clip();
-    this.render(this.#drawn);
-    context.restore();
+
+    try {
+      this.render(this.#drawn);
+    } finally {
+      context.restore();
+    }
   }
 
   // The outline of the tile drawn at `at`: its own shape where it isn't its box, as fractions of the box, a diamond on

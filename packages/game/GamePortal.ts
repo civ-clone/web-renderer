@@ -667,6 +667,8 @@ export class GamePortal extends Portal {
   override dispose(): void {
     super.dispose();
 
+    // A press held as it goes would open the unit's menu, as its being let go is no longer heard.
+    this.#press.drop();
     this.endHover();
     this.stopGlide();
 
