@@ -101,13 +101,17 @@ const drawTable = (
 // A meter, as the city screen's food and production are drawn: its name, the bar and the figures, which say all the bar
 //  does, so it's decorative.
 const drawProgress = ({
-  capacity,
+  capacity: given,
   label,
   perTurn,
   stored,
   yield: group,
-}: ShownProgress): HTMLElement =>
-  s(
+}: ShownProgress): HTMLElement => {
+  // A goal of nothing, or of no count, is no goal: the amount alone.
+  const capacity =
+    given !== null && Number.isFinite(given) && given > 0 ? given : null;
+
+  return s(
     '<div class="shown-progress"></div>',
     withText(s('<span class="shown-label"></span>'), label),
     ...(capacity === null
@@ -128,6 +132,7 @@ const drawProgress = ({
           )
     )
   );
+};
 
 const drawLine = (
   line: ShownLine,

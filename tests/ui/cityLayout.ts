@@ -3604,7 +3604,7 @@ const run = async (): Promise<void> => {
   }
 
   // A plugin's meter (#2184): a bar of its yield's, then its figures, as the food and production meters are; with no
-  //  capacity, no bar, only the amount and what each turn adds.
+  //  capacity, or one of 0, no bar, only the amount and what each turn adds.
   {
     const scope = new GameScope();
 
@@ -3629,6 +3629,14 @@ const run = async (): Promise<void> => {
           capacity: null,
           perTurn: 0,
         },
+        {
+          kind: 'progress',
+          label: 'Nothing',
+          yield: 'FixtureFaith',
+          stored: 4,
+          capacity: 0,
+          perTurn: 1,
+        },
       ],
     });
 
@@ -3642,7 +3650,7 @@ const run = async (): Promise<void> => {
           transport,
           { layout }
         ),
-        [meter, open] = Array.from(
+        [meter, open, nothing] = Array.from(
           window.element().querySelectorAll<HTMLElement>('.shown-progress')
         ),
         bar = meter?.querySelector<HTMLElement>('.progress-bar');
@@ -3660,6 +3668,9 @@ const run = async (): Promise<void> => {
           open?.querySelector('.progress-bar'),
           open?.querySelector('.stored')?.textContent?.replace(/\s+/g, ' '),
           open?.querySelector('.turns'),
+          nothing?.querySelector('.progress-bar'),
+          nothing?.querySelector('.stored')?.textContent?.replace(/\s+/g, ' '),
+          nothing?.querySelector('.turns'),
         ],
         [
           'Towards <b>one</b>',
@@ -3671,6 +3682,9 @@ const run = async (): Promise<void> => {
           '14 turns',
           null,
           'FixtureFaith: F12',
+          null,
+          null,
+          'FixtureFaith: F4',
           null,
         ]
       );
