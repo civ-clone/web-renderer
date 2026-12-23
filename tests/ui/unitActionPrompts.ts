@@ -1268,6 +1268,21 @@ const latest = () => {
       ]
     );
 
+    expect(
+      'a move or pillaging that breaks a treaty says so, a Senate overruling it or not, and has the plain name in lists',
+      ['SneakMove', 'SneakPillage'].map((name) => [
+        actionLabel(action(name, { enemy: babylonian })),
+        actionLabel(
+          action('Overruled', { action: action(name, { enemy: babylonian }) })
+        ),
+        i18next.t(`Action.${name}.name`, { ns: 'unit' }),
+      ]),
+      [
+        ['Move (breaks treaty)', 'Move (breaks treaty)', 'Move'],
+        ['Pillage (breaks treaty)', 'Pillage (breaks treaty)', 'Pillage'],
+      ]
+    );
+
     const menuLabels = unitMenuActions(
       unitTile as any,
       {

@@ -46,7 +46,26 @@
     position: absolute;
   }
 
-  // The fill's colour: the yield's, from the theme.
+  // One of `marks`: after the fill in the document, so drawn over it.
+  .mark {
+    background: var(--ui-fg);
+    height: 100%;
+    position: absolute;
+    top: 0;
+    width: 2px;
+  }
+
+  // The fill's colour: the yield's, from the theme, or for anything else whether it's good or bad news.
+  --colour: var(--ui-accent);
+
+  &[data-tone='positive'] {
+    --colour: var(--ui-positive);
+  }
+
+  &[data-tone='negative'] {
+    --colour: var(--ui-negative);
+  }
+
   &[data-yield='Food'] {
     --colour: var(--y-food);
   }

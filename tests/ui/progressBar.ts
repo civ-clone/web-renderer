@@ -64,6 +64,30 @@ expect(
 );
 
 {
+  const bar = progressBar({
+    group: null,
+    stored: 34,
+    capacity: 100,
+    perTurn: 0,
+    marks: [0, 30, 60, 100],
+    tone: 'negative',
+  });
+
+  expect(
+    'what is no yield has its tone, and marks in place of the ticks, but for its ends',
+    [
+      bar.dataset.yield ?? null,
+      bar.dataset.tone,
+      bar.style.getPropertyValue('--tick'),
+      Array.from(bar.querySelectorAll<HTMLElement>('.mark')).map(
+        ({ style }) => style.left
+      ),
+    ],
+    [null, 'negative', '', ['30%', '60%']]
+  );
+}
+
+{
   const decorative = progressBar({
       group: 'Food',
       stored: 1,

@@ -3,7 +3,7 @@ import { City, Tile, Unit } from '@civ-clone/ui-protocol/types';
 /** Something a click on the map can do. */
 export type ClickAnswer =
   // Opens the city's window, leaving the map where it is (#2327). An interface may not be able to open it: a rival's city
-  //  doesn't, unless you're watching.
+  //  doesn't, unless you're watching, or a plugin has something for it to open (`cityWindows`).
   | { kind: 'open-city'; city: City }
   // Offers the player's units there to choose from.
   | { kind: 'choose-unit'; units: Unit[] }

@@ -69,7 +69,7 @@ export class MapPortal3D
     return this.#lockVerticalEdges;
   }
 
-  /** Opens `city`'s screen if it's one that opens from here, as the 2D portal does, and says whether it did. */
+  /** Opens `city`, if it's one that opens from here, as the 2D portal does, and says whether it did. */
   openCity(city: CityData): boolean {
     const { cityOpener } = this.#deps;
 

@@ -415,8 +415,8 @@ export class Portal
 
   /**
    * Opens `city`'s screen the way this portal's game opens one, from the map, a report or a notice alike, and says
-   * whether it did: a player's own city opens, a watcher's any city of a civilisation watched (#613), and nothing
-   * opens from a portal given no opener.
+   * whether it did: a player's own city opens, and another's that a plugin has something for (`cityWindows`), a
+   * watcher's any city of a civilisation watched (#613), and nothing opens from a portal given no opener.
    */
   openCity(city: CityData): boolean {
     if (this.#cityOpener === null || !this.#cityOpener.opens(city, this)) {

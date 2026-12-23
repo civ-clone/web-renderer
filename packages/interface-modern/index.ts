@@ -131,8 +131,8 @@ reports.provide('tables', {
   trade: (player, portal) => new TradeTable(player, portal),
   military: (player, portal, transport) =>
     new MilitaryTable(transport, player, portal),
-  intelligence: (transport, civilization) =>
-    new IntelligenceTable(transport, civilization),
+  intelligence: (transport, civilization, player) =>
+    new IntelligenceTable(transport, civilization, player),
   civilizationScore: (transport) => new CivilizationScoreTable(transport),
   happiness: (player, portal) => new HappinessTable(player, portal),
   topCities: (player, portal, transport) =>
