@@ -116,9 +116,19 @@ const controller = new InputController({
   },
   data: () =>
     ({
+      // With the least the reports read, so each one its key asks for opens (#1684).
       player: {
         actions,
         mandatoryActions,
+        cities: [],
+        units: [],
+        research: {
+          complete: [],
+          available: [],
+          researching: null,
+          progress: { _: 'Yield', value: 0 },
+          cost: { _: 'Yield', value: 0 },
+        },
       },
     } as unknown as GameData),
   gameMenu: {
@@ -1170,6 +1180,14 @@ const run = async (): Promise<void> => {
     mark: () => null,
   });
 
+  // A window that fails to open is only logged (`openReport`), so the log is checked too (#1684).
+  const logged: string[] = [],
+    logError = console.error;
+
+  console.error = (...parts: unknown[]): void => {
+    logged.push(parts.map(String).join(' '));
+  };
+
   const unbound = helpCommands.flat().filter((command): boolean => {
     const key = gameKeys[command],
       dialogs = document.querySelectorAll('dialog').length,
@@ -1179,15 +1197,7 @@ const run = async (): Promise<void> => {
 
     reset();
 
-    let event: KeyboardEvent | null = null;
-
-    // A screen that can't open on the stub data (City Status) throws from its handler: the key was answered all
-    //  the same.
-    try {
-      event = press({ key, shiftKey: /^[A-Z]$/.test(key) });
-    } catch {
-      return false;
-    }
+    const event = press({ key, shiftKey: /^[A-Z]$/.test(key) });
 
     const acted =
       event.defaultPrevented ||
@@ -1205,8 +1215,10 @@ const run = async (): Promise<void> => {
   });
 
   unmarkForHelp();
+  console.error = logError;
 
   expect('every key How to play shows is bound', unbound, []);
+  expect('every window they open opens', logged, []);
 
   actionArea.innerHTML = '';
   actions = [];
