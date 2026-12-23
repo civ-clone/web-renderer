@@ -119,10 +119,23 @@ export const decodeSprite = async (
 export const HOSTED_TIMEOUT = 15000;
 
 /**
- * How long a game's plugin's sprite is waited for, in ms, fetched and decoded or made by its loader, before it's given
- *  up on and said, as one that fails is (#1926): one that never comes would otherwise never be said to be missing.
+ * How long a game's plugin's sprite is waited for, in ms, fetched and decoded or made by its loader, before the rest
+ *  are drawn without it and it's said, as one that fails is (#1926): one that never comes would otherwise never be said
+ *  to be missing. It goes on loading, and is drawn if it comes (#1929).
  */
 export const PLUGIN_ART_TIMEOUT = 15000;
+
+/**
+ * How long a plugin's sprite is left loading, in ms, before it's given up for good (#1929): its fetch is stopped, and
+ *  its loader told by the signal it's given. The plugins' registry changing then has it asked for afresh.
+ */
+export const PLUGIN_ART_GIVE_UP = 120000;
+
+// A plugin's sprite being loaded, or loaded: what waits for it, and what stops it.
+type PluginLoad = {
+  image: Promise<CanvasImageSource>;
+  drop: () => void;
+};
 
 /**
  * What `work` makes, given a signal that aborts once `timeout` ms have gone: rejects, naming `what`, if it hasn't
@@ -612,10 +625,25 @@ export class AssetStore extends Store<{
   #pluginShown = new Map<string, CanvasImageSource>();
   #pluginArtReady: Promise<void> = Promise.resolve();
   // Each plugin sprite's image, by its URL or loader, so one already loaded isn't loaded again when another changes.
-  #pluginImages = new Map<PluginSprite, Promise<CanvasImageSource>>();
+  #pluginImages = new Map<PluginSprite, PluginLoad>();
+  #pluginArtLate = new Set<() => void>();
 
   /** How long each plugin sprite is waited for, in ms, from when it's first loaded (`PLUGIN_ART_TIMEOUT`). */
   pluginArtTimeout = PLUGIN_ART_TIMEOUT;
+  /** How long it's left loading before it's given up for good, in ms (`PLUGIN_ART_GIVE_UP`). */
+  pluginArtGiveUp = PLUGIN_ART_GIVE_UP;
+
+  /**
+   * Tells `handler` when a plugin's sprite that was given up waiting for has come after all (#1929), once it's being
+   *  drawn in (`pluginArtReady`): what was drawn without it is to be drawn again. Returns what stops it.
+   */
+  onPluginArtLate(handler: () => void): () => void {
+    this.#pluginArtLate.add(handler);
+
+    return (): void => {
+      this.#pluginArtLate.delete(handler);
+    };
+  }
 
   /**
    * Settles once the plugins' sprites registered so far are drawn from (`loadPluginArt`), or given up on. Never rejects:
@@ -665,7 +693,6 @@ export class AssetStore extends Store<{
                 image,
               ],
               (error): null => {
-                this.#pluginImages.delete(sprite);
                 console.error(
                   `${id}'s sprite ${name} couldn't be loaded:`,
                   error
@@ -717,9 +744,9 @@ export class AssetStore extends Store<{
         registered.flatMap(([, art]) => Object.values(art.sprites))
       );
 
-      [...this.#pluginImages.keys()]
-        .filter((sprite) => !kept.has(sprite))
-        .forEach((sprite) => this.#pluginImages.delete(sprite));
+      [...this.#pluginImages]
+        .filter(([sprite]) => !kept.has(sprite))
+        .forEach(([, loading]) => loading.drop());
 
       this.#cachedScaledImages.clear();
       this.#cachedURLs.clear();
@@ -742,31 +769,68 @@ export class AssetStore extends Store<{
   }
 
   #pluginImage(sprite: PluginSprite): Promise<CanvasImageSource> {
-    if (!this.#pluginImages.has(sprite)) {
-      this.#pluginImages.set(
-        sprite,
-        // Given up on in time, as a hosted set's sheet is (`loadHosted`), so one that never comes is said.
-        withinTime(
-          typeof sprite === 'function' ? 'Its loader' : sprite,
-          this.pluginArtTimeout,
-          (signal) =>
-            typeof sprite === 'function'
-              ? // Inside a promise, so a loader that throws at once fails as one that rejects does.
-                Promise.resolve().then(sprite)
-              : fetch(sprite, { signal })
-                  .then((response) => {
-                    if (!response.ok) {
-                      throw new Error(`${sprite} answered ${response.status}.`);
-                    }
+    const kept = this.#pluginImages.get(sprite);
 
-                    return response.blob();
-                  })
-                  .then((blob) => decodeSprite(blob))
-        )
-      );
+    if (kept !== undefined) {
+      return kept.image;
     }
 
-    return this.#pluginImages.get(sprite)!;
+    const controller = new AbortController(),
+      { signal } = controller,
+      loading =
+        typeof sprite === 'function'
+          ? // Inside a promise, so a loader that throws at once fails as one that rejects does.
+            Promise.resolve().then(() => sprite(signal))
+          : fetch(sprite, { signal })
+              .then((response) => {
+                if (!response.ok) {
+                  throw new Error(`${sprite} answered ${response.status}.`);
+                }
+
+                return response.blob();
+              })
+              .then((blob) => decodeSprite(blob));
+    let overdue = false;
+    const giveUp = setTimeout(() => entry.drop(), this.pluginArtGiveUp),
+      entry: PluginLoad = {
+        // Waited for only so long, as a hosted set's sheet is (`loadHosted`), so one that never comes is said.
+        image: withinTime(
+          typeof sprite === 'function' ? 'Its loader' : sprite,
+          this.pluginArtTimeout,
+          () => loading
+        ).catch((error) => {
+          overdue = true;
+
+          throw error;
+        }),
+        drop: (): void => {
+          clearTimeout(giveUp);
+          controller.abort();
+
+          if (this.#pluginImages.get(sprite) === entry) {
+            this.#pluginImages.delete(sprite);
+          }
+        },
+      };
+
+    this.#pluginImages.set(sprite, entry);
+
+    loading.then(
+      () => {
+        clearTimeout(giveUp);
+
+        // Come after all, unless it's been dropped since: drawn in with the rest (#1929).
+        if (overdue && this.#pluginImages.get(sprite) === entry) {
+          entry.image = loading;
+          this.loadPluginArt();
+          this.#pluginArtLate.forEach((handler) => handler());
+        }
+      },
+      // Failed: asked for afresh by the next load.
+      () => entry.drop()
+    );
+
+    return entry.image;
   }
 
   /** Whether `pack`'s sheet, a hosted set's, has loaded (`loadHostedPack`). */

@@ -18,7 +18,10 @@ import {
   unitDetailsFor,
 } from '@civ-clone/ui-client/lib/unitDetailRows';
 import { neighbourOrders } from '@civ-clone/ui-client/lib/unitActions';
-import { setSprites } from '@civ-clone/ui-assets/lib/getPreloadedImage';
+import {
+  loadedSprites,
+  setSprites,
+} from '@civ-clone/ui-assets/lib/getPreloadedImage';
 import i18next from 'i18next';
 import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
 import { promotionChain, veteranChain } from './lib/promotions';
@@ -568,7 +571,8 @@ const run = async (): Promise<void> => {
     );
 
     // A game's plugins' art loads after the card is first drawn (#1924): drawn again with it, the same unit and all.
-    setSprites(new Map());
+    // The same sprites again, as a map of their own: emptied, every check after would draw from nothing (#1929).
+    setSprites(loadedSprites());
     details.update({ ...active } as Unit);
 
     const redrawnHeader = element.querySelector('.ui-unit-card-header');
@@ -619,7 +623,7 @@ const run = async (): Promise<void> => {
 
     const unchanged = element.querySelector('.ui-unit-card-action.Sleep');
 
-    setSprites(new Map());
+    setSprites(loadedSprites());
     actions.build(
       unit('Unit-1', { actions: [action('Sleep'), action('Disband')] }),
       null
