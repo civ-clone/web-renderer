@@ -56,10 +56,13 @@ import { typeNameOf } from '@civ-clone/core-data-object/DataObject';
 import requirementsData from './lib/requirements';
 import { instance as kitsInstance } from './lib/wearKits';
 import {
+  chosenCityStateType,
+  cityStateTypeNames,
   cityStateTypes,
   drawCityState,
   markCityStates,
 } from './lib/cityStates';
+import { chooseType } from '@civ-clone/base-city-state-influence/types';
 import { makeCityState } from '@civ-clone/base-city-state/cityStateOf';
 import {
   applyRuleSets,
@@ -651,6 +654,11 @@ export class Game implements IGame {
       )
     );
 
+    // The types a city state's seat chooses from. Answered as `civilizations` is.
+    answer(this.#transport, 'cityStateTypes', () =>
+      this.#load().then(() => cityStateTypeNames(defaultGame))
+    );
+
     // For each seat of a game being set up, the civilizations the rules keep off its map beside the other seats'
     //  (#2298), for the setup to grey out. Answered as `civilizations` is.
     answer(this.#transport, 'civilizationsRuledOut', (query) =>
@@ -955,6 +963,9 @@ export class Game implements IGame {
         // Checked now, so that a wrong name is refused before anything starts; `#createClient` looks it up again.
         this.#aiClientType(seat.ai);
       }
+
+      // The same, for `engine:start`.
+      chosenCityStateType(defaultGame, seat);
 
       return { seat, choice: resolveSeatChoice(seat, defaultGame, taken) };
     });
@@ -1409,6 +1420,13 @@ export class Game implements IGame {
         // Before it's given its units, for it to start with its one city (#2299).
         if (seat.cityState) {
           makeCityState(defaultGame, player);
+
+          // The rest are dealt theirs once every seat's choice is known, as the first player is added its units.
+          const CityStateType = chosenCityStateType(defaultGame, seat);
+
+          if (CityStateType !== null) {
+            chooseType(defaultGame, player, CityStateType);
+          }
         }
 
         // The client first, so the rules that run as the player is added know whether a person plays it.

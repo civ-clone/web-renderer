@@ -1,0 +1,834 @@
+// City states' friends and allies (base-city-state-influence, the City states add-on), in games played through the worker
+//  as the page plays them: what each type gives, in a game with Civilization's own rules for yields and moods; a gift
+//  and a peace a person asks for from the report; what a save keeps, and what one from before influence is given; and
+//  that computer players send gifts of their own.
+//
+//   --scenario played <file>     computer players and four city states, saved to <file> after `TURNS` turns
+//   --scenario load <file>       load <file>, and say what its city states are
+//   --scenario guard <file>      city states with an empty city and their soldiers abroad, then with enemies beside them
+//   --scenario person <file>     a person's orders, and what each type gives them
+
+// Must stay first: seeds `Math.random` before any engine module evaluates.
+import './lib/seed';
+import './lib/spawnedClients';
+import {
+  addInfluence,
+  allyOf,
+  atPeaceWith,
+  goldTreasury,
+  influenceOf,
+  seeksInfluence,
+  standingCityStates,
+  standingWith,
+} from '@civ-clone/base-city-state-influence/standing';
+import { chooseType, typeOf } from '@civ-clone/base-city-state-influence/types';
+import { mkdtempSync, readFileSync, writeFileSync } from 'fs';
+import City from '@civ-clone/core-city/City';
+import Contact from '@civ-clone/base-diplomacy-interaction-contact/Contact';
+import FoundsCities from '@civ-clone/base-unit-trait-founds-cities/FoundsCities';
+import Game from '@civ-clone/ui-worker-client/Game';
+import Player from '@civ-clone/core-player/Player';
+import Tile from '@civ-clone/core-world/Tile';
+import Unit from '@civ-clone/core-unit/Unit';
+import { Catapult, Settlers, Warrior } from '@civ-clone/civ1-unit/Units';
+import { cityStateReport } from '@civ-clone/base-city-state-influence/report';
+import { cityStateTypes } from '@civ-clone/base-city-state-influence/CityStateType';
+import { declareWar } from '@civ-clone/civ1-diplomacy/lib/declareWar';
+import { defaultGame } from '@civ-clone/core-game/defaultGame';
+import { dependenciesOf } from '@civ-clone/civ1-diplomacy/registerRules';
+import { instance as engine } from '@civ-clone/core-engine/Engine';
+import { execFileSync } from 'child_process';
+import { influences } from '@civ-clone/base-city-state-influence/Influence';
+import { join } from 'path';
+import pluginSets from '../../src/js/pluginSets';
+import { pluginsFrom } from '@civ-clone/ui-worker-client/Plugins';
+import { settleBonuses } from '@civ-clone/base-city-state-influence/bonuses';
+import { tmpdir } from 'os';
+import { typeNameOf } from '@civ-clone/core-data-object/DataObject';
+
+const TURNS = Number(process.env.CITY_STATE_TURNS ?? 150);
+
+type CityStateReport = {
+  civilization: string;
+  type: string | null;
+  ally: string | null;
+  influence: [player: string, value: number, war: boolean][];
+  // Those it has met and isn't at peace with, but for wars they began.
+  atWar: string[];
+};
+
+type Report = {
+  error: string | null;
+  states: CityStateReport[];
+  // How many gifts computer players sent.
+  gifts: number;
+  // The furthest any city state's unit but its Settlers was from its city as a turn started.
+  furthest: number;
+  // Each city state's type as the first turn starts, in the order of their seats.
+  first?: (string | null)[];
+  person?: PersonReport;
+  guard?: GuardReport;
+};
+
+type GuardReport = {
+  // Whether each, left with no soldiers while it built something else, turned to them a turn or two later.
+  turned: boolean[];
+  // How many soldiers each city state has in its city and away from it, some turns after its city was left empty.
+  soldiers: [city: number, away: number][];
+  // Whether each with an enemy beside it attacked it: the first has soldiers to spare, the second only two.
+  attacked: boolean[];
+};
+
+type Given = { none: number[]; friend: number[]; ally: number[] };
+
+type PersonReport = {
+  types: { [type: string]: Given };
+  // What the player's own copy of themself says of city states before they've met one, and after.
+  told: unknown[];
+  notices: string[];
+  gift: { gold: number[]; influence: number[] };
+  peace: { during: boolean; early: boolean; after: boolean };
+};
+
+const scenarioIndex = process.argv.indexOf('--scenario'),
+  scenario = scenarioIndex === -1 ? null : process.argv[scenarioIndex + 1]!,
+  file = scenarioIndex === -1 ? null : process.argv[scenarioIndex + 2]!;
+
+const nameOf = (player: Player): string =>
+    typeNameOf(player.civilization().sourceClass()),
+  statesNow = (): CityStateReport[] =>
+    standingCityStates(defaultGame).map((cityState) => {
+      const ally = allyOf(defaultGame, cityState),
+        type = typeOf(defaultGame, cityState);
+
+      return {
+        civilization: nameOf(cityState),
+        type: type === null ? null : typeNameOf(type),
+        ally: ally === null ? null : nameOf(ally),
+        influence: defaultGame
+          .extension(influences)
+          .byCityState(cityState)
+          .map((influence): [string, number, boolean] => [
+            nameOf(influence.player()),
+            influence.value(),
+            influence.warTurn() !== null,
+          ]),
+        atWar: defaultGame.players
+          .entries()
+          .filter(
+            (player) =>
+              seeksInfluence(defaultGame, player) &&
+              defaultGame.interactions
+                .getByPlayers(player, cityState)
+                .some((interaction) => interaction instanceof Contact) &&
+              !atPeaceWith(defaultGame, player, cityState) &&
+              !defaultGame
+                .extension(influences)
+                .byCityState(cityState)
+                .some(
+                  (influence) =>
+                    influence.player() === player &&
+                    influence.warTurn() !== null
+                )
+          )
+          .map(nameOf),
+      };
+    });
+
+const play = (name: string, path: string): void => {
+  const receivers = new Map<string, (data: any, meta?: any) => void>(),
+    sent: { channel: string; data: any }[] = [],
+    replies: { data: any; id: number }[] = [],
+    transport: any = {
+      receive: (channel: string, handler: (data: any) => void) => {
+        receivers.set(channel, handler);
+
+        return () => {};
+      },
+      receiveOnce: () => () => {},
+      reply: (channel: string, data: any, id: number) =>
+        replies.push({ data, id }),
+      request: () => new Promise(() => {}),
+      send: (channel: string, data: any) => sent.push({ channel, data }),
+    },
+    until = async (done: () => boolean, tries = 30000): Promise<boolean> => {
+      for (let i = 0; i < tries; i++) {
+        if (done()) {
+          return true;
+        }
+
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+
+      return false;
+    },
+    ask = async (channel: string, data: unknown): Promise<any> => {
+      const id = 1000 + replies.length;
+
+      receivers.get(channel)!(data, { id });
+
+      if (!(await until(() => replies.some((reply) => reply.id === id)))) {
+        throw new Error(`${channel} wasn't answered`);
+      }
+
+      return replies.find((reply) => reply.id === id)!.data;
+    },
+    failed = (): string | null =>
+      sent.find(
+        ({ channel }) => channel === 'workerError' || channel === 'loadFailed'
+      )?.data?.message ?? null,
+    report = (person?: PersonReport, guard?: GuardReport): never => {
+      process.stdout.write(
+        `\n${JSON.stringify({
+          error: failed(),
+          states: statesNow(),
+          gifts,
+          furthest,
+          first,
+          person,
+          guard,
+        } as Report)}\n`
+      );
+      process.exit(0);
+    };
+
+  let turns = 0,
+    gifts = 0,
+    furthest = 0,
+    first: (string | null)[] | undefined;
+
+  engine.on('turn:start', (): void => {
+    turns++;
+    standingCityStates(defaultGame).forEach((cityState) => {
+      const [city] = defaultGame.cities.getByPlayer(cityState);
+
+      if (city !== undefined) {
+        defaultGame.units
+          .getByPlayer(cityState)
+          .filter((unit) => !unit.hasTrait(FoundsCities))
+          .forEach((unit) => {
+            furthest = Math.max(
+              furthest,
+              unit.tile().distanceFrom(city.tile())
+            );
+          });
+      }
+    });
+    first ??= statesNow().map(({ type }) => type);
+  });
+  // Each city state's soldiers put on far tiles, fortified, as a game saved before they kept to their cities may have
+  //  them, and its city left empty: its city is guarded again, and none stays away. Then enemies are put beside two.
+  const guard = async (): Promise<GuardReport> => {
+    await until(() => turns > 0 || failed() !== null);
+
+    const cityStates = standingCityStates(defaultGame),
+      cityOf = (cityState: Player): City =>
+        defaultGame.cities.getByPlayer(cityState)[0]!,
+      soldiersOf = (cityState: Player): Unit[] =>
+        defaultGame.units
+          .getByPlayer(cityState)
+          .filter((unit) => !unit.destroyed() && !unit.hasTrait(FoundsCities)),
+      isFree = (tile: Tile): boolean =>
+        tile.isLand() &&
+        defaultGame.units.getByTile(tile).length === 0 &&
+        defaultGame.cities.getByTile(tile) === null,
+      after = async (count: number): Promise<void> => {
+        const then = turns + count;
+
+        await until(() => turns >= then || failed() !== null);
+      };
+
+    await until(
+      () =>
+        failed() !== null ||
+        (turns >= 20 &&
+          cityStates.every(
+            (cityState) =>
+              defaultGame.cities.getByPlayer(cityState).length === 1
+          ))
+    );
+    cityStates.forEach((cityState) => {
+      const home = cityOf(cityState).tile();
+
+      soldiersOf(cityState).forEach((unit) => unit.destroy());
+      home
+        .map()
+        .entries()
+        .filter((tile) => isFree(tile) && tile.distanceFrom(home) > 5)
+        .sort((a, b) => a.distanceFrom(home) - b.distanceFrom(home))
+        .slice(0, 4)
+        .forEach((tile) =>
+          new Warrior(null, cityState, tile, defaultGame.rules).setActive(false)
+        );
+    });
+    // Each has its dearest building or Wonder under way, not a choice still to make.
+    const under = cityStates.map((cityState) => {
+      const cityBuild = defaultGame.cityBuilds.getByCity(cityOf(cityState)),
+        [dearest] = cityBuild
+          .available()
+          .filter(
+            (buildItem) =>
+              !Object.prototype.isPrototypeOf.call(Unit, buildItem.item())
+          )
+          .sort((a, b) => b.cost().value() - a.cost().value());
+
+      cityBuild.build(dearest!.item());
+
+      return { cityBuild, item: dearest!.item() };
+    });
+
+    await after(2);
+
+    const turned = under.map(
+      ({ cityBuild, item }, index) =>
+        cityBuild.building()?.item() !== item ||
+        defaultGame.units.getByTile(cityOf(cityStates[index]!).tile()).length >
+          0
+    );
+
+    await after(43);
+
+    const soldiers = cityStates.map((cityState): [number, number] => {
+        const home = cityOf(cityState).tile(),
+          all = soldiersOf(cityState),
+          inCity = all.filter((unit) => unit.tile() === home).length;
+
+        return [inCity, all.length - inCity];
+      }),
+      [enemy] = defaultGame.players
+        .entries()
+        .filter(
+          (player) =>
+            seeksInfluence(defaultGame, player) &&
+            nameOf(player) !== 'Barbarian'
+        ) as [Player],
+      attackers = new Set<Player>(),
+      sides = cityStates.slice(0, 2);
+
+    engine.on('unit:defeated', (unit: Unit, by: Unit): void => {
+      // Settlers attack no one: the Catapult was the one attacking, whichever won.
+      if (unit instanceof Settlers && by instanceof Catapult) {
+        attackers.add(by.player());
+      } else if (unit instanceof Catapult && by instanceof Settlers) {
+        attackers.add(unit.player());
+      }
+    });
+    sides.forEach((cityState, index) => {
+      const home = cityOf(cityState).tile();
+
+      if (
+        !defaultGame.interactions
+          .getByPlayers(enemy, cityState)
+          .some((interaction) => interaction instanceof Contact)
+      ) {
+        defaultGame.interactions.register(
+          new Contact(enemy, cityState, defaultGame.rules, defaultGame.turn)
+        );
+      }
+
+      declareWar(dependenciesOf(defaultGame), enemy, cityState);
+      soldiersOf(cityState).forEach((unit) => unit.destroy());
+      Array(index === 0 ? 3 : 2)
+        .fill(null)
+        .forEach(() => new Catapult(null, cityState, home, defaultGame.rules));
+      new Settlers(
+        null,
+        enemy,
+        home.getNeighbours().find(isFree)!,
+        defaultGame.rules
+      ).setActive(false);
+    });
+    await after(2);
+
+    return {
+      turned,
+      soldiers,
+      attacked: sides.map((cityState) => attackers.has(cityState)),
+    };
+  };
+
+  // The person's turn, driven as the page drives it.
+  const person = async (): Promise<PersonReport> => {
+    const player = defaultGame.players
+        .entries()
+        .find(
+          (player) =>
+            seeksInfluence(defaultGame, player) &&
+            nameOf(player) !== 'Barbarian'
+        )!,
+      [cityState, second] = standingCityStates(defaultGame) as [Player, Player],
+      own = (): City[] => defaultGame.cities.getByPlayer(player),
+      notices = (): string[] =>
+        sent
+          .filter(({ channel }) => channel === 'gameNotification')
+          .map(({ data }) => JSON.stringify(data))
+          .filter((data) => data.includes('CityStates.'))
+          .map((data) => /CityStates\.[a-z-]+/.exec(data)![0]),
+      told: unknown[] = [cityStateReport(defaultGame, player).length],
+      act = async (data: object): Promise<void> => {
+        receivers.get('action')!(data);
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      };
+
+    // Founded where its Settlers stand, for it to have a city to be given anything in.
+    await until(() => player.actions().length > 0);
+
+    if (own().length === 0) {
+      defaultGame.units
+        .getByPlayer(player)
+        .flatMap((unit) => unit.actions(unit.tile()))
+        .find((action) => typeNameOf(action.sourceClass()) === 'FoundCity')!
+        .perform();
+      await until(() => own().length > 0, 300);
+    }
+
+    defaultGame.interactions.register(
+      new Contact(player, cityState, defaultGame.rules, defaultGame.turn)
+    );
+    told.push(cityStateReport(defaultGame, player).length);
+
+    const treasury = goldTreasury(defaultGame, player)!,
+      gold: number[] = [],
+      influence: number[] = [],
+      note = (): void => {
+        gold.push(treasury.value());
+        influence.push(influenceOf(defaultGame, player, cityState));
+      };
+
+    treasury.set(300);
+    note();
+    // A worth that isn't what it says now is refused, as is a city state that hasn't been met.
+    await act({
+      name: 'GiveGift',
+      cityState: cityState.id(),
+      gold: 100,
+      worth: 40,
+    });
+    await act({
+      name: 'GiveGift',
+      cityState: second.id(),
+      gold: 100,
+      worth: 22,
+    });
+    note();
+    await act({
+      name: 'GiveGift',
+      cityState: cityState.id(),
+      gold: 200,
+      worth: 48,
+    });
+    note();
+
+    const [city] = own(),
+      types = Object.fromEntries(
+        defaultGame
+          .extension(cityStateTypes)
+          .entries()
+          .map((Type) => {
+            chooseType(defaultGame, cityState, Type);
+
+            const at = (influence: number): number[] => {
+              addInfluence(
+                defaultGame,
+                player,
+                cityState,
+                influence - influenceOf(defaultGame, player, cityState)
+              );
+              settleBonuses(defaultGame, player);
+
+              return ['Research', 'Gold', 'Production', 'Luxuries', 'Happiness']
+                .map((yieldName) =>
+                  city!
+                    .yields()
+                    .filter((one) => {
+                      let Class = one.constructor;
+
+                      while (Class !== null && Class.name !== '') {
+                        if (Class.name === yieldName) {
+                          return true;
+                        }
+
+                        Class = Object.getPrototypeOf(Class);
+                      }
+
+                      return false;
+                    })
+                    .reduce((total, one) => total + one.value(), 0)
+                )
+                .map((value) => Math.round(value * 100) / 100);
+            };
+
+            return [
+              typeNameOf(Type),
+              { none: at(0), friend: at(30), ally: at(60) },
+            ];
+          })
+      ) as PersonReport['types'];
+
+    // As a Diplomat's Meet with Leader asks for an audience, which would make peace there and then.
+    declareWar(dependenciesOf(defaultGame), player, cityState);
+    engine.emit('player:meet-with-leader', player, cityState);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    const during = atPeaceWith(defaultGame, player, cityState);
+
+    await act({ name: 'MakePeace', cityState: cityState.id() });
+
+    const early = atPeaceWith(defaultGame, player, cityState);
+
+    for (let turn = 0; turn < 10; turn++) {
+      defaultGame.turn.increment();
+    }
+
+    await act({ name: 'MakePeace', cityState: cityState.id() });
+
+    return {
+      types,
+      told,
+      notices: notices(),
+      gift: { gold, influence },
+      peace: {
+        during,
+        early,
+        after: atPeaceWith(defaultGame, player, cityState),
+      },
+    };
+  };
+
+  console.error = () => {};
+  console.warn = () => {};
+
+  new Game(transport, pluginsFrom(pluginSets));
+
+  (async (): Promise<void> => {
+    receivers.get('setOption')!({
+      name: 'automateLocalPlayer',
+      value: name !== 'person',
+    });
+
+    if (name === 'load') {
+      receivers.get('load')!({ data: readFileSync(path, 'utf8') });
+
+      await until(() =>
+        sent.some(
+          ({ channel, data }) =>
+            channel === 'loadFailed' ||
+            (channel === 'notification' &&
+              typeof data === 'string' &&
+              data.startsWith('loaded'))
+        )
+      );
+
+      report();
+
+      return;
+    }
+
+    await ask('choosePluginSet', {
+      id: pluginSets.default,
+      addOns: ['city-states', 'civilizations'],
+    });
+
+    const cityState = { kind: 'computer', cityState: true };
+
+    Object.entries({
+      width: 48,
+      height: 32,
+      difficulty: name === 'person' ? 'Chieftain' : 'King',
+      seats: [
+        { kind: 'human', civilization: 'Roman' },
+        ...(name === 'person'
+          ? [{ kind: 'computer' }]
+          : Array(4).fill({ kind: 'computer' })),
+        cityState,
+        {
+          ...cityState,
+          // A name every object has, and no type of city state.
+          cityStateType:
+            name === 'unknown' ? 'constructor' : 'LuxuriesCityState',
+        },
+        ...(name === 'person' ? [] : [cityState, cityState]),
+      ],
+    }).forEach(([option, value]) =>
+      receivers.get('setOption')!({ name: option, value })
+    );
+
+    receivers.get('start')!(null);
+
+    if (name === 'person') {
+      await until(() => turns > 0 || failed() !== null);
+
+      if (failed() !== null) {
+        report();
+      }
+
+      report(await person());
+
+      return;
+    }
+
+    if (name === 'guard') {
+      report(undefined, await guard());
+
+      return;
+    }
+
+    await until(
+      () =>
+        turns >= TURNS ||
+        failed() !== null ||
+        sent.some(({ channel }) => channel === 'gameOver')
+    );
+
+    gifts = defaultGame
+      .extension(influences)
+      .entries()
+      .filter((influence) => influence.giftTurn() !== null).length;
+
+    if (failed() === null) {
+      receivers.get('save')!({ name: 'influence' });
+      writeFileSync(
+        path,
+        sent.find(({ channel }) => channel === 'saveGame')!.data.data
+      );
+    }
+
+    report();
+  })().catch((error: any): void => {
+    process.stderr.write(`${error?.stack ?? error}\n`);
+    process.exit(1);
+  });
+};
+
+if (scenario !== null) {
+  play(scenario, file!);
+} else {
+  const failures: string[] = [];
+  let checks = 0,
+    finished = false;
+
+  const expect = (
+    description: string,
+    actual: unknown,
+    expected: unknown
+  ): void => {
+    checks++;
+
+    const [a, e] = [actual, expected].map((value) => JSON.stringify(value));
+
+    if (a !== e) {
+      failures.push(`${description}\n    expected: ${e}\n    actual:   ${a}`);
+    }
+  };
+
+  // A run that stops before it reports has checked nothing (#473).
+  process.on('exit', (code: number): void => {
+    if (code === 0 && !finished) {
+      process.stderr.write(
+        'FAIL cityStateInfluence: stopped before the checks ran\n'
+      );
+      process.exitCode = 1;
+    }
+  });
+
+  const finish = (): void => {
+    finished = true;
+
+    if (failures.length > 0) {
+      process.stderr.write(
+        `FAIL cityStateInfluence\n  ${failures.join('\n  ')}\n`
+      );
+      process.exit(1);
+    }
+
+    process.stdout.write(`PASS cityStateInfluence: ${checks} checks\n`);
+  };
+
+  const run = (name: string, path: string): Report => {
+      try {
+        const output = execFileSync(
+          process.execPath,
+          [process.argv[1]!, '--scenario', name, path],
+          {
+            encoding: 'utf8',
+            env: process.env,
+            maxBuffer: 256 * 1024 * 1024,
+            timeout: 2 * 60 * 1000,
+          }
+        );
+
+        return JSON.parse(output.trim().split('\n').slice(-1)[0]!);
+      } catch (error) {
+        process.stderr.write(
+          `FAIL cityStateInfluence: ${name} did not report\n${
+            (error as any)?.stderr || (error as any)?.message || error
+          }\n`
+        );
+        process.exit(1);
+      }
+    },
+    directory = mkdtempSync(join(tmpdir(), 'city-state-influence-')),
+    path = join(directory, 'game.json');
+
+  const { error, person } = run('person', path),
+    given = (type: string, of: number): number[] =>
+      (['none', 'friend', 'ally'] as const).map(
+        (standing) =>
+          (person?.types[type]?.[standing][of] ?? NaN) -
+          (person?.types[type]?.none[of] ?? NaN)
+      );
+
+  expect('a person’s game starts', error, null);
+  expect(
+    'a friend of a Science, Gold or Production city state is given 2 in the capital, and its ally 5, 5 and 4',
+    [
+      given('ScienceCityState', 0),
+      given('GoldCityState', 1),
+      given('ProductionCityState', 2),
+    ],
+    [
+      [0, 2, 5],
+      [0, 2, 5],
+      [0, 2, 4],
+    ]
+  );
+  expect(
+    'one of a Luxuries city state is given 2 luxuries in a city, which make one of its citizens happy',
+    [given('LuxuriesCityState', 3), given('LuxuriesCityState', 4)],
+    [
+      [0, 2, 2],
+      [0, 1, 1],
+    ]
+  );
+  expect(
+    'none gives anything else',
+    Object.entries(person?.types ?? {}).map(([type]) =>
+      [0, 1, 2, 3, 4].filter((of) => given(type, of)[2] !== 0)
+    ),
+    [[0], [1], [2], [3, 4]]
+  );
+  expect('a city state is told of once it’s met', person?.told, [0, 1]);
+  expect(
+    'a gift is sent for what it was shown to be worth, to one that’s been met, and no other is',
+    person?.gift,
+    { gold: [300, 300, 100], influence: [0, 0, 48] }
+  );
+  expect(
+    'the player is told as they meet it, as their standing with it changes, as it turns their Diplomat’s talks away, and as they make peace',
+    [
+      'CityStates.met',
+      'CityStates.standing',
+      'CityStates.no-talks',
+      'CityStates.peace',
+    ].map((key) => person?.notices.includes(key)),
+    [true, true, true, true]
+  );
+  expect(
+    'it makes peace after a war they began once they’ve stopped fighting for 10 turns',
+    person?.peace,
+    { during: false, early: false, after: true }
+  );
+
+  expect(
+    'a game with a type of city state there isn’t is refused, not dealt another',
+    run('unknown', path).error?.includes("'constructor'"),
+    true
+  );
+
+  const played = run('played', path);
+
+  if (process.argv.includes('--show')) {
+    process.stdout.write(`${JSON.stringify(played, null, 1)}\n`);
+  }
+
+  expect('the game is played', played.error, null);
+
+  // There's no save to go on with: what stopped it is what to say.
+  if (played.error !== null) {
+    finish();
+  }
+
+  expect(
+    'the type picked is given, and the rest are each dealt one of the others',
+    [played.first?.[1], [...(played.first ?? [])].sort()],
+    [
+      'LuxuriesCityState',
+      [
+        'GoldCityState',
+        'LuxuriesCityState',
+        'ProductionCityState',
+        'ScienceCityState',
+      ],
+    ]
+  );
+  expect(
+    'each is at peace with everyone it has met who didn’t go to war with it',
+    played.states.flatMap(({ atWar }) => atWar),
+    []
+  );
+  expect('computer players send gifts', played.gifts > 0, true);
+  // Each explored the world before (`StayHome`).
+  expect(
+    'a city state’s units keep to its city',
+    played.furthest <= 3 ? 'home' : `${played.furthest} tiles away`,
+    'home'
+  );
+
+  const { error: guardError, guard } = run('guard', path + '.guard');
+
+  expect('a game with city states left unguarded is played', guardError, null);
+  expect(
+    'a city state left without soldiers turns to them from what it was building',
+    guard?.turned,
+    Array(4).fill(true)
+  );
+  expect(
+    'a city state with an empty city guards it again, and leaves no soldier abroad',
+    guard?.soldiers.map(([city, away]) => [city >= 2, away]),
+    Array(4).fill([true, 0])
+  );
+  expect(
+    'it attacks a weak enemy beside it with soldiers to spare, but not with the two its city keeps',
+    guard?.attacked,
+    [true, false]
+  );
+
+  const loaded = run('load', path);
+
+  expect(
+    'a save keeps each one’s type, ally, and influence',
+    [loaded.error, loaded.states],
+    [null, played.states]
+  );
+
+  // As it was saved before there was influence: with no type, ally, influence or peace.
+  const old = join(directory, 'old.json'),
+    before = JSON.parse(readFileSync(path, 'utf8')),
+    since = ['CityStateAffairs', 'Influence'];
+
+  before.entities = before.entities.filter(
+    ({ type }: { type: string }) => !since.includes(type)
+  );
+  Object.keys(before.registries)
+    .filter((name) => name.startsWith('base-city-state-influence:'))
+    .forEach((name) => delete before.registries[name]);
+  delete before.engine.plugins['@civ-clone/base-city-state-influence'];
+  writeFileSync(old, JSON.stringify(before));
+
+  const fromBefore = run('load', old);
+
+  expect(
+    'one from before is dealt each a type, with no influence yet',
+    [
+      fromBefore.error,
+      fromBefore.states.map(({ ally, influence, type }) => [
+        type !== null,
+        ally,
+        influence,
+      ]),
+    ],
+    [null, played.states.map(() => [true, null, []])]
+  );
+
+  finish();
+}

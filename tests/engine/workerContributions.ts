@@ -78,6 +78,13 @@ import registerNotifications from '@civ-clone/ui-worker-client/Client/notificati
 import { tmpdir } from 'os';
 import { workerRules } from '@civ-clone/ui-worker-client/workerRules';
 
+// How many contributions the default set's own add-ons bring: they load before the packages made here.
+const setBrings = contributions().filter(
+    ({ foreign }) => !('fixtureFaith' in (foreign?.City ?? {}))
+  ).length,
+  // Those made here.
+  added = () => contributions().slice(setBrings);
+
 const { uiPackagesIn } = require('../../tools/lib/uiPackages');
 
 const failures: string[] = [];
@@ -685,9 +692,9 @@ const run = async (): Promise<void> => {
   expect(
     'and leave what there was',
     [
-      contributions().length,
+      added().length,
       actionHandlers().length,
-      contributions().map(({ foreign }) => Object.keys(foreign!.City!)),
+      added().map(({ foreign }) => Object.keys(foreign!.City!)),
     ],
     [1, handlers.length, [['fixtureFaith', 'fixtureSaints']]]
   );
@@ -846,7 +853,7 @@ const run = async (): Promise<void> => {
           actionHandlers: [[MandatoryPlayerAction, async () => false]],
         })
       ),
-      Object.keys(contributions()[1]!.foreign!.City!),
+      Object.keys(added()[1]!.foreign!.City!),
     ],
     [
       "@civ-clone/ui-third's notices must each be an event and what tells of it.",
@@ -866,8 +873,8 @@ const run = async (): Promise<void> => {
           notifications: [['fixture:city-blessed', () => null]],
         })
       ),
-      contributions().length,
-      Object.keys(contributions()[0]!.foreign!.City!),
+      added().length,
+      Object.keys(added()[0]!.foreign!.City!),
     ],
     [
       '@civ-clone/ui-test-plugin has contributed already: a package brings all it adds in one call.',

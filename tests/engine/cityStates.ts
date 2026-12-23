@@ -485,6 +485,16 @@ if (scenario !== null) {
     ].map(isSeat),
     [true, false, false, false]
   );
+  expect(
+    'and only a city state’s seat has a type of one, by name',
+    [
+      { kind: 'computer', cityState: true, cityStateType: 'GoldCityState' },
+      { kind: 'computer', cityStateType: 'GoldCityState' },
+      { kind: 'human', cityStateType: 'GoldCityState' },
+      { kind: 'computer', cityState: true, cityStateType: 1 },
+    ].map(isSeat),
+    [true, false, false, false]
+  );
 
   const played = run('played', path);
 

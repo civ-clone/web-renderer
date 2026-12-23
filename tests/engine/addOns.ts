@@ -1192,7 +1192,9 @@ if (scenario === 'classes') {
             [
               '@civ-clone/city-states',
               '@civ-clone/civ1-civilization',
+              '@civ-clone/civ1-diplomacy',
               '@civ-clone/civ1-earth-generator',
+              '@civ-clone/simple-ai-client',
             ],
           ],
           [
