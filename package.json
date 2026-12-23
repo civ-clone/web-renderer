@@ -183,6 +183,7 @@
     "test:clips-3d": "node tools/run-suite.js ui clips3d",
     "test:shots-3d": "node tools/run-suite.js ui shots3d",
     "test:models-3d": "node tools/run-suite.js ui models3d",
+    "test:load-models": "node tools/run-suite.js ui loadModels",
     "test:highlight": "node tools/run-suite.js ui highlight",
     "test:grid-lines": "node tools/run-suite.js ui gridLines",
     "test:hosted-models": "node tools/run-suite.js ui hostedModels",

@@ -1742,6 +1742,76 @@ expect(
   );
 }
 
+// Each foot soldier's shot leaves by the tip of the musket or rifle that's drawn (#1454): the gun's part taken from the
+//  figures' own, its top end found as it's placed and turned, and each shot just in front of one.
+{
+  const measured = [
+    'Musketman',
+    'Rifleman',
+    'AlpineTrooper',
+    'Partisan',
+    'Marine',
+    'Paratrooper',
+  ].map((type) => {
+    const look = unitTable[type]!,
+      // How far up the figures stand, on their stand.
+      parts = figureGeometry(look, colours),
+      stood = kit.body(look, colours, false, 1, 'figures');
+
+    stood.computeBoundingBox();
+
+    const lift = stood.boundingBox!.min.y - parts.boundingBox!.min.y,
+      tips = figureParts(look, colours)
+        .parts.filter(({ size }) => size.join() === [0.008, 0.11, 0.01].join())
+        .map((part) =>
+          new Vector3(0, 0.5, 0)
+            .applyMatrix4(partMatrix(part))
+            .add(new Vector3(0, lift, 0))
+        ),
+      points = drawMarker(kit, {
+        city: null,
+        unit: unit(type),
+      }).getObjectByName(FIGURES_PART)!.userData[FIRES_FROM] as [
+        number,
+        number,
+        number
+      ][];
+
+    return {
+      type,
+      tips: tips.length,
+      points: points.length,
+      // How far each shot is from the nearest gun's tip: across, up and in front.
+      off: points.map(([x, y, z]) => {
+        const tip = [...tips].sort(
+          (a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z)
+        )[0]!;
+
+        return [x - tip.x, y - tip.y, z - tip.z];
+      }),
+    };
+  });
+
+  expect(
+    'each foot soldier’s shot leaves by the tip of its drawn musket or rifle, one for each gun: all six types',
+    measured
+      .filter(
+        ({ tips, points, off }) =>
+          points === 0 ||
+          tips !== points ||
+          !off.every(
+            ([across, up, front]) =>
+              Math.abs(across!) < 0.016 &&
+              Math.abs(up!) < 0.007 &&
+              front! > 0 &&
+              front! < 0.025
+          )
+      )
+      .map(({ type }) => type),
+    []
+  );
+}
+
 if (failures.length > 0) {
   process.stderr.write(
     `FAIL figures: ${
