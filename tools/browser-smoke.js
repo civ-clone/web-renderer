@@ -51,6 +51,8 @@ const NAME = 'browser-smoke',
   // The hand-over `loadSaveFromFile` makes before it reloads the page: the save in IndexedDB, a marker and the seats
   //  in `sessionStorage`. Kept in step with `packages/menus/lib/savedGame.ts` by this test failing when it isn't.
   PENDING = 'civ-clone:pending-save',
+  // This hand-over's own key, which its marker names (#1155).
+  PENDING_KEY = `civ-clone:pending-save:${Date.now()}-tool`,
   PENDING_SEATS = 'civ-clone:pending-save-seats',
   PENDING_DB = 'civ-clone-saved-game',
   PENDING_STORE = 'pending-save',
@@ -519,13 +521,15 @@ const load = async (page, url, save) => {
 
       transaction.objectStore(${JSON.stringify(
         PENDING_STORE
-      )}).put(${JSON.stringify(save)}, ${JSON.stringify(PENDING)});
+      )}).put(${JSON.stringify(save)}, ${JSON.stringify(PENDING_KEY)});
       transaction.oncomplete = resolve;
       transaction.onerror = () => reject(transaction.error);
     });
 
     database.close();
-    sessionStorage.setItem(${JSON.stringify(PENDING)}, 'waiting');
+    sessionStorage.setItem(${JSON.stringify(PENDING)}, ${JSON.stringify(
+    PENDING_KEY
+  )});
     sessionStorage.setItem(${JSON.stringify(PENDING_SEATS)}, ${JSON.stringify(
     JSON.stringify({ [playerId]: { kind: 'human', name: 'Smoke' } })
   )});

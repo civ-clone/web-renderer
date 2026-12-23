@@ -35,7 +35,12 @@ import { t } from 'i18next';
  * using, so a game cannot be loaded over the top of one that is in progress. A
  * reload gives a new worker, with nothing in it.
  */
+// The marker in `sessionStorage`, and the start of each hand-over's own key in IndexedDB (#1155).
 const PENDING = 'civ-clone:pending-save',
+  // When an older build's record, kept under `PENDING` itself, was first seen, to clear it by age like any other.
+  PENDING_SEEN = 'civ-clone:pending-save-seen',
+  // How old a record is before it's taken to be left by a tab closed before it was loaded, in ms: a day.
+  PENDING_MAX_AGE = 24 * 60 * 60 * 1000,
   // The seats reassigned before the load (#608), small enough for `sessionStorage` beside the marker.
   PENDING_SEATS = 'civ-clone:pending-save-seats',
   // A save made by an older version that the player asked to be fixed, and the name its fixed copy is kept under.
@@ -104,6 +109,12 @@ const keepSeats: AskSeats = async () => ({});
  * `sessionStorage` belongs to the tab, IndexedDB to the origin. It is what
  * keeps a save waiting mid-reload from being picked up by a different tab, or
  * by this origin's next visit if the reload never happens.
+ *
+ * Each hand-over has a record of its own, and the marker names it, so two tabs
+ * loading at once never read or delete each other's save (#1155). A record
+ * left by a tab closed before it loaded is cleared by its age, at the next
+ * hand-over. A build from before this marked `waiting` and kept the save under
+ * `PENDING` itself: a page reloaded from one still finds it there.
  */
 type PendingSave = {
   'pending-save': {
@@ -122,18 +133,71 @@ const pendingSaveStore = (): Store<PendingSave> => {
   return store;
 };
 
+// The key of the record this tab's marker names, or null with no save waiting. Throws where storage is blocked.
+const pendingKey = (): string | null => {
+  const marker = sessionStorage.getItem(PENDING);
+
+  if (marker === null) {
+    return null;
+  }
+
+  return marker.startsWith(`${PENDING}:`) ? marker : PENDING;
+};
+
+// A new hand-over's key: when it was made, for its age, and enough besides that no two tabs' are the same.
+const newKey = (): string =>
+  `${PENDING}:${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+
+// Deletes the records left by tabs closed before they loaded them. Best-effort: a hand-over goes ahead without it.
+const clearOldSaves = async (): Promise<void> => {
+  try {
+    const records = pendingSaveStore(),
+      keys = (await records.keys()).map(String),
+      now = Date.now(),
+      old = (made: number): boolean => now - made > PENDING_MAX_AGE;
+
+    for (const key of keys) {
+      if (
+        key.startsWith(`${PENDING}:`) &&
+        old(parseInt(key.slice(PENDING.length + 1), 10))
+      ) {
+        await records.delete(key);
+      }
+    }
+
+    // An older build's says nothing of its age, so it's counted from when it's first seen here.
+    const seen = Number((await records.get(PENDING_SEEN)) ?? NaN);
+
+    if (!keys.includes(PENDING)) {
+      await records.delete(PENDING_SEEN);
+    } else if (Number.isNaN(seen)) {
+      await records.set(String(now), PENDING_SEEN);
+    } else if (old(seen)) {
+      await records.delete(PENDING);
+      await records.delete(PENDING_SEEN);
+    }
+  } catch {
+    // What's left is tried again at the next hand-over.
+  }
+};
+
 /**
  * Forgets the save waiting to be loaded (`readPendingSave`), once its load has been sent, so the next reload doesn't
- *  load it again. Best-effort, and also called from paths that are already reporting a failure.
+ *  load it again. This tab's own record only: another tab's is its own to load. Best-effort, and also called from paths
+ *  that are already reporting a failure.
  */
 export const discardPendingSave = async (): Promise<void> => {
   try {
+    const key = pendingKey();
+
     sessionStorage.removeItem(PENDING);
     sessionStorage.removeItem(PENDING_SEATS);
     sessionStorage.removeItem(PENDING_REPAIR);
     sessionStorage.removeItem(PENDING_FIX_AS);
 
-    await pendingSaveStore().clear();
+    if (key !== null) {
+      await pendingSaveStore().delete(key);
+    }
   } catch {
     // Nothing useful to do about a failure to clean up after a failure.
   }
@@ -437,27 +501,45 @@ export const handOverSave = async (
   // For one loaded as it is, what its fixed copy would be kept as (`PendingLoad`).
   fixAs?: SaveRepairRequest
 ): Promise<void> => {
-  try {
-    await pendingSaveStore().set(data, PENDING);
+  const key = newKey();
 
-    sessionStorage.setItem(PENDING, 'waiting');
+  try {
+    // First, so the room they took is there for this one.
+    await clearOldSaves();
+
+    // One this tab was still waiting to load, which this takes the place of.
+    const before = pendingKey();
+
+    await pendingSaveStore().set(data, key);
+
+    sessionStorage.setItem(PENDING, key);
     sessionStorage.setItem(PENDING_SEATS, JSON.stringify(seats));
 
     [
       [PENDING_REPAIR, repair],
       [PENDING_FIX_AS, fixAs],
-    ].forEach(([key, value]): void => {
+    ].forEach(([slot, value]): void => {
       if (value === undefined) {
-        sessionStorage.removeItem(key as string);
+        sessionStorage.removeItem(slot as string);
       } else {
-        sessionStorage.setItem(key as string, JSON.stringify(value));
+        sessionStorage.setItem(slot as string, JSON.stringify(value));
       }
     });
+
+    if (before !== null) {
+      await pendingSaveStore()
+        .delete(before)
+        .catch((): void => {});
+    }
   } catch (error) {
     // The reload *is* the load: with nothing handed over there would be
     // nothing on the other side of it, so say so and stay where we are rather
     // than blink and carry on with the game that is already running.
     await discardPendingSave();
+    // And the new one, where the marker never came to name it.
+    await pendingSaveStore()
+      .delete(key)
+      .catch((): void => {});
 
     window.alert(t(failure, { error: (error as Error).message }));
 
@@ -478,8 +560,12 @@ export const readPendingSave = async (): Promise<PendingLoad | null> => {
   // The marker first, and only then the store: it is what says the save
   // waiting on this origin is this tab's, and it means a page load that is not
   // a hand-over never opens the database at all.
+  let key: string | null;
+
   try {
-    if (sessionStorage.getItem(PENDING) === null) {
+    key = pendingKey();
+
+    if (key === null) {
       // Seats left from a load that never happened are nobody's: gone, so they never go with a later save.
       sessionStorage.removeItem(PENDING_SEATS);
       sessionStorage.removeItem(PENDING_REPAIR);
@@ -494,7 +580,7 @@ export const readPendingSave = async (): Promise<PendingLoad | null> => {
   }
 
   try {
-    const data = (await pendingSaveStore().get(PENDING)) ?? null,
+    const data = (await pendingSaveStore().get(key)) ?? null,
       seats = parseSeats(sessionStorage.getItem(PENDING_SEATS)),
       repair = parseRepair(sessionStorage.getItem(PENDING_REPAIR)),
       fixAs = parseRepair(sessionStorage.getItem(PENDING_FIX_AS));
