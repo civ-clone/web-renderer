@@ -20,6 +20,7 @@ import {
 import { tmpdir } from 'os';
 import { dirname, join } from 'path';
 import {
+  ClipRole,
   RiggedModel,
   readModelManifest,
 } from '@civ-clone/ui-map-3d/models/modelSet';
@@ -737,7 +738,7 @@ const untextured = (data: Buffer): ArrayBuffer => {
 }
 
 // Every rigged copy that ships, as it's built beside the page: whole in itself, and played as `loadModels` reads it
-//  (#1450).
+//  (#1450); the file its manifest's SHA-256 says, with every clip and blow it names kept, and played (#1387).
 const riggedChecks = async (): Promise<void> => {
   for (const { name: setName, path, text, source: set } of realistic) {
     const output = mkdtempSync(join(tmpdir(), 'hosted-models-rigs-')),
@@ -753,9 +754,17 @@ const riggedChecks = async (): Promise<void> => {
       throw new Error(read);
     }
 
+    type Named = {
+      sha256: string;
+      clips: { [role: string]: string };
+      strikes?: { [role: string]: number };
+    };
+
     const faults: string[] = [],
+      namedOf = (name: string): Named | undefined =>
+        (set.models[name] as { rigged?: Named }).rigged,
       names = Object.keys(set.models).filter(
-        (name) => (set.models[name] as { rigged?: object }).rigged !== undefined
+        (name) => namedOf(name) !== undefined
       );
 
     for (const name of names) {
@@ -774,21 +783,39 @@ const riggedChecks = async (): Promise<void> => {
           throw new Error('not whole in itself');
         }
 
+        if (sha256(copy) !== namedOf(name)!.sha256) {
+          throw new Error('not the file its manifest says');
+        }
+
         if (rigged === undefined) {
           throw new Error('dropped as the manifest’s read');
         }
 
-        clipsOf(
+        // Each clip and blow the manifest names, one for a role the map doesn't play being left out as it's read.
+        const { clips, strikes } = clipsOf(
           await new GLTFLoader().parseAsync(untextured(copy), ''),
           rigged
         );
+
+        const lost = [
+          ...Object.keys(namedOf(name)!.clips).filter(
+            (role) => !clips.has(role as ClipRole)
+          ),
+          ...Object.keys(namedOf(name)!.strikes ?? {}).filter(
+            (role) => !strikes.has(role as ClipRole)
+          ),
+        ];
+
+        if (lost.length > 0) {
+          throw new Error(`nothing played for ${lost.join(', ')}`);
+        }
       } catch (error) {
         faults.push(`${name}: ${(error as Error).message}`);
       }
     }
 
     expect(
-      `${setName}: every rigged copy it ships is whole in itself, with the clips its manifest names`,
+      `${setName}: every rigged copy it ships is whole in itself, the file its manifest says, with every clip and blow it names`,
       [names.length > 0, faults],
       [true, []]
     );
