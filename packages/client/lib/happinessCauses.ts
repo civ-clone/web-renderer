@@ -85,16 +85,21 @@ const classNameAsWords = (name: string): string => {
 /**
  * What a Happiness or Unhappiness yield the Happiness reports list as a cause is called, when the report has nothing
  *  better to draw for it (a building, a unit, the luxuries): `City.Happiness.reason.<class name>` from the
- *  translations, which a plugin adds for its own reasons, given the yield as `reason` to say more from; else the
+ *  translations, which a plugin adds for its own reasons, given the yield as `reason` to say more from, and
+ *  its value as `count`, for plural forms (#1942); else the
  *  yield's own name (`<class name>.name` in `yield`); else its class name as words, never the class name as it is.
  */
-export const happinessReasonLabel = (cityYield: { _: string }): string =>
+export const happinessReasonLabel = (cityYield: {
+  _: string;
+  value?: unknown;
+}): string =>
   plainText(`City.Happiness.reason.${cityYield._}`, {
     defaultValue: t(`${cityYield._}.name`, {
       defaultValue: classNameAsWords(cityYield._),
       ns: 'yield',
     }),
     reason: cityYield,
+    ...(typeof cityYield.value === 'number' ? { count: cityYield.value } : {}),
   });
 
 /** What changed some citizens' moods, for an interface to draw. */
