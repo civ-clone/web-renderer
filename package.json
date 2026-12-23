@@ -237,6 +237,7 @@
     "test:staggered-portal:iso": "node tools/run-suite.js ui staggeredPortal --iso",
     "test:staggered-portal:hex": "node tools/run-suite.js ui staggeredPortal --hex",
     "test:render-geometry": "node tools/run-suite.js ui renderGeometry",
+    "test:render-geometry-compare": "node tools/run-suite.js ui renderGeometryCompare",
     "test:render-geometry:update": "node tools/run-suite.js ui renderGeometry -- --update",
     "test:patch-refs": "node tools/run-suite.js engine patchRefs",
     "test:parse-boolean-param": "node tools/run-suite.js ui parseBooleanParam",
