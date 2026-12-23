@@ -882,6 +882,61 @@ const run = async (): Promise<void> => {
       'Actions.FixtureLater.title'
     );
 
+    // Raised again the same turn, once dealt with: its action gone, then back (#2106).
+    raised.press();
+    buildLater([]);
+    buildLater([later('later-3', 'unit-2')]);
+    raised.skip();
+
+    expect(
+      'gone and raised again the same turn, it comes back',
+      label(),
+      'Actions.FixtureLater.title'
+    );
+
+    // And one that stands for more than it did when it was left (a unit with another level), still on offer (#2106).
+    registerPlayerAction(scope, 'FixtureLevels', {
+      panel: 'primary',
+      priority: 2,
+      queue: 45,
+      leavesQueueOnceOpened: true,
+      holdsAutoEndTurn: (playerAction) =>
+        (playerAction.value as unknown as { levels: number }).levels,
+      component: (playerAction, { transport }) =>
+        new Opens(playerAction, transport),
+    });
+
+    const levels = (count: number) =>
+      buildLater([
+        action('FixtureLevels', `levels-${count}`, {
+          id: 'unit-3',
+          levels: count,
+        }),
+      ]);
+
+    levels(2);
+
+    // Round to it, wherever the button was.
+    if (label() !== 'Actions.FixtureLevels.title') {
+      raised.skip();
+    }
+
+    opened.length = 0;
+    raised.press();
+    expect('two levels, opened and left', opened, ['levels-2']);
+    levels(1);
+
+    expect('with one of them taken, it stays out', label(), 'End turn');
+
+    levels(2);
+    raised.skip();
+
+    expect(
+      'and with another won, it comes back',
+      label(),
+      'Actions.FixtureLevels.title'
+    );
+
     scope.dispose();
     raisedArea.remove();
   }

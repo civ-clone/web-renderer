@@ -7,7 +7,7 @@ import playerActions from './playerActions';
 //  of every update, and `EndTurnFlow` asks it as it looks whether to end the turn by itself.
 
 // How many `action` stands for, as its placement counts them (`holdsAutoEndTurn`): one, unless it says.
-const countOf = (action: PlayerAction): number => {
+export const countOf = (action: PlayerAction): number => {
   const holds = playerActions.get(action._)?.holdsAutoEndTurn;
 
   if (typeof holds !== 'function') {
