@@ -379,6 +379,7 @@
     "ts:compile:tests": "node tools/typecheck-tests.js",
     "ts:compile:strict": "node tools/strict-types.js",
     "watch": "node esbuild.js watch",
+    "test:stage-glow": "node tools/run-suite.js ui stageGlow",
     "test:suite-part": "node tools/run-suite.js ui suitePart",
     "test:run-suite": "node tools/run-suite-self-test.js",
     "test:test-all": "node tools/test-all-self-test.js",
