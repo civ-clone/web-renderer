@@ -270,6 +270,33 @@ const linkedTo = (text: string, url: string): HTMLElement => {
 };
 
 /**
+ * A credit's line: the work, its author and its licence in the order the translation puts them (#1325), the string split
+ *  at its placeholders, each piece still set as text or a link.
+ */
+const creditLine = ({
+  work,
+  author,
+  url,
+  licence,
+}: NonNullable<LibrarySet['credits']>[number]): (string | HTMLElement)[] => {
+  // Each placeholder stands for itself until the line is split, so a manifest's words can't pass for one.
+  const places: { [name: string]: () => string | HTMLElement } = {
+    work: () => linkedTo(work, url),
+    author: () => author,
+    licence: () => linkedTo(licence.name, licence.url),
+  };
+
+  return plainText(
+    'LibraryWindow.credit',
+    Object.fromEntries(
+      Object.keys(places).map((name) => [name, `\u0000${name}\u0000`])
+    )
+  )
+    .split('\u0000')
+    .map((part, index) => (index % 2 === 0 ? part : places[part]!()));
+};
+
+/**
  * Whose work `set` is made from, as it credits each (docs/3d-renderer.md D3): each work, linked, its author, and its
  *  licence, linked, in a list a player opens. Nothing where it credits none.
  */
@@ -282,18 +309,10 @@ const creditsOf = ({ credits }: LibrarySet): HTMLElement[] => {
     list = s<HTMLUListElement>('<ul></ul>');
 
   summary.textContent = t('LibraryWindow.credits', { count: credits.length });
-  credits.forEach(({ work, author, url, licence }) => {
+  credits.forEach((credit) => {
     const item = s<HTMLLIElement>('<li></li>');
 
-    item.append(
-      linkedTo(work, url),
-      ' ',
-      plainText('LibraryWindow.credit-author', {
-        author,
-      }),
-      ' · ',
-      linkedTo(licence.name, licence.url)
-    );
+    item.append(...creditLine(credit));
     list.append(item);
   });
 
