@@ -11,6 +11,7 @@
     "./components/LockedSlider": "./components/LockedSlider.ts",
     "./components/LockedSliderGroup": "./components/LockedSliderGroup.ts",
     "./components/SidebarSection": "./components/SidebarSection.ts",
+    "./lib/cancelSpaceUp": "./lib/cancelSpaceUp.ts",
     "./lib/cannotHover": "./lib/cannotHover.ts",
     "./lib/contrast": "./lib/contrast.ts",
     "./lib/filterRows": "./lib/filterRows.ts",

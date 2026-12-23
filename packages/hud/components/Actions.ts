@@ -15,6 +15,7 @@ import Revolution from './Actions/Revolution';
 import Spaceship from './Actions/Spaceship';
 import Transport from '@civ-clone/ui-client/Transport';
 import { getClosestAncestorMatching } from '@civ-clone/ui-widgets/lib/html';
+import { cancelSpaceUp } from '@civ-clone/ui-widgets/lib/cancelSpaceUp';
 import playerActions, {
   PlayerActionPlacement,
 } from '@civ-clone/ui-client/lib/playerActions';
@@ -280,6 +281,11 @@ export class Actions extends Element implements IActions {
           ? getClosestAncestorMatching(currentChild ?? null, '.action')
           : null,
         action = actionElement && this.#actions.get(actionElement);
+
+      // What it opens takes the focus (the Revolution question's OK), before the key is let go (#2149).
+      if (key === ' ' && action) {
+        cancelSpaceUp();
+      }
 
       action?.activate();
 

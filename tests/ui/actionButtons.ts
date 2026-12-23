@@ -269,6 +269,43 @@ const run = async (): Promise<void> => {
       ['action', { name: 'EndTurn' }],
     ]);
 
+    // What Space opens takes the focus before the key is let go, and some browsers click that on the keyup (#2149).
+    const released = (): boolean => {
+      const event = Object.assign(
+        new Event('keyup', { bubbles: true, cancelable: true }),
+        { key: ' ' }
+      );
+
+      window.dispatchEvent(event);
+
+      return event.defaultPrevented;
+    };
+
+    Object.defineProperty(document, 'activeElement', {
+      configurable: true,
+      get: () => orb,
+    });
+
+    const unpressed = released();
+
+    // On the panel, as its Enter above.
+    actions
+      .element()
+      .dispatchEvent(
+        Object.assign(
+          new Event('keydown', { bubbles: true, cancelable: true }),
+          { key: ' ', code: 'Space' }
+        )
+      );
+
+    Reflect.deleteProperty(document, 'activeElement');
+
+    expect(
+      "an orb pressed with Space cancels that Space's keyup, and no other (#2149)",
+      [unpressed, released(), released()],
+      [false, true, false]
+    );
+
     actions.element().remove();
   }
 
