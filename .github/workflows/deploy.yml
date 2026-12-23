@@ -58,8 +58,8 @@ jobs:
           fetch-depth: 0
 
       # The same pnpm the lockfile was written with. Its settings — overrides,
-      # `blockExoticSubdeps`, `minimumReleaseAge`, `allowBuilds` — live in
-      # pnpm-workspace.yaml, so a frozen install here matches a local one.
+      # `blockExoticSubdeps`, the one-day wait for new releases, `allowBuilds` —
+      # live in pnpm-workspace.yaml, so a frozen install here matches a local one.
       - uses: pnpm/action-setup@v6
         with:
           version: 11.5.2
@@ -92,8 +92,8 @@ jobs:
           fetch-depth: 0
 
       # The same pnpm the lockfile was written with. Its settings — overrides,
-      # `blockExoticSubdeps`, `minimumReleaseAge`, `allowBuilds` — live in
-      # pnpm-workspace.yaml, so a frozen install here matches a local one.
+      # `blockExoticSubdeps`, the one-day wait for new releases, `allowBuilds` —
+      # live in pnpm-workspace.yaml, so a frozen install here matches a local one.
       - uses: pnpm/action-setup@v6
         with:
           version: 11.5.2

@@ -374,8 +374,7 @@ Then, once the whole wave is published, in `web-renderer`:
 
 ```sh
 rm -rf node_modules pnpm-lock.yaml
-pnpm install --config.confirmModulesPurge=false \
-  --config.minimumReleaseAge=0 --config.blockExoticSubdeps=false
+pnpm install --config.confirmModulesPurge=false
 civ duplicates        # must report one copy each before you trust the suite
 civ stale             # every installed copy must match its checkout
 civ typecheck         # every checkout still compiles against the new tree

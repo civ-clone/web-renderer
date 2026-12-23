@@ -30,11 +30,16 @@ allowBuilds:
   core-js: false
   esbuild: true
 
-# pnpm 11 defaults to refusing versions published very recently as a
-# supply-chain measure. That is a sensible default and a problem here: this
-# project's own 62 packages were published minutes ago, and resolution silently
-# picked the previous version instead.
-minimumReleaseAge: 0
+# pnpm 11 won't install a release until it's a day old, a guard against a
+# compromised release on npm. Our own packages (@civ-clone) are exempt: they're
+# often only minutes old when we pick them up, and without the exemption
+# resolution silently took the previous version. The wait is strict: when no
+# version older than a day fits, the install fails rather than take a newer one.
+# Only our own scope is exempt (#2312): never set the wait to 0.
+minimumReleaseAge: 1440
+minimumReleaseAgeStrict: true
+minimumReleaseAgeExclude:
+  - '@civ-clone/*'
 
 # Each package lists the engine and npm packages it imports as peerDependencies (#862), which the root's own
 # dependencies provide: installing them again under packages/*/node_modules would hide what `civ sync` links
