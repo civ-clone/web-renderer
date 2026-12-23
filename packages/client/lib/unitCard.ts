@@ -7,6 +7,7 @@ import {
 } from './unitActions';
 import { unitDetailsFor, unitDetailsSignature } from './unitDetailRows';
 import { keyForAction } from './unitActionKeys';
+import { Registry } from '@civ-clone/ui-platform/lib/registry';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
 
 // What the active unit's card says (#2181), as plain data, for an interface to draw: the classic one's sidebar section
@@ -140,39 +141,72 @@ export const unitButtonGroups: UnitButtonGroup[] = [
   'special',
 ];
 
-// Where each action is listed: what the unit is told to do, what it does to the land, and the rest (founding a city, a
-//  caravan's or a diplomat's errands). An action not named here is special.
-const groupOf: { [name: string]: UnitButtonGroup } = {
-  Activate: 'orders',
-  Airlift: 'orders',
-  Automate: 'orders',
-  Disband: 'orders',
-  Disembark: 'orders',
-  Embark: 'orders',
-  Explore: 'orders',
-  Fortify: 'orders',
-  HealUnit: 'orders',
-  NoOrders: 'orders',
-  Paradrop: 'orders',
-  SetHomeCity: 'orders',
-  Sleep: 'orders',
-  Unload: 'orders',
-  BuildAirbase: 'terrain',
-  BuildFarmland: 'terrain',
-  BuildFortress: 'terrain',
-  BuildIrrigation: 'terrain',
-  BuildMine: 'terrain',
-  BuildRailroad: 'terrain',
-  BuildRoad: 'terrain',
-  CleanPollution: 'terrain',
-  ClearForest: 'terrain',
-  ClearJungle: 'terrain',
-  ClearSwamp: 'terrain',
-  Pillage: 'terrain',
-  PlantForest: 'terrain',
-  SneakPillage: 'terrain',
-  TransformTerrain: 'terrain',
-};
+/** Where an action is listed on the card. */
+export type UnitActionGroup = { group: UnitButtonGroup };
+
+/**
+ * Where each action is listed, by action name (#2140): what the unit is told to do, what it does to the land, and the
+ *  rest (founding a city, a caravan's or a diplomat's errands). A game's plugin says where its order goes by registering
+ *  it (`scope.register(unitActionGroups, name, { group })`). An action not named here is special.
+ */
+export const unitActionGroups = new Registry<UnitActionGroup>(
+  'unit action group',
+  (entry, name): void => {
+    const group = (entry as Partial<UnitActionGroup> | null)?.group;
+
+    if (!unitButtonGroups.includes(group as UnitButtonGroup)) {
+      throw new TypeError(
+        `${name}'s group must be one of ${unitButtonGroups.join(', ')}.`
+      );
+    }
+  }
+);
+
+(
+  [
+    [
+      'orders',
+      [
+        'Activate',
+        'Airlift',
+        'Automate',
+        'Disband',
+        'Disembark',
+        'Embark',
+        'Explore',
+        'Fortify',
+        'HealUnit',
+        'NoOrders',
+        'Paradrop',
+        'SetHomeCity',
+        'Sleep',
+        'Unload',
+      ],
+    ],
+    [
+      'terrain',
+      [
+        'BuildAirbase',
+        'BuildFarmland',
+        'BuildFortress',
+        'BuildIrrigation',
+        'BuildMine',
+        'BuildRailroad',
+        'BuildRoad',
+        'CleanPollution',
+        'ClearForest',
+        'ClearJungle',
+        'ClearSwamp',
+        'Pillage',
+        'PlantForest',
+        'SneakPillage',
+        'TransformTerrain',
+      ],
+    ],
+  ] as [UnitButtonGroup, string[]][]
+).forEach(([group, names]) =>
+  names.forEach((name) => unitActionGroups.register(name, { group }))
+);
 
 /** One of the active unit's buttons. */
 export type UnitButton = {
@@ -202,7 +236,7 @@ export const unitButtons = (unit: Unit | null): UnitButton[] =>
           name,
           label: actionLabel(action),
           key: keyForAction(name),
-          group: groupOf[name] ?? 'special',
+          group: unitActionGroups.get(name)?.group ?? 'special',
           forNeighbour: isNeighbourOrder(unit, action),
         };
       });
@@ -222,11 +256,13 @@ export const unitButtonsSignature = (
     // And what each offers to choose from (M2b): a pillage's improvements change with the tile.
     // And its label: an action can say what it costs, or what it makes of the unit (`actionLabel`).
     // And its key, which a plugin's order has only once the plugin has registered it.
-    buttons.map(({ action, key, label }) => [
+    // And its group, as its key.
+    buttons.map(({ action, key, label, group }) => [
       action._,
       action.to?.id,
       action.targets,
       label,
       key,
+      group,
     ]),
   ]);
