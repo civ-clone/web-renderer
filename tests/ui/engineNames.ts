@@ -36,6 +36,7 @@ import * as Civ2Units from '@civ-clone/civ2-unit/Units';
 import * as Civ2Wonders from '@civ-clone/civ2-wonder/Wonders';
 import * as WorldCivilizations from '@civ-clone/civilizations/Civilizations';
 import * as WorldLeaders from '@civ-clone/civilizations/Leaders';
+import { catalogue } from '@civ-clone/civilizations/catalogue';
 
 let finished = false;
 
@@ -47,6 +48,17 @@ process.on('exit', (code: number): void => {
 });
 
 type Classes = { [name: string]: unknown };
+
+// Everything the Civilizations add-on can bring, base-civilizations' roster and extra leaders among them, which its
+//  own classes don't include (#2309).
+const addOnCivilizations: Classes = Object.fromEntries(
+    catalogue.map(([Civilization]) => [Civilization.name, Civilization])
+  ),
+  addOnLeaders: Classes = Object.fromEntries(
+    catalogue.flatMap(([, leaders]) =>
+      leaders.map((Leader) => [Leader.name, Leader])
+    )
+  );
 
 // What the interface looks each kind of class up by: a key made from the class's name, in a namespace.
 const kinds: [string, string, (name: string) => string[], Classes[]][] = [
@@ -80,13 +92,18 @@ const kinds: [string, string, (name: string) => string[], Classes[]][] = [
     'civilization',
     'civilization',
     (name) => [`${name}.name`, `${name}.nation`, `${name}.plural`],
-    [Civ1Civilizations, WorldCivilizations, Civ2Civilizations],
+    [
+      Civ1Civilizations,
+      WorldCivilizations,
+      addOnCivilizations,
+      Civ2Civilizations,
+    ],
   ],
   [
     'leader',
     'civilization',
     (name) => [`Leader.${name}.name`],
-    [Civ1Leaders, WorldLeaders, Civ2Leaders],
+    [Civ1Leaders, WorldLeaders, addOnLeaders, Civ2Leaders],
   ],
   [
     'difficulty level',
