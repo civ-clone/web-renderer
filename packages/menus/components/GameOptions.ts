@@ -50,6 +50,35 @@ import { t } from 'i18next';
 // The library this row last opened, brought to the front rather than opened twice: Options isn't modal in a game.
 let library: LibraryWindow | null = null;
 
+// Moves `element` to be the last of its siblings, keeping where it's scrolled to (#2172). `moveBefore` keeps all of its
+//  state; a browser without it takes the element out of the page and back, which scrolls it to the top.
+const bringForward = (element: HTMLElement): void => {
+  const parent = element.parentElement as
+    | (HTMLElement & {
+        moveBefore?: (node: Node, child: Node | null) => void;
+      })
+    | null;
+
+  if (parent === null) {
+    return;
+  }
+
+  if (typeof parent.moveBefore === 'function') {
+    parent.moveBefore(element, null);
+
+    return;
+  }
+
+  const body = element.querySelector('.body'),
+    scrolled = body?.scrollTop ?? 0;
+
+  parent.append(element);
+
+  if (body !== null) {
+    body.scrollTop = scrolled;
+  }
+};
+
 /**
  * The Assets row: "Civilization assets imported · 289 sprites" or "Civilization assets not imported" (an upgrade on
  *  civ.one's own art since #1063), what each other set says of its import, such as whether its map art is complete
@@ -74,15 +103,20 @@ export const assetsRow = (inGame: boolean = false): HTMLElement => {
             if (library !== null && library.element().isConnected) {
               const element = library.element();
 
-              // Last among its siblings, so drawn over Options, which can have opened since, then given the focus. A
-              //  modal one is already on top, and moving it would take it out of the top layer.
-              if (!element.classList.contains('modal')) {
-                element.parentElement?.append(element);
+              // Only one opened as this one would be: in a game it's not modal and imports nothing (#2172).
+              if (element.classList.contains('modal') !== inGame) {
+                // Last among its siblings, so drawn over Options, which can have opened since, then given the focus. A
+                //  modal one is already on top, and moving it would take it out of the top layer.
+                if (!element.classList.contains('modal')) {
+                  bringForward(element);
+                }
+
+                element.focus();
+
+                return;
               }
 
-              element.focus();
-
-              return;
+              library.close();
             }
 
             library = new LibraryWindow({ modal: !inGame }, { inGame });
