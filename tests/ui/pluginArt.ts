@@ -546,6 +546,100 @@ const run = async (): Promise<void> => {
       }
     }
 
+    // One that comes after it's given up waiting for is drawn all the same, and said (#1929); its loader is told by
+    //  its signal once it's given up for good: left too long, or the plugin's art gone.
+    {
+      const timeout = assetStore.pluginArtTimeout,
+        giveUp = assetStore.pluginArtGiveUp,
+        slowScope = new GameScope(),
+        signals: { [name: string]: AbortSignal } = {},
+        finish: { [name: string]: (image: CanvasImageSource) => void } = {},
+        slow =
+          (name: string) =>
+          (signal?: AbortSignal): Promise<CanvasImageSource> => {
+            signals[name] = signal!;
+
+            return new Promise((resolve) => (finish[name] = resolve));
+          },
+        later = (ms: number) =>
+          new Promise((resolve) => setTimeout(resolve, ms));
+      let told = 0;
+      const stop = assetStore.onPluginArtLate(() => told++);
+
+      assetStore.pluginArtTimeout = 20;
+      errors.length = 0;
+
+      try {
+        slowScope.register(pluginArt, 'fixtureSlowArt', {
+          packs: [withArt!.id],
+          sprites: { 'units/fixtureslow': slow('late') },
+        });
+        await assetStore.pluginArtReady;
+
+        const without =
+          getPreloadedImage('units/fixtureslow', withArt) !== sprite &&
+          !signals['late']!.aborted;
+
+        finish['late']!(sprite);
+        await later(10);
+        await assetStore.pluginArtReady;
+
+        check(
+          "a sprite that comes after it's given up waiting for is drawn, and what drew without it is told",
+          without &&
+            told === 1 &&
+            getPreloadedImage('units/fixtureslow', withArt) === sprite
+        );
+
+        assetStore.pluginArtGiveUp = 40;
+        slowScope.register(pluginArt, 'fixtureLostArt', {
+          packs: [withArt!.id],
+          sprites: { 'units/fixturelost': slow('lost') },
+        });
+        await assetStore.pluginArtReady;
+
+        const waiting = !signals['lost']!.aborted;
+
+        await later(60);
+        finish['lost']!(sprite);
+        await later(10);
+
+        check(
+          "one left too long is given up for good: its loader's told, and what it makes after isn't drawn",
+          waiting &&
+            signals['lost']!.aborted &&
+            told === 1 &&
+            getPreloadedImage('units/fixturelost', withArt) !== sprite
+        );
+
+        assetStore.pluginArtGiveUp = giveUp;
+
+        const goneScope = new GameScope();
+
+        goneScope.register(pluginArt, 'fixtureGoneArt', {
+          packs: [withArt!.id],
+          sprites: { 'units/fixturegone': slow('gone') },
+        });
+        await assetStore.pluginArtReady;
+
+        const wanted = !signals['gone']!.aborted;
+
+        goneScope.dispose();
+        await assetStore.pluginArtReady;
+
+        check(
+          "a loader is told as its plugin's art goes",
+          wanted && signals['gone']!.aborted
+        );
+      } finally {
+        stop();
+        assetStore.pluginArtTimeout = timeout;
+        assetStore.pluginArtGiveUp = giveUp;
+        slowScope.dispose();
+        await assetStore.pluginArtReady;
+      }
+    }
+
     // A load that fails as it's drawn from, superseded by another that fails too, is said, not left unhandled (#1926).
     {
       const unhandled: unknown[] = [],

@@ -1,8 +1,13 @@
 import { Point, SpriteAnchors } from '../tilesets/TilesetDescriptor';
 import { Registry } from '@civ-clone/ui-platform/lib/registry';
 
-/** A sprite a plugin brings: the URL of its image, or what loads it. */
-export type PluginSprite = string | (() => Promise<CanvasImageSource>);
+/**
+ * A sprite a plugin brings: the URL of its image, or what loads it. A loader is given a signal that aborts when its
+ *  sprite is no longer wanted: the plugin's art gone, or the loader left too long (`PLUGIN_ART_GIVE_UP`, #1929).
+ */
+export type PluginSprite =
+  | string
+  | ((signal?: AbortSignal) => Promise<CanvasImageSource>);
 
 /**
  * Sprites a game's plugin brings for packs that exist (#1822): `packs`, the ids of the packs they suit (each drawn for
