@@ -548,7 +548,7 @@ package in a wave.
 | `ERR_PNPM_UNEXPECTED_STORE`, then an empty `node_modules` | The tree is linked from store v10 and pnpm 11 wants v11. It purges *before* checking anything else, so a later failure leaves nothing installed. |
 | `ERR_PNPM_LOCKFILE_CONFIG_MISMATCH` on `overrides` | pnpm 11 reads `overrides` from `pnpm-workspace.yaml`. The lockfile recorded pins no current config declared. |
 | `ERR_PNPM_EXOTIC_SUBDEP` | 22 of these packages are `github:`-declared and several depend on each other that way. pnpm 11 blocks git-resolved subdependencies by default; pnpm 10 did not. `blockExoticSubdeps: false`. |
-| **Resolution silently picks the previous version** | pnpm 11 refuses versions published very recently, as a supply-chain measure. Ours were minutes old. **No warning, no error.** `minimumReleaseAge: 0`. |
+| **Resolution silently picks the previous version** | pnpm 11 refuses versions published very recently, as a supply-chain measure. Ours were minutes old. **No warning, no error.** Exempt our own scope only: `minimumReleaseAgeExclude: ['@civ-clone/*']` (#2312). |
 
 That last one is the dangerous one. `core-registry@0.1.2` was on the registry
 and `pnpm install` quietly chose `0.1.1`. Clearing every cache and deleting both
