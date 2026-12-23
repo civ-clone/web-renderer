@@ -122,6 +122,7 @@ const controller = new InputController({
         mandatoryActions,
         cities: [],
         units: [],
+        treasuries: [],
         research: {
           complete: [],
           available: [],

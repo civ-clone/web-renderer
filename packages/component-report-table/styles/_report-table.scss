@@ -277,6 +277,21 @@
     margin-top: 0;
     width: auto;
   }
+
+  // The treasury's parts, under both (#2281).
+  .ui-report-treasury:not([hidden]) {
+    display: grid;
+    flex-basis: 100%;
+    gap: 0 1rem;
+    grid-template-columns: max-content max-content;
+    margin: 0;
+
+    dd {
+      font-variant-numeric: tabular-nums;
+      margin: 0;
+      text-align: right;
+    }
+  }
 }
 
 .ui-report-table {

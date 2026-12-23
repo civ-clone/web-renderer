@@ -15,6 +15,12 @@ export const rowIdsOf = (cities: City[]): string[] =>
 /** Each of the player's cities, its growth and its build: a row of the City Status or Trade Report. */
 export const cityRowIds: PlayerIds = (player) => rowIdsOf(player.cities);
 
+/** The Trade report's: each city's row, and the treasuries, whose parts it shows (#2281). */
+export const tradeIds: PlayerIds = (player) => [
+  ...cityRowIds(player),
+  ...(player.treasuries ?? []).map(({ id }) => id),
+];
+
 /** The player's research and each of its cities. */
 export const researchIds: PlayerIds = (player) => [
   player.research.id,

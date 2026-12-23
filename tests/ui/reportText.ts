@@ -57,6 +57,7 @@ const run = async (): Promise<void> => {
   await import('./lib/strings');
   await import('../../translations/civ1-city/en');
   await import('../../translations/civ1-city-improvement/en');
+  await import('../../translations/civ2-city-improvement/en');
 
   const maintenance = (improvement: string) => ({
       _: 'CityImprovementMaintenanceGold',
@@ -77,7 +78,7 @@ const run = async (): Promise<void> => {
     portal = {} as Portal;
 
   const report = new TradeReport(
-    { id: 'Player-1', cities: [city] } as unknown as Player,
+    { id: 'Player-1', cities: [city], treasuries: [] } as unknown as Player,
     portal,
     transport
   );
@@ -97,6 +98,7 @@ const run = async (): Promise<void> => {
   const paying = new TradeReport(
     {
       id: 'Player-1',
+      treasuries: [],
       cities: [
         {
           ...city,
@@ -129,10 +131,50 @@ const run = async (): Promise<void> => {
 
   paying.close();
 
+  // Where the treasury has more than the cities' gold, the totals are its parts, as the top bar's tooltip has them,
+  //  ending with what the bar shows (#2281).
+  const building = new TradeReport(
+    {
+      id: 'Player-1',
+      cities: [city],
+      treasuries: [
+        {
+          id: 'Treasury-1',
+          yield: { _: 'Gold' },
+          income: [
+            { source: 'income', value: 5 },
+            { source: 'upkeep', value: -2 },
+            { source: 'capitalization', value: 4 },
+          ],
+        },
+      ],
+    } as unknown as Player,
+    portal,
+    transport
+  );
+
+  await settle();
+
+  expect(
+    'the Trade report totals the treasury’s parts, where Capitalization pays in',
+    ['.totals dt', '.totals dd'].map((cells) =>
+      Array.from(building.element().querySelectorAll(cells)).map((cell) =>
+        cell.textContent?.replace(/\s+/g, ' ').trim()
+      )
+    ),
+    [
+      ['Income', 'Upkeep', 'Capitalization', 'Net'],
+      ['5 / turn', '2 / turn', '4 / turn', '7 / turn'],
+    ]
+  );
+
+  building.close();
+
   // A name that isn't on its founder's list is the player's own text, or a save file's: shown, not parsed (#849).
   const marked = new TradeReport(
     {
       id: 'Player-1',
+      treasuries: [],
       cities: [{ ...city, id: 'City-marked', name: '<b>Hub</b>' }],
     } as unknown as Player,
     portal,
