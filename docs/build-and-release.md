@@ -149,8 +149,7 @@ then resolve the renderer against them with a full reinstall:
 
 ```sh
 rm -rf node_modules pnpm-lock.yaml
-pnpm install --config.confirmModulesPurge=false --config.minimumReleaseAge=0 \
-  --config.blockExoticSubdeps=false
+pnpm install --config.confirmModulesPurge=false
 ```
 
 and check the tree before trusting anything built from it:

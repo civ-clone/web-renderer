@@ -125,8 +125,7 @@ const run = (args) => {
       '--pending`) or the lockfile has not picked it up — and `pnpm update` will\n' +
       'not, it re-resolves only what it names:\n\n' +
       '  rm -rf node_modules pnpm-lock.yaml && pnpm install \\\n' +
-      '    --config.confirmModulesPurge=false --config.minimumReleaseAge=0 \\\n' +
-      '    --config.blockExoticSubdeps=false\n' +
+      '    --config.confirmModulesPurge=false\n' +
       (behind.length > 0
         ? `\n${behind.length} checkout(s) are BEHIND the installed copy — someone ` +
           'published\nfrom elsewhere. `git pull` those before changing them.\n'
