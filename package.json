@@ -349,6 +349,7 @@
     "test:intelligence": "node tools/run-suite.js engine intelligence",
     "test:military": "node tools/run-suite.js engine military",
     "test:trade-routes": "node tools/run-suite.js engine tradeRoutes",
+    "test:treasury-income": "node tools/run-suite.js engine treasuryIncome",
     "test:translations": "node tools/run-suite.js ui translations",
     "pretest:engine-names": "npm run -s build:generate-translations-ts",
     "test:engine-names": "node tools/run-suite.js ui engineNames",

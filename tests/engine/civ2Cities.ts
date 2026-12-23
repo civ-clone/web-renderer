@@ -46,6 +46,7 @@ import Client from '@civ-clone/core-client/Client';
 import { Colossus, GreatWall } from '@civ-clone/civ2-wonder/Wonders';
 import FillGenerator from '@civ-clone/simple-world-generator/tests/lib/FillGenerator';
 import Player from '@civ-clone/core-player/Player';
+import TurnStart from '@civ-clone/core-player/Rules/TurnStart';
 import PlayerWorld from '@civ-clone/core-player-world/PlayerWorld';
 import Tile from '@civ-clone/core-world/Tile';
 import {
@@ -820,6 +821,54 @@ const run = async (): Promise<void> => {
     ],
     [true, true, true, true]
   );
+
+  // The income the page is sent, with a city building Capitalization, is what the treasury gains at the turn's end
+  //  (#2282); `treasuryIncome` has Civ1's.
+  {
+    build.setAuto(false);
+    build.build(Capitalization);
+
+    const treasury = defaultGame.playerTreasuries.getByPlayerAndType(us, Gold);
+    let sent: any = null;
+
+    const patches = new PlayerPatches(
+      {
+        send: (_channel: string, data: any[]) =>
+          data.forEach((patch) => {
+            sent =
+              patch[treasury.id()]?.value.objects[treasury.id()]?.income ??
+              sent;
+          }),
+      } as any,
+      ((filter: any) => filter ?? ((object: any) => object)) as any,
+      new ActionsState(),
+      () => stubView(() => us)
+    );
+
+    patches.cities();
+    patches.flush();
+
+    treasury.set(100);
+    defaultGame.rules.process(TurnStart, us);
+
+    expect(
+      'at the turn’s end the treasury gains what the income sent says, Capitalization’s gold among it',
+      [
+        treasury.value() - 100,
+        sent.some(
+          ({ source, value }: { source: string; value: number }) =>
+            source === 'capitalization' && value > 0
+        ),
+      ],
+      [
+        sent.reduce(
+          (total: number, { value }: { value: number }) => total + value,
+          0
+        ),
+        true,
+      ]
+    );
+  }
 
   finished = true;
 
