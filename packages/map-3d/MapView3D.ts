@@ -716,6 +716,8 @@ export class MapView3D implements MapRenderer {
   #inner: number;
   // What stops the page telling of its art changing, which the yields' icons are drawn from.
   #stopArtChanged: () => void = (): void => {};
+  // What takes back the page's lookups of the plugins' looks and marks, which are the models' own (#2142).
+  #stopLookUps: (() => void)[] = [];
   #waiting = false;
   // The 2D art the city screen and windows draw with, as it was when last asked.
   #art: MapView3DDeps['art'];
@@ -738,21 +740,23 @@ export class MapView3D implements MapRenderer {
     };
     this.#unitSize = UNIT_SCALE * (deps.unitSize?.get() ?? 1);
     this.#artId = deps.art.id();
-    lookUpPluginUnits(deps.unitLooks ?? ((): undefined => undefined));
-    lookUpPluginLandmarks(deps.landmarkLooks ?? ((): undefined => undefined));
-    lookUpPluginImprovements(
-      deps.improvementLooks ?? ((): undefined => undefined)
-    );
-    lookUpPluginNaturalWonders(
-      deps.naturalWonderLooks ?? ((): undefined => undefined)
-    );
-    lookUpMarkedSpecials((tile) =>
-      (deps.tileMarks?.()?.(tile) ?? []).flatMap(({ special, sprite }) =>
-        special === undefined
-          ? []
-          : [{ special, insteadOf: sprite?.insteadOf ?? [] }]
-      )
-    );
+    this.#stopLookUps = [
+      lookUpPluginUnits(deps.unitLooks ?? ((): undefined => undefined)),
+      lookUpPluginLandmarks(deps.landmarkLooks ?? ((): undefined => undefined)),
+      lookUpPluginImprovements(
+        deps.improvementLooks ?? ((): undefined => undefined)
+      ),
+      lookUpPluginNaturalWonders(
+        deps.naturalWonderLooks ?? ((): undefined => undefined)
+      ),
+      lookUpMarkedSpecials((tile) =>
+        (deps.tileMarks?.()?.(tile) ?? []).flatMap(({ special, sprite }) =>
+          special === undefined
+            ? []
+            : [{ special, insteadOf: sprite?.insteadOf ?? [] }]
+        )
+      ),
+    ];
     this.world = deps.world;
     this.#land = new Land(deps.world);
     // A city attacked is laid as it was till the blow, as its marker shows it (`#before`): the first battle there's.
@@ -1378,6 +1382,7 @@ export class MapView3D implements MapRenderer {
     this.#stopMotionChanged();
     this.#stopArtChanged();
     this.#stopRestyled();
+    this.#stopLookUps.forEach((stop) => stop());
     this.#bannerCanvas?.remove();
     this.#banners.clear();
     this.#bannerSites.clear();

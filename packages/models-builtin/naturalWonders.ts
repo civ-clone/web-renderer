@@ -99,13 +99,24 @@ export type PluginNaturalWonderLooks = (
   type: string
 ) => NaturalWonderLook | undefined;
 
-let pluginLooks: PluginNaturalWonderLooks = () => undefined;
+const noPluginLooks: PluginNaturalWonderLooks = () => undefined;
+
+let pluginLooks: PluginNaturalWonderLooks = noPluginLooks;
 
 /** Where `naturalWonderLookOf` finds a game's plugins' natural wonders' looks from now on: the 3D map sets it. */
 export const lookUpPluginNaturalWonders = (
   looks: PluginNaturalWonderLooks
-): void => {
-  pluginLooks = looks;
+): (() => void) => {
+  // A function of this call's own, so what stops it can't stop a later one's.
+  const installed: PluginNaturalWonderLooks = (type) => looks(type);
+
+  pluginLooks = installed;
+
+  return (): void => {
+    if (pluginLooks === installed) {
+      pluginLooks = noPluginLooks;
+    }
+  };
 };
 
 /**

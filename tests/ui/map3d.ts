@@ -88,6 +88,8 @@ import {
   prepareMap3D,
 } from '@civ-clone/ui-game/lib/map3d';
 import landmarkLooks from '@civ-clone/ui-map/lib/landmarkLooks';
+import { unitLook } from '@civ-clone/ui-models-builtin/units';
+import { specialsOn } from '@civ-clone/ui-map-3d/overlay/overlayFor';
 import { landmarkLookOf } from '@civ-clone/ui-models-builtin/landmarks';
 import improvementLooks from '@civ-clone/ui-map/lib/improvementLooks';
 import { improvementLookOf } from '@civ-clone/ui-models-builtin/improvements';
@@ -3276,6 +3278,51 @@ chooseMapTileset('square', '');
   view.dispose();
 
   expect('dispose lets the stage go', staged.splice(0), ['dispose']);
+
+  // The page's lookups of its plugins' looks and marks go with the map they were given to (#2142), and only with it.
+  {
+    const looks = { like: 'Temple', scale: 1, clears: true },
+      unit = { like: 'Settlers' },
+      wonder = { shape: 'peak' },
+      asked = () => [
+        unitLook('FixtureThing') === (unit as any),
+        landmarkLookOf('FixtureThing') === (looks as any),
+        improvementLookOf('FixtureThing') === (looks as any),
+        naturalWonderLookOf('FixtureThing') === (wonder as any),
+        specialsOn({ terrain: { features: [] } } as any),
+      ],
+      lookingUp = () =>
+        new MapView3D(
+          {
+            ...given!,
+            unitLooks: () => unit as any,
+            landmarkLooks: () => looks as any,
+            improvementLooks: () => looks as any,
+            naturalWonderLooks: () => wonder as any,
+            tileMarks: () => () =>
+              [{ id: 'iron', special: 'Iron', draw: () => {} }],
+          },
+          fakeStage
+        ),
+      older = lookingUp(),
+      newer = lookingUp();
+
+    older.dispose();
+
+    const kept = asked();
+
+    newer.dispose();
+
+    expect(
+      'a map taken down leaves no lookup of the plugins’ looks and marks behind, nor takes a later map’s',
+      [kept, asked()],
+      [
+        [true, true, true, true, ['Iron']],
+        [false, false, false, false, []],
+      ]
+    );
+    staged.splice(0);
+  }
 
   // Once taken down, a size chosen in Options draws nothing.
   const markedWhenDown = JSON.stringify([...markers]);
