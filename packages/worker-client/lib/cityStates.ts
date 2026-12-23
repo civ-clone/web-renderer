@@ -61,31 +61,67 @@ export const chosenCityStateType = (
   return chosen;
 };
 
+// How many times the players yet to choose are seated at random beside a city state, all of which have to succeed.
+const TRIALS = 3;
+
 /**
  * A city state for a seat that leaves it to chance: one of the game's own that the rules let play on `map` beside those
- *  `chosen`, or, with none of those left, any of its civilizations they do. Null with nothing left to draw.
+ *  `chosen`, or, with none of those left, any of its civilizations they do. It leaves room for `waiting` players yet to
+ *  choose a civilization: on an Earth, one can keep several of its neighbours off the map. Null with none to draw.
  */
 export const drawCityState = (
   game: Pick<Game, 'civilizations' | 'extension' | 'rules'>,
   chosen: readonly (typeof Civilization)[],
   map: MapToPlay,
-  random: () => number
+  random: () => number,
+  waiting: number = 0
 ): typeof Civilization | null => {
-  const allowed = (types: (typeof Civilization)[]): (typeof Civilization)[] =>
-    allowedCivilizations(
-      types.filter((CivilizationType) => !chosen.includes(CivilizationType)),
-      chosen,
-      map,
-      game.rules
-    );
+  const allowed = (
+      types: (typeof Civilization)[],
+      beside: readonly (typeof Civilization)[]
+    ): (typeof Civilization)[] =>
+      allowedCivilizations(
+        types.filter((CivilizationType) => !beside.includes(CivilizationType)),
+        beside,
+        map,
+        game.rules
+      ),
+    pick = <T>(from: T[]): T => from[Math.floor(random() * from.length)]!,
+    civilizations = game.civilizations.entries() as (typeof Civilization)[],
+    // Whether the players yet to choose all find a civilization beside `beside`, chosen one after another at random.
+    seatsThem = (beside: (typeof Civilization)[]): boolean => {
+      const all = [...beside];
+      let left = allowed(civilizations, all);
 
-  let left = allowed(cityStateTypes(game));
+      for (let player = 0; player < waiting; player++) {
+        if (left.length === 0) {
+          return false;
+        }
 
-  if (left.length === 0) {
-    left = allowed(game.civilizations.entries() as (typeof Civilization)[]);
+        all.push(pick(left));
+        left = allowed(left, all);
+      }
+
+      return true;
+    };
+
+  for (const types of [cityStateTypes(game), civilizations]) {
+    const left = allowed(types, chosen);
+
+    while (left.length > 0) {
+      const drawn = pick(left);
+
+      if (
+        new Array(TRIALS).fill(0).every(() => seatsThem([...chosen, drawn]))
+      ) {
+        return drawn;
+      }
+
+      left.splice(left.indexOf(drawn), 1);
+    }
   }
 
-  return left[Math.floor(random() * left.length)] ?? null;
+  return null;
 };
 
 /**

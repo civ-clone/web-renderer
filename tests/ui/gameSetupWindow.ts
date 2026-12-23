@@ -569,16 +569,20 @@ const run = async (): Promise<void> => {
   choose(view.map(), 'size:tiny');
 
   expect(
-    'a smaller size trims the seats to its maximum, 4 on Tiny',
+    'a smaller size has its own number of seats, 3 on Tiny',
     view.rows().length,
-    4
+    3
   );
   expect(
     'the first seat is kept, and is still the human',
     table(view)[0].kind,
     'human'
   );
-  expect('and add is disabled', view.add().disabled, true);
+  expect('with room for one more', view.add().disabled, false);
+
+  click(view.add());
+
+  expect('and then add is disabled', view.add().disabled, true);
   expect(
     "the size's width and height fill the inputs",
     [view.input('width').value, view.input('height').value],
@@ -588,8 +592,17 @@ const run = async (): Promise<void> => {
 
   choose(view.map(), 'size:huge');
 
-  expect('a bigger size keeps the seats it has', view.rows().length, 4);
-  expect('and has room for more: add is enabled', view.add().disabled, false);
+  expect(
+    'a bigger size has its own number too, up to the civilizations there are (8 here)',
+    view.rows().length,
+    8
+  );
+
+  for (let i = 0; i < 4; i++) {
+    click(view.remove(view.rows()[view.rows().length - 1]));
+  }
+
+  expect('add is enabled once some are gone', view.add().disabled, false);
   expect(
     "the size's width and height fill the inputs",
     [view.input('width').value, view.input('height').value],
@@ -676,7 +689,7 @@ const run = async (): Promise<void> => {
     view.values(view.map()).includes('custom'),
     false
   );
-  expect("and trims the seats to Small's 6", view.rows().length, 6);
+  expect("and has Small's own 5 seats", view.rows().length, 5);
   expect(
     'and puts its dimensions back',
     [view.input('width').value, view.input('height').value],
@@ -942,7 +955,7 @@ const run = async (): Promise<void> => {
   click(view.start());
   await settle();
 
-  expect('the seats sent are the trimmed ones', view.options().seats.length, 4);
+  expect("the seats sent are the size's own", view.options().seats.length, 3);
 
   // The civilizations the rules keep off the map beside another seat's (#2298).
 

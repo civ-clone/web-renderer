@@ -8,6 +8,11 @@
 //   --scenario take <file>       load <file> with one of its city states made a person's, which the load refuses
 //   --scenario gain <file>       a city captured by a city state, and one put to it in a treaty
 //   --scenario without <file>    a city state's seat in a game without the add-on
+//   --scenario count <file>      a number of players and of city states, as New Game asks for, and no seats
+//   --scenario greedy <file>     city states choosing civilizations the players need, which is refused
+//   --scenario full <file>       more city states than there are nations left to play them
+//   --scenario crowded <file>    as many as the Earth can be asked for, beside players yet to be given a civilization
+//   --scenario uncounted <file>  a number of city states in a game without the add-on
 //   --scenario alone <file>      the same seats as `played`, without the Civilizations add-on
 
 // Must stay first: seeds `Math.random` before any engine module evaluates.
@@ -33,15 +38,30 @@ import { isConquest } from '@civ-clone/base-game-end/lib/conquest';
 import { dirname, join } from 'path';
 import { pluginsFrom } from '@civ-clone/ui-worker-client/Plugins';
 import pluginSets from '../../src/js/pluginSets';
+import {
+  allowedCivilizations,
+  mapToPlay,
+} from '@civ-clone/core-world-generator/Rules/CivilizationAllowed';
+import Civilization from '@civ-clone/core-civilization/Civilization';
+import World from '@civ-clone/core-world/World';
 import { tmpdir } from 'os';
 import EarthStartTile from '@civ-clone/civ1-earth-generator/EarthStartTile';
 import { instance as earthStartTiles } from '@civ-clone/civ1-earth-generator/EarthStartTileRegistry';
 import { typeNameOf } from '@civ-clone/core-data-object/DataObject';
 
-const TURNS = Number(process.env.CITY_STATE_TURNS ?? 60),
+const TURNS = Number(process.env.CITY_STATE_TURNS ?? 120),
   // Their starts on the 80 x 50 Earth (city-states-civ1's `EarthStartTiles`).
   VENICE = [36, 17],
   SINGAPORE = [66, 29];
+
+// The scenarios that say how many of each there are, and not who.
+const COUNTS: { [scenario: string]: { players: number; cityStates: number } } =
+  {
+    count: { players: 3, cityStates: 4 },
+    full: { players: 5, cityStates: 30 },
+    crowded: { players: 7, cityStates: 14 },
+    uncounted: { players: 3, cityStates: 4 },
+  };
 
 type PlayerReport = {
   civilization: string;
@@ -65,6 +85,10 @@ type Report = {
   // Whether the first civilization would have conquered the world with only the city states left, and with one more.
   conquest: boolean[];
   gained?: Gained;
+  // The civilizations playing that the rules wouldn't let play beside the others.
+  barred: string[];
+  // How many nations there are to play, city states' included.
+  nations: number;
   // On the Earth: how many city states and civilizations have a start, and each start tile one shares with anyone, on any of its maps.
   starts?: { cityStates: number; others: number; shared: string[] };
 };
@@ -116,6 +140,36 @@ const nameOf = (player: Player): string =>
           })),
         };
       });
+
+let world: World | null = null,
+  nations = 0;
+
+engine.on('world:built', (built: World): void => {
+  world = built;
+});
+
+const barred = (): string[] => {
+  const types = defaultGame.players
+    .entries()
+    .filter((player) => nameOf(player) !== 'Barbarian')
+    .map(
+      (player) => player.civilization().sourceClass() as typeof Civilization
+    );
+
+  return world === null
+    ? []
+    : types
+        .filter(
+          (type) =>
+            allowedCivilizations(
+              [type],
+              types.filter((other) => other !== type),
+              mapToPlay(world!),
+              defaultGame.rules
+            ).length === 0
+        )
+        .map((type) => typeNameOf(type));
+};
 
 // Both add-ons bring starts, and neither knows the other's, so only a game with both can say that they keep apart.
 const earthStarts = (): Report['starts'] => {
@@ -263,6 +317,8 @@ const play = (name: string, path: string): void => {
           gained,
           last,
           most,
+          barred: barred(),
+          nations,
           ...(name === 'earth' ? { starts: earthStarts() } : {}),
           conquest:
             conqueror === undefined || rival === undefined
@@ -343,9 +399,9 @@ const play = (name: string, path: string): void => {
     await ask('choosePluginSet', {
       id: pluginSets.default,
       addOns:
-        name === 'without'
+        name === 'without' || name === 'uncounted'
           ? []
-          : name === 'alone'
+          : name === 'alone' || name === 'full' || name === 'greedy'
           ? ['city-states']
           : [
               'city-states',
@@ -355,12 +411,19 @@ const play = (name: string, path: string): void => {
     });
 
     Object.entries({
-      ...(name === 'earth'
+      ...(name === 'earth' || name === 'crowded'
         ? { topologyId: 'square', earth: true, width: 80, height: 50 }
+        : name === 'played'
+        ? // Room for every civilization to have a second city by the end, whoever is drawn: Chieftain's computer players
+          //  are slow to spread.
+          { width: 64, height: 40 }
         : { width: 40, height: 25 }),
       difficulty: 'Chieftain',
+      ...COUNTS[name],
       seats:
-        name === 'earth'
+        COUNTS[name] !== undefined
+          ? undefined
+          : name === 'earth'
           ? [
               { kind: 'human', civilization: 'English' },
               { kind: 'computer', civilization: 'Zulu' },
@@ -374,6 +437,21 @@ const play = (name: string, path: string): void => {
               },
               { kind: 'computer', cityState: true },
             ]
+          : name === 'greedy'
+          ? [
+              { kind: 'human' },
+              { kind: 'computer' },
+              // All of Civ1's civilizations but one.
+              ...(
+                defaultGame.civilizations.entries() as (typeof Civilization)[]
+              )
+                .slice(1)
+                .map((CivilizationType) => ({
+                  kind: 'computer',
+                  cityState: true,
+                  civilization: typeNameOf(CivilizationType),
+                })),
+            ]
           : [
               { kind: 'human' },
               { kind: 'computer' },
@@ -384,6 +462,12 @@ const play = (name: string, path: string): void => {
     }).forEach(([option, value]) =>
       receivers.get('setOption')!({ name: option, value })
     );
+
+    // Before they're given out: each one played is taken from those left.
+    nations = new Set([
+      ...defaultGame.civilizations.entries(),
+      ...cityStateTypes(defaultGame),
+    ]).size;
 
     receivers.get('start')!(null);
 
@@ -668,6 +752,12 @@ if (scenario !== null) {
     'This game has no city states to seat.'
   );
 
+  expect(
+    'and so are city states that leave the players too few civilizations',
+    run('greedy', path).error,
+    'The city states have chosen civilizations the players need.'
+  );
+
   const alone = run('alone', path);
 
   expect(
@@ -687,6 +777,51 @@ if (scenario !== null) {
         [false, 1, 1],
       ],
     ]
+  );
+
+  const numbers = ({ error, first, barred }: Report) => [
+    error,
+    first.length - states(first).length,
+    states(first).length,
+    barred,
+  ];
+
+  expect(
+    'a game can say how many city states it has, beside its players and not among them',
+    numbers(run('count', path)),
+    [null, 3, 4, []]
+  );
+  expect(
+    'and has none without the add-on, whatever it says',
+    numbers(run('uncounted', path)),
+    [null, 3, 0, []]
+  );
+
+  const fullReport = run('full', path),
+    full = numbers(fullReport);
+
+  expect(
+    'asked for more than there are nations to play them, it has as many as there are, and every player still has a civilization',
+    [full[0], full[1], full[3]],
+    [null, 5, []]
+  );
+  expect(
+    'which are all the city states and the civilizations left',
+    full[2],
+    fullReport.nations - 5
+  );
+
+  const crowded = numbers(run('crowded', path));
+
+  expect(
+    'on the Earth they leave the players room: nobody starts too near another',
+    [crowded[0], crowded[1], crowded[3]],
+    [null, 7, []]
+  );
+  expect(
+    'and there are still at least as many as it has by default',
+    Number(crowded[2]) >= 7,
+    true
   );
 
   finished = true;

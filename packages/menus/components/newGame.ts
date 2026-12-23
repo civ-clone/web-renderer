@@ -4,8 +4,10 @@ import prepareStart, {
 } from '@civ-clone/ui-client/lib/startPreparation';
 import {
   WorldSize,
+  defaultCityStates,
   defaultWorldSize,
   earthWorldSizesFor,
+  mostCityStates,
   playerCounts,
   ruleWorldSizes,
   worldSizes,
@@ -252,6 +254,9 @@ export const startNewGame = async (
     try {
       await transport.request(
         new Request('setOptions', {
+          // Nor its seats or its Earth, if the worker was sent them and the game was refused.
+          seats: undefined,
+          earth: undefined,
           ...options,
           // Every rule set as it starts (#158), whatever a game setup that was opened first, and not started, chose.
           ruleSets: [],
@@ -319,6 +324,7 @@ export const askWorldSize = (
             width: size.width,
             height: size.height,
             difficulty,
+            cityStates: defaultCityStates(size),
           },
           playerCounts(size),
           size.players,
@@ -398,6 +404,13 @@ export const newGamePlayers = (size: WorldSize, last: LastNewGame): number =>
   );
 
 /**
+ * How many city states a new game has, where its rules have any (#2299): as many as it last had, where `size` has room
+ *  for them, or `size`'s own.
+ */
+export const newGameCityStates = (size: WorldSize, last: LastNewGame): number =>
+  Math.min(mostCityStates(size), last.cityStates ?? defaultCityStates(size));
+
+/**
  * What a game will start with, said under it in New Game (#1247): "A normal world on the square grid, 7 civilizations".
  *  Before its rules are loaded its sizes aren't known, so the size is said by the page's own of that name. A game played
  *  on those sizes (Civ1's, or Civ2's off its own grid, #1249) has its civilizations held to their range, as it will
@@ -455,6 +468,7 @@ const startChosenGame = (
           height: size.height,
           difficulty,
           players,
+          cityStates: newGameCityStates(size, last),
         },
         onFinished
       )
@@ -464,6 +478,9 @@ const startChosenGame = (
               topologyId,
               size: size.key,
               players,
+              ...(last.cityStates === undefined
+                ? {}
+                : { cityStates: last.cityStates }),
               ...(addOns === undefined ? {} : { addOns }),
               // The default add-ons cleared (#2298) stay cleared: quick start clears none.
               ...(last.clearedAddOns === undefined

@@ -71,6 +71,31 @@ export const worldSizes: WorldSize[] = [
   },
 ];
 
+/** How many city states a game on `size` has (#2299), where its rules have them: one for each civilization it has. */
+export const defaultCityStates = ({
+  players,
+}: Pick<WorldSize, 'players'>): number => players;
+
+/** The most it can be given: two for each. */
+export const mostCityStates = ({
+  players,
+}: Pick<WorldSize, 'players'>): number => players * 2;
+
+/** Of `sizes`, the one nearest `width` by `height` tiles in area, or null with none, or for a size that isn't one. */
+export const nearestSize = (
+  sizes: WorldSize[],
+  width: number,
+  height: number
+): WorldSize | null => {
+  const area = width * height,
+    away = (size: WorldSize): number =>
+      Math.abs(size.width * size.height - area);
+
+  return area > 0
+    ? [...sizes].sort((a, b) => away(a) - away(b))[0] ?? null
+    : null;
+};
+
 /** The sizes Earth comes in: Civ1's own map for Normal, and larger versions of it. */
 export const earthWorldSizes: WorldSize[] = worldSizes.filter(
   ({ earth }) => earth
