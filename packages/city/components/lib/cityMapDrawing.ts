@@ -271,11 +271,12 @@ export const renderMap = (
 
   draw();
 
-  // A game's plugins' art that was still loading is drawn once it's here, as it is on the map (`GameSession`).
+  // A game's plugins' art that was still loading is drawn once it's here, as it is on the map (`GameSession`): but
+  //  not on a map since replaced, or whose screen has closed (#2135).
   const drawnWith = spritesGeneration();
 
   void assetStore.pluginArtReady.then((): void => {
-    if (spritesGeneration() !== drawnWith) {
+    if (portalCanvas.isConnected && spritesGeneration() !== drawnWith) {
       draw();
     }
   });

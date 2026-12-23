@@ -2423,33 +2423,44 @@ const run = async (): Promise<void> => {
           },
         });
 
-        const mapOf = (): void => {
-          renderMap(isoPortal, held, transport, false, (...args) => {
-            layers = args.slice(4);
+        // On the page, as the screen's map is (#2135).
+        const mapOf = (): HTMLElement => {
+          const map = renderMap(
+            isoPortal,
+            held,
+            transport,
+            false,
+            (...args) => {
+              layers = args.slice(4);
 
-            const cityPortal = makeIsoPortal(...args),
-              build = cityPortal.build.bind(cityPortal);
+              const cityPortal = makeIsoPortal(...args),
+                build = cityPortal.build.bind(cityPortal);
 
-            cityPortal.build = (tiles) => {
-              builds++;
-              drawn = ['build'];
-              build(tiles);
-            };
-            // The layers drawn apart from the rest, each with the tiles it's given, and the map put together after.
-            cityPortal.getLayer = ((LayerType: { name: string }) => ({
-              render: (tiles: unknown[]) =>
-                drawn.push(`${LayerType.name} ${tiles.length}`),
-              setCity: () => undefined,
-            })) as any;
-            cityPortal.render = () => {
-              drawn.push('render');
-            };
+              cityPortal.build = (tiles) => {
+                builds++;
+                drawn = ['build'];
+                build(tiles);
+              };
+              // The layers drawn apart from the rest, each with the tiles it's given, and the map put together after.
+              cityPortal.getLayer = ((LayerType: { name: string }) => ({
+                render: (tiles: unknown[]) =>
+                  drawn.push(`${LayerType.name} ${tiles.length}`),
+                setCity: () => undefined,
+              })) as any;
+              cityPortal.render = () => {
+                drawn.push('render');
+              };
 
-            return cityPortal;
-          });
+              return cityPortal;
+            }
+          ) as HTMLElement;
+
+          document.body.append(map);
+
+          return map;
         };
 
-        mapOf();
+        const shown = mapOf();
 
         const before = builds,
           first = [...drawn];
@@ -2463,9 +2474,15 @@ const run = async (): Promise<void> => {
         const after = builds,
           again = [...drawn];
 
-        mapOf();
+        const there = mapOf();
+
         await assetStore.pluginArtReady;
         await Promise.resolve();
+
+        const alreadyThere = builds;
+
+        shown.remove();
+        there.remove();
 
         expect(
           "a city's map has a game's plugins' marks, and is drawn again as their art arrives, but not with it there already",
@@ -2474,7 +2491,7 @@ const run = async (): Promise<void> => {
             layers.indexOf(Yields) < layers.indexOf(TileMarks),
             before,
             after,
-            builds,
+            alreadyThere,
           ],
           [false, true, 1, 2, 3]
         );
@@ -2486,6 +2503,32 @@ const run = async (): Promise<void> => {
             ['build', 'Units 0', 'Yields 1', 'Unworkable 21', 'render'],
           ]
         );
+        // Nor one gone from the page before the art came: replaced, or its screen closed (#2135).
+        markScope.register(pluginArt, 'fixtureLateArt', {
+          packs: ['civ2'],
+          sprites: {
+            'terrain/fixturelate': () =>
+              new Promise((resolve) => {
+                arrive = resolve;
+              }),
+          },
+        });
+
+        const gone = mapOf(),
+          drawnOnce = builds;
+
+        gone.remove();
+        await Promise.resolve();
+        arrive(document.createElement('canvas'));
+        await assetStore.pluginArtReady;
+        await Promise.resolve();
+
+        expect(
+          "a map taken off the page before a plugin's art arrives isn't drawn again",
+          builds,
+          drawnOnce
+        );
+
         markScope.dispose();
         await assetStore.pluginArtReady;
       }
