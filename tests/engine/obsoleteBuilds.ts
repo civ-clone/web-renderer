@@ -11,7 +11,9 @@
 //    survives the advance we take with the city (we take Pottery, not the Bronze Working it would take to build it),
 //    another player's and its previous owner's discovery of the advance that makes it obsolete, and our own unrelated
 //    discovery;
-//  - a Nuclear unit under way survives the destruction of the Manhattan Project's city (#971).
+//  - a Nuclear unit under way survives the destruction of the Manhattan Project's city (#971);
+//  - a city on Auto building the Pyramids with the Oracle queued loses both as a rival finishes them, and we're told
+//    once what its queue dropped (#787, #2027).
 // As the second turn starts, as in play:
 //  - our Hoover Dam is completed: a Power Plant under way on its continent is dropped and one on another continent is
 //    not, and the Can't build window's reasons for the two cities say the same;
@@ -44,6 +46,8 @@ import {
   Electronics,
   Gunpowder,
   Industrialization,
+  Masonry,
+  Mysticism,
   Pottery,
   Refining,
   Rocketry,
@@ -60,7 +64,12 @@ import {
   Settlers,
   Spearman,
 } from '@civ-clone/civ1-unit/Units';
-import { HooverDam, ManhattanProject } from '@civ-clone/civ1-wonder/Wonders';
+import {
+  HooverDam,
+  ManhattanProject,
+  Oracle,
+  Pyramids,
+} from '@civ-clone/civ1-wonder/Wonders';
 import Advance from '@civ-clone/core-science/Advance';
 import ChoiceMeta from '@civ-clone/core-client/ChoiceMeta';
 import City from '@civ-clone/core-city/City';
@@ -106,7 +115,9 @@ let finished = false,
   stealing: typeof Advance | null = null,
   pendingChoice: ((value: any) => void) | null = null;
 
-const failures: string[] = [];
+const failures: string[] = [],
+  // Every notification sent to us, as the page gets it.
+  noticesSent: any[] = [];
 
 // The map the page holds, as `GameState` keeps it.
 const objectMap: ObjectMap = { hierarchy: {}, objects: {} };
@@ -484,6 +495,77 @@ const firstTurn = async (): Promise<void> => {
     [manhattan.destroyed(), state(silo)],
     [true, keptOrDropped(Nuclear, false)]
   );
+
+  if (drops) {
+    await autoLosesBuildAndQueue(rival!, capital!.tile());
+  }
+};
+
+// The notices we've been sent that a city's queue dropped something.
+const queueNotices = () =>
+  noticesSent
+    .filter((notice) => notice.key.startsWith('City.queue-dropped.'))
+    .map(({ key, data }) => [key, data.city.id, data.item._, data.more]);
+
+// A city on Auto loses both what it's building and what it queued after it, as a rival finishes the two Wonders
+//  (#787, #2027): told once, what its queue dropped.
+const autoLosesBuildAndQueue = async (
+  rival: Player,
+  near: Tile
+): Promise<void> => {
+  await discover(humanPlayer!, Masonry, Mysticism);
+  await discover(rival, Masonry, Mysticism);
+
+  const city = new City(humanPlayer!, site(near), 'Wonders'),
+    build = cityBuildRegistryInstance.getByCity(city),
+    theirs = new City(rival, site(near), 'Rivals'),
+    finish = async (Wonder: typeof Pyramids): Promise<void> => {
+      const theirBuild = cityBuildRegistryInstance.getByCity(theirs);
+
+      theirBuild.build(Wonder);
+      theirBuild.progress().set(theirBuild.cost().value());
+      theirBuild.check();
+
+      await flush();
+    };
+
+  build.setAuto(true);
+  build.build(Pyramids);
+  build.enqueue(Oracle);
+  await flush();
+
+  // The queued one first: finished second, the queue would simply start it.
+  await finish(Oracle);
+
+  expect(
+    'a rival finishing the Wonder a city on Auto has queued says nothing yet',
+    [building(city), queueNotices()],
+    ['Pyramids', []]
+  );
+
+  await finish(Pyramids);
+
+  const told = [['City.queue-dropped.wonder', city.id(), 'Oracle', 0]];
+
+  expect(
+    'then finishing the one it is building says once what its queue dropped, and Auto chooses again',
+    [
+      queueNotices(),
+      building(city) !== null,
+      build.queued().length,
+      build.auto(),
+    ],
+    [told, true, 0, true]
+  );
+
+  build.cancel('unavailable');
+  await flush();
+
+  expect(
+    'losing what Auto chose too, with nothing queued, doesn’t say the old drop again',
+    queueNotices(),
+    told
+  );
 };
 
 // The next turn, as it is handed over: the Hoover Dam completed and Gunpowder discovered as it started.
@@ -574,7 +656,7 @@ const report = (): void => {
 
   console.log(
     drops
-      ? `PASS ${name} (${checks} checks: a Bank is dropped when its Marketplace is sold, and the page is told; Chariots are dropped when we gain Chivalry in the middle of our turn, and the page is told, of Auto's choice too; a Power Plant is dropped when its player completes the Hoover Dam on its continent, and kept off it; a build kept from a captured city survives other players' and our unrelated discoveries, and is dropped at our own Gunpowder; a Nuclear unit survives the loss of the Manhattan Project)`
+      ? `PASS ${name} (${checks} checks: a Bank is dropped when its Marketplace is sold, and the page is told; Chariots are dropped when we gain Chivalry in the middle of our turn, and the page is told, of Auto's choice too; a Power Plant is dropped when its player completes the Hoover Dam on its continent, and kept off it; a build kept from a captured city survives other players' and our unrelated discoveries, and is dropped at our own Gunpowder; a Nuclear unit survives the loss of the Manhattan Project; a city on Auto says once what its queue dropped)`
       : `PASS ${name} (${checks} checks: with "A city stops building what it can no longer build" unticked, the Bank, the Chariots, the Power Plant, the captured city's Spearmen and the Nuclear unit are all kept)`
   );
 
@@ -599,6 +681,28 @@ const transport = {
     };
   },
   send: (channel: string, data: any): void => {
+    if (channel === 'gameNotification') {
+      // One level of references resolved, as the page reads them: the notice, and the objects in its data.
+      const { hierarchy, objects } = JSON.parse(JSON.stringify(data)),
+        deref = (value: any): any =>
+          value && typeof value === 'object' && '#ref' in value
+            ? objects[value['#ref']]
+            : value,
+        notice = deref(hierarchy);
+
+      noticesSent.push({
+        ...notice,
+        data: Object.fromEntries(
+          Object.entries(notice.data ?? {}).map(([key, value]) => [
+            key,
+            deref(value),
+          ])
+        ),
+      });
+
+      return;
+    }
+
     if (channel === 'actionHandled') {
       actionHandled(data);
 
