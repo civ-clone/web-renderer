@@ -56,16 +56,18 @@ const run = async (): Promise<void> => {
     }
   }
 
+  // Built before the rules are in, which would start a game of their own in it.
+  const world = await new World(
+    new Map(30, 30, Grassland),
+    defaultGame.rules,
+    defaultGame.landMasses
+  ).build();
+
   await pluginsFrom(pluginSets)
     .sets.find(({ id }) => id === 'civ1')!
     .load();
 
-  const world = await new World(
-      new Map(30, 30, Grassland),
-      defaultGame.rules,
-      defaultGame.landMasses
-    ).build(),
-    us = new Player(defaultGame.rules);
+  const us = new Player(defaultGame.rules);
 
   defaultGame.players.register(us);
   defaultGame.playerWorlds.register(
