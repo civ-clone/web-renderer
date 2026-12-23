@@ -19,8 +19,12 @@ import {
 } from 'fs';
 import { tmpdir } from 'os';
 import { dirname, join } from 'path';
-import { readModelManifest } from '@civ-clone/ui-map-3d/models/modelSet';
-import { selfContained } from '@civ-clone/ui-map-3d/models/loadModels';
+import {
+  RiggedModel,
+  readModelManifest,
+} from '@civ-clone/ui-map-3d/models/modelSet';
+import { clipsOf, selfContained } from '@civ-clone/ui-map-3d/models/loadModels';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { unitTable } from '@civ-clone/ui-models-builtin/units';
 import hostedModelSets, {
   ancientUnits,
@@ -42,7 +46,16 @@ const { buildHostedModels, buildModelSet, declaredModelSets, setsAskedFor } =
   };
 
 const failures: string[] = [];
-let checks = 0;
+let checks = 0,
+  finished = false;
+
+// A run that stops before it reports has checked nothing (#473).
+process.on('exit', (code: number): void => {
+  if (code === 0 && !finished) {
+    process.stderr.write('FAIL hostedModels: stopped before the checks ran\n');
+    process.exitCode = 1;
+  }
+});
 
 const expect = (description: string, actual: unknown, expected: unknown) => {
   checks++;
@@ -667,13 +680,137 @@ expect(
   []
 );
 
-if (failures.length > 0) {
-  process.stderr.write(
-    `FAIL hostedModels: ${
-      failures.length
-    } of ${checks} checks failed\n  ${failures.join('\n  ')}\n`
+// A glTF binary with its textures taken out, which node has nothing to read them with: its nodes, skins, meshes and
+//  clips as they are.
+const untextured = (data: Buffer): ArrayBuffer => {
+  const length = data.readUInt32LE(12),
+    json = JSON.parse(data.subarray(20, 20 + length).toString()),
+    rest = data.subarray(20 + length),
+    strip = (value: { [key: string]: unknown }): void =>
+      Object.entries(value).forEach(([key, each]) => {
+        if (key.endsWith('Texture')) {
+          delete value[key];
+        } else if (typeof each === 'object' && each !== null) {
+          strip(each as { [key: string]: unknown });
+        }
+      });
+
+  delete json.images;
+  delete json.textures;
+  delete json.samplers;
+  (json.materials ?? []).forEach(strip);
+
+  const text = Buffer.from(JSON.stringify(json)),
+    chunk = Buffer.concat([
+      text,
+      Buffer.alloc((4 - (text.length % 4)) % 4, ' '),
+    ]),
+    head = Buffer.from(data.subarray(0, 20));
+
+  head.writeUInt32LE(20 + chunk.length + rest.length, 8);
+  head.writeUInt32LE(chunk.length, 12);
+
+  const whole = Buffer.concat([head, chunk, rest]);
+
+  return whole.buffer.slice(
+    whole.byteOffset,
+    whole.byteOffset + whole.byteLength
+  ) as ArrayBuffer;
+};
+
+// The library credits as many Meshy community models as the set's made for civ.one lists (#1450).
+{
+  const meshy = realisticUnits.credits.filter(({ url }) =>
+    url.startsWith('https://www.meshy.ai/')
+  ).length;
+
+  expect(
+    'the realistic units made for civ.one say how many Meshy community models they use, as many as they credit',
+    [
+      meshy > 0,
+      realisticUnits.licence.attribution?.match(
+        /(\w+) Meshy community models?/
+      )?.[1],
+    ],
+    [true, ['one', 'two', 'three', 'four', 'five', 'six', 'seven'][meshy - 1]]
   );
-  process.exit(1);
 }
 
-process.stdout.write(`PASS hostedModels (${checks} checks)\n`);
+// Every rigged copy that ships, as it's built beside the page: whole in itself, and played as `loadModels` reads it
+//  (#1450).
+const riggedChecks = async (): Promise<void> => {
+  for (const { name: setName, path, text, source: set } of realistic) {
+    const output = mkdtempSync(join(tmpdir(), 'hosted-models-rigs-')),
+      base = `${set.id}.${sha256(text).slice(0, 12)}`;
+
+    buildModelSet(path, output);
+
+    const read = readModelManifest(
+      JSON.parse(readFileSync(join(output, `${base}.json`), 'utf8'))
+    );
+
+    if (typeof read === 'string') {
+      throw new Error(read);
+    }
+
+    const faults: string[] = [],
+      names = Object.keys(set.models).filter(
+        (name) => (set.models[name] as { rigged?: object }).rigged !== undefined
+      );
+
+    for (const name of names) {
+      const copy = readFileSync(join(output, `${base}.${name}.rigged.glb`)),
+        rigged = read.models[name]?.rigged as RiggedModel | undefined;
+
+      try {
+        if (
+          !selfContained(
+            copy.buffer.slice(
+              copy.byteOffset,
+              copy.byteOffset + copy.byteLength
+            ) as ArrayBuffer
+          )
+        ) {
+          throw new Error('not whole in itself');
+        }
+
+        if (rigged === undefined) {
+          throw new Error('dropped as the manifest’s read');
+        }
+
+        clipsOf(
+          await new GLTFLoader().parseAsync(untextured(copy), ''),
+          rigged
+        );
+      } catch (error) {
+        faults.push(`${name}: ${(error as Error).message}`);
+      }
+    }
+
+    expect(
+      `${setName}: every rigged copy it ships is whole in itself, with the clips its manifest names`,
+      [names.length > 0, faults],
+      [true, []]
+    );
+  }
+};
+
+riggedChecks()
+  .then((): void => {
+    finished = true;
+
+    if (failures.length > 0) {
+      process.stderr.write(
+        `FAIL hostedModels: ${
+          failures.length
+        } of ${checks} checks failed\n  ${failures.join('\n  ')}\n`
+      );
+      process.exit(1);
+    }
+
+    process.stdout.write(`PASS hostedModels (${checks} checks)\n`);
+  })
+  .catch((error) => {
+    process.stderr.write(`FAIL hostedModels: ${error?.stack ?? error}\n`);
+    process.exit(1);
+  });
