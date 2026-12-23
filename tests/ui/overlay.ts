@@ -194,6 +194,7 @@ import { vegetationTable } from '@civ-clone/ui-models-builtin/vegetation';
 import { seaFloor } from '@civ-clone/ui-models-builtin/terrain';
 import World from '@civ-clone/ui-client/lib/World';
 import { cellHeight } from '@civ-clone/ui-map-3d/terrain/cells';
+import { partOf } from './lib/part';
 
 // Whether a point is off a city's lanes (`CityLayout#lanes`), as they're paved: further than half a lane's width from
 //  each of their segments.
@@ -219,29 +220,11 @@ let checks = 0;
 // How many shares its blocks of checks are in, so `npm test` can run the shares side by side (#1699): the suite is
 //  the longest there is, and a CI job can't finish before its longest suite does. `--part k/3` runs the kth share's
 //  blocks, and the checks made for each grid that are in it (`shared`); without it, all of them. What's outside
-//  both, the checks there too, is run by every share, as the blocks draw on it.
+//  both is run by every share, as the blocks draw on it: fixtures and helpers, so no check goes there (#1710).
 const SHARES = 3;
 
 // `--part k/3`, or null for every share.
-const part = ((): number | null => {
-  const index = process.argv.indexOf('--part'),
-    match = /^(\d+)\/(\d+)$/.exec(process.argv[index + 1] ?? '');
-
-  if (index === -1) {
-    return null;
-  }
-
-  if (
-    match === null ||
-    Number(match[2]) !== SHARES ||
-    Number(match[1]) < 1 ||
-    Number(match[1]) > SHARES
-  ) {
-    throw new TypeError(`--part needs a share of ${SHARES}, as in --part 1/3`);
-  }
-
-  return Number(match[1]);
-})();
+const part = partOf(process.argv, SHARES)?.k ?? null;
 
 // Whether the block in share `of` runs here. A new block takes the share that's quickest (time each to see which):
 //  the three took about 20 s each alone when they were shared out, December 2026 (49 s as one).
@@ -289,24 +272,26 @@ const features = [
   .filter((name) => name !== 'River')
   .sort();
 
-expect(
-  'every feature Civ1 and Civ2 name, but rivers, has a special of its own',
-  [
-    features.length > 20,
-    features.filter((name) => specialLook('Plains', name).shape === 'cairn'),
-  ],
-  [true, []]
-);
-expect(
-  'one that looks different on a terrain of its own is drawn so there; one the table doesn’t know is a cairn',
-  [
-    specialLook('Tundra', 'Game') === specialTable['Tundra:Game'],
-    specialLook('Forest', 'Game') === specialTable['Game'],
-    specialLook('Plains', 'Unobtainium').shape,
-    specialLook('Plains', 'toString').shape,
-  ],
-  [true, true, 'cairn', 'cairn']
-);
+if (share(2)) {
+  expect(
+    'every feature Civ1 and Civ2 name, but rivers, has a special of its own',
+    [
+      features.length > 20,
+      features.filter((name) => specialLook('Plains', name).shape === 'cairn'),
+    ],
+    [true, []]
+  );
+  expect(
+    'one that looks different on a terrain of its own is drawn so there; one the table doesn’t know is a cairn',
+    [
+      specialLook('Tundra', 'Game') === specialTable['Tundra:Game'],
+      specialLook('Forest', 'Game') === specialTable['Game'],
+      specialLook('Plains', 'Unobtainium').shape,
+      specialLook('Plains', 'toString').shape,
+    ],
+    [true, true, 'cairn', 'cairn']
+  );
+}
 
 // What a square shows.
 const named = (...names: string[]) => names.map((_) => ({ _ })),
@@ -343,74 +328,85 @@ const named = (...names: string[]) => names.map((_) => ({ _ })),
     neighbour([-1, 0]),
   ];
 
-expect(
-  'nothing on it: nothing; a railroad with no road: nothing either',
-  [overlayFor(square(), around), overlayFor(square(['Railroad']), around)],
-  [null, null]
-);
+if (share(2)) {
+  expect(
+    'nothing on it: nothing; a railroad with no road: nothing either',
+    [overlayFor(square(), around), overlayFor(square(['Railroad']), around)],
+    [null, null]
+  );
 
-const roadOnly = overlayFor(square(['Road']), around),
-  both = overlayFor(square(['Road', 'Railroad']), around);
+  const roadOnly = overlayFor(square(['Road']), around),
+    both = overlayFor(square(['Road', 'Railroad']), around);
 
-expect(
-  'a road joins each neighbour with a road; a railroad each with a railroad or a city, and no road goes the same way under it',
-  [roadOnly?.road, roadOnly?.railroad, both?.road, both?.railroad],
-  [
-    {
-      joins: [
-        [0, -1],
-        [1, 0],
-      ],
-      alone: false,
-    },
-    null,
-    { joins: [[0, -1]], alone: false },
-    {
-      joins: [
-        [1, 0],
-        [0, 1],
-      ],
-      alone: false,
-    },
-  ]
-);
+  expect(
+    'a road joins each neighbour with a road; a railroad each with a railroad or a city, and no road goes the same way under it',
+    [roadOnly?.road, roadOnly?.railroad, both?.road, both?.railroad],
+    [
+      {
+        joins: [
+          [0, -1],
+          [1, 0],
+        ],
+        alone: false,
+      },
+      null,
+      { joins: [[0, -1]], alone: false },
+      {
+        joins: [
+          [1, 0],
+          [0, 1],
+        ],
+        alone: false,
+      },
+    ]
+  );
 
-const lonely = [neighbour([0, -1]), neighbour([1, 0])],
-  besideCity = [neighbour([0, -1], [], true)];
+  const lonely = [neighbour([0, -1]), neighbour([1, 0])],
+    besideCity = [neighbour([0, -1], [], true)];
 
-expect(
-  'one that joins nothing is drawn on its own, as a railroad if it is one; beside a city with no road, as on the 2D map, neither',
-  [
-    overlayFor(square(['Road']), lonely)?.road,
-    overlayFor(square(['Road', 'Railroad']), lonely)?.road?.alone,
-    overlayFor(square(['Road', 'Railroad']), lonely)?.railroad?.alone,
-    overlayFor(square(['Road']), besideCity)?.road,
-  ],
-  [{ joins: [], alone: true }, false, true, { joins: [], alone: false }]
-);
+  expect(
+    'one that joins nothing is drawn on its own, as a railroad if it is one; beside a city with no road, as on the 2D map, neither',
+    [
+      overlayFor(square(['Road']), lonely)?.road,
+      overlayFor(square(['Road', 'Railroad']), lonely)?.road?.alone,
+      overlayFor(square(['Road', 'Railroad']), lonely)?.railroad?.alone,
+      overlayFor(square(['Road']), besideCity)?.road,
+    ],
+    [{ joins: [], alone: true }, false, true, { joins: [], alone: false }]
+  );
 
-const everything = overlayFor(
-  square(
-    ['Irrigation', 'Farmland', 'Mine', 'Fortress', 'Airbase', 'Pollution'],
-    { terrain: 'Hills', features: ['Coal', 'River'], hut: true }
-  ),
-  []
-);
+  const everything = overlayFor(
+    square(
+      ['Irrigation', 'Farmland', 'Mine', 'Fortress', 'Airbase', 'Pollution'],
+      { terrain: 'Hills', features: ['Coal', 'River'], hut: true }
+    ),
+    []
+  );
 
-expect(
-  'farmland over irrigation; a mine, a fortress, an airbase, pollution; its specials but not its river; a hut',
-  [
-    everything?.irrigation,
-    overlayFor(square(['Irrigation']), [])?.irrigation,
-    everything?.mine,
-    everything?.fortress,
-    everything?.airbase,
-    everything?.pollution,
-    everything?.specials,
-    everything?.hut,
-  ],
-  ['farmland', 'irrigation', true, true, true, true, [['Hills', 'Coal']], true]
-);
+  expect(
+    'farmland over irrigation; a mine, a fortress, an airbase, pollution; its specials but not its river; a hut',
+    [
+      everything?.irrigation,
+      overlayFor(square(['Irrigation']), [])?.irrigation,
+      everything?.mine,
+      everything?.fortress,
+      everything?.airbase,
+      everything?.pollution,
+      everything?.specials,
+      everything?.hut,
+    ],
+    [
+      'farmland',
+      'irrigation',
+      true,
+      true,
+      true,
+      true,
+      [['Hills', 'Coal']],
+      true,
+    ]
+  );
+}
 
 // Its shapes, on land that rises gently to the east, a square at (17, 3) in a chunk whose corner is at (16, 0).
 const heightAt = (u: number): number => 0.1 + 0.02 * Math.sin(u),
@@ -1526,20 +1522,23 @@ if (share(2)) {
   }
 }
 
-expect(
-  'triangles, a normal of length one and a colour at every point, relative to the chunk’s corner',
-  [
-    roadMesh.positions.length > 0,
-    roadMesh.positions.length % 9,
-    roadMesh.normals.length === roadMesh.positions.length,
-    roadMesh.colours.length === roadMesh.positions.length,
-    unitNormals(roadMesh),
-    Math.min(...roadPoints.map(([u]) => u - 16)) >= 0,
-    Math.max(...Array.from(roadMesh.positions).filter((_, i) => i % 3 === 0)) <
-      3,
-  ],
-  [true, 0, true, true, true, true, true]
-);
+if (share(2)) {
+  expect(
+    'triangles, a normal of length one and a colour at every point, relative to the chunk’s corner',
+    [
+      roadMesh.positions.length > 0,
+      roadMesh.positions.length % 9,
+      roadMesh.normals.length === roadMesh.positions.length,
+      roadMesh.colours.length === roadMesh.positions.length,
+      unitNormals(roadMesh),
+      Math.min(...roadPoints.map(([u]) => u - 16)) >= 0,
+      Math.max(
+        ...Array.from(roadMesh.positions).filter((_, i) => i % 3 === 0)
+      ) < 3,
+    ],
+    [true, 0, true, true, true, true, true]
+  );
+}
 // A mesh without its farms' buildings, which stand on the land rather than lie on it: by their colours.
 const withoutFarmsteads = (
   mesh: ReturnType<typeof overlayMesh>
@@ -1601,36 +1600,38 @@ const facesUp = (mesh: ReturnType<typeof overlayMesh>): boolean => {
   return true;
 };
 
-expect(
-  'what’s laid flat faces up, so it isn’t culled: roads, railroads, fields',
-  [
-    facesUp(roadMesh),
-    facesUp(
-      withoutFarmsteads(
-        overlayMesh(16, 0, [
-          {
-            overlay: overlayFor(
-              square(['Road', 'Railroad', 'Farmland', 'Pollution']),
-              [neighbour([1, 0], ['Road', 'Railroad'])]
-            )!,
-            place: place(17, 3),
-          },
-        ])
-      )
-    ),
-  ],
-  [true, true]
-);
-expect(
-  'a road is draped over the land, a little above it, and reaches halfway to the neighbour it joins',
-  [
-    roadPoints.every(
-      ([u, y]) => y - heightAt(u) > 0.013 && y - heightAt(u) < 0.015
-    ),
-    Math.round(Math.max(...roadPoints.map(([u]) => u)) * 1e6) / 1e6,
-  ],
-  [true, 18]
-);
+if (share(2)) {
+  expect(
+    'what’s laid flat faces up, so it isn’t culled: roads, railroads, fields',
+    [
+      facesUp(roadMesh),
+      facesUp(
+        withoutFarmsteads(
+          overlayMesh(16, 0, [
+            {
+              overlay: overlayFor(
+                square(['Road', 'Railroad', 'Farmland', 'Pollution']),
+                [neighbour([1, 0], ['Road', 'Railroad'])]
+              )!,
+              place: place(17, 3),
+            },
+          ])
+        )
+      ),
+    ],
+    [true, true]
+  );
+  expect(
+    'a road is draped over the land, a little above it, and reaches halfway to the neighbour it joins',
+    [
+      roadPoints.every(
+        ([u, y]) => y - heightAt(u) > 0.013 && y - heightAt(u) < 0.015
+      ),
+      Math.round(Math.max(...roadPoints.map(([u]) => u)) * 1e6) / 1e6,
+    ],
+    [true, 18]
+  );
+}
 
 // Pollution as smog (#1335): no solid shapes, only a haze hanging over the land, following it up and down, between its
 //  lowest and highest; mostly solid at its middle, nothing at its edge, reaching 1.4 times the square's radius so
@@ -1718,18 +1719,20 @@ if (share(1)) {
   );
 }
 
-const across = overlayMesh(16, 0, [
-  {
-    overlay: roadEast,
-    place: place(17, 3, { toward: () => [27.5, 3.5] }),
-  },
-]);
+if (share(2)) {
+  const across = overlayMesh(16, 0, [
+    {
+      overlay: roadEast,
+      place: place(17, 3, { toward: () => [27.5, 3.5] }),
+    },
+  ]);
 
-expect(
-  'it reaches toward the neighbour where the place says it is: the copy nearest the square',
-  Math.round(Math.max(...pointsOf(across).map(([u]) => u)) * 1e6) / 1e6,
-  22.5
-);
+  expect(
+    'it reaches toward the neighbour where the place says it is: the copy nearest the square',
+    Math.round(Math.max(...pointsOf(across).map(([u]) => u)) * 1e6) / 1e6,
+    22.5
+  );
+}
 
 const fishMesh = overlayMesh(16, 0, [
   {
@@ -1741,14 +1744,16 @@ const fishMesh = overlayMesh(16, 0, [
   },
 ]);
 
-expect(
-  'a special at sea is on the water, not the sea floor',
-  [
-    fishMesh.positions.length > 0,
-    pointsOf(fishMesh).every(([, y]) => y >= -0.001),
-  ],
-  [true, true]
-);
+if (share(2)) {
+  expect(
+    'a special at sea is on the water, not the sea floor',
+    [
+      fishMesh.positions.length > 0,
+      pointsOf(fishMesh).every(([, y]) => y >= -0.001),
+    ],
+    [true, true]
+  );
+}
 
 // A shoal's splashes (#1510): flat on the sea's surface, just over it, under each fish that leaps, so it's seen from
 //  afar, white on the water: white points just over the surface.
@@ -5210,189 +5215,197 @@ if (share(2)) {
   }
 }
 
-// What stands on a square stands clear of the unit's stand at its middle, 0.2 across: every special, a mine and a hut,
-//  on 300 squares each, as where they stand is seeded from the square.
-const STAND = 0.2,
-  closest = (overlay: SquareOverlay): number =>
-    Math.min(
-      ...Array.from({ length: 300 }, (_, at) => {
-        const x = at % 30,
-          y = Math.floor(at / 30);
+if (share(2)) {
+  // What stands on a square stands clear of the unit's stand at its middle, 0.2 across: every special, a mine and a hut,
+  //  on 300 squares each, as where they stand is seeded from the square.
+  const STAND = 0.2,
+    closest = (overlay: SquareOverlay): number =>
+      Math.min(
+        ...Array.from({ length: 300 }, (_, at) => {
+          const x = at % 30,
+            y = Math.floor(at / 30);
 
-        return Math.min(
-          ...pointsOf(overlayMesh(0, 0, [{ overlay, place: place(x, y) }])).map(
-            ([u, , v]) => Math.hypot(u - (x + 0.5), v - (y + 0.5))
-          )
-        );
-      })
+          return Math.min(
+            ...pointsOf(
+              overlayMesh(0, 0, [{ overlay, place: place(x, y) }])
+            ).map(([u, , v]) => Math.hypot(u - (x + 0.5), v - (y + 0.5)))
+          );
+        })
+      ),
+    onTheStand = [
+      ...Object.keys(specialTable).map((key): [string, SquareOverlay] => {
+        const [terrain, feature] = key.includes(':')
+          ? key.split(':')
+          : ['River', key];
+
+        return [
+          key,
+          overlayFor(square([], { terrain, features: [feature!] }), [])!,
+        ];
+      }),
+      ['Mine', overlayFor(square(['Mine']), [])!] as [string, SquareOverlay],
+      ['hut', overlayFor(square([], { hut: true }), [])!] as [
+        string,
+        SquareOverlay
+      ],
+    ]
+      .map(([name, overlay]): [string, number] => [name, closest(overlay)])
+      .filter(([, distance]) => distance < STAND);
+
+  expect(
+    'what stands on a square, every special, a mine and a hut, stands clear of the unit’s stand at its middle, wherever the square',
+    onTheStand,
+    []
+  );
+
+  // What stands on a square (a mine, a special, a hut) keeps clear of the lines across it, its roads and a fortress's
+  //  walls, by half a road's width and a little more than its room, and of each other and the unit's stand by their room,
+  //  where there's room for it: on 400 squares each, as where they stand is seeded from the square.
+  const segmentGap = (
+      [u, v]: readonly [number, number],
+      [a, b]: readonly [readonly [number, number], readonly [number, number]]
+    ): number => {
+      const du = b[0] - a[0],
+        dv = b[1] - a[1],
+        length = du * du + dv * dv,
+        t =
+          length === 0
+            ? 0
+            : Math.max(
+                0,
+                Math.min(1, ((u - a[0]) * du + (v - a[1]) * dv) / length)
+              );
+
+      return Math.hypot(u - (a[0] + du * t), v - (a[1] + dv * t));
+    },
+    roadsTo = (offsets: [number, number][]): OverlayNeighbour[] =>
+      offsets.map((offset) => neighbour(offset, ['Road'])),
+    // Of the first `count` things that stand on `overlay`'s squares: the least they have to spare by the rule above, and
+    //  the least gap between one's middle and a line's, less its room.
+    spareOn = (
+      overlay: SquareOverlay,
+      count: number
+    ): { spare: number; offTheLines: number } => {
+      let spare = Infinity,
+        offTheLines = Infinity;
+
+      for (let at = 0; at < 400; at++) {
+        const where = place(at % 40, Math.floor(at / 40)),
+          { taken, lines } = layOverlay(overlay, where, soup()),
+          things = taken.slice(0, count);
+
+        things.forEach(([u, v, room], index) => {
+          const [cu, cv] = where.centre,
+            gaps = lines.map((line) => segmentGap([u, v], line) - room);
+
+          offTheLines = Math.min(offTheLines, ...gaps);
+          spare = Math.min(
+            spare,
+            ...gaps.map((gap) => gap - 0.05),
+            Math.hypot(u - cu, v - cv) - 0.22 - room,
+            ...things
+              .filter((_, other) => other !== index)
+              .map(
+                ([ou, ov, other]) => Math.hypot(u - ou, v - ov) - room - other
+              )
+          );
+        });
+      }
+
+      return { spare, offTheLines };
+    },
+    hillWith = (
+      improvements: string[],
+      hut: boolean
+    ): ReturnType<typeof square> =>
+      square(['Mine', ...improvements], {
+        terrain: 'Hills',
+        features: ['Coal'],
+        hut,
+      }),
+    roadAcross = spareOn(
+      overlayFor(
+        hillWith(['Road'], true),
+        roadsTo([
+          [1, 0],
+          [-1, 0],
+        ])
+      )!,
+      3
     ),
-  onTheStand = [
-    ...Object.keys(specialTable).map((key): [string, SquareOverlay] => {
-      const [terrain, feature] = key.includes(':')
-        ? key.split(':')
-        : ['River', key];
+    fourWays = spareOn(
+      overlayFor(
+        hillWith(['Road'], true),
+        roadsTo([
+          [1, 0],
+          [-1, 0],
+          [0, 1],
+          [0, -1],
+        ])
+      )!,
+      3
+    ),
+    everyWay = spareOn(
+      overlayFor(
+        hillWith(['Road'], true),
+        roadsTo([
+          [1, 0],
+          [-1, 0],
+          [0, 1],
+          [0, -1],
+          [1, 1],
+          [1, -1],
+          [-1, 1],
+          [-1, -1],
+        ])
+      )!,
+      3
+    ),
+    walled = spareOn(overlayFor(hillWith(['Fortress'], false), [])!, 2);
 
-      return [
-        key,
-        overlayFor(square([], { terrain, features: [feature!] }), [])!,
-      ];
-    }),
-    ['Mine', overlayFor(square(['Mine']), [])!] as [string, SquareOverlay],
-    ['hut', overlayFor(square([], { hut: true }), [])!] as [
-      string,
-      SquareOverlay
-    ],
-  ]
-    .map(([name, overlay]): [string, number] => [name, closest(overlay)])
-    .filter(([, distance]) => distance < STAND);
+  expect(
+    'a mine, a special and a hut keep clear of the road, of each other and of the stand, with a road across a square or four ways',
+    [roadAcross.spare >= 0, fourWays.spare >= 0],
+    [true, true]
+  );
 
-expect(
-  'what stands on a square, every special, a mine and a hut, stands clear of the unit’s stand at its middle, wherever the square',
-  onTheStand,
-  []
-);
+  // Where there isn't room, with roads all eight ways or inside a fortress's walls, each stands where it has the most:
+  //  never more than a little inside its room of a road's or a wall's middle, where the first place it tried would stand
+  //  on them.
+  expect(
+    'with roads every way, or in a fortress, a mine, a special and a hut stand where they have most room, off the roads and walls',
+    [everyWay.offTheLines > -0.02, walled.offTheLines > -0.02],
+    [true, true]
+  );
 
-// What stands on a square (a mine, a special, a hut) keeps clear of the lines across it, its roads and a fortress's
-//  walls, by half a road's width and a little more than its room, and of each other and the unit's stand by their room,
-//  where there's room for it: on 400 squares each, as where they stand is seeded from the square.
-const segmentGap = (
-    [u, v]: readonly [number, number],
-    [a, b]: readonly [readonly [number, number], readonly [number, number]]
-  ): number => {
-    const du = b[0] - a[0],
-      dv = b[1] - a[1],
-      length = du * du + dv * dv,
-      t =
-        length === 0
-          ? 0
-          : Math.max(
-              0,
-              Math.min(1, ((u - a[0]) * du + (v - a[1]) * dv) / length)
-            );
-
-    return Math.hypot(u - (a[0] + du * t), v - (a[1] + dv * t));
-  },
-  roadsTo = (offsets: [number, number][]): OverlayNeighbour[] =>
-    offsets.map((offset) => neighbour(offset, ['Road'])),
-  // Of the first `count` things that stand on `overlay`'s squares: the least they have to spare by the rule above, and
-  //  the least gap between one's middle and a line's, less its room.
-  spareOn = (
-    overlay: SquareOverlay,
-    count: number
-  ): { spare: number; offTheLines: number } => {
-    let spare = Infinity,
-      offTheLines = Infinity;
-
-    for (let at = 0; at < 400; at++) {
-      const where = place(at % 40, Math.floor(at / 40)),
-        { taken, lines } = layOverlay(overlay, where, soup()),
-        things = taken.slice(0, count);
-
-      things.forEach(([u, v, room], index) => {
-        const [cu, cv] = where.centre,
-          gaps = lines.map((line) => segmentGap([u, v], line) - room);
-
-        offTheLines = Math.min(offTheLines, ...gaps);
-        spare = Math.min(
-          spare,
-          ...gaps.map((gap) => gap - 0.05),
-          Math.hypot(u - cu, v - cv) - 0.22 - room,
-          ...things
-            .filter((_, other) => other !== index)
-            .map(([ou, ov, other]) => Math.hypot(u - ou, v - ov) - room - other)
-        );
-      });
-    }
-
-    return { spare, offTheLines };
-  },
-  hillWith = (
-    improvements: string[],
-    hut: boolean
-  ): ReturnType<typeof square> =>
-    square(['Mine', ...improvements], {
+  const standing = overlayFor(
+    square(['Mine'], {
       terrain: 'Hills',
-      features: ['Coal'],
-      hut,
+      features: ['Coal', 'Wine'],
+      hut: true,
     }),
-  roadAcross = spareOn(
-    overlayFor(
-      hillWith(['Road'], true),
-      roadsTo([
-        [1, 0],
-        [-1, 0],
-      ])
-    )!,
-    3
-  ),
-  fourWays = spareOn(
-    overlayFor(
-      hillWith(['Road'], true),
-      roadsTo([
-        [1, 0],
-        [-1, 0],
-        [0, 1],
-        [0, -1],
-      ])
-    )!,
-    3
-  ),
-  everyWay = spareOn(
-    overlayFor(
-      hillWith(['Road'], true),
-      roadsTo([
-        [1, 0],
-        [-1, 0],
-        [0, 1],
-        [0, -1],
-        [1, 1],
-        [1, -1],
-        [-1, 1],
-        [-1, -1],
-      ])
-    )!,
-    3
-  ),
-  walled = spareOn(overlayFor(hillWith(['Fortress'], false), [])!, 2);
+    []
+  )!;
 
-expect(
-  'a mine, a special and a hut keep clear of the road, of each other and of the stand, with a road across a square or four ways',
-  [roadAcross.spare >= 0, fourWays.spare >= 0],
-  [true, true]
-);
+  const again = overlayMesh(16, 0, [
+      { overlay: standing, place: place(17, 3) },
+    ]),
+    first = overlayMesh(16, 0, [{ overlay: standing, place: place(17, 3) }]),
+    elsewhere = overlayMesh(16, 0, [
+      { overlay: standing, place: place(18, 3) },
+    ]);
 
-// Where there isn't room, with roads all eight ways or inside a fortress's walls, each stands where it has the most:
-//  never more than a little inside its room of a road's or a wall's middle, where the first place it tried would stand
-//  on them.
-expect(
-  'with roads every way, or in a fortress, a mine, a special and a hut stand where they have most room, off the roads and walls',
-  [everyWay.offTheLines > -0.02, walled.offTheLines > -0.02],
-  [true, true]
-);
-
-const standing = overlayFor(
-  square(['Mine'], {
-    terrain: 'Hills',
-    features: ['Coal', 'Wine'],
-    hut: true,
-  }),
-  []
-)!;
-
-const again = overlayMesh(16, 0, [{ overlay: standing, place: place(17, 3) }]),
-  first = overlayMesh(16, 0, [{ overlay: standing, place: place(17, 3) }]),
-  elsewhere = overlayMesh(16, 0, [{ overlay: standing, place: place(18, 3) }]);
-
-expect(
-  'the same square is laid the same every time; another lays its things elsewhere',
-  [
-    Array.from(again.positions).join() === Array.from(first.positions).join(),
-    Array.from(elsewhere.positions)
-      .map((n, i) => (i % 3 === 0 ? n - 1 : n))
-      .join() === Array.from(first.positions).join(),
-  ],
-  [true, false]
-);
+  expect(
+    'the same square is laid the same every time; another lays its things elsewhere',
+    [
+      Array.from(again.positions).join() === Array.from(first.positions).join(),
+      Array.from(elsewhere.positions)
+        .map((n, i) => (i % 3 === 0 ? n - 1 : n))
+        .join() === Array.from(first.positions).join(),
+    ],
+    [true, false]
+  );
+}
 
 // On the land, on every grid: a world 64 across and 48 down of grassland, in chunks about 16 across, with roads along the rows at its poles and
 //  across its east-west seam, and one square more to build a road on.
@@ -10181,56 +10194,58 @@ if (share(2)) {
   );
 }
 
-// The poles' planes keep what lies between them, and what's laid past a pole is drawn a period round as well when
-//  they're stopped at, so on every grid that wraps over them, all that's laid on the first and last rows is drawn
-//  somewhere between them: where the land is theirs.
-expect(
-  'the poles’ planes keep what lies between them, and nothing past',
-  polesAt(10).map((plane) =>
-    [-0.01, 0.01, 9.99, 10.01].map(
-      (v) => plane.distanceToPoint(new Vector3(0, 0, v)) >= 0
-    )
-  ),
-  [
-    [false, true, true, true],
-    [true, true, true, false],
-  ]
-);
+if (share(2)) {
+  // The poles' planes keep what lies between them, and what's laid past a pole is drawn a period round as well when
+  //  they're stopped at, so on every grid that wraps over them, all that's laid on the first and last rows is drawn
+  //  somewhere between them: where the land is theirs.
+  expect(
+    'the poles’ planes keep what lies between them, and nothing past',
+    polesAt(10).map((plane) =>
+      [-0.01, 0.01, 9.99, 10.01].map(
+        (v) => plane.distanceToPoint(new Vector3(0, 0, v)) >= 0
+      )
+    ),
+    [
+      [false, true, true, true],
+      [true, true, true, false],
+    ]
+  );
 
-expect(
-  'what reaches past a stopped pole is drawn a period round as well, and only then',
-  [
-    overlayCopies([[0, 0]], [1, 9], 10, 10, true),
-    overlayCopies([[0, 0]], [8, 10.4], 10, 10, true),
-    overlayCopies(
+  expect(
+    'what reaches past a stopped pole is drawn a period round as well, and only then',
+    [
+      overlayCopies([[0, 0]], [1, 9], 10, 10, true),
+      overlayCopies([[0, 0]], [8, 10.4], 10, 10, true),
+      overlayCopies(
+        [
+          [0, 0],
+          [20, 0],
+        ],
+        [-0.4, 3],
+        10,
+        10,
+        true
+      ),
+      overlayCopies([[0, 0]], [8, 10.4], 10, 10, false),
+      overlayCopies([[0, 0]], [8, 10.4], 10, null, true),
+    ],
+    [
+      [[0, 0]],
       [
         [0, 0],
-        [20, 0],
+        [0, -10],
       ],
-      [-0.4, 3],
-      10,
-      10,
-      true
-    ),
-    overlayCopies([[0, 0]], [8, 10.4], 10, 10, false),
-    overlayCopies([[0, 0]], [8, 10.4], 10, null, true),
-  ],
-  [
-    [[0, 0]],
-    [
-      [0, 0],
-      [0, -10],
-    ],
-    [
-      [0, 0],
-      [0, 10],
-      [20, 0],
-      [20, 10],
-    ],
-    [[0, 0]],
-    [[0, 0]],
-  ]
-);
+      [
+        [0, 0],
+        [0, 10],
+        [20, 0],
+        [20, 10],
+      ],
+      [[0, 0]],
+      [[0, 0]],
+    ]
+  );
+}
 
 shared(1, ['square', 'staggered-iso', 'hex-odd-r'] as TopologyId[]).forEach(
   (topologyId) => {
@@ -10280,14 +10295,16 @@ shared(1, ['square', 'staggered-iso', 'hex-odd-r'] as TopologyId[]).forEach(
 // What grows.
 const engineTerrains = new Set(Object.keys(Civ1Terrains));
 
-expect(
-  'what grows is said for terrains the engine names, forests, jungles and swamps among them',
-  [
-    Object.keys(vegetationTable).filter((name) => !engineTerrains.has(name)),
-    ['Forest', 'Jungle', 'Swamp'].every((name) => name in vegetationTable),
-  ],
-  [[], true]
-);
+if (share(2)) {
+  expect(
+    'what grows is said for terrains the engine names, forests, jungles and swamps among them',
+    [
+      Object.keys(vegetationTable).filter((name) => !engineTerrains.has(name)),
+      ['Forest', 'Jungle', 'Swamp'].every((name) => name in vegetationTable),
+    ],
+    [[], true]
+  );
+}
 
 const forest = (more: string[] = [], city = false) =>
     overlayFor(
@@ -10305,109 +10322,113 @@ const forest = (more: string[] = [], city = false) =>
       overlayMesh(16, 0, [{ overlay, place: { ...place(x, y), latitude } }])
     );
 
-expect(
-  'a forest grows trees, but not on a city’s lot, which is the city’s sprawl alone',
-  [
-    forest()?.vegetation,
-    laidAt(forest()!).length > 0,
-    forest([], true)?.vegetation,
-    forest([], true)?.woods,
-    forest([], true)?.city !== null,
-  ],
-  [true, true, false, [], true]
-);
-
-// On 60 squares, as where trees stand is seeded from the square: the road's lines run from the middle halfway east,
-//  and halfway south, through the square as one curve (`roadHalf`).
-const onRoad = Array.from({ length: 60 }, (_, at) => {
-  const x = at % 20,
-    y = Math.floor(at / 20),
-    [cu, cv] = [x + 0.5, y + 0.5],
-    ways: [number, number][] = [
-      [1, 0],
-      [0, 1],
+if (share(2)) {
+  expect(
+    'a forest grows trees, but not on a city’s lot, which is the city’s sprawl alone',
+    [
+      forest()?.vegetation,
+      laidAt(forest()!).length > 0,
+      forest([], true)?.vegetation,
+      forest([], true)?.woods,
+      forest([], true)?.city !== null,
     ],
-    halves = ways.map((way) => roadHalf(place(x, y), way, ways).points),
-    // How far a point is from the nearer road, along its bend.
-    fromRoad = (u: number, v: number): number =>
-      Math.min(
-        ...halves.flatMap((half) =>
-          half.slice(1).map((b, index) => {
-            const a = half[index]!,
-              du = b[0] - a[0],
-              dv = b[1] - a[1],
-              t = Math.max(
-                0,
-                Math.min(
-                  1,
-                  ((u - a[0]) * du + (v - a[1]) * dv) / (du * du + dv * dv)
-                )
-              );
-
-            return Math.hypot(u - a[0] - du * t, v - a[1] - dv * t);
-          })
-        )
-      ),
-    offRoad = ([u, y, v]: [number, number, number]): boolean =>
-      // Points of the road itself lie on it: only what stands further off it is a plant. Near the middle, where a
-      //  unit's figures stand on its stand, only what's lower than the stand (0.03) grows, trees' crowns reaching no
-      //  further in than 0.17, over the stand's rim.
-      fromRoad(u, v) <= 0.036 ||
-      ((Math.hypot(u - cu, v - cv) > 0.17 || y - heightAt(u) < 0.03 + 1e-3) &&
-        fromRoad(u, v) >= 0.05);
-
-  return laidAt(forest(['Road'])!, 0.5, x, y).filter((point) => !offRoad(point))
-    .length;
-}).filter((count) => count > 0);
-
-expect(
-  'its trees stand clear of the figures on a unit’s stand at the middle, only what’s lower than the stand growing there, and all of it clear of the roads, wherever the square',
-  onRoad,
-  []
-);
-expect(
-  'fields, a fortress or an airbase clear the ground of it',
-  [
-    // Sown as Grassland's fields are, as a terrain with no crops of its own is (`crops.ts`).
-    laidAt(forest(['Irrigation'])!).length ===
-      laidAt(overlayFor(square(['Irrigation'], { terrain: 'Grassland' }), [])!)
-        .length,
-    laidAt(forest(['Fortress'])!).length ===
-      laidAt(overlayFor(square(['Fortress']), [])!).length,
-  ],
-  [true, true]
-);
-// Over 40 squares, the share of a forest's trees that are pines and firs, at `latitude`, against broadleaf, oaks and
-//  birches.
-const conifersAt = (latitude: number): number => {
-  const trees = Array.from({ length: 40 }, (_, at) =>
-    layOverlay(
-      forest()!,
-      { ...place(at % 20, Math.floor(at / 20)), latitude },
-      soup()
-    ).grown.filter(([, , kind]) =>
-      ['conifer', 'fir', 'broadleaf', 'oak', 'birch'].includes(kind)
-    )
-  ).flat();
-
-  return (
-    trees.filter(([, , kind]) => kind === 'conifer' || kind === 'fir').length /
-    trees.length
+    [true, true, false, [], true]
   );
-};
 
-expect(
-  'a forest’s trees are mostly broadleaf, oaks and birches at the equator, and pines and firs at the poles',
-  [conifersAt(0) < 0.3, conifersAt(1) > 0.65],
-  [true, true]
-);
-expect(
-  'its solids’ normals are of length one',
-  unitNormals(
-    overlayMesh(16, 0, [{ overlay: forest()!, place: place(17, 3) }])
-  ),
-  true
-);
+  // On 60 squares, as where trees stand is seeded from the square: the road's lines run from the middle halfway east,
+  //  and halfway south, through the square as one curve (`roadHalf`).
+  const onRoad = Array.from({ length: 60 }, (_, at) => {
+    const x = at % 20,
+      y = Math.floor(at / 20),
+      [cu, cv] = [x + 0.5, y + 0.5],
+      ways: [number, number][] = [
+        [1, 0],
+        [0, 1],
+      ],
+      halves = ways.map((way) => roadHalf(place(x, y), way, ways).points),
+      // How far a point is from the nearer road, along its bend.
+      fromRoad = (u: number, v: number): number =>
+        Math.min(
+          ...halves.flatMap((half) =>
+            half.slice(1).map((b, index) => {
+              const a = half[index]!,
+                du = b[0] - a[0],
+                dv = b[1] - a[1],
+                t = Math.max(
+                  0,
+                  Math.min(
+                    1,
+                    ((u - a[0]) * du + (v - a[1]) * dv) / (du * du + dv * dv)
+                  )
+                );
+
+              return Math.hypot(u - a[0] - du * t, v - a[1] - dv * t);
+            })
+          )
+        ),
+      offRoad = ([u, y, v]: [number, number, number]): boolean =>
+        // Points of the road itself lie on it: only what stands further off it is a plant. Near the middle, where a
+        //  unit's figures stand on its stand, only what's lower than the stand (0.03) grows, trees' crowns reaching no
+        //  further in than 0.17, over the stand's rim.
+        fromRoad(u, v) <= 0.036 ||
+        ((Math.hypot(u - cu, v - cv) > 0.17 || y - heightAt(u) < 0.03 + 1e-3) &&
+          fromRoad(u, v) >= 0.05);
+
+    return laidAt(forest(['Road'])!, 0.5, x, y).filter(
+      (point) => !offRoad(point)
+    ).length;
+  }).filter((count) => count > 0);
+
+  expect(
+    'its trees stand clear of the figures on a unit’s stand at the middle, only what’s lower than the stand growing there, and all of it clear of the roads, wherever the square',
+    onRoad,
+    []
+  );
+  expect(
+    'fields, a fortress or an airbase clear the ground of it',
+    [
+      // Sown as Grassland's fields are, as a terrain with no crops of its own is (`crops.ts`).
+      laidAt(forest(['Irrigation'])!).length ===
+        laidAt(
+          overlayFor(square(['Irrigation'], { terrain: 'Grassland' }), [])!
+        ).length,
+      laidAt(forest(['Fortress'])!).length ===
+        laidAt(overlayFor(square(['Fortress']), [])!).length,
+    ],
+    [true, true]
+  );
+  // Over 40 squares, the share of a forest's trees that are pines and firs, at `latitude`, against broadleaf, oaks and
+  //  birches.
+  const conifersAt = (latitude: number): number => {
+    const trees = Array.from({ length: 40 }, (_, at) =>
+      layOverlay(
+        forest()!,
+        { ...place(at % 20, Math.floor(at / 20)), latitude },
+        soup()
+      ).grown.filter(([, , kind]) =>
+        ['conifer', 'fir', 'broadleaf', 'oak', 'birch'].includes(kind)
+      )
+    ).flat();
+
+    return (
+      trees.filter(([, , kind]) => kind === 'conifer' || kind === 'fir')
+        .length / trees.length
+    );
+  };
+
+  expect(
+    'a forest’s trees are mostly broadleaf, oaks and birches at the equator, and pines and firs at the poles',
+    [conifersAt(0) < 0.3, conifersAt(1) > 0.65],
+    [true, true]
+  );
+  expect(
+    'its solids’ normals are of length one',
+    unitNormals(
+      overlayMesh(16, 0, [{ overlay: forest()!, place: place(17, 3) }])
+    ),
+    true
+  );
+}
 
 // A city's houses on the squares round it (`suburbs`): beside a city of size 4 or more, a step further each size up to a
 //  point, on land that isn't the sea, mountains, a mine, a fortress or an airbase, or never seen; fields give way to
@@ -10628,44 +10649,46 @@ if (share(1)) {
   );
 }
 
-// Fields give way to a city's houses: a row of crops stops short of each, and goes on past it where there's room.
-expect(
-  'a row of crops stops short of a house in its way, and goes on past it; a house beside it, not in its way, leaves it be',
-  [
-    rowAround(0, 1, 0.5, 0.1, [
-      [
-        [0.4, 0.45],
-        [0.5, 0.45],
-        [0.5, 0.55],
-        [0.4, 0.55],
-      ],
-    ]).map((piece) => piece.map((n) => Math.round(n * 1000) / 1000)),
-    rowAround(0, 1, 0.5, 0.1, [
-      [
-        [0.4, 0.7],
-        [0.5, 0.7],
-        [0.5, 0.8],
-        [0.4, 0.8],
-      ],
-    ]),
-    rowAround(0, 1, 0.5, 0.1, [
-      [
-        [0.01, 0.45],
-        [0.1, 0.45],
-        [0.1, 0.55],
-        [0.01, 0.55],
-      ],
-    ]).map((piece) => piece.map((n) => Math.round(n * 1000) / 1000)),
-  ],
-  [
+if (share(2)) {
+  // Fields give way to a city's houses: a row of crops stops short of each, and goes on past it where there's room.
+  expect(
+    'a row of crops stops short of a house in its way, and goes on past it; a house beside it, not in its way, leaves it be',
     [
-      [0, 0.396],
-      [0.504, 1],
+      rowAround(0, 1, 0.5, 0.1, [
+        [
+          [0.4, 0.45],
+          [0.5, 0.45],
+          [0.5, 0.55],
+          [0.4, 0.55],
+        ],
+      ]).map((piece) => piece.map((n) => Math.round(n * 1000) / 1000)),
+      rowAround(0, 1, 0.5, 0.1, [
+        [
+          [0.4, 0.7],
+          [0.5, 0.7],
+          [0.5, 0.8],
+          [0.4, 0.8],
+        ],
+      ]),
+      rowAround(0, 1, 0.5, 0.1, [
+        [
+          [0.01, 0.45],
+          [0.1, 0.45],
+          [0.1, 0.55],
+          [0.01, 0.55],
+        ],
+      ]).map((piece) => piece.map((n) => Math.round(n * 1000) / 1000)),
     ],
-    [[0, 1]],
-    [[0.104, 1]],
-  ]
-);
+    [
+      [
+        [0, 0.396],
+        [0.504, 1],
+      ],
+      [[0, 1]],
+      [[0.104, 1]],
+    ]
+  );
+}
 
 // On a square of fields, woods or grass beside a city of 20, its houses, as they're drawn, stand clear of what's drawn
 //  and grows there: the fields' rows give way, though they're still there; the woods' trees and the grass's plants keep
