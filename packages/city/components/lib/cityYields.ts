@@ -18,7 +18,6 @@ import {
 } from '@civ-clone/ui-client/lib/yieldMap';
 import { happinessStages } from '@civ-clone/ui-client/lib/happinessCauses';
 import { assetStore } from '@civ-clone/ui-assets/AssetStore';
-import { instance as localeProvider } from '@civ-clone/ui-platform/LocaleProvider';
 import interfaceArt, {
   followInterfaceArt,
   interfaceSprite,
@@ -462,15 +461,16 @@ export const renderAmounts = (
     `<p class="figures"></p>`,
     s(
       `<span class="stored"></span>`,
+      // Set as text, not markup: a plugin's yield with no name in the player's language is named as its plugin names it.
       s(
-        `<span class="visually-hidden">${t(`${group}.name`, {
-          defaultValue: group,
-          ns: 'yield',
-        })}: </span>`
+        '<span class="visually-hidden"></span>',
+        document.createTextNode(
+          `${t(`${group}.name`, { defaultValue: group, ns: 'yield' })}: `
+        )
       ),
       yieldIcon(group),
       total === null
-        ? localeProvider.number(stored)
+        ? (t('Progress.amount', { progress: stored }) as string)
         : (t('Progress.data', {
             progress: stored,
             total,

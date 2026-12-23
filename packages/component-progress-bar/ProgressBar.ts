@@ -29,8 +29,11 @@ export const progressBar = ({
   capacity = Number.isFinite(capacity) ? Math.max(0, capacity) : 0;
 
   const bar = s(
-    `<div class="progress-bar" data-yield="${group}"><span class="fill"></span><span class="next"></span></div>`
+    '<div class="progress-bar"><span class="fill"></span><span class="next"></span></div>'
   );
+
+  // Set as an attribute, not markup: a plugin's yield is named as its plugin names it.
+  bar.dataset.yield = group;
 
   if (capacity === 0) {
     bar.hidden = true;
