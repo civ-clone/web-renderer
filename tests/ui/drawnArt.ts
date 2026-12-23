@@ -298,6 +298,66 @@ const canvases: { width: number; height: number; strokes: number }[] = [],
     ]
   );
 
+  // Only what's new or changed is drawn as a plugin's drawing comes or goes (#1881): each of the others is kept, and
+  //  what was made of it.
+  useDrawnArt(true);
+  await assetStore.shownAtURL(drawnKey('Food'), 14);
+
+  const rebuilds = new GameScope(),
+    since = (before: number): number => canvases.length - before;
+  let strokes = 0;
+
+  const yieldDrawn = (version: string) => ({
+    ...faith,
+    drawn: {
+      version,
+      draw: (context: CanvasRenderingContext2D): void => {
+        strokes++;
+        context.stroke();
+      },
+    },
+  });
+
+  let count = canvases.length;
+
+  rebuilds.register(yieldKinds, 'Faith', yieldDrawn('3'));
+
+  const first = [since(count), strokes];
+
+  count = canvases.length;
+  rebuilds.register(yieldKinds, 'Zeal', {
+    ...yieldDrawn('1'),
+    icon: 'city/zeal',
+  });
+
+  const second = [since(count), strokes];
+
+  count = canvases.length;
+  await assetStore.shownAtURL(drawnKey('Food'), 14);
+
+  const kept2 = since(count);
+
+  rebuilds.dispose();
+
+  const gone = since(count);
+
+  // Registered again under the same name and version, by another drawing: drawn afresh.
+  const again2 = new GameScope();
+
+  count = canvases.length;
+  again2.register(yieldKinds, 'Faith', yieldDrawn('3'));
+
+  const afresh = since(count);
+
+  again2.dispose();
+  useDrawnArt(false);
+
+  expect(
+    'as a plugin’s drawing comes, only it is drawn, what was made of the rest kept; as one goes, none is; and one registered again is drawn afresh',
+    [first, second, kept2, gone, afresh],
+    [[1, 1], [1, 2], 0, 0, 1]
+  );
+
   // A UI package's order mark drawn in code (`OrderMark.drawn`): its sprite, `order/<name>`, is its drawing while
   //  the 3D map is in use, from when it's registered to when its game is left; the built-in `heal` keeps its own.
   const markScope = new GameScope(),
