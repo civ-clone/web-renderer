@@ -35,7 +35,8 @@ allowBuilds:
 # often only minutes old when we pick them up, and without the exemption
 # resolution silently took the previous version. The wait is strict: when no
 # version older than a day fits, the install fails rather than take a newer one.
-# Only our own scope is exempt (#2312): never set the wait to 0.
+# Only our own scope is exempt (#2312): never set the wait to 0, and if pnpm
+# offers to exempt a package for you, say no, as that writes the exemption here.
 minimumReleaseAge: 1440
 minimumReleaseAgeStrict: true
 minimumReleaseAgeExclude:
