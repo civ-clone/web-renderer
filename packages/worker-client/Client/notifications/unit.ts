@@ -57,7 +57,8 @@ const lostDefence = (city: City, cause: unknown): Action | null => {
 };
 
 // The upgrades each client has told (M2c, `unit:upgraded`): the engine upgrades all of a player's units at once, one
-//  event each, so one notice goes for each old type and new type in a turn, not one for each unit.
+//  event each, so one notice goes for each old type, new type and cause in a turn, not one for each unit. The cause is
+//  part of it as the notice is worded by it (#2036).
 const upgradesTold: WeakMap<
   NotificationContext,
   Map<string, number>
@@ -90,7 +91,7 @@ export const unitNotifications: NotificationTable = [
       }
 
       const told = upgradesTold.get(ctx)!,
-        key = `${from.name}>${to.name}`,
+        key = [from.name, to.name, cause?.kind, cause?.Wonder?.name].join('>'),
         turn = ctx.turn.value();
 
       if (told.get(key) === turn) {

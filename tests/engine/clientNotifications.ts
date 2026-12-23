@@ -908,6 +908,17 @@ const contextOf = ({
   );
 
   keysMade.add('Unit.upgraded.wonder');
+
+  // The notice is worded by its cause, so two causes of the same upgrade in a turn are both told (#2036).
+  expect(
+    'units upgraded without a Wonder and by one, from and to the same types: a notice for each',
+    [
+      upgraded(unitOf(us, Settlers.prototype), Settlers, Trireme),
+      upgraded(unitOf(us, Settlers.prototype), Settlers, Trireme, wonderCause),
+      upgraded(unitOf(us, Settlers.prototype), Settlers, Trireme, wonderCause),
+    ].map((told) => told?.[0] ?? null),
+    ['Unit.upgraded', 'Unit.upgraded.wonder', null]
+  );
   turn = 2;
 
   expect(
