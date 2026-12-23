@@ -1,3 +1,5 @@
+@use '../../widgets/styles/kbd';
+
 // The meeting window under the new interface (#752): who they are in a strip under the header, the talks so far as a
 //  conversation that alone scrolls, and the replies as a stack of full-width buttons that stay in view. Everything is
 //  drawn from the theme; the swatch shows the civilization's own colours, which are data. Two classes on each rule
@@ -189,17 +191,10 @@
 
 // The reply's number, its key: drawn as the theme draws a key, and not at all where it draws none.
 .ui-meeting .ui-meeting-key {
-  background: var(--ui-kbd-bg);
-  border: 1px solid var(--ui-kbd-edge);
-  border-radius: 3px;
-  color: var(--ui-kbd-fg);
+  @include kbd.cap;
+
   display: var(--ui-kbd-display);
   flex: none;
-  font-family: var(--font-mono);
-  font-size: 0.75em;
-  font-weight: normal;
-  line-height: 1.4;
   min-width: 1.4em;
-  padding: 0 0.3em;
   text-align: center;
 }

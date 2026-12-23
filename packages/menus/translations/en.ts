@@ -425,7 +425,7 @@ i18next.addResources('en', 'default', {
   'HowToPlay.keys.unit':
     'The active unit’s orders, which its buttons show too (some are Civilization II’s alone):',
   'HowToPlay.keys.windows':
-    'A city and the lists have keys of their own, shown on their buttons, and Escape closes a window.',
+    'A city and the lists have keys of their own, shown on their buttons, and {{key}} closes a window.',
   'HowToPlay.key.endTurn': 'End the turn, or go on to what’s waiting',
   'HowToPlay.key.wait': 'Wait, and give the next unit its orders',
   'HowToPlay.key.centre': 'Center the map on the active unit',
