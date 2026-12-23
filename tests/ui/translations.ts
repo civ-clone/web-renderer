@@ -624,6 +624,28 @@ const expect = (description: string, actual: string, expected: string) => {
       { city: asansol, inciter: babylon, originalPlayer: india },
       'Indians rebel! Civil War in Asansol. Babylonian influence suspected.',
     ],
+    // To the barbarians (#1712).
+    [
+      'Diplomat.incited.independence',
+      { city: asansol, inciter: babylon, originalPlayer: india },
+      'Asansol has declared independence!',
+    ],
+    // A defender lost with a citizen of its city (#2288).
+    [
+      'Unit.defeated.shrunk',
+      {
+        player: babylon,
+        by: { _: 'Chariot' },
+        unit: { _: 'Warrior' },
+        city: asansol,
+      },
+      'Babylonian Chariot defeated our Warrior; Asansol lost population.',
+    ],
+    [
+      'Unit.defeated.unmet.shrunk',
+      { by: { _: 'Chariot' }, unit: { _: 'Warrior' }, city: asansol },
+      'Enemy Chariot defeated our Warrior; Asansol lost population.',
+    ],
     [
       'Diplomat.no-technology-found',
       { city: asansol },

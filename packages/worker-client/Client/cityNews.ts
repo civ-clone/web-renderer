@@ -41,6 +41,9 @@ export type CityNews = {
   abandoned: boolean;
   // Plundered in its capture, if it was (#1612).
   plundered: CityPlunder | null;
+  // It left us for the barbarians, incited or of its own accord, and is told as declaring independence (#1712): no
+  //  capture.
+  independent: boolean;
 };
 
 // A defender of ours lost to `attack`, and the city that shrank for it, if one has. `tell` words the one notice.
@@ -60,7 +63,10 @@ export const cityNewsNotifications = (
   const notifications: Notification[] = [];
 
   entries.forEach(
-    ([city, { ours, lost, famine, famineUnitLost, abandoned }]) => {
+    ([
+      city,
+      { ours, lost, famine, famineUnitLost, abandoned, independent },
+    ]) => {
       // A loss, which outweighs a famine in the same call.
       if (lost !== null) {
         if (!owns(lost.from)) {
@@ -87,6 +93,11 @@ export const cityNewsNotifications = (
               : new Notification('City.destroyed', { city }, true)
           );
 
+          return;
+        }
+
+        // Told already, as `city:incited` is (`Client/notifications/diplomat.ts`).
+        if (independent) {
           return;
         }
 
@@ -177,6 +188,7 @@ export class CityNewsCollector {
         famineUnitLost: null,
         abandoned: false,
         plundered: null,
+        independent: false,
       });
     }
 

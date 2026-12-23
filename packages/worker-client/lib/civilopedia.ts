@@ -549,12 +549,23 @@ export const civilopediaData = (
       .map((Item) => entry(Item, 'terrain')),
   ];
 
+  // A yield a plugin links to, by the key a link to any class has, and its yield's entry, which may be its only one.
+  const yieldLinks = new Map<string, string>();
+
   // A game's plugins' own entries (#1821): a class with an entry already keeps it, with the plugin's links added.
   //  One that can't be made (a plain class listed as a unit, say) is logged and left out, so the rest are sent.
   contributedCivilopedia(game).forEach(({ Item, kind, links = [], values }) => {
     try {
       const key = keyOf(Item as Class, kind),
-        linked = links.map((Link) => typeNameOf(Link as Class)),
+        linked = links.map((Link) => {
+          const to = typeNameOf(Link as Class);
+
+          if (yieldGroupClassOf(Link as Class) !== null) {
+            yieldLinks.set(to, yieldEntryKey((Link as Class).name));
+          }
+
+          return to;
+        }),
         found = all.find((made) => made.key === key);
 
       if (found !== undefined) {
@@ -690,6 +701,27 @@ export const civilopediaData = (
       yield: group,
       ...(about.length === 0 ? {} : { links: about.map(({ key }) => key) }),
     });
+  });
+
+  // Now every entry is in: a link to a yield with no entry under its class's own key goes to its yield's (#2009).
+  const keys = new Set(all.map(({ key }) => key));
+
+  all.forEach((made) => {
+    if (made.links === undefined) {
+      return;
+    }
+
+    made.links = [
+      ...new Set(
+        made.links.map((link) => {
+          const to = yieldLinks.get(link);
+
+          return !keys.has(link) && to !== undefined && keys.has(to)
+            ? to
+            : link;
+        })
+      ),
+    ];
   });
 
   return all;

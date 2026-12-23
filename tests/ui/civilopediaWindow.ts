@@ -1487,15 +1487,19 @@ const run = async (): Promise<void> => {
     // A yield within another with no words of its own isn't listed, so nothing points to it by its key (#2009).
     const dangling = entryHtml(
       entry('FixtureTemple', 'improvement', {
-        links: ['Yield-Devotion', 'FixtureMissionary'],
+        links: ['Yield-Devotion', 'CityImprovement', 'FixtureMissionary'],
       }),
       plugin
     );
 
     expect(
-      'a link to an entry the page doesn’t list is left out, not drawn as its key',
-      [text(dangling).includes('Yield-Devotion'), links(dangling)],
-      [false, ['FixtureMissionary']]
+      'a link to an entry the page doesn’t list is left out, not drawn as its key, and a class with words is said',
+      [
+        text(dangling).includes('Yield-Devotion'),
+        text(dangling).includes('city improvements'),
+        links(dangling),
+      ],
+      [false, true, ['FixtureMissionary']]
     );
 
     let refused = false;

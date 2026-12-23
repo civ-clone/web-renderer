@@ -10,7 +10,7 @@ import { Halt } from '../lib/haltedUnits';
 import { autosaveDue } from '../lib/browserSaves';
 import GameState from './GameState';
 import openingTile from './openingTile';
-import { closeOfferWindows } from '../lib/offers';
+import { closeOfferWindows, offersStandWhile } from '../lib/offers';
 
 // What the worker sends during a game, told to the game's parts and to the page in the order they need it (#2176),
 //  drawing nothing. The parts (the data, the units' orders, the end of the turn, waiting, the redraws) behave alike
@@ -88,6 +88,8 @@ export class GameFeed {
   #firstTurn: boolean = true;
   // Whether the map has been opened where the player's own are, which is done once.
   #opened: boolean = false;
+  // Whether the turn has ended and the next hasn't been handed over.
+  #turnOver: boolean = false;
   #ports: GameFeedPorts;
 
   constructor(ports: GameFeedPorts) {
@@ -97,6 +99,18 @@ export class GameFeed {
   /** Starts listening to the worker. Returns what stops each receiver, in the order they were registered. */
   start(): (() => void)[] {
     const { haltedUnits, page, render, state, transport, units } = this.#ports;
+
+    // What's been offered lapses with the turn (#2253): until then, it stands while there's an action to answer it.
+    offersStandWhile(
+      (id) =>
+        !this.#turnOver &&
+        state
+          .data()
+          .player.actions.some(
+            ({ _, value }) =>
+              _ === 'AnswerOffer' && (value as { id?: unknown })?.id === id
+          )
+    );
 
     return [
       transport.receive('gameData', (rawData): void => {
@@ -118,6 +132,7 @@ export class GameFeed {
       transport.receive('turnEnded', (): void => {
         page.forgetUnitActions();
         closeOfferWindows();
+        this.#turnOver = true;
         this.#ports.waiting.turnEnded();
         // Told before the first turn is handed over, where a loaded game goes on with another player's (#2266): the map
         //  is there to look at until then.
@@ -186,6 +201,8 @@ export class GameFeed {
       units,
       waiting,
     } = this.#ports;
+
+    this.#turnOver = false;
 
     // Nothing sent before the turn was handed over is answered now, as the worker wasn't listening: neither an action's
     //  window, an End Turn (#151), nor a unit's order, whose keys are free for the new turn (#543).

@@ -19,13 +19,18 @@ import {
   CAPTURED_CITY_BUILD,
   ENHANCED,
 } from '@civ-clone/civ1-enhanced/RuleSets';
-import { Settlers, Tank, Warrior } from '@civ-clone/civ1-unit/Units';
+import { Diplomat, Settlers, Tank, Warrior } from '@civ-clone/civ1-unit/Units';
+import Barbarian from '@civ-clone/base-civilization-barbarian/Barbarian';
+import { Gold } from '@civ-clone/civ1-treasury/Yields';
+import InciteRevolt from '@civ-clone/base-unit-action-incite-revolt/InciteRevolt';
+import { instance as playerTreasuryRegistryInstance } from '@civ-clone/core-treasury/PlayerTreasuryRegistry';
 import { Attack } from '@civ-clone/civ1-unit/Actions';
 import ChoiceMeta from '@civ-clone/core-client/ChoiceMeta';
 import City from '@civ-clone/core-city/City';
 import DataTransferClient from '@civ-clone/ui-worker-client/DataTransferClient';
 import FoodExhausted from '@civ-clone/core-city-growth/Rules/FoodExhausted';
 import Player from '@civ-clone/core-player/Player';
+import PlayerWorld from '@civ-clone/core-player-world/PlayerWorld';
 import SimpleAIClient from '@civ-clone/simple-ai-client/SimpleAIClient';
 import Tile from '@civ-clone/core-world/Tile';
 import { applyRuleSets } from '@civ-clone/ui-worker-client/lib/ruleSets';
@@ -346,6 +351,85 @@ const run = async (): Promise<void> => {
   expectNotifications('a city captured from us', [
     { key: 'City.captured-from-us', bubble: true, player: rival },
   ]);
+
+  // Gone over to the barbarians (#1712): told once, as declaring independence, with the gold they took, and not as a
+  //  capture too. Then taken by them in battle, which is a capture like any other. A Diplomat of theirs incites it, so
+  //  the engine says each part of it as it does in a game.
+  const barbarians = new Player();
+
+  playerRegistryInstance.register(barbarians);
+  barbarians.setCivilization(new Barbarian());
+  playerWorldRegistryInstance.register(
+    new PlayerWorld(barbarians, capital.tile().map())
+  );
+
+  const defecting = new City(humanPlayer!, site(capital.tile()), 'Defecting');
+
+  growTo(defecting, 3);
+  playerTreasuryRegistryInstance
+    .getByPlayerAndType(barbarians, Gold)
+    .set(10000);
+
+  playerTreasuryRegistryInstance
+    .getByPlayerAndType(humanPlayer!, Gold)
+    .set(500);
+
+  const besides = defecting
+      .tile()
+      .getNeighbours()
+      .find((tile) => tile.isLand())!,
+    diplomat = new Diplomat(null, barbarians, besides);
+
+  diplomat.moves().set(1);
+  await settle();
+  clear();
+
+  diplomat
+    .actions(defecting.tile())
+    .find((action) => action instanceof InciteRevolt)
+    ?.perform();
+  await settle();
+  flush();
+
+  if (defecting.player() !== barbarians) {
+    fail('the barbarians’ Diplomat did not incite the city');
+  }
+
+  const defection = notificationsSent
+    .map(({ key }) => key)
+    .filter((key) => /^(City|Diplomat)\./.test(key));
+
+  if (
+    defection.join() !==
+    'Diplomat.incited.independence,City.plundered-in-revolt'
+  ) {
+    fail(
+      `a city going over to the barbarians: expected its independence and the gold taken, got ${describe(
+        notificationsSent
+      )}`
+    );
+  }
+
+  // No gold left, so the captures below have none plundered to tell.
+  playerTreasuryRegistryInstance.getByPlayerAndType(humanPlayer!, Gold).set(0);
+
+  const overrun = new City(humanPlayer!, site(capital.tile()), 'Overrun');
+
+  growTo(overrun, 3);
+  await settle();
+  clear();
+
+  overrun.capture(barbarians);
+  await settle();
+  flush();
+
+  if (!notificationsSent.some(({ key }) => key === 'City.captured-from-us')) {
+    fail(
+      `a city the barbarians take: expected a capture, got ${describe(
+        notificationsSent
+      )}`
+    );
+  }
 
   // Captured at size 1, which destroys it: one notice that says so, and none that it was captured.
   const razed = new City(humanPlayer!, site(capital.tile()), 'Razed');

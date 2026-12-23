@@ -200,9 +200,12 @@ const run = async (): Promise<void> => {
   }
 
   // Left open past the turn's end, its window goes, as the offer has lapsed (#2253).
-  {
-    const received: { [channel: string]: () => void } = {};
+  const received: { [channel: string]: () => void } = {};
 
+  // The offers we have an action to answer, as the page's data has them.
+  const answerable = [{ _: 'AnswerOffer', value: { id: 'Offer-8' } }];
+
+  {
     new GameFeed({
       transport: {
         receive: (channel: string, handler: () => void) => {
@@ -211,9 +214,22 @@ const run = async (): Promise<void> => {
           return () => {};
         },
       },
-      page: { forgetUnitActions: () => {} },
-      waiting: { turnEnded: () => {} },
-      state: { data: () => ({ player: { cities: [], units: [] } }) },
+      page: {
+        forgetUnitActions: () => {},
+        turnStarted: () => {},
+        openMapAt: () => {},
+      },
+      waiting: { turnEnded: () => {}, turnStarted: () => {} },
+      endTurn: { turnStarted: () => {} },
+      render: { now: () => {}, schedule: () => {} },
+      units: { turnStarted: () => {} },
+      observing: true,
+      state: {
+        data: () => ({
+          player: { actions: answerable, cities: [], units: [] },
+        }),
+        update: () => {},
+      },
     } as unknown as GameFeedPorts).start();
 
     for (const look of ['classic', 'modern'] as const) {
@@ -234,6 +250,51 @@ const run = async (): Promise<void> => {
         [1, 0, []]
       );
     }
+  }
+
+  // A report left open past the turn's end still has its Answer button, which then does nothing (#2253).
+  {
+    applyInterface('classic', null);
+
+    const [line] = offerLines(
+        rowWith({
+          may: [],
+          made: null,
+          put: { id: 'Offer-8', kinds: ['PeaceTerm'] },
+        }),
+        transport,
+        () => {}
+      ),
+      // How many windows pressing it opens.
+      opens = async (): Promise<number> => {
+        line!.does();
+        await settle();
+
+        const count = open().length;
+
+        closeOfferWindows();
+        await settle();
+
+        return count;
+      };
+
+    received.turnStarted!();
+
+    const whileItStands = await opens();
+
+    received.turnEnded!();
+
+    const afterTheTurn = await opens();
+
+    // The next turn, with the offer gone from our actions.
+    answerable.splice(0);
+    received.turnStarted!();
+
+    expect(
+      'Answer opens the offer while it stands, and nothing once the turn has ended, nor in the next',
+      [whileItStands, afterTheTurn, await opens(), sent.splice(0)],
+      [1, 0, 0, []]
+    );
   }
 
   // The report itself, as one is sent: the button pressed goes, so the keyboard is put on what may be done now. The page

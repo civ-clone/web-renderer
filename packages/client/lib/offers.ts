@@ -18,6 +18,14 @@ const withTurn = new OpenedWith();
 
 export const closeOfferWindows = (): void => withTurn.close();
 
+// Whether an offer put to the player still stands, as the game being played says (`GameFeed`): a report left open goes on
+//  showing one that has lapsed, whose button then does nothing (#2253).
+let stands: (id: string) => boolean = () => true;
+
+export const offersStandWhile = (check: (id: string) => boolean): void => {
+  stands = check;
+};
+
 /**
  * Opens the plugin's window for a deal with `civilization`, with `offer` in it where it's theirs, to be answered. Answers
  *  whether there was one to open.
@@ -141,8 +149,11 @@ export const offerLines = (
           {
             text: `${offerText({ ...put, civilization })}.`,
             label: t('Offers.answer'),
-            does: (): void =>
-              answerOffer({ ...put, civilization }, transport, changed),
+            does: (): void => {
+              if (stands(put.id)) {
+                answerOffer({ ...put, civilization }, transport, changed);
+              }
+            },
           },
         ]),
     ...(made === null

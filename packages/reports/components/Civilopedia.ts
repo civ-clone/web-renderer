@@ -192,8 +192,12 @@ export const entryHtml = (
       t('Civilopedia.heading.links'),
       unique(
         (entry.links ?? [])
-          // Not to an entry the page doesn't list: a yield within another, with no words of its own (#2009).
-          .filter((key) => entries.has(key))
+          // Not to what the page can neither list nor name: a yield within another, with no words of its own (#2009).
+          //  A class with words and no entry is still said.
+          .filter(
+            (key) =>
+              entries.has(key) || i18next.exists(`Civilopedia.class.${key}`)
+          )
           .map((key) => classLink(key, entries))
       )
     ),
