@@ -6,7 +6,8 @@
 //   --scenario earth <file>      Venice and Singapore on the Earth, beside Rome's and China's neighbours
 //   --scenario load <file>       load <file>, and say what its city states are
 //   --scenario take <file>       load <file> with one of its city states made a person's, which the load refuses
-//   --scenario gain <file>       a city captured by a city state, and one put to it in a treaty
+//   --scenario gain <file>       a city captured by a city state, and one put to it in a treaty; and, with Religion,
+//                                what a city state and a civilization with faith to spare may found
 //   --scenario without <file>    a city state's seat in a game without the add-on
 //   --scenario count <file>      a number of players and of city states, as New Game asks for, and no seats
 //   --scenario greedy <file>     city states choosing civilizations the players need, which is refused
@@ -48,6 +49,8 @@ import { tmpdir } from 'os';
 import EarthStartTile from '@civ-clone/civ1-earth-generator/EarthStartTile';
 import { instance as earthStartTiles } from '@civ-clone/civ1-earth-generator/EarthStartTileRegistry';
 import { typeNameOf } from '@civ-clone/core-data-object/DataObject';
+import { maxReligions } from '@civ-clone/religion/numbers';
+import { stateOf } from '@civ-clone/religion/lib/state';
 
 const TURNS = Number(process.env.CITY_STATE_TURNS ?? 120),
   // Their starts on the 80 x 50 Earth (city-states-civ1's `EarthStartTiles`).
@@ -85,12 +88,23 @@ type Report = {
   // Whether the first civilization would have conquered the world with only the city states left, and with one more.
   conquest: boolean[];
   gained?: Gained;
+  religion?: ReligionReport;
   // The civilizations playing that the rules wouldn't let play beside the others.
   barred: string[];
   // How many nations there are to play, city states' included.
   nations: number;
   // On the Earth: how many city states and civilizations have a start, and each start tile one shares with anyone, on any of its maps.
   starts?: { cityStates: number; others: number; shared: string[] };
+};
+
+// With Religion, once each has the faith to found with: why a city state and a civilization can't found a pantheon and a
+//  religion, or null when they can; how many religions the world can have; and how many it could with only the
+//  civilizations counted.
+type ReligionReport = {
+  state: (string | null)[];
+  civilization: (string | null)[];
+  allowed: number;
+  forCivilizations: number;
 };
 
 // What came of a city each way a city state, and then another civilization, could gain one.
@@ -301,7 +315,40 @@ const play = (name: string, path: string): void => {
         },
       };
     },
-    report = (first: PlayerReport[], gained?: Gained): never => {
+    religion = (): ReligionReport => {
+      const religions = stateOf(defaultGame)!,
+        all = defaultGame.players
+          .entries()
+          .filter(
+            (player) =>
+              nameOf(player) !== 'Barbarian' &&
+              religions.cities(player).length > 0
+          ),
+        state = all.find((player) => isCityState(defaultGame, player))!,
+        civilization = all.find((player) => !isCityState(defaultGame, player))!,
+        refusals = (player: Player): (string | null)[] => {
+          religions.store(player).add(10_000);
+
+          return [
+            religions.pantheonRefusal(player),
+            religions.foundingRefusal(player),
+          ];
+        };
+
+      return {
+        state: refusals(state),
+        civilization: refusals(civilization),
+        allowed: religions.religionsAllowed(),
+        forCivilizations: maxReligions(
+          all.filter((player) => !isCityState(defaultGame, player)).length
+        ),
+      };
+    },
+    report = (
+      first: PlayerReport[],
+      gained?: Gained,
+      religion?: ReligionReport
+    ): never => {
       const last = playersNow(),
         players = defaultGame.players.entries(),
         [conqueror, rival] = players.filter(
@@ -315,6 +362,7 @@ const play = (name: string, path: string): void => {
           error: failed(),
           first,
           gained,
+          religion,
           last,
           most,
           barred: barred(),
@@ -406,7 +454,7 @@ const play = (name: string, path: string): void => {
           : [
               'city-states',
               'civilizations',
-              ...(name === 'gain' ? ['deals'] : []),
+              ...(name === 'gain' ? ['deals', 'religion'] : []),
             ],
     });
 
@@ -474,9 +522,14 @@ const play = (name: string, path: string): void => {
     if (name === 'gain') {
       await until(() => giver() !== undefined || failed() !== null);
 
-      const gained = failed() === null ? gain() : undefined;
+      if (failed() !== null) {
+        report(first);
+      }
 
-      report(first, gained);
+      // Before any city changes hands.
+      const founding = religion();
+
+      report(first, gain(), founding);
 
       return;
     }
@@ -686,7 +739,22 @@ if (scenario !== null) {
     "A city state can't be played by a person."
   );
 
-  const { gained } = run('gain', path);
+  const { gained, religion } = run('gain', path);
+
+  // A civilization may have founded its own by now, or be too late to: never is it one of those who can't.
+  expect(
+    'a city state founds no pantheon and no religion, where a civilization may',
+    [
+      religion?.state,
+      religion?.civilization.some((refusal) => refusal === 'not-a-founder'),
+    ],
+    [['not-a-founder', 'not-a-founder'], false]
+  );
+  expect(
+    'nor does it make room for another religion in the world',
+    religion?.allowed ?? null,
+    religion?.forCivilizations
+  );
 
   expect(
     'no treaty gives a city state a second city, where the same one can give a civilization another',

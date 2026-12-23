@@ -11,6 +11,12 @@ import { OfferLine, offerLines } from '@civ-clone/ui-client/lib/offers';
 import { civilizationPlural, leaderName } from '@civ-clone/ui-client/lib/names';
 import { s } from '@dom111/element';
 import { t } from 'i18next';
+import {
+  RelationStatus,
+  relationStatus,
+} from '@civ-clone/ui-client/lib/relationStatuses';
+import { Player } from '@civ-clone/ui-protocol/types';
+import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { unlessRequestFailed } from '@civ-clone/ui-client/lib/unlessRequestFailed';
 import {
   attitudeName,
@@ -22,6 +28,15 @@ import {
 //  met, with what an embassy tells you about it.
 
 const line = (html: string): HTMLElement => s(`<p>${html}</p>`);
+
+// The same for words that are text, not markup.
+const textLine = (text: string): HTMLElement => {
+  const element = s('<p></p>');
+
+  element.textContent = text;
+
+  return element;
+};
 
 const leaderLine = (
   leader: string | null,
@@ -130,7 +145,10 @@ export const renderIntelligenceRow = (
   row: IntelligenceRow,
   onTalks: ((row: IntelligenceRow) => void) | null = null,
   // Offers with them, where a person plays them (#1835).
-  offers: OfferLine[] = []
+  offers: OfferLine[] = [],
+  // How we stand, where a plugin says it rather than the treaty (`relationStatuses`), and what opens its window.
+  status: RelationStatus | null = null,
+  onStatus: (status: RelationStatus) => void = () => {}
 ): HTMLElement => {
   const element = s(
     `<section class="civilization${
@@ -140,7 +158,13 @@ export const renderIntelligenceRow = (
     })}</h3></section>`,
     // What you know of anyone you've met, embassy or not (#419).
     leaderLine(row.leader, row.details?.traits, row.leaderTitle),
-    line(t(`IntelligenceReport.relations-${row.treaty}`)),
+    status === null
+      ? line(t(`IntelligenceReport.relations-${row.treaty}`))
+      : textLine(
+          plainText('IntelligenceReport.relations-status', {
+            status: status.text,
+          })
+        ),
     // How they feel toward us, where the rules keep it (Civ2's).
     ...(row.attitude === null
       ? []
@@ -156,6 +180,16 @@ export const renderIntelligenceRow = (
       ? [line(t('IntelligenceReport.no-embassy'))]
       : renderDetails(row.details))
   );
+
+  if (status?.window !== undefined) {
+    const about = s<HTMLButtonElement>(
+      '<button type="button" class="btn-secondary about"></button>'
+    );
+
+    about.textContent = status.window.label;
+    about.addEventListener('click', () => onStatus(status));
+    element.append(s('<p></p>', about));
+  }
 
   if (row.talks && onTalks !== null) {
     const talks = s(
@@ -177,10 +211,7 @@ export const renderIntelligenceRow = (
     offer.addEventListener('click', does);
 
     if (text !== null) {
-      const said = s('<p></p>');
-
-      said.textContent = text;
-      element.append(said);
+      element.append(textLine(text));
     }
 
     element.append(s('<p></p>', offer));
@@ -198,16 +229,22 @@ export const renderIntelligenceRow = (
 
 export class IntelligenceReport extends FilterableWindow {
   #civilization: string | null;
+  #player: Player | null;
   #transport: Transport;
 
   /** Every civilization you've met, or only `civilization`'s when it's given (as when an embassy is established). */
-  constructor(transport: Transport, civilization: string | null = null) {
+  constructor(
+    transport: Transport,
+    civilization: string | null = null,
+    player: Player | null = null
+  ) {
     super(t('IntelligenceReport.title'), s('<div></div>'), {
       classes: 'intelligence-report',
       rowSelector: 'section.civilization',
     });
 
     this.#civilization = civilization;
+    this.#player = player;
     this.#transport = transport;
 
     this.update();
@@ -246,7 +283,14 @@ export class IntelligenceReport extends FilterableWindow {
                     },
                     offerLines(row, this.#transport, () =>
                       this.#draw(row.civilization)
-                    )
+                    ),
+                    this.#player === null
+                      ? null
+                      : relationStatus(row.civilization, {
+                          player: this.#player,
+                          transport: this.#transport,
+                        }),
+                    (status) => status.window?.open(this)
                   )
                 )
               )

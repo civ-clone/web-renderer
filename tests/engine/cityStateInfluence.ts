@@ -6,6 +6,7 @@
 //   --scenario played <file>     computer players and four city states, saved to <file> after `TURNS` turns
 //   --scenario load <file>       load <file>, and say what its city states are
 //   --scenario guard <file>      city states with an empty city and their soldiers abroad, then with enemies beside them
+//   --scenario borders <file>    a person sees a tile inside a city state's borders, with Culture, but not its city
 //   --scenario person <file>     a person's orders, and what each type gives them
 
 // Must stay first: seeds `Math.random` before any engine module evaluates.
@@ -16,12 +17,14 @@ import {
   allyOf,
   atPeaceWith,
   goldTreasury,
+  haveMet,
   influenceOf,
   seeksInfluence,
   standingCityStates,
   standingWith,
 } from '@civ-clone/base-city-state-influence/standing';
 import { chooseType, typeOf } from '@civ-clone/base-city-state-influence/types';
+import { placeOf } from '@civ-clone/ui-city-states/worker';
 import { mkdtempSync, readFileSync, writeFileSync } from 'fs';
 import City from '@civ-clone/core-city/City';
 import Contact from '@civ-clone/base-diplomacy-interaction-contact/Contact';
@@ -30,6 +33,8 @@ import Game from '@civ-clone/ui-worker-client/Game';
 import Player from '@civ-clone/core-player/Player';
 import Tile from '@civ-clone/core-world/Tile';
 import Unit from '@civ-clone/core-unit/Unit';
+import WorkedTile from '@civ-clone/core-city/WorkedTile';
+import { Road } from '@civ-clone/civ1-world/TileImprovements';
 import { Catapult, Settlers, Warrior } from '@civ-clone/civ1-unit/Units';
 import { cityStateReport } from '@civ-clone/base-city-state-influence/report';
 import { cityStateTypes } from '@civ-clone/base-city-state-influence/CityStateType';
@@ -38,11 +43,14 @@ import { defaultGame } from '@civ-clone/core-game/defaultGame';
 import { dependenciesOf } from '@civ-clone/civ1-diplomacy/registerRules';
 import { instance as engine } from '@civ-clone/core-engine/Engine';
 import { execFileSync } from 'child_process';
+import { heldBy, holderOf } from '@civ-clone/core-territory/TileOwner';
 import { influences } from '@civ-clone/base-city-state-influence/Influence';
+import { isLandOf } from '@civ-clone/city-states-civ1/registerLand';
 import { join } from 'path';
 import pluginSets from '../../src/js/pluginSets';
 import { pluginsFrom } from '@civ-clone/ui-worker-client/Plugins';
 import { settleBonuses } from '@civ-clone/base-city-state-influence/bonuses';
+import { shareMaps } from '@civ-clone/base-diplomacy/lib/shareMaps';
 import { tmpdir } from 'os';
 import { typeNameOf } from '@civ-clone/core-data-object/DataObject';
 
@@ -68,6 +76,14 @@ type Report = {
   first?: (string | null)[];
   person?: PersonReport;
   guard?: GuardReport;
+  borders?: BordersReport;
+};
+
+type BordersReport = {
+  // Whether they had met before, beyond its borders and within them.
+  met: boolean[];
+  // Whether the page is told of the tile they saw, as where it is.
+  place: boolean;
 };
 
 type GuardReport = {
@@ -83,9 +99,15 @@ type GuardReport = {
 type Given = { none: number[]; friend: number[]; ally: number[] };
 
 type PersonReport = {
+  // The gold they had as they met the first city state, less what they had before, and what the notice of it said.
+  welcome: { gold: number; notice: string | null };
+  // What Settlers and soldiers can do beside a city state's land, and what came of the Settlers going in.
+  land: { before: unknown[]; after: boolean[] };
   types: { [type: string]: Given };
   // What the player's own copy of themself says of city states before they've met one, and after.
   told: unknown[];
+  // Whether where it is, is told of, before they've seen its city and after.
+  place: boolean[];
   notices: string[];
   gift: { gold: number[]; influence: number[] };
   peace: { during: boolean; early: boolean; after: boolean };
@@ -178,7 +200,11 @@ const play = (name: string, path: string): void => {
       sent.find(
         ({ channel }) => channel === 'workerError' || channel === 'loadFailed'
       )?.data?.message ?? null,
-    report = (person?: PersonReport, guard?: GuardReport): never => {
+    report = (
+      person?: PersonReport,
+      guard?: GuardReport,
+      borders?: BordersReport
+    ): never => {
       process.stdout.write(
         `\n${JSON.stringify({
           error: failed(),
@@ -188,6 +214,7 @@ const play = (name: string, path: string): void => {
           first,
           person,
           guard,
+          borders,
         } as Report)}\n`
       );
       process.exit(0);
@@ -289,7 +316,11 @@ const play = (name: string, path: string): void => {
 
     await after(43);
 
-    const soldiers = cityStates.map((cityState): [number, number] => {
+    // One left without soldiers may have been taken by a rival since.
+    const left = cityStates.filter(
+        (cityState) => cityOf(cityState) !== undefined
+      ),
+      soldiers = left.map((cityState): [number, number] => {
         const home = cityOf(cityState).tile(),
           all = soldiersOf(cityState),
           inCity = all.filter((unit) => unit.tile() === home).length;
@@ -305,7 +336,7 @@ const play = (name: string, path: string): void => {
         ) as [Player],
       // Each that attacked, with how many soldiers it had as it first did.
       attackers = new Map<Player, number>(),
-      sides = cityStates.slice(0, 2);
+      sides = left.slice(0, 2);
 
     engine.on('unit:defeated', (unit: Unit, by: Unit): void => {
       // Settlers attack no one: the Catapult was the one attacking, whichever won.
@@ -357,6 +388,104 @@ const play = (name: string, path: string): void => {
     };
   };
 
+  // A person's Settlers and soldiers beside the land of one of `cityStates`, which its city is working: what each can do
+  //  there, and what comes of the Settlers going in, then the soldiers.
+  const visit = async (
+    player: Player,
+    cityStates: Player[]
+  ): Promise<PersonReport['land']> => {
+    const isFree = (tile: Tile): boolean =>
+        tile.isLand() &&
+        defaultGame.units.getByTile(tile).length === 0 &&
+        defaultGame.cities.getByTile(tile) === null,
+      [cityState, inside, outside] = cityStates
+        .flatMap((cityState) =>
+          defaultGame.cities
+            .getByPlayer(cityState)
+            .flatMap((city) => city.tiles().entries())
+            .filter(isFree)
+            .flatMap((inside: Tile) =>
+              inside
+                .getNeighbours()
+                .filter(
+                  (outside: Tile) =>
+                    isFree(outside) &&
+                    !isLandOf(defaultGame, player, cityState, outside)
+                )
+                .map((outside: Tile): [Player, Tile, Tile] => [
+                  cityState,
+                  inside,
+                  outside,
+                ])
+            )
+        )
+        .shift()!,
+      [home] = defaultGame.cities.getByPlayer(cityState),
+      make = (UnitType: typeof Settlers | typeof Warrior): Unit => {
+        const unit = new UnitType(null, player, outside, defaultGame.rules);
+
+        unit.moves().set(1);
+
+        return unit;
+      },
+      names = (unit: Unit): string[] =>
+        unit.actions(inside).map((action) => typeNameOf(action.sourceClass())),
+      onLand = (): boolean =>
+        cityStateReport(defaultGame, player).find(
+          ({ id }) => id === cityState.id()
+        )?.onLand ?? false;
+
+    if (
+      !defaultGame.interactions
+        .getByPlayers(player, cityState)
+        .some((interaction) => interaction instanceof Contact)
+    ) {
+      defaultGame.interactions.register(
+        new Contact(player, cityState, defaultGame.rules, defaultGame.turn)
+      );
+    }
+
+    if (defaultGame.workedTiles.getByTile(inside) === null) {
+      defaultGame.workedTiles.register(new WorkedTile(inside, home!));
+    }
+
+    defaultGame.tileImprovements.register(new Road(inside, defaultGame.rules));
+
+    const influence = influenceOf(defaultGame, player, cityState);
+
+    // No friend, whom it costs nothing.
+    addInfluence(defaultGame, player, cityState, -influence);
+
+    const settlers = make(Settlers),
+      warrior = make(Warrior),
+      enter = async (unit: Unit): Promise<void> => {
+        unit
+          .actions(inside)
+          .find((action) => typeNameOf(action.sourceClass()) === 'Move')!
+          .perform();
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      },
+      before = [names(settlers), names(warrior), onLand()];
+
+    await enter(settlers);
+    before.push(onLand());
+    await enter(warrior);
+
+    const after = [
+      defaultGame.workedTiles.getByTile(inside) === null,
+      onLand(),
+      atPeaceWith(defaultGame, player, cityState),
+    ];
+
+    defaultGame.units
+      .getByPlayer(player)
+      .filter((unit) => [inside, outside].includes(unit.tile()))
+      .forEach((unit) => unit.destroy());
+    addInfluence(defaultGame, player, cityState, influence);
+
+    return { before, after };
+  };
+
   // The person's turn, driven as the page drives it.
   const person = async (): Promise<PersonReport> => {
     const player = defaultGame.players
@@ -375,6 +504,13 @@ const play = (name: string, path: string): void => {
           .filter((data) => data.includes('CityStates.'))
           .map((data) => /CityStates\.[a-z-]+/.exec(data)![0]),
       told: unknown[] = [cityStateReport(defaultGame, player).length],
+      isPlaced = (): boolean => {
+        const place = placeOf(player, cityState),
+          city = defaultGame.cities.getByPlayer(cityState)[0]!.tile();
+
+        return place?.x === city.x() && place.y === city.y();
+      },
+      place = [placeOf(player, cityState) !== null],
       act = async (data: object): Promise<void> => {
         receivers.get('action')!(data);
         await new Promise((resolve) => setTimeout(resolve, 50));
@@ -392,12 +528,19 @@ const play = (name: string, path: string): void => {
       await until(() => own().length > 0, 300);
     }
 
-    defaultGame.interactions.register(
-      new Contact(player, cityState, defaultGame.rules, defaultGame.turn)
+    const unmet = goldTreasury(defaultGame, player)!.value();
+
+    // Shown its city on a shared map, which is meeting it.
+    shareMaps(
+      { playerWorldRegistry: defaultGame.playerWorlds },
+      player,
+      cityState
     );
     told.push(cityStateReport(defaultGame, player).length);
+    place.push(isPlaced());
 
     const treasury = goldTreasury(defaultGame, player)!,
+      welcomed = treasury.value() - unmet,
       gold: number[] = [],
       influence: number[] = [],
       note = (): void => {
@@ -405,31 +548,32 @@ const play = (name: string, path: string): void => {
         influence.push(influenceOf(defaultGame, player, cityState));
       };
 
-    treasury.set(300);
+    treasury.set(400);
     note();
     // A worth that isn't what it says now is refused, as is a city state that hasn't been met.
     await act({
       name: 'GiveGift',
       cityState: cityState.id(),
-      gold: 100,
+      gold: 150,
       worth: 40,
     });
     await act({
       name: 'GiveGift',
       cityState: second.id(),
-      gold: 100,
+      gold: 150,
       worth: 22,
     });
     note();
     await act({
       name: 'GiveGift',
       cityState: cityState.id(),
-      gold: 200,
+      gold: 300,
       worth: 48,
     });
     note();
 
-    const [city] = own(),
+    const land = await visit(player, [cityState, second]),
+      [city] = own(),
       types = Object.fromEntries(
         defaultGame
           .extension(cityStateTypes)
@@ -493,8 +637,20 @@ const play = (name: string, path: string): void => {
     await act({ name: 'MakePeace', cityState: cityState.id() });
 
     return {
+      welcome: {
+        gold: welcomed,
+        notice:
+          /"context":"[a-z]+","gold":\d+/.exec(
+            sent
+              .filter(({ channel }) => channel === 'gameNotification')
+              .map(({ data }) => JSON.stringify(data))
+              .find((data) => data.includes('CityStates.met')) ?? ''
+          )?.[0] ?? null,
+      },
       types,
       told,
+      place,
+      land,
       notices: notices(),
       gift: { gold, influence },
       peace: {
@@ -502,6 +658,43 @@ const play = (name: string, path: string): void => {
         early,
         after: atPeaceWith(defaultGame, player, cityState),
       },
+    };
+  };
+
+  // Shown a tile beyond a city state's borders, then one inside them, as its own units would.
+  const borders = async (): Promise<BordersReport> => {
+    await until(() => turns > 0 || failed() !== null);
+
+    const player = defaultGame.players
+        .entries()
+        .find((player) => nameOf(player) === 'Roman')!,
+      seen = defaultGame.playerWorlds.getByPlayer(player),
+      cityState = standingCityStates(defaultGame).find(
+        (cityState) =>
+          defaultGame.cities.getByPlayer(cityState).length > 0 &&
+          !haveMet(defaultGame, player, cityState)
+      )!,
+      [city] = defaultGame.cities.getByPlayer(cityState),
+      land = heldBy(city!)!,
+      inside = land.find(
+        (tile) => tile !== city!.tile() && !seen.includes(tile)
+      )!,
+      beyond = land
+        .flatMap((tile) => tile.getNeighbours())
+        .find((tile) => holderOf(tile) === null && !seen.includes(tile))!,
+      met = [beyond, inside].map((tile) => {
+        seen.register(tile);
+
+        return haveMet(defaultGame, player, cityState);
+      }),
+      place = placeOf(player, cityState);
+
+    return {
+      met,
+      place:
+        !seen.includes(city!.tile()) &&
+        place?.x === inside.x() &&
+        place.y === inside.y(),
     };
   };
 
@@ -536,7 +729,11 @@ const play = (name: string, path: string): void => {
 
     await ask('choosePluginSet', {
       id: pluginSets.default,
-      addOns: ['city-states', 'civilizations'],
+      addOns: [
+        'city-states',
+        'civilizations',
+        ...(name === 'borders' ? ['culture'] : []),
+      ],
     });
 
     const cityState = { kind: 'computer', cityState: true };
@@ -577,23 +774,59 @@ const play = (name: string, path: string): void => {
       return;
     }
 
+    if (name === 'borders') {
+      report(undefined, undefined, await borders());
+
+      return;
+    }
+
     if (name === 'guard') {
       report(undefined, await guard());
 
       return;
     }
 
-    await until(
-      () =>
-        turns >= TURNS ||
-        failed() !== null ||
-        sent.some(({ channel }) => channel === 'gameOver')
-    );
+    const played = (count: number): Promise<boolean> =>
+        until(
+          () =>
+            turns >= count ||
+            failed() !== null ||
+            sent.some(({ channel }) => channel === 'gameOver')
+        ),
+      sentGifts = (): number =>
+        defaultGame
+          .extension(influences)
+          .entries()
+          .filter((influence) => influence.giftTurn() !== null).length;
 
-    gifts = defaultGame
-      .extension(influences)
-      .entries()
-      .filter((influence) => influence.giftTurn() !== null).length;
+    await played(Math.round((TURNS * 2) / 3));
+
+    // In some games none has yet had gold to spare and met a city state: one now has both.
+    if (failed() === null && sentGifts() === 0) {
+      const giver = defaultGame.players
+          .entries()
+          .find(
+            (player) =>
+              seeksInfluence(defaultGame, player) &&
+              nameOf(player) !== 'Barbarian' &&
+              defaultGame.cities.getByPlayer(player).length > 0
+          )!,
+        cityState = standingCityStates(defaultGame).find(
+          (cityState) =>
+            defaultGame.interactions.getByPlayers(giver, cityState).length === 0
+        );
+
+      if (cityState !== undefined) {
+        defaultGame.interactions.register(
+          new Contact(giver, cityState, defaultGame.rules, defaultGame.turn)
+        );
+      }
+
+      goldTreasury(defaultGame, giver)!.set(1000);
+    }
+
+    await played(TURNS);
+    gifts = sentGifts();
 
     if (failed() === null) {
       receivers.get('save')!({ name: 'influence' });
@@ -663,7 +896,8 @@ if (scenario !== null) {
             encoding: 'utf8',
             env: process.env,
             maxBuffer: 256 * 1024 * 1024,
-            timeout: 2 * 60 * 1000,
+            // Under a minute on its own, and several times that beside other suites.
+            timeout: 5 * 60 * 1000,
           }
         );
 
@@ -689,6 +923,11 @@ if (scenario !== null) {
       );
 
   expect('a person’s game starts', error, null);
+  expect(
+    'with Culture, a tile inside a city state’s borders is enough to meet it, and is where it’s said to be',
+    run('borders', path).borders,
+    { met: [false, true], place: true }
+  );
   expect(
     'a friend of a Science, Gold or Production city state is given 2 in the capital, and its ally 5, 5 and 4',
     [
@@ -717,11 +956,37 @@ if (scenario !== null) {
     ),
     [[0], [1], [2], [3, 4]]
   );
-  expect('a city state is told of once it’s met', person?.told, [0, 1]);
+  expect(
+    'a city state is met, and told of, once a shared map shows its city',
+    person?.told,
+    [0, 1]
+  );
+  expect('and where that is, once it’s been seen', person?.place, [
+    false,
+    true,
+  ]);
+  expect(
+    'Settlers and soldiers alike go onto its land with nothing to ask, and Settlers there count for nothing',
+    person?.land.before,
+    [['Move'], ['Move'], false, false]
+  );
+  expect(
+    'its city stops working the tile, but it’s its land still: we’re told what soldiers there cost, and are still at peace',
+    [
+      person?.land.after,
+      person?.notices.filter((key) => key === 'CityStates.on-land').length,
+    ],
+    [[true, true, true], 1]
+  );
+  expect(
+    'the first to meet a city state is welcomed with 45 gold, and told so as they meet',
+    person?.welcome,
+    { gold: 45, notice: '"context":"welcome","gold":45' }
+  );
   expect(
     'a gift is sent for what it was shown to be worth, to one that’s been met, and no other is',
     person?.gift,
-    { gold: [300, 300, 100], influence: [0, 0, 48] }
+    { gold: [400, 400, 100], influence: [0, 0, 48] }
   );
   expect(
     'the player is told as they meet it, as their standing with it changes, as it turns their Diplomat’s talks away, and as they make peace',
@@ -776,7 +1041,11 @@ if (scenario !== null) {
     played.states.flatMap(({ atWar }) => atWar),
     []
   );
-  expect('computer players send gifts', played.gifts > 0, true);
+  expect(
+    'computer players with gold to spare send gifts to city states they have met',
+    played.gifts > 0,
+    true
+  );
   // Each explored the world before (`StayHome`).
   expect(
     'a city state’s units keep to its city',
@@ -794,8 +1063,11 @@ if (scenario !== null) {
   );
   expect(
     'a city state with an empty city guards it again, and leaves no soldier abroad',
-    guard?.soldiers.map(([city, away]) => [city >= 2, away]),
-    Array(4).fill([true, 0])
+    [
+      (guard?.soldiers.length ?? 0) >= 2,
+      guard?.soldiers.filter(([city, away]) => city < 2 || away > 0),
+    ],
+    [true, []]
   );
   expect(
     'it attacks a weak enemy beside it with soldiers to spare, but not with the two its city keeps',

@@ -1,5 +1,6 @@
 import { GameScope, Registry } from '@civ-clone/ui-platform/lib/registry';
 import reportEntries, { ReportEntry } from './reportEntries';
+import { MapPlace } from './mapPlaces';
 import { Player } from '@civ-clone/ui-protocol/types';
 import { ShownLine } from './shownLines';
 import Transport from '../Transport';
@@ -26,6 +27,8 @@ export type ShownReport = {
   id: string;
   title: string;
   lines: ShownLine[];
+  /** Where on the map what it tells of is, which it then has a button to show. */
+  place?: MapPlace | null;
   transport: Transport;
 };
 

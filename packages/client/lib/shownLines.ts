@@ -13,8 +13,15 @@ export type Picture = { yield: string } | { sprite: string; initial?: string };
 /** The Civilopedia entry some words are the name of: by its class's name, among the kinds it could be. */
 export type ShownEntry = { name: string; kinds: CivilopediaKind[] };
 
+/** Whether what some words say is good or bad news. */
+export type Tone = 'positive' | 'negative';
+
 /** Some words, after a picture of what they're about. */
-export type PicturedText = { text: string; picture?: Picture };
+export type PicturedText = {
+  text: string;
+  picture?: Picture;
+  tone?: Tone | null;
+};
 
 /**
  * What a table's cell says: words, an amount, or the things it names, one after another (a religion's beliefs), each
@@ -28,14 +35,15 @@ export type ShownCell =
 
 /**
  * A table: a cell in each row for each of its `columns`, the first naming the row. An interface may let the player sort
- *  it by any column. `own` marks the rows that are the player's, among everyone's.
+ *  it by any column. `own` marks the rows that are the player's, among everyone's. `open` is what choosing a row does (a
+ *  window about what it names): in a table where some do, all should.
  */
 export type ShownTable = {
   kind: 'table';
   /** What it's a table of, for a screen reader. */
   label: string;
   columns: string[];
-  rows: { cells: ShownCell[]; own?: boolean }[];
+  rows: { cells: ShownCell[]; own?: boolean; open?: () => void }[];
 };
 
 /** Something the player can do. With `confirm`, they're asked first. */
@@ -62,6 +70,21 @@ export type ShownProgress = {
   perTurn: number;
 };
 
+/**
+ * An amount as a bar, on its way from 0 to the `most` it can be, with a mark at each of `marks` (what the amount has to
+ *  reach for something). One below 0 is drawn as how far below it is, as bad news, with no marks. `value` is the amount
+ *  in words, said beside it.
+ */
+export type ShownMeter = {
+  kind: 'meter';
+  label: string;
+  value: string;
+  amount: number;
+  most: number;
+  marks?: number[];
+  tone?: Tone | null;
+};
+
 export type ShownLine =
   | { kind: 'heading'; text: string }
   | { kind: 'text'; text: string; picture?: Picture }
@@ -72,8 +95,10 @@ export type ShownLine =
       value: string;
       picture?: Picture;
       entry?: ShownEntry;
+      tone?: Tone | null;
     }
   | { kind: 'list'; items: string[] }
   | ShownProgress
+  | ShownMeter
   | ShownTable
   | ShownCommand;

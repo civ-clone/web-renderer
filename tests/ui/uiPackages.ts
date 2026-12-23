@@ -37,6 +37,11 @@ import {
 } from '@civ-clone/ui-client/lib/unitActionPrompts';
 import { createAction } from '@civ-clone/ui-hud/components/Actions';
 import { interactionWords } from '@civ-clone/ui-client/lib/interactionWords';
+import {
+  cityWindowFor,
+  cityWindows,
+} from '@civ-clone/ui-client/lib/cityWindows';
+import { linksFrom, noticeLinks } from '@civ-clone/ui-client/lib/noticeLinks';
 import { talksChoices } from '@civ-clone/ui-client/lib/talksChoices';
 import { closeOpened } from '@civ-clone/ui-platform/lib/opened';
 import { citySections } from '@civ-clone/ui-client/lib/citySections';
@@ -66,6 +71,7 @@ import {
 } from '@civ-clone/ui-client/lib/cityMapTiles';
 import {
   City as CityData,
+  Player,
   PlayerTile,
   Tile,
 } from '@civ-clone/ui-protocol/types';
@@ -364,6 +370,35 @@ const run = async (): Promise<void> => {
             'visited pluginRequest {"name":"fixture:shrine","data":"choice-1"}'
       );
 
+      const [link] = linksFrom(
+        { bubble: true, key: 'Fixture.shrine', data: {} },
+        { player: {} as Player, transport: null as never }
+      );
+
+      link?.does?.();
+      check(
+        `a game with it has its button on its notice, and on no other (game ${round})`,
+        link?.label === 'See the shrine' &&
+          done.splice(0).join() === 'seen' &&
+          linksFrom(
+            { bubble: true, key: 'City.captured', data: {} },
+            { player: {} as Player, transport: null as never }
+          ).length === 0
+      );
+
+      const [entered, passedBy] = ['Shrine', 'Rome'].map((name) =>
+        cityWindowFor({ name } as CityData, {
+          player: {} as Player,
+          transport: null as never,
+        })
+      );
+
+      entered?.();
+      check(
+        `a game with it has what it opens for a city, and nothing for another (game ${round})`,
+        done.splice(0).join() === 'entered' && passedBy === null
+      );
+
       scope.dispose();
       // As the page does as a game is left: never answered, it doesn't keep the next game's from being asked.
       forgetUnitActionAnswers();
@@ -376,6 +411,8 @@ const run = async (): Promise<void> => {
           !playerActions.has('FixtureBlessing') &&
           !playerStats.has('fixtureZeal') &&
           !citySections.has('fixtureShrine') &&
+          !noticeLinks.has('fixtureShrine') &&
+          !cityWindows.has('fixtureShrine') &&
           !talksChoices.has('FixturePilgrimage') &&
           !interactionWords.has('FixturePilgrimage') &&
           reportForKey('F10') === null &&

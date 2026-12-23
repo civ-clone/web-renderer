@@ -451,13 +451,27 @@ Built so far:
   data, from `@civ-clone/ui-client` alone, importing nothing that draws: each interface draws them, so a new one needs
   no change to the plugin. Prefer this form; those that draw are kept for what it can't say. `ShownLine`, in
   `lib/shownLines`, is what a section and a report are made of: a `heading`, a `text`, a `fact` (a label and a value,
-  which may have a Civilopedia `entry`), a `list`, a `table` (its columns, and rows of words, amounts or things with a
-  picture or an entry; a sort the player chooses isn't kept as a city section is drawn again), or a `command` (a label
-  and what it does, with `confirm` to ask first). A `Picture` is a yield's, or an interface sprite's by name
+  which may have a Civilopedia `entry`), a `meter` (a label and an amount, as a bar out of `most`, with `marks` along it),
+  a `list`, a `table` (its columns, and rows of words, amounts or things with a picture or an entry; a row with an `open`
+  opens something when it's chosen; a sort the player chooses isn't kept as a city section is drawn again), or a
+  `command` (a label and what it does, with `confirm` to ask first). A fact, a meter and a thing in a table can have a
+  `tone`: good news or bad. A `Picture` is a yield's, or an interface sprite's by name
   (`pluginArt` brings a plugin's own). All are text, never markup, already translated. What else a plugin registers
   that's data is in `ui-client` too (#2238); the addresses it was at before still work, for the plugins that use them.
   What names art or a model's looks (`pluginArt`, the order icons, the yields, and the 3D map's looks) stays with what
   draws it: a page without those has no use for it, and one with art of its own has its own.
+- **How we stand with someone.** `relationStatuses`, in `@civ-clone/ui-client/lib/relationStatuses`: what a plugin has to
+  say of a civilization in place of its treaty, for both Intelligence reports, with a `rank` to sort it by and a `window`
+  of its own to open. The City states add-on says who are friends and allies.
+- **Where a notice leads.** `noticeLinks`, in `@civ-clone/ui-client/lib/noticeLinks`: a button beside a held notice's OK,
+  given the notice (its `key` and `data`) and the player. A notice shown at once, rather than held for the player to
+  open (`bubble`), has none. The City states add-on's opens the city state's window.
+- **What another's city opens.** `cityWindows`, in `@civ-clone/ui-client/lib/cityWindows`: what choosing a city that isn't
+  the player's opens, on either map or from its banner. With none, the map centres on it. A watcher opens any city they
+  watch, as before. The City states add-on's opens the city state's window.
+- **Where a report's subject is.** A `ShownReport` may have a `place`, a tile the player knows: its window then has a
+  button beside Close that shows it on the map (`@civ-clone/ui-client/lib/mapPlaces`). The plugin's worker part must send
+  only what the player knows.
 - **Player actions.** Where each goes and what it's called is `@civ-clone/ui-client/lib/playerActions`, so the panels
   and the Next Turn queue read it without loading what draws it. What each does is `playerActionBehaviours` in
   `@civ-clone/ui-client/lib/playerActionBehaviours` (#2180), and what draws its orb is `playerActionComponents` in
