@@ -75,6 +75,7 @@ import {
   WALK_ROOM,
   layOverlay,
   soup,
+  walksIn,
 } from '@civ-clone/ui-map-3d/overlay/overlayMesh';
 import { IN_FRONT_OF_CITY } from '@civ-clone/ui-map-3d/markers/drawMarker';
 import Land from '@civ-clone/ui-map-3d/Land';
@@ -1311,6 +1312,36 @@ const hullOf = (points: readonly Point[]): Point[] => {
     'in a forest on every grid, a city beside it each way: trees round a Wonder, none where it stands, its placeholder clear of the unit’s stand, ring and bank, of the way into the city, and of the ways to its other neighbours; on open ground off every walk, at least the middle size; across them, the largest, where there’s no room off them',
     [...new Set(faults)].slice(0, 6),
     []
+  );
+}
+
+// The ways off a tile a Wonder keeps clear of (`walksIn`'s `paths`, #1480): the land beside it, but where its road or
+//  railroad goes that way, or a city waits there, which has its own way in.
+{
+  const walks = walksIn(
+    {
+      place: {
+        centre: [0, 0],
+        toward: (offset: readonly [number, number]) => offset,
+      } as unknown as OverlayPlace,
+    },
+    {
+      beside: [[1, 0]],
+      road: { joins: [[-1, 0]] },
+      railroad: { joins: [[0, -1]] },
+      walks: [
+        [1, 0],
+        [-1, 0],
+        [0, -1],
+        [0, 1],
+      ],
+    } as unknown as Parameters<typeof walksIn>[1]
+  );
+
+  expect(
+    'a Wonder’s walks leave out the ways a road or railroad takes, and into a city, which has its own',
+    [walks.paths.map(([, end]) => end), walks.lanes.length],
+    [[[0, 1]], 1]
   );
 }
 

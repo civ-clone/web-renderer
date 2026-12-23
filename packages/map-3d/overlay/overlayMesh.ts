@@ -6627,9 +6627,11 @@ type Walks = {
   paths: [[number, number], [number, number]][];
 };
 
-const walksIn = (layer: Layer, overlay: SquareOverlay): Walks => {
-  const { place } = layer,
-    same = (a: readonly [number, number], b: readonly [number, number]) =>
+export const walksIn = (
+  { place }: { readonly place: OverlayPlace },
+  overlay: SquareOverlay
+): Walks => {
+  const same = (a: readonly [number, number], b: readonly [number, number]) =>
       a[0] === b[0] && a[1] === b[1],
     standOf = (offset: readonly [number, number]): [number, number] => {
       const [cu, cv] = place.toward(offset);
