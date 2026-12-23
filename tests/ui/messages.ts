@@ -402,8 +402,10 @@ const run = async (): Promise<void> => {
   //  seen, a city lost or a battle, finds that.
   const portal = {
       openCity: () => true,
-      setCenter: (x: number, y: number) => centred.push([x, y]),
-    },
+      // What shows a place closes what covers the map first (#2287), so it's asked for that, not moved.
+      emit: (event: string, x: number, y: number) =>
+        event === 'show-place' && centred.push([x, y]),
+    } as unknown as Parameters<typeof noticeAnswers>[2],
     labels = (answers: NoticeAnswer[]) =>
       answers.map(({ label }) => label.replace(/^View .*/, 'View')),
     elsewhere = noticeAnswers(

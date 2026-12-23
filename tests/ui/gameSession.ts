@@ -384,7 +384,19 @@ const run = async (): Promise<void> => {
     advances: ['Alphabet', 'Pottery'],
   };
 
+  // The game's portal, taken as it's first listened to.
+  const portalOn = Portal.prototype.on;
+  let gamePortal: any = null;
+
+  Portal.prototype.on = function (this: Portal, ...args: any[]): any {
+    gamePortal ??= this;
+
+    return (portalOn as any).apply(this, args);
+  } as any;
+
   session.start(firstMap);
+
+  Portal.prototype.on = portalOn;
 
   expect(
     "the page part of each UI package the game has is started through the game's scope, and no other",
@@ -428,6 +440,21 @@ const run = async (): Promise<void> => {
     1 + 1 + 3 + 15 + 1 + 1 + 1 + 2 + 1
   );
   expect('nothing went wrong starting', errors, []);
+
+  // A held notice's "Show on map" (#2287): what covers the map is closed, then the place is brought into view.
+  const over = new Window('A report', 'Body'),
+    shownAt: number[][] = [],
+    setCenter = gamePortal.setCenter;
+
+  gamePortal.setCenter = (x: number, y: number) => shownAt.push([x, y]);
+  gamePortal.emit('show-place', 1, 0);
+  gamePortal.setCenter = setCenter;
+
+  expect(
+    'showing a place closes the windows over the map and centres on it',
+    [over.element().isConnected, shownAt],
+    [false, [[1, 0]]]
+  );
   expect('the game has started', gameStarted, true);
   expect(
     'the game area is shown',
