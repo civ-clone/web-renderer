@@ -454,6 +454,68 @@ Object.assign(globalThis, {
     libraries.forEach((library) => library.closest('dialog')?.remove());
   }
 
+  // Brought forward, it stays where it was scrolled to (#2172): by `moveBefore` where the browser has it, and else put
+  //  back, as taking it out of the page scrolls it to the top, which the DOM here is made to do.
+  {
+    const row = assetsRow(true),
+      press = (): void =>
+        (row.querySelector('button') as HTMLButtonElement).click();
+
+    press();
+
+    const dialog = (document as unknown as Document)
+        .querySelector('.library')!
+        .closest('dialog') as HTMLDialogElement,
+      parent = dialog.parentElement as HTMLElement & {
+        moveBefore?: (node: Node, child: Node | null) => void;
+      },
+      body = dialog.querySelector('.body') as HTMLElement,
+      append = parent.append.bind(parent),
+      moved: unknown[] = [];
+
+    parent.append = (...nodes: (Node | string)[]): void => {
+      append(...nodes);
+      body.scrollTop = 0;
+    };
+
+    // Options opened since, over it.
+    append(document.createElement('dialog'));
+    body.scrollTop = 120;
+    press();
+
+    const restored = [body.scrollTop, parent.lastElementChild === dialog];
+
+    parent.moveBefore = (node: Node, child: Node | null): void =>
+      void moved.push(node === dialog, child);
+    press();
+
+    expect(
+      'brought forward, the library stays where it was scrolled to: moved without leaving the page where the browser can',
+      [restored, moved, body.scrollTop],
+      [[120, true], [true, null], 120]
+    );
+
+    delete parent.moveBefore;
+    parent.append = append;
+
+    // One left open from a game isn't the one Options before a game asks for.
+    (assetsRow().querySelector('button') as HTMLButtonElement).click();
+
+    const open = [
+      ...(document as unknown as Document).querySelectorAll('.library'),
+    ].map((library) => library.closest('dialog')!.classList.contains('modal'));
+
+    expect(
+      'a library opened in a game isn’t reused before one: it’s closed, and a modal one opened',
+      open,
+      [true]
+    );
+
+    document
+      .querySelectorAll('dialog')
+      .forEach((left: Element) => left.remove());
+  }
+
   // The Assets row says whether Civilization II's map art is complete, once any is imported (#97), as its import
   //  does.
   {

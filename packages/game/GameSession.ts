@@ -570,7 +570,11 @@ export class GameSession {
         }
       });
 
-    this.#deps.transportDisposers.push(pluginArt.onChange(redrawPluginArt));
+    this.#deps.transportDisposers.push(
+      pluginArt.onChange(redrawPluginArt),
+      // And a sprite that came long after the rest (#1929).
+      assetStore.onPluginArtLate(redrawPluginArt)
+    );
 
     if (pluginArt.entries().length > 0) {
       redrawPluginArt();

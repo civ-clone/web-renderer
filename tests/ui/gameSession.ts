@@ -423,9 +423,9 @@ const run = async (): Promise<void> => {
     ]
   );
   expect(
-    "the page's disposers stay first, then the screen's (#2184), the help's (#1295), the render frame's, the state's, one per receiver, the plugins' art's (#1822), what opens the player's actions for a unit order's window, and the map's art's and the hand-over's, and the trade rates window's close (#1058)",
+    "the page's disposers stay first, then the screen's (#2184), the help's (#1295), the render frame's, the state's, one per receiver, the plugins' art's and their late sprites' (#1822, #1929), what opens the player's actions for a unit order's window, and the map's art's and the hand-over's, and the trade rates window's close (#1058)",
     transportDisposers.length,
-    1 + 1 + 3 + 15 + 1 + 1 + 1 + 2 + 1
+    1 + 1 + 3 + 15 + 1 + 2 + 1 + 2 + 1
   );
   expect('nothing went wrong starting', errors, []);
   expect('the game has started', gameStarted, true);
@@ -864,7 +864,33 @@ const run = async (): Promise<void> => {
       transportDisposers: leftDisposers,
     });
 
+  // A plugin's sprite that comes long after the rest (#1929), as the store would tell of it.
+  const { onPluginArtLate } = assetStore,
+    { redrawSprites } = MapView2D.prototype,
+    lateArt = new Set<() => void>();
+  let spritesRedrawn = 0;
+
+  assetStore.onPluginArtLate = (handler: () => void): (() => void) => {
+    lateArt.add(handler);
+
+    return () => void lateArt.delete(handler);
+  };
+
   loaded.start(makeMap(1));
+
+  MapView2D.prototype.redrawSprites = (): void => void spritesRedrawn++;
+  lateArt.forEach((handler) => handler());
+  await assetStore.pluginArtReady;
+  await new Promise((resolve) => setTimeout(resolve, 0));
+
+  expect(
+    'a plugin’s sprite that comes late has the map drawn again with it',
+    spritesRedrawn,
+    1
+  );
+
+  MapView2D.prototype.redrawSprites = redrawSprites;
+  assetStore.onPluginArtLate = onPluginArtLate;
 
   expect(
     'a loaded game is not welcomed',
@@ -881,6 +907,8 @@ const run = async (): Promise<void> => {
   console.error = said;
 
   const leftOnce = left.length;
+
+  expect('and no longer hears of late sprites once it’s left', lateArt.size, 0);
 
   expect(
     "a game left is taken down at once, the page's disposers first, past one that throws",

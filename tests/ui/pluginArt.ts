@@ -16,6 +16,8 @@ import getPreloadedImage, {
   onPreloadedImagesChanged,
 } from '@civ-clone/ui-assets/lib/getPreloadedImage';
 import pluginArt from '@civ-clone/ui-assets/lib/pluginArt';
+import buildingIcon from '@civ-clone/ui-assets/components/lib/buildingIcon';
+import { interfaceArt } from '@civ-clone/ui-assets/lib/interfaceArt';
 import {
   lookUpPluginUnits,
   unitLook,
@@ -542,6 +544,139 @@ const run = async (): Promise<void> => {
       } finally {
         assetStore.pluginArtTimeout = timeout;
         hangingScope.dispose();
+        await assetStore.pluginArtReady;
+      }
+    }
+
+    // A city screen's picture of a plugin's building, asked for while its art is still loading, is there once it is
+    //  (#1926).
+    {
+      const { shownAtURL } = assetStore,
+        buildingScope = new GameScope();
+      let load: (image: CanvasImageSource) => void = () => {};
+
+      assetStore.shownAtURL = async (key: string) => `sprite:${key}`;
+
+      try {
+        buildingScope.register(pluginArt, 'fixtureBuildingArt', {
+          packs: [interfaceArt().id],
+          sprites: {
+            'city-improvements/fixtureshrine': () =>
+              new Promise((resolve) => (load = resolve)),
+          },
+        });
+
+        const icon = buildingIcon('FixtureShrine', false);
+
+        await new Promise((resolve) => setTimeout(resolve, 10));
+
+        const early = icon.querySelector('img');
+
+        load(sprite);
+        await assetStore.pluginArtReady;
+        await new Promise((resolve) => setTimeout(resolve, 10));
+
+        check(
+          "a building's picture from a plugin still loading is put in once it's here",
+          early === null && icon.querySelector('img') !== null
+        );
+      } finally {
+        assetStore.shownAtURL = shownAtURL;
+        buildingScope.dispose();
+        await assetStore.pluginArtReady;
+      }
+    }
+
+    // One that comes after it's given up waiting for is drawn all the same, and said (#1929); its loader is told by
+    //  its signal once it's given up for good: left too long, or the plugin's art gone.
+    {
+      const timeout = assetStore.pluginArtTimeout,
+        giveUp = assetStore.pluginArtGiveUp,
+        slowScope = new GameScope(),
+        signals: { [name: string]: AbortSignal } = {},
+        finish: { [name: string]: (image: CanvasImageSource) => void } = {},
+        slow =
+          (name: string) =>
+          (signal?: AbortSignal): Promise<CanvasImageSource> => {
+            signals[name] = signal!;
+
+            return new Promise((resolve) => (finish[name] = resolve));
+          },
+        later = (ms: number) =>
+          new Promise((resolve) => setTimeout(resolve, ms));
+      let told = 0;
+      const stop = assetStore.onPluginArtLate(() => told++);
+
+      assetStore.pluginArtTimeout = 20;
+      errors.length = 0;
+
+      try {
+        slowScope.register(pluginArt, 'fixtureSlowArt', {
+          packs: [withArt!.id],
+          sprites: { 'units/fixtureslow': slow('late') },
+        });
+        await assetStore.pluginArtReady;
+
+        const without =
+          getPreloadedImage('units/fixtureslow', withArt) !== sprite &&
+          !signals['late']!.aborted;
+
+        finish['late']!(sprite);
+        await later(10);
+        await assetStore.pluginArtReady;
+
+        check(
+          "a sprite that comes after it's given up waiting for is drawn, and what drew without it is told",
+          without &&
+            told === 1 &&
+            getPreloadedImage('units/fixtureslow', withArt) === sprite
+        );
+
+        assetStore.pluginArtGiveUp = 40;
+        slowScope.register(pluginArt, 'fixtureLostArt', {
+          packs: [withArt!.id],
+          sprites: { 'units/fixturelost': slow('lost') },
+        });
+        await assetStore.pluginArtReady;
+
+        const waiting = !signals['lost']!.aborted;
+
+        await later(60);
+        finish['lost']!(sprite);
+        await later(10);
+
+        check(
+          "one left too long is given up for good: its loader's told, and what it makes after isn't drawn",
+          waiting &&
+            signals['lost']!.aborted &&
+            told === 1 &&
+            getPreloadedImage('units/fixturelost', withArt) !== sprite
+        );
+
+        assetStore.pluginArtGiveUp = giveUp;
+
+        const goneScope = new GameScope();
+
+        goneScope.register(pluginArt, 'fixtureGoneArt', {
+          packs: [withArt!.id],
+          sprites: { 'units/fixturegone': slow('gone') },
+        });
+        await assetStore.pluginArtReady;
+
+        const wanted = !signals['gone']!.aborted;
+
+        goneScope.dispose();
+        await assetStore.pluginArtReady;
+
+        check(
+          "a loader is told as its plugin's art goes",
+          wanted && signals['gone']!.aborted
+        );
+      } finally {
+        stop();
+        assetStore.pluginArtTimeout = timeout;
+        assetStore.pluginArtGiveUp = giveUp;
+        slowScope.dispose();
         await assetStore.pluginArtReady;
       }
     }

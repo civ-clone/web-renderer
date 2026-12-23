@@ -82,6 +82,8 @@ if (!checkout || !saveFile) {
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const PENDING = 'civ-clone:pending-save',
+  // This hand-over's own key, which its marker names (#1155).
+  PENDING_KEY = `civ-clone:pending-save:${Date.now()}-tool`,
   PENDING_SEATS = 'civ-clone:pending-save-seats',
   PENDING_DB = 'civ-clone-saved-game',
   PENDING_STORE = 'pending-save';
@@ -820,7 +822,7 @@ const main = async () => {
         )}, 'readwrite');
         transaction.objectStore(${JSON.stringify(
           PENDING_STORE
-        )}).put(save, ${JSON.stringify(PENDING)});
+        )}).put(save, ${JSON.stringify(PENDING_KEY)});
         transaction.oncomplete = resolve;
         transaction.onerror = () => reject(transaction.error);
       });
@@ -839,7 +841,9 @@ const main = async () => {
           )},
         })
       );
-      sessionStorage.setItem(${JSON.stringify(PENDING)}, 'waiting');
+      sessionStorage.setItem(${JSON.stringify(PENDING)}, ${JSON.stringify(
+      PENDING_KEY
+    )});
       sessionStorage.setItem(${JSON.stringify(PENDING_SEATS)}, '{}');
     `);
 

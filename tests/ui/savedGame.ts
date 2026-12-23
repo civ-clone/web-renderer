@@ -216,7 +216,7 @@ const reset = () => {
 
   expect(
     'a save larger than the sessionStorage limit is handed over (#5)',
-    storedRecords().get('civ-clone:pending-save'),
+    storedRecords().get(session.get('civ-clone:pending-save')!),
     large
   );
   expect('and the page reloads into it', reloads, 1);
@@ -252,6 +252,127 @@ const reset = () => {
     'a save with no marker is not another tab’s to take',
     await takePendingSave(),
     null
+  );
+
+  // Two tabs loading at once (#1155): each has a `sessionStorage` of its own, swapped in here as each acts, over the
+  //  one store they share.
+  reset();
+
+  const tabs: [string, string][][] = [[], []],
+    inTab = async <T>(tab: number, act: () => Promise<T>): Promise<T> => {
+      session.clear();
+      tabs[tab]!.forEach(([key, value]) => session.set(key, value));
+
+      const result = await act();
+
+      tabs[tab] = [...session];
+
+      return result;
+    },
+    handOver = (tab: number, data: string): Promise<void> =>
+      inTab(tab, () => handOverLoad({ data, seats: {} })),
+    read = (tab: number): Promise<string | null> =>
+      inTab(tab, async () => (await readPendingSave())?.data ?? null);
+
+  await handOver(0, 'first tab’s');
+  await handOver(1, 'second tab’s');
+
+  const firstReads = await read(0);
+
+  await inTab(0, discardPendingSave);
+
+  expect(
+    'two tabs loading at once each read their own save, and the one finished first leaves the other’s',
+    JSON.stringify([firstReads, await read(1), storedRecords().size]),
+    JSON.stringify(['first tab’s', 'second tab’s', 1])
+  );
+
+  // The first's art failed, and it's reloaded after the second handed its own over.
+  reset();
+  tabs[0] = [];
+  tabs[1] = [];
+
+  await handOver(0, 'first tab’s');
+  await read(0);
+  await handOver(1, 'second tab’s');
+
+  expect(
+    'a tab reloading to try again reads its own save, not the one handed over since',
+    await read(0),
+    'first tab’s'
+  );
+
+  // A tab handing over again before it has loaded leaves only the newer record.
+  await handOver(0, 'first tab’s again');
+
+  expect(
+    'a tab handing over again replaces its own record only',
+    JSON.stringify([await read(0), await read(1), storedRecords().size]),
+    JSON.stringify(['first tab’s again', 'second tab’s', 2])
+  );
+
+  // Left by tabs closed before they loaded: cleared by age at a later hand-over, an older build's counted from when
+  //  it's first seen. And that build's marker still finds its save.
+  const { now } = Date,
+    day = 24 * 60 * 60 * 1000;
+  let later = 0;
+
+  Date.now = (): number => now() + later;
+
+  try {
+    reset();
+    tabs[0] = [];
+    tabs[1] = [['civ-clone:pending-save', 'waiting']];
+    storedRecords().set('civ-clone:pending-save', 'an older build’s');
+
+    expect(
+      'a save handed over by an older build, marked only as waiting, is still read',
+      await read(1),
+      'an older build’s'
+    );
+
+    tabs[1] = [];
+    await handOver(1, 'left by a closed tab');
+    later = day / 2;
+    tabs[1] = [];
+    await handOver(1, 'a later one');
+
+    expect(
+      'records less than a day old are left for their tabs',
+      [...storedRecords().values()].filter(
+        (value) => !/^\d+$/.test(value as string)
+      ).length,
+      3
+    );
+
+    later = day * 1.25;
+    tabs[1] = [];
+    await handOver(1, 'the latest');
+
+    expect(
+      'and those more than a day old are cleared, an older build’s from when it was first seen',
+      JSON.stringify([...storedRecords().values()].sort()),
+      JSON.stringify(['a later one', 'the latest'])
+    );
+  } finally {
+    Date.now = now;
+  }
+
+  // Discarding an older build's takes its record only.
+  reset();
+  tabs[0] = [['civ-clone:pending-save', 'waiting']];
+  tabs[1] = [];
+  storedRecords().set('civ-clone:pending-save', 'an older build’s');
+  await handOver(1, 'second tab’s');
+  await inTab(0, discardPendingSave);
+
+  expect(
+    'discarding an older build’s save leaves another tab’s',
+    JSON.stringify([
+      storedRecords().has('civ-clone:pending-save'),
+      await read(1),
+    ]),
+    JSON.stringify([false, 'second tab’s'])
   );
 
   // Read, not taken, until its load is sent (#1114): a load that stops before then, as its map's art couldn't be
@@ -291,14 +412,14 @@ const reset = () => {
     JSON.stringify([
       here,
       reloads,
-      storedRecords().get('civ-clone:pending-save') ?? null,
+      storedRecords().size,
       session.size,
       alerts.length,
     ]),
     JSON.stringify([
       [{ data: retried, seats: {}, fixAs: { name: 'civ-clone (fixed)' } }],
       0,
-      null,
+      0,
       0,
       0,
     ])

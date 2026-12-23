@@ -67,6 +67,7 @@ import {
   MAP3D_WALKS_OPTION,
   MAP_OPTION,
   mapFor,
+  MAP3D_GRID_OPTION,
 } from '@civ-clone/ui-client/lib/map3dOptions';
 import {
   map3dChoiceWaits,
@@ -1023,6 +1024,32 @@ chooseMapTileset('square', '');
     [staged.splice(0), chunksSet.size > 0],
     [['resize 640×480@1', 'render', 'render'], true]
   );
+
+  // `g` (#1754): the page wires the 3D map's toggle to the option Options keeps, which the map is told of.
+  {
+    const gridOption = (): unknown =>
+        optionsRegistry.get(MAP3D_GRID_OPTION, false),
+      grid = (given as MapView3DDeps | null)!.grid!,
+      heard: boolean[] = [],
+      stop = grid.onChange(() => void heard.push(grid.get()));
+
+    optionsRegistry.set(MAP3D_GRID_OPTION, false);
+    heard.length = 0;
+    view.toggleGrid();
+
+    const shown = gridOption();
+
+    view.toggleGrid();
+    stop();
+    // What it drew for them isn't the next check's.
+    staged.length = 0;
+
+    expect(
+      'g changes the grid’s lines in the option Options keeps, and the map hears of it',
+      [shown, gridOption(), heard],
+      [true, false, [true, false]]
+    );
+  }
 
   box.width = 800;
   viewsStaged = true;

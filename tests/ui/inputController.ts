@@ -609,9 +609,24 @@ const run = async (): Promise<void> => {
     key: 'g',
   });
   Object.defineProperty(event, 'repeat', { value: true });
+
+  const iconsBefore = tileIconsShown(),
+    zoomsBefore = zooms.length;
+
   document.dispatchEvent(event);
 
-  expect('g held down changes the grid’s lines no further', calls, []);
+  // Nor anything another key would have done (#1754): the unit's still hears it, as it does a first press.
+  expect(
+    'g held down changes the grid’s lines no further, and does nothing else',
+    [
+      calls,
+      pressed,
+      zooms.length - zoomsBefore,
+      tileIconsShown() === iconsBefore,
+      event.defaultPrevented,
+    ],
+    [[], ['g'], 0, true, false]
+  );
 
   reset();
   activeUnit = null;

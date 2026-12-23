@@ -43,14 +43,16 @@ const everything = list(),
   tests = Object.keys(scripts).filter((name) => name.startsWith('test:'));
 
 expect(
-  'everything is the type-checks and every `test:*` script, but the ones that rewrite a fixture and the browser check',
+  'everything is the type-checks and every `test:*` script, but the ones that rewrite a fixture, the browser check and the whole overlay suite, run as its parts',
   [...everything].sort(),
   [
     'ts:compile',
     'ts:compile:tests',
     'ts:compile:strict',
     ...tests.filter(
-      (name) => !name.endsWith(':update') && name !== 'test:browser'
+      (name) =>
+        !name.endsWith(':update') &&
+        !['test:browser', 'test:overlay'].includes(name)
     ),
   ].sort()
 );

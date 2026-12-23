@@ -901,7 +901,10 @@ const run = async (): Promise<void> => {
     }
 
     // Whether the 3D map draws its grid's lines: only where the 3D map is chosen, not as it comes, and kept as it's chosen.
-    const grid = gridRows(true),
+    // Their ticks listen to the option until stopped, as a closed window's are.
+    const rowStops: (() => void)[] = [],
+      stopOnClose: StopOnClose = (stop) => void rowStops.push(stop),
+      grid = gridRows(true, stopOnClose),
       gridBox = grid[0]?.querySelector('input') as HTMLInputElement,
       gridFirst = [gridBox.type, gridBox.hasAttribute('checked')];
 
@@ -909,11 +912,12 @@ const run = async (): Promise<void> => {
     gridBox.dispatchEvent(new Event('change'));
 
     const gridChosen = options.get(MAP3D_GRID_OPTION),
-      gridReopened = gridRows(true)[0]
+      gridReopened = gridRows(true, stopOnClose)[0]
         ?.querySelector('input')
         ?.hasAttribute('checked');
 
     options.set(MAP3D_GRID_OPTION, false);
+    rowStops.forEach((stop) => stop());
 
     expect(
       "Options has whether the 3D map draws its grid's lines, where the 3D map is chosen only: not at first, kept as chosen, and as chosen opened again",
@@ -1071,7 +1075,7 @@ const run = async (): Promise<void> => {
     );
 
     // The Options window has it where the 3D map is chosen, and not where it isn't.
-    const windowFor = (map: string): boolean[] => {
+    const windowFor = (map: string): (boolean | null)[] => {
         // As at the menu of a page that hasn't drawn a game yet.
         forgetMap3dHere();
         options.set(MAP_OPTION, map);
@@ -1094,19 +1098,40 @@ const run = async (): Promise<void> => {
             ),
           ];
 
+        // Its grid's tick follows the option while it's open, and not once it's closed (#1754).
+        const tick = [...element.querySelectorAll('label')]
+            .find(
+              (label) =>
+                label.textContent === i18next.t('GameOptions.grid-lines')
+            )
+            ?.querySelector('input'),
+          ticks = (on: boolean): boolean | null => {
+            options.set(MAP3D_GRID_OPTION, on);
+
+            return tick ? tick.checked : null;
+          },
+          whileOpen = ticks(true);
+
         optionsWindow.close();
 
-        return found;
+        const onceClosed = ticks(false);
+
+        return [...found, whileOpen, onceClosed];
       },
       inWindow = [windowFor('3d'), windowFor('2d')];
 
     expect(
       "the Options window has the 3D map's unit size, how its units move, and its grid's lines, where the 3D map is chosen, and not otherwise",
-      inWindow,
+      inWindow.map((found) => found.slice(0, 3)),
       [
         [true, true, true],
         [false, false, false],
       ]
+    );
+    expect(
+      'closing the Options window stops its grid’s tick following the option',
+      inWindow[0]!.slice(3),
+      [true, true]
     );
 
     // Its rows in tabs: Game, Map, Interface, Sound and Art and sound, and 3D map on the 3D map only; every row in one, one tab's
