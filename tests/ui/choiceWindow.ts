@@ -13,7 +13,11 @@ import ChoiceWindow, {
 } from '@civ-clone/ui-component-choice-window/ChoiceWindow';
 import { BuildItem, CityBuild } from '@civ-clone/ui-protocol/types';
 import CityBuildChoice from '@civ-clone/ui-interface-modern/components/CityBuildChoice';
-import { CivilopediaEntry } from '@civ-clone/ui-protocol/civilopedia';
+import {
+  CivilopediaEffect,
+  CivilopediaEntry,
+} from '@civ-clone/ui-protocol/civilopedia';
+import { RequestFailed } from '@civ-clone/core-data-client/AbstractTransport';
 import { applyInterface } from '@civ-clone/ui-platform/lib/interfaceMode';
 import i18next from 'i18next';
 import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
@@ -653,6 +657,9 @@ const run = async (): Promise<void> => {
   );
   throwing.close();
 
+  // What applies to the player now (#2335): `null` for no one playing, `undefined` for a worker that can't say.
+  let inForce: CivilopediaEffect[] | null | undefined = null;
+
   // The build list.
   const sent: any[] = [],
     entries: CivilopediaEntry[] = [
@@ -692,6 +699,16 @@ const run = async (): Promise<void> => {
             },
             value: 1,
           },
+          {
+            type: 'upkeep',
+            yield: {
+              class: 'CityImprovementMaintenanceGold',
+              name: 'Gold',
+              entry: false,
+              yield: 'Gold',
+            },
+            value: 7,
+          },
         ],
         requires: [],
         leadsTo: [],
@@ -700,9 +717,10 @@ const run = async (): Promise<void> => {
       },
     ],
     opened: string[] = [],
+    inForceOf: string[] = [],
     transport = {
       send: (channel: string, data: unknown) => sent.push([channel, data]),
-      request: async (request: { channel(): string }) => {
+      request: async (request: { channel(): string; args(): unknown[] }) => {
         const channel = request.channel();
 
         if (channel === 'getCivilopedia') {
@@ -711,6 +729,16 @@ const run = async (): Promise<void> => {
 
         if (channel === 'getRequirements') {
           return [];
+        }
+
+        if (channel === 'getCivilopediaInForce') {
+          inForceOf.push(request.args()[0] as string);
+
+          if (inForce === undefined) {
+            throw new RequestFailed(channel, 'no answer');
+          }
+
+          return inForce;
         }
 
         throw new Error(`unexpected request ${channel}`);
@@ -857,8 +885,44 @@ const run = async (): Promise<void> => {
       .querySelectorAll(
         '.ui-choice-details .civilopedia-yield[data-yield-icon="Gold"] .yield-icon'
       ).length,
-    1
+    2
   );
+
+  // The Temple's pane, with what applies to the player now as `effects`.
+  const paneWith = async (
+    effects: CivilopediaEffect[] | null | undefined
+  ): Promise<number> => {
+    inForce = effects;
+    inForceOf.length = 0;
+
+    const pane = new CityBuildChoice(cityBuild, available, transport);
+
+    await settle();
+    await settle();
+
+    const shown = pane
+      .element()
+      .querySelectorAll(
+        '.ui-choice-details [data-yield-icon="Gold"] .yield-icon'
+      ).length;
+
+    pane.close();
+
+    return shown;
+  };
+
+  expect(
+    'the pane says only what applies to the player now (#2335), as the Civilopedia does',
+    [await paneWith(entries[2]!.effects.slice(0, 1)), inForceOf],
+    [1, ['TempleImprovement']]
+  );
+  expect(
+    'and every case where no one is playing, or the worker can’t say',
+    [await paneWith(null), await paneWith(undefined)],
+    [2, 2]
+  );
+
+  inForce = null;
 
   key(build.element().querySelector('.ui-choice-list')!, 'Home');
   key(build.element().querySelector('.ui-choice-list')!, 'Enter');

@@ -7,11 +7,28 @@ import {
   entryNamed,
   loadCivilopedia,
 } from '@civ-clone/ui-client/lib/civilopedia';
-import { CivilopediaKind } from '@civ-clone/ui-protocol/civilopedia';
+import {
+  CivilopediaEffect,
+  CivilopediaEntry,
+  CivilopediaKind,
+} from '@civ-clone/ui-protocol/civilopedia';
+import CivilopediaInForce from '@civ-clone/ui-protocol/Requests/CivilopediaInForce';
 import Transport from '@civ-clone/ui-client/Transport';
 import { escape, h } from '@civ-clone/ui-widgets/lib/html';
 import { s } from '@dom111/element';
 import { t } from 'i18next';
+
+// `entry` with only the effects that apply to the player now (#2335), as its own page starts out (`CivilopediaModel`):
+//  every one where no one is playing, or there's no answer.
+const inForce = (
+  transport: Transport,
+  entry: CivilopediaEntry
+): Promise<CivilopediaEntry> =>
+  transport.request(new CivilopediaInForce(entry.key)).then(
+    (effects: CivilopediaEffect[] | null) =>
+      effects === null ? entry : { ...entry, effects },
+    () => entry
+  );
 
 /**
  * A choice's Civilopedia entry (#183), for the pane beside a choice list (#745): what it costs, what it needs and what
@@ -23,14 +40,15 @@ export const entryDetails = (
   name: string,
   kinds: CivilopediaKind[]
 ): Promise<HTMLElement | null> =>
-  loadCivilopedia(transport).then((data) => {
-    const entry = entryNamed(data, name, kinds);
+  loadCivilopedia(transport).then(async (data) => {
+    const named = entryNamed(data, name, kinds);
 
-    if (entry === undefined) {
+    if (named === undefined) {
       return null;
     }
 
-    const details = s('<div class="ui-choice-entry"></div>');
+    const entry = await inForce(transport, named),
+      details = s('<div class="ui-choice-entry"></div>');
 
     details.innerHTML = `${entryHtml(
       entry,

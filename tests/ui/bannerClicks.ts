@@ -225,9 +225,9 @@ const run = async (): Promise<void> => {
   portal.setCenter(4, 4);
 
   expect(
-    "a city's own square wins over a neighbour's banner hanging over it, and the map centres on the city it opens",
+    "a city's own square wins over a neighbour's banner hanging over it, and the map stays where it is (#2327)",
     click(3, 3, ours),
-    { opened: ['Ur'], clicked: ['3,3'], centre: { x: 3, y: 3 } }
+    { opened: ['Ur'], clicked: ['3,3'], centre: { x: 4, y: 4 } }
   );
   portal.setCenter(4, 4);
 
