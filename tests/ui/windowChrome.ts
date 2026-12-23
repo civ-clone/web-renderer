@@ -364,6 +364,34 @@ const run = async (): Promise<void> => {
     expect('and goes', document.querySelector('.ui-window-ghost'), null);
   }
 
+  // The copy's radios are in no group, so they can't uncheck the window's own (#1939). linkedom keeps no radio
+  //  groups, so it's the names that are looked for.
+  {
+    const body = document.createElement('div');
+
+    body.innerHTML =
+      '<input type="radio" name="religion" checked><select name="pick"></select>';
+
+    const window = new Window('Founding', body);
+    await settle();
+
+    window.close();
+
+    const ghost = document.querySelector('.ui-window-ghost')!;
+
+    expect(
+      "the fading copy's controls have no names, and the window's keep theirs",
+      [
+        ghost.querySelectorAll('input, select').length,
+        ghost.querySelectorAll('[name]').length,
+        body.querySelectorAll('[name]').length,
+      ],
+      [2, 0, 2]
+    );
+
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+
   // The review of #760.
   {
     // Load game keeps its footer and adds to it once the window is built.
