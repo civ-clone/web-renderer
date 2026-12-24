@@ -114,7 +114,7 @@
       "randomCalls": 8600,
       "mathRandomCalls": 0,
       "rules": {
-        "total": 1335,
+        "total": 1338,
         "byType": {
           "Action": 14,
           "Action #2": 8,
@@ -155,7 +155,7 @@
           "CanBeWorked": 3,
           "CanJoinCity": 1,
           "CanStow": 2,
-          "Captured": 22,
+          "Captured": 23,
           "CatchUp": 2,
           "CelebrateLeader": 1,
           "ChanceOfSuccess": 1,
@@ -257,7 +257,7 @@
           "Spawn": 1,
           "Spawning": 1,
           "Spend": 3,
-          "Start": 13,
+          "Start": 14,
           "Start #2": 1,
           "Started": 2,
           "Step": 24,
@@ -281,7 +281,7 @@
           "Transferred": 2,
           "Transferred #2": 3,
           "TurnEnd": 1,
-          "TurnStart": 15,
+          "TurnStart": 16,
           "Unit": 1,
           "UnitBribed": 1,
           "UnitTraits": 35,
@@ -445,7 +445,7 @@
       "randomCalls": 8630,
       "mathRandomCalls": 0,
       "rules": {
-        "total": 1335,
+        "total": 1338,
         "byType": {
           "Action": 14,
           "Action #2": 8,
@@ -486,7 +486,7 @@
           "CanBeWorked": 3,
           "CanJoinCity": 1,
           "CanStow": 2,
-          "Captured": 22,
+          "Captured": 23,
           "CatchUp": 2,
           "CelebrateLeader": 1,
           "ChanceOfSuccess": 1,
@@ -588,7 +588,7 @@
           "Spawn": 1,
           "Spawning": 1,
           "Spend": 3,
-          "Start": 13,
+          "Start": 14,
           "Start #2": 1,
           "Started": 2,
           "Step": 24,
@@ -612,7 +612,7 @@
           "Transferred": 2,
           "Transferred #2": 3,
           "TurnEnd": 1,
-          "TurnStart": 15,
+          "TurnStart": 16,
           "Unit": 1,
           "UnitBribed": 1,
           "UnitTraits": 35,
@@ -648,8 +648,8 @@
       },
       "dto": {
         "objects": 32433,
-        "bytes": 5744535,
-        "hash": "002de444"
+        "bytes": 5744377,
+        "hash": "0ef22b02"
       },
       "registries": {
         "cities": 4,
@@ -988,7 +988,7 @@
       "randomCalls": 8760,
       "mathRandomCalls": 0,
       "rules": {
-        "total": 1335,
+        "total": 1338,
         "byType": {
           "Action": 14,
           "Action #2": 8,
@@ -1029,7 +1029,7 @@
           "CanBeWorked": 3,
           "CanJoinCity": 1,
           "CanStow": 2,
-          "Captured": 22,
+          "Captured": 23,
           "CatchUp": 2,
           "CelebrateLeader": 1,
           "ChanceOfSuccess": 1,
@@ -1131,7 +1131,7 @@
           "Spawn": 1,
           "Spawning": 1,
           "Spend": 3,
-          "Start": 13,
+          "Start": 14,
           "Start #2": 1,
           "Started": 2,
           "Step": 24,
@@ -1155,7 +1155,7 @@
           "Transferred": 2,
           "Transferred #2": 3,
           "TurnEnd": 1,
-          "TurnStart": 15,
+          "TurnStart": 16,
           "Unit": 1,
           "UnitBribed": 1,
           "UnitTraits": 35,

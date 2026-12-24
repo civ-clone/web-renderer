@@ -967,3 +967,15 @@ The checksums (`3fa76a42 / 64f1d95e / 6b7fc403`), state, DTO and random-call cou
   Prague, Lisbon…) out of the spares, and Sumer takes its cities from the Babylonian list, which gains 14 of its own.
 - `client-transcript.json` is re-recorded for the same reason: its rival is now the Malians, not the Greeks (331
   messages, as before).
+
+## Accepted change: computer players' costs follow the difficulty, and the lead from AD
+
+- **Play doesn't change:** every checksum, state hash, count and random call is as it was, at turns 1, 10 and 50. The
+  game is on King, where a computer player's food box is the same as a person's, it has no person to lead, and it ends
+  in BC. `computerCosts` checks the costs themselves, on four levels, before and after AD.
+- **Three more rules:** `civ1-difficulty:turn/start/rank-leader`, `civ1-difficulty:player/turn-start/city-costs` and
+  `civ1-city:city/captured/set-growth-cost`.
+- **The DTO's bytes and hash move at turn 50:** a grown or shrunk city's food box is now set by its cost rules, so the
+  change recorded on its cost is named `setCost` where it was `city-grow` or `city-shrink`. Nothing else in it differs.
+- `client-transcript.json` is re-recorded for the same reason: 11 of its 331 messages carry a food box's cost. With
+  those names made one, every message is as it was.

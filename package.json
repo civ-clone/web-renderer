@@ -108,6 +108,7 @@
     "test:game-failures": "node tools/run-suite.js engine gameFailures",
     "test:game-progress": "node tools/run-suite.js engine gameProgress",
     "test:difficulty": "node tools/run-suite.js ui difficulty",
+    "test:computer-costs": "node tools/run-suite.js engine computerCosts",
     "test:conformance": "npm run build:generate-plugins-ts && node tools/conformance.js",
     "test:conformance:update": "npm run build:generate-plugins-ts && node tools/conformance.js --update",
     "test:soak": "npm run build:generate-plugins-ts && node tools/soak-self-test.js",

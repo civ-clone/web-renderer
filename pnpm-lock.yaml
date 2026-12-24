@@ -330,7 +330,7 @@ importers:
         version: https://codeload.github.com/civ-clone/civ1-barbarians/tar.gz/fdd216619e97ab44ecca4c9b4a8f7ee7e15ebd6c
       '@civ-clone/civ1-city':
         specifier: github:civ-clone/civ1-city
-        version: https://codeload.github.com/civ-clone/civ1-city/tar.gz/0bc25516592389d03596d9baa51aa74fb52c5ac2
+        version: https://codeload.github.com/civ-clone/civ1-city/tar.gz/aef8036f326f4f10ae1896a77a121aeade8e0fcb
       '@civ-clone/civ1-city-disaster':
         specifier: github:civ-clone/civ1-city-disaster
         version: https://codeload.github.com/civ-clone/civ1-city-disaster/tar.gz/1d27a25e16861a4ec6ae46c5ec91be4c0a01c099
@@ -339,13 +339,13 @@ importers:
         version: https://codeload.github.com/civ-clone/civ1-city-happiness/tar.gz/73c32e4f62fbb4fedc628dc01f5472734d7ed8dc
       '@civ-clone/civ1-city-improvement':
         specifier: github:civ-clone/civ1-city-improvement
-        version: https://codeload.github.com/civ-clone/civ1-city-improvement/tar.gz/98f7948b4b86d491c9b84ad9fdeba0562ddb4a73
+        version: https://codeload.github.com/civ-clone/civ1-city-improvement/tar.gz/3af0d20b2ea3403c6fa8ca6dd6572cf421f9efb5
       '@civ-clone/civ1-civilization':
         specifier: github:civ-clone/civ1-civilization
         version: https://codeload.github.com/civ-clone/civ1-civilization/tar.gz/f6941450b840096ca4c6bd2fe09104014f061fb6
       '@civ-clone/civ1-difficulty':
         specifier: github:civ-clone/civ1-difficulty
-        version: https://codeload.github.com/civ-clone/civ1-difficulty/tar.gz/c9035b7909ec2169598c905de909d8344913ee5b
+        version: https://codeload.github.com/civ-clone/civ1-difficulty/tar.gz/d379c01310c139b0a64eb63471a67b50adc4dea0
       '@civ-clone/civ1-diplomacy':
         specifier: github:civ-clone/civ1-diplomacy
         version: https://codeload.github.com/civ-clone/civ1-diplomacy/tar.gz/07fd85df4ce8ce7919254ee1f6792fb3d0bdc745(@civ-clone/core-unit-promotion@0.1.2(@civ-clone/core-rule@0.1.13)(@civ-clone/core-unit-improvement@0.1.3)(@civ-clone/core-unit@0.1.38)(@civ-clone/core-yield@0.1.6))
@@ -3195,13 +3195,13 @@ packages:
     resolution: {gitHosted: true, integrity: sha512-/6waZZsePVWk86AtvSYANzKbI9dTDOGKwCU56IAhLWxqClR02RoZGM8EmJO8BsfWSqg5cQ7pOGdFETjskHmk8w==, tarball: https://codeload.github.com/civ-clone/civ1-city-happiness/tar.gz/73c32e4f62fbb4fedc628dc01f5472734d7ed8dc}
     version: 0.1.11
 
-  '@civ-clone/civ1-city-improvement@https://codeload.github.com/civ-clone/civ1-city-improvement/tar.gz/98f7948b4b86d491c9b84ad9fdeba0562ddb4a73':
-    resolution: {gitHosted: true, integrity: sha512-X4Yw4b8HuLNztrbNDM1FNYCUTf+4kDYap5fYOKUfypAA+jSxux2BowbunYG+Xi74ylkUNArOaRRPwdzHIChlHQ==, tarball: https://codeload.github.com/civ-clone/civ1-city-improvement/tar.gz/98f7948b4b86d491c9b84ad9fdeba0562ddb4a73}
-    version: 0.1.24
+  '@civ-clone/civ1-city-improvement@https://codeload.github.com/civ-clone/civ1-city-improvement/tar.gz/3af0d20b2ea3403c6fa8ca6dd6572cf421f9efb5':
+    resolution: {gitHosted: true, integrity: sha512-VyFDf3F4Lc52Gw/SxYwREjDY/ENVJZBIOKeOf+GphbnDMCzMfYpVw4r/0YmHn5ZQ93L7jYHndo3q6xOE9MIzVw==, tarball: https://codeload.github.com/civ-clone/civ1-city-improvement/tar.gz/3af0d20b2ea3403c6fa8ca6dd6572cf421f9efb5}
+    version: 0.1.25
 
-  '@civ-clone/civ1-city@https://codeload.github.com/civ-clone/civ1-city/tar.gz/0bc25516592389d03596d9baa51aa74fb52c5ac2':
-    resolution: {gitHosted: true, integrity: sha512-mE99cdqpmW1s34DAjBpQd/whCFMjoFGKXtqXSETxw4BFzGS2l+FswmOApIgCH0Hpz4vfKG6LJ/INcr2A+F2jag==, tarball: https://codeload.github.com/civ-clone/civ1-city/tar.gz/0bc25516592389d03596d9baa51aa74fb52c5ac2}
-    version: 0.1.32
+  '@civ-clone/civ1-city@https://codeload.github.com/civ-clone/civ1-city/tar.gz/aef8036f326f4f10ae1896a77a121aeade8e0fcb':
+    resolution: {gitHosted: true, integrity: sha512-tIQfuoT5EPbYjh6n9SPl5ePKGVSzEKceejXkHk3VMgiyyqUNv2CWpmfEnte+d08+sVPdmMNG6Mgos9X7whCLew==, tarball: https://codeload.github.com/civ-clone/civ1-city/tar.gz/aef8036f326f4f10ae1896a77a121aeade8e0fcb}
+    version: 0.1.33
 
   '@civ-clone/civ1-civilization@https://codeload.github.com/civ-clone/civ1-civilization/tar.gz/f6941450b840096ca4c6bd2fe09104014f061fb6':
     resolution: {gitHosted: true, integrity: sha512-EwfyFx3m6qIThpWMXsGjkbNcv7NtTiPj38+3ziOOKzAmFYUTwD1HJhW+HYReo50wyTDrXPOHoHtNLKx3cPJNug==, tarball: https://codeload.github.com/civ-clone/civ1-civilization/tar.gz/f6941450b840096ca4c6bd2fe09104014f061fb6}
@@ -3211,9 +3211,9 @@ packages:
     resolution: {gitHosted: true, tarball: https://codeload.github.com/civ-clone/civ1-default-spaceship-layout/tar.gz/40b18d0cca6fd1b9303cf3cbf1de326eac2df7d3}
     version: 0.1.0
 
-  '@civ-clone/civ1-difficulty@https://codeload.github.com/civ-clone/civ1-difficulty/tar.gz/c9035b7909ec2169598c905de909d8344913ee5b':
-    resolution: {gitHosted: true, tarball: https://codeload.github.com/civ-clone/civ1-difficulty/tar.gz/c9035b7909ec2169598c905de909d8344913ee5b}
-    version: 0.1.1
+  '@civ-clone/civ1-difficulty@https://codeload.github.com/civ-clone/civ1-difficulty/tar.gz/d379c01310c139b0a64eb63471a67b50adc4dea0':
+    resolution: {gitHosted: true, tarball: https://codeload.github.com/civ-clone/civ1-difficulty/tar.gz/d379c01310c139b0a64eb63471a67b50adc4dea0}
+    version: 0.1.3
 
   '@civ-clone/civ1-diplomacy@https://codeload.github.com/civ-clone/civ1-diplomacy/tar.gz/07fd85df4ce8ce7919254ee1f6792fb3d0bdc745':
     resolution: {gitHosted: true, integrity: sha512-arbKB61MOCv9WUzHsvRRv4ID8Q0BBiN3B7QFMqO3oRwF2mFKAJXNxFSREQc5A1qp4w/Lz5TAoq9AFxjUOMTHqA==, tarball: https://codeload.github.com/civ-clone/civ1-diplomacy/tar.gz/07fd85df4ce8ce7919254ee1f6792fb3d0bdc745}
@@ -8230,7 +8230,7 @@ snapshots:
       '@civ-clone/base-science-advance-industrialization': 0.1.0
       '@civ-clone/base-unit-action-attack': 0.1.11
       '@civ-clone/base-unit-type-naval-transport': 0.1.3
-      '@civ-clone/civ1-difficulty': https://codeload.github.com/civ-clone/civ1-difficulty/tar.gz/c9035b7909ec2169598c905de909d8344913ee5b
+      '@civ-clone/civ1-difficulty': https://codeload.github.com/civ-clone/civ1-difficulty/tar.gz/d379c01310c139b0a64eb63471a67b50adc4dea0
       '@civ-clone/civ1-goody-hut': https://codeload.github.com/civ-clone/civ1-goody-hut/tar.gz/1514d0e566dde6ffa0a96f6b76da422b42669ce7
       '@civ-clone/civ1-government': https://codeload.github.com/civ-clone/civ1-government/tar.gz/e80d291bc99b8d9ae3175d9b705be26ad891cfbd
       '@civ-clone/civ1-unit': https://codeload.github.com/civ-clone/civ1-unit/tar.gz/e926d674bc310416e4195f7b7b213c7ccf90ff44
@@ -8257,7 +8257,7 @@ snapshots:
   '@civ-clone/civ1-city-disaster@https://codeload.github.com/civ-clone/civ1-city-disaster/tar.gz/1d27a25e16861a4ec6ae46c5ec91be4c0a01c099':
     dependencies:
       '@civ-clone/base-city-happiness': 0.1.3
-      '@civ-clone/civ1-city-improvement': https://codeload.github.com/civ-clone/civ1-city-improvement/tar.gz/98f7948b4b86d491c9b84ad9fdeba0562ddb4a73
+      '@civ-clone/civ1-city-improvement': https://codeload.github.com/civ-clone/civ1-city-improvement/tar.gz/3af0d20b2ea3403c6fa8ca6dd6572cf421f9efb5
       '@civ-clone/civ1-science': https://codeload.github.com/civ-clone/civ1-science/tar.gz/2321d3b7bb25e330311c6b4ef0e044fb94ff0361
       '@civ-clone/civ1-unit': https://codeload.github.com/civ-clone/civ1-unit/tar.gz/e926d674bc310416e4195f7b7b213c7ccf90ff44
       '@civ-clone/civ1-world': https://codeload.github.com/civ-clone/civ1-world/tar.gz/73d9c2cbe65867f31405eb13bf0f3025ae75d6a3
@@ -8293,9 +8293,9 @@ snapshots:
       '@civ-clone/base-government-martial-law': 0.1.0
       '@civ-clone/base-government-military-unhappiness': 0.1.0
       '@civ-clone/base-unit-trait-non-combatant': 0.1.0
-      '@civ-clone/civ1-city': https://codeload.github.com/civ-clone/civ1-city/tar.gz/0bc25516592389d03596d9baa51aa74fb52c5ac2
-      '@civ-clone/civ1-city-improvement': https://codeload.github.com/civ-clone/civ1-city-improvement/tar.gz/98f7948b4b86d491c9b84ad9fdeba0562ddb4a73
-      '@civ-clone/civ1-difficulty': https://codeload.github.com/civ-clone/civ1-difficulty/tar.gz/c9035b7909ec2169598c905de909d8344913ee5b
+      '@civ-clone/civ1-city': https://codeload.github.com/civ-clone/civ1-city/tar.gz/aef8036f326f4f10ae1896a77a121aeade8e0fcb
+      '@civ-clone/civ1-city-improvement': https://codeload.github.com/civ-clone/civ1-city-improvement/tar.gz/3af0d20b2ea3403c6fa8ca6dd6572cf421f9efb5
+      '@civ-clone/civ1-difficulty': https://codeload.github.com/civ-clone/civ1-difficulty/tar.gz/d379c01310c139b0a64eb63471a67b50adc4dea0
       '@civ-clone/civ1-government': https://codeload.github.com/civ-clone/civ1-government/tar.gz/e80d291bc99b8d9ae3175d9b705be26ad891cfbd
       '@civ-clone/civ1-science': https://codeload.github.com/civ-clone/civ1-science/tar.gz/2321d3b7bb25e330311c6b4ef0e044fb94ff0361
       '@civ-clone/civ1-unit': https://codeload.github.com/civ-clone/civ1-unit/tar.gz/e926d674bc310416e4195f7b7b213c7ccf90ff44
@@ -8323,14 +8323,14 @@ snapshots:
       - encoding
       - supports-color
 
-  '@civ-clone/civ1-city-improvement@https://codeload.github.com/civ-clone/civ1-city-improvement/tar.gz/98f7948b4b86d491c9b84ad9fdeba0562ddb4a73':
+  '@civ-clone/civ1-city-improvement@https://codeload.github.com/civ-clone/civ1-city-improvement/tar.gz/3af0d20b2ea3403c6fa8ca6dd6572cf421f9efb5':
     dependencies:
       '@civ-clone/base-city-growth-limit': 0.1.0
       '@civ-clone/base-city-happiness': 0.1.3
       '@civ-clone/base-city-improvement-rules': 0.1.1
       '@civ-clone/base-city-pollution': 0.1.0
       '@civ-clone/base-diplomacy-declaration-peace': 0.1.0
-      '@civ-clone/civ1-difficulty': https://codeload.github.com/civ-clone/civ1-difficulty/tar.gz/c9035b7909ec2169598c905de909d8344913ee5b
+      '@civ-clone/civ1-difficulty': https://codeload.github.com/civ-clone/civ1-difficulty/tar.gz/d379c01310c139b0a64eb63471a67b50adc4dea0
       '@civ-clone/civ1-science': https://codeload.github.com/civ-clone/civ1-science/tar.gz/2321d3b7bb25e330311c6b4ef0e044fb94ff0361
       '@civ-clone/civ1-unit': https://codeload.github.com/civ-clone/civ1-unit/tar.gz/e926d674bc310416e4195f7b7b213c7ccf90ff44
       '@civ-clone/civ1-world': https://codeload.github.com/civ-clone/civ1-world/tar.gz/73d9c2cbe65867f31405eb13bf0f3025ae75d6a3
@@ -8361,7 +8361,7 @@ snapshots:
       - encoding
       - supports-color
 
-  '@civ-clone/civ1-city@https://codeload.github.com/civ-clone/civ1-city/tar.gz/0bc25516592389d03596d9baa51aa74fb52c5ac2':
+  '@civ-clone/civ1-city@https://codeload.github.com/civ-clone/civ1-city/tar.gz/aef8036f326f4f10ae1896a77a121aeade8e0fcb':
     dependencies:
       '@civ-clone/base-city-auto-build': 0.1.0
       '@civ-clone/base-city-lifecycle': 0.1.4
@@ -8372,7 +8372,7 @@ snapshots:
       '@civ-clone/base-civilization-barbarian': 0.1.1
       '@civ-clone/base-government-unit-support': 0.1.0
       '@civ-clone/base-unit-trait-non-combatant': 0.1.0
-      '@civ-clone/civ1-difficulty': https://codeload.github.com/civ-clone/civ1-difficulty/tar.gz/c9035b7909ec2169598c905de909d8344913ee5b
+      '@civ-clone/civ1-difficulty': https://codeload.github.com/civ-clone/civ1-difficulty/tar.gz/d379c01310c139b0a64eb63471a67b50adc4dea0
       '@civ-clone/civ1-government': https://codeload.github.com/civ-clone/civ1-government/tar.gz/e80d291bc99b8d9ae3175d9b705be26ad891cfbd
       '@civ-clone/civ1-unit': https://codeload.github.com/civ-clone/civ1-unit/tar.gz/e926d674bc310416e4195f7b7b213c7ccf90ff44
       '@civ-clone/civ1-world': https://codeload.github.com/civ-clone/civ1-world/tar.gz/73d9c2cbe65867f31405eb13bf0f3025ae75d6a3
@@ -8427,8 +8427,9 @@ snapshots:
       '@civ-clone/base-spaceship-structural': 0.1.0
       '@civ-clone/core-spaceship': 0.1.11
 
-  '@civ-clone/civ1-difficulty@https://codeload.github.com/civ-clone/civ1-difficulty/tar.gz/c9035b7909ec2169598c905de909d8344913ee5b':
+  '@civ-clone/civ1-difficulty@https://codeload.github.com/civ-clone/civ1-difficulty/tar.gz/d379c01310c139b0a64eb63471a67b50adc4dea0':
     dependencies:
+      '@civ-clone/base-civilization-barbarian': 0.1.1
       '@civ-clone/base-difficulty-chieftain': 0.1.0
       '@civ-clone/base-difficulty-emperor': 0.1.0
       '@civ-clone/base-difficulty-king': 0.1.0
@@ -8437,11 +8438,17 @@ snapshots:
       '@civ-clone/core-ai-client': 0.1.3
       '@civ-clone/core-city': 0.1.29
       '@civ-clone/core-city-build': 0.1.28
+      '@civ-clone/core-city-growth': 0.1.6
       '@civ-clone/core-client': 0.1.4
+      '@civ-clone/core-data-object': 0.1.20
       '@civ-clone/core-difficulty': 0.1.0
       '@civ-clone/core-game': 0.1.20
+      '@civ-clone/core-game-year': 0.1.6
       '@civ-clone/core-player': 0.1.10
+      '@civ-clone/core-power': 0.1.0
+      '@civ-clone/core-registry': 0.1.6
       '@civ-clone/core-rule': 0.1.13
+      '@civ-clone/core-turn-based-game': 0.1.10
 
   '@civ-clone/civ1-diplomacy@https://codeload.github.com/civ-clone/civ1-diplomacy/tar.gz/07fd85df4ce8ce7919254ee1f6792fb3d0bdc745(@civ-clone/core-unit-promotion@0.1.2(@civ-clone/core-rule@0.1.13)(@civ-clone/core-unit-improvement@0.1.3)(@civ-clone/core-unit@0.1.38)(@civ-clone/core-yield@0.1.6))':
     dependencies:
@@ -8460,7 +8467,7 @@ snapshots:
       '@civ-clone/base-unit-action-steal-technology': 0.1.1
       '@civ-clone/base-unit-trait-detonates': 0.1.0
       '@civ-clone/civ1-civilization': https://codeload.github.com/civ-clone/civ1-civilization/tar.gz/f6941450b840096ca4c6bd2fe09104014f061fb6
-      '@civ-clone/civ1-difficulty': https://codeload.github.com/civ-clone/civ1-difficulty/tar.gz/c9035b7909ec2169598c905de909d8344913ee5b
+      '@civ-clone/civ1-difficulty': https://codeload.github.com/civ-clone/civ1-difficulty/tar.gz/d379c01310c139b0a64eb63471a67b50adc4dea0
       '@civ-clone/civ1-government': https://codeload.github.com/civ-clone/civ1-government/tar.gz/e80d291bc99b8d9ae3175d9b705be26ad891cfbd
       '@civ-clone/civ1-world': https://codeload.github.com/civ-clone/civ1-world/tar.gz/73d9c2cbe65867f31405eb13bf0f3025ae75d6a3
       '@civ-clone/core-city': 0.1.29
@@ -8532,10 +8539,10 @@ snapshots:
       '@civ-clone/base-unit-trait-founds-cities': 0.1.0
       '@civ-clone/base-unit-trait-non-combatant': 0.1.0
       '@civ-clone/civ1-barbarians': https://codeload.github.com/civ-clone/civ1-barbarians/tar.gz/fdd216619e97ab44ecca4c9b4a8f7ee7e15ebd6c
-      '@civ-clone/civ1-city': https://codeload.github.com/civ-clone/civ1-city/tar.gz/0bc25516592389d03596d9baa51aa74fb52c5ac2
+      '@civ-clone/civ1-city': https://codeload.github.com/civ-clone/civ1-city/tar.gz/aef8036f326f4f10ae1896a77a121aeade8e0fcb
       '@civ-clone/civ1-city-disaster': https://codeload.github.com/civ-clone/civ1-city-disaster/tar.gz/1d27a25e16861a4ec6ae46c5ec91be4c0a01c099
-      '@civ-clone/civ1-city-improvement': https://codeload.github.com/civ-clone/civ1-city-improvement/tar.gz/98f7948b4b86d491c9b84ad9fdeba0562ddb4a73
-      '@civ-clone/civ1-difficulty': https://codeload.github.com/civ-clone/civ1-difficulty/tar.gz/c9035b7909ec2169598c905de909d8344913ee5b
+      '@civ-clone/civ1-city-improvement': https://codeload.github.com/civ-clone/civ1-city-improvement/tar.gz/3af0d20b2ea3403c6fa8ca6dd6572cf421f9efb5
+      '@civ-clone/civ1-difficulty': https://codeload.github.com/civ-clone/civ1-difficulty/tar.gz/d379c01310c139b0a64eb63471a67b50adc4dea0
       '@civ-clone/civ1-diplomacy': https://codeload.github.com/civ-clone/civ1-diplomacy/tar.gz/07fd85df4ce8ce7919254ee1f6792fb3d0bdc745(@civ-clone/core-unit-promotion@0.1.2(@civ-clone/core-rule@0.1.13)(@civ-clone/core-unit-improvement@0.1.3)(@civ-clone/core-unit@0.1.38)(@civ-clone/core-yield@0.1.6))
       '@civ-clone/civ1-game-end': https://codeload.github.com/civ-clone/civ1-game-end/tar.gz/bec7aebd2bd846fe6d60849c93f09748ba78cbc3
       '@civ-clone/civ1-goody-hut': https://codeload.github.com/civ-clone/civ1-goody-hut/tar.gz/1514d0e566dde6ffa0a96f6b76da422b42669ce7
@@ -8576,7 +8583,7 @@ snapshots:
       '@civ-clone/base-civilization-barbarian': 0.1.1
       '@civ-clone/base-diplomacy-interaction-contact': 0.1.3
       '@civ-clone/base-game-end': 0.1.2
-      '@civ-clone/civ1-difficulty': https://codeload.github.com/civ-clone/civ1-difficulty/tar.gz/c9035b7909ec2169598c905de909d8344913ee5b
+      '@civ-clone/civ1-difficulty': https://codeload.github.com/civ-clone/civ1-difficulty/tar.gz/d379c01310c139b0a64eb63471a67b50adc4dea0
       '@civ-clone/civ1-player': https://codeload.github.com/civ-clone/civ1-player/tar.gz/d7ea3a496980b4551cb6276ed785b140601e3bf1
       '@civ-clone/civ1-unit': https://codeload.github.com/civ-clone/civ1-unit/tar.gz/e926d674bc310416e4195f7b7b213c7ccf90ff44
       '@civ-clone/civ1-world': https://codeload.github.com/civ-clone/civ1-world/tar.gz/73d9c2cbe65867f31405eb13bf0f3025ae75d6a3
@@ -8684,7 +8691,7 @@ snapshots:
       '@civ-clone/base-terrain-yield-trade': 0.1.0
       '@civ-clone/base-unit-settlers': 0.1.0
       '@civ-clone/base-unit-trait-founds-cities': 0.1.0
-      '@civ-clone/civ1-difficulty': https://codeload.github.com/civ-clone/civ1-difficulty/tar.gz/c9035b7909ec2169598c905de909d8344913ee5b
+      '@civ-clone/civ1-difficulty': https://codeload.github.com/civ-clone/civ1-difficulty/tar.gz/d379c01310c139b0a64eb63471a67b50adc4dea0
       '@civ-clone/civ1-world': https://codeload.github.com/civ-clone/civ1-world/tar.gz/73d9c2cbe65867f31405eb13bf0f3025ae75d6a3
       '@civ-clone/core-city': 0.1.29
       '@civ-clone/core-civ-client': 0.1.2
@@ -8725,7 +8732,7 @@ snapshots:
       '@civ-clone/base-government-change': 0.1.3
       '@civ-clone/base-science-advance-future-technology': 0.1.0
       '@civ-clone/base-science-research': 0.1.1
-      '@civ-clone/civ1-difficulty': https://codeload.github.com/civ-clone/civ1-difficulty/tar.gz/c9035b7909ec2169598c905de909d8344913ee5b
+      '@civ-clone/civ1-difficulty': https://codeload.github.com/civ-clone/civ1-difficulty/tar.gz/d379c01310c139b0a64eb63471a67b50adc4dea0
       '@civ-clone/civ1-government': https://codeload.github.com/civ-clone/civ1-government/tar.gz/e80d291bc99b8d9ae3175d9b705be26ad891cfbd
       '@civ-clone/core-city': 0.1.29
       '@civ-clone/core-client': 0.1.4
@@ -8789,7 +8796,7 @@ snapshots:
       '@civ-clone/base-spaceship-yield-mass': 0.1.1
       '@civ-clone/base-spaceship-yield-population': 0.1.1
       '@civ-clone/base-wonder-apolloprogram': 0.1.1
-      '@civ-clone/civ1-city-improvement': https://codeload.github.com/civ-clone/civ1-city-improvement/tar.gz/98f7948b4b86d491c9b84ad9fdeba0562ddb4a73
+      '@civ-clone/civ1-city-improvement': https://codeload.github.com/civ-clone/civ1-city-improvement/tar.gz/3af0d20b2ea3403c6fa8ca6dd6572cf421f9efb5
       '@civ-clone/civ1-default-spaceship-layout': https://codeload.github.com/civ-clone/civ1-default-spaceship-layout/tar.gz/40b18d0cca6fd1b9303cf3cbf1de326eac2df7d3
       '@civ-clone/civ1-wonder': https://codeload.github.com/civ-clone/civ1-wonder/tar.gz/da6c72385dc0965bd0445e2be39f03eb21a2d8ca
       '@civ-clone/core-city': 0.1.29
@@ -8836,7 +8843,7 @@ snapshots:
       '@civ-clone/base-government-change': 0.1.3
       '@civ-clone/base-treasury': 0.1.3
       '@civ-clone/civ1-city-happiness': https://codeload.github.com/civ-clone/civ1-city-happiness/tar.gz/73c32e4f62fbb4fedc628dc01f5472734d7ed8dc
-      '@civ-clone/civ1-difficulty': https://codeload.github.com/civ-clone/civ1-difficulty/tar.gz/c9035b7909ec2169598c905de909d8344913ee5b
+      '@civ-clone/civ1-difficulty': https://codeload.github.com/civ-clone/civ1-difficulty/tar.gz/d379c01310c139b0a64eb63471a67b50adc4dea0
       '@civ-clone/civ1-government': https://codeload.github.com/civ-clone/civ1-government/tar.gz/e80d291bc99b8d9ae3175d9b705be26ad891cfbd
       '@civ-clone/core-city': 0.1.29
       '@civ-clone/core-city-build': 0.1.28
@@ -8935,7 +8942,7 @@ snapshots:
       '@civ-clone/base-unit-trait-terraforms': 0.1.0
       '@civ-clone/base-unit-trait-trade-missions': 0.1.0
       '@civ-clone/base-zone-of-control': 0.1.0
-      '@civ-clone/civ1-difficulty': https://codeload.github.com/civ-clone/civ1-difficulty/tar.gz/c9035b7909ec2169598c905de909d8344913ee5b
+      '@civ-clone/civ1-difficulty': https://codeload.github.com/civ-clone/civ1-difficulty/tar.gz/d379c01310c139b0a64eb63471a67b50adc4dea0
       '@civ-clone/civ1-world': https://codeload.github.com/civ-clone/civ1-world/tar.gz/73d9c2cbe65867f31405eb13bf0f3025ae75d6a3
       '@civ-clone/core-city': 0.1.29
       '@civ-clone/core-city-build': 0.1.28
@@ -9009,10 +9016,10 @@ snapshots:
       '@civ-clone/base-wonder-shakespearestheatre': 0.1.1
       '@civ-clone/base-wonder-unitednations': 0.1.1
       '@civ-clone/base-wonder-womenssuffrage': 0.1.1
-      '@civ-clone/civ1-city': https://codeload.github.com/civ-clone/civ1-city/tar.gz/0bc25516592389d03596d9baa51aa74fb52c5ac2
+      '@civ-clone/civ1-city': https://codeload.github.com/civ-clone/civ1-city/tar.gz/aef8036f326f4f10ae1896a77a121aeade8e0fcb
       '@civ-clone/civ1-city-happiness': https://codeload.github.com/civ-clone/civ1-city-happiness/tar.gz/73c32e4f62fbb4fedc628dc01f5472734d7ed8dc
-      '@civ-clone/civ1-city-improvement': https://codeload.github.com/civ-clone/civ1-city-improvement/tar.gz/98f7948b4b86d491c9b84ad9fdeba0562ddb4a73
-      '@civ-clone/civ1-difficulty': https://codeload.github.com/civ-clone/civ1-difficulty/tar.gz/c9035b7909ec2169598c905de909d8344913ee5b
+      '@civ-clone/civ1-city-improvement': https://codeload.github.com/civ-clone/civ1-city-improvement/tar.gz/3af0d20b2ea3403c6fa8ca6dd6572cf421f9efb5
+      '@civ-clone/civ1-difficulty': https://codeload.github.com/civ-clone/civ1-difficulty/tar.gz/d379c01310c139b0a64eb63471a67b50adc4dea0
       '@civ-clone/civ1-government': https://codeload.github.com/civ-clone/civ1-government/tar.gz/e80d291bc99b8d9ae3175d9b705be26ad891cfbd
       '@civ-clone/civ1-science': https://codeload.github.com/civ-clone/civ1-science/tar.gz/2321d3b7bb25e330311c6b4ef0e044fb94ff0361
       '@civ-clone/civ1-unit': https://codeload.github.com/civ-clone/civ1-unit/tar.gz/e926d674bc310416e4195f7b7b213c7ccf90ff44
@@ -11108,7 +11115,7 @@ snapshots:
       '@civ-clone/base-deal-term-peace': 0.1.0
       '@civ-clone/base-diplomacy': 0.1.15
       '@civ-clone/base-diplomacy-declaration-peace': 0.1.0
-      '@civ-clone/civ1-difficulty': https://codeload.github.com/civ-clone/civ1-difficulty/tar.gz/c9035b7909ec2169598c905de909d8344913ee5b
+      '@civ-clone/civ1-difficulty': https://codeload.github.com/civ-clone/civ1-difficulty/tar.gz/d379c01310c139b0a64eb63471a67b50adc4dea0
       '@civ-clone/civ1-diplomacy': https://codeload.github.com/civ-clone/civ1-diplomacy/tar.gz/07fd85df4ce8ce7919254ee1f6792fb3d0bdc745(@civ-clone/core-unit-promotion@0.1.2(@civ-clone/core-rule@0.1.13)(@civ-clone/core-unit-improvement@0.1.3)(@civ-clone/core-unit@0.1.38)(@civ-clone/core-yield@0.1.6))
       '@civ-clone/core-agreement': 0.1.0
       '@civ-clone/core-deal': 0.1.2
@@ -11689,11 +11696,11 @@ snapshots:
       '@civ-clone/base-unit-trait-terraforms': 0.1.0
       '@civ-clone/base-unit-trait-trade-missions': 0.1.0
       '@civ-clone/base-unit-type-naval-transport': 0.1.3
-      '@civ-clone/civ1-city': https://codeload.github.com/civ-clone/civ1-city/tar.gz/0bc25516592389d03596d9baa51aa74fb52c5ac2
+      '@civ-clone/civ1-city': https://codeload.github.com/civ-clone/civ1-city/tar.gz/aef8036f326f4f10ae1896a77a121aeade8e0fcb
       '@civ-clone/civ1-city-happiness': https://codeload.github.com/civ-clone/civ1-city-happiness/tar.gz/73c32e4f62fbb4fedc628dc01f5472734d7ed8dc
-      '@civ-clone/civ1-city-improvement': https://codeload.github.com/civ-clone/civ1-city-improvement/tar.gz/98f7948b4b86d491c9b84ad9fdeba0562ddb4a73
+      '@civ-clone/civ1-city-improvement': https://codeload.github.com/civ-clone/civ1-city-improvement/tar.gz/3af0d20b2ea3403c6fa8ca6dd6572cf421f9efb5
       '@civ-clone/civ1-default-spaceship-layout': https://codeload.github.com/civ-clone/civ1-default-spaceship-layout/tar.gz/40b18d0cca6fd1b9303cf3cbf1de326eac2df7d3
-      '@civ-clone/civ1-difficulty': https://codeload.github.com/civ-clone/civ1-difficulty/tar.gz/c9035b7909ec2169598c905de909d8344913ee5b
+      '@civ-clone/civ1-difficulty': https://codeload.github.com/civ-clone/civ1-difficulty/tar.gz/d379c01310c139b0a64eb63471a67b50adc4dea0
       '@civ-clone/civ1-game-end': https://codeload.github.com/civ-clone/civ1-game-end/tar.gz/bec7aebd2bd846fe6d60849c93f09748ba78cbc3
       '@civ-clone/civ1-government': https://codeload.github.com/civ-clone/civ1-government/tar.gz/e80d291bc99b8d9ae3175d9b705be26ad891cfbd
       '@civ-clone/civ1-science': https://codeload.github.com/civ-clone/civ1-science/tar.gz/2321d3b7bb25e330311c6b4ef0e044fb94ff0361
