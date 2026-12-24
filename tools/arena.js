@@ -1227,14 +1227,21 @@ const printCounters = (games) => {
       Object.entries(counters).forEach(([key, value]) => {
         if (typeof value === 'number') {
           add(totals[role], key, value);
-        } else if (value !== null && typeof value === 'object') {
-          Object.entries(value).forEach(([part, count]) =>
-            add(
-              totals[role],
-              `${key === 'governmentTurns' ? 'turns' : key}.${part}`,
-              count
-            )
-          );
+        } else if (
+          value !== null &&
+          typeof value === 'object' &&
+          !Array.isArray(value)
+        ) {
+          // Only what can be summed: a list (a leader's traits) and a name say who played, not how much happened.
+          Object.entries(value).forEach(([part, count]) => {
+            if (typeof count === 'number') {
+              add(
+                totals[role],
+                `${key === 'governmentTurns' ? 'turns' : key}.${part}`,
+                count
+              );
+            }
+          });
         }
       });
     })
