@@ -7,6 +7,7 @@ import { PlayerWorldRegistry } from '@civ-clone/core-player-world/PlayerWorldReg
 import RuleRegistry from '@civ-clone/core-rule/RuleRegistry';
 import { CivilizationScore } from '@civ-clone/ui-protocol/reports';
 import { workerRules } from '../workerRules';
+import gameLacks from './gameLacks';
 
 export type CivilizationScoreDependencies = {
   gameResults: GameResultRegistry;
@@ -32,14 +33,19 @@ export const civilizationScore = (
 
       return context === null ? {} : { context };
     },
-    bonusContext = context(null).context;
+    bonusContext = context(null).context,
+    // By the names the score's terms have: `wonders`, `spaceship`, `pollution`, `future-technology`.
+    lacking = gameLacks();
 
   return {
-    terms: scoreTerms(player, rules).map(({ term, value }) => ({
-      term,
-      value,
-      ...context(term),
-    })),
+    terms: scoreTerms(player, rules)
+      // Not a row for what this game has none of (#2353): Wonders, with none to build.
+      .filter(({ term }) => !lacking.includes(term))
+      .map(({ term, value }) => ({
+        term,
+        value,
+        ...context(term),
+      })),
     bonus,
     ...(bonusContext === undefined ? {} : { bonusContext }),
     // v474.05 shows the conquest bonus as the score when it's the higher.

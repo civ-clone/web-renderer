@@ -15,6 +15,7 @@ import {
 import { nationCell } from './lib/nationCell';
 import { s } from '@dom111/element';
 import { t } from 'i18next';
+import { gameLacks } from '@civ-clone/ui-client/lib/gameLacks';
 import { unlessRequestFailed } from '@civ-clone/ui-client/lib/unlessRequestFailed';
 
 // Up to ten rather than Civ1's five (#124): there are fewer early in the game.
@@ -107,13 +108,19 @@ export class TopCitiesTable extends Window {
           cell: (row) =>
             renderCitizenCounts(row.citizens, row.city?.name ?? 'unknown'),
         },
-        {
-          key: 'wonders',
-          heading: t('ReportTable.TopCities.wonders'),
-          cell: ({ wonders }) => wonders.map(wonderName).join(', '),
-          sortValue: ({ wonders }) => wonders.length,
-          sortFirst: 'descending',
-        },
+        // Not in a game with no Wonders to build (#2353).
+        ...(gameLacks('wonders')
+          ? []
+          : [
+              {
+                key: 'wonders',
+                heading: t('ReportTable.TopCities.wonders'),
+                cell: ({ wonders }: TopCitiesRow) =>
+                  wonders.map(wonderName).join(', '),
+                sortValue: ({ wonders }: TopCitiesRow) => wonders.length,
+                sortFirst: 'descending' as const,
+              },
+            ]),
         {
           key: 'view',
           heading: t('ReportTable.Happiness.view'),

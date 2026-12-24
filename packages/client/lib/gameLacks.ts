@@ -1,5 +1,7 @@
+import CityFounders from '@civ-clone/ui-protocol/Requests/CityFounders';
 import GameLacks from '@civ-clone/ui-protocol/Requests/GameLacks';
 import Transport from '../Transport';
+import setCityFounder from './cityFounder';
 
 // What the game being played has none of (#2353), as its worker says (`GameLacks`): asked once as a game starts, and
 //  forgotten as it's left. Until it's answered, and from a worker that can't say, the game lacks nothing, as an
@@ -14,6 +16,16 @@ let lacks = new Set<string>(),
  */
 export const loadGameLacks = (transport: Transport): Promise<boolean> => {
   asked = transport;
+
+  // What founds cities in it, for the help to name: asked beside it, and passed over as it is.
+  void transport
+    .request(new CityFounders())
+    .then((founders): void => {
+      if (asked === transport && Array.isArray(founders)) {
+        setCityFounder(typeof founders[0] === 'string' ? founders[0] : null);
+      }
+    })
+    .catch((): void => {});
 
   return transport
     .request(new GameLacks())
@@ -36,6 +48,7 @@ export const loadGameLacks = (transport: Transport): Promise<boolean> => {
 export const forgetGameLacks = (): void => {
   lacks = new Set();
   asked = null;
+  setCityFounder(null);
 };
 
 /** Whether the game has none of `what` (`wonders`). */
