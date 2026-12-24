@@ -24,11 +24,11 @@ export class Notice extends Action {
     // A city we've lost is one of our cities on the map, with no size (#420).
     if (cityNotices.includes(notification.key)) {
       const button = s(
-        `<button class="btn-bare notice" title="${noticeText(
-          notification,
-          'title'
-        )}"><canvas width="16" height="16"></canvas></button>`
-      );
+        '<button class="btn-bare notice"><canvas width="16" height="16"></canvas></button>'
+      ) as HTMLElement;
+
+      // As text, never as markup: what a notice says can have come from a save file (#2128).
+      button.title = noticeText(notification, 'title', true);
 
       this.append(button);
 
@@ -46,18 +46,15 @@ export class Notice extends Action {
     }
 
     // TODO: an icon per notice, e.g. the Wonder's own, once those are extracted (#64).
-    assetStore
-      .spriteURL(interfaceSpriteKey('city/luxury'))
-      .then((url) =>
-        this.append(
-          s(
-            `<button class="btn-bare notice" title="${noticeText(
-              notification,
-              'title'
-            )}"><img src="${url}"></button>`
-          )
-        )
-      );
+    assetStore.spriteURL(interfaceSpriteKey('city/luxury')).then((url) => {
+      const button = s(
+        `<button class="btn-bare notice"><img src="${url}"></button>`
+      ) as HTMLElement;
+
+      button.title = noticeText(notification, 'title', true);
+
+      this.append(button);
+    });
   }
 }
 

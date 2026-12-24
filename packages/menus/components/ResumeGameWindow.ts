@@ -5,6 +5,7 @@ import {
   savedSeats,
 } from '@civ-clone/ui-protocol/lib/savedSeats';
 import { Seat } from '@civ-clone/ui-protocol/lib/seats';
+import { opensAs } from '@civ-clone/ui-protocol/lib/passedOn';
 import Transport from '@civ-clone/ui-client/Transport';
 import Window from '@civ-clone/ui-component-window/Window';
 import {
@@ -44,10 +45,20 @@ export class ResumeGameWindow extends Window {
   #onDone: ResumeHandler;
   // Says who the file opens as, in a game with more than one person in it (#2128).
   #opensAs: HTMLParagraphElement = document.createElement('p');
+  #opensAsOf: (people: string[]) => string | undefined;
   #seats: SeatState[];
   #seatsBody!: HTMLTableSectionElement;
 
-  constructor(seats: SavedSeat[], aiClients: string[], onDone: ResumeHandler) {
+  constructor(
+    seats: SavedSeat[],
+    aiClients: string[],
+    onDone: ResumeHandler,
+    // Who the file opens as, of the people given by player id: the file's to say (`opensAs`), as the worker asks it.
+    opensAsOf: (people: string[]) => string | undefined = (people) =>
+      seats.find(
+        ({ current, playerId }) => current && people.includes(playerId)
+      )?.playerId ?? people[0]
+  ) {
     super(
       t('ResumeGame.title'),
       s('<div class="game-setup resume-game"></div>'),
@@ -59,6 +70,7 @@ export class ResumeGameWindow extends Window {
 
     this.#aiClients = aiClients;
     this.#onDone = onDone;
+    this.#opensAsOf = opensAsOf;
     this.#seats = seats.map(
       (saved): SeatState => ({
         saved,
@@ -79,7 +91,9 @@ export class ResumeGameWindow extends Window {
     const aiClients = await transport.request(new AIClients());
 
     return new Promise((resolve) => {
-      new ResumeGameWindow(savedSeats(file), aiClients, resolve);
+      new ResumeGameWindow(savedSeats(file), aiClients, resolve, (people) =>
+        opensAs(file, people)
+      );
     });
   }
 
@@ -169,8 +183,9 @@ export class ResumeGameWindow extends Window {
     const people = this.#seats.filter((seat) => seat.kind === 'human'),
       humanSeated = people.length > 0,
       several = severalPeopleAsked(),
-      // As the worker reads it: whoever's turn the file was saved at, or the first person when it was at nobody's.
-      here = people.find((seat) => seat.saved.current) ?? people[0],
+      // As the worker reads it, of the people as they now are (`opensAs`).
+      opener = this.#opensAsOf(people.map((seat) => seat.saved.playerId)),
+      here = people.find((seat) => seat.saved.playerId === opener),
       unmet = this.#seats.filter((seat) => !seat.saved.known);
 
     this.#opensAs.hidden = people.length < 2;

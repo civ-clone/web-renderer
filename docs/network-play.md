@@ -678,13 +678,15 @@ built so far is the file alone, behind `?p2p=1`.
 - **What a player was told while away is kept in the file** (`notices`, by player id, the latest 500): a client that has
   never sent its game holds what it would have told its player, and the save takes that. Their own page tells them as
   their turn is handed over. A file is anybody's to have written, so the worker keeps only what has the shape of a
-  notice, and the page reads only a notice's key, its data and whether it waits as a button, with nothing in the data
-  saying how the text is filled in (`packages/protocol/lib/passedOn.ts`, `noticeText`).
+  notice, and the page reads only a notice's key (words joined by dots, so never one from another namespace), its
+  data and whether it waits as a button. Nothing in the data says how the text is filled in or what to say where the
+  key has no words, and a notice's title is set on its button as text (`packages/protocol/lib/passedOn.ts`,
+  `noticeText`, `Actions/Notice`).
 - **The computer minds a seat that is away,** as it does a guest's who has gone
   ([above](#a-seat-the-computer-is-minding)): no meeting is opened with it, it answers no offers, and a computer
   player's audience waits for its player. Anything else the rules ask of that player out of turn, the computer answers.
 - **What ends or changes the game for everyone isn't one player's to do:** no Retire, no keeping playing after the
-  ending, and no cheats, as for a guest. The page is told so with the game (`shared`), and its menu leaves them out.
+  ending (the ending doesn't offer it), and no cheats, as for a guest. The page is told so with the game (`shared`), and its menu leaves them out.
   The same now goes for the host of a room and its guests, whose menus offered them before.
 - **A save says which game it is** (`gameId`, a UUID made as the game starts, or as a save from before there was one is
   loaded), the same at every page it is passed to.

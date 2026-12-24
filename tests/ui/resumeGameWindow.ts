@@ -55,9 +55,11 @@ const save = (
   sightings: [string, string][] = [],
   embassies: [string, string][] = [],
   plugins: { [name: string]: string } = {},
-  // Whose turn it was saved at, where it says.
-  current: string[] = []
+  // Whose turn it was saved at, where it says, and whose it is to open.
+  current: string[] = [],
+  opensAs?: string
 ) => ({
+  ...(opensAs === undefined ? {} : { opensAs }),
   clients,
   engine: { plugins },
   registries: {
@@ -200,8 +202,10 @@ const open = async ({
   embassies = [],
   plugins = {},
   current = [],
+  opensAs,
 }: {
   current?: string[];
+  opensAs?: string;
   aiClients?: string[];
   clients?: any[];
   met?: [string, string][];
@@ -222,7 +226,7 @@ const open = async ({
     },
     asked = ResumeGameWindow.ask(
       transport,
-      save(clients, met, sightings, embassies, plugins, current)
+      save(clients, met, sightings, embassies, plugins, current, opensAs)
     ).then((result) => (settled.result = result));
 
   await settle();
@@ -659,6 +663,37 @@ const open = async ({
     choose(view.cell(view.rows()[1], 'kind'), 'computer');
 
     expect('with one person left, it says nothing of it', opensAs(view), []);
+
+    // Bob back, and the file as Ann's own save, taken while the third player moved: handed to the computer, her seat
+    //  is no longer whose the file is, and it opens as the worker would have it, at the person left whose turn it is.
+    click(view.closeBox());
+    await settle();
+
+    Object.defineProperty(globalThis, 'location', {
+      configurable: true,
+      value: { search: '?p2p=1' },
+    });
+
+    view = await open({
+      ...passed,
+      clients: [...people.slice(0, 2), { ...people[1], playerId: 'Player-3' }],
+      current: ['Player-3'],
+      opensAs: 'Player-1',
+    });
+
+    expect('a file opens as whoever it says it is for', opensAs(view), [
+      'Opens as Ann, seat 1',
+    ]);
+
+    choose(view.cell(view.rows()[0], 'kind'), 'computer');
+
+    expect(
+      'and with their seat handed to the computer, as the person whose turn it was saved at',
+      opensAs(view),
+      ['Opens as Bob, seat 3']
+    );
+
+    delete (globalThis as { location?: unknown }).location;
 
     click(view.closeBox());
     await settle();

@@ -93,8 +93,12 @@ const run = async (): Promise<void> => {
       {},
       { key: 5, data: {} },
       { key: '', data: {} },
+      // A key that names a namespace of its own, or isn't a key at all.
+      { key: 'default:Meeting', data: {} },
+      { key: 'City grown', data: {} },
+      { key: '$t(Other)', data: {} },
     ].map(keptNotice),
-    [null, null, null, null, null, null, null, null]
+    [null, null, null, null, null, null, null, null, null, null, null]
   );
   expect(
     'one with nothing else is a window’s, about nothing',
@@ -127,6 +131,7 @@ const run = async (): Promise<void> => {
         notification: {
           Notification: { title: 'News' },
           Test: { title: '{{name}} has grown', body: 'To {{size}}' },
+          Counted: { title_one: 'One city', title_other: '{{count}} cities' },
         },
       },
     },
@@ -157,6 +162,39 @@ const run = async (): Promise<void> => {
       'title'
     ),
     escaped
+  );
+
+  expect(
+    'nor what to say where the key has no words, whatever the count',
+    noticeText(
+      {
+        key: 'Unknown',
+        data: {
+          count: 1,
+          defaultValue_one: markup,
+          defaultValue_other: markup,
+          context: 'male',
+          defaultValue_male: markup,
+        },
+      },
+      'title'
+    ),
+    // The page's own words for a notice with none: this suite has only their key.
+    'Notification.title'
+  );
+  expect(
+    'a count is the notice’s to give, as a number alone',
+    [
+      noticeText({ key: 'Counted', data: { count: 1 } }, 'title'),
+      noticeText({ key: 'Counted', data: { count: 3 } }, 'title'),
+      noticeText({ key: 'Counted', data: { count: markup } }, 'title'),
+    ],
+    ['One city', '3 cities', 'Notification.title']
+  );
+  expect(
+    'and as text, for where a title is set as text, nothing is markup either way',
+    noticeText({ key: 'Test', data: { name: markup } }, 'title', true),
+    `${markup} has grown`
   );
 
   finished = true;

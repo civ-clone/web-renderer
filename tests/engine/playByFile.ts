@@ -28,6 +28,8 @@ import { instance as currentPlayerRegistryInstance } from '@civ-clone/core-playe
 import { instance as playerRegistryInstance } from '@civ-clone/core-player/PlayerRegistry';
 import { instance as turnInstance } from '@civ-clone/core-turn-based-game/Turn';
 import Game from '@civ-clone/ui-worker-client/Game';
+import GameResult from '@civ-clone/core-turn-based-game/GameResult';
+import { instance as engineInstance } from '@civ-clone/core-engine/Engine';
 import civOnePlugins from './lib/plugins';
 import reconstituteData from '@civ-clone/core-data-client/reconstituteData';
 import { savedSeats } from '@civ-clone/ui-protocol/lib/savedSeats';
@@ -54,6 +56,8 @@ type Report = {
   // Whether retiring ended the game, and whether a cheat was listened for.
   retired: boolean;
   cheats: boolean;
+  // Whether an ending, were there one, would offer to keep playing.
+  keepPlaying: boolean | null;
   // Of the file the scenario wrote.
   clients: ClientDescriptor[];
   gameId: unknown;
@@ -122,6 +126,7 @@ const play = (name: string, from: string, to?: string): void => {
       order: [],
       retired: false,
       cheats: false,
+      keepPlaying: null,
       clients: [],
       gameId: null,
       notices: {},
@@ -266,6 +271,18 @@ const play = (name: string, from: string, to?: string): void => {
     report.cheats = [...receivers.keys()].some((channel) =>
       /^cheat/i.test(channel)
     );
+
+    // An ending, however it came: what the page is told of it.
+    engineInstance.emit(
+      'game:over',
+      new GameResult('retired', null, turnInstance.value())
+    );
+
+    await new Promise((resolve) => setTimeout(resolve, 100));
+
+    report.keepPlaying =
+      sent.find(({ channel }) => channel === 'gameOver')?.data.keepPlaying ??
+      null;
 
     finish();
   })().catch((error: any): void => {
@@ -462,9 +479,9 @@ if (scenario !== null) {
     opened.kept
   );
   expect(
-    'one player can neither end the game for everyone nor cheat',
-    [opened.retired, opened.cheats],
-    [false, false]
+    'one player can neither end the game for everyone nor cheat, and an ending doesn’t offer to keep playing',
+    [opened.retired, opened.cheats, opened.keepPlaying],
+    [false, false, false]
   );
 
   // A file is anybody's to have written: what it keeps for a player is told only where it is a notice, and only what

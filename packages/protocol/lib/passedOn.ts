@@ -35,7 +35,9 @@ export const keptNotice = (value: unknown): KeptNotice | null => {
 
   const { bubble, data, key } = value as { [name: string]: unknown };
 
-  return typeof key === 'string' && key !== ''
+  // A key as the worker's are, words joined by dots: one that named a namespace of its own (`other:Key`) would have
+  //  its text from anywhere in the page's strings.
+  return typeof key === 'string' && /^[\w.-]+$/.test(key)
     ? { bubble: bubble === true, data: data ?? null, key }
     : null;
 };

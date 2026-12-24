@@ -10,26 +10,35 @@ import { t } from 'i18next';
  *  (#472, #855).
  */
 // What i18next reads as how to fill the text in, which a notice's data is never to say: it comes from the worker, and
-//  through it from a save file or another person's page (#2128), and the title goes into markup.
-const withoutOptions = (data: unknown): { [name: string]: unknown } => {
-  const {
-    interpolation,
-    lng,
-    lngs,
-    fallbackLng,
-    replace,
-    postProcess,
-    returnObjects,
-    returnDetails,
-    keySeparator,
-    nsSeparator,
-    ...rest
-  } = (typeof data === 'object' && data !== null ? data : {}) as {
-    [name: string]: unknown;
-  };
-
-  return rest;
-};
+//  through it from a save file or another person's page (#2128). A count is a notice's to give, as a number: the
+//  words to use for it, and the text to fall back to, are not.
+const options = new Set([
+    'context',
+    'fallbackLng',
+    'interpolation',
+    'joinArrays',
+    'keySeparator',
+    'lng',
+    'lngs',
+    'ns',
+    'nsSeparator',
+    'ordinal',
+    'postProcess',
+    'replace',
+    'returnDetails',
+    'returnObjects',
+  ]),
+  withoutOptions = (data: unknown): { [name: string]: unknown } =>
+    Object.fromEntries(
+      Object.entries(
+        typeof data === 'object' && data !== null ? data : {}
+      ).filter(
+        ([name, value]) =>
+          !options.has(name) &&
+          !name.startsWith('defaultValue') &&
+          (name !== 'count' || typeof value === 'number')
+      )
+    );
 
 export const noticeText = (
   notification: Notification,
