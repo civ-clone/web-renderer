@@ -60,6 +60,15 @@ i18next.addResources('en', 'diplomacy', {
   'Answer.ShareMaps.Decline': 'Our maps are our own.',
   'Answer.Gift.Accept': 'We accept your gift, and we will remember it.',
   'Answer.Gift.Decline': 'We want nothing from you.',
+  'Answer.ProposeAlliance.Lapsed': 'We would agree, but that can no longer be done.',
+  'Answer.OfferCeasefire.Lapsed': 'We would agree, but that can no longer be done.',
+  'Answer.AskAlly.Lapsed': 'We would agree, but that can no longer be done.',
+  'Answer.DemandWithdrawal.Lapsed': 'We would agree, but that can no longer be done.',
+  'Answer.CancelAlliance.Lapsed': 'We would agree, but that can no longer be done.',
+  'Answer.JoinWar.Lapsed': 'We would agree, but that can no longer be done.',
+  'Answer.ShareMaps.Lapsed': 'We would agree, but that can no longer be done.',
+  'Answer.Gift.Lapsed': 'We would agree, but that can no longer be done.',
+  'Answer.SellAdvance.Lapsed': 'We would agree, but that can no longer be done.',
   'Answer.SellAdvance.Accept': 'A fair price. It is yours.',
   'Answer.SellAdvance.Decline': 'Then you will do without it.',
 
@@ -107,6 +116,17 @@ i18next.addResources('en', 'diplomacy', {
   'Resolution.SellAdvance.Accept_own':
     'Pay {{interaction.proposal.price.value, number}} gold.',
   'Resolution.SellAdvance.Decline_own': 'The price is too high.',
+
+  // A deal that was agreed to and couldn't be carried out (#2229).
+  'Resolution.ProposeAlliance.Lapsed': 'That can no longer be done.',
+  'Resolution.OfferCeasefire.Lapsed': 'That can no longer be done.',
+  'Resolution.AskAlly.Lapsed': 'That can no longer be done.',
+  'Resolution.DemandWithdrawal.Lapsed': 'That can no longer be done.',
+  'Resolution.CancelAlliance.Lapsed': 'That can no longer be done.',
+  'Resolution.JoinWar.Lapsed': 'That can no longer be done.',
+  'Resolution.ShareMaps.Lapsed': 'That can no longer be done.',
+  'Resolution.Gift.Lapsed': 'That can no longer be done.',
+  'Resolution.SellAdvance.Lapsed': 'That can no longer be done.',
 
   // What a computer player says that isn't a proposal.
   // Its emissary received, at talks either side opens, the computer player greets the person: one of four, or one of

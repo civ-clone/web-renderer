@@ -3,8 +3,11 @@
 import {
   City,
   CityImprovementMaintenanceGold,
+  Player,
 } from '@civ-clone/ui-protocol/types';
 import { getLabelForBuildableEntity } from '../components/lib/cityBuild';
+import { goldIncome } from './empireTotals';
+import { t } from 'i18next';
 import { yieldTotals } from './yieldMap';
 
 /** A turn's gold: before upkeep, the upkeep, as a cost (so not negative), and what's left, which can be negative. */
@@ -32,6 +35,53 @@ export const totalGold = (cities: Pick<City, 'yields'>[]): GoldFigures =>
     }),
     { income: 0, upkeep: 0, left: 0 }
   );
+
+/** A line of the treasury's gold a turn: what it's called, as text, and the figure. */
+export interface TreasuryFigure {
+  source: string;
+  label: string;
+  perTurn: number;
+}
+
+/**
+ * The treasury's gold a turn in the parts the top bar's tooltip shows, ending with the net the bar shows, where any part
+ *  is beyond the cities' own, as with Capitalization or agreements, which `totalGold` can't count (#2281). `null` where
+ *  the cities' totals say it all.
+ */
+export const treasuryFigures = (player: Player): TreasuryFigure[] | null => {
+  const income = goldIncome(player),
+    elsewhere = income.filter(
+      ({ source }) => !['income', 'upkeep'].includes(source)
+    );
+
+  if (elsewhere.length === 0) {
+    return null;
+  }
+
+  const part = (name: string): number =>
+      income
+        .filter(({ source }) => source === name)
+        .reduce((total, { value }) => total + value, 0),
+    figure = (source: string, perTurn: number): TreasuryFigure => ({
+      source,
+      label: t(`PlayerDetails.Treasury.Breakdown.${source}`, {
+        defaultValue: source,
+        interpolation: { escapeValue: false },
+      }),
+      perTurn,
+    });
+
+  return [
+    figure('income', part('income')),
+    // As a cost, as the totals and the tooltip give it.
+    figure('upkeep', 0 - part('upkeep')),
+    ...elsewhere.map(({ source, value }) => figure(source, value)),
+    figure(
+      'net',
+      income.reduce((total, { value }) => total + value, 0)
+    ),
+  ];
+};
 
 /** What a kind of improvement costs to keep. */
 export interface MaintenanceRow {

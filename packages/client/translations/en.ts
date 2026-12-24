@@ -14,6 +14,14 @@ i18next.addResources('en', 'default', {
   'Attitude.6': 'Suspicious',
   'Attitude.7': 'Resentful',
   'Attitude.8': 'Furious',
+  // The treasury's parts, which the top bar's tooltip and the Trade report name (#2281).
+  // Civ2's cities building Capitalization, as civ2-city's `Income` names them.
+  'PlayerDetails.Treasury.Breakdown.capitalization':
+    '$t(city:Improvement.Capitalization.name)',
+  'PlayerDetails.Treasury.Breakdown.income': 'Income',
+  'PlayerDetails.Treasury.Breakdown.net': 'Net',
+  'PlayerDetails.Treasury.Breakdown.treasury': 'In the treasury',
+  'PlayerDetails.Treasury.Breakdown.upkeep': 'Upkeep',
   // A civilization's reputation under Civ2's rules, best first, in our own words.
   'Reputation.0': 'Impeccable',
   'Reputation.1': 'Trusted',

@@ -8,12 +8,13 @@ import { cityName } from '@civ-clone/ui-client/components/lib/city';
 import { collectsNoGold } from '@civ-clone/ui-client/lib/empireTotals';
 import { s } from '@dom111/element';
 import { t } from 'i18next';
-import watchPlayer, { cityRowIds } from '@civ-clone/ui-client/lib/watchPlayer';
+import watchPlayer, { tradeIds } from '@civ-clone/ui-client/lib/watchPlayer';
 import {
   MaintenanceRow,
   cityGold,
   maintenance,
   totalGold,
+  treasuryFigures,
 } from '@civ-clone/ui-client/lib/tradeFigures';
 
 const figureHeading = (key: string) => ({
@@ -35,6 +36,8 @@ export class TradeTable extends FilterableWindow {
   #improvements: ReportTable<MaintenanceRow>;
   #player: Player;
   #table: ReportTable<CityData>;
+  // The treasury's parts, where it has more than the cities' (#2281).
+  #treasury: HTMLElement = s('<dl class="ui-report-treasury" hidden></dl>');
   #unwatch: () => void;
 
   constructor(player: Player, portal: MapPortal) {
@@ -111,7 +114,7 @@ export class TradeTable extends FilterableWindow {
       }),
     });
 
-    this.#unwatch = watchPlayer(player, cityRowIds, (player) => {
+    this.#unwatch = watchPlayer(player, tradeIds, (player) => {
       this.#cities = player.cities;
       this.#player = player;
 
@@ -124,7 +127,8 @@ export class TradeTable extends FilterableWindow {
         '<div class="ui-report-trade"></div>',
         this.#anarchy,
         this.#table.element(),
-        this.#improvements.element()
+        this.#improvements.element(),
+        this.#treasury
       )
     );
 
@@ -149,6 +153,21 @@ export class TradeTable extends FilterableWindow {
     this.#anarchy.hidden = !collectsNoGold(this.#player);
     this.#table.update(this.#cities);
     this.#improvements.update(maintenance(this.#cities));
+
+    const figures = treasuryFigures(this.#player);
+
+    this.#treasury.hidden = figures === null;
+    this.#treasury.replaceChildren(
+      ...(figures ?? []).flatMap(({ label, perTurn }) => {
+        const title = document.createElement('dt'),
+          value = document.createElement('dd');
+
+        title.textContent = label;
+        value.textContent = String(perTurn);
+
+        return [title, value];
+      })
+    );
 
     // The rows keep their elements, so their text is read again.
     this.reread();

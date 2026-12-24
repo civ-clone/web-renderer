@@ -13,7 +13,12 @@ import playerActions, {
 import { PlayerAction } from '@civ-clone/ui-protocol/types';
 import Transport from '@civ-clone/ui-client/Transport';
 import addFormatters from '@civ-clone/ui-game/app/i18nFormatters';
-import { answerOffer, offerLines } from '@civ-clone/ui-client/lib/offers';
+import {
+  answerOffer,
+  closeOfferWindows,
+  offerLines,
+} from '@civ-clone/ui-client/lib/offers';
+import GameFeed, { GameFeedPorts } from '@civ-clone/ui-client/game/GameFeed';
 import { closeOpened } from '@civ-clone/ui-platform/lib/opened';
 import { applyInterface } from '@civ-clone/ui-platform/lib/interfaceMode';
 import i18next from 'i18next';
@@ -191,6 +196,104 @@ const run = async (): Promise<void> => {
       `accepted (${look})`,
       [sent.splice(0), answered, open().length],
       [[{ name: 'AnswerOffer', id: 'Offer-3', accept: true }], 1, 0]
+    );
+  }
+
+  // Left open past the turn's end, its window goes, as the offer has lapsed (#2253).
+  const received: { [channel: string]: () => void } = {};
+
+  // The offers we have an action to answer, as the page's data has them.
+  const answerable = [{ _: 'AnswerOffer', value: { id: 'Offer-8' } }];
+
+  {
+    new GameFeed({
+      transport: {
+        receive: (channel: string, handler: () => void) => {
+          received[channel] = handler;
+
+          return () => {};
+        },
+      },
+      page: {
+        forgetUnitActions: () => {},
+        turnStarted: () => {},
+        openMapAt: () => {},
+      },
+      waiting: { turnEnded: () => {}, turnStarted: () => {} },
+      endTurn: { turnStarted: () => {} },
+      render: { now: () => {}, schedule: () => {} },
+      units: { turnStarted: () => {} },
+      observing: true,
+      state: {
+        data: () => ({
+          player: { actions: answerable, cities: [], units: [] },
+        }),
+        update: () => {},
+      },
+    } as unknown as GameFeedPorts).start();
+
+    for (const look of ['classic', 'modern'] as const) {
+      applyInterface(look, null);
+      answerOffer(
+        { id: 'Offer-7', civilization: 'Mongol', kinds: ['PeaceTerm'] },
+        transport
+      );
+      await settle();
+
+      const before = open().length;
+
+      received.turnEnded!();
+      await settle();
+      expect(
+        `left open past the end of the turn, it closes, and nothing is sent (${look})`,
+        [before, open().length, sent.splice(0)],
+        [1, 0, []]
+      );
+    }
+  }
+
+  // A report left open past the turn's end still has its Answer button, which then does nothing (#2253).
+  {
+    applyInterface('classic', null);
+
+    const [line] = offerLines(
+        rowWith({
+          may: [],
+          made: null,
+          put: { id: 'Offer-8', kinds: ['PeaceTerm'] },
+        }),
+        transport,
+        () => {}
+      ),
+      // How many windows pressing it opens.
+      opens = async (): Promise<number> => {
+        line!.does();
+        await settle();
+
+        const count = open().length;
+
+        closeOfferWindows();
+        await settle();
+
+        return count;
+      };
+
+    received.turnStarted!();
+
+    const whileItStands = await opens();
+
+    received.turnEnded!();
+
+    const afterTheTurn = await opens();
+
+    // The next turn, with the offer gone from our actions.
+    answerable.splice(0);
+    received.turnStarted!();
+
+    expect(
+      'Answer opens the offer while it stands, and nothing once the turn has ended, nor in the next',
+      [whileItStands, afterTheTurn, await opens(), sent.splice(0)],
+      [1, 0, 0, []]
     );
   }
 
@@ -413,6 +516,17 @@ const run = async (): Promise<void> => {
   );
   closeOpened();
   expect('its windows go with the game', opened.closed, 2);
+
+  answerOffer(withDeal, transport);
+
+  const closedBefore = opened.closed;
+
+  closeOfferWindows();
+  expect(
+    'and one left open as the turn ends goes then',
+    opened.closed > closedBefore,
+    true
+  );
 
   let refusal = 0;
 

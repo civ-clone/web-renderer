@@ -986,7 +986,7 @@ const run = async (): Promise<void> => {
       }
       class FixturePiety extends FixtureDevotion {}
 
-      const rule = new Rule('fixture:piety-upkeep', new Effect(() => 0), {
+      let rule = new Rule('fixture:piety-upkeep', new Effect(() => 0), {
           effects: () => [
             {
               type: 'upkeep',
@@ -1029,6 +1029,76 @@ const run = async (): Promise<void> => {
             ['Yield-FixtureDevotion'],
             false,
           ]
+        );
+      } finally {
+        defaultGame.rules.unregister(rule);
+      }
+
+      // Listed as a yield itself, it's still listed once (#2009), and every yield's entry has one key.
+      class FixtureGrace extends Yield {}
+
+      // A concept linking to it by its class, as a plugin links to anything.
+      class FixtureCreed {}
+
+      contribute('@civ-clone/ui-yield-kind-plugin', {
+        civilopedia: () => [
+          { Item: FixtureGrace, kind: 'yield', links: [FixtureMissionary] },
+          { Item: FixtureGrace, kind: 'concept' },
+          { Item: FixtureCreed, kind: 'concept', links: [FixtureGrace] },
+        ],
+      });
+      defaultGame.rules.register(
+        (rule = new Rule('fixture:grace-upkeep', new Effect(() => 0), {
+          effects: () => [
+            {
+              type: 'upkeep',
+              subject: FixtureMissionary,
+              yield: FixtureGrace,
+              value: 1,
+            },
+          ],
+        } as unknown as Description))
+      );
+
+      try {
+        const data = civilopediaData(defaultGame),
+          yields = data.filter(
+            ({ kind, name }) => kind === 'yield' && name === 'FixtureGrace'
+          ),
+          links = yields[0]?.links?.slice().sort();
+
+        expect(
+          'a yield a plugin lists as a yield is listed once, under Yields, with its links',
+          [
+            yields.map(({ key, yield: group }) => [key, group]),
+            links,
+            data
+              .filter(({ key }) => key === 'FixtureGrace')
+              .map((made) => made.kind),
+          ],
+          [
+            [['Yield-FixtureGrace', 'FixtureGrace']],
+            ['FixtureGrace', 'FixtureMissionary'],
+            ['concept'],
+          ]
+        );
+
+        // Listed only as a yield, a link to its class goes to the yield's entry.
+        class FixtureMercy extends Yield {}
+
+        contribute('@civ-clone/ui-yield-link-plugin', {
+          civilopedia: () => [
+            { Item: FixtureMercy, kind: 'yield' },
+            { Item: FixtureCreed, kind: 'concept', links: [FixtureMercy] },
+          ],
+        });
+
+        expect(
+          'a link to a class listed only as a yield goes to the yield’s entry',
+          civilopediaData(defaultGame)
+            .find(({ key }) => key === 'FixtureCreed')
+            ?.links?.includes('Yield-FixtureMercy'),
+          true
         );
       } finally {
         defaultGame.rules.unregister(rule);

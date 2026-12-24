@@ -23,6 +23,7 @@ import Unit from '@civ-clone/core-unit/Unit';
 import UnitAction from '@civ-clone/core-unit/Action';
 import Yield from '@civ-clone/core-yield/Yield';
 import { defaultGame } from '@civ-clone/core-game/defaultGame';
+import isBarbarian from '@civ-clone/base-civilization-barbarian/isBarbarian';
 import Automation from '../Automation';
 import { CityNewsCollector } from '../cityNews';
 import { ClientContext, Disposer, Registries } from '../ClientContext';
@@ -452,6 +453,14 @@ export const registerPatchEvents = (
       }
     }
   );
+
+  // A city of ours gone over to the barbarians has declared independence, which its notice says (#1712), so its loss
+  //  isn't told as a capture too. The engine says this after `city:lost`, in the same call, which the news waits for.
+  on('city:incited', (city: City, inciter: Player, originalPlayer: Player) => {
+    if (ctx.view.owns(originalPlayer) && isBarbarian(inciter)) {
+      ctx.cityNews.of(city).independent = true;
+    }
+  });
 
   // The gold a captured city's loser gave up, told after the capture once the engine call is over (#1612). Its cause
   //  says whether the city was incited to revolt, which a Civilization II plunder taken later (after a Palace escape)

@@ -935,7 +935,7 @@ const check = async (): Promise<void> => {
   );
 
   expect(
-    'a game started with SDI Defense sparing its city, and the original Hydro Plant site, ransom, defectors, barbarians’ activity, a unit repeated, captured build, pollution, Barbarian builds and uprisings, United Nations, stealing, Settlers, research costs, ages, research cost by age, count of advances and special resources saves them, and loads under them again',
+    'a game started with SDI Defense sparing its city, and the original Hydro Plant site, ransom, defectors, barbarians’ activity, a unit repeated, captured build, pollution, Barbarian builds and uprisings, United Nations, stealing, Settlers, research costs, ages, research cost by age, count of advances, special resources, contact and talks by any unit, talks before an empty city and audiences saves them, and loads under them again',
     [
       startedRunning,
       enhancedFile.ruleSets,

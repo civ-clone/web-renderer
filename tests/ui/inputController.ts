@@ -21,6 +21,7 @@ import { tileIconsShown } from '@civ-clone/ui-client/lib/tileIcons';
 import { tileMarks } from '@civ-clone/ui-client/lib/tileMarks';
 import { closeOpened } from '@civ-clone/ui-platform/lib/opened';
 import { onEndTurn } from '@civ-clone/ui-client/lib/endTurn';
+import { forgetCivilopedia } from '@civ-clone/ui-client/lib/civilopedia';
 import Transport from '@civ-clone/ui-client/Transport';
 
 const failures: string[] = [];
@@ -71,6 +72,76 @@ let sent: Array<[string, unknown]> = [],
   calls: string[] = [],
   shown: string[] = [];
 
+// What the worker would answer each report with, by the request's channel: a row or two, so that rows are drawn.
+let answers: Record<string, unknown> | null = null;
+
+const reportAnswers: Record<string, unknown> = {
+  civilizationScore: {
+    terms: [{ term: 'citizens', value: 2 }],
+    bonus: null,
+    total: 2,
+    scoringComplete: false,
+  },
+  getCivilopedia: [
+    {
+      key: 'Warrior',
+      name: 'Warrior',
+      kind: 'unit',
+      requires: [],
+      leadsTo: [],
+      cost: 10,
+      stats: null,
+      effects: [],
+    },
+  ],
+  getRequirements: [],
+  intelligence: [
+    {
+      civilization: 'Roman',
+      colors: null,
+      leader: null,
+      leaderTitle: null,
+      treaty: 'peace',
+      attitude: null,
+      theirEmbassy: false,
+      firstMet: null,
+      details: null,
+      talks: false,
+    },
+  ],
+  military: {
+    status: [
+      {
+        unit: 'Warrior',
+        key: 'Warrior',
+        stats: { attack: 1, defence: 1, movement: 1, visibility: 1 },
+        active: 1,
+        inProduction: 0,
+      },
+    ],
+    losses: [{ unit: 'Warrior', key: 'Warrior', lost: 1 }],
+  },
+  topCities: [
+    {
+      rank: 1,
+      size: 1,
+      citizens: { happy: 0, content: 1, unhappy: 0, specialists: [] },
+      wonders: [],
+      city: null,
+      owner: null,
+    },
+  ],
+  wonders: [
+    {
+      wonder: 'Pyramids',
+      destroyed: false,
+      own: true,
+      city: null,
+      owner: null,
+    },
+  ],
+};
+
 const reset = (): void => {
   sent = [];
   pressed = [];
@@ -109,6 +180,27 @@ const actionArea = document.createElement('div');
 
 document.body.append(actionArea);
 
+const transport = {
+  // The leader screens ask the worker for what they show: answered only while How to play's keys are pressed, so that
+  //  each draws what it opens (#1684).
+  request: (request: { channel(): string }) => {
+    if (answers === null) {
+      return new Promise(() => {});
+    }
+
+    const answer = answers[request.channel()];
+
+    if (answer === undefined) {
+      console.error(`no answer for ${request.channel()}`);
+    }
+
+    return Promise.resolve(answer);
+  },
+  send: (name: string, data: unknown): void => {
+    sent.push([name, data]);
+  },
+} as unknown as Transport;
+
 const controller = new InputController({
   screen: {
     hasFirstAction: () => actionArea.querySelector('button') !== null,
@@ -116,9 +208,20 @@ const controller = new InputController({
   },
   data: () =>
     ({
+      // With the least the reports read, so each one its key asks for opens (#1684).
       player: {
         actions,
         mandatoryActions,
+        cities: [],
+        units: [],
+        treasuries: [],
+        research: {
+          complete: [],
+          available: [],
+          researching: null,
+          progress: { _: 'Yield', value: 0 },
+          cost: { _: 'Yield', value: 0 },
+        },
       },
     } as unknown as GameData),
   gameMenu: {
@@ -163,13 +266,7 @@ const controller = new InputController({
   },
   // The reports' (F1 to F8), which open nothing here.
   portal: {} as unknown as MapPortal,
-  transport: {
-    // The leader screens ask the worker for what they show; never answered here.
-    request: () => new Promise(() => {}),
-    send: (name: string, data: unknown): void => {
-      sent.push([name, data]);
-    },
-  } as unknown as Transport,
+  transport,
   unitController: {
     active: () => activeUnit,
     endChoosingTarget: (): void => {
@@ -1170,7 +1267,28 @@ const run = async (): Promise<void> => {
     mark: () => null,
   });
 
-  const unbound = helpCommands.flat().filter((command): boolean => {
+  // A window that fails to open is only logged (`openReport`), so the log is checked too (#1684).
+  const logged: string[] = [],
+    logError = console.error;
+
+  console.error = (...parts: unknown[]): void => {
+    logged.push(parts.map(String).join(' '));
+  };
+
+  answers = reportAnswers;
+  // Asked for again, as an entry from before the answers were given is still waiting.
+  forgetCivilopedia(transport);
+
+  // A window draws once its answer is in: a failure then is one too, thrown or logged.
+  const rejected = (reason: unknown): void => {
+    logged.push(String(reason));
+  };
+
+  process.on('unhandledRejection', rejected);
+
+  const unbound: string[] = [];
+
+  for (const command of helpCommands.flat()) {
     const key = gameKeys[command],
       dialogs = document.querySelectorAll('dialog').length,
       zoomed = zooms.length,
@@ -1179,15 +1297,7 @@ const run = async (): Promise<void> => {
 
     reset();
 
-    let event: KeyboardEvent | null = null;
-
-    // A screen that can't open on the stub data (City Status) throws from its handler: the key was answered all
-    //  the same.
-    try {
-      event = press({ key, shiftKey: /^[A-Z]$/.test(key) });
-    } catch {
-      return false;
-    }
+    const event = press({ key, shiftKey: /^[A-Z]$/.test(key) });
 
     const acted =
       event.defaultPrevented ||
@@ -1198,15 +1308,24 @@ const run = async (): Promise<void> => {
       endTurnEvents > ended ||
       document.querySelectorAll('dialog').length > dialogs;
 
+    // Time for what it opened to be answered and drawn, before it's closed.
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
     // What it opened, closed again, so the next key isn't under a window.
     document.querySelectorAll('dialog').forEach((dialog) => dialog.remove());
 
-    return !acted;
-  });
+    if (!acted) {
+      unbound.push(command);
+    }
+  }
 
   unmarkForHelp();
+  process.off('unhandledRejection', rejected);
+  console.error = logError;
+  answers = null;
 
   expect('every key How to play shows is bound', unbound, []);
+  expect('every window they open opens', logged, []);
 
   actionArea.innerHTML = '';
   actions = [];

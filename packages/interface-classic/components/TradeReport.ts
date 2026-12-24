@@ -12,11 +12,12 @@ import { collectsNoGold } from '@civ-clone/ui-client/lib/empireTotals';
 import { groupIcons } from '@civ-clone/ui-assets/lib/groupIcons';
 import { s } from '@dom111/element';
 import { t } from 'i18next';
-import watchPlayer, { cityRowIds } from '@civ-clone/ui-client/lib/watchPlayer';
+import watchPlayer, { tradeIds } from '@civ-clone/ui-client/lib/watchPlayer';
 import {
   cityGold,
   maintenance,
   totalGold,
+  treasuryFigures,
 } from '@civ-clone/ui-client/lib/tradeFigures';
 
 export class TradeReport extends FilterableWindow {
@@ -33,7 +34,7 @@ export class TradeReport extends FilterableWindow {
 
     this.#cities = player.cities;
     this.#player = player;
-    this.#unwatch = watchPlayer(player, cityRowIds, (player) => {
+    this.#unwatch = watchPlayer(player, tradeIds, (player) => {
       this.#cities = player.cities;
       this.#player = player;
 
@@ -56,7 +57,15 @@ export class TradeReport extends FilterableWindow {
         .then((url) => `<img src="${url}">`),
       cityList = s(`<table class="city-list"></table>`),
       improvementList = s(`<table class="improvement-list"></table>`),
-      totals = totalGold(this.#cities);
+      totals = totalGold(this.#cities),
+      // The treasury's parts in place of the cities' totals, where it has more than those (#2281).
+      figures: [string, number][] = treasuryFigures(this.#player)?.map(
+        ({ label, perTurn }) => [escape(label), perTurn]
+      ) ?? [
+        [t('TradeReport.ImprovementList.income-title'), totals.income],
+        [t('TradeReport.ImprovementList.cost-title'), totals.upkeep],
+        [t('TradeReport.ImprovementList.surplus-title'), totals.left],
+      ];
 
     cityList.append(
       ...this.#cities.map((city) => {
@@ -130,21 +139,15 @@ export class TradeReport extends FilterableWindow {
             '<div></div>',
             improvementList,
             s(`    <dl class="totals">
-      <dt>${t('TradeReport.ImprovementList.income-title')}</dt>
+      ${figures
+        .map(
+          ([title, count]) => `<dt>${title}</dt>
       <dd>${t('TradeReport.ImprovementList.income-value', {
         icon: goldIcon,
-        count: totals.income,
-      })}</dd>
-      <dt>${t('TradeReport.ImprovementList.cost-title')}</dt>
-      <dd>${t('TradeReport.ImprovementList.income-value', {
-        icon: goldIcon,
-        count: totals.upkeep,
-      })}</dd>
-      <dt>${t('TradeReport.ImprovementList.surplus-title')}</dt>
-      <dd>${t('TradeReport.ImprovementList.income-value', {
-        icon: goldIcon,
-        count: totals.left,
-      })}</dd>
+        count,
+      })}</dd>`
+        )
+        .join('\n      ')}
     </dl>
 `)
           )

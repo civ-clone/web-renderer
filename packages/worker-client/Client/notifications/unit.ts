@@ -57,7 +57,8 @@ const lostDefence = (city: City, cause: unknown): Action | null => {
 };
 
 // The upgrades each client has told (M2c, `unit:upgraded`): the engine upgrades all of a player's units at once, one
-//  event each, so one notice goes for each old type and new type in a turn, not one for each unit.
+//  event each, so one notice goes for each old type, new type and cause in a turn, not one for each unit. The cause is
+//  part of it as the notice is worded by it (#2036).
 const upgradesTold: WeakMap<
   NotificationContext,
   Map<string, number>
@@ -90,7 +91,7 @@ export const unitNotifications: NotificationTable = [
       }
 
       const told = upgradesTold.get(ctx)!,
-        key = `${from.name}>${to.name}`,
+        key = [from.name, to.name, cause?.kind, cause?.Wonder?.name].join('>'),
         turn = ctx.turn.value();
 
       if (told.get(key) === turn) {
@@ -206,7 +207,8 @@ export const unitNotifications: NotificationTable = [
       lastWin.set(winner, action);
 
       // A unit of ours lost defending against an attack (#2283), as news that needn't stop play: where it was, and
-      //  what by, its civilization named only once met (#59). One that lost its own attack was seen to.
+      //  what by, its civilization named only once met (#59). One that lost its own attack was seen to. Told once the
+      //  battle is over, in one notice with its city's lost citizen, if it shrinks for it (#2288).
       if (
         !ctx.view.owns(loser.player()) ||
         action.unit() !== winner ||
@@ -219,18 +221,21 @@ export const unitNotifications: NotificationTable = [
       toldLosses.add(loser);
 
       const data = {
-        unit: loser,
-        by: { _: winner.sourceClass().name },
-        ...placeOf(ctx, action.to()),
-      };
+          unit: loser,
+          by: { _: winner.sourceClass().name },
+          ...placeOf(ctx, action.to()),
+        },
+        met = ctx.hasMet(winner.player()),
+        key = met ? 'Unit.defeated' : 'Unit.defeated.unmet',
+        told = met ? { ...data, player: winner.player() } : data;
 
-      return ctx.hasMet(winner.player())
-        ? new Notification(
-            'Unit.defeated',
-            { ...data, player: winner.player() },
-            true
-          )
-        : new Notification('Unit.defeated.unmet', data, true);
+      ctx.cityNews.lostDefender(action, (city) =>
+        city === null
+          ? new Notification(key, told, true)
+          : new Notification(`${key}.shrunk`, { ...told, city }, true)
+      );
+
+      return null;
     },
   ],
 
@@ -251,7 +256,10 @@ export const unitNotifications: NotificationTable = [
 
       toldShrinks.add(attack);
 
-      return new Notification('City.shrink-defender-lost', { city }, true);
+      // With the defender's own notice, where it has one to go (#2288).
+      return ctx.cityNews.shrankFor(attack, city)
+        ? null
+        : new Notification('City.shrink-defender-lost', { city }, true);
     },
   ],
 

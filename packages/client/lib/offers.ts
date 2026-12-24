@@ -1,7 +1,7 @@
 import { IntelligenceRow } from '@civ-clone/ui-protocol/reports';
 import { PutOffer, offerText, offeredText } from './offerText';
 import { closeWithView } from './reports';
-import { closesWithGame } from '@civ-clone/ui-platform/lib/opened';
+import { OpenedWith, closesWithGame } from '@civ-clone/ui-platform/lib/opened';
 import { offerDeals } from './offerDeals';
 import Transport from '../Transport';
 import { civilizationPlural } from './names';
@@ -11,6 +11,20 @@ import { tell } from './messages';
 
 // Offers between people (#1835), as the page shows them and answers them: said as data, for each interface to draw its
 //  own way.
+
+// What's open on an offer, which goes as the turn ends (#2253): the offer lapses then, and nothing is listening for an
+//  answer, or for one of the player's own.
+const withTurn = new OpenedWith();
+
+export const closeOfferWindows = (): void => withTurn.close();
+
+// Whether an offer put to the player still stands, as the game being played says (`GameFeed`): a report left open goes on
+//  showing one that has lapsed, whose button then does nothing (#2253).
+let stands: (id: string) => boolean = () => true;
+
+export const offersStandWhile = (check: (id: string) => boolean): void => {
+  stands = check;
+};
 
 /**
  * Opens the plugin's window for a deal with `civilization`, with `offer` in it where it's theirs, to be answered. Answers
@@ -55,6 +69,7 @@ const openDeal = (
 
     closesWithGame(opened);
     closeWithView(opened);
+    withTurn.keep(opened);
 
     return true;
   } catch (error) {
@@ -86,15 +101,17 @@ export const answerOffer = (
     answered();
   };
 
-  tell({
-    title: t('Offers.title'),
-    text: [`${offerText(offer)}.`, t('Offers.lapses')],
-    answers: [
-      { label: t('Offers.accept'), does: answer(true) },
-      { label: t('Offers.decline'), does: answer(false) },
-      { label: t('Offers.later'), cancel: true },
-    ],
-  });
+  withTurn.keep(
+    tell({
+      title: t('Offers.title'),
+      text: [`${offerText(offer)}.`, t('Offers.lapses')],
+      answers: [
+        { label: t('Offers.accept'), does: answer(true) },
+        { label: t('Offers.decline'), does: answer(false) },
+        { label: t('Offers.later'), cancel: true },
+      ],
+    })
+  );
 };
 
 /** Something that stands between the player and another person, or can be done about it: words, and a button's. */
@@ -132,8 +149,11 @@ export const offerLines = (
           {
             text: `${offerText({ ...put, civilization })}.`,
             label: t('Offers.answer'),
-            does: (): void =>
-              answerOffer({ ...put, civilization }, transport, changed),
+            does: (): void => {
+              if (stands(put.id)) {
+                answerOffer({ ...put, civilization }, transport, changed);
+              }
+            },
           },
         ]),
     ...(made === null

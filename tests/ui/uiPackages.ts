@@ -54,6 +54,7 @@ import civilopediaKinds, {
 import cityPlateBadges from '@civ-clone/ui-client/lib/cityPlateBadges';
 import { drawPlateBadge } from '@civ-clone/ui-map/lib/drawPlateBadge';
 import { openChoice } from '@civ-clone/ui-client/lib/choiceList';
+import { indexHtml } from '@civ-clone/ui-reports/components/Civilopedia';
 import watchPlayer from '@civ-clone/ui-client/lib/watchPlayer';
 import { openCarriedOrder } from '@civ-clone/ui-client/lib/carriedOrder';
 import * as oldPaths from '../engine/fixtures/uiPackage/oldPaths';
@@ -92,6 +93,12 @@ const check = (description: string, passed: boolean): void => {
 const run = async (): Promise<void> => {
   await i18next.init({ ...i18nOptions, lng: 'en' });
   await import('../engine/fixtures/uiPackage/translations/en');
+  // The Civilopedia's own headings.
+  await import('@civ-clone/ui-reports/translations/en');
+  // The fixture package's kind's heading, under the key the Civilopedia looks a section's up by.
+  i18next.addResources('en', 'default', {
+    'Civilopedia.section.fixtureRelic': 'Relics',
+  });
 
   check(
     "importing a UI package's page part changes nothing",
@@ -151,6 +158,49 @@ const run = async (): Promise<void> => {
         kindsInOrder().indexOf('fixtureRelic') ===
           kindsInOrder().indexOf('unit') + 1 &&
           kindName('fixtureRelic', 'Grail') === 'Relic: Grail'
+      );
+
+      // The index itself, drawn (#2084): its section where the kind registers, under its own heading.
+      const index = document.createElement('div');
+
+      index.innerHTML = indexHtml({
+        entries: new Map(
+          (
+            [
+              ['Plains', 'terrain'],
+              ['Grail', 'fixtureRelic'],
+              ['Warrior', 'unit'],
+            ] as const
+          ).map(([key, kind]) => [
+            key,
+            {
+              key,
+              name: key,
+              kind,
+              requires: [],
+              leadsTo: [],
+              cost: null,
+              stats: null,
+              effects: [],
+            },
+          ])
+        ),
+        requirements: new Map(),
+      });
+
+      check(
+        `a game with it lists its Civilopedia kind under its own heading, between the units and what follows them (game ${round})`,
+        JSON.stringify(
+          Array.from(index.querySelectorAll('.index-section'), (section) => [
+            section.querySelector('h4')!.textContent,
+            section.querySelector('li')!.textContent,
+          ])
+        ) ===
+          JSON.stringify([
+            ['Units', 'Warrior'],
+            ['Relics', 'Relic: Grail'],
+            ['Terrain Types', 'Plains'],
+          ])
       );
       check(
         `a game with it has its city map tiles and tile actions (game ${round})`,

@@ -43,6 +43,13 @@ i18next.addResources(
     'Resolution.Dialogue.Acknowledge': 'OK',
     'Resolution.ExchangeKnowledge.Accept': 'OK, let\'s exchange knowledge.',
     'Resolution.ExchangeKnowledge.Decline': 'No, we do not need $t({{interaction.proposal.advances.0._}}.name, { "defaultValue": "{{interaction.proposal.advances.0._}}", "ns": "science" }).',
+    // A deal that was agreed to and couldn't be carried out (#2229).
+    'Resolution.CancelTreaty.Lapsed': 'That can no longer be done.',
+    'Resolution.DemandTribute.Lapsed': 'That can no longer be done.',
+    'Resolution.ExchangeKnowledge.Lapsed': 'That can no longer be done.',
+    'Resolution.JoinWarWithGift.Lapsed': 'That can no longer be done.',
+    'Resolution.OfferPeace.Lapsed': 'That can no longer be done.',
+    'Resolution.OfferPeaceWithGift.Lapsed': 'That can no longer be done.',
     'Resolution.Initiate.Accept': 'Yes',
     'Resolution.Initiate.Decline': 'No',
     'Resolution.OfferPeace.Accept': 'Accept',

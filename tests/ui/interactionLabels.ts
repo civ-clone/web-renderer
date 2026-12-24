@@ -15,6 +15,7 @@ import {
 } from '@civ-clone/ui-client/lib/interactionLabels';
 import { Interactions, Player } from '@civ-clone/ui-protocol/types';
 import i18next from 'i18next';
+import * as Deals from '@civ-clone/library-diplomacy/Proposals';
 
 const failures: string[] = [];
 let checks = 0,
@@ -284,6 +285,31 @@ const rendered = (label: string): boolean =>
     "the player's own line is said by You, in their own words, and marked theirs",
     line(demand, egypt),
     JSON.stringify({ speaker: 'You', text: 'Demand tribute.', own: true })
+  );
+
+  // A deal agreed to that couldn't be carried out has words for every proposal it can be, Civ1's talks' and Civ2's,
+  //  whoever says it, and never its class name (#2229).
+  await import('../../translations/civ2-diplomacy/en');
+
+  Object.keys(Deals).forEach((name) => {
+    const lapsed = resolution('Lapsed', name);
+
+    [
+      ['theirs', interactionLabel(lapsed)],
+      ['ours', interactionLabel(lapsed, true)],
+      ['their answer to us', interactionLabel(lapsed, false, true)],
+    ].forEach(([who, label]) =>
+      expect(
+        `a lapsed ${name}, ${who}, has words`,
+        label !== 'Lapsed' && rendered(label),
+        true
+      )
+    );
+  });
+  expect(
+    'their answer to our proposal that lapsed (Civ2)',
+    interactionLabel(resolution('Lapsed', 'ShareMaps'), false, true),
+    'We would agree, but that can no longer be done.'
   );
 
   finished = true;

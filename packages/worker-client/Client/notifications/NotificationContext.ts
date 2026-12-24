@@ -32,8 +32,9 @@ export type NotificationContext = Pick<
   // The turn, which says whether a waiting build was already waiting the turn before (#970).
   | 'turn'
 > & {
-  // Whether a city was abandoned in the engine call under way, whose Settlers aren't told as a build complete (#969).
-  cityNews: Pick<CityNewsCollector, 'abandoned'>;
+  // Whether a city was abandoned in the engine call under way, whose Settlers aren't told as a build complete (#969);
+  //  and a defender lost, told once that call is over, with the city that shrank for it (#2288).
+  cityNews: Pick<CityNewsCollector, 'abandoned' | 'lostDefender' | 'shrankFor'>;
 };
 
 // An engine event's arguments as the notice it is told as, or `null` for none. A build complete can be two: the

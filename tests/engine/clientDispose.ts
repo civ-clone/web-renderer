@@ -252,8 +252,8 @@ const run = async (): Promise<void> => {
       //  2 for a Diplomat's reports, 1 for famine, 1 for what a poor start was given, kept for the welcome (#1781), 1
       //  for who has just come into the game (#2077), 3 for the game's end, 51 notifications, a sneak attack (#2283), a city handed over, a Diplomat finding
       //  nothing to steal, a cancelled build and another civilization's government (#972, #787, #1840) among them, and a
-      //  city disaster's patch and notice (#150).
-      116,
+      //  city disaster's patch and notice (#150), and 1 for a city gone over to the barbarians (#1712).
+      117,
       [
         'action',
         'cheat',

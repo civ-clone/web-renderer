@@ -436,6 +436,7 @@ const run = async (): Promise<void> => {
       ],
       government: { _: 'Despotism' },
       units: [],
+      treasuries: [],
     } as unknown as Player;
 
   const status = new CityStatusTable(player, portal);
@@ -677,6 +678,7 @@ const run = async (): Promise<void> => {
         city('City-3', 'Bukhara', { gold: 2 }),
       ],
       government: { _: 'Despotism' },
+      treasuries: [],
     } as unknown as Player,
     trade = new TradeTable(tradePlayer, portal);
 
@@ -715,6 +717,42 @@ const run = async (): Promise<void> => {
       ['Total', '3', '', '3'],
     ]
   );
+  // Where the treasury has more than the cities' gold, its parts are listed, ending with what the top bar shows (#2281).
+  const building = new TradeTable(
+    {
+      ...tradePlayer,
+      treasuries: [
+        {
+          id: 'Treasury-1',
+          yield: { _: 'Gold' },
+          income: [
+            { source: 'income', value: 9 },
+            { source: 'upkeep', value: -3 },
+            { source: 'deals', value: -2 },
+          ],
+        },
+      ],
+    } as unknown as Player,
+    portal
+  );
+
+  await settle();
+
+  expect(
+    'Trade: the treasury’s parts, only where it has more than the cities’',
+    [trade, building].map((report) => {
+      const list = report.element().querySelector('dl') as HTMLElement;
+
+      return [
+        list.hidden,
+        ...Array.from(list.children).map((cell) => cell.textContent),
+      ];
+    }),
+    [[true], [false, 'Income', '9', 'Upkeep', '3', 'deals', '-2', 'Net', '4']]
+  );
+
+  building.close();
+
   expect(
     'Trade: no anarchy note outside Anarchy',
     (trade.element().querySelector('.ui-report-note') as HTMLElement).hidden,

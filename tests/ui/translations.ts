@@ -119,6 +119,8 @@ const expect = (description: string, actual: string, expected: string) => {
   await import('@civ-clone/ui-civilizations/translations/en');
   await import('../../translations/base-civilization-barbarian/en');
   await import('../../translations/civ2-civilization/en');
+  await import('../../translations/civ2-wonder/en');
+  await import('./lib/strings-en-GB');
 
   expect('Generic.ok (fr-FR)', t('Generic.ok'), 'OK');
 
@@ -622,6 +624,28 @@ const expect = (description: string, actual: string, expected: string) => {
       { city: asansol, inciter: babylon, originalPlayer: india },
       'Indians rebel! Civil War in Asansol. Babylonian influence suspected.',
     ],
+    // To the barbarians (#1712).
+    [
+      'Diplomat.incited.independence',
+      { city: asansol, inciter: babylon, originalPlayer: india },
+      'Asansol has declared independence!',
+    ],
+    // A defender lost with a citizen of its city (#2288).
+    [
+      'Unit.defeated.shrunk',
+      {
+        player: babylon,
+        by: { _: 'Chariot' },
+        unit: { _: 'Warrior' },
+        city: asansol,
+      },
+      'Babylonian Chariot defeated our Warrior; Asansol lost population.',
+    ],
+    [
+      'Unit.defeated.unmet.shrunk',
+      { by: { _: 'Chariot' }, unit: { _: 'Warrior' }, city: asansol },
+      'Enemy Chariot defeated our Warrior; Asansol lost population.',
+    ],
     [
       'Diplomat.no-technology-found',
       { city: asansol },
@@ -687,6 +711,55 @@ const expect = (description: string, actual: string, expected: string) => {
         })
       ),
       expected
+    );
+  });
+
+  // Upgraded units (M2c), by research and by a Wonder, in en and en-GB, so an en-GB wording of them is checked too
+  //  (#2036).
+  (
+    [
+      [
+        'Unit.upgraded',
+        { from: { _: 'Warrior' }, to: { _: 'Musketman' } },
+        'Units upgraded',
+        'Our Warrior units have been upgraded to Musketman.',
+      ],
+      [
+        'Unit.upgraded.wonder',
+        {
+          from: { _: 'Warrior' },
+          to: { _: 'Musketman' },
+          wonder: { _: 'LeonardosWorkshop' },
+        },
+        'Units upgraded',
+        "Leonardo's Workshop has upgraded our Warrior units to Musketman.",
+      ],
+    ] as [string, { [key: string]: unknown }, string, string][]
+  ).forEach(([key, data, title, body]) => {
+    const notification = reconstituteData(
+      new Notification(key, data).toPlainObject()
+    );
+
+    ['en', 'en-GB'].forEach((lng) =>
+      (
+        [
+          ['title', title],
+          ['body', body],
+        ] as const
+      ).forEach(([part, expected]) =>
+        expect(
+          `${key}.${part} (${lng})`,
+          String(
+            t(`${notification.key}.${part}`, {
+              ...notification.data,
+              lng,
+              ns: 'notification',
+              skipOnVariables: false,
+            })
+          ).replace(/&#39;/g, "'"),
+          expected
+        )
+      )
     );
   });
 

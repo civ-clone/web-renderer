@@ -8,6 +8,7 @@ import Notification from '@civ-clone/ui-protocol/Notification';
 import Part from '@civ-clone/core-spaceship/Part';
 import Player from '@civ-clone/core-player/Player';
 import Unit from '@civ-clone/core-unit/Unit';
+import isBarbarian from '@civ-clone/base-civilization-barbarian/isBarbarian';
 import Wonder from '@civ-clone/core-wonder/Wonder';
 
 // What kind of thing a sabotaged city was building, which says where its name is translated, as `City.building-complete`
@@ -87,11 +88,18 @@ export const diplomatNotifications: NotificationTable = [
     ) =>
       ![inciter, originalPlayer].some((candidate) => ctx.view.owns(candidate))
         ? null
-        : new Notification('Diplomat.incited', {
-            city,
-            inciter,
-            originalPlayer,
-          }),
+        : // A city that goes over to the barbarians, incited or of its own accord, is leaving for nobody's
+          //  civilization: it declares independence (#1712).
+          new Notification(
+            isBarbarian(inciter)
+              ? 'Diplomat.incited.independence'
+              : 'Diplomat.incited',
+            {
+              city,
+              inciter,
+              originalPlayer,
+            }
+          ),
   ],
 
   // Only the side that lost the unit is told, as in v474.05: the briber has seen the price paid.
