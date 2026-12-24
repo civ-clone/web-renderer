@@ -657,6 +657,16 @@ const expect = (description: string, actual: string, expected: string) => {
       { by: { _: 'Chariot' }, unit: { _: 'Warrior', name: 'Brennus' } },
       'Enemy Chariot defeated our Warrior Brennus.',
     ],
+    // A name that reads like i18next's own markup is kept as it is, and doesn't stop the rest of the text's names.
+    [
+      'Unit.defeated',
+      {
+        player: babylon,
+        by: { _: 'Chariot' },
+        unit: { _: 'Warrior', name: '$t(Generic.ok) {{by._}}' },
+      },
+      'Babylonian Chariot defeated our Warrior $\u2060t(Generic.ok) {\u2060{by._}}.',
+    ],
     [
       'Unit.defeated.unmet.shrunk',
       { by: { _: 'Chariot' }, unit: { _: 'Warrior' }, city: asansol },

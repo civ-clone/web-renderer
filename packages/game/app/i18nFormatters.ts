@@ -161,9 +161,15 @@ export const addFormatters = (i18nInstance: i18n): void => {
           return null;
         },
         kind = resource('unit', `${value._}.name`) ?? value._,
+        // A name is the player's own text, so a `$t(` or `{{` in it is kept from reading as i18next's own: with one,
+        //  i18next stops nesting the whole text, and the notice's other names would show as `$t(…)` too. A word joiner,
+        //  which shows as nothing, goes between their characters.
         name =
           typeof value.name === 'string' && value.name !== ''
-            ? value.name
+            ? value.name.replace(
+                /\$t\(|\{\{/g,
+                (found: string) => found.slice(0, 1) + '\u2060' + found.slice(1)
+              )
             : null;
 
       if (name === null) {
