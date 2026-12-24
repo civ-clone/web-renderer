@@ -22,7 +22,7 @@
 // Imports `src/js/pluginSets.ts`, never `src/js/plugins.ts`, which would run every plugin in the default set.
 
 // Must stay first: seeds `Math.random` before any engine module evaluates.
-import './lib/seed';
+import { mathRandomCalls } from './lib/seed';
 import './lib/spawnedClients';
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'fs';
 import Game from '@civ-clone/ui-worker-client/Game';
@@ -966,6 +966,16 @@ if (scenario !== null) {
     process.exit(1);
   }
 
+  // `lib/seed` sends every `Math.random` call to the game's own seeded stream, so a module that draws as it loads
+  //  moves the game on by that many draws and it plays out another way, with nothing to say why. Said here, before the
+  //  game starts, instead: everything this file loads has loaded by now.
+  if (mathRandomCalls() !== 0) {
+    process.stderr.write(
+      `FAIL pluginSets: ${mathRandomCalls()} call(s) to Math.random before the '${scenario}' game started. Something this suite loads draws from it as it loads, which moves the seeded game on: load it where it is used, in the checks, not as the suite loads.\n`
+    );
+    process.exit(1);
+  }
+
   play(scenario, file);
 } else {
   const failures: string[] = [];
@@ -1309,8 +1319,10 @@ if (scenario !== null) {
       'ui-quiet': [{ name: '@x/ui-quiet' }, ['index.js']],
     },
     warned: string[] = [],
-    // Asked for here, not as the suite loads: what it loads with it (`glob`) isn't a game's to have loaded, and a
-    //  scenario's game is played from the same seed whatever the checks are.
+    // Asked for here, not as the suite loads: it loads `glob`, whose bundle calls `Math.random` five times as it loads
+    //  (its copy of brace-expansion, making its escape tokens), and `lib/seed` sends each of those to the game's seeded
+    //  stream. Loaded as the suite loads, a scenario's game would start five draws on and play out another way; the
+    //  scenario's process says so now if anything does that (see `mathRandomCalls` above).
     { pluginEntrypoints } = require('../../tools/lib/pluginEntrypoints'),
     found = pluginEntrypoints({
       config: { excludes: ['left-out'], paths: ['made/*'] },
