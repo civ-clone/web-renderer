@@ -3802,6 +3802,11 @@ const run = async (): Promise<void> => {
           ]
         );
         expect(
+          `the ${name} screen names a yield's picture on hover, as it may stand by an amount alone`,
+          (shown.querySelector('p .yield-icon') as HTMLElement | null)?.title,
+          'FixtureFaith'
+        );
+        expect(
           `the keyboard is only moved onto a command that asks first, and a section with a bad line is left out (${name})`,
           [
             [act, buy].map((command) =>

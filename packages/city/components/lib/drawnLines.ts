@@ -13,6 +13,7 @@ import { Opened } from '@civ-clone/ui-platform/lib/opened';
 import { escape } from '@civ-clone/ui-widgets/lib/html';
 import { button } from '@civ-clone/ui-component-button/button';
 import { s } from '@dom111/element';
+import { t } from 'i18next';
 import { renderAmounts, spriteIcon, turnsText, yieldIcon } from './cityYields';
 import progressBar from '@civ-clone/ui-component-progress-bar/ProgressBar';
 import { turnsAt } from '@civ-clone/ui-client/lib/cityTurns';
@@ -26,11 +27,24 @@ export type DrawEntry = (entry: ShownEntry, label: string) => Node;
 /** Takes what's been opened, to close it with what opened it. */
 export type KeepOpened = (opened: Opened) => unknown;
 
-/** One of `Picture`'s pictures, as an icon. Decorative: what it's of is said beside it. */
-export const drawPicture = (picture: Picture): HTMLElement =>
-  'yield' in picture
-    ? yieldIcon(picture.yield)
-    : spriteIcon(picture.sprite, picture.initial);
+/**
+ * One of `Picture`'s pictures, as an icon. Decorative: what it's of is said beside it, or for a yield's, which may stand
+ *  alone by an amount ("+6"), on hover, by its name.
+ */
+export const drawPicture = (picture: Picture): HTMLElement => {
+  if (!('yield' in picture)) {
+    return spriteIcon(picture.sprite, picture.initial);
+  }
+
+  const icon = yieldIcon(picture.yield);
+
+  icon.title = t(`${picture.yield}.name`, {
+    defaultValue: picture.yield,
+    ns: 'yield',
+  });
+
+  return icon;
+};
 
 /** Puts `content` in `element`, after its picture where it has one. */
 export const withText = (
