@@ -69,6 +69,8 @@ type Report = {
     cities: string[];
   } | null;
   turns: number;
+  // How many turns a player finished.
+  playerTurns: number;
   year: number | null;
   // Everything said on `console.error` and `console.warn`, and every `workerError`.
   errors: string[];
@@ -161,6 +163,7 @@ const play = (name: string, path: string | null): void => {
       };
 
   let turns = 0,
+    playerTurns = 0,
     over: Report['over'] = null,
     told: Report['told'] = null,
     ownAddOns: unknown = null,
@@ -265,6 +268,7 @@ const play = (name: string, path: string | null): void => {
                     .sort(),
                 },
           turns,
+          playerTurns,
           year: yearNow(),
           errors,
           workerErrors: sent
@@ -362,6 +366,10 @@ const play = (name: string, path: string | null): void => {
     turns++;
   });
 
+  engine.on('player:turn-end', (): void => {
+    playerTurns++;
+  });
+
   engine.on('game:over', (gameResult: any): void => {
     over = {
       reason: gameResult.reason(),
@@ -431,7 +439,8 @@ const play = (name: string, path: string | null): void => {
 
     options = scenarioOptions(
       description,
-      name === 'ends' ? null : name === 'refused' ? 'Wei' : PLAY_AS,
+      // In the refused game too, where a computer player is first to be given a turn.
+      name === 'ends' ? null : PLAY_AS,
       (await ask('difficulties', null))[0]?.name ?? ''
     );
 
@@ -652,6 +661,15 @@ if (scenario !== null) {
       ['date', 280, 91, [], []]
     );
     expect(
+      'the ending has the score, and no rating: a scenario’s game is none for the Hall of Fame',
+      [
+        typeof ended.gameOver?.score?.total,
+        ended.gameOver?.rating,
+        ended.gameOver?.famousLeader,
+      ],
+      ['number', null, null]
+    );
+    expect(
       'and every seat is a computer player’s',
       ended.players
         .filter(({ civilization }) => civilization !== 'Barbarian')
@@ -667,23 +685,25 @@ if (scenario !== null) {
       [SCENARIO_REFUSED, true]
     );
     expect(
-      'the page is told so with nothing to score and nothing to keep playing, before any game to draw is sent it: the engine starts the first turn all the same, so it is the page that leaves',
+      'the page is told so with nothing to score and nothing to keep playing, and the game stops there: nobody takes a turn, a person or a computer player, and no game is sent to draw',
       [
         refused.gameOver?.reason,
         refused.gameOver?.score,
         refused.gameOver?.rating,
         refused.gameOver?.keepPlaying,
-        refused.channels.includes('gameOver') &&
-          (!refused.channels.includes('gameData') ||
-            refused.channels.indexOf('gameOver') <
-              refused.channels.indexOf('gameData')),
+        refused.playerTurns,
+        refused.channels.filter((channel) =>
+          ['gameData', 'gameDataPatch', 'turnStarted', 'turnEnded'].includes(
+            channel
+          )
+        ),
         refused.human?.units,
         refused.human?.cities,
       ],
-      [SCENARIO_REFUSED, null, null, false, true, [], []]
+      [SCENARIO_REFUSED, null, null, false, 0, [], [], []]
     );
     expect(
-      'and it is told once, of nothing but the refusal, though the engine goes on into a first turn',
+      'and it is told once, of nothing but the refusal',
       refused.gameOvers,
       [SCENARIO_REFUSED]
     );

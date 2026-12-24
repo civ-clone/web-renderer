@@ -14,6 +14,7 @@ import { TransportDisposer } from '@civ-clone/core-data-client/Transport';
 import { gameOverDetails } from '../lib/gameOver';
 import { GameOverDetails } from '@civ-clone/ui-protocol/reports';
 import { SCENARIO_REFUSED } from '@civ-clone/ui-protocol/lib/scenario';
+import { gameNeverBegan } from '../lib/unbegunGame';
 
 export type GameEndContext = Pick<
   ClientContext,
@@ -106,7 +107,8 @@ export const registerGameEnd = (
         if (
           gameResult === null ||
           gameResult.reason() === 'destroyed' ||
-          gameResult.reason() === SCENARIO_REFUSED
+          gameResult.reason() === SCENARIO_REFUSED ||
+          gameNeverBegan()
         ) {
           return;
         }

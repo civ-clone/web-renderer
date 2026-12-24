@@ -4,7 +4,7 @@ import GameSession from './GameSession';
 import openGameOver, {
   openScenarioRefused,
 } from '@civ-clone/ui-client/lib/gameOver';
-import { SCENARIO_REFUSED } from '@civ-clone/ui-protocol/lib/scenario';
+import refusedScenario from './lib/refusedScenario';
 import { forgetCivilopedia } from '@civ-clone/ui-client/lib/civilopedia';
 import { ObserverState } from '@civ-clone/ui-protocol/observer';
 import titleScreen from '@civ-clone/ui-menus/components/titleScreen';
@@ -438,20 +438,17 @@ export class Renderer {
 
       // However the game ends (#176). Listened for from the start: a game loaded at its ending says so before its map
       //  arrives.
-      // A scenario whose opening was refused (#2370) ends before it begins, and its game is never drawn.
-      let refused = false;
+      // A scenario whose opening was refused (#2370) ends before it begins, and its game is never drawn: the player
+      //  is told, and goes back to the menu.
+      const refusal = refusedScenario({
+        tell: (details): void =>
+          void openScenarioRefused(details, { leaving: allowLeaving }),
+        stopWaiting: endAllProgress,
+      });
 
       transportDisposers.push(
         transport.receive('gameOver', (details): void => {
-          // No game began: the player is told, and goes back to the menu. Nothing is played or kept of it, and the
-          //  world that was being waited for isn't coming.
-          if (details.reason === SCENARIO_REFUSED) {
-            if (!refused) {
-              refused = true;
-              endAllProgress();
-              openScenarioRefused(details, { leaving: allowLeaving });
-            }
-
+          if (refusal.heard(details)) {
             return;
           }
 
@@ -575,7 +572,7 @@ export class Renderer {
             objectMap: ObjectMap
           ): void => {
             // The engine goes on into a first turn with nothing in it: not a game to draw.
-            if (refused) {
+            if (refusal.refused()) {
               return;
             }
 

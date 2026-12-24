@@ -43,6 +43,9 @@ import { instance as ruleRegistryInstance } from '@civ-clone/core-rule/RuleRegis
 import { tmpdir } from 'os';
 import { typeNameOf } from '@civ-clone/core-data-object/DataObject';
 import { scenarioOptions } from '@civ-clone/ui-protocol/lib/scenario';
+import endGame from '@civ-clone/core-turn-based-game/lib/endGame';
+import { instance as gameResultRegistryInstance } from '@civ-clone/core-turn-based-game/GameResultRegistry';
+import { instance as turnInstance } from '@civ-clone/core-turn-based-game/Turn';
 import {
   Alliance,
   Ceasefire,
@@ -913,6 +916,17 @@ const play = (name: string, path: string): void => {
       const written = saved();
 
       writeFileSync(path, JSON.stringify(written));
+
+      // Then ended for a reason of the scenario's own (#2353), which nothing here knows: what the page is told.
+      endGame(
+        'fixture-ending',
+        null,
+        gameResultRegistryInstance,
+        ruleRegistryInstance,
+        turnInstance
+      );
+      protocol.ending =
+        sent.find(({ channel }) => channel === 'gameOver')?.data ?? null;
 
       report(written, null, null, protocol);
 
@@ -2433,6 +2447,17 @@ if (scenario !== null) {
     'started with the seats the page builds from that, one a person’s, its players are those and no others',
     unofferedGame.civilizationsPlaying,
     ['Greek', 'Roman']
+  );
+  expect(
+    "a scenario's game that ends for a reason of its own is told to the page as that, with its score, to be played on, and with no rating: so it isn't one for the Hall of Fame",
+    [
+      unofferedProtocol.ending?.reason,
+      typeof unofferedProtocol.ending?.score?.total,
+      unofferedProtocol.ending?.rating,
+      unofferedProtocol.ending?.famousLeader,
+      unofferedProtocol.ending?.keepPlaying,
+    ],
+    ['fixture-ending', 'number', null, null, true]
   );
   expect(
     "a set there isn't is refused naming the sets New Game offers, and not the one it doesn't",

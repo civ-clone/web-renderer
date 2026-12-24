@@ -39,8 +39,15 @@ import {
   provideMainMenuReturn,
 } from '@civ-clone/ui-client/lib/mainMenu';
 import { provideStartPreparation } from '@civ-clone/ui-client/lib/startPreparation';
-import { openScenarioRefused } from '@civ-clone/ui-client/lib/gameOver';
+import openGameOver, {
+  openScenarioRefused,
+} from '@civ-clone/ui-client/lib/gameOver';
 import { GameOverDetails } from '@civ-clone/ui-protocol/reports';
+import refusedScenario from '@civ-clone/ui-game/lib/refusedScenario';
+import {
+  beginProgress,
+  endAllProgress,
+} from '@civ-clone/ui-platform/lib/progress';
 import {
   SCENARIO_REFUSED,
   isScenarioDescription,
@@ -779,6 +786,182 @@ const modernItems = (element: HTMLElement): string[] =>
         'The scenario could not be set up',
         'Its opening position could not be placed, so this game cannot be played.',
         'The scenario could not be set up',
+      ]
+    );
+  }
+
+  // The page's part when a scenario is refused (#2370), as its start wires it: what the worker sends, in its order.
+  {
+    const done: string[] = [],
+      details = (reason: string): GameOverDetails =>
+        ({
+          id: 'GameResult-1',
+          reason,
+          you: { civilization: 'Wei', leader: 'CaoCao' },
+          winner: null,
+          turn: 0,
+          year: 190,
+          difficulty: 'King',
+          score: null,
+          rating: null,
+          famousLeader: null,
+          discovery: null,
+          scoringComplete: false,
+          keepPlaying: false,
+        } as GameOverDetails),
+      // What a new game says it waits for, as it is started.
+      waiting = beginProgress('Loading.world');
+
+    provideMainMenuReturn((): void => {
+      done.push('menu');
+      closeAll();
+    });
+
+    const refusal = refusedScenario({
+        tell: (told): void => {
+          done.push('told');
+          openScenarioRefused(told, {
+            leaving: () => void done.push('leaving'),
+          });
+        },
+        stopWaiting: (): void => {
+          done.push('stopped waiting');
+          endAllProgress();
+        },
+      }),
+      // The page's two receivers.
+      gameOver = (told: GameOverDetails): void => {
+        if (refusal.heard(told)) {
+          return;
+        }
+
+        done.push(`ending ${told.reason}`);
+      },
+      gameData = (): void => {
+        if (refusal.refused()) {
+          return;
+        }
+
+        done.push('drawn');
+      };
+
+    gameOver(details(SCENARIO_REFUSED));
+    await settle();
+
+    const told = top();
+
+    // Whatever else is sent of a game that never began.
+    gameData();
+    gameOver(details(SCENARIO_REFUSED));
+    gameOver(details('date'));
+
+    expect(
+      'the page, told a scenario was refused before any game arrives, stops waiting for the world and says so once; a game sent after it isn’t drawn, and no other ending is shown over it',
+      [
+        done,
+        text(told.querySelector('header')).replace(/Close$/, ''),
+        document.querySelectorAll('dialog[open]').length,
+      ],
+      [['stopped waiting', 'told'], 'The scenario could not be set up', 1]
+    );
+
+    (told.querySelector('footer button') as HTMLButtonElement).click();
+    await settle();
+
+    expect(
+      'and its button leaves for the main menu',
+      [done.slice(2), document.querySelectorAll('dialog[open]').length],
+      [['leaving', 'menu'], 0]
+    );
+
+    // An ordinary ending is the page's to show, and its game to draw.
+    const ordinary = refusedScenario({
+      tell: (): void => void done.push('told again'),
+      stopWaiting: (): void => void done.push('stopped again'),
+    });
+
+    expect(
+      'an ending that isn’t a refusal is left to the page, and its game is drawn',
+      [ordinary.heard(details('date')), ordinary.refused(), done.length],
+      [false, false, 4]
+    );
+
+    provideMainMenuReturn(null);
+    waiting.end();
+  }
+
+  // A scenario's own ending (#2353): a reason the page has never heard of.
+  {
+    const ending: GameOverDetails = {
+        id: 'GameResult-1',
+        reason: 'fixture-ending',
+        you: { civilization: 'Wei', leader: 'CaoCao' },
+        winner: null,
+        turn: 91,
+        year: 280,
+        difficulty: 'King',
+        score: {
+          terms: [{ term: 'citizens', value: 12 }],
+          bonus: null,
+          total: 12,
+          scoringComplete: false,
+        } as any,
+        // As the worker sends a scenario's: scored, and not rated.
+        rating: null,
+        famousLeader: null,
+        discovery: null,
+        scoringComplete: false,
+        keepPlaying: true,
+      },
+      { transport } = fakeWorker(),
+      shownEnding = (): unknown[] => {
+        openGameOver(ending, transport, { leaving: () => {} });
+
+        const opened = top(),
+          shown = [
+            text(opened.querySelector('header')).replace(/Close$/, ''),
+            text(opened.querySelector('.ending')),
+            text(opened.querySelector('.content h3')).replace(/\D+/g, ''),
+            opened.querySelector('.rating') === null,
+            Array.from(opened.querySelectorAll('footer button')).map(
+              (button) => button.textContent
+            ),
+            stored.get('civ.hallOfFame') ?? null,
+          ];
+
+        closeAll();
+
+        return shown;
+      };
+
+    stored.delete('civ.hallOfFame');
+
+    expect(
+      'an ending the page has no words for is said plainly, not as Civilization’s last year: with its score, no rating, and no place in the Hall of Fame',
+      shownEnding(),
+      [
+        'The game has ended',
+        'The game ends in 280 CE, with Cao Cao leading the Wei.',
+        // Its score's heading.
+        '12',
+        true,
+        ['Keep playing', 'Main menu'],
+        null,
+      ]
+    );
+
+    i18next.addResources('en', 'default', {
+      'GameOver.fixture-ending.title': 'The realm is divided',
+      'GameOver.fixture-ending.body':
+        '{{leader}} of the {{nation}} holds what he holds in {{year}}.',
+    });
+
+    expect(
+      'and in its package’s own words, where it gives them',
+      shownEnding().slice(0, 2),
+      [
+        'The realm is divided',
+        'Cao Cao of the Wei holds what he holds in 280 CE.',
       ]
     );
   }

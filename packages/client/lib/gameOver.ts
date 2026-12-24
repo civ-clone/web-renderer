@@ -46,6 +46,14 @@ const endingText = ({
     year,
   }: GameOverDetails): string =>
     plainText(`GameOver.${reason}.body`, {
+      // An ending the page has no words of its own for (a scenario's, #2353) is said in its package's, and without
+      //  those plainly: that the game has ended, and when.
+      defaultValue: plainText('GameOver.ended.body', {
+        leader: you.leader === null ? '' : leaderName(you.leader),
+        nation: civilizationPlural(you.civilization),
+        year: yearLabel(year),
+        context: you.leader === null ? 'no-leader' : undefined,
+      }),
       context:
         reason === 'destroyed' && discovery === null
           ? 'none'
@@ -103,7 +111,9 @@ export const openGameOver = (
     opened: Opened = closesWithGame(
       gameWindows.current().gameOver({
         reason: details.reason,
-        title: plainText(`GameOver.${details.reason}.title`),
+        title: plainText(`GameOver.${details.reason}.title`, {
+          defaultValue: plainText('GameOver.ended.title'),
+        }),
         text: endingText(details),
         score: details.score,
         rating: details.rating === null ? null : ratingText(details),
