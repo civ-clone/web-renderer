@@ -616,33 +616,6 @@
         "@civ-clone/civ1-world"
       ]
     },
-    "scenarios": {
-      "three-kingdoms": {
-        "seats": [
-          {
-            "civilization": "Wei",
-            "leader": "CaoCao",
-            "choosable": true
-          },
-          {
-            "civilization": "Hebei",
-            "leader": "YuanShao",
-            "choosable": true
-          },
-          {
-            "civilization": "Shu",
-            "leader": "LiuBei",
-            "choosable": true
-          },
-          {
-            "civilization": "Wu",
-            "leader": "SunQuan",
-            "choosable": true
-          }
-        ],
-        "topologyId": "square"
-      }
-    },
     "defaultSet": "civ1-enhanced",
     "setForSavesWithoutOne": "civ1-enhanced"
   },
@@ -848,7 +821,7 @@
     "@civ-clone/core-resource": "^0.1.2",
     "@civ-clone/core-rule": "^0.1.13",
     "@civ-clone/core-save-game": "^0.1.27",
-    "@civ-clone/core-scenario": "^0.1.0",
+    "@civ-clone/core-scenario": "^0.1.1",
     "@civ-clone/core-science": "^0.1.11",
     "@civ-clone/core-score": "^0.1.0",
     "@civ-clone/core-spaceship": "^0.1.11",
@@ -896,7 +869,7 @@
     "@civ-clone/strategic-resources-civ2": "github:civ-clone/plugin-strategic-resources#71a52f72c1f79a6dfd80a44c6c2fc93f81fc658a&path:/packages/strategic-resources-civ2",
     "@civ-clone/strategic-resources-deals": "github:civ-clone/plugin-strategic-resources#71a52f72c1f79a6dfd80a44c6c2fc93f81fc658a&path:/packages/strategic-resources-deals",
     "@civ-clone/strategic-resources-table": "github:civ-clone/plugin-strategic-resources#71a52f72c1f79a6dfd80a44c6c2fc93f81fc658a&path:/packages/strategic-resources-table",
-    "@civ-clone/three-kingdoms": "github:civ-clone/plugin-three-kingdoms#df78ae87001d657957f20e62700e4547cdf9a5ed&path:/packages/three-kingdoms",
+    "@civ-clone/three-kingdoms": "github:civ-clone/plugin-three-kingdoms#8c806f75b67c80e239099c9d9ff5d802006466f1&path:/packages/three-kingdoms",
     "@civ-clone/ui-assets": "workspace:*",
     "@civ-clone/ui-city": "workspace:*",
     "@civ-clone/ui-civilizations": "github:civ-clone/plugin-civilizations#c40cb12ef79de7c9b874f6d981b00218c8fe3db0&path:/packages/ui-civilizations",
@@ -935,7 +908,7 @@
     "@civ-clone/ui-rules-civ1": "workspace:*",
     "@civ-clone/ui-rules-civ2": "workspace:*",
     "@civ-clone/ui-strategic-resources": "github:civ-clone/plugin-strategic-resources#71a52f72c1f79a6dfd80a44c6c2fc93f81fc658a&path:/packages/ui-strategic-resources",
-    "@civ-clone/ui-three-kingdoms": "github:civ-clone/plugin-three-kingdoms#df78ae87001d657957f20e62700e4547cdf9a5ed&path:/packages/ui-three-kingdoms",
+    "@civ-clone/ui-three-kingdoms": "github:civ-clone/plugin-three-kingdoms#8c806f75b67c80e239099c9d9ff5d802006466f1&path:/packages/ui-three-kingdoms",
     "@civ-clone/ui-tileset-civ1": "workspace:*",
     "@civ-clone/ui-tileset-civ2": "workspace:*",
     "@civ-clone/ui-tileset-pixelart": "workspace:*",

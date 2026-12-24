@@ -466,18 +466,26 @@ const modernItems = (element: HTMLElement): string[] =>
 
     // The menus' own `finished` takes the menu away: here, counted through a second opening below.
     expect(
-      `${interfaceName}: it asks the worker what it has, for the art here, loading nothing, and lists the scenarios it tells of: the one, still shown, by its name, and no set that isn't a scenario`,
+      `${interfaceName}: it asks the worker what it has, for the art here, loading nothing, and lists the scenarios it tells of: the one, still shown, by its name and its own description, and no set that isn't a scenario`,
       [
         log.map(([channel]) => channel),
         title(),
-        interfaceName === 'modern' ? modern.rows() : classic.rows(),
+        // With what the scenario's own package says of it, where the interface has room for it.
+        interfaceName === 'modern'
+          ? modern
+              .rows()
+              .map(([name, description]) => [
+                name,
+                String(description).slice(0, 21),
+              ])
+          : classic.rows(),
         interfaceName === 'modern' ? modern.primary() : null,
       ],
       [
         ['pluginSets'],
         'Which scenario?',
         interfaceName === 'modern'
-          ? [['Three Kingdoms', null]]
+          ? [['Three Kingdoms', 'China from 200 to 280']]
           : ['Three Kingdoms'],
         interfaceName === 'modern' ? 'Play Three Kingdoms' : null,
       ]
@@ -1054,6 +1062,26 @@ const modernItems = (element: HTMLElement): string[] =>
       [
         'The realm is divided',
         'Cao Cao of the Wei holds what he holds in 280 CE.',
+      ]
+    );
+
+    // Three Kingdoms' own ending (core-scenario 0.1.1's `scenario-ended`), in the words its UI package brings: through
+    //  the same path as any reason the page has never heard of.
+    await import('@civ-clone/ui-three-kingdoms/translations/en');
+
+    ending.reason = 'scenario-ended';
+    stored.delete('civ.hallOfFame');
+
+    expect(
+      'Three Kingdoms’ last year is said in its own words, with its score, no rating and no place in the Hall of Fame',
+      shownEnding(),
+      [
+        'The age of the Three Kingdoms is over',
+        'In 280 CE Jin has reunified the realm, and the age of the Three Kingdoms is over. Cao Cao of Wei held out to the end.',
+        '12',
+        true,
+        ['Keep playing', 'Main menu'],
+        null,
       ]
     );
   }
