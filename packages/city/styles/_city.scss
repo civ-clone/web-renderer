@@ -1,6 +1,6 @@
-// What both city screens draw alike (#746): one colour a yield, for its bar in the yields and its meter (#686, #687,
-//  #719), from the theme (#736); the citizens; the yield icons; the figures beside a meter; and the yields as bars.
-@mixin city-parts {
+// What a yield's meter needs wherever it's drawn, in a city screen or a plugin's report (#2332): one colour a yield, from
+//  the theme (#736), and the figures beside the bar.
+@mixin meter-parts {
   // A yield of a game's plugin's with no colour of its own (#1820): the accent, so its bar is seen.
   [data-yield] {
     --colour: var(--ui-accent);
@@ -32,36 +32,6 @@
 
   [data-yield='Pollution'] {
     --colour: var(--y-pollution);
-  }
-
-  .population {
-    display: flex;
-
-    .citizen {
-      // The step between citizens (#729), of the set their faces come from (#1221): less than their width, so they
-      //  overlap.
-      max-width: var(--citizen-step, var(--tileset-citizen-step));
-      min-width: 0;
-
-      img {
-        width: var(--citizen-width, var(--tileset-citizen-width));
-        image-rendering: pixelated;
-      }
-
-      &.specialist.clickable {
-        cursor: pointer;
-      }
-    }
-  }
-
-  .yield-icon {
-    min-width: 0;
-    padding-right: 2px;
-
-    img {
-      width: var(--tileset-icon);
-      image-rendering: pixelated;
-    }
   }
 
   .figures {
@@ -96,6 +66,42 @@
     //  spread apart (#2295).
     &.kept {
       display: block;
+    }
+  }
+}
+
+// What both city screens draw alike (#746): one colour a yield, for its bar in the yields and its meter (#686, #687,
+//  #719), from the theme (#736); the citizens; the yield icons; the figures beside a meter; and the yields as bars.
+@mixin city-parts {
+  @include meter-parts;
+
+  .population {
+    display: flex;
+
+    .citizen {
+      // The step between citizens (#729), of the set their faces come from (#1221): less than their width, so they
+      //  overlap.
+      max-width: var(--citizen-step, var(--tileset-citizen-step));
+      min-width: 0;
+
+      img {
+        width: var(--citizen-width, var(--tileset-citizen-width));
+        image-rendering: pixelated;
+      }
+
+      &.specialist.clickable {
+        cursor: pointer;
+      }
+    }
+  }
+
+  .yield-icon {
+    min-width: 0;
+    padding-right: 2px;
+
+    img {
+      width: var(--tileset-icon);
+      image-rendering: pixelated;
     }
   }
 

@@ -6,6 +6,7 @@
 // Must stay first: the components read `document` as they load.
 import './lib/dom';
 import './lib/interfaces';
+import './lib/selectValue';
 
 import { RequestFailed } from '@civ-clone/core-data-client/AbstractTransport';
 import GameSetup from '@civ-clone/ui-client/lib/gameSetup';
@@ -117,36 +118,6 @@ const failingWith = (error: Error): Transport =>
     [0, ['a bug']]
   );
 
-  // linkedom's select doesn't track selected state when `value` is assigned.
-  const selectPrototype = Object.getPrototypeOf(
-    document.createElement('select')
-  );
-
-  Object.defineProperty(selectPrototype, 'value', {
-    configurable: true,
-    get(this: HTMLSelectElement): string {
-      return (
-        (this.querySelector('option[selected]') as HTMLOptionElement | null)
-          ?.value ??
-        (this.querySelector('option') as HTMLOptionElement | null)?.value ??
-        ''
-      );
-    },
-    set(this: HTMLSelectElement, value: string) {
-      for (const option of Array.from(this.querySelectorAll('option'))) {
-        const opt = option as HTMLOptionElement;
-
-        if (opt.value === value) {
-          opt.setAttribute('selected', '');
-          opt.selected = true;
-        } else {
-          opt.removeAttribute('selected');
-          opt.selected = false;
-        }
-      }
-    },
-  });
-
   // GameSetup#start: a rejected `setOptions` returns without finishing or sending `start`.
   const sent: string[] = [];
   let setOptionsCalls = 0,
@@ -190,7 +161,7 @@ const failingWith = (error: Error): Transport =>
   await settle();
 
   expect(
-    'GameSetup#start: rejected setOptions keeps the menu open without sending start',
+    'GameSetup#start: rejected setOptions keeps the main menu open, the setup having closed, without sending start',
     [setOptionsCalls, startResult, setupFinished, sent, unhandled],
     [1, true, false, [], ['a bug']]
   );
@@ -225,27 +196,33 @@ const failingWith = (error: Error): Transport =>
     [2, ['a bug']]
   );
 
-  // cheatGrantWindow: a failed player change restores the select to the player whose list is shown.
-  let p2Requests = 0;
+  // cheatGrantWindow: a failed player change restores the select to the player whose list is shown, whether that's the one
+  //  it opened with or one changed to since.
+  const refused: string[] = [];
+  let refusing = 'p2';
+
   const cheatTransport = {
       request: (req: { channel(): string; args(): unknown[] }) => {
         if (req.channel() === 'cheatPlayers') {
           return Promise.resolve([
             { id: 'p1', isLocal: true, civilization: 'Roman' },
             { id: 'p2', isLocal: false, civilization: 'Greek' },
+            { id: 'p3', isLocal: false, civilization: 'Zulu' },
           ]);
         }
 
         if (req.channel() === 'cheatAdvances') {
-          if (req.args()[0] === 'p2') {
-            p2Requests++;
+          const player = req.args()[0] as string | null;
+
+          if (player === refusing) {
+            refused.push(player!);
 
             return Promise.reject(
               new RequestFailed('cheatAdvances', 'no answer')
             );
           }
 
-          return Promise.resolve(['Alphabet']);
+          return Promise.resolve([player === 'p3' ? 'Masonry' : 'Alphabet']);
         }
 
         return Promise.reject(
@@ -260,24 +237,43 @@ const failingWith = (error: Error): Transport =>
 
   const dialogs = document.querySelectorAll('dialog'),
     cheatDialog = dialogs[dialogs.length - 1]!,
-    playerSelect = cheatDialog.querySelector('select:not([multiple])') as HTMLSelectElement,
-    advancesSelect = cheatDialog.querySelector('select[multiple]') as HTMLSelectElement,
-    optionsBefore = Array.from(advancesSelect.querySelectorAll('option')).map(
-      (option) => (option as HTMLOptionElement).value
-    );
+    playerSelect = cheatDialog.querySelector(
+      'select:not([multiple])'
+    ) as HTMLSelectElement,
+    advancesSelect = cheatDialog.querySelector(
+      'select[multiple]'
+    ) as HTMLSelectElement,
+    shown = (): unknown[] => [
+      playerSelect.value,
+      playerSelect.disabled,
+      Array.from(advancesSelect.querySelectorAll('option')).map(
+        (option) => (option as HTMLOptionElement).value
+      ),
+    ],
+    change = async (player: string): Promise<unknown[]> => {
+      playerSelect.value = player;
+      playerSelect.dispatchEvent(new Event('change'));
+      await settle();
 
-  playerSelect.value = 'p2';
-  playerSelect.dispatchEvent(new Event('change'));
-  await settle();
-
-  const optionsAfter = Array.from(advancesSelect.querySelectorAll('option')).map(
-    (option) => (option as HTMLOptionElement).value
-  );
+      return shown();
+    };
 
   expect(
     'cheatGrantWindow: a failed player change puts the select back and keeps the shown list',
-    [p2Requests, playerSelect.value, playerSelect.disabled, optionsBefore, optionsAfter, unhandled],
-    [1, '', false, ['Alphabet'], ['Alphabet'], ['a bug']]
+    [shown(), await change('p2'), refused, unhandled],
+    [['', false, ['Alphabet']], ['', false, ['Alphabet']], ['p2'], ['a bug']]
+  );
+
+  expect(
+    'cheatGrantWindow: a change that works shows that player',
+    await change('p3'),
+    ['p3', false, ['Masonry']]
+  );
+
+  expect(
+    'cheatGrantWindow: a later failure goes back to the player changed to, not the one it opened with',
+    [await change('p2'), refused, unhandled],
+    [['p3', false, ['Masonry']], ['p2', 'p2'], ['a bug']]
   );
 
   finished = true;
