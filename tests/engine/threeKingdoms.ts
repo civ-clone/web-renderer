@@ -532,7 +532,7 @@ const play = (name: string, path: string | null): void => {
       process.exit(1);
     }
 
-    lacks = await ask('gameLacks', null);
+    lacks = [await ask('gameLacks', null), await ask('cityFounders', null)];
 
     const written = saved();
 
@@ -731,9 +731,9 @@ if (scenario !== null) {
       ['Despotism']
     );
     expect(
-      'and the worker says the game has no Wonders, for the page to leave their report out: there is Monarchy to change to, so a revolution is offered',
+      'and the worker says the game has no spaceship, Temple or Wonders, for the page to leave out what is about them, and that Migrants found its cities: there is Monarchy to change to, so a revolution is offered, and Future Technology and pollution are still in it',
       played.lacks,
-      ['wonders']
+      [['spaceship', 'temple', 'wonders'], ['Migrants']]
     );
     expect(
       'an advance is said to lead only to what is in the game: Currency to the Marketplace, and not to Trade or Construction',
@@ -808,6 +808,13 @@ if (scenario !== null) {
         ended.gameOver?.famousLeader,
       ],
       ['scenario-ended', ['scenario-ended'], 'number', null, null]
+    );
+    expect(
+      'and its score has no row for Wonders or a spaceship, which the game has none of',
+      (ended.gameOver?.score?.terms ?? []).map(
+        ({ term }: { term: string }) => term
+      ),
+      ['citizens', 'pollution', 'peace', 'future-technology']
     );
     expect(
       'and every seat is a computer player’s',

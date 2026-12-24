@@ -1,5 +1,6 @@
 import { setScenarioGame } from './lib/scenarioGame';
 import gameLacks from './lib/gameLacks';
+import cityFounders from './lib/cityFounders';
 import { holdUnbegun, watchForUnbegunGame } from './lib/unbegunGame';
 import Client from '@civ-clone/core-client/Client';
 import DataTransferClient from './DataTransferClient';
@@ -740,6 +741,9 @@ export class Game implements IGame {
 
     // What the game has none of (#2353), for the page to leave out what is only about it.
     answer(transport, 'gameLacks', () => gameLacks());
+
+    // And which of its units found cities, for the help to name.
+    answer(transport, 'cityFounders', () => cityFounders());
 
     // Every entry the civilopedia shows, with the requirement entries about it and a unit's numbers (#183).
     answer(transport, 'getCivilopedia', () => civilopediaData());

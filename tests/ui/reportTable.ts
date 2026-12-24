@@ -35,6 +35,7 @@ import CivilizationScoreTable from '@civ-clone/ui-interface-modern/components/Ci
 import IntelligenceTable from '@civ-clone/ui-interface-modern/components/IntelligenceTable';
 import HappinessTable from '@civ-clone/ui-interface-modern/components/HappinessTable';
 import MilitaryTable from '@civ-clone/ui-interface-modern/components/MilitaryTable';
+import { setGameLacks } from '@civ-clone/ui-client/lib/gameLacks';
 import TopCitiesTable, {
   ownCity,
 } from '@civ-clone/ui-interface-modern/components/TopCitiesTable';
@@ -1810,6 +1811,31 @@ const run = async (): Promise<void> => {
   );
 
   topCities.close();
+
+  // In a game with no Wonders to build (#2353), there is no column for them.
+  const columnsOf = (table: TopCitiesTable): (string | null)[] =>
+    Array.from(table.table().element().querySelectorAll('thead th')).map(
+      (heading) => heading.textContent
+    );
+
+  setGameLacks(['wonders']);
+
+  const withoutWonders = new TopCitiesTable(happyPlayer, portal, pending);
+
+  setGameLacks([]);
+
+  expect(
+    'Top Cities: no Wonders column in a game with no Wonders, and every other column',
+    columnsOf(withoutWonders),
+    columnsOf(topCities).filter((column) => column !== 'Wonders')
+  );
+  expect(
+    'Top Cities: which an ordinary game has',
+    columnsOf(topCities).includes('Wonders'),
+    true
+  );
+
+  withoutWonders.close();
 
   // Two of yours with the same name and founder: told apart by size, or not matched at all.
   const twins = {

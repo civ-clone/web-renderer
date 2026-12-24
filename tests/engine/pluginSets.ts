@@ -926,7 +926,13 @@ const play = (name: string, path: string): void => {
         turnInstance
       );
       // An ordinary rule set's game lacks nothing (#2353).
-      protocol.lacks = await ask('gameLacks', null);
+      protocol.lacks = [
+        await ask('gameLacks', null),
+        await ask('cityFounders', null),
+        (await ask('civilizationScore', null)).terms.map(
+          ({ term }: { term: string }) => term
+        ),
+      ];
       protocol.ending =
         sent.find(({ channel }) => channel === 'gameOver')?.data ?? null;
 
@@ -2451,9 +2457,20 @@ if (scenario !== null) {
     ['Greek', 'Roman']
   );
   expect(
-    'a game with all of Civilization in it lacks nothing the page would leave a report out for',
+    'a game with all of Civilization in it lacks nothing the page would leave out, its cities are founded by Settlers, and its score has every row',
     unofferedProtocol.lacks,
-    []
+    [
+      [],
+      ['Settlers'],
+      [
+        'citizens',
+        'wonders',
+        'spaceship',
+        'pollution',
+        'peace',
+        'future-technology',
+      ],
+    ]
   );
   expect(
     "a scenario's game that ends for a reason of its own is told to the page as that, with its score, to be played on, and with no rating: so it isn't one for the Hall of Fame",

@@ -12,6 +12,7 @@
     "./Requests/CheatPlayers": "./Requests/CheatPlayers.ts",
     "./Requests/CheatUnitTypes": "./Requests/CheatUnitTypes.ts",
     "./Requests/ChoosePluginSet": "./Requests/ChoosePluginSet.ts",
+    "./Requests/CityFounders": "./Requests/CityFounders.ts",
     "./Requests/CityBuildAvailable": "./Requests/CityBuildAvailable.ts",
     "./Requests/CityBuildUnavailable": "./Requests/CityBuildUnavailable.ts",
     "./Requests/CivilizationPower": "./Requests/CivilizationPower.ts",

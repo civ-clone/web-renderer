@@ -43,6 +43,8 @@ import openGameOver, {
   openScenarioRefused,
 } from '@civ-clone/ui-client/lib/gameOver';
 import { GameOverDetails } from '@civ-clone/ui-protocol/reports';
+import { tipText } from '@civ-clone/ui-menus/components/GameTips';
+import plainText from '@civ-clone/ui-platform/lib/plainText';
 import refusedScenario from '@civ-clone/ui-game/lib/refusedScenario';
 import gameMenuEntries from '@civ-clone/ui-client/lib/gameMenu';
 import partitionActions from '@civ-clone/ui-client/lib/playerActionPanels';
@@ -962,9 +964,12 @@ const modernItems = (element: HTMLElement): string[] =>
     expect('and it is forgotten with the game', reports(), ordinary);
 
     // As the page asks: the worker's answer is what it goes by, and one from a game left meanwhile is passed over.
-    const worker = (answer: unknown) =>
+    const worker = (answer: unknown, founders: unknown = []) =>
         ({
-          request: (): Promise<unknown> => Promise.resolve(answer),
+          request: (request: Request): Promise<unknown> =>
+            Promise.resolve(
+              request.channel() === 'cityFounders' ? founders : answer
+            ),
         } as never),
       late = loadGameLacks(worker(['wonders'])),
       current = loadGameLacks(worker(['governments'])),
@@ -988,6 +993,56 @@ const modernItems = (element: HTMLElement): string[] =>
     );
 
     forgetGameLacks();
+
+    // What the help calls the unit that founds cities, and whether it sends a city in disorder to a Temple (#2353).
+    const help = (): string[] => [
+      tipText('expand'),
+      tipText('disorder'),
+      plainText('HowToPlay.first.city').slice(0, 42),
+      plainText('JoinCity.too-large.body', { city: 'Chengdu', size: 8 }),
+      plainText('Welcome.start-helped.settlers'),
+      plainText('City.abandoned.body', {
+        city: 'Chengdu',
+        ns: 'notification',
+      }).replace(/^.*abandoned/, 'abandoned'),
+    ];
+
+    expect(
+      'the help names Settlers, and a Temple, in a game of Civilization',
+      help(),
+      [
+        'More cities mean more of everything. Build Settlers to found them, and to farm, mine and build roads on the land between.',
+        'A city in disorder builds nothing. Open it and make some of its people entertainers, or build a Temple there.',
+        'Settlers build cities: with your Settlers ',
+        'Chengdu is too large for Settlers to join. Only cities smaller than size 8 can be joined.',
+        'To make up for a poor start, you have been given a second Settlers unit.',
+        'abandoned as its Settlers set out.',
+      ]
+    );
+
+    await loadGameLacks(worker(['temple', 'wonders'], ['Migrants']));
+    await settle();
+
+    expect(
+      'and the unit its worker says founds cities, and no Temple, in a game with neither',
+      help(),
+      [
+        'More cities mean more of everything. Build Migrants to found them, and to farm, mine and build roads on the land between.',
+        'A city in disorder builds nothing. Open it and make some of its people entertainers.',
+        'Migrants build cities: with your Migrants ',
+        'Chengdu is too large for Migrants to join. Only cities smaller than size 8 can be joined.',
+        'To make up for a poor start, you have been given a second Migrants unit.',
+        'abandoned as its Migrants set out.',
+      ]
+    );
+
+    forgetGameLacks();
+
+    expect(
+      'and Settlers again once that game is left',
+      help()[0]?.includes('Build Settlers'),
+      true
+    );
   }
 
   // A scenario's own ending (#2353): a reason the page has never heard of.

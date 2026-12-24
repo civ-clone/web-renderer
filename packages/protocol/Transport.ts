@@ -148,6 +148,8 @@ declare global {
     difficulties: TransportData<DifficultyOption[], null>;
     // What the game has none of, by name (#2353): `wonders`.
     gameLacks: TransportData<string[], null>;
+    // The units that found cities in this game, by class name (#2353).
+    cityFounders: TransportData<string[], null>;
     // The world sizes the rules offer a new game, and what a size typed in may be (#1175).
     worldSizes: TransportData<WorldSizesAnswer, null>;
     // The rule sets a new game can switch (#158): as they start, or as they are with some choices and a change made.

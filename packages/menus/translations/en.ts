@@ -394,7 +394,7 @@ i18next.addResources('en', 'default', {
   'HowToPlay.first.move_touch':
     'Move the active unit by pressing and holding a square next to it, and choosing what to do there. Press and hold a square further away, and choose Go to, to send it there.',
   'HowToPlay.first.city':
-    'Settlers build cities: with your Settlers active, choose “$t(unit:Action.FoundCity.name)”, from the unit’s buttons or its menu, and a city is built where they stand.',
+    '{{settlers}} build cities: with your {{settlers}} active, choose “$t(unit:Action.FoundCity.name)”, from the unit’s buttons or its menu, and a city is built where they stand.',
   'HowToPlay.first.production':
     'Each city builds one thing at a time. Open a city, on the map or from the Cities list, to choose what it builds and which squares its people work.',
   'HowToPlay.first.end-turn':
@@ -477,9 +477,9 @@ i18next.addResources('en', 'default', {
   'GameTip.title': 'Help',
   'GameTip.stop': 'Don’t show help again',
   'GameTip.found-city_desktop':
-    'Your Settlers can build your first city where they stand: press {{key}}, or choose “$t(unit:Action.FoundCity.name)”. How to play, in the Game menu, has the rest of the controls.',
+    'Your {{settlers}} can build your first city where they stand: press {{key}}, or choose “$t(unit:Action.FoundCity.name)”. How to play, in the Game menu, has the rest of the controls.',
   'GameTip.found-city_touch':
-    'Your Settlers can build your first city where they stand: choose “$t(unit:Action.FoundCity.name)” from their buttons. How to play, in the Game menu, has the rest of the controls.',
+    'Your {{settlers}} can build your first city where they stand: choose “$t(unit:Action.FoundCity.name)” from their buttons. How to play, in the Game menu, has the rest of the controls.',
   'GameTip.city-founded_desktop':
     'Your first city. Click it to choose what it builds and which squares its people work.',
   'GameTip.city-founded_touch':
@@ -495,9 +495,12 @@ i18next.addResources('en', 'default', {
   'GameTip.research':
     'Choose what your people study next. Each advance brings new units, buildings or ways to govern.',
   'GameTip.expand':
-    'More cities mean more of everything. Build Settlers to found them, and to farm, mine and build roads on the land between.',
+    'More cities mean more of everything. Build {{settlers}} to found them, and to farm, mine and build roads on the land between.',
   'GameTip.disorder':
     'A city in disorder builds nothing. Open it and make some of its people entertainers, or build a Temple there.',
+  // In a game with no Temple to build.
+  'GameTip.disorder_no-temple':
+    'A city in disorder builds nothing. Open it and make some of its people entertainers.',
   'GameTip.starving': `A city with no ${yieldMark(
     'Food'
   )}food left shrinks. Open it and have its people work squares with more ${yieldMark(
