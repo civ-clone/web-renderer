@@ -2,7 +2,7 @@
   "turns": 21,
   "sequence": {
     "count": 331,
-    "hash": "f2650438ba268b26e84fc369e44aaa61e41e003b8a12ec25de72d5a702380cf1"
+    "hash": "5591184e5cd248bb69c1c517bd7f298d47cb21d5668132d761cd6ad3ad2dce45"
   },
   "channels": {
     "actionHandled": {
@@ -31,11 +31,11 @@
     },
     "gameDataPatch": {
       "count": 133,
-      "hash": "9c18cc3090171684dce7bed5af5feccc881c1f4ad76bf33528ee301e320f2b82"
+      "hash": "257b16c8dcc9c0fe4d5cff4cf7b43f0af8e1d1bf698af32ace32e1274b2df1d1"
     },
     "gameNotification": {
       "count": 1,
-      "hash": "74e935fece2d9ab5684f86c32291a2eb2970148bd19eef89c99cf8bad9a3104d"
+      "hash": "c8020eaffa9fba2c217ab0f654e81c04165d569417d9a1515371caf6f64ed740"
     },
     "intelligence": {
       "count": 2,
@@ -235,7 +235,7 @@
     "gameDataPatch 4f53cda18c2b ",
     "actionHandled 7f7077b195d9 {\"name\":\"EndTurn\",\"id\":\"[undefined]\",\"unitAction\":\"[undefined]\",\"target\":\"[un...",
     "turnEnded 74234e98afe7 null",
-    "gameDataPatch 56c9477c3714 update PlayerTile-gi, update City-1, update PlayerTreasury-1, update PlayerTile-5, update Turn-1, update Year-1, and 3 more",
+    "gameDataPatch 9cc315cdf06e update PlayerTile-gi, update City-1, update PlayerTreasury-1, update PlayerTile-5, update Turn-1, update Year-1, and 3 more",
     "turnStarted 74234e98afe7 null",
     "mapEvent 988605c38f43 {\"kind\":\"moved\",\"unit\":{\"id\":\"Warrior-1\",\"type\":\"Warrior\",\"player\":\"Player-1\"...",
     "gameDataPatch 03aed365ea5a update Diplomat-3, update PlayerTile-c7, update PlayerTile-b4, update Warrior-1, update Player-1[actions], update Player-1[mandatoryActions]",
@@ -252,7 +252,7 @@
     "gameDataPatch 628c67ecd6b6 update PlayerTile-6i, update City-4, update PlayerTile-5d",
     "gameDataPatch 97ef04c0315d update PlayerTile-5d, update PlayerTile-49",
     "gameDataPatch 678160167143 update PlayerTile-lf, update City-5, update PlayerTile-ka",
-    "gameDataPatch c21da68c7e84 update Turn-1, update Year-1, add Player-1, update Player-1[actions], update Player-1[mandatoryActions]",
+    "gameDataPatch cb7ddee252a0 update Turn-1, update Year-1, add Player-1, update Player-1[actions], update Player-1[mandatoryActions]",
     "turnStarted 74234e98afe7 null",
     "mapEvent 0ba87536dfb4 {\"kind\":\"moved\",\"unit\":{\"id\":\"Warrior-1\",\"type\":\"Warrior\",\"player\":\"Player-1\"...",
     "gameDataPatch fc67316546f5 update Diplomat-3, update PlayerTile-b4, update PlayerTile-c8, update Warrior-1, update Player-1[actions], update Player-1[mandatoryActions]",
@@ -269,7 +269,7 @@
     "gameDataPatch 88d7df2a468f update PlayerTile-5d",
     "gameDataPatch 9cd4ccf7e951 update PlayerTile-49, update PlayerTile-34",
     "gameDataPatch 835b33824ce2 update PlayerTile-ka",
-    "gameDataPatch d80765ab6022 update Turn-1, update Year-1, add Player-1, update Player-1[actions], update Player-1[mandatoryActions]",
+    "gameDataPatch 6b90bcd93b3d update Turn-1, update Year-1, add Player-1, update Player-1[actions], update Player-1[mandatoryActions]",
     "turnStarted 74234e98afe7 null",
     "mapEvent 851954ac5c4b {\"kind\":\"moved\",\"unit\":{\"id\":\"Warrior-1\",\"type\":\"Warrior\",\"player\":\"Player-1\"...",
     "gameDataPatch 27adda072a59 update Diplomat-3, update PlayerTile-c8, update PlayerTile-b4, update Warrior-1, update Player-1[actions], update Player-1[mandatoryActions]",
@@ -284,7 +284,7 @@
     "actionHandled 7f7077b195d9 {\"name\":\"EndTurn\",\"id\":\"[undefined]\",\"unitAction\":\"[undefined]\",\"target\":\"[un...",
     "turnEnded 74234e98afe7 null",
     "gameDataPatch 11663fa0ec0b update PlayerTile-34, update PlayerTile-1z",
-    "gameDataPatch ef07bfdeca84 update Turn-1, update Year-1, add Player-1, update Player-1[actions], update Player-1[mandatoryActions]",
+    "gameDataPatch 875a937500c3 update Turn-1, update Year-1, add Player-1, update Player-1[actions], update Player-1[mandatoryActions]",
     "turnStarted 74234e98afe7 null",
     "mapEvent 0ba87536dfb4 {\"kind\":\"moved\",\"unit\":{\"id\":\"Warrior-1\",\"type\":\"Warrior\",\"player\":\"Player-1\"...",
     "gameDataPatch c8b248a1b7aa update Diplomat-3, update PlayerTile-b4, update PlayerTile-c8, update Warrior-1, update Player-1[actions], update Player-1[mandatoryActions]",
@@ -299,7 +299,7 @@
     "actionHandled 7f7077b195d9 {\"name\":\"EndTurn\",\"id\":\"[undefined]\",\"unitAction\":\"[undefined]\",\"target\":\"[un...",
     "turnEnded 74234e98afe7 null",
     "gameDataPatch fc14a524e505 update PlayerTile-1z, update PlayerTile-32",
-    "gameDataPatch 37217a9d7f6e update Turn-1, update Year-1, add Player-1, update Player-1[actions], update Player-1[mandatoryActions]",
+    "gameDataPatch 70fadd022f36 update Turn-1, update Year-1, add Player-1, update Player-1[actions], update Player-1[mandatoryActions]",
     "turnStarted 74234e98afe7 null",
     "mapEvent 851954ac5c4b {\"kind\":\"moved\",\"unit\":{\"id\":\"Warrior-1\",\"type\":\"Warrior\",\"player\":\"Player-1\"...",
     "gameDataPatch b943d0bb3d1e update Diplomat-3, update PlayerTile-c8, update PlayerTile-b4, update Warrior-1, update Player-1[actions], update Player-1[mandatoryActions]",
@@ -315,7 +315,7 @@
     "turnEnded 74234e98afe7 null",
     "gameDataPatch 1ab65be9fc28 update PlayerTile-5d, update PlayerTile-32, update PlayerTile-31",
     "gameDataPatch 33ca43501a49 update PlayerTile-5d, update PlayerTile-49",
-    "gameDataPatch 8b97054f2936 update Turn-1, update Year-1, add Player-1, update Player-1[actions], update Player-1[mandatoryActions]",
+    "gameDataPatch aa83ba6e2f28 update Turn-1, update Year-1, add Player-1, update Player-1[actions], update Player-1[mandatoryActions]",
     "turnStarted 74234e98afe7 null",
     "mapEvent 0ba87536dfb4 {\"kind\":\"moved\",\"unit\":{\"id\":\"Warrior-1\",\"type\":\"Warrior\",\"player\":\"Player-1\"...",
     "gameDataPatch 2f347fd2d769 update Diplomat-3, update PlayerTile-b4, update PlayerTile-c8, update Warrior-1, update Player-1[actions], update Player-1[mandatoryActions]",
@@ -331,7 +331,7 @@
     "turnEnded 74234e98afe7 null",
     "gameDataPatch 69cf6053c0df update PlayerTile-31, update PlayerTile-1w",
     "gameDataPatch ddb8530cb97f update PlayerTile-49, update PlayerTile-34",
-    "gameDataPatch f76b5d73fcba update Turn-1, update Year-1, add Player-1, update Player-1[actions], update Player-1[mandatoryActions]",
+    "gameDataPatch b1eff86b45b2 update Turn-1, update Year-1, add Player-1, update Player-1[actions], update Player-1[mandatoryActions]",
     "turnStarted 74234e98afe7 null",
     "mapEvent 851954ac5c4b {\"kind\":\"moved\",\"unit\":{\"id\":\"Warrior-1\",\"type\":\"Warrior\",\"player\":\"Player-1\"...",
     "gameDataPatch 8fde25c91622 update Diplomat-3, update PlayerTile-c8, update PlayerTile-b4, update Warrior-1, update Player-1[actions], update Player-1[mandatoryActions]",
@@ -347,9 +347,9 @@
     "turnEnded 74234e98afe7 null",
     "gameDataPatch d08f09d7b178 update PlayerTile-1w, update PlayerTile-1v",
     "gameDataPatch ae4f9c0ea088 update PlayerTile-34, update PlayerTile-1z",
-    "gameDataPatch 3530ded7f731 update CityBuild-1, update Turn-1, update Year-1, add Player-1, update Player-1[actions], update Player-1[mandatoryActions]",
+    "gameDataPatch e33646328f22 update CityBuild-1, update Turn-1, update Year-1, add Player-1, update Player-1[actions], update Player-1[mandatoryActions]",
     "turnStarted 74234e98afe7 null",
-    "gameNotification 74e935fece2d {\"hierarchy\":{\"#ref\":\"Notification-1\"},\"objects\":{\"Notification-1\":{\"_\":\"Noti...",
+    "gameNotification c8020eaffa9f {\"hierarchy\":{\"#ref\":\"Notification-1\"},\"objects\":{\"Notification-1\":{\"_\":\"Noti...",
     "gameDataPatch c1638f26790c update CityBuild-1, update Player-1[actions], update Player-1[mandatoryActions]",
     "actionHandled cd3bdd60ffb4 {\"name\":\"CityBuild\",\"id\":\"CityBuild-1\",\"unitAction\":\"[undefined]\",\"target\":\"[...",
     "mapEvent 0ba87536dfb4 {\"kind\":\"moved\",\"unit\":{\"id\":\"Warrior-1\",\"type\":\"Warrior\",\"player\":\"Player-1\"...",
@@ -366,7 +366,7 @@
     "turnEnded 74234e98afe7 null",
     "gameDataPatch f638c79baca0 update PlayerTile-1v, update PlayerTile-1u",
     "gameDataPatch cdce692da07f update PlayerTile-1z, update PlayerTile-32",
-    "gameDataPatch 165f0a1bdb3d update Turn-1, update Year-1, add Player-1, update Player-1[actions], update Player-1[mandatoryActions]",
+    "gameDataPatch 2dacaa50f447 update Turn-1, update Year-1, add Player-1, update Player-1[actions], update Player-1[mandatoryActions]",
     "turnStarted 74234e98afe7 null",
     "mapEvent 851954ac5c4b {\"kind\":\"moved\",\"unit\":{\"id\":\"Warrior-1\",\"type\":\"Warrior\",\"player\":\"Player-1\"...",
     "gameDataPatch bf744e89b641 update Diplomat-3, update PlayerTile-c8, update PlayerTile-b4, update Warrior-1, update Player-1[actions], update Player-1[mandatoryActions]",
@@ -382,7 +382,7 @@
     "turnEnded 74234e98afe7 null",
     "gameDataPatch ed1c2ccc77fa update PlayerTile-1u, update PlayerTile-2x",
     "gameDataPatch 3fe82055d8f4 update PlayerTile-32, update PlayerTile-31",
-    "gameDataPatch aca33a567829 update Turn-1, update Year-1, add Player-1, update Player-1[actions], update Player-1[mandatoryActions]",
+    "gameDataPatch 28c1a239b411 update Turn-1, update Year-1, add Player-1, update Player-1[actions], update Player-1[mandatoryActions]",
     "turnStarted 74234e98afe7 null",
     "mapEvent 0ba87536dfb4 {\"kind\":\"moved\",\"unit\":{\"id\":\"Warrior-1\",\"type\":\"Warrior\",\"player\":\"Player-1\"...",
     "gameDataPatch bfed6c27d71e update Diplomat-3, update PlayerTile-b4, update PlayerTile-c8, update Warrior-1, update Player-1[actions], update Player-1[mandatoryActions]",
