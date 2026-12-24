@@ -1,4 +1,9 @@
-import { Point, SpriteAnchors } from '../tilesets/TilesetDescriptor';
+import {
+  Point,
+  SpriteAnchors,
+  TilesetDescriptor,
+  expandName,
+} from '../tilesets/TilesetDescriptor';
 import { Registry } from '@civ-clone/ui-platform/lib/registry';
 
 /** A sprite a plugin brings: the URL of its image, or what loads it. */
@@ -69,7 +74,87 @@ export const pluginArt = new Registry<PluginArt>(
   }
 );
 
-/** Whether a plugin brings a sprite named `name` for the pack `packId`, loaded yet or not. */
+/**
+ * Pictures a game's plugin borrows for its own classes from whichever pack is drawing (#2353): each of its sprites, by
+ *  the name a plugin's sprite has (`units/halberdier`, `city-improvements/ancestralshrine`: the class's name in lower
+ *  case), with the sprite to draw in its place, named the same way after the class every pack draws
+ *  (`units/spearman`, `city-improvements/temple`), or several, the first the pack has being drawn. Each pack's own
+ *  name for that class is found for it, so one entry suits every pack, and the player's colours go on as they do on the
+ *  unit borrowed from. Where the pack has none of them, the plugin's class is drawn as it is without art, a unit as a
+ *  marker with its initial; and art the plugin brings for a pack (`pluginArt`) is drawn rather than what it borrows.
+ */
+export type SpriteAliases = { [name: string]: string | string[] };
+
+export const spriteAliases = new Registry<SpriteAliases>(
+  'sprite aliases',
+  (aliases, id): void => {
+    if (
+      typeof aliases !== 'object' ||
+      aliases === null ||
+      !Object.entries(aliases).every(
+        ([name, targets]) =>
+          name !== '' &&
+          [targets].flat().length > 0 &&
+          [targets]
+            .flat()
+            .every((target) => typeof target === 'string' && target !== '')
+      )
+    ) {
+      throw new TypeError(
+        `${id}'s aliases must each name a sprite, or several, to draw in place of one.`
+      );
+    }
+  }
+);
+
+/** The sprites to draw in place of the one named `name`, first choice first: none when no plugin borrows for it. */
+export const spriteAliasTargets = (name: string): string[] =>
+  spriteAliases
+    .entries()
+    .flatMap(([, aliases]) =>
+      Object.prototype.hasOwnProperty.call(aliases, name)
+        ? [aliases[name]!].flat()
+        : []
+    );
+
+/** Every sprite a plugin borrows another for, by name. */
+export const aliasedSprites = (): string[] => [
+  ...new Set(
+    spriteAliases.entries().flatMap(([, aliases]) => Object.keys(aliases))
+  ),
+];
+
+/**
+ * The name `pack` draws the sprite `name` by, where `name` is as a plugin gives it, after a class in lower case: a
+ *  unit's is the pack's own word for that class (`units/knight` is Civ2's `units/knights`), the interface's is as the
+ *  pack lists it (`city-improvements/temple` is Civ2's `buildings/temple`), and any other is `name` itself.
+ */
+export const packSpriteName = (
+  pack: Pick<TilesetDescriptor, 'names' | 'units'>,
+  name: string
+): string => {
+  const [, unit] = /^units\/(.+)$/.exec(name) ?? [],
+    unitClass =
+      unit === undefined
+        ? undefined
+        : Object.keys(pack.names.unit).find(
+            (className) => className.toLowerCase() === unit
+          ),
+    ui = pack.names.ui;
+
+  if (unitClass !== undefined) {
+    return expandName(pack.units.sprite, { unit: pack.names.unit[unitClass]! });
+  }
+
+  return ui !== undefined && Object.prototype.hasOwnProperty.call(ui, name)
+    ? ui[name]!
+    : name;
+};
+
+/**
+ * Whether a plugin brings a sprite named `name` for the pack `packId`, loaded yet or not: one of its own, or one it
+ *  borrows from the pack (`spriteAliases`).
+ */
 export const isPluginSprite = (packId: string, name: string): boolean =>
   pluginArt
     .entries()
@@ -77,7 +162,7 @@ export const isPluginSprite = (packId: string, name: string): boolean =>
       ([, { packs, sprites }]) =>
         packs.includes(packId) &&
         Object.prototype.hasOwnProperty.call(sprites, name)
-    );
+    ) || spriteAliasTargets(name).length > 0;
 
 /** Where a plugin says `anchor` is on its sprite `sprite` in the pack `packId`, or null when none does. */
 export const pluginAnchor = (

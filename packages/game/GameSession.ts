@@ -3,7 +3,7 @@ import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { closeWindowsToTheMap } from '@civ-clone/ui-component-window/Window';
 import { City as CityData } from '@civ-clone/ui-protocol/types';
 import { assetStore } from '@civ-clone/ui-assets/AssetStore';
-import pluginArt from '@civ-clone/ui-assets/lib/pluginArt';
+import pluginArt, { spriteAliases } from '@civ-clone/ui-assets/lib/pluginArt';
 import { startUiPackages } from './lib/uiPackages';
 import { s } from '@dom111/element';
 import { t } from 'i18next';
@@ -574,9 +574,13 @@ export class GameSession {
         }
       });
 
-    this.#deps.transportDisposers.push(pluginArt.onChange(redrawPluginArt));
+    this.#deps.transportDisposers.push(
+      pluginArt.onChange(redrawPluginArt),
+      // And what they borrow from the pack drawing (#2353).
+      spriteAliases.onChange(redrawPluginArt)
+    );
 
-    if (pluginArt.entries().length > 0) {
+    if (pluginArt.entries().length > 0 || spriteAliases.entries().length > 0) {
       redrawPluginArt();
     }
 

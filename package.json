@@ -420,6 +420,7 @@
     "test:event-sounds": "node tools/run-suite.js ui eventSounds",
     "test:page-registries": "node tools/run-suite.js ui pageRegistries",
     "test:plugin-art": "node tools/run-suite.js ui pluginArt",
+    "test:sprite-aliases": "node tools/run-suite.js ui spriteAliases",
     "test:ui-packages": "node tools/run-suite.js ui uiPackages"
   },
   "civ-clone": {
