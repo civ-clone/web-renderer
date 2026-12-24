@@ -52,6 +52,10 @@ import {
 } from '@civ-clone/ui-platform/lib/interfaceMode';
 import { closeViewWindows } from '@civ-clone/ui-client/lib/reports';
 import { assetStore } from '@civ-clone/ui-assets/AssetStore';
+import pluginArt from '@civ-clone/ui-assets/lib/pluginArt';
+import { spritesGeneration } from '@civ-clone/ui-assets/lib/getPreloadedImage';
+import { GameScope } from '@civ-clone/ui-platform/lib/registry';
+import UnitDetails from '@civ-clone/ui-interface-classic/components/UnitDetails';
 import { playerActions } from '@civ-clone/ui-client/lib/playerActions';
 import { setUiPageParts } from '@civ-clone/ui-game/lib/uiPackages';
 import {
@@ -575,6 +579,39 @@ const run = async (): Promise<void> => {
 
     // Handed back, for what follows.
     deliver('saveFailed', { message: 'full', handOver: true });
+  }
+
+  // A game's plugins' art that arrives once the game's drawn (#1910): the Active Unit panel is shown its unit again,
+  //  with the sprites it now has.
+  {
+    const { update } = UnitDetails.prototype,
+      scope = new GameScope(),
+      shownWith: number[] = [],
+      before = spritesGeneration();
+
+    UnitDetails.prototype.update = function (this: UnitDetails, unit): void {
+      shownWith.push(spritesGeneration());
+      update.call(this, unit);
+    };
+
+    scope.register(pluginArt, 'fixtureSessionArt', {
+      packs: ['civ1'],
+      sprites: {
+        'unit/fixture': () => Promise.resolve(document.createElement('canvas')),
+      },
+    });
+    await assetStore.pluginArtReady;
+    await Promise.resolve();
+
+    expect(
+      "the unit's panel is shown again once a plugin's art has loaded",
+      [spritesGeneration() > before, shownWith.includes(spritesGeneration())],
+      [true, true]
+    );
+
+    UnitDetails.prototype.update = update;
+    scope.dispose();
+    await assetStore.pluginArtReady;
   }
 
   // The game carried over to a new page (#1118), for a theme's new interface art: saved for the page that replaces

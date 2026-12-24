@@ -83,11 +83,24 @@ export const checkLandmarkLook = (look: unknown, type: string): void => {
 /** The looks of a game's plugins' city buildings, by type: the page's, handed to the 3D map (`MapView3DDeps`). */
 export type PluginLandmarkLooks = (type: string) => LandmarkLook | undefined;
 
-let pluginLooks: PluginLandmarkLooks = () => undefined;
+const noPluginLooks: PluginLandmarkLooks = () => undefined;
+
+let pluginLooks: PluginLandmarkLooks = noPluginLooks;
 
 /** Where `landmarkLookOf` finds a game's plugins' buildings' looks from now on: the 3D map sets it from the page. */
-export const lookUpPluginLandmarks = (looks: PluginLandmarkLooks): void => {
-  pluginLooks = looks;
+export const lookUpPluginLandmarks = (
+  looks: PluginLandmarkLooks
+): (() => void) => {
+  // A function of this call's own, so what stops it can't stop a later one's.
+  const installed: PluginLandmarkLooks = (type) => looks(type);
+
+  pluginLooks = installed;
+
+  return (): void => {
+    if (pluginLooks === installed) {
+      pluginLooks = noPluginLooks;
+    }
+  };
 };
 
 /** What a game's plugin's city building of `type` is drawn as (`lookUpPluginLandmarks`), or nothing for none. */

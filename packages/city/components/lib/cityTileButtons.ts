@@ -227,6 +227,38 @@ const markOf = (action: CityTileAction | null): HTMLElement | null => {
 };
 
 /**
+ * What's offered for each tile of a city's map, by its id, with its mark: kept for one drawing of the screen, so each is
+ *  asked for and drawn once however many of its shading and buttons want it (#2018). Filled as they ask; a new one for
+ *  the next drawing. A click asks again (`squareButtons`).
+ */
+export type CityOffers = Map<
+  string,
+  { action: CityTileAction | null; mark: HTMLElement | null }
+>;
+
+const offerFor = (
+  tile: PlayerTile,
+  city: CityData,
+  context: CityTileActionContext | null,
+  offers: CityOffers
+): { action: CityTileAction | null; mark: HTMLElement | null } => {
+  if (context === null) {
+    return { action: null, mark: null };
+  }
+
+  let offer = offers.get(tile.id);
+
+  if (offer === undefined) {
+    const action = offeredAction(tile, city, context);
+
+    offer = { action, mark: markOf(action) };
+    offers.set(tile.id, offer);
+  }
+
+  return offer;
+};
+
+/**
  * How dark each tile of the city's map is drawn (#1976), by its id (`zoneShadeOf`): one a plugin marks an action on
  *  (`markOf`, as its button is marked) lightly, wherever it is, one of the city's own tiles, or of `outside` beyond
  *  them; any other of its own not at all, but for one a plugin says it can't work (`cityMapUnusable`); and any other,
@@ -235,12 +267,13 @@ const markOf = (action: CityTileAction | null): HTMLElement | null => {
 export const cityMapZones = (
   city: CityData,
   outside: PlayerTile[],
-  context: CityTileActionContext | null
+  context: CityTileActionContext | null,
+  offers: CityOffers = new Map()
 ): Map<string, number> => {
   const unusable = cityMapUnusable(city),
     zoneOf = (tile: PlayerTile, own: boolean): [string, number] => [
       tile.id,
-      zoneShadeOf(own, markOf(offeredAction(tile, city, context)) !== null),
+      zoneShadeOf(own, offerFor(tile, city, context, offers).mark !== null),
     ];
 
   return new Map([
@@ -271,7 +304,8 @@ export const squareButtons = <
   place: (button: HTMLButtonElement, at: Placed) => void,
   name = 'square',
   beyond: Beyond = new Map(),
-  context: CityTileActionContext | null = null
+  context: CityTileActionContext | null = null,
+  offers: CityOffers = new Map()
 ): HTMLElement => {
   const squares = s('<div class="city-squares" role="group"></div>'),
     // The city's own tiles a plugin says it can't work (#1976).
@@ -315,7 +349,7 @@ export const squareButtons = <
     //  answers. One beyond the city's own with none does nothing.
     const offered = (): CityTileAction | null =>
         offeredAction(tile, city, context),
-      action = offered(),
+      { action, mark } = offerFor(tile, city, context, offers),
       // Without the yields a plugin's reason for one it can't work may mark, as `actionWords`.
       label = withoutYieldMarks(
         outside === null
@@ -349,11 +383,11 @@ export const squareButtons = <
       button.title = words;
 
       // Its mark on the tile, where it has one: what the label says, seen without pointing at it.
-      const mark = markOf(action);
-
       if (mark !== null) {
         button.dataset.marked = '';
-        button.append(mark);
+        // The element itself, not a copy: its icons arrive later, in the one they were made for. Where another button
+        //  of this drawing has it already, one made afresh.
+        button.append(mark.parentNode === null ? mark : markOf(action)!);
       }
 
       button.setAttribute(
@@ -555,7 +589,8 @@ export const workSquare =
  */
 export const renderMapSquares = (
   city: CityData,
-  transport: Transport
+  transport: Transport,
+  offers: CityOffers = new Map()
 ): { element: HTMLElement; squares: CitySquare[] } => {
   const squares: CitySquare[] = [],
     // The tiles a plugin has the city's map show beyond its own (#1976), as the player knows them: the map draws
@@ -575,7 +610,7 @@ export const renderMapSquares = (
 
       return tile === undefined || !isSeen(tile) ? [] : [tile];
     }),
-    marks = cityMapZones(city, outside, { transport }),
+    marks = cityMapZones(city, outside, { transport }, offers),
     // Shaded in zones only where the screen shows tiles beyond the city's own, or a plugin marks one of its own.
     zones =
       outside.length === 0 && ![...marks.values()].some((shade) => shade > 0)
@@ -598,7 +633,8 @@ export const renderMapSquares = (
         }),
       'map-square',
       beyondOf(city, outside),
-      { transport }
+      { transport },
+      offers
     ),
     squares,
   };

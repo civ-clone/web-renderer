@@ -94,33 +94,60 @@ export const drawnPluginSprites = (): [
   ];
 };
 
-const sprite =
-  (draw: (context: CanvasRenderingContext2D) => void): DrawnSprite =>
-  (size) => {
-    const canvas = document.createElement('canvas');
+// Each drawing's sprite, made once, so the store knows it for the one it has drawn already (#1881).
+const spritesMade = new WeakMap<
+  (context: CanvasRenderingContext2D) => void,
+  DrawnSprite
+>();
 
-    canvas.width = size;
-    canvas.height = size;
+const sprite = (
+  draw: (context: CanvasRenderingContext2D) => void
+): DrawnSprite => {
+  const made: DrawnSprite =
+    spritesMade.get(draw) ?? ((size) => paint(draw, size));
 
-    const context = canvas.getContext('2d');
+  spritesMade.set(draw, made);
 
-    if (context !== null) {
-      context.save();
-      context.scale(size, size);
+  return made;
+};
 
-      // A plugin's drawing that fails leaves its picture empty, not the screen.
-      try {
-        draw(context);
-        context.restore();
-      } catch (error) {
-        console.error(error);
-        // What it drew before it failed, and what it did to the canvas, gone with it.
-        canvas.width = size;
-      }
+// The built-in icons' drawings, by name, each the one function.
+const builtInDraws = new Map(
+  drawnInterfaceSprites().map(([, name]) => [
+    name,
+    (context: CanvasRenderingContext2D): void =>
+      drawIcon(context, name, 0, 0, 1),
+  ])
+);
+
+const paint = (
+  draw: (context: CanvasRenderingContext2D) => void,
+  size: number
+): HTMLCanvasElement => {
+  const canvas = document.createElement('canvas');
+
+  canvas.width = size;
+  canvas.height = size;
+
+  const context = canvas.getContext('2d');
+
+  if (context !== null) {
+    context.save();
+    context.scale(size, size);
+
+    // A plugin's drawing that fails leaves its picture empty, not the screen.
+    try {
+      draw(context);
+      context.restore();
+    } catch (error) {
+      console.error(error);
+      // What it drew before it failed, and what it did to the canvas, gone with it.
+      canvas.width = size;
     }
+  }
 
-    return canvas;
-  };
+  return canvas;
+};
 
 let drawing = false;
 
@@ -132,7 +159,7 @@ const apply = (): void => {
           ([as, name]): [string, string, DrawnSprite] => [
             as,
             drawnKey(name),
-            sprite((context) => drawIcon(context, name, 0, 0, 1)),
+            sprite(builtInDraws.get(name)!),
           ]
         ),
         ...drawnPluginSprites().map(

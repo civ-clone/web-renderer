@@ -710,7 +710,8 @@ own)` gives the text, already translated, or `null` to leave it to the translati
   plugin's yield, made content by its own rules with nothing to draw, is named by a translation, with no registry:
   `City.Happiness.reason.<the yield's class name>` in the plugin's `translations/en.ts`, in the `default` namespace,
   with the yield as `reason` to say more from, so `'City.Happiness.reason.PeacefulTeachingsContent': 'Peaceful
-Teachings'`, or `'… ({{reason.value}})'`. With no key of its own it's the yield's name (`<class name>.name` in
+Teachings'`, or `'… ({{reason.value}})'`. The yield's value is `count` too, so a key can have plural forms
+  (`…_one`, `…_other`). An `en-GB.ts` is only needed where the British words differ, as `en` covers the rest. With no key of its own it's the yield's name (`<class name>.name` in
   `yield`), and with neither, its class name as words ("Population unhappiness"), never the class name as it is.
   `happinessReasonLabel` in `@civ-clone/ui-city/components/lib/cityYields` is what both reports call.
 - **Typing.** `GameScope.register` types an entry by its registry (`NoInfer`), so a literal such as `above: 'yields'`

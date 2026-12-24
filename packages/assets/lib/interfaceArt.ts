@@ -299,7 +299,9 @@ export const interfaceSprite = (name: string): InterfaceSprite => {
 //  holds the element, doesn't keep it alive. Elements gone are let go as the sprites change, and every so often as more
 //  are added.
 const followed = new Set<WeakRef<Element>>(),
-  redraws = new WeakMap<Element, () => void>();
+  redraws = new WeakMap<Element, () => void>(),
+  // Those drawn again in any game (`followSprites`).
+  inAnyGame = new WeakSet<Element>();
 
 let addedSincePrune = 0;
 
@@ -315,19 +317,27 @@ const prune = (): void => {
 onPreloadedImagesChanged(() => {
   prune();
 
-  // Drawn in a Civ2 game that's over: a Civ1 game's pictures are the theme's, and stay as they are.
-  if (gameInterfaceArt() === null) {
-    return;
-  }
+  // Drawn in a Civ2 game that's over: a Civ1 game's pictures are the theme's, and stay as they are, but for those
+  //  still waiting for theirs.
+  const themes = gameInterfaceArt() === null;
 
   followed.forEach((ref) => {
     const element = ref.deref();
 
-    if (element !== undefined) {
+    if (element !== undefined && (!themes || inAnyGame.has(element))) {
       redraws.get(element)?.();
     }
   });
 });
+
+const follow = (element: Element, refresh: () => void): void => {
+  redraws.set(element, refresh);
+  followed.add(new WeakRef(element));
+
+  if (++addedSincePrune >= 256) {
+    prune();
+  }
+};
 
 /**
  * Runs `refresh` whenever the sprites drawn from change, for as long as `element` is around, in a game with interface
@@ -344,12 +354,16 @@ export const followInterfaceArt = (
     return;
   }
 
-  redraws.set(element, refresh);
-  followed.add(new WeakRef(element));
+  follow(element, refresh);
+};
 
-  if (++addedSincePrune >= 256) {
-    prune();
-  }
+/**
+ * `followInterfaceArt` in any game, for a picture that may not be there yet: a game's plugin's sprite registered, or a
+ *  hosted sheet finishing, once it's been drawn without (#1883).
+ */
+export const followSprites = (element: Element, refresh: () => void): void => {
+  inAnyGame.add(element);
+  follow(element, refresh);
 };
 
 /** How many elements follow the interface's art (`followInterfaceArt`), the ones gone let go first: for a test. */

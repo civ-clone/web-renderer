@@ -43,6 +43,8 @@ import { t } from 'i18next';
 import type { CityScreen } from '@civ-clone/ui-client/lib/openCity';
 import { instance as options } from '@civ-clone/ui-platform/GameOptionsRegistry';
 import { mapTilesetOption } from '@civ-clone/ui-assets/lib/tilesets';
+import { hasTileMarks } from '@civ-clone/ui-client/lib/tileMarks';
+import { onTileIconsChanged } from '@civ-clone/ui-client/lib/tileIcons';
 
 // The id of the note that a city's build can't be completed yet (#959), which its Buy buttons are described by.
 const heldNoteId = (city: CityData): string => `city-held-${city.id}`,
@@ -266,6 +268,8 @@ export class City extends Window {
   #model: CityScreenModel;
   // The map's art chosen again while the screen is open (#1118): its map and units are drawn again with it.
   #stopFollowingArt: () => void;
+  // Or the icons of what plugins mark the tiles with shown or hidden (#2160), which its map is drawn with.
+  #stopFollowingTileIcons: () => void;
 
   /**
    * With `readOnly`, as for a rival's city a Diplomat has investigated (#58), the screen shows the city as it was sent
@@ -358,10 +362,13 @@ export class City extends Window {
         key ===
         mapTilesetOption(model.city().player?.world?.topologyId ?? 'square')
       ) {
-        const restoreFocus = keepFocus(this.element());
+        this.#redraw();
+      }
+    });
 
-        this.#draw(model.city());
-        restoreFocus();
+    this.#stopFollowingTileIcons = onTileIconsChanged((): void => {
+      if (hasTileMarks()) {
+        this.#redraw();
       }
     });
 
@@ -370,6 +377,14 @@ export class City extends Window {
 
   #draw(city: CityData): void {
     this.update(this.#layout.render(city, this.#context));
+  }
+
+  // Drawn again as it is, the keyboard staying on the control it was on.
+  #redraw(): void {
+    const restoreFocus = keepFocus(this.element());
+
+    this.#draw(this.#model.city());
+    restoreFocus();
   }
 
   #keydown(event: KeyboardEvent, readOnly: boolean): void {
@@ -458,6 +473,7 @@ export class City extends Window {
     this.#context.onMap?.release();
     this.#model.close();
     this.#stopFollowingArt();
+    this.#stopFollowingTileIcons();
 
     super.close();
   }

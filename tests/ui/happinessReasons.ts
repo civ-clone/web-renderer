@@ -84,6 +84,8 @@ const run = async (): Promise<void> => {
     'City.Happiness.reason.PeacefulTeachingsContent':
       'Peaceful Teachings ({{reason.value}})',
     'City.Happiness.reason.SaintContent': 'By {{reason.by}}',
+    'City.Happiness.reason.CalmedContent_one': '{{count}} citizen calmed',
+    'City.Happiness.reason.CalmedContent_other': '{{count}} citizens calmed',
   });
   i18next.addResources('en', 'yield', {
     'PilgrimContent.name': 'Pilgrims',
@@ -95,6 +97,13 @@ const run = async (): Promise<void> => {
       cause({ _: 'PeacefulTeachingsContent', value: 2 }).yield
     ),
     'Peaceful Teachings (2)'
+  );
+  expect(
+    "a plugin's reason in plural forms, by the yield's value (#1942)",
+    [1, 2].map((value) =>
+      happinessReasonLabel(cause({ _: 'CalmedContent', value }).yield)
+    ),
+    ['1 citizen calmed', '2 citizens calmed']
   );
   expect(
     "one with no key of its own, by the yield's name",

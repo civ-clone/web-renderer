@@ -528,25 +528,40 @@ export class AssetStore extends Store<{
   /**
    * Draws from `sprites` from then on, each drawn in code and kept by its key, in place of any there were: the icons
    *  made for the 3D map (#1463). Each is there at once, at `DRAWN_SIZE`, for what draws a sprite at its own size, and
-   *  made again at the size it's shown at for an `<img>` (`shownAtURL`).
+   *  made again at the size it's shown at for an `<img>` (`shownAtURL`). One there already under its key, drawn by
+   *  the same function, is kept as it was, with what was made of it (#1881).
    */
   setDrawn(sprites: ReadonlyMap<string, DrawnSprite>): void {
     // What's drawn from already, without the drawings there were.
-    const loaded = new Map(this.#loaded);
+    const loaded = new Map(this.#loaded),
+      before = this.#drawn,
+      images = this.#hosted.get(DRAWN_MARK),
+      unchanged = (key: string): boolean =>
+        before.get(key) === sprites.get(key);
 
-    this.#drawn.forEach((_, key) => loaded.delete(key));
+    before.forEach((_, key) => loaded.delete(key));
     this.#drawn = new Map(sprites);
     this.#hosted.set(
       DRAWN_MARK,
       new Map(
         [...sprites].map(([key, draw]): [string, CanvasImageSource] => [
           key,
-          draw(DRAWN_SIZE),
+          unchanged(key) ? images!.get(key)! : draw(DRAWN_SIZE),
         ])
       )
     );
-    this.#cachedScaledImages.clear();
-    this.#cachedURLs.clear();
+
+    // What was made of the drawings that have gone or come, each cached by its sprite's key, `@` and a size.
+    [this.#cachedScaledImages, this.#cachedURLs].forEach(
+      (cache: Map<string, unknown>) =>
+        [...cache.keys()].forEach((cached) => {
+          const key = cached.slice(0, cached.lastIndexOf('@'));
+
+          if ((before.has(key) || sprites.has(key)) && !unchanged(key)) {
+            cache.delete(cached);
+          }
+        })
+    );
     this.#show(loaded);
   }
 

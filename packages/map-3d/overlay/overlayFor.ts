@@ -280,11 +280,22 @@ export type MarkedSpecials = (
   tile: Tile
 ) => readonly { special: string; insteadOf?: readonly string[] }[];
 
-let markedSpecials: MarkedSpecials = () => [];
+const noMarkedSpecials: MarkedSpecials = () => [];
+
+let markedSpecials: MarkedSpecials = noMarkedSpecials;
 
 /** Where `specialsOn` finds the specials a tile's marks stand for from now on: the 3D map sets it from the page. */
-export const lookUpMarkedSpecials = (marked: MarkedSpecials): void => {
-  markedSpecials = marked;
+export const lookUpMarkedSpecials = (marked: MarkedSpecials): (() => void) => {
+  // A function of this call's own, so what stops it can't stop a later one's.
+  const installed: MarkedSpecials = (tile) => marked(tile);
+
+  markedSpecials = installed;
+
+  return (): void => {
+    if (markedSpecials === installed) {
+      markedSpecials = noMarkedSpecials;
+    }
+  };
 };
 
 /**
