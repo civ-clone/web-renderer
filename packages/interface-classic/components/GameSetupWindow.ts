@@ -18,6 +18,7 @@ import startFromSetup, {
 } from '@civ-clone/ui-menus/lib/setupStart';
 import {
   cell,
+  cityStateControls,
   civilizationOptions,
   leaderName,
   option,
@@ -526,16 +527,22 @@ export class GameSetupWindow extends Window {
         h(aiSelect, { change: () => (seat.ai = aiSelect.value) });
 
         const row = document.createElement('tr'),
-          number = cell(),
-          cityState = cell();
+          number = cell();
 
         number.textContent = String(index + 1);
-        cityState.textContent = t('GameSetup.city-state');
 
         row.append(
           number,
           // A city state's is always the computer's.
-          seat.cityState ? cityState : cell(kindSelect),
+          seat.cityState
+            ? cell(
+                ...cityStateControls(
+                  setup,
+                  seat,
+                  `${t('GameSetup.city-state-type')} ${index + 1}`
+                )
+              )
+            : cell(kindSelect),
           cell(nameInput),
           cell(civilizationSelect),
           cell(leaderSelect),

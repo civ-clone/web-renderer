@@ -19,6 +19,10 @@ export const wonderName = (wonder: string): string =>
 export const civilizationName = (civilization: string): string =>
   named(`${civilization}.name`, civilization, 'civilization');
 
+/** A type of city state, by what it gives its friends: `Science`. */
+export const cityStateTypeName = (type: string): string =>
+  named(`CityStateType.${type}.name`, type, 'civilization');
+
 /** A civilization's people: `Romans`. */
 export const civilizationPlural = (civilization: string): string =>
   named(`${civilization}.plural`, civilization, 'civilization');

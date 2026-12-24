@@ -11,6 +11,9 @@ import './lib/grids';
 import './lib/artPacks';
 import './lib/selectValue';
 
+import GameSetup, {
+  requestSetupData,
+} from '@civ-clone/ui-client/lib/gameSetup';
 import GameSetupForm from '@civ-clone/ui-interface-modern/components/GameSetupForm';
 import GameSetupWindow from '@civ-clone/ui-interface-classic/components/GameSetupWindow';
 import Request from '@civ-clone/core-data-client/Request';
@@ -116,6 +119,8 @@ const fakeWorker = (
         switch (request.channel()) {
           case 'civilizations':
             return [...civilizations, ...cityStates];
+          case 'cityStateTypes':
+            return ['ScienceCityState', 'GoldCityState'];
           case 'aiClients':
             return aiClients;
           case 'difficulties':
@@ -606,6 +611,11 @@ const run = async (): Promise<void> => {
     addCityState(view.element),
     null
   );
+  expect(
+    'nor is the game asked for the types of them',
+    view.log.some(({ channel }) => channel === 'cityStateTypes'),
+    false
+  );
 
   view = await open(undefined, cityStates);
 
@@ -655,18 +665,52 @@ const run = async (): Promise<void> => {
     view.rows()[players + 1]!.querySelector('select[name=leader]')!,
     'EnricoDandolo'
   );
+
+  // Its type (base-city-state-influence), beside what says it's one.
+  const typeSelect = (element: Element): HTMLSelectElement =>
+    element.querySelector('select[name=cityStateType]')!;
+
+  expect(
+    'its type is chosen beside it, or left to chance, and no other seat has one',
+    [
+      view.element.querySelectorAll('select[name=cityStateType]').length,
+      Array.from(typeSelect(view.element).querySelectorAll('option')).map(
+        (option) => (option as HTMLOptionElement).value
+      ),
+      view.form.seats().at(-1)?.cityStateType ?? 'random',
+    ],
+    [1, ['random', 'ScienceCityState', 'GoldCityState'], 'random']
+  );
+
+  choose(typeSelect(view.element), 'GoldCityState');
   click(view.start());
   await settle();
 
   expect(
-    'and Start says which seat is a city state, with its leader',
+    'and Start says which seat is a city state, with its leader and type',
     view.options()?.seats.at(-1),
     {
       kind: 'computer',
       civilization: 'Venetian',
       leader: 'EnricoDandolo',
       cityState: true,
+      cityStateType: 'GoldCityState',
     }
+  );
+
+  const data = await requestSetupData(view.transport);
+
+  // A setup made again, as for a change of rules or add-ons, keeps the type where the game still has it.
+  expect(
+    'a setup made from it keeps the type chosen, or leaves it to chance where there’s no such type',
+    [['ScienceCityState', 'GoldCityState'], ['ScienceCityState']].map(
+      (cityStateTypes) =>
+        new GameSetup(
+          { ...data, cityStateTypes },
+          new GameSetup(data, { seats: view.form.seats() }).carried()
+        ).seats.at(-1)?.cityStateType ?? 'random'
+    ),
+    ['GoldCityState', 'random']
   );
 
   const classicStates = fakeWorker(undefined, cityStates),
@@ -683,8 +727,9 @@ const run = async (): Promise<void> => {
       classicSetup.seats().at(-1)?.cityState,
       offered(classicElement, last),
       classicElement.querySelectorAll('select[name=kind]').length,
+      typeSelect(classicElement).querySelectorAll('option').length,
     ],
-    [true, [['Venetian', 'Ragusan'], all], last]
+    [true, [['Venetian', 'Ragusan'], all], last, 3]
   );
 
   applyInterface('classic', null, document.documentElement);

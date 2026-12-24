@@ -194,6 +194,30 @@ than one of the set's plugins, so one package serves every set, and a game recor
   set gained a core add-on still loads without it;
 - the setup shows each ticked and disabled, saying it's part of these rules.
 
+### Extending another add-on
+
+An add-on can add to another without either needing the other: a Culture type of city state where both City states and
+Culture are ticked, and nothing where only one is. It takes no more than what's above, in three parts:
+
+1. **The one extended keeps an open list** (`defineExtension`, #1818) in a package of its own that has no rule set or
+   add-on beneath it, and does all it does by reading that list. `base-city-state-influence` keeps the types of city
+   state in `cityStateTypes`; its rules, the computer players, the report and Game setup go by what's in it, and name
+   no type themselves. The add-on registers its own the same way anyone else's are.
+2. **A glue package adds to it.** Its `civ-clone.when` names both add-ons, so it's part of any game that has the two, is
+   loaded after them, and is recorded in the save. It registers its class with the game's `classes`, for saves, and with
+   the list, then whatever rules make it do something.
+3. **Each side's words and pictures go with it:** the glue's `ui` package brings the type's name, by the key the
+   extended add-on's page looks for, `CityStateType.<class>.name`.
+
+What to keep in mind:
+
+- **Whose repository:** the glue goes with the add-on that gains by it, the one that knows both. Here that's City states,
+  which has to know what a friend is given.
+- **An open list is read late:** as the game starts, or by a rule as it's asked, never as a package loads. What a glue
+  package adds isn't there until every add-on has loaded.
+- **The list says nothing of who added to it.** Code that asks "is Culture here?" belongs in the glue.
+- **A save made before the glue was installed** loads without it, and what it has already dealt stays as it is.
+
 ### A set's own packages from a plugin's repository
 
 A package installed from a plugin's own repository reaches a game through an add-on's tick, so that an unticked plugin

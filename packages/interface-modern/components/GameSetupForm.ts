@@ -8,6 +8,7 @@ import GameSetup, {
 } from '@civ-clone/ui-client/lib/gameSetup';
 import {
   cell,
+  cityStateControls,
   civilizationOptions,
   leaderName,
   option,
@@ -675,13 +676,13 @@ export class GameSetupForm extends Window {
       heading,
       // A city state's is always the computer's.
       cell(
-        seat.cityState
-          ? s(
-              `<span class="ui-game-setup-city-state">${t(
-                'GameSetup.city-state'
-              )}</span>`
+        ...(seat.cityState
+          ? cityStateControls(
+              setup,
+              seat,
+              `${t('GameSetup.city-state-type')} ${number}`
             )
-          : toggle
+          : [toggle])
       ),
       cell(nameInput),
       cell(

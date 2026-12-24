@@ -16,6 +16,7 @@
     "./Requests/CityBuildUnavailable": "./Requests/CityBuildUnavailable.ts",
     "./Requests/CivilizationPower": "./Requests/CivilizationPower.ts",
     "./Requests/CivilizationScore": "./Requests/CivilizationScore.ts",
+    "./Requests/CityStateTypes": "./Requests/CityStateTypes.ts",
     "./Requests/Civilizations": "./Requests/Civilizations.ts",
     "./Requests/CivilizationsRuledOut": "./Requests/CivilizationsRuledOut.ts",
     "./Requests/Civilopedia": "./Requests/Civilopedia.ts",
