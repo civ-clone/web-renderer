@@ -503,7 +503,10 @@ export const drawnWith = (
 /**
  * Whether the page may offer `set` for a new game, given the art packs it has installed (`tilesets`, by id): a set
  *  drawn with art packs of its own once one of them is there, and any other unless it's hidden. One New Game doesn't
- *  offer (`offered`, #2352) is told to the page as the rest are, saying so: the page starts it from somewhere else.
+ *  offer (`offered`, #2352) goes by the same rule, and is told to the page saying so (`offered: false`), for what
+ *  starts it and for a save of it: with no art of its own it is always told, as it can't be hidden too; with art of
+ *  its own, only to a page that says it has some of it. So whatever lists such sets (a Scenarios menu) asks with every
+ *  art pack that can be imported, as a save's load does (`followSavedRuleSet`), to learn of those whose art isn't here.
  */
 export const isOffered = (
   set: Pick<PluginSet, 'hidden' | 'tilesets'>,

@@ -192,6 +192,8 @@ export class Game implements IGame {
         `There are no ${JSON.stringify(
           id
         )} rules here: the rules here are ${offeredSets(this.#plugins)
+          // Those New Game offers: one it doesn't (#2352) is asked for by what starts it, not picked from these.
+          .filter(({ offered }) => offered !== false)
           .map(({ id }) => id)
           .join(', ')}.`
       );

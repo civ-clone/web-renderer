@@ -52,11 +52,15 @@
 //  depended on, so a set is never there without its own package; leaving that package out (`civ-clone.excludes`) leaves
 //  its set out too. One id declared twice, by two plugins or by a plugin and the root, is a problem.
 //
+// A set's id, the root's or a plugin's, is lower-case letters, digits and hyphens, starting with a letter: the sets are
+//  kept by id in their order, which an id that reads as a number would jump, and one such as `__proto__` wouldn't be
+//  kept at all.
+//
 // A set New Game **doesn't offer** (`offered: false`, #2352) is played only when it is asked for by its id, as a
 //  scenario is from the menu it is chosen in. That isn't `hidden`, which is "not offered yet, unless its art is
 //  imported": this one is never listed, whatever art there is. Its own setting, as `hidden` is. It is a set like any
 //  other to the worker, in saves and for add-ons. Neither set a game gets without asking may be one, nor may a set
-//  New Game offers have one as its original rules.
+//  New Game offers have one as its original rules. It can't be `hidden` as well, which says it will be offered.
 
 // Plugins are ordered and looked up by package name (#474), which today is always the package's folder name too: an
 //  aliased install whose name differs from its folder would sort differently from main's directory order.
@@ -86,6 +90,11 @@ const tilesetsOf = ({ tileset }) => {
 const followedDependencies = ({ dependencies = [], importsOnly = [] }) =>
   dependencies.filter((name) => !importsOnly.includes(name));
 
+// What a set's id may be: the sets are kept by id, in order, in a plain object.
+const SET_ID = /^[a-z][a-z0-9-]*$/,
+  SET_ID_RULE =
+    "which isn't lower-case letters, digits and hyphens, starting with a letter";
+
 const resolvePluginSets = (
   rootSets,
   plugins,
@@ -94,13 +103,26 @@ const resolvePluginSets = (
 ) => {
   const installed = new Map(plugins.map((plugin) => [plugin.name, plugin])),
     problems = [],
-    // The root's sets, then those the plugins declare (#2352), and the package that declares each of those.
-    sets = { ...rootSets },
+    // The root's sets, then those the plugins declare (#2352), and the package that declares each of those. Only
+    //  those with an id a set may have: any other is a problem, and no set.
+    //  Looked up by id with nothing inherited, so that a set extending `constructor` extends one there isn't.
+    sets = Object.assign(
+      Object.create(null),
+      Object.fromEntries(
+        Object.entries(rootSets).filter(([id]) => SET_ID.test(id))
+      )
+    ),
     declaredBy = new Map(),
     resolved = [],
     loaded = new Set(),
     // Each set's plugins, and every package its walk reached, plugins and libraries alike.
     reached = new Map();
+
+  Object.keys(rootSets)
+    .filter((id) => !SET_ID.test(id))
+    .forEach((id) =>
+      problems.push(`set ${JSON.stringify(id)} has an id ${SET_ID_RULE}`)
+    );
 
   plugins
     .filter(({ set }) => set !== undefined)
@@ -123,7 +145,15 @@ const resolvePluginSets = (
 
       const { id, ...entry } = set;
 
-      if (Object.prototype.hasOwnProperty.call(rootSets, id)) {
+      if (!SET_ID.test(id)) {
+        problems.push(
+          `${name} declares the set ${JSON.stringify(id)}, ${SET_ID_RULE}`
+        );
+
+        return;
+      }
+
+      if (id in sets && !declaredBy.has(id)) {
         problems.push(
           `${name} declares the set ${id}, which \`civ-clone.sets\` has already`
         );
@@ -283,6 +313,13 @@ const resolvePluginSets = (
         );
       }
     });
+
+    // Hidden is "not offered yet", and this one never is.
+    if (sets[id].hidden === true && sets[id].offered === false) {
+      problems.push(
+        `set ${id} is \`hidden\` and has \`offered: false\`: it's one or the other, as a hidden set is offered once its art is imported`
+      );
+    }
 
     // The art packs a set's games are drawn with, by tileset id, the first there is (Civ2's, then civ.one's own): a
     //  page offers the set only once one of them is installed. A name, a list of them, or nothing.

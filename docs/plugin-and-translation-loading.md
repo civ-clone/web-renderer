@@ -38,9 +38,12 @@ The project uses generated import lists rather than dynamic runtime discovery in
   their own (a scenario's). They come after the root's, and may extend one of them. The declaring package is one of
   its set's plugins, and a package left out by `excludes` declares nothing.
 - A set marked `offered: false` (#2352) is never listed by New Game, whatever art there is, which isn't what `hidden`
-  says: it is started from somewhere else, by its id. The worker plays, saves and loads it as any set, and tells the
-  page of it with the rest, saying so; the page leaves it out of New Game, Earth and the setup
-  (`gameChoices` in `packages/menus/lib/pluginSets.ts`).
+  says, and a set can't be both: it is started from somewhere else, by its id. The worker plays, saves and loads it as
+  any set, and tells the page of it with the rest, saying so, by the same rule (`isOffered`): one with no `tileset`
+  always, one with a `tileset` to a page that says it has one of those art packs. The page leaves it out of New Game,
+  Earth and the setup (`gameChoices` in `packages/menus/lib/pluginSets.ts`).
+- The plugins are found by `tools/lib/pluginEntrypoints.js`, which `tests/engine/pluginSets.ts` runs on packages made
+  up for it.
 - The generator stops, saying why, when:
   - a set names a plugin that isn't installed;
   - two plugins in a set conflict (`civ-clone.conflicts` in a plugin's own `package.json`, or in the root's
@@ -48,8 +51,10 @@ The project uses generated import lists rather than dynamic runtime discovery in
   - a plugin installed is in no set;
   - a set extends a set that doesn't exist, or itself;
   - a plugin declares a set the root or another plugin has already, isn't one of its own set's plugins, or its
-    `civ-clone.set` has no `id`;
-  - a set's `offered` or `hidden` isn't true or false, or a set New Game offers has one it doesn't as its `original`;
+    `civ-clone.set` has no `id`; or a package that isn't a plugin declares one (no entry point, or a UI package);
+  - a set's id isn't lower-case letters, digits and hyphens, starting with a letter;
+  - a set's `offered` or `hidden` isn't true or false, a set is `hidden` with `offered: false`, or a set New Game
+    offers has one it doesn't as its `original`;
   - a set has no `rules`;
   - a set's `tileset` isn't a tileset's id or a non-empty list of them, or a set extends one with a `tileset`
     without naming one itself;

@@ -110,12 +110,15 @@ Each package declares its part:
   generator takes it after the root's sets, and it is a set like any other: it may extend one of theirs, or another
   plugin's. The package that declares it must be one of its plugins, named there or depended on, so the host leaves
   the set out by leaving that package out (`civ-clone.excludes`), with the set's other packages. One id declared twice,
-  by two plugins or by a plugin and the root, stops the build.
+  by two plugins or by a plugin and the root, stops the build, as does a declaration in a package that can't be a
+  plugin: a library with no entry point, or a UI package. A set's id, here or in the root, is lower-case letters,
+  digits and hyphens, starting with a letter.
 - **`offered: false`** on a set, the root's or a plugin's, means New Game never lists it: it is started from
   somewhere else, by its id (a scenario, from the Scenarios menu of #2353). That isn't `hidden`, which is "not offered
   yet, unless its art is imported". It is the set's own setting, as `hidden` is, so a set built on one is offered
   unless it says otherwise. Neither `defaultSet` nor `setForSavesWithoutOne` may be one, nor the `original` of a set
-  New Game offers.
+  New Game offers, though it may name a game New Game offers as its own `original`. A set can't be both `hidden` and
+  `offered: false`: a hidden set is offered once its art is imported.
 - **Class names are unique.** What reaches the page as an object's type is its class's name
   (`core-data-object/DataObject.ts`), and the worker and the page match actions, sprites and translations on it. A
   class's `static type`, which `MonarchyAdvance` uses to keep saves apart, doesn't travel. So a plugin's classes must
@@ -238,15 +241,21 @@ A set with `offered: false` (#2352, section 3) is a set like any other to the ge
 
 - `src/js/pluginSets.ts` records it with `offered: false`, and `src/js/addOns.ts` lists it (`unofferedSets`), so the
   page asks the worker which game it has whenever one is installed (`mayOfferOtherGames()`), as it does for an add-on;
-- the worker's `pluginSets` answer has it among the sets, saying `offered: false`, where its art is there or it needs
-  none. `choosePluginSet` with its id loads it, a save records it as `pluginSet`, and a load needs it. Add-ons are
-  offered for it by the usual rules, and its own core and default add-ons are those of any set;
+- the worker's `pluginSets` answer has it among the sets, saying `offered: false`, by the rule every set goes by
+  (`isOffered`): one with no `tileset` always, as it can't be hidden; one with a `tileset` only when the page says it
+  has one of those art packs. So one whose art isn't imported isn't in the answer to a page asking with the art it
+  has. Whatever lists these sets (the Scenarios menu of #2353) asks again with every art pack that can be imported
+  (`importableTilesets`), as a save's load does, to learn of those and of the art each needs. `choosePluginSet` with
+  its id loads it whatever art the page has, a save records it as `pluginSet`, and a load needs it. Add-ons are
+  offered for it by the usual rules, and its own core and default add-ons are those of any set. A refusal that names
+  "the rules here" names those New Game offers;
 - the page leaves it out of everything New Game makes its lists from (`gameChoices` in
   `packages/menus/lib/pluginSets.ts`): the games, the setup's sets in both interfaces, and the game preselected. So a
   worker that has played one, or loaded a save of one, is replaced for quick start, Earth and the setup, which play
   the default unless another game is picked. What it was last started with is kept under its own id, which nothing
   of New Game reads;
-- a save of it loads as any save does: the page follows its art from the worker's answer, where it still is.
+- a save of it loads as any save does: the page follows its art from the worker's answer, where it still is
+  (`followSavedRuleSet`), and one whose art isn't imported is refused, saying which to import, as Civ2's is.
 
 ### Tests and tools
 

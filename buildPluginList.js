@@ -7,6 +7,7 @@ const {
   followedDependencies,
   resolvePluginSets,
 } = require('./tools/lib/pluginSets');
+const { pluginEntrypoints } = require('./tools/lib/pluginEntrypoints');
 const {
   uiPackageFiles,
   uiPackagesIn,
@@ -14,123 +15,11 @@ const {
   workerLoaders,
 } = require('./tools/lib/uiPackages');
 
-// Each package's plugin entry point, sorted by package directory name.
-//
-// The order matters: rules at the same priority run in the order they were
-// registered, and a plugin registers its rules when it is imported, so the
-// import order is part of how the game plays. `glob` returns whatever order
-// the filesystem lists a directory in — reverse-alphabetical on APFS, hash
-// order on ext4 — so without the sort a game played on another machine, or on
-// CI, plays differently from the same seed here (#474).
-//
-// A package with no entry point at all is a library, not a plugin, and is left
-// out quietly. One that declares a `main` that is not there, or whose
-// `package.json` cannot be read, is left out with a warning.
-// The packages that declare a set (`civ-clone.set`, #2352) and have no entry point: none is a plugin, so its set would
-//  be left out without a word.
-const setsWithoutPlugin = [];
-
-const getScriptEntrypoints = (glob = globModule, fs = fsModule) => {
-  const config = require('./package.json')['civ-clone'] ?? {},
-    excludes = config.excludes ?? [],
-    paths = config.paths ?? ['node_modules/@civ-clone/*'],
-    entrypoints = [];
-
-  paths.forEach((pattern) => {
-    (glob.sync(pattern, { cwd: __dirname, absolute: true }) || []).forEach(
-      (pathName) => {
-        // The frontend's own packages, `@civ-clone/ui-*` (#825), are this repository's, never plugins.
-        if (
-          excludes.includes(path.basename(pathName)) ||
-          path.basename(pathName).startsWith('ui-')
-        ) {
-          return;
-        }
-
-        let packageDetails;
-
-        try {
-          packageDetails = JSON.parse(
-            fs.readFileSync(path.resolve(pathName, 'package.json'), 'utf8')
-          );
-        } catch (e) {
-          console.warn(`skipped ${pathName}: ${e.message}`);
-
-          return;
-        }
-
-        // A UI package (#1819), whatever its directory is called: what it brings is read by `tools/lib/uiPackages.js`,
-        //  and it is never an engine plugin, in no set, manifest or save.
-        if ('ui' in (packageDetails['civ-clone'] ?? {})) {
-          return;
-        }
-
-        const record = (entrypoint) =>
-          entrypoints.push({
-            directory: path.basename(pathName),
-            entrypoint,
-            name: packageDetails.name,
-            version: packageDetails.version,
-            // What it needs loaded with it, and what it can't be loaded with (#668): only the plugins among them
-            //  count, which `resolvePluginSets` sorts out.
-            dependencies: Object.keys({
-              ...(packageDetails.dependencies ?? {}),
-              ...(packageDetails.peerDependencies ?? {}),
-            }),
-            conflicts: (packageDetails['civ-clone'] ?? {}).conflicts ?? [],
-            // Those of them it only imports modules from, which a set doesn't load for it.
-            importsOnly: (packageDetails['civ-clone'] ?? {}).importsOnly ?? [],
-            // An add-on a game can be played with on top of its set, and a plugin a game has whenever it has the
-            //  packages named (#1817). Left out where the package says neither.
-            ...('addOn' in (packageDetails['civ-clone'] ?? {})
-              ? { addOn: packageDetails['civ-clone'].addOn }
-              : {}),
-            ...('when' in (packageDetails['civ-clone'] ?? {})
-              ? { when: packageDetails['civ-clone'].when }
-              : {}),
-            // A set it declares itself (#2352), taken with the root's `civ-clone.sets`: left out with the package.
-            ...('set' in (packageDetails['civ-clone'] ?? {})
-              ? { set: packageDetails['civ-clone'].set }
-              : {}),
-          });
-
-        if (typeof packageDetails.main === 'string') {
-          const main = path.resolve(pathName, packageDetails.main);
-
-          if (!fs.existsSync(main)) {
-            console.warn(
-              `skipped ${packageDetails.name}: its main, ${packageDetails.main}, does not exist`
-            );
-
-            if ('set' in (packageDetails['civ-clone'] ?? {})) {
-              setsWithoutPlugin.push(packageDetails.name);
-            }
-
-            return;
-          }
-
-          record(main);
-
-          return;
-        }
-
-        const index = path.resolve(pathName, 'index.js');
-
-        if (fs.existsSync(index)) {
-          record(index);
-        } else if ('set' in (packageDetails['civ-clone'] ?? {})) {
-          setsWithoutPlugin.push(packageDetails.name);
-        }
-      }
-    );
-  });
-
-  return entrypoints.sort((a, b) =>
-    a.directory < b.directory ? -1 : a.directory > b.directory ? 1 : 0
-  );
-};
-
-const entrypoints = getScriptEntrypoints();
+// Each package's plugin entry point, in the order they load, and what is wrong with the sets they declare (#2352).
+const { entrypoints, problems: entryProblems } = pluginEntrypoints({
+  config: require('./package.json')['civ-clone'] ?? {},
+  root: __dirname,
+});
 
 if (entrypoints.length === 0) {
   console.error(
@@ -229,11 +118,7 @@ unreadable.forEach((name) =>
 
 problems.push(...defaultSetProblems(config, sets));
 
-setsWithoutPlugin.forEach((name) =>
-  problems.push(
-    `${name} declares a set (\`civ-clone.set\`), and has no entry point, so it isn't a plugin: the package that declares a set is one of its plugins`
-  )
-);
+problems.push(...entryProblems);
 
 if (problems.length > 0) {
   console.error(
