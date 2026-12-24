@@ -271,7 +271,11 @@ declare global {
     loadFailed: TransportData<{ message: string; repairable?: boolean }, never>;
     // A save the worker could not build (#581): the page says so, as it does one it could not write.
     // `handOver` when it was the game being carried over to a new page (#1118, #1144).
-    saveFailed: TransportData<{ message: string; handOver?: boolean }, never>;
+    // `passOn` for the save that passes the game on (#2128), which the page offers again: the game waits on it.
+    saveFailed: TransportData<
+      { message: string; handOver?: boolean; passOn?: boolean },
+      never
+    >;
     // The Top Cities in the World report (#124): the UI asks for up to this many rows.
     topCities: TransportData<TopCitiesRow[], number>;
     // The Wonders of the World report (#992): every Wonder built, in the Wonders' own order.

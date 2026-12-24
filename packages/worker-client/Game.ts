@@ -3,6 +3,7 @@ import DataTransferClient from './DataTransferClient';
 import { registerPeopleRules } from './lib/people';
 import RemoteSeatTransport from './RemoteSeatTransport';
 import { REMOTE_SEATS, RemoteInbound } from '@civ-clone/ui-protocol/lib/remote';
+import { opensAs, sentNotice } from '@civ-clone/ui-protocol/lib/passedOn';
 import Player from '@civ-clone/core-player/Player';
 import { SaveGame } from '@civ-clone/core-save-game/SaveGame';
 import SimpleAIClient from '@civ-clone/simple-ai-client/SimpleAIClient';
@@ -142,6 +143,8 @@ export class Game implements IGame {
   #away: Map<string, DataTransferClient> = new Map();
   // What a loaded file kept of what each player was told while they were away, by player id, until their client is made.
   #notices: Map<string, Notification[]> = new Map();
+  // Whose turn the game is waiting at, who is away, by player id: whose the save that passes it on is to open.
+  #passingTo: string | null = null;
   // Which game this is (#2128), the same in every save of it and at every page it is passed on to: a UUID made as it
   //  starts, or as a save from before there was one is loaded.
   #gameId: string | null = null;
@@ -402,6 +405,7 @@ export class Game implements IGame {
         rubble?: ReturnType<typeof rubbleInstance.toJSON>;
         gameId?: string;
         notices?: { [playerId: string]: Notification[] };
+        opensAs?: string;
         kits?: ReturnType<typeof kitsInstance.toJSON>;
       } = save(defaultGame, {
         name,
@@ -438,6 +442,17 @@ export class Game implements IGame {
         file.gameId = this.#gameId;
       }
 
+      // Whose the file is to open, in a game with more than one person in it: the next player's, where it is being
+      //  passed on to them, and otherwise the player's at this page, whoever's turn it is saved at.
+      const opener =
+        (passOn ? this.#passingTo : null) ??
+        this.#localPlayerClient?.player().id() ??
+        null;
+
+      if (this.#shared && opener !== null) {
+        file.opensAs = opener;
+      }
+
       const notices = Object.fromEntries(
         [...this.#away]
           .map(([playerId, client]): [string, Notification[]] => [
@@ -471,6 +486,8 @@ export class Game implements IGame {
       this.#transport.send('saveFailed', {
         message: describeError(error),
         ...(handOver ? { handOver: true } : {}),
+        // For the page to offer it again: the game waits on it.
+        ...(passOn ? { passOn: true } : {}),
       });
 
       return;
@@ -1094,7 +1111,8 @@ export class Game implements IGame {
       const client = new DataTransferClient(
         player,
         new RemoteSeatTransport((): void => {}),
-        { away: (): void => this.#passOn(player), notices }
+        // Shared, as every seat in such a game is: nothing that ends it is listened for here.
+        { away: (): void => this.#passOn(player), notices, shared: true }
       );
 
       this.#away.set(player.id(), client);
@@ -1197,8 +1215,8 @@ export class Game implements IGame {
     this.#observer?.dispose();
     this.#observer = observed ? new Observer(this.#transport) : null;
 
-    // The people in it (#2128): whoever's turn the file was saved at plays at this page, or the first of them when it
-    //  was at nobody's, and the others are away. What each was told while they were away comes with it.
+    // The people in it (#2128): whoever the file is for plays at this page (`opensAs`), and the others are away. What
+    //  each was told while they were away comes with it.
     const people = (Array.isArray(file.clients) ? file.clients : [])
         .filter(
           (descriptor) =>
@@ -1206,10 +1224,10 @@ export class Game implements IGame {
             (changed.get(descriptor.playerId) ?? seatFromDescriptor(descriptor))
               .kind === 'human'
         )
-        .map(({ playerId }) => playerId),
-      [current] = file.registries?.currentPlayers ?? [],
-      here =
-        current !== undefined && people.includes(current) ? current : people[0];
+        .map(({ playerId }) => playerId)
+        // A file that lists one twice has one person in it all the same.
+        .filter((playerId, index, all) => all.indexOf(playerId) === index),
+      here = opensAs(file as { opensAs?: unknown }, people);
 
     this.#forgetAway();
     this.#shared = people.length > 1;
@@ -1231,12 +1249,17 @@ export class Game implements IGame {
           : undefined;
 
         if (Array.isArray(held)) {
+          // Only what has the shape of a notice, and no more of them than a save keeps: the file is anybody's to have
+          //  written. The page reads what each says with the same care (`keptNotice`).
           this.#notices.set(
             playerId,
-            held.filter(
-              (notice): notice is Notification =>
-                typeof notice === 'object' && notice !== null
-            )
+            held
+              .slice(-MOST_NOTICES)
+              .map(sentNotice)
+              .filter(
+                (notice): notice is NonNullable<typeof notice> =>
+                  notice !== null
+              ) as unknown as Notification[]
           );
         }
       });
@@ -1357,6 +1380,7 @@ export class Game implements IGame {
     this.#away.forEach((client) => client.dispose());
     this.#away.clear();
     this.#notices.clear();
+    this.#passingTo = null;
   }
 
   // The turn has come of somebody who is away (#2128): the game waits here, and the page is told whose it is, to save
@@ -1365,6 +1389,8 @@ export class Game implements IGame {
     const client = this.#away.get(player.id()),
       seat = client === undefined ? undefined : this.#seats.get(client),
       reader = this.#localPlayerClient?.player() ?? null;
+
+    this.#passingTo = player.id();
 
     this.#transport.send('passOn', {
       name: seat?.name ?? null,
@@ -1404,9 +1430,12 @@ export class Game implements IGame {
     this.#remotesGreeted = false;
     this.#forgetAway();
 
-    // A game of its own (#2128), and whether other people take their turns in it at pages of their own.
+    // A game of its own (#2128), and whether other people take their turns in it at pages of their own: away, or
+    //  joined from a link (#162), whose host's it is no more than anybody's.
     this.#gameId = globalThis.crypto.randomUUID();
-    this.#shared = seats.some(({ seat }) => seat.away === true);
+    this.#shared = seats.some(
+      ({ seat }) => seat.away === true || seat.remote !== undefined
+    );
 
     // No rubble but what this game's cities leave.
     rubbleInstance.clear();

@@ -4,6 +4,7 @@
 
 import { ClientDescriptor, SaveGame } from '@civ-clone/core-save-game/SaveGame';
 import { Seat, cleanSeat, isSeat } from './seats';
+import { opensAs } from './passedOn';
 
 /**
  * The class name `save` records for the human player's client.
@@ -72,6 +73,7 @@ export const savedSeats = (
       currentPlayers?: string[];
       interactions?: unknown;
     };
+    opensAs?: unknown;
   }
 ): SavedSeat[] => {
   // A file hand-edited, or not a save at all: nothing listed rather than a throw, and the worker says what it makes
@@ -109,15 +111,11 @@ export const savedSeats = (
       .filter((descriptor) => isHumanDescriptor(descriptor))
       .map(({ playerId }) => playerId),
     met = metInFile(file, entities),
-    [current] = Array.isArray(file.registries?.currentPlayers)
-      ? file.registries!.currentPlayers
-      : [],
-    // Whose knowledge says what may be named: every person's, or, in a game passed between people and saved at one's
-    //  turn, theirs alone, as the file is theirs to open.
-    readers =
-      people.length > 1 && current !== undefined && people.includes(current)
-        ? [current]
-        : people;
+    // Who the file opens as (#2128), which the worker works out the same way.
+    current = opensAs(file, people),
+    // Whose knowledge says what may be named: theirs alone, in a game passed between people, as the file is theirs
+    //  to open.
+    readers = current === undefined ? people : [current];
 
   return seated.map((descriptor): SavedSeat => {
     const player = entities.get(descriptor.playerId),

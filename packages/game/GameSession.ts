@@ -29,6 +29,7 @@ import {
 } from '@civ-clone/ui-client/lib/gameHandOver';
 import { isSupportedTopology } from '@civ-clone/ui-map/lib/supportedTopologies';
 import { ask, tell } from '@civ-clone/ui-client/lib/messages';
+import { keptNotice } from '@civ-clone/ui-protocol/lib/passedOn';
 import Notices from '@civ-clone/ui-client/game/Notices';
 import Notifications, {
   Notification,
@@ -163,6 +164,8 @@ export class GameSession {
   #mapView!: MapRenderer;
   #gameMenu!: GameMenu;
   #saves!: GameSaves;
+  // Who the game is being passed on to (#2128), by the name their seat has, once their turn has come.
+  #passingOnTo: { name: string | null } | null = null;
   #findCity!: () => void;
   // The help as the game is played (#1295), for a game of the player's own: made with the interface.
   #tips: GameTips | null = null;
@@ -814,8 +817,14 @@ export class GameSession {
     mapView.releaseTiles();
   }
 
-  #gameNotification(notification: Notification): void {
-    const { notifications, notices } = this.#deps;
+  #gameNotification(received: Notification): void {
+    const { notifications, notices } = this.#deps,
+      // Only what a notice has: it can have come from a save file, or from another person's page (#2128).
+      notification = keptNotice(received);
+
+    if (notification === null) {
+      return;
+    }
 
     if (!notification.bubble) {
       notifications.receive(notification);
@@ -933,15 +942,36 @@ export class GameSession {
         );
       }),
       // A hand-over's save that couldn't be built is said by the page (`WorkerFailures`), and the game goes on. Not the
-      //  player's own save failing while the hand-over's is still on its way.
-      transport.receive('saveFailed', ({ handOver }): void => {
+      //  player's own save failing while the hand-over's is still on its way. The save that passes the game on (#2128)
+      //  is offered again, as the game waits on it.
+      transport.receive('saveFailed', ({ handOver, passOn }): void => {
         if (handOver === true) {
           this.#core.waiting.carryOverFailed();
+        }
+
+        const to = this.#passingOnTo;
+
+        if (passOn === true && to !== null) {
+          tell({
+            title: plainText('PassOn.title'),
+            text: plainText('PassOn.not-saved'),
+            answers: [
+              {
+                label: plainText('PassOn.try-again'),
+                does: (): void => this.#saves.passOn(to.name),
+              },
+            ],
+            mustAnswer: true,
+            modal: true,
+          });
         }
       }),
       // The turn has come of a person who isn't here (#2128): the game as it stands is saved for them, and the page
       //  offers it to be sent on (`bootstrap`).
-      transport.receive('passOn', ({ name }): void => this.#saves.passOn(name))
+      transport.receive('passOn', ({ name }): void => {
+        this.#passingOnTo = { name };
+        this.#saves.passOn(name);
+      })
     );
   }
 

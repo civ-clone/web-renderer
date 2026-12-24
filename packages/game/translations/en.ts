@@ -38,10 +38,15 @@ i18next.addResources('en', 'default', {
   // The turn has come of a person who plays at a page of their own (#2128): the game is theirs to be sent, as a file.
   'PassOn.body':
     'Download the game and send them the file. They open it with Load Game, play their turn, and pass it on in the same way.',
+  'PassOn.done': 'I have the file',
   'PassOn.download': 'Download the game',
+  'PassOn.download-again': 'Download it again',
+  'PassOn.not-saved':
+    'The game couldn’t be saved to pass on. It waits here until it has been.',
   'PassOn.only-copy':
-    'The file is the only copy with your turn in it, so keep it until they have it.',
+    'The file is the only copy with your turn in it, so keep it until they have it. This game closes once you say you have the file.',
   'PassOn.title': 'Pass the game on',
+  'PassOn.try-again': 'Try again',
   'PassOn.turn.civilization':
     'It’s now the turn of the $t({{civilization}}.plural, { "defaultValue": "{{civilization}}", "ns": "civilization" }).',
   'PassOn.turn.named': 'It’s now {{- name}}’s turn.',

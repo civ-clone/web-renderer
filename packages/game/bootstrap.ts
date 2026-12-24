@@ -477,40 +477,58 @@ export class Renderer {
                 // The game as it is passed on (#2128) is the next player's to open, not this one's to go on with: it is
                 //  downloaded to be sent to them, and not kept here, where Continue would open it as them.
                 if (passOn === true) {
-                  tell({
-                    title: plainText('PassOn.title'),
-                    text: [
-                      passingOnTo.name !== null
-                        ? plainText('PassOn.turn.named', {
-                            name: passingOnTo.name,
-                          })
-                        : passingOnTo.civilization !== null
-                        ? plainText('PassOn.turn.civilization', {
-                            civilization: passingOnTo.civilization,
-                          })
-                        : plainText('PassOn.turn.unknown'),
-                      plainText('PassOn.body'),
-                      plainText('PassOn.only-copy'),
-                    ],
-                    answers: [
-                      {
-                        label: plainText('PassOn.download'),
-                        does: (): void => {
-                          downloadFile(name, file)
-                            .catch((error: Error): void =>
-                              window.alert(
-                                t('SavedGame.could-not-write', {
-                                  error: describe(error),
-                                })
+                  // Offered until the player says they have it: a download can't say whether it was kept, and nothing
+                  //  else has their turn in it.
+                  const offer = (downloaded: boolean): void => {
+                    tell({
+                      title: plainText('PassOn.title'),
+                      text: [
+                        passingOnTo.name !== null
+                          ? plainText('PassOn.turn.named', {
+                              name: passingOnTo.name,
+                            })
+                          : passingOnTo.civilization !== null
+                          ? plainText('PassOn.turn.civilization', {
+                              civilization: passingOnTo.civilization,
+                            })
+                          : plainText('PassOn.turn.unknown'),
+                        plainText('PassOn.body'),
+                        plainText('PassOn.only-copy'),
+                      ],
+                      answers: [
+                        {
+                          label: plainText(
+                            downloaded
+                              ? 'PassOn.download-again'
+                              : 'PassOn.download'
+                          ),
+                          does: (): void => {
+                            downloadFile(name, file)
+                              .catch((error: Error): void =>
+                                window.alert(
+                                  t('SavedGame.could-not-write', {
+                                    error: describe(error),
+                                  })
+                                )
                               )
-                            )
-                            .finally((): void => returnToMainMenu());
+                              .finally((): void => offer(true));
+                          },
                         },
-                      },
-                    ],
-                    mustAnswer: true,
-                    modal: true,
-                  });
+                        ...(downloaded
+                          ? [
+                              {
+                                label: plainText('PassOn.done'),
+                                does: (): void => returnToMainMenu(),
+                              },
+                            ]
+                          : []),
+                      ],
+                      mustAnswer: true,
+                      modal: true,
+                    });
+                  };
+
+                  offer(false);
 
                   return;
                 }

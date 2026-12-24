@@ -58,6 +58,8 @@ type Report = {
   clients: ClientDescriptor[];
   gameId: unknown;
   notices: { [playerId: string]: unknown[] };
+  // Whose it says it is to open.
+  opensAs: string | null;
   current: unknown;
 };
 
@@ -123,6 +125,7 @@ const play = (name: string, from: string, to?: string): void => {
       clients: [],
       gameId: null,
       notices: {},
+      opensAs: null,
       current: null,
     },
     finish = (failed: string | null = null): never => {
@@ -177,7 +180,8 @@ const play = (name: string, from: string, to?: string): void => {
       report.stoppedAt =
         currentPlayerRegistryInstance.entries()[0]?.id() ?? null;
 
-      receivers.get('save')!({ name: 'passed on' });
+      // As the page asks for it (`GameSaves.passOn`).
+      receivers.get('save')!({ name: 'passed on', passOn: true });
 
       const saved = sent.find(({ channel }) => channel === 'saveGame');
 
@@ -190,6 +194,7 @@ const play = (name: string, from: string, to?: string): void => {
       report.clients = file.clients;
       report.gameId = file.gameId ?? null;
       report.notices = file.notices ?? {};
+      report.opensAs = file.opensAs ?? null;
       report.current = file.registries.currentPlayers[0] ?? null;
 
       writeFileSync(to!, saved!.data.data);
@@ -238,7 +243,11 @@ const play = (name: string, from: string, to?: string): void => {
     }
 
     // By hand: the turn is handed over, with what the file kept, and then what isn't one player's to do is tried.
-    if (!(await until(() => has('turnStarted') || has('loadFailed')))) {
+    if (
+      !(await until(
+        () => has('turnStarted') || has('loadFailed') || has('passOn')
+      ))
+    ) {
       finish('the turn was never handed over');
     }
 
@@ -403,6 +412,11 @@ if (scenario !== null) {
       true
     );
     expect(
+      `round ${round}: the file says it is the next person’s to open`,
+      passed.opensAs,
+      passed.stoppedAt
+    );
+    expect(
       `round ${round}: what the file kept for the player is what they are told first`,
       passed.told.slice(0, passed.kept.length),
       passed.kept
@@ -451,6 +465,86 @@ if (scenario !== null) {
     'one player can neither end the game for everyone nor cheat',
     [opened.retired, opened.cheats],
     [false, false]
+  );
+
+  // A file is anybody's to have written: what it keeps for a player is told only where it is a notice, and only what
+  //  a notice has.
+  const other = opener === ann ? bob : ann,
+    lastFile = JSON.parse(readFileSync(path(ROUNDS), 'utf8')),
+    edited = (name: string, changes: object): string => {
+      const to = join(directory, `${name}.json`);
+
+      writeFileSync(to, JSON.stringify({ ...lastFile, ...changes }));
+
+      return to;
+    },
+    hostile = run(
+      'open',
+      edited('hostile', {
+        notices: {
+          [opener]: [
+            'words',
+            null,
+            ['a list'],
+            { key: 'City.grown', data: {} },
+            { hierarchy: 'none', objects: {} },
+            { hierarchy: { '#ref': 'Notification-1' } },
+            {
+              hierarchy: { '#ref': 'Notification-1' },
+              objects: {
+                'Notification-1': {
+                  _: 'Notification',
+                  __: ['Notification', 'DataObject'],
+                  id: 'Notification-1',
+                  bubble: true,
+                  data: null,
+                  key: 'Odd.one',
+                },
+              },
+              open: 'not a function',
+            },
+          ],
+        },
+      })
+    );
+
+  expect('a file with odd notices opens', hostile.failed, null);
+  expect(
+    'and of them, only what is a notice is told, as a notice alone',
+    [
+      Object.keys(hostile.told[0] as object),
+      (hostile.told[0] as any).objects['Notification-1'].key,
+      hostile.told.every(
+        (told: any) => typeof told.objects === 'object' && !('open' in told)
+      ),
+    ],
+    [['hierarchy', 'objects'], 'Odd.one', true]
+  );
+
+  // A save one player made for themself while it was another's turn (Save Game, or an autosave) says it is theirs,
+  //  and opens as them: the game is then waiting to be passed on, as it was.
+  const theirs = run('open', edited('theirs', { opensAs: other }));
+
+  expect('a save of the player not at turn opens', theirs.failed, null);
+  expect(
+    'as them, with the game waiting to be passed on',
+    [theirs.sentWhole, theirs.order.includes('passOn')],
+    [[other], true]
+  );
+
+  // And a file with nothing where its players at turn should be opens as the first person.
+  const odd = run(
+    'open',
+    edited('odd', {
+      opensAs: 5,
+      registries: { ...lastFile.registries, currentPlayers: 'nobody' },
+    })
+  );
+
+  expect(
+    'a file that doesn’t say whose it is says why it won’t load, or opens',
+    odd.failed === null || /loadFailed/.test(odd.failed),
+    true
   );
 
   finished = true;

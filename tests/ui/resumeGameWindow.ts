@@ -559,7 +559,8 @@ const open = async ({
     await settle();
   }
 
-  // With two people's seats, a civilization is named only if both have met it, and each person's own always is.
+  // With two people's seats (#2128), a civilization is named only if the person the file opens as has met it: here the
+  //  first, as the file says nothing of whose it is. Their own always is, and the other person's is not until they meet.
   {
     const view = await open({
       clients: [
@@ -571,12 +572,12 @@ const open = async ({
     });
 
     expect(
-      "two people's seats: each is named, and one only the first has met is not",
+      "two people's seats: what the one the file opens as has met is named, and the other person's is not",
       view.rows().map(view.text),
       [
         ['1', 'Romans', 'Julius Caesar'],
-        ['2', 'Zulus', 'Shaka'],
-        ['3', 'Unmet player 1', 'Unknown leader'],
+        ['2', 'Unmet player 1', 'Unknown leader'],
+        ['3', 'Greek', 'Alexander'],
       ]
     );
 

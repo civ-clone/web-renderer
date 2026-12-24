@@ -666,18 +666,26 @@ built so far is the file alone, behind `?p2p=1`.
   (`Seat.away`, set by the worker in `packages/worker-client/Game.ts`).
 - **The game stops when the turn comes of somebody who is away.** Their client's `takeTurn` plays nothing and never
   settles. The worker tells the page whose turn it is (`passOn`), the page asks for a save of the game as it stands,
-  and offers it as a download to send them. It isn't kept in the browser, where Continue would open it as them.
-- **The file opens as the player whose turn it was saved at,** and the other people are away. Nothing was done for that
-  turn before the save, so loading plays it from its start, as any load mid-round does (`resumeGame`). The player is
-  sent their own game through their own client's filter, and nobody else's.
+  and offers it as a download to send them. It isn't kept in the browser, where Continue would open it as them. The
+  offer stays, with the download to take again, until the player says they have the file: a download can't say whether
+  it was kept. A save that couldn't be made is offered again.
+- **A file says whose it is to open** (`opensAs`, a player id): the next player's, where it was passed on, and
+  otherwise the player's at the page that saved it, so a save of one's own taken while the computer players move opens
+  as oneself. A file from before it said opens as the person whose turn it was saved at, or the first person. The
+  other people are away. The turn's start has been worked through before the save and the turn itself not begun, so
+  loading plays it, as any load mid-round does (`resumeGame`). The player is sent their own game through their own
+  client's filter, and nobody else's.
 - **What a player was told while away is kept in the file** (`notices`, by player id, the latest 500): a client that has
   never sent its game holds what it would have told its player, and the save takes that. Their own page tells them as
-  their turn is handed over.
+  their turn is handed over. A file is anybody's to have written, so the worker keeps only what has the shape of a
+  notice, and the page reads only a notice's key, its data and whether it waits as a button, with nothing in the data
+  saying how the text is filled in (`packages/protocol/lib/passedOn.ts`, `noticeText`).
 - **The computer minds a seat that is away,** as it does a guest's who has gone
   ([above](#a-seat-the-computer-is-minding)): no meeting is opened with it, it answers no offers, and a computer
   player's audience waits for its player. Anything else the rules ask of that player out of turn, the computer answers.
 - **What ends or changes the game for everyone isn't one player's to do:** no Retire, no keeping playing after the
   ending, and no cheats, as for a guest. The page is told so with the game (`shared`), and its menu leaves them out.
+  The same now goes for the host of a room and its guests, whose menus offered them before.
 - **A save says which game it is** (`gameId`, a UUID made as the game starts, or as a save from before there was one is
   loaded), the same at every page it is passed to.
 - **The resume window names only what the player whose turn it is knows,** so opening a file doesn't show them another
@@ -707,6 +715,14 @@ of the others where there are more. Today the resume window lets whoever holds t
 
 ### Not done in this step
 
+- **Starting such a game needs the flag; opening one doesn't.** Whoever is sent a file opens it with Load Game at any
+  page.
+- **One person's destruction ends the game for everybody,** as it does with a guest in a room: the rules end the game
+  when any player who isn't a computer's is destroyed
+  ([#2347](https://github.com/civ-clone/web-renderer/issues/2347)). And a game that has ended, however it did, isn't
+  passed on to say so.
+- **A room and a file don't mix yet.** A game with a guest joined from a link and somebody away stops at the away
+  player's turn as any does, and closes, which drops the guest. Hosting from a file is what brings the two together.
 - The player a file opens as isn't asked for, and there is no warning for opening it as somebody else: the resume
   window says whose seat it is.
 - A person who is away at the start of a new game is asked nothing as it starts. Their civilization and leader are
