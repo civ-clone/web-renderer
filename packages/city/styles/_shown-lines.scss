@@ -20,3 +20,8 @@
     margin: 1em 0.5em;
   }
 }
+
+// A report is outside the city screens, which give a meter its colours and figures themselves (#2332).
+.lines-report .shown-lines {
+  @include meter-parts;
+}
