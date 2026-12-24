@@ -22,11 +22,8 @@ import {
 } from '@civ-clone/ui-assets/lib/spriteAnchors';
 import renderUnit from '@civ-clone/ui-assets/lib/renderUnit';
 import { spriteKey } from '@civ-clone/ui-assets/tilesets/TilesetDescriptor';
-import {
-  setUiPageParts,
-  startUiPackages,
-} from '@civ-clone/ui-game/lib/uiPackages';
-import temporarySpriteAliases from '@civ-clone/ui-game/lib/temporarySpriteAliases';
+import borrowedSprites from '@civ-clone/ui-three-kingdoms/sprites';
+import threeKingdomsPage from '@civ-clone/ui-three-kingdoms/page';
 
 const failures: string[] = [];
 let checks = 0;
@@ -361,23 +358,18 @@ const run = async (): Promise<void> => {
     ]
   );
 
-  // The temporary shim: Three Kingdoms' pictures, until its UI package registers them itself.
-  const shimScope = new GameScope();
+  // Three Kingdoms' own page part says what it borrows.
+  const ownScope = new GameScope();
 
-  setUiPageParts({ '@civ-clone/ui-three-kingdoms': (): void => {} });
-  startUiPackages(['@civ-clone/ui-three-kingdoms'], shimScope);
+  threeKingdomsPage(ownScope);
 
   expect(
-    'the temporary shim registers what Three Kingdoms borrows, while its package has yet to',
-    spriteAliases.entries().map(([, aliases]) => Object.keys(aliases).sort()),
-    [
-      Object.keys(
-        temporarySpriteAliases['@civ-clone/ui-three-kingdoms']!
-      ).sort(),
-    ]
+    "Three Kingdoms' page part registers what it borrows, under its own name",
+    spriteAliases.entries(),
+    [['three-kingdoms', borrowedSprites]]
   );
 
-  shimScope.dispose();
+  ownScope.dispose();
   await assetStore.pluginArtReady;
 
   expect('and it goes with the game', spriteAliases.entries(), []);

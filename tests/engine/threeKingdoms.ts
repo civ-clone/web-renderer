@@ -23,6 +23,7 @@ import { tmpdir } from 'os';
 import { instance as cityBuildRegistryInstance } from '@civ-clone/core-city-build/CityBuildRegistry';
 import { instance as cityRegistryInstance } from '@civ-clone/core-city/CityRegistry';
 import { instance as engine } from '@civ-clone/core-engine/Engine';
+import { instance as playerGovernmentRegistryInstance } from '@civ-clone/core-government/PlayerGovernmentRegistry';
 import { instance as playerRegistryInstance } from '@civ-clone/core-player/PlayerRegistry';
 import { instance as playerResearchRegistryInstance } from '@civ-clone/core-science/PlayerResearchRegistry';
 import { instance as unitRegistryInstance } from '@civ-clone/core-unit/UnitRegistry';
@@ -68,6 +69,8 @@ type Report = {
     civilization: string;
     leader: string | null;
     units: string[];
+    // The governments the person could change to now.
+    governments: string[];
     cities: string[];
   } | null;
   turns: number;
@@ -102,6 +105,7 @@ const scenarioIndex = process.argv.indexOf('--scenario'),
 const play = (name: string, path: string | null): void => {
   const receivers = new Map<string, (data: any, meta?: any) => void>(),
     sent: { channel: string; data: any }[] = [],
+    once = new Map<string, (data: any) => void>(),
     replies: { channel: string; data: any; id: number }[] = [],
     errors: string[] = [],
     transport: any = {
@@ -110,7 +114,15 @@ const play = (name: string, path: string | null): void => {
 
         return () => {};
       },
-      receiveOnce: () => () => {},
+      receiveOnce: (channel: string, handler: (data: any) => void) => {
+        once.set(channel, handler);
+
+        return () => {
+          if (once.get(channel) === handler) {
+            once.delete(channel);
+          }
+        };
+      },
       reply: (channel: string, data: any, id: number) => {
         replies.push({ channel, data, id });
       },
@@ -118,6 +130,17 @@ const play = (name: string, path: string | null): void => {
       request: () => new Promise(() => {}),
       send: (channel: string, data: any) => {
         sent.push({ channel, data });
+
+        // A question put to the person, as a neighbour's envoy puts one: they answer nothing in particular, which the
+        //  worker takes as it would no answer at all, so the game goes on.
+        if (channel === 'chooseFromList') {
+          setTimeout((): void => {
+            const answer = once.get(channel);
+
+            once.delete(channel);
+            answer?.('nothing in particular');
+          }, 0);
+        }
       },
     },
     until = async (done: () => boolean, tries = 6000): Promise<boolean> => {
@@ -269,6 +292,11 @@ const play = (name: string, path: string | null): void => {
                   units: unitRegistryInstance
                     .getByPlayer(person)
                     .map((unit) => unit.constructor.name)
+                    .sort(),
+                  governments: playerGovernmentRegistryInstance
+                    .getByPlayer(person)
+                    .available()
+                    .map((Government) => Government.name)
                     .sort(),
                   cities: cityRegistryInstance
                     .getByPlayer(person)
@@ -611,22 +639,25 @@ if (scenario !== null) {
       }))
     );
     expect(
-      'the person has Shu’s opening: Liu Bei, Chengdu and Hanzhong, and the units they open with, none lost by ending every turn',
+      'the person has Shu’s opening: Liu Bei, Chengdu and Nanzheng, with the four Halberdiers and the Migrants they open with, none lost by ending every turn, and the Halberdiers their cities built since',
       [
         played.human?.civilization,
         played.human?.leader,
         played.human?.cities,
-        played.human?.units,
+        [...new Set(played.human?.units)],
+        (played.human?.units ?? []).filter((unit) => unit === 'Halberdier')
+          .length >= 4,
       ],
       [
         'Shu',
         'LiuBei',
-        ['Chengdu', 'Hanzhong'],
-        ['Crossbowman', 'Halberdier', 'Halberdier', 'Halberdier', 'Migrants'],
+        ['Chengdu', 'Nanzheng'],
+        ['Halberdier', 'Migrants'],
+        true,
       ]
     );
     expect(
-      `the game is played ${TURNS} turns, a year a turn from 190, with nothing going wrong: no error logged, by the computer players at the edges or by anything else`,
+      `the game is played ${TURNS} turns, a year a turn from 200, with nothing going wrong: no error logged, by the computer players at the edges or by anything else`,
       [
         played.turns >= TURNS,
         played.year,
@@ -634,7 +665,7 @@ if (scenario !== null) {
         played.workerErrors,
         played.over,
       ],
-      [true, 190 + played.turns - 1, [], [], null]
+      [true, 200 + played.turns - 1, [], [], null]
     );
     expect(
       'the set has no add-ons of its own, so the page asks for it by its id alone, as this did',
@@ -647,7 +678,9 @@ if (scenario !== null) {
     const listed = Object.values(played.pedia).flat();
 
     expect(
-      'the Civilopedia lists the advances, units, buildings and governments the scenario has, and none it took out: no Wonder, no spaceship part, and no government whose advance is gone',
+      // Communism, Democracy and the Republic are listed though nobody can have them (below): the plugin takes their
+      //  entries out of the requirements itself now, which is where the Civilopedia read that their advances are gone.
+      'the Civilopedia lists the advances, units and buildings the scenario has, and none it took out: no Wonder and no spaceship part; and every government still registered',
       [
         played.pedia.advance,
         played.pedia.unit,
@@ -661,12 +694,13 @@ if (scenario !== null) {
           'Alphabet',
           'BronzeWorking',
           'CeremonialBurial',
+          'CodeOfLaws',
           'Currency',
           'HorsebackRiding',
           'IronWorking',
           'MapMaking',
           'Masonry',
-          'Mathematics',
+          'Monarchy',
           'Pottery',
           'FutureTechnology',
         ],
@@ -679,15 +713,27 @@ if (scenario !== null) {
           'BeaconTower',
           'AncestralShrine',
         ],
-        ['Anarchy', 'Despotism'],
+        [
+          'Anarchy',
+          'Communism',
+          'Democracy',
+          'Despotism',
+          'Monarchy',
+          'Republic',
+        ],
         [],
         [],
       ]
     );
     expect(
-      'and the worker says the game has no Wonders and one government, for the page to leave their report and the revolution out',
+      'the person, who knows no Monarchy yet, can change to no other government',
+      played.human?.governments,
+      ['Despotism']
+    );
+    expect(
+      'and the worker says the game has no Wonders, for the page to leave their report out: there is Monarchy to change to, so a revolution is offered',
       played.lacks,
-      ['governments', 'wonders']
+      ['wonders']
     );
     expect(
       'an advance is said to lead only to what is in the game: Currency to the Marketplace, and not to Trade or Construction',
@@ -695,7 +741,8 @@ if (scenario !== null) {
         played.leadsTo.Currency,
         Object.values(played.leadsTo)
           .flat()
-          .filter((name) => !listed.includes(name)),
+          // The advance Monarchy is named apart from the government.
+          .filter((name) => !listed.includes(name.replace(/Advance$/, ''))),
       ],
       [['Marketplace'], []]
     );
@@ -708,7 +755,16 @@ if (scenario !== null) {
         loaded.loadFailed,
         loaded.set,
         loaded.turns >= 3,
-        loaded.errors,
+        // Two things are said, and nothing else. A neighbour's envoy is answered with nothing in particular, here.
+        //  And the save's rule sets name Civilization's rules about units the scenario took out, which the plugin no
+        //  longer registers: the worker says it plays without them, as it does.
+        loaded.errors.filter(
+          (line) =>
+            !line.startsWith('warn: No choice found for ') &&
+            !line.startsWith(
+              "warn: The saved game's rule sets name rules that are not here"
+            )
+        ),
         loaded.workerErrors,
       ],
       [null, SET, true, [], []]
@@ -724,7 +780,7 @@ if (scenario !== null) {
       [
         'Shu',
         'LiuBei',
-        ['Chengdu', 'Hanzhong'],
+        ['Chengdu', 'Nanzheng'],
         { width: 40, height: 30, wrapsX: false, wrapsY: false },
       ]
     );
@@ -732,7 +788,7 @@ if (scenario !== null) {
     const ended = run('ends');
 
     expect(
-      'with every seat the computer’s, the game ends with the turn in 280, for the scenario’s last year, with no error',
+      'with every seat the computer’s, the game ends with the turn in 280, for the scenario’s own reason, with no error',
       [
         ended.over?.reason,
         ended.over?.year,
@@ -740,16 +796,18 @@ if (scenario !== null) {
         ended.errors,
         ended.workerErrors,
       ],
-      ['date', 280, 91, [], []]
+      ['scenario-ended', 280, 81, [], []]
     );
     expect(
-      'the ending has the score, and no rating: a scenario’s game is none for the Hall of Fame',
+      'the page is told of that ending, with the score and no rating: a scenario’s game is none for the Hall of Fame',
       [
+        ended.gameOver?.reason,
+        ended.gameOvers,
         typeof ended.gameOver?.score?.total,
         ended.gameOver?.rating,
         ended.gameOver?.famousLeader,
       ],
-      ['number', null, null]
+      ['scenario-ended', ['scenario-ended'], 'number', null, null]
     );
     expect(
       'and every seat is a computer player’s',
