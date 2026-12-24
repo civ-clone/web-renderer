@@ -217,7 +217,7 @@ expect(
 // What a ctx needs for the paths that only look at the player's actions.
 const patchesCalls: string[] = [],
   // What the player was told: each notice's key, and what it's of.
-  notified: [string, unknown][] = [],
+  notified: [string, ...unknown[]][] = [],
   plainContext = (overrides: Partial<ActionContext> = {}): ActionContext =>
     ({
       player: () => player,
@@ -736,7 +736,7 @@ const run = async (): Promise<void> => {
       refused = async (
         unitAction: string,
         target = 'player-tile'
-      ): Promise<unknown> => {
+      ): Promise<unknown[]> => {
         player.actions = () => [new ActiveUnit(player, chariot)];
         notified.length = 0;
         logged.length = 0;
