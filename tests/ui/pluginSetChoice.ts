@@ -2031,7 +2031,11 @@ const civ2Metadata: PackMetadata = {
       worker.unofferedTilesets = tilesets;
       setRuleSetTileset('iso-pixelart');
 
-      const failure = await followSavedRuleSet(transport, 'scenario').then(
+      const failure = await followSavedRuleSet(
+        transport,
+        'scenario',
+        'staggered-iso'
+      ).then(
         () => null,
         (error: Error) => error.message
       );

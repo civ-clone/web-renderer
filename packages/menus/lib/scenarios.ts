@@ -4,6 +4,7 @@ import PluginSets, {
 } from '@civ-clone/ui-protocol/Requests/PluginSets';
 import { ScenarioDescription } from '@civ-clone/ui-protocol/lib/scenario';
 import Transport from '@civ-clone/ui-client/Transport';
+import { parseBooleanParam } from '@civ-clone/ui-client/lib/parseBooleanParam';
 import { presentTilesets } from './pluginSets';
 
 // Scenarios (#2353): games with a map, powers and opening of their own, each a rule set New Game doesn't offer (#2352)
@@ -33,6 +34,19 @@ export const hasScenarios = (tilesets: string[] = presentTilesets()): boolean =>
     ({ tilesets: own }) =>
       own.length === 0 || own.some((id) => tilesets.includes(id))
   );
+
+/** Whether the page's address asks for scenarios (`?scenarios=1`, #2353), which aren't offered yet. */
+export const scenariosAsked = (search: string): boolean =>
+  parseBooleanParam(new URLSearchParams(search).get('scenarios'), false);
+
+/**
+ * Whether the main menu offers Scenarios: only where the address asks for them, while they aren't offered yet, and
+ *  there is one this page can play. A scenario's saved game loads and goes on either way: that asks nothing of this.
+ */
+export const scenariosOffered = (
+  search: string,
+  tilesets: string[] = presentTilesets()
+): boolean => scenariosAsked(search) && hasScenarios(tilesets);
 
 /** A scenario there is to play: its set, as the worker told of it, and what it is. */
 export type ScenarioChoice = PluginSetOption & {

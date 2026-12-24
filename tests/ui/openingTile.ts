@@ -1,6 +1,6 @@
-// Where the map opens on a game's first turn (#2176, #705, #826, #2353): on the player's capital, or their first city
-//  where none has a Palace, in a new game as in a loaded one; on their first unit with no city; nowhere for a game
-//  being watched, or after the first turn.
+// Where the map opens on a game's first turn (#2176, #705, #826, #2353): on the player's first city, in a loaded game
+//  and in a new one that starts with cities; on their first unit with no city, as a new game of Civilization starts;
+//  nowhere for a game being watched, or after the first turn.
 
 import openingTile from '@civ-clone/ui-client/game/openingTile';
 import { Player, Tile } from '@civ-clone/ui-protocol/types';
@@ -47,7 +47,7 @@ check(
   openingTile(player([cityTile], [unitTile]), first) === cityTile
 );
 check(
-  'the city opened on is the capital, the one with the Palace, wherever it is in the list',
+  'the city opened on is the first, whatever it has built: which is the capital is the rules to know',
   openingTile(
     {
       cities: [
@@ -57,7 +57,7 @@ check(
       units: [{ tile: unitTile }],
     } as unknown as Pick<Player, 'cities' | 'units'>,
     first
-  ) === capitalTile
+  ) === cityTile
 );
 check(
   'a loaded game opens on the first city',

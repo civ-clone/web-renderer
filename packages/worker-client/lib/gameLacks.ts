@@ -74,4 +74,19 @@ export const gameLacks = (game: Game = defaultGame): string[] => {
   );
 };
 
+/**
+ * What `list` says, or nothing where it can't say: both of these are asked as every game starts, only to leave out
+ *  or name a little, so a list that can't be read (rules that keep something another way) costs the game that and no
+ *  more, rather than a failed request put before the player at every start.
+ */
+export const listOrNone = (list: () => string[]): string[] => {
+  try {
+    return list();
+  } catch (error) {
+    console.error(error);
+
+    return [];
+  }
+};
+
 export default gameLacks;

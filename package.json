@@ -360,6 +360,7 @@
     "test:observer-defeat": "node tools/run-suite.js engine observerDefeat",
     "test:stop-at-ending": "node tools/run-suite.js engine stopAtEnding",
     "test:three-kingdoms": "node tools/run-suite.js engine threeKingdoms",
+    "test:in-this-game": "node tools/run-suite.js engine inThisGame",
     "test:counters": "node tools/run-suite.js engine counters",
     "test:founded-hut": "node tools/run-suite.js engine foundedHut",
     "test:city-states": "node tools/run-suite.js engine cityStates",

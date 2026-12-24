@@ -277,6 +277,38 @@ const run = async (): Promise<void> => {
     [true, true]
   );
 
+  // A player sent no Revolution among their actions, as a Despot with no other government to choose is sent none in
+  //  a scenario's game (#2353): no round button for it, and the government is said and is nothing to press.
+  const noOther = gameData(4, 30);
+
+  noOther.player.actions = noOther.player.actions.filter(
+    ({ _ }) => _ !== 'Revolution'
+  );
+
+  const dialogs = document.querySelectorAll('dialog').length;
+
+  build(noOther, unit('Settlers-1'), false);
+
+  await settle();
+
+  const governmentShown = playerInfo.querySelector('.government');
+
+  (governmentShown as HTMLElement | null)?.click();
+
+  await settle();
+
+  expect(
+    'with no Revolution among the actions the page is sent, there is no Revolution button, and the government is said as plain words that open nothing',
+    [
+      panel(secondaryActionArea),
+      playerInfo.querySelector('button.revolution, button.government'),
+      governmentShown !== null && governmentShown.tagName !== 'BUTTON',
+      governmentShown?.textContent?.includes('Revolution'),
+      document.querySelectorAll('dialog').length - dialogs,
+    ],
+    [[['adjustTradeRates']], null, true, false, 0]
+  );
+
   finished = true;
 };
 

@@ -36,6 +36,9 @@ export class World {
   #topology: Topology;
   #topologyId: TopologyId;
   #width: number;
+  // Whether the world goes round each way: asked of the topology once, as every lookup needs both.
+  #wrapsX: boolean;
+  #wrapsY: boolean;
 
   // `neighbours` are tiles that are only ever a tile's neighbour, never drawn themselves: the squares round a city's on
   //  the city screen's map, so its edges are drawn as their real neighbours call for (#685).
@@ -45,6 +48,8 @@ export class World {
     this.#tiles = world.tiles || [];
     this.#topology = topologyFor(world);
     this.#topologyId = world.topologyId ?? 'square';
+    this.#wrapsX = this.#topology.wrapsX();
+    this.#wrapsY = this.#topology.wrapsY();
 
     neighbours.forEach((tile) =>
       this.#neighbours.set([tile.x, tile.y].toString(), tile)
@@ -61,8 +66,8 @@ export class World {
   //  place is unknown, as a tile not seen yet is, rather than the tile on the far side.
   #find(x: number, y: number, asNeighbour: boolean): Tile {
     if (
-      (!this.wrapsX() && (x < 0 || x >= this.#width)) ||
-      (!this.wrapsY() && (y < 0 || y >= this.#height))
+      (!this.#wrapsX && (x < 0 || x >= this.#width)) ||
+      (!this.#wrapsY && (y < 0 || y >= this.#height))
     ) {
       return this.#unknown(x, y);
     }
@@ -130,12 +135,12 @@ export class World {
 
   /** Whether the world goes round east to west: off its east edge is its west. One that does not has edges there. */
   wrapsX(): boolean {
-    return this.#topology.wrapsX();
+    return this.#wrapsX;
   }
 
   /** Whether the world goes round north to south, over the poles. One that does not has edges there. */
   wrapsY(): boolean {
-    return this.#topology.wrapsY();
+    return this.#wrapsY;
   }
 
   // `changed` when the world's tiles may be other tiles than last time, as when

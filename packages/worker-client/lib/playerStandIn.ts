@@ -14,6 +14,8 @@ export type PlayerStandInOptions = {
   omit?: string[];
   // Additional data of the player given another value, such as a view's own `world` (#613).
   data?: { [key: string]: () => unknown };
+  // Keys of the player's own given another value, such as its actions without one of them (#2353).
+  replace?: { [key: string]: () => unknown };
 };
 
 /**
@@ -25,7 +27,7 @@ export type PlayerStandInOptions = {
  */
 export const playerStandIn = (
   player: Player,
-  { omit = [], data = {} }: PlayerStandInOptions = {},
+  { omit = [], data = {}, replace = {} }: PlayerStandInOptions = {},
   additionalDataRegistry: AdditionalDataRegistry = additionalDataRegistryInstance
 ): Player => {
   const keys = (player.keys() as string[]).filter((key) => !omit.includes(key)),
@@ -45,13 +47,16 @@ export const playerStandIn = (
     ...Object.fromEntries(
       keys.map((key) => [
         key,
-        value(() => {
-          const property = (player as any)[key];
+        value(
+          replace[key] ??
+            (() => {
+              const property = (player as any)[key];
 
-          return property instanceof Function
-            ? property.call(player)
-            : property;
-        }),
+              return property instanceof Function
+                ? property.call(player)
+                : property;
+            })
+        ),
       ])
     ),
     ...Object.fromEntries(

@@ -1,7 +1,7 @@
 import i18next from 'i18next';
 import { unitTypeName } from './names';
 
-// What the help calls the unit that founds cities (#2353): `{{settlers}}` in any of the page's words, which i18next
+// What the help calls the unit that founds cities (#2353): `{{- settlers}}` in any of the page's words, which i18next
 //  fills in wherever nothing else is given for it. Settlers, until a game's worker names another (`CityFounders`), and
 //  again once that game is left.
 
