@@ -14,6 +14,7 @@ export class TransferObject extends DataObject {
   #year: Year;
   #uiPackages: string[];
   #startHelp: StartHelp | null;
+  #shared: boolean;
 
   constructor(
     player: Player,
@@ -23,7 +24,9 @@ export class TransferObject extends DataObject {
     // The UI packages the game has (#1823), whose page parts the page starts.
     uiPackages: string[] = [],
     // What the player's poor start was given (#1781), which the welcome says.
-    startHelp: StartHelp | null = null
+    startHelp: StartHelp | null = null,
+    // Whether the game is other people's too (#162, #2128): what ends it for everyone isn't this player's to do.
+    shared: boolean = false
   ) {
     super();
 
@@ -33,6 +36,7 @@ export class TransferObject extends DataObject {
     this.#year = year;
     this.#uiPackages = [...uiPackages];
     this.#startHelp = startHelp;
+    this.#shared = shared;
 
     this.addKey('difficulty', 'player', 'turn', 'year');
 
@@ -45,6 +49,15 @@ export class TransferObject extends DataObject {
     if (this.#startHelp !== null) {
       this.addKey('startHelp');
     }
+
+    // And only for a game that is other people's too.
+    if (this.#shared) {
+      this.addKey('shared');
+    }
+  }
+
+  shared(): boolean {
+    return this.#shared;
   }
 
   difficulty(): GameDifficulty | null {

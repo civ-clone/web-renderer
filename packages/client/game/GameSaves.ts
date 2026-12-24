@@ -24,6 +24,25 @@ export class GameSaves {
     this.#transport.send('save', this.#save());
   }
 
+  /** For the person whose turn has come, who isn't at this page (#2128): theirs to be sent, named for them. */
+  passOn(name: string | null): void {
+    const save = this.#save();
+
+    this.#transport.send('save', {
+      ...save,
+      ...(name === null
+        ? {}
+        : {
+            name: t('GameMenu.pass-on-name', {
+              date: new Date().toISOString().slice(0, 10),
+              name,
+              turn: this.#game.turn(),
+            }),
+          }),
+      passOn: true,
+    });
+  }
+
   /** As a turn starts (#653): a new game's first, or every few turns after. */
   autosave(kind: 'start' | 'autosave'): void {
     this.#transport.send('save', { ...this.#save(), autosave: kind });

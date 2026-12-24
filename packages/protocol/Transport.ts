@@ -209,17 +209,26 @@ declare global {
     // `autosave` (#653), a new game's first turn or a later one: the file comes back compressed, on `autosaveGame`.
     // `details` (#749), what the save is of for the main menu to show, comes back with the file as it was sent.
     // `handOver` (#1118), the game carried over a reload: the file comes back on `handOverGame`, and is kept nowhere.
+    // `passOn` (#2128), the game to be sent to the person whose turn it is: the file comes back on `saveGame`, saying so.
     save: TransportData<
       null,
       {
         name: string;
         autosave?: 'start' | 'autosave';
         handOver?: boolean;
+        passOn?: boolean;
         details?: SaveDetails;
       }
     >;
     saveGame: TransportData<
-      { name: string; data: string; details?: SaveDetails },
+      { name: string; data: string; details?: SaveDetails; passOn?: boolean },
+      never
+    >;
+    // The turn has come of a person who isn't at this page (#2128), and the game waits for them: it is theirs to be
+    //  sent, as a save. Their name as the game was set up with it, and their civilization, by class name, where the
+    //  player here has met them.
+    passOn: TransportData<
+      { name: string | null; civilization: string | null },
       never
     >;
     // The game as it is, to be loaded again by the page that replaces this one (#1118): a new theme's interface art.

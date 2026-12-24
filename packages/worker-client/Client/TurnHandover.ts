@@ -67,6 +67,7 @@ export class TurnHandover {
   //  over, before the one before it had sent its patch, which then held half of each.
   #orders: Promise<void> | null = null;
   #sentInitialData: boolean = false;
+  #shared: boolean;
   #startHelp: StartHelp | null = null;
   // Hands what is left of a turn being played by hand to automation's computer player, while there is such a turn.
   #playOut: (() => void) | null = null;
@@ -74,9 +75,14 @@ export class TurnHandover {
   constructor(
     context: TurnHandoverContext,
     // An observer's client (#607) sends the player's state but acts on nothing: it never listens for `action`s.
-    { listenForActions = true }: { listenForActions?: boolean } = {}
+    {
+      listenForActions = true,
+      // Whether the game is other people's too (#162, #2128), which the page is told with the game.
+      shared = false,
+    }: { listenForActions?: boolean; shared?: boolean } = {}
   ) {
     this.#context = context;
+    this.#shared = shared;
 
     if (!listenForActions) {
       return;
@@ -171,7 +177,8 @@ export class TurnHandover {
         this.#context.year,
         this.#context.difficulties.entries()[0] ?? null,
         gameUiPackages(),
-        this.#startHelp
+        this.#startHelp,
+        this.#shared
       ).toPlainObject((object: any) =>
         object === payload ? object : filter(object)
       )

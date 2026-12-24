@@ -30,6 +30,10 @@ less than is commonly claimed for it, that is said here.
 - **Talks between two people are built in part** ([below](#talks-between-two-people)): one sends an offer and the other
   answers it on their own turn. Without a plugin, the offer is peace. With the Deals add-on, it can be a
   whole deal ([diplomacy-deals.md](diplomacy-deals.md)).
+- **A game can be passed between people as a file, behind the same flag** ([below](#passing-a-game-on-as-a-file)):
+  each plays their turn at a page of their own, with nothing connected. It is the first step of
+  [#2128](https://github.com/civ-clone/web-renderer/issues/2128), which has a game go live between pages while everyone
+  is there and by file when they aren't.
 - **Shown by its tests:** three isolated browser contexts of one Chromium, sharing nothing but the link, find each
   other through a WebTorrent tracker run locally, connect over real WebRTC data channels, and play a game to its end,
   with none of them sent another's hand. A live run through the public trackers and public STUN servers, also on one
@@ -647,6 +651,68 @@ page (#161) as they are. Nothing here depends on the players being on different 
    Civilization II.
 3. Chat.
 
+## Passing a game on as a file
+
+A room needs the host's page open for anybody to move, and some pairs of networks never connect
+([Limits](#limits)). Neither is true of a save. So the same game is to be played both ways
+([#2128](https://github.com/civ-clone/web-renderer/issues/2128)): live, from a link, while everyone is there, and passed
+on as a file, at the pace of correspondence chess, when they aren't. The save is what moves between the two. What is
+built so far is the file alone, behind `?p2p=1`.
+
+### What is built
+
+- **A game can have more than one person's seat.** One of them plays at the page: the first, in a new game. Each of the
+  others is away: their seat has a client of its own, as a guest's has, on a transport that goes nowhere
+  (`Seat.away`, set by the worker in `packages/worker-client/Game.ts`).
+- **The game stops when the turn comes of somebody who is away.** Their client's `takeTurn` plays nothing and never
+  settles. The worker tells the page whose turn it is (`passOn`), the page asks for a save of the game as it stands,
+  and offers it as a download to send them. It isn't kept in the browser, where Continue would open it as them.
+- **The file opens as the player whose turn it was saved at,** and the other people are away. Nothing was done for that
+  turn before the save, so loading plays it from its start, as any load mid-round does (`resumeGame`). The player is
+  sent their own game through their own client's filter, and nobody else's.
+- **What a player was told while away is kept in the file** (`notices`, by player id, the latest 500): a client that has
+  never sent its game holds what it would have told its player, and the save takes that. Their own page tells them as
+  their turn is handed over.
+- **The computer minds a seat that is away,** as it does a guest's who has gone
+  ([above](#a-seat-the-computer-is-minding)): no meeting is opened with it, it answers no offers, and a computer
+  player's audience waits for its player. Anything else the rules ask of that player out of turn, the computer answers.
+- **What ends or changes the game for everyone isn't one player's to do:** no Retire, no keeping playing after the
+  ending, and no cheats, as for a guest. The page is told so with the game (`shared`), and its menu leaves them out.
+- **A save says which game it is** (`gameId`, a UUID made as the game starts, or as a save from before there was one is
+  loaded), the same at every page it is passed to.
+- **The resume window names only what the player whose turn it is knows,** so opening a file doesn't show them another
+  person's civilization before they have met.
+
+### What it rests on
+
+Trust. The file holds the whole game, so whoever has it could read the map, or play a turn again until it goes well.
+It suits people who know each other. Play between strangers needs the engine on a host no player controls
+([#165](https://github.com/civ-clone/web-renderer/issues/165)).
+
+### What is still to come
+
+In the order #2128 has them:
+
+1. **A history of who passed the game on,** kept in the file and remembered by each browser, so that a page can say a
+   file is an old one, or that two people have carried on from the same one. Until then nothing says so.
+2. **Hosting from a file:** a loaded game hosted from a link, with each person who joins taking their own seat. A
+   guest's seat is still saved as a computer's until then.
+3. **A full copy for everybody while playing live,** kept up to date with the changes each round and not the whole
+   game, which is far smaller: on pairs of my own saves, compressed, a late game of 598 KB changed by about 60 KB a
+   turn.
+4. **Going from live play to a file** when somebody leaves or can't connect.
+
+Having the computer play for somebody who has stopped playing is by agreement: either of two people, or more than half
+of the others where there are more. Today the resume window lets whoever holds the file hand a seat to the computer.
+
+### Not done in this step
+
+- The player a file opens as isn't asked for, and there is no warning for opening it as somebody else: the resume
+  window says whose seat it is.
+- A person who is away at the start of a new game is asked nothing as it starts. Their civilization and leader are
+  what the setup chose for their seat, or drawn at random.
+- A player whose first turn comes from a file isn't shown the welcome.
+
 ## Limits
 
 - **Some pairs of networks won't connect without a relay.** When both ends are behind NATs that give a different
@@ -686,8 +752,9 @@ page (#161) as they are. Nothing here depends on the players being on different 
 
 - [#161](https://github.com/civ-clone/web-renderer/issues/161), several human seats in one engine: no longer in the
   way of a player somewhere else, who has a seat with a transport and a client of its own.
-  `packages/worker-client/Game.ts` still refuses a second human seat at the host's own page, which is what is left of
-  that issue.
+  A second human seat at the page itself is now somebody who is away, whom the game is passed on to as a file
+  ([above](#passing-a-game-on-as-a-file)). Two people taking turns at one page, hot-seat, is what is left of that
+  issue.
 - [#162](https://github.com/civ-clone/web-renderer/issues/162):
   - "Connecting without a server" becomes: Invite gives one link, and nothing is pasted back. This rests on the
     first [question](#questions) below, which is decided.

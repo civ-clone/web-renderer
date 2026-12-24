@@ -77,6 +77,7 @@ import {
 import hasMet from './lib/hasMet';
 import { playerProgress, turnProgress } from './lib/progress';
 import registries from './Client/registries';
+import Notification from '@civ-clone/ui-protocol/Notification';
 import workerRules from './workerRules';
 import City from '@civ-clone/core-city/City';
 import { instance as rubbleInstance } from './lib/rubble';
@@ -88,6 +89,9 @@ export interface IGame {
 }
 
 // A seat with its choices resolved and its AI client checked, ready to make a player and a client from.
+// The most of what a player was told while away that a save keeps for them: the latest.
+const MOST_NOTICES = 500;
+
 type ResolvedSeat = {
   seat: Seat;
   choice: SeatChoice;
@@ -133,6 +137,16 @@ export class Game implements IGame {
   // Whether this game's remote players have been sent it yet: they are sent it as its first turn starts, not at their
   //  own first turn, which may be a long while after.
   #remotesGreeted: boolean = false;
+  // The people in the game who are neither at this page nor connected to it (#2128), by their player's id, each with the
+  //  client that minds their seat until the game is passed on to them, and holds what they are told until then.
+  #away: Map<string, DataTransferClient> = new Map();
+  // What a loaded file kept of what each player was told while they were away, by player id, until their client is made.
+  #notices: Map<string, Notification[]> = new Map();
+  // Which game this is (#2128), the same in every save of it and at every page it is passed on to: a UUID made as it
+  //  starts, or as a save from before there was one is loaded.
+  #gameId: string | null = null;
+  // Whether other people are in the game who play at pages of their own in turn (#2128), known before any client is made.
+  #shared: boolean = false;
 
   // The rules this game can be played with, which the worker's entry hands in (#825), and what of them it is: a set
   //  (#668), with the add-ons ticked on top of it (#1817). Fixed by the first thing that needs them, as plugins can't be
@@ -369,11 +383,13 @@ export class Game implements IGame {
     name,
     autosave,
     handOver = false,
+    passOn = false,
     details,
   }: {
     name: string;
     autosave?: 'start' | 'autosave';
     handOver?: boolean;
+    passOn?: boolean;
     details?: SaveDetails;
   }): void {
     let data: string;
@@ -384,6 +400,8 @@ export class Game implements IGame {
         addOns?: string[];
         also?: string[];
         rubble?: ReturnType<typeof rubbleInstance.toJSON>;
+        gameId?: string;
+        notices?: { [playerId: string]: Notification[] };
         kits?: ReturnType<typeof kitsInstance.toJSON>;
       } = save(defaultGame, {
         name,
@@ -413,6 +431,25 @@ export class Game implements IGame {
       // Each player's away kit (`lib/wearKits.ts`), which the game doesn't keep either, so each wears the same one
       //  after a load.
       file.kits = kitsInstance.toJSON();
+
+      // Which game it is (#2128), and what each player who is away has been told since they last played, for their own
+      //  page to tell them: neither is the game's own to keep.
+      if (this.#gameId !== null) {
+        file.gameId = this.#gameId;
+      }
+
+      const notices = Object.fromEntries(
+        [...this.#away]
+          .map(([playerId, client]): [string, Notification[]] => [
+            playerId,
+            client.notices().slice(-MOST_NOTICES),
+          ])
+          .filter(([, held]) => held.length > 0)
+      );
+
+      if (Object.keys(notices).length > 0) {
+        file.notices = notices;
+      }
 
       data = JSON.stringify(file);
     } catch (error) {
@@ -447,7 +484,12 @@ export class Game implements IGame {
     }
 
     if (autosave === undefined) {
-      this.#transport.send('saveGame', { name, data, details });
+      this.#transport.send('saveGame', {
+        name,
+        data,
+        details,
+        ...(passOn ? { passOn: true } : {}),
+      });
 
       return;
     }
@@ -859,25 +901,28 @@ export class Game implements IGame {
       ),
       taken: TakenCivilizations = new Set();
 
-    if (
-      seats.filter(
-        (seat: Seat): boolean =>
-          seat.kind === 'human' && seat.remote === undefined
-      ).length > 1
-    ) {
-      throw new TypeError(
-        'Only one human seat can be played here for now (civ-clone/web-renderer#161).'
-      );
-    }
+    // One person plays at this page (#161): the first seat that is a person's and nobody's somewhere else. Any other is
+    //  somebody who is away (#2128), and the game is passed on to them when their turn comes.
+    const here = seats.find(
+      (seat: Seat): boolean =>
+        seat.kind === 'human' && seat.remote === undefined
+    );
 
-    return seats.map((seat: Seat): ResolvedSeat => {
-      if (seat.kind === 'computer') {
-        // Checked now, so that a wrong name is refused before anything starts; `#createClient` looks it up again.
-        this.#aiClientType(seat.ai);
-      }
+    return seats
+      .map(
+        (seat: Seat): Seat =>
+          seat.kind === 'human' && seat.remote === undefined && seat !== here
+            ? { ...seat, away: true }
+            : seat
+      )
+      .map((seat: Seat): ResolvedSeat => {
+        if (seat.kind === 'computer') {
+          // Checked now, so that a wrong name is refused before anything starts; `#createClient` looks it up again.
+          this.#aiClientType(seat.ai);
+        }
 
-      return { seat, choice: resolveSeatChoice(seat, defaultGame, taken) };
-    });
+        return { seat, choice: resolveSeatChoice(seat, defaultGame, taken) };
+      });
   }
 
   // Each player connected from somewhere else (#162) takes a computer's seat, in order, as that seat was set up:
@@ -1039,16 +1084,37 @@ export class Game implements IGame {
       return client;
     }
 
-    // One human player on this transport until each seat has its own (#161): a second one, in a seat list or a
-    //  save, is refused rather than quietly taking the page over.
+    const notices = this.#notices.get(player.id()) ?? [];
+
+    this.#notices.delete(player.id());
+
+    // Somebody who is away (#2128): their seat is minded, on a transport that goes nowhere, until their turn comes and
+    //  the game is passed on to them.
+    if (seat.away) {
+      const client = new DataTransferClient(
+        player,
+        new RemoteSeatTransport((): void => {}),
+        { away: (): void => this.#passOn(player), notices }
+      );
+
+      this.#away.set(player.id(), client);
+
+      return client;
+    }
+
+    // One human player on this transport (#161): a second one is somebody away, above, so this is a seat list or a save
+    //  read wrongly, and is refused rather than quietly taking the page over.
     if (this.#localPlayerClient !== null) {
       throw new TypeError(
-        'Only one human player can be played here for now (civ-clone/web-renderer#161).'
+        'Only one human player can be played here (civ-clone/web-renderer#161).'
       );
     }
 
     const client = new DataTransferClient(player, this.#transport, {
       automationEnabled: this.#automateLocalPlayer,
+      notices,
+      // With other people in the game, what ends it or changes it for everyone isn't one player's to do.
+      shared: this.#shared,
     });
 
     this.#localPlayerClient = client;
@@ -1131,6 +1197,51 @@ export class Game implements IGame {
     this.#observer?.dispose();
     this.#observer = observed ? new Observer(this.#transport) : null;
 
+    // The people in it (#2128): whoever's turn the file was saved at plays at this page, or the first of them when it
+    //  was at nobody's, and the others are away. What each was told while they were away comes with it.
+    const people = (Array.isArray(file.clients) ? file.clients : [])
+        .filter(
+          (descriptor) =>
+            (players.size === 0 || players.has(descriptor.playerId)) &&
+            (changed.get(descriptor.playerId) ?? seatFromDescriptor(descriptor))
+              .kind === 'human'
+        )
+        .map(({ playerId }) => playerId),
+      [current] = file.registries?.currentPlayers ?? [],
+      here =
+        current !== undefined && people.includes(current) ? current : people[0];
+
+    this.#forgetAway();
+    this.#shared = people.length > 1;
+
+    const { gameId, notices } = file as SaveGame & {
+      gameId?: unknown;
+      notices?: unknown;
+    };
+
+    this.#gameId =
+      typeof gameId === 'string' && gameId !== ''
+        ? gameId
+        : globalThis.crypto.randomUUID();
+
+    if (typeof notices === 'object' && notices !== null) {
+      people.forEach((playerId: string): void => {
+        const held = Object.prototype.hasOwnProperty.call(notices, playerId)
+          ? (notices as { [playerId: string]: unknown })[playerId]
+          : undefined;
+
+        if (Array.isArray(held)) {
+          this.#notices.set(
+            playerId,
+            held.filter(
+              (notice): notice is Notification =>
+                typeof notice === 'object' && notice !== null
+            )
+          );
+        }
+      });
+    }
+
     // The file says which rule sets its game is played under (#158), and they are not the page's to change.
     this.#playing = true;
 
@@ -1178,7 +1289,15 @@ export class Game implements IGame {
           (player: Player, seat: Seat): Client =>
             this.#createClient(
               player,
-              this.#seatAvailableHere(player, changed.get(player.id()) ?? seat),
+              ((given: Seat): Seat =>
+                given.kind === 'human' && player.id() !== here
+                  ? { ...given, away: true }
+                  : given)(
+                this.#seatAvailableHere(
+                  player,
+                  changed.get(player.id()) ?? seat
+                )
+              ),
               observed
             ),
           manifest,
@@ -1233,6 +1352,29 @@ export class Game implements IGame {
     client.greet();
   }
 
+  // Nobody away from the game before this one, nor anything kept for them.
+  #forgetAway(): void {
+    this.#away.forEach((client) => client.dispose());
+    this.#away.clear();
+    this.#notices.clear();
+  }
+
+  // The turn has come of somebody who is away (#2128): the game waits here, and the page is told whose it is, to save
+  //  the game and pass it on to them. Their civilization is said only where the player here has met them.
+  #passOn(player: Player): void {
+    const client = this.#away.get(player.id()),
+      seat = client === undefined ? undefined : this.#seats.get(client),
+      reader = this.#localPlayerClient?.player() ?? null;
+
+    this.#transport.send('passOn', {
+      name: seat?.name ?? null,
+      civilization:
+        reader !== null && hasMet(reader, player, registries)
+          ? player.civilization().sourceClass().name
+          : null,
+    });
+  }
+
   start(): void {
     let seats: ResolvedSeat[], chosen: Composition;
 
@@ -1260,6 +1402,11 @@ export class Game implements IGame {
     });
     this.#remotes.clear();
     this.#remotesGreeted = false;
+    this.#forgetAway();
+
+    // A game of its own (#2128), and whether other people take their turns in it at pages of their own.
+    this.#gameId = globalThis.crypto.randomUUID();
+    this.#shared = seats.some(({ seat }) => seat.away === true);
 
     // No rubble but what this game's cities leave.
     rubbleInstance.clear();

@@ -35,6 +35,17 @@ i18next.addResources('en', 'default', {
   'Negotiation.continue': 'Continue',
   'Negotiation.speaker': '{{- speaker}}:',
   'Observer.watching': 'Watching: the computer players are taking their turns…',
+  // The turn has come of a person who plays at a page of their own (#2128): the game is theirs to be sent, as a file.
+  'PassOn.body':
+    'Download the game and send them the file. They open it with Load Game, play their turn, and pass it on in the same way.',
+  'PassOn.download': 'Download the game',
+  'PassOn.only-copy':
+    'The file is the only copy with your turn in it, so keep it until they have it.',
+  'PassOn.title': 'Pass the game on',
+  'PassOn.turn.civilization':
+    'It’s now the turn of the $t({{civilization}}.plural, { "defaultValue": "{{civilization}}", "ns": "civilization" }).',
+  'PassOn.turn.named': 'It’s now {{- name}}’s turn.',
+  'PassOn.turn.unknown': 'It’s now another player’s turn.',
   'ReloadGuard.body': 'Are you sure you want to reload?',
   'ReloadGuard.title': 'Reload',
   'SavedGame.could-not-load':

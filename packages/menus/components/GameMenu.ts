@@ -28,6 +28,7 @@ export class GameMenu {
   #cheatsEnabled: boolean;
   #cheats: () => GameMenuItem[];
   #nobodys: () => boolean;
+  #shared: () => boolean;
 
   constructor(
     // A getter (rather than a captured `Player`) so reports opened from the
@@ -43,7 +44,9 @@ export class GameMenu {
     // The cheat items, while `cheatsEnabled`: the game's debug code brings them, worked out each time the menu opens.
     cheats: () => GameMenuItem[] = (): GameMenuItem[] => [],
     // Whether the whole map is being watched, which is nobody's game: no civilization's own reports then.
-    nobodys: () => boolean = (): boolean => false
+    nobodys: () => boolean = (): boolean => false,
+    // Whether the game is other people's too (#162, #2128): nothing that ends it or changes it for everyone is offered.
+    shared: () => boolean = (): boolean => false
   ) {
     this.#findCity = findCity;
     this.#getPlayer = getPlayer;
@@ -53,6 +56,7 @@ export class GameMenu {
     this.#cheatsEnabled = cheatsEnabled;
     this.#cheats = cheats;
     this.#nobodys = nobodys;
+    this.#shared = shared;
   }
 
   // For the rest of this session: the menu is rebuilt each time it opens, so
@@ -66,6 +70,7 @@ export class GameMenu {
   rows(): GameMenuRows {
     const { game, reports, reference, end } = gameMenuEntries({
         nobodys: this.#nobodys(),
+        shared: this.#shared(),
         spaceship: Boolean(this.#getPlayer().spaceship),
       }),
       items = (entries: GameMenuEntry[]): GameMenuItem[] =>
@@ -75,7 +80,7 @@ export class GameMenu {
       game: items(game),
       reports: items(reports),
       reference: items(reference),
-      cheats: this.#cheatsEnabled ? this.#cheats() : [],
+      cheats: this.#cheatsEnabled && !this.#shared() ? this.#cheats() : [],
       end: items(end),
     };
   }

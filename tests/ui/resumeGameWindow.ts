@@ -54,12 +54,15 @@ const save = (
   met: [string, string][] = MET_ALL,
   sightings: [string, string][] = [],
   embassies: [string, string][] = [],
-  plugins: { [name: string]: string } = {}
+  plugins: { [name: string]: string } = {},
+  // Whose turn it was saved at, where it says.
+  current: string[] = []
 ) => ({
   clients,
   engine: { plugins },
   registries: {
     players: ['Player-1', 'Player-2', 'Player-3'],
+    ...(current.length > 0 ? { currentPlayers: current } : {}),
     interactions: [
       ...met.map((_, index) => `Contact-${index + 1}`),
       ...sightings.map((_, index) => `Sighting-${index + 1}`),
@@ -196,7 +199,9 @@ const open = async ({
   sightings = [],
   embassies = [],
   plugins = {},
+  current = [],
 }: {
+  current?: string[];
   aiClients?: string[];
   clients?: any[];
   met?: [string, string][];
@@ -217,7 +222,7 @@ const open = async ({
     },
     asked = ResumeGameWindow.ask(
       transport,
-      save(clients, met, sightings, embassies, plugins)
+      save(clients, met, sightings, embassies, plugins, current)
     ).then((result) => (settled.result = result));
 
   await settle();
@@ -271,6 +276,8 @@ const open = async ({
           },
           ResumeGame: {
             intro: 'Who plays each civilization?',
+            'opens-as': 'Opens as seat {{number}}',
+            'opens-as-named': 'Opens as {{name}}, seat {{number}}',
             resume: 'Resume',
             title: 'Resume game',
             'unknown-leader': 'Unknown leader',
@@ -602,6 +609,84 @@ const open = async ({
 
     click(view.closeBox());
     await settle();
+  }
+
+  // A game passed between people (#2128), which isn't offered unless the page's address asks for it: saved at the
+  //  second person's turn, who has met the third player and not the first.
+  {
+    const people = [
+        { ...SAVED[0], name: 'Ann' },
+        {
+          playerId: 'Player-2',
+          kind: 'human',
+          module: 'DataTransferClient',
+          name: 'Bob',
+        },
+        SAVED[2],
+      ],
+      passed = {
+        clients: people,
+        met: [['Player-2', 'Player-3']] as [string, string][],
+        current: ['Player-2', 'Player-3'],
+      },
+      opensAs = (view: Awaited<ReturnType<typeof open>>) =>
+        Array.from(view.element.querySelectorAll('p'))
+          .filter((paragraph) => !paragraph.hidden)
+          .map((paragraph) => paragraph.textContent)
+          .slice(1);
+
+    let view = await open(passed);
+
+    expect(
+      'a file with two people’s seats shows both, and no third may be added where that isn’t offered',
+      view.rows().map((row) => view.disabled(view.cell(row, 'kind'))),
+      [[], [], ['human']]
+    );
+    expect(
+      'it names what the player whose turn it is knows, their own seat included, and not the other person’s',
+      view
+        .rows()
+        .map(view.text)
+        .map(([, civilization]) => civilization),
+      ['Unmet player 1', 'Zulus', 'Greek']
+    );
+    expect('and says whose seat it opens at', opensAs(view), [
+      'Opens as Bob, seat 2',
+    ]);
+
+    // Bob's seat handed to the computer: the file then opens at the person left, and is one person's game.
+    choose(view.cell(view.rows()[1], 'kind'), 'computer');
+
+    expect('with one person left, it says nothing of it', opensAs(view), []);
+
+    click(view.closeBox());
+    await settle();
+
+    Object.defineProperty(globalThis, 'location', {
+      configurable: true,
+      value: { search: '?p2p=1' },
+    });
+
+    view = await open();
+
+    expect(
+      'where it is offered, another seat may be made a person’s',
+      view.rows().map((row) => view.disabled(view.cell(row, 'kind'))),
+      [[], [], []]
+    );
+
+    choose(view.cell(view.rows()[2], 'kind'), 'human');
+
+    expect(
+      'and the file opens at the first person’s, saved at nobody’s turn',
+      opensAs(view),
+      ['Opens as Dom, seat 1']
+    );
+
+    click(view.closeBox());
+    await settle();
+
+    delete (globalThis as { location?: unknown }).location;
   }
 
   finished = true;

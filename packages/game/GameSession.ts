@@ -659,7 +659,8 @@ export class GameSession {
         findCity,
         // The cheat items (#863): the debug code's, as the menu can't reach the game's.
         (): GameMenuItem[] => cheatRows(portal, transport),
-        this.#nobodys
+        this.#nobodys,
+        (): boolean => gameState.data()?.shared === true
       );
 
     this.#saves = saves;
@@ -937,7 +938,10 @@ export class GameSession {
         if (handOver === true) {
           this.#core.waiting.carryOverFailed();
         }
-      })
+      }),
+      // The turn has come of a person who isn't here (#2128): the game as it stands is saved for them, and the page
+      //  offers it to be sent on (`bootstrap`).
+      transport.receive('passOn', ({ name }): void => this.#saves.passOn(name))
     );
   }
 

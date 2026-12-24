@@ -45,8 +45,11 @@ export type SavedSeat = {
   civilization: string | null;
   leader: string | null;
   // Whether the page may name it (#955): a person's seat, or one every person's seat in the file has met, so that
-  //  loading a game spoils no one else in it. With no person's seat, every seat is known.
+  //  loading a game spoils no one else in it. With no person's seat, every seat is known. In a game passed between
+  //  people (#2128), saved at one's turn: that person's seat, or one they have met.
   known: boolean;
+  // Whether the file was saved at this player's turn: in a game passed between people, who it is opened as.
+  current: boolean;
 };
 
 type Entity = {
@@ -64,7 +67,11 @@ export const savedSeats = (
   file: Pick<SaveGame, 'clients'> & {
     engine?: { plugins?: { [name: string]: unknown } };
     entities: Entity[];
-    registries?: { players?: string[]; interactions?: unknown };
+    registries?: {
+      players?: string[];
+      currentPlayers?: string[];
+      interactions?: unknown;
+    };
   }
 ): SavedSeat[] => {
   // A file hand-edited, or not a save at all: nothing listed rather than a throw, and the worker says what it makes
@@ -101,7 +108,16 @@ export const savedSeats = (
     people = seated
       .filter((descriptor) => isHumanDescriptor(descriptor))
       .map(({ playerId }) => playerId),
-    met = metInFile(file, entities);
+    met = metInFile(file, entities),
+    [current] = Array.isArray(file.registries?.currentPlayers)
+      ? file.registries!.currentPlayers
+      : [],
+    // Whose knowledge says what may be named: every person's, or, in a game passed between people and saved at one's
+    //  turn, theirs alone, as the file is theirs to open.
+    readers =
+      people.length > 1 && current !== undefined && people.includes(current)
+        ? [current]
+        : people;
 
   return seated.map((descriptor): SavedSeat => {
     const player = entities.get(descriptor.playerId),
@@ -114,10 +130,11 @@ export const savedSeats = (
       civilization: civilization?.type ?? null,
       leader: leader?.type ?? null,
       known:
-        people.includes(descriptor.playerId) ||
-        people.every((person) =>
+        readers.includes(descriptor.playerId) ||
+        readers.every((person) =>
           met.has(meetingOf(person, descriptor.playerId))
         ),
+      current: descriptor.playerId === current,
     };
   });
 };

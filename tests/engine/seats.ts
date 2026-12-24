@@ -1,7 +1,8 @@
 // A game starts from the seats it was set up with (#604): who plays each one, and the civilization, leader and AI
 //  chosen for it, over a stub transport through the worker's own `Game`. A human seat gets the page's client and a
 //  computer seat the AI client it asked for; with no `seats`, `players: N` is one human and N-1 computers, as it was
-//  before; a game with no human seat plays itself; and a seat that can't be filled stops the game with a `workerError`
+//  before; a game with no human seat plays itself; a second human seat is somebody who is away, whom the game is passed
+//  on to (#2128, `playByFile.ts`); and a seat that can't be filled stops the game with a `workerError`
 //  that says why. The setup menu's two requests, `civilizations` and `aiClients`, are answered before a game starts.
 //
 // The engine is a singleton, so each game is played in its own process of this same bundle (`--scenario <name>`),
@@ -50,10 +51,6 @@ const FAILURES: {
       names: string[];
     };
   } = {
-    'two-humans': {
-      seats: [{ kind: 'human' }, { kind: 'human' }],
-      names: ['Only one human seat'],
-    },
     'unknown-civilization': {
       seats: [{ kind: 'human', civilization: 'Nowhere' }, { kind: 'computer' }],
       names: ['Nowhere'],

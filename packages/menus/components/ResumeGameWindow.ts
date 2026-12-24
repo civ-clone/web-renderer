@@ -15,6 +15,8 @@ import {
   select,
 } from '../lib/setupControls';
 import { h } from '@civ-clone/ui-widgets/lib/html';
+import plainText from '@civ-clone/ui-platform/lib/plainText';
+import severalPeopleAsked from '@civ-clone/ui-client/lib/severalPeople';
 import { s } from '@dom111/element';
 import { t } from 'i18next';
 
@@ -32,13 +34,16 @@ export type ResumeHandler = (changes: SeatChanges | null) => void;
 /**
  * Loading a save shows its seats first (#608): each civilization in the game and who plays it, for a person to take
  * over a computer seat or hand theirs to the computer before the game goes on. The world is as it was saved, so
- * nothing of it is offered; one human seat for now (#161). Resume hands back only the seats that changed; closing the
- * window hands back nothing, and no game loads.
+ * nothing of it is offered; one human seat (#161), unless the game is passed between people (#2128), which isn't
+ * offered yet: the window then says whose seat the file opens at. Resume hands back only the seats that changed;
+ * closing the window hands back nothing, and no game loads.
  */
 export class ResumeGameWindow extends Window {
   #aiClients: string[];
   #done = false;
   #onDone: ResumeHandler;
+  // Says who the file opens as, in a game with more than one person in it (#2128).
+  #opensAs: HTMLParagraphElement = document.createElement('p');
   #seats: SeatState[];
   #seatsBody!: HTMLTableSectionElement;
 
@@ -131,6 +136,7 @@ export class ResumeGameWindow extends Window {
         '<div class="game-setup resume-game"></div>',
         s(`<p>${t('ResumeGame.intro')}</p>`),
         table,
+        this.#opensAs,
         h(
           s<HTMLButtonElement>(
             `<button class="btn-primary resume">${t(
@@ -160,16 +166,31 @@ export class ResumeGameWindow extends Window {
   }
 
   #renderSeats(showAI: boolean): void {
-    const humanSeated = this.#seats.some((seat) => seat.kind === 'human'),
+    const people = this.#seats.filter((seat) => seat.kind === 'human'),
+      humanSeated = people.length > 0,
+      several = severalPeopleAsked(),
+      // As the worker reads it: whoever's turn the file was saved at, or the first person when it was at nobody's.
+      here = people.find((seat) => seat.saved.current) ?? people[0],
       unmet = this.#seats.filter((seat) => !seat.saved.known);
+
+    this.#opensAs.hidden = people.length < 2;
+    this.#opensAs.textContent =
+      here === undefined || people.length < 2
+        ? ''
+        : plainText(
+            here.name.trim() === ''
+              ? 'ResumeGame.opens-as'
+              : 'ResumeGame.opens-as-named',
+            { name: here.name.trim(), number: this.#seats.indexOf(here) + 1 }
+          );
 
     this.#seatsBody.replaceChildren(
       ...this.#seats.map((seat, index) => {
         const kindSelect = select('kind', [
             option('human', t('GameSetup.human'), {
               selected: seat.kind === 'human',
-              // One human player for now (#161).
-              disabled: humanSeated && seat.kind !== 'human',
+              // One human player (#161), unless the game is passed between people (#2128).
+              disabled: !several && humanSeated && seat.kind !== 'human',
             }),
             option('computer', t('GameSetup.computer'), {
               selected: seat.kind === 'computer',
