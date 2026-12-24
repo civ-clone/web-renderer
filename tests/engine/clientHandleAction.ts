@@ -238,6 +238,10 @@ const patchesCalls: string[] = [],
           notified.push([
             notice.key(),
             notice.data().unit?._ ?? notice.data().item?._ ?? null,
+            // A unit's own name (#2301), where it's sent one.
+            ...(notice.data().unit?.name === undefined
+              ? []
+              : [notice.data().unit.name]),
           ]),
       },
       availableCityBuildItems: { entries: () => [] },
@@ -718,8 +722,11 @@ const run = async (): Promise<void> => {
   // An order the engine refuses (#1235): the player is told of one to go somewhere, which the page offers without knowing
   //  whether there's a way. Any other comes of a stale page, and is only logged.
   {
+    let chariotName: string | null = null;
+
     const chariot: any = {
         ...unit,
+        name: () => chariotName,
         sourceClass: () => ({ name: 'Chariot' }),
       },
       square = {
@@ -772,6 +779,17 @@ const run = async (): Promise<void> => {
         ['GoTo refused for Chariot (unit-1): tile not found: nowhere'],
       ]
     );
+    // One with a name of its own (#2301) is told of by it.
+    chariotName = 'Bucephalus';
+
+    expect(
+      'a named unit with no way there: told with its name',
+      (await refused('GoTo'))[0],
+      [['Unit.no-route', 'Chariot', 'Bucephalus']]
+    );
+
+    chariotName = null;
+
     expect('any other order: only logged', await refused('Fortify'), [
       [],
       [

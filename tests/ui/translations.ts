@@ -538,6 +538,17 @@ const expect = (description: string, actual: string, expected: string) => {
         { unit: { _: 'Bomber' } },
         'Our Bomber ran out of fuel and crashed.',
       ],
+      // #2301: one of our units with a name of its own is called by it too, a quote, a `$` and all.
+      [
+        'Unit.lost-at-sea',
+        { unit: { _: 'Trireme', name: `Ada's "$1" $&` } },
+        `Our Trireme Ada&#39;s &quot;$1&quot; $&amp; was lost at sea.`,
+      ],
+      [
+        'Unit.lost-at-sea',
+        { unit: { _: 'Trireme', name: null } },
+        'Our Trireme was lost at sea.',
+      ],
       // #337
       [
         'City.civil-disorder',
@@ -640,6 +651,11 @@ const expect = (description: string, actual: string, expected: string) => {
         city: asansol,
       },
       'Babylonian Chariot defeated our Warrior; Asansol lost population.',
+    ],
+    [
+      'Unit.defeated.unmet',
+      { by: { _: 'Chariot' }, unit: { _: 'Warrior', name: 'Brennus' } },
+      'Enemy Chariot defeated our Warrior Brennus.',
     ],
     [
       'Unit.defeated.unmet.shrunk',

@@ -59,6 +59,9 @@ type CityLike = {
   originalPlayer?: { civilization?: { _: string } };
 };
 
+// What `unitName` reads of a unit: what it is, and its own name, which only its own player's units come with (#2301).
+type UnitLike = { _: string; name?: string | null };
+
 // Formatters the translations use, added once i18next is initialised (they live on its services). `capitalise`
 //  upper-cases the first letter, for a value that opens a sentence: `.nation` carries its own article ("the Aztec
 //  Empire"), which stays lower case anywhere else in a sentence (#359).
@@ -69,6 +72,12 @@ type CityLike = {
 //  the resources rather than calling `t()`, which would reset the interpolation this runs inside. The name it falls
 //  back to is escaped as the call asks, as the nested lookup's `defaultValue` was. Given a whole city, it reads the
 //  name and founder from it.
+//
+// `unitName` gives what a notice calls a unit (#2301): its kind's name, `Musketman`, or with a name of its own, `Musketman
+//  Ada`, as `UnitLabel.in-sentence` puts them. Another player's unit never comes with a name, so is named by its kind.
+//  It's given the whole unit, `{{unit, unitName}}`, and returns text, which i18next escapes as the call asks, so a name
+//  needn't go through a nested `$t(…)`'s JSON options, which a quote in it would break (#855). It reads the resources,
+//  as `cityName` does.
 //
 // `number` replaces i18next's own, which hands `Intl.NumberFormat` every value the text was given: one called `unit`
 //  ("Knight"), as a text naming a unit and its price has, is an option of its own there, isn't one it knows, and threw,
@@ -127,6 +136,46 @@ export const addFormatters = (i18nInstance: i18n): void => {
         true;
 
       return escapeValue ? escapeHtml(name) : name;
+    }
+  );
+
+  i18nInstance.services.formatter?.add(
+    'unitName',
+    (value: UnitLike | null | undefined, lng: string | undefined): string => {
+      if (typeof value !== 'object' || value === null) {
+        return '';
+      }
+
+      const languages: readonly string[] = lng
+          ? i18nInstance.services.languageUtils.toResolveHierarchy(lng)
+          : i18nInstance.languages,
+        resource = (namespace: string, key: string): string | null => {
+          for (const language of languages) {
+            const text = i18nInstance.getResource(language, namespace, key);
+
+            if (typeof text === 'string') {
+              return text;
+            }
+          }
+
+          return null;
+        },
+        kind = resource('unit', `${value._}.name`) ?? value._,
+        name =
+          typeof value.name === 'string' && value.name !== ''
+            ? value.name
+            : null;
+
+      if (name === null) {
+        return kind;
+      }
+
+      // Replaced by a function, so a `$` in either name is kept as it is.
+      return (
+        resource('default', 'UnitLabel.in-sentence') ?? '{{unit}} {{name}}'
+      ).replace(/\{\{(unit|name)\}\}/g, (_, part: string) =>
+        part === 'unit' ? kind : name
+      );
     }
   );
 };

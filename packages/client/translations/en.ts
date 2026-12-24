@@ -476,6 +476,8 @@ i18next.addResources('en', 'default', {
   'UnitLabel.label_state': '{{unit}} ({{states, list(type: unit)}})',
   // A unit's own name (#2301), with its kind: `Ada, Great Scientist`.
   'UnitLabel.named': '{{name}}, {{unit}}',
+  // A unit with a name of its own, as a notice names it in a sentence (#2301): `Our Musketman Ada was lost at sea.`
+  'UnitLabel.in-sentence': '{{unit}} {{name}}',
   // The box a unit is named in (#2301).
   'UnitName.title': 'Unit name',
   'UnitName.label': 'A name for your {{unit}}, or none',

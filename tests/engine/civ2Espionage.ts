@@ -824,6 +824,29 @@ const run = async (): Promise<void> => {
         null,
       ]
     );
+    // An agent with a name of its own (#2301) is called by it to its own player only: their guards never learn it.
+    ourSpy.setName('Mata Hari');
+    theirSpy.setName('Sidney Reilly');
+
+    expect(
+      "an agent's own name, told only to its own player",
+      [
+        told('civ2:agent-lost', ourSpy, babylon, steal, true),
+        told('unit:mission-detected', ourSpy, babylon),
+        told('civ2:agent-lost', theirSpy, rome, steal, true),
+        told('unit:mission-detected', theirSpy, rome),
+      ],
+      [
+        'Agent caught: Our Spy Mata Hari was caught in Babylon.',
+        'Theft stopped: Guards in Babylon stopped our Spy Mata Hari from stealing an advance.',
+        'Agent caught: Our guards have caught a Spy sent by the Babylonians in Rome.',
+        'Theft stopped: Our guards stopped a Spy sent by the Babylonians from stealing an advance in Rome.',
+      ]
+    );
+
+    ourSpy.setName(null);
+    theirSpy.setName(null);
+
     expect(
       'a device found out: told to its planter; the others are told of the war (`civ2:war-on`), once',
       [
