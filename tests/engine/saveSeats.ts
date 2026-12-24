@@ -9,7 +9,7 @@
 //   --scenario load-old <file>   the same, with the file's clients rewritten as a file before #608 wrote them
 //   --scenario load-unknown-ai <file>   the same, with a computer seat's AI client one this build doesn't have
 //   --scenario load-reassigned <file>   the same, with the person's seat handed to the computer and the second taken
-//   --scenario load-two-humans <file>   the same, with a second seat made a person's, which the load refuses
+//   --scenario load-two-humans <file>   the same, with a second seat made a person's, who is away (#2128)
 
 // Must stay first: seeds `Math.random` before any engine module evaluates.
 import './lib/seed';
@@ -209,7 +209,7 @@ const play = (name: string, path: string): void => {
     }
 
     // The seats reassigned on the page before the load (#608): by player id, the person's seat handed to the computer
-    //  and the next one taken, or a second person, which the load refuses.
+    //  and the next one taken, or a second person, who is away.
     const [first, second] = read.clients.map(
         ({ playerId }: ClientDescriptor) => playerId
       ),
@@ -572,12 +572,20 @@ if (scenario !== null) {
   const twoHumans = run('load-two-humans', path);
 
   expect(
-    'a second person is refused, as the page can play one for now (#161)',
-    typeof twoHumans.loadFailed === 'object' &&
-      twoHumans.loadFailed !== null &&
-      /one human/i.test(String((twoHumans.loadFailed as any).message)),
-    true
+    'a second person is somebody away, whom the game is passed on to (#2128)',
+    twoHumans.loadFailed,
+    null
   );
+  expect(
+    'each of the two has a client of their own',
+    boundOf(twoHumans.bound).map(({ client }) => client),
+    ['DataTransferClient', 'DataTransferClient', 'SimpleAIClient']
+  );
+  expect('and saving again records both', seatsOf(twoHumans.clients), [
+    { kind: 'human', module: 'DataTransferClient', name: 'Dom' },
+    { kind: 'human', module: 'DataTransferClient', name: 'Pat' },
+    { kind: 'ai', module: 'SimpleAIClient' },
+  ]);
 
   finished = true;
 

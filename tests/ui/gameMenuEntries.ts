@@ -69,6 +69,12 @@ const run = async (): Promise<void> => {
   });
 
   expect(
+    'in a game that is other people’s too, Retire, which ends it for everyone, isn’t offered',
+    shown({ shared: true }).end,
+    ['quit?!']
+  );
+
+  expect(
     'with a spaceship, it comes after the reports',
     shown({ spaceship: true }).reports,
     [...ours, 'openSpaceship']

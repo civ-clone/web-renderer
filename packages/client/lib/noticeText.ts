@@ -9,13 +9,44 @@ import { t } from 'i18next';
  *  As HTML, for the window, or as text for a text node (`asText`), where an escaped name would show as "O&#39;Brien"
  *  (#472, #855).
  */
+// What i18next reads as how to fill the text in, which a notice's data is never to say: it comes from the worker, and
+//  through it from a save file or another person's page (#2128). A count is a notice's to give, as a number: the
+//  words to use for it, and the text to fall back to, are not.
+const options = new Set([
+    'context',
+    'fallbackLng',
+    'interpolation',
+    'joinArrays',
+    'keySeparator',
+    'lng',
+    'lngs',
+    'ns',
+    'nsSeparator',
+    'ordinal',
+    'postProcess',
+    'replace',
+    'returnDetails',
+    'returnObjects',
+  ]),
+  withoutOptions = (data: unknown): { [name: string]: unknown } =>
+    Object.fromEntries(
+      Object.entries(
+        typeof data === 'object' && data !== null ? data : {}
+      ).filter(
+        ([name, value]) =>
+          !options.has(name) &&
+          !name.startsWith('defaultValue') &&
+          (name !== 'count' || typeof value === 'number')
+      )
+    );
+
 export const noticeText = (
   notification: Notification,
   part: 'body' | 'title',
   asText = false
 ): string =>
   (asText ? plainText : t)(`${notification.key}.${part}`, {
-    ...notification.data,
+    ...withoutOptions(notification.data),
     ...heldNoticeData(notification),
     ...offeredNoticeData(notification),
     defaultValue: part === 'title' ? t('Notification.title') : undefined,

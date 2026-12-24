@@ -28,6 +28,8 @@ import {
 import { isReplaceable } from '@civ-clone/ui-client/ReplaceableTransport';
 import { closeAllWindows } from '@civ-clone/ui-component-window/Window';
 import { closeOpened } from '@civ-clone/ui-platform/lib/opened';
+import plainText from '@civ-clone/ui-platform/lib/plainText';
+import { tell } from '@civ-clone/ui-client/lib/messages';
 import { stopGuarding } from '@civ-clone/ui-component-window/leaveGuard';
 import Notices from '@civ-clone/ui-client/game/Notices';
 import Notifications from '@civ-clone/ui-hud/components/Notifications';
@@ -454,44 +456,137 @@ export class Renderer {
 
       // Saves are kept in the browser (#653), and downloaded from Load Game. One the browser won't keep is downloaded
       //  now instead, so it isn't lost.
+      // Whose turn the game is waiting on, who isn't at this page (#2128), until it is passed on to them.
+      let passingOnTo: { name: string | null; civilization: string | null } = {
+        name: null,
+        civilization: null,
+      };
+
       transportDisposers.push(
-        transport.receive('saveGame', ({ name, data, details }): void => {
-          saveFile(data)
-            .then(async (file: Blob): Promise<void> => {
-              let refused: Error | null = null;
-
-              if (
-                await keepSave(
-                  name,
-                  file,
-                  'player',
-                  (error: Error): void => {
-                    refused = error;
-                  },
-                  undefined,
-                  details ?? null
-                )
-              ) {
-                notificationBar.show(t('SavedGame.saved', { name }));
-
-                return;
-              }
-
-              await downloadFile(name, file);
-
-              notificationBar.show(
-                t('SavedGame.downloaded-instead', {
-                  error: describe(refused),
-                })
-              );
-            })
-            .catch((error: Error): void =>
-              window.alert(
-                t('SavedGame.could-not-write', { error: describe(error) })
-              )
-            );
+        transport.receive('passOn', (to): void => {
+          passingOnTo = to;
         })
       );
+
+      const saveGameReceived = (
+        saved: TransportDataMap['saveGame']['send']
+      ): void => {
+        const { name, data, details, passOn } = saved;
+
+        saveFile(data)
+          .then(async (file: Blob): Promise<void> => {
+            // The game as it is passed on (#2128) is the next player's to open, not this one's to go on with: it is
+            //  downloaded to be sent to them, and not kept here, where Continue would open it as them.
+            if (passOn === true) {
+              // Offered until the player says they have it: a download can't say whether it was kept, and nothing
+              //  else has their turn in it.
+              const offer = (downloaded: boolean): void => {
+                tell({
+                  title: plainText('PassOn.title'),
+                  text: [
+                    passingOnTo.name !== null
+                      ? plainText('PassOn.turn.named', {
+                          name: passingOnTo.name,
+                        })
+                      : passingOnTo.civilization !== null
+                      ? plainText('PassOn.turn.civilization', {
+                          civilization: passingOnTo.civilization,
+                        })
+                      : plainText('PassOn.turn.unknown'),
+                    plainText('PassOn.body'),
+                    plainText('PassOn.only-copy'),
+                  ],
+                  answers: [
+                    {
+                      label: plainText(
+                        downloaded ? 'PassOn.download-again' : 'PassOn.download'
+                      ),
+                      does: (): void => {
+                        // Only a download that was made lets the player say they have it.
+                        downloadFile(name, file).then(
+                          (): void => offer(true),
+                          (error: Error): void => {
+                            window.alert(
+                              t('SavedGame.could-not-write', {
+                                error: describe(error),
+                              })
+                            );
+
+                            offer(downloaded);
+                          }
+                        );
+                      },
+                    },
+                    ...(downloaded
+                      ? [
+                          {
+                            label: plainText('PassOn.done'),
+                            does: (): void => returnToMainMenu(),
+                          },
+                        ]
+                      : []),
+                  ],
+                  mustAnswer: true,
+                  modal: true,
+                });
+              };
+
+              offer(false);
+
+              return;
+            }
+
+            let refused: Error | null = null;
+
+            if (
+              await keepSave(
+                name,
+                file,
+                'player',
+                (error: Error): void => {
+                  refused = error;
+                },
+                undefined,
+                details ?? null
+              )
+            ) {
+              notificationBar.show(t('SavedGame.saved', { name }));
+
+              return;
+            }
+
+            await downloadFile(name, file);
+
+            notificationBar.show(
+              t('SavedGame.downloaded-instead', {
+                error: describe(refused),
+              })
+            );
+          })
+          .catch((error: Error): void => {
+            window.alert(
+              t('SavedGame.could-not-write', { error: describe(error) })
+            );
+
+            // The game waits on the file that passes it on, so making it is offered again.
+            if (passOn === true) {
+              tell({
+                title: plainText('PassOn.title'),
+                text: plainText('PassOn.not-saved'),
+                answers: [
+                  {
+                    label: plainText('PassOn.try-again'),
+                    does: (): void => saveGameReceived(saved),
+                  },
+                ],
+                mustAnswer: true,
+                modal: true,
+              });
+            }
+          });
+      };
+
+      transportDisposers.push(transport.receive('saveGame', saveGameReceived));
 
       // A new game's first turn, and every few after (#653). Storage that is full or refused is said, and the game goes
       //  on.

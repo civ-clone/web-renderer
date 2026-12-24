@@ -134,6 +134,11 @@ i18next.addResources('en', 'default', {
   'GameSetup.title': 'Game setup',
   'ResumeGame.intro':
     'Who plays each civilization? Take over a computer seat, or hand yours to the computer, before the game goes on.',
+  // A game passed between people (#2128): whose seat this page plays, by its number in the table, and their name.
+  'ResumeGame.opens-as':
+    'More than one person plays this game. It opens here as seat {{number}}, and stops when another person’s turn comes, to be passed on to them.',
+  'ResumeGame.opens-as-named':
+    'More than one person plays this game. It opens here as {{name}} (seat {{number}}), and stops when another person’s turn comes, to be passed on to them.',
   'ResumeGame.resume': 'Resume',
   'ResumeGame.title': 'Resume game',
   'ResumeGame.unknown-leader': 'Unknown leader',

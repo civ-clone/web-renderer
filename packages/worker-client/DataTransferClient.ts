@@ -47,6 +47,7 @@ import registerRequests, {
   topCities as topCitiesFor,
 } from './Client/requests';
 import registerGameEnd, { gameOver as gameOverFor } from './Client/gameEnd';
+import Notification from '@civ-clone/ui-protocol/Notification';
 import registerNotifications from './Client/notifications/registerNotifications';
 import registerPatchEvents from './Client/events/patchEvents';
 import Offers from './Client/Offers';
@@ -74,6 +75,8 @@ export class DataTransferClient extends Client implements IClient {
   //  and the registries (see `Client/ClientContext.ts`). Made once, in the constructor.
   #context: ClientContext;
   #offers: Offers;
+  // Called as the turn comes of a player who is away (#2128), in place of playing it: `null` for one who is here.
+  #away: (() => void) | null;
   // Set by `dispose`: a choice or the initial data asked for from then on is never sent.
   #disposed: boolean = false;
   // What undoes each registration below: the engine listeners and the transport receivers (`dispose`).
@@ -86,11 +89,25 @@ export class DataTransferClient extends Client implements IClient {
     transport: Transport<TransportDataMap>,
     {
       automationEnabled = false,
+      away = null,
+      notices = [],
       readOnly = false,
       remote = false,
+      shared = false,
       view: givenView,
     }: {
       automationEnabled?: boolean;
+      // A person who is neither at this page nor connected to it (#2128): the game is passed on to them as a file when
+      //  their turn comes, which this is called to do, and the turn is never played here. Until then the computer minds
+      //  their seat as it does a guest's who has gone (`leave`), and nothing they are told is sent: it is held, for the
+      //  file to keep (`notices`).
+      away?: (() => void) | null;
+      // What the player was told while they were away, as a file kept it: they are told with whatever else waits for
+      //  their turn to be handed over.
+      notices?: Notification[];
+      // A game with other people in it, played at their own pages in turn (#2128): no cheats, and no retiring or keeping
+      //  playing, as for `remote`, which are everyone's to lose.
+      shared?: boolean;
       // A player whose page is somewhere else (#162), and isn't trusted with the game as the host's own page is: no
       //  cheats, and no retiring or keeping playing, which end or go on with the game for everyone.
       remote?: boolean;
@@ -104,6 +121,8 @@ export class DataTransferClient extends Client implements IClient {
     } = {}
   ) {
     super(player);
+
+    this.#away = away;
 
     // The player's actions as the frontend was last sent them (#411, #323), and what the player may see, which every
     //  payload goes through (see `Client/visibilityFilter.ts`), made with them.
@@ -162,7 +181,7 @@ export class DataTransferClient extends Client implements IClient {
     this.#context = Object.assign(context, {
       automation: new Automation(
         new SimpleAIClient(player),
-        automationEnabled,
+        automationEnabled || away !== null,
         context
       ),
       talks: new Talks(context),
@@ -175,10 +194,17 @@ export class DataTransferClient extends Client implements IClient {
     //  hand-over (see `Client/TurnHandover.ts`).
     this.#turnHandover = new TurnHandover(this.#context, {
       listenForActions: !readOnly,
+      shared: remote || shared,
     });
     notifier.holdWhile(
       () => !readOnly && this.#turnHandover.holdsNotifications()
     );
+    notifier.hold(notices);
+
+    // No meeting is opened with a player who is away, and they answer no offers, as for a guest who has gone.
+    if (away !== null) {
+      setMinded(player, true);
+    }
 
     // In this order, which is the order of the receivers and the engine listeners: the cheats and the lists the cheat
     //  menu asks for (`Client/cheats.ts`); what the UI asks for (`Client/requests.ts`); the talks' `unit:moved` before
@@ -194,7 +220,7 @@ export class DataTransferClient extends Client implements IClient {
       this.#disposers.push(() => engineInstance.off(event, listener));
     };
 
-    if (!readOnly && !remote) {
+    if (!readOnly && !remote && !shared) {
       this.#disposers.push(registerCheats(transport, this.#context));
     }
 
@@ -279,7 +305,7 @@ export class DataTransferClient extends Client implements IClient {
 
     this.#disposers.push(
       registerGameEnd(engineInstance, this.#context, {
-        readOnly: readOnly || remote,
+        readOnly: readOnly || remote || shared,
       })
     );
 
@@ -353,6 +379,11 @@ export class DataTransferClient extends Client implements IClient {
     }
 
     this.#choicePrompt.askAgain();
+  }
+
+  /** What the player has been told that waits to be sent: for a player who is away (#2128), all of it. */
+  notices(): Notification[] {
+    return this.#context.notifier.held();
   }
 
   setAutomationEnabled(enabled: boolean): void {
@@ -499,6 +530,16 @@ export class DataTransferClient extends Client implements IClient {
   // The player's turn, handed to the UI, or played by automation (see `Client/TurnHandover.ts`), with the offers people
   //  have sent them put to them first (see `Client/Offers.ts`).
   override takeTurn(): Promise<void> {
+    // The turn of a player who is away isn't played here (#2128): the game is passed on to them, and waits. Nothing is
+    //  done for the turn first, so that it is all still to do when their own page takes it.
+    if (this.#away !== null) {
+      if (!this.#disposed) {
+        this.#away();
+      }
+
+      return new Promise(() => {});
+    }
+
     return this.#offers.aroundTurn(() => this.#turnHandover.takeTurn());
   }
 }

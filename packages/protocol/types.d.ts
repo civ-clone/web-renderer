@@ -521,6 +521,9 @@ export interface GameData extends EntityInstance {
   // What the player's poor start was given as the game was set up (#1781): a second Settlers, and the advances by
   //  class name. Left out for a start that needed no help.
   startHelp?: { settlers: boolean; advances: string[] };
+  // Whether the game is other people's too (#162, #2128): what ends it for everyone isn't this player's to do. Left out
+  //  for a game that is this player's alone.
+  shared?: true;
   year: Yield;
 }
 

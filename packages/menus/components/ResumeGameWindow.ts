@@ -5,6 +5,7 @@ import {
   savedSeats,
 } from '@civ-clone/ui-protocol/lib/savedSeats';
 import { Seat } from '@civ-clone/ui-protocol/lib/seats';
+import { opensAs } from '@civ-clone/ui-protocol/lib/passedOn';
 import Transport from '@civ-clone/ui-client/Transport';
 import Window from '@civ-clone/ui-component-window/Window';
 import {
@@ -15,6 +16,8 @@ import {
   select,
 } from '../lib/setupControls';
 import { h } from '@civ-clone/ui-widgets/lib/html';
+import plainText from '@civ-clone/ui-platform/lib/plainText';
+import severalPeopleAsked from '@civ-clone/ui-client/lib/severalPeople';
 import { s } from '@dom111/element';
 import { t } from 'i18next';
 
@@ -32,17 +35,30 @@ export type ResumeHandler = (changes: SeatChanges | null) => void;
 /**
  * Loading a save shows its seats first (#608): each civilization in the game and who plays it, for a person to take
  * over a computer seat or hand theirs to the computer before the game goes on. The world is as it was saved, so
- * nothing of it is offered; one human seat for now (#161). Resume hands back only the seats that changed; closing the
- * window hands back nothing, and no game loads.
+ * nothing of it is offered; one human seat (#161), unless the game is passed between people (#2128), which isn't
+ * offered yet: the window then says whose seat the file opens at. Resume hands back only the seats that changed;
+ * closing the window hands back nothing, and no game loads.
  */
 export class ResumeGameWindow extends Window {
   #aiClients: string[];
   #done = false;
   #onDone: ResumeHandler;
+  // Says who the file opens as, in a game with more than one person in it (#2128).
+  #opensAs: HTMLParagraphElement = document.createElement('p');
+  #opensAsOf: (people: string[]) => string | undefined;
   #seats: SeatState[];
   #seatsBody!: HTMLTableSectionElement;
 
-  constructor(seats: SavedSeat[], aiClients: string[], onDone: ResumeHandler) {
+  constructor(
+    seats: SavedSeat[],
+    aiClients: string[],
+    onDone: ResumeHandler,
+    // Who the file opens as, of the people given by player id: the file's to say (`opensAs`), as the worker asks it.
+    opensAsOf: (people: string[]) => string | undefined = (people) =>
+      seats.find(
+        ({ current, playerId }) => current && people.includes(playerId)
+      )?.playerId ?? people[0]
+  ) {
     super(
       t('ResumeGame.title'),
       s('<div class="game-setup resume-game"></div>'),
@@ -54,6 +70,7 @@ export class ResumeGameWindow extends Window {
 
     this.#aiClients = aiClients;
     this.#onDone = onDone;
+    this.#opensAsOf = opensAsOf;
     this.#seats = seats.map(
       (saved): SeatState => ({
         saved,
@@ -74,7 +91,9 @@ export class ResumeGameWindow extends Window {
     const aiClients = await transport.request(new AIClients());
 
     return new Promise((resolve) => {
-      new ResumeGameWindow(savedSeats(file), aiClients, resolve);
+      new ResumeGameWindow(savedSeats(file), aiClients, resolve, (people) =>
+        opensAs(file, people)
+      );
     });
   }
 
@@ -131,6 +150,7 @@ export class ResumeGameWindow extends Window {
         '<div class="game-setup resume-game"></div>',
         s(`<p>${t('ResumeGame.intro')}</p>`),
         table,
+        this.#opensAs,
         h(
           s<HTMLButtonElement>(
             `<button class="btn-primary resume">${t(
@@ -160,16 +180,32 @@ export class ResumeGameWindow extends Window {
   }
 
   #renderSeats(showAI: boolean): void {
-    const humanSeated = this.#seats.some((seat) => seat.kind === 'human'),
+    const people = this.#seats.filter((seat) => seat.kind === 'human'),
+      humanSeated = people.length > 0,
+      several = severalPeopleAsked(),
+      // As the worker reads it, of the people as they now are (`opensAs`).
+      opener = this.#opensAsOf(people.map((seat) => seat.saved.playerId)),
+      here = people.find((seat) => seat.saved.playerId === opener),
       unmet = this.#seats.filter((seat) => !seat.saved.known);
+
+    this.#opensAs.hidden = people.length < 2;
+    this.#opensAs.textContent =
+      here === undefined || people.length < 2
+        ? ''
+        : plainText(
+            here.name.trim() === ''
+              ? 'ResumeGame.opens-as'
+              : 'ResumeGame.opens-as-named',
+            { name: here.name.trim(), number: this.#seats.indexOf(here) + 1 }
+          );
 
     this.#seatsBody.replaceChildren(
       ...this.#seats.map((seat, index) => {
         const kindSelect = select('kind', [
             option('human', t('GameSetup.human'), {
               selected: seat.kind === 'human',
-              // One human player for now (#161).
-              disabled: humanSeated && seat.kind !== 'human',
+              // One human player (#161), unless the game is passed between people (#2128).
+              disabled: !several && humanSeated && seat.kind !== 'human',
             }),
             option('computer', t('GameSetup.computer'), {
               selected: seat.kind === 'computer',

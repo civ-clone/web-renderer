@@ -99,6 +99,7 @@
     "./lib/renameUnit": "./lib/renameUnit.ts",
     "./lib/reportEntries": "./lib/reportEntries.ts",
     "./lib/reports": "./lib/reports.ts",
+    "./lib/severalPeople": "./lib/severalPeople.ts",
     "./lib/showUnit": "./lib/showUnit.ts",
     "./lib/shownLines": "./lib/shownLines.ts",
     "./lib/spaceship": "./lib/spaceship.ts",

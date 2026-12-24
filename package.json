@@ -315,6 +315,8 @@
     "test:meet-each-turn": "node tools/run-suite.js engine meetEachTurn",
     "test:add-player": "node tools/run-suite.js engine addPlayer",
     "test:religion-advance": "node tools/run-suite.js engine religionAdvance",
+    "test:play-by-file": "node tools/run-suite.js engine playByFile",
+    "test:passed-on": "node tools/run-suite.js ui passedOn",
     "test:remote-seat": "node tools/run-suite.js engine remoteSeat",
     "test:seats": "node tools/run-suite.js engine seats",
     "test:start-handicap": "node tools/run-suite.js engine startHandicap",

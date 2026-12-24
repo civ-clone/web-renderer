@@ -54,12 +54,17 @@ const save = (
   met: [string, string][] = MET_ALL,
   sightings: [string, string][] = [],
   embassies: [string, string][] = [],
-  plugins: { [name: string]: string } = {}
+  plugins: { [name: string]: string } = {},
+  // Whose turn it was saved at, where it says, and whose it is to open.
+  current: string[] = [],
+  opensAs?: string
 ) => ({
+  ...(opensAs === undefined ? {} : { opensAs }),
   clients,
   engine: { plugins },
   registries: {
     players: ['Player-1', 'Player-2', 'Player-3'],
+    ...(current.length > 0 ? { currentPlayers: current } : {}),
     interactions: [
       ...met.map((_, index) => `Contact-${index + 1}`),
       ...sightings.map((_, index) => `Sighting-${index + 1}`),
@@ -196,7 +201,11 @@ const open = async ({
   sightings = [],
   embassies = [],
   plugins = {},
+  current = [],
+  opensAs,
 }: {
+  current?: string[];
+  opensAs?: string;
   aiClients?: string[];
   clients?: any[];
   met?: [string, string][];
@@ -217,7 +226,7 @@ const open = async ({
     },
     asked = ResumeGameWindow.ask(
       transport,
-      save(clients, met, sightings, embassies, plugins)
+      save(clients, met, sightings, embassies, plugins, current, opensAs)
     ).then((result) => (settled.result = result));
 
   await settle();
@@ -271,6 +280,8 @@ const open = async ({
           },
           ResumeGame: {
             intro: 'Who plays each civilization?',
+            'opens-as': 'Opens as seat {{number}}',
+            'opens-as-named': 'Opens as {{name}}, seat {{number}}',
             resume: 'Resume',
             title: 'Resume game',
             'unknown-leader': 'Unknown leader',
@@ -552,7 +563,8 @@ const open = async ({
     await settle();
   }
 
-  // With two people's seats, a civilization is named only if both have met it, and each person's own always is.
+  // With two people's seats (#2128), a civilization is named only if the person the file opens as has met it: here the
+  //  first, as the file says nothing of whose it is. Their own always is, and the other person's is not until they meet.
   {
     const view = await open({
       clients: [
@@ -564,12 +576,12 @@ const open = async ({
     });
 
     expect(
-      "two people's seats: each is named, and one only the first has met is not",
+      "two people's seats: what the one the file opens as has met is named, and the other person's is not",
       view.rows().map(view.text),
       [
         ['1', 'Romans', 'Julius Caesar'],
-        ['2', 'Zulus', 'Shaka'],
-        ['3', 'Unmet player 1', 'Unknown leader'],
+        ['2', 'Unmet player 1', 'Unknown leader'],
+        ['3', 'Greek', 'Alexander'],
       ]
     );
 
@@ -602,6 +614,115 @@ const open = async ({
 
     click(view.closeBox());
     await settle();
+  }
+
+  // A game passed between people (#2128), which isn't offered unless the page's address asks for it: saved at the
+  //  second person's turn, who has met the third player and not the first.
+  {
+    const people = [
+        { ...SAVED[0], name: 'Ann' },
+        {
+          playerId: 'Player-2',
+          kind: 'human',
+          module: 'DataTransferClient',
+          name: 'Bob',
+        },
+        SAVED[2],
+      ],
+      passed = {
+        clients: people,
+        met: [['Player-2', 'Player-3']] as [string, string][],
+        current: ['Player-2', 'Player-3'],
+      },
+      opensAs = (view: Awaited<ReturnType<typeof open>>) =>
+        Array.from(view.element.querySelectorAll('p'))
+          .filter((paragraph) => !paragraph.hidden)
+          .map((paragraph) => paragraph.textContent)
+          .slice(1);
+
+    let view = await open(passed);
+
+    expect(
+      'a file with two people’s seats shows both, and no third may be added where that isn’t offered',
+      view.rows().map((row) => view.disabled(view.cell(row, 'kind'))),
+      [[], [], ['human']]
+    );
+    expect(
+      'it names what the player whose turn it is knows, their own seat included, and not the other person’s',
+      view
+        .rows()
+        .map(view.text)
+        .map(([, civilization]) => civilization),
+      ['Unmet player 1', 'Zulus', 'Greek']
+    );
+    expect('and says whose seat it opens at', opensAs(view), [
+      'Opens as Bob, seat 2',
+    ]);
+
+    // Bob's seat handed to the computer: the file then opens at the person left, and is one person's game.
+    choose(view.cell(view.rows()[1], 'kind'), 'computer');
+
+    expect('with one person left, it says nothing of it', opensAs(view), []);
+
+    // Bob back, and the file as Ann's own save, taken while the third player moved: handed to the computer, her seat
+    //  is no longer whose the file is, and it opens as the worker would have it, at the person left whose turn it is.
+    click(view.closeBox());
+    await settle();
+
+    Object.defineProperty(globalThis, 'location', {
+      configurable: true,
+      value: { search: '?p2p=1' },
+    });
+
+    view = await open({
+      ...passed,
+      clients: [...people.slice(0, 2), { ...people[1], playerId: 'Player-3' }],
+      current: ['Player-3'],
+      opensAs: 'Player-1',
+    });
+
+    expect('a file opens as whoever it says it is for', opensAs(view), [
+      'Opens as Ann, seat 1',
+    ]);
+
+    choose(view.cell(view.rows()[0], 'kind'), 'computer');
+
+    expect(
+      'and with their seat handed to the computer, as the person whose turn it was saved at',
+      opensAs(view),
+      ['Opens as Bob, seat 3']
+    );
+
+    delete (globalThis as { location?: unknown }).location;
+
+    click(view.closeBox());
+    await settle();
+
+    Object.defineProperty(globalThis, 'location', {
+      configurable: true,
+      value: { search: '?p2p=1' },
+    });
+
+    view = await open();
+
+    expect(
+      'where it is offered, another seat may be made a person’s',
+      view.rows().map((row) => view.disabled(view.cell(row, 'kind'))),
+      [[], [], []]
+    );
+
+    choose(view.cell(view.rows()[2], 'kind'), 'human');
+
+    expect(
+      'and the file opens at the first person’s, saved at nobody’s turn',
+      opensAs(view),
+      ['Opens as Dom, seat 1']
+    );
+
+    click(view.closeBox());
+    await settle();
+
+    delete (globalThis as { location?: unknown }).location;
   }
 
   finished = true;
