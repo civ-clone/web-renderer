@@ -71,6 +71,7 @@ import {
   lowestPitch,
   settled,
   sightFor,
+  hazeAtLeast,
   toScreen,
   zoomed,
 } from './camera/orbit';
@@ -476,6 +477,7 @@ export class MapView3D implements MapRenderer {
   #gone = new Set<string>();
   // How the player chose units to move, and whether others' are shown walking.
   #walkOptions: MapView3DDeps['walks'];
+  #backdrop: MapView3DDeps['backdrop'];
   // The unit whose ring is shown, and the square it's on as the map has it: the active unit, but while it walks on after
   //  the game's chosen another, its moves spent, the ring and the camera wait for it to get there (§8.2), so the next unit
   //  isn't shown picked while the last is still walking. Where the camera was asked to go meanwhile, the last asked for.
@@ -775,6 +777,8 @@ export class MapView3D implements MapRenderer {
     });
     this.#walks = new Walks(this.#land.layout.period());
     this.#walkOptions = deps.walks;
+    this.#backdrop = deps.backdrop;
+    hazeAtLeast(deps.backdrop?.haze ?? 0);
     this.#inner = innerOf(this.#land.layout, deps.world.topology());
     // Read just now, by the land.
     this.#worldTiles = deps.world.tiles();
@@ -808,6 +812,7 @@ export class MapView3D implements MapRenderer {
       period: this.#land.layout.period(),
       ground: this.#land.ground(),
       grid: this.#land.layout.topologyId,
+      backdrop: deps.backdrop,
       yieldIcon: deps.yieldIcon,
       // The marks are drawn as the yields are, each by its own name.
       yieldDrawing: (name) =>
@@ -815,7 +820,9 @@ export class MapView3D implements MapRenderer {
     });
 
     // Before any marker's made.
-    this.#unitBases = deps.unitBases?.get() ?? true;
+    // A backdrop's units have none.
+    this.#unitBases =
+      deps.backdrop === undefined && (deps.unitBases?.get() ?? true);
     this.#stage.setUnitBases?.(this.#unitBases);
 
     // After the stage: one that can't be made leaves no minimap behind it.
@@ -1750,7 +1757,7 @@ export class MapView3D implements MapRenderer {
       return;
     }
 
-    const pace = own ? OWN_PACE : RIVALS_PACE;
+    const pace = this.#backdrop?.walk ?? (own ? OWN_PACE : RIVALS_PACE);
 
     this.#walkingUnits.set(unit.id, seen);
 
@@ -4009,6 +4016,11 @@ export class MapView3D implements MapRenderer {
   //  distance needs on this world (`lowestPitch`), so drawn back, it doesn't see the world repeat to the horizon; and
   //  over the land under it (`clearOf`), so close in and tilted low it's not inside a mountain behind its focus.
   #settle(orbit: Orbit): Orbit {
+    // A backdrop's camera is put where it's asked, never moved by hand.
+    if (this.#backdrop !== undefined) {
+      return orbit;
+    }
+
     const kept = clampOrbit(orbit),
       period = this.#period(),
       lowest = {

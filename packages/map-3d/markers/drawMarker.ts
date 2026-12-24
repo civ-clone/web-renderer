@@ -111,6 +111,14 @@ export class MarkerKit {
   // Whether units stand on their owner's base, as the player chooses (Options), or straight on the ground. Set before
   //  markers are made: what's made is kept apart by it.
   bases = true;
+  // Whether what else stands round a unit is drawn, none of it for a backdrop: a fortified unit's wall, and the ripples
+  //  round a ship at sea.
+  #surrounds: boolean;
+
+  constructor({ surrounds = true }: { surrounds?: boolean } = {}) {
+    this.#surrounds = surrounds;
+  }
+
   #materials = new Map<string, MeshStandardMaterial>();
   #labels = new Map<string, SpriteMaterial>();
   #figures = new Map<string, BufferGeometry>();
@@ -430,7 +438,11 @@ export class MarkerKit {
     ripples = false
   ): BufferGeometry {
     // Only a ship's whole body or base has ripples round it: any other's the same with or without.
-    const rippled = ripples && look.shape === 'ship' && part !== 'figures',
+    const rippled =
+        this.#surrounds &&
+        ripples &&
+        look.shape === 'ship' &&
+        part !== 'figures',
       key = JSON.stringify([
         look,
         colours,
@@ -444,7 +456,8 @@ export class MarkerKit {
 
     if (geometry === undefined) {
       geometry = unitBodyGeometry(look, colours, {
-        fortified,
+        // A backdrop's units have no wall round them either, which reads as the stand they're without.
+        fortified: fortified && this.#surrounds,
         scale: size,
         stand: this.#stand,
         part,

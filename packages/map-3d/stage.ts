@@ -51,6 +51,7 @@ import {
 import { Memory, memoryOf } from './memory';
 import { ChunkMesh, coarseSeen } from './terrain/chunks';
 import { puffAt } from './markers/puff';
+import { PuffShapes, billows, disposeBillows, shapeBillows } from './billows';
 import landMaterial from './landMaterial';
 import { glowMaterial } from './glow';
 import makeOverlayMaterial from './overlayMaterial';
@@ -543,6 +544,8 @@ export type StageOptions = {
   ground: Ground;
   // The grid the world's squares lie on, for its lines (`grid.ts`): the square grid's, where it's not said.
   grid?: TopologyId;
+  // Drawn as a backdrop (`MapView3DDeps['backdrop']`): bare units, puffs of particles.
+  backdrop?: object;
   // The icon for a yield (`Food`, `Production`, `Trade`), the map's pack's own or the interface's, or nothing where the
   //  art has none.
   yieldIcon?: (name: string) => CanvasImageSource | null;
@@ -1056,7 +1059,7 @@ export const aimCameras = (
 
 export const createStage: StageFactory = (
   canvas,
-  { period, ground, grid = 'square', yieldIcon, yieldDrawing }
+  { period, ground, grid = 'square', backdrop, yieldIcon, yieldDrawing }
 ) => {
   // How tall the canvas is in the page's pixels, as it was last sized: how big things look on it (`thinPlants`).
   let viewHeight = canvas.clientHeight || 1;
@@ -1234,6 +1237,8 @@ export const createStage: StageFactory = (
     }),
     // The glow round a ruin yet to be found (`glow.ts`), slowly brightening and fading as the wind's uniforms say.
     glowing = glowMaterial(wind),
+    // A backdrop's puffs' shapes (`billows.ts`).
+    puffShapes: PuffShapes = new Map(),
     // The noise smoke billows and flames lick by (`plume.ts`), shared by both.
     noise = plumeNoise(),
     // Smoke rising from a city in civil disorder and from Krakatoa, its puffs billowing and drifting as it's drawn
@@ -1331,7 +1336,7 @@ export const createStage: StageFactory = (
     wakes = new Map<string, Placed & { shape: BufferGeometry }>(),
     foam = foamMaterial(),
     markersGroup = new Group(),
-    kit = new MarkerKit(),
+    kit = new MarkerKit({ surrounds: backdrop === undefined }),
     // What stands over units and cities in `markersGroup`, drawn together (`badges.ts`): gathered as each frame's
     //  drawn.
     badges = new Badges(BADGES),
@@ -1649,6 +1654,14 @@ export const createStage: StageFactory = (
     size: number;
     flash: number | null;
   }): void => {
+    if (backdrop) {
+      puff.drawn.forEach((copy) =>
+        shapeBillows(copy, puff.through, puff.size, puff.flash !== null)
+      );
+
+      return;
+    }
+
     const blobs = puffAt(puff.through, puff.seed),
       flash = Math.max(0, 1 - puff.through * 5);
 
@@ -2571,7 +2584,13 @@ export const createStage: StageFactory = (
       (copy) => copy.userData[MODELS] !== false
     );
 
-    badges.draw(drawn.sprites, camera);
+    if (backdrop) {
+      // No flags, health bars or cities' names on a picture.
+      drawn.sprites.forEach((sprite) => sprite.layers.disableAll());
+      badges.mesh.visible = false;
+    } else {
+      badges.draw(drawn.sprites, camera);
+    }
     instances.draw(
       modelsSeen(drawn.meshes),
       camera,
@@ -3738,6 +3757,10 @@ export const createStage: StageFactory = (
         old?.drawn.forEach((drawn) => markersGroup.remove(drawn));
         puffs.delete(id);
 
+        if (backdrop && old !== undefined) {
+          old.drawn.forEach(disposeBillows);
+        }
+
         return;
       }
 
@@ -3752,6 +3775,10 @@ export const createStage: StageFactory = (
           // Its blobs, sharing the one shape and the two greys, and its flash: nothing of its own to let go of.
           make: (): Object3D => {
             const group = new Group();
+
+            if (backdrop) {
+              return group.add(billows(wind, noise, seed, puffShapes));
+            }
 
             puffAt(0, seed).forEach(({ shade }) =>
               group.add(new Mesh(puffShape, puffGreys[shade]))
@@ -4248,6 +4275,11 @@ export const createStage: StageFactory = (
         );
       });
       walkers.clear();
+      if (backdrop) {
+        puffs.forEach(({ drawn }) => drawn.forEach(disposeBillows));
+      }
+
+      puffShapes.forEach((geometry) => geometry.dispose());
       puffs.clear();
       wakes.forEach(({ shape }) => shape.dispose());
       wakes.clear();
