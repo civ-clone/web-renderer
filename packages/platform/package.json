@@ -13,6 +13,7 @@
     "./lib/forgetVisitParam": "./lib/forgetVisitParam.ts",
     "./lib/glyphs": "./lib/glyphs.ts",
     "./lib/interfaceMode": "./lib/interfaceMode.ts",
+    "./lib/keyMark": "./lib/keyMark.ts",
     "./lib/mappedKey": "./lib/mappedKey.ts",
     "./lib/opened": "./lib/opened.ts",
     "./lib/plainText": "./lib/plainText.ts",

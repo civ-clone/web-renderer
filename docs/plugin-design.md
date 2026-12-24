@@ -402,7 +402,7 @@ moved onto it:
 | Registry             | Replaces                                                                                           | An entry                                                                      |
 | -------------------- | -------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
 | Player actions       | `createAction`'s switch (`hud/components/Actions.ts`), `playerActionPanels.ts`, `nextTurnQueue.ts` | action's class name, component, whether it is primary, its place in the queue |
-| Unit actions         | `unitActionKeys.ts`, `unitActionIcon.ts`'s switch, `unitActionPrompts.ts`'s bribe window           | action's class name, key; its picture; label; the window it opens first       |
+| Unit actions         | `unitActionKeys.ts`, `unitActionIcon.ts`'s switch, `unitActionPrompts.ts`'s bribe window           | action's class name, key; its picture; label; group; the window it opens first |
 | Reports              | `reports.ts`, the menu's literal items, `gameKeys.ts`                                              | id, title key, how to open it, menu group, key                                |
 | City screen sections | none today                                                                                         | id, column, order, title, its lines, or what it draws                         |
 | HUD player stats     | the order of the stats in `PlayerDetails.ts`                                                       | id, order, its figure from the player, or the pill it draws                   |
@@ -457,7 +457,9 @@ Built so far:
   is the game's own (`gameKeys`) or moves a unit is refused. Each order's picture is `unitActionIcons` in
   `@civ-clone/ui-assets/lib/unitActionIcon`, which the order icons drawn from the game's art read; one that throws, or
   gives no list of layers, is drawn as the unit and logged. The two are separate, as some orders have a picture and no
-  key (Road to, Establish trade route). An order's label, on its button, in its tooltip and in the long press menu, is
+  key (Road to, Establish trade route). Where an order is listed on the unit card (`orders`, `terrain` or `special`)
+  is `unitActionGroups` in `@civ-clone/ui-client/lib/unitCard`; one with nothing registered is listed under `special`.
+  An order's label, on its button, in its tooltip and in the long press menu, is
   `actionLabel` in `@civ-clone/ui-client/lib/unitActions`: its translation `Action.<name>.label`, given the action, so
   it can say the action's own values (an upgrade's price and target), or else its name, `Action.<name>.name`. It is
   text, never markup: the long press menu writes it as text. A window an order opens before it's sent (the bribe

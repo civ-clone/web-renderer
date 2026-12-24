@@ -67,6 +67,13 @@ export const handleCarriedOrder = async (
     await ctx.talks.pending;
   }
 
+  // A message the page didn't write can hold anything: not a string can't even be named in the log (#2107).
+  if (typeof unitAction !== 'string') {
+    console.log(`order not offered: not a name`);
+
+    return false;
+  }
+
   const [order] = carriedOrders(ctx.player(), id, unitAction) ?? [];
 
   if (order === undefined) {

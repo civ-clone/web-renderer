@@ -4,6 +4,8 @@
 //  arrow keys: it's set as `data-hover` by the menu itself, never by `:hover`. No z-index: the menu is the last thing
 //  in the page.
 
+@use '../../widgets/styles/kbd';
+
 .ui-menu {
   background: var(--ui-menu-bg);
   border: 1px solid var(--ui-menu-edge);
@@ -210,14 +212,10 @@
 }
 
 .ui-menu-key {
+  @include kbd.cap;
   background: var(--ui-menu-kbd-bg);
-  border: 1px solid var(--ui-menu-kbd-edge);
-  border-radius: 3px;
+  border-color: var(--ui-menu-kbd-edge);
   color: var(--ui-menu-kbd-fg);
   display: var(--ui-kbd-display);
-  font-family: var(--font-mono);
-  font-size: var(--type-caption-size);
   grid-area: key;
-  line-height: 1.4;
-  padding: 0 0.3rem;
 }

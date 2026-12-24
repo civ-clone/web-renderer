@@ -9,6 +9,7 @@
 // Appended last to the body and so drawn over the map, the sidebar and the notifications by document order, with no
 //  z-index. A window opened after it would be drawn over it, so the menu closes when one opens.
 
+import { cancelSpaceUp } from '@civ-clone/ui-widgets/lib/cancelSpaceUp';
 import { s } from '@dom111/element';
 
 export interface UiMenuItem {
@@ -165,22 +166,6 @@ const swallowClick = (): void => {
     timer = setTimeout(done, 500);
 
   window.addEventListener('click', swallow, true);
-};
-
-// Cancels Space's keyup, on which some browsers click the focused button whatever its keydown did. By then the focus
-//  may be on the launcher, which would open the menu again, or on a window's confirm button, which would answer it
-//  unasked.
-const cancelSpaceUp = (): void => {
-  const keyup = (event: KeyboardEvent): void => {
-    if (event.key !== ' ') {
-      return;
-    }
-
-    event.preventDefault();
-    window.removeEventListener('keyup', keyup, true);
-  };
-
-  window.addEventListener('keyup', keyup, true);
 };
 
 // The menu open now: one at a time.
@@ -653,7 +638,7 @@ export class UiMenu {
       event.stopImmediatePropagation();
 
       if (event.key === ' ') {
-        cancelSpaceUp();
+        cancelSpaceUp(event);
       }
     };
 

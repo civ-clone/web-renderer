@@ -7,7 +7,7 @@ import playerActions from './playerActions';
 //  of every update, and `EndTurnFlow` asks it as it looks whether to end the turn by itself.
 
 // How many `action` stands for, as its placement counts them (`holdsAutoEndTurn`): one, unless it says.
-const countOf = (action: PlayerAction): number => {
+export const countOf = (action: PlayerAction): number => {
   const holds = playerActions.get(action._)?.holdsAutoEndTurn;
 
   if (typeof holds !== 'function') {
@@ -15,11 +15,63 @@ const countOf = (action: PlayerAction): number => {
   }
 
   try {
-    return holds(action);
+    const count = holds(action);
+
+    // 0, or no number at all, stands for none (#2107).
+    return typeof count === 'number' && count > 0 ? count : 0;
   } catch (error) {
     console.error(`${action._} couldn't be counted:`, error);
 
     return 1;
+  }
+};
+
+/**
+ * What a game carried over to a new page takes with it (#2107): `RaisedActions`'s kept, the turn they're of, and whose
+ *  they are.
+ */
+export type CarriedRaised = {
+  turn: number;
+  kept: [string, number][];
+  player: string;
+};
+
+const storageKey = 'civ-clone:raised-actions';
+
+/**
+ * Keeps `carried` for the page the reload brings, or, given null, drops what was kept. A browser that won't store it
+ *  carries nothing: the loaded game takes all it finds as kept.
+ */
+export const storeCarriedRaised = (carried: CarriedRaised | null): void => {
+  try {
+    if (carried === null) {
+      sessionStorage.removeItem(storageKey);
+
+      return;
+    }
+
+    sessionStorage.setItem(storageKey, JSON.stringify(carried));
+  } catch {
+    // Nothing carried.
+  }
+};
+
+/** What was kept for this page, taken: the next game started doesn't find it. */
+export const takeCarriedRaised = (): CarriedRaised | null => {
+  try {
+    const stored = sessionStorage.getItem(storageKey);
+
+    storeCarriedRaised(null);
+
+    const carried = stored === null ? null : JSON.parse(stored);
+
+    return typeof carried?.turn === 'number' &&
+      typeof carried.player === 'string' &&
+      Array.isArray(carried.kept)
+      ? carried
+      : null;
+  } catch {
+    return null;
   }
 };
 
@@ -61,7 +113,20 @@ export class RaisedActions {
   has(action: PlayerAction): boolean {
     const key = actionKey(action);
 
-    return this.#last?.has(key) === true && !this.#kept.has(key);
+    return (this.#last?.get(key) ?? 0) > 0 && !this.#kept.has(key);
+  }
+
+  /** What to carry over to a new page, or null before the player's first turn. */
+  carried(): Omit<CarriedRaised, 'player'> | null {
+    return this.#turn === null
+      ? null
+      : { turn: this.#turn, kept: [...this.#kept] };
+  }
+
+  /** Carries on from `carried`, before the first update: the game is the same one, in the same turn (#2107). */
+  carryOn({ turn, kept }: Omit<CarriedRaised, 'player'>): void {
+    this.#turn = turn;
+    this.#kept = new Map(kept);
   }
 }
 

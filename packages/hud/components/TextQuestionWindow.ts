@@ -5,8 +5,8 @@ import { escape, h } from '@civ-clone/ui-widgets/lib/html';
 import { s } from '@dom111/element';
 import { t } from 'i18next';
 
-// Enter or Space on a button presses it. The window's own Enter would only close it, as `ConfirmationWindow`'s buttons
-//  say too.
+// Enter or Space on a button presses it, once: a key held from the button that opened the box, which the browser
+//  repeats, does nothing (#2149). The window's own Enter would only close it, as `ConfirmationWindow`'s buttons say too.
 const pressed =
   (press: () => void) =>
   (event: KeyboardEvent): void => {
@@ -17,7 +17,9 @@ const pressed =
     event.preventDefault();
     event.stopPropagation();
 
-    press();
+    if (!event.repeat) {
+      press();
+    }
   };
 
 /** Asks for some words in a box, filled with what it starts with (#676): Enter in the box, or OK, gives them. */
@@ -65,7 +67,8 @@ export class TextQuestionWindow extends NotificationWindow {
       }
     );
 
-    // Enter in the field is OK, not the window's own Enter, which only closes it.
+    // Enter in the field is OK, not the window's own Enter, which only closes it. Not a repeat of the Enter that opened
+    //  the box (a city's Rename button, held), which would give the words unchanged at once (#2149).
     h(input, {
       keydown: (event: KeyboardEvent) => {
         if (event.key !== 'Enter') {
@@ -75,7 +78,9 @@ export class TextQuestionWindow extends NotificationWindow {
         event.preventDefault();
         event.stopPropagation();
 
-        ok();
+        if (!event.repeat) {
+          ok();
+        }
       },
     });
 

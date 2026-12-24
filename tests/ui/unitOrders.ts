@@ -5,6 +5,15 @@
 
 import { Tile, Unit, UnitAction } from '@civ-clone/ui-protocol/types';
 import ActiveUnitController from '@civ-clone/ui-client/game/ActiveUnitController';
+import openCarriedOrder, {
+  provideOpenWindows,
+} from '@civ-clone/ui-client/lib/carriedOrder';
+import {
+  UnitActionPromptContext,
+  forgetUnitActionAnswers,
+  unitActionAnswered,
+  unitActionPrompts,
+} from '@civ-clone/ui-client/lib/unitActionPrompts';
 import HaltedUnits from '@civ-clone/ui-client/lib/haltedUnits';
 import { TransportHandledAction } from '@civ-clone/ui-protocol/Transport';
 import UnitOrderPrompts from '@civ-clone/ui-client/game/UnitOrderPrompts';
@@ -66,6 +75,7 @@ const setup = (first: Unit[], asks: string[] = []) => {
     asked: Asked[] = [],
     log: string[] = [],
     open = { modal: false, keys: false },
+    view = { visible: true },
     closeArrival: (() => void)[] = [],
     haltedUnits = new HaltedUnits(),
     ask = (
@@ -116,7 +126,11 @@ const setup = (first: Unit[], asks: string[] = []) => {
       haltedUnits,
       map: { setActiveUnit: () => {}, showActiveUnit: () => {} },
       options: { get: (key: string, fallback: any = null) => fallback },
-      portal: { isVisible: () => true, render: () => {}, setCenter: () => {} },
+      portal: {
+        isVisible: () => view.visible,
+        render: () => {},
+        setCenter: (x) => void log.push(`setCenter:${x}`),
+      },
       scheduleRender: () => {},
       showUnitDetails: () => {},
       transport: {
@@ -162,6 +176,7 @@ const setup = (first: Unit[], asks: string[] = []) => {
     open,
     sent: () => sent.splice(0),
     update,
+    view,
   };
 };
 
@@ -182,6 +197,114 @@ expect('there is no page', typeof document, 'undefined');
   expect('then played where the unit is now', sent(), ['A Fortify tile-1']);
   expect('any other key is not the unit’s', controller.pressKey('z'), false);
 }
+
+// An order's window brings the map to its unit (#2088), which stays there, not going back to the active unit behind
+//  the window, until there's no window (#2107).
+const mapStays = async (): Promise<void> => {
+  const { controller, log, open, view } = setup([makeUnit('A', 0)]),
+    active = controller.active()!,
+    promoted = makeUnit('B', 3),
+    drawn = (): string[] => {
+      controller.render(active);
+
+      return log.splice(0);
+    },
+    settled = () => new Promise((resolve) => setTimeout(resolve, 0)),
+    // A report, open before the order is asked for.
+    report = { isConnected: true },
+    windows = [report],
+    shut = (window: { isConnected: boolean }): void => {
+      window.isConnected = false;
+      windows.splice(windows.indexOf(window), 1);
+    },
+    chosen: (() => void)[] = [],
+    // As a plugin's prompt does: its window is its own to know about, closed on a choice, and opened again once the
+    //  unit is heard to be owed another.
+    prompt = ({ action, perform }: UnitActionPromptContext): void => {
+      const window = { isConnected: true };
+
+      windows.push(window);
+      chosen.push((): void => {
+        shut(window);
+        perform(action).then((actions) => {
+          if (actions?.length) {
+            prompt({ action, perform } as UnitActionPromptContext);
+          }
+        });
+      });
+    },
+    unregister = unitActionPrompts.register('FixtureOrder', { prompt }),
+    offers = [true, false],
+    ask = (inView: boolean) =>
+      openCarriedOrder(promoted, 'FixtureOrder', {
+        portal: {
+          isVisible: () => inView,
+          setCenter: (x) => void log.push(`order:${x}`),
+        },
+        transport: {
+          request: async () =>
+            (offers.shift() ?? true ? [act('FixtureOrder', 3)] : []) as any,
+          send: () => {},
+        },
+      }),
+    answered = async (): Promise<void> => {
+      unitActionAnswered({ id: 'B', unitAction: 'FixtureOrder' }, null);
+      await settled();
+    };
+
+  provideOpenWindows(() => windows.slice());
+  view.visible = false;
+
+  await ask(true);
+
+  expect(
+    'a unit already in view is held there too, the active one out of view (#2107)',
+    [log.splice(0), drawn()],
+    [[], []]
+  );
+
+  // Owed two levels.
+  offers.unshift(true);
+  chosen.shift()!();
+  expect('held while the choice is answered', drawn(), []);
+  await answered();
+  expect(
+    'and while the next window is open',
+    [chosen.length, drawn()],
+    [1, []]
+  );
+
+  offers.unshift(false);
+  chosen.shift()!();
+  await answered();
+  open.keys = true;
+  expect(
+    'let go once its own windows are gone, whatever else is open or has the focus',
+    [windows.length, drawn()],
+    [1, ['setCenter:0']]
+  );
+
+  open.keys = false;
+  offers.length = 0;
+  await ask(false);
+  expect(
+    'brought to a unit out of view, and held with the focus elsewhere',
+    [log.splice(0), drawn()],
+    [['order:3'], []]
+  );
+
+  forgetUnitActionAnswers();
+  expect('a new turn, or another game, lets go', drawn(), ['setCenter:0']);
+
+  unregister();
+  await ask(false);
+  log.splice(0);
+  expect('an order with no window of its own holds nothing', drawn(), [
+    'setCenter:0',
+  ]);
+
+  provideOpenWindows(() => []);
+};
 
 // Refused: the keys after it were for a unit that moved.
 {
@@ -425,15 +548,17 @@ expect('there is no page', typeof document, 'undefined');
   );
 }
 
-finished = true;
+mapStays().then(() => {
+  finished = true;
 
-if (failures.length > 0) {
-  process.stderr.write(
-    `FAIL unit-orders (${failures.length} of ${checks} checks)\n${failures
-      .map((failure) => `  - ${failure}`)
-      .join('\n')}\n`
-  );
-  process.exitCode = 1;
-} else {
-  process.stdout.write(`PASS unit-orders (${checks} checks)\n`);
-}
+  if (failures.length > 0) {
+    process.stderr.write(
+      `FAIL unit-orders (${failures.length} of ${checks} checks)\n${failures
+        .map((failure) => `  - ${failure}`)
+        .join('\n')}\n`
+    );
+    process.exitCode = 1;
+  } else {
+    process.stdout.write(`PASS unit-orders (${checks} checks)\n`);
+  }
+});

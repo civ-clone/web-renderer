@@ -2412,6 +2412,38 @@ const run = async (): Promise<void> => {
         ])
       );
 
+      // The line is one translation, so a language can put its parts in its own order (#1325).
+      {
+        const { work, author, licence } = creditedUnits.credits[0]!,
+          line = i18next.getResource('en', 'default', 'LibraryWindow.credit');
+
+        i18next.addResource(
+          'en',
+          'default',
+          'LibraryWindow.credit',
+          '{{author}}: “{{work}}” ({{licence}})'
+        );
+
+        try {
+          const turned = new LibraryWindow({}, { search: '', map3d: true });
+
+          await settle();
+
+          const item = turned
+            .element()
+            .querySelector('[data-set="realistic-by"] details.credits li');
+
+          expect(
+            'a translation can put a credit’s work, author and licence in its own order',
+            [item?.textContent, item?.querySelectorAll('a').length],
+            [`${author}: “${work}” (${licence.name})`, 2]
+          );
+          turned.close();
+        } finally {
+          i18next.addResource('en', 'default', 'LibraryWindow.credit', line);
+        }
+      }
+
       // A credit whose words are markup, or have an apostrophe, says them as they are; and one whose work or licence
       //  isn't at an https: address names it, not links it: a manifest's words aren't markup, nor its addresses scripts.
       {

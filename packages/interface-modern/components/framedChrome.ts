@@ -247,13 +247,16 @@ export class FramedChrome implements WindowChrome {
       ghost = this.#host.element().cloneNode(true) as HTMLElement,
       shell = document.createElement('div');
 
-    // Not a second element of the same id, nor anything that can take focus.
-    [ghost, ...Array.from(ghost.querySelectorAll('[id], [for]'))].forEach(
-      (element) => {
-        element.removeAttribute('id');
-        element.removeAttribute('for');
-      }
-    );
+    // Not a second element of the same id, nor anything that can take focus. Nor a second radio of the same name, which
+    //  would join the window's own group, and unchecks it as the copy goes into the document (#1939).
+    [
+      ghost,
+      ...Array.from(ghost.querySelectorAll('[id], [for], [name]')),
+    ].forEach((element) => {
+      element.removeAttribute('id');
+      element.removeAttribute('for');
+      element.removeAttribute('name');
+    });
     shell.setAttribute('inert', '');
     // Drawn as the window was, where it was: without the classes that place it or lift it into a stacking order.
     shell.className = [

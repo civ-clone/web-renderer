@@ -6,6 +6,7 @@ import { Messages, Notice } from '@civ-clone/ui-client/lib/messages';
 import NotificationWindow from '@civ-clone/ui-component-window/NotificationWindow';
 import TextQuestionWindow from './TextQuestionWindow';
 import { escape } from '@civ-clone/ui-widgets/lib/html';
+import { keyCapNodes } from '@civ-clone/ui-widgets/lib/keyCaps';
 import { s } from '@dom111/element';
 import { t } from 'i18next';
 
@@ -28,11 +29,20 @@ const tipWindow = (
 
   label.append(` ${stopLabel}`);
 
+  // Its keys drawn as caps (#2325).
+  const paragraphs = [text].flat().map((line) => {
+    const paragraph = document.createElement('p');
+
+    paragraph.append(...keyCapNodes(line));
+
+    return paragraph;
+  });
+
   const window = new NotificationWindow(
     escape(title),
     s(
       `<div class="game-tip" data-tip="${escape(name)}"></div>`,
-      ...[text].flat().map((line) => s(`<p>${escape(line)}</p>`)),
+      ...paragraphs,
       label
     ),
     { modal: modal === true }

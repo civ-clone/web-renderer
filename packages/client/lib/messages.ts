@@ -3,7 +3,8 @@ import { defineSlot } from '@civ-clone/ui-platform/lib/interfaceMode';
 
 // What the game asks the player, and what it tells them (#2236): said here as data, and drawn by the interface's
 //  `messages` slot. What's asked, and what each answer does, is the business of whoever asks. All of it is text, in the
-//  player's language, which may have yield marks in it (`yieldMark`): never markup.
+//  player's language, which may have yield marks in it (`yieldMark`), and in a tip key marks (`keyMark`, drawn as key
+//  caps): never markup.
 
 /** Something to agree to, or not. */
 export interface Question {
