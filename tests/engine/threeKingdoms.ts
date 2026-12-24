@@ -685,9 +685,9 @@ if (scenario !== null) {
       ]
     );
     expect(
-      'and the worker says the game has no Wonders, for the page to leave their report out',
+      'and the worker says the game has no Wonders and one government, for the page to leave their report and the revolution out',
       played.lacks,
-      ['wonders']
+      ['governments', 'wonders']
     );
     expect(
       'an advance is said to lead only to what is in the game: Currency to the Marketplace, and not to Trade or Construction',

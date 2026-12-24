@@ -266,7 +266,13 @@ export class GameSession {
       this.#makeCore(objectMap);
 
       // What the game has none of (#2353), for the menu and the keys to leave out what is only about it.
-      void loadGameLacks(this.#deps.transport);
+      //  Asked as the game is drawn: what was drawn before the answer, if it lacks anything, is drawn again without
+      //  it (a revolution's button).
+      void loadGameLacks(this.#deps.transport).then((lacking): void => {
+        if (lacking && !this.#disposed && this.#screenModel !== null) {
+          this.#core.render.schedule();
+        }
+      });
 
       // What the game's UI packages bring to the page (#1823), before anything is drawn or built from it.
       startUiPackages(this.#gameState.data().uiPackages, this.#scope);

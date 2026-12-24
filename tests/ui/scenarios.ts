@@ -45,9 +45,11 @@ import openGameOver, {
 import { GameOverDetails } from '@civ-clone/ui-protocol/reports';
 import refusedScenario from '@civ-clone/ui-game/lib/refusedScenario';
 import gameMenuEntries from '@civ-clone/ui-client/lib/gameMenu';
+import partitionActions from '@civ-clone/ui-client/lib/playerActionPanels';
 import {
   forgetGameLacks,
   gameLacks,
+  loadGameLacks,
   setGameLacks,
 } from '@civ-clone/ui-client/lib/gameLacks';
 import {
@@ -925,9 +927,59 @@ const modernItems = (element: HTMLElement): string[] =>
       ]
     );
 
+    // And a game with one government to rule by offers no revolution, among the player's other actions.
+    const offered = (): string[] =>
+      partitionActions(
+        [
+          { _: 'AdjustTradeRates' },
+          { _: 'Revolution' },
+          { _: 'EndTurn' },
+        ] as never[],
+        [],
+        false
+      ).secondary.map(({ _ }) => _);
+
+    setGameLacks(['governments']);
+
+    const without = offered();
+
     forgetGameLacks();
 
+    expect(
+      'a game with one government offers no revolution; an ordinary game does',
+      [without, offered()],
+      [['AdjustTradeRates'], ['AdjustTradeRates', 'Revolution']]
+    );
+
     expect('and it is forgotten with the game', reports(), ordinary);
+
+    // As the page asks: the worker's answer is what it goes by, and one from a game left meanwhile is passed over.
+    const worker = (answer: unknown) =>
+        ({
+          request: (): Promise<unknown> => Promise.resolve(answer),
+        } as never),
+      late = loadGameLacks(worker(['wonders'])),
+      current = loadGameLacks(worker(['governments'])),
+      settled = [await late, await current];
+
+    expect(
+      "the page goes by its own game's worker's answer, and says whether anything is lacking, for a redraw",
+      [settled, gameLacks('governments'), gameLacks('wonders'), offered()],
+      [[false, true], true, false, ['AdjustTradeRates']]
+    );
+    expect(
+      'a worker that cannot say, or an ordinary game, lacks nothing',
+      [
+        await loadGameLacks({
+          request: (): Promise<unknown> => Promise.reject(new Error('no')),
+        } as never),
+        await loadGameLacks(worker([])),
+        gameLacks('governments'),
+      ],
+      [false, false, false]
+    );
+
+    forgetGameLacks();
   }
 
   // A scenario's own ending (#2353): a reason the page has never heard of.

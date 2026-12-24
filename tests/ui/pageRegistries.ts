@@ -803,6 +803,7 @@ check(
             group: 'reports',
             key: 'F7',
             everyones: true,
+            needs: 'wonders',
           },
         ],
         [
