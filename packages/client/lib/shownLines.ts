@@ -51,8 +51,7 @@ export type ShownCommand = {
  * How far something is towards its goal, as the city screen's food and production meters show it: a bar, then the
  *  amount stored out of what's needed, what each turn adds and the turns left. `yield` is the group it's counted in
  *  (`Food`, a plugin's `GreatPersonPoints`), which gives the bar its colour and the amount its icon. With no
- *  `capacity` (or one that isn't above 0), there's no bar: just the amount and what each turn adds. For a city screen's
- *  section: a report doesn't style it.
+ *  `capacity` (or one that isn't above 0), there's no bar: just the amount and what each turn adds.
  */
 export type ShownProgress = {
   kind: 'progress';

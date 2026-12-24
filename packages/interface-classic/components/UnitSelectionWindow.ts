@@ -64,7 +64,9 @@ export class UnitSelectionWindow extends Window {
   constructor(
     units: UnitData[],
     transport: Transport,
-    onComplete: OnComplete = () => {}
+    onComplete: OnComplete = () => {},
+    // The unit whose button opened it, for the keyboard to start on (#2012).
+    pressed?: string
   ) {
     super(t('UnitSelectionWindow.title'), s('<div></div>'), {
       classes: 'unit-selection-window',
@@ -98,6 +100,12 @@ export class UnitSelectionWindow extends Window {
     );
 
     this.update(build(units, transport, choose));
+
+    const row = unitIds.indexOf(pressed ?? '');
+
+    if (row !== -1) {
+      this.element().querySelectorAll<HTMLElement>('.unit-row')[row]?.focus();
+    }
   }
 
   override close() {

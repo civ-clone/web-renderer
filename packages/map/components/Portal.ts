@@ -103,6 +103,7 @@ export class Portal
     ['rendered']: [];
     // The canvas has been sized again for a new zoom (#1063), before it's drawn: what's measured against it is again.
     ['resized']: [];
+    ['show-place']: [number, number];
     ['tile-clicked']: [number, number];
   }>
   implements IPortal, MapPortal

@@ -188,7 +188,7 @@ i18next.addResources('en', 'default', {
   'LibraryWindow.licence': 'License:',
   // Whose work a set is made from: the list a player opens, how many there are, and each work's author.
   'LibraryWindow.credits': 'Credits ({{count}})',
-  'LibraryWindow.credit-author': 'by {{author}}',
+  'LibraryWindow.credit': '{{work}} by {{author}} · {{licence}}',
   // A set's status: ready, the files it still needs (and the optional ones it can add), or nothing of it imported.
   'LibraryWindow.status.ready': 'Ready',
   'LibraryWindow.status.needs': 'Needs {{files, list}}',
@@ -425,7 +425,7 @@ i18next.addResources('en', 'default', {
   'HowToPlay.keys.unit':
     'The active unit’s orders, which its buttons show too (some are Civilization II’s alone):',
   'HowToPlay.keys.windows':
-    'A city and the lists have keys of their own, shown on their buttons, and Escape closes a window.',
+    'A city and the lists have keys of their own, shown on their buttons, and {{key}} closes a window.',
   'HowToPlay.key.endTurn': 'End the turn, or go on to what’s waiting',
   'HowToPlay.key.wait': 'Wait, and give the next unit its orders',
   'HowToPlay.key.centre': 'Center the map on the active unit',

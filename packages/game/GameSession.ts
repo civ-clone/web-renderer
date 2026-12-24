@@ -606,10 +606,14 @@ export class GameSession {
 
     // A notice's "Show on map" (#2283), now that there's one: with what covers the map closed, as the City screen's
     //  does (#2272), but not what waits for an answer.
-    this.#deps.notifications.showPlacesWith((x, y): void => {
+    const showPlace = (x: number, y: number): void => {
       closeWindowsToTheMap();
       portal.setCenter(x, y);
-    });
+    };
+
+    this.#deps.notifications.showPlacesWith(showPlace);
+    // A held notice's, and civil disorder's (#2287).
+    portal.on('show-place', showPlace);
 
     const screenModel = new ScreenModel({
         changed: (): void => {
@@ -914,9 +918,14 @@ export class GameSession {
     transportDisposers.push(
       (): void => provideGameHandOver(null),
       transport.receive('handOverGame', ({ data }): void => {
+        // With what was raised this turn, so the turn still waits for it on the other side (#2107).
+        this.#core.carryRaised(true);
+
         handOverSave(data, {}, 'SavedGame.could-not-carry-over').catch(
           (error): void => {
             console.error(error);
+
+            this.#core.carryRaised(false);
 
             this.#core.waiting.carryOverFailed();
           }

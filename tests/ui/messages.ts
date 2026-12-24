@@ -198,6 +198,24 @@ const run = async (): Promise<void> => {
       asked = [box.value, box.getAttribute('maxlength')],
       label = open()[0]!.querySelector('label')?.textContent?.trim();
 
+    // Enter held from the button that asked repeats on the box, and on its buttons: nothing is given (#2149).
+    const held = (target: Element): boolean => {
+      const event = Object.assign(
+        new Event('keydown', { bubbles: true, cancelable: true }),
+        { key: 'Enter', repeat: true }
+      );
+
+      target.dispatchEvent(event);
+
+      return event.defaultPrevented;
+    };
+
+    expect(
+      `a held Enter gives no words, on the box or a button (${look})`,
+      [held(box), held(button('OK')), named, open().length],
+      [true, true, [], 1]
+    );
+
     box.value = '  New  ';
     button('OK').click();
     name();
@@ -384,8 +402,10 @@ const run = async (): Promise<void> => {
   //  seen, a city lost or a battle, finds that.
   const portal = {
       openCity: () => true,
-      setCenter: (x: number, y: number) => centred.push([x, y]),
-    },
+      // What shows a place closes what covers the map first (#2287), so it's asked for that, not moved.
+      emit: (event: string, x: number, y: number) =>
+        event === 'show-place' && centred.push([x, y]),
+    } as unknown as Parameters<typeof noticeAnswers>[2],
     labels = (answers: NoticeAnswer[]) =>
       answers.map(({ label }) => label.replace(/^View .*/, 'View')),
     elsewhere = noticeAnswers(

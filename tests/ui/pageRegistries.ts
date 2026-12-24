@@ -44,6 +44,12 @@ import {
   keyToActions,
   unitActionKeys,
 } from '@civ-clone/ui-client/lib/unitActionKeys';
+import {
+  UnitButtonGroup,
+  unitActionGroups,
+  unitButtons,
+  unitButtonsSignature,
+} from '@civ-clone/ui-client/lib/unitCard';
 import { TilesetDescriptor } from '@civ-clone/ui-assets/tilesets/TilesetDescriptor';
 import Transport from '@civ-clone/ui-client/Transport';
 import nextTurnQueue from '@civ-clone/ui-client/lib/nextTurnQueue';
@@ -681,12 +687,51 @@ check(
       seen.error.some((line) => line.includes('FixtureBroken'))
   );
 
+  // Where an add-on's order is listed on the card (#2140).
+  const listed = (name: string) =>
+      unitButtons({
+        _: 'Settlers',
+        actions: [{ _: name }],
+        actionsForNeighbours: {},
+        improvements: [],
+        tile: { units: [] },
+      } as unknown as Unit)[0]!,
+    signature = () => unitButtonsSignature(null, [listed('FixtureHolySite')]),
+    unregistered = signature();
+
+  check(
+    "a plugin's order with no group is listed as special",
+    listed('FixtureHolySite').group === 'special'
+  );
+
+  unitScope.register(unitActionGroups, 'FixtureHolySite', {
+    group: 'terrain',
+  });
+
+  check(
+    "a plugin's order is listed in the group it gives, and the buttons drawn again",
+    listed('FixtureHolySite').group === 'terrain' &&
+      listed('BuildMine').group === 'terrain' &&
+      listed('Fortify').group === 'orders' &&
+      listed('FoundCity').group === 'special' &&
+      signature() !== unregistered
+  );
+  check(
+    'a group the card has not is refused',
+    throws(() =>
+      unitScope.register(unitActionGroups, 'FixtureShrine', {
+        group: 'faith' as UnitButtonGroup,
+      })
+    ) !== null && !unitActionGroups.has('FixtureShrine')
+  );
+
   unitScope.dispose();
 
   check(
     "leaving the game takes the plugin's keys and pictures out",
     JSON.stringify(keyToActions()) === before &&
       !unitActionIcons.has('FixtureBless') &&
+      !unitActionGroups.has('FixtureHolySite') &&
       layers('FixtureBless')[0]?.type === 'unit'
   );
 }

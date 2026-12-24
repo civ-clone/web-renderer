@@ -11,6 +11,7 @@ import GameTips, {
   tipForNotification,
   tipText,
 } from '@civ-clone/ui-menus/components/GameTips';
+import { splitKeyMarks } from '@civ-clone/ui-platform/lib/keyMark';
 import type { Player, Unit } from '@civ-clone/ui-protocol/types';
 import Notifications from '@civ-clone/ui-hud/components/Notifications';
 import i18next from 'i18next';
@@ -85,6 +86,8 @@ const unit = (actions: string[], city: Player | null = null): Unit =>
 
 // The tips shown, closing each as the player would, ticking "Don't show help again" on the one named.
 const shown: string[] = [];
+// And the key caps in each (#2325).
+const caps: string[][] = [];
 let stopOn: string | null = null;
 
 // The window open, not the copy a closing one leaves to fade out.
@@ -99,6 +102,9 @@ const showAll = (): void => {
     const tip = open.getAttribute('data-tip')!;
 
     shown.push(tip);
+    caps.push(
+      Array.from(open.querySelectorAll('kbd'), (cap) => cap.textContent ?? '')
+    );
 
     if (tip === stopOn) {
       open.querySelector<HTMLInputElement>('.game-tip-stop input')!.checked =
@@ -132,9 +138,12 @@ const run = async (): Promise<void> => {
   );
   expect(
     'with the key the game binds, for a mouse and keyboard',
-    tipText('found-city').includes('press b, or choose “Found a new city”'),
+    splitKeyMarks(tipText('found-city'))
+      .join('')
+      .includes('press b, or choose “Found a new city”'),
     true
   );
+  expect('drawn as a key cap in the tip’s window (#2325)', caps[0], ['b']);
 
   touch = true;
   expect(
@@ -180,6 +189,7 @@ const run = async (): Promise<void> => {
   tips.update(player(1), unit(['Fortify'], me), 3);
   showAll();
   expect('and is, there, once the new unit’s tip is read', shown[4], 'fortify');
+  expect('with its key as a cap too (#2325)', caps[4], ['f']);
 
   // Famine either way.
   expect(

@@ -419,6 +419,44 @@ const run = async (): Promise<void> => {
       [false, 'span', 'Barracks', 'span', 'Food', 'img']
     );
 
+    // Pressing a garrisoned unit's button starts its list on that unit (#2012).
+    {
+      const stacked = openCity(
+        cityData('City-V', 'Lagash', {
+          tile: {
+            x: 2,
+            y: 2,
+            units: [home, unit('Unit-S', player), visitor],
+          },
+        }),
+        portal,
+        transport
+      );
+
+      focusedHere = null;
+      click(
+        stacked
+          .element()
+          .querySelectorAll<HTMLElement>('.garrisoned-units button')[1]!
+      );
+
+      const rows = Array.from(
+        document.querySelectorAll<HTMLElement>(
+          '.unit-selection-window .unit-row'
+        )
+      );
+
+      expect(
+        'the list a garrisoned unit’s button opens starts on that unit (#2012)',
+        [rows.length, rows.indexOf(focusedHere as unknown as HTMLElement)],
+        [2, 1]
+      );
+
+      rows[1]!.click();
+      stacked.close();
+      await settle();
+    }
+
     // The screen drawn again while an entry's open: closing it goes back to the link drawn in its place (#1957).
     let closed: (() => void) | null = null;
 

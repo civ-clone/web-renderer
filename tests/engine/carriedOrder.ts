@@ -288,6 +288,29 @@ const run = async (): Promise<void> => {
     [[], []]
   );
 
+  // A message the page didn't write (#2107): refused, without the refusal failing on what it can't put in words.
+  const unwritable = Object.create(null);
+
+  expect(
+    'an order or a tile that is no string is refused, and nothing fails',
+    [
+      await give({ id: spent.id(), unitAction: unwritable }),
+      await client.handleAction({
+        name: 'ActiveUnit',
+        id: active.id(),
+        unitAction: 'Fortify',
+        target: unwritable,
+      }),
+      await client.handleAction({
+        name: 'ActiveUnit',
+        id: active.id(),
+        unitAction: unwritable,
+        target: active.tile().id(),
+      }),
+    ],
+    [[], false, false]
+  );
+
   offersAction.add(spent);
 
   expect(

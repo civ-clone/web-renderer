@@ -282,6 +282,38 @@ check(
   );
 }
 
+// A count of 0, or of nothing, stands for none: it doesn't hold the turn (#2107).
+{
+  const raised = new RaisedActions(),
+    ends = (owed: unknown, turn: number): boolean => {
+      const counted = {
+        _: 'FixtureCounted',
+        id: 'FixtureCounted-2',
+        value: { id: 'Warrior-2', owed },
+      } as any;
+
+      raised.update([], turn, false);
+      raised.update([counted], turn, false);
+
+      return shouldAutoEndTurn(
+        {
+          actions: [counted, action('EndTurn')],
+          mandatoryActions: [action('EndTurn')],
+        },
+        on,
+        false,
+        undefined,
+        (offered) => raised.has(offered)
+      );
+    },
+    answers = [ends(0, 1), ends(undefined, 2), ends(1, 3)];
+
+  check(
+    `an action that stands for none doesn't hold the turn (${answers.join()})`,
+    answers.join() === [true, true, false].join()
+  );
+}
+
 // One that never outlasts the turn holds it however it came: another person's offer waiting in a loaded game (#2259).
 {
   const raised = new RaisedActions(),

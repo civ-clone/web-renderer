@@ -5,6 +5,8 @@
 //  map's tooltips) from what it says it does. Nothing here is about the rules: what a building does is the
 //  Civilopedia's (#1196).
 
+import { keyCapNodes } from '@civ-clone/ui-widgets/lib/keyCaps';
+import { keyMark } from '@civ-clone/ui-platform/lib/keyMark';
 import gameKeys, { helpCommands } from '@civ-clone/ui-client/lib/gameKeys';
 import { hasTileMarks } from '@civ-clone/ui-client/lib/tileMarks';
 import { keyName, keyToActions } from '@civ-clone/ui-client/lib/unitActionKeys';
@@ -83,6 +85,15 @@ const section = (heading: string, ...content: Node[]): HTMLElement =>
     ...content
   );
 
+// A sentence that names a key, drawn as the cap the tables give it (#2325).
+const keyedParagraph = (text: string): HTMLParagraphElement => {
+  const element = document.createElement('p');
+
+  element.append(...keyCapNodes(text));
+
+  return element;
+};
+
 // A table of keys and what they do, as a definition list: each command's keys, then its words.
 const keyTable = (rows: [string[], string][]): HTMLDListElement => {
   const element = document.createElement('dl');
@@ -145,7 +156,7 @@ const keys = (): HTMLElement =>
     keyTable(gameKeyRows()),
     paragraph(t('HowToPlay.keys.unit')),
     keyTable(unitKeyRows()),
-    paragraph(t('HowToPlay.keys.windows'))
+    keyedParagraph(t('HowToPlay.keys.windows', { key: keyMark('Escape') }))
   );
 
 // What the pointer does on the map, by device and by what the interface does with a right-click and a hover.

@@ -9,6 +9,7 @@ import { document } from './lib/dom';
 import './lib/interfaces';
 import './lib/grids';
 import './lib/artPacks';
+import './lib/selectValue';
 
 import GameSetupWindow, {
   GameSetupPreset,
@@ -42,27 +43,6 @@ const expect = (description: string, actual: unknown, expected: unknown) => {
     );
   }
 };
-
-// linkedom's select only reads `value` (the selected option's), where a browser also selects the option with that
-//  value, as the window does for the grid on choosing Earth.
-const selectPrototype = Object.getPrototypeOf(document.createElement('select'));
-
-Object.defineProperty(selectPrototype, 'value', {
-  configurable: true,
-  get(this: HTMLSelectElement): string | undefined {
-    return (this.querySelector('option[selected]') as HTMLOptionElement | null)
-      ?.value;
-  },
-  set(this: HTMLSelectElement, value: string) {
-    const option = Array.from(this.querySelectorAll('option')).find(
-      (option) => (option as HTMLOptionElement).value === value
-    ) as HTMLOptionElement | undefined;
-
-    if (option) {
-      option.selected = true;
-    }
-  },
-});
 
 // linkedom has no constraint validation: the message set, and the fields reported, are kept to look at.
 const reported: string[] = [],
