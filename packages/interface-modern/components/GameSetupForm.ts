@@ -8,12 +8,14 @@ import GameSetup, {
 } from '@civ-clone/ui-client/lib/gameSetup';
 import {
   cell,
-  cityStateControls,
   civilizationOptions,
   leaderName,
   option,
   select,
 } from '@civ-clone/ui-menus/lib/setupControls';
+import cityStatesSection, {
+  CityStatesSection,
+} from '@civ-clone/ui-menus/lib/cityStatesSection';
 import { cityStateColour } from '@civ-clone/ui-protocol/lib/cityState';
 import { requestGameSetupData } from '@civ-clone/ui-menus/lib/pluginSets';
 import { difficultyLabels } from '@civ-clone/ui-client/lib/difficulty';
@@ -102,8 +104,8 @@ export class GameSetupForm extends Window {
   #setup: GameSetup;
   #transport: Transport;
 
-  #addCityState!: HTMLButtonElement;
   #addSeat!: HTMLButtonElement;
+  #cityStates: CityStatesSection | null = null;
   #difficultySelect!: HTMLSelectElement;
   #difficultyHint!: HTMLElement;
   #gridSelect!: HTMLSelectElement;
@@ -279,17 +281,26 @@ export class GameSetupForm extends Window {
         },
       }
     );
-    this.#addCityState = h(
-      button(t('GameSetup.add-city-state'), {
-        className: 'ui-game-setup-add',
-      }),
+    // Only where the game's rules have city states (#2299): a number of their own, taking none of the seats.
+    this.#cityStates = cityStatesSection(
+      setup,
       {
-        click: () => {
-          setup.addCityState();
-
-          this.#renderSeats();
-        },
-      }
+        stepButton: (sign, title) => button(sign, { title }),
+        tableClass: 'ui-game-setup-seats',
+        removeButton: (title) =>
+          button(glyph('close'), {
+            variant: 'icon',
+            className: 'btn-quiet ui-game-setup-remove',
+            title,
+          }),
+        civilization: (setup, seat, choice) =>
+          s(
+            '<div class="ui-game-setup-civilization"></div>',
+            civilizationSwatch(setup.civilization(seat)?.colours ?? null, true),
+            choice
+          ),
+      },
+      () => this.#renderSeats()
     );
 
     h(this.#gridSelect, {
@@ -314,7 +325,7 @@ export class GameSetupForm extends Window {
       },
     });
 
-    // A size typed in is a custom world: the map says so, and the seats keep whatever room there is.
+    // A size typed in is a custom world: the map says so, and once it's typed, the seats follow it.
     [this.#widthInput, this.#heightInput].forEach((input) =>
       h(input, {
         input: () => {
@@ -326,6 +337,11 @@ export class GameSetupForm extends Window {
             Number(this.#widthInput.value),
             Number(this.#heightInput.value)
           );
+
+          this.#renderMap();
+        },
+        change: () => {
+          setup.settleCustomSize();
 
           this.#renderMap();
         },
@@ -389,13 +405,9 @@ export class GameSetupForm extends Window {
             this.#seatsNote
           ),
           s('<div class="ui-game-setup-table"></div>', table),
-          s(
-            '<div class="ui-game-setup-adds"></div>',
-            this.#addSeat,
-            // Only where the game's rules have city states (#2299).
-            ...(setup.offersCityStates() ? [this.#addCityState] : [])
-          )
+          s('<div class="ui-game-setup-adds"></div>', this.#addSeat)
         ),
+        ...(this.#cityStates === null ? [] : [this.#cityStates.element]),
         // Moved into the window's footer, Start as its primary (#738).
         s('<footer></footer>', start)
       )
@@ -518,11 +530,13 @@ export class GameSetupForm extends Window {
           : null;
 
     this.#seatsBody.replaceChildren(
-      ...setup.seats.map((seat, index) => this.#row(seat, index))
+      ...setup.seats
+        .filter(({ cityState }) => !cityState)
+        .map((seat, index) => this.#row(seat, index))
     );
 
     this.#addSeat.disabled = !setup.canAddSeat();
-    this.#addCityState.disabled = !setup.canAddCityState();
+    this.#cityStates?.render();
     this.#seatsNote.textContent = setup.watched() ? t('GameSetup.watched') : '';
     this.#seatsNote.hidden = !setup.watched();
 
@@ -674,21 +688,12 @@ export class GameSetupForm extends Window {
     row.dataset.kind = seat.kind;
     row.append(
       heading,
-      // A city state's is always the computer's.
-      cell(
-        ...(seat.cityState
-          ? cityStateControls(
-              setup,
-              seat,
-              `${t('GameSetup.city-state-type')} ${number}`
-            )
-          : [toggle])
-      ),
+      cell(toggle),
       cell(nameInput),
       cell(
         s(
           '<div class="ui-game-setup-civilization"></div>',
-          civilizationSwatch(civilization?.colours ?? null, seat.cityState),
+          civilizationSwatch(civilization?.colours ?? null),
           civilizationSelect
         )
       ),

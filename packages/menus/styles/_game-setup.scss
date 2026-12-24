@@ -62,6 +62,46 @@
   }
 }
 
+// How many city states a new game has (#2299), in either interface's setup, and a row for each beneath it.
+.game-setup-city-states {
+  flex: none;
+
+  .game-setup-city-states-heading,
+  .game-setup-stepper {
+    align-items: center;
+    display: flex;
+    gap: 0.75em;
+  }
+
+  h4 {
+    margin: 0;
+  }
+
+  .game-setup-count {
+    font-variant-numeric: var(--type-figures);
+    min-width: 2ch;
+    text-align: center;
+  }
+
+  .game-setup-choose-city-states {
+    margin-top: 0.5rem;
+
+    > summary {
+      cursor: pointer;
+    }
+  }
+
+  // A row can be wider than a phone.
+  .game-setup-city-states-table {
+    margin-top: 0.5rem;
+    overflow-x: auto;
+  }
+}
+
+.game-setup > .game-setup-city-states {
+  margin: 1rem 0.5rem;
+}
+
 // The rule sets a new game can switch (#158), in either interface's setup: a set's checkbox, a line on what it does,
 //  and the sets inside it beneath, indented. A choice between alternatives is a group of radio buttons under its name.
 .rule-sets-section {

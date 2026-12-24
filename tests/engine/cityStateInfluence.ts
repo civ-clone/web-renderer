@@ -75,8 +75,9 @@ type GuardReport = {
   turned: boolean[];
   // How many soldiers each city state has in its city and away from it, some turns after its city was left empty.
   soldiers: [city: number, away: number][];
-  // Whether each with an enemy beside it attacked it: the first has soldiers to spare, the second only two.
-  attacked: boolean[];
+  // How many soldiers each with an enemy beside it had as it attacked it, or null if it didn't: the first is given more
+  //  than its city keeps, the second only those, though it may buy another before its turn.
+  attacked: (number | null)[];
 };
 
 type Given = { none: number[]; friend: number[]; ally: number[] };
@@ -302,15 +303,24 @@ const play = (name: string, path: string): void => {
             seeksInfluence(defaultGame, player) &&
             nameOf(player) !== 'Barbarian'
         ) as [Player],
-      attackers = new Set<Player>(),
+      // Each that attacked, with how many soldiers it had as it first did.
+      attackers = new Map<Player, number>(),
       sides = cityStates.slice(0, 2);
 
     engine.on('unit:defeated', (unit: Unit, by: Unit): void => {
       // Settlers attack no one: the Catapult was the one attacking, whichever won.
-      if (unit instanceof Settlers && by instanceof Catapult) {
-        attackers.add(by.player());
-      } else if (unit instanceof Catapult && by instanceof Settlers) {
-        attackers.add(unit.player());
+      const catapult =
+        unit instanceof Settlers && by instanceof Catapult
+          ? by
+          : unit instanceof Catapult && by instanceof Settlers
+          ? unit
+          : null;
+
+      if (catapult !== null && !attackers.has(catapult.player())) {
+        attackers.set(
+          catapult.player(),
+          new Set([...soldiersOf(catapult.player()), catapult]).size
+        );
       }
     });
     sides.forEach((cityState, index) => {
@@ -343,7 +353,7 @@ const play = (name: string, path: string): void => {
     return {
       turned,
       soldiers,
-      attacked: sides.map((cityState) => attackers.has(cityState)),
+      attacked: sides.map((cityState) => attackers.get(cityState) ?? null),
     };
   };
 
@@ -789,9 +799,15 @@ if (scenario !== null) {
   );
   expect(
     'it attacks a weak enemy beside it with soldiers to spare, but not with the two its city keeps',
-    guard?.attacked,
+    guard?.attacked.map((soldiers, index) =>
+      index === 0 ? soldiers !== null : soldiers !== null && soldiers <= 2
+    ),
     [true, false]
   );
+
+  if (process.argv.includes('--show')) {
+    process.stdout.write(`attacked: ${JSON.stringify(guard?.attacked)}\n`);
+  }
 
   const loaded = run('load', path);
 
