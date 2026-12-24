@@ -999,3 +999,31 @@ The checksums (`3fa76a42 / 64f1d95e / 6b7fc403`), state, DTO and random-call cou
   each type gives, and peace and war with city states. They change nothing for a player who has met none.
 - **The DTO grows by 16 bytes a player:** each says which city states it has met, `"cityStates":[]` here.
 - `client-transcript.json` is re-recorded for the same reason. The messages and their order are as they were.
+
+## Accepted change: entering a city state's land (#2299)
+
+- **The game is played as before:** no seat is a city state's, so the players, every state hash and checksum, the DTO
+  and the random calls are as they were.
+- **Five more rules** in the counts: the City states add-on's `MayEnterLand`, `OnLand` and `Moved`, and two more of its
+  numbers, for what each turn on a city state's land costs and how low it takes influence. They change nothing for a
+  player who has met none.
+
+## Accepted change: military units on a city state's land (#2299)
+
+- **The game is played as before:** no seat is a city state's, so the players, every state hash and checksum, the DTO
+  and the random calls are as they were.
+- **Two more rules** in the counts: the City states add-on's `Impassable`, which has computer players' military units go
+  round a city state's land, and the `Priority` of the strategy that has them leave it.
+
+## Accepted change: meeting a city state, its welcome gold, and religions (#2299)
+
+- **The game is played as before:** no seat is a city state's, so the players, every state hash and checksum, the DTO
+  and the random calls are as they were.
+- **Four more rules** in the counts: the City states add-on's `VisibilityChanged` and `TurnStart`, by which seeing a city
+  state's city or borders meets it, its `Present`, the gold it welcomes a player with, and its `FoundsReligions`.
+
+## Accepted change: what computer players pay for gifts (#2299)
+
+- **The game is played as before:** no seat is a city state's, so the players, every state hash and checksum, the DTO
+  and the random calls are as they were.
+- **One more rule** in the counts: `city-states-civ1:gift-price/difficulty`, a `GiftPrice`.

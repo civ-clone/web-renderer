@@ -26,7 +26,12 @@ export interface Reports {
   cityStatus(player: Player, portal: GameMap, transport: Transport): Opened;
   trade(player: Player, portal: GameMap, transport: Transport): Opened;
   military(player: Player, portal: GameMap, transport: Transport): Opened;
-  intelligence(transport: Transport, civilization: string | null): Opened;
+  /** `player` is who it's told to: without them, only the treaties are said (`relationStatuses`). */
+  intelligence(
+    transport: Transport,
+    civilization: string | null,
+    player: Player | null
+  ): Opened;
   civilizationScore(transport: Transport): Opened;
   happiness(player: Player, portal: GameMap, transport: Transport): Opened;
   topCities(player: Player, portal: GameMap, transport: Transport): Opened;
@@ -68,9 +73,12 @@ export const openMilitaryReport = (
 /** The Intelligence Report (F3): every civilization met, or only `civilization`, as when an embassy is established. */
 export const openIntelligenceReport = (
   transport: Transport,
-  civilization: string | null = null
+  civilization: string | null = null,
+  player: Player | null = null
 ): Opened =>
-  closesWithGame(reports.current().intelligence(transport, civilization));
+  closesWithGame(
+    reports.current().intelligence(transport, civilization, player)
+  );
 
 /** The Civilization Score (F9). */
 export const openCivilizationScore = (transport: Transport): Opened =>
@@ -197,7 +205,8 @@ export const reportOpeners = new Registry<ReportOpener>(
     ],
     [
       'intelligenceReport',
-      ({ transport }) => openIntelligenceReport(transport),
+      ({ player, transport }) =>
+        openIntelligenceReport(transport, null, player),
     ],
     [
       'happinessReport',

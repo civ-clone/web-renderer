@@ -5,6 +5,7 @@ import {
   ShownLine,
   ShownProgress,
   ShownTable,
+  Tone,
 } from '@civ-clone/ui-client/lib/shownLines';
 import { ask } from '@civ-clone/ui-client/lib/messages';
 import ReportTable from '@civ-clone/ui-component-report-table/ReportTable';
@@ -12,10 +13,10 @@ import { instance as localeProvider } from '@civ-clone/ui-platform/LocaleProvide
 import { Opened } from '@civ-clone/ui-platform/lib/opened';
 import { escape } from '@civ-clone/ui-widgets/lib/html';
 import { button } from '@civ-clone/ui-component-button/button';
+import { progressBar } from '@civ-clone/ui-component-progress-bar/ProgressBar';
 import { s } from '@dom111/element';
 import { t } from 'i18next';
 import { renderAmounts, spriteIcon, turnsText, yieldIcon } from './cityYields';
-import progressBar from '@civ-clone/ui-component-progress-bar/ProgressBar';
 import { turnsAt } from '@civ-clone/ui-client/lib/cityTurns';
 
 // A plugin's lines (`client/lib/shownLines`, #2184) drawn, for a section of the city screen and for a report: shared by
@@ -68,6 +69,15 @@ export const withText = (
   return element;
 };
 
+// Marks `element` as good or bad news, where it's either.
+const withTone = (element: HTMLElement, tone?: Tone | null): HTMLElement => {
+  if (tone != null) {
+    element.dataset.tone = tone;
+  }
+
+  return element;
+};
+
 // What a cell is sorted by: an amount as one, what it names as it reads, and nothing as no words.
 const sortedBy = (cell: ShownCell): string | number =>
   Array.isArray(cell) ? cell.map(({ text }) => text).join(', ') : cell ?? '';
@@ -80,12 +90,15 @@ const drawTable = (
       Array.isArray(cell)
         ? s(
             '<span class="ui-report-table-list"></span>',
-            ...cell.flatMap(({ entry, picture, text }, index) => [
+            ...cell.flatMap(({ entry, picture, text, tone }, index) => [
               ...(index > 0 ? [', '] : []),
-              withText(
-                s('<span></span>'),
-                entry === undefined ? text : drawEntry(entry, text),
-                picture
+              withTone(
+                withText(
+                  s('<span></span>'),
+                  entry === undefined ? text : drawEntry(entry, text),
+                  picture
+                ),
+                tone
               ),
             ])
           )
@@ -113,6 +126,9 @@ const drawTable = (
       current: ({ row }) => row.own === true,
       label,
       rowKey: ({ key }) => key,
+      ...(rows.some(({ open }) => open !== undefined)
+        ? { open: ({ row }) => row.open?.() }
+        : {}),
     });
 
   table.update(rows.map((row, index) => ({ row, key: String(index) })));
@@ -173,14 +189,38 @@ const drawLine = (
         '<p class="shown-fact"></p>',
         withText(s('<span class="shown-label"></span>'), line.label),
         ' ',
-        withText(
-          s('<strong></strong>'),
-          line.entry === undefined
-            ? line.value
-            : drawEntry(line.entry, line.value),
-          line.picture
+        withTone(
+          withText(
+            s('<strong></strong>'),
+            line.entry === undefined
+              ? line.value
+              : drawEntry(line.entry, line.value),
+            line.picture
+          ),
+          line.tone
         )
       );
+
+    case 'meter': {
+      const { amount, label, marks = [], most, tone = null, value } = line,
+        isBelow = amount < 0;
+
+      // The bar is decorative: what it shows is said beside it.
+      return s(
+        '<div class="shown-meter"></div>',
+        withText(s('<span class="shown-label"></span>'), label),
+        ' ',
+        withText(s('<strong></strong>'), value),
+        progressBar({
+          group: null,
+          stored: Math.abs(amount),
+          capacity: most,
+          perTurn: 0,
+          marks: isBelow ? [] : marks,
+          tone: isBelow ? 'negative' : tone,
+        })
+      );
+    }
 
     case 'list':
       return s(

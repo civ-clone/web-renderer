@@ -20,6 +20,7 @@ import CityBuild from '@civ-clone/ui-hud/components/Actions/CityBuild';
 import CivilDisorder from '@civ-clone/ui-hud/components/Actions/CivilDisorder';
 import EndTurn from '@civ-clone/ui-hud/components/Actions/EndTurn';
 import Notice from '@civ-clone/ui-hud/components/Actions/Notice';
+import noticeLinks from '@civ-clone/ui-client/lib/noticeLinks';
 import Revolution from '@civ-clone/ui-hud/components/Actions/Revolution';
 import Spaceship from '@civ-clone/ui-hud/components/Actions/Spaceship';
 import { GameScope } from '@civ-clone/ui-platform/lib/registry';
@@ -320,6 +321,35 @@ const run = async (): Promise<void> => {
     [1, ['dismissed', 'complete']]
   );
   closeAll();
+
+  // A plugin's button for a notice: one that fails is left out, and the notice is still read.
+  const { error } = console,
+    logged: unknown[] = [],
+    stopLinks = [
+      noticeLinks.register('fixture', ({ key }) =>
+        key === 'City.Build.completed'
+          ? { label: 'Look', does: () => log.push('looked') }
+          : null
+      ),
+      noticeLinks.register('broken', () => {
+        throw new Error('broken');
+      }),
+    ];
+
+  console.error = (...args: unknown[]) => logged.push(args[0]);
+  activate('Notice', notice, {});
+  console.error = error;
+  windows()[0]!.querySelectorAll<HTMLElement>('footer button')[1]!.click();
+  expect(
+    'a notice has the button a plugin gives it, which closes it, whatever another plugin’s does',
+    [windows().length, told(), logged],
+    [
+      0,
+      ['dismissed', 'complete', 'looked'],
+      ["broken couldn't say where a notice leads:"],
+    ]
+  );
+  stopLinks.forEach((stop) => stop());
 
   // The order isn't this suite's: only that the notice is answered as it's given.
   activate('Notice', {

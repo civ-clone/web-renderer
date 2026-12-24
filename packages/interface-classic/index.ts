@@ -104,8 +104,8 @@ reports.provide('classic', {
     new TradeReport(player, portal, transport),
   // v474.05's Military Advisor, which lists no units of its own (#1074).
   military: (_player, _portal, transport) => new MilitaryReport(transport),
-  intelligence: (transport, civilization) =>
-    new IntelligenceReport(transport, civilization),
+  intelligence: (transport, civilization, player) =>
+    new IntelligenceReport(transport, civilization, player),
   civilizationScore: (transport) => new CivilizationScoreReport(transport),
   happiness: (player, portal, transport) =>
     new HappinessReport(player, portal, transport),

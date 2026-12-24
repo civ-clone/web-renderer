@@ -109,7 +109,7 @@ export type MapView3DDeps = {
   };
   // A city's name as the page's other maps and windows give it (the locale's, by its founder), or its own name.
   cityName?: (city: City) => string;
-  // How a city opens from the map (`cityOpeners` in `ui-client`): the player's own, or a watcher's.
+  // How a city opens from the map (`cityOpeners` in `ui-client`): the player's, or a watcher's.
   cityOpener: CityOpener;
   // The sets of models to draw units with (docs/3d-renderer.md §10), by their manifests' addresses, the first first:
   //  each unit type one has a model for is drawn with the first's that does once it's loaded (or a later's till then,

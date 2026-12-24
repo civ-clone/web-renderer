@@ -2,18 +2,24 @@ import { PlayerAction, Unit } from '@civ-clone/ui-protocol/types';
 import { Notice, noticeOrder } from '../../game/Notices';
 import { tell } from '../messages';
 import { PlayerActionBehaviourContext } from '.';
+import { linksFrom } from '../noticeLinks';
 import { noticeText } from '../noticeText';
 import { openCarriedOrder } from '../carriedOrder';
 import { noticeAnswers, noticePlace } from './cityAnswers';
 
 const openWindow = (
   { city, notification }: Notice,
-  { portal }: PlayerActionBehaviourContext
+  { player, portal, transport }: PlayerActionBehaviourContext
 ): void => {
   tell({
     title: noticeText(notification, 'title', true),
     text: noticeText(notification, 'body', true),
-    answers: noticeAnswers(city, noticePlace(notification.data), portal),
+    answers: [
+      ...noticeAnswers(city, noticePlace(notification.data), portal),
+      ...(player === undefined
+        ? []
+        : linksFrom(notification, { player, transport })),
+    ],
   });
 };
 

@@ -16,8 +16,55 @@
     }
   }
 
+  // Good and bad news.
+  [data-tone='positive']:not(.progress-bar) {
+    color: var(--ui-positive);
+  }
+
+  [data-tone='negative']:not(.progress-bar) {
+    color: var(--ui-negative);
+  }
+
+  // The amount at the end of its label's line, over its bar.
+  .shown-meter {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    margin-block: 0.25em 0.5em;
+
+    .progress-bar {
+      flex: 1 0 100%;
+    }
+  }
+
+  // In a window of its own, each fact is a line across it, its label quieter than what it says.
   .lines-report & {
     margin: 1em 0.5em;
+
+    .shown-fact {
+      border-bottom: 1px solid var(--ui-table-rule);
+      display: flex;
+      gap: 1em;
+      justify-content: space-between;
+      padding-block: 0.25em;
+
+      strong {
+        text-align: right;
+      }
+    }
+
+    .shown-label {
+      color: var(--ui-fg-muted);
+    }
+
+    // As far in as the lines above and below it.
+    .shown-meter {
+      margin: 1em 0.5em;
+    }
+
+    h4 {
+      margin-block: 1em 0.5em;
+    }
   }
 }
 

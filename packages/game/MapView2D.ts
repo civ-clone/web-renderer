@@ -70,7 +70,7 @@ export type MapView2DDeps = {
   activateUnit: (unit: Unit, order?: string) => void;
   // Read on every minimap update, so always the unit active now.
   activeUnit: () => Unit | null;
-  // How a city opens from the map (`cityOpeners` in `ui-client`): the player's own, or a watcher's.
+  // How a city opens from the map (`cityOpeners` in `ui-client`): the player's, or a watcher's.
   cityOpener: CityOpener;
   // What floats over the map (the sidebar's sections, #697): the active unit is kept out from under them.
   coveredBy?: HTMLElement[];
