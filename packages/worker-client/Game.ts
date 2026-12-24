@@ -1,3 +1,5 @@
+import { setScenarioGame } from './lib/scenarioGame';
+import { holdUnbegun, watchForUnbegunGame } from './lib/unbegunGame';
 import Client from '@civ-clone/core-client/Client';
 import DataTransferClient from './DataTransferClient';
 import { registerPeopleRules } from './lib/people';
@@ -224,6 +226,7 @@ export class Game implements IGame {
     this.#transport = transport;
     this.#plugins = plugins;
 
+    watchForUnbegunGame(engine);
     this.#spawnClients();
     this.#wearKitsAsPlayersJoin();
     this.#warnOfUnknownRuleSets();
@@ -313,6 +316,8 @@ export class Game implements IGame {
 
     this.#composition = chosen;
     setGameUiPackages(chosen.ui);
+    // A scenario's ending is scored, and not rated (#2353).
+    setScenarioGame(set.scenario !== null);
 
     return chosen;
   }
@@ -1557,7 +1562,8 @@ export class Game implements IGame {
 
   #createClient(player: Player, given: Seat, paced: boolean = false): Client {
     const seat = this.#named(given),
-      client = this.#makeClient(player, seat, paced);
+      // None of them takes a turn in a game that ended before it began (#2370).
+      client = holdUnbegun(this.#makeClient(player, seat, paced));
 
     this.#seats.set(client, seat);
 

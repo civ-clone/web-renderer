@@ -8,6 +8,8 @@ import Player from '@civ-clone/core-player/Player';
 import { typeNameOf } from '@civ-clone/core-data-object/DataObject';
 import { workerRules } from '../workerRules';
 import { SCENARIO_REFUSED } from '@civ-clone/ui-protocol/lib/scenario';
+import { isScenarioGame } from './scenarioGame';
+import { gameNeverBegan } from './unbegunGame';
 
 const civilizationOf = (player: Player): GameOverCivilization => {
   const leader = player.civilization().leader();
@@ -35,15 +37,20 @@ export const gameOverDetails = (
     level: number;
     score: CivilizationScore;
     year: number;
-  }
+  },
+  // A scenario's game (#2353) has its score and no rating, and with none it isn't entered in the Hall of Fame: the
+  //  rating sets a whole game of Civilization beside its famous leaders, and the Hall of Fame ranks by it, with no
+  //  word of which rules a game was played with.
+  scenario: boolean = isScenarioGame()
 ): GameOverDetails => {
   const destroyed = gameResult.reason() === 'destroyed',
     // A scenario that couldn't place its opening (#2370) ended a game that never began: there is nothing to score,
     //  and nothing to go on with.
-    refused = gameResult.reason() === SCENARIO_REFUSED,
+    refused = gameResult.reason() === SCENARIO_REFUSED || gameNeverBegan(),
     unscored = destroyed || refused,
     winner = gameResult.winner(),
-    rated = unscored ? null : workerRules().rating(score.total, level);
+    rated =
+      unscored || scenario ? null : workerRules().rating(score.total, level);
 
   return {
     id: gameResult.id(),
