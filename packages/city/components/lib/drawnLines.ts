@@ -13,6 +13,7 @@ import { Opened } from '@civ-clone/ui-platform/lib/opened';
 import { escape } from '@civ-clone/ui-widgets/lib/html';
 import { button } from '@civ-clone/ui-component-button/button';
 import { s } from '@dom111/element';
+import { t } from 'i18next';
 import { renderAmounts, spriteIcon, turnsText, yieldIcon } from './cityYields';
 import progressBar from '@civ-clone/ui-component-progress-bar/ProgressBar';
 import { turnsAt } from '@civ-clone/ui-client/lib/cityTurns';
@@ -32,6 +33,27 @@ export const drawPicture = (picture: Picture): HTMLElement =>
     ? yieldIcon(picture.yield)
     : spriteIcon(picture.sprite, picture.initial);
 
+// A picture in a plugin's lines: a yield's, which may stand alone by an amount ("+6"), named on hover and to a screen
+//  reader, as an image rather than a decoration. Not in `drawPicture`, whose callers (the top bar's pills, an action's
+//  button) name what's drawn on what holds it.
+const drawLinePicture = (picture: Picture): HTMLElement => {
+  const icon = drawPicture(picture);
+
+  if ('yield' in picture) {
+    const name = t(`${picture.yield}.name`, {
+      defaultValue: picture.yield,
+      ns: 'yield',
+    });
+
+    icon.title = name;
+    icon.removeAttribute('aria-hidden');
+    icon.setAttribute('role', 'img');
+    icon.setAttribute('aria-label', name);
+  }
+
+  return icon;
+};
+
 /** Puts `content` in `element`, after its picture where it has one. */
 export const withText = (
   element: HTMLElement,
@@ -39,7 +61,7 @@ export const withText = (
   picture?: Picture
 ): HTMLElement => {
   element.append(
-    ...(picture === undefined ? [] : [drawPicture(picture), ' ']),
+    ...(picture === undefined ? [] : [drawLinePicture(picture), ' ']),
     content
   );
 
