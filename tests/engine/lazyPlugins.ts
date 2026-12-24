@@ -45,6 +45,7 @@ new Game(transport, {
       original: null,
       coreAddOns: [],
       defaultAddOns: [],
+      scenario: null,
       load: () => {
         loads++;
 

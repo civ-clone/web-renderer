@@ -195,7 +195,7 @@ export class TitleMenu extends Element {
                 name,
                 label: label(),
                 hotkey: hotkey(),
-                action,
+                action: (): void => action(finished),
               })
             ),
           ]

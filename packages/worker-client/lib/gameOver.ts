@@ -7,6 +7,7 @@ import GameResult from '@civ-clone/core-turn-based-game/GameResult';
 import Player from '@civ-clone/core-player/Player';
 import { typeNameOf } from '@civ-clone/core-data-object/DataObject';
 import { workerRules } from '../workerRules';
+import { SCENARIO_REFUSED } from '@civ-clone/ui-protocol/lib/scenario';
 
 const civilizationOf = (player: Player): GameOverCivilization => {
   const leader = player.civilization().leader();
@@ -37,8 +38,12 @@ export const gameOverDetails = (
   }
 ): GameOverDetails => {
   const destroyed = gameResult.reason() === 'destroyed',
+    // A scenario that couldn't place its opening (#2370) ended a game that never began: there is nothing to score,
+    //  and nothing to go on with.
+    refused = gameResult.reason() === SCENARIO_REFUSED,
+    unscored = destroyed || refused,
     winner = gameResult.winner(),
-    rated = destroyed ? null : workerRules().rating(score.total, level);
+    rated = unscored ? null : workerRules().rating(score.total, level);
 
   return {
     id: gameResult.id(),
@@ -55,14 +60,14 @@ export const gameOverDetails = (
     turn: gameResult.turn(),
     year,
     difficulty,
-    score: destroyed ? null : score,
+    score: unscored ? null : score,
     rating: rated?.rating ?? null,
     famousLeader: rated?.famousLeader ?? null,
     // Under rules that rank by titles (Civ2's, M2e); left out under Civ1's, whose ending says what it always did.
     ...(rated?.title === undefined ? {} : { title: rated.title }),
     discovery: destroyed ? discovery : null,
     scoringComplete: gameResult.scoringComplete(),
-    keepPlaying: !destroyed,
+    keepPlaying: !unscored,
   };
 };
 

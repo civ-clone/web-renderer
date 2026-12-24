@@ -48,7 +48,10 @@ export type MainMenuExtra = {
   label: () => string;
   /** The key that does the same, as one letter. */
   hotkey: () => string;
-  action: () => void;
+  /** Given what takes the menu away, for something that starts a game (#2353), as the menu's own New Game is. */
+  action: (finished: () => void) => void;
+  /** Whether the menu offers it, asked as the menu is built: always, where this isn't given. */
+  shown?: () => boolean;
 };
 
 const extras: MainMenuExtra[] = [];
@@ -60,7 +63,9 @@ export const addMainMenuExtra = (extra: MainMenuExtra): void => {
   }
 };
 
-export const mainMenuExtras = (): MainMenuExtra[] => [...extras];
+/** What the main menu offers beside a new game just now: each extra, but one that says it isn't to be (`shown`). */
+export const mainMenuExtras = (): MainMenuExtra[] =>
+  extras.filter(({ shown }) => shown?.() ?? true);
 
 let newGame: (() => void) | null = null;
 

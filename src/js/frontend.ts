@@ -19,7 +19,14 @@ import {
   setInstalledAddOns,
   setUnofferedSets,
 } from '@civ-clone/ui-menus/lib/pluginSets';
-import { defaultSet, installedAddOns, unofferedSets } from './addOns';
+import { hasScenarios, setScenarios } from '@civ-clone/ui-menus/lib/scenarios';
+import askScenario from '@civ-clone/ui-menus/components/scenarios';
+import {
+  defaultSet,
+  installedAddOns,
+  scenarios,
+  unofferedSets,
+} from './addOns';
 import { setUiPageParts } from '@civ-clone/ui-game/lib/uiPackages';
 import uiPageParts from './uiPackages';
 import GuestWorker from '@civ-clone/ui-network/GuestWorker';
@@ -66,6 +73,8 @@ setInstalledAddOns(installedAddOns);
 // And which game a save is of when it needs no art of its own (#1193).
 setDefaultPluginSet(defaultSet);
 setUnofferedSets(unofferedSets);
+// And the scenarios among those (#2353): the main menu offers Scenarios while there is one this page can draw.
+setScenarios(scenarios);
 // What the UI packages bring to the page (#1823), started in each game that has them.
 setUiPageParts(uiPageParts);
 
@@ -179,6 +188,15 @@ if (joining) {
             t('Network.Host.failed')
           );
         });
+
+  // Scenarios (#2353), beside New Game in either interface's menu, while there is one to play here.
+  addMainMenuExtra({
+    name: 'scenarios',
+    label: () => t('Scenarios.menu'),
+    hotkey: () => t('Scenarios.key'),
+    shown: hasScenarios,
+    action: (finished) => askScenario(transport, finished),
+  });
 
   if (hosting !== null) {
     // The way back to the link, from the menu, for as long as it offers a new game.
