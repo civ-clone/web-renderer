@@ -3802,9 +3802,14 @@ const run = async (): Promise<void> => {
           ]
         );
         expect(
-          `the ${name} screen names a yield's picture on hover, as it may stand by an amount alone`,
-          (shown.querySelector('p .yield-icon') as HTMLElement | null)?.title,
-          'FixtureFaith'
+          `the ${name} screen names a yield's picture on hover and to a screen reader, as it may stand by an amount alone`,
+          ((icon) => [
+            icon?.title,
+            icon?.getAttribute('aria-label'),
+            icon?.getAttribute('role'),
+            icon?.hasAttribute('aria-hidden'),
+          ])(shown.querySelector<HTMLElement>('p .yield-icon')),
+          ['FixtureFaith', 'FixtureFaith', 'img', false]
         );
         expect(
           `the keyboard is only moved onto a command that asks first, and a section with a bad line is left out (${name})`,

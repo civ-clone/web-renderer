@@ -27,21 +27,29 @@ export type DrawEntry = (entry: ShownEntry, label: string) => Node;
 /** Takes what's been opened, to close it with what opened it. */
 export type KeepOpened = (opened: Opened) => unknown;
 
-/**
- * One of `Picture`'s pictures, as an icon. Decorative: what it's of is said beside it, or for a yield's, which may stand
- *  alone by an amount ("+6"), on hover, by its name.
- */
-export const drawPicture = (picture: Picture): HTMLElement => {
-  if (!('yield' in picture)) {
-    return spriteIcon(picture.sprite, picture.initial);
+/** One of `Picture`'s pictures, as an icon. Decorative: what it's of is said beside it. */
+export const drawPicture = (picture: Picture): HTMLElement =>
+  'yield' in picture
+    ? yieldIcon(picture.yield)
+    : spriteIcon(picture.sprite, picture.initial);
+
+// A picture in a plugin's lines: a yield's, which may stand alone by an amount ("+6"), named on hover and to a screen
+//  reader, as an image rather than a decoration. Not in `drawPicture`, whose callers (the top bar's pills, an action's
+//  button) name what's drawn on what holds it.
+const drawLinePicture = (picture: Picture): HTMLElement => {
+  const icon = drawPicture(picture);
+
+  if ('yield' in picture) {
+    const name = t(`${picture.yield}.name`, {
+      defaultValue: picture.yield,
+      ns: 'yield',
+    });
+
+    icon.title = name;
+    icon.removeAttribute('aria-hidden');
+    icon.setAttribute('role', 'img');
+    icon.setAttribute('aria-label', name);
   }
-
-  const icon = yieldIcon(picture.yield);
-
-  icon.title = t(`${picture.yield}.name`, {
-    defaultValue: picture.yield,
-    ns: 'yield',
-  });
 
   return icon;
 };
@@ -53,7 +61,7 @@ export const withText = (
   picture?: Picture
 ): HTMLElement => {
   element.append(
-    ...(picture === undefined ? [] : [drawPicture(picture), ' ']),
+    ...(picture === undefined ? [] : [drawLinePicture(picture), ' ']),
     content
   );
 
