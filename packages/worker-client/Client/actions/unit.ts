@@ -46,7 +46,11 @@ const refuse = (
   if (routeOrders.includes(unitAction)) {
     notifier.notify(
       new Notification('Unit.no-route', {
-        unit: { _: unit.sourceClass().name },
+        // The player's own unit, so with its own name (#2301).
+        unit: {
+          _: unit.sourceClass().name,
+          ...(unit.name() === null ? {} : { name: unit.name() }),
+        },
       })
     );
   }
