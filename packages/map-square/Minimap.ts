@@ -103,14 +103,22 @@ export class Minimap implements GridMinimap {
       // the canvas, leaving the two halves to meet without a seam.
       //
       // With the poles locked the map never shows past them, so neither does
-      // the box: it is cut to the world's rows instead of wrapping.
-      locked = this.#portal.lockVerticalEdges(),
+      // the box: it is cut to the world's rows instead of wrapping. Likewise
+      // at an edge of a world that has them (#2354), across as well as down:
+      // the portal's projection has no copies of the world along an axis its
+      // view stops on.
+      period = this.#portal.projection().wrapPeriod(),
+      locked = this.#portal.lockVerticalEdges() || period.y === null,
+      lockedX = period.x === null,
       top = locked ? Math.max(0, start.y) : start.y,
-      tilesWide = Math.min(end.x - start.x, worldWidth),
+      left = lockedX ? Math.max(0, start.x) : start.x,
+      tilesWide = lockedX
+        ? Math.min(end.x, worldWidth) - left
+        : Math.min(end.x - start.x, worldWidth),
       tilesHigh = locked
         ? Math.min(end.y, worldHeight) - top
         : Math.min(end.y - start.y, worldHeight),
-      originX = ((start.x % worldWidth) + worldWidth) % worldWidth,
+      originX = ((left % worldWidth) + worldWidth) % worldWidth,
       originY = ((top % worldHeight) + worldHeight) % worldHeight,
       columns =
         originX + tilesWide > worldWidth

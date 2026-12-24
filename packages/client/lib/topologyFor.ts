@@ -37,18 +37,27 @@ export const topologyName = (topology: Topology): TopologyName | null =>
 
 /**
  * The topology of a world on the `topologyId` grid (square if it does not say), `width` tiles across and `height` down,
- * as the engine builds it: the staggered and hexagonal grids always wrap north to south, so they need an even height.
+ * as the engine builds it. `wrapsX` and `wrapsY` say whether the world goes round east to west and north to south
+ * (#2354): a world that does not say (one sent by an older engine, or a save made before a world could have edges)
+ * wraps both ways, as every world did. The staggered and hexagonal grids need an even height to wrap north to south.
  * Throws for a grid it does not know, or a size that grid cannot be.
  */
 export const topologyFor = ({
   height,
   topologyId = 'square',
   width,
+  wrapsX,
+  wrapsY,
 }: {
   height: number;
   topologyId?: string;
   width: number;
+  wrapsX?: boolean;
+  wrapsY?: boolean;
 }): Topology =>
-  createTopology(topologyId, width, height) as unknown as Topology;
+  createTopology(topologyId, width, height, {
+    x: wrapsX ?? true,
+    y: wrapsY ?? true,
+  }) as unknown as Topology;
 
 export default topologyFor;

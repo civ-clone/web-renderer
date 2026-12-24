@@ -32,16 +32,19 @@ export class StaggeredOverviewProjection implements Projection {
   #height: number;
   #width: number;
   #world: WorldDimensions;
+  #wrapHorizontal: boolean;
   #wrapVertical: boolean;
 
   constructor(
     { width, height }: Size,
     world: WorldDimensions,
-    wrapVertical: boolean = true
+    wrapVertical: boolean = true,
+    wrapHorizontal: boolean = true
   ) {
     this.#width = width;
     this.#height = height;
     this.#world = world;
+    this.#wrapHorizontal = wrapHorizontal;
     this.#wrapVertical = wrapVertical;
     this.#footprint = { width, height };
   }
@@ -107,11 +110,11 @@ export class StaggeredOverviewProjection implements Projection {
     };
   }
 
-  wrapPeriod(): { x: number; y: number | null } {
+  wrapPeriod(): { x: number | null; y: number | null } {
     const rows = this.#world.height();
 
     return {
-      x: this.#world.width() * this.#width,
+      x: this.#wrapHorizontal ? this.#world.width() * this.#width : null,
       y: this.#wrapVertical && rows % 2 === 0 ? rows * this.#height : null,
     };
   }

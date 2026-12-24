@@ -13,8 +13,9 @@ import { terrainColour } from '../lib/overview';
  * of its rows.
  *
  * The canvas is one world across, `W` bricks, not the half brick more the world's own size has: the last brick of each
- * odd row runs off the right edge and comes back on the left, as the map does across its seam. Down, it is the rows'
- * height, as nothing reaches past a row.
+ * odd row runs off the right edge and comes back on the left, as the map does across its seam. On a world with edges
+ * east and west (#2354) nothing comes back, so the canvas is that half brick wider and each brick is drawn once. Down,
+ * it is the rows' height, as nothing reaches past a row.
  *
  * Like the square overview, it ignores the portal's viewport, scale and pole lock, is never composited onto the map,
  * and rides in the portal's layer list only so `build()` feeds it tile updates.
@@ -37,9 +38,13 @@ export abstract class StaggeredOverview extends Map {
 
   protected override projection(): Projection {
     if (this.#projection === null) {
+      // The overview shows the world whole, so over the poles is nothing to it, but an edge east and west is: there
+      //  the last brick of an odd row stays where it is, rather than coming back on the left (#2354).
       this.#projection = new StaggeredOverviewProjection(
         this.tileSize(),
-        this.world()
+        this.world(),
+        true,
+        this.world().wrapsX?.() ?? true
       );
     }
 
@@ -54,7 +59,9 @@ export abstract class StaggeredOverview extends Map {
   protected override setCanvasSize(): void {
     const projection = this.projection();
 
-    this.canvas().width = projection.wrapPeriod().x;
+    // A world across where it goes round, and the half brick more its odd rows reach where it has edges.
+    this.canvas().width =
+      projection.wrapPeriod().x ?? projection.worldSize().width;
     this.canvas().height = projection.worldSize().height;
   }
 
