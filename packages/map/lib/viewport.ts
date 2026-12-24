@@ -191,13 +191,18 @@ export const wrappedDelta = (
  * The centre tile always counts, however big the margin: a margin wider than
  * half the viewport would otherwise mean a tile never counts as in view, and
  * anything that recentres on that answer would do so forever.
+ *
+ * `wraps` is whether the world goes round on this axis. Where it has edges
+ * instead, the way from the centre to the tile is the straight one, never
+ * round the back.
  */
 export const isWithinView = (
   position: number,
   center: number,
   visible: number,
   span: number,
-  margin: number = 0
+  margin: number = 0,
+  wraps: boolean = true
 ): boolean => {
   if (visible >= span) {
     return true;
@@ -205,5 +210,8 @@ export const isWithinView = (
 
   const reach = Math.max(1, Math.floor(visible / 2) - Math.max(0, margin));
 
-  return Math.abs(wrappedDelta(center, position, span)) < reach;
+  return (
+    Math.abs(wraps ? wrappedDelta(center, position, span) : position - center) <
+    reach
+  );
 };

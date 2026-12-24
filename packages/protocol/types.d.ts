@@ -468,6 +468,10 @@ export interface World extends EntityInstance<'World'> {
   // Which grid the world is on (#89). A save made before the grid was recorded does not say: it is square.
   topologyId?: TopologyId;
   width: number;
+  // Whether the world goes round east to west (`wrapsX`) and north to south (`wrapsY`), or has edges there (#2354). A
+  //  world that does not say, an older engine's or an older save's, wraps both ways.
+  wrapsX?: boolean;
+  wrapsY?: boolean;
 }
 
 export interface Yield<Types = string> extends EntityInstance<Types> {

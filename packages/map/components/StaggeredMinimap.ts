@@ -58,7 +58,10 @@ export abstract class StaggeredMinimap implements GridMinimap {
     const [x, y] = this.projection().pixelToTile(px, py);
 
     return [
-      wrap(x, this.#world.width()),
+      // The nearest column of a world with edges east and west, for a click on the half brick beside an edge.
+      this.#world.wrapsX?.() ?? true
+        ? wrap(x, this.#world.width())
+        : Math.min(Math.max(x, 0), this.#world.width() - 1),
       Math.min(Math.max(y, 0), this.#world.height() - 1),
     ];
   }
@@ -90,7 +93,12 @@ export abstract class StaggeredMinimap implements GridMinimap {
 
   /** The overview's bricks, as its layer lays them out. */
   protected projection(): StaggeredOverviewProjection {
-    return new StaggeredOverviewProjection(this.#layer.tileSize(), this.#world);
+    return new StaggeredOverviewProjection(
+      this.#layer.tileSize(),
+      this.#world,
+      true,
+      this.#world.wrapsX?.() ?? true
+    );
   }
 
   protected drawActiveUnit(): void {
@@ -108,23 +116,21 @@ export abstract class StaggeredMinimap implements GridMinimap {
 
     this.#context.fillStyle = '#fff';
 
-    // The last brick of an odd row runs off the right edge and comes back on the left.
-    [px, px - period]
-      .filter((left) => left < period && left + width > 0)
-      .forEach((left) =>
-        this.#context.fillRect(
-          left,
-          py,
-          Math.max(1, width),
-          Math.max(1, height)
-        )
-      );
+    // The last brick of an odd row runs off the right edge and comes back on the left, on a world that goes round.
+    (period === null
+      ? [px]
+      : [px, px - period].filter((left) => left < period && left + width > 0)
+    ).forEach((left) =>
+      this.#context.fillRect(left, py, Math.max(1, width), Math.max(1, height))
+    );
   }
 
   protected drawViewport(): void {
     const projection = this.projection(),
       { width: columnWidth, height: rowHeight } = projection.footprint(),
-      { x: periodX } = projection.wrapPeriod(),
+      // The world's width on the overview: how far apart its copies are, or all of it where it has edges (#2354).
+      wrapsX = projection.wrapPeriod().x !== null,
+      periodX = projection.wrapPeriod().x ?? projection.worldSize().width,
       periodY = this.#world.height() * rowHeight,
       viewport = this.viewport(),
       // How far apart columns and rows are on the map: the overview's bricks are as far apart in their own px.
@@ -134,9 +140,13 @@ export abstract class StaggeredMinimap implements GridMinimap {
       left = Math.floor(viewport.x * scaleX),
       // A brick is the middle of its tile's box, `brickOffset` below the box's top.
       top = Math.floor(viewport.y * scaleY - this.brickOffset(rowHeight)),
-      boxWidth = Math.min(Math.round(viewport.width * scaleX), periodX),
-      // A world that doesn't wrap over the poles is never shown past them either, whatever the portal says (the portal
-      //  doesn't lock itself for one yet: docs/known-issues-and-rewrite-notes.md).
+      boxLeft = wrapsX ? left : Math.max(0, left),
+      // Cut to the world's columns where it has edges east and west, as to its rows below.
+      boxWidth = wrapsX
+        ? Math.min(Math.round(viewport.width * scaleX), periodX)
+        : Math.min(left + Math.round(viewport.width * scaleX), periodX) -
+          boxLeft,
+      // A world that doesn't wrap over the poles is never shown past them either, whatever the portal's lock says.
       locked =
         this.#portal.lockVerticalEdges() ||
         this.#portal.projection().wrapPeriod().y === null,
@@ -146,9 +156,9 @@ export abstract class StaggeredMinimap implements GridMinimap {
         : Math.min(Math.round(viewport.height * scaleY), periodY),
       // The world wraps, so a box that runs off one side comes back on the other: drawn from its wrapped origin, and
       //  again a world earlier on whichever axis overflows. With the poles locked it is cut to the world's rows.
-      x = wrap(left, periodX),
+      x = wrapsX ? wrap(left, periodX) : boxLeft,
       y = locked ? boxTop : wrap(boxTop, periodY),
-      columns = x + boxWidth > periodX ? [x, x - periodX] : [x],
+      columns = wrapsX && x + boxWidth > periodX ? [x, x - periodX] : [x],
       rows = !locked && y + boxHeight > periodY ? [y, y - periodY] : [y];
 
     if (boxWidth <= 0 || boxHeight <= 0) {

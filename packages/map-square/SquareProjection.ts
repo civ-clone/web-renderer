@@ -27,16 +27,19 @@ export class SquareProjection implements Projection {
   #step: { x: number; y: number };
   #world: WorldDimensions;
   #worldSize: Size | null = null;
-  #wrapPeriod: { x: number; y: number | null } | null = null;
+  #wrapPeriod: { x: number | null; y: number | null } | null = null;
+  #wrapHorizontal: boolean;
   #wrapVertical: boolean;
 
   constructor(
     size: number,
     world: WorldDimensions,
-    wrapVertical: boolean = true
+    wrapVertical: boolean = true,
+    wrapHorizontal: boolean = true
   ) {
     this.#size = size;
     this.#world = world;
+    this.#wrapHorizontal = wrapHorizontal;
     this.#wrapVertical = wrapVertical;
     this.#footprint = { width: size, height: size };
     this.#step = { x: size, y: size };
@@ -96,10 +99,10 @@ export class SquareProjection implements Projection {
     return this.#worldSize;
   }
 
-  wrapPeriod(): { x: number; y: number | null } {
+  wrapPeriod(): { x: number | null; y: number | null } {
     if (!this.#wrapPeriod) {
       this.#wrapPeriod = {
-        x: this.#world.width() * this.#size,
+        x: this.#wrapHorizontal ? this.#world.width() * this.#size : null,
         y: this.#wrapVertical ? this.#world.height() * this.#size : null,
       };
     }

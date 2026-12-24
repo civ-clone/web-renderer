@@ -27,7 +27,8 @@ export type GridProjection = (
   tileset: TilesetDescriptor,
   world: WorldDimensions,
   tileSize: Size,
-  wrapVertical: boolean
+  wrapVertical: boolean,
+  wrapHorizontal?: boolean
 ) => Projection;
 
 const grids = new Map<TopologyId, GridProjection>();
@@ -50,7 +51,8 @@ export const refuse = (tileset: TilesetDescriptor, problem: string): never => {
 
 /**
  * The projection the map draws `tileset` with, over `world`, each tile `tileSize` px across and down on screen: the
- * tileset's native tile, scaled up. `wrapVertical` is whether the world's copies go on above and below it, as over the poles.
+ * tileset's native tile, scaled up. `wrapVertical` is whether the world's copies go on above and below it, as over the
+ * poles, and `wrapHorizontal` whether they go on to its east and west: not on an axis where the world has an edge (#2354).
  *
  * Throws for a grid there is no projection for, and for geometry its grid's projection cannot draw, so a tileset that
  * would be drawn wrong is refused instead.
@@ -59,7 +61,8 @@ export const projectionFor = (
   tileset: TilesetDescriptor,
   world: WorldDimensions,
   tileSize: Size,
-  wrapVertical: boolean = true
+  wrapVertical: boolean = true,
+  wrapHorizontal: boolean = true
 ): Projection => {
   const projection = grids.get(tileset.grid);
 
@@ -71,7 +74,7 @@ export const projectionFor = (
     );
   }
 
-  return projection(tileset, world, tileSize, wrapVertical);
+  return projection(tileset, world, tileSize, wrapVertical, wrapHorizontal);
 };
 
 export default projectionFor;

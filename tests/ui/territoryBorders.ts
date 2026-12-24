@@ -1097,6 +1097,67 @@ grids.forEach((grid) => {
   }
 });
 
+// A world with edges east and west (#2354): a border runs along the edge, and the tile on the far side is nothing to
+//  it, where on a world that goes round the two are beside each other and the border between them is gone.
+{
+  const edges = (wrapsX: boolean): unknown[] => {
+    const tiles: Tile[] = [];
+
+    for (let y = 0; y < 8; y++) {
+      for (let x = 0; x < 8; x++) {
+        tiles.push({
+          id: `Tile-${x}-${y}`,
+          x,
+          y,
+          city: null,
+          terrain: { _: 'Grassland' },
+        } as any);
+      }
+    }
+
+    const world = new World({
+      width: 8,
+      height: 8,
+      tiles,
+      topologyId: 'square',
+      wrapsX,
+    } as any);
+
+    (
+      [
+        [0, 2],
+        [7, 2],
+      ] as [number, number][]
+    ).forEach(([x, y]) =>
+      Object.assign(world.get(x, y), {
+        city: { id: `City-${x}-${y}`, player: red, territory: [{ x, y }] },
+      })
+    );
+
+    const territories = new Territories(world);
+
+    territories.update([]);
+
+    return [
+      territories.borders(0, 2).includes('w'),
+      territories.borders(7, 2).includes('e'),
+      territories.ownerOf(-1, 2)?.id ?? null,
+      territories.ownerOf(8, 2)?.id ?? null,
+    ];
+  };
+
+  expect(
+    'on a world that goes round, tiles either side of the seam share no border, and past the seam is the far side',
+    edges(true),
+    [false, false, red.id, red.id]
+  );
+  expect(
+    'on a world with edges east and west, the border runs along the edge, and no one holds what is past it',
+    edges(false),
+    [true, true, null, null]
+  );
+}
+
 if (errors.length > 0) {
   failures.push(`errors were logged:\n    ${errors.join('\n    ')}`);
 }

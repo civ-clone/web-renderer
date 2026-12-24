@@ -159,7 +159,7 @@ worlds.forEach(([width, height]) =>
           // A world along, either way, is a world's width of columns along: wrapping that is the caller's job.
           [1, -1].forEach((direction) => {
             const across = at(
-              projection.pixelToTile(px + direction * period.x, py)
+              projection.pixelToTile(px + direction * period.x!, py)
             );
 
             if (across !== `${x + direction * width},${y}`) {
@@ -703,7 +703,7 @@ isoSizes.forEach(([tileWidth, tileHeight]) =>
 
                   [1, -1].forEach((direction) => {
                     const across = at(
-                      projection.pixelToTile(px + direction * period.x, py)
+                      projection.pixelToTile(px + direction * period.x!, py)
                     );
 
                     if (across !== `${fx + direction * width},${fy}`) {

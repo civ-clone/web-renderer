@@ -21,7 +21,9 @@ export type TerritoryWorld = {
   };
   height(): number;
   tiles(): readonly Coordinate[];
-  topology(): Pick<Topology, 'directions' | 'edgeDirections' | 'neighbour'>;
+  // `wrapsX` and `wrapsY` where the world can say: one that does not goes round both ways, as every world did.
+  topology(): Pick<Topology, 'directions' | 'edgeDirections' | 'neighbour'> &
+    Partial<Pick<Topology, 'wrapsX' | 'wrapsY'>>;
   width(): number;
 };
 
@@ -399,14 +401,18 @@ export class Territories {
     });
   }
 
-  // The square's key, wrapped into the world.
+  // The tile's key, wrapped into the world on each axis that goes round. Past an edge of one that does not (#2354) the
+  //  place keeps its own key, which is no tile's: it is never the tile on the far side.
   #key(x: number, y: number): string {
-    const width = this.#world.width(),
-      height = this.#world.height();
+    const topology = this.#world.topology(),
+      along = (at: number, count: number, wraps: boolean): number =>
+        wraps ? ((at % count) + count) % count : at;
 
-    return `${((x % width) + width) % width},${
-      ((y % height) + height) % height
-    }`;
+    return `${along(
+      x,
+      this.#world.width(),
+      topology.wrapsX?.() ?? true
+    )},${along(y, this.#world.height(), topology.wrapsY?.() ?? true)}`;
   }
 }
 

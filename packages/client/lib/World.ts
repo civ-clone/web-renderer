@@ -57,7 +57,16 @@ export class World {
     return this.#find(x, y, false);
   }
 
+  // Wrapped into the world on each axis that wraps. Past an edge of one that does not (#2354) there is no tile, so the
+  //  place is unknown, as a tile not seen yet is, rather than the tile on the far side.
   #find(x: number, y: number, asNeighbour: boolean): Tile {
+    if (
+      (!this.wrapsX() && (x < 0 || x >= this.#width)) ||
+      (!this.wrapsY() && (y < 0 || y >= this.#height))
+    ) {
+      return this.#unknown(x, y);
+    }
+
     while (x < 0) {
       x += this.#width;
     }
@@ -117,6 +126,16 @@ export class World {
 
   width(): number {
     return this.#width;
+  }
+
+  /** Whether the world goes round east to west: off its east edge is its west. One that does not has edges there. */
+  wrapsX(): boolean {
+    return this.#topology.wrapsX();
+  }
+
+  /** Whether the world goes round north to south, over the poles. One that does not has edges there. */
+  wrapsY(): boolean {
+    return this.#topology.wrapsY();
   }
 
   // `changed` when the world's tiles may be other tiles than last time, as when

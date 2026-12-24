@@ -10,7 +10,8 @@ export const hexProjection = (
   tileset: TilesetDescriptor,
   world: WorldDimensions,
   tileSize: Size,
-  wrapVertical: boolean
+  wrapVertical: boolean,
+  wrapHorizontal: boolean = true
 ): HexProjection => {
   const {
     tile: { width, height },
@@ -58,7 +59,13 @@ export const hexProjection = (
       left: Math.max(overhang.left, -anchor.x) * scaleX,
     };
 
-  return new HexProjection(tileSize, world, wrapVertical, reach);
+  return new HexProjection(
+    tileSize,
+    world,
+    wrapVertical,
+    reach,
+    wrapHorizontal
+  );
 };
 
 registerGrid('hex-odd-r', hexProjection);

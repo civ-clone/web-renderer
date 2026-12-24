@@ -10,7 +10,8 @@ export const squareProjection = (
   tileset: TilesetDescriptor,
   world: WorldDimensions,
   tileSize: Size,
-  wrapVertical: boolean
+  wrapVertical: boolean,
+  wrapHorizontal: boolean = true
 ): SquareProjection => {
   const {
     tile: { width, height },
@@ -58,7 +59,8 @@ export const squareProjection = (
   return new SquareProjection(
     (columnStep * tileSize.width) / width,
     world,
-    wrapVertical
+    wrapVertical,
+    wrapHorizontal
   );
 };
 
