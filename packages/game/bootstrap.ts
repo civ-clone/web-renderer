@@ -1,7 +1,10 @@
 import { t } from 'i18next';
 import { ObjectMap } from '@civ-clone/core-data-object/DataObject';
 import GameSession from './GameSession';
-import openGameOver from '@civ-clone/ui-client/lib/gameOver';
+import openGameOver, {
+  openScenarioRefused,
+} from '@civ-clone/ui-client/lib/gameOver';
+import { SCENARIO_REFUSED } from '@civ-clone/ui-protocol/lib/scenario';
 import { forgetCivilopedia } from '@civ-clone/ui-client/lib/civilopedia';
 import { ObserverState } from '@civ-clone/ui-protocol/observer';
 import titleScreen from '@civ-clone/ui-menus/components/titleScreen';
@@ -435,8 +438,23 @@ export class Renderer {
 
       // However the game ends (#176). Listened for from the start: a game loaded at its ending says so before its map
       //  arrives.
+      // A scenario whose opening was refused (#2370) ends before it begins, and its game is never drawn.
+      let refused = false;
+
       transportDisposers.push(
         transport.receive('gameOver', (details): void => {
+          // No game began: the player is told, and goes back to the menu. Nothing is played or kept of it, and the
+          //  world that was being waited for isn't coming.
+          if (details.reason === SCENARIO_REFUSED) {
+            if (!refused) {
+              refused = true;
+              endAllProgress();
+              openScenarioRefused(details, { leaving: allowLeaving });
+            }
+
+            return;
+          }
+
           // Ours to celebrate or lament: not a watcher's.
           if (observerState === null) {
             endingHeard = true;
@@ -556,6 +574,11 @@ export class Renderer {
             // it is rebuilt once, here (#333).
             objectMap: ObjectMap
           ): void => {
+            // The engine goes on into a first turn with nothing in it: not a game to draw.
+            if (refused) {
+              return;
+            }
+
             const session = (this.#session = new GameSession({
               elements,
               transport,

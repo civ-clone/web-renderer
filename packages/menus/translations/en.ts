@@ -10,6 +10,17 @@ i18next.addResources('en', 'default', {
   'CustomizeWorld.max-iterations': 'Max iterations',
   'CustomizeWorld.width': '$t(Generic.width)',
   'DifficultyWindow.title': 'Difficulty level',
+  // Scenarios (#2353): games with a map, powers and opening of their own. The menu's item and its key, the list of
+  //  them, then who to play as. A scenario's own line under its name is `Scenario.<set>.description`, where its
+  //  package gives one.
+  'Scenarios.menu': 'Scenarios',
+  'Scenarios.key': 'S',
+  'Scenarios.title': 'Which scenario?',
+  'Scenarios.play-as': 'Play as…',
+  'Scenarios.seat': '{{- civilization}} ({{- leader}})',
+  'Scenarios.play': 'Play {{- scenario}}',
+  'Scenarios.play-as-seat': 'Play as {{- civilization}}',
+  'Scenarios.start': 'Start at {{- difficulty}}',
   'GameMenu.label': 'Game menu',
   'GameOptions.title': '$t(GameMenu.options)',
   'GameOptions.auto-end-turn': 'Auto End of Turn?',

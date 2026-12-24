@@ -20,6 +20,7 @@ export const civOnePlugins: Plugins = {
       original: null,
       coreAddOns: [],
       defaultAddOns: [],
+      scenario: null,
       load: () => import('../../../src/js/plugins'),
     },
   ],

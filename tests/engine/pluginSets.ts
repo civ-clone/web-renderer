@@ -645,9 +645,8 @@ const play = (name: string, path: string): void => {
           //  barbarians' player is spawned by the rules, and isn't one to choose.
           civilizationsPlaying: playerRegistryInstance
             .entries()
-            .map((player) => player.civilization())
             .filter((candidate) => !isBarbarian(candidate))
-            .map((candidate) => typeNameOf(candidate.sourceClass()))
+            .map((player) => typeNameOf(player.civilization().sourceClass()))
             .sort(),
           civilizations: [
             ...new Set([
