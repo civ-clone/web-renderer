@@ -42,6 +42,7 @@ import { instance as playerRegistryInstance } from '@civ-clone/core-player/Playe
 import { instance as ruleRegistryInstance } from '@civ-clone/core-rule/RuleRegistry';
 import { tmpdir } from 'os';
 import { typeNameOf } from '@civ-clone/core-data-object/DataObject';
+import { scenarioOptions } from '@civ-clone/ui-protocol/lib/scenario';
 import {
   Alliance,
   Ceasefire,
@@ -135,6 +136,8 @@ type Report = {
   set: string | null;
   manifest: string[];
   civilizations: string[];
+  // Those the players have, the barbarians' apart.
+  civilizationsPlaying: string[];
   enhancedRules: number;
   ruleSets: string[];
   // What asking for another set, once one is loaded, was answered.
@@ -509,6 +512,14 @@ const DECLARED_SETS = ['three-kingdoms'];
 const UNOFFERED_SET = 'test-unoffered',
   UNOFFERED_PLUGIN = '@civ-clone/test-unoffered-set';
 
+// What it is as a scenario (#2353): two of Civ1's civilizations, one a person may play, their leaders left to the rules.
+const UNOFFERED_SCENARIO = {
+  seats: [
+    { civilization: 'Roman', choosable: true },
+    { civilization: 'Greek', choosable: false },
+  ],
+};
+
 const withUnofferedSet = (): PluginSetData => {
   const civ1 = pluginSets.sets.find(({ id }) => id === 'civ1')!;
 
@@ -524,6 +535,8 @@ const withUnofferedSet = (): PluginSetData => {
         ...civ1,
         id: UNOFFERED_SET,
         offered: false,
+        // And a scenario (#2353): what the page is told of it, to start it.
+        scenario: UNOFFERED_SCENARIO,
         plugins: [...civ1.plugins, UNOFFERED_PLUGIN],
         manifest: { ...civ1.manifest, [UNOFFERED_PLUGIN]: '0.0.1' },
       },
@@ -630,6 +643,12 @@ const play = (name: string, path: string): void => {
           manifest: Object.keys(written?.engine?.plugins ?? {}),
           // Those still to be claimed and those the players have, as each player takes one out of the registry. The
           //  barbarians' player is spawned by the rules, and isn't one to choose.
+          civilizationsPlaying: playerRegistryInstance
+            .entries()
+            .map((player) => player.civilization())
+            .filter((candidate) => !isBarbarian(candidate))
+            .map((candidate) => typeNameOf(candidate.sourceClass()))
+            .sort(),
           civilizations: [
             ...new Set([
               ...defaultGame.civilizations
@@ -862,13 +881,24 @@ const play = (name: string, path: string): void => {
         protocol.refusedOther = (error as Error).message;
       }
 
+      // Started as the Scenarios menu starts one (#2353): the seats the worker told of, one of them a person's, with
+      //  the level. The size is this suite's own, as the fixture has no map of its own to fix it.
       Object.entries({
         width: 40,
         height: 25,
-        difficulty: 'Chieftain',
-        seats: [{ kind: 'human' }, { kind: 'computer' }, { kind: 'computer' }],
       }).forEach(([option, value]) =>
         receivers.get('setOption')!({ name: option, value })
+      );
+
+      await ask(
+        'setOptions',
+        scenarioOptions(
+          (protocol.before as any).sets.find(
+            ({ id }: { id: string }) => id === UNOFFERED_SET
+          ).scenario,
+          'Roman',
+          'Chieftain'
+        )
       );
 
       receivers.get('start')!(null);
@@ -1207,6 +1237,151 @@ if (scenario !== null) {
         stray('@x/s'),
       ],
       ['set s has `offered` "no", which isn\'t true or false'],
+    ]
+  );
+  // A scenario (#2353): what a set says of itself for the Scenarios menu.
+  const seats = [
+      { civilization: 'Wei', leader: 'CaoCao', choosable: true },
+      { civilization: 'Shu', choosable: false },
+    ],
+    scenarioOf = (
+      declarations: unknown[],
+      scenarios?: { [id: string]: unknown },
+      root: { [id: string]: unknown } = {}
+    ) =>
+      resolvePluginSets(
+        { one: { rules: '@x/rules', plugins: ['@x/a'] }, ...root },
+        [plugin('@x/a'), ...declarations],
+        undefined,
+        undefined,
+        scenarios
+      ),
+    asScenario = (value: unknown, more: { [key: string]: unknown } = {}) =>
+      scenarioOf([
+        scenario('@x/s', { offered: false, scenario: value, ...more }),
+      ]);
+
+  expect(
+    "a set says it is a scenario with its seats, in their order, each a civilization, its leader where it has one and whether a person may play it, and its grid where it isn't square: recorded as said, less anything else, as its own setting, which a set built on it hasn't",
+    [
+      asScenario({ seats, topologyId: 'hex-odd-r', map: 'ignored' }).problems,
+      scenarioOf([
+        scenario('@x/s', {
+          offered: false,
+          scenario: { seats: [{ ...seats[0], colour: 'ignored' }, seats[1]] },
+        }),
+        declaring('@x/t', { id: 't', extends: 's', plugins: ['@x/t'] }),
+      ]).sets.map(({ id, scenario }: any) => [id, scenario]),
+      asScenario({ seats, topologyId: 'hex-odd-r', map: 'ignored' }).sets[1]
+        .scenario,
+    ],
+    [
+      [],
+      [
+        ['one', null],
+        ['s', { seats }],
+        ['t', null],
+      ],
+      { seats, topologyId: 'hex-odd-r' },
+    ]
+  );
+  expect(
+    "a scenario New Game would offer, one that isn't seats, one with none, a seat without a civilization or that doesn't say whether a person may play it, a leader or grid that isn't a name, a civilization seated twice and no seat for a person are problems",
+    [
+      scenarioOf([scenario('@x/s', { scenario: { seats } })]).problems,
+      asScenario('three-kingdoms').problems,
+      asScenario({ seats: [] }).problems,
+      asScenario({ seats: [{ leader: 'CaoCao', choosable: true }] }).problems,
+      asScenario({ seats: [{ civilization: 'Wei' }] }).problems,
+      asScenario({
+        seats: [{ civilization: 'Wei', leader: 7, choosable: true }],
+      }).problems,
+      asScenario({ seats, topologyId: 7 }).problems,
+      asScenario({ seats: [seats[0], seats[0]] }).problems,
+      asScenario({ seats: [seats[1]] }).problems,
+    ].map((problems) =>
+      problems.map((problem: string) =>
+        problem.replace(/ \{.*?\}, (?=wh)/, ' …, ')
+      )
+    ),
+    [
+      [
+        'set s is a scenario (`scenario`), and New Game would offer it: a scenario has `offered: false`',
+      ],
+      [
+        'set s has `scenario` "three-kingdoms", which isn\'t `{ "seats": [ … ] }`',
+      ],
+      ['set s has `scenario` …, which has no `seats`'],
+      ...[0, 1, 2].map(() => [
+        'set s has `scenario` …, whose seats aren\'t each `{ "civilization": "…", "leader": "…", "choosable": true or false }`, by class name',
+      ]),
+      ["set s has `scenario` …, whose `topologyId` isn't a grid's id"],
+      ['set s has `scenario` …, which seats one civilization twice'],
+      ['set s is a scenario with no seat a person may play (`choosable`)'],
+    ]
+  );
+  expect(
+    "the host may say it for a plugin's set whose plugin doesn't yet (`civ-clone.scenarios`), and it is the set's own; said for a set of the root's, for one there isn't, or beside the plugin's own, it is a problem, so it goes once the plugin says it",
+    [
+      scenarioOf([scenario('@x/s', { offered: false })], { s: { seats } })
+        .problems,
+      scenarioOf([scenario('@x/s', { offered: false })], {
+        s: { seats },
+      }).sets.map(({ id, scenario }: any) => [id, scenario]),
+      // Held to what a scenario is, as the plugin's own is.
+      scenarioOf([scenario('@x/s')], { s: { seats } }).problems,
+      scenarioOf([], { one: { seats } }).problems,
+      scenarioOf([], { none: { seats } }).problems,
+      asScenario({ seats }, {}).problems.concat(
+        scenarioOf(
+          [scenario('@x/s', { offered: false, scenario: { seats } })],
+          { s: { seats } }
+        ).problems
+      ),
+    ],
+    [
+      [],
+      [
+        ['one', null],
+        ['s', { seats }],
+      ],
+      [
+        'set s is a scenario (`scenario`), and New Game would offer it: a scenario has `offered: false`',
+      ],
+      [
+        '`civ-clone.scenarios` names "one", which isn\'t a set a plugin declares: the root\'s own sets say `scenario` themselves',
+      ],
+      [
+        '`civ-clone.scenarios` names "none", which isn\'t a set a plugin declares: the root\'s own sets say `scenario` themselves',
+      ],
+      [
+        '`civ-clone.scenarios` names s, and @x/s says `scenario` itself now: take it out of `civ-clone.scenarios`',
+      ],
+    ]
+  );
+  expect(
+    'civ.one’s one scenario is Three Kingdoms: its four powers in its own order, each with its leader and each a person’s to play, on the square grid',
+    pluginSets.sets
+      .filter(({ scenario }) => scenario !== null)
+      .map(({ id, offered, scenario }) => [id, offered, scenario]),
+    [
+      [
+        'three-kingdoms',
+        false,
+        {
+          seats: [
+            ['Wei', 'CaoCao'],
+            ['Hebei', 'YuanShao'],
+            ['Shu', 'LiuBei'],
+            ['Wu', 'SunQuan'],
+          ].map(([civilization, leader]) => ({
+            civilization,
+            leader,
+            choosable: true,
+          })),
+          topologyId: 'square',
+        },
+      ],
     ]
   );
   expect(
@@ -2242,6 +2417,23 @@ if (scenario !== null) {
       ],
       null,
     ]
+  );
+  expect(
+    'a set that is a scenario (#2353) is told to the page with its seats, as the build recorded them, and no other set is told with any',
+    unofferedProtocol.before.sets
+      .filter(({ scenario }: any) => scenario !== undefined)
+      .map(({ id, scenario }: any) => [id, scenario]),
+    [
+      ...pluginSets.sets
+        .filter(({ scenario }) => scenario !== null)
+        .map(({ id, scenario }) => [id, scenario]),
+      [UNOFFERED_SET, UNOFFERED_SCENARIO],
+    ]
+  );
+  expect(
+    'started with the seats the page builds from that, one a person’s, its players are those and no others',
+    unofferedGame.civilizationsPlaying,
+    ['Greek', 'Roman']
   );
   expect(
     "a set there isn't is refused naming the sets New Game offers, and not the one it doesn't",

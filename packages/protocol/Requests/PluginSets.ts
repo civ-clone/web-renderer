@@ -1,4 +1,5 @@
 import Request from '@civ-clone/core-data-client/Request';
+import { ScenarioDescription } from '../lib/scenario';
 
 /** A set of plugins a new game can be played with (#668), as the worker offers it. */
 export type PluginSetOption = {
@@ -37,6 +38,11 @@ export type PluginSetOption = {
    *  out for a set that is offered, and by an older worker.
    */
   offered?: boolean;
+  /**
+   * What it is as a scenario (#2353), for a set that is one: its seats, which the page starts a game of it with, one
+   *  of them a person's, and the grid its map is on. Left out for any other set, and by an older worker.
+   */
+  scenario?: ScenarioDescription;
 };
 
 /** An add-on (#1817) as the worker offers it: plugins a new game can be played with on top of its set. */

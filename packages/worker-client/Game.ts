@@ -564,6 +564,8 @@ export class Game implements IGame {
           defaultAddOns: [...set.defaultAddOns],
           // One New Game doesn't list (#2352) says so: it is here for what starts it, and for a save of it.
           ...(set.offered === false ? { offered: false } : {}),
+          // A scenario (#2353) says what the page starts it with: its seats, and the grid its map is on.
+          ...(set.scenario === null ? {} : { scenario: set.scenario }),
         })),
         default: this.#plugins.default,
         chosen: this.#composition?.set.id ?? null,

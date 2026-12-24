@@ -40,6 +40,7 @@
     "./lib/remote": "./lib/remote.ts",
     "./lib/saveRepairs": "./lib/saveRepairs.ts",
     "./lib/savedSeats": "./lib/savedSeats.ts",
+    "./lib/scenario": "./lib/scenario.ts",
     "./lib/seats": "./lib/seats.ts",
     "./mapEvents": "./mapEvents.ts",
     "./observer": "./observer.ts",

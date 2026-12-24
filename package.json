@@ -613,6 +613,33 @@
         "@civ-clone/civ1-world"
       ]
     },
+    "scenarios": {
+      "three-kingdoms": {
+        "seats": [
+          {
+            "civilization": "Wei",
+            "leader": "CaoCao",
+            "choosable": true
+          },
+          {
+            "civilization": "Hebei",
+            "leader": "YuanShao",
+            "choosable": true
+          },
+          {
+            "civilization": "Shu",
+            "leader": "LiuBei",
+            "choosable": true
+          },
+          {
+            "civilization": "Wu",
+            "leader": "SunQuan",
+            "choosable": true
+          }
+        ],
+        "topologyId": "square"
+      }
+    },
     "defaultSet": "civ1-enhanced",
     "setForSavesWithoutOne": "civ1-enhanced"
   },

@@ -3,7 +3,8 @@
 //  browser.
 //
 //   sets: { [id]: { plugins: string[], extends?: string, rules?: string, hidden?: boolean, offered?: boolean,
-//    tileset?: string | string[], original?: string, addOns?: string[], defaultAddOns?: string[] } }
+//    tileset?: string | string[], original?: string, addOns?: string[], defaultAddOns?: string[],
+//    scenario?: { seats: { civilization: string, leader?: string, choosable: boolean }[], topologyId?: string } } }
 //   plugins: [{ name, dependencies: string[], conflicts: string[], importsOnly?: string[], addOn?: { id: string },
 //    when?: string[], set?: { id: string, …what a set has } }], every plugin installed
 //   dependenciesOf: (name) => string[] | null, any other installed package's, or null for one that isn't installed
@@ -61,6 +62,14 @@
 //  imported": this one is never listed, whatever art there is. Its own setting, as `hidden` is. It is a set like any
 //  other to the worker, in saves and for add-ons. Neither set a game gets without asking may be one, nor may a set
 //  New Game offers have one as its original rules. It can't be `hidden` as well, which says it will be offered.
+//
+// A set that is a **scenario** (`scenario`, #2353) says what the page needs of it before a game exists, to offer it in
+//  the Scenarios menu and to start it: its seats, in the order the game seats them, each a civilization and its
+//  leader by class name, and whether a person may play it; and the grid its map is on, when that isn't square. The
+//  page sends exactly those seats, one of them a person's. It is the set's own setting, as `offered` is, and a
+//  scenario is a set New Game doesn't offer (`offered: false`). A set whose plugin doesn't say it yet may have it
+//  said for it by the host, in `scenarios` (the root's `civ-clone.scenarios`, by set id): only for a set a plugin
+//  declares, and never beside the plugin's own, so that it goes once the plugin says it.
 
 // Plugins are ordered and looked up by package name (#474), which today is always the package's folder name too: an
 //  aliased install whose name differs from its folder would sort differently from main's directory order.
@@ -95,11 +104,71 @@ const SET_ID = /^[a-z][a-z0-9-]*$/,
   SET_ID_RULE =
     "which isn't lower-case letters, digits and hyphens, starting with a letter";
 
+// What is wrong with a set's `scenario` (#2353), said as the rest of "… has `scenario` <it>, …": null for one that is
+//  what a scenario is. The page's `isScenarioDescription` (`packages/protocol/lib/scenario.ts`) holds the same rules.
+const scenarioProblem = (scenario) => {
+  if (
+    scenario === null ||
+    typeof scenario !== 'object' ||
+    Array.isArray(scenario)
+  ) {
+    return 'which isn\'t `{ "seats": [ … ] }`';
+  }
+
+  const { seats, topologyId } = scenario;
+
+  if (!Array.isArray(seats) || seats.length === 0) {
+    return 'which has no `seats`';
+  }
+
+  if (
+    seats.some(
+      (seat) =>
+        seat === null ||
+        typeof seat !== 'object' ||
+        typeof seat.civilization !== 'string' ||
+        seat.civilization === '' ||
+        ('leader' in seat &&
+          (typeof seat.leader !== 'string' || seat.leader === '')) ||
+        typeof seat.choosable !== 'boolean'
+    )
+  ) {
+    return 'whose seats aren\'t each `{ "civilization": "…", "leader": "…", "choosable": true or false }`, by class name';
+  }
+
+  if (
+    new Set(seats.map(({ civilization }) => civilization)).size !== seats.length
+  ) {
+    return 'which seats one civilization twice';
+  }
+
+  if (
+    topologyId !== undefined &&
+    (typeof topologyId !== 'string' || topologyId === '')
+  ) {
+    return "whose `topologyId` isn't a grid's id";
+  }
+
+  return null;
+};
+
+// A scenario as the build records it: what the page reads, and nothing else a declaration happens to hold.
+const scenarioOf = ({ seats, topologyId }) => ({
+  seats: seats.map(({ civilization, leader, choosable }) => ({
+    civilization,
+    ...(leader === undefined ? {} : { leader }),
+    choosable,
+  })),
+  ...(topologyId === undefined ? {} : { topologyId }),
+});
+
 const resolvePluginSets = (
   rootSets,
   plugins,
   dependenciesOf = () => null,
-  conflicts = {}
+  conflicts = {},
+  // What the host says of a plugin's set that is a scenario, until its plugin says it (#2353), by set id.
+  scenarios = {}
 ) => {
   const installed = new Map(plugins.map((plugin) => [plugin.name, plugin])),
     problems = [],
@@ -172,6 +241,31 @@ const resolvePluginSets = (
       sets[id] = entry;
       declaredBy.set(id, name);
     });
+
+  // What the host says of a plugin's scenario for it (#2353): taken as the set's own, where the plugin says none.
+  Object.entries(scenarios ?? {}).forEach(([id, scenario]) => {
+    if (!declaredBy.has(id)) {
+      problems.push(
+        `\`civ-clone.scenarios\` names ${JSON.stringify(
+          id
+        )}, which isn't a set a plugin declares: the root's own sets say \`scenario\` themselves`
+      );
+
+      return;
+    }
+
+    if ('scenario' in sets[id]) {
+      problems.push(
+        `\`civ-clone.scenarios\` names ${id}, and ${declaredBy.get(
+          id
+        )} says \`scenario\` itself now: take it out of \`civ-clone.scenarios\``
+      );
+
+      return;
+    }
+
+    sets[id] = { ...sets[id], scenario };
+  });
 
   // Every installed plugin `roots` name or depend on, however indirectly, and every package passed through on the way.
   const walk = (roots) => {
@@ -321,6 +415,29 @@ const resolvePluginSets = (
       );
     }
 
+    // A scenario (#2353) is started from the Scenarios menu, with its own seats, and never from New Game.
+    if ('scenario' in sets[id]) {
+      const problem = scenarioProblem(sets[id].scenario);
+
+      if (problem !== null) {
+        problems.push(
+          `set ${id} has \`scenario\` ${JSON.stringify(
+            sets[id].scenario
+          )}, ${problem}`
+        );
+      } else if (!sets[id].scenario.seats.some(({ choosable }) => choosable)) {
+        problems.push(
+          `set ${id} is a scenario with no seat a person may play (\`choosable\`)`
+        );
+      }
+
+      if (sets[id].offered !== false) {
+        problems.push(
+          `set ${id} is a scenario (\`scenario\`), and New Game would offer it: a scenario has \`offered: false\``
+        );
+      }
+    }
+
     // The art packs a set's games are drawn with, by tileset id, the first there is (Civ2's, then civ.one's own): a
     //  page offers the set only once one of them is installed. A name, a list of them, or nothing.
     if ('tileset' in sets[id] && tilesetsOf(sets[id]) === null) {
@@ -403,6 +520,11 @@ const resolvePluginSets = (
       coreAddOns: [...new Set(core)].sort(),
       // And those it is played with unless they're cleared (#2298): checked with them.
       defaultAddOns: [...new Set(defaults)].sort(),
+      // What it is as a scenario (#2353), its own setting: null for a set that isn't one, or says it wrongly.
+      scenario:
+        'scenario' in sets[id] && scenarioProblem(sets[id].scenario) === null
+          ? scenarioOf(sets[id].scenario)
+          : null,
     });
   });
 
