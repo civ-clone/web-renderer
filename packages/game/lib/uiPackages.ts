@@ -1,3 +1,5 @@
+import { spriteAliases } from '@civ-clone/ui-assets/lib/pluginArt';
+import temporarySpriteAliases from './temporarySpriteAliases';
 import { GameScope } from '@civ-clone/ui-platform/lib/registry';
 
 /**
@@ -36,6 +38,17 @@ export const startUiPackages = (names: unknown, scope: GameScope): void => {
       parts[name]!(scope);
     } catch (error) {
       console.error(`${name}'s page part couldn't be started:`, error);
+    }
+
+    // TEMPORARY SHIM (#2353), to be deleted with `temporarySpriteAliases.ts`: the pictures a package should say it
+    //  borrows itself, unless it has begun to.
+    if (
+      Object.prototype.hasOwnProperty.call(temporarySpriteAliases, name) &&
+      spriteAliases.entries().length === 0
+    ) {
+      scope.register(spriteAliases, `${name} (temporary)`, {
+        ...temporarySpriteAliases[name]!,
+      });
     }
   });
 };
