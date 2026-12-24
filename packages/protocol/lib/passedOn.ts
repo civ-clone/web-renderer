@@ -42,6 +42,8 @@ export const keptNotice = (value: unknown): KeptNotice | null => {
     : null;
 };
 
+const inherited = new Set(['__proto__', 'constructor', 'prototype']);
+
 /** A notice as the worker sends one and a save keeps it: an object's data, flattened (`toPlainObject`). */
 export type SentNotice = { hierarchy: object; objects: object };
 
@@ -58,7 +60,21 @@ export const sentNotice = (value: unknown): SentNotice | null => {
     isObject = (part: unknown): part is object =>
       typeof part === 'object' && part !== null && !Array.isArray(part);
 
-  return isObject(hierarchy) && isObject(objects)
-    ? { hierarchy, objects }
-    : null;
+  if (!isObject(hierarchy) || !isObject(objects)) {
+    return null;
+  }
+
+  // Put back together, a reference is looked up by its name among the objects: one named for what every object has
+  //  (`__proto__`) would hand the page that in place of the notice's own data.
+  const named = (part: unknown): boolean =>
+    typeof part === 'object' && part !== null
+      ? Object.entries(part).some(
+          ([name, value]) =>
+            inherited.has(name) ||
+            (name === '#ref' && inherited.has(String(value))) ||
+            named(value)
+        )
+      : false;
+
+  return named(hierarchy) || named(objects) ? null : { hierarchy, objects };
 };

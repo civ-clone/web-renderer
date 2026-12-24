@@ -120,8 +120,12 @@ const run = async (): Promise<void> => {
       { hierarchy: {} },
       { hierarchy: 'none', objects: {} },
       { hierarchy: {}, objects: [] },
+      // A reference to what every object has, which would be handed to the page as the notice's data.
+      { hierarchy: { key: 'X', data: { '#ref': '__proto__' } }, objects: {} },
+      { hierarchy: { '#ref': 'a' }, objects: { a: { '#ref': 'constructor' } } },
+      JSON.parse('{"hierarchy":{"#ref":"a"},"objects":{"__proto__":{}}}'),
     ].map(sentNotice),
-    [null, null, null, null, null, null]
+    [null, null, null, null, null, null, null, null, null]
   );
 
   await i18next.init({
