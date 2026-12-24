@@ -60,7 +60,7 @@ const ME = 'me',
     clickAnswers(tile, bannerCity, playerId).map((answer) => {
       switch (answer.kind) {
         case 'open-city':
-          return `open ${answer.city.id}${answer.centre ? ' and centre' : ''}`;
+          return `open ${answer.city.id}`;
 
         case 'choose-unit':
           return `choose ${answer.units.map(({ id }) => id).join(' ')}`;
@@ -90,7 +90,7 @@ expect(
 expect(
   'on a city: it opens, or else its units, or else the map centres',
   said(tileOf({ city: mine, units: [unitOf('a', ME)] })),
-  ['open mine and centre', 'choose a', 'centre 3,5']
+  ['open mine', 'choose a', 'centre 3,5']
 );
 
 expect(
@@ -110,7 +110,7 @@ expect(
     said(tileOf({ units: [unitOf('b', RIVAL)] }), theirs),
   ],
   [
-    ['open mine and centre', 'centre 3,5'],
+    ['open mine', 'centre 3,5'],
     ['choose a', 'centre 3,5'],
     ['open theirs', 'centre 9,4'],
   ]

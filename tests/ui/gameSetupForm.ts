@@ -9,6 +9,7 @@ import { document } from './lib/dom';
 import './lib/interfaces';
 import './lib/grids';
 import './lib/artPacks';
+import './lib/selectValue';
 
 import GameSetupForm from '@civ-clone/ui-interface-modern/components/GameSetupForm';
 import GameSetupWindow from '@civ-clone/ui-interface-classic/components/GameSetupWindow';
@@ -42,27 +43,6 @@ const expect = (description: string, actual: unknown, expected: unknown) => {
     );
   }
 };
-
-// linkedom's select only reads `value` (the selected option's), where a browser also selects the option with that
-//  value, as the form does for the grid on choosing Earth.
-const selectPrototype = Object.getPrototypeOf(document.createElement('select'));
-
-Object.defineProperty(selectPrototype, 'value', {
-  configurable: true,
-  get(this: HTMLSelectElement): string | undefined {
-    return (this.querySelector('option[selected]') as HTMLOptionElement | null)
-      ?.value;
-  },
-  set(this: HTMLSelectElement, value: string) {
-    const option = Array.from(this.querySelectorAll('option')).find(
-      (option) => (option as HTMLOptionElement).value === value
-    ) as HTMLOptionElement | undefined;
-
-    if (option) {
-      option.selected = true;
-    }
-  },
-});
 
 // linkedom has no focus: what has it is kept by hand, and a disabled control, as in a browser, doesn't take it.
 let focused: Element | null = document.body;

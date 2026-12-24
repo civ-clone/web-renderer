@@ -6,6 +6,7 @@
 import { document } from './lib/dom';
 import './lib/interfaces';
 import './lib/classicInterface';
+import './lib/selectValue';
 import ResumeGameWindow from '@civ-clone/ui-menus/components/ResumeGameWindow';
 import { SeatChanges } from '@civ-clone/ui-protocol/lib/savedSeats';
 import Request from '@civ-clone/core-data-client/Request';
@@ -37,27 +38,6 @@ const expect = (description: string, actual: unknown, expected: unknown) => {
     );
   }
 };
-
-// linkedom's select only reads `value` (the selected option's), where a browser also selects the option with that
-//  value.
-const selectPrototype = Object.getPrototypeOf(document.createElement('select'));
-
-Object.defineProperty(selectPrototype, 'value', {
-  configurable: true,
-  get(this: HTMLSelectElement): string | undefined {
-    return (this.querySelector('option[selected]') as HTMLOptionElement | null)
-      ?.value;
-  },
-  set(this: HTMLSelectElement, value: string) {
-    const option = Array.from(this.querySelectorAll('option')).find(
-      (option) => (option as HTMLOptionElement).value === value
-    ) as HTMLOptionElement | undefined;
-
-    if (option) {
-      option.selected = true;
-    }
-  },
-});
 
 // A save as the page reads one: three players, the first a person's, with civilizations and leaders as entities, and
 //  the pairs that have met, as a contact each (#955): by default, everyone has met everyone. And a `Sighting` for each

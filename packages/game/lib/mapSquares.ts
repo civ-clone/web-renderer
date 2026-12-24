@@ -38,15 +38,7 @@ export const clickSquare = (
   clickAnswers(tile, bannerCity, portal.playerId()).some((answer) => {
     switch (answer.kind) {
       case 'open-city':
-        if (!portal.openCity(answer.city)) {
-          return false;
-        }
-
-        if (answer.centre) {
-          portal.setCenter(answer.city.tile.x, answer.city.tile.y);
-        }
-
-        return true;
+        return portal.openCity(answer.city);
 
       case 'choose-unit':
         openUnitSelection(answer.units, portal.transport(), (unit: Unit) =>
