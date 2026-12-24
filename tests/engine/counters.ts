@@ -11,9 +11,13 @@
 
 import Air from '@civ-clone/base-unit-type-air/Air';
 import Barbarian from '@civ-clone/base-civilization-barbarian/Barbarian';
+import City from '@civ-clone/core-city/City';
+import CityGrowth from '@civ-clone/core-city-growth/CityGrowth';
+import Civilization from '@civ-clone/core-civilization/Civilization';
 import Detonates from '@civ-clone/base-unit-trait-detonates/Detonates';
 import DiplomaticMissions from '@civ-clone/base-unit-trait-diplomatic-missions/DiplomaticMissions';
 import Government from '@civ-clone/core-government/Government';
+import Leader from '@civ-clone/core-civilization/Leader';
 import Naval from '@civ-clone/base-unit-type-naval/Naval';
 import Player from '@civ-clone/core-player/Player';
 import PlayerGovernment from '@civ-clone/core-government/PlayerGovernment';
@@ -21,6 +25,7 @@ import PlayerResearch from '@civ-clone/core-science/PlayerResearch';
 import SingleUse from '@civ-clone/base-unit-trait-single-use/SingleUse';
 import Spaceship from '@civ-clone/core-spaceship/Spaceship';
 import TradeMissions from '@civ-clone/base-unit-trait-trade-missions/TradeMissions';
+import Trait from '@civ-clone/core-civilization/Trait';
 import Unit from '@civ-clone/core-unit/Unit';
 import {
   TreatyLevel,
@@ -32,6 +37,8 @@ import {
   makeCeasefire,
   makePeace,
 } from '@civ-clone/base-diplomacy/lib/declareWar';
+import { instance as cityGrowthRegistryInstance } from '@civ-clone/core-city-growth/CityGrowthRegistry';
+import { instance as cityRegistryInstance } from '@civ-clone/core-city/CityRegistry';
 import { instance as engine } from '@civ-clone/core-engine/Engine';
 import { instance as interactionRegistryInstance } from '@civ-clone/core-diplomacy/InteractionRegistry';
 import { instance as playerGovernmentRegistryInstance } from '@civ-clone/core-government/PlayerGovernmentRegistry';
@@ -39,6 +46,7 @@ import { instance as playerRegistryInstance } from '@civ-clone/core-player/Playe
 import { instance as playerResearchRegistryInstance } from '@civ-clone/core-science/PlayerResearchRegistry';
 import { instance as ruleRegistryInstance } from '@civ-clone/core-rule/RuleRegistry';
 import { instance as spaceshipRegistryInstance } from '@civ-clone/core-spaceship/SpaceshipRegistry';
+import { instance as traitRegistryInstance } from '@civ-clone/core-civilization/TraitRegistry';
 import startCounting from './lib/counters';
 
 const failures: string[] = [];
@@ -76,6 +84,36 @@ const researchOf = (player: Player, ...advances: unknown[]): PlayerResearch =>
     player: () => player,
     complete: () => advances,
   });
+
+// A leader with a trait of each of two kinds, as a rule set's leaders have, and its civilization.
+class Aggression extends Trait {}
+class Friendly extends Aggression {}
+class Development extends Trait {}
+class Expansionist extends Development {}
+class Cleopatra extends Leader {}
+class Egyptian extends Civilization {}
+
+// A city of `player`'s with `size` citizens, standing or destroyed, made without a tile: only its player, whether it
+//  stands and its size are read.
+const cityOfSize = (
+  player: Player,
+  size: number,
+  destroyed: boolean = false
+): [City, CityGrowth] => {
+  const city: City = Object.assign(Object.create(City.prototype), {
+    player: () => player,
+    destroyed: () => destroyed,
+    tile: () => null,
+  });
+
+  return [
+    city,
+    Object.assign(Object.create(CityGrowth.prototype), {
+      city: () => city,
+      size: () => size,
+    }),
+  ];
+};
 
 // A spaceship of `player`'s, launched and landed as asked.
 const spaceshipOf = (
@@ -196,6 +234,29 @@ const spaceshipOf = (
   engine.emit('city:captured', {}, barbarians, first);
   engine.emit('city:captured', {}, second, first);
   engine.emit('barbarians:ransom', second, null, 100);
+
+  // Cities: two founded, and at the end two standing with five citizens between them, the destroyed one left out.
+  const standing = [cityOfSize(third, 3), cityOfSize(third, 2)],
+    gone = cityOfSize(third, 4, true);
+
+  [...standing, gone].forEach(([city, growth]): void => {
+    cityRegistryInstance.register(city);
+    cityGrowthRegistryInstance.register(growth);
+  });
+  standing.forEach(([city]): void => engine.emit('city:created', city));
+
+  // A leader, whose traits are read from the registry by its class when asked: one registered once the leader is
+  //  made, which the leader itself doesn't hold, counts too.
+  traitRegistryInstance.register(new Expansionist(Cleopatra, 1));
+
+  const egyptian = new Egyptian();
+
+  egyptian.setLeader(new Cleopatra());
+  third.setCivilization(egyptian);
+  traitRegistryInstance.register(new Friendly(Cleopatra, 1));
+
+  // A city with no growth of its own yet counts as a city, with no citizens.
+  cityRegistryInstance.register(cityOfSize(fourth, 6)[0]);
   engine.emit('goody-hut:action-performed', {}, new Barbarians());
   engine.emit('goody-hut:action-performed', {}, {});
   [
@@ -282,6 +343,32 @@ const spaceshipOf = (
     'cities taken by the barbarians only, for the player and the game',
     [of(first).citiesTakenByBarbarians, report.game.citiesTakenByBarbarians],
     [1, 1]
+  );
+  expect(
+    'cities taken and lost by capture, whoever took them',
+    [
+      of(first).citiesLost,
+      of(second).citiesCaptured,
+      of(barbarians).citiesCaptured,
+      of(second).citiesLost,
+    ],
+    [2, 1, 1, 0]
+  );
+  expect(
+    'cities founded, and those standing at the end with their citizens',
+    [
+      of(third).citiesFounded,
+      of(third).cities,
+      of(third).population,
+      of(first).cities,
+      [of(fourth).cities, of(fourth).population],
+    ],
+    [2, 2, 5, 0, [1, 0]]
+  );
+  expect(
+    "a player's leader and its traits by kind, and none for a player without a leader",
+    [of(third).leader, of(third).traits, of(first).leader, of(first).traits],
+    ['Cleopatra', ['Aggression:Friendly', 'Development:Expansionist'], null, []]
   );
   expect(
     'a ransom, for the player and the game',
