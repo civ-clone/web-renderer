@@ -498,6 +498,10 @@ const strayRepositoryPackages = (
   });
 };
 
+// The sets civ.one's installed plugins declare (#2352), after the root's: the Three Kingdoms scenario, which New Game
+//  doesn't offer.
+const DECLARED_SETS = ['three-kingdoms'];
+
 // A test-only set (#2352), as a plugin would declare one: Civ1's own plugins and a plugin of its own, which New Game
 //  doesn't offer. Beside civ.one's sets only here, never in the build.
 const UNOFFERED_SET = 'test-unoffered',
@@ -1754,7 +1758,8 @@ if (scenario !== null) {
         ?.plugins ?? []) {
         const own = JSON.parse(
           readFileSync(
-            join(__dirname, '..', '..', 'node_modules', name, 'package.json'),
+            // From the repository's root, where the suites run: the suite itself is a bundle somewhere else.
+            join(process.cwd(), 'node_modules', name, 'package.json'),
             'utf8'
           )
         )['civ-clone']?.set;
@@ -1790,6 +1795,15 @@ if (scenario !== null) {
       ...pluginSets.also.map(({ name }) => name),
       ...pluginSets.ui.flatMap(({ worker }) => (worker ? [worker] : [])),
     ].filter((name) => !civ1.plugins.includes(name)),
+    // What only a set a plugin declares has (#2352): its own package and what that brings, such as core-scenario.
+    declaredSetOnly = [
+      ...new Set(
+        pluginSets.sets
+          .filter(({ id }) => DECLARED_SETS.includes(id))
+          .flatMap(({ plugins }) => plugins)
+          .filter((name) => !civ1.plugins.includes(name))
+      ),
+    ],
     // What a set has of its own and an add-on brings to the others: Leonardo's Workshop, Civ2's and Upgrades'.
     sharedWithAddOns = ['@civ-clone/leonardos-workshop'],
     // civ2-enhanced is the civ2-enhanced set's own, as civ1-enhanced is civ1-enhanced's.
@@ -1803,17 +1817,30 @@ if (scenario !== null) {
     ].sort(byPackageName);
 
   expect(
-    'civ.one has civ1, civ1-enhanced, civ2 and civ2-enhanced, and plays civ1-enhanced, as are saves from before sets',
+    'civ.one has civ1, civ1-enhanced, civ2 and civ2-enhanced, then the sets its plugins declare (#2352), and plays civ1-enhanced, as are saves from before sets',
     [
       pluginSets.sets.map(({ id }) => id),
       pluginSets.default,
       pluginSets.withoutOne,
     ],
     [
-      ['civ1', 'civ1-enhanced', 'civ2', 'civ2-enhanced'],
+      ['civ1', 'civ1-enhanced', 'civ2', 'civ2-enhanced', ...DECLARED_SETS],
       'civ1-enhanced',
       'civ1-enhanced',
     ]
+  );
+  expect(
+    "New Game offers what it did before a plugin declared a set: none of those is offered, and each is the root's",
+    [
+      pluginSets.sets
+        .filter(({ offered }) => offered !== false)
+        .map(({ id }) => id),
+      pluginSets.sets
+        .filter(({ offered }) => offered === false)
+        .map(({ id }) => id),
+      DECLARED_SETS.filter((id) => config.sets[id] !== undefined),
+    ],
+    [['civ1', 'civ1-enhanced', 'civ2', 'civ2-enhanced'], DECLARED_SETS, []]
   );
   expect(
     'civ2 and civ2-enhanced are hidden, so a page with none of their art is offered only the two Civ1 sets',
@@ -1827,8 +1854,10 @@ if (scenario !== null) {
         ['civ1-enhanced', false],
         ['civ2', true],
         ['civ2-enhanced', true],
+        ...DECLARED_SETS.map((id) => [id, false]),
       ],
-      ['civ1', 'civ1-enhanced'],
+      // With those New Game never lists (#2352), which need no art and are told to every page, saying so.
+      ['civ1', 'civ1-enhanced', ...DECLARED_SETS],
     ]
   );
   expect(
@@ -1855,6 +1884,7 @@ if (scenario !== null) {
           'civ2-enhanced',
           ['civ2', 'iso-pixelart', 'civ1-pixelart', 'hex-pixelart'],
         ],
+        ...DECLARED_SETS.map((id) => [id, []]),
       ],
       [
         ['civ2', 'civ2'],
@@ -1865,6 +1895,7 @@ if (scenario !== null) {
         ['civ1-enhanced', null],
         ['civ2', civ2],
         ['civ2-enhanced', civ2],
+        ...DECLARED_SETS.map((id) => [id, null]),
       ]),
     ]
   );
@@ -1883,9 +1914,9 @@ if (scenario !== null) {
     fromPluginRepositories = [...pluginRepositories.keys()];
 
   expect(
-    'civ.one installs the 63 packages of Religion, Natural Wonders, Promotions, Culture, Upgrades, Strategic resources, Deals, Civilizations, City states and Great people from their own repositories',
+    'civ.one installs the 65 packages of Religion, Natural Wonders, Promotions, Culture, Upgrades, Strategic resources, Deals, Civilizations, City states, Great people and Three Kingdoms from their own repositories',
     fromPluginRepositories.length,
-    63
+    65
   );
   expect(
     "a set loads a package from a plugin's repository only where it says so, by name: Civ2's Leonardo's Workshop, which is the Upgrades plugin's",
@@ -1895,6 +1926,8 @@ if (scenario !== null) {
       ['civ1-enhanced', []],
       ['civ2', ['@civ-clone/leonardos-workshop']],
       ['civ2-enhanced', ['@civ-clone/leonardos-workshop']],
+      // A plugin's set is made of its own repository's packages, which it doesn't name twice (#2352).
+      ...DECLARED_SETS.map((id) => [id, []]),
     ]
   );
   expect(
@@ -1981,8 +2014,18 @@ if (scenario !== null) {
     'civ1-enhanced is every plugin installed but the civ2 packages, the traits only Civ2 uses and what only add-ons bring, as every game was played with before there were sets',
     enhanced.plugins,
     installed
-      .filter((name) => !civ2Only.includes(name) && !addOnOnly.includes(name))
+      .filter(
+        (name) =>
+          !civ2Only.includes(name) &&
+          !addOnOnly.includes(name) &&
+          !declaredSetOnly.includes(name)
+      )
       .sort(byPackageName)
+  );
+  expect(
+    "a set a plugin declares has, beyond the set it is built on, only its own repository's packages and what they depend on: Three Kingdoms and core-scenario",
+    declaredSetOnly.sort(byPackageName),
+    ['@civ-clone/core-scenario', '@civ-clone/three-kingdoms']
   );
   expect(
     "civ1 is the same but civ1-enhanced: the twelve civilizations Civilization hasn't are the Civilizations add-on's (#2298)",
@@ -2016,6 +2059,7 @@ if (scenario !== null) {
       ['civ1-enhanced', 'civ1'],
       ['civ2', null],
       ['civ2-enhanced', 'civ2'],
+      ...DECLARED_SETS.map((id) => [id, null]),
     ]
   );
   expect(
@@ -2196,6 +2240,7 @@ if (scenario !== null) {
       [
         ['civ1', null],
         ['civ1-enhanced', null],
+        ...DECLARED_SETS.map((id) => [id, false]),
         [UNOFFERED_SET, false],
       ],
       null,
@@ -2253,8 +2298,11 @@ if (scenario !== null) {
   const civ2Path = join(directory, 'civ2.json'),
     civ2Game = run('civ2', civ2Path),
     protocol = civ2Game.protocol as any,
+    // Those New Game offers: the sets it doesn't (#2352) are told to every page, and checked above.
     sets = (answer: any): unknown =>
-      answer?.sets?.map(({ id, tileset }: any) => [id, tileset]);
+      answer?.sets
+        ?.filter(({ offered }: any) => offered !== false)
+        .map(({ id, tileset }: any) => [id, tileset]);
 
   expect(
     'asked which sets there are, the worker offers civ2 only to a page with Civ2’s art or the isometric pixel art, and has loaded none',
