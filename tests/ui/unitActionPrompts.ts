@@ -25,7 +25,10 @@ import {
   unitActionAnswered,
   unitActionPrompts,
 } from '@civ-clone/ui-client/lib/unitActionPrompts';
-import openCarriedOrder from '@civ-clone/ui-client/lib/carriedOrder';
+import openCarriedOrder, {
+  mapHeldForOrder,
+} from '@civ-clone/ui-client/lib/carriedOrder';
+import { promotePrompt } from '@civ-clone/ui-promotions/page';
 import { activatePlayerAction } from '@civ-clone/ui-client/lib/builtInActions';
 import { RequestFailed } from '@civ-clone/core-data-client/AbstractTransport';
 import { Unit as UnitData, UnitAction } from '@civ-clone/ui-protocol/types';
@@ -1129,6 +1132,63 @@ const latest = () => {
         sentActions.map((sent: any) => sent.choice ?? null),
         ['Hope', null]
       );
+
+      // The map stays on the unit while its order's window is on the page, as the game lists them (#2107): the
+      //  Promotions plugin's own prompt, on a unit owed two levels.
+      unitOrderWindows();
+
+      const unregisterHeld = unitActionPrompts.register('PromoteUnit', {
+          prompt: (context) => promotePrompt(context),
+        }),
+        promotion = (...targets: string[]): UnitAction[] => [
+          { ...order(...targets)[0]!, _: 'PromoteUnit' },
+        ],
+        windows = () => document.querySelectorAll('dialog.window.promotions'),
+        take = () =>
+          windows()[0]!
+            .querySelector('.ui-choice-row')!
+            .dispatchEvent(new Event('dblclick', { bubbles: true })),
+        answer = async (offered: UnitAction[]) => {
+          unitActionAnswered({ id: unit.id, unitAction: 'PromoteUnit' }, null);
+          replies[replies.length - 1]!(offered);
+          await settled();
+        },
+        held: [number, boolean][] = [],
+        look = () => held.push([windows().length, mapHeldForOrder()]),
+        promoting = openCarriedOrder(unit, 'PromoteUnit', {
+          portal: { isVisible: () => true, setCenter: () => {} },
+          transport: {
+            request: () =>
+              new Promise((resolve) => {
+                replies.push(resolve);
+              }),
+            send: () => {},
+          } as any,
+        });
+
+      replies[replies.length - 1]!(promotion('One', 'Two', 'Three'));
+      await promoting;
+      look();
+      take();
+      look();
+      await answer(promotion('Two', 'Three'));
+      look();
+      take();
+      await answer([]);
+      look();
+
+      expect(
+        'held from the first promotion window until the last has gone',
+        held,
+        [
+          [1, true],
+          [0, true],
+          [1, true],
+          [0, false],
+        ]
+      );
+
+      unregisterHeld();
     }
 
     const sentBefore = sent.length;

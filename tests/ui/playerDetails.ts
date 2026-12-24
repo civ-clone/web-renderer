@@ -21,6 +21,7 @@ import PlayerDetails, {
 import Transport from '@civ-clone/ui-client/Transport';
 import { confirmRevolution } from '@civ-clone/ui-client/lib/builtInActions/revolution';
 import { assetStore } from '@civ-clone/ui-assets/AssetStore';
+import pluginArt from '@civ-clone/ui-assets/lib/pluginArt';
 import i18next from 'i18next';
 import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
 
@@ -1096,7 +1097,37 @@ const run = async (): Promise<void> => {
       ['F', 'true', null]
     );
 
+    // And its picture once it's there (#1883): registered, loaded and drawn from after the screen was made.
+    const icon = pill!.querySelector('.yield-icon')!,
+      shown = () => [
+        icon.querySelector('img') !== null,
+        icon.textContent,
+        icon.classList.contains('yield-initial'),
+        icon.getAttribute('aria-hidden'),
+      ],
+      before = shown();
+
+    scope.register(pluginArt, 'fixtureFaithArt', {
+      packs: ['civ1'],
+      sprites: {
+        'city/fixture-faith': () =>
+          Promise.resolve(document.createElement('canvas')),
+      },
+    });
+    await assetStore.loadPluginArt();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(
+      "its picture takes the initial's place as it arrives, the initial's class and hiding gone",
+      [before, shown()],
+      [
+        [false, 'F', true, 'true'],
+        [true, '', false, null],
+      ]
+    );
+
     scope.dispose();
+    await assetStore.loadPluginArt();
   }
 
   finished = true;

@@ -222,11 +222,22 @@ export const checkUnitLook = (look: unknown, type: string): void => {
 /** The looks of a game's plugins' units, by type: the page's, handed to the 3D map (`MapView3DDeps.unitLooks`). */
 export type PluginUnitLooks = (type: string) => UnitLook | undefined;
 
-let pluginLooks: PluginUnitLooks = () => undefined;
+const noPluginLooks: PluginUnitLooks = () => undefined;
+
+let pluginLooks: PluginUnitLooks = noPluginLooks;
 
 /** Where `unitLook` finds a game's plugins' units' looks from now on: the 3D map sets it from the page as it's made. */
-export const lookUpPluginUnits = (looks: PluginUnitLooks): void => {
-  pluginLooks = looks;
+export const lookUpPluginUnits = (looks: PluginUnitLooks): (() => void) => {
+  // A function of this call's own, so what stops it can't stop a later one's.
+  const installed: PluginUnitLooks = (type) => looks(type);
+
+  pluginLooks = installed;
+
+  return (): void => {
+    if (pluginLooks === installed) {
+      pluginLooks = noPluginLooks;
+    }
+  };
 };
 
 /**

@@ -25,6 +25,9 @@ export type MapPortalEvents = {
   // A unit chosen to act: on the map, or in a city screen's units (`activate-unit` is emitted on the game's portal). With
   //  `order`, the name of one of its orders, given it as its button would once its orders are in: a notice's (`Notice`).
   ['activate-unit']: [unit: Unit, order?: string];
+  // A place to be shown from a notice's "Show on map", by its co-ordinates: with what covers the map closed first
+  //  (#2287), which is the game's to do, as this package knows of no windows.
+  ['show-place']: [number, number];
   // A square clicked, by its co-ordinates (the cheats listen).
   ['tile-clicked']: [number, number];
 };

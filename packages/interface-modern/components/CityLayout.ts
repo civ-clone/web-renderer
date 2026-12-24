@@ -35,7 +35,10 @@ import {
   yieldIcon,
 } from '@civ-clone/ui-city/components/lib/cityYields';
 import { renderMap } from '@civ-clone/ui-city/components/lib/cityMapDrawing';
-import { renderMapSquares } from '@civ-clone/ui-city/components/lib/cityTileButtons';
+import {
+  type CityOffers,
+  renderMapSquares,
+} from '@civ-clone/ui-city/components/lib/cityTileButtons';
 import { renderYields } from '@civ-clone/ui-city/components/lib/cityYieldRows';
 import { growthLimitText } from '@civ-clone/ui-client/components/lib/city';
 import buildingIcon from '@civ-clone/ui-assets/components/lib/buildingIcon';
@@ -608,10 +611,19 @@ const renderCityButtons = ({
 //  at the map's scale, the sharpest at its size. No wider than its column, which the stylesheet keeps.
 const renderCityMap = (
   city: CityData,
-  { portal, transport, readOnly }: CityScreenContext
+  { portal, transport, readOnly }: CityScreenContext,
+  offers: CityOffers
 ): Node => {
   const scale = scaleOfZoom(portal.zoom()),
-    map = renderMap(portal, city, transport, readOnly, undefined, scale),
+    map = renderMap(
+      portal,
+      city,
+      transport,
+      readOnly,
+      undefined,
+      scale,
+      offers
+    ),
     canvas = (map as HTMLElement).querySelector('canvas'),
     tileset = mapTileset(city.player.world.topologyId);
 
@@ -629,13 +641,19 @@ const renderCityMap = (
 //  the squares as it draws them. The city's own map is drawn as well, for where the screen is laid out without the
 //  opening (the stylesheet shows one or the other): the map draws the city in the opening while there's room for it.
 const renderCentre = (city: CityData, context: CityScreenContext): Node[] => {
-  const map = renderCityMap(city, context);
+  // What plugins offer for the tiles, asked once for both.
+  const offers: CityOffers = new Map(),
+    map = renderCityMap(city, context, offers);
 
   if (context.onMap === null) {
     return [map];
   }
 
-  const { element, squares } = renderMapSquares(city, context.transport),
+  const { element, squares } = renderMapSquares(
+      city,
+      context.transport,
+      offers
+    ),
     opening = s('<div class="ui-city-opening"></div>', element);
 
   // The map can't show it, as one that's gone can't.

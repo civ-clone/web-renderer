@@ -7,7 +7,7 @@ import plainText from '@civ-clone/ui-platform/lib/plainText';
 /** What can be done about a notice: nothing, and where it's about a city, opening it or finding it on the map. */
 export const cityAnswers = (
   city: City | null | undefined,
-  portal: Pick<GameMap, 'openCity' | 'setCenter'>
+  portal: Pick<GameMap, 'openCity' | 'emit'>
 ): NoticeAnswer[] => [
   { label: plainText('Generic.ok') },
   ...(city
@@ -20,7 +20,7 @@ export const cityAnswers = (
           label: plainText('Actions.ShowOnMap.label', {
             cityName: cityName(city),
           }),
-          does: () => portal.setCenter(city.tile.x, city.tile.y),
+          does: () => portal.emit('show-place', city.tile.x, city.tile.y),
         },
       ]
     : []),
@@ -48,7 +48,7 @@ export const noticePlace = (data: unknown): NoticePlace | null => {
 export const noticeAnswers = (
   city: City | null | undefined,
   place: NoticePlace | null,
-  portal: Pick<GameMap, 'openCity' | 'setCenter'>
+  portal: Pick<GameMap, 'openCity' | 'emit'>
 ): NoticeAnswer[] =>
   city || place === null
     ? cityAnswers(city, portal)
@@ -56,7 +56,7 @@ export const noticeAnswers = (
         { label: plainText('Generic.ok') },
         {
           label: plainText('Actions.ShowOnMap.label'),
-          does: () => portal.setCenter(place.x, place.y),
+          does: () => portal.emit('show-place', place.x, place.y),
         },
       ];
 

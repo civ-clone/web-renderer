@@ -20,6 +20,7 @@ import { happinessStages } from '@civ-clone/ui-client/lib/happinessCauses';
 import { assetStore } from '@civ-clone/ui-assets/AssetStore';
 import interfaceArt, {
   followInterfaceArt,
+  followSprites,
   interfaceSprite,
   interfaceSpriteKey,
 } from '@civ-clone/ui-assets/lib/interfaceArt';
@@ -381,11 +382,12 @@ export const spriteIcon = (
 
   let shown: string | null = null;
 
-  // Drawn again when the sprite it should take changes (`followInterfaceArt`), as the pixel art arrives in a Civ2 game.
+  // Drawn again when the sprite it should take changes (`followInterfaceArt`), as the pixel art arrives in a Civ2 game,
+  //  and while it has no picture yet, as one may arrive (#1883).
   const draw = (): void => {
     const key = interfaceSpriteKey(path);
 
-    if (key === shown) {
+    if (key === shown && icon.querySelector('img') !== null) {
       return;
     }
 
@@ -421,7 +423,8 @@ export const spriteIcon = (
   };
 
   draw();
-  followInterfaceArt(icon, draw);
+  // One that may show its initial takes its picture as it arrives, in any game.
+  (initial === undefined ? followInterfaceArt : followSprites)(icon, draw);
 
   return icon;
 };

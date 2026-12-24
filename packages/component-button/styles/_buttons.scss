@@ -1,3 +1,5 @@
+@use '../../widgets/styles/kbd';
+
 // The button system (#740). Every button names its variant: the filled ones and `btn-icon` are drawn here from the
 //  theme's `--ui-btn-*` tokens; `btn-bare` is a button its own component draws (the round action buttons, sidebar rows,
 //  menus), which this leaves alone.
@@ -92,17 +94,10 @@
 .btn-quiet,
 .btn-danger {
   &[data-hotkey]::after {
-    background: var(--ui-kbd-bg);
-    border: 1px solid var(--ui-kbd-edge);
-    border-radius: 3px;
-    color: var(--ui-kbd-fg);
+    @include kbd.cap;
+
     content: attr(data-hotkey);
     content: attr(data-hotkey) / '';
     display: var(--ui-kbd-display);
-    font-family: var(--font-mono);
-    font-size: 0.75em;
-    font-weight: normal;
-    line-height: 1.4;
-    padding: 0 0.3em;
   }
 }

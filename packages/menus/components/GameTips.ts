@@ -12,6 +12,7 @@ import type { Player, Unit } from '@civ-clone/ui-protocol/types';
 import type Notifications from '@civ-clone/ui-hud/components/Notifications';
 import cannotHover from '@civ-clone/ui-widgets/lib/cannotHover';
 import { keyName, keyForAction } from '@civ-clone/ui-client/lib/unitActionKeys';
+import { keyMark } from '@civ-clone/ui-platform/lib/keyMark';
 import { instance as options } from '@civ-clone/ui-platform/GameOptionsRegistry';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { tell } from '@civ-clone/ui-client/lib/messages';
@@ -27,7 +28,9 @@ const byDevice: GameTip[] = [
 ];
 
 // The orders whose keys tips give, by the key the game binds to them.
-const keyFor = (action: string): string => keyName(keyForAction(action) ?? '');
+//  Marked, so the tip's window draws it as a key cap (#2325).
+const keyFor = (action: string): string =>
+  keyMark(keyName(keyForAction(action) ?? ''));
 
 /** A tip's words, for the device in hand. */
 export const tipText = (tip: GameTip): string =>

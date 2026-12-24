@@ -392,6 +392,7 @@ export class MapView2D implements MapRenderer {
     );
     this.#intervalHandler.dispose();
     this.#marker.dispose();
+    this.portal.dispose();
   }
 
   /** The ring, where it's drawn round the unit now (#753). */

@@ -1,3 +1,5 @@
+@use '../../widgets/styles/kbd';
+
 // How to play (#1270): the device switch, the sections, and the keys as caps beside what they do.
 .how-to-play-body {
   max-width: 38em;
@@ -16,20 +18,16 @@
   ul {
     padding-left: 1.25em;
   }
+}
 
-  // Always shown here, whatever the theme does with a button's key chip: the keys are what this lists.
-  kbd {
-    background: var(--ui-kbd-bg);
-    border: 1px solid var(--ui-kbd-edge);
-    border-radius: 3px;
-    color: var(--ui-kbd-fg);
-    display: inline-block;
-    font-family: var(--font-mono);
-    font-size: 0.85em;
-    line-height: 1.4;
-    padding: 0 0.35em;
-    white-space: nowrap;
-  }
+// Always shown here and in the tips, whatever the theme does with a button's key chip: the keys are what these list,
+//  and a tip's sentence would lose its key (#2325).
+.how-to-play-body kbd,
+.game-tip kbd {
+  @include kbd.cap;
+
+  display: inline-block;
+  white-space: nowrap;
 }
 
 .how-to-play-device {

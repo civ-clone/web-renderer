@@ -101,13 +101,24 @@ export type PluginImprovementLooks = (
   type: string
 ) => ImprovementLook | undefined;
 
-let pluginLooks: PluginImprovementLooks = () => undefined;
+const noPluginLooks: PluginImprovementLooks = () => undefined;
+
+let pluginLooks: PluginImprovementLooks = noPluginLooks;
 
 /** Where `improvementLookOf` finds a game's plugins' improvements' looks from now on: the 3D map sets it from the page. */
 export const lookUpPluginImprovements = (
   looks: PluginImprovementLooks
-): void => {
-  pluginLooks = looks;
+): (() => void) => {
+  // A function of this call's own, so what stops it can't stop a later one's.
+  const installed: PluginImprovementLooks = (type) => looks(type);
+
+  pluginLooks = installed;
+
+  return (): void => {
+    if (pluginLooks === installed) {
+      pluginLooks = noPluginLooks;
+    }
+  };
 };
 
 /** What a game's plugin's tile improvement of `type` is drawn as (`lookUpPluginImprovements`), or nothing for none. */

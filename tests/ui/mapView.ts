@@ -192,6 +192,28 @@ document.body.append(sidebar);
   };
 });
 
+// What's listening on the map's canvas, which is the page's own and outlives a view (#1202).
+const listening: Set<EventListenerOrEventListenerObject> = new Set(),
+  addListener = mapPortal.addEventListener,
+  removeListener = mapPortal.removeEventListener;
+let listened = 0;
+
+mapPortal.addEventListener = function (
+  this: HTMLCanvasElement,
+  ...args: Parameters<typeof addListener>
+): void {
+  listened++;
+  listening.add(args[1]);
+  addListener.apply(this, args);
+} as typeof addListener;
+mapPortal.removeEventListener = function (
+  this: HTMLCanvasElement,
+  ...args: Parameters<typeof removeListener>
+): void {
+  listening.delete(args[1]);
+  removeListener.apply(this, args);
+} as typeof removeListener;
+
 let activeUnit: Unit | null = null,
   activeUnitReads = 0,
   // The player's choice of how the unit awaiting orders is marked (#753): the theme's, until a test chooses.
@@ -1193,6 +1215,12 @@ expect(
 );
 
 expect('dispose stops the tick', cleared.length, 1);
+
+expect(
+  'and its portal stops hearing the canvas',
+  [listened > 0, listening.size],
+  [true, 0]
+);
 
 mapPortal.width = 10;
 window.dispatchEvent(new Event('resize'));

@@ -71,8 +71,19 @@ export const handleActiveUnit: ActionHandler<ActiveUnit> = async (
     unit: Unit = playerAction.value(),
     [playerTile] = ctx.view.world().filter((tile) => tile.id() === target);
 
+  // A message the page didn't write can hold anything, and what isn't a string may not go in one, so the refusal
+  //  itself would throw (#2107).
+  if (typeof unitAction !== 'string') {
+    return refuse(ctx, unit, 'an order', 'not a name');
+  }
+
   if (!playerTile) {
-    return refuse(ctx, unit, unitAction, `tile not found: ${target}`);
+    return refuse(
+      ctx,
+      unit,
+      unitAction,
+      `tile not found: ${typeof target === 'string' ? target : typeof target}`
+    );
   }
 
   const actions = unit.actions(playerTile.tile()),

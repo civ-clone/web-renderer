@@ -284,6 +284,12 @@ export const unitActionAnswered = (
   );
 };
 
+/** Whether an order carried for the unit `id` (`openCarriedOrder`) has been sent and its answer is still to come. */
+export const awaitingCarriedAnswer = (id: string): boolean =>
+  answerWaiters.some(
+    (waiter) => waiter.id === id && waiter.actionsNow !== undefined
+  );
+
 // Counts the times the answers have been forgotten.
 let era = 0;
 

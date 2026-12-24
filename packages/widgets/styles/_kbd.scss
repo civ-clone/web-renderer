@@ -1,0 +1,14 @@
+// A key cap (#2325), as buttons' chips, How to play and the tips all draw a key, on the theme's `--ui-kbd-*` tokens.
+//  Whether it's shown is for each place to say: a theme may hide a button's chip (`--ui-kbd-display`), but not a key
+//  that a sentence needs.
+@mixin cap {
+  background: var(--ui-kbd-bg);
+  border: 1px solid var(--ui-kbd-edge);
+  border-radius: 3px;
+  color: var(--ui-kbd-fg);
+  font-family: var(--font-mono);
+  font-size: 0.8em;
+  font-weight: normal;
+  line-height: 1.4;
+  padding: 0 0.35em;
+}

@@ -10,6 +10,7 @@ import {
   activatePlayerAction,
   playerActionBehaviours,
 } from '@civ-clone/ui-client/lib/builtInActions';
+import { countOf } from '@civ-clone/ui-client/lib/raisedActions';
 import endTurn from '@civ-clone/ui-client/lib/endTurn';
 import playerActions, {
   actionTitle,
@@ -50,8 +51,9 @@ export class NextTurn extends Element {
   //  that was raised part-way through it, by the player's own order, rather than waiting at its start.
   #primed = false;
   // Standing notices opened this turn, which leave the queue until the next: civil disorder stays until it's put
-  //  right, and doesn't hold up the turn (a notice of its own dismisses itself when opened).
-  #seen = new Set<string>();
+  //  right, and doesn't hold up the turn (a notice of its own dismisses itself when opened). Each with how many it
+  //  stood for (`countOf`), as one raised again the same turn is offered again (#2106).
+  #seen = new Map<string, number>();
   // End turn pressed: nothing more until the next turn's queue (#11).
   #sent = false;
   // The turn the queue is for: a new one starts it afresh, even if no waiting build came between (#702).
@@ -83,6 +85,22 @@ export class NextTurn extends Element {
       this.#sent = false;
       this.#turn = turn;
     }
+
+    // Forgotten once its action has gone, so one raised again is offered again, or once it stands for more than it did
+    //  (another level for a unit whose promotion wasn't taken) (#2106).
+    const counts = new Map(queue.map((item) => [item.id, this.#countOf(item)]));
+
+    this.#seen.forEach((seen, id) => {
+      const count = counts.get(id);
+
+      if (count === undefined || count > seen) {
+        this.#seen.delete(id);
+
+        return;
+      }
+
+      this.#seen.set(id, count);
+    });
 
     const before = new Set(this.#items.map((item) => item.id));
 
@@ -210,11 +228,12 @@ export class NextTurn extends Element {
   #drop(id: string): void {
     const index = this.#items.findIndex((item) => item.id === id);
 
-    this.#seen.add(id);
-
+    // Gone already: it was remembered as it went, if it was still on offer.
     if (index === -1) {
       return;
     }
+
+    this.#seen.set(id, this.#countOf(this.#items[index]!));
 
     this.#items = this.#items.filter((item) => item.id !== id);
 
@@ -255,6 +274,11 @@ export class NextTurn extends Element {
 
     this.#index = (this.#index + 1) % this.#items.length;
     this.#draw();
+  }
+
+  // How many of what it's about an item stands for: one, unless its action's placement says (#2088).
+  #countOf(item: NextTurnItem): number {
+    return item.kind === 'action' ? countOf(item.action) : 1;
   }
 
   // The items other than End turn, which is offered only when nothing the engine must have is left.

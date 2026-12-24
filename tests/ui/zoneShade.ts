@@ -34,14 +34,16 @@ const recorder = (
   calls: Call[],
   width: number,
   height: number,
-  transform = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }
+  transform = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 },
+  // Whether its context can blur: an older Safari's has no `filter`.
+  blurs = true
 ) => {
   const canvas = { width, height } as { [key: string]: unknown },
     state: { [key: string]: unknown } = {
       globalCompositeOperation: 'source-over',
       fillStyle: '#000',
       strokeStyle: '#000',
-      filter: 'none',
+      ...(blurs ? { filter: 'none' } : {}),
       lineWidth: 1,
       lineJoin: 'miter',
     },
@@ -352,6 +354,49 @@ expect(
       [48, 16],
       [32, 24],
       [16, 16],
+    ]
+  );
+}
+
+// A context with no `filter`, an older Safari's (#2018): the zones drawn on to the map all the same, from the margin and
+//  inside the tiles, with hard edges, and no blur asked for.
+{
+  const calls: Call[] = [],
+    target = recorder('map', calls, 128, 32, undefined, false);
+
+  drawZoneShade(
+    target.context as unknown as CanvasRenderingContext2D,
+    row,
+    2,
+    (width, height) =>
+      recorder('zones', calls, width, height, undefined, false)
+        .canvas as unknown as HTMLCanvasElement
+  );
+
+  const mapCalls = calls.filter(({ on }) => on === 'map');
+
+  expect(
+    "where the browser can't blur, the zones drawn on the map with hard edges, and no filter set",
+    [
+      mapCalls.map(({ call }) => call).filter((call) => !/To$/.test(call)),
+      mapCalls.find(({ call }) => call === 'drawImage')?.args.slice(1),
+      'filter' in target.state,
+    ],
+    [
+      [
+        'save',
+        'beginPath',
+        'closePath',
+        'closePath',
+        'closePath',
+        'closePath',
+        'clip',
+        'setTransform',
+        'drawImage',
+        'restore',
+      ],
+      [-8, -8],
+      false,
     ]
   );
 }

@@ -123,6 +123,11 @@ const run = async (): Promise<void> => {
     [0, true]
   );
   expect(
+    'the sentence about windows draws its Escape as a cap (#2325)',
+    Array.from(body(help).querySelectorAll('p kbd'), (cap) => cap.textContent),
+    ['Escape']
+  );
+  expect(
     'opening it again brings the one open forward',
     HowToPlay.open() === help,
     true

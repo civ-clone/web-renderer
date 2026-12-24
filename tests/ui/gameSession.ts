@@ -52,6 +52,10 @@ import {
 } from '@civ-clone/ui-platform/lib/interfaceMode';
 import { closeViewWindows } from '@civ-clone/ui-client/lib/reports';
 import { assetStore } from '@civ-clone/ui-assets/AssetStore';
+import pluginArt from '@civ-clone/ui-assets/lib/pluginArt';
+import { spritesGeneration } from '@civ-clone/ui-assets/lib/getPreloadedImage';
+import { GameScope } from '@civ-clone/ui-platform/lib/registry';
+import UnitDetails from '@civ-clone/ui-interface-classic/components/UnitDetails';
 import { playerActions } from '@civ-clone/ui-client/lib/playerActions';
 import { setUiPageParts } from '@civ-clone/ui-game/lib/uiPackages';
 import {
@@ -384,7 +388,19 @@ const run = async (): Promise<void> => {
     advances: ['Alphabet', 'Pottery'],
   };
 
+  // The game's portal, taken as it's first listened to.
+  const portalOn = Portal.prototype.on;
+  let gamePortal: any = null;
+
+  Portal.prototype.on = function (this: Portal, ...args: any[]): any {
+    gamePortal ??= this;
+
+    return (portalOn as any).apply(this, args);
+  } as any;
+
   session.start(firstMap);
+
+  Portal.prototype.on = portalOn;
 
   expect(
     "the page part of each UI package the game has is started through the game's scope, and no other",
@@ -428,6 +444,21 @@ const run = async (): Promise<void> => {
     1 + 1 + 3 + 15 + 1 + 1 + 1 + 2 + 1
   );
   expect('nothing went wrong starting', errors, []);
+
+  // A held notice's "Show on map" (#2287): what covers the map is closed, then the place is brought into view.
+  const over = new Window('A report', 'Body'),
+    shownAt: number[][] = [],
+    setCenter = gamePortal.setCenter;
+
+  gamePortal.setCenter = (x: number, y: number) => shownAt.push([x, y]);
+  gamePortal.emit('show-place', 1, 0);
+  gamePortal.setCenter = setCenter;
+
+  expect(
+    'showing a place closes the windows over the map and centres on it',
+    [over.element().isConnected, shownAt],
+    [false, [[1, 0]]]
+  );
   expect('the game has started', gameStarted, true);
   expect(
     'the game area is shown',
@@ -550,6 +581,39 @@ const run = async (): Promise<void> => {
     deliver('saveFailed', { message: 'full', handOver: true });
   }
 
+  // A game's plugins' art that arrives once the game's drawn (#1910): the Active Unit panel is shown its unit again,
+  //  with the sprites it now has.
+  {
+    const { update } = UnitDetails.prototype,
+      scope = new GameScope(),
+      shownWith: number[] = [],
+      before = spritesGeneration();
+
+    UnitDetails.prototype.update = function (this: UnitDetails, unit): void {
+      shownWith.push(spritesGeneration());
+      update.call(this, unit);
+    };
+
+    scope.register(pluginArt, 'fixtureSessionArt', {
+      packs: ['civ1'],
+      sprites: {
+        'unit/fixture': () => Promise.resolve(document.createElement('canvas')),
+      },
+    });
+    await assetStore.pluginArtReady;
+    await Promise.resolve();
+
+    expect(
+      "the unit's panel is shown again once a plugin's art has loaded",
+      [spritesGeneration() > before, shownWith.includes(spritesGeneration())],
+      [true, true]
+    );
+
+    UnitDetails.prototype.update = update;
+    scope.dispose();
+    await assetStore.pluginArtReady;
+  }
+
   // The game carried over to a new page (#1118), for a theme's new interface art: saved for the page that replaces
   //  this one, once at a time, and again once a save has failed.
   {
@@ -631,10 +695,37 @@ const run = async (): Promise<void> => {
       },
     };
 
+    // What's been raised this turn is kept for the new page (#2107), and dropped as the game doesn't go.
+    const kept: string[] = [],
+      session = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage'),
+      keeps = (what: string) => (key: string) =>
+        void (key === 'civ-clone:raised-actions' && kept.push(what));
+
+    Object.defineProperty(globalThis, 'sessionStorage', {
+      configurable: true,
+      value: {
+        getItem: () => null,
+        setItem: keeps('kept'),
+        removeItem: keeps('dropped'),
+      },
+    });
+
     deliver('handOverGame', { data: 'a save' });
     await new Promise((resolve) => setTimeout(resolve, 0));
 
     (globalThis as { indexedDB?: unknown }).indexedDB = indexedDB;
+
+    if (session) {
+      Object.defineProperty(globalThis, 'sessionStorage', session);
+    } else {
+      delete (globalThis as { sessionStorage?: unknown }).sessionStorage;
+    }
+
+    expect(
+      'a hand-over keeps what was raised this turn, and drops it where the game stays',
+      kept,
+      ['kept', 'dropped']
+    );
 
     // The refusal is logged as the game is handed back: expected here.
     const logged = errors.splice(0);

@@ -103,6 +103,7 @@ export class Portal
     ['rendered']: [];
     // The canvas has been sized again for a new zoom (#1063), before it's drawn: what's measured against it is again.
     ['resized']: [];
+    ['show-place']: [number, number];
     ['tile-clicked']: [number, number];
   }>
   implements IPortal, MapPortal
@@ -136,6 +137,8 @@ export class Portal
   #shownIn: Size | null = null;
   #tileSize: Size;
   #transport: Transport;
+  // What takes each of the canvas's listeners off again (`listen`, #1202).
+  #unlisten: (() => void)[] = [];
   #viewport: Rect = { x: 0, y: 0, width: -1, height: -1 };
   #world: World;
   // The zoom, which the canvas is shown at: its own pixels are at `#scale`, the whole scale at or above it (#1063).
@@ -192,6 +195,39 @@ export class Portal
   }
 
   protected bindEvents(): void {}
+
+  /**
+   * Listens on the canvas until `dispose`: the canvas is the page's own, so it outlives the portal, which would
+   *  otherwise go on hearing every press on it (#1202).
+   */
+  protected listen<Type extends keyof HTMLElementEventMap>(
+    type: Type,
+    listener: (event: HTMLElementEventMap[Type]) => void,
+    options?: AddEventListenerOptions
+  ): void;
+  protected listen(
+    type: string,
+    listener: (event: Event) => void,
+    options?: AddEventListenerOptions
+  ): void;
+  protected listen(
+    type: string,
+    listener: (event: Event) => void,
+    options?: AddEventListenerOptions
+  ): void {
+    const canvas = this.#canvas;
+
+    canvas.addEventListener(type, listener, options);
+
+    this.#unlisten.push(() =>
+      canvas.removeEventListener(type, listener, options)
+    );
+  }
+
+  /** Stops hearing the canvas. */
+  dispose(): void {
+    this.#unlisten.splice(0).forEach((unlisten) => unlisten());
+  }
 
   /**
    * Runs `action` on every layer, carrying on past one that throws: a layer left behind would otherwise leave every

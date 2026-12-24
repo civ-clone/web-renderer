@@ -55,6 +55,7 @@ import civ1Json from '@civ-clone/ui-tileset-civ1/civ1.json';
 import i18next from 'i18next';
 import setOptionDefaults from '@civ-clone/ui-game/app/options';
 import { validateDescriptor } from '@civ-clone/ui-assets/tilesets/TilesetDescriptor';
+import { HOLD } from '@civ-clone/ui-widgets/lib/mapGestures';
 
 const failures: string[] = [];
 let checks = 0,
@@ -668,6 +669,46 @@ const run = async (): Promise<void> => {
       [after.x - before.x, after.y - before.y],
       [30, 9]
     );
+  }
+
+  // A map gone with a press held on it opens no menu: nothing hears the press being let go (#1202).
+  {
+    const { portal, canvas } = gameMap('square', 1),
+      waiting = new Set<unknown>(),
+      { setTimeout: set, clearTimeout: clear } = window;
+
+    portal.setActiveUnit({ id: 'Unit-1', tile: { x: 6, y: 6 } } as any);
+    portal.setCenter(6, 6);
+
+    Object.assign(window, {
+      setTimeout: (run: () => void, ms: number) => {
+        const id = set(run, ms);
+
+        if (ms === HOLD) {
+          waiting.add(id);
+        }
+
+        return id;
+      },
+      clearTimeout: (id: any) => {
+        waiting.delete(id);
+        clear(id);
+      },
+    });
+
+    pointer(canvas, 'pointerdown', 100, 100);
+
+    const held = waiting.size;
+
+    portal.dispose();
+
+    expect(
+      'a map disposed of with a press held on it forgets the press, so no menu opens',
+      [held, waiting.size],
+      [1, 0]
+    );
+
+    Object.assign(window, { setTimeout: set, clearTimeout: clear });
   }
 
   // The Options slider.

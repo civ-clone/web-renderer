@@ -298,33 +298,44 @@ const buildEntry = (city: CityData, transport: Transport): Node | string => {
         s(
           '<div class="units"></div>',
           // The city's own each a button, as the keyboard reaches each for its tooltip (#2007): its click is the box's.
-          ...city.tile.units.map((unit) =>
-            unitWithSummary(
-              readOnly || unit.player.id !== city.player.id
-                ? new Unit(unit).element()
-                : s(
-                    '<button type="button" class="btn-bare"></button>',
-                    new Unit(unit).element()
-                  ),
-              unit,
-              'present'
-            )
-          )
+          ...city.tile.units.map((unit) => {
+            const drawn = new Unit(unit).element();
+
+            if (readOnly || unit.player.id !== city.player.id) {
+              return unitWithSummary(drawn, unit, 'present');
+            }
+
+            const button = s(
+              '<button type="button" class="btn-bare"></button>',
+              drawn
+            );
+
+            // Which unit was pressed, for the list to start on (#2012).
+            button.dataset.unit = unit.id;
+
+            return unitWithSummary(button, unit, 'present');
+          })
         )
       ),
       {
-        click() {
-          const cityPlayerUnits = city.tile.units.filter(
-            (unit: UnitData) => unit.player.id === city.player.id
-          );
+        click(event: Event) {
+          const pressed = (event.target as Element).closest<HTMLElement>(
+              '[data-unit]'
+            )?.dataset.unit,
+            cityPlayerUnits = city.tile.units.filter(
+              (unit: UnitData) => unit.player.id === city.player.id
+            );
 
           if (readOnly || cityPlayerUnits.length === 0) {
             return;
           }
 
           // The unit chosen is made the active one, as it is from the map (#482).
-          new UnitSelectionWindow(cityPlayerUnits, transport, (unit) =>
-            portal.emit('activate-unit', unit)
+          new UnitSelectionWindow(
+            cityPlayerUnits,
+            transport,
+            (unit) => portal.emit('activate-unit', unit),
+            pressed
           );
         },
       }
