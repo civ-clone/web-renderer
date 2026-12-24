@@ -2,6 +2,7 @@
 //  first of these it can be: giving up a long-range order, saving, Find City, a window's own key, the active unit's
 //  order, then the turn, the map and the trade rates. A report's key opens it, and then goes on as any other does.
 
+import { gameLacks } from '../lib/gameLacks';
 import { PlayerAction, Tile, Unit } from '@civ-clone/ui-protocol/types';
 import gameKeys, { zoomKeys } from '../lib/gameKeys';
 import reportEntries, { reportForKey } from '../lib/reportEntries';
@@ -172,7 +173,9 @@ export class GameKeyboard {
     }
 
     const opened: KeyCommand[] =
-        reportEntries.get(report)?.everyones || !state.nobodys()
+        (reportEntries.get(report)?.everyones || !state.nobodys()) &&
+        // Nor one about what this game has none of (#2353).
+        !gameLacks(reportEntries.get(report)?.needs)
           ? [{ do: 'openReport', report }]
           : [],
       // Its key goes on as any other does.

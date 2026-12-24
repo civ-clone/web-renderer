@@ -44,6 +44,12 @@ import openGameOver, {
 } from '@civ-clone/ui-client/lib/gameOver';
 import { GameOverDetails } from '@civ-clone/ui-protocol/reports';
 import refusedScenario from '@civ-clone/ui-game/lib/refusedScenario';
+import gameMenuEntries from '@civ-clone/ui-client/lib/gameMenu';
+import {
+  forgetGameLacks,
+  gameLacks,
+  setGameLacks,
+} from '@civ-clone/ui-client/lib/gameLacks';
 import {
   beginProgress,
   endAllProgress,
@@ -888,6 +894,40 @@ const modernItems = (element: HTMLElement): string[] =>
 
     provideMainMenuReturn(null);
     waiting.end();
+  }
+
+  // What a game has none of (#2353): the Game menu leaves out the report that is only about it.
+  {
+    const reports = (): string[] =>
+      gameMenuEntries({ nobodys: false, spaceship: false }).reports.map(
+        ({ label }) => label
+      );
+
+    setGameLacks([]);
+
+    const ordinary = reports();
+
+    setGameLacks(['wonders']);
+
+    expect(
+      'a game with no Wonders has no Wonders of the World in its Game menu, and every other report; an ordinary game has them all',
+      [
+        ordinary.includes('GameMenu.wonders-report'),
+        reports(),
+        gameLacks('wonders'),
+        gameLacks(undefined),
+      ],
+      [
+        true,
+        ordinary.filter((label) => label !== 'GameMenu.wonders-report'),
+        true,
+        false,
+      ]
+    );
+
+    forgetGameLacks();
+
+    expect('and it is forgotten with the game', reports(), ordinary);
   }
 
   // A scenario's own ending (#2353): a reason the page has never heard of.

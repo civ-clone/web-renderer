@@ -925,6 +925,8 @@ const play = (name: string, path: string): void => {
         ruleRegistryInstance,
         turnInstance
       );
+      // An ordinary rule set's game lacks nothing (#2353).
+      protocol.lacks = await ask('gameLacks', null);
       protocol.ending =
         sent.find(({ channel }) => channel === 'gameOver')?.data ?? null;
 
@@ -2447,6 +2449,11 @@ if (scenario !== null) {
     'started with the seats the page builds from that, one a person’s, its players are those and no others',
     unofferedGame.civilizationsPlaying,
     ['Greek', 'Roman']
+  );
+  expect(
+    'a game with all of Civilization in it lacks nothing the page would leave a report out for',
+    unofferedProtocol.lacks,
+    []
   );
   expect(
     "a scenario's game that ends for a reason of its own is told to the page as that, with its score, to be played on, and with no rating: so it isn't one for the Hall of Fame",

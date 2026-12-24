@@ -1,3 +1,4 @@
+import { loadGameLacks } from '@civ-clone/ui-client/lib/gameLacks';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { closeWindowsToTheMap } from '@civ-clone/ui-component-window/Window';
 import { City as CityData } from '@civ-clone/ui-protocol/types';
@@ -263,6 +264,9 @@ export class GameSession {
 
     try {
       this.#makeCore(objectMap);
+
+      // What the game has none of (#2353), for the menu and the keys to leave out what is only about it.
+      void loadGameLacks(this.#deps.transport);
 
       // What the game's UI packages bring to the page (#1823), before anything is drawn or built from it.
       startUiPackages(this.#gameState.data().uiPackages, this.#scope);

@@ -59,6 +59,7 @@
     "./lib/findCity": "./lib/findCity.ts",
     "./lib/gameHandOver": "./lib/gameHandOver.ts",
     "./lib/gameKeys": "./lib/gameKeys.ts",
+    "./lib/gameLacks": "./lib/gameLacks.ts",
     "./lib/gameMenu": "./lib/gameMenu.ts",
     "./lib/gameOptions": "./lib/gameOptions.ts",
     "./lib/gameOver": "./lib/gameOver.ts",

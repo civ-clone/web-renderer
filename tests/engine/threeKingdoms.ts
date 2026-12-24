@@ -39,6 +39,8 @@ import {
 } from '@civ-clone/ui-protocol/lib/scenario';
 import { REFUSED_REASON } from '@civ-clone/core-scenario/placeOpening';
 import { typeNameOf } from '@civ-clone/core-data-object/DataObject';
+import { civilopediaData } from '@civ-clone/ui-worker-client/lib/civilopedia';
+import requirementsData from '@civ-clone/ui-worker-client/lib/requirements';
 
 const SET = 'three-kingdoms',
   PLAY_AS = 'Shu',
@@ -69,6 +71,11 @@ type Report = {
     cities: string[];
   } | null;
   turns: number;
+  // The Civilopedia's entries, by kind, and what each advance is said to lead to.
+  pedia: { [kind: string]: string[] };
+  leadsTo: { [advance: string]: string[] };
+  // What the worker says the game has none of.
+  lacks: unknown;
   // How many turns a player finished.
   playerTurns: number;
   year: number | null;
@@ -167,6 +174,7 @@ const play = (name: string, path: string | null): void => {
     over: Report['over'] = null,
     told: Report['told'] = null,
     ownAddOns: unknown = null,
+    lacks: unknown = null,
     options: unknown = null,
     chosen: unknown = null;
 
@@ -268,6 +276,21 @@ const play = (name: string, path: string | null): void => {
                     .sort(),
                 },
           turns,
+          lacks,
+          pedia: civilopediaData().reduce((kinds, { kind, name }) => {
+            (kinds[kind] ??= []).push(name);
+
+            return kinds;
+          }, {} as { [kind: string]: string[] }),
+          leadsTo: requirementsData().reduce((leads, { subject, targets }) => {
+            targets.forEach((target) => {
+              if ('class' in target) {
+                (leads[target.class] ??= []).push(subject);
+              }
+            });
+
+            return leads;
+          }, {} as { [advance: string]: string[] }),
           playerTurns,
           year: yearNow(),
           errors,
@@ -481,6 +504,8 @@ const play = (name: string, path: string | null): void => {
       process.exit(1);
     }
 
+    lacks = await ask('gameLacks', null);
+
     const written = saved();
 
     writeFileSync(path!, JSON.stringify(written));
@@ -617,6 +642,63 @@ if (scenario !== null) {
       [[], []]
     );
     expect('its save names the scenario’s set', played.set, SET);
+
+    // What the scenario took out of Civilization isn't in its game (#2353): not listed, and not named by what is.
+    const listed = Object.values(played.pedia).flat();
+
+    expect(
+      'the Civilopedia lists the advances, units, buildings and governments the scenario has, and none it took out: no Wonder, no spaceship part, and no government whose advance is gone',
+      [
+        played.pedia.advance,
+        played.pedia.unit,
+        played.pedia.improvement,
+        played.pedia.government,
+        played.pedia.wonder ?? [],
+        played.pedia.spaceship ?? [],
+      ],
+      [
+        [
+          'Alphabet',
+          'BronzeWorking',
+          'CeremonialBurial',
+          'Currency',
+          'HorsebackRiding',
+          'IronWorking',
+          'MapMaking',
+          'Masonry',
+          'Mathematics',
+          'Pottery',
+          'FutureTechnology',
+        ],
+        ['Halberdier', 'Crossbowman', 'Lancer', 'TowerShip', 'Migrants'],
+        [
+          'Palace',
+          'Granary',
+          'Marketplace',
+          'CityWalls',
+          'BeaconTower',
+          'AncestralShrine',
+        ],
+        ['Anarchy', 'Despotism'],
+        [],
+        [],
+      ]
+    );
+    expect(
+      'and the worker says the game has no Wonders, for the page to leave their report out',
+      played.lacks,
+      ['wonders']
+    );
+    expect(
+      'an advance is said to lead only to what is in the game: Currency to the Marketplace, and not to Trade or Construction',
+      [
+        played.leadsTo.Currency,
+        Object.values(played.leadsTo)
+          .flat()
+          .filter((name) => !listed.includes(name)),
+      ],
+      [['Marketplace'], []]
+    );
 
     const loaded = run('load');
 

@@ -1,4 +1,5 @@
 import { setScenarioGame } from './lib/scenarioGame';
+import gameLacks from './lib/gameLacks';
 import { holdUnbegun, watchForUnbegunGame } from './lib/unbegunGame';
 import Client from '@civ-clone/core-client/Client';
 import DataTransferClient from './DataTransferClient';
@@ -736,6 +737,9 @@ export class Game implements IGame {
   ): void {
     // What the ruleset's things need, make obsolete and are replaced by, for the civilopedia (#37, #183).
     answer(transport, 'getRequirements', () => requirementsData());
+
+    // What the game has none of (#2353), for the page to leave out what is only about it.
+    answer(transport, 'gameLacks', () => gameLacks());
 
     // Every entry the civilopedia shows, with the requirement entries about it and a unit's numbers (#183).
     answer(transport, 'getCivilopedia', () => civilopediaData());

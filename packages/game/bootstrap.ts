@@ -6,6 +6,7 @@ import openGameOver, {
 } from '@civ-clone/ui-client/lib/gameOver';
 import refusedScenario from './lib/refusedScenario';
 import { forgetCivilopedia } from '@civ-clone/ui-client/lib/civilopedia';
+import { forgetGameLacks } from '@civ-clone/ui-client/lib/gameLacks';
 import { ObserverState } from '@civ-clone/ui-protocol/observer';
 import titleScreen from '@civ-clone/ui-menus/components/titleScreen';
 import { provideImportFinisher } from '@civ-clone/ui-menus/components/ImportAssetsWindow';
@@ -314,6 +315,7 @@ export class Renderer {
     attempt(stopGuarding);
     // What the last game's rules said of themselves isn't the next one's to read.
     attempt((): void => forgetCivilopedia(transport));
+    attempt(forgetGameLacks);
 
     // The interface's art is the theme's again, as on a fresh page: the game's map may have been drawn with other
     //  art, which the interface followed (`GameSession`).
