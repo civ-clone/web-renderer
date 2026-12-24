@@ -26,6 +26,10 @@ const {
 // A package with no entry point at all is a library, not a plugin, and is left
 // out quietly. One that declares a `main` that is not there, or whose
 // `package.json` cannot be read, is left out with a warning.
+// The packages that declare a set (`civ-clone.set`, #2352) and have no entry point: none is a plugin, so its set would
+//  be left out without a word.
+const setsWithoutPlugin = [];
+
 const getScriptEntrypoints = (glob = globModule, fs = fsModule) => {
   const config = require('./package.json')['civ-clone'] ?? {},
     excludes = config.excludes ?? [],
@@ -84,6 +88,10 @@ const getScriptEntrypoints = (glob = globModule, fs = fsModule) => {
             ...('when' in (packageDetails['civ-clone'] ?? {})
               ? { when: packageDetails['civ-clone'].when }
               : {}),
+            // A set it declares itself (#2352), taken with the root's `civ-clone.sets`: left out with the package.
+            ...('set' in (packageDetails['civ-clone'] ?? {})
+              ? { set: packageDetails['civ-clone'].set }
+              : {}),
           });
 
         if (typeof packageDetails.main === 'string') {
@@ -93,6 +101,10 @@ const getScriptEntrypoints = (glob = globModule, fs = fsModule) => {
             console.warn(
               `skipped ${packageDetails.name}: its main, ${packageDetails.main}, does not exist`
             );
+
+            if ('set' in (packageDetails['civ-clone'] ?? {})) {
+              setsWithoutPlugin.push(packageDetails.name);
+            }
 
             return;
           }
@@ -106,6 +118,8 @@ const getScriptEntrypoints = (glob = globModule, fs = fsModule) => {
 
         if (fs.existsSync(index)) {
           record(index);
+        } else if ('set' in (packageDetails['civ-clone'] ?? {})) {
+          setsWithoutPlugin.push(packageDetails.name);
         }
       }
     );
@@ -128,8 +142,9 @@ if (entrypoints.length === 0) {
   process.exit(1);
 }
 
-// The sets a game can be played with (#668), `civ-clone.sets`: each the plugins it names and everything they depend
-//  on, and the worker rules it is played with (#865), what the worker client needs that only those rules have.
+// The sets a game can be played with (#668), `civ-clone.sets` and those the plugins declare themselves (#2352): each
+//  the plugins it names and everything they depend on, and the worker rules it is played with (#865), what the worker
+//  client needs that only those rules have.
 // Engine packages a set reaches whose `package.json` can't be read from the root `node_modules`.
 const unreadable = new Set();
 
@@ -213,6 +228,12 @@ unreadable.forEach((name) =>
 );
 
 problems.push(...defaultSetProblems(config, sets));
+
+setsWithoutPlugin.forEach((name) =>
+  problems.push(
+    `${name} declares a set (\`civ-clone.set\`), and has no entry point, so it isn't a plugin: the package that declares a set is one of its plugins`
+  )
+);
 
 if (problems.length > 0) {
   console.error(
@@ -324,10 +345,14 @@ write(
 
 // The add-ons there are, by id, for the page (#1817): it can't ask the worker which there are without asking it which
 //  games there are, which is only asked once there is something to choose. None installed, none listed.
+//  The sets New Game doesn't offer (#2352) are listed beside them for the same reason: a worker that has played one has
+//  to be asked what it has before an ordinary game is started on it.
 write(
   __dirname + '/src/js/addOns.ts',
   `// Written by \`buildPluginList.js\` (#1817): the add-ons civ.one has, which the frontend tells the menus.\nexport const installedAddOns: string[] = ${JSON.stringify(
     addOns.map(({ id }) => id)
+  )};\n\n// And the sets New Game doesn't offer (#2352), by id.\nexport const unofferedSets: string[] = ${JSON.stringify(
+    sets.filter(({ offered }) => !offered).map(({ id }) => id)
   )};\n`
 );
 
@@ -365,6 +390,7 @@ const sets: {
   plugins: string[];
   rules: string;
   hidden: boolean;
+  offered: boolean;
   tilesets: string[];
   original: string | null;
   has: string[];
@@ -378,6 +404,7 @@ const sets: {
         plugins,
         rules,
         hidden,
+        offered,
         tilesets,
         original,
         has,
@@ -388,6 +415,7 @@ const sets: {
         plugins,
         rules,
         hidden,
+        offered,
         tilesets,
         original,
         has: askedOf(has),

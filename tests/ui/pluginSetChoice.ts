@@ -56,6 +56,7 @@ import {
   requestGameSetupData,
   preselectedGame,
   setInstalledAddOns,
+  setUnofferedSets,
   usableAddOns,
 } from '@civ-clone/ui-menus/lib/pluginSets';
 
@@ -197,6 +198,8 @@ const fakeWorkers = () => {
       defaults: {} as { [set: string]: string[] },
       // Only the default set, with no original rules beside it: one game, and nothing else to choose.
       single: false,
+      // A set New Game doesn't offer (#2352), `scenario`, told to the page beside the rest, saying so.
+      unoffered: false,
     },
     // Each with its art in the order it prefers it, as civ.one's are: Civ2's own, then the isometric pixel art, then the
     //  square and hex pixel art, for Civ2 on those grids (#1249).
@@ -285,7 +288,20 @@ const fakeWorkers = () => {
                   ...(worker.defaults[id] === undefined
                     ? {}
                     : { defaultAddOns: worker.defaults[id] }),
-                })),
+                }))
+                .concat(
+                  worker.unoffered
+                    ? [
+                        {
+                          id: 'scenario',
+                          tileset: null,
+                          tilesets: [],
+                          original: null,
+                          offered: false,
+                        } as any,
+                      ]
+                    : []
+                ),
               default: 'civ1-enhanced',
               chosen: worker.chosen,
             });
@@ -692,6 +708,164 @@ const civ2Metadata: PackMetadata = {
     );
 
     closeAll();
+  }
+
+  // A set New Game doesn't offer (#2352), such as a scenario's: the worker tells the page of it, saying so, and the page
+  //  never lists it. A worker that has played one, or loaded a save of one, is replaced for an ordinary game, which is
+  //  the default unless another is picked.
+  {
+    const choices = gameChoices({
+      sets: [
+        { id: 'civ1', tileset: null, original: null },
+        { id: 'civ1-enhanced', tileset: null, original: 'civ1' },
+        { id: 'scenario', tileset: null, original: null, offered: false },
+      ],
+      default: 'civ1-enhanced',
+      chosen: 'scenario',
+    });
+
+    expect(
+      "a set New Game doesn't offer is none of its games or of the setup's sets, and never the game preselected, though the worker has it or it is the one asked for",
+      [
+        choices.games.map(({ id }) => id),
+        choices.sets.map(({ id }) => id),
+        choices.chosen,
+        preselectedGame(choices),
+        preselectedGame(choices, 'scenario'),
+        preselectedGame(choices, 'scenario', choices.sets),
+      ],
+      [
+        ['civ1-enhanced'],
+        ['civ1', 'civ1-enhanced'],
+        'scenario',
+        'civ1-enhanced',
+        'civ1-enhanced',
+        'civ1-enhanced',
+      ]
+    );
+
+    expect(
+      'with no such set installed, no add-on and no art, the worker is asked nothing',
+      mayOfferOtherGames(),
+      false
+    );
+
+    setUnofferedSets(['scenario']);
+
+    expect(
+      'with one installed the worker is asked which game it has, as it may have played it',
+      mayOfferOtherGames(),
+      true
+    );
+
+    for (const [name, ask] of [
+      ['classic', GameSetupWindow.ask.bind(GameSetupWindow)],
+      ['modern', GameSetupForm.ask.bind(GameSetupForm)],
+    ] as const) {
+      closeAll();
+
+      const { log, transport, worker } = fakeWorkers();
+
+      worker.unoffered = true;
+      worker.chosen = 'scenario';
+
+      await ask(transport, () => {});
+
+      const setup = openDialogs().find((dialog) =>
+        dialog.classList.contains('game-setup-window')
+      );
+
+      expect(
+        `${name}: the setup opened on a worker that has a set New Game doesn't offer replaces it, is for the default, and lists no such game or rules`,
+        [
+          log.filter(([channel]) => channel === 'replace'),
+          channels(log).includes('choosePluginSet'),
+          worker.chosen,
+          setupSet(setup),
+          Array.from(
+            setup?.querySelectorAll<HTMLInputElement>(
+              'input[name=rule-variant], input[name=rule-game]'
+            ) ?? []
+          ).some(({ value }) => value === 'scenario'),
+          /scenario/i.test(text(setup ?? null)),
+        ],
+        [
+          [['replace', 'scenario']],
+          false,
+          'civ1-enhanced',
+          'civ1-enhanced',
+          false,
+          false,
+        ]
+      );
+    }
+
+    closeAll();
+
+    // Quick start and Earth: what the last game was played with is never taken for the game to play.
+    {
+      const { log, transport, worker } = fakeWorkers();
+
+      worker.unoffered = true;
+      worker.chosen = 'scenario';
+      stored.clear();
+      stored.set(
+        'civ.newGame',
+        JSON.stringify({
+          scenario: { topologyId: 'square', size: 'huge', players: 3 },
+        })
+      );
+
+      askNewGame(transport, undefined, noSetup);
+      await settle();
+
+      const offered = shown().options;
+
+      choose('civ1-enhanced');
+      await settle();
+
+      expect(
+        "New Game doesn't list it, and its quick start plays the default on a new worker, not the set the last game was played with",
+        [
+          offered.some((option) => /scenario/i.test(option)),
+          log.filter(([channel]) => channel === 'replace'),
+          channels(log).includes('choosePluginSet'),
+          worker.chosen,
+          shown().title,
+        ],
+        [
+          false,
+          [['replace', 'scenario']],
+          false,
+          'civ1-enhanced',
+          'Difficulty level',
+        ]
+      );
+
+      closeAll();
+
+      const earth = fakeWorkers();
+
+      earth.worker.unoffered = true;
+      earth.worker.chosen = 'scenario';
+      askEarth(earth.transport);
+      await settle();
+
+      expect(
+        'Earth plays the default on a new worker too, and asks how big a world',
+        [
+          earth.log.filter(([channel]) => channel === 'replace'),
+          channels(earth.log).includes('choosePluginSet'),
+          shown().title,
+        ],
+        [[['replace', 'scenario']], false, 'How big a world?']
+      );
+
+      closeAll();
+      stored.clear();
+    }
+
+    setUnofferedSets([]);
   }
 
   // Add-ons (#1817): plugins a game can be played with on top of its set, ticked in the setup's Rules section. A game

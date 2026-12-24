@@ -14,6 +14,10 @@
 //   --scenario civ2 <file>             ask which sets there are (#668), with and without Civ2's art, choose civ2, start
 //                                      a game on the isometric grid, play two turns and save to <file>
 //   --scenario load-civ2 <file>        load <file> where civ1-enhanced is the default, and save again
+//   --scenario unoffered <file>        with a test-only set New Game doesn't offer (#2352) beside civ.one's, ask which
+//                                      sets there are, choose it by its id, play two turns and save to <file>
+//   --scenario load-unoffered <file>   load <file> in a worker that has that set, and save again
+//   --scenario load-uninstalled <file> load <file> in a worker that hasn't
 //
 // Imports `src/js/pluginSets.ts`, never `src/js/plugins.ts`, which would run every plugin in the default set.
 
@@ -28,6 +32,7 @@ import { instance as engine } from '@civ-clone/core-engine/Engine';
 import { join } from 'path';
 import pluginSets from '../../src/js/pluginSets';
 import {
+  PluginSetData,
   drawnWith,
   isOffered,
   offeredSets,
@@ -449,6 +454,79 @@ const routeGoodsRecords = (): string[][] =>
     effect.data().goods,
   ]);
 
+// A set as it is declared, and the package that declares it: null for one of the root's (`civ-clone.sets`).
+type Declaration = {
+  set: { extends?: string; fromPlugins?: string[] };
+  by: string | null;
+};
+
+// The packages from a plugin's own repository (#1825) each of `sets` loads and has no right to, as `set: package`. A
+//  set's right to one is its name in the set's `fromPlugins`, or the set's being declared by a plugin from the same
+//  repository (#2352): a plugin's set is made of its repository's packages, which it needn't list twice, and takes
+//  another plugin's only by name, as the root's sets do. Either is the set's own or that of a set it extends.
+const strayRepositoryPackages = (
+  sets: { id: string; plugins: string[] }[],
+  declarationOf: (id: string) => Declaration,
+  repositoryOf: (name: string) => string | null
+): string[] => {
+  const rightsOf = (id: string): { named: string[]; own: string[] } => {
+    const { set, by } = declarationOf(id),
+      inherited =
+        set.extends === undefined
+          ? { named: [], own: [] }
+          : rightsOf(set.extends),
+      repository = by === null ? null : repositoryOf(by);
+
+    return {
+      named: [...inherited.named, ...(set.fromPlugins ?? [])],
+      own: [...inherited.own, ...(repository === null ? [] : [repository])],
+    };
+  };
+
+  return sets.flatMap(({ id, plugins }) => {
+    const { named, own } = rightsOf(id);
+
+    return plugins
+      .filter((name) => {
+        const repository = repositoryOf(name);
+
+        return (
+          repository !== null &&
+          !named.includes(name) &&
+          !own.includes(repository)
+        );
+      })
+      .map((name) => `${id}: ${name}`);
+  });
+};
+
+// A test-only set (#2352), as a plugin would declare one: Civ1's own plugins and a plugin of its own, which New Game
+//  doesn't offer. Beside civ.one's sets only here, never in the build.
+const UNOFFERED_SET = 'test-unoffered',
+  UNOFFERED_PLUGIN = '@civ-clone/test-unoffered-set';
+
+const withUnofferedSet = (): PluginSetData => {
+  const civ1 = pluginSets.sets.find(({ id }) => id === 'civ1')!;
+
+  return {
+    ...pluginSets,
+    loaders: {
+      ...pluginSets.loaders,
+      [UNOFFERED_PLUGIN]: () => import('./fixtures/set/plugin'),
+    },
+    sets: [
+      ...pluginSets.sets,
+      {
+        ...civ1,
+        id: UNOFFERED_SET,
+        offered: false,
+        plugins: [...civ1.plugins, UNOFFERED_PLUGIN],
+        manifest: { ...civ1.manifest, [UNOFFERED_PLUGIN]: '0.0.1' },
+      },
+    ],
+  };
+};
+
 const play = (name: string, path: string): void => {
   // A defeated player leaves the registry, but their civilization was still one of the game's: how the game plays out
   //  (a hut's barbarians taking a lone city, say) isn't the suite's to count.
@@ -588,7 +666,11 @@ const play = (name: string, path: string): void => {
       );
       process.exit(0);
     },
-    plugins = pluginsFrom(pluginSets);
+    plugins = pluginsFrom(
+      ['unoffered', 'load-unoffered'].includes(name)
+        ? withUnofferedSet()
+        : pluginSets
+    );
 
   let turns = 0;
 
@@ -748,6 +830,54 @@ const play = (name: string, path: string): void => {
       return;
     }
 
+    if (name === 'unoffered') {
+      // What the page asks before a new game: the set is told to it, saying New Game doesn't offer it.
+      const protocol: { [request: string]: unknown } = {
+        before: await ask('pluginSets', []),
+      };
+
+      // Chosen by its id, as what starts it asks, and played as any set is.
+      protocol.chosen = await ask('choosePluginSet', UNOFFERED_SET);
+      protocol.after = (await ask('pluginSets', [])).chosen;
+      protocol.ownPlugin = defaultGame.advances
+        .entries()
+        .some((Advance) => typeNameOf(Advance) === 'SetFixtureAdvance');
+
+      try {
+        await ask('choosePluginSet', 'civ1-enhanced');
+        protocol.refusedOther = null;
+      } catch (error) {
+        protocol.refusedOther = (error as Error).message;
+      }
+
+      Object.entries({
+        width: 40,
+        height: 25,
+        difficulty: 'Chieftain',
+        seats: [{ kind: 'human' }, { kind: 'computer' }, { kind: 'computer' }],
+      }).forEach(([option, value]) =>
+        receivers.get('setOption')!({ name: option, value })
+      );
+
+      receivers.get('start')!(null);
+
+      if (!(await until(() => turns >= 2))) {
+        throw new Error(
+          `the unoffered set's game never reached its second turn: ${JSON.stringify(
+            sent.filter(({ channel }) => channel === 'workerError')
+          )}`
+        );
+      }
+
+      const written = saved();
+
+      writeFileSync(path, JSON.stringify(written));
+
+      report(written, null, null, protocol);
+
+      return;
+    }
+
     const read = JSON.parse(readFileSync(path, 'utf8'));
 
     if (existsSync(`${path}.defeated`)) {
@@ -818,6 +948,9 @@ if (scenario !== null) {
       'load-unknown',
       'civ2',
       'load-civ2',
+      'unoffered',
+      'load-unoffered',
+      'load-uninstalled',
     ].includes(scenario) ||
     !file
   ) {
@@ -936,9 +1069,161 @@ if (scenario !== null) {
     ]
   );
 
+  // A set a plugin declares itself (#2352), `civ-clone.set` in its own `package.json`: taken with the root's.
+  const declaring = (
+      name: string,
+      set: unknown,
+      dependencies: string[] = []
+    ) => ({ ...plugin(name, dependencies), set }),
+    declared = resolvePluginSets(
+      { one: { rules: '@x/rules', plugins: ['@x/a'] } },
+      [
+        plugin('@x/a'),
+        plugin('@x/units'),
+        { ...plugin('@x/extra'), addOn: { id: 'extra' } },
+        // One New Game doesn't offer, with a default add-on of its own.
+        declaring(
+          '@x/scenario',
+          {
+            id: 'scenario',
+            extends: 'one',
+            plugins: ['@x/scenario'],
+            offered: false,
+            defaultAddOns: ['extra'],
+          },
+          ['@x/units']
+        ),
+        // Built on another plugin's set, and its own package reached through one it names.
+        declaring('@x/sequel-core', {
+          id: 'sequel',
+          extends: 'scenario',
+          plugins: ['@x/sequel'],
+        }),
+        plugin('@x/sequel', ['@x/sequel-core']),
+      ]
+    );
+
+  expect(
+    "a plugin may declare a set, which is taken after the root's and is a set like any other: built on one of theirs or another plugin's, with its own add-ons, and offered unless it says otherwise, whatever the set it extends says",
+    [
+      declared.problems,
+      declared.sets.map(
+        ({ id, plugins, rules, offered, defaultAddOns }: any) => [
+          id,
+          plugins,
+          rules,
+          offered,
+          defaultAddOns,
+        ]
+      ),
+      declared.addOns.map(({ id, sets }: any) => [id, sets]),
+    ],
+    [
+      [],
+      [
+        ['one', ['@x/a'], '@x/rules', true, []],
+        [
+          'scenario',
+          ['@x/a', '@x/scenario', '@x/units'],
+          '@x/rules',
+          false,
+          ['extra'],
+        ],
+        [
+          'sequel',
+          ['@x/a', '@x/scenario', '@x/sequel', '@x/sequel-core', '@x/units'],
+          '@x/rules',
+          true,
+          ['extra'],
+        ],
+      ],
+      [['extra', ['one', 'scenario', 'sequel']]],
+    ]
+  );
+
+  const declaredProblems = (...declarations: unknown[]): string[] =>
+      resolvePluginSets({ one: { rules: '@x/rules', plugins: ['@x/a'] } }, [
+        plugin('@x/a'),
+        ...declarations,
+      ]).problems,
+    scenario = (name: string, more: { [key: string]: unknown } = {}) =>
+      declaring(name, { id: 's', extends: 'one', plugins: [name], ...more }),
+    stray = (name: string): string =>
+      `${name} is installed, but no set loads it: add it to a set, or to \`excludes\``;
+
+  expect(
+    "a set declared twice, by a plugin and the root or by two plugins, one whose package isn't among its plugins, one that extends a set there isn't, a declaration without an id, and an `offered` that isn't true or false are problems",
+    [
+      declaredProblems(declaring('@x/s', { id: 'one', plugins: ['@x/s'] })),
+      declaredProblems(scenario('@x/s'), scenario('@x/t')),
+      declaredProblems(scenario('@x/s', { plugins: [] })),
+      declaredProblems(scenario('@x/s', { extends: 'none' })),
+      declaredProblems(declaring('@x/s', { plugins: ['@x/s'] })),
+      declaredProblems(declaring('@x/s', 'scenario')),
+      declaredProblems(scenario('@x/s', { offered: 'no' })),
+    ],
+    [
+      [
+        '@x/s declares the set one, which `civ-clone.sets` has already',
+        stray('@x/s'),
+      ],
+      ['@x/t and @x/s both declare the set s', stray('@x/t')],
+      [
+        "@x/s declares the set s, and isn't one of its plugins: name it in the set's `plugins`",
+        stray('@x/s'),
+      ],
+      [
+        "set s extends none, which there isn't",
+        'set s has no worker rules (`rules`)',
+      ],
+      [
+        '@x/s has `civ-clone.set` {"plugins":["@x/s"]}, which isn\'t `{ "id": "…", … }`',
+        stray('@x/s'),
+      ],
+      [
+        '@x/s has `civ-clone.set` "scenario", which isn\'t `{ "id": "…", … }`',
+        stray('@x/s'),
+      ],
+      ['set s has `offered` "no", which isn\'t true or false'],
+    ]
+  );
+  // A set New Game doesn't offer (`offered: false`, #2352), the root's or a plugin's: never the original rules of one
+  //  it does, which the setup would offer beneath that game.
+  expect(
+    "a set New Game offers can't have one it doesn't as its original rules; one it doesn't offer either can",
+    [true, false].map(
+      (offered) =>
+        resolvePluginSets(
+          {
+            plain: { rules: '@x/rules', plugins: ['@x/a'], offered: false },
+            fixed: {
+              extends: 'plain',
+              original: 'plain',
+              plugins: ['@x/b'],
+              offered,
+            },
+          },
+          [plugin('@x/a'), plugin('@x/b')]
+        ).problems
+    ),
+    [
+      [
+        'set fixed has `original` "plain", which New Game doesn\'t offer (`offered: false`)',
+      ],
+      [],
+    ]
+  );
+
   const madeSets = [
     { id: 'shown', plugins: [], rules: '@x/rules', hidden: false },
     { id: 'hidden', plugins: [], rules: '@x/rules', hidden: true },
+    {
+      id: 'unoffered',
+      plugins: [],
+      rules: '@x/rules',
+      hidden: false,
+      offered: false,
+    },
   ];
 
   expect(
@@ -959,6 +1244,17 @@ if (scenario !== null) {
         '`civ-clone.defaultSet`, the set a new game is played with, is "hidden", which is hidden',
         '`civ-clone.setForSavesWithoutOne`, the set a save made before there were sets is fixed to, is "none", which isn\'t a set',
       ],
+    ]
+  );
+  expect(
+    "nor ones New Game doesn't offer (#2352)",
+    defaultSetProblems(
+      { defaultSet: 'unoffered', setForSavesWithoutOne: 'unoffered' },
+      madeSets
+    ),
+    [
+      '`civ-clone.defaultSet`, the set a new game is played with, is "unoffered", which New Game doesn\'t offer',
+      '`civ-clone.setForSavesWithoutOne`, the set a save made before there were sets is fixed to, is "unoffered", which New Game doesn\'t offer',
     ]
   );
 
@@ -1202,10 +1498,33 @@ if (scenario !== null) {
       name.startsWith('@civ-clone/civ2-')
     ),
     config = require('../../package.json')['civ-clone'],
+    // A set as it is declared, and the package that declares it (#2352): the root's entry, or the `civ-clone.set` of
+    //  the plugin among its own plugins that declares it.
+    declarationOf = (id: string): Declaration => {
+      if (config.sets[id] !== undefined) {
+        return { set: config.sets[id], by: null };
+      }
+
+      for (const name of pluginSets.sets.find((set) => set.id === id)
+        ?.plugins ?? []) {
+        const own = JSON.parse(
+          readFileSync(
+            join(__dirname, '..', '..', 'node_modules', name, 'package.json'),
+            'utf8'
+          )
+        )['civ-clone']?.set;
+
+        if (own?.id === id) {
+          return { set: own, by: name };
+        }
+      }
+
+      throw new Error(`nothing declares the set ${id}`);
+    },
     // The packages from a plugin's own repository a set loads as part of its rules (#1825), each named in its
     //  `fromPlugins`, with those of the set it extends: Civ2's Leonardo's Workshop, from Upgrades.
     fromPluginsOf = (id: string): string[] => {
-      const set = config.sets[id];
+      const { set } = declarationOf(id);
 
       return [
         ...(set.extends === undefined ? [] : fromPluginsOf(set.extends)),
@@ -1306,11 +1625,17 @@ if (scenario !== null) {
   );
   // Every package installed from a plugin's own repository (#1825), read from the root's specs rather than from the
   //  sets, so one that leaks into every set at once still fails.
-  const fromPluginRepositories = Object.entries(
-    require('../../package.json').dependencies as { [name: string]: string }
-  )
-    .filter(([, spec]) => spec.startsWith('github:civ-clone/plugin-'))
-    .map(([name]) => name);
+  const pluginRepositories = new Map(
+      Object.entries(
+        require('../../package.json').dependencies as { [name: string]: string }
+      ).flatMap(([name, spec]): [string, string][] => {
+        const [, repository] =
+          /^github:(civ-clone\/plugin-[^#]+)/.exec(spec) ?? [];
+
+        return repository === undefined ? [] : [[name, repository]];
+      })
+    ),
+    fromPluginRepositories = [...pluginRepositories.keys()];
 
   expect(
     'civ.one installs the 48 packages of Religion, Natural Wonders, Promotions, Culture, Upgrades, Strategic resources, Deals and Civilizations from their own repositories',
@@ -1350,8 +1675,11 @@ if (scenario !== null) {
       plugins
         .filter(
           (name) =>
-            (fromPluginRepositories.includes(name) &&
-              !fromPluginsOf(id).includes(name)) ||
+            strayRepositoryPackages(
+              [{ id, plugins }],
+              declarationOf,
+              (other) => pluginRepositories.get(other) ?? null
+            ).includes(`${id}: ${name}`) ||
             pluginSets.addOns.some(({ package: own }) => own === name) ||
             pluginSets.also.some(({ name: glue }) => glue === name) ||
             pluginSets.ui.some(({ worker }) => worker === name)
@@ -1359,6 +1687,50 @@ if (scenario !== null) {
         .map((name) => `${id}: ${name}`)
     ),
     []
+  );
+  expect(
+    "a set a plugin declares (#2352) loads its own repository's packages without naming them, and another plugin's only by name, as does a set built on it; a set of the root's names each",
+    strayRepositoryPackages(
+      [
+        { id: 'base', plugins: ['@x/a'] },
+        {
+          id: 'scenario',
+          plugins: ['@x/a', '@s/scenario', '@s/units', '@o/named', '@o/stray'],
+        },
+        {
+          id: 'sequel',
+          plugins: [
+            '@x/a',
+            '@s/scenario',
+            '@s/units',
+            '@o/named',
+            '@o/stray',
+            '@q/sequel',
+          ],
+        },
+        { id: 'rooted', plugins: ['@x/a', '@s/units', '@o/named'] },
+      ],
+      (id) =>
+        ((
+          {
+            base: { set: {}, by: null },
+            scenario: {
+              set: { extends: 'base', fromPlugins: ['@o/named'] },
+              by: '@s/scenario',
+            },
+            sequel: { set: { extends: 'scenario' }, by: '@q/sequel' },
+            rooted: {
+              set: { extends: 'base', fromPlugins: ['@o/named'] },
+              by: null,
+            },
+          } as { [id: string]: Declaration }
+        )[id]!),
+      (name) =>
+        ({ '@s': 'plugin-s', '@o': 'plugin-o', '@q': 'plugin-q' }[
+          name.split('/')[0]!
+        ] ?? null)
+    ),
+    ['scenario: @o/stray', 'sequel: @o/stray', 'rooted: @s/units']
   );
   expect(
     'civ1-enhanced is every plugin installed but the civ2 packages, the traits only Civ2 uses and what only add-ons bring, as every game was played with before there were sets',
@@ -1558,6 +1930,72 @@ if (scenario !== null) {
       /civ2/.test(unknown.failed ?? ''),
     ],
     [false, true, true, false]
+  );
+
+  // A set New Game doesn't offer (#2352), beside civ.one's: told to the page, saying so, chosen by its id, and played,
+  //  saved and loaded as any set is.
+  const unofferedPath = join(directory, 'unoffered.json'),
+    unofferedGame = run('unoffered', unofferedPath),
+    unofferedProtocol = unofferedGame.protocol as any;
+
+  expect(
+    "the worker tells the page of a set New Game doesn't offer, saying so, and of the rest as it always has",
+    [
+      unofferedProtocol.before.sets.map(({ id, offered }: any) => [
+        id,
+        offered ?? null,
+      ]),
+      unofferedProtocol.before.chosen,
+    ],
+    [
+      [
+        ['civ1', null],
+        ['civ1-enhanced', null],
+        [UNOFFERED_SET, false],
+      ],
+      null,
+    ]
+  );
+  expect(
+    'chosen by its id, it is loaded with its own plugin, and another game is then refused as after any set',
+    [
+      unofferedProtocol.chosen,
+      unofferedProtocol.after,
+      unofferedProtocol.ownPlugin,
+      new RegExp(
+        `${UNOFFERED_SET} rules are loaded here already, and the civ1-enhanced rules can't be loaded on top`
+      ).test(unofferedProtocol.refusedOther ?? ''),
+    ],
+    [UNOFFERED_SET, UNOFFERED_SET, true, true]
+  );
+  expect(
+    'its game saves as that set, with its plugins',
+    [unofferedGame.failed, unofferedGame.set, unofferedGame.manifest.sort()],
+    [null, UNOFFERED_SET, [...civ1.plugins, UNOFFERED_PLUGIN].sort()]
+  );
+
+  const unofferedLoaded = run('load-unoffered', unofferedPath),
+    uninstalled = run('load-uninstalled', unofferedPath);
+
+  expect(
+    'its save loads as that set where civ1-enhanced is the default, and saves as it again',
+    [
+      unofferedLoaded.failed,
+      unofferedLoaded.set,
+      unofferedLoaded.manifest.includes(UNOFFERED_PLUGIN),
+      unofferedLoaded.enhancedRules,
+    ],
+    [null, UNOFFERED_SET, true, 0]
+  );
+  expect(
+    "and is refused where the set isn't installed, saying which",
+    [
+      uninstalled.loaded,
+      new RegExp(`There are no "${UNOFFERED_SET}" rules here`).test(
+        uninstalled.failed ?? ''
+      ),
+    ],
+    [false, true]
   );
 
   // Civ2, chosen in New Game (#668): offered only to a page with Civ2's art or the isometric pixel art, played on the

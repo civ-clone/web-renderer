@@ -560,6 +560,8 @@ export class Game implements IGame {
             : null,
           coreAddOns: [...set.coreAddOns],
           defaultAddOns: [...set.defaultAddOns],
+          // One New Game doesn't list (#2352) says so: it is here for what starts it, and for a save of it.
+          ...(set.offered === false ? { offered: false } : {}),
         })),
         default: this.#plugins.default,
         chosen: this.#composition?.set.id ?? null,

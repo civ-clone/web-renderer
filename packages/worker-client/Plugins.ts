@@ -16,6 +16,12 @@ export type PluginSet = {
    */
   hidden: boolean;
   /**
+   * Whether New Game offers it (#2352). One that isn't is never listed there, whatever art the page has, which isn't
+   *  what `hidden` says: a game is played with it only when it is asked for by its id, as a scenario is from the menu
+   *  it is chosen in. It is a set like any other besides: chosen, saved and loaded as one, with its own add-ons.
+   */
+  offered: boolean;
+  /**
    * The art packs its games are drawn with, by tileset id, in the order it prefers them: the first the page has is
    *  the one it's drawn with, on that pack's grid. Civ2's are its own art, which the player imports from their own
    *  copy, then civ.one's isometric pixel art. The page offers the set only once one of them is installed. Empty for a
@@ -112,6 +118,8 @@ export type PluginSetData = {
     rules: string;
     /** Not offered by the page (`civ-clone.sets.<id>.hidden`); offered when left out. */
     hidden?: boolean;
+    /** Never listed by New Game (`civ-clone.sets.<id>.offered`, #2352) when false; listed when left out. */
+    offered?: boolean;
     /** The art packs its games are drawn with, in the order it prefers them (`civ-clone.sets.<id>.tileset`). */
     tilesets?: string[];
     /** The set it is the enhanced rules of (`civ-clone.sets.<id>.original`), when it is. */
@@ -190,6 +198,7 @@ export const pluginsFrom = (data: PluginSetData): Plugins => {
         plugins,
         rules,
         hidden,
+        offered,
         tilesets,
         original,
         manifest,
@@ -203,6 +212,7 @@ export const pluginsFrom = (data: PluginSetData): Plugins => {
           id,
           manifest,
           hidden: hidden === true,
+          offered: offered !== false,
           tilesets: Array.isArray(tilesets) ? [...tilesets] : [],
           original: typeof original === 'string' ? original : null,
           coreAddOns: Array.isArray(coreAddOns) ? [...coreAddOns] : [],
@@ -492,7 +502,8 @@ export const drawnWith = (
 
 /**
  * Whether the page may offer `set` for a new game, given the art packs it has installed (`tilesets`, by id): a set
- *  drawn with art packs of its own once one of them is there, and any other unless it's hidden.
+ *  drawn with art packs of its own once one of them is there, and any other unless it's hidden. One New Game doesn't
+ *  offer (`offered`, #2352) is told to the page as the rest are, saying so: the page starts it from somewhere else.
  */
 export const isOffered = (
   set: Pick<PluginSet, 'hidden' | 'tilesets'>,

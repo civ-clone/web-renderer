@@ -33,16 +33,28 @@ The project uses generated import lists rather than dynamic runtime discovery in
   and names `["civ2", "iso-pixelart"]`, so New Game offers it with Civ2's art imported, or with the isometric pixel art
   that ships with civ.one (#668). A set with a `tileset` is played on the grid of the first of them the page has
   (`drawnWith`).
+- Takes with them the sets the plugins declare themselves (#2352): a plugin's own `package.json` may have
+  `civ-clone.set`, an entry as `civ-clone.sets` has them with its `id` inside, for rules that live in a repository of
+  their own (a scenario's). They come after the root's, and may extend one of them. The declaring package is one of
+  its set's plugins, and a package left out by `excludes` declares nothing.
+- A set marked `offered: false` (#2352) is never listed by New Game, whatever art there is, which isn't what `hidden`
+  says: it is started from somewhere else, by its id. The worker plays, saves and loads it as any set, and tells the
+  page of it with the rest, saying so; the page leaves it out of New Game, Earth and the setup
+  (`gameChoices` in `packages/menus/lib/pluginSets.ts`).
 - The generator stops, saying why, when:
   - a set names a plugin that isn't installed;
   - two plugins in a set conflict (`civ-clone.conflicts` in a plugin's own `package.json`, or in the root's
     `civ-clone.conflicts` by plugin name, where each civ2 package conflicts with its Civ1 twin);
   - a plugin installed is in no set;
   - a set extends a set that doesn't exist, or itself;
+  - a plugin declares a set the root or another plugin has already, isn't one of its own set's plugins, or its
+    `civ-clone.set` has no `id`;
+  - a set's `offered` or `hidden` isn't true or false, or a set New Game offers has one it doesn't as its `original`;
   - a set has no `rules`;
   - a set's `tileset` isn't a tileset's id or a non-empty list of them, or a set extends one with a `tileset`
     without naming one itself;
-  - `defaultSet` or `setForSavesWithoutOne` names no set, a hidden one, or one with a `tileset`.
+  - `defaultSet` or `setForSavesWithoutOne` names no set, a hidden one, one New Game doesn't offer, or one with a
+    `tileset`.
 - `tests/engine/civ2Isolation.ts` loads `civ2` and checks that nothing of Civ1's is registered (no `civ1-` rule, no
   Religion, no Arctic or River terrain) and that its content is what its packages have.
 - `civ-clone.defaultSet` is the set a new game is played with (`civ1-enhanced`), and `civ-clone.setForSavesWithoutOne`
@@ -84,7 +96,9 @@ set lacks.
 **Choosing the game** (#668, `packages/menus/lib/pluginSets.ts`):
 
 - With no set installed beyond the interface's, nothing new is asked of the worker, and New Game, Earth and the setup
-  are as they were.
+  are as they were. A set New Game doesn't offer (#2352) counts as one installed: the worker may have played it.
+- A set the worker says New Game doesn't offer is none of the games or sets below, and never the one preselected: a
+  worker that has it fixed is replaced, and the default is played unless another game is picked.
 - Otherwise, the page asks the worker which sets there are for the art installed, hosted sets included (`pluginSets`,
   which loads nothing and says which set, if any, is fixed). It offers the default and each set with art of its own: "Which game?" in New
   Game, and a Game select in both interfaces' setup.

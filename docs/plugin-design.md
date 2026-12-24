@@ -79,6 +79,16 @@ Each package declares its part:
 "civ-clone": {
   "when": ["@civ-clone/religion", "@civ-clone/civ1-city-improvement"]
 }
+
+// @civ-clone/three-kingdoms/package.json: a set of its own (#2352), which New Game doesn't list
+"civ-clone": {
+  "set": {
+    "id": "three-kingdoms",
+    "extends": "civ1",
+    "plugins": ["@civ-clone/three-kingdoms"],
+    "offered": false
+  }
+}
 ```
 
 - **An add-on's plugins** are the package itself and every installed plugin it depends on that the set doesn't already
@@ -93,6 +103,19 @@ Each package declares its part:
   of installed ones.
 - **`conflicts`** works as it does now. An add-on isn't offered for a set it conflicts with, nor for a set that already
   has its packages. The host leaves an installed add-on out with `civ-clone.excludes`, as it does a package today.
+- **A set a plugin declares** (`civ-clone.set`, #2352) has what an entry of the root's `civ-clone.sets` has
+  (`plugins`, `extends`, `rules`, `hidden`, `offered`, `tileset`, `original`, `addOns`, `defaultAddOns`,
+  `fromPlugins`), with its `id` inside. It is for rules that live in a repository of their own and replace a game's
+  content rather than add to it, such as a scenario's: its saves name it, and it has its own art and add-ons. The
+  generator takes it after the root's sets, and it is a set like any other: it may extend one of theirs, or another
+  plugin's. The package that declares it must be one of its plugins, named there or depended on, so the host leaves
+  the set out by leaving that package out (`civ-clone.excludes`), with the set's other packages. One id declared twice,
+  by two plugins or by a plugin and the root, stops the build.
+- **`offered: false`** on a set, the root's or a plugin's, means New Game never lists it: it is started from
+  somewhere else, by its id (a scenario, from the Scenarios menu of #2353). That isn't `hidden`, which is "not offered
+  yet, unless its art is imported". It is the set's own setting, as `hidden` is, so a set built on one is offered
+  unless it says otherwise. Neither `defaultSet` nor `setForSavesWithoutOne` may be one, nor the `original` of a set
+  New Game offers.
 - **Class names are unique.** What reaches the page as an object's type is its class's name
   (`core-data-object/DataObject.ts`), and the worker and the page match actions, sprites and translations on it. A
   class's `static type`, which `MonarchyAdvance` uses to keep saves apart, doesn't travel. So a plugin's classes must
@@ -202,6 +225,28 @@ Civ2's Leonardo's Workshop is the Upgrades plugin's `@civ-clone/leonardos-worksh
 `civ-clone.sets.<id>.fromPlugins` (with those of the set it extends), as well as in its `plugins`, and the `pluginSets`
 suite checks the list. Any other package from a plugin's repository in a set, and an add-on's own package, glue or UI
 worker in any set, still fails it.
+
+A set a plugin declares (#2352) is made of its own repository's packages, so it loads those without naming them
+twice: any package installed from the repository its declaring package is installed from. A package from another
+plugin's repository is taken as the root's sets take one, by name in the declaration's `fromPlugins`. A set built on a
+plugin's set has the same right to that plugin's packages. An add-on's own package, glue or UI worker stays out of
+every set, a plugin's included.
+
+### Sets New Game doesn't offer
+
+A set with `offered: false` (#2352, section 3) is a set like any other to the generator and the worker:
+
+- `src/js/pluginSets.ts` records it with `offered: false`, and `src/js/addOns.ts` lists it (`unofferedSets`), so the
+  page asks the worker which game it has whenever one is installed (`mayOfferOtherGames()`), as it does for an add-on;
+- the worker's `pluginSets` answer has it among the sets, saying `offered: false`, where its art is there or it needs
+  none. `choosePluginSet` with its id loads it, a save records it as `pluginSet`, and a load needs it. Add-ons are
+  offered for it by the usual rules, and its own core and default add-ons are those of any set;
+- the page leaves it out of everything New Game makes its lists from (`gameChoices` in
+  `packages/menus/lib/pluginSets.ts`): the games, the setup's sets in both interfaces, and the game preselected. So a
+  worker that has played one, or loaded a save of one, is replaced for quick start, Earth and the setup, which play
+  the default unless another game is picked. What it was last started with is kept under its own id, which nothing
+  of New Game reads;
+- a save of it loads as any save does: the page follows its art from the worker's answer, where it still is.
 
 ### Tests and tools
 
