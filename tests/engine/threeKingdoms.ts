@@ -678,9 +678,7 @@ if (scenario !== null) {
     const listed = Object.values(played.pedia).flat();
 
     expect(
-      // Communism, Democracy and the Republic are listed though nobody can have them (below): the plugin takes their
-      //  entries out of the requirements itself now, which is where the Civilopedia read that their advances are gone.
-      'the Civilopedia lists the advances, units and buildings the scenario has, and none it took out: no Wonder and no spaceship part; and every government still registered',
+      'the Civilopedia lists the advances, units, buildings and governments the scenario has, and none it took out: no Wonder, no spaceship part, and no government whose advance is gone',
       [
         played.pedia.advance,
         played.pedia.unit,
@@ -713,14 +711,7 @@ if (scenario !== null) {
           'BeaconTower',
           'AncestralShrine',
         ],
-        [
-          'Anarchy',
-          'Communism',
-          'Democracy',
-          'Despotism',
-          'Monarchy',
-          'Republic',
-        ],
+        ['Anarchy', 'Despotism', 'Monarchy'],
         [],
         [],
       ]
@@ -755,15 +746,10 @@ if (scenario !== null) {
         loaded.loadFailed,
         loaded.set,
         loaded.turns >= 3,
-        // Two things are said, and nothing else. A neighbour's envoy is answered with nothing in particular, here.
-        //  And the save's rule sets name Civilization's rules about units the scenario took out, which the plugin no
-        //  longer registers: the worker says it plays without them, as it does.
+        // Nothing is said but by this test's own stand-in, which answers a neighbour's envoy with nothing in
+        //  particular: no warning that the save's rule sets name rules that are not here.
         loaded.errors.filter(
-          (line) =>
-            !line.startsWith('warn: No choice found for ') &&
-            !line.startsWith(
-              "warn: The saved game's rule sets name rules that are not here"
-            )
+          (line) => !line.startsWith('warn: No choice found for ')
         ),
         loaded.workerErrors,
       ],
