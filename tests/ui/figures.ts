@@ -79,7 +79,7 @@ import {
   figureParts,
   partMatrix,
 } from '@civ-clone/ui-map-3d/markers/figures';
-import { UnitMarker } from '@civ-clone/ui-map-3d/markers/markerFor';
+import { UnitMarker, coloursOf } from '@civ-clone/ui-map-3d/markers/markerFor';
 import { UNIT_SIZES } from '@civ-clone/ui-client/lib/map3dOptions';
 import { landTypes, seaTypes } from '@civ-clone/ui-map-3d/debug/populate';
 
@@ -432,6 +432,49 @@ expect(
   ],
   [true, true, true]
 );
+
+// A city state's (#2299), told by black: the stand of a unit on foot, and round any unit's flag, a ship's with no stand
+//  included, behind it and wider all round.
+{
+  const marked = coloursOf({
+      civilization: {
+        attributes: [
+          { name: 'colors', value: [...colours] },
+          { name: 'cityState', value: true },
+        ],
+      },
+    } as any),
+    onFoot = drawn(unit('Spearman', { colours: marked })),
+    afloat = drawn(unit('Trireme', { colours: marked })),
+    borders = [onFoot, afloat].map((found) => {
+      const flag = spriteOf(found, kit.plain(marked[0])),
+        border = spriteOf(found, kit.plain('#000000'));
+
+      return (
+        flag !== undefined &&
+        border !== undefined &&
+        found.indexOf(border) < found.indexOf(flag) &&
+        border.scale.x > flag.scale.x &&
+        border.scale.y > flag.scale.y &&
+        // Its foot lower than the flag's, by as much as its top is higher.
+        Math.abs(
+          (0.5 - border.center.y) * border.scale.y -
+            (0.5 - flag.center.y) * flag.scale.y
+        ) < 1e-9
+      );
+    });
+
+  expect(
+    'a city state’s unit has a black border behind its flag, with a stand or without one, and a black stand where it has one, and no other unit has',
+    [
+      ...borders,
+      spriteOf(soldiers, kit.plain('#000000')) === undefined,
+      coloursIn(figureOf(onFoot)!.geometry).has('#000000'),
+      coloursIn(soldiersFigure!.geometry).has('#000000'),
+    ],
+    [true, true, true, true, false]
+  );
+}
 
 // As big as the player chooses: the figures that many times life size, on the same stand, its flag over them, and a
 //  body made for each size.

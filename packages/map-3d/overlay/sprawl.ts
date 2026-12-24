@@ -123,7 +123,7 @@ export type CityPlan = {
   piersBeside?: PierBeside[];
   // Its owner's two colours (`coloursOf`), which its barracks' flag flies: none where its owner, or their colours,
   //  aren't known.
-  colours?: readonly [string, string];
+  colours?: readonly [string, string, string?];
 };
 
 /**

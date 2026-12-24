@@ -11496,7 +11496,7 @@ chooseMapTileset('square', '');
     );
 
   expect(
-    'map3d.js bundles three.js, its own code, the built-in model set, the emitter, and from the rest only the factory’s name, reduced motion, which unit a square shows, the shared gestures, the yields’ layout, the icons drawn in code, who holds each square (#1975), the city map’s zones (#1976), which improvements are promotions, how a tile’s mark looks, what’s on a tile (#2182) and the queue of tiles to draw (#2185), none with state of its own',
+    'map3d.js bundles three.js, its own code, the built-in model set, the emitter, and from the rest only the factory’s name, reduced motion, which unit a square shows, the shared gestures, the yields’ layout, the icons drawn in code, who holds each square (#1975), the city map’s zones (#1976), which improvements are promotions, how a tile’s mark looks, what’s on a tile (#2182), which players are city states (#2299) and the queue of tiles to draw (#2185), none with state of its own',
     others.sort(),
     [
       'packages/client/lib/drawnIcons.ts',
@@ -11511,6 +11511,7 @@ chooseMapTileset('square', '');
       'packages/map/lib/territory.ts',
       'packages/map/lib/unitShown.ts',
       'packages/map/lib/zoneShade.ts',
+      'packages/protocol/lib/cityState.ts',
       'packages/widgets/lib/drag.ts',
       'packages/widgets/lib/mapGestures.ts',
     ]

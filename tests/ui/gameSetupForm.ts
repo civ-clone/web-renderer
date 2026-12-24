@@ -102,7 +102,10 @@ const civilizations = [
 type Sent = { channel: string; args: unknown[] };
 
 // The worker's answers, and everything the form sent or requested, in order.
-const fakeWorker = (aiClients: string[] = ['SimpleAIClient']) => {
+const fakeWorker = (
+  aiClients: string[] = ['SimpleAIClient'],
+  cityStates: object[] = []
+) => {
   const log: Sent[] = [],
     transport = {
       send: (channel: string, ...args: unknown[]) =>
@@ -112,7 +115,7 @@ const fakeWorker = (aiClients: string[] = ['SimpleAIClient']) => {
 
         switch (request.channel()) {
           case 'civilizations':
-            return civilizations;
+            return [...civilizations, ...cityStates];
           case 'aiClients':
             return aiClients;
           case 'difficulties':
@@ -179,8 +182,8 @@ const settle = (): Promise<void> =>
     element.dispatchEvent(new Event('input', { bubbles: true }));
   };
 
-const open = async (aiClients?: string[]) => {
-  const worker = fakeWorker(aiClients),
+const open = async (aiClients?: string[], cityStates?: object[]) => {
+  const worker = fakeWorker(aiClients, cityStates),
     form = await GameSetupForm.ask(worker.transport),
     element = form.element();
 
@@ -557,6 +560,131 @@ const run = async (): Promise<void> => {
       .filter((option) => (option as HTMLOptionElement).disabled)
       .map((option) => (option as HTMLOptionElement).value),
     ['Babylonian', 'Roman']
+  );
+
+  // City states (#2299): offered only by rules that have some.
+  const cityStates = [
+      {
+        name: 'Venetian',
+        leaders: ['EnricoDandolo', 'PietroIIOrseolo'],
+        colours: ['#6D213C', '#E3B23C'],
+        cityStateOnly: true,
+      },
+      {
+        name: 'Ragusan',
+        leaders: ['RectorOfRagusa'],
+        colours: ['#FFF', '#A00'],
+        cityStateOnly: true,
+      },
+    ],
+    button = (element: Element, key: string): HTMLButtonElement | null =>
+      (Array.from(element.querySelectorAll('button')).find(
+        (candidate) => candidate.textContent === key
+      ) as HTMLButtonElement | undefined) ?? null,
+    addCityState = (element: Element): HTMLButtonElement | null =>
+      button(element, 'GameSetup.add-city-state'),
+    // The options of the `index`th seat's civilization, by group.
+    offered = (element: Element, index: number) => {
+      const select = element.querySelectorAll('select[name=civilization]')[
+          index
+        ]!,
+        names = (within: Element): string[] =>
+          Array.from(within.querySelectorAll('option')).map(
+            (option) => (option as HTMLOptionElement).value
+          );
+
+      return Array.from(select.querySelectorAll('optgroup')).length === 0
+        ? [names(select)]
+        : Array.from(select.querySelectorAll('optgroup')).map(names);
+    },
+    all = civilizations.map(({ name }) => name);
+
+  view = await open();
+
+  expect(
+    'rules without city states offer none to add',
+    addCityState(view.element),
+    null
+  );
+
+  view = await open(undefined, cityStates);
+
+  // Room for two more.
+  click(view.remove(view.rows()[4]!));
+  click(view.remove(view.rows()[3]!));
+
+  const players = view.rows().length;
+
+  click(addCityState(view.element)!);
+  click(view.add());
+
+  expect(
+    'a city state is seated after the rest, and a seat added later goes before it',
+    view.form.seats().map(({ kind, cityState }) => [kind, cityState ?? false]),
+    [
+      ['human', false],
+      ...new Array(players).fill(['computer', false]),
+      ['computer', true],
+    ]
+  );
+  expect(
+    'it is the computer’s, with no choice of who plays it',
+    [
+      view.kinds(view.rows()[players + 1]!).length,
+      view.rows()[players + 1]!.textContent!.includes('GameSetup.city-state'),
+    ],
+    [0, true]
+  );
+  expect(
+    'it can be one of the city states, or any civilization; no other seat can be a city state',
+    [offered(view.element, players + 1), offered(view.element, 0)],
+    [[['Venetian', 'Ragusan'], all], [['random', ...all]]]
+  );
+
+  choose(view.civilization(view.rows()[players + 1]!), 'Venetian');
+
+  expect(
+    'its swatch is ringed, and no civilization’s is',
+    Array.from(view.element.querySelectorAll('.ui-civ-swatch')).map((swatch) =>
+      swatch.classList.contains('city-state')
+    ),
+    [...new Array(players + 1).fill(false), true]
+  );
+
+  choose(
+    view.rows()[players + 1]!.querySelector('select[name=leader]')!,
+    'EnricoDandolo'
+  );
+  click(view.start());
+  await settle();
+
+  expect(
+    'and Start says which seat is a city state, with its leader',
+    view.options()?.seats.at(-1),
+    {
+      kind: 'computer',
+      civilization: 'Venetian',
+      leader: 'EnricoDandolo',
+      cityState: true,
+    }
+  );
+
+  const classicStates = fakeWorker(undefined, cityStates),
+    classicSetup = await GameSetupWindow.ask(classicStates.transport),
+    classicElement = classicSetup.element(),
+    last = classicSetup.seats().length - 1;
+
+  click(classicElement.querySelectorAll('button.remove')[last]!);
+  click(addCityState(classicElement)!);
+
+  expect(
+    'the classic window seats one the same way',
+    [
+      classicSetup.seats().at(-1)?.cityState,
+      offered(classicElement, last),
+      classicElement.querySelectorAll('select[name=kind]').length,
+    ],
+    [true, [['Venetian', 'Ragusan'], all], last]
   );
 
   applyInterface('classic', null, document.documentElement);

@@ -356,6 +356,65 @@ engine.on = on;
     ]
   );
 
+  // A save from when city states came with the Civilizations add-on (#2299), on beta alone: it names their rules, so it
+  //  goes on with the City states add-on ticked too. One without them, or saved since, is left alone.
+  const fromBeta = (plugins: string[], rest: object) => {
+    const file = {
+      engine: {
+        plugins: Object.fromEntries(plugins.map((name) => [name, '0.1.0'])),
+      },
+      pluginSet: 'civ1-enhanced',
+      ...rest,
+    } as unknown as RawSave;
+    const needed = repairsNeeded(file).includes('city-states-add-on');
+
+    if (needed) {
+      repairFile(file, ['city-states-add-on']);
+    }
+
+    return [
+      needed,
+      file.addOns,
+      file.also,
+      repairsNeeded(file).includes('city-states-add-on'),
+    ];
+  };
+  const withCivilizations = {
+    addOns: ['civilizations'],
+    also: ['@civ-clone/civilizations-civ1'],
+  };
+
+  expect(
+    "a beta save's city states come from the City states add-on",
+    [
+      fromBeta(['@civ-clone/base-city-state'], withCivilizations),
+      fromBeta(['@civ-clone/base-city-state'], {
+        addOns: ['civilizations', 'religion'],
+      }),
+      fromBeta(['@civ-clone/civilizations'], withCivilizations),
+      fromBeta(['@civ-clone/base-city-state'], {
+        addOns: ['city-states'],
+        also: ['@civ-clone/city-states-civ1'],
+      }),
+    ],
+    [
+      [
+        true,
+        ['civilizations', 'city-states'],
+        ['@civ-clone/civilizations-civ1', '@civ-clone/city-states-civ1'],
+        false,
+      ],
+      [
+        true,
+        ['civilizations', 'religion', 'city-states'],
+        ['@civ-clone/city-states-civ1'],
+        false,
+      ],
+      [false, ['civilizations'], ['@civ-clone/civilizations-civ1'], false],
+      [false, ['city-states'], ['@civ-clone/city-states-civ1'], false],
+    ]
+  );
+
   // A save's rule sets (#954): two sets that replace one rule, the second off to start with, so that a save that
   //  switched it on has both in force; and a set that names a rule nothing registers.
   ['test:original', 'test:first/rule', 'test:second/rule'].forEach((id) =>

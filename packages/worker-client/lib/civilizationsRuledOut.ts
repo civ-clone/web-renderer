@@ -36,7 +36,10 @@ export const mapToPlayFor = (map: SetupMap): MapToPlay => ({
  */
 export const civilizationsRuledOut = (
   { map, seats }: CivilizationsRuledOutQuery,
-  civilizationRegistry: CivilizationRegistry = civilizationRegistryInstance,
+  civilizationRegistry: Pick<
+    CivilizationRegistry,
+    'entries'
+  > = civilizationRegistryInstance,
   ruleRegistry: RuleRegistry = ruleRegistryInstance
 ): string[][] => {
   const civilizations =

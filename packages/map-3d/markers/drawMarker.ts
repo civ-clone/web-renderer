@@ -80,6 +80,8 @@ const STAND_HEIGHT = 0.03,
   BAR_HEIGHT = 0.004,
   FLAG_WIDTH = 0.018,
   FLAG_HEIGHT = 0.01,
+  // The border round a city state's flag.
+  FLAG_BORDER = 0.0018,
   UNIT_LABEL = 0.022,
   POINTER = 0.03,
   CITY_LABEL = 0.03,
@@ -857,6 +859,21 @@ const drawUnit = (
       front.center.x = 1 / (2 * left);
       aloft.add(place(front, ...at));
     }
+  }
+
+  // A city state's third colour (`coloursOf`), round its flag: a gun or a ship has no stand to show it.
+  if (unit.colours[2] !== undefined) {
+    aloft.add(
+      place(
+        badge(
+          kit.plain(unit.colours[2]),
+          FLAG_WIDTH + FLAG_BORDER * 2,
+          FLAG_HEIGHT + FLAG_BORDER * 2,
+          flagOver - FLAG_BORDER
+        ),
+        ...at
+      )
+    );
   }
 
   // The owner's flag, and its label (`flagText`).

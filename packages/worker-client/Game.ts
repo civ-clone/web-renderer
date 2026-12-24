@@ -13,7 +13,9 @@ import { instance as clientRegistryInstance } from '@civ-clone/core-client/Clien
 import { instance as engine } from '@civ-clone/core-engine/Engine';
 import { instance as playerRegistryInstance } from '@civ-clone/core-player/PlayerRegistry';
 import answer, { describeError } from './answer';
-import civilizationsRuledOut from './lib/civilizationsRuledOut';
+import civilizationsRuledOut, {
+  mapToPlayFor,
+} from './lib/civilizationsRuledOut';
 import loadGame from './loadGame';
 import { repairSave } from './saveRepair';
 import {
@@ -30,6 +32,7 @@ import {
   SeatChanges,
   isSeatChanges,
   seatFromDescriptor,
+  savedSeats,
 } from '@civ-clone/ui-protocol/lib/savedSeats';
 import Observer from './Observer';
 import {
@@ -52,6 +55,12 @@ import Civilization from '@civ-clone/core-civilization/Civilization';
 import { typeNameOf } from '@civ-clone/core-data-object/DataObject';
 import requirementsData from './lib/requirements';
 import { instance as kitsInstance } from './lib/wearKits';
+import {
+  cityStateTypes,
+  drawCityState,
+  markCityStates,
+} from './lib/cityStates';
+import { makeCityState } from '@civ-clone/base-city-state/cityStateOf';
 import {
   applyRuleSets,
   checkSavedRuleSets,
@@ -270,11 +279,14 @@ export class Game implements IGame {
   //  it. A player keeps its kit for the game (`lib/wearKits.ts`), and a loaded game is given them again as it loads
   //  (`#loadReceived`). Bound before any observer, so a watched game's first view has them.
   #wearKitsAsPlayersJoin(): void {
-    const wear = (): void =>
+    const wear = (): void => {
       kitsInstance.wear(
         playerRegistryInstance.entries(),
         defaultGame.attributes
       );
+      // And the city states marked (#2299), as their kits are given: for the same pages, at the same moments.
+      markCityStates(defaultGame);
+    };
 
     engine.on('game:start', wear);
     engine.on('turn:start', wear);
@@ -622,17 +634,20 @@ export class Game implements IGame {
     //  seat can be given. Answered as `difficulties` is, with the plugins imported first.
     answer(this.#transport, 'civilizations', () =>
       this.#load().then(() =>
-        defaultGame.civilizations.entries().map((CivilizationType) => ({
-          name: typeNameOf(CivilizationType),
-          leaders: defaultGame.leaders
-            .getByCivilization(CivilizationType)
-            .map((LeaderType) => typeNameOf(LeaderType)),
-          colours:
-            defaultGame.attributes
-              .getByCivilization(CivilizationType as typeof Civilization)
-              .find((attribute) => attribute.name() === 'colors')
-              ?.value() ?? [],
-        }))
+        this.#civilizationTypes().map(
+          ({ CivilizationType, cityStateOnly }) => ({
+            name: typeNameOf(CivilizationType),
+            leaders: defaultGame.leaders
+              .getByCivilization(CivilizationType)
+              .map((LeaderType) => typeNameOf(LeaderType)),
+            colours:
+              defaultGame.attributes
+                .getByCivilization(CivilizationType as typeof Civilization)
+                .find((attribute) => attribute.name() === 'colors')
+                ?.value() ?? [],
+            ...(cityStateOnly ? { cityStateOnly } : {}),
+          })
+        )
       )
     );
 
@@ -642,7 +657,12 @@ export class Game implements IGame {
       this.#load().then(() =>
         civilizationsRuledOut(
           query,
-          defaultGame.civilizations,
+          {
+            entries: () =>
+              this.#civilizationTypes().map(
+                ({ CivilizationType }) => CivilizationType
+              ),
+          },
           defaultGame.rules
         )
       )
@@ -851,6 +871,66 @@ export class Game implements IGame {
     return AIClientType;
   }
 
+  // The civilizations a seat can have, in registration order, then those only a city state's can (#2299).
+  #civilizationTypes(): {
+    CivilizationType: typeof Civilization;
+    cityStateOnly: boolean;
+  }[] {
+    return [
+      ...(defaultGame.civilizations.entries() as (typeof Civilization)[]).map(
+        (CivilizationType) => ({ CivilizationType, cityStateOnly: false })
+      ),
+      ...cityStateTypes(defaultGame).map((CivilizationType) => ({
+        CivilizationType,
+        cityStateOnly: true,
+      })),
+    ];
+  }
+
+  // A city state's seat left to chance is drawn one before the world's built (#2299), beside the civilizations every
+  //  other seat has chosen: the rules seat the rest beside it. Nothing's drawn for a game without one.
+  #drawCityStates(seats: ResolvedSeat[]): ResolvedSeat[] {
+    const earth = engine.option('earth', false),
+      map = {
+        ...mapToPlayFor({
+          topologyId: String(engine.option('topologyId', 'square')),
+          earth: Boolean(earth),
+          width: Number(engine.option('width')),
+          height: Number(engine.option('height')),
+        }),
+        // An Earth asked for by name, which a rule set may have several of.
+        ...(typeof earth === 'string' ? { generatorId: earth } : {}),
+      },
+      chosen = seats.flatMap(({ choice: { CivilizationType } }) =>
+        CivilizationType === null
+          ? []
+          : [CivilizationType as typeof Civilization]
+      );
+
+    return seats.map(({ seat, choice }): ResolvedSeat => {
+      if (!seat.cityState || choice.CivilizationType !== null) {
+        return { seat, choice };
+      }
+
+      const CivilizationType = drawCityState(
+        defaultGame,
+        chosen,
+        map,
+        defaultGame.rng
+      );
+
+      if (CivilizationType === null) {
+        throw new TypeError(
+          'There is no city state left to play on this map beside the others.'
+        );
+      }
+
+      chosen.push(CivilizationType);
+
+      return { seat, choice: { CivilizationType, LeaderType: null } };
+    });
+  }
+
   // Every seat resolved before any player exists (#604): a seat that can't be filled stops the game before it starts,
   //  and says why, rather than leaving a partly set up game running (#470).
   #resolveSeats(): ResolvedSeat[] {
@@ -870,7 +950,7 @@ export class Game implements IGame {
       );
     }
 
-    return seats.map((seat: Seat): ResolvedSeat => {
+    const resolved = seats.map((seat: Seat): ResolvedSeat => {
       if (seat.kind === 'computer') {
         // Checked now, so that a wrong name is refused before anything starts; `#createClient` looks it up again.
         this.#aiClientType(seat.ai);
@@ -878,6 +958,10 @@ export class Game implements IGame {
 
       return { seat, choice: resolveSeatChoice(seat, defaultGame, taken) };
     });
+
+    return seats.some(({ cityState }) => cityState)
+      ? this.#drawCityStates(resolved)
+      : resolved;
   }
 
   // Each player connected from somewhere else (#162) takes a computer's seat, in order, as that seat was set up:
@@ -891,7 +975,7 @@ export class Game implements IGame {
     const waiting = [...this.#remoteSeats];
 
     return seats.map((seat: Seat): Seat => {
-      if (seat.kind !== 'computer' || waiting.length === 0) {
+      if (seat.kind !== 'computer' || seat.cityState || waiting.length === 0) {
         return seat;
       }
 
@@ -1117,8 +1201,23 @@ export class Game implements IGame {
     // Of the players the file has, as the page reassigned them (#608): a client listed for a player the game no
     //  longer has makes nobody human.
     // The changes as own entries only: a file names the ids, and `constructor` is one a plain object answers to.
-    const changed = new Map<string, Seat>(Object.entries(changes)),
-      players = new Set<string>(file.registries?.players ?? []),
+    const changed = new Map<string, Seat>(Object.entries(changes));
+
+    // A city state is always the computer's (#2299), as `isSeat` has it for a new game.
+    if (
+      savedSeats(file as Parameters<typeof savedSeats>[0]).some(
+        ({ playerId, seat }) =>
+          seat.cityState === true && changed.get(playerId)?.kind === 'human'
+      )
+    ) {
+      this.#transport.send('loadFailed', {
+        message: "A city state can't be played by a person.",
+      });
+
+      return;
+    }
+
+    const players = new Set<string>(file.registries?.players ?? []),
       observed =
         Array.isArray(file.clients) &&
         !file.clients.some(
@@ -1187,6 +1286,7 @@ export class Game implements IGame {
               playerRegistryInstance.entries(),
               defaultGame.attributes
             );
+            markCityStates(defaultGame);
 
             this.#observer?.observeFirst();
 
@@ -1305,6 +1405,11 @@ export class Game implements IGame {
           client = this.#createClient(player, seat, observed);
 
         applySeatChoice(player, choice, defaultGame);
+
+        // Before it's given its units, for it to start with its one city (#2299).
+        if (seat.cityState) {
+          makeCityState(defaultGame, player);
+        }
 
         // The client first, so the rules that run as the player is added know whether a person plays it.
         clientRegistryInstance.register(client);

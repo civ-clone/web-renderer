@@ -7,11 +7,17 @@ import { IConstructor } from '@civ-clone/core-registry/Registry';
 import { Game } from '@civ-clone/core-game';
 import Leader from '@civ-clone/core-civilization/Leader';
 import Player from '@civ-clone/core-player/Player';
+import { cityStateTypes } from './cityStates';
 import { typeNameOf } from '@civ-clone/core-data-object/DataObject';
 
 export type SeatGame = Pick<
   Game,
-  'attributes' | 'cityNames' | 'civilizations' | 'leaders' | 'traits'
+  | 'attributes'
+  | 'cityNames'
+  | 'civilizations'
+  | 'extension'
+  | 'leaders'
+  | 'traits'
 >;
 
 /** The civilizations already chosen for a seat, shared across one game's seats so that no two choose the same. */
@@ -27,7 +33,8 @@ export type SeatChoice = {
  * Resolve the civilization, and the leader, a seat chose, or throw for a choice that can't be met: a name nothing
  * answers to, a leader without a civilization or of another one, or a civilization already chosen for a seat. `taken`
  * is shared across one game's seats. `random` or nothing leaves that choice to the `world:built` rules, which keep
- * whatever is set beforehand (civ1-player).
+ * whatever is set beforehand (civ1-player). A city state's seat can also have a civilization that is only ever one
+ * (#2299); with none in the game, its plugins have no city states, and the seat is refused.
  */
 export const resolveSeatChoice = (
   seat: Seat,
@@ -35,7 +42,12 @@ export const resolveSeatChoice = (
   taken: TakenCivilizations = new Set()
 ): SeatChoice => {
   const civilizationName = seat.civilization ?? RANDOM,
-    leaderName = seat.leader ?? RANDOM;
+    leaderName = seat.leader ?? RANDOM,
+    cityStates = seat.cityState ? cityStateTypes(game as Game) : [];
+
+  if (seat.cityState && cityStates.length === 0) {
+    throw new TypeError('This game has no city states to seat.');
+  }
 
   if (civilizationName === RANDOM) {
     if (leaderName !== RANDOM) {
@@ -47,9 +59,10 @@ export const resolveSeatChoice = (
     return { CivilizationType: null, LeaderType: null };
   }
 
-  const CivilizationType = game.civilizations
-    .entries()
-    .find((Available) => typeNameOf(Available) === civilizationName);
+  const CivilizationType = [
+    ...cityStates,
+    ...game.civilizations.entries(),
+  ].find((Available) => typeNameOf(Available) === civilizationName);
 
   if (!CivilizationType) {
     throw new TypeError(

@@ -979,3 +979,14 @@ The checksums (`3fa76a42 / 64f1d95e / 6b7fc403`), state, DTO and random-call cou
   change recorded on its cost is named `setCost` where it was `city-grow` or `city-shrink`. Nothing else in it differs.
 - `client-transcript.json` is re-recorded for the same reason: 11 of its 331 messages carry a food box's cost. With
   those names made one, every message is as it was.
+
+## Accepted change: city states (#2299)
+
+- **The game is played as before:** no seat is a city state's, so the players, every state hash and checksum, the
+  counts and the random calls are as they were.
+- **Seven more rules** in the counts: the City states add-on registers `base-city-limit`'s and `base-city-state`'s six as
+  it loads, which change nothing for a player without a limit on its cities, and its own `CivilizationAllowed`, beside
+  the Civilizations add-on's, which allows everything on a random map.
+- **The DTO's hash moves,** and not its size: the add-on's eight civilizations, which only ever play as city states, have
+  attributes too, and it loads before the Civilizations add-on, so attributes made after theirs take other ids.
+- `client-transcript.json` is re-recorded for the same reason. The messages and their order are as they were.
