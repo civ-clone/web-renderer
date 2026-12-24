@@ -81,7 +81,8 @@ const config = require('./package.json')['civ-clone'] ?? {},
     config.sets ?? {},
     entrypoints,
     dependenciesOf,
-    config.conflicts ?? {}
+    config.conflicts ?? {},
+    config.scenarios ?? {}
   );
 
 // The UI packages installed with a worker part (#1819), each part of any game that has what it waits for. Found where
@@ -240,6 +241,10 @@ write(
     defaultSet.id
   )};\n\n// And the sets New Game doesn't offer (#2352), by id.\nexport const unofferedSets: string[] = ${JSON.stringify(
     sets.filter(({ offered }) => !offered).map(({ id }) => id)
+  )};\n\n// Those of them that are scenarios (#2353), each with the art packs it needs one of: the main menu offers\n//  Scenarios while there is one this page can draw, without asking the worker.\nexport const scenarios: { id: string; tilesets: string[] }[] = ${JSON.stringify(
+    sets
+      .filter(({ scenario }) => scenario !== null)
+      .map(({ id, tilesets }) => ({ id, tilesets }))
   )};\n`
 );
 
@@ -283,6 +288,10 @@ const sets: {
   has: string[];
   coreAddOns: string[];
   defaultAddOns: string[];
+  scenario: {
+    seats: { civilization: string; leader?: string; choosable: boolean }[];
+    topologyId?: string;
+  } | null;
   manifest: { [name: string]: string };
 }[] = ${JSON.stringify(
     sets.map(
@@ -297,6 +306,7 @@ const sets: {
         has,
         coreAddOns,
         defaultAddOns,
+        scenario,
       }) => ({
         id,
         plugins,
@@ -308,6 +318,7 @@ const sets: {
         has: askedOf(has),
         coreAddOns,
         defaultAddOns,
+        scenario,
         manifest: manifestOf(plugins),
       })
     ),
