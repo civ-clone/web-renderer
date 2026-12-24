@@ -20,6 +20,7 @@ import {
   resolveAnchor,
   setSpriteAnchors,
 } from '@civ-clone/ui-assets/lib/spriteAnchors';
+import renderUnit from '@civ-clone/ui-assets/lib/renderUnit';
 import { spriteKey } from '@civ-clone/ui-assets/tilesets/TilesetDescriptor';
 import {
   setUiPageParts,
@@ -45,7 +46,14 @@ const expect = (description: string, actual: unknown, expected: unknown) => {
 const run = async (): Promise<void> => {
   const packs = bundledTilesets(),
     ids = packs.map(({ id }) => id).sort(),
-    canvas = (): HTMLCanvasElement => document.createElement('canvas'),
+    canvas = (): HTMLCanvasElement => {
+      const made = document.createElement('canvas');
+
+      made.width = 16;
+      made.height = 16;
+
+      return made;
+    },
     // Each pack's own picture of each class borrowed from, under the pack's own name for it.
     own = new Map<string, HTMLCanvasElement>(),
     has = (packId: string, name: string): void => {
@@ -194,6 +202,109 @@ const run = async (): Promise<void> => {
     ],
     [{ x: 7, y: 9 }, null, null]
   );
+
+  // As a unit is drawn, on the map, in a city and in every list of units (`renderUnit`): what each canvas was asked
+  //  to draw is kept, as node has no canvas of its own.
+  const drawnOn = new WeakMap<object, [string, unknown[]][]>(),
+    prototype = Object.getPrototypeOf(canvas()),
+    { getContext } = prototype,
+    contexts = new WeakMap<object, unknown>();
+
+  prototype.getContext = function (this: HTMLCanvasElement): unknown {
+    if (!contexts.has(this)) {
+      const calls: [string, unknown[]][] = [];
+
+      drawnOn.set(this, calls);
+      contexts.set(
+        this,
+        new Proxy(
+          {},
+          {
+            get:
+              (_, method: string) =>
+              (...args: unknown[]): unknown => {
+                calls.push([method, args]);
+
+                return method === 'getImageData'
+                  ? {
+                      data: new Uint8ClampedArray(
+                        (args[2] as number) * (args[3] as number) * 4
+                      ),
+                      width: args[2],
+                      height: args[3],
+                    }
+                  : undefined;
+              },
+            set: (): boolean => true,
+          }
+        )
+      );
+    }
+
+    return contexts.get(this);
+  };
+
+  try {
+    const player = {
+        civilization: {
+          attributes: [{ name: 'colors', value: ['#ff0000', '#00ff00'] }],
+        },
+      } as never,
+      civ1 = packs.find(({ id }) => id === 'civ1')!,
+      // What the unit's own canvas was asked for: a marker is a disc and a letter, a sprite is drawn.
+      asked = (_: string, pack: typeof civ1): string[] =>
+        (
+          drawnOn.get(
+            renderUnit({ _, player, improvements: [] }, pack) as object
+          ) ?? []
+        )
+          .filter(([method]) =>
+            ['arc', 'fillText', 'drawImage'].includes(method)
+          )
+          .map(([method, args]) =>
+            method === 'fillText'
+              ? `fillText ${args[0]}`
+              : method === 'drawImage'
+              ? `drawImage${
+                  args[0] === own.get(key('civ2', 'units/knight'))
+                    ? ' knight'
+                    : ''
+                } at ${args[1]},${args[2]}`
+              : method
+          );
+
+    expect(
+      "a plugin's unit is drawn as the unit it borrows, in its player's colours as that unit is, and one borrowing nothing the pack has is the marker with its initial",
+      [
+        civ1.units.colouring.mode,
+        asked('Lancer', civ1),
+        asked('BeaconGuard', civ1),
+      ],
+      ['replaceColours', ['drawImage at 0,0'], ['arc', 'fillText B']]
+    );
+
+    // Civ2's own shield, at the place the borrowed unit has for it.
+    const shield =
+      civ2.units.colouring.mode === 'overlay'
+        ? civ2.units.colouring.sprite
+        : '';
+
+    own.set(spriteKey(civ2, shield), canvas());
+    assetStore.setDrawn(
+      new Map(
+        [...own].map(([spriteName, picture]) => [spriteName, () => picture])
+      )
+    );
+    await assetStore.pluginArtReady;
+
+    expect(
+      "on Civ2's art it is the borrowed unit under the player's shield, where that unit carries it",
+      [civ2.units.colouring.mode, asked('Lancer', civ2)],
+      ['overlay', ['drawImage knight at 0,0', 'drawImage at 7,9']]
+    );
+  } finally {
+    prototype.getContext = getContext;
+  }
 
   // Art the plugin brings for a pack is drawn there rather than what it borrows.
   const brought = canvas();

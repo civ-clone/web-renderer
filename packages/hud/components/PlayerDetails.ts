@@ -1,3 +1,4 @@
+import { offeredInThisGame } from '@civ-clone/ui-client/lib/playerActions';
 import {
   Player,
   PlayerGovernment,
@@ -296,7 +297,9 @@ export class PlayerDetails extends Element {
       );
     }
 
-    const revolution = actions.find((action) => action._ === 'Revolution'),
+    const revolution = actions.find(
+        (action) => action._ === 'Revolution' && offeredInThisGame(action)
+      ),
       transport = this.#transport,
       governmentName = plainText('PlayerDetails.Government.body', {
         government: t(`${government.current?._}.name`, {

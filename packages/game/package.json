@@ -23,8 +23,6 @@
   "exports": {
     "./app/startFailure": "./app/startFailure.ts",
     "./bootstrap": "./bootstrap.ts",
-    "./lib/refusedScenario": "./lib/refusedScenario.ts",
-    "./lib/temporarySpriteAliases": "./lib/temporarySpriteAliases.ts",
     "./lib/uiPackages": "./lib/uiPackages.ts"
   },
   "peerDependencies": {
