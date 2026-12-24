@@ -14,8 +14,11 @@ import Renderer from '@civ-clone/ui-game/bootstrap';
 import ReplaceableTransport from '@civ-clone/ui-client/ReplaceableTransport';
 import WorkerTransport from '@civ-clone/worker-transport/WorkerTransport';
 import { setBuild } from '@civ-clone/ui-client/lib/build';
-import { setInstalledAddOns } from '@civ-clone/ui-menus/lib/pluginSets';
-import { installedAddOns } from './addOns';
+import {
+  setInstalledAddOns,
+  setUnofferedSets,
+} from '@civ-clone/ui-menus/lib/pluginSets';
+import { installedAddOns, unofferedSets } from './addOns';
 import { setUiPageParts } from '@civ-clone/ui-game/lib/uiPackages';
 import uiPageParts from './uiPackages';
 import GuestWorker from '@civ-clone/ui-network/GuestWorker';
@@ -49,8 +52,10 @@ setBuild({
 });
 
 // The add-ons the build has (#1817), which New Game and the setup are to ask the worker about: there is a choice to make
-//  once one is installed.
+//  once one is installed. And the sets New Game doesn't offer (#2352): the worker is asked what it has while there is
+//  one, as it may have played it.
 setInstalledAddOns(installedAddOns);
+setUnofferedSets(unofferedSets);
 // What the UI packages bring to the page (#1823), started in each game that has them.
 setUiPageParts(uiPageParts);
 

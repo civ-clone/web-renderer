@@ -39,11 +39,13 @@ export type GameChoices = {
   /** The default set first, then each set with some of its art here. One game means nothing to choose. */
   games: PluginSetOption[];
   /**
-   * Every set the worker offers, in its order: the games, and the original rules of a game that has them beside its
-   *  own (#1248), which the setup offers as that game's Original rules rather than as a game of its own.
+   * Every set the worker offers that New Game does (#2352), in its order: the games, and the original rules of a game
+   *  that has them beside its own (#1248), which the setup offers as that game's Original rules rather than as a game
+   *  of its own.
    */
   sets: PluginSetOption[];
   default: string;
+  /** The set the worker has fixed, which may be one New Game doesn't offer (#2352): it is then none of `sets`. */
   chosen: string | null;
   /** The add-ons a game can be played with on top of a set (#1817), none from a worker or a build that has none. */
   addOns: AddOnOption[];
@@ -59,6 +61,17 @@ let installedAddOns: string[] = [];
 /** Says which add-ons are installed (#1817): the page's entry gives the ones the build has. None, unless it does. */
 export const setInstalledAddOns = (ids: string[]): void => {
   installedAddOns = [...ids];
+};
+
+// The sets the build has that New Game doesn't offer (`src/js/addOns.ts`), by id, known here for the same reason.
+let unofferedSets: string[] = [];
+
+/**
+ * Says which sets New Game doesn't offer (#2352): the page's entry gives the ones the build has. None, unless it does.
+ *  While there is one, the worker may have played it, so it is asked what it has before a new game (`mayOfferOtherGames`).
+ */
+export const setUnofferedSets = (ids: string[]): void => {
+  unofferedSets = [...ids];
 };
 
 /**
@@ -77,28 +90,34 @@ export const importableTilesets = (): string[] =>
 /**
  * Whether there can be another game to offer: once there is art beyond the interface's, which every game has, as a
  *  game that needs art of its own is drawn with another game's (Civ2's, imported) or civ.one's own isometric pixel art,
- *  which ships with it (#1063), or while an add-on is installed (#1817), whose tickbox the worker has to be asked for.
- *  Until then, nothing is asked of the worker, and nothing has been chosen there, so New Game, Earth and the setup go on
- *  as they always have.
+ *  which ships with it (#1063), or while an add-on is installed (#1817), whose tickbox the worker has to be asked for,
+ *  or a set New Game doesn't offer (#2352), which the worker may have played: asked, it says so, and is replaced for an
+ *  ordinary game. Until then, nothing is asked of the worker, and nothing has been chosen there, so New Game, Earth and
+ *  the setup go on as they always have.
  */
 export const mayOfferOtherGames = (): boolean =>
   installedAddOns.length > 0 ||
+  unofferedSets.length > 0 ||
   installedTilesets().some((tileset) => tileset.id !== interfaceTileset().id);
 
 /**
  * What New Game offers, from the worker's answer: the default, then the sets drawn with art of their own. A set that is
  *  another's original rules (#1248) isn't a game of its own: it's offered beneath that game in the setup, so New Game
  *  offers each game once, with its enhanced rules, as every new game has been played with (the first part of #1247).
+ *  A set New Game doesn't offer (#2352) is left out of both, so nothing made from these lists it, preselects it or
+ *  plays it: a worker that has it fixed (`chosen`) is replaced for whichever game is played, the default unless another
+ *  is picked.
  */
 export const gameChoices = ({
-  sets,
+  sets: every,
   default: defaultSet,
   chosen,
   addOns,
   chosenAddOns,
   chosenAlso,
 }: PluginSetsAnswer): GameChoices => {
-  const originals = new Set(
+  const sets = every.filter(({ offered }) => offered !== false),
+    originals = new Set(
       sets.flatMap(({ original }) =>
         typeof original === 'string' ? [original] : []
       )

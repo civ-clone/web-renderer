@@ -46,7 +46,12 @@ import Request from '@civ-clone/core-data-client/Request';
 import Transport from '@civ-clone/ui-client/Transport';
 import setupSwitch from '@civ-clone/ui-menus/lib/setupSwitch';
 import i18next from 'i18next';
-import { installTilesets, mapTileset } from '@civ-clone/ui-assets/lib/tilesets';
+import {
+  installTilesets,
+  mapTileset,
+  ruleSetMapTileset,
+  setRuleSetTileset,
+} from '@civ-clone/ui-assets/lib/tilesets';
 import supportedTopologies from '@civ-clone/ui-map/lib/supportedTopologies';
 import {
   followSavedRuleSet,
@@ -56,6 +61,8 @@ import {
   requestGameSetupData,
   preselectedGame,
   setInstalledAddOns,
+  setUnofferedSets,
+  setupGames,
   usableAddOns,
 } from '@civ-clone/ui-menus/lib/pluginSets';
 
@@ -197,6 +204,10 @@ const fakeWorkers = () => {
       defaults: {} as { [set: string]: string[] },
       // Only the default set, with no original rules beside it: one game, and nothing else to choose.
       single: false,
+      // A set New Game doesn't offer (#2352), `scenario`, told to the page beside the rest, saying so: with the art
+      //  packs it is drawn with, when it has its own, only to a page that has one of them, as any set is.
+      unoffered: false,
+      unofferedTilesets: [] as string[],
     },
     // Each with its art in the order it prefers it, as civ.one's are: Civ2's own, then the isometric pixel art, then the
     //  square and hex pixel art, for Civ2 on those grids (#1249).
@@ -285,7 +296,29 @@ const fakeWorkers = () => {
                   ...(worker.defaults[id] === undefined
                     ? {}
                     : { defaultAddOns: worker.defaults[id] }),
-                })),
+                }))
+                .concat(
+                  worker.unoffered &&
+                    (worker.unofferedTilesets.length === 0 ||
+                      worker.unofferedTilesets.some((id) =>
+                        (args as string[]).includes(id)
+                      ))
+                    ? [
+                        {
+                          id: 'scenario',
+                          tileset:
+                            worker.unofferedTilesets.find((id) =>
+                              (args as string[]).includes(id)
+                            ) ?? null,
+                          tilesets: worker.unofferedTilesets.filter((id) =>
+                            (args as string[]).includes(id)
+                          ),
+                          original: null,
+                          offered: false,
+                        } as any,
+                      ]
+                    : []
+                ),
               default: 'civ1-enhanced',
               chosen: worker.chosen,
             });
@@ -692,6 +725,185 @@ const civ2Metadata: PackMetadata = {
     );
 
     closeAll();
+  }
+
+  // A set New Game doesn't offer (#2352), such as a scenario's: the worker tells the page of it, saying so, and the page
+  //  never lists it. A worker that has played one, or loaded a save of one, is replaced for an ordinary game, which is
+  //  the default unless another is picked.
+  {
+    const choices = gameChoices({
+      sets: [
+        { id: 'civ1', tileset: null, original: null },
+        { id: 'civ1-enhanced', tileset: null, original: 'civ1' },
+        { id: 'scenario', tileset: null, original: null, offered: false },
+      ],
+      default: 'civ1-enhanced',
+      chosen: 'scenario',
+    });
+
+    expect(
+      "a set New Game doesn't offer is none of its games or of the setup's sets, and never the game preselected, though the worker has it or it is the one asked for",
+      [
+        choices.games.map(({ id }) => id),
+        choices.sets.map(({ id }) => id),
+        choices.chosen,
+        preselectedGame(choices),
+        preselectedGame(choices, 'scenario'),
+        preselectedGame(choices, 'scenario', choices.sets),
+      ],
+      [
+        ['civ1-enhanced'],
+        ['civ1', 'civ1-enhanced'],
+        'scenario',
+        'civ1-enhanced',
+        'civ1-enhanced',
+        'civ1-enhanced',
+      ]
+    );
+
+    // One that is an offered game's rules played another way names that game as its original, which stays a game.
+    const withOriginal = gameChoices({
+      sets: [
+        { id: 'civ1-enhanced', tileset: null, original: null },
+        { id: 'civ2', tileset: 'civ2', original: null },
+        { id: 'scenario', tileset: 'civ2', original: 'civ2', offered: false },
+      ],
+      default: 'civ1-enhanced',
+      chosen: null,
+    });
+
+    expect(
+      "a game that a set New Game doesn't offer names as its original rules is still listed, as a game of its own",
+      [
+        withOriginal.games.map(({ id }) => id),
+        setupGames(withOriginal).games,
+        setupGames(withOriginal).originals,
+      ],
+      [['civ1-enhanced', 'civ2'], ['civ1-enhanced', 'civ2'], {}]
+    );
+
+    expect(
+      'with no such set installed, no add-on and no art, the worker is asked nothing',
+      mayOfferOtherGames(),
+      false
+    );
+
+    setUnofferedSets(['scenario']);
+
+    expect(
+      'with one installed the worker is asked which game it has, as it may have played it',
+      mayOfferOtherGames(),
+      true
+    );
+
+    for (const [name, ask] of [
+      ['classic', GameSetupWindow.ask.bind(GameSetupWindow)],
+      ['modern', GameSetupForm.ask.bind(GameSetupForm)],
+    ] as const) {
+      closeAll();
+
+      const { log, transport, worker } = fakeWorkers();
+
+      worker.unoffered = true;
+      worker.chosen = 'scenario';
+
+      await ask(transport, () => {});
+
+      const setup = openDialogs().find((dialog) =>
+        dialog.classList.contains('game-setup-window')
+      );
+
+      expect(
+        `${name}: the setup opened on a worker that has a set New Game doesn't offer replaces it, is for the default, and lists no such game or rules`,
+        [
+          log.filter(([channel]) => channel === 'replace'),
+          channels(log).includes('choosePluginSet'),
+          worker.chosen,
+          setupSet(setup),
+          Array.from(
+            setup?.querySelectorAll<HTMLInputElement>(
+              'input[name=rule-variant], input[name=rule-game]'
+            ) ?? []
+          ).some(({ value }) => value === 'scenario'),
+          /scenario/i.test(text(setup ?? null)),
+        ],
+        [
+          [['replace', 'scenario']],
+          false,
+          'civ1-enhanced',
+          'civ1-enhanced',
+          false,
+          false,
+        ]
+      );
+    }
+
+    closeAll();
+
+    // Quick start and Earth: what the last game was played with is never taken for the game to play.
+    {
+      const { log, transport, worker } = fakeWorkers();
+
+      worker.unoffered = true;
+      worker.chosen = 'scenario';
+      stored.clear();
+      stored.set(
+        'civ.newGame',
+        JSON.stringify({
+          scenario: { topologyId: 'square', size: 'huge', players: 3 },
+        })
+      );
+
+      askNewGame(transport, undefined, noSetup);
+      await settle();
+
+      const offered = shown().options;
+
+      choose('civ1-enhanced');
+      await settle();
+
+      expect(
+        "New Game doesn't list it, and its quick start plays the default on a new worker, not the set the last game was played with",
+        [
+          offered.some((option) => /scenario/i.test(option)),
+          log.filter(([channel]) => channel === 'replace'),
+          channels(log).includes('choosePluginSet'),
+          worker.chosen,
+          shown().title,
+        ],
+        [
+          false,
+          [['replace', 'scenario']],
+          false,
+          'civ1-enhanced',
+          'Difficulty level',
+        ]
+      );
+
+      closeAll();
+
+      const earth = fakeWorkers();
+
+      earth.worker.unoffered = true;
+      earth.worker.chosen = 'scenario';
+      askEarth(earth.transport);
+      await settle();
+
+      expect(
+        'Earth plays the default on a new worker too, and asks how big a world',
+        [
+          earth.log.filter(([channel]) => channel === 'replace'),
+          channels(earth.log).includes('choosePluginSet'),
+          shown().title,
+        ],
+        [[['replace', 'scenario']], false, 'How big a world?']
+      );
+
+      closeAll();
+      stored.clear();
+    }
+
+    setUnofferedSets([]);
   }
 
   // Add-ons (#1817): plugins a game can be played with on top of its set, ticked in the setup's Rules section. A game
@@ -1794,6 +2006,56 @@ const civ2Metadata: PackMetadata = {
     );
 
     closeAll();
+  }
+
+  // A save of a set New Game doesn't offer (#2352) is loaded as any save is: the page follows its rules' art from what
+  //  the worker says of the set, which it still tells the page of, saying it isn't offered.
+  {
+    const followed = async (
+      tilesets: string[]
+    ): Promise<[string | null, string | null, string[]]> => {
+      const { log, transport, worker } = fakeWorkers();
+
+      worker.unoffered = true;
+      worker.unofferedTilesets = tilesets;
+      setRuleSetTileset('iso-pixelart');
+
+      const failure = await followSavedRuleSet(transport, 'scenario').then(
+        () => null,
+        (error: Error) => error.message
+      );
+
+      return [
+        failure === null ? null : failure.replace(/scenario/g, '…'),
+        ruleSetMapTileset('staggered-iso')?.id ?? null,
+        channels(log).filter((channel) => channel !== 'pluginSets'),
+      ];
+    };
+
+    expect(
+      "a save of a set New Game doesn't offer has its map drawn as its rules say, and fixes nothing in the worker: with no art of its own, as the player chose; with art that is here, with that; and with art that isn't, it is refused, saying which to import",
+      [
+        await followed([]),
+        await followed(['iso-pixelart']),
+        await followed(['civ2']),
+      ],
+      [
+        [null, null, []],
+        [null, 'iso-pixelart', []],
+        [
+          i18next
+            .t('SavedGame.needs-rules-art', {
+              game: '…',
+              tileset: 'Civilization II',
+            })
+            .replace(/scenario/g, '…'),
+          null,
+          [],
+        ],
+      ]
+    );
+
+    setRuleSetTileset(null);
   }
 
   installTilesets({ civ2: { complete: true, metadata: civ2Metadata } });
