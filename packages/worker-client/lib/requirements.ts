@@ -17,6 +17,7 @@ import Part from '@civ-clone/core-spaceship/Part';
 import Unit from '@civ-clone/core-unit/Unit';
 import { contributedCivilopedia } from '../contributions';
 import { defaultGame } from '@civ-clone/core-game/defaultGame';
+import { isScenarioGame } from './scenarioGame';
 import { typeNameOf } from '@civ-clone/core-data-object/DataObject';
 import {
   RequirementTargetData,
@@ -79,15 +80,30 @@ type Class = Function & { prototype: object };
  *  is a kind of (`Naval`). Nor is one that needs something that isn't: a government whose advance the game hasn't.
  *  Entries about a thing that isn't in the game aren't the game's, and what isn't in the game isn't named by those
  *  that are: "Currency allows Trade" is nothing to say where there is no Trade.
+ *
+ * Only a scenario's game is read this way (`scenario`: whether this worker's set says it is one). Any other game has
+ *  all its rule set has, and says of it what it always said: every entry in force, with every target it names, as an
+ *  add-on's Wonder that needs either of two advances names both, though the game has one of them.
  */
 export const inThisGame = (
-  game: Game = defaultGame
+  game: Game = defaultGame,
+  scenario: boolean = isScenarioGame()
 ): {
   /** Whether `Item` is in the game: anything not of a listed kind (a terrain, a condition's class) always is. */
   has: (Item: unknown) => boolean;
   /** The entries in force that are the game's, each with the targets of it that are. */
   entries: { entry: Requirement; targets: Target[] }[];
 } => {
+  if (!scenario) {
+    return {
+      has: (): boolean => true,
+      entries: entriesInForce(game.requirements, game.rules).map((entry) => ({
+        entry,
+        targets: [...entry.targets],
+      })),
+    };
+  }
+
   const classes = [
       ...(game.advances.entries() as unknown[]),
       ...(game.availableCityBuildItems.entries() as unknown[]),

@@ -7,7 +7,7 @@ i18next.addResources('en', 'default', {
   'DistantOrder.square.title': 'Choose a square',
   'GameMenu.cheat.enabled': 'Cheat mode enabled',
   'JoinCity.too-large.body':
-    '{{- city}} is too large for {{settlers}} to join. Only cities smaller than size {{size}} can be joined.',
+    '{{- city}} is too large for {{- settlers}} to join. Only cities smaller than size {{size}} can be joined.',
   'JoinCity.too-large.title': 'City too large',
   // What the loading bar says is being waited for (#1715).
   'Loading.art': 'Fetching the artwork…',
@@ -55,9 +55,9 @@ i18next.addResources('en', 'default', {
   'Welcome.start-helped.advances':
     'To make up for a poor start, you have been given knowledge of {{advances, list}}.',
   'Welcome.start-helped.both':
-    'To make up for a poor start, you have been given a second {{settlers}} unit, and knowledge of {{advances, list}}.',
+    'To make up for a poor start, you have been given a second {{- settlers}} unit, and knowledge of {{advances, list}}.',
   'Welcome.start-helped.settlers':
-    'To make up for a poor start, you have been given a second {{settlers}} unit.',
+    'To make up for a poor start, you have been given a second {{- settlers}} unit.',
   'Welcome.your-people-have-knowledge-of':
     'Your people have knowledge of {{advances, list}}.',
   'WorkerFailure.body':

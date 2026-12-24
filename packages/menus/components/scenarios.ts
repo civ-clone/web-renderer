@@ -6,6 +6,7 @@ import {
 import { PluginSetsAnswer } from '@civ-clone/ui-protocol/Requests/PluginSets';
 import Difficulties from '@civ-clone/ui-protocol/Requests/Difficulties';
 import Transport from '@civ-clone/ui-client/Transport';
+import { MainMenuExtra } from '@civ-clone/ui-client/lib/mainMenu';
 import { ListRow, openChoice } from '@civ-clone/ui-client/lib/choiceList';
 import {
   difficultyLabels,
@@ -21,6 +22,7 @@ import {
   ScenarioChoice,
   askScenarios,
   scenarioChoices,
+  scenariosOffered,
 } from '../lib/scenarios';
 import { gameTitle } from '../lib/gameNames';
 import { FinishedHandler, startNewGame } from './newGame';
@@ -201,5 +203,20 @@ export const askScenario = (
     // Not answered: the player has been told, and the menu is still there (#580).
     .catch(unlessRequestFailed);
 };
+
+/**
+ * Scenarios, as the main menu's item beside New Game in either interface, with its key: there only while the page's
+ *  address asks for scenarios (`search`, read as the menu is built) and there is one to play here.
+ */
+export const scenariosMenuExtra = (
+  transport: () => Transport,
+  search: () => string
+): MainMenuExtra => ({
+  name: 'scenarios',
+  label: () => t('Scenarios.menu'),
+  hotkey: () => t('Scenarios.key'),
+  shown: () => scenariosOffered(search()),
+  action: (finished) => askScenario(transport(), finished),
+});
 
 export default askScenario;

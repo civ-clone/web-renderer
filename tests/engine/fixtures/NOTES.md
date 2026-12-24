@@ -979,3 +979,12 @@ The checksums (`3fa76a42 / 64f1d95e / 6b7fc403`), state, DTO and random-call cou
   change recorded on its cost is named `setCost` where it was `city-grow` or `city-shrink`. Nothing else in it differs.
 - `client-transcript.json` is re-recorded for the same reason: 11 of its 331 messages carry a food box's cost. With
   those names made one, every message is as it was.
+
+## Accepted change: a world says whether it goes round (#2354)
+
+- **Two fields more on every world, and no play changed:** a world keeps whether it goes round east to west and north
+  to south (`wrapsX`, `wrapsY`), for worlds with edges. In `baseline.json` each checkpoint has two fields more (9740 to
+  9742, 9841 to 9843, 10058 to 10060) and its checksum, state hash and DTO move, the DTO by the two values each world
+  is sent with. Entity, object and registry counts are unchanged.
+- `client-transcript.json` moves for the same reason: the first `gameData` carries the two values, so its hash and
+  the transcript's do (331 messages, as before).

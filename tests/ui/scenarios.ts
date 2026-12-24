@@ -32,6 +32,15 @@ import { assetStore } from '@civ-clone/ui-assets/AssetStore';
 import i18next from 'i18next';
 import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
 import { resetStore } from './lib/FakeStore';
+import { join } from 'node:path';
+import { provideSaveLoader } from '@civ-clone/ui-menus/lib/savedGame';
+import { readFileSync } from 'node:fs';
+import setCityFounder from '@civ-clone/ui-client/lib/cityFounder';
+import {
+  deleteSave,
+  keepSave,
+  listSaves,
+} from '@civ-clone/ui-client/lib/browserSaves';
 import { setBuild } from '@civ-clone/ui-client/lib/build';
 import {
   addMainMenuExtra,
@@ -67,9 +76,12 @@ import {
 import {
   hasScenarios,
   scenarioChoices,
+  scenariosAsked,
   setScenarios,
 } from '@civ-clone/ui-menus/lib/scenarios';
-import askScenario from '@civ-clone/ui-menus/components/scenarios';
+import askScenario, {
+  scenariosMenuExtra,
+} from '@civ-clone/ui-menus/components/scenarios';
 import { askNewGame } from '@civ-clone/ui-menus/components/newGame';
 import { setUnofferedSets } from '@civ-clone/ui-menus/lib/pluginSets';
 import { ruleSetMapTileset } from '@civ-clone/ui-assets/lib/tilesets';
@@ -355,13 +367,15 @@ const modernItems = (element: HTMLElement): string[] =>
   const started: string[] = [];
   let menuTransport = fakeWorker().transport;
 
-  addMainMenuExtra({
-    name: 'scenarios',
-    label: () => i18next.t('Scenarios.menu'),
-    hotkey: () => i18next.t('Scenarios.key'),
-    shown: hasScenarios,
-    action: (finished) => askScenario(menuTransport, finished),
-  });
+  // The page's address, as the menu reads it: asking for scenarios, until a check below takes that away.
+  let search = '?scenarios=1';
+
+  addMainMenuExtra(
+    scenariosMenuExtra(
+      () => menuTransport,
+      () => search
+    )
+  );
 
   provideStartPreparation(async (grid): Promise<boolean> => {
     started.push(grid);
@@ -416,6 +430,139 @@ const modernItems = (element: HTMLElement): string[] =>
     );
     stored.set('civ.difficulty', 'Warlord');
     started.length = 0;
+
+    // Not offered yet (#2353): without `?scenarios=1` in the address neither menu has the item, and S does nothing.
+    for (const without of ['', '?scenarios=0', '?p2p=1']) {
+      search = without;
+
+      // A scenario's game kept in the browser is still there to go on with: Continue asks nothing of the address.
+      await keepSave(
+        'Shu, turn 3',
+        new Blob(['']),
+        'autosave',
+        () => {},
+        () => Date.now(),
+        { civilization: 'Shu', turn: 3, year: 202 }
+      );
+
+      const menus = await openMenus(transport),
+        before = log.length;
+
+      document.body.dispatchEvent(
+        new (globalThis as any).KeyboardEvent('keydown', {
+          key: 's',
+          bubbles: true,
+          cancelable: true,
+        })
+      );
+
+      await settle();
+
+      expect(
+        `${interfaceName}: with a scenario to play but '${without}' as the address, Continue still leads for a saved game, neither menu offers Scenarios, and S asks the worker nothing`,
+        [
+          scenariosAsked(without),
+          modernItems(menus.modern)[0],
+          modernItems(menus.modern).includes('scenarios'),
+          classicButtons(menus.classic).includes('Scenarios'),
+          mainMenuExtras().length,
+          log.length - before,
+        ],
+        [false, 'continue', false, false, 0, 0]
+      );
+
+      menus.remove();
+      await deleteSave((await listSaves())[0]!.savedAt);
+    }
+
+    // And a real game of the scenario, saved by the engine's own suite (`threeKingdoms`'s `play`, kept as a fixture),
+    //  goes on from Continue with no `?scenarios=1`: its seats are shown, and it is loaded as the scenario's set.
+    if (interfaceName === 'modern') {
+      search = '';
+
+      const loads: { pluginSet: unknown; seats: unknown }[] = [];
+
+      provideSaveLoader((load): void => {
+        loads.push({
+          pluginSet: JSON.parse(load.data).pluginSet,
+          seats: load.seats,
+        });
+      });
+
+      await keepSave(
+        'Shu, turn 22',
+        new Blob([
+          readFileSync(
+            join(
+              process.cwd(),
+              'tests',
+              'ui',
+              'fixtures',
+              'three-kingdoms-save.json.gz'
+            )
+          ),
+        ]),
+        'autosave',
+        () => {},
+        () => Date.now(),
+        { civilization: 'Shu', turn: 22, year: 221 }
+      );
+
+      // A worker of its own, which says which computer players there are, as the seats' window asks.
+      const other = fakeWorker().transport,
+        menus = await openMenus({
+          ...other,
+          request: (request: Request): Promise<unknown> =>
+            request.channel() === 'aiClients'
+              ? Promise.resolve(['SimpleAIClient'])
+              : other.request(request),
+        } as unknown as Transport);
+
+      document.body.dispatchEvent(
+        new (globalThis as any).KeyboardEvent('keydown', {
+          key: 'c',
+          bubbles: true,
+          cancelable: true,
+        })
+      );
+
+      // The save is unpacked and read first, which takes as long as it takes: waited for, not timed.
+      const waitFor = async (there: () => boolean): Promise<void> => {
+        for (let tries = 0; tries < 400 && !there(); tries++) {
+          await new Promise((resolve) => setTimeout(resolve, 25));
+        }
+      };
+
+      await waitFor(
+        () => document.querySelector('.resume-game-window') !== null
+      );
+
+      const seats = document.querySelector('.resume-game-window'),
+        civilizations = Array.from(
+          seats?.querySelectorAll('table.seats tbody tr') ?? []
+        ).map((row) => row.querySelector('td')?.textContent);
+
+      (seats?.querySelector('button.resume') as HTMLButtonElement)?.click();
+
+      await waitFor(() => loads.length > 0);
+
+      expect(
+        'with no ?scenarios=1, Continue shows the seats of a saved game of the Three Kingdoms and loads it, as the scenario it is',
+        [
+          modernItems(menus.modern).includes('scenarios'),
+          civilizations.length,
+          loads.map(({ pluginSet }) => pluginSet),
+        ],
+        [false, 4, ['three-kingdoms']]
+      );
+
+      provideSaveLoader(null);
+      menus.remove();
+      document.querySelector('.resume-game-window')?.remove();
+      await deleteSave((await listSaves())[0]!.savedAt);
+    }
+
+    search = '?scenarios=1';
 
     const kept = JSON.stringify([...stored]),
       menus = await openMenus(transport);
@@ -993,6 +1140,45 @@ const modernItems = (element: HTMLElement): string[] =>
     );
 
     forgetGameLacks();
+
+    // One transport outlives its games: an answer that comes after its game was left says nothing of the next game,
+    //  asked of the same transport.
+    {
+      const answers: ((answer: unknown) => void)[] = [],
+        same = {
+          request: (request: Request): Promise<unknown> =>
+            request.channel() === 'cityFounders'
+              ? Promise.resolve([])
+              : new Promise((resolve) => answers.push(resolve)),
+        } as never,
+        left = loadGameLacks(same);
+
+      forgetGameLacks();
+
+      const next = loadGameLacks(same);
+
+      answers[1]!([]);
+      answers[0]!(['wonders']);
+
+      expect(
+        "an answer about a game that was left, come late from the transport the next game has too, isn't taken for the next game's",
+        [await left, await next, gameLacks('wonders')],
+        [false, false, false]
+      );
+
+      forgetGameLacks();
+    }
+
+    // A founder's name is put into the words as it is, as other names are: its marks aren't written as HTML's.
+    setCityFounder("Pioneers & O'Neill's");
+
+    expect(
+      'a founder whose name has an ampersand and an apostrophe is named with them',
+      i18next.t('GameTip.expand').slice(0, 66),
+      "More cities mean more of everything. Build Pioneers & O'Neill's to"
+    );
+
+    setCityFounder(null);
 
     // What the help calls the unit that founds cities, and whether it sends a city in disorder to a Temple (#2353).
     const help = (): string[] => [

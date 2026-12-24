@@ -345,6 +345,7 @@
     "test:observer-defeat": "node tools/run-suite.js engine observerDefeat",
     "test:stop-at-ending": "node tools/run-suite.js engine stopAtEnding",
     "test:three-kingdoms": "node tools/run-suite.js engine threeKingdoms",
+    "test:in-this-game": "node tools/run-suite.js engine inThisGame",
     "test:counters": "node tools/run-suite.js engine counters",
     "test:save-seats": "node tools/run-suite.js engine saveSeats",
     "test:load-mid-round": "node tools/run-suite.js engine loadMidRound",

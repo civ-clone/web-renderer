@@ -23,6 +23,7 @@ import { tmpdir } from 'os';
 import { instance as cityBuildRegistryInstance } from '@civ-clone/core-city-build/CityBuildRegistry';
 import { instance as cityRegistryInstance } from '@civ-clone/core-city/CityRegistry';
 import { instance as engine } from '@civ-clone/core-engine/Engine';
+import withoutIdleRevolution from '@civ-clone/ui-worker-client/lib/revolutionChoice';
 import { instance as playerGovernmentRegistryInstance } from '@civ-clone/core-government/PlayerGovernmentRegistry';
 import { instance as playerRegistryInstance } from '@civ-clone/core-player/PlayerRegistry';
 import { instance as playerResearchRegistryInstance } from '@civ-clone/core-science/PlayerResearchRegistry';
@@ -71,6 +72,9 @@ type Report = {
     units: string[];
     // The governments the person could change to now.
     governments: string[];
+    // Whether the rules offer the person a revolution, whether the list the page is patched with has it, and how many
+    //  times it is in what the page was sent: the first `gameData`, and everything after.
+    revolution: (boolean | number)[];
     cities: string[];
   } | null;
   turns: number;
@@ -298,6 +302,38 @@ const play = (name: string, path: string | null): void => {
                     .available()
                     .map((Government) => Government.name)
                     .sort(),
+                  revolution: [
+                    ...[
+                      person.actions(),
+                      withoutIdleRevolution(person.actions(), person),
+                    ].map((actions) =>
+                      actions.some(
+                        (action) => action.constructor.name === 'Revolution'
+                      )
+                    ),
+                    ...[
+                      sent.filter(({ channel }) => channel === 'gameData')[0],
+                      ...sent.filter(({ channel }) => channel !== 'gameData'),
+                    ]
+                      .map(
+                        (message) =>
+                          JSON.stringify(message ?? null).split(
+                            '"_":"Revolution"'
+                          ).length - 1
+                      )
+                      .reduce(
+                        (counts: number[], count, index) =>
+                          index === 0
+                            ? [count, 0]
+                            : [counts[0]!, counts[1]! + count],
+                        [0, 0]
+                      ),
+                    // That the first data does carry the person's actions, by another it has.
+                    JSON.stringify(
+                      sent.filter(({ channel }) => channel === 'gameData')[0] ??
+                        null
+                    ).includes('"_":"AdjustTradeRates"'),
+                  ],
                   cities: cityRegistryInstance
                     .getByPlayer(person)
                     .map((city) => city.name())
@@ -720,6 +756,11 @@ if (scenario !== null) {
       'the person, who knows no Monarchy yet, can change to no other government',
       played.human?.governments,
       ['Despotism']
+    );
+    expect(
+      'so, though the rules offer a revolution as they always do, the page is not given one that would only bring Anarchy and Despotism again: not in the first data of a new game, where its buttons are made from, nor in anything sent after',
+      played.human?.revolution,
+      [true, false, 0, 0, true]
     );
     expect(
       'and the worker says the game has no spaceship, Temple or Wonders, for the page to leave out what is about them, and that Migrants found its cities: there is Monarchy to change to, so a revolution is offered, and Future Technology and pollution are still in it',

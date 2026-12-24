@@ -18,8 +18,8 @@ import {
   setInstalledAddOns,
   setUnofferedSets,
 } from '@civ-clone/ui-menus/lib/pluginSets';
-import { hasScenarios, setScenarios } from '@civ-clone/ui-menus/lib/scenarios';
-import askScenario from '@civ-clone/ui-menus/components/scenarios';
+import { setScenarios } from '@civ-clone/ui-menus/lib/scenarios';
+import { scenariosMenuExtra } from '@civ-clone/ui-menus/components/scenarios';
 import { installedAddOns, scenarios, unofferedSets } from './addOns';
 import { setUiPageParts } from '@civ-clone/ui-game/lib/uiPackages';
 import uiPageParts from './uiPackages';
@@ -128,14 +128,14 @@ if (joining) {
           );
         });
 
-  // Scenarios (#2353), beside New Game in either interface's menu, while there is one to play here.
-  addMainMenuExtra({
-    name: 'scenarios',
-    label: () => t('Scenarios.menu'),
-    hotkey: () => t('Scenarios.key'),
-    shown: hasScenarios,
-    action: (finished) => askScenario(transport, finished),
-  });
+  // Scenarios (#2353), beside New Game in either interface's menu, while there is one to play here: not offered yet,
+  //  so only where the address asks for them (`?scenarios=1`).
+  addMainMenuExtra(
+    scenariosMenuExtra(
+      () => transport,
+      () => window.location.search
+    )
+  );
 
   if (hosting !== null) {
     // The way back to the link, from the menu, for as long as it offers a new game.

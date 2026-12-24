@@ -148,8 +148,16 @@ export class Territories {
   #seeded = false;
   #world: TerritoryWorld;
 
+  // Whether the world goes round each way: asked of its topology once, as every key needs both.
+  #wrapsX: boolean;
+  #wrapsY: boolean;
+
   constructor(world: TerritoryWorld) {
+    const topology = world.topology();
+
     this.#world = world;
+    this.#wrapsX = topology.wrapsX?.() ?? true;
+    this.#wrapsY = topology.wrapsY?.() ?? true;
   }
 
   /** Whether any square has an owner. */
@@ -404,15 +412,14 @@ export class Territories {
   // The tile's key, wrapped into the world on each axis that goes round. Past an edge of one that does not (#2354) the
   //  place keeps its own key, which is no tile's: it is never the tile on the far side.
   #key(x: number, y: number): string {
-    const topology = this.#world.topology(),
-      along = (at: number, count: number, wraps: boolean): number =>
-        wraps ? ((at % count) + count) % count : at;
+    const along = (at: number, count: number, wraps: boolean): number =>
+      wraps ? ((at % count) + count) % count : at;
 
-    return `${along(
-      x,
-      this.#world.width(),
-      topology.wrapsX?.() ?? true
-    )},${along(y, this.#world.height(), topology.wrapsY?.() ?? true)}`;
+    return `${along(x, this.#world.width(), this.#wrapsX)},${along(
+      y,
+      this.#world.height(),
+      this.#wrapsY
+    )}`;
   }
 }
 
