@@ -40,6 +40,7 @@ new Game(transport, {
       id: 'lazy',
       manifest: {},
       hidden: false,
+      offered: true,
       tilesets: [],
       original: null,
       coreAddOns: [],

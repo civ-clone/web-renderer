@@ -15,6 +15,7 @@ export const civOnePlugins: Plugins = {
       id: pluginSets.default,
       manifest: civOneManifest,
       hidden: false,
+      offered: true,
       tilesets: [],
       original: null,
       coreAddOns: [],
