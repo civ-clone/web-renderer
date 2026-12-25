@@ -2350,8 +2350,8 @@ packages:
   '@civ-clone/base-science-research-tiered-cost@0.1.1':
     resolution: {integrity: sha512-vly7vi+4cZQ7MHpQfZIILZG+Z6GBidt7D/M1Z6GDM3tlloP1Xu4I81NNQxe3qWEudiX0bFvcsJvKQrHBo5vfnQ==}
 
-  '@civ-clone/base-science-research@0.1.1':
-    resolution: {integrity: sha512-RCvepooU34ie79UiEk9zXhZeX4aM9R6qQpwwj+8u/h7zhznYFdOMN/rwwNFrB5Hmkj/ZnHWlyScQEAsSEtCAXw==}
+  '@civ-clone/base-science-research@0.1.2':
+    resolution: {integrity: sha512-lQObYvq8JkxxyQhErYQTRHFx21yIvqrcYb2Y1I7dOlFd9NRD0I3pbK397Nx70dlwiql4XKsx6xMMAUapdyS3eg==}
 
   '@civ-clone/base-spaceship-fuel@0.1.0':
     resolution: {integrity: sha512-FrVR4JWqk23U72nFQWJ1meP3RBYKFYzkmWomFrwvfJ6zj2PMfPjy7tpAE+PWi+qxvh3/5cEtgDQfhgCjTzvknw==}
@@ -2885,8 +2885,8 @@ packages:
   '@civ-clone/base-unit-knight@0.1.0':
     resolution: {integrity: sha512-LVhADX0ozE4g6RSmiRgJWrVA+nkC6iHI253i+T9iOkbbGm+y2qFyn7CXmgRxg36F2gQgGQgLKJr4K+nZtGIppQ==}
 
-  '@civ-clone/base-unit-lifecycle@0.1.8':
-    resolution: {integrity: sha512-2lcMNCYjGCNFgkgwBJOpTMTFDWCtQROhyPZPynWUeEy+gPz1jVNQz/63rMUtojTbdsq+9DQP5zDPZpn8smyyuw==}
+  '@civ-clone/base-unit-lifecycle@0.1.9':
+    resolution: {integrity: sha512-7rH9wpST+ENsVlK8Qd3iOcOVblbrBa/S6mJJlKiiJ9Opl4thtXXidpylf0DsxoFmc28WRfhZ7KlEA6mc3c8rLA==}
 
   '@civ-clone/base-unit-marine@0.1.1':
     resolution: {integrity: sha512-Nu+/RZZQnYgGPL9h2inFoYbMphTvvrvtBNZ+/TE9AfA57EB6vLh8qqq2istn49oizpmUeVYbPKrEcNAFy3Ko6Q==}
@@ -6636,7 +6636,7 @@ snapshots:
       '@civ-clone/core-requirement': 0.1.3
       '@civ-clone/core-science': 0.1.11
 
-  '@civ-clone/base-science-research@0.1.1':
+  '@civ-clone/base-science-research@0.1.2':
     dependencies:
       '@civ-clone/core-city': 0.1.29
       '@civ-clone/core-client': 0.1.4
@@ -7733,7 +7733,7 @@ snapshots:
     dependencies:
       '@civ-clone/base-unit-type-fortifiable': 0.1.0
 
-  '@civ-clone/base-unit-lifecycle@0.1.8(@civ-clone/core-unit-promotion@0.1.2(@civ-clone/core-rule@0.1.13)(@civ-clone/core-unit-improvement@0.1.3)(@civ-clone/core-unit@0.1.38)(@civ-clone/core-yield@0.1.6))':
+  '@civ-clone/base-unit-lifecycle@0.1.9(@civ-clone/core-unit-promotion@0.1.2(@civ-clone/core-rule@0.1.13)(@civ-clone/core-unit-improvement@0.1.3)(@civ-clone/core-unit@0.1.38)(@civ-clone/core-yield@0.1.6))':
     dependencies:
       '@civ-clone/base-unit-action-embark': 0.1.6
       '@civ-clone/base-unit-action-establish-embassy': 0.1.1
@@ -8731,7 +8731,7 @@ snapshots:
       '@civ-clone/base-civilization-barbarian': 0.1.1
       '@civ-clone/base-government-change': 0.1.3
       '@civ-clone/base-science-advance-future-technology': 0.1.0
-      '@civ-clone/base-science-research': 0.1.1
+      '@civ-clone/base-science-research': 0.1.2
       '@civ-clone/civ1-difficulty': https://codeload.github.com/civ-clone/civ1-difficulty/tar.gz/d379c01310c139b0a64eb63471a67b50adc4dea0
       '@civ-clone/civ1-government': https://codeload.github.com/civ-clone/civ1-government/tar.gz/e80d291bc99b8d9ae3175d9b705be26ad891cfbd
       '@civ-clone/core-city': 0.1.29
@@ -8926,7 +8926,7 @@ snapshots:
       '@civ-clone/base-unit-action-steal-technology': 0.1.1
       '@civ-clone/base-unit-agent': 0.1.2
       '@civ-clone/base-unit-improvement-veteran': 0.2.1(@civ-clone/core-unit-promotion@0.1.2(@civ-clone/core-rule@0.1.13)(@civ-clone/core-unit-improvement@0.1.3)(@civ-clone/core-unit@0.1.38)(@civ-clone/core-yield@0.1.6))
-      '@civ-clone/base-unit-lifecycle': 0.1.8(@civ-clone/core-unit-promotion@0.1.2(@civ-clone/core-rule@0.1.13)(@civ-clone/core-unit-improvement@0.1.3)(@civ-clone/core-unit@0.1.38)(@civ-clone/core-yield@0.1.6))
+      '@civ-clone/base-unit-lifecycle': 0.1.9(@civ-clone/core-unit-promotion@0.1.2(@civ-clone/core-rule@0.1.13)(@civ-clone/core-unit-improvement@0.1.3)(@civ-clone/core-unit@0.1.38)(@civ-clone/core-yield@0.1.6))
       '@civ-clone/base-unit-trait-attack-ends-turn': 0.1.0
       '@civ-clone/base-unit-trait-carries': 0.1.0
       '@civ-clone/base-unit-trait-coast-bound': 0.1.0
@@ -9964,7 +9964,7 @@ snapshots:
       '@civ-clone/base-science-advance-university': 0.1.1
       '@civ-clone/base-science-advance-warriorcode': 0.1.1
       '@civ-clone/base-science-advance-writing': 0.1.0
-      '@civ-clone/base-science-research': 0.1.1
+      '@civ-clone/base-science-research': 0.1.2
       '@civ-clone/base-terrain-yield-trade': 0.1.0
       '@civ-clone/base-trade-rate-luxuries': 0.1.0
       '@civ-clone/base-trade-rate-research': 0.1.1
@@ -10263,7 +10263,7 @@ snapshots:
       '@civ-clone/base-unit-improvement-veteran': 0.2.1(@civ-clone/core-unit-promotion@0.1.2(@civ-clone/core-rule@0.1.13)(@civ-clone/core-unit-improvement@0.1.3)(@civ-clone/core-unit@0.1.38)(@civ-clone/core-yield@0.1.6))
       '@civ-clone/base-unit-ironclad': 0.1.1
       '@civ-clone/base-unit-knight': 0.1.0
-      '@civ-clone/base-unit-lifecycle': 0.1.8(@civ-clone/core-unit-promotion@0.1.2(@civ-clone/core-rule@0.1.13)(@civ-clone/core-unit-improvement@0.1.3)(@civ-clone/core-unit@0.1.38)(@civ-clone/core-yield@0.1.6))
+      '@civ-clone/base-unit-lifecycle': 0.1.9(@civ-clone/core-unit-promotion@0.1.2(@civ-clone/core-rule@0.1.13)(@civ-clone/core-unit-improvement@0.1.3)(@civ-clone/core-unit@0.1.38)(@civ-clone/core-yield@0.1.6))
       '@civ-clone/base-unit-marine': 0.1.1
       '@civ-clone/base-unit-mechanizedinfantry': 0.1.0
       '@civ-clone/base-unit-missilecruiser': 0.1.1
