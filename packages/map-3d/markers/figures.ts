@@ -1209,7 +1209,7 @@ export const unitBodyGeometry = (
     return mergeParts(parts);
   }
 
-  if (!afloat) {
+  if (!afloat && stand > 0) {
     parts.push({
       shape: standShape,
       colour: colours[1],

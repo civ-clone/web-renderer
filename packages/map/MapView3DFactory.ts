@@ -137,6 +137,12 @@ export type MapView3DDeps = {
     get(): number;
     onChange(changed: () => void): () => void;
   };
+  // Whether units stand on bases, as the player chose it, and what tells of a change, returning what stops it. They do
+  //  where there's none.
+  unitBases?: {
+    get(): boolean;
+    onChange(changed: () => void): () => void;
+  };
   // Whether the grid's lines are drawn, as the player chose it, and what tells of a change, returning what stops it.
   //  None where there's none. `toggle` changes the player's choice to the other (`g`), which is told as any change
   //  is; where there's none, the key does nothing.

@@ -97,8 +97,8 @@ const STAND_HEIGHT = 0.03,
  *  as the built-in set's bodies fly (`markers/figures.ts`), 0.3, a model's underside half its thickness under that
  *  (`AIRBORNE_LIFT`). Where what's fired at one is aimed.
  */
-export const airborneMiddle = (size: number): number =>
-  STAND_HEIGHT + 0.3 * size;
+export const airborneMiddle = (size: number, bases = true): number =>
+  (bases ? STAND_HEIGHT : 0) + 0.3 * size;
 
 /** A unit's figures drawn with a set's model: a mesh for each of its parts, and how high they reach. */
 export type ModelFigures = {
@@ -108,6 +108,9 @@ export type ModelFigures = {
 
 /** What markers are drawn with, shared by all of them, and let go together. */
 export class MarkerKit {
+  // Whether units stand on their owner's base, as the player chooses (Options), or straight on the ground. Set before
+  //  markers are made: what's made is kept apart by it.
+  bases = true;
   #materials = new Map<string, MeshStandardMaterial>();
   #labels = new Map<string, SpriteMaterial>();
   #figures = new Map<string, BufferGeometry>();
@@ -141,6 +144,11 @@ export class MarkerKit {
     // The ring at the feet of the unit awaiting orders.
     ring: new TorusGeometry(0.23, 0.018, 8, 36),
   };
+
+  // How thick the base under a unit is.
+  get #stand(): number {
+    return this.bases ? STAND_HEIGHT : 0;
+  }
 
   /** A matte material in `colour`, made once. */
   material(colour: string, glow = false): MeshStandardMaterial {
@@ -220,7 +228,7 @@ export class MarkerKit {
       flies = airborne(look),
       squad = figuresOf(look),
       scale = rig.scale * size,
-      lift = afloat ? 0 : STAND_HEIGHT + (flies ? AIRBORNE_LIFT * size : 0);
+      lift = afloat ? 0 : this.#stand + (flies ? AIRBORNE_LIFT * size : 0);
 
     return formation(squad).map(([x, z]) => {
       const figure = cloneSkinned(rig.scene);
@@ -311,14 +319,22 @@ export class MarkerKit {
     const afloat = look.shape === 'ship',
       flies = airborne(look),
       squad = figuresOf(look),
-      shape = JSON.stringify([id, squad, size, afloat, flies]),
-      key = JSON.stringify([id, squad, size, afloat, flies, colours[0]]);
+      shape = JSON.stringify([id, squad, size, afloat, flies, this.bases]),
+      key = JSON.stringify([
+        id,
+        squad,
+        size,
+        afloat,
+        flies,
+        colours[0],
+        this.bases,
+      ]);
     let merged = this.#modelGeometries.get(shape),
       figures = this.#modelFigures.get(key);
 
     if (merged === undefined) {
       const scale = model.scale * size,
-        lift = afloat ? 0 : STAND_HEIGHT + (flies ? AIRBORNE_LIFT * size : 0),
+        lift = afloat ? 0 : this.#stand + (flies ? AIRBORNE_LIFT * size : 0),
         placed = formation(squad).map(([x, z]) =>
           new Matrix4()
             .makeTranslation(x * size, lift, z * size)
@@ -415,14 +431,22 @@ export class MarkerKit {
   ): BufferGeometry {
     // Only a ship's whole body or base has ripples round it: any other's the same with or without.
     const rippled = ripples && look.shape === 'ship' && part !== 'figures',
-      key = JSON.stringify([look, colours, fortified, size, part, rippled]);
+      key = JSON.stringify([
+        look,
+        colours,
+        fortified,
+        size,
+        part,
+        rippled,
+        this.bases,
+      ]);
     let geometry = this.#bodies.get(key);
 
     if (geometry === undefined) {
       geometry = unitBodyGeometry(look, colours, {
         fortified,
         scale: size,
-        stand: STAND_HEIGHT,
+        stand: this.#stand,
         part,
         ripples: rippled,
       });

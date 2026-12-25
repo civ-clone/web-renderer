@@ -125,6 +125,7 @@ import { OverlayMesh, ROOFS } from '@civ-clone/ui-map-3d/overlay/overlayMesh';
 import { STREET } from '@civ-clone/ui-map-3d/overlay/sprawl';
 import {
   IN_FRONT_OF_CITY,
+  MarkerKit,
   UNIT_SCALE,
 } from '@civ-clone/ui-map-3d/markers/drawMarker';
 import { Color } from 'three';
@@ -1997,6 +1998,84 @@ chooseMapTileset('square', '');
       [whileShown, afterwards, refused, listening.size],
       [2, 0, true, 0]
     );
+  }
+
+  // Units' bases shown or hidden in Options: the stage told, and each unit's marker set again, though what it says
+  //  hasn't changed.
+  {
+    let shown = true,
+      changed = (): void => {};
+    const told: boolean[] = [],
+      set: string[] = [],
+      based = new MapView3D(
+        {
+          ...given!,
+          unitBases: {
+            get: (): boolean => shown,
+            onChange: (listener: () => void): (() => void) => {
+              changed = listener;
+
+              return (): void => {};
+            },
+          },
+        },
+        () => {
+          const stage = fakeStage();
+
+          return {
+            ...stage,
+            setUnitBases: (bases: boolean): void => void told.push(bases),
+            setMarker: (key, _at, marker): void => {
+              if (marker?.unit) {
+                set.push(key);
+              }
+            },
+          };
+        }
+      );
+
+    const atFirst = set.length;
+
+    set.length = 0;
+    shown = false;
+    changed();
+    based.dispose();
+
+    expect(
+      'units’ bases hidden in Options are told to the stage, and every unit marked is drawn again',
+      [told, atFirst > 0, set.length],
+      [[true, false], true, atFirst]
+    );
+  }
+
+  // And with them hidden, nothing's built under a unit's figures, which stand on the ground.
+  {
+    const kit = new MarkerKit(),
+      built = (): number[] => {
+        const look = unitLook('Warrior'),
+          base = kit.body(look, ['#c00000', '#ffffff'], false, 1, 'base'),
+          figures = kit.body(look, ['#c00000', '#ffffff'], false, 1, 'figures');
+
+        figures.computeBoundingBox();
+
+        return [
+          base.getAttribute('position') === undefined ? 0 : 1,
+          Math.round((figures.boundingBox?.min.y ?? NaN) * 1000),
+        ];
+      },
+      based = built();
+
+    kit.bases = false;
+
+    expect(
+      'a unit’s base is built under it, or with bases hidden none is, and its figures stand on the ground',
+      [based, built()],
+      [
+        [1, 30],
+        [0, 0],
+      ]
+    );
+    kit.dispose();
   }
 
   // The map's events: a unit faces the way it last moved, the short way round the world, and the way it attacked, and a
