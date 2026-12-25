@@ -113,6 +113,8 @@ i18next.addResources('en', 'default', {
   'GameSetup.kind': 'Played by',
   'GameSetup.leader': 'Leader',
   'GameSetup.map': 'Map',
+  'GameSetup.view': 'Map view',
+  'GameSetup.view-hint': 'You can change this in Options at any time.',
   'GameSetup.name': 'Name',
   'GameSetup.random': 'Random',
   'GameSetup.remove-seat': 'Remove this seat',

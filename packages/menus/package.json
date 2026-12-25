@@ -33,6 +33,7 @@
     "./components/repairSave": "./components/repairSave.ts",
     "./components/titleScreen": "./components/titleScreen.ts",
     "./lib/mapArt": "./lib/mapArt.ts",
+    "./lib/mapViewControl": "./lib/mapViewControl.ts",
     "./lib/oneWindowAtATime": "./lib/oneWindowAtATime.ts",
     "./lib/playable": "./lib/playable.ts",
     "./lib/pluginSets": "./lib/pluginSets.ts",

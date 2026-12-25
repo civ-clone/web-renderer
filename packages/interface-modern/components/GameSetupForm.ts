@@ -18,6 +18,7 @@ import { difficultyLabels } from '@civ-clone/ui-client/lib/difficulty';
 import { elementId, h } from '@civ-clone/ui-widgets/lib/html';
 import { ruleSetsSection } from '@civ-clone/ui-menus/lib/ruleSetControls';
 import setupSwitch from '@civ-clone/ui-menus/lib/setupSwitch';
+import mapViewSelect from '@civ-clone/ui-menus/lib/mapViewControl';
 import startFromSetup, {
   cancelStartOnClose,
 } from '@civ-clone/ui-menus/lib/setupStart';
@@ -233,6 +234,8 @@ export class GameSetupForm extends Window {
       )
     );
     this.#mapSelect = select('map', []);
+
+    const mapView = mapViewSelect();
     this.#difficultySelect = select(
       'difficulty',
       difficultyLabels(data.difficulties).map(({ label, value }) =>
@@ -353,6 +356,15 @@ export class GameSetupForm extends Window {
             ? [field(t('GameSetup.grid'), this.#gridSelect)]
             : []),
           field(t('GameSetup.map'), this.#mapSelect),
+          ...(mapView === null
+            ? []
+            : [
+                field(t('GameSetup.view'), mapView, {
+                  hint: s(
+                    `<p class="ui-field-hint">${t('GameSetup.view-hint')}</p>`
+                  ),
+                }),
+              ]),
           field(t('GameSetup.difficulty'), this.#difficultySelect, {
             hint: this.#difficultyHint,
           }),
