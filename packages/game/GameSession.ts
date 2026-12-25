@@ -1,8 +1,9 @@
+import { loadGameLacks } from '@civ-clone/ui-client/lib/gameLacks';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { closeWindowsToTheMap } from '@civ-clone/ui-component-window/Window';
 import { City as CityData } from '@civ-clone/ui-protocol/types';
 import { assetStore } from '@civ-clone/ui-assets/AssetStore';
-import pluginArt from '@civ-clone/ui-assets/lib/pluginArt';
+import pluginArt, { spriteAliases } from '@civ-clone/ui-assets/lib/pluginArt';
 import { startUiPackages } from './lib/uiPackages';
 import { s } from '@dom111/element';
 import { t } from 'i18next';
@@ -263,6 +264,15 @@ export class GameSession {
 
     try {
       this.#makeCore(objectMap);
+
+      // What the game has none of (#2353), for the menu and the keys to leave out what is only about it.
+      //  Asked as the game is drawn: what was drawn before the answer, if it lacks anything, is drawn again without
+      //  it (a revolution's button).
+      void loadGameLacks(this.#deps.transport).then((lacking): void => {
+        if (lacking && !this.#disposed && this.#screenModel !== null) {
+          this.#core.render.schedule();
+        }
+      });
 
       // What the game's UI packages bring to the page (#1823), before anything is drawn or built from it.
       startUiPackages(this.#gameState.data().uiPackages, this.#scope);
@@ -570,9 +580,13 @@ export class GameSession {
         }
       });
 
-    this.#deps.transportDisposers.push(pluginArt.onChange(redrawPluginArt));
+    this.#deps.transportDisposers.push(
+      pluginArt.onChange(redrawPluginArt),
+      // And what they borrow from the pack drawing (#2353).
+      spriteAliases.onChange(redrawPluginArt)
+    );
 
-    if (pluginArt.entries().length > 0) {
+    if (pluginArt.entries().length > 0 || spriteAliases.entries().length > 0) {
       redrawPluginArt();
     }
 

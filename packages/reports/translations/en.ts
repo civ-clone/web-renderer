@@ -457,7 +457,7 @@ i18next.addResources('en', 'default', {
     '3 for each turn of world peace, up to 100',
   'CivilizationScoreReport.term.pollution': 'Pollution',
   'CivilizationScoreReport.term.pollution.detail':
-    '−10 for each polluted square in the world',
+    '−10 for each polluted tile in the world',
   'CivilizationScoreReport.term.spaceship': 'Spaceship',
   'CivilizationScoreReport.term.spaceship.detail':
     'Once it lands: half its colonists (in tens of thousands) × its chance of success',

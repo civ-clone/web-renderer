@@ -1,3 +1,4 @@
+import { gameLacks } from './gameLacks';
 import gameKeys from './gameKeys';
 import reportEntries, { ReportEntry } from './reportEntries';
 
@@ -68,8 +69,11 @@ const reportsIn = (
   reportEntries
     .entries()
     .filter(
-      ([, { everyones, group: listedIn }]) =>
-        listedIn === group && (everyones === true || !nobodys)
+      ([, { everyones, group: listedIn, needs }]) =>
+        listedIn === group &&
+        (everyones === true || !nobodys) &&
+        // Not one about what this game has none of (#2353).
+        !gameLacks(needs)
     )
     .map(([report, { label, key }]) => ({
       label,

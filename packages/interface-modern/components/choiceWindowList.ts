@@ -13,6 +13,7 @@ export const choiceWindowList: OpenChoice = (
     intro = null,
     chosen = null,
     canClose = true,
+    autoChooseSingle = true,
     modal = false,
     classes = [],
     entries = null,
@@ -30,6 +31,7 @@ export const choiceWindowList: OpenChoice = (
     onChoose,
     {
       canClose,
+      autoChooseSingle,
       modal,
       chosen,
       classes,

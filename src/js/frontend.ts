@@ -14,8 +14,13 @@ import Renderer from '@civ-clone/ui-game/bootstrap';
 import ReplaceableTransport from '@civ-clone/ui-client/ReplaceableTransport';
 import WorkerTransport from '@civ-clone/worker-transport/WorkerTransport';
 import { setBuild } from '@civ-clone/ui-client/lib/build';
-import { setInstalledAddOns } from '@civ-clone/ui-menus/lib/pluginSets';
-import { installedAddOns } from './addOns';
+import {
+  setInstalledAddOns,
+  setUnofferedSets,
+} from '@civ-clone/ui-menus/lib/pluginSets';
+import { setScenarios } from '@civ-clone/ui-menus/lib/scenarios';
+import { scenariosMenuExtra } from '@civ-clone/ui-menus/components/scenarios';
+import { installedAddOns, scenarios, unofferedSets } from './addOns';
 import { setUiPageParts } from '@civ-clone/ui-game/lib/uiPackages';
 import uiPageParts from './uiPackages';
 import GuestWorker from '@civ-clone/ui-network/GuestWorker';
@@ -49,8 +54,12 @@ setBuild({
 });
 
 // The add-ons the build has (#1817), which New Game and the setup are to ask the worker about: there is a choice to make
-//  once one is installed.
+//  once one is installed. And the sets New Game doesn't offer (#2352): the worker is asked what it has while there is
+//  one, as it may have played it.
 setInstalledAddOns(installedAddOns);
+setUnofferedSets(unofferedSets);
+// And the scenarios among those (#2353): the main menu offers Scenarios while there is one this page can draw.
+setScenarios(scenarios);
 // What the UI packages bring to the page (#1823), started in each game that has them.
 setUiPageParts(uiPageParts);
 
@@ -118,6 +127,15 @@ if (joining) {
             t('Network.Host.failed')
           );
         });
+
+  // Scenarios (#2353), beside New Game in either interface's menu, while there is one to play here: not offered yet,
+  //  so only where the address asks for them (`?scenarios=1`).
+  addMainMenuExtra(
+    scenariosMenuExtra(
+      () => transport,
+      () => window.location.search
+    )
+  );
 
   if (hosting !== null) {
     // The way back to the link, from the menu, for as long as it offers a new game.

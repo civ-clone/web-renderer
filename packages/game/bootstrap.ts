@@ -1,8 +1,12 @@
 import { t } from 'i18next';
 import { ObjectMap } from '@civ-clone/core-data-object/DataObject';
 import GameSession from './GameSession';
-import openGameOver from '@civ-clone/ui-client/lib/gameOver';
+import openGameOver, {
+  openScenarioRefused,
+} from '@civ-clone/ui-client/lib/gameOver';
+import refusedScenario from './lib/refusedScenario';
 import { forgetCivilopedia } from '@civ-clone/ui-client/lib/civilopedia';
+import { forgetGameLacks } from '@civ-clone/ui-client/lib/gameLacks';
 import { ObserverState } from '@civ-clone/ui-protocol/observer';
 import titleScreen from '@civ-clone/ui-menus/components/titleScreen';
 import { provideImportFinisher } from '@civ-clone/ui-menus/components/ImportAssetsWindow';
@@ -311,6 +315,7 @@ export class Renderer {
     attempt(stopGuarding);
     // What the last game's rules said of themselves isn't the next one's to read.
     attempt((): void => forgetCivilopedia(transport));
+    attempt(forgetGameLacks);
 
     // The interface's art is the theme's again, as on a fresh page: the game's map may have been drawn with other
     //  art, which the interface followed (`GameSession`).
@@ -435,8 +440,20 @@ export class Renderer {
 
       // However the game ends (#176). Listened for from the start: a game loaded at its ending says so before its map
       //  arrives.
+      // A scenario whose opening was refused (#2370) ends before it begins, and its game is never drawn: the player
+      //  is told, and goes back to the menu.
+      const refusal = refusedScenario({
+        tell: (details): void =>
+          void openScenarioRefused(details, { leaving: allowLeaving }),
+        stopWaiting: endAllProgress,
+      });
+
       transportDisposers.push(
         transport.receive('gameOver', (details): void => {
+          if (refusal.heard(details)) {
+            return;
+          }
+
           // Ours to celebrate or lament: not a watcher's.
           if (observerState === null) {
             endingHeard = true;
@@ -556,6 +573,11 @@ export class Renderer {
             // it is rebuilt once, here (#333).
             objectMap: ObjectMap
           ): void => {
+            // The engine goes on into a first turn with nothing in it: not a game to draw.
+            if (refusal.refused()) {
+              return;
+            }
+
             const session = (this.#session = new GameSession({
               elements,
               transport,

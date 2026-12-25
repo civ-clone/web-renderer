@@ -239,7 +239,10 @@ export const askPlayerCount = (
 export const startNewGame = async (
   transport: Transport,
   options: { [key: string]: any },
-  onFinished?: FinishedHandler
+  onFinished?: FinishedHandler,
+  // The grid its map is on, for the art to be readied: the one asked for, unless the game fixes its own and is asked
+  //  for none (a scenario, #2353).
+  grid: string = options.topologyId ?? 'square'
 ): Promise<boolean> => {
   if (starting) {
     return false;
@@ -266,7 +269,7 @@ export const startNewGame = async (
     // The page may have gone on to something else while the art was fetched (a save loaded, #673): nothing starts.
     const stillOpen = whileOpen();
 
-    if (!(await prepareStart(options.topologyId ?? 'square')) || !stillOpen()) {
+    if (!(await prepareStart(grid)) || !stillOpen()) {
       return false;
     }
 

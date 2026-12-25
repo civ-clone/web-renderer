@@ -116,7 +116,9 @@ export class MainMenu extends Element {
 
             extra.textContent = label();
 
-            return h(extra, { click: once(action) });
+            return h(extra, {
+              click: once(() => action(() => this.remove())),
+            });
           }),
           h(
             s(

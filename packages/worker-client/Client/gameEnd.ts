@@ -13,6 +13,8 @@ import { ClientContext, Disposer, Registries } from './ClientContext';
 import { TransportDisposer } from '@civ-clone/core-data-client/Transport';
 import { gameOverDetails } from '../lib/gameOver';
 import { GameOverDetails } from '@civ-clone/ui-protocol/reports';
+import { SCENARIO_REFUSED } from '@civ-clone/ui-protocol/lib/scenario';
+import { gameNeverBegan } from '../lib/unbegunGame';
 
 export type GameEndContext = Pick<
   ClientContext,
@@ -101,7 +103,13 @@ export const registerGameEnd = (
       transport.receive('gameContinue', () => {
         const gameResult = ctx.gameResults.get();
 
-        if (gameResult === null || gameResult.reason() === 'destroyed') {
+        // Nor a game that never began, its scenario's opening refused (#2370).
+        if (
+          gameResult === null ||
+          gameResult.reason() === 'destroyed' ||
+          gameResult.reason() === SCENARIO_REFUSED ||
+          gameNeverBegan()
+        ) {
           return;
         }
 

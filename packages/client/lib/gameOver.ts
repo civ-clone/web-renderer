@@ -46,6 +46,14 @@ const endingText = ({
     year,
   }: GameOverDetails): string =>
     plainText(`GameOver.${reason}.body`, {
+      // An ending the page has no words of its own for (a scenario's, #2353) is said in its package's, and without
+      //  those plainly: that the game has ended, and when.
+      defaultValue: plainText('GameOver.ended.body', {
+        leader: you.leader === null ? '' : leaderName(you.leader),
+        nation: civilizationPlural(you.civilization),
+        year: yearLabel(year),
+        context: you.leader === null ? 'no-leader' : undefined,
+      }),
       context:
         reason === 'destroyed' && discovery === null
           ? 'none'
@@ -103,7 +111,9 @@ export const openGameOver = (
     opened: Opened = closesWithGame(
       gameWindows.current().gameOver({
         reason: details.reason,
-        title: plainText(`GameOver.${details.reason}.title`),
+        title: plainText(`GameOver.${details.reason}.title`, {
+          defaultValue: plainText('GameOver.ended.title'),
+        }),
         text: endingText(details),
         score: details.score,
         rating: details.rating === null ? null : ratingText(details),
@@ -127,6 +137,51 @@ export const openGameOver = (
         },
       })
     );
+
+  return opened;
+};
+
+/**
+ * Says that a scenario couldn't be set up (#2370): its opening was refused, so the game ended before it began. It is
+ *  no ending: there is no score, no Hall of Fame entry and nothing to keep playing, only the way back to the main
+ *  menu, which closing it takes too, as there is no game behind it. In the scenario's own words where its package
+ *  gives them (`GameOver.scenario-refused`), and otherwise the page's.
+ */
+export const openScenarioRefused = (
+  details: GameOverDetails,
+  { leaving }: { leaving: () => void }
+): Opened => {
+  let left = false;
+
+  const toMainMenu = (): void => {
+      if (left) {
+        return;
+      }
+
+      left = true;
+
+      leaving();
+      returnToMainMenu();
+    },
+    opened: Opened = closesWithGame(
+      gameWindows.current().gameOver({
+        reason: details.reason,
+        title: plainText(`GameOver.${details.reason}.title`, {
+          defaultValue: plainText('ScenarioRefused.title'),
+        }),
+        text: plainText(`GameOver.${details.reason}.body`, {
+          defaultValue: plainText('ScenarioRefused.body'),
+        }),
+        score: null,
+        rating: null,
+        scoringComplete: false,
+        hallOfFame: { entries: [], current: null },
+        keepPlaying: null,
+        toMainMenu,
+      })
+    );
+
+  opened.on('close', toMainMenu);
 
   return opened;
 };

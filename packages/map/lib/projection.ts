@@ -53,8 +53,8 @@ export const noReach: Reach = Object.freeze({
  *   so a pixel that two tiles, or none, claimed
  *   would make a drag jump or drift. On a staggered isometric grid that is the diamond's hit test, not the box's:
  *   boxes overlap there, and the four corners of a box belong to its neighbours.
- * - **The world repeats a whole number of tiles along.** `tileToPixel(x + width, y)` is `wrapPeriod().x` px right of
- *   `tileToPixel(x, y)`, and, on a world that wraps over the poles, `tileToPixel(x, y + height)` is `wrapPeriod().y`
+ * - **The world repeats a whole number of tiles along.** On a world that goes round east to west,
+ *   `tileToPixel(x + width, y)` is `wrapPeriod().x` px right of `tileToPixel(x, y)`, and, on a world that wraps over the poles, `tileToPixel(x, y + height)` is `wrapPeriod().y`
  *   px below it, so a column or row the portal wraps lands on the same pixels. A staggered grid wraps over the poles
  *   only with an even number of rows, so a wrapped row keeps whether it is shifted.
  * - **The footprint is the tile's own box.** Sprites that reach past it, as a tall city does, say so in `reach()`,
@@ -95,10 +95,11 @@ export interface Projection {
   worldSize(): Size;
 
   /**
-   * How far apart, in px, the copies of the world are: across always, and down only when the world wraps over the
-   * poles.
+   * How far apart, in px, the copies of the world are: across (`x`) where the world goes round east to west, and down
+   * (`y`) where it wraps over the poles. `null` on an axis with no copies: the world has an edge there (#2354), or the
+   * view stops at the poles.
    */
-  wrapPeriod(): { x: number; y: number | null };
+  wrapPeriod(): { x: number | null; y: number | null };
 
   /**
    * Whether a tile's sprite box overlaps its neighbours' (a staggered or hex grid), so a tile can't be cleared and

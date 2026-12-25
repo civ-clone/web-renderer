@@ -7,6 +7,7 @@ const {
   followedDependencies,
   resolvePluginSets,
 } = require('./tools/lib/pluginSets');
+const { pluginEntrypoints } = require('./tools/lib/pluginEntrypoints');
 const {
   uiPackageFiles,
   uiPackagesIn,
@@ -14,109 +15,11 @@ const {
   workerLoaders,
 } = require('./tools/lib/uiPackages');
 
-// Each package's plugin entry point, sorted by package directory name.
-//
-// The order matters: rules at the same priority run in the order they were
-// registered, and a plugin registers its rules when it is imported, so the
-// import order is part of how the game plays. `glob` returns whatever order
-// the filesystem lists a directory in — reverse-alphabetical on APFS, hash
-// order on ext4 — so without the sort a game played on another machine, or on
-// CI, plays differently from the same seed here (#474).
-//
-// A package with no entry point at all is a library, not a plugin, and is left
-// out quietly. One that declares a `main` that is not there, or whose
-// `package.json` cannot be read, is left out with a warning.
-const getScriptEntrypoints = (glob = globModule, fs = fsModule) => {
-  const config = require('./package.json')['civ-clone'] ?? {},
-    excludes = config.excludes ?? [],
-    paths = config.paths ?? ['node_modules/@civ-clone/*'],
-    entrypoints = [];
-
-  paths.forEach((pattern) => {
-    (glob.sync(pattern, { cwd: __dirname, absolute: true }) || []).forEach(
-      (pathName) => {
-        // The frontend's own packages, `@civ-clone/ui-*` (#825), are this repository's, never plugins.
-        if (
-          excludes.includes(path.basename(pathName)) ||
-          path.basename(pathName).startsWith('ui-')
-        ) {
-          return;
-        }
-
-        let packageDetails;
-
-        try {
-          packageDetails = JSON.parse(
-            fs.readFileSync(path.resolve(pathName, 'package.json'), 'utf8')
-          );
-        } catch (e) {
-          console.warn(`skipped ${pathName}: ${e.message}`);
-
-          return;
-        }
-
-        // A UI package (#1819), whatever its directory is called: what it brings is read by `tools/lib/uiPackages.js`,
-        //  and it is never an engine plugin, in no set, manifest or save.
-        if ('ui' in (packageDetails['civ-clone'] ?? {})) {
-          return;
-        }
-
-        const record = (entrypoint) =>
-          entrypoints.push({
-            directory: path.basename(pathName),
-            entrypoint,
-            name: packageDetails.name,
-            version: packageDetails.version,
-            // What it needs loaded with it, and what it can't be loaded with (#668): only the plugins among them
-            //  count, which `resolvePluginSets` sorts out.
-            dependencies: Object.keys({
-              ...(packageDetails.dependencies ?? {}),
-              ...(packageDetails.peerDependencies ?? {}),
-            }),
-            conflicts: (packageDetails['civ-clone'] ?? {}).conflicts ?? [],
-            // Those of them it only imports modules from, which a set doesn't load for it.
-            importsOnly: (packageDetails['civ-clone'] ?? {}).importsOnly ?? [],
-            // An add-on a game can be played with on top of its set, and a plugin a game has whenever it has the
-            //  packages named (#1817). Left out where the package says neither.
-            ...('addOn' in (packageDetails['civ-clone'] ?? {})
-              ? { addOn: packageDetails['civ-clone'].addOn }
-              : {}),
-            ...('when' in (packageDetails['civ-clone'] ?? {})
-              ? { when: packageDetails['civ-clone'].when }
-              : {}),
-          });
-
-        if (typeof packageDetails.main === 'string') {
-          const main = path.resolve(pathName, packageDetails.main);
-
-          if (!fs.existsSync(main)) {
-            console.warn(
-              `skipped ${packageDetails.name}: its main, ${packageDetails.main}, does not exist`
-            );
-
-            return;
-          }
-
-          record(main);
-
-          return;
-        }
-
-        const index = path.resolve(pathName, 'index.js');
-
-        if (fs.existsSync(index)) {
-          record(index);
-        }
-      }
-    );
-  });
-
-  return entrypoints.sort((a, b) =>
-    a.directory < b.directory ? -1 : a.directory > b.directory ? 1 : 0
-  );
-};
-
-const entrypoints = getScriptEntrypoints();
+// Each package's plugin entry point, in the order they load, and what is wrong with the sets they declare (#2352).
+const { entrypoints, problems: entryProblems } = pluginEntrypoints({
+  config: require('./package.json')['civ-clone'] ?? {},
+  root: __dirname,
+});
 
 if (entrypoints.length === 0) {
   console.error(
@@ -128,8 +31,9 @@ if (entrypoints.length === 0) {
   process.exit(1);
 }
 
-// The sets a game can be played with (#668), `civ-clone.sets`: each the plugins it names and everything they depend
-//  on, and the worker rules it is played with (#865), what the worker client needs that only those rules have.
+// The sets a game can be played with (#668), `civ-clone.sets` and those the plugins declare themselves (#2352): each
+//  the plugins it names and everything they depend on, and the worker rules it is played with (#865), what the worker
+//  client needs that only those rules have.
 // Engine packages a set reaches whose `package.json` can't be read from the root `node_modules`.
 const unreadable = new Set();
 
@@ -177,7 +81,8 @@ const config = require('./package.json')['civ-clone'] ?? {},
     config.sets ?? {},
     entrypoints,
     dependenciesOf,
-    config.conflicts ?? {}
+    config.conflicts ?? {},
+    config.scenarios ?? {}
   );
 
 // The UI packages installed with a worker part (#1819), each part of any game that has what it waits for. Found where
@@ -213,6 +118,8 @@ unreadable.forEach((name) =>
 );
 
 problems.push(...defaultSetProblems(config, sets));
+
+problems.push(...entryProblems);
 
 if (problems.length > 0) {
   console.error(
@@ -324,10 +231,18 @@ write(
 
 // The add-ons there are, by id, for the page (#1817): it can't ask the worker which there are without asking it which
 //  games there are, which is only asked once there is something to choose. None installed, none listed.
+//  The sets New Game doesn't offer (#2352) are listed beside them for the same reason: a worker that has played one has
+//  to be asked what it has before an ordinary game is started on it.
 write(
   __dirname + '/src/js/addOns.ts',
   `// Written by \`buildPluginList.js\` (#1817): the add-ons civ.one has, which the frontend tells the menus.\nexport const installedAddOns: string[] = ${JSON.stringify(
     addOns.map(({ id }) => id)
+  )};\n\n// And the sets New Game doesn't offer (#2352), by id.\nexport const unofferedSets: string[] = ${JSON.stringify(
+    sets.filter(({ offered }) => !offered).map(({ id }) => id)
+  )};\n\n// Those of them that are scenarios (#2353), each with the art packs it needs one of: the main menu offers\n//  Scenarios while there is one this page can draw, without asking the worker.\nexport const scenarios: { id: string; tilesets: string[] }[] = ${JSON.stringify(
+    sets
+      .filter(({ scenario }) => scenario !== null)
+      .map(({ id, tilesets }) => ({ id, tilesets }))
   )};\n`
 );
 
@@ -365,11 +280,16 @@ const sets: {
   plugins: string[];
   rules: string;
   hidden: boolean;
+  offered: boolean;
   tilesets: string[];
   original: string | null;
   has: string[];
   coreAddOns: string[];
   defaultAddOns: string[];
+  scenario: {
+    seats: { civilization: string; leader?: string; choosable: boolean }[];
+    topologyId?: string;
+  } | null;
   manifest: { [name: string]: string };
 }[] = ${JSON.stringify(
     sets.map(
@@ -378,21 +298,25 @@ const sets: {
         plugins,
         rules,
         hidden,
+        offered,
         tilesets,
         original,
         has,
         coreAddOns,
         defaultAddOns,
+        scenario,
       }) => ({
         id,
         plugins,
         rules,
         hidden,
+        offered,
         tilesets,
         original,
         has: askedOf(has),
         coreAddOns,
         defaultAddOns,
+        scenario,
         manifest: manifestOf(plugins),
       })
     ),

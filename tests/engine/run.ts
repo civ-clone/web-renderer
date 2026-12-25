@@ -232,7 +232,11 @@ const finish = (endReason: string = 'turns', exitCode: number = 0): void => {
           'everything each city could build, and those items took ids, so ' +
           'entities created after it are numbered differently. Random ' +
           'calls and entity and field counts are unchanged ' +
-          '(tests/engine/fixtures/NOTES.md).',
+          '(tests/engine/fixtures/NOTES.md). ' +
+          '#2354 changes no play: a world now keeps whether it goes round east to west and north to south ' +
+          '(`wrapsX`, `wrapsY`), for worlds with edges, so every checkpoint has two fields more (9740 to 9742, ' +
+          '9841 to 9843, 10058 to 10060) and its checksum, state hash and DTO move, the DTO by the two values ' +
+          'each world is sent with. Entity, object and registry counts are unchanged.',
         checksums,
         snapshots,
       },

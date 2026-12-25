@@ -286,12 +286,12 @@ const started = [
   const { send } = setup({ autosave: '5' });
 
   expect(
-    "a new game's first turn is told to each part, updated, saved and opened on the first unit, then drawn at once",
+    "a new game's first turn is told to each part, updated, saved and opened on its city, as a new game that starts with one is (#2353), then drawn at once",
     send('turnStarted'),
     [
       ...started,
       'page.autosave:start',
-      'page.openMapAt:unit-tile',
+      'page.openMapAt:city-tile',
       'render.now',
     ]
   );
@@ -327,10 +327,10 @@ const started = [
 expect(
   'with autosave off, the first turn is not saved',
   setup().send('turnStarted'),
-  [...started, 'page.openMapAt:unit-tile', 'render.now']
+  [...started, 'page.openMapAt:city-tile', 'render.now']
 );
 expect(
-  'nor is a loaded game, which opens on its first city',
+  'nor is a loaded game, which opens on its first city too',
   setup({ autosave: '5', loaded: true }).send('turnStarted'),
   [...started, 'page.openMapAt:city-tile', 'render.now']
 );

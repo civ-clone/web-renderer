@@ -1405,7 +1405,7 @@ const fullRenderIsBackToFront = (
 
     [-2, -1, 0, 1, 2].forEach((across) =>
       (period.y === null ? [0] : [-2, -1, 0, 1, 2]).forEach((down) => {
-        const px = tileX + across * period.x - originX,
+        const px = tileX + across * period.x! - originX,
           py = tileY + down * (period.y ?? 0) - originY;
 
         if (

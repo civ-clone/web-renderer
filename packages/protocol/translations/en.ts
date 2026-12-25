@@ -142,7 +142,7 @@ i18next.addResources('en', 'notification', {
     '{{- city, cityName}} is ours, given by $t({{previousPlayer.civilization._}}.nation, { "defaultValue": "{{previousPlayer.civilization._}}", "ns": "civilization" }).',
   'City.given-to-us.title': 'A new city',
   'City.abandoned.body':
-    '{{- city, cityName}} has been abandoned as its Settlers set out.',
+    '{{- city, cityName}} has been abandoned as its {{- settlers}} set out.',
   'City.abandoned.title': 'City abandoned!',
   'City.destroyed.body': `{{- city, cityName}} has been destroyed!`,
   'City.destroyed.title': 'City destroyed!',

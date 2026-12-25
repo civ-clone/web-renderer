@@ -303,6 +303,17 @@ i18next.addResources('en', 'default', {
   'GameOver.date.title': 'Game over',
   'GameOver.destroyed.body':
     'Archaeologists of a later age uncover the ruins of the {{nation}}, whose greatest discovery was {{discovery}}. One day, {{leader}} will return.',
+  // A scenario whose opening couldn't be placed (#2370), where its own package doesn't say it
+  //  (`GameOver.scenario-refused`).
+  'ScenarioRefused.title': 'The scenario could not be set up',
+  'ScenarioRefused.body':
+    'Its opening position could not be placed, so this game cannot be played.',
+  // An ending with no words of its own (#2353): a scenario's, whose package may give `GameOver.<reason>.title` and
+  //  `.body` (with `leader`, `nation`, `year` and `winner`).
+  'GameOver.ended.title': 'The game has ended',
+  'GameOver.ended.body':
+    'The game ends in {{year}}, with {{leader}} leading the {{nation}}.',
+  'GameOver.ended.body_no-leader': 'The game ends in {{year}}.',
   'GameOver.destroyed.title': 'Your civilization is destroyed',
   'GameOver.destroyed.body_none':
     'Archaeologists of a later age uncover the ruins of the {{nation}}. One day, {{leader}} will return.',

@@ -1,3 +1,8 @@
+import {
+  ScenarioDescription,
+  isScenarioDescription,
+} from '@civ-clone/ui-protocol/lib/scenario';
+
 // The rules a game is played with (#825): the page's worker entry says which, so the worker client knows no ruleset of
 //  its own. civ.one's are its plugin sets (#668), which `buildPluginList.js` writes to `src/js/pluginSets.ts`, and
 //  another build or a test can hand in its own.
@@ -15,6 +20,12 @@ export type PluginSet = {
    *  names (`tilesets`) is installed.
    */
   hidden: boolean;
+  /**
+   * Whether New Game offers it (#2352). One that isn't is never listed there, whatever art the page has, which isn't
+   *  what `hidden` says: a game is played with it only when it is asked for by its id, as a scenario is from the menu
+   *  it is chosen in. It is a set like any other besides: chosen, saved and loaded as one, with its own add-ons.
+   */
+  offered: boolean;
   /**
    * The art packs its games are drawn with, by tileset id, in the order it prefers them: the first the page has is
    *  the one it's drawn with, on that pack's grid. Civ2's are its own art, which the player imports from their own
@@ -37,6 +48,11 @@ export type PluginSet = {
    *  #2298), by id. A save records them as it records any add-on, so a load has them only if its game did.
    */
   defaultAddOns: string[];
+  /**
+   * What it is as a scenario (`civ-clone.set.scenario`, #2353): its seats, which a game of it is started with, and
+   *  the grid its map is on. Null for a set that isn't one.
+   */
+  scenario: ScenarioDescription | null;
   /** Imports the set's plugins, which registers their rules: resolves once they are all in. Once is enough. */
   load: () => Promise<unknown>;
 };
@@ -112,6 +128,8 @@ export type PluginSetData = {
     rules: string;
     /** Not offered by the page (`civ-clone.sets.<id>.hidden`); offered when left out. */
     hidden?: boolean;
+    /** Never listed by New Game (`civ-clone.sets.<id>.offered`, #2352) when false; listed when left out. */
+    offered?: boolean;
     /** The art packs its games are drawn with, in the order it prefers them (`civ-clone.sets.<id>.tileset`). */
     tilesets?: string[];
     /** The set it is the enhanced rules of (`civ-clone.sets.<id>.original`), when it is. */
@@ -122,6 +140,8 @@ export type PluginSetData = {
     coreAddOns?: string[];
     /** Those a new game of it has ticked unless they're cleared (`civ-clone.sets.<id>.defaultAddOns`), by id. */
     defaultAddOns?: string[];
+    /** What it is as a scenario (`civ-clone.set.scenario`, #2353), when it is one. */
+    scenario?: ScenarioDescription | null;
     manifest: PluginManifest;
   }[];
   /** Each add-on (#1817): its package, everything that brings (in order), and the versions of those. */
@@ -190,12 +210,14 @@ export const pluginsFrom = (data: PluginSetData): Plugins => {
         plugins,
         rules,
         hidden,
+        offered,
         tilesets,
         original,
         manifest,
         has,
         coreAddOns,
         defaultAddOns,
+        scenario,
       }): PluginSet => {
         let loading: Promise<unknown> | null = null;
 
@@ -203,10 +225,20 @@ export const pluginsFrom = (data: PluginSetData): Plugins => {
           id,
           manifest,
           hidden: hidden === true,
+          offered: offered !== false,
           tilesets: Array.isArray(tilesets) ? [...tilesets] : [],
           original: typeof original === 'string' ? original : null,
           coreAddOns: Array.isArray(coreAddOns) ? [...coreAddOns] : [],
           defaultAddOns: Array.isArray(defaultAddOns) ? [...defaultAddOns] : [],
+          // Only what a scenario is: anything else handed in is no scenario, rather than one the page can't start.
+          scenario: isScenarioDescription(scenario)
+            ? {
+                seats: scenario.seats.map((seat) => ({ ...seat })),
+                ...(scenario.topologyId === undefined
+                  ? {}
+                  : { topologyId: scenario.topologyId }),
+              }
+            : null,
           load: (): Promise<unknown> => {
             if (loading === null) {
               loading = importAll(id, [
@@ -492,7 +524,11 @@ export const drawnWith = (
 
 /**
  * Whether the page may offer `set` for a new game, given the art packs it has installed (`tilesets`, by id): a set
- *  drawn with art packs of its own once one of them is there, and any other unless it's hidden.
+ *  drawn with art packs of its own once one of them is there, and any other unless it's hidden. One New Game doesn't
+ *  offer (`offered`, #2352) goes by the same rule, and is told to the page saying so (`offered: false`), for what
+ *  starts it and for a save of it: with no art of its own it is always told, as it can't be hidden too; with art of
+ *  its own, only to a page that says it has some of it. So whatever lists such sets (a Scenarios menu) asks with every
+ *  art pack that can be imported, as a save's load does (`followSavedRuleSet`), to learn of those whose art isn't here.
  */
 export const isOffered = (
   set: Pick<PluginSet, 'hidden' | 'tilesets'>,

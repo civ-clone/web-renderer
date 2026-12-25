@@ -31,6 +31,7 @@
     "./components/howToPlayPrompt": "./components/howToPlayPrompt.ts",
     "./components/newGame": "./components/newGame.ts",
     "./components/repairSave": "./components/repairSave.ts",
+    "./components/scenarios": "./components/scenarios.ts",
     "./components/titleScreen": "./components/titleScreen.ts",
     "./lib/mapArt": "./lib/mapArt.ts",
     "./lib/mapViewControl": "./lib/mapViewControl.ts",
@@ -39,6 +40,7 @@
     "./lib/pluginSets": "./lib/pluginSets.ts",
     "./lib/ruleSetControls": "./lib/ruleSetControls.ts",
     "./lib/savedGame": "./lib/savedGame.ts",
+    "./lib/scenarios": "./lib/scenarios.ts",
     "./lib/setupControls": "./lib/setupControls.ts",
     "./lib/setupStart": "./lib/setupStart.ts",
     "./lib/setupSwitch": "./lib/setupSwitch.ts"

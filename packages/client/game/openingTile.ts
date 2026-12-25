@@ -4,14 +4,17 @@ import { Player, Tile } from '@civ-clone/ui-protocol/types';
 //  another player's turn (#2266), rather than wherever that happens to be in view
 //  from the map's corner, which is often unexplored, and black.
 //
-// A new game opens on the player's start (#705): their first unit. A loaded one opens on the player's first city, or
-//  their first unit if they have no city (#826). A unit waiting for orders elsewhere is then brought into view as
-//  usual. A game being watched stays as it is, and so does every turn after the first.
+// It opens on the player's first city: in a loaded game (#826), and in a new one that starts with cities, as a
+//  scenario's does (#2353). With no city, as a new game of Civilization starts, it opens on their first unit (#705).
+//  Which city is the capital is the rules' to know, not the page's, so it isn't looked for. Where the map has edges and
+//  the city is near one, the view stops at the edge, so the city is in view but not in the middle. A unit waiting for
+//  orders elsewhere is then brought into view as usual. A game being watched stays as it is, and so does every turn
+//  after the first.
 
 export type OpeningTileOptions = {
   /** Whether the map is yet to be opened since the game was started or loaded on this page. */
   firstTurn: boolean;
-  /** Whether a save was loaded, rather than a new game started. */
+  /** Whether a save was loaded, rather than a new game started: it opens the same either way. */
   loaded: boolean;
   /** Whether the game is watched rather than played (#607). */
   observing: boolean;
@@ -19,10 +22,10 @@ export type OpeningTileOptions = {
 
 export const openingTile = (
   player: Pick<Player, 'cities' | 'units'>,
-  { firstTurn, loaded, observing }: OpeningTileOptions
+  { firstTurn, observing }: OpeningTileOptions
 ): Tile | undefined =>
   firstTurn && !observing
-    ? (loaded ? player.cities[0]?.tile : undefined) ?? player.units[0]?.tile
+    ? player.cities[0]?.tile ?? player.units[0]?.tile
     : undefined;
 
 export default openingTile;

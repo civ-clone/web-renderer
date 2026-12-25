@@ -59,6 +59,7 @@
     "./lib/findCity": "./lib/findCity.ts",
     "./lib/gameHandOver": "./lib/gameHandOver.ts",
     "./lib/gameKeys": "./lib/gameKeys.ts",
+    "./lib/gameLacks": "./lib/gameLacks.ts",
     "./lib/gameMenu": "./lib/gameMenu.ts",
     "./lib/gameOptions": "./lib/gameOptions.ts",
     "./lib/gameOver": "./lib/gameOver.ts",
@@ -136,7 +137,7 @@
     "@civ-clone/core-data-client": "^0.1.2",
     "@civ-clone/core-data-object": "^0.1.20",
     "@civ-clone/core-registry": "^0.1.6",
-    "@civ-clone/core-world": "^0.1.27",
+    "@civ-clone/core-world": "^0.1.28",
     "i18next": "^26.4.3"
   }
 }

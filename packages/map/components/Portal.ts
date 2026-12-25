@@ -130,7 +130,8 @@ export class Portal
   #offset: Coordinate = { x: 0, y: 0 };
   #playerId: string | null | (() => string | null) = null;
   // Where tiles go on the world in pixels, at this portal's scale; made again
-  // whenever the scale or the vertical wrap changes.
+  // whenever the scale or the vertical wrap changes. It has no copies of the
+  // world along an axis the view stops on (`#stopsX`, `#stopsY`).
   #projection: Projection;
   #scale: number;
   // The box, in the page's px, the canvas is shown in, as last fitted to (`fit`): null until it has been.
@@ -294,38 +295,76 @@ export class Portal
       );
 
     return (
-      isWithinView(
+      (isWithinView(
         (tileX - centerX) / step.x,
         0,
         Math.floor(this.#canvas.width / step.x),
         this.#world.width(),
-        margin
-      ) &&
+        margin,
+        this.#wrapsX()
+      ) ||
+        // As below, at an edge of a world that has them east and west (#2354): moved only across.
+        (this.#stopsX() &&
+          this.#centredAlready({
+            x:
+              this.#middleOf(x, y)[0] -
+              this.#middleOf(this.#center.x, this.#center.y)[0],
+            y: this.#offset.y,
+          }))) &&
       (isWithinView(
         (tileY - centerY) / step.y,
         0,
         Math.floor(this.#canvas.height / step.y),
         this.#world.height(),
-        margin
+        margin,
+        this.#wrapsY()
       ) ||
         // Near a locked edge the view cannot get any closer to centring the
         // tile than it already is, and asking it to would recentre forever.
         // Moved only up or down, from where it is across, as a staggered
         // grid's centre depends on where across the middle is too.
-        (this.#lockVerticalEdges &&
-          this.#centredAlready(
-            this.#middleOf(x, y)[1] -
-              this.#middleOf(this.#center.x, this.#center.y)[1]
-          ))) &&
+        (this.#stopsY() &&
+          this.#centredAlready({
+            x: this.#offset.x,
+            y:
+              this.#middleOf(x, y)[1] -
+              this.#middleOf(this.#center.x, this.#center.y)[1],
+          }))) &&
       !this.#isCovered(x, y, margin)
     );
   }
 
-  /** Whether the view, moved `down` px to centre on a row, would stop at the pole where it is. */
-  #centredAlready(down: number): boolean {
-    const [center] = this.clampedCenter(this.#center, {
-      x: this.#offset.x,
-      y: down,
+  /**
+   * Whether the view stops at the world's east and west edges: a world that has them, not going round (#2354). What
+   *  is past an edge is no tile's, and is left as the map's background.
+   */
+  #stopsX(): boolean {
+    return !this.#wrapsX();
+  }
+
+  /**
+   * Whether the view stops at the top and bottom rows: where the player has locked it to the poles, and on any world
+   *  that has edges there, not going round over them (#2354).
+   */
+  #stopsY(): boolean {
+    return this.#lockVerticalEdges || !this.#wrapsY();
+  }
+
+  // Whether the world goes round each way. A portal can be given a world that cannot say, which goes round both ways,
+  //  as every world did.
+  #wrapsX(): boolean {
+    return this.#world.wrapsX?.() ?? true;
+  }
+
+  #wrapsY(): boolean {
+    return this.#world.wrapsY?.() ?? true;
+  }
+
+  /** Whether the view, moved to `offset` px from its centre tile's middle, would stop at an edge where it is. */
+  #centredAlready(offset: Coordinate): boolean {
+    const [center] = this.#clamped(this.#center, offset, {
+      x: this.#stopsX(),
+      y: this.#stopsY(),
     });
 
     return center.x === this.#center.x && center.y === this.#center.y;
@@ -489,27 +528,52 @@ export class Portal
    *  from running past the top or bottom of the world: the pixel at the canvas's middle is moved up or down until the
    *  view stops at the pole, and the tile under it is the centre. On a staggered grid that can be the tile beside the
    *  one above or below, so the column can change as well as the row. The row is not wrapped.
+   *
+   * Likewise across, on a world with edges east and west (#2354): the view stops at them, as it does at a pole, and
+   *  the column is not wrapped. A world narrower than the canvas sits in the middle of it, as a short one does.
    */
   protected clampedCenter(
     center: Coordinate,
     offset: Coordinate
   ): [Coordinate, Coordinate] {
+    return this.#clamped(center, offset, { x: this.#stopsX(), y: true });
+  }
+
+  /**
+   * `clampedCenter`, on the axes `stops` names: on the other the pixel is left where it is and its column or row is
+   *  wrapped, as the view goes round there.
+   */
+  #clamped(
+    center: Coordinate,
+    offset: Coordinate,
+    stops: { x: boolean; y: boolean }
+  ): [Coordinate, Coordinate] {
     const projection = this.#projection,
-      canvasHalf = Math.trunc(this.#canvas.height / 2),
+      world = projection.worldSize(),
       [middleX, middleY] = this.#middleOf(center.x, center.y),
-      clamped =
-        clampOrigin(
-          middleY + offset.y - canvasHalf,
-          this.#canvas.height,
-          projection.worldSize().height
-        ) + canvasHalf,
-      [column, row] = projection.pixelToTile(middleX + offset.x, clamped),
+      // Where the canvas's middle is along one axis, once the view is kept from running past either end of the world.
+      stopped = (middle: number, extent: number, span: number): number => {
+        const half = Math.trunc(extent / 2);
+
+        return clampOrigin(middle - half, extent, span) + half;
+      },
+      across = stops.x
+        ? stopped(middleX + offset.x, this.#canvas.width, world.width)
+        : middleX + offset.x,
+      down = stops.y
+        ? stopped(middleY + offset.y, this.#canvas.height, world.height)
+        : middleY + offset.y,
+      [column, row] = projection.pixelToTile(across, down),
       [columnX, rowY] = this.#middleOf(column, row),
-      worldWidth = this.#world.width();
+      wrapped = (index: number, count: number): number =>
+        ((index % count) + count) % count;
 
     return [
-      { x: ((column % worldWidth) + worldWidth) % worldWidth, y: row },
-      { x: offset.x - (columnX - middleX), y: clamped - rowY },
+      {
+        x: stops.x ? column : wrapped(column, this.#world.width()),
+        y: stops.y ? row : wrapped(row, this.#world.height()),
+      },
+      { x: across - columnX, y: down - rowY },
     ];
   }
 
@@ -566,7 +630,8 @@ export class Portal
       mapTileset(this.#world.topologyId()),
       this.#world,
       this.tileSize(),
-      !this.#lockVerticalEdges
+      !this.#stopsY(),
+      !this.#stopsX()
     );
   }
 
@@ -624,11 +689,13 @@ export class Portal
    * holds the viewport rather than the world.
    */
   protected syncViewport(): void {
-    if (this.#lockVerticalEdges) {
+    const stops = { x: this.#stopsX(), y: this.#stopsY() };
+
+    if (stops.x || stops.y) {
       // Here rather than where the centre is set, so a resize that would
-      // uncover a pole is caught too.
+      // uncover a pole, or what is past an edge of the world, is caught too.
       // In place: `center()` hands out this object.
-      const [center, offset] = this.clampedCenter(this.#center, this.#offset);
+      const [center, offset] = this.#clamped(this.#center, this.#offset, stops);
 
       Object.assign(this.#center, center);
       Object.assign(this.#offset, offset);
@@ -782,13 +849,13 @@ export class Portal
     const width = this.#world.width(),
       height = this.#world.height();
 
-    this.#center.x = ((column % width) + width) % width;
     // Locked to the poles, the row is left for the clamp in `syncViewport`
     // to stop at the edge: wrapping it first would carry a drag that runs past
-    // one pole to the other.
-    this.#center.y = this.#lockVerticalEdges
-      ? row
-      : ((row % height) + height) % height;
+    // one pole to the other. The column likewise, at an edge of the world.
+    this.#center.x = this.#stopsX()
+      ? column
+      : ((column % width) + width) % width;
+    this.#center.y = this.#stopsY() ? row : ((row % height) + height) % height;
 
     return true;
   }
@@ -975,7 +1042,8 @@ export class Portal
 
   /**
    * The tile under the canvas pixel at `x`, `y` — or `null` past a locked
-   * pole, where the canvas is empty and there is no tile to point at.
+   * pole or an edge of the world, where the canvas is empty and there is no
+   * tile to point at.
    */
   tileAt(x: number, y: number): Tile | null {
     return this.squareAt(x, y)?.tile ?? null;
@@ -990,7 +1058,10 @@ export class Portal
       this.#viewport.y + y
     );
 
-    if (this.#lockVerticalEdges && (row < 0 || row >= this.#world.height())) {
+    if (
+      (this.#stopsY() && (row < 0 || row >= this.#world.height())) ||
+      (this.#stopsX() && (column < 0 || column >= this.#world.width()))
+    ) {
       return null;
     }
 
@@ -1058,20 +1129,25 @@ export class Portal
   visibleRange(): [Coordinate, Coordinate] {
     const step = this.#projection.tileStep(),
       tileRangeX = Math.floor(Math.floor(this.#canvas.width / step.x) / 2),
-      tileRangeY = Math.floor(Math.floor(this.#canvas.height / step.y) / 2);
+      tileRangeY = Math.floor(Math.floor(this.#canvas.height / step.y) / 2),
+      // Round the world where it goes round; cut to it at an edge it has (#2354), where there is nothing further.
+      within = (index: number, count: number, wraps: boolean): number =>
+        wraps
+          ? (index + count) % count
+          : Math.min(Math.max(index, 0), count - 1),
+      width = this.#world.width(),
+      height = this.#world.height(),
+      wrapsX = this.#wrapsX(),
+      wrapsY = this.#wrapsY();
 
     return [
       {
-        x:
-          (this.#center.x - tileRangeX + this.#world.width()) %
-          this.#world.width(),
-        y:
-          (this.#center.y - tileRangeY + this.#world.height()) %
-          this.#world.height(),
+        x: within(this.#center.x - tileRangeX, width, wrapsX),
+        y: within(this.#center.y - tileRangeY, height, wrapsY),
       },
       {
-        x: (this.#center.x + tileRangeX) % this.#world.width(),
-        y: (this.#center.y + tileRangeY) % this.#world.height(),
+        x: within(this.#center.x + tileRangeX, width, wrapsX),
+        y: within(this.#center.y + tileRangeY, height, wrapsY),
       },
     ];
   }

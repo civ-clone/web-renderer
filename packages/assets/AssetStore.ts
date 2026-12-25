@@ -18,7 +18,13 @@ import {
   installedTilesets,
   interfaceTileset,
 } from './lib/tilesets';
-import pluginArt, { PluginSprite } from './lib/pluginArt';
+import pluginArt, {
+  PluginSprite,
+  aliasedSprites,
+  packSpriteName,
+  spriteAliasTargets,
+  spriteAliases,
+} from './lib/pluginArt';
 import { imageSize } from './lib/imageSize';
 import scaleImage from './lib/scaleImage';
 import { awaitSprites, setSprites } from './lib/getPreloadedImage';
@@ -521,6 +527,32 @@ export class AssetStore extends Store<{
         this.#pluginShown.set(key, image);
       }
     });
+
+    // What a plugin borrows for its classes from the pack drawing (`spriteAliases`, #2353), after all of those: the
+    //  first of the sprites it names that the pack has, under the plugin's own name, and only where nothing draws
+    //  already, so art it brings for a pack is drawn rather than what it borrows.
+    const aliased = aliasedSprites();
+
+    if (aliased.length > 0) {
+      packs.forEach((pack) =>
+        aliased.forEach((name) => {
+          const key = spriteKey(pack, name),
+            image = loaded.has(key)
+              ? undefined
+              : spriteAliasTargets(name)
+                  .map((target) =>
+                    loaded.get(spriteKey(pack, packSpriteName(pack, target)))
+                  )
+                  .find((found) => found !== undefined);
+
+          if (image !== undefined) {
+            loaded.set(key, image);
+            this.#pluginShown.set(key, image);
+          }
+        })
+      );
+    }
+
     this.#loaded = loaded;
     setSprites(loaded);
   }
@@ -1110,5 +1142,10 @@ export const assetStore = new AssetStore();
 
 // A game's plugins' sprites are drawn from as they're registered, and dropped as their game is left (#1822).
 pluginArt.onChange((): void => {
+  assetStore.loadPluginArt();
+});
+
+// And what they borrow from the pack drawing (`spriteAliases`, #2353), likewise.
+spriteAliases.onChange((): void => {
   assetStore.loadPluginArt();
 });

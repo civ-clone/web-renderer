@@ -49,6 +49,9 @@ export interface ChoiceListOptions {
   chosen?: string | null;
   // Whether the list can be left with nothing chosen.
   canClose?: boolean;
+  // Whether a list of one row answers itself, never shown, as it does unless this is false: for one whose only row is
+  //  still something to read before it's chosen (the one scenario there is, #2353).
+  autoChooseSingle?: boolean;
   // Over everything else, which waits for the answer.
   modal?: boolean;
   // The window's classes, for its eyebrow.

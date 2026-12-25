@@ -1,5 +1,6 @@
-// Where the map opens on a game's first turn (#2176, #705, #826): a new game on the player's first unit, a loaded one on
-//  their first city, or their first unit with no city; nowhere for a game being watched, or after the first turn.
+// Where the map opens on a game's first turn (#2176, #705, #826, #2353): on the player's first city, in a loaded game
+//  and in a new one that starts with cities; on their first unit with no city, as a new game of Civilization starts;
+//  nowhere for a game being watched, or after the first turn.
 
 import openingTile from '@civ-clone/ui-client/game/openingTile';
 import { Player, Tile } from '@civ-clone/ui-protocol/types';
@@ -28,6 +29,7 @@ process.on('exit', (code: number): void => {
 
 const tile = (id: string): Tile => ({ id } as unknown as Tile),
   cityTile = tile('city'),
+  capitalTile = tile('capital'),
   unitTile = tile('unit'),
   player = (cities: Tile[], units: Tile[]): Pick<Player, 'cities' | 'units'> =>
     ({
@@ -37,8 +39,25 @@ const tile = (id: string): Tile => ({ id } as unknown as Tile),
   first = { firstTurn: true, loaded: false, observing: false };
 
 check(
-  'a new game opens on the first unit',
-  openingTile(player([cityTile], [unitTile]), first) === unitTile
+  'a new game with no city opens on the first unit',
+  openingTile(player([], [unitTile]), first) === unitTile
+);
+check(
+  'a new game that starts with a city, as a scenario does, opens on it',
+  openingTile(player([cityTile], [unitTile]), first) === cityTile
+);
+check(
+  'the city opened on is the first, whatever it has built: which is the capital is the rules to know',
+  openingTile(
+    {
+      cities: [
+        { tile: cityTile, improvements: [{ _: 'Granary' }] },
+        { tile: capitalTile, improvements: [{ _: 'Palace' }] },
+      ],
+      units: [{ tile: unitTile }],
+    } as unknown as Pick<Player, 'cities' | 'units'>,
+    first
+  ) === cityTile
 );
 check(
   'a loaded game opens on the first city',

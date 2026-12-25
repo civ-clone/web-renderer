@@ -13,6 +13,8 @@ import './lib/interfaces';
 import './lib/classicInterface';
 import './lib/artPacks';
 
+import World from '@civ-clone/ui-client/lib/World';
+import isNeighbour from '@civ-clone/ui-client/lib/isNeighbour';
 import topologyFor, {
   TopologyId,
   topologyName,
@@ -310,6 +312,114 @@ const text = (element: Element | null): string =>
     threw(() => topologyFor({ topologyId: 'triangles', width: 10, height: 8 })),
     true
   );
+
+  // A world with edges (#2354): it says which ways it goes round, and the page's topology and world are the engine's.
+  (['square', 'staggered-iso', 'hex-odd-r'] as const).forEach((topologyId) => {
+    const edged = (wrapsX: boolean, wrapsY: boolean) =>
+        topologyFor({ topologyId, width: 10, height: 8, wrapsX, wrapsY }),
+      // The first way west, and the first way north, each grid has.
+      west = edged(true, true)
+        .directions()
+        .find((direction) => direction === 'w')!,
+      north = edged(true, true)
+        .directions()
+        .find((direction) => direction.startsWith('n'))!;
+
+    expect(
+      `${topologyId}: a world with edges says which, and one that says nothing goes round both ways`,
+      [
+        [true, true],
+        [false, true],
+        [true, false],
+        [false, false],
+      ].map(([x, y]) => {
+        const topology = edged(x!, y!);
+
+        return [topology.wrapsX(), topology.wrapsY()];
+      }),
+      [
+        [true, true],
+        [false, true],
+        [true, false],
+        [false, false],
+      ]
+    );
+    expect(
+      `${topologyId}: there is no tile past an edge, and the far side's past a seam`,
+      [
+        edged(false, true).neighbour(0, 2, west),
+        edged(true, true).neighbour(0, 2, west),
+        edged(true, false).neighbour(3, 0, north),
+        // A row or two up from the top, round the pole: which depends on the grid.
+        (edged(true, true).neighbour(3, 0, north)?.[1] ?? 0) >= 6,
+      ],
+      [null, [9, 2], null, true]
+    );
+    expect(
+      `${topologyId}: a world with edges north and south can be an odd number of rows`,
+      threw(() =>
+        topologyFor({ topologyId, width: 10, height: 7, wrapsY: false })
+      ),
+      false
+    );
+
+    const tiles = new Array(80).fill(0).map((value, index) => ({
+        id: `Tile-${index}`,
+        x: index % 10,
+        y: Math.floor(index / 10),
+      })),
+      worldOf = (wraps: { wrapsX?: boolean; wrapsY?: boolean }) =>
+        new World({ width: 10, height: 8, tiles, topologyId, ...wraps } as any),
+      round = worldOf({}),
+      flat = worldOf({ wrapsX: false, wrapsY: false });
+
+    expect(
+      `${topologyId}: the page's world goes round where the world's data says, and both ways where it says nothing`,
+      [round.wrapsX(), round.wrapsY(), flat.wrapsX(), flat.wrapsY()],
+      [true, true, false, false]
+    );
+    expect(
+      `${topologyId}: past an edge is a place not known, never the tile on the far side`,
+      [
+        round.get(-1, 2).id,
+        round.get(3, 8).id,
+        flat.get(-1, 2).terrain._,
+        flat.get(10, 2).terrain._,
+        flat.get(3, -1).terrain._,
+        flat.get(3, 8).terrain._,
+        flat.get(9, 7).id,
+        flat.getNeighbour(flat.get(0, 2), west).terrain._,
+        round.getNeighbour(round.get(0, 2), west).id,
+      ],
+      [
+        'Tile-29',
+        'Tile-3',
+        'Unknown',
+        'Unknown',
+        'Unknown',
+        'Unknown',
+        'Tile-79',
+        'Unknown',
+        'Tile-29',
+      ]
+    );
+    expect(
+      `${topologyId}: tiles either side of an edge are not beside each other, as those either side of a seam are`,
+      [
+        isNeighbour(
+          { width: 10, height: 8, topologyId },
+          { x: 0, y: 2 },
+          { x: 9, y: 2 }
+        ),
+        isNeighbour(
+          { width: 10, height: 8, topologyId, wrapsX: false },
+          { x: 0, y: 2 },
+          { x: 9, y: 2 }
+        ),
+      ],
+      [true, false]
+    );
+  });
 
   // Each grid's sizes.
   expect(

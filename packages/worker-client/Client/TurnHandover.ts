@@ -21,6 +21,7 @@ import { ClientContext, Disposer, Registries } from './ClientContext';
 import { filterToReference } from './refs';
 import { describeError } from '../answer';
 import { gameUiPackages } from '../lib/gameUiPackages';
+import { playerWithoutIdleRevolution } from '../lib/revolutionChoice';
 import { shareTileYields } from '../AdditionalData/cityTileYields';
 
 export type TurnHandoverContext = Pick<
@@ -160,7 +161,13 @@ export class TurnHandover {
     //  our units' and cities' `player`/`originalPlayer`, a tile's `units`/`city`/`workedBy` and a unit's actions (#328).
     // The payload's player is the view's own stand-in for it (#613): it goes as it is, not through the filter, which
     //  would take a player the view doesn't own for a foreign one (as `PlayerPatches.wholePlayer` does with its own).
-    const payload = this.#context.view.payload(false),
+    // The player itself, where the view is one player's, goes with its actions as every later patch of them has them:
+    //  in a scenario's game, without a revolution that would leave nothing to choose (#2353).
+    const viewed = this.#context.view.payload(false),
+      payload =
+        viewed === this.#context.view.primary()
+          ? playerWithoutIdleRevolution(viewed)
+          : viewed,
       filter = this.#context.dataFilter(undefined, { tilesInFull: true });
 
     this.#context.transport.send(

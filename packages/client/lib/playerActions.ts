@@ -1,3 +1,4 @@
+import { gameLacks } from './gameLacks';
 import { CityBuild, PlayerAction } from '@civ-clone/ui-protocol/types';
 import { Notice } from '../game/Notices';
 import { Picture } from './shownLines';
@@ -53,7 +54,16 @@ export type PlayerActionPlacement = {
   title?: (action: PlayerAction) => string;
   /** Its picture, for an interface that offers it as one, where nothing else draws it (#2184). */
   picture?: Picture;
+  /**
+   * What a game must have for it to be offered, by the name the worker says a game lacks it by (`gameLacks`): a
+   *  revolution needs `governments`, more than one to rule by (#2353). Offered in any game where this isn't given.
+   */
+  needs?: string;
 };
+
+/** Whether `action` is one to offer in this game: not one about what the game has none of (#2353). */
+export const offeredInThisGame = (action: { _: string }): boolean =>
+  !gameLacks(playerActions.get(action._)?.needs);
 
 /** Where the units awaiting orders come in the Next Turn button's queue: before the cities in disorder. */
 export const unitsInQueue = 40;
@@ -204,7 +214,7 @@ export const playerActions = new Registry<PlayerActionPlacement>(
     ['EndTurn', { panel: 'primary', priority: 100, queue: 70 }],
     ['AdjustTradeRates', { panel: 'secondary' }],
     ['LaunchSpaceship', { panel: 'secondary' }],
-    ['Revolution', { panel: 'secondary' }],
+    ['Revolution', { panel: 'secondary', needs: 'governments' }],
     ['ActiveUnit', { panel: 'elsewhere' }],
     ['ChangeProduction', { panel: 'elsewhere' }],
     ['ChangeSpecialist', { panel: 'elsewhere' }],

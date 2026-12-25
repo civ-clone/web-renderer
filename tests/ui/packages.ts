@@ -970,6 +970,7 @@ expect(
     'GameOver.conquest.title',
     'GameOver.date.title',
     'GameOver.destroyed.title',
+    'GameOver.ended.title',
     'GameOver.retired.title',
     'GameOver.spaceship.title',
     'Generic.yes',

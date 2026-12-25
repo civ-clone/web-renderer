@@ -32,7 +32,7 @@ import Wonder from '@civ-clone/core-wonder/Wonder';
 import Yield from '@civ-clone/core-yield/Yield';
 import { defaultGame } from '@civ-clone/core-game/defaultGame';
 import { ageOf } from '@civ-clone/base-science-age/lib/ageOf';
-import { entriesInForce } from './requirements';
+import { inThisGame } from './requirements';
 import { contributedCivilopedia } from '../contributions';
 import { typeNameOf } from '@civ-clone/core-data-object/DataObject';
 import {
@@ -474,7 +474,10 @@ export const civilopediaData = (
   game: Game = defaultGame,
   situation: Situation | null = null
 ): CivilopediaEntry[] => {
-  const kept = new Set(entriesInForce(game.requirements, game.rules)),
+  // What is in this game, and the entries about it: a thing a rule set has that the game has taken out, or that needs
+  //  what it has taken out, has no entry (a government whose advance a scenario hasn't, #2353).
+  const here = inThisGame(game),
+    kept = new Set(here.entries.map(({ entry }) => entry)),
     advances = (game.advances.entries() as Class[]).filter(
       (Item) => Item.prototype instanceof Advance
     ) as (typeof Advance)[],
@@ -536,10 +539,10 @@ export const civilopediaData = (
     ).flatMap((Item) => {
       const kind = kindOf(Item);
 
-      return kind === null ? [] : [entry(Item, kind, true)];
+      return kind === null || !here.has(Item) ? [] : [entry(Item, kind, true)];
     }),
     ...(game.availableGovernments.entries() as Class[])
-      .filter((Item) => Item.prototype instanceof Government)
+      .filter((Item) => Item.prototype instanceof Government && here.has(Item))
       .map((Item) => entry(Item, 'government')),
     ...(game.availableTileImprovements.entries() as Class[])
       .filter((Item) => Item.prototype instanceof TileImprovement)

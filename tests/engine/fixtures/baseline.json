@@ -12,24 +12,24 @@
     "turns": 50,
     "width": 60
   },
-  "note": "Stage 4 checksum: every non-transient field of every saveable entity, via stateKeys(). The Stage 0 numbers (7d6b6b04 / 73a0cc05 / 3431063b) held unchanged through Stages 1-3 and are NOT comparable with these — the widening is what ended that comparability, and it was done in a commit of its own so the discontinuity has exactly one cause. snapshots.*.state carries the entity and field counts beside the hash, so a drift says how much moved as well as that something did. Regenerated once in Stage 5: tagging `base-trade-rate-research` as `ResearchTradeRate` changed that entity`s id prefix, since ids key on the tag. Verified to be the only difference by normalising ids out of both DTO dumps and comparing — `_` still reports `Research`, so nothing the renderer reads moved. Regenerated again in Stage 6: `Rule` gained an `_id` field, and a rule is reachable through `Unit._busy`, so `_id: null` now appears in the DTO for every fortified unit. Turn 1 is unchanged because nothing is fortified yet. That leak is what fixing `_busy` removes, which will move these numbers once more and shrink them. Since then it has been regenerated whenever a change was meant to alter play (each such PR says so). #253 widened it again, in a commit of its own: the city builds and city growth registries are now hashed too, so all three checkpoints moved with play unchanged. #194 then changed play (Auto, and computer players choosing improvements by need), regenerated in the lockfile commit that brought it in, and #378 again (computer players ranking units with improvements and Wonders), likewise, as did #30 (the Great Wall and the United Nations keeping other leaders peaceful towards their owner), #31 (the terrain, City Walls and fortified defence bonuses of Civ1 in combat), #115 with #236 (Isaac Newton's College and Hoover Dam taking effect, Michelangelo's Chapel and J.S. Bach's Cathedral as in v474.05), and #241 with #380 (buy prices as in v474.05, and no unit purchases in civil disorder: one Spend rule fewer, and the prices in the DTO change, but play does not). #31 (selling an improvement: a Sell and a Sold rule more, and each improvement's saleValue in the DTO) changes no play, though turn 50's state hash moves: the sale values built for the turn-10 DTO take ids, so entities created after it are numbered differently. Random calls and entity and field counts are unchanged. #459 shrinks the DTO: a player's units no longer include its destroyed ones. Play does not change. #965 changes no play either, though turn 50's checksum, state hash and DTO move: the rule dropping obsolete builds at a discovery no longer lists everything each city could build, and those items took ids, so entities created after it are numbered differently. Random calls and entity and field counts are unchanged (tests/engine/fixtures/NOTES.md).",
+  "note": "Stage 4 checksum: every non-transient field of every saveable entity, via stateKeys(). The Stage 0 numbers (7d6b6b04 / 73a0cc05 / 3431063b) held unchanged through Stages 1-3 and are NOT comparable with these — the widening is what ended that comparability, and it was done in a commit of its own so the discontinuity has exactly one cause. snapshots.*.state carries the entity and field counts beside the hash, so a drift says how much moved as well as that something did. Regenerated once in Stage 5: tagging `base-trade-rate-research` as `ResearchTradeRate` changed that entity`s id prefix, since ids key on the tag. Verified to be the only difference by normalising ids out of both DTO dumps and comparing — `_` still reports `Research`, so nothing the renderer reads moved. Regenerated again in Stage 6: `Rule` gained an `_id` field, and a rule is reachable through `Unit._busy`, so `_id: null` now appears in the DTO for every fortified unit. Turn 1 is unchanged because nothing is fortified yet. That leak is what fixing `_busy` removes, which will move these numbers once more and shrink them. Since then it has been regenerated whenever a change was meant to alter play (each such PR says so). #253 widened it again, in a commit of its own: the city builds and city growth registries are now hashed too, so all three checkpoints moved with play unchanged. #194 then changed play (Auto, and computer players choosing improvements by need), regenerated in the lockfile commit that brought it in, and #378 again (computer players ranking units with improvements and Wonders), likewise, as did #30 (the Great Wall and the United Nations keeping other leaders peaceful towards their owner), #31 (the terrain, City Walls and fortified defence bonuses of Civ1 in combat), #115 with #236 (Isaac Newton's College and Hoover Dam taking effect, Michelangelo's Chapel and J.S. Bach's Cathedral as in v474.05), and #241 with #380 (buy prices as in v474.05, and no unit purchases in civil disorder: one Spend rule fewer, and the prices in the DTO change, but play does not). #31 (selling an improvement: a Sell and a Sold rule more, and each improvement's saleValue in the DTO) changes no play, though turn 50's state hash moves: the sale values built for the turn-10 DTO take ids, so entities created after it are numbered differently. Random calls and entity and field counts are unchanged. #459 shrinks the DTO: a player's units no longer include its destroyed ones. Play does not change. #965 changes no play either, though turn 50's checksum, state hash and DTO move: the rule dropping obsolete builds at a discovery no longer lists everything each city could build, and those items took ids, so entities created after it are numbered differently. Random calls and entity and field counts are unchanged (tests/engine/fixtures/NOTES.md). #2354 changes no play: a world now keeps whether it goes round east to west and north to south (`wrapsX`, `wrapsY`), for worlds with edges, so every checkpoint has two fields more (9740 to 9742, 9841 to 9843, 10058 to 10060) and its checksum, state hash and DTO move, the DTO by the two values each world is sent with. Entity, object and registry counts are unchanged.",
   "checksums": {
-    "1": "15a2c3b4",
-    "10": "09961d5a",
-    "50": "d95977e1"
+    "1": "e4849305",
+    "10": "d2bb7668",
+    "50": "4facbb7e"
   },
   "snapshots": {
     "1": {
       "turn": 1,
       "state": {
         "entities": 2459,
-        "fields": 9740,
-        "hash": "e6bc94f8"
+        "fields": 9742,
+        "hash": "5623df75"
       },
       "dto": {
         "objects": 826,
-        "bytes": 149355,
-        "hash": "35132584"
+        "bytes": 149579,
+        "hash": "5bd097b8"
       },
       "registries": {
         "cities": 0,
@@ -312,13 +312,13 @@
       "turn": 10,
       "state": {
         "entities": 2484,
-        "fields": 9841,
-        "hash": "aaf26064"
+        "fields": 9843,
+        "hash": "8e8a4bc1"
       },
       "dto": {
         "objects": 2576,
-        "bytes": 454101,
-        "hash": "cea1015a"
+        "bytes": 454465,
+        "hash": "72657523"
       },
       "registries": {
         "cities": 4,
@@ -643,13 +643,13 @@
       "turn": 50,
       "state": {
         "entities": 2506,
-        "fields": 10058,
-        "hash": "8f666d73"
+        "fields": 10060,
+        "hash": "dfaae5f6"
       },
       "dto": {
         "objects": 32433,
-        "bytes": 5744377,
-        "hash": "0ef22b02"
+        "bytes": 5745973,
+        "hash": "95f281ed"
       },
       "registries": {
         "cities": 4,
