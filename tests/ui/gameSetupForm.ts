@@ -13,6 +13,8 @@ import './lib/selectValue';
 
 import GameSetupForm from '@civ-clone/ui-interface-modern/components/GameSetupForm';
 import GameSetupWindow from '@civ-clone/ui-interface-classic/components/GameSetupWindow';
+import mapViewSelect from '@civ-clone/ui-menus/lib/mapViewControl';
+import { instance as options } from '@civ-clone/ui-platform/GameOptionsRegistry';
 import Request from '@civ-clone/core-data-client/Request';
 import Transport from '@civ-clone/ui-client/Transport';
 import { applyInterface } from '@civ-clone/ui-platform/lib/interfaceMode';
@@ -557,6 +559,50 @@ const run = async (): Promise<void> => {
       .filter((option) => (option as HTMLOptionElement).disabled)
       .map((option) => (option as HTMLOptionElement).value),
     ['Babylonian', 'Roman']
+  );
+
+  // Map view (2D or 3D), as Options has it: kept as it's chosen, and held once this page has drawn a map.
+  let settled = false;
+  const mapView = () =>
+    mapViewSelect({
+      webgl2: () => true,
+      settled: () => settled,
+    })!;
+
+  expect(
+    'the two maps, the 2D one chosen as it comes',
+    Array.from(mapView().querySelectorAll('option')).map(
+      (option) =>
+        `${(option as HTMLOptionElement).value}${
+          (option as HTMLOptionElement).selected ? '*' : ''
+        }`
+    ),
+    ['2d*', '3d']
+  );
+
+  const offered = mapView();
+
+  choose(offered, '3d');
+
+  expect(
+    'the choice is kept, before any map is drawn',
+    [options.get('map'), !!offered.disabled],
+    ['3d', false]
+  );
+
+  settled = true;
+
+  expect(
+    'once a map has been drawn it is shown but held, so that no setup is lost to a new page',
+    mapView().disabled,
+    true
+  );
+  options.set('map', '2d');
+
+  expect(
+    'a browser that cannot draw the 3D map is not asked',
+    mapViewSelect({ webgl2: () => false }),
+    null
   );
 
   applyInterface('classic', null, document.documentElement);

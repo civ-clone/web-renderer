@@ -42,6 +42,9 @@ export const map3dOptionsApply = (): boolean => latched ?? map3dChosen();
 export const map3dChoiceWaits = (): boolean =>
   latched !== null && latched !== map3dChosen();
 
+/** Whether this page has drawn a map, so choosing the other takes a new page. */
+export const map3dSettled = (): boolean => latched !== null;
+
 /** Forgets which map this page draws on, as a fresh page would: for the tests. */
 export const forgetMap3dHere = (): void => {
   latched = null;

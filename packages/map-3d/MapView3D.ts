@@ -657,6 +657,8 @@ export class MapView3D implements MapRenderer {
   //  however many arrived.
   #modelsArrived = false;
   #stopUnitSize: () => void = (): void => {};
+  #stopUnitBases: () => void = (): void => {};
+  #unitBases = true;
   #stopGrid: () => void = (): void => {};
   #stopTileIcons: () => void = (): void => {};
   // Whether a mark drawn as a special has its badge too.
@@ -812,6 +814,10 @@ export class MapView3D implements MapRenderer {
         this.#markDrawings.get(name) ?? deps.yieldDrawing?.(name) ?? null,
     });
 
+    // Before any marker's made.
+    this.#unitBases = deps.unitBases?.get() ?? true;
+    this.#stage.setUnitBases?.(this.#unitBases);
+
     // After the stage: one that can't be made leaves no minimap behind it.
     if (deps.minimapCanvas !== null) {
       this.#minimap = new Minimap3D(
@@ -932,6 +938,16 @@ export class MapView3D implements MapRenderer {
 
         if (size !== this.#unitSize && !this.#disposed) {
           this.#unitSize = size;
+          this.#markAll();
+          this.#draw();
+        }
+      }) ?? ((): void => {});
+    // And with or without their bases.
+    this.#stopUnitBases =
+      deps.unitBases?.onChange((): void => {
+        if (!this.#disposed) {
+          this.#unitBases = deps.unitBases?.get() ?? true;
+          this.#stage.setUnitBases?.(this.#unitBases);
           this.#markAll();
           this.#draw();
         }
@@ -1374,6 +1390,7 @@ export class MapView3D implements MapRenderer {
     this.#canvas.removeEventListener('pointerdown', this.#pressed, true);
 
     this.#stopUnitSize();
+    this.#stopUnitBases();
     this.#stopGrid();
     this.#stopTileIcons();
     this.#stopQuality();
@@ -1640,7 +1657,9 @@ export class MapView3D implements MapRenderer {
         target: this.#onLand(
           battle.fallsAt.at,
           battle.fallsAt.lift +
-            (defenderFlies ? airborneMiddle(this.#unitSize) : SHOT_TARGET)
+            (defenderFlies
+              ? airborneMiddle(this.#unitSize, this.#unitBases)
+              : SHOT_TARGET)
         ),
         figures: shooter.figures,
         rate: pace.clips.rate,
@@ -2031,7 +2050,8 @@ export class MapView3D implements MapRenderer {
     opacity = 1,
     clip: (Fighter['clip'] & { under?: ClipUnder }) | null = null
   ): void {
-    const signature = marker === null ? null : JSON.stringify(marker);
+    const signature =
+      marker === null ? null : JSON.stringify([marker, this.#unitBases]);
 
     if (signature !== (this.#walkersDrawn.get(id) ?? null)) {
       this.#stage.setWalker(id, marker);
@@ -2419,7 +2439,10 @@ export class MapView3D implements MapRenderer {
     // An aircraft's where it's drawn, in the air.
     this.#stage.puff(
       id,
-      this.#flownTo(fighter, flies ? airborneMiddle(this.#unitSize) : 0),
+      this.#flownTo(
+        fighter,
+        flies ? airborneMiddle(this.#unitSize, this.#unitBases) : 0
+      ),
       1 - opacity
     );
 
@@ -4320,7 +4343,11 @@ export class MapView3D implements MapRenderer {
           : this.#standsOn(x, y),
         v,
       ],
-      signature = marker === null ? null : JSON.stringify([marker, at]);
+      // With the units' bases, so a unit's drawn again where Options shows or hides them.
+      signature =
+        marker === null
+          ? null
+          : JSON.stringify([marker, at, marker.unit ? this.#unitBases : null]);
 
     const changed = signature !== (this.#marked.get(key) ?? null);
 

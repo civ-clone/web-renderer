@@ -87,6 +87,7 @@ i18next.addResources('en', 'default', {
   'GameOptions.quality-choice.high': 'High',
   'GameOptions.quality-choice.low': 'Low',
   'GameOptions.quality-choice.medium': 'Medium',
+  'GameOptions.unit-bases': 'Bases under units on the 3D map',
   // How big the 3D map draws its units, and the size they're at: 1.25×.
   'GameOptions.unit-size': 'Size of units on the 3D map',
   'GameOptions.unit-size-value': '{{size}}×',
@@ -113,6 +114,8 @@ i18next.addResources('en', 'default', {
   'GameSetup.kind': 'Played by',
   'GameSetup.leader': 'Leader',
   'GameSetup.map': 'Map',
+  'GameSetup.view': 'Map view',
+  'GameSetup.view-hint': 'You can change this in Options at any time.',
   'GameSetup.name': 'Name',
   'GameSetup.random': 'Random',
   'GameSetup.remove-seat': 'Remove this seat',

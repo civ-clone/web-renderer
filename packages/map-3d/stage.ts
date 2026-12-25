@@ -218,6 +218,8 @@ export type StageStats = {
 /** Draws the scene on a canvas. */
 export interface Stage {
   render(): void;
+  /** Whether units stand on bases from now on: markers drawn after are drawn so (`MarkerKit#bases`). */
+  setUnitBases?(shown: boolean): void;
   /** The canvas's box in the page's px, and how many of the screen's pixels one is. */
   resize(width: number, height: number, pixelRatio: number): void;
   /** The land's chunk `i` across and `j` down, drawn at every copy of the world: one drawn before is replaced. */
@@ -4166,6 +4168,9 @@ export const createStage: StageFactory = (
         geometries: renderer.info.memory.geometries,
         memory,
       };
+    },
+    setUnitBases: (shown: boolean): void => {
+      kit.bases = shown;
     },
     dispose: (): void => {
       disposed = true;

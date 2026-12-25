@@ -22,6 +22,7 @@ import {
   MAP3D_QUALITY_MEASURED_OPTION,
   MAP3D_QUALITY_OPTION,
   MAP3D_RIVALS_WALK_OPTION,
+  MAP3D_UNIT_BASES_OPTION,
   MAP3D_UNIT_SIZE_OPTION,
   MAP3D_WALKS_OPTION,
   map3dModelsAsked,
@@ -482,6 +483,16 @@ export const makeMapView = (
         onChange: (changed: () => void): (() => void) =>
           options.onChange((key): void => {
             if (key === MAP3D_UNIT_SIZE_OPTION) {
+              changed();
+            }
+          }),
+      },
+      unitBases: {
+        get: (): boolean =>
+          options.get(MAP3D_UNIT_BASES_OPTION, true) !== false,
+        onChange: (changed: () => void): (() => void) =>
+          options.onChange((key): void => {
+            if (key === MAP3D_UNIT_BASES_OPTION) {
               changed();
             }
           }),

@@ -1,5 +1,11 @@
 // The game setup's fields and seats, which the classic interface's setup window and the resume window (#608) share.
 .game-setup {
+  // What a field says under it, as Map view does.
+  .hint {
+    color: var(--ui-fg-muted);
+    margin: 0.25rem 0.5rem 0;
+  }
+
   .option {
     display: flex;
     justify-content: space-between;
