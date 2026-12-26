@@ -8,6 +8,7 @@ import {
   KIT_CLASH,
   awayKits,
   deltaE,
+  kitDistance,
   kitsClash,
 } from '@civ-clone/ui-worker-client/lib/awayKits';
 import Attribute from '@civ-clone/core-civilization/Attribute';
@@ -159,6 +160,29 @@ expect(
 
 const everyone: Colours[] = Array.from({ length: 16 }, () => russian),
   sixteen = awayKits(everyone.map((home) => ({ home })));
+
+// More than there are clear fills for: as many as a Huge world has, with a city state for each civilization, and
+//  half as many again. The nearest two in each, which were the same colour before, are still told apart.
+const nearestOf = (count: number): number => {
+  const kits = awayKits(
+    Array.from({ length: count }, () => ({
+      home: ['#73730D', '#FFF5C0'] as Colours,
+    })),
+    [['#8C8C8C', '#4A0000']]
+  );
+
+  return Math.min(
+    ...kits.flatMap((kit, index) =>
+      kits.slice(0, index).map((other) => kitDistance(kit, other))
+    )
+  );
+};
+
+expect(
+  'keeps 24 players 18 apart, and 36 players 15, with too few clear fills for them all',
+  [nearestOf(24) >= 18, nearestOf(36) >= 15],
+  [true, true]
+);
 
 expect(
   'tells 16 players of the same colours apart',
