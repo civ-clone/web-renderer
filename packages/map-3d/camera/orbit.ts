@@ -337,6 +337,14 @@ export const between = (
 //  camera came when the rule was made, kept as the camera came nearer.
 const SMALL_WORLD = 5;
 
+// The least far off the haze hides everything: nothing for a map that's played on, and as a backdrop asks
+//  (`MapView3DDeps['backdrop']`), whose camera is close in and looks to the horizon. Set by each map as it's made.
+let leastFar = 0;
+
+export const hazeAtLeast = (far: number): void => {
+  leastFar = far;
+};
+
 /**
  * How far the camera sees before the haze hides everything, for an orbit `distance` from its focus: and, on a world
  *  that repeats every `period` (across, and down where it wraps), no deeper along the way it looks than half of it past
@@ -353,10 +361,17 @@ export const sightFor = (
         ? Infinity
         : Math.min(period.u, period.v ?? Infinity) / 2,
     half = repeat < SMALL_WORLD ? Infinity : repeat,
-    far = Math.min(distance * 3.5, distance + half);
+    far = Math.min(Math.max(distance * 3.5, leastFar), distance + half);
 
   // The haze starting no nearer than it did, but for a world so small it has to, to thicken before it's all there is.
-  return { near: Math.min(distance * 1.2, (distance + far) / 2), far };
+  return {
+    // A backdrop's starting further off, but never so near the far that it's a wall.
+    near: Math.max(
+      Math.min(distance * 1.2, (distance + far) / 2),
+      Math.min(leastFar / 2, far * 0.65)
+    ),
+    far,
+  };
 };
 
 /**

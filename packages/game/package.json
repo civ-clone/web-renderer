@@ -26,6 +26,7 @@
     "./lib/uiPackages": "./lib/uiPackages.ts"
   },
   "peerDependencies": {
+    "@civ-clone/core-data-client": "^0.1.2",
     "@civ-clone/core-data-object": "^0.1.20",
     "@dom111/element": "^0.2.0",
     "i18next": "^26.4.3",

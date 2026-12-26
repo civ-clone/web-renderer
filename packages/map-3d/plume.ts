@@ -435,6 +435,13 @@ float plumeSizeAt(float age, float scale) {
 }
 `;
 
+/** A puff's own numbers, in its smoke's material (`smokeMaterial`). */
+export type PuffUniforms = {
+  puffThrough: { value: number };
+  puffSize: { value: number };
+  puffFlash: { value: number };
+};
+
 /**
  * The smoke's material, for a stage to share between its chunks, clip at the poles and let go of, its puffs moving by
  *  the wind's `plumePhase` and billowing by `noise` (`plumeNoise`): see-through, after what's solid and the cloud,
@@ -443,7 +450,10 @@ float plumeSizeAt(float age, float scale) {
  */
 export const smokeMaterial = (
   wind: WindUniforms,
-  noise: DataTexture
+  noise: DataTexture,
+  // Where it's a puff's, burst once, rather than a plume's going round (`billows.ts`): how far through it is, how big,
+  //  and how alight.
+  puff?: PuffUniforms
 ): MeshBasicMaterial => {
   const material = new MeshBasicMaterial({
     vertexColors: true,
@@ -457,13 +467,23 @@ export const smokeMaterial = (
   material.onBeforeCompile = (shader) => {
     shader.uniforms['plumePhase'] = wind.plumePhase;
     shader.uniforms['plumeNoise'] = { value: noise };
-    shader.vertexShader = `${SHARED_GLSL}${CORNERS_GLSL}${PATH_GLSL}${replaced(
+    Object.assign(shader.uniforms, puff);
+    shader.vertexShader = `${
+      puff === undefined
+        ? ''
+        : 'uniform float puffThrough;\nuniform float puffSize;\n'
+    }${SHARED_GLSL}${CORNERS_GLSL}${PATH_GLSL}${replaced(
       shader.vertexShader,
       '#include <project_vertex>',
       `${OWN_GLSL}
   float rate = abs(color.a);
-  float age = fract(plumeNow * rate + ownStep);
-  float scale = color.r;
+  float age = ${
+    puff === undefined
+      ? 'fract(plumeNow * rate + ownStep)'
+      : // As old as its puff is through its time, each particle a little ahead or behind.
+        'clamp(0.1 + puffThrough * (0.6 + 0.45 * ownStep) + 0.15 * ownSeed, 0.0, 0.99)'
+  };
+  float scale = color.r${puff === undefined ? '' : ' * puffSize'};
   float aside = scale * age * ((ownSeed - 0.5) * ${glslNumber(
     2 * PLUME.scatter
   )} + ${glslNumber(PLUME.sway)} * sin(6.2831853 * (${glslNumber(
@@ -484,7 +504,9 @@ export const smokeMaterial = (
   // Steam's rate is less than 0.
   plumeKind = color.a < 0.0 ? 1.0 : 0.0;`
     )}`;
-    shader.fragmentShader = `${SHARED_GLSL}
+    shader.fragmentShader = `${
+      puff === undefined ? '' : 'uniform float puffFlash;\n'
+    }${SHARED_GLSL}
 float plumeBillow(vec2 at) {
   vec4 n = texture2D(plumeNoise, at);
   return n.r * 0.55 + n.g * 0.3 + n.b * 0.15;
@@ -509,7 +531,14 @@ ${replaced(
   vec3 shade = mix(vec3(0.1, 0.095, 0.09), vec3(0.36, 0.36, 0.37), smoothstep(0.0, 0.8, plumeAge));
   vec3 light = mix(vec3(0.33, 0.31, 0.29), vec3(0.8, 0.8, 0.79), smoothstep(0.0, 0.8, plumeAge));
   vec3 smokeColour = mix(mix(shade, light, lit), vec3(1.0, 0.45, 0.12), (1.0 - smoothstep(0.0, 0.1, plumeAge)) * 0.6);
-  float alpha = thick * fade * mix(0.95, 0.5, plumeAge);
+  float alight = ${
+    puff === undefined
+      ? '0.0'
+      : // A muzzle's or a shell's flash: the young smoke alight.
+        'puffFlash * (1.0 - smoothstep(0.1, 0.45, plumeAge))'
+  };
+  smokeColour = mix(smokeColour, vec3(1.0, 0.72, 0.25), alight);
+  float alpha = thick * max(fade, alight) * mix(0.95, 0.5, plumeAge);
   // Steam: white from its foot, shaded a little under its lumps, with no glow, seen from nearer its foot, thinning
   //  away sooner.
   if (plumeKind > 0.5) {
@@ -523,7 +552,8 @@ ${replaced(
   diffuseColor = vec4(pow(smokeColour, vec3(2.2)), alpha);`
 )}`;
   };
-  material.customProgramCacheKey = () => 'plume-smoke';
+  material.customProgramCacheKey = () =>
+    puff === undefined ? 'plume-smoke' : 'plume-puff';
 
   return material;
 };

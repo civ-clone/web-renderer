@@ -16,6 +16,7 @@ import {
   provideSaveLoader,
   readPendingSave,
 } from '@civ-clone/ui-menus/lib/savedGame';
+import menuWorld, { MenuWorker } from './lib/menuWorld';
 import { keepSave } from '@civ-clone/ui-client/lib/browserSaves';
 import askToRepair from '@civ-clone/ui-menus/components/repairSave';
 import { offerToFix, reopening, repairedSave } from './lib/savedLoads';
@@ -122,9 +123,19 @@ export class Renderer {
   //  here, and the game arrives when its host starts one.
   #guest: boolean;
 
-  constructor(transport: Transport, { guest = false } = {}) {
+  // A worker for the game behind the menu (`menuWorld`), where the page can make one.
+  #menuWorker: MenuWorker | null;
+
+  constructor(
+    transport: Transport,
+    {
+      guest = false,
+      menuWorker = null,
+    }: { guest?: boolean; menuWorker?: MenuWorker | null } = {}
+  ) {
     this.#transport = transport;
     this.#guest = guest;
+    this.#menuWorker = menuWorker;
   }
 
   // Whatever stops the game starting is said, not only logged (#850): the page would otherwise stay blank.
@@ -404,6 +415,15 @@ export class Renderer {
               elements.mainMenuElement,
               this.#transport
             ),
+        // A game of computer players behind the menu.
+        battle =
+          !this.#guest && this.#menuWorker !== null && pendingLoad === null
+            ? menuWorld(elements.mainMenuElement, this.#menuWorker).catch(
+                (error) => {
+                  console.warn(error);
+                }
+              )
+            : null,
         // Units whose GoTo stopped next to a choice (#357).
         haltedUnits = new HaltedUnits(),
         // The game's moments as Civ1's tunes (#126).
@@ -418,6 +438,9 @@ export class Renderer {
         (): void => notifications.dispose(),
         (): void => notices.dispose(),
         (): void => mainMenu.remove(),
+        // The backdrop goes with the menu at once, not at its next frame, which a hidden tab doesn't draw.
+        (): void =>
+          void battle?.then((end) => typeof end === 'function' && end()),
         (): void => sounds.dispose()
       );
 

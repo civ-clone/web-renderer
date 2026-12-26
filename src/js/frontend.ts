@@ -129,24 +129,39 @@ if (joining) {
     });
   }
 
-  new Renderer(transport).init().then((): void => {
-    if (hosting === null) {
-      return;
-    }
+  // The game behind the menu has a worker of its own, which the page's game never hears.
+  new Renderer(transport, {
+    menuWorker: () => {
+      const worker = new Worker(versioned('backend.js'));
 
-    // Shown over the menu that can start a game, as soon as there is one: not over a save that loaded as the
-    //  page opened.
-    if (canOpenNewGame()) {
-      invite();
-
-      return;
-    }
-
-    const stop = onNewGameWay((): void => {
-      if (canOpenNewGame()) {
-        stop();
-        invite();
+      return {
+        transport: new WorkerTransport(worker, {
+          rawChannels: ['gameData'],
+          silenceTimeout: null,
+        }),
+        end: () => worker.terminate(),
+      };
+    },
+  })
+    .init()
+    .then((): void => {
+      if (hosting === null) {
+        return;
       }
+
+      // Shown over the menu that can start a game, as soon as there is one: not over a save that loaded as the
+      //  page opened.
+      if (canOpenNewGame()) {
+        invite();
+
+        return;
+      }
+
+      const stop = onNewGameWay((): void => {
+        if (canOpenNewGame()) {
+          stop();
+          invite();
+        }
+      });
     });
-  });
 }

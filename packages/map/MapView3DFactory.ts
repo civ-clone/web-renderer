@@ -178,6 +178,14 @@ export type MapView3DDeps = {
     rivals(): boolean;
     onChange?(changed: () => void): () => void;
   };
+  // Drawn as a picture behind something else rather than to be played on (`menuWorld`): no stands under units nor
+  //  ripples round ships, no flags, health bars or cities' names, smoke of particles where units fall and shots land,
+  //  a camera tilted as low as asked, and units walking at `walk`'s pace.
+  backdrop?: {
+    walk: { step: number; ramp: number; most: number };
+    // The least far off the haze hides everything, in tiles.
+    haze: number;
+  };
   // The letter for what a busy unit is doing, as the 2D map writes it over the unit (the locale's), or nothing.
   unitStatus?: (unit: Unit) => string | null;
   // What a game's plugins mark a unit with (`unitMarks`): each mark's text, in order, said on its flag after the rest.

@@ -47,6 +47,7 @@ import {
 } from '@civ-clone/ui-map-3d/models/modelSet';
 import {
   LoadedModel,
+  loadModels,
   modelKey,
   modelManager,
   onSite,
@@ -1060,13 +1061,49 @@ kit.addModel('statue', plain);
   );
 }
 
-if (failures.length > 0) {
-  process.stderr.write(
-    `FAIL models3d: ${
-      failures.length
-    } of ${checks} checks failed\n  ${failures.join('\n  ')}\n`
-  );
-  process.exit(1);
-}
+// A file named by a hash of what it holds is taken from the browser's cache without asking the site again.
+const asked = async (url: string, status: number): Promise<unknown[]> => {
+  const fetched: unknown[] = [],
+    { fetch, location } = globalThis;
 
-process.stdout.write(`PASS models3d (${checks} checks)\n`);
+  globalThis.location = { href: 'https://site.test/play/' } as Location;
+  globalThis.fetch = (async (_: string, init?: RequestInit) => {
+    fetched.push(init?.cache ?? 'default');
+
+    return new Response('{}', { status });
+  }) as typeof fetch;
+
+  await loadModels(
+    url,
+    () => {},
+    () => {}
+  ).catch(() => {});
+
+  globalThis.fetch = fetch;
+  globalThis.location = location;
+
+  return fetched;
+};
+
+(async () => {
+  expect(
+    'a set named by a hash comes from the cache, asked for afresh only where that has nothing good, and any other as usual',
+    [
+      await asked('/sets/0ad.0123456789ab.json', 200),
+      await asked('/sets/0ad.0123456789ab.json', 404),
+      await asked('/sets/0ad.json', 200),
+    ],
+    [['force-cache'], ['force-cache', 'reload'], ['default']]
+  );
+
+  if (failures.length > 0) {
+    process.stderr.write(
+      `FAIL models3d: ${
+        failures.length
+      } of ${checks} checks failed\n  ${failures.join('\n  ')}\n`
+    );
+    process.exit(1);
+  }
+
+  process.stdout.write(`PASS models3d (${checks} checks)\n`);
+})();
