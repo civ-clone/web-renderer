@@ -1237,7 +1237,9 @@ if (share(2)) {
 
     // A set's model of a volcano, as the realistic set's Krakatoa is: its origin at its waterline, its crater at its
     //  middle, its rim its highest point (`VOLCANO_MODEL_CRATER`). Its fire in the crater, its tongues within the rim,
-    //  their feet on the crater's floor, and its smoke rising from the rim, embers with it.
+    //  their feet on the crater's floor, and its smoke rising from the rim, embers with it. The tallest tongue reaches
+    //  2.5 m over the rim, the floor's 3 m out from its middle, before the bowl's wall rises, so each tongue starts on it
+    //  (#1967).
     {
       const krakatoaModel = {
           id: 'krakatoa',
@@ -1265,6 +1267,11 @@ if (share(2)) {
         [cu, cv] = sea.centre,
         { across, deep } = VOLCANO_MODEL_CRATER,
         rim = (across / 2) * NATURAL_WONDER_MODEL_SCALE,
+        top = Math.max(
+          ...flames.map(
+            ({ at: [, y], colour: [, tall] }) => y! + tall! * FLAME.tallest
+          )
+        ),
         // How far each tongue reaches from the crater's middle: its foot's, and half its width and its bend past that.
         reach = flames.map(
           ({ at: [u, , v], colour: [wide] }) =>
@@ -1272,10 +1279,14 @@ if (share(2)) {
         );
 
       expect(
-        "a set's model of a volcano: its fire in its crater, at its middle, within its rim, on its floor; its smoke rising from its rim, embers with it",
+        "a set's model of a volcano: its fire in its crater, at its middle, within its rim, on its floor, its tallest tongue 2.5 m over its rim; its smoke rising from its rim, embers with it",
         [
           flames.length > 0,
           Math.max(...reach) <= rim + 1e-9,
+          flames.every(
+            ({ at: [u, , v] }) => Math.hypot(u! - cu, v! - cv) <= 0.03
+          ),
+          Math.abs(top - (20 + 2.5) * NATURAL_WONDER_MODEL_SCALE) < 1e-9,
           flames.every(
             ({ at: [, y] }) =>
               Math.abs(y! - (20 - deep) * NATURAL_WONDER_MODEL_SCALE) < 1e-9
@@ -1288,7 +1299,7 @@ if (share(2)) {
             ) < 1e-9,
           embers.length > 0,
         ],
-        [true, true, true, true, true]
+        [true, true, true, true, true, true, true]
       );
 
       // On land, its foot on the land under it: its fire as far under its smoke's foot as the crater's deep.
