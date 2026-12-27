@@ -796,7 +796,14 @@ const main = async () => {
         );
 
         // A choice window's top edge, and so its rows, stay where they are as the pane beside them goes from an empty
-        //  one to a long one, and as a filter leaves a short list (#2391).
+        //  one to a long one, and as a filter leaves a short list (#2391). On a page tall enough that the pane's own
+        //  limit doesn't keep the window on it.
+        await page.send('Emulation.setDeviceMetricsOverride', {
+          width: 1280,
+          height: 1080,
+          deviceScaleFactor: 1,
+          mobile: false,
+        });
         await page.key('/', KEY_CODES['/']);
         await until(
           page,
@@ -852,9 +859,10 @@ const main = async () => {
           JSON.stringify(held)
         );
         check(
-          `${mode}: and it grows no further than the page's foot`,
+          `${mode}: and it grows no further than the page's foot, less a margin`,
           held !== null &&
-            held.measures.every(({ bottom }) => bottom <= held.page),
+            // Its limit leaves a twentieth of the page; its border is outside that.
+            held.measures.every(({ bottom }) => bottom <= held.page * 0.95 + 4),
           JSON.stringify(held)
         );
 
@@ -864,6 +872,7 @@ const main = async () => {
           `return document.querySelector('dialog.window[open]') === null;`,
           { timeout: 3_000 }
         );
+        await page.send('Emulation.clearDeviceMetricsOverride');
 
         // Quit and Load Game without a new page (#673): the game is taken down, the menu comes back, and a save loads
         //  into a second game, all on the page that was there. Something only this page has says it is the same one.

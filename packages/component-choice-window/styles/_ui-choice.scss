@@ -12,9 +12,10 @@
 // Its top edge stays where it is while the rows are gone through (#2391): the pane beside the list is as long as what
 //  it says of the chosen row, and a window centred on the page moved up and down with it, taking the rows from under
 //  the pointer. So it's placed where one of its full length would be centred, and grows downwards only, as far as the
-//  page's foot leaves it; the list and the pane scroll from there. Dragged, it's where it was put, at the same limit.
+//  page's foot leaves it; the list and the pane scroll from there. In `dvh`, so a phone's browser bars don't cover its
+//  buttons. Dragged, it's where it was put, no taller than it could be before.
 .window.ui-choice-window {
-  --ui-choice-top: max(5vh, (100vh - 40rem) / 2);
+  --ui-choice-top: max(5dvh, (100dvh - 40rem) / 2);
 
   &.position-auto {
     align-self: start;
@@ -24,7 +25,7 @@
 
   // Named twice to win over the limit the window's chrome gives every window its content sizes.
   &.size-auto.size-auto {
-    max-height: calc(95vh - var(--ui-choice-top));
+    max-height: calc(95dvh - var(--ui-choice-top));
   }
 }
 
