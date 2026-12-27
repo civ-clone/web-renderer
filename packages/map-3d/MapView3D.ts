@@ -149,7 +149,7 @@ import { squareCity, squareYields } from '@civ-clone/ui-client/lib/yieldMap';
 //  has begun one: one takes 17–25 ms, so a frame builds one, and more only where they're quicker.
 const BUILD_BUDGET = 10;
 
-// How many units' facings are kept at most.
+// How many units' facings are kept, at most, but for those of units still drawn.
 const FACINGS_KEPT = 4000;
 
 // `delta` radians taken the short way round: between half a turn either way.
@@ -904,6 +904,7 @@ export class MapView3D implements MapRenderer {
         orbit: () => this.#orbit,
         lookHeight: () => this.#lookHeight ?? 0,
         setOrbit: (orbit) => this.setOrbit(orbit),
+        zoomTo: (orbit) => this.#zoomTo(orbit),
         settle: (orbit) => this.#settle(orbit),
       },
       {
@@ -3201,13 +3202,20 @@ export class MapView3D implements MapRenderer {
       return;
     }
 
-    // Rounded, so a marker's drawn again only for a turn that shows. The longest unseen to move let go, past a few
-    //  thousand: units die, and their ids aren't seen again.
+    // Rounded, so a marker's drawn again only for a turn that shows. Past a few thousand, the longest unseen to move of
+    //  those drawn nowhere let go: units die, and their ids aren't seen again, but one fortified for most of a game still
+    //  faces the way it did.
     this.#facings.delete(id);
     this.#facings.set(id, Math.round(Math.atan2(du, dv) * 1000) / 1000);
 
     if (this.#facings.size > FACINGS_KEPT) {
-      this.#facings.delete(this.#facings.keys().next().value!);
+      for (const kept of this.#facings.keys()) {
+        if (kept !== id && !this.#drawnAnywhere(kept)) {
+          this.#facings.delete(kept);
+
+          break;
+        }
+      }
     }
     [from, to].forEach(({ x, y }) => this.#mark(x, y));
     this.#draw();
@@ -3476,6 +3484,35 @@ export class MapView3D implements MapRenderer {
       this.#glide.to = this.#settle(zoomed(this.#glide.to, steps));
     }
 
+    this.#draw();
+  }
+
+  // The camera put at `orbit`, zoomed about the pointer: a glide under way carries on from there, as `zoomBy` has it, both
+  //  its ends moved over the ground by as much as the camera is, so what's under the pointer stays under it.
+  #zoomTo(orbit: Orbit): void {
+    const glide = this.#glide;
+
+    if (glide === null) {
+      this.setOrbit(orbit);
+
+      return;
+    }
+
+    const [u, v] = this.#orbit.focus,
+      zoomedEnd = (end: Orbit): Orbit =>
+        this.#settle({
+          ...end,
+          distance: orbit.distance,
+          focus: [
+            end.focus[0] + orbit.focus[0] - u,
+            end.focus[1] + orbit.focus[1] - v,
+          ],
+        });
+
+    this.#endHover();
+    glide.from = zoomedEnd(glide.from);
+    glide.to = zoomedEnd(glide.to);
+    this.#orbit = this.#settle(orbit);
     this.#draw();
   }
 
@@ -5434,12 +5471,11 @@ export class MapView3D implements MapRenderer {
       : null;
   }
 
-  // The camera's distance kept when it's changed, once it's stayed the same for a moment: not mid-glide, which only
-  //  passes through, nor every frame of a pinch or a zoom. Taken down, the distance it was at or gliding to is kept at
-  //  once.
+  // The camera's distance kept when it's changed, once it's stayed the same for a moment: not every frame of a pinch or
+  //  a zoom. A glide puts nothing off, as none changes the distance: both its ends are at the camera's. Taken down, the
+  //  distance it's at is kept at once.
   #keepDistance(now = false): void {
-    const distance = (now ? this.#glide?.to ?? this.#orbit : this.#orbit)
-        .distance,
+    const { distance } = this.#orbit,
       stop = (): void => {
         if (this.#keeping !== null) {
           clearTimeout(this.#keeping);
@@ -5464,7 +5500,7 @@ export class MapView3D implements MapRenderer {
       return;
     }
 
-    if (this.#glide !== null || distance === this.#keptDistance) {
+    if (distance === this.#keptDistance) {
       stop();
 
       return;

@@ -3343,7 +3343,8 @@ mapEvent:
     slant, the ground ahead is foreshortened and a diagonal key can look a little off. Unturned, they're the 2D map's
     own. On the hex grid, where up and down move nothing unturned, they move a unit once the view is turned to put a
     neighbour within a sixteenth of a turn (22.5°) of straight ahead or behind.
-- **Following:** centring on a unit glides the focus to it. It's instant under reduced motion.
+- **Following:** centring on a unit glides the focus to it. It's instant under reduced motion. The wheel zooms a glide as it goes,
+  which carries on to its square; a drag, a pinch or a turn takes hold of the map, and the glide stops where it is.
 - **The sidebar:** squares under the sidebar (`setCovered`) count as off screen, so the active unit is kept clear of it,
   as on the 2D map.
 

@@ -142,6 +142,9 @@ const presses: string[] = [],
       setOrbit: (next) => {
         orbit = next;
       },
+      zoomTo: (next) => {
+        orbit = next;
+      },
       settle: (next) => settle(next),
     },
     {
@@ -328,7 +331,15 @@ expect(
 
 lessMotion = true;
 pointer('pointerdown', 300, 300, { timeStamp: 3000 });
+
+const onlyPressed = input.moving();
+
 pointer('pointermove', 320, 300, { timeStamp: 3010 });
+expect(
+  'the camera is moving while it’s dragged, not while it’s only pressed',
+  [onlyPressed, input.moving()],
+  [false, true]
+);
 pointer('pointermove', 360, 300, { timeStamp: 3030 });
 pointer('pointerup', 360, 300, { timeStamp: 3040 });
 
@@ -445,6 +456,8 @@ expect(
   [true, true, true, false]
 );
 
+expect('two fingers down, the camera is moving', input.moving(), true);
+
 // On iOS a touch screen's pinch also comes as gestures: the fingers' tilt isn't undone by them.
 const tilted = orbit;
 
@@ -493,7 +506,16 @@ pointer('pointerup', 400, 600, { ...touch, pointerId: 12, isPrimary: false });
 orbit = start;
 fire('gesturestart', { scale: 1, rotation: 0, timeStamp: 6000 });
 fire('gesturechange', { scale: 2, rotation: 30, timeStamp: 6010 });
+
+const gesturing = input.moving();
+
 fire('gestureend', { scale: 2, rotation: 30, timeStamp: 6020 });
+
+expect(
+  'the camera is moving through a trackpad’s pinch, until it ends',
+  [gesturing, input.moving()],
+  [true, false]
+);
 
 expect(
   "Safari's pinch halves the distance as the fingers spread twice as far, and its twist turns the view",
