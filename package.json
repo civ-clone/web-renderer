@@ -79,6 +79,7 @@
     "test:notification-rows": "node tools/run-suite.js ui notificationRows",
     "test:interface-mode": "node tools/run-suite.js ui interfaceMode",
     "test:interface-manifests": "node tools/run-suite.js ui interfaceManifests",
+    "pretest:packages": "npm run -s build:generate-translations-ts",
     "test:packages": "node tools/run-suite.js ui packages",
     "test:turned-keys": "node tools/run-suite.js ui turnedKeys",
     "test:window-chrome": "node tools/run-suite.js ui windowChrome",
