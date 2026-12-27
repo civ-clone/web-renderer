@@ -3132,12 +3132,12 @@ mapEvent:
     that stood fades away where it stood over 0.6 s, from the blow, as what was drawn there: the stack's size with it,
     as a stack dies with its defender outside a city or fortress in Civ1; what's left there, as in a city, is shown at
     once. The defender turns to face its attacker as the battle comes, as it did before. Walking quickly halves it all.
-  - **A puff of smoke** (third part: `packages/map-3d/markers/puff.ts`) where the loser falls, from the blow, as it
-    fades: where what fell stood, or at the edge, for an attacker that lost. Seven grey blobs, lighter and darker, burst
-    out, rising and spreading, swelling at once to their biggest a quarter of the way through and shrinking away to
-    nothing as the loser's gone, the middle one last. They're solid shapes made by code, as the figures are, not
-    see-through smoke, so they're drawn with the land and the units, and neither the sea nor the cloud needs drawing in
-    another order round them. Not with nothing drawn falling (units hidden), and not for a battle shown at once; a
+  - **A puff of smoke** (third part; `packages/map-3d/billows.ts`) where the loser falls, from the blow, as it
+    fades: where what fell stood, or at the edge, for an attacker that lost. Eighteen billows of the same smoke as
+    rises from a burning city (`plume.ts`, §7.4), burst out once from there, rising, swelling and thinning away as the
+    loser goes. They're see-through, and drawn as a city's smoke is (`SMOKE_ORDER`), so the sea and the cloud don't
+    paint over them. Each puff has a material of its own, kept for the next once it's gone, so the shader isn't
+    compiled again each battle. Not with nothing drawn falling (units hidden), and not for a battle shown at once; a
     battle ended at once, as one before its blow is by a step or a key, takes its puff with it.
   - **Guns, catapults, bows, muskets and aircraft** (fourth to seventh parts, and bombers since: `unitFire` in
     `packages/models-builtin/units.ts`, `Fires` and `FIRE_PACE` in `shots.ts`, `firePoints` in
@@ -4015,9 +4015,8 @@ each kind goes as it would (`SHOT_LOOKS` in `shots.ts`):
   as before, firing every shot.
 - **Drawn** (`#placeShots`, `Stage#shot`, `Stage#puff`): each points the way it's going (`shotHeading`), the arc's
   tangent, but for a bottle and a stone, which tumble, and a shell, a ball. The smoke where it leaves a muzzle is
-  timed from when it left, so a bullet that leaves and lands between one frame and the next still shows it. Its flash
-  is solid and unlit, as the bottle's flame is: no see-through shapes, so nothing needs drawing in another order. A
-  puff takes a size, and a flash.
+  timed from when it left, so a bullet that leaves and lands between one frame and the next still shows it. A flash is
+  the young smoke alight, gone a third of the way through its puff. A puff takes a size, and whether it flashes.
 - **The Partisans' bottle** goes as it did: none of its numbers changed.
 - **Rifles:** the Riflemen, Musketmen and Marines have rigged copies since models-realistic-cc0 d1851f9d, and the Alpine
   Troops since its 9ce1b464, and the Dragoons, from the saddle, since its 97fec702, which needed nothing here. Each

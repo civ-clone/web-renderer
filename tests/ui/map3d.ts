@@ -95,7 +95,7 @@ import improvementLooks from '@civ-clone/ui-map/lib/improvementLooks';
 import { improvementLookOf } from '@civ-clone/ui-models-builtin/improvements';
 import naturalWonderLooks from '@civ-clone/ui-map/lib/naturalWonderLooks';
 import { naturalWonderLookOf } from '@civ-clone/ui-models-builtin/naturalWonders';
-import { FLASH_SIZE, Stage } from '@civ-clone/ui-map-3d/stage';
+import { Stage } from '@civ-clone/ui-map-3d/stage';
 import { movingKeys } from '@civ-clone/ui-client/lib/unitActionKeys';
 import {
   YieldMesh,
@@ -352,7 +352,7 @@ const staged: string[] = [],
   walkersBefore = new Set<string>(),
   // What each shot was last drawn as, and every way it pointed; and each puff's size and whether it flashed.
   shotLooks = new Map<string, { kind: string; headings: number[][] }>(),
-  puffLooks = new Map<string, { size: number; flash: number | null }>(),
+  puffLooks = new Map<string, { size: number; flashes: boolean }>(),
   jointsAsked: [string, number, string][] = [],
   // Each shot fired as it's drawn asked where it leaves: by walker and which, the stage saying a tenth of a square over
   //  where the walker was last put.
@@ -541,7 +541,7 @@ const staged: string[] = [],
       wakesDrawn.set(id, { at, corners: shape.corners.length / 3 });
       wakesEver.add(id);
     },
-    puff: (id, at, through = 0, size = 1, flash = null) => {
+    puff: (id, at, through = 0, size = 1, flashes = false) => {
       if (at === null) {
         puffs.delete(id);
 
@@ -549,7 +549,7 @@ const staged: string[] = [],
       }
 
       puffs.set(id, { at, through });
-      puffLooks.set(id, { size, flash });
+      puffLooks.set(id, { size, flashes });
       puffsPlaced.set(id, [...(puffsPlaced.get(id) ?? []), through]);
     },
     fadeWalker: (id, opacity) => {
@@ -8286,7 +8286,7 @@ chooseMapTileset('square', '');
           [...puffLooks.keys()].some((id) => id.endsWith('-hit')) &&
           [...puffLooks.entries()]
             .filter(([id]) => id.endsWith('-hit'))
-            .every(([, { flash }]) => flash !== null),
+            .every(([, { flashes }]) => flashes),
         hits: [...hitHeights.values()],
         fellAt,
         puffKinds: [...puffKinds].sort(),
@@ -8932,21 +8932,16 @@ chooseMapTileset('square', '');
       'bullet',
       [true, true],
       ['muzzle'],
-      [{ size: SHOT_LOOKS.bullet.muzzle, flash: 0 }],
-      [{ size: SHOT_LOOKS.bullet.hit, flash: null }],
+      [{ size: SHOT_LOOKS.bullet.muzzle, flashes: true }],
+      [{ size: SHOT_LOOKS.bullet.hit, flashes: false }],
       true,
       0,
       [
         null,
-        [{ size: SHOT_LOOKS.bullet.muzzle, flash: 0 }],
-        [{ size: SHOT_LOOKS.bullet.hit, flash: null }],
+        [{ size: SHOT_LOOKS.bullet.muzzle, flashes: true }],
+        [{ size: SHOT_LOOKS.bullet.hit, flashes: false }],
       ],
-      [
-        'shell',
-        [{ size: SHOT_LOOKS.shell.hit, flash: FLASH_SIZE }],
-        false,
-        false,
-      ],
+      ['shell', [{ size: SHOT_LOOKS.shell.hit, flashes: true }], false, false],
       true,
       [3, 0, ['die after fight'], 3],
       [3, 6],
