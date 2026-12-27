@@ -610,7 +610,7 @@ export class MarkerKit {
       });
 
       const words = said.filter((part) => part !== '').join(' '),
-        pill = words !== '' || pictures.length === 0;
+        pill = words !== '' || drawings.length === 0;
 
       if (context !== null) {
         context.font = font;
@@ -621,7 +621,11 @@ export class MarkerKit {
             : -gap,
           after = !pill ? 0 : pictures.length === 0 ? edge : gap;
 
-        canvas.width = from + (gap + side) * pictures.length + after;
+        // Never of no width, as where all there was couldn't be drawn and has no text either.
+        canvas.width = Math.max(
+          1,
+          from + (gap + side) * pictures.length + after
+        );
         canvas.height = height;
 
         if (pill) {

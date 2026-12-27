@@ -1468,6 +1468,43 @@ chooseMapTileset('square', '');
       [marks, markers.get(townKey)?.unit?.marks ?? null],
       [['⌃'], null]
     );
+
+    // One drawn on the flag (`flag`) from a plugin's art, which loads after the map is drawn (`redrawSprites`).
+    const loading = { art: 'none' },
+      drawnMark = unitMarks.register('test-3d-drawn', {
+        order: 1,
+        mark: (unit) =>
+          unit.id === 'Unit-P'
+            ? { text: 'T', flag: loading.art, draw: (): void => {} }
+            : null,
+      }),
+      ids = (): unknown =>
+        markers
+          .get(townKey)
+          ?.unit?.marks?.map((mark) =>
+            typeof mark === 'string' ? mark : mark.id
+          );
+
+    let before: unknown, after: unknown;
+
+    try {
+      view.queueTile(town);
+      view.releaseTiles();
+      before = ids();
+      loading.art = 'loaded';
+      view.redrawSprites();
+      after = ids();
+    } finally {
+      drawnMark();
+    }
+
+    view.redrawSprites();
+
+    expect(
+      "a mark drawn on the flag is drawn again as its plugin's art loads",
+      [before, after, ids() ?? null],
+      [['test-3d-drawn:none'], ['test-3d-drawn:loaded'], null]
+    );
   }
 
   phalanx.improvements = [

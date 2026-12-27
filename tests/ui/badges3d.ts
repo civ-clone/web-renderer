@@ -447,6 +447,7 @@ expect(
         sized('', disc('a')),
         drew,
         errors.length,
+        sized('', { ...broken, id: 'wordless', text: '' }),
         kit.label('5', colours[0], '#ffffff') ===
           kit.label('5', colours[0], '#ffffff', [disc('a')]),
       ],
@@ -460,6 +461,7 @@ expect(
         [32, 40],
         [32, 32, 32, 32, 32],
         2,
+        [1, 40],
         false,
       ]
     );

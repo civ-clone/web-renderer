@@ -14,12 +14,13 @@ export type MarkedUnit = Unit & { readonly [field: string]: unknown };
  * How a mark looks:
  *  - `text`, a character or two the 3D map adds to the unit's flag label (`⌃`), after what it already says there (the
  *    stack's size, what the unit's busy with, a promotion's ★);
- *  - `draw`, what draws it on the 2D map, into `box`, a square at the corner of the unit's tile, as the map is drawn:
+ *  - `draw`, what draws it, on the 2D map into `box`, a square at the corner of the unit's tile, as the map is drawn:
  *    at the size it's shown at, never into the unit's cached sprite. It's clipped to the box, and should draw the same
  *    thing for the same unit, as it's drawn again each time the unit's tile is;
  *  - `flag`, for a mark better drawn than said on the 3D map too (a religion's icon): what names how it looks, so it's
  *    drawn once for all that look the same, and again when that changes (the art its picture is from, say). The flag's
- *    label then has the mark as `draw` draws it, in place of `text`, which is there only where it can't be drawn.
+ *    label then has the mark as `draw` draws it, in place of `text`, which is there only where it can't be drawn: into a box
+ *    of the label's size, on a canvas of its own.
  */
 export type UnitMarkLook = {
   text: string;
@@ -39,8 +40,8 @@ export type FlagMark = string | FlagDrawing;
  *  be cheap. The maps know nothing of whose the unit is or what the mark means: a mark for the player's own units alone
  *  reads what only they are sent (`experience`, say), which another player's unit doesn't have. Drawn in `order`,
  *  lowest first: on the 2D map from the right-hand corner leftwards, each straight after the unit and its status, so
- *  the next unit drawn covers it as it covers the unit (no z-index), as many as fit across the tile; on the 3D map, in
- *  that order on its flag's label. Register marks as the game starts: one registered or dropped later shows on a unit
+ *  the next unit drawn covers it as it covers the unit (no z-index), as many as fit across the tile; on the 3D map, on
+ *  its flag's label, those said and then those drawn there (`flag`), each in that order. Register marks as the game starts: one registered or dropped later shows on a unit
  *  only as its tile is next drawn.
  */
 export type UnitMark = {
