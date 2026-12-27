@@ -2853,11 +2853,12 @@ A Wonder stands on one of its city's squares, near the city, as Civ5 places them
     halfway between the lowest of the ground under its site and the highest, so it's sunk no more into the high side
     than it stands over the low; at sea, its origin on the water's surface, its waterline. Every Wonder but the Great
     Wall, whose run the map lays (below): the Pyramids, the Statue of Liberty, Shakespeare's Theatre, Women's Suffrage,
-    the Hoover Dam, King Richard's Crusade, Magellan's Expedition, Darwin's Voyage, the Eiffel Tower and Copernicus'
-    Observatory, from models-realistic-by; the Hanging Gardens, the Colossus, the Lighthouse, the Great Library, the
-    Oracle and Sun Tzu's War Academy, from models-0ad; Michelangelo's Chapel, Marco Polo's Embassy, J.S. Bach's
-    Cathedral, Leonardo's Workshop, Isaac Newton's College, Adam Smith's Trading Co., the United Nations, the Manhattan
-    Project, the Apollo Program, SETI and the Cure for Cancer, from models-realistic-cc0.
+    the Hoover Dam, King Richard's Crusade, Magellan's Expedition, Darwin's Voyage, the Eiffel Tower, Copernicus'
+    Observatory and Religion's Stonehenge, from models-realistic-by; the Hanging Gardens, the Colossus, the
+    Lighthouse, the Great Library, the Oracle and Sun Tzu's War Academy, from models-0ad; Michelangelo's Chapel, Marco
+    Polo's Embassy, J.S. Bach's Cathedral, Leonardo's Workshop, Isaac Newton's College, Adam Smith's Trading Co., the
+    United Nations, the Manhattan Project, the Apollo Program, SETI and the Cure for Cancer, from
+    models-realistic-cc0.
   - **The Great Wall's run** (`wonders.ts`'s `wallRuns`, `walls.ts`): from its own square, its gate, along its city's
     edge each way, through the squares beside each across an edge, as far as two each way (`WALL_REACH`): each the next
     of its city's squares as far out as its own that a Wonder could stand on, with no special, and no Wonder's square;
@@ -3791,18 +3792,18 @@ mix(owner, white, alpha)`. An owner's colour darker than `TINT_FLOOR` (a luminan
     pile for a grassland's shield, crystals for gems, a banana for fruit, coal, a date palm for an oasis and a pumpjack
     for oil;
   - 11 drawing Wonders (§7.6);
-  - about 16.7 MB in all, and 6.8 MB more for the rigged copies of those that have clips (2026-12-27).
+  - about 16.7 MB in all, and 5.3 MB more for the rigged copies of those that have clips (2026-12-27).
 
   The realistic ones are reduced from far finer models, each to a few thousand triangles, with its colours baked into
   one texture (JPEG, 256 px for people and 512 px for the rest), and a second, of up to 256 px, where a prop was put
-  in (the Partisan's molotov, the Diplomat's hat, the Paratrooper's canopy, the Fanatic's and the Inquisitor's torch,
-  the Riflemen's, Marines' and Alpine Troops' rifles, the Musketmen's musket, the Cavalry's sabre, the Dragoon's
-  carbine). Each ship floats with its waterline at its origin, and each but the people has a scale of its own, so all
-  sit beside each other and 0 A.D.'s units. Each takes its owner's colour on one part, such as a coat, a sail, a band
-  along a hull or the wingtips (the Great General on two, his uniform and his lance's pennant): a material of its own
-  says so (`extras.playerColour`) over the faces that take it, with a PNG at half the texture's size, grey where the
-  colour goes, whose alpha is the mask. The map tints each such material, however many a model has. The Paratrooper,
-  canopy and all, is as tall as the Knight.
+  in (such as the Partisan's molotov, the Diplomat's hat, the Paratrooper's canopy, the Fanatic's and the Inquisitor's
+  torch, the Riflemen's, Marines' and Alpine Troops' rifles, the Musketmen's musket, the Cavalry's sabre, the
+  Dragoon's carbine). Each ship floats with its waterline at its origin, and each but the people has a scale of its
+  own, so all sit beside each other and 0 A.D.'s units. Each takes its owner's colour on one part, such as a coat, a
+  sail, a band along a hull or the wingtips (the Great General on two, his uniform and his lance's pennant): a
+  material of its own says so (`extras.playerColour`) over the faces that take it, with a PNG at half the texture's
+  size, grey where the colour goes, whose alpha is the mask. The map tints each such material, however many a model
+  has. The Paratrooper, canopy and all, is as tall as the Knight.
 
   Each is a dependency of the renderer, pinned by its commit in the lockfile. One package here
   (`packages/models-hosted`) declares the three (`civ-clone.hostedModels`), and gives the page them in order, 0 A.D.'s
