@@ -1410,11 +1410,12 @@ export const createRelief = ({
       return dx === 0 && dy === 0 ? [] : [[dx, dy]];
     }
 
-    // Each copy's way, one the near side of the world, one the far.
+    // Each copy's way, one the near side of the world, one the far; and, level with it, the next either side, which on
+    //  a world one square across are as near a row up as it is, or the square's own, beside itself (#1226).
     const copies = (delta: number, period: number): number[] => {
         const ahead = ((delta % period) + period) % period;
 
-        return ahead === 0 ? [0] : [ahead, ahead - period];
+        return ahead === 0 ? [0, period, -period] : [ahead, ahead - period];
       },
       [cu, cv] = layout.centre(x, y),
       ways = copies(nx - x, width).flatMap((dx) =>
@@ -1822,7 +1823,8 @@ export const createRelief = ({
       edgeNeighbours(x, y).forEach(([nx, ny]) => {
         const there = index(nx, ny);
 
-        // Neither a river nor water: or never seen, which is neither.
+        // Neither a river nor water: or never seen, which is neither. Nor itself, on a world one square across: a river
+        //  joins no copy of its own square, as it runs down a tree (`joinsOf`).
         if (
           there === null ||
           (rivered[there] !== true && water[there] !== true)
@@ -1837,6 +1839,7 @@ export const createRelief = ({
 
       stepsOf.set(at, steps);
     });
+          there === at ||
 
     // Of those, the ones each network keeps, as a river is (`joinsOf`, #1903): a tree with one mouth, rather than a ring
     //  wherever three squares each touch the other two and a mouth into every square of sea beside the coast. Each lake
