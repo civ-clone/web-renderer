@@ -469,6 +469,7 @@ const until = async (page, check, { timeout = 30_000, every = 250 } = {}) => {
 };
 
 const KEY_CODES = {
+  '/': 191,
   Escape: 27,
   ...Object.fromEntries(
     Array.from({ length: 12 }, (_, index) => [`F${index + 1}`, 112 + index])
@@ -792,6 +793,76 @@ const main = async () => {
             { timeout: 3_000 }
           ),
           JSON.stringify(await page.run(openWindows))
+        );
+
+        // A choice window's top edge, and so its rows, stay where they are as the pane beside them goes from an empty
+        //  one to a long one, and as a filter leaves a short list (#2391).
+        await page.key('/', KEY_CODES['/']);
+        await until(
+          page,
+          `return document.querySelector('dialog.window.ui-choice-window[open] .ui-choice-row') !== null;`,
+          { timeout: 10_000 }
+        );
+
+        const held = await page.run(`
+          const dialog = document.querySelector('dialog.window.ui-choice-window[open]'),
+            pane = dialog?.querySelector('.ui-choice-details');
+
+          if (!pane) {
+            return null;
+          }
+
+          // Its opening slides it in.
+          await Promise.all(dialog.getAnimations().map((animation) => animation.finished));
+
+          const measure = () => {
+              const { top, bottom, height } = dialog.getBoundingClientRect();
+
+              return { top, bottom, height };
+            },
+            measures = [measure()],
+            entry = document.createElement('div');
+
+          pane.hidden = false;
+          pane.append(entry);
+
+          for (const lines of [4, 25, 400]) {
+            entry.style.height = lines + 'em';
+            measures.push(measure());
+          }
+
+          pane.replaceChildren();
+          pane.hidden = true;
+          dialog.querySelectorAll('.ui-choice-row').forEach((row, index) => {
+            row.hidden = index > 0;
+            row.style.display = index > 0 ? 'none' : '';
+          });
+          measures.push(measure());
+
+          return { measures, page: innerHeight };
+        `);
+
+        check(
+          `${mode}: a choice window's top edge stays where it is however long the pane beside its list is (#2391)`,
+          held !== null &&
+            held.measures.every(
+              ({ top }) => Math.abs(top - held.measures[0].top) < 1
+            ) &&
+            held.measures[2].height > held.measures[1].height,
+          JSON.stringify(held)
+        );
+        check(
+          `${mode}: and it grows no further than the page's foot`,
+          held !== null &&
+            held.measures.every(({ bottom }) => bottom <= held.page),
+          JSON.stringify(held)
+        );
+
+        await page.key('Escape', KEY_CODES.Escape);
+        await until(
+          page,
+          `return document.querySelector('dialog.window[open]') === null;`,
+          { timeout: 3_000 }
         );
 
         // Quit and Load Game without a new page (#673): the game is taken down, the menu comes back, and a save loads
