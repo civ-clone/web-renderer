@@ -392,6 +392,14 @@ const owns = Array.from({ length: 40 }, (_, n) => [
     [SMOKE_ORDER, [0.35, 1, 0, true, false], true, false]
   );
 
+  shapePuff(second, 0.1, 1, true);
+
+  expect(
+    'a puff’s material used again is drawn again, and flashes only as its new puff does',
+    [second.visible, numbers(second).puffFlash.value > 0],
+    [true, true]
+  );
+
   // Its shaders declare every number of its own they use, or they wouldn't compile.
   const shader = {
     uniforms: {} as Record<string, unknown>,
