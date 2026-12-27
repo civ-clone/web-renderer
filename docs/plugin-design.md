@@ -468,8 +468,9 @@ Built so far:
   beside the unit (below), is
   `actionLabel` in `@civ-clone/ui-client/lib/unitActions`: its translation `Action.<name>.label`, given the action, so
   it can say the action's own values (an upgrade's price and target), or else its name, `Action.<name>.name`. It is
-  text, never markup: the long press menu writes it as text. Give an order both: How to play, and the choice of where a
-  long-range order goes, say its name. A window an order opens before it's sent (the bribe
+  text, never markup: the long press menu writes it as text. Give an order both: its name is said wherever no one action is
+  meant, as in How to play, and in the title of a window that asks where a long-range order goes, which tile an order
+  whose labels differ is for, or which of its targets it's aimed at. A window an order opens before it's sent (the bribe
   window, a plugin's price to confirm) is `unitActionPrompts` in `@civ-clone/ui-client/lib/unitActionPrompts`, by the
   order's name: `{prompt}`, given the unit, the action, the tile's other actions and what sends one, `perform`. That
   resolves once the worker has answered, with the unit's actions as they are now (or `null` where the page doesn't
