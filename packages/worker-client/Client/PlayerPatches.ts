@@ -193,19 +193,26 @@ export class PlayerPatches {
     );
   }
 
-  // Every one of the player's cities in full, for a change that reaches them all: a change of government (#488), or a
+  // Every one of `player`'s cities in full, for a change that reaches them all: a change of government (#488), or a
   //  city lost or won, which can take the capital the others' corruption is measured from, or a wonder that works in
-  //  every city, with it (#515).
-  cities(): void {
-    cityRegistryInstance
-      .getByPlayer(this.#view().primary())
-      .forEach((city) => this.city(city));
+  //  every city, with it (#515). In a view of several, theirs alone (#1860): the main player's unless told whose, for
+  //  a plugin's own action (`actionHandlers`), which is always the main player's.
+  cities(player: Player = this.#view().primary()): void {
+    cityRegistryInstance.getByPlayer(player).forEach((city) => this.city(city));
 
     // Its treasuries, which each city takes with it, go even with no city left to take them: the last one lost takes
     //  what it brought in with it (core-treasury's `Income`).
     playerTreasuryRegistryInstance
-      .getByPlayer(this.#view().primary())
+      .getByPlayer(player)
       .forEach((playerTreasury) => this.playerObject(playerTreasury));
+  }
+
+  // The cities of everyone the view is of, for a change that's nobody's in particular. The whole map's view owns no
+  //  one, but its main player's treasuries go all the same.
+  everyonesCities(): void {
+    new Set([this.#view().primary(), ...this.#view().owners()]).forEach(
+      (player) => this.cities(player)
+    );
   }
 
   // What one of the player's cities is building, for a change to that alone: a new choice, or a purchase (#411). The
@@ -528,9 +535,15 @@ export class PlayerPatches {
    *  old government is still there to compare with what it yields once the patch is built. A square with none, which
    *  the engine had forgotten already, goes regardless. A square something else in the same flush sends goes in full
    *  from there. A second change in the same flush keeps the yields from before the first, which the frontend holds.
+   *
+   * A view of several's squares yield what they yield its main player, so another's government changes none of them.
    */
-  governmentChanged(): void {
-    const player = this.#view().primary();
+  governmentChanged(player: Player): void {
+    if (player !== this.#view().primary()) {
+      this.cities(player);
+
+      return;
+    }
 
     this.#view()
       .world()
@@ -576,7 +589,7 @@ export class PlayerPatches {
         });
       });
 
-    this.cities();
+    this.cities(player);
   }
 
   // Holds every flush while `fn` runs, as the action listener does while an action is handled, awaited talks and all,
@@ -696,7 +709,7 @@ export class PlayerPatches {
     }
 
     this.#tileYieldsSent = true;
-    this.cities();
+    this.everyonesCities();
   }
 
   flush(): void {

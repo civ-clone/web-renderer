@@ -845,7 +845,7 @@ const run = async (): Promise<void> => {
       () => stubView(() => us)
     );
 
-    patches.cities();
+    patches.cities(us);
     patches.flush();
 
     treasury.set(100);

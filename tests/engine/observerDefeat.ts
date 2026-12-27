@@ -3,6 +3,8 @@
 //  the gold it gave up, though the view is made again without the civilization; and is told once, whoever else is
 //  watched. By the real Civ1 rules, played through the `Observer` itself.
 //
+// And what a view of several is sent as one of them changes (#1860): that one's cities, whoever the view is shaped as.
+//
 // And whose embassies a view has (#2077): a view of several has any of theirs, and the whole map all of them.
 
 // Must stay first: it seeds the engine's random source before any engine module evaluates.
@@ -232,6 +234,46 @@ const run = async (): Promise<void> => {
 
   const after = held();
 
+  const turnsEnd = patches.splice(0);
+
+  // What each change to one of them sends, sent at once: the cities in full, by name, and whose list of cities.
+  const sentFor = (change: () => void): [string[], string[]] => {
+      refreshed.flush();
+      patches.splice(0);
+      change();
+      refreshed.flush();
+
+      const names = [other, victim, captor]
+          .flatMap((player) => defaultGame.cities.getByPlayer(player))
+          .filter((city) =>
+            patches.some(
+              (patch: any) =>
+                patch[city.id()]?.value?.objects?.[city.id()]?.build
+            )
+          )
+          .map((city) => city.name())
+          .sort(),
+        lists = [other, victim].filter((player) =>
+          patches.some((patch: any) => patch[player.id()]?.index === 'cities')
+        );
+
+      return [names, lists.map((player) => nameOf(player.id()))];
+    },
+    emit = (event: string, ...args: unknown[]) =>
+      sentFor(() => defaultGame.engine.emit(event, ...args)),
+    governmentOf = (player: Player) =>
+      defaultGame.playerGovernments.getByPlayer(player),
+    changes = [
+      emit('palace:changed', other),
+      emit('palace:changed', victim),
+      sentFor(() => governmentOf(other).set(new Monarchy())),
+      sentFor(() => governmentOf(victim).set(new Monarchy())),
+      emit('world:global-warming', 1, [world.get(0, 0)]),
+      // The second's list has changed, as well as the captor's, who isn't watched.
+      emit('city:captured', taken, captor, victim),
+      emit('city:transferred', taken, victim, other),
+    ];
+
   refreshed.dispose();
   both.dispose();
   taken.transfer(other);
@@ -257,8 +299,22 @@ const run = async (): Promise<void> => {
     ]
   );
 
+  expect(
+    'a change to one civilization watched sends its own cities, and not the first’s in their place (#1860); and one to the world, everyone’s',
+    changes,
+    [
+      [['Athens'], []],
+      [['Babylon', 'Sparta'], []],
+      [['Athens'], []],
+      [['Babylon', 'Sparta'], []],
+      [['Athens', 'Babylon', 'Sparta'], []],
+      [['Babylon', 'Sparta'], ['Babylonian']],
+      [['Athens', 'Babylon', 'Sparta'], ['Babylonian']],
+    ]
+  );
+
   const sentOf = (player: Player): any[] =>
-      patches.flatMap((patch: any) =>
+      turnsEnd.flatMap((patch: any) =>
         patch[player.id()]?.value?.objects ? [patch[player.id()].value] : []
       ),
     [theirs] = sentOf(victim);
@@ -284,6 +340,9 @@ const run = async (): Promise<void> => {
   );
 
   const order: string[] = [];
+
+  // What the changes above told the watcher.
+  sent.splice(0);
 
   ['city:plundered', 'player:defeated', 'city:lost'].forEach((event) =>
     defaultGame.engine.on(event, () => order.push(event))

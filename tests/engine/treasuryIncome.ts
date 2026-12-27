@@ -114,7 +114,7 @@ const run = async (): Promise<void> => {
     ),
     sentNow = () => {
       sent = null;
-      patches.cities();
+      patches.cities(us);
       patches.flush();
 
       return sent;
