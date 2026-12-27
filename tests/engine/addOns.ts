@@ -1164,7 +1164,7 @@ if (scenario === 'classes') {
     // --- civ.one's own build -----------------------------------------------------------------------------------------
 
     expect(
-      'civ.one has City states and Civilizations, offered for Civ1 until each has glue for Civ2, and Culture, Deals, Natural Wonders, Promotions, Religion, Strategic resources and Upgrades, each offered for every set, with the glue that waits on each',
+      'civ.one has City states and Civilizations, offered for Civ1 until each has glue for Civ2, and Culture, Deals, Great people, Natural Wonders, Promotions, Religion, Strategic resources and Upgrades, each offered for every set, with the glue that waits on each',
       [
         pluginSets.addOns.map(({ id, sets }) => [id, sets]),
         pluginSets.also.map(({ name, when }) => [name, when]),
@@ -1176,6 +1176,7 @@ if (scenario === 'classes') {
           ...[
             'culture',
             'deals',
+            'great-people',
             'natural-wonders',
             'promotions',
             'religion',
@@ -1220,6 +1221,30 @@ if (scenario === 'classes') {
           [
             '@civ-clone/deals-civ2',
             ['@civ-clone/deals', '@civ-clone/civ2-diplomacy'],
+          ],
+          [
+            '@civ-clone/great-people-civ1',
+            [
+              '@civ-clone/great-people',
+              '@civ-clone/civ1-city',
+              '@civ-clone/civ1-wonder',
+            ],
+          ],
+          [
+            '@civ-clone/great-people-civ2',
+            [
+              '@civ-clone/great-people',
+              '@civ-clone/civ2-city',
+              '@civ-clone/civ2-wonder',
+            ],
+          ],
+          [
+            '@civ-clone/great-people-culture',
+            ['@civ-clone/great-people', '@civ-clone/culture'],
+          ],
+          [
+            '@civ-clone/great-people-promotions',
+            ['@civ-clone/great-people', '@civ-clone/promotions'],
           ],
           [
             '@civ-clone/natural-wonders-civ1-earth',
