@@ -1685,12 +1685,15 @@ ids.forEach((topologyId) =>
 
             // Where its level's over the sea's: at the sea's level or under, the sea's its water. Every quarter along it,
             //  under it as `underLand` puts it, as each point's level is under the land along both pieces beside it
-            //  (#1572); a mouth's, at each point and halfway between, as it looks only that far.
+            //  (#1572); a mouth's, at each point and halfway between, and at every quarter up to three points before the
+            //  coast, as it looks only halfway from there on (#1593).
             if (
               onLand(u, v) &&
               level > 0 &&
               out !== wide &&
-              (!course.mouth || Number.isInteger(along * 2))
+              (!course.mouth ||
+                along <= STEPS / 2 - 3 ||
+                Number.isInteger(along * 2))
             ) {
               over = Math.max(over, level - underLand(dry.height(u, v)));
             }
@@ -3929,6 +3932,116 @@ ids.forEach((topologyId) => {
     `${topologyId}: ${rivers.length} river squares join as a tree, with one mouth into the sea, and one into a lake they meet: ${joined[0]} courses between them, ${joined[1]} into the sea, ${joined[2]} into a lake`,
     [between, intoSea, intoLake],
     joined
+  );
+});
+
+// A mouth from a swamp, one of whose pools dips the land beside it three quarters of the way back from its second point
+//  to its first (#1593): its level under the land there too, as each of its first points looks that far.
+(
+  [
+    [
+      'square',
+      102,
+      [8, 6],
+      {
+        '7,5': 'Grassland',
+        '7,6': 'Ocean',
+        '8,6': 'Swamp',
+        '9,6': 'Mountains',
+        '7,7': 'Ocean',
+        '8,7': 'Hills',
+        '9,7': 'Ocean',
+      },
+      ['7,5', '8,6', '8,7'],
+    ],
+    [
+      'staggered-iso',
+      23,
+      [6, 2],
+      {
+        '5,0': 'Mountains',
+        '6,0': 'Mountains',
+        '5,1': 'Hills',
+        '6,1': 'Ocean',
+        '7,1': 'Hills',
+        '5,2': 'Ocean',
+        '6,2': 'Swamp',
+        '7,2': 'Swamp',
+        '5,3': 'Swamp',
+        '7,3': 'Ocean',
+        '5,4': 'Ocean',
+        '6,4': 'Swamp',
+        '7,4': 'Swamp',
+      },
+      ['5,0', '7,0', '5,1', '7,1', '6,2', '7,4'],
+    ],
+  ] as [
+    TopologyId,
+    number,
+    [number, number],
+    { [key: string]: string },
+    string[]
+  ][]
+).forEach(([topologyId, seed, [x, y], land, rivers]) => {
+  const topology = topologyFor({ width, height, topologyId }),
+    layout = groundLayoutFor({
+      width,
+      height,
+      topologyId,
+      wrapsY: topology.wrapsY(),
+    }),
+    terrainAt = (tx: number, ty: number) => land[`${tx},${ty}`] ?? 'Grassland',
+    [relief, dry] = [rivers, []].map((wet: string[]) =>
+      createRelief({
+        seed,
+        layout,
+        source: sourceFor(topology, terrainAt, (tx, ty) =>
+          wet.includes(`${tx},${ty}`)
+        ),
+      })
+    ) as [ReturnType<typeof createRelief>, ReturnType<typeof createRelief>],
+    [cu, cv] = layout.centre(x, y),
+    mouths = relief
+      .courses()
+      .filter(
+        ({ course, u, v }) => course.mouth && Math.hypot(u - cu, v - cv) < 1e-9
+      );
+  let over = -Infinity,
+    dip = Infinity;
+
+  mouths.forEach(({ course, u, v }) => {
+    // Past its square's middle, where the level every course there has in common is held over the sea's (`OVER_SEA`).
+    for (let along = 0.25; along <= STEPS / 2 - 3; along += 0.25) {
+      const [pu, pv, du, dv] = pointAlong(course, along),
+        level = alongOf(course.levels, along),
+        bed = bedWidthOf(alongOf(course.widths, along)),
+        length = Math.hypot(du, dv) || 1;
+
+      [0, bed, bed + BANK].forEach((out) =>
+        [-1, 1].forEach((side) => {
+          const lu = u + pu - (dv / length) * out * side,
+            lv = v + pv + (du / length) * out * side,
+            [tx, ty] = layout.tileAt(lu, lv);
+
+          if (terrainAt(tx, ty) === 'Ocean') {
+            return;
+          }
+
+          dip = Math.min(dip, dry.height(lu, lv));
+
+          // Where its level's over the sea's, as above: nowhere here, as each point's is down with the pool.
+          if (level > 0) {
+            over = Math.max(over, level - underLand(dry.height(lu, lv)));
+          }
+        })
+      );
+    }
+  });
+
+  expect(
+    `${topologyId}: a mouth’s level under the land at every quarter between its first points, where a swamp’s pool dips it there`,
+    [mouths.length > 0, dip < 0, over <= 1e-12],
+    [true, true, true]
   );
 });
 
