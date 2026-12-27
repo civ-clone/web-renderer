@@ -9357,8 +9357,8 @@ const specialModels = (
       return;
     }
 
-    // Afloat, it's in the water: never laid on the land (#1935).
-    if (afloat && !fishSea(layer.ground(u, v))) {
+    // A whale's in the water: never laid on the land (#1935). A fish's place is in the sea already (`spreadBeasts`).
+    if (look.shape === 'whale' && !fishSea(layer.ground(u, v))) {
       return;
     }
 
