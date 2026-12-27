@@ -12,7 +12,10 @@ import './lib/artPacks';
 import { City, Unit } from '@civ-clone/ui-protocol/types';
 import Transport from '@civ-clone/ui-client/Transport';
 import UnitDetails from '@civ-clone/ui-interface-classic/components/UnitDetails';
-import { setSprites } from '@civ-clone/ui-assets/lib/getPreloadedImage';
+import {
+  loadedSprites,
+  setSprites,
+} from '@civ-clone/ui-assets/lib/getPreloadedImage';
 import {
   UnitDetail,
   unitDetailRows,
@@ -280,7 +283,8 @@ const run = async (): Promise<void> => {
     );
 
     // A game's plugins' art loads after the card is first drawn (#1924): drawn again with it, the same unit and all.
-    setSprites(new Map());
+    // The same sprites again, as a map of their own: emptied, every check after would draw from nothing (#1929).
+    setSprites(loadedSprites());
     details.update({ ...active } as Unit);
 
     const redrawnHeader = element.querySelector('.unit-header');

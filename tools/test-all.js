@@ -75,8 +75,8 @@ const scripts = require(path.join(webRenderer, 'package.json')).scripts,
     'test:special-models',
   ],
   // `test:*` scripts that are not part of `npm test`: the browser check needs the build and a browser, and has its
-  //  own step in CI.
-  NOT_PART_OF_IT = ['test:browser'],
+  //  own step in CI; the whole overlay suite, for running by hand, is run here as its three parts (#1710).
+  NOT_PART_OF_IT = ['test:browser', 'test:overlay'],
   usage =
     'usage: npm test [-- [--jobs <n>] [--list] [--shard <i>/<n>] [--for <path>]… [<part of a script name>…]]';
 

@@ -16,6 +16,10 @@ let awaited: ReadonlySet<string> = new Set();
 //  active unit's panel, to tell that it's to be drawn again: a game's plugins' art arrives after it's first drawn.
 let generation = 0;
 
+/** The sprites lookups draw from, as they are now, in a map of the caller's own: to put back with `setSprites`. */
+export const loadedSprites = (): Map<string, CanvasImageSource> =>
+  new Map(sprites);
+
 /** Which sprites lookups draw from: a number that changes each time they're replaced (`setSprites`). */
 export const spritesGeneration = (): number => generation;
 

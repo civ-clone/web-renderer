@@ -247,8 +247,8 @@ const manyMore: string[] = [
 const clear = (kit: Colours, taken: Colours[]): boolean =>
   taken.every((other) => !kitsClash(kit, other));
 
-// Of `home` and `others`, the one whose nearest of those `taken` is furthest away, the first of them if several are.
-const furthest = (
+/** Of `home` and `others`, the one whose nearest of those `taken` is furthest away, the first of them if several are. */
+export const furthest = (
   home: Colours,
   others: Colours[],
   taken: Colours[]
@@ -268,8 +268,11 @@ const furthest = (
       }
     }
 
-    best = kit;
-    most = nearest;
+    // With nothing taken they're all as far away as can be, and the first is kept.
+    if (nearest > most) {
+      best = kit;
+      most = nearest;
+    }
   });
 
   return best;

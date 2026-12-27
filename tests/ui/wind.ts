@@ -411,8 +411,13 @@ expect(
       glowing.blending === AdditiveBlending,
       glowing.transparent && !glowing.depthWrite && glowing.vertexColors,
       glowShader.uniforms['glowPhase'] === wind.glowPhase,
-      glowShader.fragmentShader.indexOf('diffuseColor.a *= glowPhase < 0.0') >
-        glowShader.fragmentShader.indexOf('#include <color_fragment>'),
+      // The whole line, so a wrong number in it is caught (#1575).
+      glowShader.fragmentShader.includes(
+        `#include <color_fragment>
+  diffuseColor.a *= glowPhase < 0.0
+    ? ${GLOW.still}
+    : mix(${GLOW.low}, ${GLOW.high}, 0.5 - 0.5 * cos(glowPhase * 6.2831853));`
+      ),
       glowShader.fragmentShader.includes('#include <color_fragment>'),
       glowShader.fragmentShader.includes('#include <fog_fragment>'),
       glowShader.fragmentShader.includes('gl_FragColor.a *= 1.0 - glowFog;'),

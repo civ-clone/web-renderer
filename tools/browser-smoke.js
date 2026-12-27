@@ -51,6 +51,8 @@ const NAME = 'browser-smoke',
   // The hand-over `loadSaveFromFile` makes before it reloads the page: the save in IndexedDB, a marker and the seats
   //  in `sessionStorage`. Kept in step with `packages/menus/lib/savedGame.ts` by this test failing when it isn't.
   PENDING = 'civ-clone:pending-save',
+  // This hand-over's own key, which its marker names (#1155).
+  PENDING_KEY = `civ-clone:pending-save:${Date.now()}-tool`,
   PENDING_SEATS = 'civ-clone:pending-save-seats',
   PENDING_DB = 'civ-clone-saved-game',
   PENDING_STORE = 'pending-save',
@@ -467,6 +469,7 @@ const until = async (page, check, { timeout = 30_000, every = 250 } = {}) => {
 };
 
 const KEY_CODES = {
+  '/': 191,
   Escape: 27,
   ...Object.fromEntries(
     Array.from({ length: 12 }, (_, index) => [`F${index + 1}`, 112 + index])
@@ -519,13 +522,15 @@ const load = async (page, url, save) => {
 
       transaction.objectStore(${JSON.stringify(
         PENDING_STORE
-      )}).put(${JSON.stringify(save)}, ${JSON.stringify(PENDING)});
+      )}).put(${JSON.stringify(save)}, ${JSON.stringify(PENDING_KEY)});
       transaction.oncomplete = resolve;
       transaction.onerror = () => reject(transaction.error);
     });
 
     database.close();
-    sessionStorage.setItem(${JSON.stringify(PENDING)}, 'waiting');
+    sessionStorage.setItem(${JSON.stringify(PENDING)}, ${JSON.stringify(
+    PENDING_KEY
+  )});
     sessionStorage.setItem(${JSON.stringify(PENDING_SEATS)}, ${JSON.stringify(
     JSON.stringify({ [playerId]: { kind: 'human', name: 'Smoke' } })
   )});
@@ -789,6 +794,85 @@ const main = async () => {
           ),
           JSON.stringify(await page.run(openWindows))
         );
+
+        // A choice window's top edge, and so its rows, stay where they are as the pane beside them goes from an empty
+        //  one to a long one, and as a filter leaves a short list (#2391). On a page tall enough that the pane's own
+        //  limit doesn't keep the window on it.
+        await page.send('Emulation.setDeviceMetricsOverride', {
+          width: 1280,
+          height: 1080,
+          deviceScaleFactor: 1,
+          mobile: false,
+        });
+        await page.key('/', KEY_CODES['/']);
+        await until(
+          page,
+          `return document.querySelector('dialog.window.ui-choice-window[open] .ui-choice-row') !== null;`,
+          { timeout: 10_000 }
+        );
+
+        const held = await page.run(`
+          const dialog = document.querySelector('dialog.window.ui-choice-window[open]'),
+            pane = dialog?.querySelector('.ui-choice-details');
+
+          if (!pane) {
+            return null;
+          }
+
+          // Its opening slides it in.
+          await Promise.all(dialog.getAnimations().map((animation) => animation.finished));
+
+          const measure = () => {
+              const { top, bottom, height } = dialog.getBoundingClientRect();
+
+              return { top, bottom, height };
+            },
+            measures = [measure()],
+            entry = document.createElement('div');
+
+          pane.hidden = false;
+          pane.append(entry);
+
+          for (const lines of [4, 25, 400]) {
+            entry.style.height = lines + 'em';
+            measures.push(measure());
+          }
+
+          pane.replaceChildren();
+          pane.hidden = true;
+          dialog.querySelectorAll('.ui-choice-row').forEach((row, index) => {
+            row.hidden = index > 0;
+            row.style.display = index > 0 ? 'none' : '';
+          });
+          measures.push(measure());
+
+          return { measures, page: innerHeight };
+        `);
+
+        check(
+          `${mode}: a choice window's top edge stays where it is however long the pane beside its list is (#2391)`,
+          held !== null &&
+            held.measures.every(
+              ({ top }) => Math.abs(top - held.measures[0].top) < 1
+            ) &&
+            held.measures[2].height > held.measures[1].height,
+          JSON.stringify(held)
+        );
+        check(
+          `${mode}: and it grows no further than the page's foot, less a margin`,
+          held !== null &&
+            // Its limit leaves a twentieth of the page; its border is outside that.
+            held.measures.every(({ bottom }) => bottom <= held.page * 0.95 + 4),
+          JSON.stringify(held)
+        );
+
+        await page.key('Escape', KEY_CODES.Escape);
+        await until(
+          page,
+          `return document.querySelector('dialog.window[open]') === null;`,
+          { timeout: 3_000 }
+        );
+        await page.send('Emulation.clearDeviceMetricsOverride');
 
         // Quit and Load Game without a new page (#673): the game is taken down, the menu comes back, and a save loads
         //  into a second game, all on the page that was there. Something only this page has says it is the same one.
