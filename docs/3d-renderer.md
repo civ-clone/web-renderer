@@ -3793,14 +3793,15 @@ mix(owner, white, alpha)`. An owner's colour darker than `TINT_FLOOR` (a luminan
   - about 14.1 MB in all, and 2.1 MB more for the rigged copies of those that have clips (2026-12-09, textures halved).
 
   The realistic ones are reduced from far finer models, each to a few thousand triangles, with its colours baked into
-  one texture (JPEG, 256 px for people and 512 px for the rest), and a second, of up to 256 px, where a prop was put in
-  (the Partisan's molotov, the Diplomat's hat, the Paratrooper's canopy, the Fanatic's torch, the Riflemen's, Marines'
-  and Alpine Troops' rifles, the Musketmen's musket, the Cavalry's sabre, the Dragoon's carbine). Each ship floats with
-  its waterline at its origin, and each but the people has a scale of its own, so all sit beside each other and 0 A.D.'s
-  units. Each takes its owner's colour on one part, such as a coat, a sail, a band along a hull or the wingtips (the
-  Great General on two, his uniform and his lance's pennant): a material of its own says so (`extras.playerColour`)
-  over the faces that take it, with a PNG at half the texture's size, grey where the colour goes, whose alpha is the
-  mask. The map tints each such material, however many a model has. The Paratrooper, canopy and all, is as tall as the Knight.
+  one texture (JPEG, 256 px for people and 512 px for the rest), and a second, of up to 256 px, where a prop was put
+  in (the Partisan's molotov, the Diplomat's hat, the Paratrooper's canopy, the Fanatic's and the Inquisitor's torch,
+  the Riflemen's, Marines' and Alpine Troops' rifles, the Musketmen's musket, the Cavalry's sabre, the Dragoon's
+  carbine). Each ship floats with its waterline at its origin, and each but the people has a scale of its own, so all
+  sit beside each other and 0 A.D.'s units. Each takes its owner's colour on one part, such as a coat, a sail, a band
+  along a hull or the wingtips (the Great General on two, his uniform and his lance's pennant): a material of its own
+  says so (`extras.playerColour`) over the faces that take it, with a PNG at half the texture's size, grey where the
+  colour goes, whose alpha is the mask. The map tints each such material, however many a model has. The Paratrooper,
+  canopy and all, is as tall as the Knight.
 
   Each is a dependency of the renderer, pinned by its commit in the lockfile. One package here
   (`packages/models-hosted`) declares the three (`civ-clone.hostedModels`), and gives the page them in order, 0 A.D.'s
