@@ -68,6 +68,7 @@ import {
   idleSquares,
 } from '@civ-clone/ui-map-3d/idling';
 import { plantMatrices } from '@civ-clone/ui-map-3d/overlay/thinning';
+import { MARKER_LAYER } from '@civ-clone/ui-map-3d/markers/instances';
 import TintedMaterial, { ownerTint } from '@civ-clone/ui-map-3d/markers/tinted';
 import { shotTimes } from '@civ-clone/ui-map-3d/shots';
 import { copyOf, jointOf, letGoOfSkeletons } from '@civ-clone/ui-map-3d/stage';
@@ -1486,6 +1487,167 @@ expect(
       idlePhase('12,34') === phases[3],
     ],
     [true, phases.length, true]
+  );
+}
+
+// A rig as the Settlers' is (#1450): two skins, each on a skeleton of its own and far from each other, and a wheel, a
+//  plain mesh its clip turns as a node, in its owner's colour.
+{
+  const scene = new Group(),
+    skin = (
+      x: number,
+      names: [string, string]
+    ): { mesh: SkinnedMesh; top: Bone } => {
+      const base = new Bone(),
+        top = new Bone(),
+        geometry = new BoxGeometry(0.2, 2, 0.2, 1, 2, 1).translate(x, 1, 0),
+        position = geometry.getAttribute('position'),
+        indices: number[] = [],
+        weights: number[] = [],
+        mesh = new SkinnedMesh(geometry, new MeshStandardMaterial());
+
+      for (let i = 0; i < position.count; i++) {
+        indices.push(position.getY(i) > 1.01 ? 1 : 0, 0, 0, 0);
+        weights.push(1, 0, 0, 0);
+      }
+
+      geometry.setAttribute('skinIndex', new Uint16BufferAttribute(indices, 4));
+      geometry.setAttribute(
+        'skinWeight',
+        new Float32BufferAttribute(weights, 4)
+      );
+      [base.name, top.name] = names;
+      base.position.set(x, 0, 0);
+      top.position.set(0, 1, 0);
+      base.add(top);
+      scene.add(base, mesh);
+      scene.updateMatrixWorld(true);
+      mesh.bind(new Skeleton([base, top]));
+
+      return { mesh, top };
+    },
+    man = skin(0, ['hips', 'arm']),
+    ox = skin(5, ['yoke', 'head']),
+    wheel = new Mesh(
+      new BoxGeometry(0.4, 0.4, 0.1),
+      new MeshStandardMaterial()
+    ),
+    turn = (name: string) =>
+      new QuaternionKeyframeTrack(
+        `${name}.quaternion`,
+        [0, 0.5, 1],
+        [...still.toArray(), ...quarter.toArray(), ...still.toArray()]
+      );
+
+  wheel.name = 'wheel';
+  wheel.position.set(2, 0.2, 0);
+  (wheel.material as MeshStandardMaterial).userData.playerColour = true;
+  scene.add(wheel);
+  scene.updateMatrixWorld(true);
+
+  const cart: LoadedRig = {
+      scene,
+      clips: new Map([
+        [
+          'move',
+          new AnimationClip('walk', 1, [
+            turn('arm'),
+            turn('head'),
+            turn('wheel'),
+          ]),
+        ],
+      ]),
+      shots: new Map(),
+      strikes: new Map(),
+      scale: 0.1,
+    },
+    carts = new MarkerKit();
+
+  carts.addModel('cart', model);
+  carts.addRig('cart', cart);
+
+  const [first, second] = carts.rigFigures(
+      'cart',
+      { ...unitTable['Spearman']!, squad: 2 },
+      colours
+    )!,
+    skinsOf = (figure: Object3D) =>
+      meshesOf(figure).filter(
+        (mesh): mesh is SkinnedMesh => (mesh as SkinnedMesh).isSkinnedMesh
+      ),
+    wheelOf = (figure: Object3D) => figure.getObjectByName('wheel') as Mesh,
+    playing = new WeakMap<Object3D, Playing>(),
+    outside: number[] = [];
+
+  poseFigures(first!, cart, 'move', 0.5, playing);
+  first!.updateMatrixWorld(true);
+  skinsOf(first!).forEach((mesh, index) => {
+    const point = new Vector3();
+
+    for (let i = 0; i < mesh.geometry.getAttribute('position').count; i++) {
+      mesh.getVertexPosition(i, point);
+
+      if (
+        !mesh.boundingBox!.containsPoint(point) ||
+        point.distanceTo(mesh.boundingSphere!.center) >
+          mesh.boundingSphere!.radius + 1e-6
+      ) {
+        outside.push(index);
+        break;
+      }
+    }
+  });
+
+  const [near, far] = skinsOf(first!);
+
+  expect(
+    'each skin of a rig with two skeletons bounded by its own bones: all its clip takes it to, and no further off than the other stands',
+    [outside, near!.boundingBox!.max.x < 2.5, far!.boundingBox!.min.x > 2.5],
+    [[], true, true]
+  );
+
+  expect(
+    'posing one copy turns its wheel, a plain mesh, and neither another copy’s nor the rig’s',
+    [
+      turned(wheelOf(first!), quarter),
+      turned(wheelOf(second!), still),
+      turned(wheel, still),
+    ],
+    [true, true, true]
+  );
+
+  expect(
+    'a plain part of a rig is in its owner’s colour where it says, and is neither bounded as a skin is nor instanced',
+    [
+      (wheelOf(first!).material as TintedMaterial).tint?.getHexString(),
+      'boundingSphere' in wheel,
+      // Not left for the stage to draw as an instance, as a model's merged parts are (`instanced`).
+      wheelOf(
+        drawMarker(
+          carts,
+          { city: null, unit: unit('Spearman', { model: 'cart' }) },
+          true,
+          true
+        )
+      ).layers.isEnabled(MARKER_LAYER),
+      wheelOf(first!).frustumCulled,
+    ],
+    [ownerTint(colours[0]).getHexString(), false, false, true]
+  );
+
+  const disposed = new Set<Skeleton>();
+
+  skinsOf(first!).forEach(({ skeleton }) => {
+    skeleton.dispose = () => {
+      disposed.add(skeleton);
+    };
+  });
+  letGoOfSkeletons(first!);
+
+  expect(
+    'letting go of a copy lets go of both its skeletons',
+    disposed.size,
+    2
   );
 }
 

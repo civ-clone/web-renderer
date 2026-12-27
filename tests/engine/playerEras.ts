@@ -13,7 +13,8 @@
 //   as the client starts, for the players registered and the client's own (a new game makes the client before
 //   registering its player), so an advance in no age (Future Technology) sends nothing more than it did before; a
 //   player who joins later counts as changed on their first advance;
-// - what the client's own queue and filter send for it.
+// - what the client's own queue and filter send for it;
+// - through the observer's own views of several players and of the whole map, the age reaching the page's map (#1433).
 
 import './lib/seed';
 import '@civ-clone/ui-worker-client/Game';
@@ -53,6 +54,14 @@ import Player from '@civ-clone/core-player/Player';
 import PlayerWorld from '@civ-clone/core-player-world/PlayerWorld';
 import Tile from '@civ-clone/core-world/Tile';
 import PlayerPatches from '@civ-clone/ui-worker-client/Client/PlayerPatches';
+import DataTransferClient from '@civ-clone/ui-worker-client/DataTransferClient';
+import {
+  ObserverView,
+  unionView,
+  worldView,
+} from '@civ-clone/ui-worker-client/ObserverViews';
+import applyDataPatches from '@civ-clone/ui-client/lib/applyDataPatches';
+import registries from '@civ-clone/ui-worker-client/Client/registries';
 import World from '@civ-clone/core-world/World';
 import advanceTiers from '@civ-clone/civ1-enhanced/lib/advanceTiers';
 import { instance as additionalDataRegistryInstance } from '@civ-clone/core-data-object/AdditionalDataRegistry';
@@ -585,6 +594,65 @@ const run = async (): Promise<void> => {
       true,
       true,
     ]
+  );
+
+  // Through the observer's own views (#1433), whose member is a stand-in of its own: the page's map, as the view's
+  //  first payload makes it, with what an advance into a new age sends applied to it.
+  const applied = (
+    observed: ObserverView,
+    owner: Player,
+    AdvanceType: any
+  ): unknown[] => {
+    let objectMap: any = null;
+
+    const patches: any[] = [],
+      watcher = new DataTransferClient(
+        us,
+        {
+          receive: () => () => {},
+          receiveOnce: () => () => {},
+          send: (channel: string, data: unknown) => {
+            const plain = JSON.parse(JSON.stringify(data ?? null));
+
+            if (channel === 'gameData') {
+              objectMap = plain;
+            } else if (channel === 'gameDataPatch') {
+              patches.push(...plain);
+            }
+          },
+        } as any,
+        { automationEnabled: true, readOnly: true, view: observed.view }
+      );
+
+    watcher.initialData();
+
+    const before = objectMap.objects[owner.id()]?.era;
+
+    researchOf(owner).addAdvance(AdvanceType);
+    patches.splice(0);
+    watcher.flush();
+
+    const sentEra = patches.find(
+      (patch) => patch[owner.id()]?.index === 'era'
+    )?.[owner.id()].value.hierarchy;
+
+    applyDataPatches(objectMap, patches, { changed: () => {} });
+    watcher.dispose();
+    observed.dispose();
+
+    return [before, sentEra, objectMap.objects[owner.id()]?.era];
+  };
+
+  expect(
+    "a group's view: another member's advance into a new age reaches the age the page holds them by",
+    applied(unionView([us, them], registries), them, Railroad),
+    ['renaissance', 'industrial', 'industrial']
+  );
+
+  expect(
+    "the whole map's view: the main player's advance into a new age reaches the age the page holds them by",
+    applied(worldView(us, registries), us, Banking),
+    ['medieval', 'renaissance', 'renaissance']
   );
 
   finished = true;
