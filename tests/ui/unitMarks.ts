@@ -12,11 +12,15 @@ import {
   drawUnitMarks,
   hasUnitMarks,
   unitMarks,
+  unitFlagMarksFor,
   unitMarksFor,
 } from '@civ-clone/ui-client/lib/unitMarks';
 import { Unit } from '@civ-clone/ui-protocol/types';
 import markerFor from '@civ-clone/ui-map-3d/markers/markerFor';
-import { flagText } from '@civ-clone/ui-map-3d/markers/drawMarker';
+import {
+  flagDrawings,
+  flagText,
+} from '@civ-clone/ui-map-3d/markers/drawMarker';
 
 const failures: string[] = [];
 let checks = 0,
@@ -223,6 +227,36 @@ const run = (): void => {
         : flagText({ ...marked, count: 2, status: 'F', veteran: true }),
       '2 F \u2605 ! \u2303'
     );
+
+    // A mark drawn on the flag rather than said there (`flag`), after what's said.
+    const pictured = unitMarks.register('test-pictured', {
+      order: 2,
+      mark: () => ({ text: 'Taoism', flag: 'taoism', draw: () => undefined }),
+    });
+
+    try {
+      const both = markerFor(tileOf([ours]), null, true, {
+        unitMarks: unitFlagMarksFor,
+      })?.unit;
+
+      expect(
+        'a mark to be drawn on the flag goes there as its drawing, named by its entry and its look, and isn’t said',
+        [
+          both?.marks?.map((mark) =>
+            typeof mark === 'string' ? mark : [mark.id, mark.text]
+          ),
+          both ? flagText(both) : null,
+          both ? flagDrawings(both).map(({ id }) => id) : null,
+        ],
+        [
+          ['!', ['test-pictured:taoism', 'Taoism'], '⌃'],
+          '! ⌃',
+          ['test-pictured:taoism'],
+        ]
+      );
+    } finally {
+      pictured();
+    }
   } finally {
     console.error = error;
     [owed, first, broken, unlooked].forEach((unregister) => unregister());

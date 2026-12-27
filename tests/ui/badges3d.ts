@@ -399,6 +399,90 @@ expect(
   ]
 );
 
+// A label with a plugin's drawings (`unitMarks`' `flag`): alone, with no pill behind them; after words, on the
+//  pill, as big; made once for each look; and one that can't be drawn says its text instead.
+{
+  const drew: number[] = [],
+    disc = (id: string) => ({
+      id,
+      text: 'Taoism',
+      draw: (_: unknown, { size }: { size: number }) => void drew.push(size),
+    }),
+    broken = {
+      id: 'broken',
+      text: 'Shinto',
+      draw: () => {
+        throw new Error('no picture');
+      },
+    },
+    { error } = console,
+    errors: unknown[] = [],
+    sized = (text: string, ...drawings: any[]) => {
+      drawnOn.length = 0;
+
+      const { width, height } = kit.label(text, colours[0], '#ffffff', drawings)
+        .map!.image as BadgeImage;
+
+      return [
+        width,
+        height,
+        ...drawnOn
+          .filter(({ call }) => call === 'drawImage')
+          .map(({ args }) => args.slice(1)),
+      ];
+    };
+
+  console.error = (...args: unknown[]) => errors.push(args[0]);
+
+  try {
+    expect(
+      'a label of drawings alone is as wide as they are; with words, they come after them on its pill; one that fails is said',
+      [
+        sized('', disc('a')),
+        sized('', disc('a'), disc('b')),
+        sized('5', disc('a')),
+        sized('', broken),
+        sized('5', broken, disc('a')),
+        // Made already: not drawn again.
+        sized('', disc('a')),
+        drew,
+        errors.length,
+        kit.label('5', colours[0], '#ffffff') ===
+          kit.label('5', colours[0], '#ffffff', [disc('a')]),
+      ],
+      [
+        [32, 40, [0, 4]],
+        [70, 40, [0, 4], [38, 4]],
+        // 12 before the text's 10, 6 between, 32 across, 6 after.
+        [66, 40, [28, 4]],
+        [84, 40],
+        [136, 40, [98, 4]],
+        [32, 40],
+        [32, 32, 32, 32, 32],
+        2,
+        false,
+      ]
+    );
+  } finally {
+    console.error = error;
+  }
+
+  const flagged = spritesIn(
+    drawMarker(kit, {
+      city: null,
+      unit: unit({ marks: [disc('a')] }),
+    })
+  );
+
+  expect(
+    'and a unit with only a drawing on its flag has it over the flag',
+    flagged
+      .map(({ material }) => material)
+      .includes(kit.label('', colours[0], '#ffffff', [disc('a')])),
+    true
+  );
+}
+
 // An atlas of labels.
 const label = (text: string): BadgeImage =>
   kit.label(text, colours[0], '#ffffff').map!.image as BadgeImage;
