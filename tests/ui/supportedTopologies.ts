@@ -19,6 +19,7 @@ import topologyFor, {
 } from '@civ-clone/ui-client/lib/topologyFor';
 import worldSizes, {
   customSizeProblem,
+  defaultWorldSize,
   earthWorldSizes,
   worldSizesFor,
 } from '@civ-clone/ui-client/lib/worldSizes';
@@ -33,6 +34,7 @@ import {
   askEarth,
   askMapGrid,
   askNewGame,
+  newGameCityStates,
 } from '@civ-clone/ui-menus/components/newGame';
 import Request from '@civ-clone/core-data-client/Request';
 import SquareTopology from '@civ-clone/core-world/SquareTopology';
@@ -488,12 +490,21 @@ const text = (element: Element | null): string =>
         height: 50,
         difficulty: '',
         players: 7,
+        // As many city states, for rules that have any (#2299).
+        cityStates: 7,
         // Every rule set as it starts (#158).
         ruleSets: [],
       },
     ]
   );
   expect('then starts', sent, [['start', null]]);
+  expect(
+    'as many city states as it last had, none included, as far as the size has room, or its own number (#2299)',
+    [{}, { cityStates: 0 }, { cityStates: 9 }, { cityStates: 24 }].map((last) =>
+      newGameCityStates(defaultWorldSize, last)
+    ),
+    [7, 0, 9, 14]
+  );
 
   closeAll();
   requests.length = 0;
@@ -534,6 +545,8 @@ const text = (element: Element | null): string =>
         width: 80,
         height: 50,
         difficulty: '',
+        // As many city states as civilizations, for rules that have any (#2299).
+        cityStates: 7,
         players: 7,
         // Every rule set as it starts (#158).
         ruleSets: [],

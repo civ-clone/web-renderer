@@ -101,6 +101,13 @@ i18next.addResources('en', 'default', {
   'GameSetup.advanced': 'Advanced',
   'GameSetup.ai': 'AI',
   'GameSetup.civilization': 'Civilization',
+  'GameSetup.choose-city-states': 'Choose city states',
+  // A control in a city state's row, read out by a screen reader: “Leader, city state 2”.
+  'GameSetup.city-state-control': '{{control}}, city state {{number}}',
+  'GameSetup.city-state-type': 'Type',
+  'GameSetup.city-state-type-random': 'Any type',
+  'GameSetup.city-states': 'City states',
+  'GameSetup.civilizations': 'Civilizations',
   'GameSetup.computer': 'Computer',
   // Which game the setup is for (#668), shown once there is more than one.
   'GameSetup.game': 'Game',
@@ -109,6 +116,7 @@ i18next.addResources('en', 'default', {
   // The legend of a game's Original and Enhanced rules (#1248), read out by a screen reader.
   'GameSetup.game-rules': '{{game}} rules',
   'GameSetup.difficulty': '$t(DifficultyWindow.title)',
+  'GameSetup.fewer-city-states': 'Fewer city states',
   'GameSetup.grid': 'Map grid',
   'GameSetup.human': 'Human',
   'GameSetup.kind': 'Played by',
@@ -116,8 +124,10 @@ i18next.addResources('en', 'default', {
   'GameSetup.map': 'Map',
   'GameSetup.view': 'Map view',
   'GameSetup.view-hint': 'You can change this in Options at any time.',
+  'GameSetup.more-city-states': 'More city states',
   'GameSetup.name': 'Name',
   'GameSetup.random': 'Random',
+  'GameSetup.remove-city-state': 'Remove this city state',
   'GameSetup.remove-seat': 'Remove this seat',
   'GameSetup.rules': 'Rules',
   // A game's two sets of rules (#1248): the original game's own, or with civ.one's fixes and additions, each of which

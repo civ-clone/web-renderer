@@ -21,6 +21,11 @@ export type Seat = {
   name?: string;
   // A human seat played from another page (#162): who is connected there, as the host's page names them.
   remote?: string;
+  // A computer seat that plays as a city state (#2299): it holds a single city. Its civilization is one of the game's city
+  //  states or any other, and one of its city states when left to chance.
+  cityState?: true;
+  // That city state's type, which says what it gives its friends, by class name, or `random` (the default).
+  cityStateType?: string;
 };
 
 const KINDS: SeatKind[] = ['human', 'computer'];
@@ -29,11 +34,16 @@ export const isSeat = (value: unknown): value is Seat =>
   typeof value === 'object' &&
   value !== null &&
   KINDS.includes((value as Seat).kind) &&
-  ['civilization', 'leader', 'ai', 'name', 'remote'].every(
+  ['civilization', 'leader', 'ai', 'name', 'remote', 'cityStateType'].every(
     (key: string): boolean =>
       (value as Record<string, unknown>)[key] === undefined ||
       typeof (value as Record<string, unknown>)[key] === 'string'
-  );
+  ) &&
+  ((value as Seat).cityState === undefined ||
+    ((value as Seat).cityState === true &&
+      (value as Seat).kind === 'computer')) &&
+  ((value as Seat).cityStateType === undefined ||
+    (value as Seat).cityState === true);
 
 /**
  * `seat` with the names a person typed for it (theirs, and who is connected for it) kept free of tag characters, as
@@ -50,8 +60,14 @@ export const cleanSeat = (seat: Seat): Seat => ({
 /**
  * The seats a game starts with: the `seats` option as given, or, without one, the `players` count as one human seat
  * followed by computer seats, which is how every game was set up before #604. A game can have no human seat.
+ *
+ * With `players`, `cityStates` city states follow them (#2299), all left to chance. A list of seats has its own.
  */
-export const seatsFromOptions = (seats: unknown, players: unknown): Seat[] => {
+export const seatsFromOptions = (
+  seats: unknown,
+  players: unknown,
+  cityStates: number = 0
+): Seat[] => {
   if (seats !== undefined && seats !== null) {
     if (!Array.isArray(seats) || seats.length === 0 || !seats.every(isSeat)) {
       throw new TypeError(
@@ -70,9 +86,14 @@ export const seatsFromOptions = (seats: unknown, players: unknown): Seat[] => {
     );
   }
 
-  return new Array(count).fill(0).map(
-    (value: 0, index: number): Seat => ({
-      kind: index === 0 ? 'human' : 'computer',
-    })
-  );
+  return [
+    ...new Array(count).fill(0).map(
+      (value: 0, index: number): Seat => ({
+        kind: index === 0 ? 'human' : 'computer',
+      })
+    ),
+    ...new Array(cityStates)
+      .fill(0)
+      .map((): Seat => ({ kind: 'computer', cityState: true })),
+  ];
 };

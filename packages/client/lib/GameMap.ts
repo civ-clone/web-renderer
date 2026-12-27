@@ -59,7 +59,7 @@ export interface GameMap {
     event: K,
     handler: (...args: MapPortalEvents[K]) => void
   ): void;
-  /** Opens `city`'s screen if it's one that opens from here, and says whether it did. */
+  /** Opens `city`'s screen, or what a plugin has for it, if it's one that opens from here, and says whether it did. */
   openCity(city: CityData): boolean;
   /** The player whose map this is, or none for a watcher's. */
   playerId(): string | null;

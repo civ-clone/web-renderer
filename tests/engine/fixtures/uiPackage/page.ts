@@ -9,6 +9,8 @@ import { registerPlayerAction as registerAction } from '@civ-clone/ui-client/lib
 import { registerReport as registerLinesReport } from '@civ-clone/ui-client/lib/pluginReports';
 import { registerInteractionWords } from '@civ-clone/ui-client/lib/interactionWords';
 import { registerOfferDeals } from '@civ-clone/ui-client/lib/offerDeals';
+import { cityWindows } from '@civ-clone/ui-client/lib/cityWindows';
+import { noticeLinks } from '@civ-clone/ui-client/lib/noticeLinks';
 import { registerTalksChoice } from '@civ-clone/ui-client/lib/talksChoices';
 import PluginRequest from '@civ-clone/ui-protocol/Requests/PluginRequest';
 import { yieldFigure } from '@civ-clone/ui-client/lib/playerStats';
@@ -120,6 +122,16 @@ export default (scope: GameScope): void => {
       return { close: () => {}, on: () => {} };
     },
   });
+  // A button on a held notice, which leads to what it tells of.
+  scope.register(noticeLinks, 'fixtureShrine', ({ key }) =>
+    key === 'Fixture.shrine'
+      ? { label: 'See the shrine', does: () => void done.push('seen') }
+      : null
+  );
+  // What another's city opens: here, those with a shrine.
+  scope.register(cityWindows, 'fixtureShrine', ({ name }) =>
+    name === 'Shrine' ? () => void done.push('entered') : null
+  );
   // Whole deals between two people, put together in a window of its own.
   registerOfferDeals(scope, 'fixtureIndulgences', {
     words: () => 'an indulgence',

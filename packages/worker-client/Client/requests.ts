@@ -26,6 +26,8 @@ import {
 import { builtWonders, wondersEntries, wondersRows } from '../lib/wonders';
 import { civilizationScore as civilizationScoreOf } from '../lib/civilizationScore';
 import { civilizationPowerRows } from '../lib/civilizationPower';
+import { defaultGame } from '@civ-clone/core-game/defaultGame';
+import { isCityState } from '@civ-clone/base-city-state/cityStateOf';
 import { ClientContext, Registries } from './ClientContext';
 import {
   DataFilter,
@@ -130,6 +132,7 @@ export const civilizationPower = (
     players: ctx.players,
     rules: ctx.rules,
     hasMet: (player: Player) => ctx.hasMet(player),
+    isCityState: (player: Player) => isCityState(defaultGame, player),
     // An observer's view owns its group, or nobody (#607).
     owns: (player: Player) => ctx.view.owns(player),
   });

@@ -6,12 +6,19 @@
 //  #1375), so the land under it can be seen.
 
 import { City, Player, Tile, Unit } from '@civ-clone/ui-protocol/types';
+import {
+  cityStateColour,
+  isCityState,
+} from '@civ-clone/ui-protocol/lib/cityState';
 import unitShown from '@civ-clone/ui-map/lib/unitShown';
 import type { FlagMark } from '@civ-clone/ui-client/lib/unitMarks';
 import { promotionsOf } from '@civ-clone/ui-client/lib/promotions';
 
-/** Two colours, a civilization's first and second, as CSS colours. */
-export type MarkerColours = readonly [string, string];
+/**
+ * Two colours, a civilization's first and second, as CSS colours, and a third where its units' stands aren't in its
+ *  second: a city state's, in black (#2299).
+ */
+export type MarkerColours = readonly [string, string, string?];
 
 export type CityMarker = {
   name: string;
@@ -84,7 +91,11 @@ export const coloursOf = (
     return NO_COLOURS;
   }
 
-  return [colours[0], typeof colours[1] === 'string' ? colours[1] : colours[0]];
+  const second = typeof colours[1] === 'string' ? colours[1] : colours[0];
+
+  return isCityState(player)
+    ? [colours[0], second, cityStateColour]
+    : [colours[0], second];
 };
 
 /**

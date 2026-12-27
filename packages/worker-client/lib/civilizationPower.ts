@@ -16,6 +16,8 @@ export type CivilizationPowerDependencies = {
   players: Pick<PlayerRegistry, 'entries'>;
   rules: RuleRegistry;
   hasMet: (player: Player) => boolean;
+  // The players who are city states (#2299), and aren't ranked with the rest. None, unless said.
+  isCityState?: (player: Player) => boolean;
   // Whose rows are the view's own. The reader's alone, unless the view says otherwise (`ClientView.owns`).
   owns?: (player: Player) => boolean;
 };
@@ -29,6 +31,10 @@ export const civilizationPowerRows = (
     .entries()
     // Never the barbarians (#169), as the intelligence report leaves them out.
     .filter((player) => !isBarbarian(player))
+    // Nor a city state, but to the player who is one.
+    .filter(
+      (player) => player === reader || !dependencies.isCityState?.(player)
+    )
     .map((player) => ({ player, power: rank(player, dependencies.rules) }))
     .sort((a, b) => b.power - a.power)
     .map(({ player, power }, index) => {

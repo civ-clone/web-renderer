@@ -28,6 +28,7 @@ import {
   provideGameHandOver,
 } from '@civ-clone/ui-client/lib/gameHandOver';
 import { isSupportedTopology } from '@civ-clone/ui-map/lib/supportedTopologies';
+import { showPlacesWith } from '@civ-clone/ui-client/lib/mapPlaces';
 import { ask, tell } from '@civ-clone/ui-client/lib/messages';
 import Notices from '@civ-clone/ui-client/game/Notices';
 import Notifications, {
@@ -538,7 +539,7 @@ export class GameSession {
         // A watcher opens any city of a civilisation watched, read-only (#613).
         cityOpener: observing
           ? observerCityOpener(transport, observer)
-          : playerCityOpener(),
+          : playerCityOpener(() => gameState.data().player),
         coveredBy: covers,
         mapPortal: canvas,
         minimapCanvas: minimap,
@@ -612,6 +613,8 @@ export class GameSession {
     };
 
     this.#deps.notifications.showPlacesWith(showPlace);
+    // A window's that tells of somewhere (`ShownReport`).
+    this.#deps.transportDisposers.push(showPlacesWith(showPlace));
     // A held notice's, and civil disorder's (#2287).
     portal.on('show-place', showPlace);
 
@@ -874,13 +877,21 @@ export class GameSession {
       transport.receive(
         'embassyEstablished',
         (civilization): void =>
-          void openIntelligenceReport(transport, civilization)
+          void openIntelligenceReport(
+            transport,
+            civilization,
+            this.#gameState.data().player
+          )
       ),
       // Or asks to meet a leader whom a person plays (#1835): it has what may be offered them.
       transport.receive(
         'meetWithPerson',
         (civilization): void =>
-          void openIntelligenceReport(transport, civilization)
+          void openIntelligenceReport(
+            transport,
+            civilization,
+            this.#gameState.data().player
+          )
       ),
       transport.receive(
         'investigateCity',

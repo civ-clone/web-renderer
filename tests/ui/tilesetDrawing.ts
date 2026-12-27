@@ -1871,6 +1871,69 @@ const playerWith = (colours: string[]) => ({
   civilization: { attributes: [{ name: 'colors', value: colours }] },
 });
 
+// A city state's unit (#2299) is told by black: an edge just inside the outline of its sprite, whatever shape that is,
+//  or a base under a sprite (Civ2's) with the ground showing round it. Whether it's drawn with each: the edge is cut
+//  from the sprite's shape, on a canvas the shape's drawn on ten times (once, and once each way). And whether the edge
+//  is drawn over what fortifies it.
+const cityStateMarks = (
+  tileset: TilesetDescriptor,
+  cityState: boolean,
+  type = 'Settlers',
+  fortified = false
+): [boolean, boolean, boolean] => {
+  madeCanvases.length = 0;
+
+  renderUnit(
+      {
+        _: type,
+        player: {
+          ...player,
+          civilization: {
+            _: 'Venetian',
+            attributes: [
+              { name: 'colors', value: ['#fa1234', '#12fa34'] },
+              ...(cityState ? [{ name: 'cityState', value: true }] : []),
+            ],
+          },
+        },
+        improvements: fortified ? [{ _: 'Fortified' }] : [],
+      } as any,
+      tileset
+    );
+
+  const draws = madeCanvases.map((calls) =>
+    calls.filter((call) => call.startsWith('drawImage('))
+  );
+
+  return [
+    madeCanvases.flat().some((call) => call.startsWith('ellipse(')),
+    draws.some(({ length }) => length === 10),
+    draws.some(
+      (calls) =>
+        calls.at(-2)?.startsWith('drawImage(map/fortify') === true &&
+        calls.at(-1) === 'drawImage(object,0,0)'
+    ),
+  ];
+};
+
+expect(
+  "a city state's unit has a black edge, over what fortifies it, and whether or not it has a picture, on square and hexagonal pixel art, and another civilization's has none",
+  [
+    cityStateMarks(civ1, true),
+    cityStateMarks(civ1, true, 'Settlers', true),
+    cityStateMarks(civ1, true, 'NoSuchUnit'),
+    cityStateMarks(hexPixelArtJson as unknown as TilesetDescriptor, true),
+    cityStateMarks(civ1, false),
+  ],
+  [
+    [false, true, false],
+    [false, true, true],
+    [false, true, false],
+    [false, true, false],
+    [false, false, false],
+  ]
+);
+
 expect(
   'a civilization with fewer colours than the keys take, or a key taking a colour past its last, gets its first',
   [
@@ -2148,6 +2211,12 @@ expect(
       'drawImage(iso-units/units/shield,0,0,3,1)',
       'putImageData(#00ff00,#00ff00,#123456)',
     ]
+  );
+
+  expect(
+    "a city state's unit stands on a black base under its sprite, which shows the ground round it, and has no edge",
+    cityStateMarks(isoTileset, true),
+    [true, false, false]
   );
 
   expect(

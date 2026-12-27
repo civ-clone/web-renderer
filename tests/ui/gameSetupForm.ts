@@ -11,6 +11,9 @@ import './lib/grids';
 import './lib/artPacks';
 import './lib/selectValue';
 
+import GameSetup, {
+  requestSetupData,
+} from '@civ-clone/ui-client/lib/gameSetup';
 import GameSetupForm from '@civ-clone/ui-interface-modern/components/GameSetupForm';
 import GameSetupWindow from '@civ-clone/ui-interface-classic/components/GameSetupWindow';
 import mapViewSelect from '@civ-clone/ui-menus/lib/mapViewControl';
@@ -104,7 +107,10 @@ const civilizations = [
 type Sent = { channel: string; args: unknown[] };
 
 // The worker's answers, and everything the form sent or requested, in order.
-const fakeWorker = (aiClients: string[] = ['SimpleAIClient']) => {
+const fakeWorker = (
+  aiClients: string[] = ['SimpleAIClient'],
+  cityStates: object[] = []
+) => {
   const log: Sent[] = [],
     transport = {
       send: (channel: string, ...args: unknown[]) =>
@@ -114,7 +120,9 @@ const fakeWorker = (aiClients: string[] = ['SimpleAIClient']) => {
 
         switch (request.channel()) {
           case 'civilizations':
-            return civilizations;
+            return [...civilizations, ...cityStates];
+          case 'cityStateTypes':
+            return ['ScienceCityState', 'GoldCityState'];
           case 'aiClients':
             return aiClients;
           case 'difficulties':
@@ -181,8 +189,8 @@ const settle = (): Promise<void> =>
     element.dispatchEvent(new Event('input', { bubbles: true }));
   };
 
-const open = async (aiClients?: string[]) => {
-  const worker = fakeWorker(aiClients),
+const open = async (aiClients?: string[], cityStates?: object[]) => {
+  const worker = fakeWorker(aiClients, cityStates),
     form = await GameSetupForm.ask(worker.transport),
     element = form.element();
 
@@ -198,7 +206,9 @@ const open = async (aiClients?: string[]) => {
     input: (name: string) =>
       element.querySelector(`input[name=${name}]`) as HTMLInputElement,
     rows: () =>
-      Array.from(element.querySelectorAll('tbody tr')) as HTMLElement[],
+      Array.from(
+        element.querySelectorAll('.ui-game-setup-table tbody tr')
+      ) as HTMLElement[],
     kinds: (row: HTMLElement) =>
       Array.from(
         row.querySelectorAll('input[type=radio]')
@@ -344,16 +354,16 @@ const run = async (): Promise<void> => {
     true
   );
 
-  // Remove and Add a seat, at their limits; a smaller map trims the seats.
+  // Remove and Add a seat, at their limits; a smaller map has fewer of its own.
 
   expect('Normal has room for no more than seven', view.add().disabled, true);
 
   choose(view.map(), 'size:tiny');
 
   expect(
-    "a tiny map keeps its four, the human's among them",
+    "a tiny map has its own three, the human's among them",
     [view.rows().length, toggles(view)[0]],
-    [4, 'human* computer']
+    [3, 'human* computer']
   );
 
   while (!view.remove(view.rows()[0]).disabled) {
@@ -580,13 +590,13 @@ const run = async (): Promise<void> => {
     ['2d*', '3d']
   );
 
-  const offered = mapView();
+  const mapChoice = mapView();
 
-  choose(offered, '3d');
+  choose(mapChoice, '3d');
 
   expect(
     'the choice is kept, before any map is drawn',
-    [options.get('map'), !!offered.disabled],
+    [options.get('map'), !!mapChoice.disabled],
     ['3d', false]
   );
 
@@ -603,6 +613,420 @@ const run = async (): Promise<void> => {
     'a browser that cannot draw the 3D map is not asked',
     mapViewSelect({ webgl2: () => false }),
     null
+  );
+
+  // City states (#2299): offered only by rules that have some.
+  const cityStates = [
+      {
+        name: 'Venetian',
+        leaders: ['EnricoDandolo', 'PietroIIOrseolo'],
+        colours: ['#6D213C', '#E3B23C'],
+        cityStateOnly: true,
+      },
+      {
+        name: 'Ragusan',
+        leaders: ['RectorOfRagusa'],
+        colours: ['#FFF', '#A00'],
+        cityStateOnly: true,
+      },
+    ],
+    button = (element: Element, key: string): HTMLButtonElement | null =>
+      (Array.from(element.querySelectorAll('button')).find(
+        (candidate) => candidate.textContent === key
+      ) as HTMLButtonElement | undefined) ?? null,
+    more = (element: Element) => button(element, '+')!,
+    fewer = (element: Element) => button(element, '−')!,
+    count = (element: Element): string =>
+      element.querySelector('.game-setup-count')?.textContent ?? 'none',
+    stateRows = (element: Element): Element[] =>
+      Array.from(element.querySelectorAll('.game-setup-city-states tbody tr')),
+    openStates = (element: Element): void => {
+      const details = element.querySelector('.game-setup-choose-city-states')!;
+
+      details.setAttribute('open', '');
+      details.dispatchEvent(new Event('toggle'));
+    },
+    // The options of the `index`th seat's civilization, by group.
+    offered = (row: Element) => {
+      const select = row.querySelector('select[name=civilization]')!,
+        names = (within: Element): string[] =>
+          Array.from(within.querySelectorAll('option')).map(
+            (option) => (option as HTMLOptionElement).value
+          );
+
+      return Array.from(select.querySelectorAll('optgroup')).length === 0
+        ? [names(select)]
+        : Array.from(select.querySelectorAll('optgroup')).map(names);
+    },
+    all = civilizations.map(({ name }) => name);
+
+  view = await open();
+
+  expect(
+    'rules without city states offer none',
+    view.element.querySelector('.game-setup-city-states'),
+    null
+  );
+  expect(
+    'nor is the game asked for the types of them',
+    view.log.some(({ channel }) => channel === 'cityStateTypes'),
+    false
+  );
+
+  view = await open(undefined, cityStates);
+
+  const players = view.rows().length;
+
+  expect(
+    'a game has one for each civilization its size has, or as many as there are nations left to play them, and they take none of the seats',
+    [count(view.element), players, stateRows(view.element).length],
+    [String(cityStates.length + all.length - players), players, 0]
+  );
+  expect(
+    'and no more than that',
+    [more(view.element).disabled, fewer(view.element).disabled],
+    [true, false]
+  );
+
+  click(fewer(view.element));
+  expect(
+    'one fewer leaves room for one more',
+    [count(view.element), more(view.element).disabled],
+    [String(cityStates.length + all.length - players - 1), false]
+  );
+  click(more(view.element));
+
+  while (!fewer(view.element).disabled) {
+    click(fewer(view.element));
+  }
+
+  expect(
+    'there can be none, with nothing to choose',
+    [
+      count(view.element),
+      (
+        view.element.querySelector(
+          '.game-setup-choose-city-states'
+        ) as HTMLElement
+      ).hidden,
+    ],
+    ['0', true]
+  );
+
+  click(more(view.element));
+  click(more(view.element));
+  openStates(view.element);
+
+  const state = (): Element => stateRows(view.element)[0]!,
+    typeSelect = (row: Element): HTMLSelectElement =>
+      row.querySelector('select[name=cityStateType]')!;
+
+  expect(
+    'opened, there’s a row for each, with no choice of who plays it',
+    [
+      stateRows(view.element).length,
+      state().querySelectorAll('input[type=radio]').length,
+    ],
+    [2, 0]
+  );
+  expect(
+    'it can be one of the city states, or any civilization; no seat can be a city state',
+    [offered(state()), offered(view.rows()[0]!)],
+    [[['Venetian', 'Ragusan'], all], [['random', ...all]]]
+  );
+
+  choose(state().querySelector('select[name=civilization]')!, 'Venetian');
+
+  expect(
+    'its swatch is ringed, and no seat’s is',
+    [
+      state().querySelector('.ui-civ-swatch')!.classList.contains('city-state'),
+      view
+        .rows()[0]!
+        .querySelector('.ui-civ-swatch')!
+        .classList.contains('city-state'),
+    ],
+    [true, false]
+  );
+
+  choose(state().querySelector('select[name=leader]')!, 'EnricoDandolo');
+
+  expect(
+    'its type is chosen beside it, or left to chance, and no seat has one',
+    [
+      view.rows()[0]!.querySelector('select[name=cityStateType]'),
+      Array.from(typeSelect(state()).querySelectorAll('option')).map(
+        (option) => (option as HTMLOptionElement).value
+      ),
+    ],
+    [null, ['random', 'ScienceCityState', 'GoldCityState']]
+  );
+
+  choose(typeSelect(state()), 'GoldCityState');
+  click(fewer(view.element));
+
+  expect(
+    'one fewer takes one nothing was chosen for first',
+    view.form
+      .seats()
+      .filter(({ cityState }) => cityState)
+      .map(({ civilization }) => civilization),
+    ['Venetian']
+  );
+
+  click(view.start());
+  await settle();
+
+  expect(
+    'and Start says which seat is a city state, with its leader and type',
+    [view.options()?.seats.length, view.options()?.seats.at(-1)],
+    [
+      players + 1,
+      {
+        kind: 'computer',
+        civilization: 'Venetian',
+        leader: 'EnricoDandolo',
+        cityState: true,
+        cityStateType: 'GoldCityState',
+      },
+    ]
+  );
+
+  const data = await requestSetupData(view.transport);
+
+  // A setup made again, as for a change of rules or add-ons, keeps the type where the game still has it.
+  expect(
+    'a setup made from it keeps the type chosen, or leaves it to chance where there’s no such type',
+    [['ScienceCityState', 'GoldCityState'], ['ScienceCityState']].map(
+      (cityStateTypes) =>
+        new GameSetup(
+          { ...data, cityStateTypes },
+          new GameSetup(data, { seats: view.form.seats() }).carried()
+        ).cityStates()[0]?.cityStateType ?? 'random'
+    ),
+    ['GoldCityState', 'random']
+  );
+
+  // The numbers a map has, with nations enough for any of them.
+  const plenty = {
+      ...data,
+      civilizations: new Array(60).fill(0).map((_, index) => ({
+        name: `Nation${index}`,
+        leaders: [],
+        colours: [],
+      })),
+    } as unknown as typeof data,
+    numbers = (setup: GameSetup): [number, number] => [
+      setup.seats.length - setup.cityStates().length,
+      setup.cityStates().length,
+    ],
+    sized = new GameSetup(plenty);
+
+  expect(
+    'each size has its own number of civilizations, and as many city states, larger or smaller',
+    ['tiny', 'huge', 'small', 'large', 'normal'].map((size) => {
+      sized.chooseMap(`size:${size}`);
+
+      return numbers(sized);
+    }),
+    [
+      [3, 3],
+      [12, 12],
+      [5, 5],
+      [9, 9],
+      [7, 7],
+    ]
+  );
+  expect(
+    'and can be given twice as many city states',
+    (sized.setCityStates(99), numbers(sized)),
+    [7, 14]
+  );
+
+  sized.chooseGrid('hex-odd-r');
+  expect(
+    'the same size on another grid keeps the numbers there are',
+    numbers(sized),
+    [7, 14]
+  );
+
+  sized.setCustomSize(125, 82);
+  sized.settleCustomSize();
+  expect(
+    'a size typed in has those of the size nearest it',
+    numbers(sized),
+    [12, 12]
+  );
+  sized.setCityStates(24);
+  sized.removeSeat(3);
+  // 128, over 125: gone, then a digit at a time.
+  [0, 1, 12, 128].forEach((width) => sized.setCustomSize(width, 82));
+  sized.settleCustomSize();
+  sized.setCustomSize(0, 82);
+  sized.settleCustomSize();
+  expect(
+    'and one typed a digit at a time, or left blank, keeps the numbers the player set',
+    numbers(sized),
+    [11, 24]
+  );
+
+  sized.chooseMap('size:huge');
+  sized.setCivilization(sized.seats[1]!, 'Nation1');
+  sized.setCivilization(sized.seats[10]!, 'Nation2');
+  sized.setCivilization(sized.cityStates()[11]!, 'Nation3');
+  sized.chooseMap('size:tiny');
+
+  const chosen = (): string[] =>
+    sized.seats
+      .map(({ civilization }) => civilization)
+      .filter((civilization) => civilization !== 'random');
+
+  expect(
+    'a smaller map loses the seats nothing was chosen for first, and never the person’s',
+    [numbers(sized), chosen(), sized.seats[0]!.kind],
+    [[3, 3], ['Nation1', 'Nation2', 'Nation3'], 'human']
+  );
+
+  [3, 4, 5].forEach((nation, index) =>
+    sized.setCivilization(sized.cityStates()[index]!, `Nation${nation}`)
+  );
+  sized.setCityStates(6);
+  sized.setCivilization(sized.cityStates()[3]!, 'Nation6');
+  sized.chooseGrid('square');
+  sized.chooseMap('size:small');
+  sized.chooseMap('size:tiny');
+  expect('one with something chosen goes when it has to', chosen().length, 5);
+  sized.setCivilization(sized.seats[2]!, 'Nation6');
+  sized.chooseMap('size:small');
+  expect(
+    'and comes back when there’s room, left to chance where its civilization has been taken since',
+    [numbers(sized), chosen().filter((name) => name === 'Nation6').length],
+    [[5, 5], 1]
+  );
+
+  sized.chooseMap('size:huge');
+  sized.setCivilization(sized.seats[3]!, 'Nation7');
+  sized.chooseMap('size:tiny');
+
+  const elsewhere = new GameSetup(plenty, sized.carried());
+
+  elsewhere.chooseMap('size:huge');
+  expect(
+    'even in a setup for other rules made meanwhile',
+    elsewhere.seats.some(({ civilization }) => civilization === 'Nation7'),
+    true
+  );
+
+  // Started on Earth or a size typed in, the number is remembered only where it was chosen, even the map's own (#2299).
+  const counted = new GameSetup(plenty),
+    own = counted.defaultCityStates(),
+    remembered = (): number | null => counted.rememberedCityStates() ?? null;
+
+  expect(
+    "a number of city states left as the map's own isn't remembered, but one chosen is, even that one, until the size changes",
+    [
+      remembered(),
+      (counted.chooseCityStates(own), remembered()),
+      (counted.chooseMap('size:huge'), remembered()),
+    ],
+    [null, own, null]
+  );
+
+  // Nine civilizations, of which seven players leave two for the city states to play.
+  const few = new GameSetup({
+      ...plenty,
+      civilizations: plenty.civilizations.slice(0, 9),
+    }),
+    borrowed = (): string[] =>
+      few
+        .cityStates()
+        .map(({ civilization }) => civilization)
+        .filter((name) => name !== 'random');
+
+  few.setCivilization(few.cityStates()[0]!, 'Nation1');
+
+  const last = few.cityStates()[1]!,
+    before = few.taken(last).size;
+
+  few.setCivilization(few.cityStates()[2]!, 'Nation2');
+  expect(
+    'the city states leave the players a civilization each: one more can’t take another, and those that have can keep theirs',
+    [
+      numbers(few),
+      before,
+      few.taken(last).size,
+      few.taken(few.cityStates()[2]!).has('Nation2'),
+    ],
+    [[7, plenty.cityStates!.length + 2], 1, 9, false]
+  );
+  few.removeSeat(3);
+  few.setCivilization(last, 'Nation3');
+  few.addSeat();
+  expect('and another player takes one back', borrowed(), [
+    'Nation1',
+    'Nation3',
+  ]);
+
+  few.removeSeat(3);
+  few.setCivilization(few.cityStates()[0]!, 'Nation1');
+  few.setCivilization(few.cityStates()[1]!, 'Nation3');
+  few.setCityStates(3);
+  few.setCivilization(few.cityStates()[2]!, 'Nation4');
+  few.setCityStates(0);
+  few.addSeat();
+  few.setCityStates(3);
+  expect(
+    'as it does from those set aside, when they come back',
+    [numbers(few), borrowed().length],
+    [[7, 3], 2]
+  );
+
+  const none = new GameSetup({ ...plenty, cityStates: [] });
+
+  expect(
+    'a setup for rules without city states has none, and keeps the number for those with them; one before it with none to offer leaves them the map’s own',
+    [
+      numbers(none),
+      numbers(
+        new GameSetup(
+          plenty,
+          new GameSetup(
+            { ...plenty, cityStates: [] },
+            { cityStates: 4 }
+          ).carried({ cityStates: 4 })
+        )
+      ),
+      numbers(new GameSetup(plenty, none.carried())),
+    ],
+    [
+      [7, 0],
+      [7, 4],
+      [7, 7],
+    ]
+  );
+
+  const classicStates = fakeWorker(undefined, cityStates),
+    classicSetup = await GameSetupWindow.ask(classicStates.transport),
+    classicElement = classicSetup.element(),
+    seats = classicElement.querySelectorAll('select[name=kind]').length;
+
+  openStates(classicElement);
+
+  const had = stateRows(classicElement).length;
+
+  click(stateRows(classicElement)[0]!.querySelector('button.remove')!);
+
+  expect(
+    'the classic window has them the same way',
+    [
+      count(classicElement),
+      stateRows(classicElement).length,
+      offered(stateRows(classicElement)[0]!),
+      classicElement.querySelectorAll('select[name=kind]').length,
+      typeSelect(stateRows(classicElement)[0]!).querySelectorAll('option')
+        .length,
+    ],
+    [String(had - 1), had - 1, [['Venetian', 'Ragusan'], all], seats, 3]
   );
 
   applyInterface('classic', null, document.documentElement);

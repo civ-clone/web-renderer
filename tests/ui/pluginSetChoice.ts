@@ -1711,17 +1711,18 @@ const civ2Metadata: PackMetadata = {
       );
 
       // Started on Earth: the add-ons are what it's played with next time, and the rest is as it was.
-      rememberAddOns('civ1-enhanced', ['religion'], storage);
+      rememberAddOns('civ1-enhanced', ['religion'], storage, undefined, 0);
       rememberAddOns('civ5', [], storage);
 
       expect(
-        'the add-ons of a game started on a map New Game does not offer are remembered, and nothing else of it',
+        'the add-ons and city states of a game started on a map New Game does not offer are remembered, and nothing else of it',
         [lastNewGame('civ1-enhanced', storage), lastNewGame('civ5', storage)],
         [
           {
             topologyId: 'square',
             size: 'normal',
             players: 7,
+            cityStates: 0,
             addOns: ['religion'],
           },
           { addOns: [] },

@@ -119,10 +119,15 @@
   overflow: auto;
 }
 
-// The rules or Advanced open: every seat is shown, the body scrolling to them, with no second scrollbar inside it. The
-//  setup keeps its full height rather than shrinking to the body, so its padding stays below Add a seat. The table can
-//  still be wider than a phone, so it keeps its own scroll across, and its heading scrolls away with the rows.
-.ui-game-setup:has(.ui-game-setup-rules[open], .ui-game-setup-advanced[open]) {
+// The rules, Advanced or the city states open: every seat is shown, the body scrolling to them, with no second scrollbar
+//  inside it. The setup keeps its full height rather than shrinking to the body, so its padding stays below Add a seat.
+//  The table can still be wider than a phone, so it keeps its own scroll across, and its heading scrolls away with the
+//  rows.
+.ui-game-setup:has(
+    .ui-game-setup-rules[open],
+    .ui-game-setup-advanced[open],
+    .game-setup-choose-city-states[open]
+  ) {
   flex: none;
 
   .ui-game-setup-table {
@@ -174,6 +179,12 @@
   }
 }
 
+.ui-game-setup-adds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5em;
+}
+
 .ui-game-setup-civilization {
   align-items: center;
   display: flex;
@@ -197,6 +208,14 @@
   flex: none;
   height: 1.25em;
   width: 1.25em;
+
+  // A city state's (#2299), ringed in the black it's marked with on the map, whatever the theme.
+  &.city-state {
+    border: 3px solid var(--swatch-ring);
+    box-sizing: border-box;
+    height: calc(1.25em + 2px);
+    width: calc(1.25em + 2px);
+  }
 
   &.random {
     background: repeating-linear-gradient(

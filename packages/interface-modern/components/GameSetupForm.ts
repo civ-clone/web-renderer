@@ -8,11 +8,15 @@ import GameSetup, {
 } from '@civ-clone/ui-client/lib/gameSetup';
 import {
   cell,
-  civilizationName,
+  civilizationOptions,
   leaderName,
   option,
   select,
 } from '@civ-clone/ui-menus/lib/setupControls';
+import cityStatesSection, {
+  CityStatesSection,
+} from '@civ-clone/ui-menus/lib/cityStatesSection';
+import { cityStateColour } from '@civ-clone/ui-protocol/lib/cityState';
 import { requestGameSetupData } from '@civ-clone/ui-menus/lib/pluginSets';
 import { difficultyLabels } from '@civ-clone/ui-client/lib/difficulty';
 import { elementId, h } from '@civ-clone/ui-widgets/lib/html';
@@ -66,9 +70,17 @@ const numberInput = (
     `<input name="${name}" type="number" value="${value}" ${attributes}>`
   );
 
-/** A civilization's colours as a swatch, or a neutral one while it's left to chance. */
-export const civilizationSwatch = (colours: string[] | null): HTMLElement => {
+/** A civilization's colours as a swatch, or a neutral one while it's left to chance, ringed for a city state's. */
+export const civilizationSwatch = (
+  colours: string[] | null,
+  cityState: boolean = false
+): HTMLElement => {
   const swatch = s('<span class="ui-civ-swatch" aria-hidden="true"></span>');
+
+  if (cityState) {
+    swatch.classList.add('city-state');
+    swatch.style.setProperty('--swatch-ring', cityStateColour);
+  }
 
   if (colours === null || colours.length === 0) {
     swatch.classList.add('random');
@@ -94,6 +106,7 @@ export class GameSetupForm extends Window {
   #transport: Transport;
 
   #addSeat!: HTMLButtonElement;
+  #cityStates: CityStatesSection | null = null;
   #difficultySelect!: HTMLSelectElement;
   #difficultyHint!: HTMLElement;
   #gridSelect!: HTMLSelectElement;
@@ -271,6 +284,27 @@ export class GameSetupForm extends Window {
         },
       }
     );
+    // Only where the game's rules have city states (#2299): a number of their own, taking none of the seats.
+    this.#cityStates = cityStatesSection(
+      setup,
+      {
+        stepButton: (sign, title) => button(sign, { title }),
+        tableClass: 'ui-game-setup-seats',
+        removeButton: (title) =>
+          button(glyph('close'), {
+            variant: 'icon',
+            className: 'btn-quiet ui-game-setup-remove',
+            title,
+          }),
+        civilization: (setup, seat, choice) =>
+          s(
+            '<div class="ui-game-setup-civilization"></div>',
+            civilizationSwatch(setup.civilization(seat)?.colours ?? null, true),
+            choice
+          ),
+      },
+      () => this.#renderSeats()
+    );
 
     h(this.#gridSelect, {
       change: () => {
@@ -294,7 +328,7 @@ export class GameSetupForm extends Window {
       },
     });
 
-    // A size typed in is a custom world: the map says so, and the seats keep whatever room there is.
+    // A size typed in is a custom world: the map says so, and once it's typed, the seats follow it.
     [this.#widthInput, this.#heightInput].forEach((input) =>
       h(input, {
         input: () => {
@@ -306,6 +340,11 @@ export class GameSetupForm extends Window {
             Number(this.#widthInput.value),
             Number(this.#heightInput.value)
           );
+
+          this.#renderMap();
+        },
+        change: () => {
+          setup.settleCustomSize();
 
           this.#renderMap();
         },
@@ -378,8 +417,9 @@ export class GameSetupForm extends Window {
             this.#seatsNote
           ),
           s('<div class="ui-game-setup-table"></div>', table),
-          this.#addSeat
+          s('<div class="ui-game-setup-adds"></div>', this.#addSeat)
         ),
+        ...(this.#cityStates === null ? [] : [this.#cityStates.element]),
         // Moved into the window's footer, Start as its primary (#738).
         s('<footer></footer>', start)
       )
@@ -502,10 +542,13 @@ export class GameSetupForm extends Window {
           : null;
 
     this.#seatsBody.replaceChildren(
-      ...setup.seats.map((seat, index) => this.#row(seat, index))
+      ...setup.seats
+        .filter(({ cityState }) => !cityState)
+        .map((seat, index) => this.#row(seat, index))
     );
 
     this.#addSeat.disabled = !setup.canAddSeat();
+    this.#cityStates?.render();
     this.#seatsNote.textContent = setup.watched() ? t('GameSetup.watched') : '';
     this.#seatsNote.hidden = !setup.watched();
 
@@ -531,8 +574,6 @@ export class GameSetupForm extends Window {
     const setup = this.#setup,
       data = setup.data,
       number = index + 1,
-      taken = setup.taken(seat),
-      ruledOut = setup.ruledOut(seat),
       civilization = setup.civilization(seat),
       leaders = civilization?.leaders ?? [],
       // A segmented toggle of radio buttons, named for the row so each row is its own group: the browser's own keys
@@ -573,17 +614,10 @@ export class GameSetupForm extends Window {
           seat.kind === 'human' ? '' : ' hidden'
         }>`
       ),
-      civilizationSelect = select('civilization', [
-        option(RANDOM, t('GameSetup.random'), {
-          selected: seat.civilization === RANDOM,
-        }),
-        ...data.civilizations.map(({ name }) =>
-          option(name, civilizationName(name), {
-            selected: seat.civilization === name,
-            disabled: taken.has(name) || ruledOut.has(name),
-          })
-        ),
-      ]),
+      civilizationSelect = select(
+        'civilization',
+        civilizationOptions(setup, seat)
+      ),
       // One leader is shown by name; more are offered, with chance among them.
       leader =
         leaders.length === 1
@@ -609,7 +643,7 @@ export class GameSetupForm extends Window {
           variant: 'icon',
           className: 'btn-quiet ui-game-setup-remove',
           title: t('GameSetup.remove-seat'),
-          disabled: !setup.canRemoveSeat(),
+          disabled: !setup.canRemoveSeat(seat),
         }),
         {
           click: () => {

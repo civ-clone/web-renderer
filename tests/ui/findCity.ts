@@ -105,6 +105,31 @@ const run = async (): Promise<void> => {
     rows.map(({ label }) => label),
     ['Aberdeen', 'Berlin', 'Bern', 'New Bern', 'Orléans', 'Zürich']
   );
+  const colours = { name: 'colors', value: ['#a01010', '#f0c020'] },
+    zurich = tile(1, 'Zürich', 'German'),
+    venice = tile(7, 'Venice', 'Venetian');
+
+  (zurich.city!.player.civilization as any).attributes = [colours];
+  (venice.city!.player.civilization as any).attributes = [
+    colours,
+    { name: 'cityState', value: true },
+  ];
+
+  expect(
+    'a city state’s swatch is ringed in black, and no other is (#2299)',
+    findCityRows(knownCities([zurich, venice])).map(({ sprite }) => {
+      const swatch = sprite!() as HTMLElement;
+
+      return [
+        swatch.classList.contains('city-state'),
+        swatch.style.getPropertyValue('--swatch-ring'),
+      ];
+    }),
+    [
+      [true, '#000000'],
+      [false, ''],
+    ]
+  );
   expect(
     'each with its size, and what the button says',
     [rows[1].facts?.[0].value, rows[1].primary],
