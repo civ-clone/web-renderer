@@ -5828,6 +5828,34 @@ chooseMapTileset('square', '');
     ]
   );
 
+  // The game may have had another defend than the stack shows on top, its best defender by its own defence alone: what
+  //  fell is drawn with the one that fought on top, as its fall's paced for (#1344).
+  const sturdier = unitOf('Unit-S', 5, 'Player-2');
+
+  repatched([1, 1, [walker]], [2, 1, [rival, sturdier]]);
+  fought(walker, [1, 1], rival, [2, 1], 'attacker');
+  patch([1, 1, [walker]], [2, 1, []]);
+  runFrames(1);
+
+  const sturdierOnTop = unitOn(2, 1);
+
+  runFrames(12);
+
+  const fellOnTop = fighters();
+
+  runFrames();
+  expect(
+    'won against a stack whose best defender by its own defence isn’t the one that fought: that’s on top till the blow, but what falls has the one that fought on top',
+    [sturdierOnTop, fellOnTop],
+    [
+      ['Unit-S', 2],
+      [
+        ['battle', 'Unit-A', 1, 1],
+        ['battle-fallen', 'Unit-R', 2, 1],
+      ],
+    ]
+  );
+
   // Lost: the attacker fades away at the edge, and never comes back; the defender stands.
   repatched([1, 1, [walker]], [2, 1, [rival]]);
   walkersSet.length = 0;

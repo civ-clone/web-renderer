@@ -141,7 +141,8 @@ const marksOf = (
 /**
  * What to mark on `tile`, with the unit `activeUnitId` active, and the units and cities `shown` or hidden (`t`):
  *  nothing, for a square with neither. Its words are the page's, where it gives them; and its unit's drawn with the
- *  model `modelOf` says for its type, where it says one.
+ *  model `modelOf` says for its type, where it says one. `topUnitId`'s on top, where it's given and there, whichever's
+ *  active or the best defender: what fell in a battle, say, is drawn with the unit that fought on top (#1344).
  */
 export const markerFor = (
   tile: Pick<Tile, 'city' | 'units'> & Partial<Pick<Tile, 'isWater'>>,
@@ -150,10 +151,13 @@ export const markerFor = (
   words: MarkerWords = {},
   facingOf: (unit: Unit) => number = () => 0,
   unitSize: number = 1,
-  modelOf: (type: string) => string | null = () => null
+  modelOf: (type: string) => string | null = () => null,
+  topUnitId: string | null = null
 ): TileMarker | null => {
   const units = tile.units ?? [],
-    top = unitOnTop(units, activeUnitId, tile.isWater === true && !tile.city),
+    top =
+      units.find(({ id }) => id === topUnitId) ??
+      unitOnTop(units, activeUnitId, tile.isWater === true && !tile.city),
     active = top !== null && top.id === activeUnitId,
     model = top === null ? null : modelOf(top._),
     city: CityMarker | null =

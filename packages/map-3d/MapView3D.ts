@@ -435,7 +435,7 @@ export class MapView3D implements MapRenderer {
   #releasedFrom = new Map<string, Marked>();
   #markedAtRelease: Set<string> | null = null;
   #before = new Map<string, Before>();
-  #fallen = new Map<string, Unit[]>();
+  #fallen = new Map<string, { units: Unit[]; defender: string }>();
   // The battles whose attackers have moved on from them, won (`#movedOn`): their parts over before the battles are.
   #attackersDone = new Set<string>();
   // The puffs of smoke drawn where losers fall, and where shots land, by id (`#puff`, `#placeShots`).
@@ -2137,7 +2137,9 @@ export class MapView3D implements MapRenderer {
     units: Unit[],
     ringed: string | null = this.#ringed,
     // At sea where they are, or are going, so a ship's drawn rather than what it carries (#1962).
-    atSea: boolean = isSea(units[0]?.tile ?? {})
+    atSea: boolean = isSea(units[0]?.tile ?? {}),
+    // The one on top, whichever's ringed or the best defender: by default, as a square has them.
+    onTop: string | null = null
   ): TileMarker | null {
     return this.#ringedAsChosen(
       markerFor(
@@ -2147,7 +2149,8 @@ export class MapView3D implements MapRenderer {
         this.#words,
         () => 0,
         this.#unitSize,
-        this.#modelOf
+        this.#modelOf,
+        onTop
       )
     );
   }
@@ -2543,7 +2546,7 @@ export class MapView3D implements MapRenderer {
     }
 
     if (shown && battle.won && fell.length > 0) {
-      this.#fallen.set(battle.id, fell);
+      this.#fallen.set(battle.id, { units: fell, defender: battle.defender });
     }
 
     this.#mark(x, y);
@@ -3003,7 +3006,14 @@ export class MapView3D implements MapRenderer {
     }
 
     const marker = fighter.fallen
-      ? this.#unitsMarker(fallen!)
+      ? // The unit that fought on top, as the fall's paced for it, though another there may be the best defender by its
+        //  own defence alone, as a stack's drawn: the engine picks by the ground and the attacker too (#1344).
+        this.#unitsMarker(
+          fallen!.units,
+          this.#ringed,
+          undefined,
+          fallen!.defender
+        )
       : this.#walkerMarker([fighter.unit]);
 
     this.#drawFigure(
