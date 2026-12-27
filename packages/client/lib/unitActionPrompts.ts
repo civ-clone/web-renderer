@@ -284,7 +284,10 @@ export const unitActionAnswered = (
   );
 };
 
-/** Whether an order carried for the unit `id` (`openCarriedOrder`) has been sent and its answer is still to come. */
+/**
+ * Whether a window of an order carried for the unit `id` (`openCarriedOrder`) is waiting for its answer: from when it's
+ *  chosen, though another window closed since may have left it unsent.
+ */
 export const awaitingCarriedAnswer = (id: string): boolean =>
   answerWaiters.some(
     (waiter) => waiter.id === id && waiter.actionsNow !== undefined
@@ -766,8 +769,12 @@ export const performWithPrompts = (
   action: UnitAction,
   actionsOnTile: UnitAction[],
   performAsIs: Perform,
-  // How to learn the unit's actions once it's answered, where the page doesn't hold them (`openCarriedOrder`).
-  actionsNow?: () => Promise<UnitAction[] | null>
+  // For an order carried for a unit whose actions the page doesn't hold (`openCarriedOrder`): how to learn them once it's
+  //  answered, and what's told of each window it still needs before it's sent, which `ask` opens, or sends it.
+  carried?: {
+    actionsNow: () => Promise<UnitAction[] | null>;
+    asking: (ask: () => void) => void;
+  }
 ): void => {
   const name = nameOf(action),
     perform = confirmPartialMove(unit, chooseTarget(performAsIs));
@@ -806,9 +813,15 @@ export const performWithPrompts = (
     //  closed sends nothing, and the wait ends with the turn (`forgetUnitActionAnswers`), as it does for an order the
     //  page doesn't send after all.
     const promptPerform: PromptPerform = (chosen) => {
-      const answer = awaitAnswer(unit.id, chosen._, actionsNow);
+      const answer = awaitAnswer(unit.id, chosen._, carried?.actionsNow),
+        ask = (): void =>
+          confirmPartialMove(unit, chooseTarget(performAsIs))(chosen);
 
-      confirmPartialMove(unit, chooseTarget(performAsIs))(chosen);
+      if (carried === undefined) {
+        ask();
+      } else {
+        carried.asking(ask);
+      }
 
       return answer;
     };

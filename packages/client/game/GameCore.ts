@@ -15,6 +15,7 @@ import RenderPump from './RenderPump';
 import TradeRatesGate from './TradeRatesGate';
 import Transport from '../Transport';
 import { actionKey } from '../lib/nextTurnQueue';
+import { onMapLetGo } from '../lib/carriedOrder';
 
 // One game as a UI plays it (#2176), drawing nothing: the data, the redraws, the end of the turn, waiting, what follows
 //  each update and what the worker sends, put together. A UI makes one from the game's data as it arrives, builds what
@@ -90,7 +91,8 @@ export class GameCore {
     this.state = new GameState(objectMap, { frames, tiles: page.tiles });
 
     // Taken whatever started, so that it's only ever the next game's; carried on only where that's a loaded one, played
-    //  by the same player.
+    //  by the same player. Two saves can share a player's id, so the page drops it for any but the save handed over with
+    //  it (`keepRaisedFor`).
     const carried = takeCarriedRaised();
 
     if (
@@ -167,6 +169,8 @@ export class GameCore {
 
     return [
       stopUpdates,
+      // An order's window has gone, with the map where it was: on the active unit again (#2343).
+      onMapLetGo((): void => render.schedule()),
       (): void => state.dispose(),
       ...new GameFeed({
         transport,

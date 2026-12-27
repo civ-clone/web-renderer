@@ -15,9 +15,10 @@ export const cancelSpaceUp = (pressed: KeyboardEvent): void => {
       event.preventDefault();
       done();
     },
-    // Its keyup never came (the app switched away with Space down), and this is another press.
+    // Its keyup never came (the app switched away with Space down), and this is another press of it: any other key can
+    //  be pressed while it's still down (#2343).
     keydown = (event: KeyboardEvent): void => {
-      if (event !== pressed && !event.repeat) {
+      if (event.key === ' ' && event !== pressed && !event.repeat) {
         done();
       }
     };

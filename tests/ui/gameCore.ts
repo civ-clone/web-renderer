@@ -11,6 +11,11 @@ import GameCore, {
 } from '@civ-clone/ui-client/game/GameCore';
 import { Rates } from '@civ-clone/ui-client/game/TradeRatesGate';
 import { ObjectMap } from '@civ-clone/core-data-object/DataObject';
+import { Unit } from '@civ-clone/ui-protocol/types';
+import openCarriedOrder, {
+  provideOpenWindows,
+} from '@civ-clone/ui-client/lib/carriedOrder';
+import { unitActionPrompts } from '@civ-clone/ui-client/lib/unitActionPrompts';
 import { actionKey } from '@civ-clone/ui-client/lib/nextTurnQueue';
 import playerActions from '@civ-clone/ui-client/lib/playerActions';
 import RaisedActions from '@civ-clone/ui-client/lib/raisedActions';
@@ -459,8 +464,61 @@ const gone = async (): Promise<void> => {
   );
 };
 
+// An order's window has held the map on its unit: gone, the map's drawn again, on the active unit (#2343).
+const letGo = async (): Promise<void> => {
+  const { core, frame, told, units } = setup(['EndTurn']),
+    stops = core.start(units),
+    windows: { isConnected: boolean; closed: () => void }[] = [],
+    unregister = unitActionPrompts.register('FixtureOrder', {
+      prompt: () =>
+        void windows.push({
+          isConnected: true,
+          closed: () => {},
+          addEventListener(_: 'close', listener: () => void): void {
+            this.closed = listener;
+          },
+        } as (typeof windows)[number]),
+    }),
+    unit = { id: 'Unit-2', tile: { x: 0, y: 0 } } as Unit,
+    drawnAfterClosing = async (): Promise<string[]> => {
+      await openCarriedOrder(unit, 'FixtureOrder', {
+        portal: { isVisible: () => true, setCenter: () => {} },
+        transport: {
+          request: async () => [{ _: 'FixtureOrder' }] as any,
+          send: () => {},
+        },
+      });
+      frame();
+      told();
+
+      const [window] = windows.splice(0);
+
+      window!.isConnected = false;
+      window!.closed();
+      await new Promise((resolve) => setTimeout(resolve));
+
+      return frame();
+    };
+
+  provideOpenWindows(() => windows.slice());
+
+  const playing = await drawnAfterClosing();
+
+  stops.forEach((stop) => stop());
+
+  expect(
+    'the map is drawn again as an order’s window lets it go, and not once the game has gone',
+    [playing, await drawnAfterClosing()],
+    [['render:false'], []]
+  );
+
+  provideOpenWindows(() => []);
+  unregister();
+};
+
 const main = async (): Promise<void> => {
   await heldByRates();
+  await letGo();
   await gone();
 
   finished = true;

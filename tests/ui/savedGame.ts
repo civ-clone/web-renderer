@@ -34,10 +34,17 @@ import {
 } from '@civ-clone/ui-protocol/lib/saveRepairs';
 import i18next, { t } from 'i18next';
 import {
+  keepRaisedFor,
   offerToFix,
   repairedSave,
   reopening,
 } from '@civ-clone/ui-game/lib/savedLoads';
+import {
+  storeCarriedRaised,
+  takeCarriedRaised,
+} from '@civ-clone/ui-client/lib/raisedActions';
+import { join } from 'path';
+import { readFileSync } from 'fs';
 
 // `loadSaveFromFile`, as a menu calls it, offering a save that needs fixing for it (`askRepair`): left, unless a check
 //  says otherwise.
@@ -969,6 +976,37 @@ const reset = () => {
         reopening(chosen, false, true),
       ]),
       JSON.stringify(['here', 'here', 'here', 'reload', 'reload', 'hand-over'])
+    );
+  }
+
+  // What was raised in a game handed over is kept for that save alone (#2343): not for the menu it's given up for, nor
+  //  for another save loaded from there, whose player may well have the same id.
+  {
+    const chosen: PendingLoad = { data: '{}', seats: {} },
+      keptFor = (load: PendingLoad | null, handedOver: boolean): boolean => {
+        storeCarriedRaised({ turn: 1, kept: [], player: 'Player-1' });
+        keepRaisedFor(load, handedOver);
+
+        return takeCarriedRaised() !== null;
+      };
+
+    expect(
+      'what was raised is kept for the save handed over with it, and for no other game',
+      JSON.stringify([
+        keptFor(chosen, true),
+        keptFor(chosen, false),
+        keptFor(null, true),
+        keptFor(null, false),
+      ]),
+      JSON.stringify([true, false, false, false])
+    );
+    // The page's own start can't be run here.
+    expect(
+      'and the page says so of whatever it opens',
+      /async #open\([^{]*\{[^}]*keepRaisedFor\(pendingLoad, handedOver\);/.test(
+        readFileSync(join('packages', 'game', 'bootstrap.ts'), 'utf8')
+      ),
+      true
     );
   }
 

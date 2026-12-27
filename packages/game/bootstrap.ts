@@ -19,7 +19,12 @@ import {
 import menuWorld, { MenuWorker } from './lib/menuWorld';
 import { keepSave } from '@civ-clone/ui-client/lib/browserSaves';
 import askToRepair from '@civ-clone/ui-menus/components/repairSave';
-import { offerToFix, reopening, repairedSave } from './lib/savedLoads';
+import {
+  keepRaisedFor,
+  offerToFix,
+  reopening,
+  repairedSave,
+} from './lib/savedLoads';
 import {
   pageLeft,
   provideMainMenuReturn,
@@ -395,6 +400,7 @@ export class Renderer {
     const stillOpen = whileOpen();
 
     this.#keepPage();
+    keepRaisedFor(pendingLoad, handedOver);
 
     // Whether a save is waiting to be loaded and its load not yet sent: a start that stops then can go back to the menu
     //  without it, as well as try again (#1114).
