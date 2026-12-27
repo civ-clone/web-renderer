@@ -443,12 +443,12 @@ const run = async (): Promise<void> => {
 
   // From before it's first sent, what's said of `fixtureOdd`, which can't be.
   const saidOfOdd: unknown[] = [],
-    { error } = console;
+    logs = console.error;
 
   console.error = (...args: unknown[]) =>
     String(args[0]).includes("'fixtureOdd'")
       ? saidOfOdd.push(args[0])
-      : error(...args);
+      : logs(...args);
 
   const theirUnit = new FixtureMissionary(
       theirs,
@@ -599,7 +599,7 @@ const run = async (): Promise<void> => {
     const then = shownFields(us!),
       own = shownFields(them!);
 
-    console.error = error;
+    console.error = logs;
 
     expect(
       "another player is sent what a plugin shows of a unit, as it is each time it's sent, and null for what it can't say; its own player isn't",
