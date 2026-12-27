@@ -43,7 +43,11 @@ import {
   contributions,
 } from '@civ-clone/ui-worker-client/contributions';
 import civilopediaData from '@civ-clone/ui-worker-client/lib/civilopedia';
-import { CivilopediaEntry } from '@civ-clone/ui-protocol/civilopedia';
+import {
+  CivilopediaEntry,
+  yieldClassOf,
+} from '@civ-clone/ui-protocol/civilopedia';
+import { typeNameOf } from '@civ-clone/core-data-object/DataObject';
 import Description from '@civ-clone/core-rule/Description';
 import Effect from '@civ-clone/core-rule/Effect';
 import Rule from '@civ-clone/core-rule/Rule';
@@ -1186,10 +1190,18 @@ const run = async (): Promise<void> => {
         // Listed only as a yield, a link to its class goes to the yield's entry.
         class FixtureMercy extends Yield {}
 
+        // One within another yield, which the page may have words for only as a class (#2344).
+        class FixtureZeal extends FixtureGrace {}
+
         contribute('@civ-clone/ui-yield-link-plugin', {
           civilopedia: () => [
             { Item: FixtureMercy, kind: 'yield' },
-            { Item: FixtureCreed, kind: 'concept', links: [FixtureMercy] },
+            { Item: FixtureZeal, kind: 'yield' },
+            {
+              Item: FixtureCreed,
+              kind: 'concept',
+              links: [FixtureMercy, FixtureZeal],
+            },
           ],
         });
 
@@ -1198,6 +1210,14 @@ const run = async (): Promise<void> => {
           civilopediaData(defaultGame)
             .find(({ key }) => key === 'FixtureCreed')
             ?.links?.includes('Yield-FixtureMercy'),
+          true
+        );
+        expect(
+          'and one within another yield too, from which the page can tell its class',
+          civilopediaData(defaultGame)
+            .find(({ key }) => key === 'FixtureCreed')
+            ?.links?.map(yieldClassOf)
+            .includes(typeNameOf(FixtureZeal)),
           true
         );
       } finally {

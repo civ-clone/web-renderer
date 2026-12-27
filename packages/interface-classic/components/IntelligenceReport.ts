@@ -7,7 +7,12 @@ import Transport from '@civ-clone/ui-client/Transport';
 import FilterableWindow from '@civ-clone/ui-component-window/FilterableWindow';
 import { advanceNames } from '@civ-clone/ui-client/lib/advances';
 import { yieldIcon } from '@civ-clone/ui-city/components/lib/cityYields';
-import { OfferLine, offerLines } from '@civ-clone/ui-client/lib/offers';
+import {
+  OfferLine,
+  betweenTurns,
+  offerLines,
+  redrawWithTurn,
+} from '@civ-clone/ui-client/lib/offers';
 import { civilizationPlural, leaderName } from '@civ-clone/ui-client/lib/names';
 import { s } from '@dom111/element';
 import { t } from 'i18next';
@@ -230,6 +235,8 @@ export const renderIntelligenceRow = (
 export class IntelligenceReport extends FilterableWindow {
   #civilization: string | null;
   #player: Player | null;
+  // As the engine last sent them.
+  #rows: IntelligenceRow[] = [];
   #transport: Transport;
 
   /** Every civilization you've met, or only `civilization`'s when it's given (as when an embassy is established). */
@@ -247,6 +254,19 @@ export class IntelligenceReport extends FilterableWindow {
     this.#player = player;
     this.#transport = transport;
 
+    redrawWithTurn(this, () => {
+      // Nothing in it to send, as in a game with no talks and nobody else playing: it stays as it was.
+      if (!this.#rows.some(({ offers, talks }) => offers || talks)) {
+        return;
+      }
+
+      if (betweenTurns()) {
+        this.#show(this.#rows, null);
+      } else {
+        this.update();
+      }
+    });
+
     this.update();
   }
 
@@ -259,53 +279,7 @@ export class IntelligenceReport extends FilterableWindow {
   #draw(focused: string | null): void {
     this.#transport
       .request(new Intelligence())
-      .then((rows: IntelligenceRow[]) => {
-        const shown =
-          this.#civilization === null
-            ? rows
-            : rows.filter((row) => row.civilization === this.#civilization);
-
-        super.update(
-          shown.length === 0
-            ? s(`<p>${t('IntelligenceReport.empty')}</p>`)
-            : s(
-                '<div></div>',
-                ...shown.map((row) =>
-                  renderIntelligenceRow(
-                    row,
-                    (chosen) => {
-                      this.#transport.send('action', {
-                        name: 'OpenTalks',
-                        civilization: chosen.civilization,
-                      });
-
-                      this.close();
-                    },
-                    offerLines(row, this.#transport, () =>
-                      this.#draw(row.civilization)
-                    ),
-                    this.#player === null
-                      ? null
-                      : relationStatus(row.civilization, {
-                          player: this.#player,
-                          transport: this.#transport,
-                        }),
-                    (status) => status.window?.open(this)
-                  )
-                )
-              )
-        );
-
-        if (focused !== null) {
-          this.element()
-            .querySelectorAll('section.civilization')
-            .item(
-              shown.findIndex(({ civilization }) => civilization === focused)
-            )
-            ?.querySelector<HTMLElement>('button.offer')
-            ?.focus();
-        }
-      })
+      .then((rows: IntelligenceRow[]) => this.#show(rows, focused))
       // Not answered: the player has been told, and an empty report would only be in the way (#580).
       .catch((error) => {
         if (this.element().isConnected) {
@@ -314,6 +288,62 @@ export class IntelligenceReport extends FilterableWindow {
 
         unlessRequestFailed(error);
       });
+  }
+
+  #show(rows: IntelligenceRow[], focused: string | null): void {
+    const shown =
+        this.#civilization === null
+          ? rows
+          : rows.filter((row) => row.civilization === this.#civilization),
+      within = this.element()
+        .querySelector(':scope > .body')
+        ?.contains(document.activeElement);
+
+    this.#rows = rows;
+
+    super.update(
+      shown.length === 0
+        ? s(`<p>${t('IntelligenceReport.empty')}</p>`)
+        : s(
+            '<div></div>',
+            ...shown.map((row) =>
+              renderIntelligenceRow(
+                row,
+                betweenTurns()
+                  ? null
+                  : (chosen) => {
+                      this.#transport.send('action', {
+                        name: 'OpenTalks',
+                        civilization: chosen.civilization,
+                      });
+
+                      this.close();
+                    },
+                offerLines(row, this.#transport, () =>
+                  this.#draw(row.civilization)
+                ),
+                this.#player === null
+                  ? null
+                  : relationStatus(row.civilization, {
+                      player: this.#player,
+                      transport: this.#transport,
+                    }),
+                (status) => status.window?.open(this)
+              )
+            )
+          )
+    );
+
+    if (focused !== null) {
+      this.element()
+        .querySelectorAll('section.civilization')
+        .item(shown.findIndex(({ civilization }) => civilization === focused))
+        ?.querySelector<HTMLElement>('button.offer')
+        ?.focus();
+    } else if (within) {
+      // On a button that's gone: the keys stay the report's.
+      this.element().focus();
+    }
   }
 }
 

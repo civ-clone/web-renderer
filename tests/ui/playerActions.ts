@@ -145,6 +145,33 @@ const run = async (): Promise<void> => {
   });
   applyInterface('fixture', null);
 
+  // A city lost is drawn as one of ours, however it was lost (#420, #2344), and any other notice has a picture.
+  expect(
+    'a city that declares independence is drawn as a captured one',
+    [
+      'City.captured-from-us',
+      'Diplomat.incited.independence',
+      'Diplomat.incited',
+    ].map(
+      (key) =>
+        new Notice(
+          {
+            _: 'Notice',
+            __: ['Notice'],
+            id: 'notice',
+            value: {
+              colours: ['#f00', '#800'],
+              notification: { data: {}, key },
+            },
+          } as any,
+          transport
+        )
+          .element()
+          .querySelectorAll('canvas').length
+    ),
+    [1, 1, 0]
+  );
+
   // Drawing any orb is a failure, throughout: each draws as it's made.
   [
     Action,

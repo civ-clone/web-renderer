@@ -10,7 +10,12 @@ import { advanceNames } from '@civ-clone/ui-client/lib/advances';
 import { cityNameText } from '@civ-clone/ui-client/components/lib/city';
 import { button } from '@civ-clone/ui-component-button/button';
 import { civilizationPlural, leaderName } from '@civ-clone/ui-client/lib/names';
-import { OfferLine, offerLines } from '@civ-clone/ui-client/lib/offers';
+import {
+  OfferLine,
+  betweenTurns,
+  offerLines,
+  redrawWithTurn,
+} from '@civ-clone/ui-client/lib/offers';
 import { nationCell } from './lib/nationCell';
 import { s } from '@dom111/element';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
@@ -225,6 +230,8 @@ export class IntelligenceTable extends FilterableWindow {
   // Whether the report is being asked for again as something was done about an offer.
   #focusOffer = false;
   #civilization: string | null;
+  // The row whose details are under the table.
+  #detailed: IntelligenceRow | null = null;
   #details: HTMLElement = s(
     '<div class="ui-report-details-area" aria-live="polite"></div>'
   );
@@ -326,6 +333,8 @@ export class IntelligenceTable extends FilterableWindow {
       s('<div></div>', this.#empty, this.#table.element(), this.#details)
     );
 
+    redrawWithTurn(this, () => this.#turnChanged());
+
     this.update();
   }
 
@@ -380,11 +389,37 @@ export class IntelligenceTable extends FilterableWindow {
     this.reread();
   }
 
+  // What can be sent from the details goes as the turn ends, and is asked for afresh as the next starts (#2344).
+  #turnChanged(): void {
+    const row = this.#detailed;
+
+    if (row === null || (!row.offers && !row.talks)) {
+      return;
+    }
+
+    if (!betweenTurns()) {
+      this.#chosen = row.civilization;
+      this.update();
+
+      return;
+    }
+
+    const within = this.#details.contains(document.activeElement);
+
+    this.#showDetails(row);
+
+    // On a button that's gone: back to the row it was about.
+    if (within) {
+      this.#table.rowElement(row.civilization)?.focus();
+    }
+  }
+
   #showDetails(row: IntelligenceRow): void {
+    this.#detailed = row;
     this.#details.replaceChildren(
       renderIntelligenceDetails(
         row,
-        (chosen) => this.#openTalks(chosen),
+        betweenTurns() ? null : (chosen) => this.#openTalks(chosen),
         offerLines(row, this.#transport, () => this.#offersChanged(row))
       )
     );

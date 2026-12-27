@@ -14,6 +14,7 @@ const cityNotices = [
   'City.captured-from-us',
   'City.destroyed',
   'City.destroyed-by',
+  'Diplomat.incited.independence',
 ];
 
 export class Notice extends Action {

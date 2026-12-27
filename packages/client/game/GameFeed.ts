@@ -10,7 +10,11 @@ import { Halt } from '../lib/haltedUnits';
 import { autosaveDue } from '../lib/browserSaves';
 import GameState from './GameState';
 import openingTile from './openingTile';
-import { closeOfferWindows, offersStandWhile } from '../lib/offers';
+import {
+  offersStandWhile,
+  offersTurnEnded,
+  offersTurnStarted,
+} from '../lib/offers';
 
 // What the worker sends during a game, told to the game's parts and to the page in the order they need it (#2176),
 //  drawing nothing. The parts (the data, the units' orders, the end of the turn, waiting, the redraws) behave alike
@@ -100,6 +104,9 @@ export class GameFeed {
   start(): (() => void)[] {
     const { haltedUnits, page, render, state, transport, units } = this.#ports;
 
+    // The game before may have been left between turns.
+    offersTurnStarted();
+
     // What's been offered lapses with the turn (#2253): until then, it stands while there's an action to answer it.
     offersStandWhile(
       (id) =>
@@ -131,8 +138,8 @@ export class GameFeed {
       }),
       transport.receive('turnEnded', (): void => {
         page.forgetUnitActions();
-        closeOfferWindows();
         this.#turnOver = true;
+        offersTurnEnded();
         this.#ports.waiting.turnEnded();
         // Told before the first turn is handed over, where a loaded game goes on with another player's (#2266): the map
         //  is there to look at until then.
@@ -203,6 +210,7 @@ export class GameFeed {
     } = this.#ports;
 
     this.#turnOver = false;
+    offersTurnStarted();
 
     // Nothing sent before the turn was handed over is answered now, as the worker wasn't listening: neither an action's
     //  window, an End Turn (#151), nor a unit's order, whose keys are free for the new turn (#543).

@@ -751,6 +751,15 @@ const run = async (): Promise<void> => {
     [[true], [false, 'Income', '9', 'Upkeep', '3', 'deals', '-2', 'Net', '4']]
   );
 
+  // One total, the one that agrees with the top bar (#2344).
+  expect(
+    'Trade: the cities’ totals aren’t under the table where the treasury’s are',
+    [trade, building].map(
+      (report) => report.table().element().querySelectorAll('tfoot tr').length
+    ),
+    [1, 0]
+  );
+
   building.close();
 
   expect(

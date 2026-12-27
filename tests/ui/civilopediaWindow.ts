@@ -1502,6 +1502,32 @@ const run = async (): Promise<void> => {
       [false, true, ['FixtureMissionary']]
     );
 
+    // One with words for its class but none for an entry is said by them, though its link is to the entry (#2344).
+    i18next.addResource(
+      'en',
+      'default',
+      'Civilopedia.class.FixtureZeal',
+      'Zeal'
+    );
+
+    // An advance of the same class name isn't what it points to.
+    const zeal = entryHtml(
+      entry('FixtureTemple', 'improvement', { links: ['Yield-FixtureZeal'] }),
+      {
+        ...plugin,
+        entries: new Map([
+          ...plugin.entries,
+          ['FixtureZeal', entry('FixtureZeal', 'advance')],
+        ]),
+      }
+    );
+
+    expect(
+      'a yield with words and no entry is said, not linked',
+      [text(zeal).includes('Zeal'), text(zeal).includes('Yield-'), links(zeal)],
+      [true, false, []]
+    );
+
     let refused = false;
 
     try {

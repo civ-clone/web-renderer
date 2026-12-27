@@ -24,7 +24,7 @@ const figureHeading = (key: string) => ({
 
 /**
  * The Trade report (F5) under the new interface (#744): each city's gold, its upkeep and what's left, with the totals
- *  in a footer, and beside it what each kind of improvement costs to keep.
+ *  in a footer unless the treasury has more than the cities' (`treasuryFigures`), and beside it what each kind of improvement costs to keep.
  */
 export class TradeTable extends FilterableWindow {
   #anarchy: HTMLElement = s(
@@ -75,7 +75,12 @@ export class TradeTable extends FilterableWindow {
       ],
       rowKey: (city) => city.id,
       open: (city) => portal.openCity(city),
-      totals: (cities) => ({ ...totalGold(cities) }),
+      // The treasury's own totals are under the tables where it has more than the cities' (#2344), as the classic report
+      //  has them.
+      totals: (cities) =>
+        treasuryFigures(this.#player) === null
+          ? { ...totalGold(cities) }
+          : null,
     });
 
     this.#improvements = new ReportTable<MaintenanceRow>({
