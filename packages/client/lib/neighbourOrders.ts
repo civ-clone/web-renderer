@@ -4,6 +4,7 @@ import { cityNameText } from '../components/lib/city';
 import { actionLabel, nameOf, neighbourOrderActions } from './unitActions';
 import { performWithPrompts } from './unitActionPrompts';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
+import { t } from 'i18next';
 
 // Where an order for a square beside the unit goes (`neighbourOrders`, #166), given from its button or its key rather
 //  than by moving the unit that way: the one square it's offered for, or the one the player chooses.
@@ -43,12 +44,27 @@ export const chooseNeighbourTarget = (
     return null;
   }
 
+  // What each would do, where that turns on the square: said on its row, under the order's bare name.
+  const labels = aimed.map(actionLabel),
+    alike = labels.every((label) => label === labels[0]);
+
   return openChoice(
-    plainText('NeighbourOrder.where', {
-      action: actionLabel(aimed[0]!),
+    // A window's title is markup, and a label can hold a name someone typed: escaped, as `t` does.
+    t('NeighbourOrder.where', {
+      action: alike
+        ? labels[0]
+        : plainText(`Action.${name}.name`, { defaultValue: name, ns: 'unit' }),
     }),
     aimed
-      .map((action) => ({ label: placeOf(action), value: action.to.id }))
+      .map((action, index) => ({
+        label: alike
+          ? placeOf(action)
+          : plainText('NeighbourOrder.there', {
+              action: labels[index],
+              place: placeOf(action),
+            }),
+        value: action.to.id,
+      }))
       .sort((a, b) => a.label.localeCompare(b.label)),
     (chosen) => {
       const action = aimed.find(({ to }) => to.id === chosen);

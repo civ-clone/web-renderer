@@ -441,6 +441,15 @@ const run = async (): Promise<void> => {
   //  player is sent by the visibility filter, nor in a city sent in full. Gone afterwards, so the later checks of the
   //  city have no unit of it.
 
+  // From before it's first sent, what's said of `fixtureOdd`, which can't be.
+  const saidOfOdd: unknown[] = [],
+    { error } = console;
+
+  console.error = (...args: unknown[]) =>
+    String(args[0]).includes("'fixtureOdd'")
+      ? saidOfOdd.push(args[0])
+      : error(...args);
+
   const theirUnit = new FixtureMissionary(
       theirs,
       them!,
@@ -575,17 +584,13 @@ const run = async (): Promise<void> => {
   //  that can't be said is null, and logged, and the unit still sent; its own player is sent the unit's own data alone.
   {
     const shownFields = (player: Player) => {
-        const { fixtureCreed, fixtureOdd } = sentTo(player) as {
-          fixtureCreed?: unknown;
-          fixtureOdd?: unknown;
-        };
+      const { fixtureCreed, fixtureOdd } = sentTo(player) as {
+        fixtureCreed?: unknown;
+        fixtureOdd?: unknown;
+      };
 
-        return [fixtureCreed, fixtureOdd];
-      },
-      logged: unknown[] = [],
-      { error } = console;
-
-    console.error = (...args: unknown[]) => logged.push(args[0]);
+      return [fixtureCreed, fixtureOdd];
+    };
 
     const first = shownFields(us!);
 
@@ -598,12 +603,13 @@ const run = async (): Promise<void> => {
 
     expect(
       "another player is sent what a plugin shows of a unit, as it is each time it's sent, and null for what it can't say; its own player isn't",
-      [first, then, own, logged.length],
+      [first, then, own, saidOfOdd.length],
       [
         [{ of: 'FixtureMissionary', vows: ['silence'] }, null],
         [{ of: 'FixtureMissionary', vows: ['silence', 'poverty'] }, null],
         [undefined, undefined],
-        2,
+        // Said once, however often it's sent.
+        1,
       ]
     );
 

@@ -24,6 +24,9 @@ const hitPointsData = (unit: CoreUnit) =>
     .getByType(unit.sourceClass())
     .find((additionalData) => additionalData.key() === 'hitPoints');
 
+// The plugins' fields that couldn't be said (`foreign.Unit.data`), each logged once.
+const failedFields = new WeakSet<Function>();
+
 export class Unit extends DataObject {
   #_: string;
   #tile: Tile;
@@ -72,10 +75,14 @@ export class Unit extends DataObject {
           try {
             return plainData(field(unit));
           } catch (error) {
-            console.error(
-              `A plugin couldn't say what '${key}' another player's unit shows:`,
-              error
-            );
+            // Said once for each key, as it's asked of every unit in every payload.
+            if (!failedFields.has(field)) {
+              failedFields.add(field);
+              console.error(
+                `A plugin couldn't say what '${key}' another player's unit shows:`,
+                error
+              );
+            }
 
             return null;
           }
