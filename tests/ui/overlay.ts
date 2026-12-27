@@ -4748,6 +4748,22 @@ if (share(2)) {
           towersOver(stones)
             ? stones.filter((solid) => solid.length === 32).length
             : -1,
+        // As `roundOver`, for a city on the land at `at`, with roads to `around`: but -2 where a street to one of them
+        //  isn't laid, or a gate has no tower each side, the front one too, each under a four-sided roof, 8 triangles.
+        steepOver = (at: OverlayPlace, around: OverlayNeighbour[]) => {
+          const plan = overlayFor(walledCity(true), around)!,
+            triangles = trianglesOn(plan, at),
+            [cu, cv] = at.centre;
+
+          return sprawl(at, plan.city!, [cu, cv + IN_FRONT_OF_CITY]).streets
+            .length === around.length &&
+            runsOf(triangles, FORTRESS_COLOURS.slate).filter(
+              (run) => run.length === 8
+            ).length ===
+              2 * (around.length + 1)
+            ? roundOver(stonesOf(triangles))
+            : -2;
+        },
         // Whether every tower stands over the stone within it: none of the walls or their merlons comes out of it.
         towersOver = (stones: Triangle[][]) =>
           stones
@@ -4765,14 +4781,175 @@ if (share(2)) {
 
               return stones
                 .filter((other) => other !== tower)
-                .flatMap(pointsIn)
-                .filter(([pu, , pv]) =>
-                  round
-                    ? Math.hypot(pu - tu, pv - tv) < CITY_WALLS.tower - 1e-6
-                    : within(corners, [pu, pv])
-                )
-                .every(([, y]) => y <= top + 1e-6);
+                .every((other) => {
+                  // Through a round tower, a box may have no corner in it: any whose top comes as near its middle as
+                  //  it reaches, but for one that only grazes it, by less than a thousandth of a tile.
+                  const sides =
+                      round && other.length === 12 ? topOf(other) : [],
+                    through =
+                      sides.length > 0 &&
+                      (within(sides, [tu, tv]) ||
+                        sides.some(
+                          (corner, index) =>
+                            distanceToSegment(
+                              [tu, tv],
+                              corner,
+                              sides[(index + 1) % sides.length]!
+                            ) <
+                            CITY_WALLS.tower - 1e-3
+                        ));
+
+                  return pointsIn(other)
+                    .filter(
+                      ([pu, , pv]) =>
+                        through ||
+                        (round
+                          ? Math.hypot(pu - tu, pv - tv) <
+                            CITY_WALLS.tower - 1e-6
+                          : within(corners, [pu, pv]))
+                    )
+                    .every(([, y]) => y <= top + 1e-6);
+                });
             }),
+        // What's asked of the walls round a city at `at`, on land `slope` high, with roads to `around`: its front
+        //  `widened`, joined with the gates either side; and with `gated` gates' towers and `rounded` round ones.
+        checkedOn = (
+          at: OverlayPlace,
+          slope: (u: number, v: number) => number,
+          around: OverlayNeighbour[],
+          widened: boolean,
+          gated: number,
+          rounded: number
+        ) => {
+          const [cu, cv] = at.centre,
+            units: [number, number] = [cu, cv + IN_FRONT_OF_CITY],
+            plan = overlayFor(walledCity(true), around)!,
+            triangles = trianglesOn(plan, at),
+            walls = triangles.filter(stoneOrSlate),
+            points = pointsIn(walls),
+            { streets } = sprawl(at, plan.city!, units),
+            stones = stonesOf(triangles),
+            towers = stones.filter((solid) => solid.length === 32),
+            // Its walls and its gates' towers: boxes taller than a merlon.
+            upright = stones.filter(
+              (solid) => solid.length === 12 && heightOf(solid) > 0.04
+            ),
+            merlons = stones.filter(
+              (solid) => solid.length === 12 && heightOf(solid) < 0.03
+            ),
+            // Its lengths of wall, by how far round the ring each is.
+            lengths = upright
+              .filter((solid) => longest(solid) > 0.05)
+              .map((solid): [number, Triangle[]] => {
+                const { u, v } = boundsOf(solid);
+
+                return [
+                  Math.atan2(
+                    (v[0]! + v[1]!) / 2 - cv,
+                    (u[0]! + u[1]!) / 2 - cu
+                  ),
+                  solid,
+                ];
+              })
+              .sort((a, b) => a[0] - b[0]),
+            roofs = runsOf(triangles, FORTRESS_COLOURS.slate).map(
+              (run) => run.length
+            );
+
+          return {
+            unwalled:
+              overlayFor(walledCity(false), around)!.city!.walled ===
+                undefined &&
+              trianglesOn(overlayFor(walledCity(false), around)!, at).filter(
+                stoneOrSlate
+              ).length === 0,
+            ringed:
+              points.length > 0 &&
+              points.every(([u, , v]) => {
+                const out = Math.hypot(u - cu, v - cv);
+
+                return (
+                  out >= WALLS.radius - WALLS.thickness - 1e-6 &&
+                  out <= WALLS.radius + WALLS.thickness + 1e-6
+                );
+              }),
+            // Open in front as far as the room kept for its units, and no further: with streets every way, its
+            //  front's wider, joined with those either side.
+            clear:
+              points.every(
+                ([u, , v]) =>
+                  Math.hypot(u - units[0], v - units[1]) >= UNIT_ROOM + GAP
+              ) &&
+              (widened ||
+                Math.min(
+                  ...points.map(([u, , v]) =>
+                    Math.hypot(u - units[0], v - units[1])
+                  )
+                ) <=
+                  UNIT_ROOM + GAP + 0.01),
+            // Merlons along the outer edge of its walls.
+            outward:
+              merlons.length > 0 &&
+              merlons.every((merlon) => {
+                const { u, v } = boundsOf(merlon);
+
+                return (
+                  Math.hypot(
+                    (u[0]! + u[1]!) / 2 - cu,
+                    (v[0]! + v[1]!) / 2 - cv
+                  ) > WALLS.radius
+                );
+              }),
+            // Each length meeting the next round the ring on the outside: just inside its outer face, halfway
+            //  between them, the one or the other.
+            joined: lengths
+              .slice(1)
+              .map(
+                (each, index): [[number, Triangle[]], [number, Triangle[]]] => [
+                  lengths[index]!,
+                  each,
+                ]
+              )
+              .filter(([[before], [angle]]) => angle - before < 0.3)
+              .every(([[before, other], [angle, solid]]) => {
+                const halfway = (angle + before) / 2,
+                  out = WALLS.radius + CITY_WALLS.thick / 2 - 0.002,
+                  at: [number, number] = [
+                    cu + Math.cos(halfway) * out,
+                    cv + Math.sin(halfway) * out,
+                  ];
+
+                return within(topOf(solid), at) || within(topOf(other), at);
+              }),
+            grounded: [...upright, ...towers].every(grounded(slope)),
+            tall: upright.every((wall) => {
+              const each = pointsIn(wall),
+                low = Math.min(...each.map(([, y]) => y)),
+                top = Math.max(...each.map(([, y]) => y));
+
+              return each
+                .filter(([, y]) => y < low + 1e-6)
+                .every(
+                  ([u, , v]) => top >= slope(u, v) + CITY_WALLS.tall - 1e-6
+                );
+            }),
+            gated:
+              streets.length === around.length &&
+              points.every(
+                ([u, , v]) =>
+                  !streets.some(
+                    ([from, to]) =>
+                      distanceToSegment([u, v], from, to) < STREET / 2
+                  )
+              ),
+            // Its gates' towers, each under a four-sided roof, 8 triangles; its round towers, each a cylinder under
+            //  a cone, 16: one between each two of its ways out, but those in front.
+            towers:
+              roofs.filter((each) => each === 8).length === gated &&
+              roofs.filter((each) => each === 16).length === rounded &&
+              towers.length === rounded,
+          };
+        },
         cases = (
           [
             ['no streets', [], 2],
@@ -4783,141 +4960,16 @@ if (share(2)) {
             ['every way', roadsTo(...everyWay), 2 * 6],
           ] as [string, OverlayNeighbour[], number][]
         ).map(([name, around, gated]) =>
-          slopes.map(({ x, height: slope }) => {
-            const at = place(x, 3, { height: slope }),
-              [cu, cv] = at.centre,
-              units: [number, number] = [cu, cv + IN_FRONT_OF_CITY],
-              plan = overlayFor(walledCity(true), around)!,
-              triangles = trianglesOn(plan, at),
-              walls = triangles.filter(stoneOrSlate),
-              points = pointsIn(walls),
-              { streets } = sprawl(at, plan.city!, units),
-              stones = stonesOf(triangles),
-              towers = stones.filter((solid) => solid.length === 32),
-              // Its walls and its gates' towers: boxes taller than a merlon.
-              upright = stones.filter(
-                (solid) => solid.length === 12 && heightOf(solid) > 0.04
-              ),
-              merlons = stones.filter(
-                (solid) => solid.length === 12 && heightOf(solid) < 0.03
-              ),
-              // Its lengths of wall, by how far round the ring each is.
-              lengths = upright
-                .filter((solid) => longest(solid) > 0.05)
-                .map((solid): [number, Triangle[]] => {
-                  const { u, v } = boundsOf(solid);
-
-                  return [
-                    Math.atan2(
-                      (v[0]! + v[1]!) / 2 - cv,
-                      (u[0]! + u[1]!) / 2 - cu
-                    ),
-                    solid,
-                  ];
-                })
-                .sort((a, b) => a[0] - b[0]),
-              roofs = runsOf(triangles, FORTRESS_COLOURS.slate).map(
-                (run) => run.length
-              );
-
-            return {
-              name,
-              unwalled:
-                overlayFor(walledCity(false), around)!.city!.walled ===
-                  undefined &&
-                trianglesOn(overlayFor(walledCity(false), around)!, at).filter(
-                  stoneOrSlate
-                ).length === 0,
-              ringed:
-                points.length > 0 &&
-                points.every(([u, , v]) => {
-                  const out = Math.hypot(u - cu, v - cv);
-
-                  return (
-                    out >= WALLS.radius - WALLS.thickness - 1e-6 &&
-                    out <= WALLS.radius + WALLS.thickness + 1e-6
-                  );
-                }),
-              // Open in front as far as the room kept for its units, and no further: with streets every way, its
-              //  front's wider, joined with those either side.
-              clear:
-                points.every(
-                  ([u, , v]) =>
-                    Math.hypot(u - units[0], v - units[1]) >= UNIT_ROOM + GAP
-                ) &&
-                (name === 'every way' ||
-                  Math.min(
-                    ...points.map(([u, , v]) =>
-                      Math.hypot(u - units[0], v - units[1])
-                    )
-                  ) <=
-                    UNIT_ROOM + GAP + 0.01),
-              // Merlons along the outer edge of its walls.
-              outward:
-                merlons.length > 0 &&
-                merlons.every((merlon) => {
-                  const { u, v } = boundsOf(merlon);
-
-                  return (
-                    Math.hypot(
-                      (u[0]! + u[1]!) / 2 - cu,
-                      (v[0]! + v[1]!) / 2 - cv
-                    ) > WALLS.radius
-                  );
-                }),
-              // Each length meeting the next round the ring on the outside: just inside its outer face, halfway
-              //  between them, the one or the other.
-              joined: lengths
-                .slice(1)
-                .map(
-                  (
-                    each,
-                    index
-                  ): [[number, Triangle[]], [number, Triangle[]]] => [
-                    lengths[index]!,
-                    each,
-                  ]
-                )
-                .filter(([[before], [angle]]) => angle - before < 0.3)
-                .every(([[before, other], [angle, solid]]) => {
-                  const halfway = (angle + before) / 2,
-                    out = WALLS.radius + CITY_WALLS.thick / 2 - 0.002,
-                    at: [number, number] = [
-                      cu + Math.cos(halfway) * out,
-                      cv + Math.sin(halfway) * out,
-                    ];
-
-                  return within(topOf(solid), at) || within(topOf(other), at);
-                }),
-              grounded: [...upright, ...towers].every(grounded(slope)),
-              tall: upright.every((wall) => {
-                const each = pointsIn(wall),
-                  low = Math.min(...each.map(([, y]) => y)),
-                  top = Math.max(...each.map(([, y]) => y));
-
-                return each
-                  .filter(([, y]) => y < low + 1e-6)
-                  .every(
-                    ([u, , v]) => top >= slope(u, v) + CITY_WALLS.tall - 1e-6
-                  );
-              }),
-              gated:
-                streets.length === around.length &&
-                points.every(
-                  ([u, , v]) =>
-                    !streets.some(
-                      ([from, to]) =>
-                        distanceToSegment([u, v], from, to) < STREET / 2
-                    )
-                ),
-              // Its gates' towers, each under a four-sided roof, 8 triangles; its round towers, each a cylinder under
-              //  a cone, 16: one between each two of its eight ways out, but the two in front.
-              towers:
-                roofs.filter((each) => each === 8).length === gated &&
-                roofs.filter((each) => each === 16).length === 6 &&
-                towers.length === 6,
-            };
-          })
+          slopes.map(({ x, height: slope }) =>
+            checkedOn(
+              place(x, 3, { height: slope }),
+              slope,
+              around,
+              name === 'every way',
+              gated,
+              6
+            )
+          )
         ),
         // On land rising steeply both ways, and each of 16 ways round, with no streets and with them east and west:
         //  every tower over the walls and merlons within it, and six round towers, as on gentler land.
@@ -4931,14 +4983,7 @@ if (share(2)) {
           ...turns.map((angle) => slopeOn(angle, 1.2, 3)),
         ].flatMap((height) =>
           [[], roadsTo([1, 0], [-1, 0])].map((around) =>
-            roundOver(
-              stonesOf(
-                trianglesOn(
-                  overlayFor(walledCity(true), around)!,
-                  place(0, 3, { height })
-                )
-              )
-            )
+            steepOver(place(0, 3, { height }), around)
           )
         ),
         // By the sea, its shore 0.3 out from the middle, each of 16 ways round: the land falls under it past the shore,
@@ -5035,6 +5080,29 @@ if (share(2)) {
           },
           around: ways(y),
         }),
+        // Which two of the ways to `out`, next to each other as they come round `centre`, each of `towers` (by its
+        //  bounds) stands halfway between: the first's place among them, or -1 where it's between none.
+        gapsOf = (
+          [cu, cv]: readonly [number, number],
+          out: (readonly [number, number])[],
+          towers: ReturnType<typeof boundsOf>[]
+        ): number[] => {
+          const turn = Math.PI * 2,
+            angleTo = ([u, v]: readonly [number, number]) =>
+              (Math.atan2(v - cv, u - cu) + turn) % turn,
+            ways = out.map(angleTo).sort((a, b) => a - b);
+
+          return towers.map(({ u, v }) => {
+            const stands = angleTo([(u[0]! + u[1]!) / 2, (v[0]! + v[1]!) / 2]);
+
+            return ways.findIndex((way, index) => {
+              const next = ways[index + 1] ?? ways[0]! + turn,
+                off = Math.abs((way + next) / 2 - stands) % turn;
+
+              return Math.min(off, turn - off) < 1e-3;
+            });
+          });
+        },
         // On an even row and an odd, with streets every way, and one to the north-east alone.
         onGrid = grids.flatMap((grid) =>
           [4, 5].flatMap((y) =>
@@ -5077,6 +5145,14 @@ if (share(2)) {
 
               return {
                 round: round.length,
+                // Each round tower halfway between two ways out next to each other round it, no two between the same.
+                between: gapsOf(
+                  at.centre,
+                  grid.ways(y).map((way) => at.toward(way)),
+                  round
+                ).every(
+                  (gap, index, all) => gap >= 0 && all.indexOf(gap) === index
+                ),
                 ringed:
                   points.length > 0 &&
                   points.every(([u, , v]) => {
@@ -5111,6 +5187,148 @@ if (share(2)) {
             })
           )
         ),
+        // And there, on land sloping each of four ways, all that's asked of them on the square grid: every way, some
+        //  streets open into its front, one gate, as there.
+        sloping = grids.map((grid, of) =>
+          [4, 5].flatMap((y) =>
+            [
+              [grid.ways(y), true, [10, 12][of]!] as const,
+              [[northEast(grid.ways(y))], false, 4] as const,
+            ].flatMap(([ways, widened, gated]) =>
+              [0, 1, 2, 3].map((quarter) => {
+                const turn = (quarter * Math.PI) / 2 + 0.3,
+                  height = (u: number, v: number): number =>
+                    3 + 0.3 * (Math.cos(turn) * u + Math.sin(turn) * v);
+
+                return checkedOn(
+                  gridAt(grid, y, height),
+                  height,
+                  roadsTo(...ways),
+                  widened,
+                  gated,
+                  [5, 6][of]!
+                );
+              })
+            )
+          )
+        ),
+        // By the sea on every grid, its shore each of five distances out from the middle, the last just inside the
+        //  ring, each of 16 ways round, and with a quay's street down to it and without: of the lengths of wall and
+        //  the towers it has with no sea, just those that stand on the land. A length does where both its ends and its
+        //  middle are on it, each on the ring; a tower where its middle is. Those a hair from the shore either way
+        //  aren't asked.
+        shores = [
+          {
+            at: (height: (u: number, v: number) => number) =>
+              place(0, 3, { height }),
+            ways: everyWay,
+          },
+          ...grids.flatMap((grid) =>
+            [4, 5].map((y) => ({
+              at: (height: (u: number, v: number) => number) =>
+                gridAt(grid, y, height),
+              ways: grid.ways(y),
+            }))
+          ),
+        ].map(({ at: placed, ways }) => {
+          const flat = placed(() => 0.1),
+            [cu, cv] = flat.centre,
+            // Each length and tower there: the points of it that have to be on land, by what it is and where.
+            standing = (at: OverlayPlace, around: OverlayNeighbour[]) => {
+              const found = new Map<string, [number, number][]>();
+
+              stonesOf(
+                trianglesOn(overlayFor(walledCity(true), around)!, at)
+              ).forEach((solid) => {
+                const { u, v } = boundsOf(solid),
+                  middle: [number, number] = [
+                    (u[0]! + u[1]!) / 2,
+                    (v[0]! + v[1]!) / 2,
+                  ],
+                  key = middle.map((n) => n.toFixed(4)).join();
+
+                if (
+                  solid.length === 32 ||
+                  (heightOf(solid) > 0.04 && longest(solid) < 0.04)
+                ) {
+                  found.set(`tower ${key}`, [middle]);
+                } else if (heightOf(solid) > 0.04) {
+                  const angle = Math.atan2(middle[1] - cv, middle[0] - cu),
+                    half = Math.atan(
+                      longest(solid) / 2 / (WALLS.radius + CITY_WALLS.thick / 2)
+                    );
+
+                  found.set(
+                    `length ${key}`,
+                    [-half, 0, half].map((off): [number, number] => [
+                      cu + Math.cos(angle + off) * WALLS.radius,
+                      cv + Math.sin(angle + off) * WALLS.radius,
+                    ])
+                  );
+                }
+              });
+
+              return found;
+            };
+          let asked = 0;
+
+          const wrong = [false, true].flatMap((quay) =>
+            turns.flatMap((angle) => {
+              const out = (u: number, v: number) =>
+                  Math.cos(angle) * (u - cu) + Math.sin(angle) * (v - cv),
+                // The sea on the square the shore's way, where it has a quay.
+                seaward = ways
+                  .map((way): [number, [number, number]] => [
+                    out(...flat.toward(way)) /
+                      Math.hypot(
+                        flat.toward(way)[0] - cu,
+                        flat.toward(way)[1] - cv
+                      ),
+                    way,
+                  ])
+                  .sort((a, b) => b[0] - a[0])[0]![1],
+                around = quay
+                  ? [
+                      {
+                        offset: seaward,
+                        tile: {
+                          improvements: [],
+                          terrain: { _: 'Ocean', features: [] },
+                          city: null,
+                        },
+                      } as unknown as OverlayNeighbour,
+                    ]
+                  : [],
+                inland = standing(flat, around);
+
+              return [0.2, 0.3, 0.36, 0.4, 0.419].flatMap((shore) => {
+                const there = standing(
+                  placed((u, v) => (out(u, v) > shore ? -0.05 : 0.1)),
+                  around
+                );
+
+                return [
+                  ...[...there.keys()].filter((key) => !inland.has(key)),
+                  ...[...inland].flatMap(([key, points]) => {
+                    const past = Math.max(
+                      ...points.map((point) => out(...point) - shore)
+                    );
+
+                    if (Math.abs(past) < 1e-3) {
+                      return [];
+                    }
+
+                    asked++;
+
+                    return there.has(key) === past < 0 ? [] : [key];
+                  }),
+                ].map((key) => `${quay} ${angle.toFixed(2)} ${shore} ${key}`);
+              });
+            })
+          );
+
+          return [asked > 1000, wrong.slice(0, 4)];
+        }),
         // On hex and diamond land rising steeply, both ways, with no streets, one east and one north-east: every tower
         //  over the walls and merlons within it, and as many round towers as on flat land; by grid, each count once.
         steepGrid = grids.map((grid) => [
@@ -5124,16 +5342,7 @@ if (share(2)) {
                   [],
                   roadsTo(grid.ways(y).find(([dx, dy]) => dy === 0 && dx > 0)!),
                   roadsTo(northEast(grid.ways(y))),
-                ].map((around) =>
-                  roundOver(
-                    stonesOf(
-                      trianglesOn(
-                        overlayFor(walledCity(true), around)!,
-                        gridAt(grid, y, height)
-                      )
-                    )
-                  )
-                )
+                ].map((around) => steepOver(gridAt(grid, y, height), around))
               )
             )
           ),
@@ -5162,8 +5371,24 @@ if (share(2)) {
           // Each round tower over the stone within it, and as many as on flat land: six.
           [...new Set(steep)],
           steepGrid,
+          sloping.map((each) =>
+            (
+              [
+                'unwalled',
+                'ringed',
+                'clear',
+                'grounded',
+                'tall',
+                'gated',
+                'towers',
+                'outward',
+                'joined',
+              ] as const
+            ).map((key) => each.filter((one) => !one[key]).length)
+          ),
+          shores,
           onGrid.map(({ round }) => round),
-          (['ringed', 'gated', 'apart'] as const).map(
+          (['ringed', 'gated', 'apart', 'between'] as const).map(
             (key) => onGrid.filter((one) => !one[key]).length
           ),
         ],
@@ -5180,9 +5405,20 @@ if (share(2)) {
           [6],
           // Hex, then the diamonds.
           [[5], [6]],
+          [
+            [0, 0, 0, 0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0, 0, 0, 0],
+          ],
+          [
+            [true, []],
+            [true, []],
+            [true, []],
+            [true, []],
+            [true, []],
+          ],
           // Hex, then the diamonds: on an even row and an odd, every way and one.
           [5, 5, 5, 5, 6, 6, 6, 6],
-          [0, 0, 0],
+          [0, 0, 0, 0],
         ]
       );
     }
