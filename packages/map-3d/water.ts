@@ -60,7 +60,7 @@ export type Ground = {
 /**
  * The order what's see-through is drawn in, all of it after everything solid: the sea, then the grid's lines
  *  (`grid.ts`), then the square under the pointer lit (`highlight.ts`), then smog over the land, then the cloud, then
- *  smoke rising from a city, then what stands over units and cities (`markers/drawMarker.ts`). The sea and the cloud
+ *  smoke rising from a city or burst in battle, then what stands over units and cities (`markers/drawMarker.ts`). The sea and the cloud
  *  are each one plane across the world, which three.js can only order by this: it orders what's see-through by it,
  *  then by how far each thing's middle is, which says nothing for a plane that size. The lines, the light and smog are
  *  never under the sea's surface, so after it is always right: drawn before it, the sea would be painted over them.

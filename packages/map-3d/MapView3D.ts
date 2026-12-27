@@ -30,13 +30,7 @@ import MapRenderer from '@civ-clone/ui-map/MapRenderer';
 import type { MapHeading } from '@civ-clone/ui-client/lib/unitActionKeys';
 import groundDirections from './layouts/directions';
 import World from '@civ-clone/ui-client/lib/World';
-import {
-  FLASH_SIZE,
-  SpecialSize,
-  Stage,
-  StageFactory,
-  createStage,
-} from './stage';
+import { SpecialSize, Stage, StageFactory, createStage } from './stage';
 import type {
   PondModel,
   SpecialModels,
@@ -2383,7 +2377,7 @@ export class MapView3D implements MapRenderer {
 
         if (leaving !== false && leaving < 1) {
           this.#puffs.add(muzzle);
-          this.#stage.puff(muzzle, from, leaving, look.muzzle, 0);
+          this.#stage.puff(muzzle, from, leaving, look.muzzle, true);
           puffed.add(muzzle);
         }
 
@@ -2405,13 +2399,7 @@ export class MapView3D implements MapRenderer {
 
         if (landed < 1) {
           this.#puffs.add(hit);
-          this.#stage.puff(
-            hit,
-            to,
-            landed,
-            look.hit,
-            look.burst ? FLASH_SIZE : null
-          );
+          this.#stage.puff(hit, to, landed, look.hit, look.burst);
           puffed.add(hit);
         }
 
@@ -2437,7 +2425,7 @@ export class MapView3D implements MapRenderer {
     });
   }
 
-  // A puff of smoke where the loser `fighter` falls (`markers/puff.ts`), as far through as it's faded: its id.
+  // A puff of smoke where the loser `fighter` falls (`billows.ts`), as far through as it's faded: its id.
   #puff(fighter: Fighter): string {
     const { battle, opacity, flies } = fighter,
       id = `${battle}-puff`;

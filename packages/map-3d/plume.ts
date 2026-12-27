@@ -489,7 +489,10 @@ export const smokeMaterial = (
   )} + ${glslNumber(PLUME.sway)} * sin(6.2831853 * (${glslNumber(
         PLUME.swaying
       )} * plumeNow * rate + ownSeed)));
-  transformed += plumePathAt(age, scale, color.gb) + vec3(plumeAcross.x, 0.0, plumeAcross.y) * aside;
+${
+  // Where its particles burst from, as close together as the puff is small.
+  puff === undefined ? '' : '  transformed *= puffSize;\n'
+}  transformed += plumePathAt(age, scale, color.gb) + vec3(plumeAcross.x, 0.0, plumeAcross.y) * aside;
   float size = plumeSizeAt(age, scale) * ${glslNumber(
     1 - PLUME.own
   )} + plumeSizeAt(age, scale) * ${glslNumber(2 * PLUME.own)} * ownSeed;
@@ -505,7 +508,9 @@ export const smokeMaterial = (
   plumeKind = color.a < 0.0 ? 1.0 : 0.0;`
     )}`;
     shader.fragmentShader = `${
-      puff === undefined ? '' : 'uniform float puffFlash;\n'
+      puff === undefined
+        ? ''
+        : 'uniform float puffFlash;\nuniform float puffThrough;\n'
     }${SHARED_GLSL}
 float plumeBillow(vec2 at) {
   vec4 n = texture2D(plumeNoise, at);
@@ -538,7 +543,12 @@ ${replaced(
         'puffFlash * (1.0 - smoothstep(0.1, 0.45, plumeAge))'
   };
   smokeColour = mix(smokeColour, vec3(1.0, 0.72, 0.25), alight);
-  float alpha = thick * max(fade, alight) * mix(0.95, 0.5, plumeAge);
+  float alpha = thick * max(fade, alight) * mix(0.95, 0.5, plumeAge);${
+    // A puff's thinned away to nothing by its end, however young its youngest particles are then.
+    puff === undefined
+      ? ''
+      : '\n  alpha *= 1.0 - smoothstep(0.7, 1.0, puffThrough);'
+  }
   // Steam: white from its foot, shaded a little under its lumps, with no glow, seen from nearer its foot, thinning
   //  away sooner.
   if (plumeKind > 0.5) {

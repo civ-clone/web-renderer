@@ -10,7 +10,6 @@
 //  - an aircraft drawn to fly, as a walker is: its figures and all over them a part of their own, off its stand and
 //    ring;
 //  - fading, its figures, stand and ring dithered, and its flag and labels see-through;
-//  - a puff of smoke where a unit falls: grey blobs bursting out, rising and spreading, swelling and shrinking away;
 //  - a ship out at sea in rings of ripples, and not in front of a city's buildings;
 //  - picked by what's drawn of it: a unit's figures standing over the ground of the square behind are its square's;
 //  - the guns a unit fires as it attacks, and where each fires from on what's drawn of it.
@@ -58,7 +57,6 @@ import {
   unfade,
   unfaded,
 } from '@civ-clone/ui-map-3d/markers/drawMarker';
-import { PUFF_BLOBS, puffAt } from '@civ-clone/ui-map-3d/markers/puff';
 import standHeight, {
   STAND_REACH,
 } from '@civ-clone/ui-map-3d/markers/standHeight';
@@ -1226,36 +1224,6 @@ expect(
         kit.body(spearman, colours, false, 1),
     ],
     [true, true, true, true, true, true, true, true]
-  );
-}
-
-// A puff of smoke where a unit falls (`markers/puff.ts`): nothing at the blow and nothing at its end; between, every
-//  blob over the ground, at their biggest a quarter of the way through; rising and spreading as it goes; turned round by
-//  its seed, the same each time for the same seed.
-{
-  const sizes = (through: number) =>
-      puffAt(through).reduce((sum, { size }) => sum + size, 0),
-    mean = (through: number, of: (at: number[]) => number) =>
-      puffAt(through).reduce((sum, { at }) => sum + of(at), 0) / PUFF_BLOBS,
-    high = (at: number[]) => at[1]!,
-    out = (at: number[]) => Math.hypot(at[0]!, at[2]!);
-
-  expect(
-    'a puff: nothing at the blow or its end; between, every blob over the ground, biggest a quarter through; rising and spreading; turned by its seed, the same each time',
-    [
-      puffAt(0).length,
-      sizes(0),
-      sizes(1),
-      puffAt(0.25).every(({ size, at }) => size > 0 && at[1] > 0),
-      sizes(0.25) > sizes(0.1) && sizes(0.25) > sizes(0.6),
-      mean(0.75, high) > mean(0.25, high),
-      puffAt(0.75).every(({ at }, index) => at[1] > puffAt(0.25)[index]!.at[1]),
-      mean(0.75, out) > mean(0.25, out),
-      new Set(puffAt(0.5).map(({ shade }) => shade)).size,
-      JSON.stringify(puffAt(0.5, 3)) === JSON.stringify(puffAt(0.5, 3)),
-      JSON.stringify(puffAt(0.5, 3)) === JSON.stringify(puffAt(0.5, 4)),
-    ],
-    [PUFF_BLOBS, 0, 0, true, true, true, true, true, 2, true, false]
   );
 }
 
