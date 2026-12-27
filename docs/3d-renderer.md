@@ -3783,14 +3783,15 @@ mix(owner, white, alpha)`. An owner's colour darker than `TINT_FLOOR` (a luminan
   ([civ-clone/models-realistic-by](https://github.com/civ-clone/models-realistic-by), CC BY 4.0, from Sketchfab, but
   for the Paratrooper, generated for civ.one under the canopy from Sketchfab):
 
-  - 21 models, each drawing a unit type: Diplomat, Paratrooper, Fanatic, Mech. Inf., Cannon, Artillery, Howitzer,
+  - 29 models, each drawing a unit type: Diplomat, Paratrooper, Fanatic, Mech. Inf., Cannon, Artillery, Howitzer,
     Tank, Freight, Nuclear, Cruise Missile, Fighter, Helicopter, Stealth Fighter, Galleon, Destroyer, Cruiser, AEGIS
-    Cruiser, Battleship, Submarine and Carrier;
+    Cruiser, Battleship, Submarine and Carrier; Religion's Missionary, Great Prophet and Inquisitor; and the Great
+    people add-on's Great Scientist, Great Engineer, Great Merchant, Great Artist and Great General;
   - 13 drawing specials: an elephant, an elk, a seal, a pheasant, a blue whale, wheat, canna lilies for spice, a log
     pile for a grassland's shield, crystals for gems, a banana for fruit, coal, a date palm for an oasis and a pumpjack
     for oil;
-  - 10 drawing Wonders (§7.6);
-  - about 14.1 MB in all, and 2.1 MB more for the rigged copies of those that have clips (2026-12-09, textures halved).
+  - 11 drawing Wonders (§7.6);
+  - about 16.7 MB in all, and 6.8 MB more for the rigged copies of those that have clips (2026-12-27).
 
   The realistic ones are reduced from far finer models, each to a few thousand triangles, with its colours baked into
   one texture (JPEG, 256 px for people and 512 px for the rest), and a second, of up to 256 px, where a prop was put
