@@ -1524,6 +1524,59 @@ unregisterPrompt();
   );
 }
 
+// What a ship carries is never drawn while the ship moves on (#2379): on the tile it's leaving while its move is answered,
+//  nor there once it's come to the next and what it carries is still to follow.
+{
+  const at = (x: number) => ({
+      x,
+      y: 0,
+      terrain: { _: 'Ocean' },
+      isWater: true,
+      units: [] as any[],
+    }),
+    [from, to] = [at(3), at(4)],
+    ship = { id: 'Trireme-1', _: 'Trireme', defence: { value: 1 } },
+    cargo = {
+      id: 'Musketeers-1',
+      _: 'Musketeers',
+      defence: { value: 3 },
+      aboard: 'Trireme-1',
+    },
+    before = gameData,
+    shown = () =>
+      drawn(unitsLayer, () => unitsLayer.layer.redraw([from, to] as any));
+
+  gameData = {
+    tiles: [...Array(10).keys()].map((x) =>
+      x === 3 ? from : x === 4 ? to : at(x)
+    ),
+  };
+  from.units = [ship, cargo];
+  unitsLayer.layer.setActiveUnit(
+    { ...ship, tile: from } as any,
+    to as unknown as Coordinate
+  );
+
+  const pending = shown();
+
+  unitsLayer.layer.setActiveUnit(null);
+  from.units = [cargo];
+  to.units = [ship];
+
+  const between = shown();
+
+  from.units = [];
+  to.units = [ship, cargo];
+
+  expect(
+    'a ship’s cargo isn’t drawn on the tile the ship is leaving, or has left',
+    [pending, between, shown()].join(' | '),
+    ' | Trireme 4 | Trireme 4+, Trireme 4'
+  );
+
+  gameData = before;
+}
+
 const limited = new PendingMove();
 
 limited.start('Chariot-1', { id: 'Tile-4', x: 4, y: 0 });

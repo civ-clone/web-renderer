@@ -2988,7 +2988,7 @@ Built in P2 (`packages/protocol/mapEvents.ts`, `packages/worker-client/Client/ma
 type MapEventUnit = { id: string; type: string; player: string; tile: { x: number; y: number } };
 
 mapEvent:
-  | { kind: 'moved'; unit: MapEventUnit; from: { x: number; y: number }; to: { x: number; y: number } }
+  | { kind: 'moved'; unit: MapEventUnit; from: { x: number; y: number }; to: { x: number; y: number }; carried?: true }
   | { kind: 'battle'; attacker: MapEventUnit; defender: MapEventUnit; winner: 'attacker' | 'defender' };
 ```
 

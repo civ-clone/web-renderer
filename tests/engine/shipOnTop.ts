@@ -6,7 +6,8 @@
 //  4. of two ships, the stronger is shown, never cargo, however strong;
 //  5. the active unit is still shown first, even aboard;
 //  6. on land, the best defender is shown as before, and a missing defence counts as none;
-//  7. if every unit is aboard something, the best of them is shown rather than nothing;
+//  7. if every unit is aboard something at sea, none is shown, as their ship has just moved on (#2379), unless one's
+//     active; one that's just left what carried it is sent as aboard nothing at once, so it's shown;
 //  8. off the sea (in port, or a unit just landed, still sent as aboard till it's next sent), units aboard count;
 //  9. another player's unit says only whether it's aboard (`true`), as its ship's stand-in has an id of its own, and
 //     only at sea, not in port where it would tell what's loaded; that's enough to show its ship;
@@ -17,7 +18,11 @@ import { TransportRegistry } from '@civ-clone/core-unit-transport/TransportRegis
 import TransportManifest from '@civ-clone/core-unit-transport/TransportManifest';
 import Tile from '@civ-clone/core-world/Tile';
 import Unit from '@civ-clone/core-unit/Unit';
-import { aboard } from '@civ-clone/ui-worker-client/AdditionalData/aboard';
+import {
+  aboard,
+  sendMoved,
+} from '@civ-clone/ui-worker-client/AdditionalData/aboard';
+import { registerPatchEvents } from '@civ-clone/ui-worker-client/Client/events/patchEvents';
 import { unitShown } from '@civ-clone/ui-map/lib/unitShown';
 import { markerFor } from '@civ-clone/ui-map-3d/markers/markerFor';
 import { ITransport } from '@civ-clone/core-unit-transport/Transport';
@@ -139,10 +144,53 @@ expect('nothing on the square, nothing shown', shown([]), null);
 
 // 7.
 expect(
-  'every unit aboard: the best of them',
-  shown([unit('Fighter-1', 2, 'Carrier-1'), unit('Bomber-1', 1, 'Carrier-1')]),
-  'Fighter-1'
+  'every unit aboard, their ship moved on: none, unless one is active',
+  [null, 'Bomber-1'].map((active) =>
+    shown(
+      [unit('Fighter-1', 2, 'Carrier-1'), unit('Bomber-1', 1, 'Carrier-1')],
+      active
+    )
+  ),
+  [null, 'Bomber-1']
 );
+{
+  const sea = { isWater: () => true } as unknown as Tile,
+    next = { isWater: () => true } as unknown as Tile,
+    unitAt = (id: string, tile: Tile) =>
+      ({ id: () => id, tile: () => tile } as unknown as Unit),
+    transports = new TransportRegistry(),
+    sent = (cargo: Unit, carrier: Unit) => {
+      const manifest = new TransportManifest(
+          carrier as unknown as ITransport,
+          cargo,
+          sea
+        ),
+        during: unknown[] = [];
+
+      transports.register(manifest);
+      sendMoved(
+        cargo,
+        () => during.push(aboard(transports).data(cargo)),
+        transports
+      );
+      during.push(aboard(transports).data(cargo));
+      transports.unregister(manifest);
+
+      return during;
+    };
+
+  expect(
+    'a Fighter that has taken off is sent as aboard nothing, though the engine has it aboard till after; one its Carrier has carried on is still aboard',
+    [
+      sent(unitAt('Fighter-1', next), unitAt('Carrier-1', sea)),
+      sent(unitAt('Fighter-1', next), unitAt('Carrier-1', next)),
+    ],
+    [
+      [null, 'Carrier-1'],
+      ['Carrier-1', 'Carrier-1'],
+    ]
+  );
+}
 
 // 8.
 expect(
@@ -196,6 +244,40 @@ expect(
     [true, null]
   );
 
+  // The patches a move is sent in: the cargo taken off its ship already, though it's still on the manifest then.
+  const listeners: { [event: string]: (...args: unknown[]) => void } = {},
+    next = { isWater: () => true } as unknown as Tile,
+    sent: unknown[] = [],
+    ignored = (): void => {};
+
+  registerPatchEvents(
+    {
+      on: (event: string, listener: (...args: unknown[]) => void) =>
+        void (listeners[event] = listener),
+      off: ignored,
+    } as unknown as Parameters<typeof registerPatchEvents>[0],
+    {
+      view: { tile: (tile: Tile) => tile, owns: () => false },
+      patches: {
+        tile: ignored,
+        flush: () => sent.push([aboard().data(armor), standIn(armor).aboard()]),
+      },
+    } as unknown as Parameters<typeof registerPatchEvents>[1]
+  );
+  Object.assign(armor, { tile: () => next, player: () => null });
+  listeners['unit:moved']!(armor, { from: () => sea, to: () => next });
+  Object.assign(trireme, { tile: () => next });
+  listeners['unit:moved']!(armor, { from: () => sea, to: () => next });
+
+  expect(
+    'a unit moving off its ship is sent as aboard nothing, its own player’s and a rival’s; one its ship has carried is still aboard',
+    sent,
+    [
+      [null, null],
+      ['Trireme-9', true],
+    ]
+  );
+
   at(port);
 
   expect(
@@ -243,6 +325,12 @@ expect(
     'the 3D marker: the ship at sea; the Musketeers in port, and where the square is land',
     [marked(true, false), marked(true, true), marked(false, false)],
     ['Trireme-1', 'Musketeers-1', 'Musketeers-1']
+  );
+  stack.pop();
+  expect(
+    'and with the ship moved on: nothing at sea; the Musketeers in port',
+    [marked(true, false), marked(true, true)],
+    [null, 'Musketeers-1']
   );
 }
 

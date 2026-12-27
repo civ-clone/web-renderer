@@ -22,6 +22,7 @@ import Engine from '@civ-clone/core-engine/Engine';
 import Tile from '@civ-clone/core-world/Tile';
 import Unit from '@civ-clone/core-unit/Unit';
 import { ClientContext, Disposer } from './ClientContext';
+import { carrierOf } from '../AdditionalData/aboard';
 import { MapEventSquare, MapEventUnit } from '@civ-clone/ui-protocol/mapEvents';
 import { Move } from '@civ-clone/library-unit/Actions/Move';
 import { SneakMove } from '@civ-clone/library-unit/Actions/SneakMove';
@@ -146,6 +147,8 @@ export const registerMapEvents = (
         unit: mapEventUnit(unit, from, ctx),
         from: square(from),
         to: square(to),
+        // On the tile it's come to already: one the unit has left is on the tile it left (#2379).
+        ...(carrierOf(unit)?.tile() === to ? { carried: true } : {}),
       });
     }),
     // `unit:defeated` can be raised twice for a defeat (civ2-city's rule beside civ2-unit's, as `battleEvents.ts` says):
