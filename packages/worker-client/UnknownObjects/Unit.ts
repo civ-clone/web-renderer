@@ -141,10 +141,11 @@ export class Unit extends DataObject {
 }
 
 /**
- * Whether `key` is one a plugin can't keep from another player (`ownerOnly.Unit`): what this stand-in sends of every
+ * Whether `key` is one a plugin can't keep from another player (`ownerOnly.Unit`), nor show them as a value of its own
+ *  (`foreign.Unit.data`): what this stand-in sends of every
  *  unit (what it is, where, whose, whether it's aboard, its hit points), and what core-unit's `Unit` has, its methods
  *  and fields, and the worker's own data for it (its actions). A rule set's own unit data (Civ2's `firepower`) isn't
- *  known here: it never reaches another player either, as the stand-in reads none.
+ *  known here: it never reaches another player either, as the stand-in reads only what a plugin names.
  */
 export const reservedUnitKey = (key: string): boolean =>
   key in CoreUnit.prototype ||

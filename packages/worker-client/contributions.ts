@@ -889,7 +889,8 @@ export const contributedOwnerOnlyCityKeys = (): string[] => [
 
 /**
  * What only a unit's own player is sent of it, of every plugin's (`Contribution.ownerOnly.Unit`): declared, and kept
- *  from other players because the stand-in they're sent (`UnknownUnit`) reads none of a plugin's data.
+ *  from other players because the stand-in they're sent (`UnknownUnit`) reads only what a plugin shows of a unit
+ *  (`foreign.Unit`), which `contribute` refuses a key of these for.
  */
 export const contributedOwnerOnlyUnitKeys = (): string[] => [
   ...new Set(contributions().flatMap(({ ownerOnly }) => ownerOnly?.Unit ?? [])),

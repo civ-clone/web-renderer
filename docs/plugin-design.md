@@ -464,10 +464,12 @@ Built so far:
   gives no list of layers, is drawn as the unit and logged. The two are separate, as some orders have a picture and no
   key (Road to, Establish trade route). Where an order is listed on the unit card (`orders`, `terrain` or `special`)
   is `unitActionGroups` in `@civ-clone/ui-client/lib/unitCard`; one with nothing registered is listed under `special`.
-  An order's label, on its button, in its tooltip and in the long press menu, is
+  An order's label, on its button, in its tooltip, in the long press menu and in the windows of an order for a tile
+  beside the unit (below), is
   `actionLabel` in `@civ-clone/ui-client/lib/unitActions`: its translation `Action.<name>.label`, given the action, so
   it can say the action's own values (an upgrade's price and target), or else its name, `Action.<name>.name`. It is
-  text, never markup: the long press menu writes it as text. A window an order opens before it's sent (the bribe
+  text, never markup: the long press menu writes it as text. Give an order both: How to play, and the choice of where a
+  long-range order goes, say its name. A window an order opens before it's sent (the bribe
   window, a plugin's price to confirm) is `unitActionPrompts` in `@civ-clone/ui-client/lib/unitActionPrompts`, by the
   order's name: `{prompt}`, given the unit, the action, the tile's other actions and what sends one, `perform`. That
   resolves once the worker has answered, with the unit's actions as they are now (or `null` where the page doesn't
@@ -487,7 +489,8 @@ Built so far:
   An order the engine offers only towards a square beside the unit (Religion's Spread religion, from beside a city) is
   registered in `neighbourOrders` in `@civ-clone/ui-client/lib/unitActions`, by its name, as `true`. It then has a button among the unit's own orders, and its key gives it, for the one square beside the unit
   it's offered for, or the square the player chooses from a list (`chooseNeighbourTarget` in
-  `@civ-clone/ui-client/lib/neighbourOrders`); and where it's what moving the unit that way would do, moving asks what it
+  `@civ-clone/ui-client/lib/neighbourOrders`). That list's title says the order's label, or, where the label differs
+  from one square to another, its name, with each label on its row; and where it's what moving the unit that way would do, moving asks what it
   will do, rather than doing it without a word (`openArrivalWindow`). Where moving that way moves first, as into the
   player's own city, it just moves.
 - **Unit details.** A line a plugin adds to the active unit's details, under its square, in both interfaces (how many
