@@ -1786,17 +1786,27 @@ expect(
         number,
         number,
         number
-      ][];
+      ][],
+      taken = new Set<Vector3>();
 
     return {
       type,
       tips: tips.length,
       points: points.length,
-      // How far each shot is from the nearest gun's tip: across, up and in front.
+      // How far each shot is from the nearest gun's tip no shot before it has taken: across, up and in front.
       off: points.map(([x, y, z]) => {
-        const tip = [...tips].sort(
-          (a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z)
-        )[0]!;
+        const [tip] = tips
+          .filter((free) => !taken.has(free))
+          .sort(
+            (a, b) =>
+              Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z)
+          );
+
+        if (tip === undefined) {
+          return [Infinity, Infinity, Infinity];
+        }
+
+        taken.add(tip);
 
         return [x - tip.x, y - tip.y, z - tip.z];
       }),
