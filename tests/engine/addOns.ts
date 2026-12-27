@@ -1198,6 +1198,10 @@ if (scenario === 'classes') {
             ],
           ],
           [
+            '@civ-clone/city-states-religion',
+            ['@civ-clone/city-states', '@civ-clone/religion'],
+          ],
+          [
             '@civ-clone/civilizations-civ1',
             [
               '@civ-clone/civilizations',
@@ -1263,6 +1267,15 @@ if (scenario === 'classes') {
           ],
         ],
       ]
+    );
+    expect(
+      'City states and Religion ticked together bring what they add to each other, and neither does alone',
+      [['city-states', 'religion'], ['city-states'], ['religion']].map((ids) =>
+        pluginsFrom(pluginSets).compose!('civ1-enhanced', ids).also.includes(
+          '@civ-clone/city-states-religion'
+        )
+      ),
+      [true, false, false]
     );
     // Who holds each tile is saved and sent only where this is loaded, and listing the add-on doesn't show that it is.
     expect(

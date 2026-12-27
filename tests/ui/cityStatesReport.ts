@@ -63,10 +63,11 @@ const venice: ReportedCityState = {
     civilization: 'Venetian',
     type: 'LuxuriesCityState',
     influence: 34,
+    change: -1,
     standing: 'friend',
     friendAt: 30,
     allyAt: 60,
-    most: 100,
+    most: null,
     landCost: 0,
     onLand: false,
     ally: { own: false, civilization: null },
@@ -172,7 +173,7 @@ const run = async (): Promise<void> => {
     said(lines),
     [
       'Status: Friends',
-      'Our influence: 34 of 100, marked at 30, 60',
+      'Our influence: 34 (-1 / turn) of 100, marked at 30, 60',
       'Its friends have at least 30 influence. Its ally has the most, and at least 60. Gifts bring influence, which fades each turn.',
       'Type: Luxuries',
       'Ally: A civilization we haven’t met',
@@ -181,6 +182,26 @@ const run = async (): Promise<void> => {
       'All our units can come and go on its land.',
       '[Give 75 gold for 10 influence]',
       '[Give 150 gold for 22 influence] off',
+    ]
+  );
+
+  expect(
+    'beside our influence, it says what the next turn changes, and the bar holds as much as there is',
+    [
+      { change: -0.5, influence: 249.5 },
+      { change: -13, influence: 5 },
+      { change: 1, influence: -7 },
+      { change: 0, influence: 0 },
+      { change: -1, influence: 34, most: 50 },
+    ].map(
+      (those) => said(cityStateLines({ ...venice, ...those }, 90, null))[2]
+    ),
+    [
+      'Our influence: 249.5 (-0.5 / turn) of 249.5, marked at 30, 60',
+      'Our influence: 5 (-13 / turn) of 100, marked at 30, 60',
+      'Our influence: -7 (+1 / turn) of 100, marked at 30, 60',
+      'Our influence: 0 of 100, marked at 30, 60',
+      'Our influence: 34 (-1 / turn) of 50, marked at 30, 60',
     ]
   );
 

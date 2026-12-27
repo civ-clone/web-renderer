@@ -7,6 +7,7 @@
 //   --scenario load <file>       load <file>, and say what its city states are
 //   --scenario guard <file>      city states with an empty city and their soldiers abroad, then with enemies beside them
 //   --scenario borders <file>    a person sees a tile inside a city state's borders, with Culture, but not its city
+//   --scenario religion <file>   a person whose religion holds Shared Altars, and a Faith city state that comes to follow it
 //   --scenario person <file>     a person's orders, and what each type gives them
 
 // Must stay first: seeds `Math.random` before any engine module evaluates.
@@ -18,6 +19,7 @@ import {
   atPeaceWith,
   goldTreasury,
   haveMet,
+  influenceChange,
   influenceOf,
   seeksInfluence,
   standingCityStates,
@@ -28,9 +30,16 @@ import { placeOf } from '@civ-clone/ui-city-states/worker';
 import { mkdtempSync, readFileSync, writeFileSync } from 'fs';
 import City from '@civ-clone/core-city/City';
 import Contact from '@civ-clone/base-diplomacy-interaction-contact/Contact';
+import Faith from '@civ-clone/base-yield-faith/Faith';
+import { FaithCityState } from '@civ-clone/city-states-religion/CityStateTypes';
+import FoundedReligion, {
+  foundedReligions,
+} from '@civ-clone/core-religion/FoundedReligion';
 import FoundsCities from '@civ-clone/base-unit-trait-founds-cities/FoundsCities';
 import Game from '@civ-clone/ui-worker-client/Game';
+import HeldBelief, { heldBeliefs } from '@civ-clone/core-religion/HeldBelief';
 import Player from '@civ-clone/core-player/Player';
+import { SharedAltarsBelief } from '@civ-clone/city-states-religion/Beliefs';
 import Tile from '@civ-clone/core-world/Tile';
 import Unit from '@civ-clone/core-unit/Unit';
 import WorkedTile from '@civ-clone/core-city/WorkedTile';
@@ -47,10 +56,14 @@ import { heldBy, holderOf } from '@civ-clone/core-territory/TileOwner';
 import { influences } from '@civ-clone/base-city-state-influence/Influence';
 import { isLandOf } from '@civ-clone/city-states-civ1/registerLand';
 import { join } from 'path';
+import makeContact from '@civ-clone/base-diplomacy-interaction-contact/makeContact';
 import pluginSets from '../../src/js/pluginSets';
 import { pluginsFrom } from '@civ-clone/ui-worker-client/Plugins';
+import { religionBeliefs } from '@civ-clone/core-religion/BeliefRegistry';
+import { religions } from '@civ-clone/core-religion/ReligionRegistry';
 import { settleBonuses } from '@civ-clone/base-city-state-influence/bonuses';
 import { shareMaps } from '@civ-clone/base-diplomacy/lib/shareMaps';
+import { stateOf } from '@civ-clone/religion/lib/state';
 import { tmpdir } from 'os';
 import { typeNameOf } from '@civ-clone/core-data-object/DataObject';
 
@@ -77,6 +90,20 @@ type Report = {
   person?: PersonReport;
   guard?: GuardReport;
   borders?: BordersReport;
+  religion?: ReligionReport;
+};
+
+type ReligionReport = {
+  // Whether a new game offers the type and the belief that City states and Religion bring each other.
+  offered: boolean[];
+  // What the next turn changes of their influence, while its city follows no religion of theirs and once it does.
+  change: number[];
+  // Their influence once they're brought to 150.
+  most: number;
+  // What the next turn changes while it's below 0.
+  below: number;
+  // The faith their capital gathers with it at none, as a friend and as its ally.
+  faith: number[];
 };
 
 type BordersReport = {
@@ -203,7 +230,8 @@ const play = (name: string, path: string): void => {
     report = (
       person?: PersonReport,
       guard?: GuardReport,
-      borders?: BordersReport
+      borders?: BordersReport,
+      religion?: ReligionReport
     ): never => {
       process.stdout.write(
         `\n${JSON.stringify({
@@ -215,6 +243,7 @@ const play = (name: string, path: string): void => {
           person,
           guard,
           borders,
+          religion,
         } as Report)}\n`
       );
       process.exit(0);
@@ -698,6 +727,89 @@ const play = (name: string, path: string): void => {
     };
   };
 
+  const religion = async (): Promise<ReligionReport> => {
+    const roman = (): Player | undefined =>
+        defaultGame.players
+          .entries()
+          .find((player) => nameOf(player) === 'Roman'),
+      citiesOf = (player?: Player): City[] =>
+        player === undefined ? [] : defaultGame.cities.getByPlayer(player);
+
+    await until(
+      () => (turns > 0 && citiesOf(roman()).length > 0) || failed() !== null
+    );
+
+    const player = roman()!,
+      [capital] = citiesOf(player),
+      cityState = standingCityStates(defaultGame).find(
+        (cityState) =>
+          typeOf(defaultGame, cityState) === FaithCityState &&
+          citiesOf(cityState).length > 0
+      )!,
+      founded = defaultGame.extension(foundedReligions),
+      held = defaultGame.extension(heldBeliefs),
+      ours = new FoundedReligion(
+        defaultGame.extension(religions).entries()[0]!,
+        player,
+        capital!,
+        defaultGame.turn.value(),
+        founded
+      ),
+      stand = (influence: number): number => {
+        addInfluence(
+          defaultGame,
+          player,
+          cityState,
+          influence - influenceOf(defaultGame, player, cityState)
+        );
+        settleBonuses(defaultGame, player);
+
+        return influenceChange(defaultGame, player, cityState);
+      },
+      faith = (influence: number): number => {
+        stand(influence);
+
+        return capital!
+          .yields()
+          .filter((one) => one instanceof Faith)
+          .reduce((total, one) => total + one.value(), 0);
+      };
+
+    makeContact(
+      defaultGame.interactions,
+      player,
+      cityState,
+      defaultGame.rules,
+      defaultGame.turn
+    );
+    founded.register(ours);
+    held.register(new HeldBelief(ours, SharedAltarsBelief, held));
+
+    const before = stand(150),
+      most = influenceOf(defaultGame, player, cityState);
+
+    stateOf(defaultGame)!
+      .pressures()
+      .add(citiesOf(cityState)[0]!, ours, 1_000_000);
+
+    return {
+      offered: [
+        defaultGame
+          .extension(cityStateTypes)
+          .entries()
+          .includes(FaithCityState),
+        defaultGame
+          .extension(religionBeliefs)
+          .entries()
+          .includes(SharedAltarsBelief),
+      ],
+      change: [before, stand(150)],
+      most,
+      below: stand(-20),
+      faith: [faith(0), faith(30), faith(150)],
+    };
+  };
+
   console.error = () => {};
   console.warn = () => {};
 
@@ -733,6 +845,7 @@ const play = (name: string, path: string): void => {
         'city-states',
         'civilizations',
         ...(name === 'borders' ? ['culture'] : []),
+        ...(name === 'religion' ? ['religion'] : []),
       ],
     });
 
@@ -752,7 +865,11 @@ const play = (name: string, path: string): void => {
           ...cityState,
           // A name every object has, and no type of city state.
           cityStateType:
-            name === 'unknown' ? 'constructor' : 'LuxuriesCityState',
+            name === 'unknown'
+              ? 'constructor'
+              : name === 'religion'
+              ? 'FaithCityState'
+              : 'LuxuriesCityState',
         },
         ...(name === 'person' ? [] : [cityState, cityState]),
       ],
@@ -776,6 +893,12 @@ const play = (name: string, path: string): void => {
 
     if (name === 'borders') {
       report(undefined, undefined, await borders());
+
+      return;
+    }
+
+    if (name === 'religion') {
+      report(undefined, undefined, undefined, await religion());
 
       return;
     }
@@ -927,6 +1050,25 @@ if (scenario !== null) {
     'with Culture, a tile inside a city state’s borders is enough to meet it, and is where it’s said to be',
     run('borders', path).borders,
     { met: [false, true], place: true }
+  );
+
+  const { religion } = run('religion', path),
+    [none, friend, ally] = religion?.faith ?? [];
+
+  expect(
+    'with Religion, a city state can give faith, and a religion can hold Shared Altars',
+    religion?.offered,
+    [true, true]
+  );
+  expect(
+    'whose founder’s influence, past 100, fades half as fast once the city state follows it, and comes back from below 0 as fast as ever',
+    [religion?.most, ...(religion?.change ?? []), religion?.below],
+    [150, -1, -0.5, 1]
+  );
+  expect(
+    'a friend of a Faith city state is given 2 faith in the capital, and its ally 4',
+    [friend! - none!, ally! - none!],
+    [2, 4]
   );
   expect(
     'a friend of a Science, Gold or Production city state is given 2 in the capital, and its ally 5, 5 and 4',
