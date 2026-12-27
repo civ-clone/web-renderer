@@ -14,12 +14,14 @@ import {
   mkdtempSync,
   readFileSync,
   readdirSync,
+  rmSync,
   symlinkSync,
   writeFileSync,
 } from 'fs';
 import { tmpdir } from 'os';
 import { dirname, join } from 'path';
 import {
+  CLIP_ROLES,
   ClipRole,
   RiggedModel,
   readModelManifest,
@@ -761,6 +763,8 @@ const riggedChecks = async (): Promise<void> => {
     };
 
     const faults: string[] = [],
+      isPlayed = (role: string): boolean =>
+        (CLIP_ROLES as readonly string[]).includes(role),
       namedOf = (name: string): Named | undefined =>
         (set.models[name] as { rigged?: Named }).rigged,
       names = Object.keys(set.models).filter(
@@ -791,7 +795,7 @@ const riggedChecks = async (): Promise<void> => {
           throw new Error('dropped as the manifest’s read');
         }
 
-        // Each clip and blow the manifest names, one for a role the map doesn't play being left out as it's read.
+        // Each clip and blow the manifest names, but for a role the map doesn't play, which is left out as it's read.
         const { clips, strikes } = clipsOf(
           await new GLTFLoader().parseAsync(untextured(copy), ''),
           rigged
@@ -799,10 +803,10 @@ const riggedChecks = async (): Promise<void> => {
 
         const lost = [
           ...Object.keys(namedOf(name)!.clips).filter(
-            (role) => !clips.has(role as ClipRole)
+            (role) => isPlayed(role) && !clips.has(role as ClipRole)
           ),
           ...Object.keys(namedOf(name)!.strikes ?? {}).filter(
-            (role) => !strikes.has(role as ClipRole)
+            (role) => isPlayed(role) && !strikes.has(role as ClipRole)
           ),
         ];
 
@@ -819,6 +823,7 @@ const riggedChecks = async (): Promise<void> => {
       [names.length > 0, faults],
       [true, []]
     );
+    rmSync(output, { recursive: true });
   }
 };
 
