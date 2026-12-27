@@ -289,6 +289,9 @@ importers:
       '@civ-clone/base-unit-action-build-route':
         specifier: ^0.1.2
         version: 0.1.2
+      '@civ-clone/base-unit-action-capture-city':
+        specifier: ^0.1.2
+        version: 0.1.2
       '@civ-clone/base-unit-action-clean-pollution':
         specifier: ^0.1.0
         version: 0.1.1
@@ -313,6 +316,9 @@ importers:
       '@civ-clone/base-unit-action-investigate-city':
         specifier: ^0.1.1
         version: 0.1.1
+      '@civ-clone/base-unit-action-move':
+        specifier: ^0.1.2
+        version: 0.1.2
       '@civ-clone/base-unit-action-nuclear-attack':
         specifier: ^0.1.0
         version: 0.1.0

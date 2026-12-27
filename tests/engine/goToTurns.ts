@@ -5,6 +5,8 @@
 // - a unit with no moves left counts from next turn; one with a move of two left counts this turn;
 // - a step a unit is short of moves for is entered this turn when that's more likely than not, and otherwise tried
 //   again next turn;
+// - a step still unlikely with a whole turn's moves takes the turns it does on average;
+// - a rival's unit or city at the end stops the unit a tile short (#2294), as its GoTo does, so the turns are to there;
 // - there's no route onto the sea for a land unit;
 // - the worker answers only for the player's own unit and a tile the player knows, and a search that fails leaves the
 //   row bare rather than failing the request.
@@ -13,10 +15,12 @@ import './lib/seed';
 import '@civ-clone/ui-worker-client/Game';
 import { Grassland, Mountains, Ocean } from '@civ-clone/civ1-world/Terrains';
 import { Horseman, Warrior } from '@civ-clone/civ1-unit/Units';
+import City from '@civ-clone/core-city/City';
 import FillGenerator from '@civ-clone/simple-world-generator/tests/lib/FillGenerator';
 import Player from '@civ-clone/core-player/Player';
 import PlayerWorld from '@civ-clone/core-player-world/PlayerWorld';
 import { Road } from '@civ-clone/civ1-world/TileImprovements';
+import ShortStepChance from '@civ-clone/core-world-path/Rules/ShortStepChance';
 import Tile from '@civ-clone/core-world/Tile';
 import Unit from '@civ-clone/core-unit/Unit';
 import { Roman } from '@civ-clone/civ1-civilization/Civilizations';
@@ -151,6 +155,58 @@ const run = async (): Promise<void> => {
     'no route onto the sea for a land unit',
     turns(warrior(8, 14), world.get(10, 14)),
     null
+  );
+
+  // No shipped rule leaves a step this unlikely with a whole turn's moves: a fixture's, one time in five. A turn onto the
+  //  Grassland, then five on average onto the Mountains.
+  expect(
+    "a step still unlikely with a whole turn's moves takes the turns it does on average",
+    goToTurns(warrior(2, 10), world.get(4, 10), registries.pathFinders, {
+      process: (Type: unknown, ...args: unknown[]) =>
+        Type === ShortStepChance
+          ? [0.2]
+          : (registries.rules.process as any)(Type, ...args),
+    } as never),
+    6
+  );
+
+  // A rival's unit, then a rival's city, at the end of the way (#2294).
+  const rival = new Player(defaultGame.rules);
+
+  defaultGame.players.register(rival);
+  defaultGame.playerWorlds.register(
+    new PlayerWorld(rival, world, defaultGame.rules)
+  );
+  new Warrior(null, rival, world.get(14, 2), defaultGame.rules);
+  new City(rival, world.get(14, 6), 'Rome', defaultGame.rules);
+
+  const beside = [
+      ["a rival's unit", 2],
+      ["a rival's city", 6],
+    ] as const,
+    tired = warrior(12, 2);
+
+  beside.forEach(([what, y]) =>
+    expect(
+      `to ${what} three steps away: the two turns to the tile beside it`,
+      turns(warrior(11, y), world.get(14, y)),
+      2
+    )
+  );
+
+  tired.moves().set(0);
+  expect(
+    'a unit with no moves left stops beside it too, and is left with none',
+    [turns(tired, world.get(14, 2)), tired.moves().value()],
+    [1, 0]
+  );
+
+  const ownPost = warrior(14, 10);
+
+  expect(
+    "to a tile one of the player's own units is on: all the way",
+    turns(warrior(12, 10), ownPost.tile()),
+    2
   );
 
   // Over the transport, as the page asks (#2290).
