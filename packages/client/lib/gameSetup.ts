@@ -295,6 +295,9 @@ export class GameSetup {
   switching: boolean = false;
   // The grid is the player's choice (#1249): picked here, or carried from a setup where it was, and so carried on.
   #gridChosen: boolean = false;
+  // The number of city states is the player's choice, made in Customise since the map's size last changed (#2299): it's
+  //  remembered for a map New Game doesn't offer again, even where it is that size's own number.
+  #cityStatesChosen: boolean = false;
   /** The setup's window has closed (#1248): a switch on its way opens nothing. */
   closed: boolean = false;
   // For each seat, the civilizations it can't have beside the other seats' on the map (#2298), as the worker last
@@ -1045,6 +1048,11 @@ export class GameSetup {
       resized = size.key !== this.#seatedFor?.key;
 
     this.#seatedFor = size;
+
+    if (resized) {
+      this.#cityStatesChosen = false;
+    }
+
     this.#seatCount(
       false,
       resized
@@ -1179,6 +1187,24 @@ export class GameSetup {
   setCityStates(count: number): void {
     this.#seatCount(true, Math.max(0, Math.min(count, this.maxCityStates())));
     this.#giveBack();
+  }
+
+  /**
+   * How many city states to remember for a map New Game doesn't offer again (#2299): another map has its own number,
+   *  unless the player chose one, even that number.
+   */
+  rememberedCityStates(): number | undefined {
+    return this.offersCityStates() &&
+      (this.#cityStatesChosen ||
+        this.cityStates().length !== this.defaultCityStates())
+      ? this.cityStates().length
+      : undefined;
+  }
+
+  /** The player chooses how many city states to have (#2299). */
+  chooseCityStates(count: number): void {
+    this.#cityStatesChosen = true;
+    this.setCityStates(count);
   }
 
   /** The civilizations `seat` can have: a city state's, those only ever one, and then any other. */
@@ -1605,11 +1631,7 @@ export class GameSetup {
         addOns ?? [],
         undefined,
         clearedAddOns,
-        // Another map has its own number, unless it was changed.
-        this.offersCityStates() &&
-          this.cityStates().length !== this.defaultCityStates()
-          ? this.cityStates().length
-          : undefined
+        this.rememberedCityStates()
       );
     }
 

@@ -917,6 +917,21 @@ const run = async (): Promise<void> => {
     true
   );
 
+  // Started on Earth or a size typed in, the number is remembered only where it was chosen, even the map's own (#2299).
+  const counted = new GameSetup(plenty),
+    own = counted.defaultCityStates(),
+    remembered = (): number | null => counted.rememberedCityStates() ?? null;
+
+  expect(
+    "a number of city states left as the map's own isn't remembered, but one chosen is, even that one, until the size changes",
+    [
+      remembered(),
+      (counted.chooseCityStates(own), remembered()),
+      (counted.chooseMap('size:huge'), remembered()),
+    ],
+    [null, own, null]
+  );
+
   // Nine civilizations, of which seven players leave two for the city states to play.
   const few = new GameSetup({
       ...plenty,

@@ -68,7 +68,7 @@ export const cityStatesSection = (
       element.setAttribute('aria-label', t(key));
 
       element.addEventListener('click', () => {
-        setup.setCityStates(setup.cityStates().length + by);
+        setup.chooseCityStates(setup.cityStates().length + by);
         changed();
       });
 
