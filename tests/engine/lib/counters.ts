@@ -17,12 +17,15 @@ import DiplomaticMissions from '@civ-clone/base-unit-trait-diplomatic-missions/D
 import SingleUse from '@civ-clone/base-unit-trait-single-use/SingleUse';
 import TradeMissions from '@civ-clone/base-unit-trait-trade-missions/TradeMissions';
 import isBarbarian from '@civ-clone/base-civilization-barbarian/isBarbarian';
+import { instance as cityGrowthRegistryInstance } from '@civ-clone/core-city-growth/CityGrowthRegistry';
+import { instance as cityRegistryInstance } from '@civ-clone/core-city/CityRegistry';
 import { instance as engine } from '@civ-clone/core-engine/Engine';
 import { instance as interactionRegistryInstance } from '@civ-clone/core-diplomacy/InteractionRegistry';
 import { instance as playerGovernmentRegistryInstance } from '@civ-clone/core-government/PlayerGovernmentRegistry';
 import { instance as playerRegistryInstance } from '@civ-clone/core-player/PlayerRegistry';
 import { instance as playerResearchRegistryInstance } from '@civ-clone/core-science/PlayerResearchRegistry';
 import { instance as spaceshipRegistryInstance } from '@civ-clone/core-spaceship/SpaceshipRegistry';
+import { instance as traitRegistryInstance } from '@civ-clone/core-civilization/TraitRegistry';
 
 /** By the name of a class in the prototype chain, as the arena tells unit types apart. */
 const isA = (value: unknown, name: string): boolean => {
@@ -96,6 +99,7 @@ const PLAYER_EVENTS: [
   ['ransomsReceived', 'barbarians:ransom', (player) => player],
   // A destroyed civilization brought back.
   ['respawned', 'player:respawned', (player) => player],
+  ['citiesFounded', 'city:created', (city) => city.player()],
 ];
 
 // Counts for the game, one per event.
@@ -113,6 +117,10 @@ const GAME_EVENTS: [counter: string, event: string][] = [
 export type PlayerCounts = {
   id: string;
   civilization: string;
+  // Its leader's class, and each of the leader's traits as `Kind:Trait` by class (`Aggression:Friendly`), so that how
+  //  a game went can be set beside the personality that played it (#2361). `null` and none for a player without one.
+  leader: string | null;
+  traits: string[];
   barbarian: boolean;
   // Turns started under each government, by its class name.
   governmentTurns: { [government: string]: number };
@@ -133,6 +141,11 @@ export type PlayerCounts = {
   citiesTakenByBarbarians: number;
   // The advances it knows at the end: the Barbarians should know none, as v474.05's (#972).
   advancesKnown: number;
+  // The cities it took and lost by capture, and at the end the cities it holds and the citizens in them.
+  citiesCaptured: number;
+  citiesLost: number;
+  cities: number;
+  population: number;
   // And `PLAYER_EVENTS`' counters.
   [counter: string]: unknown;
 };
@@ -167,6 +180,8 @@ export const startCounting = (): Counting => {
         counts.set(player, {
           id: player.id(),
           civilization: 'unknown',
+          leader: null,
+          traits: [],
           barbarian: false,
           governmentTurns: {},
           governmentChanges: 0,
@@ -182,6 +197,10 @@ export const startCounting = (): Counting => {
           spaceshipsArrived: 0,
           citiesTakenByBarbarians: 0,
           advancesKnown: 0,
+          citiesCaptured: 0,
+          citiesLost: 0,
+          cities: 0,
+          population: 0,
           ...Object.fromEntries(PLAYER_EVENTS.map(([counter]) => [counter, 0])),
         });
       }
@@ -341,6 +360,17 @@ export const startCounting = (): Counting => {
   engine.on(
     'city:captured',
     (city: unknown, capturingPlayer: Player, previousPlayer: Player): void => {
+      const taker = countsOf(capturingPlayer),
+        loser = countsOf(previousPlayer);
+
+      if (taker) {
+        taker.citiesCaptured += 1;
+      }
+
+      if (loser) {
+        loser.citiesLost += 1;
+      }
+
       if (!isBarbarian(capturingPlayer)) {
         return;
       }
@@ -383,12 +413,14 @@ export const startCounting = (): Counting => {
     }
   );
 
-  // What is read only at the end: who each player is, their spaceships and the advances they know.
+  // What is read only at the end: who each player is, their spaceships, the advances they know and their cities.
   const settle = (player: Player, entry: PlayerCounts): PlayerCounts => {
     const ships = attempt(
-      () => spaceshipRegistryInstance.getBy('player', player),
-      []
-    );
+        () => spaceshipRegistryInstance.getBy('player', player),
+        []
+      ),
+      leader = attempt(() => player.civilization().leader(), null),
+      cities = attempt(() => cityRegistryInstance.getByPlayer(player), []);
 
     return {
       ...entry,
@@ -396,7 +428,31 @@ export const startCounting = (): Counting => {
         () => player.civilization().constructor.name,
         entry.civilization
       ),
+      leader: leader?.sourceClass().name ?? entry.leader,
+      // Looked up by the leader's class when asked, as the personality rules do, not taken from the leader.
+      traits: attempt(
+        () =>
+          leader === null
+            ? entry.traits
+            : traitRegistryInstance
+                .getByLeader(leader.sourceClass() as any)
+                .map(
+                  (trait) =>
+                    `${Object.getPrototypeOf(trait.constructor).name}:${
+                      trait.constructor.name
+                    }`
+                )
+                .sort(),
+        entry.traits
+      ),
       barbarian: attempt(() => isBarbarian(player), entry.barbarian),
+      cities: cities.length,
+      population: cities.reduce(
+        (total, city) =>
+          total +
+          attempt(() => cityGrowthRegistryInstance.getByCity(city).size(), 0),
+        0
+      ),
       spaceshipsLaunched: ships.filter((ship) => ship.launched() !== false)
         .length,
       spaceshipsArrived: ships.filter((ship) => ship.successful() === true)
