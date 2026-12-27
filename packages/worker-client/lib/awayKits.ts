@@ -3,7 +3,7 @@
 //  label), and with 60 and more civilizations two of them can't all be told apart. So a player whose colours look too
 //  like those of one already playing (`kitsClash`) plays in an away kit: the first of its own alternatives
 //  (`awayColors`) that is clear, else its colours reversed, else the nearest clear fill there is, with its own edge
-//  or, failing that, white or black.
+//  or, failing that, white or black. With too many playing for any to be clear, it has the one furthest from them all.
 //
 // Decided in the worker, from the players in the order the game has them, so every page of a game sees the same, a
 //  loaded game the same as when it was saved, and a player who joins later (a civil war's rebels) never changes the
@@ -167,12 +167,18 @@ export const deltaE = (a: string, b: string): number => {
 };
 
 /**
- * Whether two players' colours look alike: their fills, which is all the overview draws of them, or the same two
- *  colours the other way round (white on red beside red on white), as a unit, a city or a swatch shows both.
+ * How far apart two players' colours look: their fills, which is all the overview draws of them, or, if it's less, the
+ *  same two colours the other way round (white on red beside red on white), as a unit, a city or a swatch shows both.
  */
+export const kitDistance = (a: Colours, b: Colours): number =>
+  Math.min(
+    deltaE(a[0], b[0]),
+    Math.max(deltaE(a[0], b[1]), deltaE(a[1], b[0]))
+  );
+
+/** Whether two players' colours look alike. */
 export const kitsClash = (a: Colours, b: Colours): boolean =>
-  deltaE(a[0], b[0]) < KIT_CLASH ||
-  (deltaE(a[0], b[1]) < KIT_CLASH && deltaE(a[1], b[0]) < KIT_CLASH);
+  kitDistance(a, b) < KIT_CLASH;
 
 const hex = (value: number): string =>
   Math.round(value * 255)
@@ -222,8 +228,52 @@ const madeUp: string[] = [
   '#DDDDDD',
 ];
 
+// Many more, for a game with so many players that none of those is clear: 36 hues at seven tones and three strengths,
+//  and the greys from black to white.
+const manyMore: string[] = [
+  ...madeUp,
+  ...Array.from({ length: 36 }, (_, step) => step * 10).flatMap((hue) =>
+    [0.15, 0.25, 0.35, 0.5, 0.65, 0.8, 0.9].flatMap((lightness) =>
+      [0.4, 0.7, 1].map((saturation) => fromHsl(hue, lightness, saturation))
+    )
+  ),
+  '#000000',
+  '#333333',
+  '#777777',
+  '#BBBBBB',
+  '#FFFFFF',
+];
+
 const clear = (kit: Colours, taken: Colours[]): boolean =>
   taken.every((other) => !kitsClash(kit, other));
+
+// Of `home` and `others`, the one whose nearest of those `taken` is furthest away, the first of them if several are.
+const furthest = (
+  home: Colours,
+  others: Colours[],
+  taken: Colours[]
+): Colours => {
+  let best = home,
+    most = -1;
+
+  [home, ...others].forEach((kit) => {
+    let nearest = Infinity;
+
+    for (const other of taken) {
+      nearest = Math.min(nearest, kitDistance(kit, other));
+
+      // Already no better than the best so far.
+      if (nearest <= most) {
+        return;
+      }
+    }
+
+    best = kit;
+    most = nearest;
+  });
+
+  return best;
+};
 
 /** The colours `seat` would wear beside those `taken`: its own, an alternative, reversed, or a made-up fill. */
 export const kitFor = (seat: KitSeat, taken: Colours[]): Colours => {
@@ -239,17 +289,19 @@ export const kitFor = (seat: KitSeat, taken: Colours[]): Colours => {
   }
 
   // Its own edge if it can, else white or black, so that a fill too dark or too light for its own can still be had.
-  const fills = [...madeUp].sort(
-      (a, b) => deltaE(seat.home[0], a) - deltaE(seat.home[0], b)
-    ),
-    made = [...new Set([seat.home[1], '#FFFFFF', '#000000'])]
-      .flatMap((edge) => fills.map((fill): Colours => [fill, edge]))
-      .find(
-        (kit) => contrast(kit[0], kit[1]) >= EDGE_CONTRAST && clear(kit, taken)
-      );
+  const edged = (fills: string[]): Colours[] =>
+      [...new Set([seat.home[1], '#FFFFFF', '#000000'])]
+        .flatMap((edge) => fills.map((fill): Colours => [fill, edge]))
+        .filter(([fill, edge]) => contrast(fill, edge) >= EDGE_CONTRAST),
+    made = edged(
+      [...madeUp].sort(
+        (a, b) => deltaE(seat.home[0], a) - deltaE(seat.home[0], b)
+      )
+    ).find((kit) => clear(kit, taken));
 
-  // With every fill taken there's nothing better than its own.
-  return made ?? seat.home;
+  // With too many playing for any to be clear (from about 16, as with a city state for each civilization), its own may
+  //  be as near as can be to another's, so whichever is furthest from them all.
+  return made ?? furthest(seat.home, [...own, ...edged(manyMore)], taken);
 };
 
 /**
