@@ -587,6 +587,50 @@ const run = async (): Promise<void> => {
       }
     }
 
+    // And one that comes after it's given up waiting for, in a city screen already open (#2404).
+    {
+      const { shownAtURL, pluginArtTimeout } = assetStore,
+        lateScope = new GameScope(),
+        later = (ms: number) =>
+          new Promise((resolve) => setTimeout(resolve, ms));
+      let load: (image: CanvasImageSource) => void = () => {};
+
+      assetStore.shownAtURL = async (key: string) => `sprite:${key}`;
+      assetStore.pluginArtTimeout = 20;
+
+      try {
+        lateScope.register(pluginArt, 'fixtureLateBuildingArt', {
+          packs: [interfaceArt().id],
+          sprites: {
+            'city-improvements/fixturelateshrine': () =>
+              new Promise((resolve) => (load = resolve)),
+          },
+        });
+
+        const icon = buildingIcon('FixtureLateShrine', false);
+
+        await assetStore.pluginArtReady;
+        await later(10);
+
+        const without = icon.querySelector('img');
+
+        load(sprite);
+        await later(10);
+        await assetStore.pluginArtReady;
+        await later(10);
+
+        check(
+          "a building's picture that comes after it's given up waiting for is put in an icon already drawn, once",
+          without === null && icon.querySelectorAll('img').length === 1
+        );
+      } finally {
+        assetStore.shownAtURL = shownAtURL;
+        assetStore.pluginArtTimeout = pluginArtTimeout;
+        lateScope.dispose();
+        await assetStore.pluginArtReady;
+      }
+    }
+
     // One that comes after it's given up waiting for is drawn all the same, and said (#1929); its loader is told by
     //  its signal once it's given up for good: left too long, or the plugin's art gone.
     {
