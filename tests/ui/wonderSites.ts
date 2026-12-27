@@ -41,7 +41,9 @@ import {
   siteFootprint,
   strip,
 } from '@civ-clone/ui-map-3d/overlay/sprawl';
-import overlayFor from '@civ-clone/ui-map-3d/overlay/overlayFor';
+import overlayFor, {
+  lookUpMarkedSpecials,
+} from '@civ-clone/ui-map-3d/overlay/overlayFor';
 import {
   ModelManifest,
   readModelManifest,
@@ -2845,6 +2847,30 @@ const hullOf = (points: readonly Point[]): Point[] => {
           });
 
         expect('by hand: a special on its square moves it', played, fresh);
+      }
+
+      {
+        // One a mark stands for, a deposit once its advance is known, say, moves nothing, on the map played on or on a
+        //  fresh one (#2141).
+        const made = mined(['Pyramids'], ['11,10', '9,10']),
+          land = new Land(made.world),
+          before = placedIn(land),
+          marked = pyramidsOn(land),
+          stop = lookUpMarkedSpecials(({ x, y }) =>
+            `${x},${y}` === marked ? [{ special: 'Iron' }] : []
+          );
+
+        try {
+          const [played, fresh] = after(made, land, marked, () => {});
+
+          expect(
+            'by hand: a special a mark brings to its square doesn’t move it',
+            [played, fresh],
+            [before, before]
+          );
+        } finally {
+          stop();
+        }
       }
 
       {

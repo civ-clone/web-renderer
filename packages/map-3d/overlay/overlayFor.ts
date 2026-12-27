@@ -119,6 +119,8 @@ export type SquareOverlay = {
   pollution: boolean;
   // Its features drawn as specials, as `[terrain, feature]`: not those drawn some other way (rivers).
   specials: (readonly [string, string])[];
+  // Those of them its marks brought to a Wonder's square, by feature (`revealedOn`): laid once the Wonder has its place.
+  revealed?: string[];
   hut: boolean;
   // Its terrain, and whether anything grows on it (`growthOf`): on a city's lot, nothing grows, as its sprawl's laid.
   terrain: string;
@@ -298,6 +300,22 @@ export const lookUpMarkedSpecials = (marked: MarkedSpecials): (() => void) => {
   };
 };
 
+// `features` drawn as specials, each once: not those drawn some other way (`NOT_SPECIALS`), nor natural wonders, which
+//  fill their squares (`naturalWonder`).
+const asSpecials = (features: readonly string[]): string[] =>
+  [...new Set(features)].filter(
+    (feature) =>
+      !NOT_SPECIALS.includes(feature) &&
+      naturalWonderLookOf(feature) === undefined
+  );
+
+/**
+ * The specials `tile`'s land has, whatever its marks stand for: what a Wonder's place hangs on, as a mark may come at
+ *  any time, a deposit's once its advance is known, and a Wonder standing stays where it is (#2141).
+ */
+export const ownSpecialsOn = (tile: Pick<Tile, 'terrain'>): string[] =>
+  asSpecials((tile.terrain?.features ?? []).map(({ _ }) => _));
+
 /**
  * What's drawn on `tile` as specials, each once: its features, but for those drawn some other way (`NOT_SPECIALS`) and
  *  natural wonders, which fill their squares (`naturalWonder`); and those its marks stand for, in place of the features
@@ -307,17 +325,24 @@ export const specialsOn = (tile: Pick<Tile, 'terrain'>): string[] => {
   const marked = markedSpecials(tile as Tile),
     replaced = marked.flatMap(({ insteadOf }) => insteadOf ?? []);
 
-  return [
-    ...new Set([
-      ...(tile.terrain?.features ?? [])
-        .map(({ _ }) => _)
-        .filter((feature) => !replaced.includes(feature)),
-      ...marked.map(({ special }) => special),
-    ]),
-  ].filter(
-    (feature) =>
-      !NOT_SPECIALS.includes(feature) &&
-      naturalWonderLookOf(feature) === undefined
+  return asSpecials([
+    ...(tile.terrain?.features ?? [])
+      .map(({ _ }) => _)
+      .filter((feature) => !replaced.includes(feature)),
+    ...marked.map(({ special }) => special),
+  ]);
+};
+
+// Which of `tile`'s specials its marks brought, neither its land's own nor in place of one of them: laid once a Wonder
+//  there has its place (`SquareOverlay#revealed`).
+const revealedOn = (tile: Pick<Tile, 'terrain'>): string[] => {
+  const own = ownSpecialsOn(tile),
+    inPlace = markedSpecials(tile as Tile)
+      .filter(({ insteadOf }) => insteadOf?.some((each) => own.includes(each)))
+      .map(({ special }) => special);
+
+  return specialsOn(tile).filter(
+    (special) => !own.includes(special) && !inPlace.includes(special)
   );
 };
 
@@ -518,6 +543,7 @@ export const overlayFor = (
     ),
     // A game's plugin's natural wonder there, which fills its square: as a Wonder does, but wherever the engine put it.
     natural = naturalWonderOf(tile),
+    revealed = wonder === null ? [] : revealedOn(tile),
     // What stands on it that fills it, a Wonder or a natural wonder: no city's houses, no fields from its neighbours.
     fills = wonder !== null || natural !== null,
     overlay: SquareOverlay = {
@@ -548,6 +574,7 @@ export const overlayFor = (
       suburbs: [],
       beside: [],
       ...(wonder === null ? {} : { wonder }),
+      ...(revealed.length === 0 ? {} : { revealed }),
       ...(natural === null ? {} : { naturalWonder: natural }),
       ...(wall === null ? {} : { wall }),
       ...(aqueduct === null ? {} : { aqueduct }),

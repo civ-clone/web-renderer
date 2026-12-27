@@ -12009,44 +12009,53 @@ export const layOverlay = (
     naturalSite = naturalWonder(layer, overlay);
   }
 
-  overlay.specials.forEach(([terrain, feature], index) => {
-    const look = specialLook(terrain, feature),
-      models = layer.place.specialModel?.(terrain, feature) ?? null,
-      apart = spreadBeasts(layer, look, index);
+  // Each special on a spot of its own, by its place among them all: those a mark brought to a Wonder's square
+  //  (`revealed`) only once the Wonder has its place, so it stays there (#2141).
+  const laySpecials = (revealed: boolean): void =>
+    overlay.specials.forEach(([terrain, feature], index) => {
+      if ((overlay.revealed?.includes(feature) ?? false) !== revealed) {
+        return;
+      }
 
-    // A herd's beasts, or a shoal's fish, each on its own round the square, where there's room for them all; fish as
-    //  many as there's room for (`spreadBeasts`).
-    if (apart !== null) {
-      apart.forEach(([u, v, room], member) =>
-        special(
-          layer,
-          { ...look, count: 1 },
-          [u, v],
-          room,
-          (index + 1) * 10 + member + 100,
-          models,
-          member,
-          look.count
-        )
-      );
+      const look = specialLook(terrain, feature),
+        models = layer.place.specialModel?.(terrain, feature) ?? null,
+        apart = spreadBeasts(layer, look, index);
 
-      return;
-    }
+      // A herd's beasts, or a shoal's fish, each on its own round the square, where there's room for them all; fish as
+      //  many as there's room for (`spreadBeasts`).
+      if (apart !== null) {
+        apart.forEach(([u, v, room], member) =>
+          special(
+            layer,
+            { ...look, count: 1 },
+            [u, v],
+            room,
+            (index + 1) * 10 + member + 100,
+            models,
+            member,
+            look.count
+          )
+        );
 
-    // On the land, where there's land for it: one that stands on it is drawn nowhere at sea, so on a square by the
-    //  shore it would be lost (a mark's, with no badge, #2112).
-    const atSea = look.shape === 'fish' || look.shape === 'whale',
-      [u, v, room] =
-        (atSea
-          ? null
-          : layer.claimMost(
-              ...SPOTS.special(index),
-              SPECIAL_ROOMS,
-              (u, v) => !inTheSea(layer.ground(u, v))
-            )) ?? layer.claimMost(...SPOTS.special(index), SPECIAL_ROOMS);
+        return;
+      }
 
-    special(layer, look, [u, v], room, index + 1, models);
-  });
+      // On the land, where there's land for it: one that stands on it is drawn nowhere at sea, so on a square by the
+      //  shore it would be lost (a mark's, with no badge, #2112).
+      const atSea = look.shape === 'fish' || look.shape === 'whale',
+        [u, v, room] =
+          (atSea
+            ? null
+            : layer.claimMost(
+                ...SPOTS.special(index),
+                SPECIAL_ROOMS,
+                (u, v) => !inTheSea(layer.ground(u, v))
+              )) ?? layer.claimMost(...SPOTS.special(index), SPECIAL_ROOMS);
+
+      special(layer, look, [u, v], room, index + 1, models);
+    });
+
+  laySpecials(false);
 
   if (overlay.hut) {
     // Out of the water, as a farm's buildings are, where the shore or a river dips the land below it.
@@ -12134,6 +12143,8 @@ export const layOverlay = (
     wonderPlaceholder(layer, wonder, overlay.wonder!.name, afloat);
     glades.push(layer.taken[layer.taken.length - 1]!);
   }
+
+  laySpecials(true);
 
   const houses = suburbs(layer, overlay);
 

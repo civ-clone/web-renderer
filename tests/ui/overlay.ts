@@ -997,6 +997,71 @@ if (share(3)) {
         ['Desert', 'OilSeep'],
       ]
     );
+
+    // One of your cities' Wonders on its square, once a deposit there's revealed: where it was, as big, on each of 40
+    //  squares, bare, with a special of its land's own and by a road, on land and at sea; and the deposit's drawn on a
+    //  spot of its own, clear of it (#2141).
+    const revealed = (
+      [
+        ['Plains', 'land', [], []],
+        ['Plains', 'land', ['Wheat'], []],
+        ['Plains', 'land', [], [neighbour([1, 0], ['Road'])]],
+        ['Ocean', 'harbour', [], []],
+      ] as [string, 'land' | 'harbour', string[], OverlayNeighbour[]][]
+    ).map(([terrain, kind, own, around]) =>
+      Array.from({ length: 40 }, (_, at) => {
+        const on = place(at % 20, Math.floor(at / 20), {
+            height: () => (kind === 'land' ? 0.1 : -0.1),
+          }),
+          tile = square(around.length > 0 ? ['Road'] : [], {
+            terrain,
+            features: own,
+          }),
+          laidWith = (marked: { special: string }[]) => {
+            lookUpMarkedSpecials(() => marked);
+
+            return layOverlay(
+              overlayFor(tile, around, { name: 'Pyramids', kind })!,
+              on,
+              soup()
+            );
+          },
+          before = laidWith([]),
+          after = laidWith([{ special: 'Iron' }]),
+          deposit = after.taken.find(
+            (each) =>
+              !before.taken.some(
+                (other) => JSON.stringify(other) === JSON.stringify(each)
+              )
+          );
+
+        return [
+          before.wonder !== undefined &&
+            JSON.stringify(before.wonder) === JSON.stringify(after.wonder),
+          deposit !== undefined &&
+            Math.hypot(
+              deposit[0] - before.wonder!.at[0],
+              deposit[1] - before.wonder!.at[1]
+            ) >=
+              deposit[2] +
+                Math.hypot(before.wonder!.width, before.wonder!.depth) / 2 -
+                1e-9,
+        ];
+      })
+    );
+
+    expect(
+      'a deposit revealed on a Wonder’s square is drawn clear of it, and the Wonder stays where it was, as big',
+      revealed.map((each) =>
+        [0, 1].map((which) => each.filter((one) => !one[which]).length)
+      ),
+      [
+        [0, 0],
+        [0, 0],
+        [0, 0],
+        [0, 0],
+      ]
+    );
   } finally {
     lookUpMarkedSpecials(() => []);
   }

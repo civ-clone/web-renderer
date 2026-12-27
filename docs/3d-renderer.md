@@ -2810,7 +2810,8 @@ A Wonder stands on one of its city's squares, near the city, as Civ5 places them
     - of its kind: a `harbour` on the sea beside the land, else on the coast, else on any land a town could build on
       (not mountains, nor a square never seen); a `coast` else on any such land;
     - the nearest ring first, a `line` the furthest;
-    - then the ground it prefers, then one with no special, then a seed from the city, the Wonder and the square.
+    - then the ground it prefers, then one with no special of its land's own (a mark's may come later, and moves no
+      Wonder, `ownSpecialsOn`), then a seed from the city, the Wonder and the square.
     - A `harbour`'s sea is never the square a city's street runs down to its quay on, its own city's or another's.
     - A Wonder that finds no square isn't drawn: a city can have more Wonders than squares that suit them.
   - **Taken ground:** a mine, a fortress, an airbase, a hut or a city rules a square out. Fields don't: they give way
