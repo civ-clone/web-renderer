@@ -20,6 +20,7 @@ import startFromSetup, {
 import {
   cell,
   civilizationOptions,
+  holdInput,
   leaderName,
   option,
   select,
@@ -424,9 +425,9 @@ export class GameSetupWindow extends Window {
     }
 
     this.#gridSelect.disabled = setup.earthHoldsGrid();
-    this.#widthInput.disabled = setup.earth;
-    this.#heightInput.disabled = setup.earth;
-    this.#landInputs.forEach((input) => (input.disabled = setup.earth));
+    [this.#widthInput, this.#heightInput, ...this.#landInputs].forEach(
+      (input) => holdInput(input, setup.earth)
+    );
 
     if (document.activeElement !== this.#widthInput) {
       this.#widthInput.value = String(setup.width);

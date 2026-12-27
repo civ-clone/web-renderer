@@ -9,6 +9,7 @@ import GameSetup, {
 import {
   cell,
   civilizationOptions,
+  holdInput,
   leaderName,
   option,
   select,
@@ -503,7 +504,7 @@ export class GameSetupForm extends Window {
     this.#gridSelect.value = setup.topologyId;
     this.#gridSelect.disabled = setup.earthHoldsGrid();
     [this.#widthInput, this.#heightInput, ...this.#landInputs].forEach(
-      (input) => (input.disabled = setup.earth)
+      (input) => holdInput(input, setup.earth)
     );
 
     if (document.activeElement !== this.#widthInput) {

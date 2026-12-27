@@ -499,7 +499,9 @@ const run = async (): Promise<void> => {
               .slice(input.type === 'radio' ? -2 : -1)
               .join(' > ')}${
               input.indeterminate ? ' mixed' : input.checked ? ' on' : ' off'
-            }${input.disabled ? ' (disabled)' : ''}`
+            }${input.disabled ? ' (disabled)' : ''}${
+              input.getAttribute('aria-disabled') === 'true' ? ' (held)' : ''
+            }`
         ),
       byId = (id: string | null): string | null =>
         id === null
@@ -518,7 +520,7 @@ const run = async (): Promise<void> => {
         `checkbox ${OBSOLESCENCE} on`,
         'radio test:settlers > test:settlers/original on',
         'radio test:settlers > test:settlers/enhanced off',
-        'checkbox test:settlers/extra on (disabled)',
+        'checkbox test:settlers/extra on (held)',
         'checkbox test:unnamed on',
         'checkbox test:named-rule on',
       ]
@@ -1387,8 +1389,28 @@ const run = async (): Promise<void> => {
         box.disabled,
         box.checked,
         [...holder.querySelectorAll('fieldset')].map(
-          (fieldset) => (fieldset as HTMLFieldSetElement).disabled
+          (fieldset) => fieldset.getAttribute('aria-disabled') === 'true'
         ),
+        // Each radio button: held, and in the tab order still (#2043), or taking a click.
+        [
+          ...new Set(
+            [
+              ...holder.querySelectorAll<HTMLInputElement>(
+                'input[type="radio"]'
+              ),
+            ].map((radio) =>
+              [
+                radio.disabled ? 'disabled' : '',
+                radio.getAttribute('aria-disabled') === 'true' ? 'held' : '',
+                radio.dispatchEvent(new Event('click', { cancelable: true }))
+                  ? 'takes a click'
+                  : '',
+              ]
+                .filter(Boolean)
+                .join(', ')
+            )
+          ),
+        ],
         [...holder.querySelectorAll<HTMLInputElement>('input[type="radio"]')]
           .filter((radio) => radio.checked)
           .map((radio) => radio.value),
@@ -1402,6 +1424,7 @@ const run = async (): Promise<void> => {
       false,
       false,
       [true, true],
+      ['held'],
       ['test:gated/level/b', 'test:gated/deeper/level/b'],
     ]
   );
@@ -1409,6 +1432,7 @@ const run = async (): Promise<void> => {
     false,
     true,
     [false, false],
+    ['takes a click'],
     ['test:gated/level/b', 'test:gated/deeper/level/b'],
   ]);
 

@@ -32,6 +32,11 @@ process.on('exit', (code: number): void => {
   }
 });
 
+// Whether an input is held: said to be, and only to be read.
+const held = (input: Element): boolean =>
+  input.getAttribute('aria-disabled') === 'true' &&
+  input.hasAttribute('readonly');
+
 const expect = (description: string, actual: unknown, expected: unknown) => {
   checks++;
 
@@ -302,7 +307,7 @@ const run = async (): Promise<void> => {
   expect(
     'its inputs are enabled',
     Array.from(view.q('details.advanced').querySelectorAll('input')).map(
-      (input) => (input as HTMLInputElement).disabled
+      (input) => held(input) || (input as HTMLInputElement).disabled
     ),
     [false, false, false, false, false]
   );
@@ -628,9 +633,9 @@ const run = async (): Promise<void> => {
 
   expect('Earth is selected', view.map().value, 'earth:normal');
   expect(
-    'Earth disables the width, height and land inputs',
+    'Earth holds the width, height and land inputs, which stay in the tab order (#2043)',
     Array.from(view.q('details.advanced').querySelectorAll('input')).map(
-      (input) => (input as HTMLInputElement).disabled
+      (input) => held(input) && !(input as HTMLInputElement).disabled
     ),
     [true, true, true, true, true]
   );
@@ -646,7 +651,7 @@ const run = async (): Promise<void> => {
   expect(
     'choosing a plain size again enables the inputs',
     Array.from(view.q('details.advanced').querySelectorAll('input')).map(
-      (input) => (input as HTMLInputElement).disabled
+      (input) => held(input) || (input as HTMLInputElement).disabled
     ),
     [false, false, false, false, false]
   );
@@ -745,7 +750,7 @@ const run = async (): Promise<void> => {
   view = await open({ preset: { earth: true } });
 
   expect('the Earth preset starts on Earth', view.map().value, 'earth:normal');
-  expect('with the inputs held', view.input('width').disabled, true);
+  expect('with the inputs held', held(view.input('width')), true);
   expect(
     'and the details closed',
     view.q('details.advanced').hasAttribute('open'),

@@ -8,6 +8,9 @@
 //  rules' own words beneath; and a set that names a rule that isn't loaded, said quietly. While one that blocks
 //  stands, Start is held, and is described by it. A rule another set has replaced says so beside its name.
 //
+// What can't be changed is greyed out and takes no click, but keeps its place in the tab order (`holdInput`), for a
+//  screen reader to say what it is and why (#2043).
+//
 // A choice beneath a set that is switched off is greyed out (#1008). Switching a set off doesn't reach into a choice
 //  inside it, which keeps its pick for when the set is on again, so the choice says what the set does when it is on.
 //  The registry doesn't say so itself (`describe()` has the choice active), so this is worked out here until it does
@@ -23,7 +26,7 @@ import GameSetup, {
   gameOf,
 } from '@civ-clone/ui-client/lib/gameSetup';
 import { gameTitle } from './gameNames';
-import { holdControls } from './setupControls';
+import { holdControls, holdInput } from './setupControls';
 import Transport from '@civ-clone/ui-client/Transport';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
 import i18next, { t } from 'i18next';
@@ -140,14 +143,14 @@ const input = (
   label: string,
   {
     checked = false,
-    disabled = false,
+    held = false,
     mixed = false,
     name = '',
     note = [],
     value = '',
   }: {
     checked?: boolean;
-    disabled?: boolean;
+    held?: boolean;
     mixed?: boolean;
     name?: string;
     note?: Node[];
@@ -160,7 +163,7 @@ const input = (
 
   control.type = type;
   control.checked = checked;
-  control.disabled = disabled;
+  holdInput(control, held);
   control.indeterminate = mixed;
   control.dataset.ruleSet = focusKey;
 
@@ -177,15 +180,19 @@ const input = (
   return [control, wrapper, named];
 };
 
+// What's above a node: whether a set it's beneath is switched off, and whether a choice it's in can't be picked from.
+type Above = { off: boolean; held: boolean };
+
 const item = (
   node: RuleSetNode,
   path: string,
   change: (choice: RuleSetChoice) => void,
   marked: Marked,
-  // Whether a set this is beneath is switched off.
-  off: boolean
+  { off, held }: Above
 ): HTMLLIElement => {
   const element = document.createElement('li'),
+    // A choice that can't be picked from holds everything in it.
+    heldHere = held || (node.kind === 'choice' && (!node.active || off)),
     here = under(path, node.id),
     // What is beneath `of`, as a list named by what it is beneath.
     inside = (
@@ -200,14 +207,10 @@ const item = (
         return [];
       }
 
-      const beneath = list(
-        shown,
-        of,
-        at,
-        change,
-        marked,
-        off || (of.kind === 'set' && of.state === 'off')
-      );
+      const beneath = list(shown, of, at, change, marked, {
+        off: off || (of.kind === 'set' && of.state === 'off'),
+        held: heldHere,
+      });
 
       beneath.setAttribute('aria-labelledby', label.id);
 
@@ -221,7 +224,10 @@ const item = (
     const group = document.createElement('fieldset'),
       about = described(node.id);
 
-    group.disabled = !node.active || off;
+    if (heldHere) {
+      group.setAttribute('aria-disabled', 'true');
+    }
+
     describedBy(group, about, mark(element, null, node.id, marked));
 
     const legend = text('legend', 'rule-set-name', ruleSetName(node.id));
@@ -240,6 +246,7 @@ const item = (
             ruleSetName(member.id),
             {
               checked: member.id === node.chosen,
+              held: heldHere,
               name: `rule-set:${here}`,
               note: replaced(member),
               value: member.id,
@@ -305,7 +312,7 @@ const item = (
     ruleSetName(node.id),
     {
       checked: node.state === 'on',
-      disabled: !node.active,
+      held: held || !node.active,
       mixed: node.state === 'mixed',
       note: replaced(node),
     }
@@ -328,12 +335,14 @@ const list = (
   path: string,
   change: (choice: RuleSetChoice) => void,
   marked: Marked,
-  off: boolean = false
+  above: Above = { off: false, held: false }
 ): HTMLUListElement => {
   const element = document.createElement('ul');
 
   element.className = 'rule-sets';
-  element.append(...nodes.map((node) => item(node, path, change, marked, off)));
+  element.append(
+    ...nodes.map((node) => item(node, path, change, marked, above))
+  );
 
   return element;
 };
@@ -562,7 +571,7 @@ export const addOnDescription = (id: string): string =>
 /**
  * The add-ons a game can be played with (#1817), a checkbox each, above the rule sets. Ticking or clearing one is a
  *  change of game, so it is `switchTo` the same set with the add-ons as they would be: the setup is opened again on a
- *  worker with that game. One that can't be played with a ticked add-on is disabled, and says which.
+ *  worker with that game. One that can't be played with a ticked add-on is held, and says which.
  */
 const renderAddOns = ({ choice, switchTo }: SetupGame): HTMLElement[] => {
   const addOns = choice.addOns ?? [];
@@ -591,7 +600,7 @@ const renderAddOns = ({ choice, switchTo }: SetupGame): HTMLElement[] => {
         // A core add-on is part of the rules: ticked, and not to be cleared.
         [control, wrapper] = input('checkbox', id, addOnName(id), {
           checked: on || core,
-          disabled: core || clashes.length > 0,
+          held: core || clashes.length > 0,
         }),
         description = addOnDescription(id),
         lines: HTMLElement[] = [];

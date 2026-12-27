@@ -190,6 +190,10 @@
       gap: 0.5em;
     }
 
+    > label:has(> input[aria-disabled='true']) {
+      cursor: default;
+    }
+
     fieldset {
       border: 0;
       margin: 0;
@@ -199,7 +203,7 @@
 
     // A choice beneath a set switched off (#1008): its name, alternatives and lines muted with its radio buttons, and
     //  nothing in it to click.
-    fieldset:disabled {
+    fieldset[aria-disabled='true'] {
       color: var(--ui-fg-muted);
 
       .rule-set-alternative > label {

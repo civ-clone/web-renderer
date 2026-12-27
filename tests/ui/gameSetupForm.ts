@@ -383,7 +383,11 @@ const run = async (): Promise<void> => {
   expect(
     "Earth's land is its map's: the Advanced fields are held",
     Array.from(view.q('details').querySelectorAll('input')).map(
-      (input) => (input as HTMLInputElement).disabled
+      (input) =>
+        input.getAttribute('aria-disabled') === 'true' &&
+        input.hasAttribute('readonly') &&
+        // Still in the tab order (#2043).
+        !(input as HTMLInputElement).disabled
     ),
     [true, true, true, true, true]
   );
