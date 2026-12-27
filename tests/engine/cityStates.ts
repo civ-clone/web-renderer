@@ -501,7 +501,11 @@ const play = (name: string, path: string): void => {
                 })),
             ]
           : [
-              { kind: 'human' },
+              // Not drawn where the game is played on until someone has cities to give: a game that goes on.
+              {
+                kind: 'human',
+                ...(name === 'gain' ? { civilization: 'Roman' } : {}),
+              },
               { kind: 'computer' },
               { kind: 'computer' },
               { kind: 'computer', cityState: true },
@@ -520,7 +524,14 @@ const play = (name: string, path: string): void => {
     receivers.get('start')!(null);
 
     if (name === 'gain') {
-      await until(() => giver() !== undefined || failed() !== null);
+      const over = (): boolean =>
+        sent.some(({ channel }) => channel === 'gameOver');
+
+      await until(() => giver() !== undefined || failed() !== null || over());
+
+      if (giver() === undefined && over()) {
+        throw new Error('The game was over before anyone had cities to give.');
+      }
 
       if (failed() !== null) {
         report(first);

@@ -74,6 +74,7 @@ import civilopediaData, {
   situationOf,
 } from './lib/civilopedia';
 import worldSizesData from './lib/worldSizes';
+import { MapToPlay } from '@civ-clone/core-world-generator/Rules/CivilizationAllowed';
 import { instance as aiClientRegistryInstance } from '@civ-clone/core-ai-client/AIClientRegistry';
 import {
   Seat,
@@ -84,6 +85,7 @@ import {
   SeatChoice,
   TakenCivilizations,
   applySeatChoice,
+  drawSeatChoice,
   resolveSeatChoice,
 } from './lib/seats';
 import hasMet from './lib/hasMet';
@@ -104,6 +106,11 @@ type ResolvedSeat = {
   seat: Seat;
   choice: SeatChoice;
 };
+
+const chosenCivilizations = (seats: ResolvedSeat[]): (typeof Civilization)[] =>
+  seats.flatMap(({ choice: { CivilizationType } }) =>
+    CivilizationType === null ? [] : [CivilizationType as typeof Civilization]
+  );
 
 // A list of names the page or a file sent, or nothing where it sent none. Anything else is refused, not taken for
 //  none: a game asked for with add-ons that can't be read isn't played without them.
@@ -906,26 +913,56 @@ export class Game implements IGame {
       : 0;
   }
 
+  // The map the game asks for, as the rules are asked who can play on it before it's built.
+  #mapAskedFor(): MapToPlay {
+    const earth = engine.option('earth', false);
+
+    return {
+      ...mapToPlayFor({
+        topologyId: String(engine.option('topologyId', 'square')),
+        earth: Boolean(earth),
+        width: Number(engine.option('width')),
+        height: Number(engine.option('height')),
+      }),
+      // An Earth asked for by name, which a rule set may have several of.
+      ...(typeof earth === 'string' ? { generatorId: earth } : {}),
+    };
+  }
+
+  // What the person here left to chance as they set the game up seat by seat is drawn, once every other seat's choice is
+  //  known, so they aren't asked for it as it starts (#2350). Not for a game that sets up no seats (`players`), which has
+  //  asked them nothing; nor for someone playing from their own page (#162), who has chosen nothing themself and is
+  //  asked there.
+  #drawPeople(seats: ResolvedSeat[]): ResolvedSeat[] {
+    if ((engine.option('seats') ?? null) === null) {
+      return seats;
+    }
+
+    return seats.map(({ seat, choice }): ResolvedSeat => {
+      if (seat.kind !== 'human' || seat.remote !== undefined) {
+        return { seat, choice };
+      }
+
+      // Only one person plays here, so no other seat's drawn meanwhile.
+      return {
+        seat,
+        choice: drawSeatChoice(
+          choice,
+          chosenCivilizations(seats),
+          this.#mapAskedFor(),
+          defaultGame,
+          defaultGame.rng
+        ),
+      };
+    });
+  }
+
   // A city state's seat left to chance is drawn one before the world's built (#2299), beside the civilizations every
   //  other seat has chosen: the rules seat the rest beside it, so it leaves them room. One the map has no room for (an
   //  Earth, where each starts in its own place) isn't played. Nothing's drawn for a game without one.
   #drawCityStates(seats: ResolvedSeat[]): ResolvedSeat[] {
-    const earth = engine.option('earth', false),
-      map = {
-        ...mapToPlayFor({
-          topologyId: String(engine.option('topologyId', 'square')),
-          earth: Boolean(earth),
-          width: Number(engine.option('width')),
-          height: Number(engine.option('height')),
-        }),
-        // An Earth asked for by name, which a rule set may have several of.
-        ...(typeof earth === 'string' ? { generatorId: earth } : {}),
-      },
-      chosen = seats.flatMap(({ choice: { CivilizationType } }) =>
-        CivilizationType === null
-          ? []
-          : [CivilizationType as typeof Civilization]
-      ),
+    const map = this.#mapAskedFor(),
+      chosen = chosenCivilizations(seats),
       // The players who are yet to choose, or be given, a civilization.
       waiting = seats.filter(
         ({ seat, choice }) =>
@@ -991,7 +1028,7 @@ export class Game implements IGame {
     });
 
     if (!seats.some(({ cityState }) => cityState)) {
-      return resolved;
+      return this.#drawPeople(resolved);
     }
 
     // Each player needs a civilization, whatever the city states have chosen (#2299).
@@ -1012,7 +1049,7 @@ export class Game implements IGame {
       );
     }
 
-    return this.#drawCityStates(resolved);
+    return this.#drawCityStates(this.#drawPeople(resolved));
   }
 
   // Each player connected from somewhere else (#162) takes a computer's seat, in order, as that seat was set up:

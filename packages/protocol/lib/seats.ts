@@ -1,6 +1,6 @@
 import { withoutTagCharacters } from '../yieldMark';
 
-/** The choice that leaves a civilization or leader to be asked for, or drawn, when the world is built. */
+/** The choice that leaves a civilization or leader to be drawn as the game starts, or asked for (#2350). */
 export const RANDOM = 'random';
 
 export type SeatKind = 'human' | 'computer';

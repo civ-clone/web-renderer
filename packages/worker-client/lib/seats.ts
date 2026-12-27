@@ -1,6 +1,10 @@
 // A seat's choices as the worker meets them (#865), moved out of the protocol, which says only what a seat is: the
 //  civilization and leader it chose, resolved to classes and given to its player when the game starts.
 
+import {
+  MapToPlay,
+  allowedCivilizations,
+} from '@civ-clone/core-world-generator/Rules/CivilizationAllowed';
 import { RANDOM, Seat } from '@civ-clone/ui-protocol/lib/seats';
 import Civilization from '@civ-clone/core-civilization/Civilization';
 import { IConstructor } from '@civ-clone/core-registry/Registry';
@@ -32,8 +36,8 @@ export type SeatChoice = {
 /**
  * Resolve the civilization, and the leader, a seat chose, or throw for a choice that can't be met: a name nothing
  * answers to, a leader without a civilization or of another one, or a civilization already chosen for a seat. `taken`
- * is shared across one game's seats. `random` or nothing leaves that choice to the `world:built` rules, which keep
- * whatever is set beforehand (civ1-player). A city state's seat can also have a civilization that is only ever one
+ * is shared across one game's seats. `random` or nothing leaves that choice to be drawn (`drawSeatChoice`), or to the
+ * `world:built` rules, which keep whatever is set beforehand (civ1-player). A city state's seat can also have a civilization that is only ever one
  * (#2299); with none in the game, its plugins have no city states, and the seat is refused.
  */
 export const resolveSeatChoice = (
@@ -91,6 +95,42 @@ export const resolveSeatChoice = (
   }
 
   return { CivilizationType, LeaderType };
+};
+
+/**
+ * What a person's seat left to chance, drawn (#2350): the setup asked them already, so they aren't asked again as the game
+ *  starts. A civilization the rules let play on `map` beside those `chosen` for the other seats, or, with none of those
+ *  left, any other, as a player choosing one as the game starts is offered (base-player's `seatPlayers`); and one of
+ *  its leaders. What the seat chose is kept.
+ */
+export const drawSeatChoice = (
+  { CivilizationType, LeaderType }: SeatChoice,
+  chosen: readonly (typeof Civilization)[],
+  map: MapToPlay,
+  game: Pick<Game, 'civilizations' | 'leaders' | 'rules'>,
+  random: () => number
+): SeatChoice => {
+  // Only a real choice takes a random number: one with a single leader leaves the game's sequence as it was.
+  const pick = <T>(from: T[]): T | null =>
+      from[from.length > 1 ? Math.floor(random() * from.length) : 0] ?? null,
+    draw = (): IConstructor<Civilization> | null => {
+      const left = (
+          game.civilizations.entries() as (typeof Civilization)[]
+        ).filter((Available) => !chosen.includes(Available)),
+        allowed = allowedCivilizations(left, chosen, map, game.rules);
+
+      return pick(
+        allowed.length > 0 ? allowed : left
+      ) as IConstructor<Civilization> | null;
+    },
+    Drawn = CivilizationType ?? draw();
+
+  return {
+    CivilizationType: Drawn,
+    LeaderType:
+      LeaderType ??
+      (Drawn === null ? null : pick(game.leaders.getByCivilization(Drawn))),
+  };
 };
 
 /** Give `player` what its seat chose, as `resolveSeatChoice` resolved it. */
