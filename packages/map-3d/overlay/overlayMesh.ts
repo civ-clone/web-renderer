@@ -7297,9 +7297,17 @@ const aqueduct = (layer: Layer, overlay: SquareOverlay): void => {
 };
 
 /**
+ * How far from its square's middle the Great Wall's run keeps: out of the room kept for a unit there, which holds its
+ *  stand, its ring and a fortified one's bank (`UNIT_ROOM`), by a gap, and by its gatehouse's corners, the widest of
+ *  what stands on it.
+ */
+export const GREAT_WALL_CLEAR =
+  UNIT_ROOM + GAP + GREAT_WALL.tower * GATEHOUSE * Math.SQRT1_2;
+
+/**
  * A piece of the Great Wall's run across the square (`walls.ts`), where its overlay has one: from joint to joint, or out
- *  to its run's end, bowed away from its city clear of a unit at its middle, its ring and a fortified unit's bank; open
- *  where a way a unit walks, a road, a railroad or a river crosses it, a tower either side of each opening, at its
+ *  to its run's end, bowed away from its city clear of a unit at its middle (`GREAT_WALL_CLEAR`); open where a way a
+ *  unit walks, a road, a railroad or a river crosses it, a tower either side of each opening, at its
  *  run's end and at its middle; at the Wonder's own square, its gate, the opening at its middle between its gatehouse's
  *  larger towers, or a gatehouse where nothing crosses. Not over the water. What's laid after it keeps off it, as off
  *  a road.
@@ -7324,8 +7332,7 @@ const greatWall = (layer: Layer, overlay: SquareOverlay): void => {
       centre,
       joints,
       piece.city,
-      // Its gatehouse's corners too, the widest of what stands on it.
-      UNIT_ROOM + GAP + GREAT_WALL.tower * GATEHOUSE * Math.SQRT1_2,
+      GREAT_WALL_CLEAR,
       // A run's end between the ways off the square, not along one.
       joints.length === 1
         ? wallEnd(

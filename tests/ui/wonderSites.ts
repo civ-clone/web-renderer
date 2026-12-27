@@ -73,6 +73,7 @@ import {
   WonderModel,
   FARMSTEAD_COLOURS,
   FIELD_COLOURS,
+  GREAT_WALL_CLEAR,
   OverlayPlace,
   WALK_ROOM,
   layOverlay,
@@ -85,6 +86,8 @@ import { lookUpPluginNaturalWonders } from '@civ-clone/ui-models-builtin/natural
 import { Stage } from '@civ-clone/ui-map-3d/stage';
 import World from '@civ-clone/ui-client/lib/World';
 import { TopologyId } from '@civ-clone/ui-protocol/topology';
+import groundLayoutFor from '@civ-clone/ui-map-3d/layouts';
+import topologyFor from '@civ-clone/ui-client/lib/topologyFor';
 import { Color, Euler, Vector3 } from 'three';
 
 const failures: string[] = [];
@@ -2019,6 +2022,83 @@ const hullOf = (points: readonly Point[]): Point[] => {
 
           return found;
         };
+        // The boxes `from` lays in `css`, each its twelve triangles' corners, across the ground, in the order laid.
+        const solidsIn = (from: Land, css: string): Point[][] => {
+          const colour = rgb(css),
+            points: Point[] = [];
+
+          new Set(
+            Array.from({ length: size * size }, (_, index) =>
+              from.overlayKeyOf(index % size, Math.floor(index / size))
+            )
+          ).forEach((chunk) => {
+            const [i, j] = chunk.split(',').map(Number) as [number, number],
+              mesh = from.overlayOf(i, j);
+
+            for (
+              let index = 0;
+              mesh !== null && index < mesh.positions.length;
+              index += 3
+            ) {
+              if (
+                colour.every(
+                  (part, n) => Math.abs(mesh.colours[index + n]! - part) < 1e-4
+                )
+              ) {
+                points.push([
+                  mesh.positions[index]! + mesh.u,
+                  mesh.positions[index + 2]! + mesh.v,
+                ]);
+              }
+            }
+          });
+
+          return Array.from(
+            { length: Math.ceil(points.length / 36) },
+            (_, at) => points.slice(at * 36, at * 36 + 36)
+          );
+        };
+        // Points down the middle of the box whose corners across the ground are `points`, from one end to the other.
+        const alongBox = (points: Point[]): Point[] => {
+          const far = (from: Point): Point =>
+              points.reduce((best, point) =>
+                Math.hypot(point[0] - from[0], point[1] - from[1]) >
+                Math.hypot(best[0] - from[0], best[1] - from[1])
+                  ? point
+                  : best
+              ),
+            // Two corners across it from each other, and the other two; its ends are halfway between the two nearest.
+            a = points[0]!,
+            c = far(a),
+            b = points.reduce((best, point) =>
+              Math.min(
+                Math.hypot(point[0] - a[0], point[1] - a[1]),
+                Math.hypot(point[0] - c[0], point[1] - c[1])
+              ) >
+              Math.min(
+                Math.hypot(best[0] - a[0], best[1] - a[1]),
+                Math.hypot(best[0] - c[0], best[1] - c[1])
+              )
+                ? point
+                : best
+            ),
+            d: Point = [a[0] + c[0] - b[0], a[1] + c[1] - b[1]],
+            mid = (p: Point, q: Point): Point => [
+              (p[0] + q[0]) / 2,
+              (p[1] + q[1]) / 2,
+            ],
+            short =
+              Math.hypot(a[0] - b[0], a[1] - b[1]) <
+              Math.hypot(a[0] - d[0], a[1] - d[1]),
+            [from, to] = short
+              ? [mid(a, b), mid(c, d)]
+              : [mid(a, d), mid(b, c)];
+
+          return Array.from({ length: 21 }, (_, n) => [
+            from[0] + ((to[0] - from[0]) * n) / 20,
+            from[1] + ((to[1] - from[1]) * n) / 20,
+          ]);
+        };
         const laidStone = (from: Land) => laidIn(from, looks);
 
         const stoneAt = laidStone(land),
@@ -2045,7 +2125,20 @@ const hullOf = (points: readonly Point[]): Point[] => {
         {
           const pieces = [...land.wallPieces()],
             walled = laidIn(land, [GREAT_WALL_STONE]),
+            // Its lengths and towers, each a box, by the square its middle's on, so whose piece it is, though a
+            //  length reaches a little past the edge it meets the next at.
+            boxes = new Map<string, Point[][]>(),
             fault: string[] = [];
+
+          solidsIn(land, GREAT_WALL_STONE).forEach((points) => {
+            const [x, y] = land.layout.tileAt(
+                points.reduce((sum, [u]) => sum + u, 0) / points.length,
+                points.reduce((sum, [, v]) => sum + v, 0) / points.length
+              ),
+              key = `${x},${y}`;
+
+            boxes.set(key, [...(boxes.get(key) ?? []), points]);
+          });
 
           pieces.forEach(([key, { city, joins }]) => {
             const [x, y] = key.split(',').map(Number) as [number, number],
@@ -2077,7 +2170,11 @@ const hullOf = (points: readonly Point[]): Point[] => {
                 const [tu, tv] = land.layout.centre(nx, ny),
                   [du, dv] = [tu - cu, tv - cv],
                   span = Math.hypot(du, dv),
-                  near = points.filter(([u, , v]) => {
+                  // Along each length, from end to end, not only its corners, as one may lie straight across the way.
+                  near = [
+                    ...points.map(([u, , v]): Point => [u, v]),
+                    ...(boxes.get(key) ?? []).flatMap(alongBox),
+                  ].filter(([u, v]) => {
                     const along = ((u - cu) * du + (v - cv) * dv) / span;
 
                     return (
@@ -2098,12 +2195,12 @@ const hullOf = (points: readonly Point[]): Point[] => {
                   wu,
                   wv,
                 ]),
-                // How near the joint each side's wall comes.
+                // How near the joint each side's own wall comes.
                 nearest = (at: string) =>
                   Math.min(
-                    ...(walled.get(at) ?? []).map(([u, , v]) =>
-                      Math.hypot(u - joint[0], v - joint[1])
-                    )
+                    ...(boxes.get(at) ?? [])
+                      .flat()
+                      .map(([u, v]) => Math.hypot(u - joint[0], v - joint[1]))
                   ),
                 mine = nearest(key),
                 theirs = nearest(next);
@@ -3118,6 +3215,56 @@ const hullOf = (points: readonly Point[]): Point[] => {
   );
 }
 
+// Hills first, and stopping at another Wonder's square, where a run has a choice: from its gate, three squares beside it
+//  across an edge, one of them hills, whichever the city's seed would have next; and one of them another Wonder's.
+{
+  const ringed = (hill: string | null) =>
+      ['2,0', '2,1', '2,-1', '3,0'].map((at) =>
+        ground(at, 2, { hill: at === hill })
+      ),
+    edges = (key: string) => (key === '2,0' ? ['2,1', '2,-1', '3,0'] : ['2,0']),
+    runOf = (seed: number, hill: string | null, other: string | null) =>
+      [
+        ...wallRuns(
+          [cityOf(['GreatWall', 'Pyramids'], ringed(hill), '0,0', seed)],
+          new Map<string, WonderPlace>([
+            ['2,0', { city: '0,0', wonder: 'GreatWall', kind: 'line' }],
+            ...(other === null
+              ? []
+              : [
+                  [
+                    other,
+                    { city: '0,0', wonder: 'Pyramids', kind: 'land' },
+                  ] as [string, WonderPlace],
+                ]),
+          ]),
+          edges
+        ).keys(),
+      ].filter((key) => key !== '2,0'),
+    seeds = Array.from({ length: 24 }, (_, seed) => seed + 1),
+    beside = ['2,1', '2,-1', '3,0'];
+
+  expect(
+    'the Great Wall’s run takes the hills beside it before flat land, whatever its city’s seed; and never another Wonder’s square, on its own ring',
+    [
+      // Two of the three each time, one each way: with no hills, not the same two for every seed.
+      new Set(seeds.map((seed) => runOf(seed, null, null).sort().join())).size >
+        1,
+      beside.flatMap((hill) =>
+        seeds.filter((seed) => runOf(seed, hill, null)[0] !== hill)
+      ),
+      beside.flatMap((other) =>
+        seeds.filter((seed) => {
+          const run = runOf(seed, null, other);
+
+          return run.length !== 2 || run.includes(other);
+        })
+      ),
+    ],
+    [true, [], []]
+  );
+}
+
 // An aqueduct's run (`aqueductRuns`): from its city out, square by square across their edges, to the nearest spring
 //  in the hills or mountains, else the nearest river, else a square out; never through a Wonder's square, the Great
 //  Wall's run, or ground that's taken; on a mountain only at its end; none for a city with no aqueduct.
@@ -3403,6 +3550,108 @@ const hullOf = (points: readonly Point[]): Point[] => {
     ]
   );
 }
+
+// On every grid, across a square of an even row and an odd, between each two edges it may join across, and from each
+//  to a run's end, for a city anywhere it may be: some bow keeps all its straight lengths clear of the middle, so none's
+//  laid through a unit there.
+(['square', 'staggered-iso', 'hex-odd-r'] as TopologyId[]).forEach(
+  (topologyId) => {
+    const topology = topologyFor({ width: 20, height: 20, topologyId }),
+      layout = groundLayoutFor({
+        width: 20,
+        height: 20,
+        topologyId,
+        wrapsY: topology.wrapsY(),
+      }),
+      through: string[] = [];
+    let tried = 0;
+
+    [10, 11].forEach((y) => {
+      const centre = layout.centre(10, y),
+        toward = (direction: Parameters<typeof topology.offset>[0]): Point => {
+          const [dx, dy] = topology.offset(direction, 10, y);
+
+          return layout.centre(10 + dx, y + dy);
+        },
+        beside = topology.edgeDirections().map(toward),
+        ways = topology.directions().map((direction): Point => {
+          const [u, v] = toward(direction);
+
+          return [u - centre[0], v - centre[1]];
+        });
+
+      for (let dy = -6; dy <= 6; dy++) {
+        for (let dx = -4; dx <= 4; dx++) {
+          const city = layout.centre(10 + dx, y + dy),
+            toCity: Point = [city[0] - centre[0], city[1] - centre[1]],
+            away = Math.hypot(...toCity);
+
+          // Not on the square, nor beside it: a wall's on its city's edge, two squares out.
+          if (away < 1.5 || away > 3) {
+            continue;
+          }
+
+          const out = (at: Point): number =>
+            Math.hypot(at[0] - city[0], at[1] - city[1]);
+
+          beside.forEach((a, first) =>
+            [null, ...beside.slice(first + 1)].forEach((b) => {
+              // As many steps out as the square itself, as each square of a run is: within 0.65 of as far, by its middle.
+              if (
+                [a, b].some(
+                  (each) => each !== null && Math.abs(out(each) - away) > 0.65
+                )
+              ) {
+                return;
+              }
+
+              const joints = [a, b]
+                  .filter((each): each is Point => each !== null)
+                  .map((each) => wallJoint(centre, each, city)),
+                course = wallCourse(
+                  centre,
+                  joints,
+                  toCity,
+                  GREAT_WALL_CLEAR,
+                  b === null
+                    ? wallEnd(centre, joints[0]!, toCity, ways)
+                    : undefined
+                );
+              let nearest = Infinity;
+
+              course.slice(1).forEach((to, index) => {
+                const from = course[index]!;
+
+                for (let along = 0; along <= 1; along += 0.05) {
+                  nearest = Math.min(
+                    nearest,
+                    Math.hypot(
+                      from[0] + (to[0] - from[0]) * along - centre[0],
+                      from[1] + (to[1] - from[1]) * along - centre[1]
+                    )
+                  );
+                }
+              });
+              tried++;
+
+              if (nearest < GREAT_WALL_CLEAR - 1e-9) {
+                through.push(
+                  `${y} ${dx},${dy} ${first} ${b}: ${nearest.toFixed(4)}`
+                );
+              }
+            })
+          );
+        }
+      }
+    });
+
+    expect(
+      `${topologyId}: the wall’s course clear of the middle all along, wherever it joins and its city is`,
+      [tried > 50, through.slice(0, 6)],
+      [true, []]
+    );
+  }
+);
 
 // `names.wonder` as a set of models' manifest names it (`modelSet.ts`): by the engine's name for each Wonder, drawn by a
 //  model the set has, and by none that draws a plant or a special.
