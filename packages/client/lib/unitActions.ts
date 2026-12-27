@@ -21,7 +21,7 @@ export const nameOf = (action: UnitAction): string =>
  *  plugin's price, a target) can say them through `Action.<name>.label` in the `unit` namespace, given the action (what
  *  was asked for, for one a Senate overrules) as `action`: `"Upgrade to $t(unit:{{action.target._}}.name) ({{action.cost}}
  *  gold)"`. Without one, it's the action's name, `Action.<name>.name`, which is what lists of orders with no action in
- *  hand (How to play, a choice of tiles) still say.
+ *  hand (How to play), and the choice of where a long-range order goes (`distantOrders`), still say.
  */
 export const actionLabel = (action: UnitAction): string => {
   const name = nameOf(action);
