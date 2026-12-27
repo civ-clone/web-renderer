@@ -1741,6 +1741,84 @@ const latest = () => {
       'SpreadReligion tile-other',
     ]);
 
+    // One whose label says its values (`Action.<name>.label`), as its button does.
+    i18next.addResources('en', 'unit', {
+      'Action.NamedOrder.name': 'Preach',
+      'Action.NamedOrder.label': 'Preach {{action.creed}}',
+    });
+
+    const removeNamed = neighbourOrders.register('NamedOrder', true),
+      preach = action('NamedOrder', { creed: 'Buddhism' });
+
+    chooseUnitAction(missionary({}), [preach], record);
+
+    const arriving = shown().options;
+
+    choose('nothing');
+
+    chooseNeighbourTarget(
+      missionary({
+        e: [preach],
+        w: [action('NamedOrder', { creed: 'Buddhism' }, otherCityTile)],
+      }),
+      'NamedOrder',
+      record
+    );
+
+    expect(
+      'an order with a label says it on arriving, and in asking which square',
+      [arriving, shown().title],
+      [['Preach Buddhism', 'Nothing for now'], 'Preach Buddhism: where?']
+    );
+
+    (latest().querySelector('header button') as HTMLElement).dispatchEvent(
+      new Event('click', { bubbles: true })
+    );
+
+    // One that says something else for each square, and a name someone typed, which is no markup.
+    chooseNeighbourTarget(
+      missionary({
+        e: [preach],
+        w: [action('NamedOrder', { creed: 'Islam' }, otherCityTile)],
+      }),
+      'NamedOrder',
+      record
+    );
+
+    const differing = [shown().title, shown().options];
+
+    (latest().querySelector('header button') as HTMLElement).dispatchEvent(
+      new Event('click', { bubbles: true })
+    );
+    chooseNeighbourTarget(
+      missionary({
+        e: [action('NamedOrder', { creed: '<b>A</b> & B' })],
+        w: [action('NamedOrder', { creed: '<b>A</b> & B' }, otherCityTile)],
+      }),
+      'NamedOrder',
+      record
+    );
+
+    expect(
+      'where it would do something else on each square, each row says what; and a label is text, not markup',
+      [
+        ...differing,
+        shown().title,
+        latest().querySelectorAll('header b').length,
+      ],
+      [
+        'Preach: where?',
+        ['Babylon: Preach Islam', 'Ur: Preach Buddhism'],
+        'Preach <b>A</b> & B: where?',
+        0,
+      ]
+    );
+
+    (latest().querySelector('header button') as HTMLElement).dispatchEvent(
+      new Event('click', { bubbles: true })
+    );
+    removeNamed();
+
     expect(
       'not offered, it does nothing',
       [

@@ -8,7 +8,7 @@ import { NoticeAnswer, ask, tell } from './messages';
 import { cityNameText } from '../components/lib/city';
 import { ChoiceList, openChoice } from './choiceList';
 import { Opened } from '@civ-clone/ui-platform/lib/opened';
-import { nameOf, neighbourOrders } from './unitActions';
+import { actionLabel, nameOf, neighbourOrders } from './unitActions';
 import { Registry } from '@civ-clone/ui-platform/lib/registry';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { t } from 'i18next';
@@ -970,11 +970,6 @@ export const openArrivalWindow = (
   ) {
     const offered = actionsOnTile.filter((action) => action._ !== 'AbortMove'),
       { city } = orders[0]!.to,
-      label = (action: UnitAction): string =>
-        plainText(`Action.${nameOf(action)}.name`, {
-          defaultValue: nameOf(action),
-          ns: 'unit',
-        }),
       unitName = t(`${unit._}.name`, { defaultValue: unit._, ns: 'unit' });
 
     return openChoice(
@@ -986,10 +981,10 @@ export const openArrivalWindow = (
         : t('NeighbourOrder.arrives', { unit: unitName }),
       [
         ...offered.map((action, index) => ({
-          label: label(action),
+          label: actionLabel(action),
           value: String(index),
           // The button says what the unit will do.
-          primary: label(action),
+          primary: actionLabel(action),
         })),
         // And doing nothing, as a row, so that a lone order isn't answered as the list opens.
         {

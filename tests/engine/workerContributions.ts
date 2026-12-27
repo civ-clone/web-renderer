@@ -21,6 +21,7 @@ import {
   faith,
   offers,
   saints,
+  vows,
 } from './fixtures/uiPackage/worker';
 import {
   PluginSetData,
@@ -447,6 +448,15 @@ const run = async (): Promise<void> => {
   //  player is sent by the visibility filter, nor in a city sent in full. Gone afterwards, so the later checks of the
   //  city have no unit of it.
 
+  // From before it's first sent, what's said of `fixtureOdd`, which can't be.
+  const saidOfOdd: unknown[] = [],
+    logs = console.error;
+
+  console.error = (...args: unknown[]) =>
+    String(args[0]).includes("'fixtureOdd'")
+      ? saidOfOdd.push(args[0])
+      : logs(...args);
+
   const theirUnit = new FixtureMissionary(
       theirs,
       them!,
@@ -574,6 +584,89 @@ const run = async (): Promise<void> => {
       "a change a plugin names sends the unit's tile again to another player who knows it, once",
       tilesSent,
       [{ known: theirUnit.tile().x() }]
+    );
+  }
+
+  // What a plugin shows everyone of a unit by key (`foreign.Unit.data`, #2383): read and copied as the unit is sent; one
+  //  that can't be said is null, and logged, and the unit still sent; its own player is sent the unit's own data alone.
+  {
+    const shownFields = (player: Player) => {
+      const { fixtureCreed, fixtureOdd } = sentTo(player) as {
+        fixtureCreed?: unknown;
+        fixtureOdd?: unknown;
+      };
+
+      return [fixtureCreed, fixtureOdd];
+    };
+
+    const first = shownFields(us!);
+
+    vows.push('poverty');
+
+    const then = shownFields(us!),
+      own = shownFields(them!);
+
+    console.error = logs;
+
+    expect(
+      "another player is sent what a plugin shows of a unit, as it is each time it's sent, and null for what it can't say; its own player isn't",
+      [first, then, own, saidOfOdd.length],
+      [
+        [{ of: 'FixtureMissionary', vows: ['silence'] }, null],
+        [{ of: 'FixtureMissionary', vows: ['silence', 'poverty'] }, null],
+        [undefined, undefined],
+        // Said once, however often it's sent.
+        1,
+      ]
+    );
+
+    expect(
+      'a key every unit has, that isn’t a plain name, that another plugin shows or keeps, or both of its own, or what isn’t a function of the unit, is refused',
+      [
+        () =>
+          contribute('@civ-clone/ui-x', {
+            foreign: { Unit: { data: { tile: () => 1 } } },
+          }),
+        () =>
+          contribute('@civ-clone/ui-x', {
+            foreign: { Unit: { data: { _creed: () => 1 } } },
+          }),
+        () =>
+          contribute('@civ-clone/ui-x', {
+            foreign: { Unit: { data: { fixtureCreed: () => 1 } } },
+          }),
+        () =>
+          contribute('@civ-clone/ui-x', {
+            foreign: { Unit: { data: { fixtureExperience: () => 1 } } },
+          }),
+        () =>
+          contribute('@civ-clone/ui-x', {
+            ownerOnly: { Unit: ['fixtureCreed'] },
+          }),
+        () =>
+          contribute('@civ-clone/ui-x', {
+            foreign: { Unit: { data: { fixtureOwn: () => 1 } } },
+            ownerOnly: { Unit: ['fixtureOwn'] },
+          }),
+        () =>
+          contribute('@civ-clone/ui-x', {
+            foreign: { Unit: { data: { fixtureNew: 'x' as any } } },
+          }),
+        () =>
+          contribute('@civ-clone/ui-x', {
+            foreign: { Unit: { data: [] as any } },
+          }),
+      ].map(refusal),
+      [
+        "@civ-clone/ui-x can't show 'tile' on another player's unit: it isn't a plain name, or every unit has it.",
+        "@civ-clone/ui-x can't show '_creed' on another player's unit: it isn't a plain name, or every unit has it.",
+        "@civ-clone/ui-x can't show 'fixtureCreed' on another player's unit: @civ-clone/ui-test-plugin already shows it, or keeps it from them.",
+        "@civ-clone/ui-x can't show 'fixtureExperience' on another player's unit: @civ-clone/ui-test-plugin already shows it, or keeps it from them.",
+        "@civ-clone/ui-x can't keep 'fixtureCreed' from another player: @civ-clone/ui-test-plugin shows it.",
+        "@civ-clone/ui-x can't both show 'fixtureOwn' on another player's unit and keep it from them.",
+        "@civ-clone/ui-x must give 'fixtureNew' of another player's unit with a function of the unit.",
+        "@civ-clone/ui-x must give what another player's unit shows by key.",
+      ]
     );
   }
 

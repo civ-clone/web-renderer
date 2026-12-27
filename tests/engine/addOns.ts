@@ -1242,6 +1242,14 @@ if (scenario === 'classes') {
             ['@civ-clone/promotions', '@civ-clone/civ2-unit'],
           ],
           [
+            '@civ-clone/religion-civ1',
+            [
+              '@civ-clone/religion',
+              '@civ-clone/civ1-civilization',
+              '@civ-clone/civ1-difficulty',
+            ],
+          ],
+          [
             '@civ-clone/strategic-resources-civ1',
             ['@civ-clone/strategic-resources', '@civ-clone/civ1-unit'],
           ],

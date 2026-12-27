@@ -237,7 +237,11 @@ export class ChoiceWindow extends FilterableWindow {
       }
     );
 
-    list.setAttribute('aria-label', title);
+    // The title is markup, and an attribute isn't: its words, as the heading shows them.
+    list.setAttribute(
+      'aria-label',
+      s(`<span>${title}</span>`).textContent ?? ''
+    );
 
     this.#describe = describe;
     this.#details = details;

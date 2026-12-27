@@ -351,14 +351,19 @@ The aim is that a plugin ships as little worker code as possible, and that no ne
   of that name. A unit's owner-only keys (`ownerOnly.Unit`, base-unit-experience's `experience`) go only where the
   unit goes in full: to its own player, and to a watcher of its civilization, who sees it as its player does (#613).
   Anyone else is sent the unit's stand-in (`UnknownUnit`: what it is, where, whose, whether it's aboard, its hit
-  points), which never reads a plugin's data, but for the improvements a plugin shows (below). `contribute` refuses a key that stand-in sends on purpose or core-unit's
+  points), which never reads a plugin's data, but for the improvements and values a plugin shows (below). `contribute` refuses a key that stand-in sends on purpose or core-unit's
   `Unit` has (`hitPoints`, `moves`, `improvements`). A plugin can show others some of a unit's improvements
   (`foreign.Unit.improvements`, a function of each, #2060): the stand-in then asks it of each, and sends those it
   shows as a unit's own player is sent them, with their ids and class names (`_`, `__`), and whatever keys the
-  improvement's class adds (a promotion adds none); with no plugin showing any, it has no `improvements` at all. Its
+  improvement's class adds (a promotion adds none); with no plugin showing any, it has no `improvements` at all. It can show
+  values of its own too (`foreign.Unit.data`, by key, #2383): `data: { religion: (unit) => … }`, plain data read and
+  copied each time the stand-in is sent, the same for everyone who sees the unit. Give the unit's own data
+  (an `AdditionalData`) the same key, so the page reads either alike: a unit mark that names it in `reads`, say.
+  One that throws or isn't plain data is null, and logged once.
+  `contribute` refuses a key every unit has, and one another plugin shows or keeps to its own player. Its
   `foreign.Unit.changedBy` names engine events, each raised with a unit, after which the unit's tile goes again to
   every other player who knows it: what another player sees of the unit can change where it stands. It keeps a
-  checked copy of what it is given. A foreign field is plain data
+  checked copy of what it is given. A city's foreign field is plain data
   (text, finite numbers, booleans, null, and lists and plain objects of them), read when the city's size is (when it's seen, and
   when rules that draw style or walls redraw a rival's city) and copied, never as it is sent. A plugin's field that throws or isn't plain data, or notice handler that throws or hands back
   no notice, fails alone: the field shows what it last did, the notice isn't told, and the error is logged.
@@ -423,14 +428,14 @@ The aim is that a plugin ships as little worker code as possible, and that no ne
 One small module per registry in the package that owns the list today, each with a test, and the built-in entries
 moved onto it:
 
-| Registry             | Replaces                                                                                           | An entry                                                                      |
-| -------------------- | -------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| Player actions       | `createAction`'s switch (`hud/components/Actions.ts`), `playerActionPanels.ts`, `nextTurnQueue.ts` | action's class name, component, whether it is primary, its place in the queue |
+| Registry             | Replaces                                                                                           | An entry                                                                       |
+| -------------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| Player actions       | `createAction`'s switch (`hud/components/Actions.ts`), `playerActionPanels.ts`, `nextTurnQueue.ts` | action's class name, component, whether it is primary, its place in the queue  |
 | Unit actions         | `unitActionKeys.ts`, `unitActionIcon.ts`'s switch, `unitActionPrompts.ts`'s bribe window           | action's class name, key; its picture; label; group; the window it opens first |
-| Reports              | `reports.ts`, the menu's literal items, `gameKeys.ts`                                              | id, title key, how to open it, menu group, key                                |
-| City screen sections | none today                                                                                         | id, column, order, title, its lines, or what it draws                         |
-| HUD player stats     | the order of the stats in `PlayerDetails.ts`                                                       | id, order, its figure from the player, or the pill it draws                   |
-| Map layers           | `MapView2D`'s fixed list                                                                           | layer, the map's own layer it goes above, order                               |
+| Reports              | `reports.ts`, the menu's literal items, `gameKeys.ts`                                              | id, title key, how to open it, menu group, key                                 |
+| City screen sections | none today                                                                                         | id, column, order, title, its lines, or what it draws                          |
+| HUD player stats     | the order of the stats in `PlayerDetails.ts`                                                       | id, order, its figure from the player, or the pill it draws                    |
+| Map layers           | `MapView2D`'s fixed list                                                                           | layer, the map's own layer it goes above, order                                |
 
 - **Two lifetimes.** What is built in registers when the page loads and stays. What a plugin registers belongs to the
   game: leaving a game replaces only the worker, not the page, so each registry drops its game-scoped entries when the
@@ -497,10 +502,13 @@ Built so far:
   gives no list of layers, is drawn as the unit and logged. The two are separate, as some orders have a picture and no
   key (Road to, Establish trade route). Where an order is listed on the unit card (`orders`, `terrain` or `special`)
   is `unitActionGroups` in `@civ-clone/ui-client/lib/unitCard`; one with nothing registered is listed under `special`.
-  An order's label, on its button, in its tooltip and in the long press menu, is
+  An order's label, on its button, in its tooltip, in the long press menu and in the windows of an order for a tile
+  beside the unit (below), is
   `actionLabel` in `@civ-clone/ui-client/lib/unitActions`: its translation `Action.<name>.label`, given the action, so
   it can say the action's own values (an upgrade's price and target), or else its name, `Action.<name>.name`. It is
-  text, never markup: the long press menu writes it as text. A window an order opens before it's sent (the bribe
+  text, never markup: the long press menu writes it as text. Give an order both: its name is said wherever no one action is
+  meant, as in How to play, and in the title of a window that asks where a long-range order goes, which tile an order
+  whose labels differ is for, or which of its targets it's aimed at. A window an order opens before it's sent (the bribe
   window, a plugin's price to confirm) is `unitActionPrompts` in `@civ-clone/ui-client/lib/unitActionPrompts`, by the
   order's name: `{prompt}`, given the unit, the action, the tile's other actions and what sends one, `perform`. That
   resolves once the worker has answered, with the unit's actions as they are now (or `null` where the page doesn't
@@ -520,7 +528,8 @@ Built so far:
   An order the engine offers only towards a square beside the unit (Religion's Spread religion, from beside a city) is
   registered in `neighbourOrders` in `@civ-clone/ui-client/lib/unitActions`, by its name, as `true`. It then has a button among the unit's own orders, and its key gives it, for the one square beside the unit
   it's offered for, or the square the player chooses from a list (`chooseNeighbourTarget` in
-  `@civ-clone/ui-client/lib/neighbourOrders`); and where it's what moving the unit that way would do, moving asks what it
+  `@civ-clone/ui-client/lib/neighbourOrders`). That list's title says the order's label, or, where the label differs
+  from one square to another, its name, with each label on its row; and where it's what moving the unit that way would do, moving asks what it
   will do, rather than doing it without a word (`openArrivalWindow`). Where moving that way moves first, as into the
   player's own city, it just moves.
 - **Unit details.** A line a plugin adds to the active unit's details, under its square, in both interfaces (how many
@@ -533,13 +542,16 @@ Built so far:
   gives something else, is logged once and left out. `row` is asked whenever the unit is shown, and the details are
   redrawn when a line changes, a node's by its markup (`unitDetailsSignature`).
 - **Unit marks.** A mark a plugin puts on a unit on the map (a chevron for a level owed, docs/promotions-plan.md §11)
-  is `unitMarks` in `@civ-clone/ui-client/lib/unitMarks`: `{order, mark, reads?}`, where `mark` gives `{text, draw}` for
-  a unit from what its data carries, or `null`. The 2D map's units layer calls `draw(context, {x, y, size})` straight
-  after the unit and its letter, in a square at the tile's top right-hand corner clipped to it, leftwards in `order`
-  as many as fit, so the next unit drawn covers it as it covers the unit; the 3D map puts `text` on the unit's flag
-  after the rest. `reads` names the unit's fields the mark depends on (`['experience']`), carried inline, so a patch
-  changing only them draws the unit again. One that throws, or gives something else, is logged once and left out.
-  Marks are registered as the game starts: one registered later shows on a unit as its tile is next drawn.
+  is `unitMarks` in `@civ-clone/ui-client/lib/unitMarks`: `{order, mark, reads?}`, where `mark` gives `{text, draw,
+flag?}` for a unit from what its data carries, or `null`. The 2D map's units layer calls `draw(context, {x, y,
+size})` straight after the unit and its letter, in a square at the tile's top right-hand corner clipped to it,
+  leftwards in `order` as many as fit, so the next unit drawn covers it as it covers the unit; the 3D map puts `text`
+  on the unit's flag after the rest, or, where the look gives `flag`, what `draw` draws, after all that's said (a
+  religion's icon), with nothing behind it where the flag says nothing else. `flag` names the look, which is drawn
+  once for all with the same: change it with the drawing, as when the art its picture is from does. `reads` names the
+  unit's fields the mark depends on (`['experience']`), carried inline, so a patch changing only them draws the unit
+  again. One that throws, or gives something else, is logged once and left out. Marks are registered as the game
+  starts: one registered later shows on a unit as its tile is next drawn.
 - **Tile marks (#2112).** A badge a plugin puts on a tile (a deposit) is `tileMarks` in
   `@civ-clone/ui-client/lib/tileMarks`: `{order, mark}`, where `mark(tile)` gives `{id, draw}` from what the tile's data
   carries, or `null`. `draw(context)` draws it in a box one unit across from its top left, as a yield's `drawn` does,

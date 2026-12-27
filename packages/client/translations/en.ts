@@ -452,7 +452,8 @@ i18next.addResources('en', 'default', {
   'NeighbourOrder.arrives-city': 'What will your {{- unit}} do at {{- city}}?',
   'NeighbourOrder.arrives': 'What will your {{- unit}} do here?',
   'NeighbourOrder.nothing': 'Nothing for now',
-  'NeighbourOrder.where': '{{- action}}: where?',
+  'NeighbourOrder.where': '{{action}}: where?',
+  'NeighbourOrder.there': '{{place}}: {{action}}',
   'NeighbourOrder.square': 'The square at {{x}}, {{y}}',
   // Attacking with less than a full move left, which the engine makes at reduced strength, as Civ1 and Civ2 ask.
   'PartialMoveAttack.title': 'Attack with part of a move?',
