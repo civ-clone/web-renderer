@@ -107,11 +107,12 @@ export type ModelFigures = {
   top: number;
 };
 
-// What a plugin's mark draws, `side` px across, or nothing where it can't be drawn, said as its label's made.
-const drawnMark = (
-  { id, draw }: FlagDrawing,
-  side: number
-): HTMLCanvasElement | null => {
+// How big a plugin's mark is drawn on a label (`MarkerKit.label`), in the label's px: the same on its own as on the pill,
+//  where it has room round it.
+const MARK_SIDE = 32;
+
+// What a plugin's mark draws, or nothing where it can't be drawn, which is said.
+const drawnMark = ({ id, draw }: FlagDrawing): HTMLCanvasElement | null => {
   const canvas = document.createElement('canvas'),
     context = canvas.getContext('2d');
 
@@ -119,11 +120,11 @@ const drawnMark = (
     return null;
   }
 
-  canvas.width = side;
-  canvas.height = side;
+  canvas.width = MARK_SIDE;
+  canvas.height = MARK_SIDE;
 
   try {
-    draw(context, { x: 0, y: 0, size: side });
+    draw(context, { x: 0, y: 0, size: MARK_SIDE });
   } catch (error) {
     console.error(`The unit mark ${id} couldn't be drawn:`, error);
 
@@ -148,6 +149,9 @@ export class MarkerKit {
 
   #materials = new Map<string, MeshStandardMaterial>();
   #labels = new Map<string, SpriteMaterial>();
+  // What plugins' marks draw on them, by how each looks (`FlagDrawing['id']`), or `null` for one that couldn't be drawn:
+  //  drawn once for every label it's on. As few as the looks there are, so kept as long as the kit.
+  #drawnMarks = new Map<string, HTMLCanvasElement | null>();
   #figures = new Map<string, BufferGeometry>();
   #bodies = new Map<string, BufferGeometry>();
   // A set's models (`addModel`), by their ids; and what's drawn of each, as `modelFigures` makes it: its figures merged,
@@ -567,6 +571,17 @@ export class MarkerKit {
     return material;
   }
 
+  #drawnMark(drawing: FlagDrawing): HTMLCanvasElement | null {
+    let picture = this.#drawnMarks.get(drawing.id);
+
+    if (picture === undefined) {
+      picture = drawnMark(drawing);
+      this.#drawnMarks.set(drawing.id, picture);
+    }
+
+    return picture;
+  }
+
   /**
    * A label's sprite material, made once for each: `text` on a pill of `background`, with `drawings` after it, each in a
    *  square of its own. With no text there's no pill, only what they draw. The text of one that can't be drawn is said
@@ -582,7 +597,8 @@ export class MarkerKit {
       text,
       background,
       foreground,
-      ...drawings.map(({ id }) => id),
+      // Its text too, said where it can't be drawn.
+      ...drawings.map(({ id, text }) => [id, text]),
     ]);
     let material = this.#labels.get(key);
 
@@ -591,8 +607,7 @@ export class MarkerKit {
         context = canvas.getContext('2d'),
         font = '600 28px system-ui, sans-serif',
         height = 40,
-        // A drawing's side: the same on its own as on the pill, where it has room round it.
-        side = 32,
+        side = MARK_SIDE,
         // The room at either end of the text, and beside each drawing.
         edge = 12,
         gap = 6,
@@ -600,7 +615,7 @@ export class MarkerKit {
         said = [text];
 
       drawings.forEach((drawing) => {
-        const picture = drawnMark(drawing, side);
+        const picture = this.#drawnMark(drawing);
 
         if (picture === null) {
           said.push(drawing.text);
@@ -719,6 +734,7 @@ export class MarkerKit {
     });
     this.#materials.clear();
     this.#labels.clear();
+    this.#drawnMarks.clear();
     this.#figures.clear();
     this.#kept = 0;
   }

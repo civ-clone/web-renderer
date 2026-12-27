@@ -3271,10 +3271,6 @@ export class MapView3D implements MapRenderer {
   }
 
   /**
-   * The 3D map isn't drawn with the 2D art, but the unit panel and windows are, so another set chosen mid-game (#1118)
-   *  is `redrawn`, for the game to draw them again with it.
-   */
-  /**
    * The units marked again, as a game's plugins' art has loaded or changed: they're drawn from looks, not from the 2D
    *  sprites (#1822), but what a plugin draws on their flags (`unitMarks`) may be from its art. Those that look the same
    *  are left as they are.
@@ -3288,6 +3284,10 @@ export class MapView3D implements MapRenderer {
     this.#draw();
   }
 
+  /**
+   * The 3D map isn't drawn with the 2D art, but the unit panel and windows are, so another set chosen mid-game (#1118)
+   *  is `redrawn`, for the game to draw them again with it.
+   */
   redrawArt(): 'redrawn' | 'unchanged' {
     const id = this.#art.id();
 

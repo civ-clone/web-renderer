@@ -447,6 +447,7 @@ expect(
         sized('', disc('a')),
         drew,
         errors.length,
+        sized('', { ...broken, text: 'Tao' }),
         sized('', { ...broken, id: 'wordless', text: '' }),
         kit.label('5', colours[0], '#ffffff') ===
           kit.label('5', colours[0], '#ffffff', [disc('a')]),
@@ -459,8 +460,11 @@ expect(
         [84, 40],
         [136, 40, [98, 4]],
         [32, 40],
-        [32, 32, 32, 32, 32],
-        2,
+        // Each look drawn once, whatever labels it's on; and one that fails is tried, and logged, once.
+        [32, 32],
+        1,
+        // The same look, failed before, with other words: those are said.
+        [54, 40],
         [1, 40],
         false,
       ]
