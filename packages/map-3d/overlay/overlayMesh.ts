@@ -4242,7 +4242,7 @@ const STACK = 0.14,
  * How many chimneys a house on `lot` has in its era (`look`), as `rooftop` stands them: its era's, or none on some
  *  houses, by the lot's own share (apart from those its colours are picked by, `buildingOf`).
  */
-const chimneysOn = (lot: Lot, look: EraLook): number =>
+export const chimneysOn = (lot: Lot, look: EraLook): number =>
   (lot.roof * 13.7) % 1 < STACKED ? look.chimneys : 0;
 
 /**

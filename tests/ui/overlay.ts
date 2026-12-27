@@ -106,6 +106,7 @@ import overlayMesh, {
   ROUTE_COLOURS,
   WALK_ROOM,
   WATER_GATE,
+  chimneysOn,
   layOverlay,
   roadHalf,
   SMOG_LIFT,
@@ -6825,6 +6826,135 @@ if (share(2)) {
     [undefined, ...eras].map((era) => flying(era)),
     [undefined, ...eras].map(() => [flagsFor(8), true])
   );
+
+  // Rioting or celebrating while its houses are of two ages (#1658): the houses, their chimneys, and the fires and flags
+  //  on their roofs. Knowing none of the industrial age, an industrial city's are a renaissance city's in all of these;
+  //  part of the way through, each lot's are what stands on it in a city all in the age it's brought up to.
+  const unrest = (era: Era, eraShares?: EraShares) =>
+      [true, false].map((rioting) => {
+        const tile = eraCity(era, rioting, !rioting) as any,
+          laid = soup();
+
+        if (eraShares !== undefined) {
+          tile.city.player.eraShares = eraShares;
+        }
+
+        layOverlay(overlayFor(tile, [])!, at, laid);
+
+        return laid;
+      }),
+    triples = (positions: readonly number[]) =>
+      Array.from(
+        { length: positions.length / 3 },
+        (_, point): [number, number, number] => [
+          positions[point * 3]!,
+          positions[point * 3 + 1]!,
+          positions[point * 3 + 2]!,
+        ]
+      ),
+    // What stands on each of `on`, by the fires' feet or the flags' poles, and by the chimneys: each point, rounded.
+    standing = (laid: ReturnType<typeof unrest>, on: readonly Lot[]) => {
+      const [rioting, celebrating] = laid as [
+          (typeof laid)[number],
+          (typeof laid)[number]
+        ],
+        coloured = (css: readonly string[]) => {
+          const wanted = css.map((each) => new Color(each));
+
+          return triples(celebrating.positions).filter((_, point) =>
+            wanted.some(
+              ({ r, g, b }) =>
+                Math.abs(celebrating.colours[point * 3]! - r) < 1e-4 &&
+                Math.abs(celebrating.colours[point * 3 + 1]! - g) < 1e-4 &&
+                Math.abs(celebrating.colours[point * 3 + 2]! - b) < 1e-4
+            )
+          );
+        },
+        flames = triples(rioting.fire.positions).filter(
+          (_, point) => rioting.fire.colours[point * 4 + 3] === 0
+        );
+
+      return [
+        flames,
+        coloured([POLE]),
+        coloured([LOOKS.renaissance.chimney, LOOKS.industrial.chimney]),
+      ].map((points) =>
+        points
+          .filter((point) => on.includes(lotOf(point).lot))
+          .map((point) => point.map((n) => n.toFixed(4)).join())
+      );
+    },
+    halfway = [0.2, 0.4, 0.6].map((share) => {
+      const mixed = unrest('industrial', sharesOf(share));
+
+      return (['renaissance', 'industrial'] as Era[]).map((era) => {
+        const on = lots.filter(
+            (lot) => lotEraOf(lot, 'industrial', sharesOf(share)) === era
+          ),
+          each = standing(mixed, on),
+          whole = standing(unrest(era), on);
+
+        return {
+          // Its chimneys, each where it is on a city all of that age.
+          chimneys: each[2]!.join(' ') === whole[2]!.join(' '),
+          any: each[2]!.length > 0,
+          // Each fire's foot on its lot's own eaves, and each flag's on its own roof's top.
+          fires: each[0]!.filter((point) => !whole[0]!.includes(point)).length,
+          flags: each[1]!.filter((point) => !whole[1]!.includes(point)).length,
+        };
+      });
+    });
+
+  expect(
+    'rioting or celebrating with its houses of two ages: knowing none of its own, all it’s laid with is the age before’s; part of the way, each lot has the chimneys, and any fire or flag the height, of the age it’s brought up to',
+    [
+      unrest('industrial', sharesOf(0))
+        .map(({ positions, colours, fire }) =>
+          [...positions, ...colours, ...fire.positions].join()
+        )
+        .join() ===
+        unrest('renaissance')
+          .map(({ positions, colours, fire }) =>
+            [...positions, ...colours, ...fire.positions].join()
+          )
+          .join(),
+      halfway,
+    ],
+    [
+      true,
+      halfway.map((ages) =>
+        ages.map(() => ({ chimneys: true, any: true, fires: 0, flags: 0 }))
+      ),
+    ]
+  );
+
+  // The houses that change first are no likelier to have chimneys than the rest (#1658): of lots all over, those of the
+  //  first quarter to change, and the last, about as many as of them all.
+  {
+    const all = Array.from(
+        { length: 4000 },
+        (_, n): Lot => ({ ...lots[0]!, roof: (n + 0.5) / 4000 })
+      ),
+      moved = (share: number) =>
+        all.filter(
+          (lot) => lotEraOf(lot, 'industrial', sharesOf(share)) === 'industrial'
+        ),
+      chimneyed = (some: readonly Lot[]) =>
+        some.filter((lot) => chimneysOn(lot, LOOKS.industrial) > 0).length /
+        some.length,
+      last = new Set(moved(0.75)),
+      among = [
+        moved(0.1),
+        moved(0.25),
+        all.filter((lot) => !last.has(lot)),
+      ].map((some) => Math.abs(chimneyed(some) - chimneyed(all)) < 0.05);
+
+    expect(
+      'the houses that change first, or last, as an age goes on are as likely to have chimneys as any',
+      among,
+      [true, true, true]
+    );
+  }
 
   // In each civilization's tradition (`STYLES`, its `buildingStyle` attribute), in each era: its plan carries it, and
   //  its houses are laid in the tradition's walls where it has its own for the era, none of the era's own, and in the
