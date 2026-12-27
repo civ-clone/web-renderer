@@ -832,6 +832,7 @@ export const createRelief = ({
   //  each was made by is from its own (`u`, `v` by turns).
   let squares: Square[] = [],
     read: string[] = [],
+    riversBuilt: boolean[] = [],
     ridgesIn: Ridge[][] = [],
     madeFrom: number[][] = [],
     // Which squares a range joins: peaks seen, on land.
@@ -954,16 +955,16 @@ export const createRelief = ({
 
             return quay === null ? '' : ` quay ${quay.join(',')}`;
           })()
-        }${
-          source.riverAt?.(x, y) === true
-            ? // Built on, or not: a pond, or a spring, only where it's not. Anywhere on a river, as where its
-              //  network's joined as a tree (`joins.ts`), a square with rivers either side can be one's end.
-              source.builtAt?.(x, y) === true
-              ? ' river built'
-              : ' river'
-            : ''
-        }`;
+        }${source.riverAt?.(x, y) === true ? ' river' : ''}`;
   };
+
+  // Whether the square at (`x`, `y`) is a river's, built on: a pond, or a spring, only where it's not. Anywhere on a
+  //  river, as where its network's joined as a tree (`joins.ts`), a square with rivers either side can be one's end.
+  //  Apart from what it's read as, as its land's only changed where there was a pond or a spring, or is one now.
+  const builtRiver = (x: number, y: number): boolean =>
+    source.terrainAt(x, y) !== 'Unknown' &&
+    source.riverAt?.(x, y) === true &&
+    source.builtAt?.(x, y) === true;
 
   const refresh = (
     released?: readonly (readonly [number, number])[]
@@ -975,7 +976,10 @@ export const createRelief = ({
       released.every(([x, y]) => {
         const at = index(x, y);
 
-        return at === null || read[at] === readAs(x, y);
+        return (
+          at === null ||
+          (read[at] === readAs(x, y) && riversBuilt[at] === builtRiver(x, y))
+        );
       })
     ) {
       return [];
@@ -984,7 +988,8 @@ export const createRelief = ({
     const names: string[] = [],
       water: boolean[] = [],
       entries: TerrainEntry[] = [],
-      now: string[] = [];
+      now: string[] = [],
+      nowBuilt: boolean[] = [];
 
     for (let y = 0; y < height; y++) {
       for (let x = 0; x < width; x++) {
@@ -994,6 +999,7 @@ export const createRelief = ({
         water.push(name !== 'Unknown' && source.waterAt(x, y));
         entries.push(terrainEntry(name));
         now.push(readAs(x, y));
+        nowBuilt.push(builtRiver(x, y));
       }
     }
 
@@ -1016,7 +1022,13 @@ export const createRelief = ({
         changed.push([at % width, Math.floor(at / width)]);
       }
     });
+
+    // A river's square built on, or cleared: its rivers looked at again, below, and only those whose pond or spring has
+    //  come or gone taken as changed.
+    const rebuilt = nowBuilt.some((is, at) => is !== riversBuilt[at]);
+
     read = now;
+    riversBuilt = nowBuilt;
     lakes = lake;
 
     // How much of the water beside the land at `at` is a lake's, if there's any: none to weigh where there's no lake
@@ -1173,7 +1185,7 @@ export const createRelief = ({
     //  The land round a course is looked at again only where it may have changed: within a few steps of a square
     //  whose land has, as far as the sea's floor's walk, as land that comes or goes deepens or shallows the sea that
     //  far out, which the land at the shore is blended from.
-    if (changed.length > 0) {
+    if (changed.length > 0 || rebuilt) {
       const old = coursesBy,
         stale = new Set<number>(),
         walked: [number, number, number][] = [...reshaped.values()].map(
@@ -1827,6 +1839,7 @@ export const createRelief = ({
         //  joins no copy of its own square, as it runs down a tree (`joinsOf`).
         if (
           there === null ||
+          there === at ||
           (rivered[there] !== true && water[there] !== true)
         ) {
           return;
@@ -1839,7 +1852,6 @@ export const createRelief = ({
 
       stepsOf.set(at, steps);
     });
-          there === at ||
 
     // Of those, the ones each network keeps, as a river is (`joinsOf`, #1903): a tree with one mouth, rather than a ring
     //  wherever three squares each touch the other two and a mouth into every square of sea beside the coast. Each lake
@@ -2334,7 +2346,12 @@ export const createRelief = ({
       const [mu, mv] = layout.centre(x, y);
 
       byKey.set(key, {
-        drawn: JSON.stringify([course.points, course.widths, course.levels]),
+        drawn: JSON.stringify([
+          course.points,
+          course.widths,
+          course.levels,
+          course.pond,
+        ]),
         into,
         lows: lows[which] ?? [],
         link: {

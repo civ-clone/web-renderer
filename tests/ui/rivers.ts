@@ -1586,26 +1586,51 @@ ids.forEach((topologyId) =>
 
       const clearing = laid.refresh([lone]);
 
-      // Built on where the river isn't on its own: only that square read again, as joined as a tree (#1903), a square
-      //  with rivers either side can be where one rises, and nothing else, as no land changes.
-      built.add(key(chain[1]!));
+      // What's read again as `square` is built on, and as it's cleared, on `relief`.
+      const readOn = (
+          relief: typeof laid,
+          square: [number, number]
+        ): [string[], string[]] => {
+          built.add(key(square));
 
-      const joined = laid.refresh([chain[1]!]);
+          const on = relief.refresh([square]).map((each) => key(each));
 
-      built.delete(key(chain[1]!));
-      laid.refresh([chain[1]!]);
+          built.delete(key(square));
+
+          return [on, relief.refresh([square]).map((each) => key(each))];
+        },
+        // Where the river isn't on its own: nothing, as no land changes, but where it rises, whose damp goes with its
+        //  spring.
+        joined = readOn(laid, chain[1]!),
+        rising = readOn(laid, chain[0]!),
+        // The same river with no sea to run to, so with no spring at its end (#1721).
+        inland = createRelief({
+          seed,
+          layout,
+          source: sourceFor(
+            topology,
+            (x, y) =>
+              terrainAt(x, y) === 'Ocean' ? 'Grassland' : terrainAt(x, y),
+            riverAt,
+            (x, y) => built.has(key([x, y]))
+          ),
+        });
+
+      inland.refresh();
 
       expect(
-        `${label}: a lone river built on is a pool, read again as changed, and a pond again once cleared; built on in a river that isn't on its own, only that square's read again`,
+        `${label}: a lone river built on is a pool, read again as changed, and a pond again once cleared; built on in a river that isn't on its own, nothing's read again but where it has a spring`,
         [
           before,
           building.some(([x, y]) => x === lone[0] && y === lone[1]),
           under,
           clearing.some(([x, y]) => x === lone[0] && y === lone[1]),
           pondOf() !== null,
-          joined.map((square) => key(square)),
+          joined,
+          rising.map((read) => read.includes(key(chain[0]!))),
+          readOn(inland, chain[0]!),
         ],
-        [true, true, null, true, true, [key(chain[1]!)]]
+        [true, true, null, true, true, [[], []], [true, true], [[], []]]
       );
     }
 
