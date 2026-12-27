@@ -53,6 +53,9 @@ additionalDataRegistry.register(
   new AdditionalData(Unit, 'fixtureExperience', () => ({ xp: 7, next: 10 }))
 );
 
+// What every unit has vowed, as `fixtureCreed` shows it.
+export const vows: string[] = ['silence'];
+
 contribute(NAME, {
   actionHandlers: [
     [
@@ -82,6 +85,11 @@ contribute(NAME, {
     },
     Unit: {
       improvements: (improvement) => improvement instanceof FixtureHalo,
+      data: {
+        fixtureCreed: (unit) => ({ of: unit.constructor.name, vows }),
+        // Not plain data, which a unit can't show.
+        fixtureOdd: () => new Date() as any,
+      },
       changedBy: [HALO_GIVEN],
     },
   },

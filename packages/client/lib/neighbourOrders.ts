@@ -1,7 +1,7 @@
 import { ChoiceList, openChoice } from './choiceList';
 import { Unit, UnitAction } from '@civ-clone/ui-protocol/types';
 import { cityNameText } from '../components/lib/city';
-import { nameOf, neighbourOrderActions } from './unitActions';
+import { actionLabel, nameOf, neighbourOrderActions } from './unitActions';
 import { performWithPrompts } from './unitActionPrompts';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
 
@@ -45,10 +45,7 @@ export const chooseNeighbourTarget = (
 
   return openChoice(
     plainText('NeighbourOrder.where', {
-      action: plainText(`Action.${name}.name`, {
-        defaultValue: name,
-        ns: 'unit',
-      }),
+      action: actionLabel(aimed[0]!),
     }),
     aimed
       .map((action) => ({ label: placeOf(action), value: action.to.id }))

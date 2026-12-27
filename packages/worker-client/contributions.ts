@@ -20,6 +20,7 @@ import { currentWorkerRules } from './workerRules';
 import type { NotificationTable } from './Client/notifications/NotificationContext';
 import Notification from '@civ-clone/ui-protocol/Notification';
 import type UnitImprovement from '@civ-clone/core-unit-improvement/UnitImprovement';
+import type Unit from '@civ-clone/core-unit/Unit';
 import UnitAction from '@civ-clone/core-unit/Action';
 import Tile from '@civ-clone/core-world/Tile';
 import PlayerAction from '@civ-clone/core-player/PlayerAction';
@@ -93,6 +94,11 @@ export const foreignReader = (
 ): ((city: City) => ForeignValue) =>
   typeof field === 'function' ? field : field.read;
 
+/** What another player's unit shows of the plugin, by key. */
+export type ForeignUnitFields = {
+  [key: string]: (unit: Unit) => ForeignValue;
+};
+
 /**
  * What another player's unit shows of a plugin (#2060):
  *  - `improvements`: which of the unit's improvements (`UnitImprovement`s) everyone who sees it is sent, its
@@ -101,12 +107,16 @@ export const foreignReader = (
  *    an improvement whose data everyone may see. Asked of each improvement as the unit is sent; the
  *    plugins' are as one, an improvement any of them shows being shown. Where no plugin names any, the stand-in has
  *    no `improvements` at all, as before.
+ *  - `data`: values of the plugin's own, by key (`{ religion: (unit) => … }`, #2383), each plain data (`ForeignValue`),
+ *    read and copied as the unit is sent, and the same for everyone who sees it. The unit's own player is sent its own
+ *    data instead (an `AdditionalData`), so give that the same key for the page to read either alike.
  *  - `changedBy`: engine events, each raised with a unit first, after which what another player sees of the unit may
  *    have changed with nothing else sending it (a promotion taken where it stands): the unit's tile goes again to
  *    every other player who knows it.
  */
 export type ForeignUnit = {
   improvements?: (improvement: UnitImprovement) => boolean;
+  data?: ForeignUnitFields;
   changedBy?: readonly string[];
 };
 
@@ -168,7 +178,7 @@ export type Contribution = {
    * `Unit`: keys of a unit's own data (an `AdditionalData` of the plugin's, such as base-unit-experience's
    *  `experience`), sent only where the unit goes in full: to its own player, and to a watcher of its civilization,
    *  who sees it as its own player does (#613). Another player is sent the unit's stand-in (`UnknownUnit`), which
-   *  carries what it is, where, whose, whether it's aboard and its hit points, and never a plugin's data, so these
+   *  carries what it is, where, whose, whether it's aboard and its hit points, and of a plugin's data only what one shows (`foreign.Unit.data`), so these
    *  keys never reach them. Naming them makes that a promise the worker keeps, rather than how the stand-in happens
    *  to be built: a key the stand-in sends on purpose (`hitPoints`), or core-unit's `Unit` has, is refused.
    */
@@ -398,10 +408,20 @@ export const contribute = (name: string, given: Contribution): void => {
     fields = Object.entries({ ...(given.foreign?.City ?? {}) }),
     foreignUnit: unknown =
       given.foreign?.Unit === undefined ? {} : given.foreign.Unit,
-    { improvements: sharedImprovements, changedBy: unitChangedBy } =
-      foreignUnit !== null && typeof foreignUnit === 'object'
-        ? (foreignUnit as { improvements?: unknown; changedBy?: unknown })
-        : { improvements: null, changedBy: null },
+    {
+      improvements: sharedImprovements,
+      data: unitData,
+      changedBy: unitChangedBy,
+    } = foreignUnit !== null && typeof foreignUnit === 'object'
+      ? (foreignUnit as {
+          improvements?: unknown;
+          data?: unknown;
+          changedBy?: unknown;
+        })
+      : { improvements: null, data: null, changedBy: null },
+    unitFields: [string, unknown][] = Object.entries({
+      ...((unitData ?? {}) as object),
+    }),
     changedByEvents = Array.isArray(unitChangedBy)
       ? Array.from(unitChangedBy as unknown[])
       : [],
@@ -451,6 +471,9 @@ export const contribute = (name: string, given: Contribution): void => {
             : {
                 improvements: sharedImprovements as ForeignUnit['improvements'],
               }),
+          data: Object.freeze(
+            Object.fromEntries(unitFields)
+          ) as ForeignUnitFields,
           changedBy: Object.freeze(changedByEvents as string[]),
         },
       },
@@ -581,6 +604,49 @@ export const contribute = (name: string, given: Contribution): void => {
   }
 
   if (
+    unitData !== undefined &&
+    (unitData === null ||
+      typeof unitData !== 'object' ||
+      Array.isArray(unitData))
+  ) {
+    throw new TypeError(
+      `${name} must give what another player's unit shows by key.`
+    );
+  }
+
+  unitFields.forEach(([key, field]) => {
+    if (typeof field !== 'function') {
+      throw new TypeError(
+        `${name} must give '${key}' of another player's unit with a function of the unit.`
+      );
+    }
+
+    if (!/^[a-z][A-Za-z0-9]*$/.test(key) || reservedUnitKey(key)) {
+      throw new TypeError(
+        `${name} can't show '${key}' on another player's unit: it isn't a plain name, or every unit has it.`
+      );
+    }
+
+    if (ownerOnlyUnitKeys.includes(key)) {
+      throw new TypeError(
+        `${name} can't both show '${key}' on another player's unit and keep it from them.`
+      );
+    }
+
+    const other = others.find(
+      ([, { foreign, ownerOnly }]) =>
+        key in (foreign?.Unit?.data ?? {}) ||
+        (ownerOnly?.Unit ?? []).includes(key)
+    );
+
+    if (other !== undefined) {
+      throw new TypeError(
+        `${name} can't show '${key}' on another player's unit: ${other[0]} already shows it, or keeps it from them.`
+      );
+    }
+  });
+
+  if (
     (unitChangedBy !== undefined && !Array.isArray(unitChangedBy)) ||
     changedByEvents.some((event) => typeof event !== 'string' || event === '')
   ) {
@@ -626,6 +692,16 @@ export const contribute = (name: string, given: Contribution): void => {
     if (reservedUnitKey(key)) {
       throw new TypeError(
         `${name} can't keep '${key}' from another player: every unit has it.`
+      );
+    }
+
+    const shower = others.find(
+      ([, { foreign }]) => key in (foreign?.Unit?.data ?? {})
+    );
+
+    if (shower !== undefined) {
+      throw new TypeError(
+        `${name} can't keep '${key}' from another player: ${shower[0]} shows it.`
       );
     }
   });
@@ -790,6 +866,13 @@ export const shownToOthers = (improvement: UnitImprovement): boolean =>
 export const showsUnitImprovements = (): boolean =>
   contributions().some(
     ({ foreign }) => foreign?.Unit?.improvements !== undefined
+  );
+
+/** What another player's unit shows of the plugins, by key (`ForeignUnit.data`). */
+export const contributedForeignUnitFields = (): ForeignUnitFields =>
+  Object.assign(
+    {},
+    ...contributions().map(({ foreign }) => foreign?.Unit?.data ?? {})
   );
 
 /** The engine events after which another player's unit is sent again, of every plugin's (`ForeignUnit.changedBy`). */

@@ -1726,6 +1726,41 @@ const latest = () => {
       'SpreadReligion tile-other',
     ]);
 
+    // One whose label says its values (`Action.<name>.label`), as its button does.
+    i18next.addResources('en', 'unit', {
+      'Action.NamedOrder.name': 'Preach',
+      'Action.NamedOrder.label': 'Preach {{action.creed}}',
+    });
+
+    const removeNamed = neighbourOrders.register('NamedOrder', true),
+      preach = action('NamedOrder', { creed: 'Buddhism' });
+
+    chooseUnitAction(missionary({}), [preach], record);
+
+    const arriving = shown().options;
+
+    choose('nothing');
+
+    chooseNeighbourTarget(
+      missionary({
+        e: [preach],
+        w: [action('NamedOrder', { creed: 'Buddhism' }, otherCityTile)],
+      }),
+      'NamedOrder',
+      record
+    );
+
+    expect(
+      'an order with a label says it on arriving, and in asking which square',
+      [arriving, shown().title],
+      [['Preach Buddhism', 'Nothing for now'], 'Preach Buddhism: where?']
+    );
+
+    (latest().querySelector('header button') as HTMLElement).dispatchEvent(
+      new Event('click', { bubbles: true })
+    );
+    removeNamed();
+
     expect(
       'not offered, it does nothing',
       [

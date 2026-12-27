@@ -331,7 +331,11 @@ The aim is that a plugin ships as little worker code as possible, and that no ne
   `Unit` has (`hitPoints`, `moves`, `improvements`). A plugin can show others some of a unit's improvements
   (`foreign.Unit.improvements`, a function of each, #2060): the stand-in then asks it of each, and sends those it
   shows as a unit's own player is sent them, with their ids and class names (`_`, `__`), and whatever keys the
-  improvement's class adds (a promotion adds none); with no plugin showing any, it has no `improvements` at all. Its
+  improvement's class adds (a promotion adds none); with no plugin showing any, it has no `improvements` at all. It can show
+  values of its own too (`foreign.Unit.data`, by key, #2383): `data: { religion: (unit) => … }`, plain data read and
+  copied each time the stand-in is sent, the same for everyone who sees the unit. Give the unit's own data
+  (an `AdditionalData`) the same key, so the page reads either alike: a unit mark that names it in `reads`, say.
+  `contribute` refuses a key every unit has, and one another plugin shows or keeps to its own player. Its
   `foreign.Unit.changedBy` names engine events, each raised with a unit, after which the unit's tile goes again to
   every other player who knows it: what another player sees of the unit can change where it stands. It keeps a
   checked copy of what it is given. A foreign field is plain data
@@ -399,14 +403,14 @@ The aim is that a plugin ships as little worker code as possible, and that no ne
 One small module per registry in the package that owns the list today, each with a test, and the built-in entries
 moved onto it:
 
-| Registry             | Replaces                                                                                           | An entry                                                                      |
-| -------------------- | -------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| Player actions       | `createAction`'s switch (`hud/components/Actions.ts`), `playerActionPanels.ts`, `nextTurnQueue.ts` | action's class name, component, whether it is primary, its place in the queue |
+| Registry             | Replaces                                                                                           | An entry                                                                       |
+| -------------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| Player actions       | `createAction`'s switch (`hud/components/Actions.ts`), `playerActionPanels.ts`, `nextTurnQueue.ts` | action's class name, component, whether it is primary, its place in the queue  |
 | Unit actions         | `unitActionKeys.ts`, `unitActionIcon.ts`'s switch, `unitActionPrompts.ts`'s bribe window           | action's class name, key; its picture; label; group; the window it opens first |
-| Reports              | `reports.ts`, the menu's literal items, `gameKeys.ts`                                              | id, title key, how to open it, menu group, key                                |
-| City screen sections | none today                                                                                         | id, column, order, title, its lines, or what it draws                         |
-| HUD player stats     | the order of the stats in `PlayerDetails.ts`                                                       | id, order, its figure from the player, or the pill it draws                   |
-| Map layers           | `MapView2D`'s fixed list                                                                           | layer, the map's own layer it goes above, order                               |
+| Reports              | `reports.ts`, the menu's literal items, `gameKeys.ts`                                              | id, title key, how to open it, menu group, key                                 |
+| City screen sections | none today                                                                                         | id, column, order, title, its lines, or what it draws                          |
+| HUD player stats     | the order of the stats in `PlayerDetails.ts`                                                       | id, order, its figure from the player, or the pill it draws                    |
+| Map layers           | `MapView2D`'s fixed list                                                                           | layer, the map's own layer it goes above, order                                |
 
 - **Two lifetimes.** What is built in registers when the page loads and stays. What a plugin registers belongs to the
   game: leaving a game replaces only the worker, not the page, so each registry drops its game-scoped entries when the
