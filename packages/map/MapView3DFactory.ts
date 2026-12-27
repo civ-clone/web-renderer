@@ -6,6 +6,7 @@
 //  `MapView3DDeps`, made by the page's own bundle: the 3D script imports nothing that has state of its own, so no
 //  registry or singleton is bundled twice.
 
+import type { FlagMark } from '@civ-clone/ui-client/lib/unitMarks';
 import { City, Tile, Unit } from '@civ-clone/ui-protocol/types';
 import { CityOpener, MapPortal } from './MapPortal';
 import MapRenderer from './MapRenderer';
@@ -188,9 +189,9 @@ export type MapView3DDeps = {
   };
   // The letter for what a busy unit is doing, as the 2D map writes it over the unit (the locale's), or nothing.
   unitStatus?: (unit: Unit) => string | null;
-  // What a game's plugins mark a unit with (`unitMarks`): each mark's text, in order, said on its flag after the rest.
+  // What a game's plugins mark a unit with (`unitMarks`), in order, each said or drawn on its flag after the rest.
   //  Read as each unit is marked. Left out, none.
-  unitMarks?: (unit: Unit) => readonly string[];
+  unitMarks?: (unit: Unit) => readonly FlagMark[];
   // How the unit awaiting orders is marked, as the player chose it in Options or the theme says (`unitMarkerMode`): a
   //  blink, a ring, or both. Read at each blink, so a choice takes at the next; a ring where there's none.
   unitMarker?: () => UnitMarkerMode;

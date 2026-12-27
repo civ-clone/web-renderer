@@ -13,6 +13,7 @@
 //  pointer. Labels no marker shows any more are let go once enough have been made (`sweep`), as cities grow and change
 //  hands.
 
+import type { FlagDrawing } from '@civ-clone/ui-client/lib/unitMarks';
 import {
   Box3,
   BufferGeometry,
@@ -106,6 +107,33 @@ export type ModelFigures = {
   top: number;
 };
 
+// How big a plugin's mark is drawn on a label (`MarkerKit.label`), in the label's px: the same on its own as on the pill,
+//  where it has room round it.
+const MARK_SIDE = 32;
+
+// What a plugin's mark draws, or nothing where it can't be drawn, which is said.
+const drawnMark = ({ id, draw }: FlagDrawing): HTMLCanvasElement | null => {
+  const canvas = document.createElement('canvas'),
+    context = canvas.getContext('2d');
+
+  if (context === null) {
+    return null;
+  }
+
+  canvas.width = MARK_SIDE;
+  canvas.height = MARK_SIDE;
+
+  try {
+    draw(context, { x: 0, y: 0, size: MARK_SIDE });
+  } catch (error) {
+    console.error(`The unit mark ${id} couldn't be drawn:`, error);
+
+    return null;
+  }
+
+  return canvas;
+};
+
 /** What markers are drawn with, shared by all of them, and let go together. */
 export class MarkerKit {
   // Whether units stand on their owner's base, as the player chooses (Options), or straight on the ground. Set before
@@ -121,6 +149,9 @@ export class MarkerKit {
 
   #materials = new Map<string, MeshStandardMaterial>();
   #labels = new Map<string, SpriteMaterial>();
+  // What plugins' marks draw on them, by how each looks (`FlagDrawing['id']`), or `null` for one that couldn't be drawn:
+  //  drawn once for every label it's on. As few as the looks there are, so kept as long as the kit.
+  #drawnMarks = new Map<string, HTMLCanvasElement | null>();
   #figures = new Map<string, BufferGeometry>();
   #bodies = new Map<string, BufferGeometry>();
   // A set's models (`addModel`), by their ids; and what's drawn of each, as `modelFigures` makes it: its figures merged,
@@ -540,30 +571,97 @@ export class MarkerKit {
     return material;
   }
 
-  /** A label's sprite material: `text` on a pill of `background`, made once for each. */
-  label(text: string, background: string, foreground: string): SpriteMaterial {
-    const key = `${text}\u0000${background}\u0000${foreground}`;
+  #drawnMark(drawing: FlagDrawing): HTMLCanvasElement | null {
+    let picture = this.#drawnMarks.get(drawing.id);
+
+    if (picture === undefined) {
+      picture = drawnMark(drawing);
+      this.#drawnMarks.set(drawing.id, picture);
+    }
+
+    return picture;
+  }
+
+  /**
+   * A label's sprite material, made once for each: `text` on a pill of `background`, with `drawings` after it, each in a
+   *  square of its own. With no text there's no pill, only what they draw. The text of one that can't be drawn is said
+   *  with the rest.
+   */
+  label(
+    text: string,
+    background: string,
+    foreground: string,
+    drawings: readonly FlagDrawing[] = []
+  ): SpriteMaterial {
+    const key = JSON.stringify([
+      text,
+      background,
+      foreground,
+      // Its text too, said where it can't be drawn.
+      ...drawings.map(({ id, text }) => [id, text]),
+    ]);
     let material = this.#labels.get(key);
 
     if (material === undefined) {
       const canvas = document.createElement('canvas'),
         context = canvas.getContext('2d'),
         font = '600 28px system-ui, sans-serif',
-        height = 40;
+        height = 40,
+        side = MARK_SIDE,
+        // The room at either end of the text, and beside each drawing.
+        edge = 12,
+        gap = 6,
+        pictures: HTMLCanvasElement[] = [],
+        said = [text];
+
+      drawings.forEach((drawing) => {
+        const picture = this.#drawnMark(drawing);
+
+        if (picture === null) {
+          said.push(drawing.text);
+        } else {
+          pictures.push(picture);
+        }
+      });
+
+      const words = said.filter((part) => part !== '').join(' '),
+        pill = words !== '' || drawings.length === 0;
 
       if (context !== null) {
         context.font = font;
-        canvas.width = Math.ceil(context.measureText(text).width) + 24;
+
+        // Where the drawings start: after the words, or from the edge.
+        const from = pill
+            ? edge + Math.ceil(context.measureText(words).width)
+            : -gap,
+          after = !pill ? 0 : pictures.length === 0 ? edge : gap;
+
+        // Never of no width, as where all there was couldn't be drawn and has no text either.
+        canvas.width = Math.max(
+          1,
+          from + (gap + side) * pictures.length + after
+        );
         canvas.height = height;
-        // Sizing a canvas clears its context's settings.
-        context.font = font;
-        context.fillStyle = background;
-        context.beginPath();
-        context.roundRect?.(0, 0, canvas.width, height, 10);
-        context.fill();
-        context.fillStyle = foreground;
-        context.textBaseline = 'middle';
-        context.fillText(text, 12, height / 2 + 1);
+
+        if (pill) {
+          // Sizing a canvas clears its context's settings.
+          context.font = font;
+          context.fillStyle = background;
+          context.beginPath();
+          context.roundRect?.(0, 0, canvas.width, height, 10);
+          context.fill();
+          context.fillStyle = foreground;
+          context.textBaseline = 'middle';
+          context.fillText(words, edge, height / 2 + 1);
+        }
+
+        pictures.forEach((picture, index) =>
+          context.drawImage(
+            picture,
+            from + gap + (gap + side) * index,
+            (height - side) / 2
+          )
+        );
       }
 
       const texture = new CanvasTexture(canvas);
@@ -636,6 +734,7 @@ export class MarkerKit {
     });
     this.#materials.clear();
     this.#labels.clear();
+    this.#drawnMarks.clear();
     this.#figures.clear();
     this.#kept = 0;
   }
@@ -656,17 +755,25 @@ const place = (object: Object3D, x: number, y: number, z: number): Object3D => {
 
 /**
  * What a unit's flag says in words: the stack's size, what it's busy with, a veteran's star, and what a game's plugins
- *  mark it with (`unitMarks`).
+ *  mark it with in words (`unitMarks`): what they mark it with a drawing of is drawn after them (`flagDrawings`).
  */
 export const flagText = (unit: UnitMarker): string =>
   [
     unit.count > 1 ? String(unit.count) : '',
     unit.status ?? '',
     unit.veteran ? '\u2605' : '',
-    ...(unit.marks ?? []),
+    ...(unit.marks ?? []).filter(
+      (mark): mark is string => typeof mark === 'string'
+    ),
   ]
     .filter((part) => part !== '')
     .join(' ');
+
+/** What a unit's flag has drawn on it: the marks a game's plugins draw there (`unitMarks`), in order. */
+export const flagDrawings = (unit: UnitMarker): FlagDrawing[] =>
+  (unit.marks ?? []).filter(
+    (mark): mark is FlagDrawing => typeof mark !== 'string'
+  );
 
 /**
  * The order what stands over units and cities is drawn in: after the sea, the smog, the cloud and the smoke
@@ -788,7 +895,9 @@ const drawUnit = (
     flagOver = (badges?.over ?? 0) + (hurt ? BAR_HEIGHT + SPACE : 0),
     labelOver = flagOver + FLAG_HEIGHT + SPACE,
     text = flagText(unit),
-    pointerOver = labelOver + (text === '' ? 0 : UNIT_LABEL + SPACE);
+    drawings = flagDrawings(unit),
+    labelled = text !== '' || drawings.length > 0,
+    pointerOver = labelOver + (labelled ? UNIT_LABEL + SPACE : 0);
 
   // Its figures on a stand in the owner's second colour, so whose it is shows from afar (a ship rides the water without
   //  one), behind a low wall when fortified: one mesh, facing the way it last went (its figures face south, unturned).
@@ -896,7 +1005,7 @@ const drawUnit = (
     }
   }
 
-  // The owner's flag, and its label (`flagText`).
+  // The owner's flag, and its label (`flagText`, `flagDrawings`).
   aloft.add(
     place(
       badge(kit.plain(unit.colours[0]), FLAG_WIDTH, FLAG_HEIGHT, flagOver),
@@ -904,11 +1013,11 @@ const drawUnit = (
     )
   );
 
-  if (text !== '') {
+  if (labelled) {
     aloft.add(
       place(
         label(
-          kit.label(text, unit.colours[0], textOn(unit.colours[0])),
+          kit.label(text, unit.colours[0], textOn(unit.colours[0]), drawings),
           UNIT_LABEL,
           labelOver
         ),
