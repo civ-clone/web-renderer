@@ -12,6 +12,8 @@ import './lib/artPacks';
 
 import {
   defaultZoom,
+  chooseMapTileset,
+  installTilesets,
   mapTileset,
   nativeTileSize,
   zoomFor,
@@ -1825,6 +1827,26 @@ const run = async (): Promise<void> => {
       })(),
       []
     );
+
+    // The map's art chosen again with the fingers still down (#1118), its zoom the new art's own, as `redrawArt` draws it.
+    installTilesets({});
+    turned(() => pinch('gesturestart', 1));
+    chooseMapTileset('square', 'civ1-pixelart');
+    portal.setZoom(1.5);
+
+    expect(
+      "a pinch under way as the map's art changes goes on from the new art's zoom, and leaves the old art's as it was",
+      [
+        turned(() => pinch('gesturechange', 2)),
+        turned(() => pinch('gesturechange', 2.4)),
+        options.get('zoom.civ1-pixelart'),
+      ],
+      [[true, [], 2.1], [true, [1.8], 2.1], 1.8]
+    );
+
+    pinch('gestureend', 2.4);
+    chooseMapTileset('square', '');
+    portal.setZoom(2.1);
 
     turned(() => portal.zoomBy(-50));
     turned(() => portal.zoomBy(7));
