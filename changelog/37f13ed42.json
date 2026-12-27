@@ -1,0 +1,1 @@
+{"version":"0.1.0@37f13ed42","date":"2026-12-27T22:32:32.000Z","localChanges":["When a game has very many players, each new one's colours are now the most different we can find from everyone else's. Before, once the clearly different colours ran out, two could end up looking the same."],"externalChanges":{}}
