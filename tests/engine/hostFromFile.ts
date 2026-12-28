@@ -298,6 +298,7 @@ const play = (name: string, from: string, to?: string): void => {
         name,
         remote,
       }),
+      mine = { kind: 'human', name: 'Ann', here: true },
       say = (ids: string[]): void => {
         connected.push(...ids);
         receivers.get('setOption')!({ name: 'remoteSeats', value: ids });
@@ -308,8 +309,7 @@ const play = (name: string, from: string, to?: string): void => {
       say(['bob']);
       receivers.get('load')!({
         data: JSON.stringify(file),
-        seats: { [Bob]: seat('Bob', 'bob') },
-        here: Ann,
+        seats: { [Bob]: seat('Bob', 'bob'), [Ann]: mine },
       });
 
       // Theirs to play, as the file is at their turn.
@@ -340,8 +340,7 @@ const play = (name: string, from: string, to?: string): void => {
       say(['bob']);
       receivers.get('load')!({
         data,
-        seats: { [Bob]: seat('Bob', 'somebody-else') },
-        here: Ann,
+        seats: { [Bob]: seat('Bob', 'somebody-else'), [Ann]: mine },
       });
 
       await passOn();
@@ -354,8 +353,11 @@ const play = (name: string, from: string, to?: string): void => {
       say(['bob']);
       receivers.get('load')!({
         data,
-        seats: { [Bob]: seat('Bob', 'bob'), [Cat]: seat('Cat', 'bob') },
-        here: Ann,
+        seats: {
+          [Bob]: seat('Bob', 'bob'),
+          [Cat]: seat('Cat', 'bob'),
+          [Ann]: mine,
+        },
       });
 
       await until(

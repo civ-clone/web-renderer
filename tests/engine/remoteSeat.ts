@@ -7,7 +7,7 @@
 // - what only the host may do (cheats, retiring, the menu's requests) is not theirs to do;
 // - when they go, the computer plays out their turn and their seat, and when they are back they are sent the game
 //   again and play on;
-// - a save records their seat as a computer's, as a save is loaded by one page with nobody connected to it.
+// - a save records their seat as a person's (#2128), for whoever loads it to say where they play from.
 //
 // The host's own seat is played by automation throughout, so nobody need answer for it.
 
@@ -440,7 +440,7 @@ const playGuestTurn = async (move: boolean): Promise<string[]> => {
     'that turn to end'
   );
 
-  // A save of it is one page's game.
+  // A save of it keeps both people's seats.
   receivers.get('save')!({ name: 'ours' });
 
   await until(() => count(host, 'saveGame') === 1, 'the save');
@@ -450,9 +450,9 @@ const playGuestTurn = async (move: boolean): Promise<string[]> => {
   );
 
   expect(
-    'a save has one human seat',
+    'a save has both people’s seats as people’s',
     (JSON.stringify(saved).match(/"kind":"human"/g) ?? []).length,
-    1
+    2
   );
 
   // What the guest was sent, as JSON would carry it: the page it goes to is at the far end of a connection that

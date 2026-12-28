@@ -10,7 +10,7 @@ i18next.addResources('en', 'default', {
   'Network.noArt':
     'The art this game’s map is drawn with couldn’t be loaded, so you have left the game. Load the page again to try once more.',
   'Network.Host.about':
-    'Send this link to the players you want in your game, then start it. Whoever has joined when the game starts plays in a computer player’s place. Continue and Load game don’t bring them in yet.',
+    'Send this link to the players you want in your game, then start it. Whoever has joined when the game starts plays in a computer player’s place. To carry on a saved game with them, close this, then Continue or Load game: you say which seat is whose as it loads.',
   'Network.Host.copy': 'Copy',
   'Network.Host.failed':
     'A game for other players couldn’t be opened just now, so there is no link to send. Load the page again to try once more.',

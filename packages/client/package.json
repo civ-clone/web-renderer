@@ -71,6 +71,7 @@
     "./lib/haltedUnits": "./lib/haltedUnits.ts",
     "./lib/handovers": "./lib/handovers.ts",
     "./lib/happinessCauses": "./lib/happinessCauses.ts",
+    "./lib/hosting": "./lib/hosting.ts",
     "./lib/instanceOf": "./lib/instanceOf.ts",
     "./lib/interactionLabels": "./lib/interactionLabels.ts",
     "./lib/interactionWords": "./lib/interactionWords.ts",

@@ -18,6 +18,7 @@ import {
 } from '@civ-clone/ui-client/lib/handovers';
 import Transport from '@civ-clone/ui-client/Transport';
 import Window from '@civ-clone/ui-component-window/Window';
+import hosting from '@civ-clone/ui-client/lib/hosting';
 import {
   cell,
   civilizationName,
@@ -37,7 +38,13 @@ type SeatState = {
   kind: Seat['kind'];
   name: string;
   ai: string;
+  // Where a person's seat is played from, in a game hosted for others (#2128): this page, somebody who has joined, by
+  //  the name the host's page has for them, or nowhere yet.
+  where: string;
 };
+
+const HERE = 'here',
+  AWAY = 'away';
 
 /** What the window gives back: the seats changed, by player id, or `null` when the window was closed instead. */
 export type ResumeHandler = (changes: SeatChanges | null) => void;
@@ -53,6 +60,9 @@ export type ResumeHandler = (changes: SeatChanges | null) => void;
 export class ResumeGameWindow extends Window {
   #aiClients: string[];
   #done = false;
+  // Who has joined a game hosted here (#162), each of whom can be given a person's seat.
+  #guests: string[];
+  #resumeButton!: HTMLButtonElement;
   #onDone: ResumeHandler;
   // Says who the file opens as, in a game with more than one person in it (#2128).
   #opensAs: HTMLParagraphElement = document.createElement('p');
@@ -73,7 +83,8 @@ export class ResumeGameWindow extends Window {
       seats.find(
         ({ current, playerId }) => current && people.includes(playerId)
       )?.playerId ?? people[0],
-    warning: string | null = null
+    warning: string | null = null,
+    guests: string[] = []
   ) {
     super(
       t('ResumeGame.title'),
@@ -85,6 +96,7 @@ export class ResumeGameWindow extends Window {
     );
 
     this.#aiClients = aiClients;
+    this.#guests = guests;
     this.#onDone = onDone;
     this.#opensAsOf = opensAsOf;
     this.#warning = warning;
@@ -96,6 +108,7 @@ export class ResumeGameWindow extends Window {
           kind: saved.seat.kind,
           name: saved.seat.name ?? '',
           ai: saved.seat.ai ?? aiClients[0] ?? '',
+          where: AWAY,
         })
       );
 
@@ -104,6 +117,15 @@ export class ResumeGameWindow extends Window {
       .map((seat) => seat.saved.playerId);
 
     this.#savedFor = people.length > 1 ? opensAsOf(people) : undefined;
+
+    // Hosted, the file's own player is at this page until the host says otherwise.
+    const opener = opensAsOf(people);
+
+    this.#seats.forEach((seat) => {
+      if (seat.saved.playerId === opener) {
+        seat.where = HERE;
+      }
+    });
 
     this.#build();
   }
@@ -154,7 +176,14 @@ export class ResumeGameWindow extends Window {
       },
       history = handovers(filed),
       seen = handoversSeen(game),
-      compared = compareHandovers(seen, history);
+      compared = compareHandovers(seen, history),
+      // Whoever has joined a game hosted here is told it is being set up, and can be given a seat in it.
+      hosted = hosting(),
+      guests = hosted?.guests() ?? [];
+
+    if (guests.length > 0) {
+      hosted?.settingUp();
+    }
 
     return new Promise((resolve) => {
       new ResumeGameWindow(
@@ -170,10 +199,15 @@ export class ResumeGameWindow extends Window {
             seeHandovers(game, history);
           }
 
+          if (changes === null && guests.length > 0) {
+            hosted?.waiting();
+          }
+
           resolve(changes);
         },
         (people) => opensAs(file, people),
-        ResumeGameWindow.warning(compared, seen.latest[seen.latest.length - 1])
+        ResumeGameWindow.warning(compared, seen.latest[seen.latest.length - 1]),
+        guests
       );
     });
   }
@@ -212,6 +246,7 @@ export class ResumeGameWindow extends Window {
         'GameSetup.leader',
         'GameSetup.kind',
         'GameSetup.name',
+        ...(this.#guests.length > 0 ? ['ResumeGame.where'] : []),
         ...(showAI ? ['GameSetup.ai'] : []),
       ].map((key) => {
         const column = document.createElement('th');
@@ -230,17 +265,26 @@ export class ResumeGameWindow extends Window {
       s(
         '<div class="game-setup resume-game"></div>',
         s(`<p>${t('ResumeGame.intro')}</p>`),
+        ...(this.#guests.length === 0
+          ? []
+          : [
+              s(
+                `<p class="resume-hosting">${t('ResumeGame.hosting', {
+                  count: this.#guests.length,
+                })}</p>`
+              ),
+            ]),
         ...(this.#warning === null ? [] : [this.#warned(this.#warning)]),
         table,
         this.#opensAs,
-        h(
+        (this.#resumeButton = h(
           s<HTMLButtonElement>(
             `<button class="btn-primary resume">${t(
               'ResumeGame.resume'
             )}</button>`
           ),
           { click: () => this.#resume() }
-        )
+        ))
       )
     );
 
@@ -275,9 +319,13 @@ export class ResumeGameWindow extends Window {
   #renderSeats(showAI: boolean): void {
     const people = this.#seats.filter((seat) => seat.kind === 'human'),
       humanSeated = people.length > 0,
-      several = severalPeopleAsked(),
-      // As the worker reads it, of the people as they now are (`opensAs`).
-      opener = this.#opensAsOf(people.map((seat) => seat.saved.playerId)),
+      hosted = this.#guests.length > 0,
+      several = severalPeopleAsked() || hosted,
+      mine = hosted ? this.#settle(people) : undefined,
+      // As the worker reads it, of the people as they now are (`opensAs`): hosted, whose seat the host says is theirs.
+      opener = hosted
+        ? mine?.saved.playerId
+        : this.#opensAsOf(people.map((seat) => seat.saved.playerId)),
       here = people.find((seat) => seat.saved.playerId === opener),
       unmet = this.#seats.filter((seat) => !seat.saved.known);
 
@@ -286,7 +334,18 @@ export class ResumeGameWindow extends Window {
     const other =
       this.#savedFor !== undefined &&
       opener !== undefined &&
-      opener !== this.#savedFor;
+      opener !== this.#savedFor &&
+      // Whom it was saved for playing it from somewhere else is nobody else opening it.
+      !(
+        hosted &&
+        this.#guests.includes(
+          people.find((seat) => seat.saved.playerId === this.#savedFor)
+            ?.where ?? ''
+        )
+      );
+
+    // A game hosted for others is played here too.
+    this.#resumeButton.disabled = hosted && humanSeated && mine === undefined;
 
     this.#opensAs.hidden = people.length < 2 && !other;
     this.#opensAs.textContent = [
@@ -320,6 +379,21 @@ export class ResumeGameWindow extends Window {
               'GameSetup.name'
             )}"${seat.kind === 'human' ? '' : ' hidden'}>`
           ),
+          whereSelect = select('where', [
+            option(HERE, t('ResumeGame.where-here'), {
+              selected: seat.where === HERE,
+            }),
+            ...this.#guests.map((guest, number) =>
+              option(
+                guest,
+                t('ResumeGame.where-guest', { number: number + 1 }),
+                { selected: seat.where === guest }
+              )
+            ),
+            option(AWAY, t('ResumeGame.where-away'), {
+              selected: seat.where === AWAY,
+            }),
+          ]),
           aiSelect = select(
             'ai',
             this.#aiOptions(seat).map((name) =>
@@ -333,6 +407,7 @@ export class ResumeGameWindow extends Window {
 
         nameInput.value = seat.name;
         aiSelect.hidden = seat.kind !== 'computer';
+        whereSelect.hidden = seat.kind !== 'human';
         number.textContent = String(index + 1);
         // A civilization no person's seat has met goes unnamed (#955), numbered among the unmet ones so each can still be
         //  told apart and taken over, whoever plays it now: the seats as saved decide it, not this window's choices.
@@ -353,6 +428,7 @@ export class ResumeGameWindow extends Window {
           [
             [kindSelect, 'GameSetup.kind'],
             [nameInput, 'GameSetup.name'],
+            [whereSelect, 'ResumeGame.where'],
             [aiSelect, 'GameSetup.ai'],
           ] as [HTMLElement, string][]
         ).forEach(([element, key]) =>
@@ -368,6 +444,22 @@ export class ResumeGameWindow extends Window {
         });
         h(nameInput, { input: () => (seat.name = nameInput.value) });
         h(aiSelect, { change: () => (seat.ai = aiSelect.value) });
+        h(whereSelect, {
+          change: () => {
+            // One seat at this page, and one for each person who has joined: whoever had it before is away.
+            if (whereSelect.value !== AWAY) {
+              this.#seats.forEach((other) => {
+                if (other.where === whereSelect.value) {
+                  other.where = AWAY;
+                }
+              });
+            }
+
+            seat.where = whereSelect.value;
+
+            this.#renderSeats(showAI);
+          },
+        });
 
         row.append(
           number,
@@ -375,12 +467,33 @@ export class ResumeGameWindow extends Window {
           leader,
           cell(kindSelect),
           cell(nameInput),
+          ...(hosted ? [cell(whereSelect)] : []),
           ...(showAI ? [cell(aiSelect)] : [])
         );
 
         return row;
       })
     );
+  }
+
+  // Hosted, one of the people plays at this page: the one the host says, or, with none said, the first who isn't
+  //  playing from somewhere else, which the window then shows. Nobody, where everybody is somewhere else.
+  #settle(people: SeatState[]): SeatState | undefined {
+    const mine =
+      people.find((seat) => seat.where === HERE) ??
+      people.find((seat) => seat.where === AWAY);
+
+    this.#seats.forEach((seat) => {
+      if (seat.where === HERE && seat !== mine) {
+        seat.where = AWAY;
+      }
+    });
+
+    if (mine !== undefined) {
+      mine.where = HERE;
+    }
+
+    return mine;
   }
 
   // The seats that differ from the file's: a person's, with their name, or a computer's with its AI (the default
@@ -390,14 +503,25 @@ export class ResumeGameWindow extends Window {
     const defaultAI = this.#aiClients[0],
       changed = new Map<string, Seat>();
 
-    this.#seats.forEach(({ saved, kind, name, ai }) => {
+    this.#seats.forEach(({ saved, kind, name, ai, where }) => {
       const trimmed = name.trim(),
+        // Hosted, where each person plays from: said of the seat at this page and of each played from somewhere else,
+        //  changed or not, as the file may be for any of them to open.
+        placed =
+          this.#guests.length === 0 || kind !== 'human'
+            ? {}
+            : where === HERE
+            ? { here: true }
+            : this.#guests.includes(where)
+            ? { remote: where }
+            : {},
         seat: Seat =
           kind === 'human'
-            ? { kind, ...(trimmed === '' ? {} : { name: trimmed }) }
+            ? { kind, ...(trimmed === '' ? {} : { name: trimmed }), ...placed }
             : { kind, ...(ai === '' || ai === defaultAI ? {} : { ai }) };
 
       if (
+        Object.keys(placed).length > 0 ||
         seat.kind !== saved.seat.kind ||
         (seat.name ?? '') !== (saved.seat.name ?? '').trim() ||
         (seat.ai ?? defaultAI) !== (saved.seat.ai ?? defaultAI)

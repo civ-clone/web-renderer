@@ -204,13 +204,7 @@ declare global {
     //  as a new save under the name given.
     load: TransportData<
       null,
-      {
-        data: string;
-        seats?: SeatChanges;
-        repair?: SaveRepairRequest;
-        // Whose seat is played at this page (#2128), where others are played from somewhere else.
-        here?: string;
-      }
+      { data: string; seats?: SeatChanges; repair?: SaveRepairRequest }
     >;
     // The line along the top of the page (`NotificationBar`): text, or a key for the page to translate (#588).
     notification: TransportData<string | TransportTranslatedNotice, never>;

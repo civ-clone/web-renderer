@@ -11,6 +11,7 @@ import ResumeGameWindow from '@civ-clone/ui-menus/components/ResumeGameWindow';
 import { SeatChanges } from '@civ-clone/ui-protocol/lib/savedSeats';
 import Request from '@civ-clone/core-data-client/Request';
 import Transport from '@civ-clone/ui-client/Transport';
+import { setHosting } from '@civ-clone/ui-client/lib/hosting';
 import i18next from 'i18next';
 
 const failures: string[] = [];
@@ -309,6 +310,11 @@ const open = async ({
               'Split: mine turn {{mineTurn}} by {{mine}}, theirs turn {{theirsTurn}} by {{theirs}}',
             'opens-as': 'Opens as seat {{number}}',
             'opens-as-named': 'Opens as {{name}}, seat {{number}}',
+            hosting: '{{count}} joined',
+            where: 'Playing from',
+            'where-away': 'Away',
+            'where-guest': 'Joined {{number}}',
+            'where-here': 'Here',
             resume: 'Resume',
             title: 'Resume game',
             'unknown-leader': 'Unknown leader',
@@ -784,6 +790,137 @@ const open = async ({
     await settle();
 
     delete (globalThis as { location?: unknown }).location;
+
+    // Hosted for others (#2128): who has joined can be given a person's seat, and the host says which is their own.
+    {
+      const said: string[] = [],
+        wheres = (view: Awaited<ReturnType<typeof open>>) =>
+          view
+            .rows()
+            .map((row) =>
+              view.cell(row, 'where').hidden
+                ? null
+                : view.cell(row, 'where').value
+            ),
+        resumed = async (view: Awaited<ReturnType<typeof open>>) => {
+          click(view.resume());
+          await settle();
+
+          return view.settled.result;
+        };
+
+      expect(
+        'with nobody joined, nothing asks where anybody plays from',
+        await (async () => {
+          const view = await open(passed),
+            found = view.rows().map((row) => view.cell(row, 'where'));
+
+          click(view.closeBox());
+          await settle();
+
+          return found;
+        })(),
+        [null, null, null]
+      );
+
+      setHosting({
+        guests: () => ['guest-a', 'guest-b'],
+        settingUp: () => said.push('setup'),
+        waiting: () => said.push('waiting'),
+      });
+
+      let view = await open(passed);
+
+      expect('whoever has joined is told a game is being set up', said, [
+        'setup',
+      ]);
+      expect(
+        'each person’s seat says where it is played from: the file’s own player at this page, the other away',
+        wheres(view),
+        ['away', 'here', null]
+      );
+      expect(
+        'and offers this page, each of those who joined, and away',
+        view.values(view.cell(view.rows()[0], 'where')),
+        ['here', 'guest-a', 'guest-b', 'away']
+      );
+      expect(
+        'a computer’s seat may be made a person’s for them, though that isn’t otherwise offered',
+        view.rows().map((row) => view.disabled(view.cell(row, 'kind'))),
+        [[], [], []]
+      );
+
+      // Bob, whom the file is for, has joined: the host is Ann.
+      choose(view.cell(view.rows()[1], 'where'), 'guest-a');
+
+      expect(
+        'the seat at this page given to somebody who joined, the first person left has this page',
+        wheres(view),
+        ['here', 'guest-a', null]
+      );
+      expect('which is nobody else opening the file', opensAs(view).slice(-1), [
+        'Opens as Ann, seat 1',
+      ]);
+
+      choose(view.cell(view.rows()[2], 'kind'), 'human');
+      choose(view.cell(view.rows()[2], 'where'), 'guest-a');
+
+      expect(
+        'somebody who joined has one seat: given another, the first is somebody away’s',
+        wheres(view),
+        ['here', 'away', 'guest-a']
+      );
+
+      choose(view.cell(view.rows()[1], 'where'), 'guest-b');
+
+      expect(
+        'Resume says where each person plays from, changed or not, and nothing of a seat that is away',
+        await resumed(view),
+        {
+          'Player-1': { kind: 'human', name: 'Ann', here: true },
+          'Player-2': { kind: 'human', name: 'Bob', remote: 'guest-b' },
+          'Player-3': { kind: 'human', remote: 'guest-a' },
+        }
+      );
+
+      // Everybody somewhere else.
+      setHosting({
+        guests: () => ['guest-a', 'guest-b'],
+        settingUp: () => {},
+        waiting: () => said.push('waiting'),
+      });
+
+      view = await open(passed);
+
+      choose(view.cell(view.rows()[1], 'where'), 'guest-a');
+      choose(view.cell(view.rows()[0], 'where'), 'guest-b');
+
+      expect(
+        'with everybody somewhere else and nobody at this page, the game can’t be resumed',
+        [wheres(view), view.resume().disabled],
+        [['guest-b', 'guest-a', null], true]
+      );
+
+      choose(view.cell(view.rows()[0], 'where'), 'away');
+
+      expect(
+        'and can once somebody is',
+        [wheres(view), view.resume().disabled],
+        [['here', 'guest-a', null], false]
+      );
+
+      said.length = 0;
+      click(view.closeBox());
+      await settle();
+
+      expect(
+        'closed instead, whoever has joined is told the host has yet to start',
+        said,
+        ['waiting']
+      );
+
+      setHosting(null);
+    }
 
     // What this browser has seen of the game's being passed on, beside the file's history of it.
     const kept = new Map<string, string>(),

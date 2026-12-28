@@ -593,12 +593,10 @@ export class Game implements IGame {
     data,
     seats,
     repair,
-    here,
   }: {
     data: string;
     seats?: SeatChanges;
     repair?: SaveRepairRequest;
-    here?: string;
   }): void {
     this.#transport.send('notification', 'loading saved game...');
 
@@ -616,10 +614,6 @@ export class Game implements IGame {
 
       if (repair !== undefined && !isSaveRepairRequest(repair)) {
         throw new TypeError('A save to fix must be named: { name: string }.');
-      }
-
-      if (here !== undefined && typeof here !== 'string') {
-        throw new TypeError('The seat played here must be a player id.');
       }
     } catch (error) {
       // As any other failed load (#470).
@@ -639,8 +633,7 @@ export class Game implements IGame {
           cleanSeat(seat),
         ])
       ),
-      repair,
-      here
+      repair
     );
   }
 
@@ -1359,10 +1352,7 @@ export class Game implements IGame {
     changes: SeatChanges = {},
     // A save made by an older version that the player asked to be fixed (`saveRepair.ts`), and the name the fixed copy
     //  is kept under. Without it, a save that needs fixing isn't loaded, and the page offers to fix it.
-    repair?: SaveRepairRequest,
-    // Whose seat is played at this page, where the page says (#2128): it does when other seats are played from
-    //  somewhere else, as the file may be for one of those to open.
-    asked?: string
+    repair?: SaveRepairRequest
   ): void {
     // A file that isn't a save this version reads is refused as one, fixed or not: no repair would change it.
     const notASave = saveShapeError(file);
@@ -1469,15 +1459,15 @@ export class Game implements IGame {
         .map(({ playerId }) => playerId)
         // A file that lists one twice has one person in it all the same.
         .filter((playerId, index, all) => all.indexOf(playerId) === index),
-      // Those of them who aren't playing from somewhere else: one plays here, the one the page says or the one the
-      //  file is for, and the rest are away.
+      // Those of them who aren't playing from somewhere else: one plays here, the one the page says (`Seat.here`), as
+      //  it does when the file may be for somebody somewhere else to open, or the one the file is for. The rest are
+      //  away.
       apart = people.filter(
         (playerId) => changed.get(playerId)?.remote === undefined
       ),
       here =
-        asked !== undefined && apart.includes(asked)
-          ? asked
-          : opensAs(file as { opensAs?: unknown }, apart);
+        apart.find((playerId) => changed.get(playerId)?.here === true) ??
+        opensAs(file as { opensAs?: unknown }, apart);
 
     // A game hosted for others is played here too: the page with the game is somebody's in it.
     if (people.length > apart.length && here === undefined) {

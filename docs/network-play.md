@@ -729,16 +729,44 @@ Trust. The file holds the whole game, so whoever has it could read the map, or p
 It suits people who know each other. Play between strangers needs the engine on a host no player controls
 ([#165](https://github.com/civ-clone/web-renderer/issues/165)).
 
+### Hosting from a file
+
+A game that is passed on can be played live from any of its files, by whoever has one and whoever joins them.
+
+- **The host loads the file as usual,** with Continue or Load game, with people already joined from the link. The
+  resume window then has a "Playing from" column for each person's seat: this page, one of those who joined, or away.
+  The file's own player is at this page until the host says otherwise.
+- **One seat is the host's,** and each person who joined has at most one. Giving somebody a second seat, or giving this
+  page a second, leaves the first as somebody away's. With everybody somewhere else and nobody at the page, the game
+  can't be resumed.
+- **The page says which seat is its own** (`Seat.here`), as the file may be for one of those who joined to open. The
+  worker (`Game#load`) plays that seat at the page, gives each named guest's seat a transport of its own as a new game
+  does, and treats every other person as away. A seat given to somebody who isn't connected, or who went while the
+  game was being put back, is not sent anywhere: the first is somebody away's, and the computer plays for the second
+  as for anybody whose connection goes.
+- **Whoever joined is sent the game as it is put back,** once, with what the file kept for them to be told. They are
+  told the host is setting a game up while the resume window is open.
+- **A seat played from somewhere else is saved as a person's,** with its name. It was saved as a computer's before, so
+  a save from a live game made before this has its guests as computer players: the host makes those seats people's
+  again in the resume window, which is offered for any seat while somebody has joined.
+- **The game still stops at the turn of somebody who is away.** The host is offered the file to pass on, and everybody
+  who joined is told the game has gone to a file. They are not sent the file: only the host has the game until every
+  player has a copy (next, below).
+- **A file's history says whom it was passed on for** (`Handover.to`), as a host can now pass a game on twice in one
+  turn, to different people, where the turns between were played live.
+
+Those who join have no names of their own yet: the host sees "Player 1 who joined", in the order they came, and has
+to know who that is.
+
 ### What is still to come
 
 In the order #2128 has them:
 
-1. **Hosting from a file:** a loaded game hosted from a link, with each person who joins taking their own seat. A
-   guest's seat is still saved as a computer's until then.
-2. **A full copy for everybody while playing live,** kept up to date with the changes each round and not the whole
+1. **A full copy for everybody while playing live,** kept up to date with the changes each round and not the whole
    game, which is far smaller: on pairs of my own saves, compressed, a late game of 598 KB changed by about 60 KB a
    turn.
-3. **Going from live play to a file** when somebody leaves or can't connect.
+2. **Going from live play to a file** when somebody leaves or can't connect: today the computer plays for a guest
+   whose connection goes, and somebody who joins late can't take a seat that is away.
 
 Having the computer play for somebody who has stopped playing is by agreement: either of two people, or more than half
 of the others where there are more. Today the resume window lets whoever holds the file hand a seat to the computer.
@@ -751,8 +779,10 @@ of the others where there are more. Today the resume window lets whoever holds t
   when any player who isn't a computer's is destroyed
   ([#2347](https://github.com/civ-clone/web-renderer/issues/2347)). And a game that has ended, however it did, isn't
   passed on to say so.
-- **A room and a file don't mix yet.** A game with a guest joined from a link and somebody away stops at the away
-  player's turn as any does, and closes, which drops the guest. Hosting from a file is what brings the two together.
+- **A guest doesn't compare the game's history with what their browser remembers,** as a file opened does. They
+  hold no copy of the game to carry on from, so there is nothing of theirs to split from yet; it comes with the copy.
+- **Those who joined are left where they are when the host leaves the game,** after passing it on or otherwise: told
+  it has gone to a file, and shown the game as it was.
 - The player a file opens as isn't asked for: the resume window says whose seat it is.
 - A person who is away at the start of a new game is asked nothing as it starts. Their civilization and leader are
   what the setup chose for their seat, or drawn at random.

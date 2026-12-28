@@ -1,5 +1,6 @@
 import { REMOTE_SEATS } from '@civ-clone/ui-protocol/lib/remote';
 import Transport from '@civ-clone/ui-client/Transport';
+import { setHosting } from '@civ-clone/ui-client/lib/hosting';
 import loadNetwork from './lib/loadNetwork';
 import { NetworkPipe, PipeState } from './types';
 
@@ -238,6 +239,13 @@ export const hostGames = async (
     },
   });
 
+  // For the page's menus, which load a save with whoever is here in it (#2128).
+  setHosting({
+    guests: () => [...seated],
+    settingUp: () => say('setup'),
+    waiting: () => say('waiting'),
+  });
+
   return {
     link: room.link,
     guests: () =>
@@ -264,6 +272,7 @@ export const hostGames = async (
       leaving.forEach((timer) => clearTimeout(timer));
       leaving.clear();
       seated.clear();
+      setHosting(null);
       room.close();
     },
   };

@@ -164,7 +164,15 @@ i18next.addResources('en', 'default', {
     'More than one person plays this game. It opens here as seat {{number}}, and stops when another person’s turn comes, to be passed on to them.',
   'ResumeGame.opens-as-named':
     'More than one person plays this game. It opens here as {{name}} (seat {{number}}), and stops when another person’s turn comes, to be passed on to them.',
+  'ResumeGame.hosting_one':
+    '{{count, number}} player has joined. Say which seat is theirs under “Playing from”. A person’s seat that nobody here plays waits for them: the game stops at their turn, to be passed on as a file.',
+  'ResumeGame.hosting_other':
+    '{{count, number}} players have joined. Say which seat is whose under “Playing from”. A person’s seat that nobody here plays waits for them: the game stops at their turn, to be passed on as a file.',
   'ResumeGame.resume': 'Resume',
+  'ResumeGame.where': 'Playing from',
+  'ResumeGame.where-away': 'Away',
+  'ResumeGame.where-guest': 'Player {{number}} who joined',
+  'ResumeGame.where-here': 'This page',
   'ResumeGame.title': 'Resume game',
   'ResumeGame.unknown-leader': 'Unknown leader',
   'ResumeGame.unmet-player': 'Unmet player {{number}}',
