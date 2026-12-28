@@ -302,30 +302,52 @@ const run = async (): Promise<void> => {
   );
 
   // A leader's page (#2361): who they lead, and where they stand in the words of each scale's ends.
+  i18next.addResourceBundle(
+    'en',
+    'civilization',
+    {
+      'Leader.GenghisKhan.name': 'Genghis Khan',
+      'Mongol.plural': "Mongols & 'Tatars'",
+    },
+    true,
+    true
+  );
+
+  const genghis = entry('Leader-GenghisKhan', 'leader', {
+      name: 'GenghisKhan',
+      leader: {
+        civilization: 'Mongol',
+        places: {
+          AggressionScale: 1,
+          MilitarismScale: -0.4,
+          DevelopmentScale: 0,
+        },
+      },
+    }),
+    withLeader = {
+      ...data,
+      entries: new Map([...data.entries, [genghis.key, genghis]]),
+    };
+
   expect(
-    "a leader's page: who they lead and their personality, at an end, part of the way and at neither",
-    text(
-      entryHtml(
-        entry('Leader-GenghisKhan', 'leader', {
-          name: 'GenghisKhan',
-          leader: {
-            civilization: 'Mongol',
-            places: {
-              AggressionScale: 1,
-              MilitarismScale: -0.4,
-              DevelopmentScale: 0,
-            },
-          },
-        }),
-        data
-      )
-    ),
-    'GenghisKhanLeaderLeads the Mongol.Personality as a computer playerAggression: AggressiveMilitarism: somewhat CivilizedDevelopment: neither Perfectionist nor Expansionist'
+    "a leader's page: named, who they lead and their personality, at an end, part of the way and at neither",
+    text(entryHtml(genghis, withLeader)),
+    "Genghis KhanLeaderLeads the Mongols & 'Tatars'.Usual personality as a computer playerAggression: AggressiveMilitarism: somewhat CivilizedDevelopment: neither Perfectionist nor Expansionist"
   );
   expect(
-    'leaders have a section of their own in the index, before the concepts',
+    'a name with a mark in it is escaped once',
+    entryHtml(genghis, withLeader).includes(
+      'Leads the Mongols &amp; &#39;Tatars&#39;.'
+    ) ||
+      entryHtml(genghis, withLeader).includes(
+        "Leads the Mongols &amp; 'Tatars'."
+      ),
+    true
+  );
+  expect(
+    'the index lists leaders under their own heading, by name, before the concepts',
     [
-      kindsInOrder().indexOf('leader') >= 0,
+      text(indexHtml(withLeader)).includes('LeadersGenghis Khan'),
       kindsInOrder().indexOf('leader') < kindsInOrder().indexOf('concept'),
     ],
     [true, true]

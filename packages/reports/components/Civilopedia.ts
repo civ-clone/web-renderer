@@ -21,6 +21,7 @@ import yieldKinds from '@civ-clone/ui-assets/lib/yieldKinds';
 import { RequirementData } from '@civ-clone/ui-protocol/requirements';
 import FilterableWindow from '@civ-clone/ui-component-window/FilterableWindow';
 import { civilizationPlural } from '@civ-clone/ui-client/lib/names';
+import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { escape, h } from '@civ-clone/ui-widgets/lib/html';
 import { s } from '@dom111/element';
 import i18next, { t } from 'i18next';
@@ -70,11 +71,13 @@ const section = (heading: string, lines: string[]): string =>
 const unique = (lines: string[]): string[] => Array.from(new Set(lines));
 
 // Where a leader stands on a scale (#2361), from -1 to 1, in the words of the scale's ends: at an end, part of the way
-//  to one, or at neither.
+//  to one, or at neither. Plain words, escaped where they're put on the page.
 const standsAt = (scale: string, place: number): string => {
   const end = (which: 'low' | 'high'): string =>
-      t(`Personality.${scale}-${which}`, {
-        defaultValue: t(`Personality.${which === 'low' ? 'less' : 'more'}`),
+      plainText(`Personality.${scale}-${which}`, {
+        defaultValue: plainText(
+          `Personality.${which === 'low' ? 'less' : 'more'}`
+        ),
       }),
     towards = end(place < 0 ? 'low' : 'high'),
     far = Math.abs(place);
@@ -82,8 +85,11 @@ const standsAt = (scale: string, place: number): string => {
   return far >= 0.75
     ? towards
     : far >= 0.25
-    ? t('Civilopedia.leader.leaning', { end: towards })
-    : t('Civilopedia.leader.middle', { low: end('low'), high: end('high') });
+    ? plainText('Civilopedia.leader.leaning', { end: towards })
+    : plainText('Civilopedia.leader.middle', {
+        low: end('low'),
+        high: end('high'),
+      });
 };
 
 // What an entry points to (`links`), as a link to its entry, or in its class's own words where it has none here: `null`
@@ -181,7 +187,7 @@ export const entryHtml = (
     // A leader's (#2361): who they lead.
     entry.leader?.civilization
       ? `<p class="entry-text">${escape(
-          t('Civilopedia.leader.leads', {
+          plainText('Civilopedia.leader.leads', {
             civilization: civilizationPlural(entry.leader.civilization),
           })
         )}</p>`
@@ -192,8 +198,8 @@ export const entryHtml = (
       t('Civilopedia.heading.personality'),
       Object.entries(entry.leader?.places ?? {}).map(([scale, place]) =>
         escape(
-          t('Civilopedia.leader.place', {
-            scale: t(`Personality.${scale}`, {
+          plainText('Civilopedia.leader.place', {
+            scale: plainText(`Personality.${scale}`, {
               defaultValue: scale.replace(/Scale$/, ''),
             }),
             stands: standsAt(scale, place),

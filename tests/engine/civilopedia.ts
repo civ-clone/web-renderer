@@ -75,13 +75,19 @@ const check = async (): Promise<void> => {
 
   expect(
     'a leader only a city state has is left out',
-    entry('Leader-RainierIII'),
-    undefined
+    [
+      (defaultGame.leaders.entries() as Function[]).some(
+        ({ name }) => name === 'RainierIII'
+      ),
+      entry('Leader-RainierIII'),
+    ],
+    [true, undefined]
   );
   expect(
     'every leader has an entry under a key of its own, with a civilization and a place on each of the three scales',
     [
-      leaders.length > 13,
+      // Civilization's fourteen, and the add-ons' beside them.
+      leaders.length > 100,
       leaders.every(
         ({ key, name, leader }) =>
           key === `Leader-${name}` &&

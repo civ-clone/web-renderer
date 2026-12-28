@@ -751,6 +751,7 @@ export const civilopediaData = (
   // Each leader of a civilization the game has (#2361): who they lead, and where their traits put them on the scales
   //  a trait has a place on. Not the scales split out of those, which follow them until a player is given a place of
   //  their own; nor a leader only a city state has, which no empire is led by.
+  //  It is the leader's own standing: a seat given places of its own in the setup plays otherwise.
   (game.civilizations.entries() as (typeof Civilization)[]).forEach(
     (CivilizationType) =>
       (
@@ -759,7 +760,7 @@ export const civilopediaData = (
         const name = typeNameOf(LeaderType),
           key = leaderEntryKey(name);
 
-        // A leader two civilizations share is listed under the first.
+        // Two leaders of one name would share a key: the first is listed.
         if (all.some((made) => made.key === key)) {
           return;
         }

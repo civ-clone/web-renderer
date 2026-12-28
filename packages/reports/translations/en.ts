@@ -22,7 +22,7 @@ i18next.addResources('en', 'default', {
   'Civilopedia.heading.effects': 'What it does',
   'Civilopedia.heading.goes-here': 'Can be built here',
   'Civilopedia.heading.links': 'See also',
-  'Civilopedia.heading.personality': 'Personality as a computer player',
+  'Civilopedia.heading.personality': 'Usual personality as a computer player',
   // A leader's page (#2361): who they lead, and where they stand on each scale, in the words of the scale's ends.
   'Civilopedia.leader.leads': 'Leads the {{civilization}}.',
   'Civilopedia.leader.place': '{{scale}}: {{stands}}',
