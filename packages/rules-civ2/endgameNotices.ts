@@ -101,9 +101,10 @@ export const endgameNotices = (
           : null,
     ],
 
-    // An uprising (civ2-barbarians): only ever near a person's city, though the city the original sizes it by may be a
-    //  computer player's, so it's told as near our nearest city, where we have seen the square. Its fourth argument is
-    //  whether anyone knows Industrialization (rifles and cannon rather than chariots), not Civ1's guerrillas.
+    // An uprising (civ2-barbarians): only ever near a person's city unless civ2-enhanced says otherwise, and the city
+    //  the original sizes it by may be a computer player's, so it's told as near our nearest city, where we have seen
+    //  the tile. Its fourth argument is whether anyone knows Industrialization (rifles and cannon rather than
+    //  chariots), not Civ1's guerrillas.
     [
       'barbarians:uprising',
       (

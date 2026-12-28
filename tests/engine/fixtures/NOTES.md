@@ -1034,3 +1034,11 @@ The checksums (`3fa76a42 / 64f1d95e / 6b7fc403`), state, DTO and random-call cou
 - `client-transcript.json` is re-recorded: 90 of its 331 messages leave out `"rubble":null`, on 1,431 tiles the player
   knows. With it put back, every message and their order are as they were.
 - **24 are still sent,** on the stand-ins for tiles the player hasn't discovered, where the engine's serialiser adds it.
+
+## Accepted change: a world says whether it goes round (core-world 0.1.28)
+
+- **Two fields more on every world, and no play changed:** a world keeps whether it goes round east to west and north
+  to south (`wrapsX`, `wrapsY`), for worlds with edges (#2354). In `baseline.json` each checkpoint has two fields more
+  (9740 to 9742, 9841 to 9843, 10058 to 10060), and its checksum and state hash move. Entity, object, registry and
+  random-call counts are unchanged.
+- `client-transcript.json` doesn't move.

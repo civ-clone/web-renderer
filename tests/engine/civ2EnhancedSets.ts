@@ -1,6 +1,6 @@
 // The civ2-enhanced set (M2d, #1007): loaded, it registers civ2-enhanced's rule sets beneath its own, the three fixes,
 //  the fixed research costs (#1072), the ages (#1076) and the research cost by age (#1077) (#1597), units that
-//  don't repeat (#1828) and the seven sets civ1-enhanced has too on to start with; new cities that build nothing (#1828), M2e’s barbarian and score corrections
+//  don't repeat (#1828) and the thirteen sets civ1-enhanced has too on to start with; new cities that build nothing (#1828), M2e’s barbarian and score corrections
 //  and the computer players’ launch wait (M2e part 2) off; and the game setup can switch each off and on again
 //  (`ruleSets` request), each named and described in our own words (`translations/civ2-enhanced`).
 
@@ -42,22 +42,28 @@ process.on('exit', (code: number): void => {
 
 // On to start with, sorted as `on` sorts: the three fixes, since #1597 the fixed research costs (#1072), the ages
 //  (#1076) and the research cost by age (#1077), a city asking after each unit (#1828), the war offered only on
-//  civilizations met (#1085), and the seven sets civ1-enhanced has too.
+//  civilizations met (#1085), and the thirteen sets civ1-enhanced has too.
 const ENHANCED = [
     'civ2-enhanced:ages',
     'civ2-enhanced:attitude-drift',
     'civ2-enhanced:barbarian-leader-ransom',
     'civ2-enhanced:border-intruders',
     'civ2-enhanced:captured-city-build',
+    'civ2-enhanced:civil-war-by-captor',
     'civ2-enhanced:coastal-wonders',
+    'civ2-enhanced:computer-players-pay-upkeep',
+    'civ2-enhanced:contact-by-any-unit',
     'civ2-enhanced:crowding-keeps-city-spacing',
+    'civ2-enhanced:even-advance-stealing',
     'civ2-enhanced:fixed-research-costs',
     'civ2-enhanced:obsolete-builds',
+    'civ2-enhanced:pollution-in-every-city',
     'civ2-enhanced:research-cost-by-age',
     'civ2-enhanced:settlers-wait-for-size-two',
     'civ2-enhanced:talks-before-an-empty-city',
     'civ2-enhanced:treaty-breaking',
     'civ2-enhanced:units-dont-repeat',
+    'civ2-enhanced:uprisings-in-every-city',
     'civ2-enhanced:war-menu-met',
   ],
   // Off to start with: the barbarian and score corrections (M2e), the computer players’ launch wait (M2e part 2), and a
