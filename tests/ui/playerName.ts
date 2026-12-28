@@ -66,6 +66,11 @@ expect(
   ['', '', '', 'A']
 );
 expect(
+  'a line break or a tab between words is a space, and a very long text is cut before it is read',
+  [cleanPlayerName('Ann\nBob\tCat'), cleanPlayerName('x'.repeat(100000))],
+  ['Ann Bob Cat', 'x'.repeat(NAME_LENGTH)]
+);
+expect(
   'what is no text is no name',
   [undefined, null, 7, {}, ['Ann'], '   '].map(cleanPlayerName),
   ['', '', '', '', '', '']
@@ -90,9 +95,9 @@ expect(
 expect(
   'and nobody is named by what every object answers to',
   ['constructor', '__proto__', 'toString'].map(
-    (id) => playerNames({ guests: { a: 'Ann' } }).guests[id]
+    (id) => typeof playerNames({ guests: { a: 'Ann' } }).guests[id]
   ),
-  [undefined, undefined, undefined]
+  ['undefined', 'undefined', 'undefined']
 );
 expect(
   'though somebody called that by the page is',

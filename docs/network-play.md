@@ -766,12 +766,17 @@ Everybody in a game played from more than one page says what they are called.
 - **Whoever joins is asked before anything is connected,** and the host before there is a link to send or a game to
   start. Neither goes on without a name. The name given last time in the same browser is offered first
   (`localStorage`, `civ.playerName`).
+- **A guest is asked once for a tab** (`sessionStorage`, the same key). A page loaded again in the middle of a game
+  goes straight back as who it was: the host waits only moments for a page that has gone before the computer plays
+  its turn.
 - **A name is a label, never who somebody is.** A guest's page sends it with the word that it is here (`hello`), and the
   host's page reads it only from the one such word it heeds for a connection. It is cleaned as it arrives
   (`cleanPlayerName`: no tag, control or direction characters, at most 32 characters) and only ever shown as text. A
   page that sends none is still let in, and is shown by number, "Player 2 who joined".
-- **The host sees the names** in the list of who has joined and in the resume window's "Playing from" column. Two who
-  typed the same name are told apart by number.
+- **The host sees the names** in the list of who has joined and in the resume window's "Playing from" column, always
+  beside the number each came in, "Gus (player 1 who joined)". The number is the host's page's to say, so a name that
+  copies another's, or reads as "This page" or "Away", is still told apart.
+- **A name has something in it to read.** One made only of joiners, accents or letters drawn as nothing is no name.
 - **A person's seat that nobody named takes its player's name,** the host's or the guest's, as the worker seats them
   (the `playerNames` option). A file then says whom it is passed on to by name. A name a seat already has, typed as the
   game was set up or kept in a save, is left alone, even where the host gives that seat to somebody else.

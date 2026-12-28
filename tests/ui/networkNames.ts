@@ -232,22 +232,6 @@ const settle = (): Promise<void> =>
     [0, true]
   );
 
-  // Typed in the name, a key is the name's: the menu behind has keys of its own.
-  let heard = 0;
-
-  const hear = (): void => void heard++;
-
-  document.addEventListener('keydown', hear);
-  press(host.name, 'w');
-  press(host.element, 'w');
-  document.removeEventListener('keydown', hear);
-
-  expect(
-    'a key typed in the name goes no further, and one typed elsewhere in the window does as before',
-    heard,
-    1
-  );
-
   type(host.name, ' Hattie ');
 
   expect(
@@ -255,6 +239,14 @@ const settle = (): Promise<void> =>
     [own, (host.link.closest('p') as HTMLElement).hidden, host.start.disabled],
     ['Hattie', false, false]
   );
+  expect(
+    'kept for next time once it is typed, and not letter by letter',
+    kept.get('civ.playerName'),
+    undefined
+  );
+
+  host.name.dispatchEvent(new Event('change', { bubbles: true }));
+
   expect(
     'and the name is kept for next time',
     kept.get('civ.playerName'),
@@ -282,7 +274,7 @@ const settle = (): Promise<void> =>
     'whoever has joined is listed by name, or by number without one',
     host.who(),
     [
-      ['<i>Gus</i>', 0],
+      ['<i>Gus</i> (player 1)', 0],
       ['Player 2', 0],
     ]
   );

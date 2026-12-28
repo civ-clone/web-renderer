@@ -13,7 +13,12 @@ export const cleanPlayerName = (value: unknown): string =>
   typeof value !== 'string'
     ? ''
     : [
-        ...withoutTagCharacters(value)
+        ...withoutTagCharacters(
+          // No more than could ever be kept is read: what a page sends may be far longer.
+          value.slice(0, NAME_LENGTH * 32)
+        )
+          // Any run of space, a line break or a tab among it, as one.
+          .replace(/\s+/gu, ' ')
           // Control and formatting characters, and the marks that turn text round. The two joiners stay: they are
           //  part of how some scripts, and some emoji, are written.
           .replace(
@@ -21,8 +26,7 @@ export const cleanPlayerName = (value: unknown): string =>
             ''
           )
           // Letters and symbols that are drawn as nothing.
-          .replace(/[\u115F\u1160\u2800\u3164\uFFA0]/gu, '')
-          .replace(/\s+/gu, ' ')
+          .replace(/[\u115F\u1160\u2800\u3164\uFFA0\u{1D159}]/gu, '')
           .trim(),
       ]
         .slice(0, NAME_LENGTH)

@@ -21,6 +21,7 @@ i18next.addResources('en', 'default', {
     'This is an early test. The game is in your browser, so the others play for as long as this page is open, and the computer plays for anyone whose connection goes.',
   'Network.Host.link': 'The link to your game',
   'Network.Host.name': 'Your name',
+  'Network.Host.named': '{{name}} (player {{number, number}})',
   'Network.Host.name-needed': 'Type your name to get the link.',
   'Network.Host.start': 'Start game',
   'Network.Host.title': 'A game with other players',

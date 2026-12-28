@@ -114,12 +114,7 @@ export class NameWindow extends NotificationWindow {
         event.stopPropagation();
 
         this.#join();
-
-        return;
       }
-
-      // What is typed is the name's, and no key of the page behind.
-      event.stopPropagation();
     });
   }
 }

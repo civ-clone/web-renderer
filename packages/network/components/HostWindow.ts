@@ -124,7 +124,7 @@ export class HostWindow extends NotificationWindow {
       nameLabel = document.createElement('label'),
       name = document.createElement('input'),
       needed = document.createElement('p'),
-      who = document.createElement('ol'),
+      who = document.createElement('ul'),
       row = document.createElement('p'),
       link = document.createElement('input'),
       copy = button(t('Network.Host.copy')),
@@ -153,11 +153,12 @@ export class HostWindow extends NotificationWindow {
           ...guests.map(({ name }, index) => {
             const item = document.createElement('li');
 
-            // Plain, as it is set as text and not markup. The list numbers each, in the order they came.
+            // Plain, as it is set as text and not markup, and always with the number they came in, which is this
+            //  page's to say: a name alone could be another's.
             item.textContent =
               name === ''
                 ? plainText('Network.Host.unnamed', { number: index + 1 })
-                : name;
+                : plainText('Network.Host.named', { name, number: index + 1 });
 
             return item;
           })
@@ -184,6 +185,7 @@ export class HostWindow extends NotificationWindow {
           return;
         }
 
+        rememberPlayerName(hosted.name());
         this.close();
 
         if (openNewGame()) {
@@ -212,9 +214,10 @@ export class HostWindow extends NotificationWindow {
 
     name.addEventListener('input', (): void => {
       hosted.setName(name.value);
-      rememberPlayerName(name.value);
       given();
     });
+    // Kept for next time once it is typed, and not letter by letter: a name being cleared isn't one.
+    name.addEventListener('change', (): void => rememberPlayerName(name.value));
 
     link.type = 'text';
     link.readOnly = true;
@@ -293,13 +296,6 @@ export class HostWindow extends NotificationWindow {
         event.stopPropagation();
 
         this.close();
-
-        return;
-      }
-
-      // What is typed in the name is the name's, and no key of the menu behind.
-      if ((event.target as HTMLElement | null)?.closest?.('input') != null) {
-        event.stopPropagation();
       }
     });
   }
