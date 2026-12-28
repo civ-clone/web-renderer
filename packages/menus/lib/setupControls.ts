@@ -417,14 +417,26 @@ export const personalityControls = (
         'GameSetup.personality'
       )} ${number}"></div>`,
       // A group for each scale that leads one, with those that follow it under it.
-      ...groups.map((group) =>
-        s(
-          '<div class="setup-personality-group"></div>',
-          ...group.map(
+      ...groups.map((group) => {
+        const members = group.map(
             (scale) => dials.find((dial) => dial.scale === scale)!.element
-          )
-        )
-      )
+          ),
+          element = s(
+            '<div class="setup-personality-group"></div>',
+            ...members
+          );
+
+        // Told as a group under the name of the scale that leads it, where any follow it.
+        if (members.length > 1) {
+          element.setAttribute('role', 'group');
+          element.setAttribute(
+            'aria-labelledby',
+            elementId(members[0]!.querySelector('label')!)
+          );
+        }
+
+        return element;
+      })
     )
   );
   row.className = 'setup-personality-row';

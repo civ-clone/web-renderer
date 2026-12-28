@@ -302,7 +302,7 @@
   //  of its track and its button come to about 28rem.
   grid-template-columns: repeat(auto-fill, minmax(min(30rem, 100%), 1fr));
   padding: 0.25rem 0 0.5rem;
-  row-gap: 0.5rem;
+  row-gap: 0.15rem;
   white-space: nowrap;
 }
 
@@ -311,6 +311,11 @@
   align-content: start;
   display: grid;
   row-gap: 0.15rem;
+
+  // Set a little apart from the next where it has followers, so each reads as one.
+  &[role='group'] {
+    padding-bottom: 0.35rem;
+  }
 }
 
 .setup-personality-dial {

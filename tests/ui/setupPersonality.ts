@@ -47,7 +47,8 @@ const expect = (description: string, actual: unknown, expected: unknown) => {
   }
 };
 
-const SCALES = ['AggressionScale', 'BoldnessScale', 'NerveScale'],
+// Boldness is offered last and drawn second, under the scale it follows: what is drawn is not the order offered.
+const SCALES = ['AggressionScale', 'NerveScale', 'BoldnessScale'],
   // Caesar is aggressive, and boldness follows aggression: the seat's own, where it has one.
   LEADERS: { [leader: string]: number } = { JuliusCaesar: 1, Hammurabi: -1 },
   civilizations = [
@@ -91,9 +92,10 @@ const fakeWorker = () => {
               return {
                 scales: SCALES,
                 unset: {},
-                // Boldness follows Aggression; and one that names itself and a scale nobody offers, which leads its own.
+                // Boldness, offered last, follows Aggression first of two, so it's drawn second; and one that names
+                //  itself and a scale nobody offers, which leads its own.
                 follows: {
-                  BoldnessScale: ['AggressionScale'],
+                  BoldnessScale: ['AggressionScale', 'NerveScale'],
                   NerveScale: ['NerveScale', 'MilitarismScale'],
                 },
               };
@@ -208,8 +210,15 @@ const run = async (): Promise<void> => {
 
     expect(
       `${id}: a page that doesn’t ask offers each computer’s seat the scales shown to change a game, of those the rules have`,
-      [plain.toggles().length, plain.dials().map(({ scale }) => scale)],
-      [plainSeats - 1, ['AggressionScale']]
+      [
+        plain.toggles().length,
+        plain.dials().map(({ scale }) => scale),
+        // The one dial is a group of its own, following nothing.
+        plain.rows()[2]!.querySelectorAll('.setup-personality-group').length,
+        plain.dials().some(({ follows }) => follows),
+        plain.rows()[2]!.querySelector('[role=group] [role=group]'),
+      ],
+      [plainSeats - 1, ['AggressionScale'], 1, false, null]
     );
   }
 
@@ -295,10 +304,20 @@ const run = async (): Promise<void> => {
           )
         ),
         view.dials().map(({ follows }) => follows),
+        // A group with followers is named by the scale that leads it; one alone isn't a group to a reader.
+        Array.from(
+          view.rows()[2]!.querySelectorAll('.setup-personality-group')
+        ).map((group) =>
+          group.getAttribute('role') === 'group'
+            ? document.getElementById(group.getAttribute('aria-labelledby')!)
+                ?.textContent
+            : null
+        ),
       ],
       [
         [['AggressionScale', 'BoldnessScale'], ['NerveScale']],
         [false, true, false],
+        ['Aggression', null],
       ]
     );
     expect(
