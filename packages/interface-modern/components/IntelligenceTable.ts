@@ -10,11 +10,21 @@ import { advanceNames } from '@civ-clone/ui-client/lib/advances';
 import { cityNameText } from '@civ-clone/ui-client/components/lib/city';
 import { button } from '@civ-clone/ui-component-button/button';
 import { civilizationPlural, leaderName } from '@civ-clone/ui-client/lib/names';
-import { OfferLine, offerLines } from '@civ-clone/ui-client/lib/offers';
+import {
+  OfferLine,
+  betweenTurns,
+  offerLines,
+  redrawWithTurn,
+} from '@civ-clone/ui-client/lib/offers';
 import { nationCell } from './lib/nationCell';
 import { s } from '@dom111/element';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { t } from 'i18next';
+import {
+  RelationStatus,
+  relationStatus,
+} from '@civ-clone/ui-client/lib/relationStatuses';
+import { Player } from '@civ-clone/ui-protocol/types';
 import { unlessRequestFailed } from '@civ-clone/ui-client/lib/unlessRequestFailed';
 import {
   attitudeName,
@@ -31,12 +41,16 @@ const leaderLabel = (
     ? t('IntelligenceReport.unknown')
     : titledLeader(leaderName(leader), title);
 
-// The treaty between us, and how they feel toward us where the rules keep it (Civ2's).
-const relations = ({ treaty, attitude }: IntelligenceRow): string =>
+// How we stand: the treaty between us, or what a plugin says in its place, and how they feel toward us where the rules
+//  keep it (Civ2's).
+const relations = (
+  { treaty, attitude }: IntelligenceRow,
+  standing: string = t(`ReportTable.Intelligence.${treaty}`)
+): string =>
   attitude === null
-    ? t(`ReportTable.Intelligence.${treaty}`)
+    ? standing
     : t('ReportTable.Intelligence.relations-attitude', {
-        treaty: t(`ReportTable.Intelligence.${treaty}`),
+        treaty: standing,
         attitude: attitudeName(attitude),
       });
 
@@ -207,7 +221,8 @@ const embassyDetails = ({
 /**
  * The Intelligence Report (F3) under the new interface (#744): a row for each civilization we've met, with its leader,
  *  our relations, the embassies between us and, where we have one, its government, treasury and units. A row opens
- *  what our embassy tells us of its foreign affairs and technologies, under the table.
+ *  what our embassy tells us of its foreign affairs and technologies, under the table, and a window about it where a
+ *  plugin has one (`relationStatuses`), which also says how we stand.
  */
 export class IntelligenceTable extends FilterableWindow {
   // The civilization shown under the table, once an offer has been made, withdrawn or answered there.
@@ -215,17 +230,28 @@ export class IntelligenceTable extends FilterableWindow {
   // Whether the report is being asked for again as something was done about an offer.
   #focusOffer = false;
   #civilization: string | null;
+  // As the engine last sent them.
+  #rows: IntelligenceRow[] = [];
+  // The row whose details are under the table.
+  #detailed: IntelligenceRow | null = null;
   #details: HTMLElement = s(
     '<div class="ui-report-details-area" aria-live="polite"></div>'
   );
   #empty: HTMLElement = s(
     `<p class="ui-report-note" hidden>${t('IntelligenceReport.empty')}</p>`
   );
+  #player: Player | null;
+  // How we stand with those a plugin answers for, by civilization, as the rows were last drawn.
+  #statuses = new Map<string, RelationStatus>();
   #table: ReportTable<IntelligenceRow>;
   #transport: Transport;
 
   /** Every civilization you've met, or only `civilization`'s when it's given (as when an embassy is established). */
-  constructor(transport: Transport, civilization: string | null = null) {
+  constructor(
+    transport: Transport,
+    civilization: string | null = null,
+    player: Player | null = null
+  ) {
     // `intelligence-report` for the window's eyebrow, as the classic report has.
     super(t('IntelligenceReport.title'), s('<div></div>'), {
       classes: ['intelligence-report', 'ui-report'],
@@ -233,6 +259,7 @@ export class IntelligenceTable extends FilterableWindow {
     });
 
     this.#civilization = civilization;
+    this.#player = player;
     this.#transport = transport;
     this.#table = new ReportTable<IntelligenceRow>({
       columns: [
@@ -253,10 +280,20 @@ export class IntelligenceTable extends FilterableWindow {
         {
           key: 'relations',
           heading: t('ReportTable.Intelligence.relations'),
-          cell: relations,
-          sortValue: ({ treaty }) => treatyRank(treaty),
+          cell: (row) =>
+            relations(row, this.#statuses.get(row.civilization)?.text),
+          sortValue: ({ civilization, treaty }) =>
+            this.#statuses.get(civilization)?.rank ?? treatyRank(treaty),
           sortFirst: 'ascending',
-          tone: ({ treaty }) => (treaty === 'war' ? 'negative' : null),
+          tone: ({ civilization, treaty }) => {
+            const status = this.#statuses.get(civilization);
+
+            return status !== undefined
+              ? status.tone ?? null
+              : treaty === 'war'
+              ? 'negative'
+              : null;
+          },
         },
         {
           key: 'embassy',
@@ -288,12 +325,17 @@ export class IntelligenceTable extends FilterableWindow {
       ],
       label: t('IntelligenceReport.title'),
       rowKey: ({ civilization }) => civilization,
-      open: (row) => this.#showDetails(row),
+      open: (row) => {
+        this.#showDetails(row);
+        this.#statuses.get(row.civilization)?.window?.open(this);
+      },
     });
 
     super.update(
       s('<div></div>', this.#empty, this.#table.element(), this.#details)
     );
+
+    redrawWithTurn(this, () => this.#turnChanged());
 
     this.update();
   }
@@ -309,6 +351,22 @@ export class IntelligenceTable extends FilterableWindow {
         ? rows
         : rows.filter((row) => row.civilization === this.#civilization);
 
+    this.#rows = shown;
+    this.#statuses.clear();
+    shown.forEach(({ civilization }) => {
+      const status =
+        this.#player === null
+          ? null
+          : relationStatus(civilization, {
+              player: this.#player,
+              transport: this.#transport,
+            });
+
+      if (status !== null) {
+        this.#statuses.set(civilization, status);
+      }
+    });
+
     this.#empty.hidden = shown.length > 0;
     this.#table.element().hidden = shown.length === 0;
     this.#table.update(shown);
@@ -316,7 +374,8 @@ export class IntelligenceTable extends FilterableWindow {
     // An embassy just established: what it tells us, straight away. Or the one whose offers have changed.
     const chosen = shown.find(
       ({ civilization }) =>
-        civilization === (this.#chosen ?? this.#civilization)
+        civilization ===
+        (this.#chosen ?? this.#detailed?.civilization ?? this.#civilization)
     );
 
     if (chosen !== undefined) {
@@ -334,11 +393,43 @@ export class IntelligenceTable extends FilterableWindow {
     this.reread();
   }
 
+  // What can be sent from the details goes as the turn ends, and is asked for afresh as the next starts (#2344): for
+  //  every row, whichever's details are shown, as any may be opened then.
+  #turnChanged(): void {
+    const sends = ({ offers, talks }: IntelligenceRow): boolean =>
+        Boolean(offers || talks),
+      row = this.#detailed;
+
+    if (!betweenTurns()) {
+      if (this.#rows.some(sends)) {
+        // Whichever's details are shown once it's answered.
+        this.#chosen = null;
+        this.update();
+      }
+
+      return;
+    }
+
+    if (row === null || !sends(row)) {
+      return;
+    }
+
+    const within = this.#details.contains(document.activeElement);
+
+    this.#showDetails(row);
+
+    // On a button that's gone: back to the row it was about.
+    if (within) {
+      this.#table.rowElement(row.civilization)?.focus();
+    }
+  }
+
   #showDetails(row: IntelligenceRow): void {
+    this.#detailed = row;
     this.#details.replaceChildren(
       renderIntelligenceDetails(
         row,
-        (chosen) => this.#openTalks(chosen),
+        betweenTurns() ? null : (chosen) => this.#openTalks(chosen),
         offerLines(row, this.#transport, () => this.#offersChanged(row))
       )
     );

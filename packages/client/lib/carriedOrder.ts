@@ -24,8 +24,11 @@ export type CarriedOrderOutcome =
 //  turn (or game) too, so that one never answered doesn't keep the next turn's closed.
 const opening = new Set<string>();
 
-/** A window on screen, as far as the map's hold needs one: whether it's still there. */
-export type OpenWindow = { isConnected: boolean };
+/** A window on screen, as far as the map's hold needs one: whether it's still there, and when it closes. */
+export type OpenWindow = {
+  isConnected: boolean;
+  addEventListener?(event: 'close', listener: () => void): void;
+};
 
 let openWindows = (): OpenWindow[] => [];
 
@@ -34,28 +37,24 @@ export const provideOpenWindows = (provided: () => OpenWindow[]): void => {
   openWindows = provided;
 };
 
-// The order whose unit the map stays on: the windows its prompt has opened, and, between hearing what the unit can do
-//  and the prompt acting on that, the windows there already (`before`).
+// An order whose unit the map stays on: the windows its prompt has opened that haven't gone, whether it's been sent
+//  since its last answer, and whether that answer is being acted on, which may open another.
 type Hold = {
   id: string;
   era: number;
   own: OpenWindow[];
-  before: Set<OpenWindow> | null;
+  sent: boolean;
+  acting: boolean;
 };
 
-let hold: Hold | null = null;
+// Each order with a window of its own (#2343): one closed doesn't let the map leave another's.
+const holds = new Set<Hold>();
 
-// Takes the windows opened since `before` as the order's own.
-const settle = (held: Hold): void => {
-  const { before } = held;
-
-  if (before === null) {
-    return;
-  }
-
-  held.before = null;
-  held.own.push(...openWindows().filter((found) => !before.has(found)));
-};
+const holding = (held: Hold): boolean =>
+  held.era === answersEra() &&
+  (held.acting ||
+    (held.sent && awaitingCarriedAnswer(held.id)) ||
+    held.own.some(({ isConnected }) => isConnected));
 
 /**
  * Whether an order's window has the map on its unit, so it isn't centred on the active one (#2107): from when the
@@ -63,23 +62,74 @@ const settle = (held: Hold): void => {
  *  focus. A new turn, or another game, lets go.
  */
 export const mapHeldForOrder = (): boolean => {
-  if (hold === null) {
-    return false;
+  holds.forEach((held) => {
+    if (!holding(held)) {
+      holds.delete(held);
+    }
+  });
+
+  return holds.size > 0;
+};
+
+const lettingGo = new Set<() => void>();
+
+/**
+ * Calls `listener` whenever the last order holding the map lets it go, to draw it on the active unit again (#2343): a
+ *  frame asked for before then left it where it was. A new turn, which lets go too, draws the map itself. Returns what
+ *  stops it.
+ */
+export const onMapLetGo = (listener: () => void): (() => void) => {
+  lettingGo.add(listener);
+
+  return () => void lettingGo.delete(listener);
+};
+
+const checkHolds = (): void => {
+  if (holds.size > 0 && !mapHeldForOrder()) {
+    lettingGo.forEach((listener) => listener());
+  }
+};
+
+// Does `open`, and takes the windows it opens there and then as the order's own.
+const takeOwn = (held: Hold, open: () => void): void => {
+  const before = new Set(openWindows());
+
+  open();
+  keepOpened(held, before);
+};
+
+const keepOpened = (held: Hold, before: Set<OpenWindow>): void => {
+  const opened = openWindows().filter((found) => !before.has(found));
+
+  // A choice closes its window before it's sent, or after: looked at once both are done.
+  opened.forEach((window) =>
+    window.addEventListener?.('close', () => setTimeout(checkHolds))
+  );
+  held.own = [...held.own, ...opened].filter(({ isConnected }) => isConnected);
+
+  if (holding(held)) {
+    holds.add(held);
+  }
+};
+
+// More than the promises between an answer and the window a prompt opens on hearing it, however it's written.
+const PROMPT_STEPS = 50;
+
+// Takes the windows opened as the order's answer is heard as its own. All of that comes before the page does anything
+//  else, so a window opened after it, by the game's news say, isn't one of them (#2343): a timer would count it.
+const heard = async (held: Hold): Promise<void> => {
+  const before = new Set(openWindows());
+
+  held.sent = false;
+  held.acting = true;
+
+  for (let step = 0; step < PROMPT_STEPS; step++) {
+    await null;
   }
 
-  settle(hold);
-
-  if (
-    hold.era === answersEra() &&
-    (awaitingCarriedAnswer(hold.id) ||
-      hold.own.some(({ isConnected }) => isConnected))
-  ) {
-    return true;
-  }
-
-  hold = null;
-
-  return false;
+  held.acting = false;
+  keepOpened(held, before);
+  checkHolds();
 };
 
 /** The map, to bring the unit into sight on: as much of one as this needs. */
@@ -153,17 +203,13 @@ export const openCarriedOrder = async (
   }
 
   const held: Hold = {
-    id: unit.id,
-    era,
-    own: [],
-    before: new Set(openWindows()),
-  };
-
-  performWithPrompts(
-    unit,
-    order,
-    orders,
-    ({ _, choice, targets }) => {
+      id: unit.id,
+      era,
+      own: [],
+      sent: false,
+      acting: false,
+    },
+    send = ({ _, choice, targets }: UnitAction): void => {
       // With one target and no window of its own, it's sent unasked (`performWithPrompts`): the worker is told which.
       const [only, ...others] = targets ?? [],
         chosen = choice ?? (others.length === 0 ? only : undefined);
@@ -174,24 +220,30 @@ export const openCarriedOrder = async (
         unitAction: _,
         ...(chosen === undefined ? {} : { choice: chosen }),
       });
-    },
-    async () => {
-      const now = await offered();
 
-      // The prompt may open its next window as it hears this (a unit owed two levels), before this task is over.
-      held.before = new Set(openWindows());
-      setTimeout(() => settle(held));
+      // An order with no window of its own, sent at once, waits for no answer, and so holds nothing.
+      held.sent = true;
 
-      return now;
-    }
+      if (holding(held)) {
+        holds.add(held);
+      }
+    };
+
+  takeOwn(held, () =>
+    performWithPrompts(unit, order, orders, send, {
+      actionsNow: async () => {
+        try {
+          return await offered();
+        } finally {
+          // The prompt may open its next window as it hears this (a unit owed two levels).
+          void heard(held);
+        }
+      },
+      // Any window the order still needs before it's sent (a target to choose) is its own too: closed, nothing's sent,
+      //  and nothing waited for (#2343).
+      asking: (ask) => takeOwn(held, ask),
+    })
   );
-
-  settle(held);
-
-  // An order with no window of its own, sent at once, holds nothing.
-  if (held.own.length > 0 || awaitingCarriedAnswer(unit.id)) {
-    hold = held;
-  }
 
   return 'opened';
 };

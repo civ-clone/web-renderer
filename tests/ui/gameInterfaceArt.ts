@@ -29,7 +29,10 @@ import {
   sheetFailure,
 } from '@civ-clone/ui-assets/lib/tilesets';
 import { AssetStore } from '@civ-clone/ui-assets/AssetStore';
-import { buildingSprite } from '@civ-clone/ui-assets/components/lib/buildingIcon';
+import {
+  buildingIcon,
+  buildingSprite,
+} from '@civ-clone/ui-assets/components/lib/buildingIcon';
 import * as Civ2CityImprovements from '@civ-clone/civ2-city-improvement/CityImprovements';
 import * as Civ2Wonders from '@civ-clone/civ2-wonder/Wonders';
 import civ2Json from '@civ-clone/ui-tileset-civ2/civ2.json';
@@ -209,6 +212,49 @@ const run = async (): Promise<void> => {
       [before, during, notYet],
       [hosted, faith, hosted]
     );
+    loaded(
+      civ2Key('people/small/tax-collector'),
+      './assets/civ1-pixelart/city/food.png'
+    );
+  }
+
+  // A picture a plugin brings Civ2's set for a building of its own: an icon drawn before it's here looks for the theme's,
+  //  and takes the plugin's once it is, though it's kept elsewhere (#1926).
+  {
+    const shrine = civ2Key('city-improvements/fixtureshrine'),
+      here = new Set<string>(),
+      { has, shownAtURL } = assetStore,
+      settle = () => new Promise((resolve) => setTimeout(resolve, 5)),
+      drop = pluginArt.register('test-shrine', {
+        packs: ['civ2'],
+        sprites: {
+          'city-improvements/fixtureshrine': async () =>
+            ({} as CanvasImageSource),
+        },
+      });
+
+    assetStore.has = async (key: string) => here.has(key);
+    assetStore.shownAtURL = async (key: string) => `sprite:${key}`;
+
+    const icon = buildingIcon('FixtureShrine', false);
+
+    await settle();
+
+    const before = icon.querySelector('img');
+
+    here.add(shrine);
+    loaded(shrine);
+    await settle();
+
+    expect(
+      "a plugin's building picture for Civ2's set is put in an icon drawn before it was here",
+      [before, icon.querySelector('img')?.getAttribute('src')],
+      [null, `sprite:${shrine}`]
+    );
+
+    assetStore.has = has;
+    assetStore.shownAtURL = shownAtURL;
+    drop();
     loaded(
       civ2Key('people/small/tax-collector'),
       './assets/civ1-pixelart/city/food.png'

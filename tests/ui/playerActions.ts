@@ -20,6 +20,7 @@ import CityBuild from '@civ-clone/ui-hud/components/Actions/CityBuild';
 import CivilDisorder from '@civ-clone/ui-hud/components/Actions/CivilDisorder';
 import EndTurn from '@civ-clone/ui-hud/components/Actions/EndTurn';
 import Notice from '@civ-clone/ui-hud/components/Actions/Notice';
+import noticeLinks from '@civ-clone/ui-client/lib/noticeLinks';
 import Revolution from '@civ-clone/ui-hud/components/Actions/Revolution';
 import Spaceship from '@civ-clone/ui-hud/components/Actions/Spaceship';
 import { GameScope } from '@civ-clone/ui-platform/lib/registry';
@@ -143,6 +144,33 @@ const run = async (): Promise<void> => {
     slots: { ...manifest.slots, choiceList: 'fixture', choices: 'fixture' },
   });
   applyInterface('fixture', null);
+
+  // A city lost is drawn as one of ours, however it was lost (#420, #2344), and any other notice has a picture.
+  expect(
+    'a city that declares independence is drawn as a captured one',
+    [
+      'City.captured-from-us',
+      'Diplomat.incited.independence',
+      'Diplomat.incited',
+    ].map(
+      (key) =>
+        new Notice(
+          {
+            _: 'Notice',
+            __: ['Notice'],
+            id: 'notice',
+            value: {
+              colours: ['#f00', '#800'],
+              notification: { data: {}, key },
+            },
+          } as any,
+          transport
+        )
+          .element()
+          .querySelectorAll('canvas').length
+    ),
+    [1, 1, 0]
+  );
 
   // Drawing any orb is a failure, throughout: each draws as it's made.
   [
@@ -321,10 +349,42 @@ const run = async (): Promise<void> => {
   );
   closeAll();
 
+  // A plugin's button for a notice: one that fails is left out, and the notice is still read.
+  const { error } = console,
+    logged: unknown[] = [],
+    stopLinks = [
+      noticeLinks.register('fixture', ({ key }) =>
+        key === 'City.Build.completed'
+          ? { label: 'Look', does: () => log.push('looked') }
+          : null
+      ),
+      noticeLinks.register('broken', () => {
+        throw new Error('broken');
+      }),
+    ];
+
+  console.error = (...args: unknown[]) => logged.push(args[0]);
+  activate('Notice', notice, {});
+  console.error = error;
+  windows()[0]!.querySelectorAll<HTMLElement>('footer button')[1]!.click();
+  expect(
+    'a notice has the button a plugin gives it, which closes it, whatever another plugin’s does',
+    [windows().length, told(), logged],
+    [
+      0,
+      ['dismissed', 'complete', 'looked'],
+      ["broken couldn't say where a notice leads:"],
+    ]
+  );
+  stopLinks.forEach((stop) => stop());
+
   // The order isn't this suite's: only that the notice is answered as it's given.
   activate('Notice', {
     ...notice,
-    notification: { key: 'City.Build.completed', data: { order: 'Promote' } },
+    notification: {
+      key: 'City.Build.completed',
+      data: { order: 'PromoteUnit' },
+    },
     unit: { id: 'unit-1', moves: { value: 1 }, tile: { x: 1, y: 2 } },
   });
   expect(

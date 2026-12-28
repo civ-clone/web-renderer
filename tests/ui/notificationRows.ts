@@ -274,7 +274,8 @@ const run = async (): Promise<void> => {
       ordered = (
         id: string,
         unit: { id: string; _: string } | null,
-        unitId = unit?.id
+        unitId = unit?.id,
+        order: unknown = 'PromoteUnit'
       ) =>
         ({
           _: 'Notice',
@@ -285,7 +286,7 @@ const run = async (): Promise<void> => {
             dismiss: () => {},
             notification: {
               key: 'Test.ready',
-              data: { unit: { id: unitId }, order: 'PromoteUnit' },
+              data: { unit: { id: unitId }, order },
             },
             unit,
           },
@@ -448,6 +449,33 @@ const run = async (): Promise<void> => {
       document.querySelectorAll('dialog').forEach((dialog) => dialog.remove());
       unregister();
     }
+
+    // An order the worker's own notices don't give, as one written by somebody else could name (#2348).
+    for (const order of ['Disband', 'constructor', ['PromoteUnit']]) {
+      carried = [{ _: String(order), id: 'order', targets: [] }];
+      emitted.length = 0;
+      sent.length = 0;
+      orderRows.build(
+        [ordered('notice-o9', warrior, warrior.id, order)],
+        player
+      );
+      (
+        ordersArea.querySelector('.ui-notification-open') as HTMLButtonElement
+      ).click();
+      await settle();
+
+      expect(
+        `a notice naming another order (${JSON.stringify(
+          order
+        )}) opens its window, and gives its unit nothing`,
+        [emitted, sent, document.querySelectorAll('dialog[open]').length],
+        [[], [], 1]
+      );
+
+      document.querySelectorAll('dialog').forEach((dialog) => dialog.remove());
+    }
+
+    carried = null;
 
     // While waiting for the turn the game takes no orders: the notice opens its window, rather than being used up.
     const waitingNotice = ordered('notice-o6', warrior) as any;

@@ -53,6 +53,8 @@ export type SaveDetails = {
   turn: number;
   // Negative for BCE.
   year: number;
+  // Which game it's of, the same in every save of it (#1180), which the worker says: missing from older saves.
+  game?: string;
 };
 
 // Something went wrong in the worker (#470). `notAnswering` is the page's own: the worker has said nothing for a while
@@ -134,6 +136,8 @@ declare global {
     resume: TransportData<never, null>;
     // The civilizations still to be chosen, with their leaders, for the game setup (#604).
     civilizations: TransportData<CivilizationOption[], null>;
+    // The types a city state can be, by class name, for the game setup to choose from.
+    cityStateTypes: TransportData<string[], null>;
     // For each seat of a game being set up, the civilizations it can't have beside the other seats' on its map (#2298).
     civilizationsRuledOut: TransportData<
       string[][],

@@ -22,6 +22,7 @@ import {
   MAP3D_QUALITY_MEASURED_OPTION,
   MAP3D_QUALITY_OPTION,
   MAP3D_RIVALS_WALK_OPTION,
+  MAP3D_UNIT_BASES_OPTION,
   MAP3D_UNIT_SIZE_OPTION,
   MAP3D_WALKS_OPTION,
   map3dModelsAsked,
@@ -51,7 +52,11 @@ import {
 } from '@civ-clone/ui-assets/lib/tilesets';
 import { cityName } from '@civ-clone/ui-client/components/lib/city';
 import { unitStatus } from '@civ-clone/ui-assets/lib/renderUnit';
-import { hasUnitMarks, unitMarksFor } from '@civ-clone/ui-client/lib/unitMarks';
+import {
+  FlagMark,
+  hasUnitMarks,
+  unitFlagMarksFor,
+} from '@civ-clone/ui-client/lib/unitMarks';
 import { TileMarkLook } from '@civ-clone/ui-client/lib/tileMarkLook';
 import {
   hasTileMarks,
@@ -486,10 +491,20 @@ export const makeMapView = (
             }
           }),
       },
+      unitBases: {
+        get: (): boolean =>
+          options.get(MAP3D_UNIT_BASES_OPTION, true) !== false,
+        onChange: (changed: () => void): (() => void) =>
+          options.onChange((key): void => {
+            if (key === MAP3D_UNIT_BASES_OPTION) {
+              changed();
+            }
+          }),
+      },
       unitStatus,
       // What the game's plugins mark a unit with, on its flag: nothing asked of a unit while they mark nothing.
-      unitMarks: (unit: Unit): readonly string[] =>
-        hasUnitMarks() ? unitMarksFor(unit).map(({ text }) => text) : [],
+      unitMarks: (unit: Unit): readonly FlagMark[] =>
+        hasUnitMarks() ? unitFlagMarksFor(unit) : [],
       // Whether the grid's lines are drawn (docs/3d-renderer.md §4.6), changed in Options as the game goes on.
       grid: {
         get: (): boolean => options.get(MAP3D_GRID_OPTION, false) === true,

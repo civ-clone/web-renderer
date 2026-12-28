@@ -5,6 +5,10 @@ import { City, Tile } from '@civ-clone/ui-protocol/types';
 import { KnownCity } from '@civ-clone/ui-client/lib/findCity';
 import { OpenedFindCity } from '@civ-clone/ui-client/lib/gameWindows';
 import { cityName } from '@civ-clone/ui-client/components/lib/city';
+import {
+  cityStateColour,
+  isCityState,
+} from '@civ-clone/ui-protocol/lib/cityState';
 import { playerColours } from '@civ-clone/ui-assets/lib/renderUnit';
 import { s } from '@dom111/element';
 import { t } from 'i18next';
@@ -21,6 +25,12 @@ const swatch = (city: City): Node => {
   // Every civilization has at least one colour.
   element.style.setProperty('--swatch-first', first!);
   element.style.setProperty('--swatch-second', second ?? first!);
+
+  // Ringed in black, a city state's (#2299).
+  if (isCityState(city.player)) {
+    element.classList.add('city-state');
+    element.style.setProperty('--swatch-ring', cityStateColour);
+  }
 
   return element;
 };

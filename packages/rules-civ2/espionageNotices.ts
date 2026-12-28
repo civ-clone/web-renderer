@@ -23,9 +23,18 @@ import { typeNameOf } from '@civ-clone/core-data-object/DataObject';
 const naming = (ctx: NotificationContext, key: string, player: Player) =>
   ctx.hasMet(player) ? key : `${key}.unmet`;
 
-const unitName = (unit: Unit): { _: string } => ({
-  _: typeNameOf(unit.sourceClass()),
-});
+// What a notice says of an agent: what it is, and its own name (#2301) only to its own player.
+const unitName = (
+  ctx: NotificationContext,
+  unit: Unit
+): { _: string; name?: string } => {
+  const name = ctx.view.owns(unit.player()) ? unit.name() : null;
+
+  return {
+    _: typeNameOf(unit.sourceClass()),
+    ...(name === null ? {} : { name }),
+  };
+};
 
 // The incidents told, by civ2-diplomacy's outcome. Not `none`; not `offered`, which is asked of the victim
 //  (`incidentOffer`); and not `war` or `alliance-cancelled`, which the war and the end of the alliance tell themselves
@@ -65,7 +74,7 @@ export const espionageNotices = (): NotificationTable => [
             city === null
               ? 'Espionage.agent-caught-at-unit'
               : 'Espionage.agent-caught',
-            { city, unit: unitName(unit) }
+            { city, unit: unitName(ctx, unit) }
           );
         }
 
@@ -76,7 +85,7 @@ export const espionageNotices = (): NotificationTable => [
               city === null
                 ? 'Espionage.agent-lost-at-unit'
                 : 'Espionage.agent-lost',
-              { city, unit: unitName(unit) }
+              { city, unit: unitName(ctx, unit) }
             )
           : null;
       }
@@ -84,7 +93,7 @@ export const espionageNotices = (): NotificationTable => [
       return caught && city !== null && ctx.view.owns(city.player())
         ? new Notification(
             naming(ctx, 'Espionage.foreign-agent-caught', unit.player()),
-            { city, player: unit.player(), unit: unitName(unit) }
+            { city, player: unit.player(), unit: unitName(ctx, unit) }
           )
         : null;
     },
@@ -98,7 +107,7 @@ export const espionageNotices = (): NotificationTable => [
         ? new Notification('Espionage.agent-escaped', {
             city,
             reached,
-            unit: unitName(unit),
+            unit: unitName(ctx, unit),
           })
         : null,
   ],
@@ -111,12 +120,12 @@ export const espionageNotices = (): NotificationTable => [
       ctx.view.owns(unit.player())
         ? new Notification('Espionage.theft-stopped-ours', {
             city,
-            unit: unitName(unit),
+            unit: unitName(ctx, unit),
           })
         : ctx.view.owns(city.player())
         ? new Notification(
             naming(ctx, 'Espionage.theft-stopped', unit.player()),
-            { city, player: unit.player(), unit: unitName(unit) }
+            { city, player: unit.player(), unit: unitName(ctx, unit) }
           )
         : null,
   ],

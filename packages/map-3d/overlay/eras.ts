@@ -341,8 +341,10 @@ export const ERAS: readonly Era[] = [
   'modern',
 ];
 
-// The share of a lot's roof (`Lot#roof`) it's brought up to an age by, apart from its walls' and its roof's.
-const ERA_FROM_ROOF = 13;
+// The share of a lot's roof (`Lot#roof`) it's brought up to an age by, apart from its walls' and its roof's, and from
+//  whether it has chimneys (`chimneysOn` in `overlayMesh.ts`, by 13.7 times it): by 13 times it, the first tenth of a
+//  city's houses to change were all ones with chimneys (#1658).
+const ERA_FROM_ROOF = 37;
 
 /**
  * The era `lot` is built in, in a city of `era` whose owner knows `shares` of it and every age before it

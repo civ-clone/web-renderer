@@ -67,6 +67,7 @@ import {
   MAP3D_WALKS_OPTION,
   MAP_OPTION,
   mapFor,
+  MAP3D_GRID_OPTION,
 } from '@civ-clone/ui-client/lib/map3dOptions';
 import {
   map3dChoiceWaits,
@@ -95,7 +96,7 @@ import improvementLooks from '@civ-clone/ui-map/lib/improvementLooks';
 import { improvementLookOf } from '@civ-clone/ui-models-builtin/improvements';
 import naturalWonderLooks from '@civ-clone/ui-map/lib/naturalWonderLooks';
 import { naturalWonderLookOf } from '@civ-clone/ui-models-builtin/naturalWonders';
-import { FLASH_SIZE, Stage } from '@civ-clone/ui-map-3d/stage';
+import { Stage } from '@civ-clone/ui-map-3d/stage';
 import { movingKeys } from '@civ-clone/ui-client/lib/unitActionKeys';
 import {
   YieldMesh,
@@ -125,6 +126,7 @@ import { OverlayMesh, ROOFS } from '@civ-clone/ui-map-3d/overlay/overlayMesh';
 import { STREET } from '@civ-clone/ui-map-3d/overlay/sprawl';
 import {
   IN_FRONT_OF_CITY,
+  MarkerKit,
   UNIT_SCALE,
 } from '@civ-clone/ui-map-3d/markers/drawMarker';
 import { Color } from 'three';
@@ -351,7 +353,7 @@ const staged: string[] = [],
   walkersBefore = new Set<string>(),
   // What each shot was last drawn as, and every way it pointed; and each puff's size and whether it flashed.
   shotLooks = new Map<string, { kind: string; headings: number[][] }>(),
-  puffLooks = new Map<string, { size: number; flash: number | null }>(),
+  puffLooks = new Map<string, { size: number; flashes: boolean }>(),
   jointsAsked: [string, number, string][] = [],
   // Each shot fired as it's drawn asked where it leaves: by walker and which, the stage saying a tenth of a square over
   //  where the walker was last put.
@@ -540,7 +542,7 @@ const staged: string[] = [],
       wakesDrawn.set(id, { at, corners: shape.corners.length / 3 });
       wakesEver.add(id);
     },
-    puff: (id, at, through = 0, size = 1, flash = null) => {
+    puff: (id, at, through = 0, size = 1, flashes = false) => {
       if (at === null) {
         puffs.delete(id);
 
@@ -548,7 +550,7 @@ const staged: string[] = [],
       }
 
       puffs.set(id, { at, through });
-      puffLooks.set(id, { size, flash });
+      puffLooks.set(id, { size, flashes });
       puffsPlaced.set(id, [...(puffsPlaced.get(id) ?? []), through]);
     },
     fadeWalker: (id, opacity) => {
@@ -1026,6 +1028,32 @@ chooseMapTileset('square', '');
     [['resize 640×480@1', 'render', 'render'], true]
   );
 
+  // `g` (#1754): the page wires the 3D map's toggle to the option Options keeps, which the map is told of.
+  {
+    const gridOption = (): unknown =>
+        optionsRegistry.get(MAP3D_GRID_OPTION, false),
+      grid = (given as MapView3DDeps | null)!.grid!,
+      heard: boolean[] = [],
+      stop = grid.onChange(() => void heard.push(grid.get()));
+
+    optionsRegistry.set(MAP3D_GRID_OPTION, false);
+    heard.length = 0;
+    view.toggleGrid();
+
+    const shown = gridOption();
+
+    view.toggleGrid();
+    stop();
+    // What it drew for them isn't the next check's.
+    staged.length = 0;
+
+    expect(
+      'g changes the grid’s lines in the option Options keeps, and the map hears of it',
+      [shown, gridOption(), heard],
+      [true, false, [true, false]]
+    );
+  }
+
   box.width = 800;
   viewsStaged = true;
   window.dispatchEvent(new Event('resize'));
@@ -1466,6 +1494,43 @@ chooseMapTileset('square', '');
       "a plugin's mark is said on the unit's flag, through the page's registry, and gone with it",
       [marks, markers.get(townKey)?.unit?.marks ?? null],
       [['⌃'], null]
+    );
+
+    // One drawn on the flag (`flag`) from a plugin's art, which loads after the map is drawn (`redrawSprites`).
+    const loading = { art: 'none' },
+      drawnMark = unitMarks.register('test-3d-drawn', {
+        order: 1,
+        mark: (unit) =>
+          unit.id === 'Unit-P'
+            ? { text: 'T', flag: loading.art, draw: (): void => {} }
+            : null,
+      }),
+      ids = (): unknown =>
+        markers
+          .get(townKey)
+          ?.unit?.marks?.map((mark) =>
+            typeof mark === 'string' ? mark : mark.id
+          );
+
+    let before: unknown, after: unknown;
+
+    try {
+      view.queueTile(town);
+      view.releaseTiles();
+      before = ids();
+      loading.art = 'loaded';
+      view.redrawSprites();
+      after = ids();
+    } finally {
+      drawnMark();
+    }
+
+    view.redrawSprites();
+
+    expect(
+      "a mark drawn on the flag is drawn again as its plugin's art loads",
+      [before, after, ids() ?? null],
+      [['test-3d-drawn:none'], ['test-3d-drawn:loaded'], null]
     );
   }
 
@@ -1997,6 +2062,84 @@ chooseMapTileset('square', '');
       [whileShown, afterwards, refused, listening.size],
       [2, 0, true, 0]
     );
+  }
+
+  // Units' bases shown or hidden in Options: the stage told, and each unit's marker set again, though what it says
+  //  hasn't changed.
+  {
+    let shown = true,
+      changed = (): void => {};
+    const told: boolean[] = [],
+      set: string[] = [],
+      based = new MapView3D(
+        {
+          ...given!,
+          unitBases: {
+            get: (): boolean => shown,
+            onChange: (listener: () => void): (() => void) => {
+              changed = listener;
+
+              return (): void => {};
+            },
+          },
+        },
+        () => {
+          const stage = fakeStage();
+
+          return {
+            ...stage,
+            setUnitBases: (bases: boolean): void => void told.push(bases),
+            setMarker: (key, _at, marker): void => {
+              if (marker?.unit) {
+                set.push(key);
+              }
+            },
+          };
+        }
+      );
+
+    const atFirst = set.length;
+
+    set.length = 0;
+    shown = false;
+    changed();
+    based.dispose();
+
+    expect(
+      'units’ bases hidden in Options are told to the stage, and every unit marked is drawn again',
+      [told, atFirst > 0, set.length],
+      [[true, false], true, atFirst]
+    );
+  }
+
+  // And with them hidden, nothing's built under a unit's figures, which stand on the ground.
+  {
+    const kit = new MarkerKit(),
+      built = (): number[] => {
+        const look = unitLook('Warrior'),
+          base = kit.body(look, ['#c00000', '#ffffff'], false, 1, 'base'),
+          figures = kit.body(look, ['#c00000', '#ffffff'], false, 1, 'figures');
+
+        figures.computeBoundingBox();
+
+        return [
+          base.getAttribute('position') === undefined ? 0 : 1,
+          Math.round((figures.boundingBox?.min.y ?? NaN) * 1000),
+        ];
+      },
+      based = built();
+
+    kit.bases = false;
+
+    expect(
+      'a unit’s base is built under it, or with bases hidden none is, and its figures stand on the ground',
+      [based, built()],
+      [
+        [1, 30],
+        [0, 0],
+      ]
+    );
+    kit.dispose();
   }
 
   // The map's events: a unit faces the way it last moved, the short way round the world, and the way it attacked, and a
@@ -4012,10 +4155,12 @@ chooseMapTileset('square', '');
       unit: Tile['units'][number],
       from: [number, number],
       to: [number, number],
-      player = 'Player-1'
+      player = 'Player-1',
+      carried = false
     ) =>
       glider.mapEvent({
         kind: 'moved',
+        ...(carried ? { carried } : {}),
         unit: {
           id: unit.id,
           type: 'Phalanx',
@@ -4509,7 +4654,7 @@ chooseMapTileset('square', '');
 
   repatched([0, 1, [ship, cargo]], [1, 1, []]);
   stepped(ship, [0, 1], [1, 1]);
-  stepped(cargo, [0, 1], [1, 1]);
+  stepped(cargo, [0, 1], [1, 1], 'Player-1', true);
   patch([0, 1, []], [1, 1, [ship, cargo]]);
   runFrames(3);
 
@@ -4520,7 +4665,7 @@ chooseMapTileset('square', '');
   // A rival's isn't said to be aboard once it's in port, which its patch, coming while it still sails in, says.
   repatched([1, 1, []], [0, 1, [ship, cargo]]);
   stepped(ship, [0, 1], [1, 1]);
-  stepped(cargo, [0, 1], [1, 1]);
+  stepped(cargo, [0, 1], [1, 1], 'Player-1', true);
   patch([0, 1, []], [1, 1, [ship, { ...cargo, aboard: null }]]);
   runFrames(3);
 
@@ -4537,6 +4682,53 @@ chooseMapTileset('square', '');
     [false, ['Unit-S'], [['Unit-S', 2]]]
   );
   repatched([1, 1, []]);
+
+  // What a ship carries is never drawn while the ship moves on at sea (#2379), though its step comes too long after the
+  //  ship's to ride along with it: not on the tile left, nor walking on the water. One that leaves its ship is.
+  const sea = [0, 1].map((x) => tiles[1 * 4 + x] as Tile),
+    wasWater = sea.map(({ isWater }) => isWater),
+    walkersShown = () => [...walkers.values()].map(({ unit }) => unit?.id),
+    slow: unknown[] = [];
+
+  sea.forEach((tile) => (tile.isWater = true));
+  repatched([0, 1, [ship, cargo]], [1, 1, []]);
+  walkersSet.length = 0;
+  stepped(ship, [0, 1], [1, 1]);
+  patch([0, 1, [cargo]], [1, 1, [ship]]);
+  runFrames(5);
+  slow.push(unitOn(0, 1), walkersShown());
+  stepped(cargo, [0, 1], [1, 1], 'Player-1', true);
+  patch([0, 1, []], [1, 1, [ship, cargo]]);
+  runFrames(1);
+  slow.push(walkersShown());
+  runFrames();
+  slow.push(
+    unitOn(1, 1),
+    walkersSet.some(([, marker]) => marker?.unit?.id === cargo.id)
+  );
+
+  stepped(cargo, [1, 1], [0, 1]);
+  patch([1, 1, [ship]], [0, 1, [{ ...cargo, aboard: null }]]);
+  runFrames(1);
+  slow.push(walkersShown());
+  runFrames();
+  slow.push(unitOn(0, 1));
+
+  expect(
+    'a ship’s cargo isn’t drawn as the ship moves on, however late its step; one that leaves its ship is, walking and there',
+    slow,
+    [
+      null,
+      ['Unit-S'],
+      ['Unit-S'],
+      ['Unit-S', 2],
+      false,
+      ['Unit-P'],
+      ['Unit-P', 1],
+    ]
+  );
+  sea.forEach((tile, index) => (tile.isWater = wasWater[index]!));
+  repatched([0, 1, []], [1, 1, []]);
 
   // Out of a city: from where it stood, in front of the buildings, at the height a unit in a city stands at (its stand
   //  over the highest of the land under it, at the square's middle), though the land in front lies a little higher or
@@ -5684,6 +5876,63 @@ chooseMapTileset('square', '');
       0,
     ]
   );
+
+  // The game may have had another defend than the stack shows on top, its best defender by its own defence alone: what
+  //  fell is drawn with the one that fought on top, as its fall's paced for (#1344).
+  const sturdier = unitOf('Unit-S', 5, 'Player-2');
+
+  repatched([1, 1, [walker]], [2, 1, [rival, sturdier]]);
+  fought(walker, [1, 1], rival, [2, 1], 'attacker');
+  patch([1, 1, [walker]], [2, 1, []]);
+  runFrames(1);
+
+  const sturdierOnTop = unitOn(2, 1);
+
+  runFrames(12);
+
+  const fellOnTop = fighters();
+
+  runFrames();
+  expect(
+    'won against a stack whose best defender by its own defence isn’t the one that fought: that’s on top till the blow, but what falls has the one that fought on top',
+    [sturdierOnTop, fellOnTop],
+    [
+      ['Unit-S', 2],
+      [
+        ['battle', 'Unit-A', 1, 1],
+        ['battle-fallen', 'Unit-R', 2, 1],
+      ],
+    ]
+  );
+
+  // One attacking from aboard its ship, as an aircraft does from its Carrier, is drawn attacking, straight after the ship
+  //  has carried it there too (#2379).
+  const flown = { ...walker, aboard: 'Unit-S' } as Tile['units'][number],
+    carrier = unitOf('Unit-S', 1);
+
+  repatched([0, 1, [carrier, flown]], [1, 1, []], [2, 1, [rival]]);
+  stepped(carrier, [0, 1], [1, 1]);
+  runFrames(5);
+  stepped(flown, [0, 1], [1, 1], 'Player-1', true);
+  patch([0, 1, []], [1, 1, [carrier, flown]]);
+  fought(flown, [1, 1], rival, [2, 1], 'attacker');
+  patch([1, 1, [carrier, flown]], [2, 1, []]);
+
+  const fromAboard = new Set<unknown>();
+
+  for (let frame = 0; frame < 60; frame++) {
+    runFrames(1);
+    fighters()
+      .filter(([drawnAs]) => drawnAs === 'battle')
+      .forEach(([, id]) => fromAboard.add(id));
+  }
+
+  expect(
+    'a unit attacking from aboard its ship is drawn attacking',
+    [...fromAboard],
+    ['Unit-A']
+  );
+  repatched([1, 1, []], [2, 1, []]);
 
   // Lost: the attacker fades away at the edge, and never comes back; the defender stands.
   repatched([1, 1, [walker]], [2, 1, [rival]]);
@@ -8207,7 +8456,7 @@ chooseMapTileset('square', '');
           [...puffLooks.keys()].some((id) => id.endsWith('-hit')) &&
           [...puffLooks.entries()]
             .filter(([id]) => id.endsWith('-hit'))
-            .every(([, { flash }]) => flash !== null),
+            .every(([, { flashes }]) => flashes),
         hits: [...hitHeights.values()],
         fellAt,
         puffKinds: [...puffKinds].sort(),
@@ -8853,21 +9102,16 @@ chooseMapTileset('square', '');
       'bullet',
       [true, true],
       ['muzzle'],
-      [{ size: SHOT_LOOKS.bullet.muzzle, flash: 0 }],
-      [{ size: SHOT_LOOKS.bullet.hit, flash: null }],
+      [{ size: SHOT_LOOKS.bullet.muzzle, flashes: true }],
+      [{ size: SHOT_LOOKS.bullet.hit, flashes: false }],
       true,
       0,
       [
         null,
-        [{ size: SHOT_LOOKS.bullet.muzzle, flash: 0 }],
-        [{ size: SHOT_LOOKS.bullet.hit, flash: null }],
+        [{ size: SHOT_LOOKS.bullet.muzzle, flashes: true }],
+        [{ size: SHOT_LOOKS.bullet.hit, flashes: false }],
       ],
-      [
-        'shell',
-        [{ size: SHOT_LOOKS.shell.hit, flash: FLASH_SIZE }],
-        false,
-        false,
-      ],
+      ['shell', [{ size: SHOT_LOOKS.shell.hit, flashes: true }], false, false],
       true,
       [3, 0, ['die after fight'], 3],
       [3, 6],
@@ -11344,6 +11588,287 @@ chooseMapTileset('square', '');
 
   optionsRegistry.set(MAP3D_DISTANCE_OPTION, 0);
 
+  // Glides, and what the player does meanwhile (#1209).
+  {
+    const roamer = makeMapView(deps2D) as MapView3D,
+      canvas = mapCanvas,
+      send = (type: string, clientX: number, more: object = {}): void =>
+        void canvas.dispatchEvent(
+          Object.assign(new Event(type, { cancelable: true }), {
+            clientX,
+            clientY: 300,
+            button: 0,
+            buttons: 1,
+            pointerId: 1,
+            isPrimary: true,
+            pointerType: 'mouse',
+            ...more,
+          })
+        ),
+      waitAMoment = async (frame = (): void => {}): Promise<void> => {
+        for (let wait = 0; wait < 7; wait++) {
+          await new Promise((resolve) => setTimeout(resolve, 100));
+          frame();
+        }
+      };
+
+    // On the clock run by hand again, so a glide lasts as many frames as it should however long they take here.
+    Object.defineProperty(performance, 'now', {
+      value: () => now,
+      configurable: true,
+    });
+    runFrames();
+    // Its first centring is at once: the next glides.
+    roamer.centre(tiles[5] as Tile);
+    runFrames();
+    roamer.zoomBy(2);
+    runFrames(1);
+    // Gliding for as long as the distance takes to be kept, a frame at a time, from one tile to the next.
+    roamer.centre(tiles[6] as Tile);
+    await waitAMoment(() => runFrames(1));
+
+    const gliding = roamer.moving(),
+      keptGliding = distanceKept(),
+      wanted = roamer.orbit().distance;
+
+    runFrames();
+
+    // Pinched further out, and back to the distance that's kept before it's stayed there: nothing more is kept.
+    const settled = roamer.orbit();
+
+    roamer.setOrbit({ ...settled, distance: settled.distance * 1.5 });
+    runFrames();
+    roamer.setOrbit(settled);
+    runFrames();
+    await waitAMoment();
+
+    expect(
+      'zoomed, then gliding, the distance is kept all the same; brought back to it before another’s been kept, no other is',
+      [gliding, keptGliding === wanted, distanceKept() === wanted],
+      [true, true, true]
+    );
+
+    // Dragged by the mouse, with no glide of the map's own.
+    const still = roamer.moving();
+
+    send('pointerdown', 300);
+    send('pointermove', 340);
+
+    const held = roamer.moving();
+
+    send('pointercancel', 340);
+    runFrames();
+
+    expect(
+      'the map is moving while it’s dragged, and not before or after',
+      [still, held, roamer.moving()],
+      [false, true, false]
+    );
+
+    // The wheel turned mid-glide, over the middle of the map: nearer, and it glides on to where it was going. A turn by
+    //  the middle button takes hold of the map instead, and it stops where it is.
+    const glideTo = (tile: Tile): void => {
+      roamer.centre(tile);
+      runFrames(4);
+    };
+
+    roamer.setOrbit({ ...roamer.orbit(), yaw: 0, pitch: 1 });
+    glideTo(tiles[5] as Tile);
+    runFrames();
+    glideTo(tiles[6] as Tile);
+
+    const before = roamer.orbit(),
+      box = {
+        width: canvas.clientWidth || 1,
+        height: canvas.clientHeight || 1,
+      };
+
+    send('wheel', box.width / 2, {
+      clientY: box.height / 2,
+      deltaMode: 0,
+      deltaY: -120,
+      ctrlKey: false,
+      timeStamp: 90000,
+    });
+
+    const wheeled = roamer.orbit(),
+      goesOn = roamer.moving();
+
+    runFrames();
+
+    const arrived = roamer.orbit();
+
+    glideTo(tiles[5] as Tile);
+
+    const partway = roamer.moving();
+
+    send('pointerdown', 300, { button: 1 });
+    send('pointermove', 340, { button: 1 });
+    send('pointerup', 340, { button: 1 });
+
+    expect(
+      'the wheel turned mid-glide zooms at once and the glide goes on to its tile; turned by the middle button, it stops',
+      [
+        wheeled.distance < before.distance,
+        goesOn,
+        arrived.distance === wheeled.distance,
+        arrived.focus.map((n) => Math.round(n * 100) / 100),
+        partway,
+        roamer.moving(),
+      ],
+      [true, true, true, middleOf(tiles[6] as Tile), true, false]
+    );
+    runFrames();
+
+    // Zoomed about a point up the screen, near the top of a world whose edges the camera's held at: the glide goes on
+    //  from where the wheel put it, at the next frame as much as at that turn, though it began too near the edge to be
+    //  moved by as much itself.
+    const topmost = tiles.reduce((a, b) => (b.y < a.y ? b : a)),
+      lowest = tiles.reduce((a, b) => (b.y > a.y ? b : a)),
+      wheel = (deltaY: number, clientY: number, ctrlKey = false): void =>
+        send('wheel', box.width / 2, {
+          clientY,
+          deltaMode: 0,
+          deltaY,
+          ctrlKey,
+          timeStamp: (now += 1000) + 100000,
+        });
+
+    roamer.setOrbit({
+      ...roamer.orbit(),
+      distance: 20,
+      focus: middleOf(topmost as Tile),
+    });
+    runFrames();
+    glideTo(lowest as Tile);
+    runFrames(4);
+
+    const began = now,
+      short = roamer.orbit().focus[1];
+
+    wheel(-120, box.height * 0.1);
+    now = began - 16;
+
+    const put = roamer.orbit().focus[1];
+
+    runFrames(1);
+
+    const next = roamer.orbit().focus[1];
+
+    // Turned further, until the edge holds the camera short of where the glide has it; then the other way.
+    [-240, -240, 240].forEach((deltaY) => {
+      wheel(deltaY, box.height * 0.1);
+    });
+    now = began - 16;
+
+    const putAgain = roamer.orbit().focus[1];
+
+    runFrames(1);
+
+    expect(
+      'the wheel turned up the screen mid-glide, by the world’s top edge, leaves the camera where it put it at the next frame',
+      [
+        roamer.portal.lockVerticalEdges(),
+        put < short,
+        put > 0,
+        Math.abs(next - put) < 1e-6,
+        Math.abs(roamer.orbit().focus[1] - putAgain) < 1e-6,
+        roamer.moving(),
+      ],
+      [true, true, true, true, true, true]
+    );
+    runFrames();
+
+    // A trackpad's pinch, which comes as the wheel with Ctrl held, takes hold of the map as fingers do.
+    glideTo(topmost as Tile);
+
+    const pinchedFrom = [roamer.moving(), roamer.orbit().distance];
+
+    wheel(-20, box.height / 2, true);
+    expect(
+      'pinched on a trackpad mid-glide, the map zooms and stops where it is',
+      [
+        pinchedFrom[0],
+        roamer.orbit().distance < (pinchedFrom[1] as number),
+        roamer.moving(),
+      ],
+      [true, true, false]
+    );
+    runFrames();
+
+    // More units seen to move than facings are kept: one drawn still, since before them all, faces the way it did; one
+    //  drawn nowhere all that while, and so let go, faces south again.
+    const turned = (id: string): void =>
+        roamer.mapEvent({
+          kind: 'moved',
+          unit: {
+            id,
+            type: 'Phalanx',
+            player: 'Player-1',
+            tile: { x: 1, y: 0 },
+          },
+          from: { x: 1, y: 0 },
+          to: { x: 2, y: 0 },
+        }),
+      faces = (): number | undefined => {
+        roamer.queueTile(town);
+        roamer.releaseTiles();
+        roamer.flush();
+        runFrames();
+
+        const facing = markers.get(townKey)?.unit?.facing;
+
+        return facing === undefined
+          ? undefined
+          : Math.round(facing * 100) / 100;
+      },
+      there = town.units;
+
+    const standing = (id: string): Unit =>
+      ({
+        id,
+        _: 'Phalanx',
+        __: ['Land'],
+        player: { id: 'Player-1' },
+        defence: { value: 2 },
+        busy: null,
+        improvements: [],
+        tile: town,
+      } as unknown as Unit);
+
+    town.units = [standing('Unit-P')];
+    faces();
+    turned('Unit-P');
+    turned('Unit-Away');
+
+    const facedEast = faces();
+
+    for (let n = 0; n < 4001; n++) {
+      turned(`Unit-Gone-${n}`);
+    }
+
+    const facesStill = faces();
+
+    town.units = [standing('Unit-Away')];
+
+    const letGo = faces();
+
+    town.units = there;
+
+    expect(
+      'thousands of units moving since, one still drawn faces the way it did; one not, south again',
+      [facedEast, facesStill, letGo],
+      [1.57, 1.57, 0]
+    );
+
+    roamer.dispose();
+    Object.defineProperty(performance, 'now', {
+      value: realNow,
+      configurable: true,
+    });
+    optionsRegistry.set(MAP3D_DISTANCE_OPTION, 0);
+  }
+
   // Stopped at the poles, as the player can ask: the camera stays within the world's rows, rather than going round.
   kept.lockVerticalEdges = true;
 
@@ -11496,7 +12021,7 @@ chooseMapTileset('square', '');
     );
 
   expect(
-    'map3d.js bundles three.js, its own code, the built-in model set, the emitter, and from the rest only the factory’s name, reduced motion, which unit a square shows, the shared gestures, the yields’ layout, the icons drawn in code, who holds each square (#1975), the city map’s zones (#1976), which improvements are promotions, how a tile’s mark looks, what’s on a tile (#2182) and the queue of tiles to draw (#2185), none with state of its own',
+    'map3d.js bundles three.js, its own code, the built-in model set, the emitter, and from the rest only the factory’s name, reduced motion, which unit a square shows, the shared gestures, the yields’ layout, the icons drawn in code, who holds each square (#1975), the city map’s zones (#1976), which improvements are promotions, how a tile’s mark looks, what’s on a tile (#2182), which players are city states (#2299) and the queue of tiles to draw (#2185), none with state of its own',
     others.sort(),
     [
       'packages/client/lib/drawnIcons.ts',
@@ -11511,6 +12036,7 @@ chooseMapTileset('square', '');
       'packages/map/lib/territory.ts',
       'packages/map/lib/unitShown.ts',
       'packages/map/lib/zoneShade.ts',
+      'packages/protocol/lib/cityState.ts',
       'packages/widgets/lib/drag.ts',
       'packages/widgets/lib/mapGestures.ts',
     ]

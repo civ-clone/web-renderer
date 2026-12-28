@@ -197,7 +197,7 @@ const play = (name: string, from: string, to?: string): void => {
       const file = JSON.parse(saved!.data.data);
 
       report.clients = file.clients;
-      report.gameId = file.gameId ?? null;
+      report.gameId = file.game ?? null;
       report.notices = file.notices ?? {};
       report.opensAs = file.opensAs ?? null;
       report.current = file.registries.currentPlayers[0] ?? null;
@@ -376,8 +376,7 @@ if (scenario !== null) {
   ]);
   expect(
     'and says which game it is',
-    typeof started.gameId === 'string' &&
-      /^[0-9a-f-]{36}$/.test(started.gameId),
+    typeof started.gameId === 'string' && started.gameId !== '',
     true
   );
   expect(

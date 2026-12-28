@@ -32,6 +32,11 @@ process.on('exit', (code: number): void => {
   }
 });
 
+// Whether an input is held: said to be, and only to be read.
+const held = (input: Element): boolean =>
+  input.getAttribute('aria-disabled') === 'true' &&
+  input.hasAttribute('readonly');
+
 const expect = (description: string, actual: unknown, expected: unknown) => {
   checks++;
 
@@ -302,7 +307,7 @@ const run = async (): Promise<void> => {
   expect(
     'its inputs are enabled',
     Array.from(view.q('details.advanced').querySelectorAll('input')).map(
-      (input) => (input as HTMLInputElement).disabled
+      (input) => held(input) || (input as HTMLInputElement).disabled
     ),
     [false, false, false, false, false]
   );
@@ -569,16 +574,20 @@ const run = async (): Promise<void> => {
   choose(view.map(), 'size:tiny');
 
   expect(
-    'a smaller size trims the seats to its maximum, 4 on Tiny',
+    'a smaller size has its own number of seats, 3 on Tiny',
     view.rows().length,
-    4
+    3
   );
   expect(
     'the first seat is kept, and is still the human',
     table(view)[0].kind,
     'human'
   );
-  expect('and add is disabled', view.add().disabled, true);
+  expect('with room for one more', view.add().disabled, false);
+
+  click(view.add());
+
+  expect('and then add is disabled', view.add().disabled, true);
   expect(
     "the size's width and height fill the inputs",
     [view.input('width').value, view.input('height').value],
@@ -588,8 +597,17 @@ const run = async (): Promise<void> => {
 
   choose(view.map(), 'size:huge');
 
-  expect('a bigger size keeps the seats it has', view.rows().length, 4);
-  expect('and has room for more: add is enabled', view.add().disabled, false);
+  expect(
+    'a bigger size has its own number too, up to the civilizations there are (8 here)',
+    view.rows().length,
+    8
+  );
+
+  for (let i = 0; i < 4; i++) {
+    click(view.remove(view.rows()[view.rows().length - 1]));
+  }
+
+  expect('add is enabled once some are gone', view.add().disabled, false);
   expect(
     "the size's width and height fill the inputs",
     [view.input('width').value, view.input('height').value],
@@ -615,11 +633,27 @@ const run = async (): Promise<void> => {
 
   expect('Earth is selected', view.map().value, 'earth:normal');
   expect(
-    'Earth disables the width, height and land inputs',
+    'Earth holds the width, height and land inputs, which stay in the tab order (#2043)',
     Array.from(view.q('details.advanced').querySelectorAll('input')).map(
-      (input) => (input as HTMLInputElement).disabled
+      (input) => held(input) && !(input as HTMLInputElement).disabled
     ),
     [true, true, true, true, true]
+  );
+  // What each of the Advanced fields is described by, as a screen reader reads it, and whether that's on show.
+  const why = (): unknown[] =>
+    Array.from(view.q('details.advanced').querySelectorAll('input')).map(
+      (input) => {
+        const by = input.getAttribute('aria-describedby'),
+          line = by === null ? null : view.q(`#${by}`);
+
+        return line && [line.textContent, (line as HTMLElement).hidden];
+      }
+    );
+
+  expect(
+    "and each says why: Earth's size and land are its map's (#2043)",
+    why(),
+    new Array(5).fill(['GameSetup.earth-holds-size', false])
   );
   expect(
     'Earth Normal is 80 by 50',
@@ -633,9 +667,14 @@ const run = async (): Promise<void> => {
   expect(
     'choosing a plain size again enables the inputs',
     Array.from(view.q('details.advanced').querySelectorAll('input')).map(
-      (input) => (input as HTMLInputElement).disabled
+      (input) => held(input) || (input as HTMLInputElement).disabled
     ),
     [false, false, false, false, false]
+  );
+  expect(
+    'and nothing says they are held',
+    [why(), view.q('details.advanced .hint').hidden],
+    [[null, null, null, null, null], true]
   );
 
   choose(view.map(), 'earth:large');
@@ -676,7 +715,7 @@ const run = async (): Promise<void> => {
     view.values(view.map()).includes('custom'),
     false
   );
-  expect("and trims the seats to Small's 6", view.rows().length, 6);
+  expect("and has Small's own 5 seats", view.rows().length, 5);
   expect(
     'and puts its dimensions back',
     [view.input('width').value, view.input('height').value],
@@ -732,7 +771,7 @@ const run = async (): Promise<void> => {
   view = await open({ preset: { earth: true } });
 
   expect('the Earth preset starts on Earth', view.map().value, 'earth:normal');
-  expect('with the inputs held', view.input('width').disabled, true);
+  expect('with the inputs held', held(view.input('width')), true);
   expect(
     'and the details closed',
     view.q('details.advanced').hasAttribute('open'),
@@ -942,7 +981,7 @@ const run = async (): Promise<void> => {
   click(view.start());
   await settle();
 
-  expect('the seats sent are the trimmed ones', view.options().seats.length, 4);
+  expect("the seats sent are the size's own", view.options().seats.length, 3);
 
   // The civilizations the rules keep off the map beside another seat's (#2298).
 

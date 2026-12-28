@@ -3,6 +3,10 @@ import { Colouring } from '@civ-clone/ui-assets/tilesets/TilesetDescriptor';
 import { Map } from '../Map';
 import { Reach } from '../../lib/projection';
 import citySprite from '@civ-clone/ui-assets/lib/citySprite';
+import {
+  cityStateColour,
+  isCityState,
+} from '@civ-clone/ui-protocol/lib/cityState';
 import { imageSize } from '@civ-clone/ui-assets/lib/imageSize';
 import {
   playerColours,
@@ -102,6 +106,29 @@ export class Cities extends Map {
     });
 
     this.#drawWalls(tile.city, offsetX, offsetY);
+
+    if (isCityState(tile.city.player)) {
+      this.#drawCityStateFrame(tile.city, offsetX, offsetY);
+    }
+  }
+
+  // A city state's box is framed in black (#2299), so it's told from a civilization's whatever its colours. Over its
+  //  walls, where it has them, and half as thick there, to leave them showing inside it.
+  #drawCityStateFrame(city: City, offsetX: number, offsetY: number): void {
+    const { width, height } = this.projection().footprint(),
+      line =
+        Math.max(1, Math.round(width / 16)) * (city.walled === true ? 1 : 2),
+      inset = this.inset() + line / 2,
+      context = this.context();
+
+    context.strokeStyle = cityStateColour;
+    context.lineWidth = line;
+    context.strokeRect(
+      offsetX + inset,
+      offsetY + inset,
+      width - inset * 2,
+      height - inset * 2
+    );
   }
 
   // A walled city's walls (#688), where the pack draws them over the city rather than in its sprite: Civ1's, the
@@ -140,7 +167,9 @@ export class Cities extends Map {
       x = offsetX + Math.round(width * occupiedAcross),
       y = offsetY + Math.round((height - size) / 2),
       context = this.context(),
-      [fill, edge = '#000'] = playerColours(city.player);
+      [fill, second = '#000'] = playerColours(city.player),
+      // A city state's is edged in black, as its banner is (#2299).
+      edge = isCityState(city.player) ? cityStateColour : second;
 
     context.fillStyle = edge;
     context.fillRect(x, y, size, size);

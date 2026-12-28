@@ -20,8 +20,9 @@ export const nameOf = (action: UnitAction): string =>
  * What `action`'s button, tooltip and menu entry say, as text, not markup. An action that carries values of its own (a
  *  plugin's price, a target) can say them through `Action.<name>.label` in the `unit` namespace, given the action (what
  *  was asked for, for one a Senate overrules) as `action`: `"Upgrade to $t(unit:{{action.target._}}.name) ({{action.cost}}
- *  gold)"`. Without one, it's the action's name, `Action.<name>.name`, which is what lists of orders with no action in
- *  hand (How to play, a choice of tiles) still say.
+ *  gold)"`. Without one, it's the action's name, `Action.<name>.name`. That's also what's said wherever no one action is
+ *  meant: lists of orders (How to play), the choice of where a long-range order goes (`distantOrders`), which tile an
+ *  order whose labels differ is for, and which of an order's targets it's aimed at (`chooseTarget`).
  */
 export const actionLabel = (action: UnitAction): string => {
   const name = nameOf(action);

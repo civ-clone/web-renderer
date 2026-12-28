@@ -369,8 +369,24 @@ export const loadModels = async (
     throw new Error(`${url}: not on this site`);
   }
 
-  // Nor sent on to another by the site.
-  const response = await fetch(at, { redirect: 'error', credentials: 'omit' });
+  // A set whose names carry a hash of what they hold (`tools/lib/hostedSets.js`) never changes under them: the
+  //  browser's copy is used without asking the site again, which would fetch it whole after every deploy.
+  const hashed = /\.[0-9a-f]{12}\.json$/.test(new URL(at).pathname),
+    // Nor sent on to another by the site.
+    had = async (address: string): Promise<Response> => {
+      const init: RequestInit = { redirect: 'error', credentials: 'omit' };
+
+      if (!hashed) {
+        return fetch(address, init);
+      }
+
+      const kept = await fetch(address, { ...init, cache: 'force-cache' });
+
+      // Not a missing file's answer kept from before.
+      return kept.ok ? kept : fetch(address, { ...init, cache: 'reload' });
+    };
+
+  const response = await had(at);
 
   if (!response.ok) {
     throw new Error(`${url}: ${response.status}`);
@@ -402,10 +418,7 @@ export const loadModels = async (
       throw new Error(`${named}: not beside the manifest`);
     }
 
-    const got = await fetch(file, {
-      redirect: 'error',
-      credentials: 'omit',
-    });
+    const got = await had(file);
 
     if (!got.ok) {
       throw new Error(`${file}: ${got.status}`);

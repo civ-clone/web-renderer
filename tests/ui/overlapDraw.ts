@@ -77,6 +77,7 @@ import Yields from '@civ-clone/ui-map/components/Map/Yields';
 import i18next from 'i18next';
 import { TilesetDescriptor } from '@civ-clone/ui-assets/tilesets/TilesetDescriptor';
 import currentTileset from '@civ-clone/ui-assets/lib/tilesets';
+import { partOf } from './lib/part';
 
 useSoftwareCanvases();
 
@@ -93,24 +94,7 @@ const failures: string[] = [],
   measure = process.argv.includes('--measure'),
   // `--part k/n`: the kth of n shares of the projections, which is where the time goes (half a minute for them
   //  all), so that `npm test` can run the shares side by side (#879). Without it, everything.
-  part = ((): { k: number; n: number } | null => {
-    const index = process.argv.indexOf('--part'),
-      match = /^(\d+)\/(\d+)$/.exec(process.argv[index + 1] ?? '');
-
-    if (index === -1) {
-      return null;
-    }
-
-    if (
-      match === null ||
-      Number(match[1]) < 1 ||
-      Number(match[1]) > Number(match[2])
-    ) {
-      throw new TypeError('--part needs a share, as in --part 1/4');
-    }
-
-    return { k: Number(match[1]), n: Number(match[2]) };
-  })(),
+  part = partOf(process.argv),
   // This part's share of a list: every nth, from the kth.
   mine = <Item>(list: Item[]): Item[] =>
     part === null

@@ -14,8 +14,11 @@ import Renderer from '@civ-clone/ui-game/bootstrap';
 import ReplaceableTransport from '@civ-clone/ui-client/ReplaceableTransport';
 import WorkerTransport from '@civ-clone/worker-transport/WorkerTransport';
 import { setBuild } from '@civ-clone/ui-client/lib/build';
-import { setInstalledAddOns } from '@civ-clone/ui-menus/lib/pluginSets';
-import { installedAddOns } from './addOns';
+import {
+  setDefaultPluginSet,
+  setInstalledAddOns,
+} from '@civ-clone/ui-menus/lib/pluginSets';
+import { defaultSet, installedAddOns } from './addOns';
 import { setUiPageParts } from '@civ-clone/ui-game/lib/uiPackages';
 import uiPageParts from './uiPackages';
 import GuestWorker from '@civ-clone/ui-network/GuestWorker';
@@ -51,6 +54,8 @@ setBuild({
 // The add-ons the build has (#1817), which New Game and the setup are to ask the worker about: there is a choice to make
 //  once one is installed.
 setInstalledAddOns(installedAddOns);
+// And which game a save is of when it needs no art of its own (#1193).
+setDefaultPluginSet(defaultSet);
 // What the UI packages bring to the page (#1823), started in each game that has them.
 setUiPageParts(uiPageParts);
 
@@ -129,24 +134,39 @@ if (joining) {
     });
   }
 
-  new Renderer(transport).init().then((): void => {
-    if (hosting === null) {
-      return;
-    }
+  // The game behind the menu has a worker of its own, which the page's game never hears.
+  new Renderer(transport, {
+    menuWorker: () => {
+      const worker = new Worker(versioned('backend.js'));
 
-    // Shown over the menu that can start a game, as soon as there is one: not over a save that loaded as the
-    //  page opened.
-    if (canOpenNewGame()) {
-      invite();
-
-      return;
-    }
-
-    const stop = onNewGameWay((): void => {
-      if (canOpenNewGame()) {
-        stop();
-        invite();
+      return {
+        transport: new WorkerTransport(worker, {
+          rawChannels: ['gameData'],
+          silenceTimeout: null,
+        }),
+        end: () => worker.terminate(),
+      };
+    },
+  })
+    .init()
+    .then((): void => {
+      if (hosting === null) {
+        return;
       }
+
+      // Shown over the menu that can start a game, as soon as there is one: not over a save that loaded as the
+      //  page opened.
+      if (canOpenNewGame()) {
+        invite();
+
+        return;
+      }
+
+      const stop = onNewGameWay((): void => {
+        if (canOpenNewGame()) {
+          stop();
+          invite();
+        }
+      });
     });
-  });
 }

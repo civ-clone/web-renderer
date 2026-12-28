@@ -32,7 +32,9 @@ import {
 } from '@civ-clone/ui-client/lib/cityOpeners';
 import { ObserverState } from '@civ-clone/ui-protocol/observer';
 import Portal from '@civ-clone/ui-map/components/Portal';
-import { City as CityData, Tile } from '@civ-clone/ui-protocol/types';
+import { City as CityData, Player, Tile } from '@civ-clone/ui-protocol/types';
+import { canShowPlaces, showPlace } from '@civ-clone/ui-client/lib/mapPlaces';
+import { cityWindows } from '@civ-clone/ui-client/lib/cityWindows';
 import { MapView2D } from '@civ-clone/ui-game/MapView2D';
 import DebugFlags from '@civ-clone/ui-client/debug/DebugFlags';
 import HaltedUnits from '@civ-clone/ui-client/lib/haltedUnits';
@@ -440,9 +442,9 @@ const run = async (): Promise<void> => {
     ]
   );
   expect(
-    "the page's disposers stay first, then the screen's (#2184), the help's (#1295), the render frame's, the state's, one per receiver, the plugins' art's (#1822), what opens the player's actions for a unit order's window, and the map's art's and the hand-over's, and the trade rates window's close (#1058)",
+    "the page's disposers stay first, then the screen's (#2184), the help's (#1295), the render frame's, the state's, one per receiver, the plugins' art's and their late sprites' (#1822, #1929), what shows a window's place on the map, what opens the player's actions for a unit order's window and what draws once it lets go of the map (#2343), and the map's art's and the hand-over's, and the trade rates window's close (#1058)",
     transportDisposers.length,
-    1 + 1 + 3 + 16 + 1 + 1 + 1 + 2 + 1
+    1 + 1 + 3 + 16 + 1 + 2 + 1 + 1 + 1 + 2 + 1
   );
   expect('nothing went wrong starting', errors, []);
 
@@ -459,6 +461,19 @@ const run = async (): Promise<void> => {
     'showing a place closes the windows over the map and centres on it',
     [over.element().isConnected, shownAt],
     [false, [[1, 0]]]
+  );
+
+  // The same for a window that tells of somewhere, which has no map of its own.
+  const report = new Window('A report', 'Body');
+
+  gamePortal.setCenter = (x: number, y: number) => shownAt.push([x, y]);
+  showPlace({ x: 2, y: 1 });
+  gamePortal.setCenter = setCenter;
+
+  expect(
+    'and so does showing a window’s',
+    [canShowPlaces(), report.element().isConnected, shownAt.slice(1)],
+    [true, false, [[2, 1]]]
   );
   expect('the game has started', gameStarted, true);
   expect(
@@ -957,7 +972,33 @@ const run = async (): Promise<void> => {
       transportDisposers: leftDisposers,
     });
 
+  // A plugin's sprite that comes long after the rest (#1929), as the store would tell of it.
+  const { onPluginArtLate } = assetStore,
+    { redrawSprites } = MapView2D.prototype,
+    lateArt = new Set<() => void>();
+  let spritesRedrawn = 0;
+
+  assetStore.onPluginArtLate = (handler: () => void): (() => void) => {
+    lateArt.add(handler);
+
+    return () => void lateArt.delete(handler);
+  };
+
   loaded.start(makeMap(1));
+
+  MapView2D.prototype.redrawSprites = (): void => void spritesRedrawn++;
+  lateArt.forEach((handler) => handler());
+  await assetStore.pluginArtReady;
+  await new Promise((resolve) => setTimeout(resolve, 0));
+
+  expect(
+    'a plugin’s sprite that comes late has the map drawn again with it',
+    spritesRedrawn,
+    1
+  );
+
+  MapView2D.prototype.redrawSprites = redrawSprites;
+  assetStore.onPluginArtLate = onPluginArtLate;
 
   expect(
     'a loaded game is not welcomed',
@@ -974,6 +1015,8 @@ const run = async (): Promise<void> => {
   console.error = said;
 
   const leftOnce = left.length;
+
+  expect('and no longer hears of late sprites once it’s left', lateArt.size, 0);
 
   expect(
     "a game left is taken down at once, the page's disposers first, past one that throws",
@@ -1760,6 +1803,37 @@ const run = async (): Promise<void> => {
     ],
     [true, false]
   );
+  const viewer = { id: 'Player-1' } as unknown as Player,
+    opener = playerCityOpener(() => viewer),
+    opened: string[] = [],
+    logged: unknown[] = [];
+
+  const leaves = [
+    cityWindows.register('broken', () => {
+      throw new Error('broken');
+    }),
+    cityWindows.register('fixture', (city, { player }) =>
+      city.player.id === 'Player-2'
+        ? () => void opened.push(`${city.id} for ${player.id}`)
+        : null
+    ),
+  ];
+
+  console.error = (...args: unknown[]): void => void logged.push(args[0]);
+  opener.open(cityOf('Player-2'), portalFor('Player-1'));
+  expect(
+    'and another’s where a plugin opens something for it, past one that fails',
+    [
+      opener.opens(cityOf('Player-2'), portalFor('Player-1')),
+      opener.opens(cityOf('Player-3'), portalFor('Player-1')),
+      opened,
+      new Set(logged).size,
+    ],
+    [true, false, ['City-Player-2 for Player-1'], 1]
+  );
+  console.error = consoleError;
+  leaves.forEach((leave) => leave());
+
   expect(
     "a watcher opens the watched civilisations' cities and no others",
     [

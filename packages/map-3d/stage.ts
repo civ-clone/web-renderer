@@ -50,7 +50,7 @@ import {
 } from 'three';
 import { Memory, memoryOf } from './memory';
 import { ChunkMesh, coarseSeen } from './terrain/chunks';
-import { puffAt } from './markers/puff';
+import { Puffs, shapePuff } from './billows';
 import landMaterial from './landMaterial';
 import { glowMaterial } from './glow';
 import makeOverlayMaterial from './overlayMaterial';
@@ -218,6 +218,8 @@ export type StageStats = {
 /** Draws the scene on a canvas. */
 export interface Stage {
   render(): void;
+  /** Whether units stand on bases from now on: markers drawn after are drawn so (`MarkerKit#bases`). */
+  setUnitBases?(shown: boolean): void;
   /** The canvas's box in the page's px, and how many of the screen's pixels one is. */
   resize(width: number, height: number, pixelRatio: number): void;
   /** The land's chunk `i` across and `j` down, drawn at every copy of the world: one drawn before is replaced. */
@@ -387,18 +389,17 @@ export interface Stage {
    */
   fadeMarker(key: string, opacity: number): void;
   /**
-   * A puff of smoke (`id`, `markers/puff.ts`) where a unit fell in battle, or a shot left a muzzle or landed, bursting
+   * A puff of smoke (`id`, `billows.ts`) where a unit fell in battle, or a shot left a muzzle or landed, bursting
    *  from `at` (`u`, height, `v`, on the world's own copy), `through` its time from 0 to 1, `size` times a fallen
-   *  unit's, and with a flash at its start, a muzzle's or a shell's burst, its middle `flash` over where it bursts from
-   *  (as big as the puff is: `FLASH_SIZE` sits it on the ground there), or none; drawn at every copy of the world in
-   *  sight. `null` takes it away.
+   *  unit's, and, where it `flashes`, alight at its start, a muzzle's or a shell's burst; drawn at every copy of the
+   *  world in sight. `null` takes it away.
    */
   puff(
     id: string,
     at: readonly [number, number, number] | null,
     through?: number,
     size?: number,
-    flash?: number | null
+    flashes?: boolean
   ): void;
   /**
    * A ship's wake (`id`, `wakes.ts`): the foam `shape` says (`wakeShape`), from `at` (`u`, height, `v`, on the world's
@@ -541,6 +542,8 @@ export type StageOptions = {
   ground: Ground;
   // The grid the world's squares lie on, for its lines (`grid.ts`): the square grid's, where it's not said.
   grid?: TopologyId;
+  // Drawn as a backdrop (`MapView3DDeps['backdrop']`): bare units.
+  backdrop?: object;
   // The icon for a yield (`Food`, `Production`, `Trade`), the map's pack's own or the interface's, or nothing where the
   //  art has none.
   yieldIcon?: (name: string) => CanvasImageSource | null;
@@ -630,12 +633,6 @@ export const seedOf = (id: string): number => {
 
   return (hash >>> 0) % 100000;
 };
-
-/** How big a puff's flash is as it begins, as far from its middle to its edge, as big as a fallen unit's puff is. */
-export const FLASH_SIZE = 0.07;
-
-/** The name of a puff's flash (`Stage#puff`), a muzzle's or a shell's burst. */
-export const PUFF_FLASH = 'flash';
 
 export type StageFactory = (
   canvas: HTMLCanvasElement,
@@ -1054,7 +1051,7 @@ export const aimCameras = (
 
 export const createStage: StageFactory = (
   canvas,
-  { period, ground, grid = 'square', yieldIcon, yieldDrawing }
+  { period, ground, grid = 'square', backdrop, yieldIcon, yieldDrawing }
 ) => {
   // How tall the canvas is in the page's pixels, as it was last sized: how big things look on it (`thinPlants`).
   let viewHeight = canvas.clientHeight || 1;
@@ -1234,6 +1231,8 @@ export const createStage: StageFactory = (
     glowing = glowMaterial(wind),
     // The noise smoke billows and flames lick by (`plume.ts`), shared by both.
     noise = plumeNoise(),
+    // What the puffs of battle smoke are drawn with (`billows.ts`), by the same noise.
+    smokePuffs = new Puffs(wind, noise),
     // Smoke rising from a city in civil disorder and from Krakatoa, its puffs billowing and drifting as it's drawn
     //  (`plume.ts`). Clipped as what's laid on the land is.
     smoking = smokeMaterial(wind, noise),
@@ -1257,29 +1256,17 @@ export const createStage: StageFactory = (
     // What each figure drawn with a rigged copy plays (`clips.ts`).
     playing = new WeakMap<Object3D, Playing>(),
     // The puffs of smoke where units fell, or shots left or landed, by id: how far through each is, its seed, how big,
-    //  and whether it flashes.
+    //  whether it flashes, and the material its copies share.
     puffs = new Map<
       string,
       Placed & {
         through: number;
         seed: number;
         size: number;
-        flash: number | null;
+        flashes: boolean;
+        material: MeshBasicMaterial;
       }
     >(),
-    // What every puff's blobs are made of: one shape, and two greys.
-    puffShape = new IcosahedronGeometry(1, 1),
-    puffGrey = (colour: string): MeshStandardMaterial =>
-      new MeshStandardMaterial({
-        color: new Color(colour),
-        roughness: 1,
-        metalness: 0,
-        flatShading: true,
-      }),
-    puffGreys = [puffGrey('#d8d5cf'), puffGrey('#a9a59d')] as const,
-    // A puff's flash, a muzzle's or a shell's burst: unlit, so it's as bright whichever way the sun is.
-    flashShape = new IcosahedronGeometry(1, 0),
-    flashGlow = new MeshBasicMaterial({ color: new Color('#fff1b8') }),
     // The shots in flight, by id, what each is, how far through each is and which way it's going; and what each kind
     //  is made of, shared: a bottle, alight at its neck, as a thrown one is; an arrow's shaft and head; a bullet's
     //  streak, unlit; and a shell, a dark ball.
@@ -1329,7 +1316,7 @@ export const createStage: StageFactory = (
     wakes = new Map<string, Placed & { shape: BufferGeometry }>(),
     foam = foamMaterial(),
     markersGroup = new Group(),
-    kit = new MarkerKit(),
+    kit = new MarkerKit({ surrounds: backdrop === undefined }),
     // What stands over units and cities in `markersGroup`, drawn together (`badges.ts`): gathered as each frame's
     //  drawn.
     badges = new Badges(BADGES),
@@ -1635,46 +1622,6 @@ export const createStage: StageFactory = (
     }
 
     return group;
-  };
-
-  // A puff's copies, as big as it is, each blob where it is and as big as it is `through` the puff, one that's shrunk
-  //  to nothing not drawn; and its flash, if it has one, where it bursts from, a muzzle or where a shell lands, at its
-  //  biggest as it begins, gone a fifth of the way through.
-  const shapePuff = (puff: {
-    drawn: Object3D[];
-    through: number;
-    seed: number;
-    size: number;
-    flash: number | null;
-  }): void => {
-    const blobs = puffAt(puff.through, puff.seed),
-      flash = Math.max(0, 1 - puff.through * 5);
-
-    puff.drawn.forEach((copy) => {
-      copy.scale.setScalar(Math.max(puff.size, 1e-4));
-      copy.children.forEach((part, index) => {
-        // As high over where it bursts from as it's asked: a muzzle's at it, a burst's on the ground.
-        if (part.name === PUFF_FLASH) {
-          part.position.set(0, puff.flash ?? 0, 0);
-          part.scale.setScalar(Math.max(FLASH_SIZE * flash, 1e-4));
-          part.visible = flash > 0;
-
-          return;
-        }
-
-        const blob = blobs[index];
-
-        if (blob === undefined) {
-          part.visible = false;
-
-          return;
-        }
-
-        part.position.set(...blob.at);
-        part.scale.setScalar(Math.max(blob.size, 1e-4));
-        part.visible = blob.size > 0;
-      });
-    });
   };
 
   // A marker's original, made from what it marks: casting shadows on the land, as the models will. A walker's drawn to
@@ -2262,7 +2209,9 @@ export const createStage: StageFactory = (
           poseIdling(placed, idleSeconds);
         }
       });
-      puffs.forEach(shapePuff);
+      puffs.forEach(({ material, through, size, flashes }) =>
+        shapePuff(material, through, size, flashes)
+      );
       shots.forEach(tumble);
       // The copies made afresh are from the kit's materials: those faded, faded again, with those kept.
       walkers.forEach((walker) => {
@@ -2569,7 +2518,13 @@ export const createStage: StageFactory = (
       (copy) => copy.userData[MODELS] !== false
     );
 
-    badges.draw(drawn.sprites, camera);
+    if (backdrop) {
+      // No flags, health bars or cities' names on a picture.
+      drawn.sprites.forEach((sprite) => sprite.layers.disableAll());
+      badges.mesh.visible = false;
+    } else {
+      badges.draw(drawn.sprites, camera);
+    }
     instances.draw(
       modelsSeen(drawn.meshes),
       camera,
@@ -3729,41 +3684,31 @@ export const createStage: StageFactory = (
       fade(unitParts(marker.drawn), solid, marker.faded);
     },
     wake: drawWake,
-    puff: (id, at, through = 0, size = 1, flash = null): void => {
+    puff: (id, at, through = 0, size = 1, flashes = false): void => {
       const old = puffs.get(id);
 
       if (at === null) {
         old?.drawn.forEach((drawn) => markersGroup.remove(drawn));
         puffs.delete(id);
 
+        if (old !== undefined) {
+          smokePuffs.give(old.material);
+        }
+
         return;
       }
 
       // By its whole id, so a shot's smoke where it left and its puff where it landed don't look the same.
       const seed = seedOf(id),
+        material = old?.material ?? smokePuffs.take(),
         puff = old ?? {
           at,
           through,
           seed,
           size,
-          flash,
-          // Its blobs, sharing the one shape and the two greys, and its flash: nothing of its own to let go of.
-          make: (): Object3D => {
-            const group = new Group();
-
-            puffAt(0, seed).forEach(({ shade }) =>
-              group.add(new Mesh(puffShape, puffGreys[shade]))
-            );
-
-            if (flash !== null) {
-              const glow = new Mesh(flashShape, flashGlow);
-
-              glow.name = PUFF_FLASH;
-              group.add(glow);
-            }
-
-            return group;
-          },
+          flashes,
+          material,
+          make: (): Object3D => smokePuffs.mesh(material, seed),
           drawn: [],
         };
 
@@ -3779,7 +3724,7 @@ export const createStage: StageFactory = (
 
         drawn.position.set(at[0] + offsetU, at[1], at[2] + offsetV);
       });
-      shapePuff(puff);
+      shapePuff(puff.material, through, puff.size, puff.flashes);
     },
     fadeWalker: (id, opacity): void => {
       const walker = walkers.get(id),
@@ -4167,6 +4112,9 @@ export const createStage: StageFactory = (
         memory,
       };
     },
+    setUnitBases: (shown: boolean): void => {
+      kit.bases = shown;
+    },
     dispose: (): void => {
       disposed = true;
       canvas.removeEventListener('webglcontextrestored', restored);
@@ -4244,18 +4192,15 @@ export const createStage: StageFactory = (
       });
       walkers.clear();
       puffs.clear();
+      smokePuffs.dispose();
       wakes.forEach(({ shape }) => shape.dispose());
       wakes.clear();
       foam.dispose();
-      puffShape.dispose();
-      puffGreys.forEach((grey) => grey.dispose());
       shots.clear();
       bottleShape.dispose();
       bottleGlass.dispose();
       flameShape.dispose();
       flame.dispose();
-      flashShape.dispose();
-      flashGlow.dispose();
       shaftShape.dispose();
       arrowHeadShape.dispose();
       wood.dispose();

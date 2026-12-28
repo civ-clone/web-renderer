@@ -8,6 +8,7 @@
 //
 // What it does, in headless Chrome, under each interface:
 //   - opens the page and waits for the title menu;
+//   - opens the game setup, and looks at what can't be changed in it, at rest, under the mouse and with focus (#2043);
 //   - loads a save made here, by the engine, a few turns in (`tests/engine/load.ts --save`), with its first seat
 //     given to a person, the way Load game hands a save over (`packages/menus/lib/savedGame.ts`);
 //   - opens each report by its key and closes it with Escape;
@@ -51,6 +52,8 @@ const NAME = 'browser-smoke',
   // The hand-over `loadSaveFromFile` makes before it reloads the page: the save in IndexedDB, a marker and the seats
   //  in `sessionStorage`. Kept in step with `packages/menus/lib/savedGame.ts` by this test failing when it isn't.
   PENDING = 'civ-clone:pending-save',
+  // This hand-over's own key, which its marker names (#1155).
+  PENDING_KEY = `civ-clone:pending-save:${Date.now()}-tool`,
   PENDING_SEATS = 'civ-clone:pending-save-seats',
   PENDING_DB = 'civ-clone-saved-game',
   PENDING_STORE = 'pending-save',
@@ -467,6 +470,7 @@ const until = async (page, check, { timeout = 30_000, every = 250 } = {}) => {
 };
 
 const KEY_CODES = {
+  '/': 191,
   Escape: 27,
   ...Object.fromEntries(
     Array.from({ length: 12 }, (_, index) => [`F${index + 1}`, 112 + index])
@@ -519,13 +523,15 @@ const load = async (page, url, save) => {
 
       transaction.objectStore(${JSON.stringify(
         PENDING_STORE
-      )}).put(${JSON.stringify(save)}, ${JSON.stringify(PENDING)});
+      )}).put(${JSON.stringify(save)}, ${JSON.stringify(PENDING_KEY)});
       transaction.oncomplete = resolve;
       transaction.onerror = () => reject(transaction.error);
     });
 
     database.close();
-    sessionStorage.setItem(${JSON.stringify(PENDING)}, 'waiting');
+    sessionStorage.setItem(${JSON.stringify(PENDING)}, ${JSON.stringify(
+    PENDING_KEY
+  )});
     sessionStorage.setItem(${JSON.stringify(PENDING_SEATS)}, ${JSON.stringify(
     JSON.stringify({ [playerId]: { kind: 'human', name: 'Smoke' } })
   )});
@@ -576,26 +582,43 @@ const PRESS = `
 
 // Chooses `item` from the game menu, in either interface.
 const gameMenu = async (page, item) => {
-  await page.run(
-    `${PRESS} press(document.querySelector('#game-menu button'));`
-  );
+  // The last one opened is on the page a moment longer as it fades, and its items do nothing.
+  if (
+    !(await until(
+      page,
+      `return document.querySelector('[role=menuitem]') === null;`,
+      { every: 50 }
+    ))
+  ) {
+    throw new Error(`A menu was still open before “${item}” was chosen.`);
+  }
+
   await until(
     page,
+    // Opened again where something closed it before it was read: a window only just closed takes the focus back.
     `${PRESS}
-    const row = [...document.querySelectorAll('[role=menuitem]')].find((row) =>
-      row.textContent.trim().startsWith(${JSON.stringify(item)})
-    );
+    const rows = [...document.querySelectorAll('[role=menuitem]')],
+      row = rows.find((row) =>
+        row.textContent.trim().startsWith(${JSON.stringify(item)})
+      );
 
     if (!row) {
+      if (rows.length === 0) {
+        press(document.querySelector('#game-menu button'));
+      }
+
       return false;
     }
 
     press(row);
 
     return true;`,
-    { timeout: 5_000, every: 100 }
+    { timeout: 20_000, every: 100 }
   );
 };
+
+// The games that have ended, as the page keeps them (`endedGames.ts`).
+const ENDED = `JSON.parse(localStorage.getItem('civ.endedGames') ?? '[]')`;
 
 // Answers the confirmation that is open with OK.
 const confirm = (page) =>
@@ -612,7 +635,7 @@ const confirm = (page) =>
     ok.click();
 
     return true;`,
-    { timeout: 5_000, every: 100 }
+    { timeout: 20_000, every: 100 }
   );
 
 // Clicks the first `selector` in the window with class `name`, once it is open.
@@ -641,9 +664,347 @@ const answers = async (page, key, name) => {
   );
 };
 
+// Opens the game setup from the title menu: its own item in the classic interface, and the last row of New game's list
+//  in the modern one.
+const openSetup = async (page, mode) => {
+  await page.run(`
+    [...document.querySelectorAll('#mainmenu button')]
+      .find((button) => button.textContent.trim().startsWith(${JSON.stringify(
+        mode === 'modern' ? 'New game' : 'Customize…'
+      )}))
+      .click();
+  `);
+
+  if (mode === 'modern') {
+    await until(
+      page,
+      `${PRESS}
+      const row = [...document.querySelectorAll('dialog.window[open] .ui-choice-row')].find((row) =>
+        row.textContent.trim().startsWith('Customize…')
+      );
+
+      if (!row) {
+        return false;
+      }
+
+      press(row);
+
+      return true;`,
+      { timeout: 10_000, every: 100 }
+    );
+    await clickIn(page, 'ui-choice-window', '.btn-primary');
+  }
+};
+
+// The game setup's controls that can't be changed as things stand (`holdInput`, #2043): one of each kind marked, and one
+//  of its kind that can be. A radio button is held in a choice beneath a set that's off, so sets are switched off until
+//  there is one; the size is held by choosing Earth. No add-on on offer clashes with another or comes with its rules, so
+//  a checkbox has nothing to hold it: one is marked as `holdInput` would, for its looks alone.
+const markHeld = (page) =>
+  page.run(`
+    const setup = document.querySelector('.ui-game-setup, .game-setup'),
+      wait = () => new Promise((resolve) => setTimeout(resolve, 100)),
+      held = "[aria-disabled='true']",
+      find = (selector) => [...setup.querySelectorAll('.rule-set input')].find((input) => input.matches(selector)),
+      map = setup.querySelector('select[name=map]');
+
+    map.value = [...map.options].find(({ value }) => value.startsWith('earth:')).value;
+    map.dispatchEvent(new Event('change', { bubbles: true }));
+    await wait();
+
+    const tried = new Set();
+
+    while (!find('[type=radio]' + held)) {
+      const set = [...setup.querySelectorAll('.rule-set input[type=checkbox]:checked:not(' + held + ')')].find(
+        (input) => !tried.has(input.dataset.ruleSet)
+      );
+
+      if (!set) {
+        break;
+      }
+
+      tried.add(set.dataset.ruleSet);
+      set.click();
+      await wait();
+    }
+
+    setup.querySelectorAll('details').forEach((details) => (details.open = true));
+
+    if (!find('[type=checkbox]' + held)) {
+      find('[type=checkbox]').setAttribute('aria-disabled', 'true');
+    }
+
+    const marked = {
+      'held checkbox': find('[type=checkbox]' + held),
+      'live checkbox': find('[type=checkbox]:not(' + held + ')'),
+      'held radio': find('[type=radio]:not(:checked)' + held),
+      'live radio': [...setup.querySelectorAll('input[type=radio]')].find((input) => !input.matches(held) && input.offsetWidth > 2),
+      'held number': setup.querySelector('input[name=width]'),
+    };
+
+    Object.entries(marked).forEach(([name, input]) => input && (input.dataset.smoke = name));
+
+    return Object.keys(marked).filter((name) => !marked[name]);
+  `);
+
+// How the control marked `name` looks at rest, under the mouse, and with the keyboard's focus; and with `press`, whether
+//  a click and a key leave it as it was. Not for one that can be changed, as the change draws the rules again.
+const looksOf = async (page, name, { press = false } = {}) => {
+  const find = `const input = document.querySelector('[data-smoke="${name}"]');`,
+    look = () =>
+      page.run(`
+        ${find}
+
+        await Promise.all(input.getAnimations().map((animation) => animation.finished));
+
+        const { opacity, backgroundColor, borderTopColor } = getComputedStyle(input);
+
+        return {
+          look: [opacity, backgroundColor, borderTopColor].join(' '),
+          opacity: Number(opacity),
+          hover: input.matches(':hover'),
+          focus: input.matches(':focus-visible'),
+        };
+      `),
+    mouse = (type, { x, y }, params = {}) =>
+      page.send('Input.dispatchMouseEvent', { type, x, y, ...params });
+
+  await page.run(`${find} document.activeElement?.blur();`);
+  await mouse('mouseMoved', { x: 0, y: 0 });
+
+  const at = await page.run(`
+      ${find}
+
+      input.scrollIntoView({ block: 'center' });
+
+      const { left, top, width, height } = input.getBoundingClientRect();
+
+      return { x: left + width / 2, y: top + height / 2 };
+    `),
+    rest = await look();
+
+  await mouse('mouseMoved', at);
+
+  const hover = await look(),
+    value = `${find} return [input.checked, input.value].join(' ');`,
+    before = await page.run(value);
+
+  if (press) {
+    await mouse('mousePressed', at, { button: 'left', clickCount: 1 });
+    await mouse('mouseReleased', at, { button: 'left', clickCount: 1 });
+
+    await page.send('Input.insertText', { text: '5' });
+  }
+
+  const after = await page.run(value);
+
+  await mouse('mouseMoved', { x: 0, y: 0 });
+  await page.run(`${find} input.blur(); input.focus({ focusVisible: true });`);
+
+  return { rest, hover, focus: await look(), kept: before === after };
+};
+
+// The window as `width` by `height`, from here on.
+const resize = async (page, width, height) => {
+  await page.send('Emulation.setDeviceMetricsOverride', {
+    width,
+    height,
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
+  await sleep(300);
+};
+
+const mouse = (page, type, x, y) =>
+  page.send('Input.dispatchMouseEvent', {
+    type,
+    x,
+    y,
+    ...(type === 'mouseMoved' ? {} : { button: 'left', clickCount: 1 }),
+  });
+
+// The classic popup menu that's open: its box, how much of it there is to scroll, and what's under (`x`, `y`) in it.
+const popup = (page, x = 0, y = 0) =>
+  page.run(`
+    const menu = document.querySelector('.popup-menu:not(.hide)');
+
+    if (menu === null) {
+      return null;
+    }
+
+    const { left, top, right, bottom } = menu.getBoundingClientRect();
+
+    return {
+      left, top, right, bottom,
+      scrolls: menu.hasAttribute('data-scrolls'),
+      cut: menu.scrollHeight - menu.clientHeight,
+      under: document.elementFromPoint(${x}, ${y})?.closest('.popup-menu button')?.className ?? null,
+    };
+  `);
+
+// The classic interface's popup menus (#1315, #1752), which only a browser lays out and scrolls, and whose capturing
+//  listeners only it tells from others.
+const classicMenus = async (page, check) => {
+  const said = JSON.stringify;
+
+  await resize(page, 1280, 800);
+
+  // A press held on the map at its foot: the unit's menu, upwards, whole, with Close under the press.
+  const x = 640,
+    y = 785;
+
+  await mouse(page, 'mouseMoved', x, y);
+  await mouse(page, 'mousePressed', x, y);
+  await until(
+    page,
+    `return document.querySelector('.popup-menu:not(.hide)') !== null;`,
+    {
+      timeout: 5_000,
+      every: 100,
+    }
+  );
+
+  const unit = await popup(page, x, y);
+
+  check(
+    "classic: a unit's menu opened at the window's foot is whole, with Close under the press",
+    unit !== null &&
+      unit.top >= 0 &&
+      unit.left >= 0 &&
+      unit.right <= 1280 &&
+      unit.bottom <= 800 &&
+      !unit.scrolls &&
+      unit.cut <= 0 &&
+      /close/.test(unit.under ?? ''),
+    said(unit)
+  );
+
+  await mouse(page, 'mouseReleased', x, y);
+  await sleep(300);
+
+  check(
+    'classic: and letting go there closes it',
+    (await popup(page)) === null,
+    said(await popup(page))
+  );
+
+  // The Game menu in a window too short for it, which is then made taller and shorter again.
+  await resize(page, 1280, 260);
+  await page.run(
+    `${PRESS} press(document.querySelector('#game-menu button'));`
+  );
+
+  const short = await popup(page);
+
+  await resize(page, 1280, 800);
+
+  const tall = await popup(page);
+
+  await resize(page, 1280, 260);
+
+  const again = await popup(page);
+
+  check(
+    'classic: the Game menu scrolls in a window too short for it, and follows the window as it is resized',
+    short?.scrolls &&
+      short.cut > 0 &&
+      short.bottom <= 260 &&
+      tall?.scrolls === false &&
+      tall.cut <= 0 &&
+      again?.scrolls &&
+      again.bottom <= 260,
+    said([short, tall, again])
+  );
+
+  // Its own box, beside its rows, as its scrollbar is: pressed there and let go outside, it stays; then a press outside
+  //  closes it.
+  if (again !== null) {
+    await mouse(page, 'mousePressed', again.left + 3, again.top + 40);
+    await mouse(page, 'mouseReleased', 600, 200);
+    await sleep(300);
+
+    const kept = await popup(page);
+
+    await mouse(page, 'mousePressed', 600, 200);
+    await mouse(page, 'mouseReleased', 600, 200);
+    await sleep(300);
+
+    const closed = await popup(page);
+
+    check(
+      'classic: a drag from beside its rows let go outside leaves it open, and a press outside closes it',
+      kept !== null && closed === null,
+      said([kept, closed])
+    );
+  }
+
+  // Its listeners on the page capture: a press on its own box never let go is forgotten at the next press, though what
+  //  that lands on keeps the press to itself; and they're taken away with it, as they were added.
+  const listeners = await page.run(`
+    ${PRESS}
+    const left = [],
+      { addEventListener, removeEventListener } = document.body,
+      own = ([type, , options]) => type + ' ' + (options === true),
+      send = (target, type) =>
+        target.dispatchEvent(new PointerEvent(type, { bubbles: true })),
+      quiet = document.createElement('div');
+
+    document.body.addEventListener = function (...given) {
+      left.push(own(given));
+
+      return addEventListener.apply(this, given);
+    };
+    document.body.removeEventListener = function (...given) {
+      const at = left.indexOf(own(given));
+
+      if (at !== -1) {
+        left.splice(at, 1);
+      }
+
+      return removeEventListener.apply(this, given);
+    };
+
+    quiet.addEventListener('pointerdown', (event) => event.stopPropagation());
+    document.body.append(quiet);
+    press(document.querySelector('#game-menu button'));
+
+    const menu = document.querySelector('.popup-menu:not(.hide)'),
+      added = left.length;
+
+    send(menu, 'pointerdown');
+    send(quiet, 'pointerdown');
+    send(quiet, 'pointerup');
+
+    quiet.remove();
+    delete document.body.addEventListener;
+    delete document.body.removeEventListener;
+
+    return { added, left, closed: menu.classList.contains('hide') };
+  `);
+
+  check(
+    'classic: a press on its own box never let go is forgotten at the next, wherever that is, and its listeners go with it',
+    listeners.added > 0 && listeners.left.length === 0 && listeners.closed,
+    said(listeners)
+  );
+
+  await page.send('Emulation.clearDeviceMetricsOverride');
+  await sleep(300);
+};
+
+// Each check made, whether it passed, and more of it where it didn't.
+const checks = [];
+
+const failures = () =>
+  checks
+    .filter(([, passed]) => !passed)
+    .map(
+      ([description, , detail]) =>
+        `  ${description}${detail ? `\n    ${detail}` : ''}\n`
+    );
+
 const main = async () => {
-  const checks = [],
-    check = (description, passed, detail = '') =>
+  const check = (description, passed, detail = '') =>
       checks.push([description, Boolean(passed), detail]),
     chrome = findChrome();
 
@@ -691,6 +1052,64 @@ const main = async () => {
           `${mode}: the title menu comes up`,
           await until(page, TITLE_MENU)
         );
+
+        await openSetup(page, mode);
+        await until(
+          page,
+          `return document.querySelector('.ui-game-setup select[name=map] option, .game-setup select[name=map] option') !== null;`
+        );
+
+        const missing = await markHeld(page);
+
+        check(
+          `${mode}: the game setup has a checkbox, a radio button and a number that can't be changed, and ones that can (#2043)`,
+          missing.length === 0,
+          missing.join(', ')
+        );
+
+        if (missing.length === 0) {
+          const looks = {
+            checkbox: [
+              await looksOf(page, 'held checkbox'),
+              await looksOf(page, 'live checkbox'),
+            ],
+            radio: [
+              await looksOf(page, 'held radio', { press: true }),
+              await looksOf(page, 'live radio'),
+            ],
+            number: [await looksOf(page, 'held number', { press: true })],
+          };
+
+          for (const [kind, [held, live]] of Object.entries(looks)) {
+            check(
+              `${mode}: a ${kind} that can't be changed looks it, and still does under the mouse and with focus`,
+              held.rest.opacity < (live?.rest.opacity ?? 1) &&
+                held.hover.hover &&
+                held.focus.focus &&
+                held.hover.look === held.rest.look &&
+                held.focus.look === held.rest.look,
+              JSON.stringify([held, live])
+            );
+
+            if (kind !== 'checkbox') {
+              check(
+                `${mode}: and a click, or a key typed, leaves it as it was`,
+                held.kept,
+                JSON.stringify(held)
+              );
+            }
+          }
+
+          check(
+            `${mode}: and the size says why, in words`,
+            (await page.run(`
+              const by = document.querySelector('[data-smoke="held number"]').getAttribute('aria-describedby'),
+                line = document.getElementById(by);
+
+              return line !== null && line.offsetHeight > 0 ? line.textContent : null;
+            `)) === 'Earth’s size and land are set by its map.'
+          );
+        }
 
         await load(page, url, save);
 
@@ -790,6 +1209,102 @@ const main = async () => {
           JSON.stringify(await page.run(openWindows))
         );
 
+        // A choice window's top edge, and so its rows, stay where they are as the pane beside them goes from an empty
+        //  one to a long one, and as a filter leaves a short list (#2391). On a page tall enough that the pane's own
+        //  limit doesn't keep the window on it.
+        await page.send('Emulation.setDeviceMetricsOverride', {
+          width: 1280,
+          height: 1080,
+          deviceScaleFactor: 1,
+          mobile: false,
+        });
+        await page.key('/', KEY_CODES['/']);
+        await until(
+          page,
+          `return document.querySelector('dialog.window.ui-choice-window[open] .ui-choice-row') !== null;`,
+          { timeout: 10_000 }
+        );
+
+        const held = await page.run(`
+          const dialog = document.querySelector('dialog.window.ui-choice-window[open]'),
+            pane = dialog?.querySelector('.ui-choice-details');
+
+          if (!pane) {
+            return null;
+          }
+
+          // Its opening slides it in.
+          await Promise.all(dialog.getAnimations().map((animation) => animation.finished));
+
+          const measure = () => {
+              const { top, bottom, height } = dialog.getBoundingClientRect();
+
+              return { top, bottom, height };
+            },
+            measures = [measure()],
+            entry = document.createElement('div');
+
+          pane.hidden = false;
+          pane.append(entry);
+
+          for (const lines of [4, 25, 400]) {
+            entry.style.height = lines + 'em';
+            measures.push(measure());
+          }
+
+          pane.replaceChildren();
+          pane.hidden = true;
+          dialog.querySelectorAll('.ui-choice-row').forEach((row, index) => {
+            row.hidden = index > 0;
+            row.style.display = index > 0 ? 'none' : '';
+          });
+          measures.push(measure());
+
+          return { measures, page: innerHeight };
+        `);
+
+        check(
+          `${mode}: a choice window's top edge stays where it is however long the pane beside its list is (#2391)`,
+          held !== null &&
+            held.measures.every(
+              ({ top }) => Math.abs(top - held.measures[0].top) < 1
+            ) &&
+            held.measures[2].height > held.measures[1].height,
+          JSON.stringify(held)
+        );
+        check(
+          `${mode}: and it grows no further than the page's foot, less a margin`,
+          held !== null &&
+            // Its limit leaves a twentieth of the page; its border is outside that.
+            held.measures.every(({ bottom }) => bottom <= held.page * 0.95 + 4),
+          JSON.stringify(held)
+        );
+
+        await page.key('Escape', KEY_CODES.Escape);
+        await until(
+          page,
+          `return document.querySelector('dialog.window[open]') === null;`,
+          { timeout: 3_000 }
+        );
+        await page.send('Emulation.clearDeviceMetricsOverride');
+
+        // Nothing makes the page itself taller or wider than the window (#1315), for a `focus()` to scroll to.
+        const over = await page.run(`
+          const { scrollWidth, scrollHeight } = document.documentElement;
+
+          return [scrollWidth - window.innerWidth, scrollHeight - window.innerHeight];
+        `);
+
+        check(
+          `${mode}: the page is no larger than the window`,
+          over.every((by) => by <= 0),
+          JSON.stringify(over)
+        );
+
+        if (mode === 'classic') {
+          await classicMenus(page, check);
+        }
+
         // Quit and Load Game without a new page (#673): the game is taken down, the menu comes back, and a save loads
         //  into a second game, all on the page that was there. Something only this page has says it is the same one.
         await page.run(`window.smokePage = 'kept';`);
@@ -804,6 +1319,29 @@ const main = async () => {
           )
         );
 
+        // Retired from, and then played on (#1180): the game is one that has ended, for Continue, only until then.
+        await gameMenu(page, 'Retire');
+        await confirm(page);
+
+        const retired = await until(
+          page,
+          `return document.querySelector('dialog.game-over[open]') !== null && ${ENDED}.length === 1;`
+        );
+
+        await page.run(`
+          window.smokeEnded = localStorage.getItem('civ.endedGames');
+          document.querySelector('dialog.game-over[open] .btn-primary')?.click();
+        `);
+
+        check(
+          `${mode}: a game retired from has ended, until it is played on`,
+          retired &&
+            (await until(
+              page,
+              `return document.querySelector('dialog.game-over') === null && ${ENDED}.length === 0;`
+            ))
+        );
+
         await gameMenu(page, 'Quit');
         await confirm(page);
 
@@ -813,8 +1351,7 @@ const main = async () => {
             page,
             `return document.querySelector('#mainmenu button') !== null &&
               document.querySelector('#game.active') === null &&
-              document.querySelector('dialog[open]') === null;`,
-            { timeout: 10_000 }
+              document.querySelector('dialog[open]') === null;`
           ),
           JSON.stringify(await page.run(openWindows))
         );
@@ -827,6 +1364,10 @@ const main = async () => {
           !(await answers(page, 'F1', 'city-status'))
         );
 
+        // As if it had ended after it was saved.
+        await page.run(
+          `localStorage.setItem('civ.endedGames', window.smokeEnded);`
+        );
         await page.run(`
           [...document.querySelectorAll('#mainmenu button')]
             .find((button) => /^Load/i.test(button.textContent.trim()))
@@ -838,6 +1379,10 @@ const main = async () => {
         check(
           `${mode}: the save loads into a game there, whose reports answer their keys`,
           await inGame(page)
+        );
+        check(
+          `${mode}: and, loaded from before it ended, it is being played again`,
+          await until(page, `return ${ENDED}.length === 0;`)
         );
         check(
           `${mode}: still on the same page`,
@@ -1038,26 +1583,26 @@ const main = async () => {
     server.close();
   }
 
-  const failed = checks.filter(([, passed]) => !passed);
+  const failed = failures();
 
   if (failed.length > 0) {
     process.stdout.write(
-      `FAIL ${NAME} (${failed.length} of ${checks.length} checks)\n${failed
-        .map(
-          ([description, , detail]) =>
-            `  ${description}${detail ? `\n    ${detail}` : ''}`
-        )
-        .join('\n')}\n`
+      `FAIL ${NAME} (${failed.length} of ${
+        checks.length
+      } checks)\n${failed.join('')}`
     );
     process.exit(1);
   }
 
   process.stdout.write(
-    `PASS ${NAME} (${checks.length} checks: both interfaces load a save, open every report and a city, and quit and load again on the same page; an older save is offered for fixing, and loads fixed; site data blocked; a worker's errors are heard)\n`
+    `PASS ${NAME} (${checks.length} checks: both interfaces dim what can't be changed in the game setup, load a save, open every report and a city, and quit and load again on the same page; an older save is offered for fixing, and loads fixed; site data blocked; a worker's errors are heard)\n`
   );
 };
 
 main().catch((error) => {
-  process.stdout.write(`FAIL ${NAME}: ${error.stack ?? error}\n`);
+  // With what had failed before it, which is often why.
+  process.stdout.write(
+    `FAIL ${NAME}: ${error.stack ?? error}\n${failures().join('')}`
+  );
   process.exit(1);
 });

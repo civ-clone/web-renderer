@@ -5,9 +5,13 @@
 //    round a plume is kept clear of all of it; and within the reach a stage widens its bounds by (`plumeReach`);
 //  - a fire's flames lick and flicker a whole number of times round a cycle too, no taller than `fireReach` allows;
 //  - the shaders are patched where three.js's chunks are, each with a program of its own;
-//  - the noise the smoke billows and the flames lick by tiles, so neither shows a seam as it scrolls.
+//  - the noise the smoke billows and the flames lick by tiles, so neither shows a seam as it scrolls;
+//  - a battle's puffs (`billows.ts`) are drawn as smoke is, their materials used again once given back.
 
 import { ShaderLib } from 'three';
+import type { MeshBasicMaterial } from 'three';
+import { Puffs, shapePuff } from '@civ-clone/ui-map-3d/billows';
+import { SMOKE_ORDER } from '@civ-clone/ui-map-3d/water';
 import {
   FLAME,
   PLUME,
@@ -354,6 +358,71 @@ const owns = Array.from({ length: 40 }, (_, n) => [
     [seam <= within * 1.5, noise.wrapS === noise.wrapT, noise.wrapS === 1000],
     [true, true, true]
   );
+}
+
+// A battle's puffs (`billows.ts`): drawn at smoke's order, or the sea would be painted over them; each with numbers
+//  of its own, its material used again once it's given back; gone at the end of its time.
+{
+  const puffs = new Puffs(windUniforms({ u: 40, v: null }), plumeNoise()),
+    first = puffs.take(),
+    second = puffs.take(),
+    numbers = (material: MeshBasicMaterial) =>
+      material.userData['puff'] as {
+        puffSize: { value: number };
+        puffFlash: { value: number };
+      },
+    mesh = puffs.mesh(first, 3);
+
+  shapePuff(first, 0, 0.35, true);
+  shapePuff(second, 1, 1, false);
+
+  const shaped = [
+    numbers(first).puffSize.value,
+    numbers(first).puffFlash.value,
+    numbers(second).puffFlash.value,
+    first.visible,
+    second.visible,
+  ];
+
+  puffs.give(second);
+
+  expect(
+    'a puff: drawn at smoke’s order, its numbers its own, gone at its end, its material used again once given back',
+    [mesh.renderOrder, shaped, puffs.take() === second, puffs.take() === first],
+    [SMOKE_ORDER, [0.35, 1, 0, true, false], true, false]
+  );
+
+  shapePuff(second, 0.1, 1, true);
+
+  expect(
+    'a puff’s material used again is drawn again, and flashes only as its new puff does',
+    [second.visible, numbers(second).puffFlash.value > 0],
+    [true, true]
+  );
+
+  // Its shaders declare every number of its own they use, or they wouldn't compile.
+  const shader = {
+    uniforms: {} as Record<string, unknown>,
+    vertexShader: ShaderLib.basic.vertexShader,
+    fragmentShader: ShaderLib.basic.fragmentShader,
+  };
+
+  first.onBeforeCompile(
+    shader as unknown as Parameters<typeof first.onBeforeCompile>[0],
+    undefined as unknown as Parameters<typeof first.onBeforeCompile>[1]
+  );
+
+  expect(
+    'a puff’s shaders declare each of its own numbers they use',
+    [shader.vertexShader, shader.fragmentShader].map((source) =>
+      [...new Set(source.match(/\bpuff[A-Z]\w*/g))].filter(
+        (name) => !source.includes(`uniform float ${name};`)
+      )
+    ),
+    [[], []]
+  );
+
+  puffs.dispose();
 }
 
 if (failures.length > 0) {

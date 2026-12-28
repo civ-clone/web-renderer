@@ -111,6 +111,7 @@ export const savedSeats = (
       .filter((descriptor) => isHumanDescriptor(descriptor))
       .map(({ playerId }) => playerId),
     met = metInFile(file, entities),
+    cityStates = cityStatesInFile(entities),
     // Who the file opens as (#2128), which the worker works out the same way.
     current = opensAs(file, people),
     // Whose knowledge says what may be named: theirs alone, in a game passed between people, as the file is theirs
@@ -120,11 +121,15 @@ export const savedSeats = (
   return seated.map((descriptor): SavedSeat => {
     const player = entities.get(descriptor.playerId),
       civilization = referenced(player?.state?._civilization),
-      leader = referenced(civilization?.state?._leader);
+      leader = referenced(civilization?.state?._leader),
+      seat = seatFromDescriptor(descriptor);
 
     return {
       playerId: descriptor.playerId,
-      seat: seatFromDescriptor(descriptor),
+      seat:
+        seat.kind === 'computer' && cityStates.has(descriptor.playerId)
+          ? { ...seat, cityState: true }
+          : seat,
       civilization: civilization?.type ?? null,
       leader: leader?.type ?? null,
       known:
@@ -155,6 +160,15 @@ const playerIdOf = (player: unknown): string | null =>
   typeof (player as { $ref?: unknown }).$ref === 'string'
     ? (player as { $ref: string }).$ref
     : null;
+
+/** The players the file has as city states (#2299), each by the `CityState` base-city-state keeps for it. */
+const cityStatesInFile = (entities: Map<string, Entity>): Set<string> =>
+  new Set(
+    [...entities.values()]
+      .filter(({ type }) => type === 'CityState')
+      .map(({ state }) => playerIdOf(state?._player))
+      .filter((player): player is string => player !== null)
+  );
 
 /**
  * Who the file shows has met, or learned of, whom (#955), as `meetingOf` pairs, as `hasMet` counts them: any

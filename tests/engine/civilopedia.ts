@@ -592,6 +592,16 @@ const check = async (): Promise<void> => {
     ]
   );
 
+  expect(
+    'what it costs to enter Ocean is said to be what it costs ships, and no land says so (#1312)',
+    entries.flatMap(({ key, effects }) =>
+      effects
+        .filter(({ type, domain }) => type === 'movement_cost' && domain)
+        .map(({ value, domain }) => [key, value, domain].join(' '))
+    ),
+    ['Ocean 1 water']
+  );
+
   // A tile improvement says what it does on the squares it's on (#1272), from the rules that describe each terrain's
   //  yield with it and the turns it takes there, as one line for all the squares where only the square differs.
   const keysOf = (value: unknown): string[] =>

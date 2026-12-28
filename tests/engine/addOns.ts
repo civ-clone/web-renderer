@@ -1164,17 +1164,19 @@ if (scenario === 'classes') {
     // --- civ.one's own build -----------------------------------------------------------------------------------------
 
     expect(
-      'civ.one has Civilizations, offered for Civ1 until it has glue for Civ2, and Culture, Deals, Natural Wonders, Promotions, Religion, Strategic resources and Upgrades, each offered for every set, with the glue that waits on each',
+      'civ.one has City states and Civilizations, offered for Civ1 until each has glue for Civ2, and Culture, Deals, Great people, Natural Wonders, Promotions, Religion, Strategic resources and Upgrades, each offered for every set, with the glue that waits on each',
       [
         pluginSets.addOns.map(({ id, sets }) => [id, sets]),
         pluginSets.also.map(({ name, when }) => [name, when]),
       ],
       [
         [
+          ['city-states', ['civ1', 'civ1-enhanced']],
           ['civilizations', ['civ1', 'civ1-enhanced']],
           ...[
             'culture',
             'deals',
+            'great-people',
             'natural-wonders',
             'promotions',
             'religion',
@@ -1186,6 +1188,20 @@ if (scenario === 'classes') {
           ]),
         ],
         [
+          [
+            '@civ-clone/city-states-civ1',
+            [
+              '@civ-clone/city-states',
+              '@civ-clone/civ1-civilization',
+              '@civ-clone/civ1-diplomacy',
+              '@civ-clone/civ1-earth-generator',
+              '@civ-clone/simple-ai-client',
+            ],
+          ],
+          [
+            '@civ-clone/city-states-religion',
+            ['@civ-clone/city-states', '@civ-clone/religion'],
+          ],
           [
             '@civ-clone/civilizations-civ1',
             [
@@ -1207,6 +1223,30 @@ if (scenario === 'classes') {
             ['@civ-clone/deals', '@civ-clone/civ2-diplomacy'],
           ],
           [
+            '@civ-clone/great-people-civ1',
+            [
+              '@civ-clone/great-people',
+              '@civ-clone/civ1-city',
+              '@civ-clone/civ1-wonder',
+            ],
+          ],
+          [
+            '@civ-clone/great-people-civ2',
+            [
+              '@civ-clone/great-people',
+              '@civ-clone/civ2-city',
+              '@civ-clone/civ2-wonder',
+            ],
+          ],
+          [
+            '@civ-clone/great-people-culture',
+            ['@civ-clone/great-people', '@civ-clone/culture'],
+          ],
+          [
+            '@civ-clone/great-people-promotions',
+            ['@civ-clone/great-people', '@civ-clone/promotions'],
+          ],
+          [
             '@civ-clone/natural-wonders-civ1-earth',
             ['@civ-clone/natural-wonders', '@civ-clone/civ1-earth-generator'],
           ],
@@ -1225,6 +1265,14 @@ if (scenario === 'classes') {
           [
             '@civ-clone/promotions-civ2',
             ['@civ-clone/promotions', '@civ-clone/civ2-unit'],
+          ],
+          [
+            '@civ-clone/religion-civ1',
+            [
+              '@civ-clone/religion',
+              '@civ-clone/civ1-civilization',
+              '@civ-clone/civ1-difficulty',
+            ],
           ],
           [
             '@civ-clone/strategic-resources-civ1',
@@ -1253,6 +1301,15 @@ if (scenario === 'classes') {
         ],
       ]
     );
+    expect(
+      'City states and Religion ticked together bring what they add to each other, and neither does alone',
+      [['city-states', 'religion'], ['city-states'], ['religion']].map((ids) =>
+        pluginsFrom(pluginSets).compose!('civ1-enhanced', ids).also.includes(
+          '@civ-clone/city-states-religion'
+        )
+      ),
+      [true, false, false]
+    );
     // Who holds each tile is saved and sent only where this is loaded, and listing the add-on doesn't show that it is.
     expect(
       'Culture brings core-territory into a game, and no set has it without an add-on',
@@ -1269,7 +1326,7 @@ if (scenario === 'classes') {
       [true, []]
     );
     expect(
-      'so each of its sets is played as itself, but civ1-enhanced, which ticks Civilizations for a new game (#2298)',
+      'so each of its sets is played as itself, but civ1-enhanced, which ticks City states and Civilizations for a new game (#2298, #2299)',
       pluginSets.sets.map(({ id }) =>
         (({ addOns, also, manifest }) => [
           addOns,
@@ -1282,7 +1339,11 @@ if (scenario === 'classes') {
       ),
       pluginSets.sets.map(({ id }) =>
         id === 'civ1-enhanced'
-          ? [['civilizations'], ['@civ-clone/civilizations-civ1'], false]
+          ? [
+              ['city-states', 'civilizations'],
+              ['@civ-clone/city-states-civ1', '@civ-clone/civilizations-civ1'],
+              false,
+            ]
           : [[], [], true]
       )
     );
@@ -1436,7 +1497,25 @@ if (scenario === 'classes') {
             ],
             [[]]
           )
-          .filter((group) => group.length > 0);
+          .filter((group) => group.length > 0),
+      // The groups that show every clash there is: each add-on, each two, and each group nothing more can join. What an
+      //  add-on or its glue brings is still there with more ticked beside it, so a clash in any other group is in one of
+      //  the fullest too. Every group would be twice as many games with each add-on installed.
+      telling = (
+        addOns: { id: string; conflictsWith: string[] }[]
+      ): string[][] => {
+        const all = groups(addOns);
+
+        return all.filter(
+          (group) =>
+            group.length < 3 ||
+            !addOns.some(
+              ({ id, conflictsWith }) =>
+                !group.includes(id) &&
+                !group.some((other) => conflictsWith.includes(other))
+            )
+        );
+      };
 
     expect(
       "an add-on whose classes are its own shares no name with the set's",
@@ -1462,12 +1541,24 @@ if (scenario === 'classes') {
       ]),
       [['a'], ['b'], ['a', 'b'], ['c'], ['b', 'c']]
     );
-    // Every game civ.one offers with add-ons, one of them and each group that can be ticked together: none yet, and
-    //  each add-on from its first.
+    expect(
+      'and those played are each one, each two, and the fullest',
+      telling(
+        ['a', 'b', 'c', 'd', 'e'].map((id) => ({
+          id,
+          conflictsWith: id === 'a' ? ['e'] : id === 'e' ? ['a'] : [],
+        }))
+      ).map((group) => group.join('')),
+      [
+        ...['a', 'b', 'ab', 'c', 'ac', 'bc', 'd', 'ad', 'bd', 'cd', 'abcd'],
+        ...['e', 'be', 'ce', 'de', 'bcde'],
+      ]
+    );
+    // The games civ.one offers with add-ons that would show a clash (`telling`).
     expect(
       'no add-on installed shares a class name with a set it can be ticked on, or with another it can be ticked with',
       pluginSets.sets.flatMap(({ id: set }) =>
-        groups(
+        telling(
           (
             pluginSets.addOns as {
               id: string;

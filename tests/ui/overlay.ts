@@ -106,6 +106,7 @@ import overlayMesh, {
   ROUTE_COLOURS,
   WALK_ROOM,
   WATER_GATE,
+  chimneysOn,
   layOverlay,
   roadHalf,
   SMOG_LIFT,
@@ -194,6 +195,7 @@ import { vegetationTable } from '@civ-clone/ui-models-builtin/vegetation';
 import { seaFloor } from '@civ-clone/ui-models-builtin/terrain';
 import World from '@civ-clone/ui-client/lib/World';
 import { cellHeight } from '@civ-clone/ui-map-3d/terrain/cells';
+import { partOf } from './lib/part';
 
 // Whether a point is off a city's lanes (`CityLayout#lanes`), as they're paved: further than half a lane's width from
 //  each of their segments.
@@ -219,29 +221,11 @@ let checks = 0;
 // How many shares its blocks of checks are in, so `npm test` can run the shares side by side (#1699): the suite is
 //  the longest there is, and a CI job can't finish before its longest suite does. `--part k/3` runs the kth share's
 //  blocks, and the checks made for each grid that are in it (`shared`); without it, all of them. What's outside
-//  both, the checks there too, is run by every share, as the blocks draw on it.
+//  both is run by every share, as the blocks draw on it: fixtures and helpers, so no check goes there (#1710).
 const SHARES = 3;
 
 // `--part k/3`, or null for every share.
-const part = ((): number | null => {
-  const index = process.argv.indexOf('--part'),
-    match = /^(\d+)\/(\d+)$/.exec(process.argv[index + 1] ?? '');
-
-  if (index === -1) {
-    return null;
-  }
-
-  if (
-    match === null ||
-    Number(match[2]) !== SHARES ||
-    Number(match[1]) < 1 ||
-    Number(match[1]) > SHARES
-  ) {
-    throw new TypeError(`--part needs a share of ${SHARES}, as in --part 1/3`);
-  }
-
-  return Number(match[1]);
-})();
+const part = partOf(process.argv, SHARES)?.k ?? null;
 
 // Whether the block in share `of` runs here. A new block takes the share that's quickest (time each to see which):
 //  the three took about 20 s each alone when they were shared out, December 2026 (49 s as one).
@@ -289,24 +273,26 @@ const features = [
   .filter((name) => name !== 'River')
   .sort();
 
-expect(
-  'every feature Civ1 and Civ2 name, but rivers, has a special of its own',
-  [
-    features.length > 20,
-    features.filter((name) => specialLook('Plains', name).shape === 'cairn'),
-  ],
-  [true, []]
-);
-expect(
-  'one that looks different on a terrain of its own is drawn so there; one the table doesn’t know is a cairn',
-  [
-    specialLook('Tundra', 'Game') === specialTable['Tundra:Game'],
-    specialLook('Forest', 'Game') === specialTable['Game'],
-    specialLook('Plains', 'Unobtainium').shape,
-    specialLook('Plains', 'toString').shape,
-  ],
-  [true, true, 'cairn', 'cairn']
-);
+if (share(2)) {
+  expect(
+    'every feature Civ1 and Civ2 name, but rivers, has a special of its own',
+    [
+      features.length > 20,
+      features.filter((name) => specialLook('Plains', name).shape === 'cairn'),
+    ],
+    [true, []]
+  );
+  expect(
+    'one that looks different on a terrain of its own is drawn so there; one the table doesn’t know is a cairn',
+    [
+      specialLook('Tundra', 'Game') === specialTable['Tundra:Game'],
+      specialLook('Forest', 'Game') === specialTable['Game'],
+      specialLook('Plains', 'Unobtainium').shape,
+      specialLook('Plains', 'toString').shape,
+    ],
+    [true, true, 'cairn', 'cairn']
+  );
+}
 
 // What a square shows.
 const named = (...names: string[]) => names.map((_) => ({ _ })),
@@ -343,74 +329,85 @@ const named = (...names: string[]) => names.map((_) => ({ _ })),
     neighbour([-1, 0]),
   ];
 
-expect(
-  'nothing on it: nothing; a railroad with no road: nothing either',
-  [overlayFor(square(), around), overlayFor(square(['Railroad']), around)],
-  [null, null]
-);
+if (share(2)) {
+  expect(
+    'nothing on it: nothing; a railroad with no road: nothing either',
+    [overlayFor(square(), around), overlayFor(square(['Railroad']), around)],
+    [null, null]
+  );
 
-const roadOnly = overlayFor(square(['Road']), around),
-  both = overlayFor(square(['Road', 'Railroad']), around);
+  const roadOnly = overlayFor(square(['Road']), around),
+    both = overlayFor(square(['Road', 'Railroad']), around);
 
-expect(
-  'a road joins each neighbour with a road; a railroad each with a railroad or a city, and no road goes the same way under it',
-  [roadOnly?.road, roadOnly?.railroad, both?.road, both?.railroad],
-  [
-    {
-      joins: [
-        [0, -1],
-        [1, 0],
-      ],
-      alone: false,
-    },
-    null,
-    { joins: [[0, -1]], alone: false },
-    {
-      joins: [
-        [1, 0],
-        [0, 1],
-      ],
-      alone: false,
-    },
-  ]
-);
+  expect(
+    'a road joins each neighbour with a road; a railroad each with a railroad or a city, and no road goes the same way under it',
+    [roadOnly?.road, roadOnly?.railroad, both?.road, both?.railroad],
+    [
+      {
+        joins: [
+          [0, -1],
+          [1, 0],
+        ],
+        alone: false,
+      },
+      null,
+      { joins: [[0, -1]], alone: false },
+      {
+        joins: [
+          [1, 0],
+          [0, 1],
+        ],
+        alone: false,
+      },
+    ]
+  );
 
-const lonely = [neighbour([0, -1]), neighbour([1, 0])],
-  besideCity = [neighbour([0, -1], [], true)];
+  const lonely = [neighbour([0, -1]), neighbour([1, 0])],
+    besideCity = [neighbour([0, -1], [], true)];
 
-expect(
-  'one that joins nothing is drawn on its own, as a railroad if it is one; beside a city with no road, as on the 2D map, neither',
-  [
-    overlayFor(square(['Road']), lonely)?.road,
-    overlayFor(square(['Road', 'Railroad']), lonely)?.road?.alone,
-    overlayFor(square(['Road', 'Railroad']), lonely)?.railroad?.alone,
-    overlayFor(square(['Road']), besideCity)?.road,
-  ],
-  [{ joins: [], alone: true }, false, true, { joins: [], alone: false }]
-);
+  expect(
+    'one that joins nothing is drawn on its own, as a railroad if it is one; beside a city with no road, as on the 2D map, neither',
+    [
+      overlayFor(square(['Road']), lonely)?.road,
+      overlayFor(square(['Road', 'Railroad']), lonely)?.road?.alone,
+      overlayFor(square(['Road', 'Railroad']), lonely)?.railroad?.alone,
+      overlayFor(square(['Road']), besideCity)?.road,
+    ],
+    [{ joins: [], alone: true }, false, true, { joins: [], alone: false }]
+  );
 
-const everything = overlayFor(
-  square(
-    ['Irrigation', 'Farmland', 'Mine', 'Fortress', 'Airbase', 'Pollution'],
-    { terrain: 'Hills', features: ['Coal', 'River'], hut: true }
-  ),
-  []
-);
+  const everything = overlayFor(
+    square(
+      ['Irrigation', 'Farmland', 'Mine', 'Fortress', 'Airbase', 'Pollution'],
+      { terrain: 'Hills', features: ['Coal', 'River'], hut: true }
+    ),
+    []
+  );
 
-expect(
-  'farmland over irrigation; a mine, a fortress, an airbase, pollution; its specials but not its river; a hut',
-  [
-    everything?.irrigation,
-    overlayFor(square(['Irrigation']), [])?.irrigation,
-    everything?.mine,
-    everything?.fortress,
-    everything?.airbase,
-    everything?.pollution,
-    everything?.specials,
-    everything?.hut,
-  ],
-  ['farmland', 'irrigation', true, true, true, true, [['Hills', 'Coal']], true]
-);
+  expect(
+    'farmland over irrigation; a mine, a fortress, an airbase, pollution; its specials but not its river; a hut',
+    [
+      everything?.irrigation,
+      overlayFor(square(['Irrigation']), [])?.irrigation,
+      everything?.mine,
+      everything?.fortress,
+      everything?.airbase,
+      everything?.pollution,
+      everything?.specials,
+      everything?.hut,
+    ],
+    [
+      'farmland',
+      'irrigation',
+      true,
+      true,
+      true,
+      true,
+      [['Hills', 'Coal']],
+      true,
+    ]
+  );
+}
 
 // Its shapes, on land that rises gently to the east, a square at (17, 3) in a chunk whose corner is at (16, 0).
 const heightAt = (u: number): number => 0.1 + 0.02 * Math.sin(u),
@@ -1000,6 +997,71 @@ if (share(3)) {
         ['Desert', 'OilSeep'],
       ]
     );
+
+    // One of your cities' Wonders on its tile, once a deposit there's revealed: where it was, as big, on each of 40
+    //  tiles, bare, with a special of its land's own and by a road, on land and at sea; and the deposit's drawn on a
+    //  spot of its own, clear of it (#2141).
+    const revealed = (
+      [
+        ['Plains', 'land', [], []],
+        ['Plains', 'land', ['Wheat'], []],
+        ['Plains', 'land', [], [neighbour([1, 0], ['Road'])]],
+        ['Ocean', 'harbour', [], []],
+      ] as [string, 'land' | 'harbour', string[], OverlayNeighbour[]][]
+    ).map(([terrain, kind, own, around]) =>
+      Array.from({ length: 40 }, (_, at) => {
+        const on = place(at % 20, Math.floor(at / 20), {
+            height: () => (kind === 'land' ? 0.1 : -0.1),
+          }),
+          tile = square(around.length > 0 ? ['Road'] : [], {
+            terrain,
+            features: own,
+          }),
+          laidWith = (marked: { special: string }[]) => {
+            lookUpMarkedSpecials(() => marked);
+
+            return layOverlay(
+              overlayFor(tile, around, { name: 'Pyramids', kind })!,
+              on,
+              soup()
+            );
+          },
+          before = laidWith([]),
+          after = laidWith([{ special: 'Iron' }]),
+          deposit = after.taken.find(
+            (each) =>
+              !before.taken.some(
+                (other) => JSON.stringify(other) === JSON.stringify(each)
+              )
+          );
+
+        return [
+          before.wonder !== undefined &&
+            JSON.stringify(before.wonder) === JSON.stringify(after.wonder),
+          deposit !== undefined &&
+            Math.hypot(
+              deposit[0] - before.wonder!.at[0],
+              deposit[1] - before.wonder!.at[1]
+            ) >=
+              deposit[2] +
+                Math.hypot(before.wonder!.width, before.wonder!.depth) / 2 -
+                1e-9,
+        ];
+      })
+    );
+
+    expect(
+      'a deposit revealed on a Wonder’s tile is drawn clear of it, and the Wonder stays where it was, as big',
+      revealed.map((each) =>
+        [0, 1].map((which) => each.filter((one) => !one[which]).length)
+      ),
+      [
+        [0, 0],
+        [0, 0],
+        [0, 0],
+        [0, 0],
+      ]
+    );
   } finally {
     lookUpMarkedSpecials(() => []);
   }
@@ -1240,7 +1302,9 @@ if (share(2)) {
 
     // A set's model of a volcano, as the realistic set's Krakatoa is: its origin at its waterline, its crater at its
     //  middle, its rim its highest point (`VOLCANO_MODEL_CRATER`). Its fire in the crater, its tongues within the rim,
-    //  their feet on the crater's floor, and its smoke rising from the rim, embers with it.
+    //  their feet on the crater's floor, and its smoke rising from the rim, embers with it. The tallest tongue reaches
+    //  2.5 m over the rim, the floor's 3 m out from its middle, before the bowl's wall rises, so each tongue starts on it
+    //  (#1967).
     {
       const krakatoaModel = {
           id: 'krakatoa',
@@ -1268,6 +1332,11 @@ if (share(2)) {
         [cu, cv] = sea.centre,
         { across, deep } = VOLCANO_MODEL_CRATER,
         rim = (across / 2) * NATURAL_WONDER_MODEL_SCALE,
+        top = Math.max(
+          ...flames.map(
+            ({ at: [, y], colour: [, tall] }) => y! + tall! * FLAME.tallest
+          )
+        ),
         // How far each tongue reaches from the crater's middle: its foot's, and half its width and its bend past that.
         reach = flames.map(
           ({ at: [u, , v], colour: [wide] }) =>
@@ -1275,10 +1344,14 @@ if (share(2)) {
         );
 
       expect(
-        "a set's model of a volcano: its fire in its crater, at its middle, within its rim, on its floor; its smoke rising from its rim, embers with it",
+        "a set's model of a volcano: its fire in its crater, at its middle, within its rim, on its floor, its tallest tongue 2.5 m over its rim; its smoke rising from its rim, embers with it",
         [
           flames.length > 0,
           Math.max(...reach) <= rim + 1e-9,
+          flames.every(
+            ({ at: [u, , v] }) => Math.hypot(u! - cu, v! - cv) <= 0.03
+          ),
+          Math.abs(top - (20 + 2.5) * NATURAL_WONDER_MODEL_SCALE) < 1e-9,
           flames.every(
             ({ at: [, y] }) =>
               Math.abs(y! - (20 - deep) * NATURAL_WONDER_MODEL_SCALE) < 1e-9
@@ -1291,7 +1364,7 @@ if (share(2)) {
             ) < 1e-9,
           embers.length > 0,
         ],
-        [true, true, true, true, true]
+        [true, true, true, true, true, true, true]
       );
 
       // On land, its foot on the land under it: its fire as far under its smoke's foot as the crater's deep.
@@ -1526,20 +1599,23 @@ if (share(2)) {
   }
 }
 
-expect(
-  'triangles, a normal of length one and a colour at every point, relative to the chunk’s corner',
-  [
-    roadMesh.positions.length > 0,
-    roadMesh.positions.length % 9,
-    roadMesh.normals.length === roadMesh.positions.length,
-    roadMesh.colours.length === roadMesh.positions.length,
-    unitNormals(roadMesh),
-    Math.min(...roadPoints.map(([u]) => u - 16)) >= 0,
-    Math.max(...Array.from(roadMesh.positions).filter((_, i) => i % 3 === 0)) <
-      3,
-  ],
-  [true, 0, true, true, true, true, true]
-);
+if (share(2)) {
+  expect(
+    'triangles, a normal of length one and a colour at every point, relative to the chunk’s corner',
+    [
+      roadMesh.positions.length > 0,
+      roadMesh.positions.length % 9,
+      roadMesh.normals.length === roadMesh.positions.length,
+      roadMesh.colours.length === roadMesh.positions.length,
+      unitNormals(roadMesh),
+      Math.min(...roadPoints.map(([u]) => u - 16)) >= 0,
+      Math.max(
+        ...Array.from(roadMesh.positions).filter((_, i) => i % 3 === 0)
+      ) < 3,
+    ],
+    [true, 0, true, true, true, true, true]
+  );
+}
 // A mesh without its farms' buildings, which stand on the land rather than lie on it: by their colours.
 const withoutFarmsteads = (
   mesh: ReturnType<typeof overlayMesh>
@@ -1601,36 +1677,38 @@ const facesUp = (mesh: ReturnType<typeof overlayMesh>): boolean => {
   return true;
 };
 
-expect(
-  'what’s laid flat faces up, so it isn’t culled: roads, railroads, fields',
-  [
-    facesUp(roadMesh),
-    facesUp(
-      withoutFarmsteads(
-        overlayMesh(16, 0, [
-          {
-            overlay: overlayFor(
-              square(['Road', 'Railroad', 'Farmland', 'Pollution']),
-              [neighbour([1, 0], ['Road', 'Railroad'])]
-            )!,
-            place: place(17, 3),
-          },
-        ])
-      )
-    ),
-  ],
-  [true, true]
-);
-expect(
-  'a road is draped over the land, a little above it, and reaches halfway to the neighbour it joins',
-  [
-    roadPoints.every(
-      ([u, y]) => y - heightAt(u) > 0.013 && y - heightAt(u) < 0.015
-    ),
-    Math.round(Math.max(...roadPoints.map(([u]) => u)) * 1e6) / 1e6,
-  ],
-  [true, 18]
-);
+if (share(2)) {
+  expect(
+    'what’s laid flat faces up, so it isn’t culled: roads, railroads, fields',
+    [
+      facesUp(roadMesh),
+      facesUp(
+        withoutFarmsteads(
+          overlayMesh(16, 0, [
+            {
+              overlay: overlayFor(
+                square(['Road', 'Railroad', 'Farmland', 'Pollution']),
+                [neighbour([1, 0], ['Road', 'Railroad'])]
+              )!,
+              place: place(17, 3),
+            },
+          ])
+        )
+      ),
+    ],
+    [true, true]
+  );
+  expect(
+    'a road is draped over the land, a little above it, and reaches halfway to the neighbour it joins',
+    [
+      roadPoints.every(
+        ([u, y]) => y - heightAt(u) > 0.013 && y - heightAt(u) < 0.015
+      ),
+      Math.round(Math.max(...roadPoints.map(([u]) => u)) * 1e6) / 1e6,
+    ],
+    [true, 18]
+  );
+}
 
 // Pollution as smog (#1335): no solid shapes, only a haze hanging over the land, following it up and down, between its
 //  lowest and highest; mostly solid at its middle, nothing at its edge, reaching 1.4 times the square's radius so
@@ -1718,18 +1796,20 @@ if (share(1)) {
   );
 }
 
-const across = overlayMesh(16, 0, [
-  {
-    overlay: roadEast,
-    place: place(17, 3, { toward: () => [27.5, 3.5] }),
-  },
-]);
+if (share(2)) {
+  const across = overlayMesh(16, 0, [
+    {
+      overlay: roadEast,
+      place: place(17, 3, { toward: () => [27.5, 3.5] }),
+    },
+  ]);
 
-expect(
-  'it reaches toward the neighbour where the place says it is: the copy nearest the square',
-  Math.round(Math.max(...pointsOf(across).map(([u]) => u)) * 1e6) / 1e6,
-  22.5
-);
+  expect(
+    'it reaches toward the neighbour where the place says it is: the copy nearest the square',
+    Math.round(Math.max(...pointsOf(across).map(([u]) => u)) * 1e6) / 1e6,
+    22.5
+  );
+}
 
 const fishMesh = overlayMesh(16, 0, [
   {
@@ -1741,14 +1821,16 @@ const fishMesh = overlayMesh(16, 0, [
   },
 ]);
 
-expect(
-  'a special at sea is on the water, not the sea floor',
-  [
-    fishMesh.positions.length > 0,
-    pointsOf(fishMesh).every(([, y]) => y >= -0.001),
-  ],
-  [true, true]
-);
+if (share(2)) {
+  expect(
+    'a special at sea is on the water, not the sea floor',
+    [
+      fishMesh.positions.length > 0,
+      pointsOf(fishMesh).every(([, y]) => y >= -0.001),
+    ],
+    [true, true]
+  );
+}
 
 // A shoal's splashes (#1510): flat on the sea's surface, just over it, under each fish that leaps, so it's seen from
 //  afar, white on the water: white points just over the surface.
@@ -4731,6 +4813,22 @@ if (share(2)) {
           towersOver(stones)
             ? stones.filter((solid) => solid.length === 32).length
             : -1,
+        // As `roundOver`, for a city on the land at `at`, with roads to `around`: but -2 where a street to one of them
+        //  isn't laid, or a gate has no tower each side, the front one too, each under a four-sided roof, 8 triangles.
+        steepOver = (at: OverlayPlace, around: OverlayNeighbour[]) => {
+          const plan = overlayFor(walledCity(true), around)!,
+            triangles = trianglesOn(plan, at),
+            [cu, cv] = at.centre;
+
+          return sprawl(at, plan.city!, [cu, cv + IN_FRONT_OF_CITY]).streets
+            .length === around.length &&
+            runsOf(triangles, FORTRESS_COLOURS.slate).filter(
+              (run) => run.length === 8
+            ).length ===
+              2 * (around.length + 1)
+            ? roundOver(stonesOf(triangles))
+            : -2;
+        },
         // Whether every tower stands over the stone within it: none of the walls or their merlons comes out of it.
         towersOver = (stones: Triangle[][]) =>
           stones
@@ -4748,14 +4846,175 @@ if (share(2)) {
 
               return stones
                 .filter((other) => other !== tower)
-                .flatMap(pointsIn)
-                .filter(([pu, , pv]) =>
-                  round
-                    ? Math.hypot(pu - tu, pv - tv) < CITY_WALLS.tower - 1e-6
-                    : within(corners, [pu, pv])
-                )
-                .every(([, y]) => y <= top + 1e-6);
+                .every((other) => {
+                  // Through a round tower, a box may have no corner in it: any whose top comes as near its middle as
+                  //  it reaches, but for one that only grazes it, by less than a thousandth of a tile.
+                  const sides =
+                      round && other.length === 12 ? topOf(other) : [],
+                    through =
+                      sides.length > 0 &&
+                      (within(sides, [tu, tv]) ||
+                        sides.some(
+                          (corner, index) =>
+                            distanceToSegment(
+                              [tu, tv],
+                              corner,
+                              sides[(index + 1) % sides.length]!
+                            ) <
+                            CITY_WALLS.tower - 1e-3
+                        ));
+
+                  return pointsIn(other)
+                    .filter(
+                      ([pu, , pv]) =>
+                        through ||
+                        (round
+                          ? Math.hypot(pu - tu, pv - tv) <
+                            CITY_WALLS.tower - 1e-6
+                          : within(corners, [pu, pv]))
+                    )
+                    .every(([, y]) => y <= top + 1e-6);
+                });
             }),
+        // What's asked of the walls round a city at `at`, on land `slope` high, with roads to `around`: its front
+        //  `widened`, joined with the gates either side; and with `gated` gates' towers and `rounded` round ones.
+        checkedOn = (
+          at: OverlayPlace,
+          slope: (u: number, v: number) => number,
+          around: OverlayNeighbour[],
+          widened: boolean,
+          gated: number,
+          rounded: number
+        ) => {
+          const [cu, cv] = at.centre,
+            units: [number, number] = [cu, cv + IN_FRONT_OF_CITY],
+            plan = overlayFor(walledCity(true), around)!,
+            triangles = trianglesOn(plan, at),
+            walls = triangles.filter(stoneOrSlate),
+            points = pointsIn(walls),
+            { streets } = sprawl(at, plan.city!, units),
+            stones = stonesOf(triangles),
+            towers = stones.filter((solid) => solid.length === 32),
+            // Its walls and its gates' towers: boxes taller than a merlon.
+            upright = stones.filter(
+              (solid) => solid.length === 12 && heightOf(solid) > 0.04
+            ),
+            merlons = stones.filter(
+              (solid) => solid.length === 12 && heightOf(solid) < 0.03
+            ),
+            // Its lengths of wall, by how far round the ring each is.
+            lengths = upright
+              .filter((solid) => longest(solid) > 0.05)
+              .map((solid): [number, Triangle[]] => {
+                const { u, v } = boundsOf(solid);
+
+                return [
+                  Math.atan2(
+                    (v[0]! + v[1]!) / 2 - cv,
+                    (u[0]! + u[1]!) / 2 - cu
+                  ),
+                  solid,
+                ];
+              })
+              .sort((a, b) => a[0] - b[0]),
+            roofs = runsOf(triangles, FORTRESS_COLOURS.slate).map(
+              (run) => run.length
+            );
+
+          return {
+            unwalled:
+              overlayFor(walledCity(false), around)!.city!.walled ===
+                undefined &&
+              trianglesOn(overlayFor(walledCity(false), around)!, at).filter(
+                stoneOrSlate
+              ).length === 0,
+            ringed:
+              points.length > 0 &&
+              points.every(([u, , v]) => {
+                const out = Math.hypot(u - cu, v - cv);
+
+                return (
+                  out >= WALLS.radius - WALLS.thickness - 1e-6 &&
+                  out <= WALLS.radius + WALLS.thickness + 1e-6
+                );
+              }),
+            // Open in front as far as the room kept for its units, and no further: with streets every way, its
+            //  front's wider, joined with those either side.
+            clear:
+              points.every(
+                ([u, , v]) =>
+                  Math.hypot(u - units[0], v - units[1]) >= UNIT_ROOM + GAP
+              ) &&
+              (widened ||
+                Math.min(
+                  ...points.map(([u, , v]) =>
+                    Math.hypot(u - units[0], v - units[1])
+                  )
+                ) <=
+                  UNIT_ROOM + GAP + 0.01),
+            // Merlons along the outer edge of its walls.
+            outward:
+              merlons.length > 0 &&
+              merlons.every((merlon) => {
+                const { u, v } = boundsOf(merlon);
+
+                return (
+                  Math.hypot(
+                    (u[0]! + u[1]!) / 2 - cu,
+                    (v[0]! + v[1]!) / 2 - cv
+                  ) > WALLS.radius
+                );
+              }),
+            // Each length meeting the next round the ring on the outside: just inside its outer face, halfway
+            //  between them, the one or the other.
+            joined: lengths
+              .slice(1)
+              .map(
+                (each, index): [[number, Triangle[]], [number, Triangle[]]] => [
+                  lengths[index]!,
+                  each,
+                ]
+              )
+              .filter(([[before], [angle]]) => angle - before < 0.3)
+              .every(([[before, other], [angle, solid]]) => {
+                const halfway = (angle + before) / 2,
+                  out = WALLS.radius + CITY_WALLS.thick / 2 - 0.002,
+                  at: [number, number] = [
+                    cu + Math.cos(halfway) * out,
+                    cv + Math.sin(halfway) * out,
+                  ];
+
+                return within(topOf(solid), at) || within(topOf(other), at);
+              }),
+            grounded: [...upright, ...towers].every(grounded(slope)),
+            tall: upright.every((wall) => {
+              const each = pointsIn(wall),
+                low = Math.min(...each.map(([, y]) => y)),
+                top = Math.max(...each.map(([, y]) => y));
+
+              return each
+                .filter(([, y]) => y < low + 1e-6)
+                .every(
+                  ([u, , v]) => top >= slope(u, v) + CITY_WALLS.tall - 1e-6
+                );
+            }),
+            gated:
+              streets.length === around.length &&
+              points.every(
+                ([u, , v]) =>
+                  !streets.some(
+                    ([from, to]) =>
+                      distanceToSegment([u, v], from, to) < STREET / 2
+                  )
+              ),
+            // Its gates' towers, each under a four-sided roof, 8 triangles; its round towers, each a cylinder under
+            //  a cone, 16: one between each two of its ways out, but those in front.
+            towers:
+              roofs.filter((each) => each === 8).length === gated &&
+              roofs.filter((each) => each === 16).length === rounded &&
+              towers.length === rounded,
+          };
+        },
         cases = (
           [
             ['no streets', [], 2],
@@ -4766,141 +5025,16 @@ if (share(2)) {
             ['every way', roadsTo(...everyWay), 2 * 6],
           ] as [string, OverlayNeighbour[], number][]
         ).map(([name, around, gated]) =>
-          slopes.map(({ x, height: slope }) => {
-            const at = place(x, 3, { height: slope }),
-              [cu, cv] = at.centre,
-              units: [number, number] = [cu, cv + IN_FRONT_OF_CITY],
-              plan = overlayFor(walledCity(true), around)!,
-              triangles = trianglesOn(plan, at),
-              walls = triangles.filter(stoneOrSlate),
-              points = pointsIn(walls),
-              { streets } = sprawl(at, plan.city!, units),
-              stones = stonesOf(triangles),
-              towers = stones.filter((solid) => solid.length === 32),
-              // Its walls and its gates' towers: boxes taller than a merlon.
-              upright = stones.filter(
-                (solid) => solid.length === 12 && heightOf(solid) > 0.04
-              ),
-              merlons = stones.filter(
-                (solid) => solid.length === 12 && heightOf(solid) < 0.03
-              ),
-              // Its lengths of wall, by how far round the ring each is.
-              lengths = upright
-                .filter((solid) => longest(solid) > 0.05)
-                .map((solid): [number, Triangle[]] => {
-                  const { u, v } = boundsOf(solid);
-
-                  return [
-                    Math.atan2(
-                      (v[0]! + v[1]!) / 2 - cv,
-                      (u[0]! + u[1]!) / 2 - cu
-                    ),
-                    solid,
-                  ];
-                })
-                .sort((a, b) => a[0] - b[0]),
-              roofs = runsOf(triangles, FORTRESS_COLOURS.slate).map(
-                (run) => run.length
-              );
-
-            return {
-              name,
-              unwalled:
-                overlayFor(walledCity(false), around)!.city!.walled ===
-                  undefined &&
-                trianglesOn(overlayFor(walledCity(false), around)!, at).filter(
-                  stoneOrSlate
-                ).length === 0,
-              ringed:
-                points.length > 0 &&
-                points.every(([u, , v]) => {
-                  const out = Math.hypot(u - cu, v - cv);
-
-                  return (
-                    out >= WALLS.radius - WALLS.thickness - 1e-6 &&
-                    out <= WALLS.radius + WALLS.thickness + 1e-6
-                  );
-                }),
-              // Open in front as far as the room kept for its units, and no further: with streets every way, its
-              //  front's wider, joined with those either side.
-              clear:
-                points.every(
-                  ([u, , v]) =>
-                    Math.hypot(u - units[0], v - units[1]) >= UNIT_ROOM + GAP
-                ) &&
-                (name === 'every way' ||
-                  Math.min(
-                    ...points.map(([u, , v]) =>
-                      Math.hypot(u - units[0], v - units[1])
-                    )
-                  ) <=
-                    UNIT_ROOM + GAP + 0.01),
-              // Merlons along the outer edge of its walls.
-              outward:
-                merlons.length > 0 &&
-                merlons.every((merlon) => {
-                  const { u, v } = boundsOf(merlon);
-
-                  return (
-                    Math.hypot(
-                      (u[0]! + u[1]!) / 2 - cu,
-                      (v[0]! + v[1]!) / 2 - cv
-                    ) > WALLS.radius
-                  );
-                }),
-              // Each length meeting the next round the ring on the outside: just inside its outer face, halfway
-              //  between them, the one or the other.
-              joined: lengths
-                .slice(1)
-                .map(
-                  (
-                    each,
-                    index
-                  ): [[number, Triangle[]], [number, Triangle[]]] => [
-                    lengths[index]!,
-                    each,
-                  ]
-                )
-                .filter(([[before], [angle]]) => angle - before < 0.3)
-                .every(([[before, other], [angle, solid]]) => {
-                  const halfway = (angle + before) / 2,
-                    out = WALLS.radius + CITY_WALLS.thick / 2 - 0.002,
-                    at: [number, number] = [
-                      cu + Math.cos(halfway) * out,
-                      cv + Math.sin(halfway) * out,
-                    ];
-
-                  return within(topOf(solid), at) || within(topOf(other), at);
-                }),
-              grounded: [...upright, ...towers].every(grounded(slope)),
-              tall: upright.every((wall) => {
-                const each = pointsIn(wall),
-                  low = Math.min(...each.map(([, y]) => y)),
-                  top = Math.max(...each.map(([, y]) => y));
-
-                return each
-                  .filter(([, y]) => y < low + 1e-6)
-                  .every(
-                    ([u, , v]) => top >= slope(u, v) + CITY_WALLS.tall - 1e-6
-                  );
-              }),
-              gated:
-                streets.length === around.length &&
-                points.every(
-                  ([u, , v]) =>
-                    !streets.some(
-                      ([from, to]) =>
-                        distanceToSegment([u, v], from, to) < STREET / 2
-                    )
-                ),
-              // Its gates' towers, each under a four-sided roof, 8 triangles; its round towers, each a cylinder under
-              //  a cone, 16: one between each two of its eight ways out, but the two in front.
-              towers:
-                roofs.filter((each) => each === 8).length === gated &&
-                roofs.filter((each) => each === 16).length === 6 &&
-                towers.length === 6,
-            };
-          })
+          slopes.map(({ x, height: slope }) =>
+            checkedOn(
+              place(x, 3, { height: slope }),
+              slope,
+              around,
+              name === 'every way',
+              gated,
+              6
+            )
+          )
         ),
         // On land rising steeply both ways, and each of 16 ways round, with no streets and with them east and west:
         //  every tower over the walls and merlons within it, and six round towers, as on gentler land.
@@ -4914,14 +5048,7 @@ if (share(2)) {
           ...turns.map((angle) => slopeOn(angle, 1.2, 3)),
         ].flatMap((height) =>
           [[], roadsTo([1, 0], [-1, 0])].map((around) =>
-            roundOver(
-              stonesOf(
-                trianglesOn(
-                  overlayFor(walledCity(true), around)!,
-                  place(0, 3, { height })
-                )
-              )
-            )
+            steepOver(place(0, 3, { height }), around)
           )
         ),
         // By the sea, its shore 0.3 out from the middle, each of 16 ways round: the land falls under it past the shore,
@@ -5018,6 +5145,29 @@ if (share(2)) {
           },
           around: ways(y),
         }),
+        // Which two of the ways to `out`, next to each other as they come round `centre`, each of `towers` (by its
+        //  bounds) stands halfway between: the first's place among them, or -1 where it's between none.
+        gapsOf = (
+          [cu, cv]: readonly [number, number],
+          out: (readonly [number, number])[],
+          towers: ReturnType<typeof boundsOf>[]
+        ): number[] => {
+          const turn = Math.PI * 2,
+            angleTo = ([u, v]: readonly [number, number]) =>
+              (Math.atan2(v - cv, u - cu) + turn) % turn,
+            ways = out.map(angleTo).sort((a, b) => a - b);
+
+          return towers.map(({ u, v }) => {
+            const stands = angleTo([(u[0]! + u[1]!) / 2, (v[0]! + v[1]!) / 2]);
+
+            return ways.findIndex((way, index) => {
+              const next = ways[index + 1] ?? ways[0]! + turn,
+                off = Math.abs((way + next) / 2 - stands) % turn;
+
+              return Math.min(off, turn - off) < 1e-3;
+            });
+          });
+        },
         // On an even row and an odd, with streets every way, and one to the north-east alone.
         onGrid = grids.flatMap((grid) =>
           [4, 5].flatMap((y) =>
@@ -5060,6 +5210,14 @@ if (share(2)) {
 
               return {
                 round: round.length,
+                // Each round tower halfway between two ways out next to each other round it, no two between the same.
+                between: gapsOf(
+                  at.centre,
+                  grid.ways(y).map((way) => at.toward(way)),
+                  round
+                ).every(
+                  (gap, index, all) => gap >= 0 && all.indexOf(gap) === index
+                ),
                 ringed:
                   points.length > 0 &&
                   points.every(([u, , v]) => {
@@ -5094,6 +5252,148 @@ if (share(2)) {
             })
           )
         ),
+        // And there, on land sloping each of four ways, all that's asked of them on the square grid: every way, some
+        //  streets open into its front, one gate, as there.
+        sloping = grids.map((grid, of) =>
+          [4, 5].flatMap((y) =>
+            [
+              [grid.ways(y), true, [10, 12][of]!] as const,
+              [[northEast(grid.ways(y))], false, 4] as const,
+            ].flatMap(([ways, widened, gated]) =>
+              [0, 1, 2, 3].map((quarter) => {
+                const turn = (quarter * Math.PI) / 2 + 0.3,
+                  height = (u: number, v: number): number =>
+                    3 + 0.3 * (Math.cos(turn) * u + Math.sin(turn) * v);
+
+                return checkedOn(
+                  gridAt(grid, y, height),
+                  height,
+                  roadsTo(...ways),
+                  widened,
+                  gated,
+                  [5, 6][of]!
+                );
+              })
+            )
+          )
+        ),
+        // By the sea on every grid, its shore each of five distances out from the middle, the last just inside the
+        //  ring, each of 16 ways round, and with a quay's street down to it and without: of the lengths of wall and
+        //  the towers it has with no sea, just those that stand on the land. A length does where both its ends and its
+        //  middle are on it, each on the ring; a tower where its middle is. Those a hair from the shore either way
+        //  aren't asked.
+        shores = [
+          {
+            at: (height: (u: number, v: number) => number) =>
+              place(0, 3, { height }),
+            ways: everyWay,
+          },
+          ...grids.flatMap((grid) =>
+            [4, 5].map((y) => ({
+              at: (height: (u: number, v: number) => number) =>
+                gridAt(grid, y, height),
+              ways: grid.ways(y),
+            }))
+          ),
+        ].map(({ at: placed, ways }) => {
+          const flat = placed(() => 0.1),
+            [cu, cv] = flat.centre,
+            // Each length and tower there: the points of it that have to be on land, by what it is and where.
+            standing = (at: OverlayPlace, around: OverlayNeighbour[]) => {
+              const found = new Map<string, [number, number][]>();
+
+              stonesOf(
+                trianglesOn(overlayFor(walledCity(true), around)!, at)
+              ).forEach((solid) => {
+                const { u, v } = boundsOf(solid),
+                  middle: [number, number] = [
+                    (u[0]! + u[1]!) / 2,
+                    (v[0]! + v[1]!) / 2,
+                  ],
+                  key = middle.map((n) => n.toFixed(4)).join();
+
+                if (
+                  solid.length === 32 ||
+                  (heightOf(solid) > 0.04 && longest(solid) < 0.04)
+                ) {
+                  found.set(`tower ${key}`, [middle]);
+                } else if (heightOf(solid) > 0.04) {
+                  const angle = Math.atan2(middle[1] - cv, middle[0] - cu),
+                    half = Math.atan(
+                      longest(solid) / 2 / (WALLS.radius + CITY_WALLS.thick / 2)
+                    );
+
+                  found.set(
+                    `length ${key}`,
+                    [-half, 0, half].map((off): [number, number] => [
+                      cu + Math.cos(angle + off) * WALLS.radius,
+                      cv + Math.sin(angle + off) * WALLS.radius,
+                    ])
+                  );
+                }
+              });
+
+              return found;
+            };
+          let asked = 0;
+
+          const wrong = [false, true].flatMap((quay) =>
+            turns.flatMap((angle) => {
+              const out = (u: number, v: number) =>
+                  Math.cos(angle) * (u - cu) + Math.sin(angle) * (v - cv),
+                // The sea on the tile the shore's way, where it has a quay.
+                seaward = ways
+                  .map((way): [number, [number, number]] => [
+                    out(...flat.toward(way)) /
+                      Math.hypot(
+                        flat.toward(way)[0] - cu,
+                        flat.toward(way)[1] - cv
+                      ),
+                    way,
+                  ])
+                  .sort((a, b) => b[0] - a[0])[0]![1],
+                around = quay
+                  ? [
+                      {
+                        offset: seaward,
+                        tile: {
+                          improvements: [],
+                          terrain: { _: 'Ocean', features: [] },
+                          city: null,
+                        },
+                      } as unknown as OverlayNeighbour,
+                    ]
+                  : [],
+                inland = standing(flat, around);
+
+              return [0.2, 0.3, 0.36, 0.4, 0.419].flatMap((shore) => {
+                const there = standing(
+                  placed((u, v) => (out(u, v) > shore ? -0.05 : 0.1)),
+                  around
+                );
+
+                return [
+                  ...[...there.keys()].filter((key) => !inland.has(key)),
+                  ...[...inland].flatMap(([key, points]) => {
+                    const past = Math.max(
+                      ...points.map((point) => out(...point) - shore)
+                    );
+
+                    if (Math.abs(past) < 1e-3) {
+                      return [];
+                    }
+
+                    asked++;
+
+                    return there.has(key) === past < 0 ? [] : [key];
+                  }),
+                ].map((key) => `${quay} ${angle.toFixed(2)} ${shore} ${key}`);
+              });
+            })
+          );
+
+          return [asked > 1000, wrong.slice(0, 4)];
+        }),
         // On hex and diamond land rising steeply, both ways, with no streets, one east and one north-east: every tower
         //  over the walls and merlons within it, and as many round towers as on flat land; by grid, each count once.
         steepGrid = grids.map((grid) => [
@@ -5107,16 +5407,7 @@ if (share(2)) {
                   [],
                   roadsTo(grid.ways(y).find(([dx, dy]) => dy === 0 && dx > 0)!),
                   roadsTo(northEast(grid.ways(y))),
-                ].map((around) =>
-                  roundOver(
-                    stonesOf(
-                      trianglesOn(
-                        overlayFor(walledCity(true), around)!,
-                        gridAt(grid, y, height)
-                      )
-                    )
-                  )
-                )
+                ].map((around) => steepOver(gridAt(grid, y, height), around))
               )
             )
           ),
@@ -5145,8 +5436,24 @@ if (share(2)) {
           // Each round tower over the stone within it, and as many as on flat land: six.
           [...new Set(steep)],
           steepGrid,
+          sloping.map((each) =>
+            (
+              [
+                'unwalled',
+                'ringed',
+                'clear',
+                'grounded',
+                'tall',
+                'gated',
+                'towers',
+                'outward',
+                'joined',
+              ] as const
+            ).map((key) => each.filter((one) => !one[key]).length)
+          ),
+          shores,
           onGrid.map(({ round }) => round),
-          (['ringed', 'gated', 'apart'] as const).map(
+          (['ringed', 'gated', 'apart', 'between'] as const).map(
             (key) => onGrid.filter((one) => !one[key]).length
           ),
         ],
@@ -5163,9 +5470,20 @@ if (share(2)) {
           [6],
           // Hex, then the diamonds.
           [[5], [6]],
+          [
+            [0, 0, 0, 0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0, 0, 0, 0],
+          ],
+          [
+            [true, []],
+            [true, []],
+            [true, []],
+            [true, []],
+            [true, []],
+          ],
           // Hex, then the diamonds: on an even row and an odd, every way and one.
           [5, 5, 5, 5, 6, 6, 6, 6],
-          [0, 0, 0],
+          [0, 0, 0, 0],
         ]
       );
     }
@@ -5210,189 +5528,197 @@ if (share(2)) {
   }
 }
 
-// What stands on a square stands clear of the unit's stand at its middle, 0.2 across: every special, a mine and a hut,
-//  on 300 squares each, as where they stand is seeded from the square.
-const STAND = 0.2,
-  closest = (overlay: SquareOverlay): number =>
-    Math.min(
-      ...Array.from({ length: 300 }, (_, at) => {
-        const x = at % 30,
-          y = Math.floor(at / 30);
+if (share(2)) {
+  // What stands on a square stands clear of the unit's stand at its middle, 0.2 across: every special, a mine and a hut,
+  //  on 300 squares each, as where they stand is seeded from the square.
+  const STAND = 0.2,
+    closest = (overlay: SquareOverlay): number =>
+      Math.min(
+        ...Array.from({ length: 300 }, (_, at) => {
+          const x = at % 30,
+            y = Math.floor(at / 30);
 
-        return Math.min(
-          ...pointsOf(overlayMesh(0, 0, [{ overlay, place: place(x, y) }])).map(
-            ([u, , v]) => Math.hypot(u - (x + 0.5), v - (y + 0.5))
-          )
-        );
-      })
+          return Math.min(
+            ...pointsOf(
+              overlayMesh(0, 0, [{ overlay, place: place(x, y) }])
+            ).map(([u, , v]) => Math.hypot(u - (x + 0.5), v - (y + 0.5)))
+          );
+        })
+      ),
+    onTheStand = [
+      ...Object.keys(specialTable).map((key): [string, SquareOverlay] => {
+        const [terrain, feature] = key.includes(':')
+          ? key.split(':')
+          : ['River', key];
+
+        return [
+          key,
+          overlayFor(square([], { terrain, features: [feature!] }), [])!,
+        ];
+      }),
+      ['Mine', overlayFor(square(['Mine']), [])!] as [string, SquareOverlay],
+      ['hut', overlayFor(square([], { hut: true }), [])!] as [
+        string,
+        SquareOverlay
+      ],
+    ]
+      .map(([name, overlay]): [string, number] => [name, closest(overlay)])
+      .filter(([, distance]) => distance < STAND);
+
+  expect(
+    'what stands on a square, every special, a mine and a hut, stands clear of the unit’s stand at its middle, wherever the square',
+    onTheStand,
+    []
+  );
+
+  // What stands on a square (a mine, a special, a hut) keeps clear of the lines across it, its roads and a fortress's
+  //  walls, by half a road's width and a little more than its room, and of each other and the unit's stand by their room,
+  //  where there's room for it: on 400 squares each, as where they stand is seeded from the square.
+  const segmentGap = (
+      [u, v]: readonly [number, number],
+      [a, b]: readonly [readonly [number, number], readonly [number, number]]
+    ): number => {
+      const du = b[0] - a[0],
+        dv = b[1] - a[1],
+        length = du * du + dv * dv,
+        t =
+          length === 0
+            ? 0
+            : Math.max(
+                0,
+                Math.min(1, ((u - a[0]) * du + (v - a[1]) * dv) / length)
+              );
+
+      return Math.hypot(u - (a[0] + du * t), v - (a[1] + dv * t));
+    },
+    roadsTo = (offsets: [number, number][]): OverlayNeighbour[] =>
+      offsets.map((offset) => neighbour(offset, ['Road'])),
+    // Of the first `count` things that stand on `overlay`'s squares: the least they have to spare by the rule above, and
+    //  the least gap between one's middle and a line's, less its room.
+    spareOn = (
+      overlay: SquareOverlay,
+      count: number
+    ): { spare: number; offTheLines: number } => {
+      let spare = Infinity,
+        offTheLines = Infinity;
+
+      for (let at = 0; at < 400; at++) {
+        const where = place(at % 40, Math.floor(at / 40)),
+          { taken, lines } = layOverlay(overlay, where, soup()),
+          things = taken.slice(0, count);
+
+        things.forEach(([u, v, room], index) => {
+          const [cu, cv] = where.centre,
+            gaps = lines.map((line) => segmentGap([u, v], line) - room);
+
+          offTheLines = Math.min(offTheLines, ...gaps);
+          spare = Math.min(
+            spare,
+            ...gaps.map((gap) => gap - 0.05),
+            Math.hypot(u - cu, v - cv) - 0.22 - room,
+            ...things
+              .filter((_, other) => other !== index)
+              .map(
+                ([ou, ov, other]) => Math.hypot(u - ou, v - ov) - room - other
+              )
+          );
+        });
+      }
+
+      return { spare, offTheLines };
+    },
+    hillWith = (
+      improvements: string[],
+      hut: boolean
+    ): ReturnType<typeof square> =>
+      square(['Mine', ...improvements], {
+        terrain: 'Hills',
+        features: ['Coal'],
+        hut,
+      }),
+    roadAcross = spareOn(
+      overlayFor(
+        hillWith(['Road'], true),
+        roadsTo([
+          [1, 0],
+          [-1, 0],
+        ])
+      )!,
+      3
     ),
-  onTheStand = [
-    ...Object.keys(specialTable).map((key): [string, SquareOverlay] => {
-      const [terrain, feature] = key.includes(':')
-        ? key.split(':')
-        : ['River', key];
+    fourWays = spareOn(
+      overlayFor(
+        hillWith(['Road'], true),
+        roadsTo([
+          [1, 0],
+          [-1, 0],
+          [0, 1],
+          [0, -1],
+        ])
+      )!,
+      3
+    ),
+    everyWay = spareOn(
+      overlayFor(
+        hillWith(['Road'], true),
+        roadsTo([
+          [1, 0],
+          [-1, 0],
+          [0, 1],
+          [0, -1],
+          [1, 1],
+          [1, -1],
+          [-1, 1],
+          [-1, -1],
+        ])
+      )!,
+      3
+    ),
+    walled = spareOn(overlayFor(hillWith(['Fortress'], false), [])!, 2);
 
-      return [
-        key,
-        overlayFor(square([], { terrain, features: [feature!] }), [])!,
-      ];
-    }),
-    ['Mine', overlayFor(square(['Mine']), [])!] as [string, SquareOverlay],
-    ['hut', overlayFor(square([], { hut: true }), [])!] as [
-      string,
-      SquareOverlay
-    ],
-  ]
-    .map(([name, overlay]): [string, number] => [name, closest(overlay)])
-    .filter(([, distance]) => distance < STAND);
+  expect(
+    'a mine, a special and a hut keep clear of the road, of each other and of the stand, with a road across a square or four ways',
+    [roadAcross.spare >= 0, fourWays.spare >= 0],
+    [true, true]
+  );
 
-expect(
-  'what stands on a square, every special, a mine and a hut, stands clear of the unit’s stand at its middle, wherever the square',
-  onTheStand,
-  []
-);
+  // Where there isn't room, with roads all eight ways or inside a fortress's walls, each stands where it has the most:
+  //  never more than a little inside its room of a road's or a wall's middle, where the first place it tried would stand
+  //  on them.
+  expect(
+    'with roads every way, or in a fortress, a mine, a special and a hut stand where they have most room, off the roads and walls',
+    [everyWay.offTheLines > -0.02, walled.offTheLines > -0.02],
+    [true, true]
+  );
 
-// What stands on a square (a mine, a special, a hut) keeps clear of the lines across it, its roads and a fortress's
-//  walls, by half a road's width and a little more than its room, and of each other and the unit's stand by their room,
-//  where there's room for it: on 400 squares each, as where they stand is seeded from the square.
-const segmentGap = (
-    [u, v]: readonly [number, number],
-    [a, b]: readonly [readonly [number, number], readonly [number, number]]
-  ): number => {
-    const du = b[0] - a[0],
-      dv = b[1] - a[1],
-      length = du * du + dv * dv,
-      t =
-        length === 0
-          ? 0
-          : Math.max(
-              0,
-              Math.min(1, ((u - a[0]) * du + (v - a[1]) * dv) / length)
-            );
-
-    return Math.hypot(u - (a[0] + du * t), v - (a[1] + dv * t));
-  },
-  roadsTo = (offsets: [number, number][]): OverlayNeighbour[] =>
-    offsets.map((offset) => neighbour(offset, ['Road'])),
-  // Of the first `count` things that stand on `overlay`'s squares: the least they have to spare by the rule above, and
-  //  the least gap between one's middle and a line's, less its room.
-  spareOn = (
-    overlay: SquareOverlay,
-    count: number
-  ): { spare: number; offTheLines: number } => {
-    let spare = Infinity,
-      offTheLines = Infinity;
-
-    for (let at = 0; at < 400; at++) {
-      const where = place(at % 40, Math.floor(at / 40)),
-        { taken, lines } = layOverlay(overlay, where, soup()),
-        things = taken.slice(0, count);
-
-      things.forEach(([u, v, room], index) => {
-        const [cu, cv] = where.centre,
-          gaps = lines.map((line) => segmentGap([u, v], line) - room);
-
-        offTheLines = Math.min(offTheLines, ...gaps);
-        spare = Math.min(
-          spare,
-          ...gaps.map((gap) => gap - 0.05),
-          Math.hypot(u - cu, v - cv) - 0.22 - room,
-          ...things
-            .filter((_, other) => other !== index)
-            .map(([ou, ov, other]) => Math.hypot(u - ou, v - ov) - room - other)
-        );
-      });
-    }
-
-    return { spare, offTheLines };
-  },
-  hillWith = (
-    improvements: string[],
-    hut: boolean
-  ): ReturnType<typeof square> =>
-    square(['Mine', ...improvements], {
+  const standing = overlayFor(
+    square(['Mine'], {
       terrain: 'Hills',
-      features: ['Coal'],
-      hut,
+      features: ['Coal', 'Wine'],
+      hut: true,
     }),
-  roadAcross = spareOn(
-    overlayFor(
-      hillWith(['Road'], true),
-      roadsTo([
-        [1, 0],
-        [-1, 0],
-      ])
-    )!,
-    3
-  ),
-  fourWays = spareOn(
-    overlayFor(
-      hillWith(['Road'], true),
-      roadsTo([
-        [1, 0],
-        [-1, 0],
-        [0, 1],
-        [0, -1],
-      ])
-    )!,
-    3
-  ),
-  everyWay = spareOn(
-    overlayFor(
-      hillWith(['Road'], true),
-      roadsTo([
-        [1, 0],
-        [-1, 0],
-        [0, 1],
-        [0, -1],
-        [1, 1],
-        [1, -1],
-        [-1, 1],
-        [-1, -1],
-      ])
-    )!,
-    3
-  ),
-  walled = spareOn(overlayFor(hillWith(['Fortress'], false), [])!, 2);
+    []
+  )!;
 
-expect(
-  'a mine, a special and a hut keep clear of the road, of each other and of the stand, with a road across a square or four ways',
-  [roadAcross.spare >= 0, fourWays.spare >= 0],
-  [true, true]
-);
+  const again = overlayMesh(16, 0, [
+      { overlay: standing, place: place(17, 3) },
+    ]),
+    first = overlayMesh(16, 0, [{ overlay: standing, place: place(17, 3) }]),
+    elsewhere = overlayMesh(16, 0, [
+      { overlay: standing, place: place(18, 3) },
+    ]);
 
-// Where there isn't room, with roads all eight ways or inside a fortress's walls, each stands where it has the most:
-//  never more than a little inside its room of a road's or a wall's middle, where the first place it tried would stand
-//  on them.
-expect(
-  'with roads every way, or in a fortress, a mine, a special and a hut stand where they have most room, off the roads and walls',
-  [everyWay.offTheLines > -0.02, walled.offTheLines > -0.02],
-  [true, true]
-);
-
-const standing = overlayFor(
-  square(['Mine'], {
-    terrain: 'Hills',
-    features: ['Coal', 'Wine'],
-    hut: true,
-  }),
-  []
-)!;
-
-const again = overlayMesh(16, 0, [{ overlay: standing, place: place(17, 3) }]),
-  first = overlayMesh(16, 0, [{ overlay: standing, place: place(17, 3) }]),
-  elsewhere = overlayMesh(16, 0, [{ overlay: standing, place: place(18, 3) }]);
-
-expect(
-  'the same square is laid the same every time; another lays its things elsewhere',
-  [
-    Array.from(again.positions).join() === Array.from(first.positions).join(),
-    Array.from(elsewhere.positions)
-      .map((n, i) => (i % 3 === 0 ? n - 1 : n))
-      .join() === Array.from(first.positions).join(),
-  ],
-  [true, false]
-);
+  expect(
+    'the same square is laid the same every time; another lays its things elsewhere',
+    [
+      Array.from(again.positions).join() === Array.from(first.positions).join(),
+      Array.from(elsewhere.positions)
+        .map((n, i) => (i % 3 === 0 ? n - 1 : n))
+        .join() === Array.from(first.positions).join(),
+    ],
+    [true, false]
+  );
+}
 
 // On the land, on every grid: a world 64 across and 48 down of grassland, in chunks about 16 across, with roads along the rows at its poles and
 //  across its east-west seam, and one square more to build a road on.
@@ -6812,6 +7138,135 @@ if (share(2)) {
     [undefined, ...eras].map((era) => flying(era)),
     [undefined, ...eras].map(() => [flagsFor(8), true])
   );
+
+  // Rioting or celebrating while its houses are of two ages (#1658): the houses, their chimneys, and the fires and flags
+  //  on their roofs. Knowing none of the industrial age, an industrial city's are a renaissance city's in all of these;
+  //  part of the way through, each lot's are what stands on it in a city all in the age it's brought up to.
+  const unrest = (era: Era, eraShares?: EraShares) =>
+      [true, false].map((rioting) => {
+        const tile = eraCity(era, rioting, !rioting) as any,
+          laid = soup();
+
+        if (eraShares !== undefined) {
+          tile.city.player.eraShares = eraShares;
+        }
+
+        layOverlay(overlayFor(tile, [])!, at, laid);
+
+        return laid;
+      }),
+    triples = (positions: readonly number[]) =>
+      Array.from(
+        { length: positions.length / 3 },
+        (_, point): [number, number, number] => [
+          positions[point * 3]!,
+          positions[point * 3 + 1]!,
+          positions[point * 3 + 2]!,
+        ]
+      ),
+    // What stands on each of `on`, by the fires' feet or the flags' poles, and by the chimneys: each point, rounded.
+    standing = (laid: ReturnType<typeof unrest>, on: readonly Lot[]) => {
+      const [rioting, celebrating] = laid as [
+          (typeof laid)[number],
+          (typeof laid)[number]
+        ],
+        coloured = (css: readonly string[]) => {
+          const wanted = css.map((each) => new Color(each));
+
+          return triples(celebrating.positions).filter((_, point) =>
+            wanted.some(
+              ({ r, g, b }) =>
+                Math.abs(celebrating.colours[point * 3]! - r) < 1e-4 &&
+                Math.abs(celebrating.colours[point * 3 + 1]! - g) < 1e-4 &&
+                Math.abs(celebrating.colours[point * 3 + 2]! - b) < 1e-4
+            )
+          );
+        },
+        flames = triples(rioting.fire.positions).filter(
+          (_, point) => rioting.fire.colours[point * 4 + 3] === 0
+        );
+
+      return [
+        flames,
+        coloured([POLE]),
+        coloured([LOOKS.renaissance.chimney, LOOKS.industrial.chimney]),
+      ].map((points) =>
+        points
+          .filter((point) => on.includes(lotOf(point).lot))
+          .map((point) => point.map((n) => n.toFixed(4)).join())
+      );
+    },
+    halfway = [0.2, 0.4, 0.6].map((share) => {
+      const mixed = unrest('industrial', sharesOf(share));
+
+      return (['renaissance', 'industrial'] as Era[]).map((era) => {
+        const on = lots.filter(
+            (lot) => lotEraOf(lot, 'industrial', sharesOf(share)) === era
+          ),
+          each = standing(mixed, on),
+          whole = standing(unrest(era), on);
+
+        return {
+          // Its chimneys, each where it is on a city all of that age.
+          chimneys: each[2]!.join(' ') === whole[2]!.join(' '),
+          any: each[2]!.length > 0,
+          // Each fire's foot on its lot's own eaves, and each flag's on its own roof's top.
+          fires: each[0]!.filter((point) => !whole[0]!.includes(point)).length,
+          flags: each[1]!.filter((point) => !whole[1]!.includes(point)).length,
+        };
+      });
+    });
+
+  expect(
+    'rioting or celebrating with its houses of two ages: knowing none of its own, all it’s laid with is the age before’s; part of the way, each lot has the chimneys, and any fire or flag the height, of the age it’s brought up to',
+    [
+      unrest('industrial', sharesOf(0))
+        .map(({ positions, colours, fire }) =>
+          [...positions, ...colours, ...fire.positions].join()
+        )
+        .join() ===
+        unrest('renaissance')
+          .map(({ positions, colours, fire }) =>
+            [...positions, ...colours, ...fire.positions].join()
+          )
+          .join(),
+      halfway,
+    ],
+    [
+      true,
+      halfway.map((ages) =>
+        ages.map(() => ({ chimneys: true, any: true, fires: 0, flags: 0 }))
+      ),
+    ]
+  );
+
+  // The houses that change first are no likelier to have chimneys than the rest (#1658): of lots all over, those of the
+  //  first quarter to change, and the last, about as many as of them all.
+  {
+    const all = Array.from(
+        { length: 4000 },
+        (_, n): Lot => ({ ...lots[0]!, roof: (n + 0.5) / 4000 })
+      ),
+      moved = (share: number) =>
+        all.filter(
+          (lot) => lotEraOf(lot, 'industrial', sharesOf(share)) === 'industrial'
+        ),
+      chimneyed = (some: readonly Lot[]) =>
+        some.filter((lot) => chimneysOn(lot, LOOKS.industrial) > 0).length /
+        some.length,
+      last = new Set(moved(0.75)),
+      among = [
+        moved(0.1),
+        moved(0.25),
+        all.filter((lot) => !last.has(lot)),
+      ].map((some) => Math.abs(chimneyed(some) - chimneyed(all)) < 0.05);
+
+    expect(
+      'the houses that change first, or last, as an age goes on are as likely to have chimneys as any',
+      among,
+      [true, true, true]
+    );
+  }
 
   // In each civilization's tradition (`STYLES`, its `buildingStyle` attribute), in each era: its plan carries it, and
   //  its houses are laid in the tradition's walls where it has its own for the era, none of the era's own, and in the
@@ -10181,56 +10636,58 @@ if (share(2)) {
   );
 }
 
-// The poles' planes keep what lies between them, and what's laid past a pole is drawn a period round as well when
-//  they're stopped at, so on every grid that wraps over them, all that's laid on the first and last rows is drawn
-//  somewhere between them: where the land is theirs.
-expect(
-  'the poles’ planes keep what lies between them, and nothing past',
-  polesAt(10).map((plane) =>
-    [-0.01, 0.01, 9.99, 10.01].map(
-      (v) => plane.distanceToPoint(new Vector3(0, 0, v)) >= 0
-    )
-  ),
-  [
-    [false, true, true, true],
-    [true, true, true, false],
-  ]
-);
+if (share(2)) {
+  // The poles' planes keep what lies between them, and what's laid past a pole is drawn a period round as well when
+  //  they're stopped at, so on every grid that wraps over them, all that's laid on the first and last rows is drawn
+  //  somewhere between them: where the land is theirs.
+  expect(
+    'the poles’ planes keep what lies between them, and nothing past',
+    polesAt(10).map((plane) =>
+      [-0.01, 0.01, 9.99, 10.01].map(
+        (v) => plane.distanceToPoint(new Vector3(0, 0, v)) >= 0
+      )
+    ),
+    [
+      [false, true, true, true],
+      [true, true, true, false],
+    ]
+  );
 
-expect(
-  'what reaches past a stopped pole is drawn a period round as well, and only then',
-  [
-    overlayCopies([[0, 0]], [1, 9], 10, 10, true),
-    overlayCopies([[0, 0]], [8, 10.4], 10, 10, true),
-    overlayCopies(
+  expect(
+    'what reaches past a stopped pole is drawn a period round as well, and only then',
+    [
+      overlayCopies([[0, 0]], [1, 9], 10, 10, true),
+      overlayCopies([[0, 0]], [8, 10.4], 10, 10, true),
+      overlayCopies(
+        [
+          [0, 0],
+          [20, 0],
+        ],
+        [-0.4, 3],
+        10,
+        10,
+        true
+      ),
+      overlayCopies([[0, 0]], [8, 10.4], 10, 10, false),
+      overlayCopies([[0, 0]], [8, 10.4], 10, null, true),
+    ],
+    [
+      [[0, 0]],
       [
         [0, 0],
-        [20, 0],
+        [0, -10],
       ],
-      [-0.4, 3],
-      10,
-      10,
-      true
-    ),
-    overlayCopies([[0, 0]], [8, 10.4], 10, 10, false),
-    overlayCopies([[0, 0]], [8, 10.4], 10, null, true),
-  ],
-  [
-    [[0, 0]],
-    [
-      [0, 0],
-      [0, -10],
-    ],
-    [
-      [0, 0],
-      [0, 10],
-      [20, 0],
-      [20, 10],
-    ],
-    [[0, 0]],
-    [[0, 0]],
-  ]
-);
+      [
+        [0, 0],
+        [0, 10],
+        [20, 0],
+        [20, 10],
+      ],
+      [[0, 0]],
+      [[0, 0]],
+    ]
+  );
+}
 
 shared(1, ['square', 'staggered-iso', 'hex-odd-r'] as TopologyId[]).forEach(
   (topologyId) => {
@@ -10280,14 +10737,16 @@ shared(1, ['square', 'staggered-iso', 'hex-odd-r'] as TopologyId[]).forEach(
 // What grows.
 const engineTerrains = new Set(Object.keys(Civ1Terrains));
 
-expect(
-  'what grows is said for terrains the engine names, forests, jungles and swamps among them',
-  [
-    Object.keys(vegetationTable).filter((name) => !engineTerrains.has(name)),
-    ['Forest', 'Jungle', 'Swamp'].every((name) => name in vegetationTable),
-  ],
-  [[], true]
-);
+if (share(2)) {
+  expect(
+    'what grows is said for terrains the engine names, forests, jungles and swamps among them',
+    [
+      Object.keys(vegetationTable).filter((name) => !engineTerrains.has(name)),
+      ['Forest', 'Jungle', 'Swamp'].every((name) => name in vegetationTable),
+    ],
+    [[], true]
+  );
+}
 
 const forest = (more: string[] = [], city = false) =>
     overlayFor(
@@ -10305,109 +10764,113 @@ const forest = (more: string[] = [], city = false) =>
       overlayMesh(16, 0, [{ overlay, place: { ...place(x, y), latitude } }])
     );
 
-expect(
-  'a forest grows trees, but not on a city’s lot, which is the city’s sprawl alone',
-  [
-    forest()?.vegetation,
-    laidAt(forest()!).length > 0,
-    forest([], true)?.vegetation,
-    forest([], true)?.woods,
-    forest([], true)?.city !== null,
-  ],
-  [true, true, false, [], true]
-);
-
-// On 60 squares, as where trees stand is seeded from the square: the road's lines run from the middle halfway east,
-//  and halfway south, through the square as one curve (`roadHalf`).
-const onRoad = Array.from({ length: 60 }, (_, at) => {
-  const x = at % 20,
-    y = Math.floor(at / 20),
-    [cu, cv] = [x + 0.5, y + 0.5],
-    ways: [number, number][] = [
-      [1, 0],
-      [0, 1],
+if (share(2)) {
+  expect(
+    'a forest grows trees, but not on a city’s lot, which is the city’s sprawl alone',
+    [
+      forest()?.vegetation,
+      laidAt(forest()!).length > 0,
+      forest([], true)?.vegetation,
+      forest([], true)?.woods,
+      forest([], true)?.city !== null,
     ],
-    halves = ways.map((way) => roadHalf(place(x, y), way, ways).points),
-    // How far a point is from the nearer road, along its bend.
-    fromRoad = (u: number, v: number): number =>
-      Math.min(
-        ...halves.flatMap((half) =>
-          half.slice(1).map((b, index) => {
-            const a = half[index]!,
-              du = b[0] - a[0],
-              dv = b[1] - a[1],
-              t = Math.max(
-                0,
-                Math.min(
-                  1,
-                  ((u - a[0]) * du + (v - a[1]) * dv) / (du * du + dv * dv)
-                )
-              );
-
-            return Math.hypot(u - a[0] - du * t, v - a[1] - dv * t);
-          })
-        )
-      ),
-    offRoad = ([u, y, v]: [number, number, number]): boolean =>
-      // Points of the road itself lie on it: only what stands further off it is a plant. Near the middle, where a
-      //  unit's figures stand on its stand, only what's lower than the stand (0.03) grows, trees' crowns reaching no
-      //  further in than 0.17, over the stand's rim.
-      fromRoad(u, v) <= 0.036 ||
-      ((Math.hypot(u - cu, v - cv) > 0.17 || y - heightAt(u) < 0.03 + 1e-3) &&
-        fromRoad(u, v) >= 0.05);
-
-  return laidAt(forest(['Road'])!, 0.5, x, y).filter((point) => !offRoad(point))
-    .length;
-}).filter((count) => count > 0);
-
-expect(
-  'its trees stand clear of the figures on a unit’s stand at the middle, only what’s lower than the stand growing there, and all of it clear of the roads, wherever the square',
-  onRoad,
-  []
-);
-expect(
-  'fields, a fortress or an airbase clear the ground of it',
-  [
-    // Sown as Grassland's fields are, as a terrain with no crops of its own is (`crops.ts`).
-    laidAt(forest(['Irrigation'])!).length ===
-      laidAt(overlayFor(square(['Irrigation'], { terrain: 'Grassland' }), [])!)
-        .length,
-    laidAt(forest(['Fortress'])!).length ===
-      laidAt(overlayFor(square(['Fortress']), [])!).length,
-  ],
-  [true, true]
-);
-// Over 40 squares, the share of a forest's trees that are pines and firs, at `latitude`, against broadleaf, oaks and
-//  birches.
-const conifersAt = (latitude: number): number => {
-  const trees = Array.from({ length: 40 }, (_, at) =>
-    layOverlay(
-      forest()!,
-      { ...place(at % 20, Math.floor(at / 20)), latitude },
-      soup()
-    ).grown.filter(([, , kind]) =>
-      ['conifer', 'fir', 'broadleaf', 'oak', 'birch'].includes(kind)
-    )
-  ).flat();
-
-  return (
-    trees.filter(([, , kind]) => kind === 'conifer' || kind === 'fir').length /
-    trees.length
+    [true, true, false, [], true]
   );
-};
 
-expect(
-  'a forest’s trees are mostly broadleaf, oaks and birches at the equator, and pines and firs at the poles',
-  [conifersAt(0) < 0.3, conifersAt(1) > 0.65],
-  [true, true]
-);
-expect(
-  'its solids’ normals are of length one',
-  unitNormals(
-    overlayMesh(16, 0, [{ overlay: forest()!, place: place(17, 3) }])
-  ),
-  true
-);
+  // On 60 squares, as where trees stand is seeded from the square: the road's lines run from the middle halfway east,
+  //  and halfway south, through the square as one curve (`roadHalf`).
+  const onRoad = Array.from({ length: 60 }, (_, at) => {
+    const x = at % 20,
+      y = Math.floor(at / 20),
+      [cu, cv] = [x + 0.5, y + 0.5],
+      ways: [number, number][] = [
+        [1, 0],
+        [0, 1],
+      ],
+      halves = ways.map((way) => roadHalf(place(x, y), way, ways).points),
+      // How far a point is from the nearer road, along its bend.
+      fromRoad = (u: number, v: number): number =>
+        Math.min(
+          ...halves.flatMap((half) =>
+            half.slice(1).map((b, index) => {
+              const a = half[index]!,
+                du = b[0] - a[0],
+                dv = b[1] - a[1],
+                t = Math.max(
+                  0,
+                  Math.min(
+                    1,
+                    ((u - a[0]) * du + (v - a[1]) * dv) / (du * du + dv * dv)
+                  )
+                );
+
+              return Math.hypot(u - a[0] - du * t, v - a[1] - dv * t);
+            })
+          )
+        ),
+      offRoad = ([u, y, v]: [number, number, number]): boolean =>
+        // Points of the road itself lie on it: only what stands further off it is a plant. Near the middle, where a
+        //  unit's figures stand on its stand, only what's lower than the stand (0.03) grows, trees' crowns reaching no
+        //  further in than 0.17, over the stand's rim.
+        fromRoad(u, v) <= 0.036 ||
+        ((Math.hypot(u - cu, v - cv) > 0.17 || y - heightAt(u) < 0.03 + 1e-3) &&
+          fromRoad(u, v) >= 0.05);
+
+    return laidAt(forest(['Road'])!, 0.5, x, y).filter(
+      (point) => !offRoad(point)
+    ).length;
+  }).filter((count) => count > 0);
+
+  expect(
+    'its trees stand clear of the figures on a unit’s stand at the middle, only what’s lower than the stand growing there, and all of it clear of the roads, wherever the square',
+    onRoad,
+    []
+  );
+  expect(
+    'fields, a fortress or an airbase clear the ground of it',
+    [
+      // Sown as Grassland's fields are, as a terrain with no crops of its own is (`crops.ts`).
+      laidAt(forest(['Irrigation'])!).length ===
+        laidAt(
+          overlayFor(square(['Irrigation'], { terrain: 'Grassland' }), [])!
+        ).length,
+      laidAt(forest(['Fortress'])!).length ===
+        laidAt(overlayFor(square(['Fortress']), [])!).length,
+    ],
+    [true, true]
+  );
+  // Over 40 squares, the share of a forest's trees that are pines and firs, at `latitude`, against broadleaf, oaks and
+  //  birches.
+  const conifersAt = (latitude: number): number => {
+    const trees = Array.from({ length: 40 }, (_, at) =>
+      layOverlay(
+        forest()!,
+        { ...place(at % 20, Math.floor(at / 20)), latitude },
+        soup()
+      ).grown.filter(([, , kind]) =>
+        ['conifer', 'fir', 'broadleaf', 'oak', 'birch'].includes(kind)
+      )
+    ).flat();
+
+    return (
+      trees.filter(([, , kind]) => kind === 'conifer' || kind === 'fir')
+        .length / trees.length
+    );
+  };
+
+  expect(
+    'a forest’s trees are mostly broadleaf, oaks and birches at the equator, and pines and firs at the poles',
+    [conifersAt(0) < 0.3, conifersAt(1) > 0.65],
+    [true, true]
+  );
+  expect(
+    'its solids’ normals are of length one',
+    unitNormals(
+      overlayMesh(16, 0, [{ overlay: forest()!, place: place(17, 3) }])
+    ),
+    true
+  );
+}
 
 // A city's houses on the squares round it (`suburbs`): beside a city of size 4 or more, a step further each size up to a
 //  point, on land that isn't the sea, mountains, a mine, a fortress or an airbase, or never seen; fields give way to
@@ -10628,44 +11091,46 @@ if (share(1)) {
   );
 }
 
-// Fields give way to a city's houses: a row of crops stops short of each, and goes on past it where there's room.
-expect(
-  'a row of crops stops short of a house in its way, and goes on past it; a house beside it, not in its way, leaves it be',
-  [
-    rowAround(0, 1, 0.5, 0.1, [
-      [
-        [0.4, 0.45],
-        [0.5, 0.45],
-        [0.5, 0.55],
-        [0.4, 0.55],
-      ],
-    ]).map((piece) => piece.map((n) => Math.round(n * 1000) / 1000)),
-    rowAround(0, 1, 0.5, 0.1, [
-      [
-        [0.4, 0.7],
-        [0.5, 0.7],
-        [0.5, 0.8],
-        [0.4, 0.8],
-      ],
-    ]),
-    rowAround(0, 1, 0.5, 0.1, [
-      [
-        [0.01, 0.45],
-        [0.1, 0.45],
-        [0.1, 0.55],
-        [0.01, 0.55],
-      ],
-    ]).map((piece) => piece.map((n) => Math.round(n * 1000) / 1000)),
-  ],
-  [
+if (share(2)) {
+  // Fields give way to a city's houses: a row of crops stops short of each, and goes on past it where there's room.
+  expect(
+    'a row of crops stops short of a house in its way, and goes on past it; a house beside it, not in its way, leaves it be',
     [
-      [0, 0.396],
-      [0.504, 1],
+      rowAround(0, 1, 0.5, 0.1, [
+        [
+          [0.4, 0.45],
+          [0.5, 0.45],
+          [0.5, 0.55],
+          [0.4, 0.55],
+        ],
+      ]).map((piece) => piece.map((n) => Math.round(n * 1000) / 1000)),
+      rowAround(0, 1, 0.5, 0.1, [
+        [
+          [0.4, 0.7],
+          [0.5, 0.7],
+          [0.5, 0.8],
+          [0.4, 0.8],
+        ],
+      ]),
+      rowAround(0, 1, 0.5, 0.1, [
+        [
+          [0.01, 0.45],
+          [0.1, 0.45],
+          [0.1, 0.55],
+          [0.01, 0.55],
+        ],
+      ]).map((piece) => piece.map((n) => Math.round(n * 1000) / 1000)),
     ],
-    [[0, 1]],
-    [[0.104, 1]],
-  ]
-);
+    [
+      [
+        [0, 0.396],
+        [0.504, 1],
+      ],
+      [[0, 1]],
+      [[0.104, 1]],
+    ]
+  );
+}
 
 // On a square of fields, woods or grass beside a city of 20, its houses, as they're drawn, stand clear of what's drawn
 //  and grows there: the fields' rows give way, though they're still there; the woods' trees and the grass's plants keep

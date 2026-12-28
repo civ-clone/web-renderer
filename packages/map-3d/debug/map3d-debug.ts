@@ -9,7 +9,8 @@
 //  as, with a unit on each; `models=` loads sets of models by their manifests' addresses, comma separated, as a game's
 //  are; `lines=1` draws the grid's lines, and `yields=1` what each square yields (made up, by its terrain and where it
 //  is). The arrow keys move the map two squares' width at a time, as the screen shows it; `[` and `]` turn it, `\`
-//  turns it back to north, `z` and `x` zoom in and out, and `y` shows and hides the yields, as in a game.
+//  turns it back to north, `z` and `x` zoom in and out, and `y` and `g` show and hide the yields and the grid's
+//  lines, as in a game.
 
 import { MAP3D_GLOBAL, Map3DScript } from '@civ-clone/ui-map/MapView3DFactory';
 import { PlayerTile, Tile } from '@civ-clone/ui-protocol/types';
@@ -154,6 +155,9 @@ const start = (script: Map3DScript): void => {
     throw new Error('The debug page has no #map canvas.');
   }
 
+  // Told when `g` changes whether the grid's lines are drawn.
+  let linesChanged: (() => void) | null = null;
+
   const world = new World({
       _: 'World',
       __: ['World', 'DataObject'],
@@ -189,8 +193,23 @@ const start = (script: Map3DScript): void => {
       models: options.models.map((url) => ({ url })),
       coveredBy: [],
       debug: true,
-      // The grid's lines, where the address asks for them (`lines=1`, as `grid` is the page's grid).
-      grid: { get: () => options.lines, onChange: () => () => {} },
+      // The grid's lines, where the address asks for them (`lines=1`, as `grid` is the page's grid), or `g` does,
+      //  which is kept there.
+      grid: {
+        get: () => options.lines,
+        toggle: () => {
+          options.lines = !options.lines;
+          keep({ lines: options.lines ? '1' : '0' });
+          linesChanged?.();
+        },
+        onChange: (changed) => {
+          linesChanged = changed;
+
+          return () => {
+            linesChanged = null;
+          };
+        },
+      },
       lockVerticalEdges: true,
       mapCanvas: canvas,
       minimapCanvas: document.querySelector<HTMLCanvasElement>('#minimap'),
@@ -234,6 +253,7 @@ const start = (script: Map3DScript): void => {
       z: () => view.zoomBy(1),
       x: () => view.zoomBy(-1),
       y: () => view.toggleYields(),
+      g: () => view.toggleGrid(),
     },
     // The camera's bearing, from the 3D view itself: the debug page knows it's that.
     yaw = (): number =>
@@ -249,14 +269,21 @@ const start = (script: Map3DScript): void => {
 
   // However the camera's moved since (dragged, glided, zoomed about the pointer, sent by the minimap): once it's still,
   //  the address follows, and the arrows move on from there. Looked at four times a second; never mid-move, so an
-  //  arrow's move isn't taken back to the square it's leaving, however slowly frames come.
-  const moving = (): boolean =>
-    (view as unknown as { moving?(): boolean }).moving?.() ?? false;
+  //  arrow's move isn't taken back to the tile it's leaving, however slowly frames come. A 3D map built before it could
+  //  say it's moving (`dist/map3d.js` is built apart from this page) is still once it's where it was the last look.
+  let looked = { ...centre };
+
+  const moving = (now: { x: number; y: number }): boolean =>
+    (view as unknown as { moving?(): boolean }).moving?.() ??
+    (now.x !== looked.x || now.y !== looked.y);
 
   window.setInterval(() => {
-    const now = view.portal.center();
+    const now = view.portal.center(),
+      still = !moving(now);
 
-    if (!moving() && (now.x !== centre.x || now.y !== centre.y)) {
+    looked = now;
+
+    if (still && (now.x !== centre.x || now.y !== centre.y)) {
       centre.x = now.x;
       centre.y = now.y;
       remember();

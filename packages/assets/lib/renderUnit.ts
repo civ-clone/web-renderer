@@ -13,6 +13,10 @@ import getPreloadedImage, {
   spriteAt,
 } from './getPreloadedImage';
 import { Unit as UnitData } from '@civ-clone/ui-protocol/types';
+import {
+  cityStateColour,
+  isCityState,
+} from '@civ-clone/ui-protocol/lib/cityState';
 import { entityName } from '@civ-clone/ui-platform/lib/entity';
 import { imageSize, isDrawable } from './imageSize';
 import replaceColours from './replaceColours';
@@ -64,6 +68,73 @@ export const playerColours = (player: UnitData['player']): string[] =>
     (attribute) => attribute.name === 'colors'
     // Every civilization carries its colours.
   )[0]!.value;
+
+/**
+ * The black base a city state's unit stands on (#2299), under its sprite, so it's told from a civilization's whatever
+ *  its colours: a disc across the foot of the tile, edged with its player's first colour to show on dark land.
+ */
+const drawCityStateBase = (
+  context: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  colour: string
+): void => {
+  const line = Math.max(1, Math.round(width / 16)),
+    radiusX = width / 2 - line / 2,
+    radiusY = Math.min(height / 2 - line / 2, radiusX * 0.75);
+
+  context.beginPath();
+  context.ellipse(
+    width / 2,
+    height - radiusY - line / 2,
+    radiusX,
+    radiusY,
+    0,
+    0,
+    Math.PI * 2
+  );
+  context.fillStyle = cityStateColour;
+  context.fill();
+  context.strokeStyle = colour;
+  context.lineWidth = line;
+  context.stroke();
+};
+
+/**
+ * The black edge of a city state's unit (#2299), `line` thick, just inside the outline of what's drawn on `canvas`:
+ *  round a tile that a sprite fills, a hexagon, or the shape an isometric one stands as, and round what fortifies it.
+ */
+const drawCityStateEdge = (canvas: HTMLCanvasElement, line: number): void => {
+  const { width, height } = canvas,
+    layer = (): [HTMLCanvasElement, CanvasRenderingContext2D] => {
+      const made = s<HTMLCanvasElement>('<canvas></canvas>');
+
+      made.width = width;
+      made.height = height;
+
+      return [made, made.getContext('2d')!];
+    },
+    [shape, shapeContext] = layer(),
+    [inner, innerContext] = layer();
+
+  // Its shape, all black.
+  shapeContext.drawImage(canvas, 0, 0);
+  shapeContext.globalCompositeOperation = 'source-in';
+  shapeContext.fillStyle = cityStateColour;
+  shapeContext.fillRect(0, 0, width, height);
+
+  // What of the shape is further than `line` from its outline: where it's on itself, moved that far each way.
+  innerContext.drawImage(shape, 0, 0);
+  innerContext.globalCompositeOperation = 'destination-in';
+  [-line, 0, line].forEach((x) =>
+    [-line, 0, line].forEach((y) => innerContext.drawImage(shape, x, y))
+  );
+
+  // The rest of it is its edge.
+  shapeContext.globalCompositeOperation = 'destination-out';
+  shapeContext.drawImage(inner, 0, 0);
+  canvas.getContext('2d')!.drawImage(shape, 0, 0);
+};
 
 /**
  * Writes a busy unit's letter onto `context`, over the unit drawn at
@@ -197,6 +268,7 @@ export const renderUnit = (
   const { units, names } = tileset,
     { colouring } = units,
     colours = playerColours(unit.player),
+    cityState = isCityState(unit.player),
     fortified =
       unit.improvements?.some((improvement) => improvement._ === 'Fortified') ??
       false,
@@ -209,6 +281,7 @@ export const renderUnit = (
       colours.join(','),
       fortified ? 'fortified' : '',
       ...(showsStack ? ['stacked'] : []),
+      ...(cityState ? ['city state'] : []),
     ].join('|');
 
   if (renderedUnitCache.has(key)) {
@@ -247,6 +320,13 @@ export const renderUnit = (
   unitCanvas.height = height;
 
   context.imageSmoothingEnabled = false;
+
+  // Civ2's sprites are the unit alone, with the ground showing round it.
+  const onBase = !missing && colouring.mode === 'overlay';
+
+  if (cityState && onBase) {
+    drawCityStateBase(context, width, height, colours[0]!);
+  }
 
   if (missing || recoloured === null) {
     drawMarker(context, width, height, colours, unit._);
@@ -291,6 +371,16 @@ export const renderUnit = (
     if (isDrawable(fortify)) {
       context.drawImage(fortify, 0, 0);
     }
+  }
+
+  // Last, so nothing hides it, and thinner over what fortifies it, to leave that showing inside.
+  if (cityState && !onBase) {
+    const line = Math.min(width, height) / 11;
+
+    drawCityStateEdge(
+      unitCanvas,
+      Math.max(1, Math.round(fortified ? (line * 2) / 3 : line))
+    );
   }
 
   if (complete) {

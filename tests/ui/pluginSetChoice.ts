@@ -829,7 +829,7 @@ const civ2Metadata: PackMetadata = {
     {
       const { log, transport } = fakeWorkers();
 
-      await followSavedRuleSet(transport, 'civ1-enhanced');
+      await followSavedRuleSet(transport, 'civ1-enhanced', 'square');
 
       expect(
         "following a save's rules fixes nothing in the worker, whatever add-ons the save has",
@@ -991,11 +991,19 @@ const civ2Metadata: PackMetadata = {
           }
         },
         state = (root: Element | undefined) =>
-          rows(root).map(({ dataset, checked, disabled }) => [
-            dataset.addOn,
-            checked,
-            disabled,
-          ]);
+          rows(root).map((box) => [
+            box.dataset.addOn,
+            box.checked,
+            // Held, and still in the tab order, for its note to be read (#2043).
+            box.getAttribute('aria-disabled') === 'true' && !box.disabled,
+          ]),
+        // Whether a click on the add-on's checkbox does what it does anywhere else.
+        takesClick = (id: string): boolean =>
+          rows(setups()[0])
+            .find(({ dataset }) => dataset.addOn === id)!
+            .dispatchEvent(
+              new Event('click', { bubbles: true, cancelable: true })
+            );
 
       worker.single = true;
       worker.addOns = offer;
@@ -1109,9 +1117,10 @@ const civ2Metadata: PackMetadata = {
       );
 
       expect(
-        `${name}: the new setup has it ticked, the add-on it can't be played with disabled and saying so, the other choices kept, and the keyboard on the checkbox`,
+        `${name}: the new setup has it ticked, the add-on it can't be played with held, taking no click, and saying so, the other choices kept, and the keyboard on the checkbox`,
         [
           state(setups()[0]),
+          ['religion', 'fame', 'schism'].map(takesClick),
           text(
             setups()[0]!.querySelector(
               `#${rows(setups()[0])[2]!
@@ -1141,6 +1150,7 @@ const civ2Metadata: PackMetadata = {
             ['fame', false, false],
             ['schism', false, true],
           ],
+          [true, true, false],
           'Can’t be played with Religion.',
           'King',
           'Dom',
@@ -1245,10 +1255,10 @@ const civ2Metadata: PackMetadata = {
         `${name}: a core add-on is chosen with the set, ticked and fixed, and says it's part of the rules`,
         [
           log.find(([channel]) => channel === 'choosePluginSet'),
-          boxes().map(({ dataset, checked, disabled }) => [
-            dataset.addOn,
-            checked,
-            disabled,
+          boxes().map((box) => [
+            box.dataset.addOn,
+            box.checked,
+            box.getAttribute('aria-disabled') === 'true',
           ]),
           text(
             setup()?.querySelector(
@@ -1292,10 +1302,10 @@ const civ2Metadata: PackMetadata = {
           openDialogs()
             .find((dialog) => dialog.classList.contains('game-setup-window'))
             ?.querySelectorAll<HTMLInputElement>('input[data-add-on]') ?? []
-        ).map(({ dataset, checked, disabled }) => [
-          dataset.addOn,
-          checked,
-          disabled,
+        ).map((box) => [
+          box.dataset.addOn,
+          box.checked,
+          box.getAttribute('aria-disabled') === 'true',
         ]);
 
         closeAll();
@@ -1711,17 +1721,18 @@ const civ2Metadata: PackMetadata = {
       );
 
       // Started on Earth: the add-ons are what it's played with next time, and the rest is as it was.
-      rememberAddOns('civ1-enhanced', ['religion'], storage);
+      rememberAddOns('civ1-enhanced', ['religion'], storage, undefined, 0);
       rememberAddOns('civ5', [], storage);
 
       expect(
-        'the add-ons of a game started on a map New Game does not offer are remembered, and nothing else of it',
+        'the add-ons and city states of a game started on a map New Game does not offer are remembered, and nothing else of it',
         [lastNewGame('civ1-enhanced', storage), lastNewGame('civ5', storage)],
         [
           {
             topologyId: 'square',
             size: 'normal',
             players: 7,
+            cityStates: 0,
             addOns: ['religion'],
           },
           { addOns: [] },
@@ -1986,6 +1997,38 @@ const civ2Metadata: PackMetadata = {
       "and starts there, on Civilization's huge square world, with Civ2's 7 civilizations",
       started(),
       ['square', 128, 80, 7, 'Prince']
+    );
+
+    closeAll();
+
+    // Civilization II last started on a grid that can't be drawn now (#1266), at a size its own grid doesn't have: it
+    //  starts on its own at its usual size, and says so.
+    log.length = 0;
+    stored.set(
+      'civ.newGame',
+      JSON.stringify({
+        'civ2-enhanced': { topologyId: 'undrawn', size: 'huge', players: 3 },
+      })
+    );
+
+    askNewGame(transport, undefined, noSetup);
+    await settle();
+
+    const undrawnSaid = shown().options[1];
+
+    choose('civ2-enhanced');
+    await settle();
+    choose('Prince');
+    await settle();
+    await settle();
+
+    expect(
+      "last on a grid that can't be drawn now, Civilization II says, and starts at, its own grid's usual size and civilizations",
+      [undrawnSaid, started()],
+      [
+        'Civilization II (preview): A normal world on the isometric grid, 7 civilizations',
+        ['staggered-iso', 50, 80, 7, 'Prince'],
+      ]
     );
 
     closeAll();

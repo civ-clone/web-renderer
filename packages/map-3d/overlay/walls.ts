@@ -136,9 +136,27 @@ export const wallCourse = (
         bezier(from, pull, to, index / WALL.samples)
       );
     },
+    // How near the middle its straight lengths come, not only their ends, as towers stand along them.
     nearest = (points: readonly Point[]): number =>
       Math.min(
-        ...points.map(([u, v]) => length([u - centre[0], v - centre[1]]))
+        ...points.slice(1).map((next, index) => {
+          const [u, v] = points[index]!,
+            run: Point = [next[0] - u, next[1] - v],
+            span = length(run) || 1,
+            t = Math.min(
+              1,
+              Math.max(
+                0,
+                ((centre[0] - u) * run[0] + (centre[1] - v) * run[1]) /
+                  (span * span)
+              )
+            );
+
+          return length([
+            u + run[0] * t - centre[0],
+            v + run[1] * t - centre[1],
+          ]);
+        })
       );
 
   // As little bow as keeps it clear, a fiftieth at a time.
@@ -150,6 +168,7 @@ export const wallCourse = (
     }
   }
 
+  // None of them does: nowhere on the grids there are, which the wonderSites suite holds it to (#1486).
   return curve(1.5);
 };
 

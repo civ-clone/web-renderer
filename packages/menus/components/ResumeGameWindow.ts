@@ -34,10 +34,11 @@ export type ResumeHandler = (changes: SeatChanges | null) => void;
 
 /**
  * Loading a save shows its seats first (#608): each civilization in the game and who plays it, for a person to take
- * over a computer seat or hand theirs to the computer before the game goes on. The world is as it was saved, so
- * nothing of it is offered; one human seat (#161), unless the game is passed between people (#2128), which isn't
- * offered yet: the window then says whose seat the file opens at. Resume hands back only the seats that changed;
- * closing the window hands back nothing, and no game loads.
+ * over a computer seat or hand theirs to the computer before the game goes on. City states aren't listed (#2299): only
+ * the computer plays one, so there's nothing to choose. The world is as it was saved, so nothing of it is offered; one
+ * human seat (#161), unless the game is passed between people (#2128), which isn't offered yet: the window then says
+ * whose seat the file opens at. Resume hands back only the seats that changed; closing the window hands back nothing,
+ * and no game loads.
  */
 export class ResumeGameWindow extends Window {
   #aiClients: string[];
@@ -71,14 +72,16 @@ export class ResumeGameWindow extends Window {
     this.#aiClients = aiClients;
     this.#onDone = onDone;
     this.#opensAsOf = opensAsOf;
-    this.#seats = seats.map(
-      (saved): SeatState => ({
-        saved,
-        kind: saved.seat.kind,
-        name: saved.seat.name ?? '',
-        ai: saved.seat.ai ?? aiClients[0] ?? '',
-      })
-    );
+    this.#seats = seats
+      .filter(({ seat }) => seat.cityState !== true)
+      .map(
+        (saved): SeatState => ({
+          saved,
+          kind: saved.seat.kind,
+          name: saved.seat.name ?? '',
+          ai: saved.seat.ai ?? aiClients[0] ?? '',
+        })
+      );
 
     this.#build();
   }

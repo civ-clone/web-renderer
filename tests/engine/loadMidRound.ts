@@ -6,6 +6,8 @@
 //  as the person's does, and waiting at its ending, which is then played on from, and each save is loaded in a process of its own, where the computer players do nothing but
 //  ask the person one thing, once.
 //
+// Every save of it says which game it is, as its ending does, loaded or not (#1180).
+//
 //   --scenario save <file>   save to <file>.computer, <file>.person and <file>.ending
 //   --scenario load <file>   load <file>, until the person's turn is handed over
 
@@ -34,7 +36,11 @@ const scenarioIndex = process.argv.indexOf('--scenario'),
 const play = (): void => {
   const receivers = new Map<string, (data: any) => void>(),
     heard: string[] = [],
+    // Which game each save, and its ending, says it is.
+    games: unknown[] = [],
+    details = { civilization: 'Roman', turn: 1, year: -4000 },
     finish = (report: unknown): void => {
+      writeFileSync(`${file}.games`, JSON.stringify(games));
       process.stdout.write(`${JSON.stringify(report)}\n`, () =>
         process.exit(0)
       );
@@ -55,6 +61,11 @@ const play = (): void => {
       send: (channel: string, data: any) => {
         if (channel === 'saveGame') {
           writeFileSync(`${file}.${data.name}`, data.data);
+          games.push(data.details.game, JSON.parse(data.data).game);
+        }
+
+        if (channel === 'gameOver') {
+          games.push(data.game);
         }
 
         if (channel === 'loadFailed') {
@@ -106,7 +117,7 @@ const play = (): void => {
       }
 
       saved.add(name);
-      receivers.get('save')!({ name });
+      receivers.get('save')!({ name, details });
 
       if (saved.size === 2) {
         receivers.get('retire')!(null);
@@ -116,7 +127,7 @@ const play = (): void => {
     // The game stops at the end of the turn it ended in, and is saved there once it has.
     engine.on('turn:end', (): void => {
       setTimeout((): void => {
-        receivers.get('save')!({ name: 'ending' });
+        receivers.get('save')!({ name: 'ending', details });
         finish([
           ...saved,
           gameResultRegistryInstance.pending() ? 'ending' : 'not ended',
@@ -198,6 +209,14 @@ if (scenario !== null) {
       run('save', path).sort(),
       ['computer', 'ending', 'person']
     );
+
+    const games: string[] = JSON.parse(readFileSync(`${path}.games`, 'utf8'));
+
+    expect(
+      'each save says which game it is, in the file and beside it, as the ending does: the same one throughout',
+      [games.length, typeof games[0], new Set(games).size],
+      [7, 'string', 1]
+    );
     expect(
       'loaded on a computer player’s turn, the page has the game, and that the turn isn’t the person’s, before it’s asked anything',
       run('load', `${path}.computer`),
@@ -212,6 +231,11 @@ if (scenario !== null) {
       'loaded at its ending and played on from, the page has the game before a computer player asks anything',
       run('load', `${path}.ending`),
       ['gameData', 'turnEnded', 'chooseFromList', 'turnStarted']
+    );
+    expect(
+      'and its ending, loaded, says it is that game still',
+      JSON.parse(readFileSync(`${path}.ending.games`, 'utf8')),
+      [games[0]]
     );
   } finally {
     rmSync(dirname(path), { recursive: true, force: true });

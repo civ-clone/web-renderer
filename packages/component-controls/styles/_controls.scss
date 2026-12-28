@@ -16,7 +16,9 @@
   font-size: var(--ui-control-size);
   min-height: var(--ui-control-height);
 
-  &:disabled {
+  // `aria-disabled` for one that can't be changed as things are, but keeps its place in the tab order (#2043).
+  &:disabled,
+  &[aria-disabled='true'] {
     opacity: var(--ui-control-disabled-opacity);
   }
 }
@@ -111,7 +113,7 @@ input[type='radio'] {
   vertical-align: calc(-1 * $check-margin-bottom);
   width: var(--ui-check-size);
 
-  &:hover:not(:disabled) {
+  &:hover:not(:disabled, [aria-disabled='true']) {
     border-color: var(--ui-check-edge-hover);
   }
 
@@ -120,12 +122,13 @@ input[type='radio'] {
     border-color: var(--ui-check-on);
   }
 
-  &:checked:hover:not(:disabled) {
+  &:checked:hover:not(:disabled, [aria-disabled='true']) {
     background: var(--ui-check-on-hover);
     border-color: var(--ui-check-on-hover);
   }
 
-  &:disabled {
+  &:disabled,
+  &[aria-disabled='true'] {
     opacity: var(--ui-control-disabled-opacity);
   }
 }
@@ -150,7 +153,7 @@ input[type='checkbox']:indeterminate {
   background: var(--ui-check-on);
   border-color: var(--ui-check-on);
 
-  &:hover:not(:disabled) {
+  &:hover:not(:disabled, [aria-disabled='true']) {
     background: var(--ui-check-on-hover);
     border-color: var(--ui-check-on-hover);
   }

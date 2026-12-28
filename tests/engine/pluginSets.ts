@@ -311,11 +311,9 @@ const civ2Endgame = (): string | null => {
   recordUse(loser!.civilization().sourceClass() as never);
 
   // A ship's count of steps at sea, on a ship of the person's: a barbarian ship of its own would give up as the
-  //  barbarians' next turn starts (no horde aboard). Automation plays the person's turns, so the ship may move, or be
-  //  lost at sea, while the loaded game plays on, but only a barbarian ship's steps are counted, and a lost ship's
-  //  record is dropped only as a barbarian player's turn starts: with this seed neither happens before the test reads
-  //  the loaded game, and the file is checked for the record too. Any unit added changes how the loaded game plays on:
-  //  a Transport in its place changed the outcome of the diplomacy records' check.
+  //  barbarians' next turn starts (no horde aboard). The loaded game's is read before it plays on, and the file is
+  //  checked for the record too. Any unit added changes how the loaded game plays on: a Transport in its place changed
+  //  the outcome of the diplomacy records' check.
   const person = players.find((player) =>
       isHuman(player, clientRegistryInstance)
     ),
@@ -454,6 +452,10 @@ const play = (name: string, path: string): void => {
   //  (a hut's barbarians taking a lone city, say) isn't the suite's to count.
   const defeated = new Set<string>();
 
+  // What a civ2 save's load gave, read as it finishes: the loaded game plays on at once, and may lose the rebels their
+  //  only city before the suite next looks.
+  let loadedState: { [state: string]: unknown } | null = null;
+
   const receivers = new Map<string, (data: any, meta?: any) => void>(),
     sent: { channel: string; data: any }[] = [],
     replies: { channel: string; data: any; id: number }[] = [],
@@ -470,6 +472,13 @@ const play = (name: string, path: string): void => {
       request: () => new Promise(() => {}),
       send: (channel: string, data: any) => {
         sent.push({ channel, data });
+
+        if (name === 'load-civ2' && loadedState === null && loadFinished()) {
+          loadedState = {
+            routeGoods: routeGoodsRecords(),
+            endgame: civ2EndgameState(process.env.CIV2_REBELS || null),
+          };
+        }
       },
     },
     until = async (done: () => boolean, tries = 3000): Promise<boolean> => {
@@ -793,13 +802,7 @@ const play = (name: string, path: string): void => {
         ? null
         : {
             before,
-            routeGoods: routeGoodsRecords(),
-            endgame: civ2EndgameState(
-              process.env.CIV2_REBELS === undefined ||
-                process.env.CIV2_REBELS === ''
-                ? null
-                : process.env.CIV2_REBELS
-            ),
+            ...(loadedState ?? {}),
           }
     );
   })().catch((error: any): void => {
@@ -1313,9 +1316,9 @@ if (scenario !== null) {
     .map(([name]) => name);
 
   expect(
-    'civ.one installs the 48 packages of Religion, Natural Wonders, Promotions, Culture, Upgrades, Strategic resources, Deals and Civilizations from their own repositories',
+    'civ.one installs the 59 packages of Religion, Natural Wonders, Promotions, Culture, Upgrades, Strategic resources, Deals, Civilizations, City states and Great people from their own repositories',
     fromPluginRepositories.length,
-    48
+    59
   );
   expect(
     "a set loads a package from a plugin's repository only where it says so, by name: Civ2's Leonardo's Workshop, which is the Upgrades plugin's",
@@ -1718,18 +1721,10 @@ if (scenario !== null) {
       ],
     ]
   );
-  // The loaded game plays on before it's read, and the warming level moves each turn toward what the pollution makes
-  //  it: the warmings so far show that the record was loaded rather than started afresh.
-  const settled = (state: any) =>
-    state && {
-      ...state,
-      warming: { warmings: state.warming?.warmings },
-    };
-
   expect(
     'and saved and loaded as it was: the New Game settings, the ship, the level drawn, the warmings, the comebacks, the rebels and the count at sea',
-    settled(loadedEndgame),
-    settled(endgame)
+    loadedEndgame,
+    endgame
   );
   expect(
     'and its save names the ship’s layout',

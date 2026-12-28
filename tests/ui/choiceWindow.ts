@@ -386,6 +386,24 @@ const run = async (): Promise<void> => {
   expect('Enter chooses the chosen row, once', chosen, ['Temple']);
   expect('and closes the window', window.element().isConnected, false);
 
+  // A window's title is markup, in which a name someone typed is escaped (a choice of where an order goes): a screen
+  //  reader is told the list's name in the same words as the heading, not its entities or its tags.
+  const escaped = new ChoiceWindow(
+    'Preach Shi&#39;a Islam &amp; <i>more</i>: where?',
+    rows,
+    () => {}
+  );
+
+  expect(
+    'the list is named for a screen reader as its heading reads',
+    escaped
+      .element()
+      .querySelector('[role=listbox]')
+      ?.getAttribute('aria-label'),
+    "Preach Shi'a Islam & more: where?"
+  );
+  escaped.close();
+
   // A double-click, and the primary.
   const clicked: string[] = [],
     second = new ChoiceWindow('Pick', rows, (value) => clicked.push(value));

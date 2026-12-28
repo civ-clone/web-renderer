@@ -87,6 +87,7 @@ i18next.addResources('en', 'default', {
   'GameOptions.quality-choice.high': 'High',
   'GameOptions.quality-choice.low': 'Low',
   'GameOptions.quality-choice.medium': 'Medium',
+  'GameOptions.unit-bases': 'Bases under units on the 3D map',
   // How big the 3D map draws its units, and the size they're at: 1.25×.
   'GameOptions.unit-size': 'Size of units on the 3D map',
   'GameOptions.unit-size-value': '{{size}}×',
@@ -100,7 +101,15 @@ i18next.addResources('en', 'default', {
   'GameSetup.advanced': 'Advanced',
   'GameSetup.ai': 'AI',
   'GameSetup.civilization': 'Civilization',
+  'GameSetup.choose-city-states': 'Choose city states',
+  // A control in a city state's row, read out by a screen reader: “Leader, city state 2”.
+  'GameSetup.city-state-control': '{{control}}, city state {{number}}',
+  'GameSetup.city-state-type': 'Type',
+  'GameSetup.city-state-type-random': 'Any type',
+  'GameSetup.city-states': 'City states',
+  'GameSetup.civilizations': 'Civilizations',
   'GameSetup.computer': 'Computer',
+  'GameSetup.earth-holds-size': 'Earth’s size and land are set by its map.',
   // Which game the setup is for (#668), shown once there is more than one.
   'GameSetup.game': 'Game',
   'GameSetup.game-failed': 'That game couldn’t be set up: {{- error}}',
@@ -108,13 +117,18 @@ i18next.addResources('en', 'default', {
   // The legend of a game's Original and Enhanced rules (#1248), read out by a screen reader.
   'GameSetup.game-rules': '{{game}} rules',
   'GameSetup.difficulty': '$t(DifficultyWindow.title)',
+  'GameSetup.fewer-city-states': 'Fewer city states',
   'GameSetup.grid': 'Map grid',
   'GameSetup.human': 'Human',
   'GameSetup.kind': 'Played by',
   'GameSetup.leader': 'Leader',
   'GameSetup.map': 'Map',
+  'GameSetup.view': 'Map view',
+  'GameSetup.view-hint': 'You can change this in Options at any time.',
+  'GameSetup.more-city-states': 'More city states',
   'GameSetup.name': 'Name',
   'GameSetup.random': 'Random',
+  'GameSetup.remove-city-state': 'Remove this city state',
   'GameSetup.remove-seat': 'Remove this seat',
   'GameSetup.rules': 'Rules',
   // A game's two sets of rules (#1248): the original game's own, or with civ.one's fixes and additions, each of which
@@ -264,6 +278,9 @@ i18next.addResources('en', 'default', {
   'NewGameWindow.size-name.small': 'small',
   'NewGameWindow.size-name.tiny': 'tiny',
   'NewGameWindow.no-earth': 'it has no Earth map.',
+  // Earth, with no art here for the grids it's on (#1161).
+  'NewGameWindow.no-earth-art':
+    'the art for Earth’s map couldn’t be loaded. Reload the page to try again.',
   'NewGameWindow.world-size': 'How big a world?',
   // New Game's last row (#749, #1247): the game setup, for everything else.
   'NewGameWindow.customize': 'Customize…',
@@ -304,6 +321,15 @@ i18next.addResources('en', 'default', {
   // A save whose rule set needs art of its own that hasn't been imported (#97): a Civ2 game without Civ2's art.
   'SavedGame.needs-rules-art':
     'That save is a {{- game}} game, drawn with art from {{- tileset}}, which hasn’t been imported, so it has not been loaded. Import it in Options, under Art and sound, then load the save again.',
+  // A save whose map is drawn with art that ships with civ.one, which couldn't be loaded (#1193): with no other to
+  //  draw it with, or with a pack's art that could be imported instead.
+  'SavedGame.art-not-loaded':
+    'That save’s map is {{- grid}}, drawn with {{- art}}, which couldn’t be loaded ({{- reason}}), so the save has not been loaded. Check that you’re online, then load it again.',
+  'SavedGame.art-not-loaded-or-import':
+    'That save’s map is {{- grid}}, drawn with {{- art}}, which couldn’t be loaded ({{- reason}}), so the save has not been loaded. Check that you’re online, then load it again, or import {{- tileset}} in Options, under Art and sound.',
+  // A save of another game (#1193), when which art draws it couldn't be found out.
+  'SavedGame.rules-art-unknown':
+    'That save is a {{- game}} game, and the art it’s drawn with couldn’t be found out, so it has not been loaded: {{- error}}',
   'SavedGame.no-decompression':
     'this browser cannot read compressed saves — it has no `DecompressionStream`',
   'SavedGame.not-a-save': 'the file is not a civ-clone save',

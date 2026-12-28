@@ -291,12 +291,12 @@ i18next.addResources('en', 'default', {
   // The difficulty a rule changes at: Civilization II's (#1291), and the original game's Barracks (#174).
   'Civilopedia.class.Prince': 'Prince',
   'Civilopedia.class.Emperor': 'Emperor',
-  // A terrain's work that is no tile improvement (#620).
+  // A terrain's work that is no tile improvement (#620), by the order that does it (#1312).
   'Civilopedia.class.TransformTerrain': 'Transforming the terrain',
-  'Civilopedia.class.ClearForest': 'Clearing the forest',
-  'Civilopedia.class.ClearJungle': 'Clearing the jungle',
-  'Civilopedia.class.ClearSwamp': 'Draining the swamp',
-  'Civilopedia.class.PlantForest': 'Planting a forest',
+  'Civilopedia.class.ClearForest': 'Clearing the forest by irrigation',
+  'Civilopedia.class.ClearJungle': 'Clearing the jungle by irrigation',
+  'Civilopedia.class.ClearSwamp': 'Draining the swamp by irrigation',
+  'Civilopedia.class.PlantForest': 'Planting a forest by mining',
   'GameOver.conquest.body':
     'The {{nation}} have conquered the entire world. All hail {{leader}} the Conqueror!',
   'GameOver.conquest.title': 'Game over',
@@ -454,7 +454,8 @@ i18next.addResources('en', 'default', {
   'NeighbourOrder.arrives-city': 'What will your {{- unit}} do at {{- city}}?',
   'NeighbourOrder.arrives': 'What will your {{- unit}} do here?',
   'NeighbourOrder.nothing': 'Nothing for now',
-  'NeighbourOrder.where': '{{- action}}: where?',
+  'NeighbourOrder.where': '{{action}}: where?',
+  'NeighbourOrder.there': '{{place}}: {{action}}',
   'NeighbourOrder.square': 'The square at {{x}}, {{y}}',
   // Attacking with less than a full move left, which the engine makes at reduced strength, as Civ1 and Civ2 ask.
   'PartialMoveAttack.title': 'Attack with part of a move?',
@@ -478,6 +479,8 @@ i18next.addResources('en', 'default', {
   'UnitLabel.label_state': '{{unit}} ({{states, list(type: unit)}})',
   // A unit's own name (#2301), with its kind: `Ada, Great Scientist`.
   'UnitLabel.named': '{{name}}, {{unit}}',
+  // A unit with a name of its own, as a notice names it in a sentence (#2301): `Our Musketman Ada was lost at sea.`
+  'UnitLabel.in-sentence': '{{unit}} {{name}}',
   // The box a unit is named in (#2301).
   'UnitName.title': 'Unit name',
   'UnitName.label': 'A name for your {{unit}}, or none',

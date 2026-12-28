@@ -84,6 +84,12 @@ export const MAP3D_RIVALS_WALK_OPTION = 'map3dRivalsWalk';
 export const MAP3D_GRID_OPTION = 'map3dGrid';
 
 /**
+ * The option whether the 3D map's units stand on bases in their owner's colour is kept in: they do, as it comes. Without
+ *  them their flags, and models that take their owner's colour, still say whose they are.
+ */
+export const MAP3D_UNIT_BASES_OPTION = 'map3dUnitBases';
+
+/**
  * The option how much the 3D map draws is kept in (docs/3d-renderer.md §9.4): everything, as it comes, or less, for a
  *  machine that can't keep up.
  */

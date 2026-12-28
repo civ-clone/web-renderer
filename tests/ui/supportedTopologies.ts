@@ -19,7 +19,9 @@ import topologyFor, {
 } from '@civ-clone/ui-client/lib/topologyFor';
 import worldSizes, {
   customSizeProblem,
+  defaultWorldSize,
   earthWorldSizes,
+  earthWorldSizesFor,
   worldSizesFor,
 } from '@civ-clone/ui-client/lib/worldSizes';
 import supportedTopologies, {
@@ -28,11 +30,14 @@ import supportedTopologies, {
   tilesetToImport,
 } from '@civ-clone/ui-map/lib/supportedTopologies';
 import GameSetupWindow from '@civ-clone/ui-interface-classic/components/GameSetupWindow';
+import GameSetupForm from '@civ-clone/ui-interface-modern/components/GameSetupForm';
+import { GameSetupPreset } from '@civ-clone/ui-client/lib/gameSetup';
 import HexOddRTopology from '@civ-clone/core-world/HexOddRTopology';
 import {
   askEarth,
   askMapGrid,
   askNewGame,
+  newGameCityStates,
 } from '@civ-clone/ui-menus/components/newGame';
 import Request from '@civ-clone/core-data-client/Request';
 import SquareTopology from '@civ-clone/core-world/SquareTopology';
@@ -488,12 +493,21 @@ const text = (element: Element | null): string =>
         height: 50,
         difficulty: '',
         players: 7,
+        // As many city states, for rules that have any (#2299).
+        cityStates: 7,
         // Every rule set as it starts (#158).
         ruleSets: [],
       },
     ]
   );
   expect('then starts', sent, [['start', null]]);
+  expect(
+    'as many city states as it last had, none included, as far as the size has room, or its own number (#2299)',
+    [{}, { cityStates: 0 }, { cityStates: 9 }, { cityStates: 24 }].map((last) =>
+      newGameCityStates(defaultWorldSize, last)
+    ),
+    [7, 0, 9, 14]
+  );
 
   closeAll();
   requests.length = 0;
@@ -534,6 +548,8 @@ const text = (element: Element | null): string =>
         width: 80,
         height: 50,
         difficulty: '',
+        // As many city states as civilizations, for rules that have any (#2299).
+        cityStates: 7,
         players: 7,
         // Every rule set as it starts (#158).
         ruleSets: [],
@@ -794,6 +810,86 @@ const text = (element: Element | null): string =>
   );
 
   isoSetup.close();
+  closeAll();
+
+  // The square pixel art's sheet failed and Civ1's isn't imported (#1161): a game is on a grid that can be drawn.
+  const without = (...missing: string[]): void => {
+      installTilesets(
+        Object.fromEntries(
+          ['civ1', 'civ2', ...missing].map((id) => [
+            id,
+            { complete: false, metadata: null },
+          ])
+        )
+      );
+    },
+    startedOn = async (
+      Setup: typeof GameSetupWindow | typeof GameSetupForm,
+      preset: GameSetupPreset
+    ): Promise<unknown[]> => {
+      requests.length = 0;
+
+      const opened = await Setup.ask(setupTransport, () => {}, preset);
+
+      (opened.element().querySelector('button.start') as HTMLElement).click();
+      await settle();
+      await settle();
+      opened.close();
+      closeAll();
+
+      const options = requests.find(
+        ([channel]) => channel === 'setOptions'
+      )?.[1] as { [key: string]: unknown } | undefined;
+
+      return ['topologyId', 'width', 'height', 'earth'].map(
+        (key) => options?.[key] ?? null
+      );
+    },
+    hexNormal = worldSizesFor('hex-odd-r').find(({ key }) => key === 'normal')!,
+    hexEarth = earthWorldSizesFor('hex-odd-r').find(
+      ({ key }) => key === 'normal'
+    )!;
+
+  without('civ1-pixelart', 'iso-pixelart');
+
+  for (const [name, Setup] of [
+    ['classic', GameSetupWindow],
+    ['new', GameSetupForm],
+  ] as const) {
+    expect(
+      `with art for hex alone, the ${name} interface's setup starts on hex, at hex's sizes, Earth too`,
+      [await startedOn(Setup, {}), await startedOn(Setup, { earth: true })],
+      [
+        ['hex-odd-r', hexNormal.width, hexNormal.height, false],
+        ['hex-odd-r', hexEarth.width, hexEarth.height, true],
+      ]
+    );
+  }
+
+  without('civ1-pixelart', 'hex-pixelart');
+
+  expect(
+    'with isometric art alone, the setup starts on isometric, and has no Earth to start on',
+    (await startedOn(GameSetupWindow, { earth: true })).filter(
+      (_, index) => index === 0 || index === 3
+    ),
+    ['staggered-iso', false]
+  );
+
+  requests.length = 0;
+  askEarth(setupTransport, () => {});
+  await settle();
+  await settle();
+
+  expect(
+    'and Earth from the menu asks nothing for a map that can’t be drawn, and says why',
+    [
+      requests.some(([channel]) => channel === 'difficulties'),
+      text(latest()).includes('the art for Earth’s map couldn’t be loaded'),
+    ],
+    [false, true]
+  );
+
   closeAll();
 
   // A bundled pack that keeps no record of its sprites is installed on its sprites alone.

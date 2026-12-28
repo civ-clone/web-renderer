@@ -10,7 +10,6 @@
 //  - an aircraft drawn to fly, as a walker is: its figures and all over them a part of their own, off its stand and
 //    ring;
 //  - fading, its figures, stand and ring dithered, and its flag and labels see-through;
-//  - a puff of smoke where a unit falls: grey blobs bursting out, rising and spreading, swelling and shrinking away;
 //  - a ship out at sea in rings of ripples, and not in front of a city's buildings;
 //  - picked by what's drawn of it: a unit's figures standing over the ground of the square behind are its square's;
 //  - the guns a unit fires as it attacks, and where each fires from on what's drawn of it.
@@ -58,7 +57,6 @@ import {
   unfade,
   unfaded,
 } from '@civ-clone/ui-map-3d/markers/drawMarker';
-import { PUFF_BLOBS, puffAt } from '@civ-clone/ui-map-3d/markers/puff';
 import standHeight, {
   STAND_REACH,
 } from '@civ-clone/ui-map-3d/markers/standHeight';
@@ -79,7 +77,7 @@ import {
   figureParts,
   partMatrix,
 } from '@civ-clone/ui-map-3d/markers/figures';
-import { UnitMarker } from '@civ-clone/ui-map-3d/markers/markerFor';
+import { UnitMarker, coloursOf } from '@civ-clone/ui-map-3d/markers/markerFor';
 import { UNIT_SIZES } from '@civ-clone/ui-client/lib/map3dOptions';
 import { landTypes, seaTypes } from '@civ-clone/ui-map-3d/debug/populate';
 
@@ -432,6 +430,49 @@ expect(
   ],
   [true, true, true]
 );
+
+// A city state's (#2299), told by black: the stand of a unit on foot, and round any unit's flag, a ship's with no stand
+//  included, behind it and wider all round.
+{
+  const marked = coloursOf({
+      civilization: {
+        attributes: [
+          { name: 'colors', value: [...colours] },
+          { name: 'cityState', value: true },
+        ],
+      },
+    } as any),
+    onFoot = drawn(unit('Spearman', { colours: marked })),
+    afloat = drawn(unit('Trireme', { colours: marked })),
+    borders = [onFoot, afloat].map((found) => {
+      const flag = spriteOf(found, kit.plain(marked[0])),
+        border = spriteOf(found, kit.plain('#000000'));
+
+      return (
+        flag !== undefined &&
+        border !== undefined &&
+        found.indexOf(border) < found.indexOf(flag) &&
+        border.scale.x > flag.scale.x &&
+        border.scale.y > flag.scale.y &&
+        // Its foot lower than the flag's, by as much as its top is higher.
+        Math.abs(
+          (0.5 - border.center.y) * border.scale.y -
+            (0.5 - flag.center.y) * flag.scale.y
+        ) < 1e-9
+      );
+    });
+
+  expect(
+    'a city state’s unit has a black border behind its flag, with a stand or without one, and a black stand where it has one, and no other unit has',
+    [
+      ...borders,
+      spriteOf(soldiers, kit.plain('#000000')) === undefined,
+      coloursIn(figureOf(onFoot)!.geometry).has('#000000'),
+      coloursIn(soldiersFigure!.geometry).has('#000000'),
+    ],
+    [true, true, true, true, false]
+  );
+}
 
 // As big as the player chooses: the figures that many times life size, on the same stand, its flag over them, and a
 //  body made for each size.
@@ -1229,36 +1270,6 @@ expect(
   );
 }
 
-// A puff of smoke where a unit falls (`markers/puff.ts`): nothing at the blow and nothing at its end; between, every
-//  blob over the ground, at their biggest a quarter of the way through; rising and spreading as it goes; turned round by
-//  its seed, the same each time for the same seed.
-{
-  const sizes = (through: number) =>
-      puffAt(through).reduce((sum, { size }) => sum + size, 0),
-    mean = (through: number, of: (at: number[]) => number) =>
-      puffAt(through).reduce((sum, { at }) => sum + of(at), 0) / PUFF_BLOBS,
-    high = (at: number[]) => at[1]!,
-    out = (at: number[]) => Math.hypot(at[0]!, at[2]!);
-
-  expect(
-    'a puff: nothing at the blow or its end; between, every blob over the ground, biggest a quarter through; rising and spreading; turned by its seed, the same each time',
-    [
-      puffAt(0).length,
-      sizes(0),
-      sizes(1),
-      puffAt(0.25).every(({ size, at }) => size > 0 && at[1] > 0),
-      sizes(0.25) > sizes(0.1) && sizes(0.25) > sizes(0.6),
-      mean(0.75, high) > mean(0.25, high),
-      puffAt(0.75).every(({ at }, index) => at[1] > puffAt(0.25)[index]!.at[1]),
-      mean(0.75, out) > mean(0.25, out),
-      new Set(puffAt(0.5).map(({ shade }) => shade)).size,
-      JSON.stringify(puffAt(0.5, 3)) === JSON.stringify(puffAt(0.5, 3)),
-      JSON.stringify(puffAt(0.5, 3)) === JSON.stringify(puffAt(0.5, 4)),
-    ],
-    [PUFF_BLOBS, 0, 0, true, true, true, true, true, 2, true, false]
-  );
-}
-
 // Picked by what's drawn of it: a squad twice life size, seen from above at a slant, its figures over the ground of the
 //  square behind it, where another squad stands. The point on the screen over its figures is its square, though the
 //  ground there is the square behind's; the point over the other's figures is theirs; one over neither is nothing.
@@ -1739,6 +1750,86 @@ expect(
         -(cannon.min.x + cannon.max.x) / 2,
       ]),
     ]
+  );
+}
+
+// Each foot soldier's shot leaves by the tip of the musket or rifle that's drawn (#1454): the gun's part taken from the
+//  figures' own, its top end found as it's placed and turned, and each shot just in front of one.
+{
+  const measured = [
+    'Musketman',
+    'Rifleman',
+    'AlpineTrooper',
+    'Partisan',
+    'Marine',
+    'Paratrooper',
+  ].map((type) => {
+    const look = unitTable[type]!,
+      // How far up the figures stand, on their stand.
+      parts = figureGeometry(look, colours),
+      stood = kit.body(look, colours, false, 1, 'figures');
+
+    stood.computeBoundingBox();
+
+    const lift = stood.boundingBox!.min.y - parts.boundingBox!.min.y,
+      tips = figureParts(look, colours)
+        .parts.filter(({ size }) => size.join() === [0.008, 0.11, 0.01].join())
+        .map((part) =>
+          new Vector3(0, 0.5, 0)
+            .applyMatrix4(partMatrix(part))
+            .add(new Vector3(0, lift, 0))
+        ),
+      points = drawMarker(kit, {
+        city: null,
+        unit: unit(type),
+      }).getObjectByName(FIGURES_PART)!.userData[FIRES_FROM] as [
+        number,
+        number,
+        number
+      ][],
+      taken = new Set<Vector3>();
+
+    return {
+      type,
+      tips: tips.length,
+      points: points.length,
+      // How far each shot is from the nearest gun's tip no shot before it has taken: across, up and in front.
+      off: points.map(([x, y, z]) => {
+        const [tip] = tips
+          .filter((free) => !taken.has(free))
+          .sort(
+            (a, b) =>
+              Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z)
+          );
+
+        if (tip === undefined) {
+          return [Infinity, Infinity, Infinity];
+        }
+
+        taken.add(tip);
+
+        return [x - tip.x, y - tip.y, z - tip.z];
+      }),
+    };
+  });
+
+  expect(
+    'each foot soldier’s shot leaves by the tip of its drawn musket or rifle, one for each gun: all six types',
+    measured
+      .filter(
+        ({ tips, points, off }) =>
+          points === 0 ||
+          tips !== points ||
+          !off.every(
+            ([across, up, front]) =>
+              Math.abs(across!) < 0.016 &&
+              Math.abs(up!) < 0.007 &&
+              front! > 0 &&
+              front! < 0.025
+          )
+      )
+      .map(({ type }) => type),
+    []
   );
 }
 

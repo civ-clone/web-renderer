@@ -4,8 +4,10 @@ import prepareStart, {
 } from '@civ-clone/ui-client/lib/startPreparation';
 import {
   WorldSize,
+  defaultCityStates,
   defaultWorldSize,
   earthWorldSizesFor,
+  mostCityStates,
   playerCounts,
   ruleWorldSizes,
   worldSizes,
@@ -252,6 +254,9 @@ export const startNewGame = async (
     try {
       await transport.request(
         new Request('setOptions', {
+          // Nor its seats or its Earth, if the worker was sent them and the game was refused.
+          seats: undefined,
+          earth: undefined,
           ...options,
           // Every rule set as it starts (#158), whatever a game setup that was opened first, and not started, chose.
           ruleSets: [],
@@ -319,6 +324,7 @@ export const askWorldSize = (
             width: size.width,
             height: size.height,
             difficulty,
+            cityStates: defaultCityStates(size),
           },
           playerCounts(size),
           size.players,
@@ -346,6 +352,29 @@ export const newGameGrid = (
     : own !== null && (grids.length === 0 || grids.includes(own))
     ? own
     : grids[0] ?? own ?? 'square';
+
+/**
+ * What a game was last started with, as far as it still goes for a new one on `grid`: a game back on its own grid
+ *  (Civ2's), as the one it was last on can't be drawn now, has the size and the civilizations of its own there, as the
+ *  other grid's may not be among them (#1266).
+ */
+const lastOnGrid = (
+  own: TopologyId | null,
+  last: LastNewGame,
+  grid: TopologyId
+): LastNewGame => {
+  if (
+    grid !== own ||
+    last.topologyId === undefined ||
+    last.topologyId === grid
+  ) {
+    return last;
+  }
+
+  const { size, players, cityStates, ...rest } = last;
+
+  return rest;
+};
 
 /** Of the grids a map can be drawn on, those a game with `game` can be played on (#1249): Civ2's, those its art is for. */
 const playableGrids = (game: Parameters<typeof gameGrids>[0]): TopologyId[] => {
@@ -398,6 +427,13 @@ export const newGamePlayers = (size: WorldSize, last: LastNewGame): number =>
   );
 
 /**
+ * How many city states a new game has, where its rules have any (#2299): as many as it last had, where `size` has room
+ *  for them, or `size`'s own.
+ */
+export const newGameCityStates = (size: WorldSize, last: LastNewGame): number =>
+  Math.min(mostCityStates(size), last.cityStates ?? defaultCityStates(size));
+
+/**
  * What a game will start with, said under it in New Game (#1247): "A normal world on the square grid, 7 civilizations".
  *  Before its rules are loaded its sizes aren't known, so the size is said by the page's own of that name. A game played
  *  on those sizes (Civ1's, or Civ2's off its own grid, #1249) has its civilizations held to their range, as it will
@@ -406,11 +442,12 @@ export const newGamePlayers = (size: WorldSize, last: LastNewGame): number =>
  */
 export const newGameSummary = (
   own: TopologyId | null,
-  last: LastNewGame,
+  before: LastNewGame,
   grids: TopologyId[] = supportedTopologies()
 ): string => {
-  const size = newGameSize(worldSizes, last),
-    grid = newGameGrid(own, last, grids);
+  const grid = newGameGrid(own, before, grids),
+    last = lastOnGrid(own, before, grid),
+    size = newGameSize(worldSizes, last);
 
   return plainText('NewGameWindow.game-meta', {
     size: t(`NewGameWindow.size-name.${size.key}`, { defaultValue: size.key }),
@@ -440,7 +477,9 @@ const startChosenGame = (
   // The add-ons the game is played with (#1817), when it offers any: kept for next time as they were.
   addOns?: string[]
 ): void => {
-  const last = lastNewGame(game);
+  const before = lastNewGame(game),
+    topologyId = newGameGrid(own, before, grids),
+    last = lastOnGrid(own, before, topologyId);
 
   const start = (topologyId: TopologyId, sizes: WorldSize[]): void => {
     const size = newGameSize(sizes, last),
@@ -455,6 +494,7 @@ const startChosenGame = (
           height: size.height,
           difficulty,
           players,
+          cityStates: newGameCityStates(size, last),
         },
         onFinished
       )
@@ -464,6 +504,9 @@ const startChosenGame = (
               topologyId,
               size: size.key,
               players,
+              ...(last.cityStates === undefined
+                ? {}
+                : { cityStates: last.cityStates }),
               ...(addOns === undefined ? {} : { addOns }),
               // The default add-ons cleared (#2298) stay cleared: quick start clears none.
               ...(last.clearedAddOns === undefined
@@ -476,8 +519,6 @@ const startChosenGame = (
         .catch(gameFailed)
     );
   };
-
-  const topologyId = newGameGrid(own, last, grids);
 
   // The only game there is asks nothing more of the worker than it always has.
   if (!rulesKnown) {
@@ -652,8 +693,14 @@ export const askEarth = (
       return;
     }
 
-    // Square, as it always was, where neither can be drawn.
-    play(earthGrids[0] ?? 'square');
+    // Neither can be drawn here (#1161): nothing is asked for a game that couldn't be shown.
+    if (earthGrids[0] === undefined) {
+      gameFailed(new Error(t('NewGameWindow.no-earth-art')));
+
+      return;
+    }
+
+    play(earthGrids[0]);
   };
 
   if (!mayOfferOtherGames()) {

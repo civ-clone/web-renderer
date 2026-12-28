@@ -389,17 +389,40 @@ const first: string[] = [
   ],
   last: string[] = ['upkeep'];
 
-// The yields in `first`'s order, the rest in the rules' order between them and the upkeep.
-const rank = ({ type }: CivilopediaEffect): number =>
+// What work on a terrain makes of it, then how long each job there takes (#1312): together, before the upkeep. Not a tile
+//  improvement's own, on the tiles it's on, whose page is about the one job.
+const work: string[] = ['converts_to', 'improvement_turns'];
+
+// The yields in `first`'s order, the rest in the rules' order between them and the work and upkeep.
+const rank = ({ type, squares }: CivilopediaEffect): number =>
   first.includes(type)
     ? first.indexOf(type) - first.length
     : last.includes(type)
-    ? 1
+    ? work.length + 1
+    : squares === undefined
+    ? work.indexOf(type) + 1
     : 0;
 
+// The improvement a terrain's line is about, by its save key: its bonuses and its jobs are said in the same order
+//  whichever rules they come from (#1312), which each game has in an order of its own.
+const improvementOf = ({ type, squares, improvement }: CivilopediaEffect) =>
+  squares === undefined &&
+  (first.includes(type) || work.includes(type)) &&
+  improvement !== undefined &&
+  isClass(improvement)
+    ? improvement.class
+    : '';
+
+const inOrder = (a: CivilopediaEffect, b: CivilopediaEffect): number => {
+  const [one, other] = [improvementOf(a), improvementOf(b)];
+
+  return rank(a) - rank(b) || (one < other ? -1 : one > other ? 1 : 0);
+};
+
 /**
- * An entry's effects, as lines of HTML, a square's yields first and its upkeep last. The same line from two rules (a
- *  rule set that describes what it takes the place of, alongside the rule it replaces) is said once.
+ * An entry's effects, as lines of HTML, a tile's yields first, and the work done on it and its upkeep last. The same
+ *  line from two rules (a rule set that describes what it takes the place of, alongside the rule it replaces) is said
+ *  once.
  */
 export const effectLines = (
   effects: CivilopediaEffect[],
@@ -410,7 +433,7 @@ export const effectLines = (
     new Set(
       // `sort` is stable, so the rest keep the rules' order.
       [...effects]
-        .sort((a, b) => rank(a) - rank(b))
+        .sort(inOrder)
         // A Wonder's effect with no scope acts in its own city, which an improvement's plainly does but a Wonder's
         //  might not (#1318): said as the `city` scope, worded only for the types that act on a city.
         .map((effect) =>

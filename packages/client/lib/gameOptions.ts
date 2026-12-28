@@ -114,6 +114,7 @@ export const gameOptions = {
   map3dQuality: choice('quality', QUALITIES, 'high', map3dOptionsApply),
   map3dColours: choice('colours', COLOURS, 'neutral', map3dOptionsApply),
   map3dGrid: flag('grid-lines', false, map3dOptionsApply),
+  map3dUnitBases: flag('unit-bases', true, map3dOptionsApply),
   // The interface's colours (#706): `system` follows the browser or the system, and keeps following it.
   colourScheme: choice('colour-scheme', ['system', 'light', 'dark'], 'system'),
   // Civilization's music, with an ASOUND.CVL imported (#126): on, and its volume. See `soundGain`.
@@ -148,6 +149,7 @@ export const optionScreen: readonly {
     id: 'map3d',
     options: [
       'map3dUnitSize',
+      'map3dUnitBases',
       'map3dWalks',
       'map3dRivalsWalk',
       'map3dQuality',

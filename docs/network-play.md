@@ -688,8 +688,8 @@ built so far is the file alone, behind `?p2p=1`.
 - **What ends or changes the game for everyone isn't one player's to do:** no Retire, no keeping playing after the
   ending (the ending doesn't offer it), and no cheats, as for a guest. The page is told so with the game (`shared`), and its menu leaves them out.
   The same now goes for the host of a room and its guests, whose menus offered them before.
-- **A save says which game it is** (`gameId`, a UUID made as the game starts, or as a save from before there was one is
-  loaded), the same at every page it is passed to.
+- **A save says which game it is** (`game`, from `lib/gameId.ts`, which #1180 added: made as the game starts, or as a
+  save from before there was one is loaded), the same at every page it is passed to.
 - **The resume window names only what the player whose turn it is knows,** so opening a file doesn't show them another
   person's civilization before they have met.
 

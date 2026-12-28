@@ -7,7 +7,9 @@ import {
   Colours,
   KIT_CLASH,
   awayKits,
+  furthest,
   deltaE,
+  kitDistance,
   kitsClash,
 } from '@civ-clone/ui-worker-client/lib/awayKits';
 import Attribute from '@civ-clone/core-civilization/Attribute';
@@ -159,6 +161,60 @@ expect(
 
 const everyone: Colours[] = Array.from({ length: 16 }, () => russian),
   sixteen = awayKits(everyone.map((home) => ({ home })));
+
+// More than there are clear fills for: as many as a Huge world has, with a city state for each civilization, and
+//  half as many again. The nearest two in each, which were the same colour before, are still told apart.
+const nearestOf = (count: number): number => {
+  const kits = awayKits(
+    Array.from({ length: count }, () => ({
+      home: ['#73730D', '#FFF5C0'] as Colours,
+    })),
+    [['#8C8C8C', '#4A0000']]
+  );
+
+  return Math.min(
+    ...kits.flatMap((kit, index) =>
+      kits.slice(0, index).map((other) => kitDistance(kit, other))
+    )
+  );
+};
+
+expect(
+  'keeps 24 players 18 apart, and 36 players 15, with too few clear fills for them all',
+  [nearestOf(24) >= 18, nearestOf(36) >= 15],
+  [true, true]
+);
+
+// Every fill and edge of a coarse set of colours, against a brute-force look for the largest nearest distance (#2401).
+const steps = ['00', '55', 'AA', 'FF'],
+  fills = steps.flatMap((red) =>
+    steps.flatMap((green) => steps.map((blue) => `#${red}${green}${blue}`))
+  ),
+  candidates = fills.flatMap((fill): Colours[] => [
+    [fill, '#FFFFFF'],
+    [fill, '#000000'],
+  ]),
+  worn4: Colours[] = [
+    ['#FFFFFF', '#000000'],
+    ['#AA0000', '#FFFFFF'],
+    ['#0055AA', '#FFFFFF'],
+    ['#55AA00', '#000000'],
+  ],
+  distances = candidates.map((kit) =>
+    Math.min(...worn4.map((other) => kitDistance(kit, other)))
+  );
+
+expect(
+  'picks the first of the kits whose nearest is furthest away, not only one far enough',
+  furthest(candidates[0], candidates.slice(1), worn4),
+  candidates[distances.indexOf(Math.max(...distances))]
+);
+
+expect(
+  "and a player's own with nothing taken, as the first of them",
+  furthest(russian, [spanish, english], []),
+  russian
+);
 
 expect(
   'tells 16 players of the same colours apart',

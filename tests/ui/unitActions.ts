@@ -24,7 +24,10 @@ import ClearSwamp from '@civ-clone/base-unit-action-clear-swamp/ClearSwamp';
 import Move from '@civ-clone/base-unit-action-move/Move';
 import PlantForest from '@civ-clone/base-unit-action-plant-forest/PlantForest';
 import UnitActions from '@civ-clone/ui-interface-classic/components/UnitActions';
-import { setSprites } from '@civ-clone/ui-assets/lib/getPreloadedImage';
+import {
+  loadedSprites,
+  setSprites,
+} from '@civ-clone/ui-assets/lib/getPreloadedImage';
 import {
   provideInterfaceArt,
   useDrawnSprites,
@@ -273,6 +276,8 @@ expect(
       } as unknown as HTMLCanvasElement,
       picture = { width: 256, height: 256 } as unknown as CanvasImageSource;
 
+    const spritesBefore = loadedSprites();
+
     provideInterfaceArt(() => [art]);
     useDrawnSprites(
       drawn ? new Map([['order/heal', 'drawn:order/heal']]) : null
@@ -284,7 +289,7 @@ expect(
     } finally {
       provideInterfaceArt(() => []);
       useDrawnSprites(null);
-      setSprites(new Map());
+      setSprites(spritesBefore);
     }
 
     const pictureSize = iconPictureSize(
@@ -599,7 +604,7 @@ expect(
 );
 
 // Their pictures are drawn from the sprites: drawn again once a game's plugins' art loads (#1926).
-setSprites(new Map());
+setSprites(loadedSprites());
 buttons.build(settlers, null);
 
 expect(

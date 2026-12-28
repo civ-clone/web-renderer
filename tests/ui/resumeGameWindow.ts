@@ -55,6 +55,7 @@ const save = (
   sightings: [string, string][] = [],
   embassies: [string, string][] = [],
   plugins: { [name: string]: string } = {},
+  cityStates: string[] = [],
   // Whose turn it was saved at, where it says, and whose it is to open.
   current: string[] = [],
   opensAs?: string
@@ -77,6 +78,11 @@ const save = (
     ],
   },
   entities: [
+    ...cityStates.map((player, index) => ({
+      id: `CityState-${index + 1}`,
+      type: 'CityState',
+      state: { _player: { $ref: player } },
+    })),
     ...met.map(([a, b], index) => ({
       id: `Contact-${index + 1}`,
       type: 'Contact',
@@ -201,6 +207,7 @@ const open = async ({
   sightings = [],
   embassies = [],
   plugins = {},
+  cityStates = [],
   current = [],
   opensAs,
 }: {
@@ -212,6 +219,7 @@ const open = async ({
   sightings?: [string, string][];
   embassies?: [string, string][];
   plugins?: { [name: string]: string };
+  cityStates?: string[];
 } = {}) => {
   const log: Sent[] = [],
     transport = {
@@ -226,7 +234,16 @@ const open = async ({
     },
     asked = ResumeGameWindow.ask(
       transport,
-      save(clients, met, sightings, embassies, plugins, current, opensAs)
+      save(
+        clients,
+        met,
+        sightings,
+        embassies,
+        plugins,
+        cityStates,
+        current,
+        opensAs
+      )
     ).then((result) => (settled.result = result));
 
   await settle();
@@ -364,6 +381,30 @@ const open = async ({
       document.querySelector('.resume-game-window'),
       null
     );
+  }
+
+  // Only the computer plays a city state, so it isn't listed (#2299), nor counted among the unmet.
+  {
+    const view = await open({
+        cityStates: ['Player-2'],
+        met: [],
+      }),
+      cells = (row: Element) =>
+        [...row.querySelectorAll('td')].slice(0, 2).map((td) => td.textContent);
+
+    expect('a city state is not among the seats', view.rows().map(cells), [
+      ['1', 'Romans'],
+      ['2', 'Unmet player 1'],
+    ]);
+
+    choose(view.cell(view.rows()[0], 'kind'), 'computer');
+
+    click(view.resume());
+    await settle();
+
+    expect('and it is not among the seats changed', view.settled.result, {
+      'Player-1': { kind: 'computer' },
+    });
   }
 
   // The person hands their seat to the computer and takes another, with a name.

@@ -141,41 +141,52 @@ export const toBullets = (message) => {
     return bullets.length > 0 ? bullets : paragraphs[0].map((line) => line.trim());
 };
 
-// `@civ-clone` package → what the renderer resolved it to at a commit: a
-// version, or a commit hash for a `github:` dependency. From `pnpm-lock.yaml`
+// What's recorded of each package installed: the newest, where several versions are installed at once, as that is what
+// a release note means by "updated to".
+const recorder = (resolved) => (name, ref) => {
+    if (!(name in resolved) || compareRefs(ref, resolved[name]) > 0) {
+        resolved[name] = ref;
+    }
+};
+
+// `@civ-clone` package → what a `pnpm-lock.yaml` resolved it to: a version, or a commit hash for a `github:`
+// dependency, with the repository it came from (`repo`). A plugin's packages are in one repository, under other names
+// than theirs (`plugin-religion`'s `packages/base-yield-faith`), so that is read from the tarball's URL (#1970).
+export const installedIn = (pnpm) => {
+    const resolved = {},
+        record = recorder(resolved),
+        packages = pnpm.slice(pnpm.indexOf('\npackages:'), pnpm.indexOf('\nsnapshots:') === -1 ? undefined : pnpm.indexOf('\nsnapshots:'));
+
+    for (const [, name, spec] of packages.matchAll(/^  '@civ-clone\/([a-z\d-]+)@([^']+)':$/gim)) {
+        const [, hash] = spec.match(/\b([0-9a-f]{40})\b/) || [],
+            [, repo] = spec.match(/^https:\/\/codeload\.github\.com\/civ-clone\/([\w.-]+)\/tar\.gz\//) || [];
+
+        record(name, hash ? { hash, repo: repo ?? name } : { version: spec, repo: name });
+    }
+
+    return resolved;
+};
+
+// The packages installed at a commit, as `installedIn` has them. From `pnpm-lock.yaml`
 // where there is one (b529bae onwards) and `yarn.lock` before that, so the
 // commit that switched between them compares the two honestly.
 const resolvedAt = (rev) => {
-    const resolved = {},
-        record = (name, ref) => {
-            // Several versions can be installed at once. The newest is what a
-            // release note means by "updated to".
-            if (!(name in resolved) || compareRefs(ref, resolved[name]) > 0) {
-                resolved[name] = ref;
-            }
-        },
-        pnpm = gitOrNull('show', `${rev}:pnpm-lock.yaml`);
+    const pnpm = gitOrNull('show', `${rev}:pnpm-lock.yaml`);
 
     if (pnpm !== null) {
-        const packages = pnpm.slice(pnpm.indexOf('\npackages:'), pnpm.indexOf('\nsnapshots:') === -1 ? undefined : pnpm.indexOf('\nsnapshots:'));
-
-        for (const [, name, spec] of packages.matchAll(/^  '@civ-clone\/([a-z\d-]+)@([^']+)':$/gim)) {
-            const [, hash] = spec.match(/\b([0-9a-f]{40})\b/) || [];
-
-            record(name, hash ? { hash } : { version: spec });
-        }
-
-        return resolved;
+        return installedIn(pnpm);
     }
 
-    const yarn = gitOrNull('show', `${rev}:yarn.lock`) ?? '';
+    const resolved = {},
+        record = recorder(resolved),
+        yarn = gitOrNull('show', `${rev}:yarn.lock`) ?? '';
 
     for (const [, name, spec] of yarn.matchAll(/^\s+resolution: "@civ-clone\/([a-z\d-]+)@([^"]+)"$/gim)) {
         const [, hash] = spec.match(/commit=([0-9a-f]{40})/) || [],
             [, version] = spec.match(/^npm:(\d+\.\d+\.\d+)$/) || [];
 
         if (hash || version) {
-            record(name, hash ? { hash } : { version });
+            record(name, hash ? { hash, repo: name } : { version, repo: name });
         }
     }
 
@@ -192,7 +203,57 @@ const compareRefs = (a, b) => {
     return x[0] - y[0] || x[1] - y[1] || x[2] - y[2];
 };
 
-const sameRef = (a, b) => (a.hash ?? a.version) === (b.hash ?? b.version);
+const refName = (ref) => ref.version ?? ref.hash.slice(0, 7);
+
+// Each repository's refs in `installed`, once each: a plugin's packages are normally all at one commit.
+const refsByRepository = (installed) => {
+    const repositories = new Map();
+
+    Object.values(installed).forEach((ref) => {
+        const refs = repositories.get(ref.repo) ?? new Map();
+
+        repositories.set(ref.repo, refs.set(ref.hash ?? ref.version, ref));
+    });
+
+    return repositories;
+};
+
+/**
+ * What changed between two sets of packages (`installedIn`), one entry for each repository (#1970), in name order:
+ * `ranges` are the `[from, to]` refs whose commits are its log, `from` being `null` for one that wasn't installed.
+ */
+export const changedRepositories = (before, after) => {
+    const [had, has] = [before, after].map(refsByRepository),
+        // Whether one of `repo`'s packages in `installed` is in `others` too: it has only moved between repositories.
+        moved = (repo, installed, others) => Object.keys(installed)
+            .some((name) => installed[name].repo === repo && name in others);
+
+    return [...new Set([...had.keys(), ...has.keys()])].sort().flatMap((repo) => {
+        const from = had.get(repo) ?? new Map(),
+            to = has.get(repo) ?? new Map(),
+            news = [...to].filter(([key]) => !from.has(key)).map(([, ref]) => ref);
+
+        if (to.size === 0) {
+            return moved(repo, before, after) ? [] : [{ repo, status: 'removed', ranges: [] }];
+        }
+
+        if (news.length === 0) {
+            return [];
+        }
+
+        if (from.size === 0) {
+            // Moved here from another repository, it has no commit there to count from.
+            return moved(repo, after, before)
+                ? [{ repo, status: 'updated', ranges: [] }]
+                : [{ repo, status: 'added', ranges: news.map((ref) => [null, ref]) }];
+        }
+
+        // From what's no longer installed, where there is one.
+        const [last] = [...[...from].filter(([key]) => !to.has(key)), ...from];
+
+        return [{ repo, status: 'updated', ranges: news.map((ref) => [last[1], ref]) }];
+    });
+};
 
 let githubToken = process.env.GITHUB_TOKEN ?? null;
 
@@ -295,37 +356,33 @@ const externalChanges = async (sha) => {
         return {};
     }
 
-    const before = resolvedAt(`${sha}^`),
-        after = resolvedAt(sha),
-        modules = {};
+    const modules = {};
 
-    for (const name of [...new Set([...Object.keys(before), ...Object.keys(after)])].sort()) {
-        const from = before[name] ?? null,
-            to = after[name] ?? null;
+    for (const { repo, status, ranges } of changedRepositories(resolvedAt(`${sha}^`), resolvedAt(sha))) {
+        const log = [];
+        let same = ranges.length > 0;
 
-        if (from && to && sameRef(from, to)) {
+        for (const [from, to] of ranges) {
+            const toHash = await commitForRef(repo, to),
+                fromHash = from ? await commitForRef(repo, from) : null;
+
+            // A version published from the commit that was installed already.
+            if (from && toHash && fromHash === toHash) {
+                continue;
+            }
+
+            same = false;
+
+            console.warn(`  ${repo}: ${from ? refName(from) : '(new)'} → ${refName(to)}`);
+
+            log.push(...(toHash ? await externalLog(repo, fromHash, toHash) : []));
+        }
+
+        if (same) {
             continue;
         }
 
-        if (!to) {
-            modules[name] = { status: 'removed' };
-
-            continue;
-        }
-
-        const toHash = await commitForRef(name, to),
-            fromHash = from ? await commitForRef(name, from) : null;
-
-        if (from && toHash && fromHash === toHash) {
-            continue;
-        }
-
-        console.warn(`  ${name}: ${from ? (from.version ?? from.hash.slice(0, 7)) : '(new)'} → ${to.version ?? to.hash.slice(0, 7)}`);
-
-        modules[name] = {
-            status: from ? 'updated' : 'added',
-            log: toHash ? await externalLog(name, fromHash, toHash) : [],
-        };
+        modules[repo] = status === 'removed' ? { status } : { status, log: [...new Set(log)] };
     }
 
     return modules;

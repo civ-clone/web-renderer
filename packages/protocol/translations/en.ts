@@ -273,7 +273,7 @@ i18next.addResources('en', 'notification', {
   'City.polluted.title': 'Pollution!',
   'City.sdi-protected.body': `SDI protects {{- city, cityName}}.`,
   'City.sdi-protected.title': 'SDI Defense',
-  'City.unit-unsupported.body': `{{- city, cityName}} cannot support $t({{unit._}}.name, { "defaultValue": "{{unit._}}", "ns": "unit" }).`,
+  'City.unit-unsupported.body': `{{- city, cityName}} cannot support {{unit, unitName}}.`,
   'City.unit-unsupported.title': 'Unit not supported!',
   'City.improvement-unsupported.body': `{{- city, cityName}} cannot support $t(Improvement.{{cityImprovement._}}.name, { "defaultValue": "{{cityImprovement._}}", "ns": "city" }).`,
   'City.improvement-unsupported.title': 'Improvement not supported!',
@@ -286,7 +286,7 @@ i18next.addResources('en', 'notification', {
   'City.food-storage-exhausted.title': 'Food storage exhausted!',
   'City.food-storage-exhausted.unit-lost.body': `${yieldMark(
     'Food'
-  )}Food storage exhausted in {{- city, cityName}}! $t({{unit._}}.name, { "defaultValue": "{{unit._}}", "ns": "unit" }) lost.`,
+  )}Food storage exhausted in {{- city, cityName}}! {{unit, unitName}} lost.`,
   'City.food-storage-exhausted.unit-lost.title': 'Food storage exhausted!',
   'CityImprovement.obsolete.body':
     'Development of $t({{advance._}}.name, { "defaultValue": "{{advance._}}", "ns": "science" }) makes existing $t(Improvement.{{improvement}}.name, { "defaultValue": "{{improvement}}", "ns": "city" }) obsolete.',
@@ -450,32 +450,32 @@ i18next.addResources('en', 'notification', {
   'Diplomat.unit-bribed.body': `$t({{previousOwner.civilization._}}.name, { "defaultValue": "{{previousOwner.civilization._}}", "ns": "civilization" }) $t({{unit}}.name, { "defaultValue": "{{unit}}", "ns": "unit" }) unit bribed by $t({{briber.civilization._}}.plural, { "defaultValue": "{{briber.civilization._}}", "ns": "civilization" })!`,
   'Diplomat.unit-bribed.title': 'Unit bribed!',
   // A unit of ours lost defending against an attack (#2283), by whom only once met (#59).
-  'Unit.defeated.body': `$t(Generic.civilization-name.name, { "civilization": "{{player.civilization._}}", "ns": "default" }) $t({{by._}}.name, { "defaultValue": "{{by._}}", "ns": "unit" }) defeated our $t({{unit._}}.name, { "defaultValue": "{{unit._}}", "ns": "unit" }).`,
+  'Unit.defeated.body': `$t(Generic.civilization-name.name, { "civilization": "{{player.civilization._}}", "ns": "default" }) $t({{by._}}.name, { "defaultValue": "{{by._}}", "ns": "unit" }) defeated our {{unit, unitName}}.`,
   'Unit.defeated.title': 'Unit lost',
   // With the citizen the city lost with it (#2288).
-  'Unit.defeated.shrunk.body': `$t(Generic.civilization-name.name, { "civilization": "{{player.civilization._}}", "ns": "default" }) $t({{by._}}.name, { "defaultValue": "{{by._}}", "ns": "unit" }) defeated our $t({{unit._}}.name, { "defaultValue": "{{unit._}}", "ns": "unit" }); {{- city, cityName}} lost population.`,
+  'Unit.defeated.shrunk.body': `$t(Generic.civilization-name.name, { "civilization": "{{player.civilization._}}", "ns": "default" }) $t({{by._}}.name, { "defaultValue": "{{by._}}", "ns": "unit" }) defeated our {{unit, unitName}}; {{- city, cityName}} lost population.`,
   'Unit.defeated.shrunk.title': 'Unit and population lost',
-  'Unit.defeated.unmet.body': `Enemy $t({{by._}}.name, { "defaultValue": "{{by._}}", "ns": "unit" }) defeated our $t({{unit._}}.name, { "defaultValue": "{{unit._}}", "ns": "unit" }).`,
+  'Unit.defeated.unmet.body': `Enemy $t({{by._}}.name, { "defaultValue": "{{by._}}", "ns": "unit" }) defeated our {{unit, unitName}}.`,
   'Unit.defeated.unmet.title': 'Unit lost',
-  'Unit.defeated.unmet.shrunk.body': `Enemy $t({{by._}}.name, { "defaultValue": "{{by._}}", "ns": "unit" }) defeated our $t({{unit._}}.name, { "defaultValue": "{{unit._}}", "ns": "unit" }); {{- city, cityName}} lost population.`,
+  'Unit.defeated.unmet.shrunk.body': `Enemy $t({{by._}}.name, { "defaultValue": "{{by._}}", "ns": "unit" }) defeated our {{unit, unitName}}; {{- city, cityName}} lost population.`,
   'Unit.defeated.unmet.shrunk.title': 'Unit and population lost',
   // M2b's (#1007): an airlift shot down, by a player met or not (#59), a missile defense's stop told to the missile's
   //  player and to everyone else, and a unit promoted after a win.
-  'Unit.airlift-shot-down.body': `Our $t({{unit._}}.name, { "defaultValue": "{{unit._}}", "ns": "unit" }) was shot down by $t(Generic.civilization-name.nation, { "civilization": "{{player.civilization._}}", "ns": "default" }) while being airlifted.`,
+  'Unit.airlift-shot-down.body': `Our {{unit, unitName}} was shot down by $t(Generic.civilization-name.nation, { "civilization": "{{player.civilization._}}", "ns": "default" }) while being airlifted.`,
   'Unit.airlift-shot-down.title': 'Airlift shot down!',
-  'Unit.airlift-shot-down.unmet.body': `Our $t({{unit._}}.name, { "defaultValue": "{{unit._}}", "ns": "unit" }) was shot down while being airlifted.`,
+  'Unit.airlift-shot-down.unmet.body': `Our {{unit, unitName}} was shot down while being airlifted.`,
   'Unit.airlift-shot-down.unmet.title': 'Airlift shot down!',
   // An order to go somewhere the unit can't get to (#1235).
-  'Unit.no-route.body': `Our $t({{unit._}}.name, { "defaultValue": "{{unit._}}", "ns": "unit" }) can't find a way to that tile from here.`,
+  'Unit.no-route.body': `Our {{unit, unitName}} can't find a way to that tile from here.`,
   'Unit.no-route.title': 'No route',
   'Unit.nuclear-stopped.body':
     'A nuclear attack by $t(Generic.civilization-name.nation, { "civilization": "{{player.civilization._}}", "ns": "default" }) was stopped by SDI Defense.',
   'Unit.nuclear-stopped.title': 'Nuclear attack stopped',
-  'Unit.nuclear-stopped.ours.body': `Our $t({{unit._}}.name, { "defaultValue": "{{unit._}}", "ns": "unit" }) was stopped by SDI Defense and lost.`,
+  'Unit.nuclear-stopped.ours.body': `Our {{unit, unitName}} was stopped by SDI Defense and lost.`,
   'Unit.nuclear-stopped.ours.title': 'Nuclear attack stopped',
-  'Unit.promoted.body': `Our $t({{unit._}}.name, { "defaultValue": "{{unit._}}", "ns": "unit" }) has been promoted to veteran.`,
+  'Unit.promoted.body': `Our {{unit, unitName}} has been promoted to veteran.`,
   'Unit.promoted.title': 'Promoted to veteran',
-  'Unit.lost-at-sea.body': `Our $t({{unit._}}.name, { "defaultValue": "{{unit._}}", "ns": "unit" }) was lost at sea.`,
+  'Unit.lost-at-sea.body': `Our {{unit, unitName}} was lost at sea.`,
   'Unit.lost-at-sea.title': 'Unit lost at sea!',
   'Unit.trade-route-established.body': `$t(TradeRoute.goods.{{goods}}, { "defaultValue": "{{goods}}", "ns": "default" }) caravan from {{- home, cityName}} arrives in {{- city, cityName}}. The goods sold for {{bonus, number}} ${yieldMark(
     'Gold'
@@ -484,7 +484,7 @@ i18next.addResources('en', 'notification', {
   'Unit.nuclear-attack.body':
     'Nuclear weapons have been used by $t(Generic.civilization-name.nation, { "civilization": "{{player.civilization._}}", "ns": "default" })!',
   'Unit.nuclear-attack.title': 'Nuclear attack!',
-  'Unit.out-of-fuel.body': `Our $t({{unit._}}.name, { "defaultValue": "{{unit._}}", "ns": "unit" }) ran out of fuel and crashed.`,
+  'Unit.out-of-fuel.body': `Our {{unit, unitName}} ran out of fuel and crashed.`,
   'Unit.out-of-fuel.title': 'Out of fuel!',
   // M2c's (#1007): units upgraded in place, one notice for each old type.
   'Unit.upgraded.body': `Our $t({{from._}}.name, { "defaultValue": "{{from._}}", "ns": "unit" }) units have been upgraded to $t({{to._}}.name, { "defaultValue": "{{to._}}", "ns": "unit" }).`,

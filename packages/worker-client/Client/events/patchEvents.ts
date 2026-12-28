@@ -36,6 +36,7 @@ import {
 } from '../../contributions';
 import { narrowedOnTile, wasSentTo } from '../foreignForViewer';
 import { Rubble, instance as rubbleInstance } from '../../lib/rubble';
+import { sendMoved } from '../../AdditionalData/aboard';
 import { sendsTileYields } from '../../AdditionalData/cityTileYields';
 import type UnknownCity from '../../UnknownObjects/City';
 import {
@@ -67,7 +68,7 @@ export type PatchEventsContext = Pick<
     // The rubble destroyed cities leave, which breaks down as the turns go (`lib/rubble.ts`): every client's the same.
     rubble?: Pick<Rubble, 'changing'>;
     // Whether a unit that moved was aboard something: the game's own, unless given.
-    transports?: Pick<typeof defaultGame.transports, 'hasUnit'>;
+    transports?: Pick<typeof defaultGame.transports, 'getByUnit' | 'hasUnit'>;
   };
 
 export const registerPatchEvents = (
@@ -173,7 +174,7 @@ export const registerPatchEvents = (
       ctx.patches.city(unit.city());
 
       if (event === 'unit:created') {
-        ctx.patches.playerKey('units');
+        ctx.patches.playerKey('units', unit.player());
       }
     });
   });
@@ -266,7 +267,7 @@ export const registerPatchEvents = (
       ctx.patches.city(unit.city());
 
       if (ctx.view.owns(unit.player())) {
-        ctx.patches.playerKey('units');
+        ctx.patches.playerKey('units', unit.player());
       }
     });
   });
@@ -307,7 +308,7 @@ export const registerPatchEvents = (
         'hasCargo' in unit ||
         (ctx.transports ?? defaultGame.transports).hasUnit(unit);
 
-      ctx.patches.flush();
+      sendMoved(unit, () => ctx.patches.flush(), ctx.transports);
 
       if (boarding) {
         ctx.patches.tile(fromTile);
@@ -343,6 +344,14 @@ export const registerPatchEvents = (
     });
   });
 
+  // The list of cities of a player of ours who has lost one, where the whole player, sent for it, isn't them but the
+  //  first of a view of several (#1860).
+  const cityListGoes = (player: Player): void => {
+    if (player !== ctx.view.primary()) {
+      ctx.patches.playerKey('cities', player);
+    }
+  };
+
   on(
     'city:captured',
     (city: City, capturingPlayer: Player, originalPlayer: Player) => {
@@ -352,13 +361,9 @@ export const registerPatchEvents = (
       //  too late for a city screen open until then. A size 1 city that its capture destroys is already the
       //  capturer's when `city:destroyed` is raised, so its patches go from here. The notice comes from
       //  `city:lost`.
-      if (
-        [capturingPlayer, originalPlayer].some((player) =>
-          ctx.view.owns(player)
-        )
-      ) {
-        ctx.patches.cities();
-      }
+      [capturingPlayer, originalPlayer]
+        .filter((player) => ctx.view.owns(player))
+        .forEach((player) => ctx.patches.cities(player));
 
       // Our capture of it is told in `Client/notifications/city.ts`.
       if (ctx.view.owns(originalPlayer)) {
@@ -366,6 +371,7 @@ export const registerPatchEvents = (
         ctx.patches.wholePlayer(
           filterToReferenceAllExcept(Player, PlayerAction, Civilization)
         );
+        cityListGoes(originalPlayer);
       }
     }
   );
@@ -404,7 +410,7 @@ export const registerPatchEvents = (
 
     // A city founded, captured or destroyed is added to or gone from the player's list of cities (#411).
     if (listChanged && ctx.view.owns(city.player())) {
-      ctx.patches.playerKey('cities');
+      ctx.patches.playerKey('cities', city.player());
     }
   };
 
@@ -439,7 +445,7 @@ export const registerPatchEvents = (
 
     // Our other cities, as for one captured from us (#515): it may have been the capital, or held a wonder.
     if (ctx.view.owns(city.player())) {
-      ctx.patches.cities();
+      ctx.patches.cities(city.player());
     }
   });
 
@@ -489,7 +495,7 @@ export const registerPatchEvents = (
   //  built, sold, sabotaged, or lost with its city, whoever's turn it is.
   on('palace:changed', (player: Player) => {
     if (ctx.view.owns(player)) {
-      ctx.patches.cities();
+      ctx.patches.cities(player);
     }
   });
 
@@ -511,7 +517,7 @@ export const registerPatchEvents = (
   //  collapsed.
   on('player:government:changed', (player: Player) => {
     if (ctx.view.owns(player)) {
-      ctx.patches.governmentChanged();
+      ctx.patches.governmentChanged(player);
     }
   });
 
@@ -565,7 +571,7 @@ export const registerPatchEvents = (
     changed.forEach((tile: Tile) => ctx.patches.tile(tile));
 
     if (changed.length > 0) {
-      ctx.patches.cities();
+      ctx.patches.everyonesCities();
     }
   });
 
@@ -585,14 +591,19 @@ export const registerPatchEvents = (
         .forEach((tile: Tile) => ctx.patches.tile(tile));
     });
 
-    if (players.some((player) => ctx.view.owns(player))) {
+    const ours = players.filter((player) => ctx.view.owns(player));
+
+    if (ours.length > 0) {
       cities.forEach((city: City) =>
         city
           .tilesWorked()
           .entries()
           .forEach((tile: Tile) => ctx.patches.tile(tile))
       );
-      ctx.patches.cities();
+      ours.forEach((player) => {
+        ctx.patches.cities(player);
+        cityListGoes(player);
+      });
       ctx.patches.wholePlayer(
         filterToReference(PlayerWorld, PlayerTile, Tile, City)
       );
@@ -633,6 +644,18 @@ export const registerPatchEvents = (
       ctx.patches.wholePlayer(
         filterToReference(PlayerWorld, PlayerTile, Tile, City)
       );
+
+      // The whole player is the first of a view of several: another's list of units goes on its own, as their cities do
+      //  (`cityListGoes`), and with it the unit they've gained, which the page has had only as a rival's.
+      [player, previousPlayer]
+        .filter((owner) => ctx.view.owns(owner) && owner !== ctx.view.primary())
+        .forEach((owner) => {
+          ctx.patches.playerKey('units', owner);
+
+          if (owner === unit.player()) {
+            ctx.patches.unit(unit);
+          }
+        });
     }
   );
 
@@ -784,7 +807,7 @@ export const registerPatchEvents = (
   ['wonder:built', 'wonder:obsolete'].forEach((event) =>
     on(event, (_wonder: unknown, city: City) => {
       if (workerRules().walled !== undefined && ctx.view.owns(city.player())) {
-        ctx.patches.cities();
+        ctx.patches.cities(city.player());
       }
 
       redrawRivalCities(ctx.cities.getByPlayer(city.player()));

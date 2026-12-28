@@ -26,6 +26,7 @@ import Player from '@civ-clone/core-player/Player';
 import { RuleRegistry } from '@civ-clone/core-rule/RuleRegistry';
 import { Requirement } from '@civ-clone/core-requirement/Requirement';
 import Terrain from '@civ-clone/core-terrain/Terrain';
+import { Water } from '@civ-clone/core-terrain/Types';
 import TileImprovement from '@civ-clone/core-tile-improvement/TileImprovement';
 import Unit from '@civ-clone/core-unit/Unit';
 import Wonder from '@civ-clone/core-wonder/Wonder';
@@ -414,7 +415,8 @@ const notSaidOn = (Item: Class, notOn: unknown): boolean =>
  * `Item`'s effects among `described`, as they stand in `situation`: those about it, or about one of its base classes
  *  but for one whose `notOn` names it, or a class it's a kind of (an effect of every Wonder but those that have their
  *  own, say), then those about a square it's the `improvement` on (#1272), as the improvement's own, on those `squares`. A
- *  terrain's yield with a Road says it on the terrain's entry, and on the Road's as the trade it adds there.
+ *  terrain's yield with a Road says it on the terrain's entry, and on the Road's as the trade it adds there. What it costs
+ *  to enter water is what it costs ships, and says so (`domain`, #1312).
  */
 export const effectsOf = (
   Item: Class,
@@ -431,7 +433,12 @@ export const effectsOf = (
           (subject === Item || Item.prototype instanceof subject) &&
           !notSaidOn(Item, notOn)
       )
-      .map(({ subject, notOn, ...fields }) => fields as Described),
+      .map(({ subject, notOn, ...fields }) => fields as Described)
+      .map((fields) =>
+        fields.type === 'movement_cost' && Item.prototype instanceof Water
+          ? { ...fields, domain: 'water' }
+          : fields
+      ),
     // Only for a tile improvement: a Wonder that `acts_as` City Walls names them as its `improvement` too, but isn't a
     //  square they're on. And an effect's `improvement` can be a job with no entry (clearing a forest), which names
     //  no improvement here.

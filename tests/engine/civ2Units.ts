@@ -413,7 +413,10 @@ const run = async (): Promise<void> => {
         {
           view,
           players: defaultGame.players,
-          transports: { hasUnit: (unit: Unit) => carried.has(unit) },
+          transports: {
+            hasUnit: (unit: Unit) => carried.has(unit),
+            getByUnit: () => ({ transport: () => winner }),
+          },
           patches: {
             tile: (tile: any) => tile && patched.push(`tile ${tile.id()}`),
             unit: (unit: Unit) => patched.push(`unit ${unit.id()}`),

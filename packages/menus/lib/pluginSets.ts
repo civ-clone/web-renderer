@@ -12,6 +12,10 @@ import {
   setRuleSetTileset,
 } from '@civ-clone/ui-assets/lib/tilesets';
 import {
+  MapArt,
+  retryHostedTilesets,
+} from '@civ-clone/ui-assets/lib/installPacks';
+import {
   GameChoice,
   GameSetupPreset,
   gameOf,
@@ -27,6 +31,7 @@ import { isReplaceable } from '@civ-clone/ui-client/ReplaceableTransport';
 import { tell } from '@civ-clone/ui-client/lib/messages';
 import { RequestFailed } from '@civ-clone/core-data-client/AbstractTransport';
 import { gameName } from './gameNames';
+import { unsupportedGridMessage } from './savedGame';
 import { t } from 'i18next';
 
 // Which game a new game is (#668): civ.one's own rules, or another game's, drawn with that game's art where the player
@@ -61,18 +66,20 @@ export const setInstalledAddOns = (ids: string[]): void => {
   installedAddOns = [...ids];
 };
 
+// The game a new game is unless another is chosen, which needs no art of its own: a build that doesn't say has none.
+let defaultPluginSet: string | null = null;
+
+/** Says which set is the default game's (`civ-clone.defaultSet`), which the page's entry has from the build. */
+export const setDefaultPluginSet = (id: string): void => {
+  defaultPluginSet = id;
+};
+
 /**
  * The ids of every art pack that is installed: those imported, and those that ship with civ.one, which are installed
  *  until their sheet fails to load (`installPacks`), whether or not it has been fetched yet.
  */
 export const presentTilesets = (): string[] =>
   installedTilesets().map(({ id }) => id);
-
-/** The ids of every art pack that can be imported here, imported or not: not those that ship with civ.one. */
-export const importableTilesets = (): string[] =>
-  bundledTilesets()
-    .filter((tileset) => !isHosted(tileset))
-    .map(({ id }) => id);
 
 /**
  * Whether there can be another game to offer: once there is art beyond the interface's, which every game has, as a
@@ -121,25 +128,46 @@ export const gameChoices = ({
   };
 };
 
-/** Asks the worker which games there are, for the art here. Loads nothing. */
+/**
+ * Asks the worker which games there are, for the art here. Loads nothing. Art that ships but couldn't be loaded as the
+ *  page started is tried again first (#1193), so a game drawn with it is offered once it can be.
+ */
 export const askGameChoices = async (
   transport: Transport
-): Promise<GameChoices> =>
-  gameChoices(await transport.request(new PluginSets(presentTilesets())));
+): Promise<GameChoices> => {
+  await Promise.all(
+    [...new Set(bundledTilesets().map(({ grid }) => grid))].map((grid) =>
+      retryHostedTilesets(grid)
+    )
+  );
+
+  return gameChoices(
+    await transport.request(new PluginSets(presentTilesets()))
+  );
+};
+
+/**
+ * A save refused as none of the art its map is drawn with is here: going back to the menu, to import some or to load it
+ *  again once online, helps, where trying again at once may only refuse it again (#1193).
+ */
+export class SaveArtMissing extends Error {}
 
 /**
  * Has a saved game's map drawn with the art its rule set names (`setRuleSetTileset`), as a new game with it is
- *  (`playGame`), before it loads (#1114): `pluginSet` is the set the save names, if any. The worker is asked with the
- *  art here, and names the first of the set's own it has (Civ2's, or else the isometric pixel art). Asking loads
- *  nothing. A save whose rules need art none of which is here is refused, saying which to import, as the worker says
- *  when asked as if every pack that can be imported had been: unless `retry`, given, installs some of it first, as
- *  `prepareSavedMapArt` has it try again the sheets of the art that ships which failed as the page started, and the
- *  worker is asked again. A worker that can't say leaves the map drawn with the player's choice for its grid.
+ *  (`playGame`), before it loads (#1114): `pluginSet` is the set the save names, if any, and `topologyId` its map's
+ *  grid. The worker is asked with the art here, and names the set's own it has (Civ2's, or else the pixel art). Asking
+ *  loads nothing. A save whose rules have art of their own for its grid, none of which is here (whatever there is for
+ *  other grids, #1266), is refused, saying which to import and what couldn't be loaded, as the worker says when
+ *  asked as if every pack there is were here: unless `retry`, given, installs some of it first, as `prepareSavedMapArt`
+ *  has it try again the sheets of the art that ships which failed as the page started, and the worker is asked again.
+ *  With a worker that can't say, a save of the default game, whose rules need no art of their own, is drawn with the
+ *  player's choice for its grid, and any other is refused.
  */
 export const followSavedRuleSet = async (
   transport: Transport,
   pluginSet: unknown,
-  retry?: () => Promise<unknown>
+  topologyId: string,
+  retry: () => Promise<MapArt['failed']> = async () => []
 ): Promise<void> => {
   setRuleSetTileset(null);
 
@@ -147,52 +175,138 @@ export const followSavedRuleSet = async (
     return;
   }
 
-  let here: PluginSetOption | undefined, tileset: string | null;
-
-  const ask = async (): Promise<PluginSetOption | undefined> =>
-    (await transport.request(new PluginSets(presentTilesets()))).sets.find(
+  const ask = async (
+    tilesets: string[]
+  ): Promise<PluginSetOption | undefined> =>
+    (await transport.request(new PluginSets(tilesets))).sets.find(
       ({ id }) => id === pluginSet
     );
 
-  try {
-    here = await ask();
+  const onItsGrid = (ids: string[]): string[] =>
+      ids.filter((id) => gridOf(id) === topologyId),
+    // Rules that need no art, or have some here for the save's grid.
+    drawable = (option: PluginSetOption | undefined): boolean =>
+      option !== undefined &&
+      (gameTilesets(option).length === 0 ||
+        onItsGrid(gameTilesets(option)).length > 0);
 
-    // None of its art here: the art that ships tried again, when it's to be, and the worker asked again if any is now.
-    if (here === undefined && retry !== undefined) {
+  let here: PluginSetOption | undefined,
+    // The set's art for the save's grid, were every pack here: asked only when there's none of it.
+    wanted: string[] = [],
+    failed: MapArt['failed'] = [];
+
+  try {
+    here = await ask(presentTilesets());
+
+    // None of its art for that grid here: the art that ships tried again, and the worker asked again if any is now.
+    if (!drawable(here)) {
       const before = presentTilesets().join();
 
-      await retry();
+      failed = await retry();
 
       if (presentTilesets().join() !== before) {
-        here = await ask();
+        here = await ask(presentTilesets());
       }
     }
 
-    // None of its art here, or a set never offered: which art it would be drawn with, were it imported.
-    tileset =
-      here !== undefined
-        ? here.tileset
-        : (
-            await transport.request(new PluginSets(importableTilesets()))
-          ).sets.find(({ id }) => id === pluginSet)?.tileset ?? null;
+    if (!drawable(here)) {
+      wanted = onItsGrid(
+        gameTilesets(await ask(bundledTilesets().map(({ id }) => id)))
+      );
+    }
   } catch (error) {
     console.error(error);
 
-    return;
-  }
+    if (pluginSet === defaultPluginSet) {
+      return;
+    }
 
-  if (here === undefined && tileset !== null) {
     throw new Error(
-      t('SavedGame.needs-rules-art', {
+      t('SavedGame.rules-art-unknown', {
         game: gameName(pluginSet),
-        tileset:
-          bundledTilesets().find(({ id }) => id === tileset)?.name ?? tileset,
+        error: (error as Error)?.message ?? String(error),
       })
     );
   }
 
+  // Rules with no art of their own for the grid leave it to the player's choice.
+  if (wanted.length > 0) {
+    throw savedArtMissing(pluginSet, topologyId, wanted, failed);
+  }
+
   // Every pack of its own here, for the save's grid's to be found among them (#1249).
-  setRuleSetTileset(here === undefined ? tileset : gameTilesets(here));
+  setRuleSetTileset(gameTilesets(here));
+};
+
+// Why a save of `pluginSet` on `topologyId`'s grid is refused, when none of `wanted`, its rules' art, is here: which of
+//  them can be imported, and which that ships couldn't be loaded, and why, of those `failed`.
+const savedArtMissing = (
+  pluginSet: string,
+  topologyId: string,
+  wanted: string[],
+  failed: MapArt['failed']
+): Error => {
+  const imported = bundledTilesets().find(
+      (tileset) => wanted.includes(tileset.id) && !isHosted(tileset)
+    ),
+    [unloaded] = failed.filter(({ tileset }) => wanted.includes(tileset.id));
+
+  if (unloaded === undefined) {
+    return new SaveArtMissing(
+      t('SavedGame.needs-rules-art', {
+        game: gameName(pluginSet),
+        tileset: imported?.name ?? wanted[0],
+      })
+    );
+  }
+
+  const said = {
+    grid: t(`Grid.${topologyId}`, { defaultValue: topologyId }),
+    art: unloaded.tileset.name,
+    reason: unloaded.reason,
+  };
+
+  return new SaveArtMissing(
+    imported === undefined
+      ? t('SavedGame.art-not-loaded', said)
+      : t('SavedGame.art-not-loaded-or-import', {
+          ...said,
+          tileset: imported.name,
+        })
+  );
+};
+
+/**
+ * Why a save of `pluginSet` on `topologyId`'s grid is refused once the art its map would be drawn with couldn't be
+ *  loaded, `failed`: said as for a save none of whose rules' art is here (`followSavedRuleSet`), or, for rules with
+ *  none of their own for the grid, as any map on it.
+ */
+export const savedArtFailed = async (
+  transport: Transport,
+  pluginSet: unknown,
+  topologyId: string,
+  failed: MapArt['failed']
+): Promise<Error> => {
+  let wanted: string[] = [];
+
+  if (typeof pluginSet === 'string') {
+    try {
+      const { sets } = await transport.request(
+        new PluginSets(bundledTilesets().map(({ id }) => id))
+      );
+
+      wanted = gameTilesets(sets.find(({ id }) => id === pluginSet)).filter(
+        (id) => gridOf(id) === topologyId
+      );
+    } catch (error) {
+      // Which art to import can't be said for its rules; what couldn't be loaded still can.
+      console.error(error);
+    }
+  }
+
+  return wanted.length > 0
+    ? savedArtMissing(pluginSet as string, topologyId, wanted, failed)
+    : new SaveArtMissing(unsupportedGridMessage(topologyId, failed));
 };
 
 // Named here too for what has always imported it from here.

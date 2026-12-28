@@ -45,8 +45,11 @@ export type CameraTarget = {
   // The camera now, and the height it looks at.
   orbit(): Orbit;
   lookHeight(): number;
-  // Put the camera here at once, and draw it.
+  // Put the camera here at once, and draw it: a drag, a pinch or a turn takes hold of the map, so a glide it was on
+  //  stops where it is.
   setOrbit(orbit: Orbit): void;
+  // Put it here by a turn of the wheel, which doesn't: a glide it's on carries on, moved by as much.
+  zoomTo(orbit: Orbit): void;
   // The camera as it would be put, kept within what the view allows: on the world, and looking down at least as far
   //  as its distance needs.
   settle(orbit: Orbit): Orbit;
@@ -171,9 +174,18 @@ export class CameraInput {
     return this.#press.dragging() || this.#turning !== null;
   }
 
-  /** Whether it's moving the camera: dragged, turned, pinched, or gliding on after a flick. */
+  /**
+   * Whether it's moving the camera: dragged, turned, pinched by fingers or by Safari's trackpad gestures, or gliding on
+   *  after a flick. Not by the wheel, nor a trackpad's pinch that comes as the wheel with Ctrl held: each of its steps
+   *  moves the camera at once, and it says nothing of when it's done.
+   */
   moving(): boolean {
-    return this.dragging() || this.#pair !== null || this.#glide.gliding();
+    return (
+      this.dragging() ||
+      this.#pair !== null ||
+      this.#gesture !== null ||
+      this.#glide.gliding()
+    );
   }
 
   /** Takes its listeners off the canvas, and stops a glide. */
@@ -444,6 +456,12 @@ export class CameraInput {
     }
 
     this.#glide.stop();
+
+    // A trackpad's pinch comes as the wheel with Ctrl held, and takes hold of the map, as fingers do.
+    if (event.ctrlKey) {
+      this.#target.setOrbit(this.#target.orbit());
+    }
+
     this.#zoomAbout(steps, this.#at(event));
   }
 
@@ -459,14 +477,14 @@ export class CameraInput {
 
     // Above the horizon, or zoomed no further: about the middle.
     if (under === null || after === null || near.distance === orbit.distance) {
-      this.#target.setOrbit(near);
+      this.#target.zoomTo(near);
 
       return;
     }
 
     // The focus moved by as much as brings the ground that was under the point back under it, however much nearer the
     //  camera's come, or further down it looks.
-    this.#target.setOrbit({
+    this.#target.zoomTo({
       ...near,
       focus: [
         near.focus[0] + under[0] - after[0],

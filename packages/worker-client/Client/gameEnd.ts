@@ -2,6 +2,7 @@
 //  ending window sent whenever the game ends (or a saved game that had ended loads), our own destruction as an ending,
 //  and the details the window shows. Another civilization's destruction is told in `notifications/player.ts`.
 
+import { instance as gameIdInstance } from '../lib/gameId';
 import Advance from '@civ-clone/core-science/Advance';
 import Engine from '@civ-clone/core-engine/Engine';
 import GameResult from '@civ-clone/core-turn-based-game/GameResult';
@@ -49,17 +50,20 @@ export const gameOver = (
     // A player with no research (yet) has discovered nothing.
   }
 
-  return gameOverDetails(gameResult, ctx.player(), {
-    difficulty: difficulty === null ? null : typeNameOf(difficulty),
-    discovery:
-      discoveries.length === 0
-        ? null
-        : typeNameOf(discoveries[discoveries.length - 1]!.sourceClass()),
-    hasMet: (player: Player) => ctx.hasMet(player),
-    level: workerRules().difficultyLevel(ctx.difficulties),
-    score: ctx.civilizationScore(),
-    year: ctx.year.value(gameResult.turn()),
-  });
+  return {
+    ...gameOverDetails(gameResult, ctx.player(), {
+      difficulty: difficulty === null ? null : typeNameOf(difficulty),
+      discovery:
+        discoveries.length === 0
+          ? null
+          : typeNameOf(discoveries[discoveries.length - 1]!.sourceClass()),
+      hasMet: (player: Player) => ctx.hasMet(player),
+      level: workerRules().difficultyLevel(ctx.difficulties),
+      score: ctx.civilizationScore(),
+      year: ctx.year.value(gameResult.turn()),
+    }),
+    game: gameIdInstance.value(),
+  };
 };
 
 // The `retire` and `gameContinue` receivers, then the `game:over`, `game:loaded` and `player:defeated` listeners, in

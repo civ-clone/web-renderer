@@ -52,7 +52,7 @@ import overlayFor, {
   takenBy,
   takersOf,
   townSeedOf,
-  specialsOn,
+  ownSpecialsOn,
 } from './overlay/overlayFor';
 import overlayMesh, {
   NORMAL_STEP,
@@ -1545,9 +1545,8 @@ class Land {
 
     return JSON.stringify([
       tile.terrain?._ ?? 'Unknown',
+      // Not the specials its marks stand for (`TileMarkLook#special`), which move no Wonder (`ownSpecialsOn`).
       (tile.terrain?.features ?? []).map(({ _ }) => _),
-      // And the specials its marks stand for (`TileMarkLook#special`).
-      specialsOn(tile),
       isSea(tile),
       takersOf(tile),
       tile.goodyHut !== null && tile.goodyHut !== undefined,
@@ -2034,8 +2033,9 @@ class Land {
           quay: quays.has(key),
           hill: terrain === 'Hills',
           river: hasRiver(tile),
-          // Not a natural wonder, which isn't drawn as a special: it takes the square.
-          special: specialsOn(tile).length > 0,
+          // Not a natural wonder, which isn't drawn as a special: it takes the tile. Nor a mark's, which may come
+          //  once the Wonder stands.
+          special: ownSpecialsOn(tile).length > 0,
         };
       });
   }

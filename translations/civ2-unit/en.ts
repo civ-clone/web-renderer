@@ -84,7 +84,7 @@ const the = (path: string): string =>
     `the $t(Generic.civilization-name.plural, { "civilization": "{{${path}.civilization._}}", "ns": "default" })`,
   The = (path: string): string =>
     `The $t(Generic.civilization-name.plural, { "civilization": "{{${path}.civilization._}}", "ns": "default" })`,
-  unit = '$t({{unit._}}.name, { "defaultValue": "{{unit._}}", "ns": "unit" })';
+  unit = '{{unit, unitName}}';
 
 i18next.addResources('en', 'notification', {
   'Espionage.water-poisoned-by-us.title': 'Water poisoned',

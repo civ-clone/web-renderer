@@ -13,7 +13,11 @@
 
 import './lib/grids';
 import './lib/artPacks';
-import { installTilesets } from '@civ-clone/ui-assets/lib/tilesets';
+import {
+  installTilesets,
+  setSheetFailed,
+} from '@civ-clone/ui-assets/lib/tilesets';
+import { assetStore } from '@civ-clone/ui-assets/AssetStore';
 import { failStore, resetStore, storedRecords } from './lib/FakeStore';
 import {
   fileName,
@@ -34,10 +38,17 @@ import {
 } from '@civ-clone/ui-protocol/lib/saveRepairs';
 import i18next, { t } from 'i18next';
 import {
+  keepRaisedFor,
   offerToFix,
   repairedSave,
   reopening,
 } from '@civ-clone/ui-game/lib/savedLoads';
+import {
+  storeCarriedRaised,
+  takeCarriedRaised,
+} from '@civ-clone/ui-client/lib/raisedActions';
+import { join } from 'path';
+import { readFileSync } from 'fs';
 
 // `loadSaveFromFile`, as a menu calls it, offering a save that needs fixing for it (`askRepair`): left, unless a check
 //  says otherwise.
@@ -216,7 +227,7 @@ const reset = () => {
 
   expect(
     'a save larger than the sessionStorage limit is handed over (#5)',
-    storedRecords().get('civ-clone:pending-save'),
+    storedRecords().get(session.get('civ-clone:pending-save')!),
     large
   );
   expect('and the page reloads into it', reloads, 1);
@@ -252,6 +263,127 @@ const reset = () => {
     'a save with no marker is not another tab’s to take',
     await takePendingSave(),
     null
+  );
+
+  // Two tabs loading at once (#1155): each has a `sessionStorage` of its own, swapped in here as each acts, over the
+  //  one store they share.
+  reset();
+
+  const tabs: [string, string][][] = [[], []],
+    inTab = async <T>(tab: number, act: () => Promise<T>): Promise<T> => {
+      session.clear();
+      tabs[tab]!.forEach(([key, value]) => session.set(key, value));
+
+      const result = await act();
+
+      tabs[tab] = [...session];
+
+      return result;
+    },
+    handOver = (tab: number, data: string): Promise<void> =>
+      inTab(tab, () => handOverLoad({ data, seats: {} })),
+    read = (tab: number): Promise<string | null> =>
+      inTab(tab, async () => (await readPendingSave())?.data ?? null);
+
+  await handOver(0, 'first tab’s');
+  await handOver(1, 'second tab’s');
+
+  const firstReads = await read(0);
+
+  await inTab(0, discardPendingSave);
+
+  expect(
+    'two tabs loading at once each read their own save, and the one finished first leaves the other’s',
+    JSON.stringify([firstReads, await read(1), storedRecords().size]),
+    JSON.stringify(['first tab’s', 'second tab’s', 1])
+  );
+
+  // The first's art failed, and it's reloaded after the second handed its own over.
+  reset();
+  tabs[0] = [];
+  tabs[1] = [];
+
+  await handOver(0, 'first tab’s');
+  await read(0);
+  await handOver(1, 'second tab’s');
+
+  expect(
+    'a tab reloading to try again reads its own save, not the one handed over since',
+    await read(0),
+    'first tab’s'
+  );
+
+  // A tab handing over again before it has loaded leaves only the newer record.
+  await handOver(0, 'first tab’s again');
+
+  expect(
+    'a tab handing over again replaces its own record only',
+    JSON.stringify([await read(0), await read(1), storedRecords().size]),
+    JSON.stringify(['first tab’s again', 'second tab’s', 2])
+  );
+
+  // Left by tabs closed before they loaded: cleared by age at a later hand-over, an older build's counted from when
+  //  it's first seen. And that build's marker still finds its save.
+  const { now } = Date,
+    day = 24 * 60 * 60 * 1000;
+  let later = 0;
+
+  Date.now = (): number => now() + later;
+
+  try {
+    reset();
+    tabs[0] = [];
+    tabs[1] = [['civ-clone:pending-save', 'waiting']];
+    storedRecords().set('civ-clone:pending-save', 'an older build’s');
+
+    expect(
+      'a save handed over by an older build, marked only as waiting, is still read',
+      await read(1),
+      'an older build’s'
+    );
+
+    tabs[1] = [];
+    await handOver(1, 'left by a closed tab');
+    later = day / 2;
+    tabs[1] = [];
+    await handOver(1, 'a later one');
+
+    expect(
+      'records less than a day old are left for their tabs',
+      [...storedRecords().values()].filter(
+        (value) => !/^\d+$/.test(value as string)
+      ).length,
+      3
+    );
+
+    later = day * 1.25;
+    tabs[1] = [];
+    await handOver(1, 'the latest');
+
+    expect(
+      'and those more than a day old are cleared, an older build’s from when it was first seen',
+      JSON.stringify([...storedRecords().values()].sort()),
+      JSON.stringify(['a later one', 'the latest'])
+    );
+  } finally {
+    Date.now = now;
+  }
+
+  // Discarding an older build's takes its record only.
+  reset();
+  tabs[0] = [['civ-clone:pending-save', 'waiting']];
+  tabs[1] = [];
+  storedRecords().set('civ-clone:pending-save', 'an older build’s');
+  await handOver(1, 'second tab’s');
+  await inTab(0, discardPendingSave);
+
+  expect(
+    'discarding an older build’s save leaves another tab’s',
+    JSON.stringify([
+      storedRecords().has('civ-clone:pending-save'),
+      await read(1),
+    ]),
+    JSON.stringify([false, 'second tab’s'])
   );
 
   // Read, not taken, until its load is sent (#1114): a load that stops before then, as its map's art couldn't be
@@ -291,14 +423,14 @@ const reset = () => {
     JSON.stringify([
       here,
       reloads,
-      storedRecords().get('civ-clone:pending-save') ?? null,
+      storedRecords().size,
       session.size,
       alerts.length,
     ]),
     JSON.stringify([
       [{ data: retried, seats: {}, fixAs: { name: 'civ-clone (fixed)' } }],
       0,
-      null,
+      0,
       0,
       0,
     ])
@@ -773,6 +905,52 @@ const reset = () => {
     alerts.join(),
     'That save’s map is Isometric, drawn with art from Civilization II, which hasn’t been imported, so it has not been loaded. Import it in Options, under Art and sound, then load the save again.'
   );
+
+  // The sheets that ship failed as the page started (#1193): tried again before the save is refused, on the menu, and
+  //  said, with what else would do.
+  {
+    const { loadHostedPack } = assetStore,
+      loadWith = async (topologyId: string): Promise<string> => {
+        reset();
+        await loadSaveFromFile(
+          new File([onGrid(topologyId)], 'art.civ-clone.json')
+        ).catch(() => {});
+
+        return alerts.join();
+      };
+
+    ['hex-pixelart', 'iso-pixelart'].forEach((id) =>
+      setSheetFailed(id, 'Failed to fetch')
+    );
+    assetStore.loadHostedPack = async (): Promise<void> => {
+      throw new Error('Failed to fetch');
+    };
+
+    expect(
+      'a save whose art couldn’t be loaded is refused saying so, where there’s nothing to import',
+      await loadWith('hex-odd-r'),
+      'That save’s map is Hex, drawn with Pixel art (hexagonal), which couldn’t be loaded (Failed to fetch), so the save has not been loaded. Check that you’re online, then load it again.'
+    );
+    expect(
+      'and what to import instead, where something can be',
+      await loadWith('staggered-iso'),
+      'That save’s map is Isometric, drawn with Pixel art (isometric), which couldn’t be loaded (Failed to fetch), so the save has not been loaded. Check that you’re online, then load it again, or import Civilization II in Options, under Art and sound.'
+    );
+    expect('and neither is handed over', storedRecords().size, 0);
+
+    assetStore.loadHostedPack = async (): Promise<void> => {};
+
+    expect(
+      'once its art can be loaded again, nothing is said',
+      await loadWith('hex-odd-r'),
+      ''
+    );
+    expect('and it loads', storedRecords().size, 1);
+
+    assetStore.loadHostedPack = loadHostedPack;
+    setSheetFailed('iso-pixelart', null);
+    reset();
+  }
   expect('and is not handed over', storedRecords().size, 0);
 
   // The sets installed as the page installs them: the pixel art's hexagonal and isometric ones with them, as they ship
@@ -848,6 +1026,37 @@ const reset = () => {
         reopening(chosen, false, true),
       ]),
       JSON.stringify(['here', 'here', 'here', 'reload', 'reload', 'hand-over'])
+    );
+  }
+
+  // What was raised in a game handed over is kept for that save alone (#2343): not for the menu it's given up for, nor
+  //  for another save loaded from there, whose player may well have the same id.
+  {
+    const chosen: PendingLoad = { data: '{}', seats: {} },
+      keptFor = (load: PendingLoad | null, handedOver: boolean): boolean => {
+        storeCarriedRaised({ turn: 1, kept: [], player: 'Player-1' });
+        keepRaisedFor(load, handedOver);
+
+        return takeCarriedRaised() !== null;
+      };
+
+    expect(
+      'what was raised is kept for the save handed over with it, and for no other game',
+      JSON.stringify([
+        keptFor(chosen, true),
+        keptFor(chosen, false),
+        keptFor(null, true),
+        keptFor(null, false),
+      ]),
+      JSON.stringify([true, false, false, false])
+    );
+    // The page's own start can't be run here.
+    expect(
+      'and the page says so of whatever it opens',
+      /async #open\([^{]*\{[^}]*keepRaisedFor\(pendingLoad, handedOver\);/.test(
+        readFileSync(join('packages', 'game', 'bootstrap.ts'), 'utf8')
+      ),
+      true
     );
   }
 

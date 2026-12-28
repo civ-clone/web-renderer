@@ -1,5 +1,11 @@
 // The game setup's fields and seats, which the classic interface's setup window and the resume window (#608) share.
 .game-setup {
+  // What a field says under it, as Map view does.
+  .hint {
+    color: var(--ui-fg-muted);
+    margin: 0.25rem 0.5rem 0;
+  }
+
   .option {
     display: flex;
     justify-content: space-between;
@@ -60,6 +66,46 @@
       margin: 0.5rem;
     }
   }
+}
+
+// How many city states a new game has (#2299), in either interface's setup, and a row for each beneath it.
+.game-setup-city-states {
+  flex: none;
+
+  .game-setup-city-states-heading,
+  .game-setup-stepper {
+    align-items: center;
+    display: flex;
+    gap: 0.75em;
+  }
+
+  h4 {
+    margin: 0;
+  }
+
+  .game-setup-count {
+    font-variant-numeric: var(--type-figures);
+    min-width: 2ch;
+    text-align: center;
+  }
+
+  .game-setup-choose-city-states {
+    margin-top: 0.5rem;
+
+    > summary {
+      cursor: pointer;
+    }
+  }
+
+  // A row can be wider than a phone.
+  .game-setup-city-states-table {
+    margin-top: 0.5rem;
+    overflow-x: auto;
+  }
+}
+
+.game-setup > .game-setup-city-states {
+  margin: 1rem 0.5rem;
 }
 
 // The rule sets a new game can switch (#158), in either interface's setup: a set's checkbox, a line on what it does,
@@ -144,6 +190,10 @@
       gap: 0.5em;
     }
 
+    > label:has(> input[aria-disabled='true']) {
+      cursor: default;
+    }
+
     fieldset {
       border: 0;
       margin: 0;
@@ -153,7 +203,7 @@
 
     // A choice beneath a set switched off (#1008): its name, alternatives and lines muted with its radio buttons, and
     //  nothing in it to click.
-    fieldset:disabled {
+    fieldset[aria-disabled='true'] {
       color: var(--ui-fg-muted);
 
       .rule-set-alternative > label {

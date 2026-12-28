@@ -87,6 +87,7 @@ i18next.addResources('en', 'default', {
   'IntelligenceReport.military_one': 'Military: {{count, number}} Unit.',
   'IntelligenceReport.military_other': 'Military: {{count, number}} Units.',
   'IntelligenceReport.relations-peace': 'We are at PEACE with them.',
+  'IntelligenceReport.relations-status': 'Relations: {{- status}}.',
   'IntelligenceReport.relations-war': 'We are at WAR with them.',
   // Civ2's treaties beyond peace and war (M2d), and how they feel toward us.
   'IntelligenceReport.relations-alliance': 'We are ALLIED with them.',

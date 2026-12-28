@@ -63,6 +63,7 @@ expect('what each option starts as', optionDefaults(), {
   map3dQuality: 'high',
   map3dColours: 'neutral',
   map3dGrid: false,
+  map3dUnitBases: true,
   colourScheme: 'system',
   sound: true,
   soundVolume: 70,
@@ -106,6 +107,7 @@ expect(
     [
       'map3d',
       'map3dUnitSize',
+      'map3dUnitBases',
       'map3dWalks',
       'map3dRivalsWalk',
       'map3dQuality',

@@ -6,11 +6,19 @@
 //  #1375), so the land under it can be seen.
 
 import { City, Player, Tile, Unit } from '@civ-clone/ui-protocol/types';
+import {
+  cityStateColour,
+  isCityState,
+} from '@civ-clone/ui-protocol/lib/cityState';
 import unitShown from '@civ-clone/ui-map/lib/unitShown';
+import type { FlagMark } from '@civ-clone/ui-client/lib/unitMarks';
 import { promotionsOf } from '@civ-clone/ui-client/lib/promotions';
 
-/** Two colours, a civilization's first and second, as CSS colours. */
-export type MarkerColours = readonly [string, string];
+/**
+ * Two colours, a civilization's first and second, as CSS colours, and a third where its units' stands aren't in its
+ *  second: a city state's, in black (#2299).
+ */
+export type MarkerColours = readonly [string, string, string?];
 
 export type CityMarker = {
   name: string;
@@ -43,9 +51,9 @@ export type UnitMarker = {
   //  add-on's: `Promotion` in its class chain), marked with a ★.
   fortified: boolean;
   veteran: boolean;
-  // What a game's plugins mark it with (`unitMarks`), in order: each mark's text, said on its flag after the rest
-  //  (a level owed's chevron, say). None where they mark it with nothing.
-  marks?: readonly string[];
+  // What a game's plugins mark it with (`unitMarks`), in order, on its flag after the rest: each mark's text (a level
+  //  owed's chevron, say), or its drawing (a religion's icon). None where they mark it with nothing.
+  marks?: readonly FlagMark[];
   // Its hit points as a fraction of its most, where the rules have them (Civ2) and it's hurt; `null` otherwise.
   health: number | null;
   // The letter for what it's busy with, as the 2D map writes it over the unit, or nothing.
@@ -83,12 +91,16 @@ export const coloursOf = (
     return NO_COLOURS;
   }
 
-  return [colours[0], typeof colours[1] === 'string' ? colours[1] : colours[0]];
+  const second = typeof colours[1] === 'string' ? colours[1] : colours[0];
+
+  return isCityState(player)
+    ? [colours[0], second, cityStateColour]
+    : [colours[0], second];
 };
 
 /**
  * The unit the 2D map draws on top of `units` (`unitShown`): the active one, or the best defender, `atSea` of those
- *  aboard nothing.
+ *  aboard nothing, if any is.
  */
 export const unitOnTop = (
   units: readonly Unit[],
@@ -104,8 +116,8 @@ export type MarkerWords = {
   cityName?: (city: City) => string;
   unitStatus?: (unit: Unit) => string | null;
   // What a game's plugins mark a unit with (the page's `unitMarks`, in `@civ-clone/ui-client/lib/unitMarks`): each mark's
-  //  text, in order. The 3D map's script has none of the page's registries, so it's handed them.
-  unitMarks?: (unit: Unit) => readonly string[];
+  //  text or drawing, in order. The 3D map's script has none of the page's registries, so it's handed them.
+  unitMarks?: (unit: Unit) => readonly FlagMark[];
 };
 
 // A unit's hit points as a fraction of its most, when it has lost some.
@@ -115,13 +127,13 @@ const healthOf = (unit: Unit): number | null => {
   return max > 0 && current < max ? Math.max(0, current / max) : null;
 };
 
-// The texts of what a game's plugins mark a unit with, as the page says (`MarkerWords['unitMarks']`): kept off the
+// What a game's plugins mark a unit with, as the page says (`MarkerWords['unitMarks']`): kept off the
 //  marker where there are none, so a marker with no plugin's marks is as it was.
 const marksOf = (
   unit: Unit,
   words: MarkerWords
-): { marks?: readonly string[] } => {
-  const marks = (words.unitMarks?.(unit) ?? []).filter((text) => text !== '');
+): { marks?: readonly FlagMark[] } => {
+  const marks = (words.unitMarks?.(unit) ?? []).filter((mark) => mark !== '');
 
   return marks.length === 0 ? {} : { marks: [...marks] };
 };
@@ -129,7 +141,8 @@ const marksOf = (
 /**
  * What to mark on `tile`, with the unit `activeUnitId` active, and the units and cities `shown` or hidden (`t`):
  *  nothing, for a square with neither. Its words are the page's, where it gives them; and its unit's drawn with the
- *  model `modelOf` says for its type, where it says one.
+ *  model `modelOf` says for its type, where it says one. `topUnitId`'s on top, where it's given and there, whichever's
+ *  active or the best defender: what fell in a battle, say, is drawn with the unit that fought on top (#1344).
  */
 export const markerFor = (
   tile: Pick<Tile, 'city' | 'units'> & Partial<Pick<Tile, 'isWater'>>,
@@ -138,10 +151,13 @@ export const markerFor = (
   words: MarkerWords = {},
   facingOf: (unit: Unit) => number = () => 0,
   unitSize: number = 1,
-  modelOf: (type: string) => string | null = () => null
+  modelOf: (type: string) => string | null = () => null,
+  topUnitId: string | null = null
 ): TileMarker | null => {
   const units = tile.units ?? [],
-    top = unitOnTop(units, activeUnitId, tile.isWater === true && !tile.city),
+    top =
+      units.find(({ id }) => id === topUnitId) ??
+      unitOnTop(units, activeUnitId, tile.isWater === true && !tile.city),
     active = top !== null && top.id === activeUnitId,
     model = top === null ? null : modelOf(top._),
     city: CityMarker | null =

@@ -217,9 +217,10 @@ What an entry contains:
   reviewer. `npm run test:changelog` covers the shapes.
 - **External changes** compare the `@civ-clone` packages resolved in the
   lockfile at the commit and its parent — `pnpm-lock.yaml`, or `yarn.lock` for
-  commits from before the switch — and list each one added, updated or removed,
-  with the commit messages between the two published versions (tags `v0.1.x`,
-  or bare `0.1.x` from before `civ publish`). `package.json` cannot be used for
+  commits from before the switch — and list each repository added, updated or
+  removed, with the commit messages between the two published versions (tags
+  `v0.1.x`, or bare `0.1.x` from before `civ publish`) or commits. A plugin's
+  packages are one entry, by their repository (`plugin-religion`). `package.json` cannot be used for
   this: it holds `^0.1.0` ranges, which do not change when a patch is published.
 
 An entry is built only from git and the lockfile (plus the engine repositories'

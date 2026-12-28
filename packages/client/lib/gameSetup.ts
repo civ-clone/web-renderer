@@ -7,13 +7,17 @@ import severalPeopleAsked from './severalPeople';
 import {
   WorldSize,
   customSizeProblem,
+  defaultCityStates,
   defaultWorldSize,
   earthWorldSizesFor,
+  mostCityStates,
+  nearestSize,
   ruleWorldSizes,
   withinPlayers,
   worldSizesFor,
 } from './worldSizes';
 import AIClients from '@civ-clone/ui-protocol/Requests/AIClients';
+import CityStateTypes from '@civ-clone/ui-protocol/Requests/CityStateTypes';
 import CivilizationsRuledOut, {
   CivilizationsRuledOutQuery,
 } from '@civ-clone/ui-protocol/Requests/CivilizationsRuledOut';
@@ -75,7 +79,19 @@ export type GameSetupPreset = {
    *  the default.
    */
   seats?: (Pick<SeatState, 'kind' | 'name'> &
-    Partial<Pick<SeatState, 'civilization' | 'leader' | 'ai'>>)[];
+    Partial<
+      Pick<
+        SeatState,
+        'civilization' | 'leader' | 'ai' | 'cityState' | 'cityStateType'
+      >
+    >)[];
+  /** Those set aside for want of room, which come back when there is some. */
+  setAside?: GameSetupPreset['seats'];
+  /**
+   * How many city states it had (#2299), or the last setup before it that had any to offer: this game has as many, or
+   *  its map's own number where none has said.
+   */
+  cityStates?: number;
   /**
    * The grid the player chose (#1248), kept where this game can be on it: by a game with no grid of its own, or by one
    *  with a grid of its own (Civ2's, #1249) only from a setup for the same game (`game`), its other rules.
@@ -146,12 +162,20 @@ export type SeatState = {
   civilization: string;
   leader: string;
   ai: string;
+  /** Played by the computer as a city state (#2299), with a single city. These come after every other seat. */
+  cityState?: true;
+  /** That city state's type, or `random` (as when it's left out). */
+  cityStateType?: string;
 };
 
 /** What the worker answers before the setup is built. */
 export type SetupData = {
   aiClients: string[];
   civilizations: CivilizationOption[];
+  /** The civilizations a city state's seat can have beside those (#2299). None, for a game with no city states. */
+  cityStates?: CivilizationOption[];
+  /** The types a city state can be. None, for a game with no city states. */
+  cityStateTypes?: string[];
   difficulties: DifficultyOption[];
   existing: { [key: string]: any };
   /** The rule sets a new game can switch (#158), as they start. None, from a worker that offers none. */
@@ -187,7 +211,7 @@ export const requestSetupData = async (
   // The rule sets switched in a setup before this one (#1248): those the rules know are made.
   ruleSetChoices: RuleSetChoice[] = []
 ): Promise<SetupData> => {
-  const [civilizations, aiClients, difficulties, ruleSets, existing] =
+  const [playable, aiClients, difficulties, ruleSets, existing] =
     await Promise.all([
       transport.request(new Civilizations()),
       transport.request(new AIClients()),
@@ -208,7 +232,21 @@ export const requestSetupData = async (
       ),
     ]);
 
-  return { aiClients, civilizations, difficulties, existing, ruleSets };
+  const cityStates = playable.filter(({ cityStateOnly }) => cityStateOnly);
+
+  return {
+    aiClients,
+    civilizations: playable.filter(({ cityStateOnly }) => !cityStateOnly),
+    cityStates,
+    // Asked only of a game that has some to play.
+    cityStateTypes:
+      cityStates.length === 0
+        ? []
+        : await transport.request(new CityStateTypes()),
+    difficulties,
+    existing,
+    ruleSets,
+  };
 };
 
 export class GameSetup {
@@ -218,14 +256,21 @@ export class GameSetup {
   // And the default add-ons it had cleared (#2298).
   readonly #clearedBefore: GameSetupPreset['clearedAddOns'];
 
+  readonly #drawable: TopologyId[] | null;
+
   topologyId: TopologyId = 'square';
   earth: boolean = false;
   size: WorldSize | null = defaultWorldSize;
   width: number = defaultWorldSize.width;
   height: number = defaultWorldSize.height;
 
-  // In player order.
+  // In player order, the city states' after every other.
   seats: SeatState[];
+  // The size whose own numbers of civilizations and city states the seats were last made up to.
+  #seatedFor: WorldSize | null = null;
+  // The seats something was chosen for that a smaller map had no room for, the last to go last: they come back when
+  //  there's room.
+  #setAside: SeatState[] = [];
 
   /** The level chosen, by its name. */
   difficulty: string;
@@ -253,6 +298,9 @@ export class GameSetup {
   switching: boolean = false;
   // The grid is the player's choice (#1249): picked here, or carried from a setup where it was, and so carried on.
   #gridChosen: boolean = false;
+  // The number of city states is the player's choice, made in Customise since the map's size last changed (#2299): it's
+  //  remembered for a map New Game doesn't offer again, even where it is that size's own number.
+  #cityStatesChosen: boolean = false;
   /** The setup's window has closed (#1248): a switch on its way opens nothing. */
   closed: boolean = false;
   // For each seat, the civilizations it can't have beside the other seats' on the map (#2298), as the worker last
@@ -269,8 +317,17 @@ export class GameSetup {
   // The setup closed while a start waited on a change: nothing is sent.
   #cancelled: boolean = false;
 
-  constructor(data: SetupData, preset: GameSetupPreset = {}) {
+  /**
+   * `drawable` are the grids a map can be drawn on here (#1161), which the setup keeps to: without the square one's art,
+   *  it starts on the first of the others, and has no Earth on a grid it can't draw. Null, or none, for every grid.
+   */
+  constructor(
+    data: SetupData,
+    preset: GameSetupPreset = {},
+    drawable: TopologyId[] | null = null
+  ) {
     this.data = data;
+    this.#drawable = drawable?.length ? drawable : null;
     this.#addOnsBefore = preset.addOns;
     this.#clearedBefore = preset.clearedAddOns;
 
@@ -299,7 +356,13 @@ export class GameSetup {
     //  size of that name (#1175), and on Earth only when its rules have an Earth of their own (#1176): the page's Earth
     //  maps are square and hex. It may be played on the other grids its art is for (#1249).
     const fixedGrid = this.fixedGrid(),
-      startGrid = this.defaultGrid();
+      ownGrid = this.defaultGrid(),
+      // Or, where the grid it would start on can't be drawn here, the first it can be on that can be.
+      startGrid =
+        this.#drawable === null ||
+        this.#drawable.includes(ownGrid ?? this.topologyId)
+          ? ownGrid
+          : this.gridChoices(this.#drawable)[0] ?? ownGrid;
 
     if (startGrid !== null) {
       const sizes = this.sizesOn(startGrid),
@@ -429,18 +492,22 @@ export class GameSetup {
 
     // Another game's seats, kept as far as this one has room: who plays each, and the names typed. Where there's no
     //  room for them all, the human's is kept, in place of the last that fits.
-    const carried = preset.seats ?? [],
+    //  A city state's seat goes where this game has no city states.
+    const carried = (preset.seats ?? []).filter(({ cityState }) => !cityState),
+      carriedStates = this.offersCityStates()
+        ? (preset.seats ?? []).filter(({ cityState }) => cityState)
+        : [],
       room = this.maxSeats(),
       human = carried.findIndex(({ kind }) => kind === 'human'),
       kept =
         human >= room && room > 0
           ? [...carried.slice(0, room - 1), carried[human]!]
-          : carried.slice(0, room);
-
-    if (kept.length > 0) {
-      this.seats = kept.map(({ kind, name, civilization, leader, ai }) => {
-        const seat = this.#newSeat(kind),
-          found = data.civilizations.find(
+          : carried.slice(0, room),
+      keep = (from: (typeof carried)[number]): SeatState => {
+        const { kind, name, civilization, leader, ai, cityState } = from,
+          cityStateType = from.cityStateType ?? RANDOM,
+          seat = this.#newSeat(kind),
+          found = this.civilizationsFor(from).find(
             (option) => option.name === civilization
           );
 
@@ -454,11 +521,38 @@ export class GameSetup {
               ? leader!
               : RANDOM,
           ai: ai !== undefined && data.aiClients.includes(ai) ? ai : seat.ai,
+          ...(cityState ? { cityState } : {}),
+          ...(cityState && this.cityStateTypes().includes(cityStateType)
+            ? { cityStateType }
+            : {}),
         };
-      });
+      };
+
+    if (kept.length > 0) {
+      this.seats = kept.map(keep);
     }
 
+    this.#setAside = (preset.setAside ?? [])
+      .filter(({ cityState }) => !cityState || this.offersCityStates())
+      .map(keep);
+
     this.#fillSeats();
+
+    // As many city states as it had, or, from a setup with none to offer, the map's own number.
+    this.seats.push(...carriedStates.map(keep));
+    this.#seatCount(
+      true,
+      Math.min(
+        preset.cityStates ??
+          (carriedStates.length > 0
+            ? carriedStates.length
+            : this.defaultCityStates()),
+        this.maxCityStates()
+      )
+    );
+
+    this.#giveBack();
+    this.#seatedFor = this.#sizeOrNearest();
   }
 
   /**
@@ -488,6 +582,8 @@ export class GameSetup {
     | 'land'
     | 'earth'
     | 'seats'
+    | 'setAside'
+    | 'cityStates'
     | 'topologyId'
     | 'game'
     | 'map'
@@ -510,13 +606,31 @@ export class GameSetup {
       difficulty: this.difficulty,
       land: { ...this.land },
       earth: this.earth,
-      seats: this.seats.map(({ kind, name, civilization, leader, ai }) => ({
-        kind,
-        name,
-        civilization,
-        leader,
-        ai,
-      })),
+      setAside: this.#setAside.map((seat) => ({ ...seat })),
+      seats: this.seats.map(
+        ({
+          kind,
+          name,
+          civilization,
+          leader,
+          ai,
+          cityState,
+          cityStateType,
+        }) => ({
+          kind,
+          name,
+          civilization,
+          leader,
+          ai,
+          ...(cityState ? { cityState } : {}),
+          ...(cityStateType === undefined ? {} : { cityStateType }),
+        })
+      ),
+      ...(this.offersCityStates()
+        ? { cityStates: this.cityStates().length }
+        : preset.cityStates === undefined
+        ? {}
+        : { cityStates: preset.cityStates }),
       // Only a grid the player chose: one of the game's own (Civ2's) isn't the player's to carry to another game, nor is
       //  the one it starts on, unless the player picked it (#1249).
       ...(this.fixedGrid() === null &&
@@ -620,18 +734,50 @@ export class GameSetup {
     };
   }
 
+  // The size chosen, or, for one typed in, the size nearest it: for one that isn't a size (yet), the last there was.
+  #sizeOrNearest(): WorldSize {
+    return (
+      this.size ??
+      nearestSize(this.sizesOn(this.topologyId), this.width, this.height) ??
+      this.#seatedFor ??
+      defaultWorldSize
+    );
+  }
+
+  /** How many civilizations the map has unless it's given more or fewer: a size typed in, as the nearest size has. */
   defaultSeatCount(): number {
+    return Math.min(this.#sizeOrNearest().players, this.maxSeats());
+  }
+
+  /** How many city states the map has unless it's given more or fewer (#2299): none, for rules without them. */
+  defaultCityStates(): number {
     return Math.min(
-      this.size?.players ??
-        this.data.worldSizes?.custom?.players ??
-        defaultWorldSize.players,
-      this.maxSeats()
+      defaultCityStates(this.#sizeOrNearest()),
+      this.maxCityStates()
     );
   }
 
   /**
-   * As many seats as the map has room for, or as there are civilizations to play. A size typed in has room for as many
-   *  as the rules say (#1175), when they say.
+   * As many as the map has room for, or as there are nations to play them once every other seat has one: a city state
+   *  can be one of the civilizations.
+   */
+  maxCityStates(): number {
+    return this.offersCityStates()
+      ? Math.max(
+          0,
+          Math.min(
+            mostCityStates(this.#sizeOrNearest()),
+            (this.data.cityStates ?? []).length +
+              this.data.civilizations.length -
+              this.#playerSeats()
+          )
+        )
+      : 0;
+  }
+
+  /**
+   * As many seats, leaving out the city states', as the map has room for, or as there are civilizations to play. A size
+   *  typed in has room for as many as the rules say (#1175), when they say.
    */
   maxSeats(): number {
     return Math.min(
@@ -692,11 +838,14 @@ export class GameSetup {
       : [game.grid];
   }
 
-  /** Whether the game can be played on `topologyId`'s grid. */
+  /** Whether the game can be played on `topologyId`'s grid, and a map on it drawn here. */
   allowsGrid(topologyId: TopologyId): boolean {
     const grids = this.grids();
 
-    return grids === null || grids.includes(topologyId);
+    return (
+      (grids === null || grids.includes(topologyId)) &&
+      (this.#drawable === null || this.#drawable.includes(topologyId))
+    );
   }
 
   /** Of `drawable` (the grids a map can be drawn on), those the game can be played on. */
@@ -723,14 +872,16 @@ export class GameSetup {
 
   /**
    * The grid Earth is on: the rules' own Earth's (Civ2's), or else the grid chosen where Civilization's Earth is on it
-   *  (square or hex, #1555), or else square.
+   *  (square or hex, #1555), or else square, or hex where the square map can't be drawn here (#1161).
    */
   earthGrid(): TopologyId {
     return (
       this.rulesGrid() ??
       (earthWorldSizesFor(this.topologyId).length > 0
         ? this.topologyId
-        : 'square')
+        : (['square', 'hex-odd-r'] as const).find((grid) =>
+            this.allowsGrid(grid)
+          ) ?? 'square')
     );
   }
 
@@ -782,7 +933,7 @@ export class GameSetup {
         : [];
     }
 
-    return this.defaultGrid() === null
+    return this.defaultGrid() === null && this.allowsGrid(this.earthGrid())
       ? earthWorldSizesFor(this.earthGrid())
       : [];
   }
@@ -891,42 +1042,199 @@ export class GameSetup {
     this.#settle();
   }
 
-  /** A size typed in is a custom world, and never Earth. */
+  /**
+   * A size typed in is a custom world, and never Earth. The seats are left as they are until `settleCustomSize`: half of
+   *  a number (the 8 of 84) is another size altogether.
+   */
   setCustomSize(width: number, height: number): void {
     this.width = width;
     this.height = height;
     this.size = null;
     this.earth = false;
-
-    this.#settle();
   }
 
-  // Earth is on the game's own grid (Civ2's), or else the grid chosen, square or hex. A smaller map has room for fewer:
-  //  computer seats go first, from the end, so the human's stays.
+  /** The size typed in is as it's meant to be: the seats are made up to the numbers of the size nearest it. */
+  settleCustomSize(): void {
+    if (this.size === null) {
+      this.#settle();
+    }
+  }
+
+  // Earth is on the game's own grid (Civ2's), or else the grid chosen, square or hex. Another size has its own numbers of
+  //  civilizations and city states; the same one keeps those there are, as far as it has room.
   #settle(): void {
     if (this.earth) {
       this.topologyId = this.earthGrid();
     }
 
-    while (this.seats.length > this.maxSeats()) {
-      const last = [...this.seats]
-        .reverse()
-        .find((seat) => seat.kind === 'computer');
+    const size = this.#sizeOrNearest(),
+      resized = size.key !== this.#seatedFor?.key;
 
-      this.seats.splice(this.seats.indexOf(last ?? this.seats[0]!), 1);
+    this.#seatedFor = size;
+
+    if (resized) {
+      this.#cityStatesChosen = false;
     }
 
+    this.#seatCount(
+      false,
+      resized
+        ? this.defaultSeatCount()
+        : Math.min(this.#playerSeats(), this.maxSeats())
+    );
     this.#fillSeats();
+    this.#seatCount(
+      true,
+      resized
+        ? this.defaultCityStates()
+        : Math.min(this.cityStates().length, this.maxCityStates())
+    );
+    this.#giveBack();
+  }
+
+  // The city states playing a civilization the other seats could.
+  #borrowing(): SeatState[] {
+    return this.cityStates().filter(({ civilization }) =>
+      this.data.civilizations.some(({ name }) => name === civilization)
+    );
+  }
+
+  // Leaves the other seats a civilization each: the last city states playing one of theirs are left to chance.
+  #giveBack(): void {
+    this.#borrowing()
+      .slice(Math.max(0, this.data.civilizations.length - this.#playerSeats()))
+      .forEach((seat) => this.setCivilization(seat, RANDOM));
+  }
+
+  // Nothing has been chosen for it: a computer's, all left to chance.
+  #untouched(seat: SeatState): boolean {
+    return (
+      seat.kind === 'computer' &&
+      seat.civilization === RANDOM &&
+      seat.ai === (this.data.aiClients[0] ?? '') &&
+      (seat.cityStateType ?? RANDOM) === RANDOM
+    );
+  }
+
+  // Makes the city states' seats, or the others', up to `count`. Too many, and those nothing has been chosen for go
+  //  first, from the end, then other computers', so the human's stays; too few, and those set aside come back first, one
+  //  whose civilization has been taken since left to chance.
+  #seatCount(cityState: boolean, count: number): void {
+    const own = (seat: SeatState): boolean =>
+      Boolean(seat.cityState) === cityState;
+
+    for (;;) {
+      const seats = this.seats.filter(own).reverse();
+
+      if (seats.length <= count) {
+        break;
+      }
+
+      const going =
+        seats.find((seat) => this.#untouched(seat)) ??
+        seats.find(({ kind }) => kind === 'computer') ??
+        seats[0]!;
+
+      this.seats.splice(this.seats.indexOf(going), 1);
+
+      if (!this.#untouched(going)) {
+        this.#setAside.push(going);
+      }
+    }
+
+    while (this.seats.filter(own).length < count) {
+      const back = [...this.#setAside].reverse().find(own);
+
+      if (back !== undefined) {
+        this.#setAside.splice(this.#setAside.indexOf(back), 1);
+        // Chosen after what has been chosen since, which it gives way to.
+        this.#chosenAt.delete(back);
+
+        if (this.taken(back).has(back.civilization)) {
+          this.setCivilization(back, RANDOM);
+        }
+
+        if (!this.canBeHuman(back)) {
+          back.kind = 'computer';
+        }
+      }
+
+      if (cityState) {
+        this.seats.push(
+          back ?? { ...this.#newSeat('computer'), cityState: true }
+        );
+      } else {
+        this.#insertSeat(back);
+      }
+    }
   }
 
   canAddSeat(): boolean {
-    return this.seats.length < this.maxSeats();
+    return this.#playerSeats() < this.maxSeats();
   }
 
   addSeat(): void {
     if (this.canAddSeat()) {
-      this.seats.push(this.#newSeat('computer'));
+      this.#insertSeat();
+      // It may take the last nation there was for a city state.
+      this.setCityStates(this.cityStates().length);
     }
+  }
+
+  // A computer's seat after the last that isn't a city state's: those come after the rest.
+  #insertSeat(seat: SeatState = this.#newSeat('computer')): void {
+    this.seats.splice(this.#playerSeats(), 0, seat);
+  }
+
+  // How many seats aren't a city state's.
+  #playerSeats(): number {
+    return this.seats.filter(({ cityState }) => !cityState).length;
+  }
+
+  /** Whether the game can have city states (#2299): its rules have some to play. */
+  offersCityStates(): boolean {
+    return (this.data.cityStates ?? []).length > 0;
+  }
+
+  /** The types a city state's seat chooses from, beside leaving it to chance. */
+  cityStateTypes(): string[] {
+    return this.data.cityStateTypes ?? [];
+  }
+
+  /** The city states' seats (#2299), which take none of the room the map has for civilizations. */
+  cityStates(): SeatState[] {
+    return this.seats.filter(({ cityState }) => cityState);
+  }
+
+  /** Has `count` city states, or as near as the game can: those nothing has been chosen for go first, from the end. */
+  setCityStates(count: number): void {
+    this.#seatCount(true, Math.max(0, Math.min(count, this.maxCityStates())));
+    this.#giveBack();
+  }
+
+  /**
+   * How many city states to remember for a map New Game doesn't offer again (#2299): another map has its own number,
+   *  unless the player chose one, even that number.
+   */
+  rememberedCityStates(): number | undefined {
+    return this.offersCityStates() &&
+      (this.#cityStatesChosen ||
+        this.cityStates().length !== this.defaultCityStates())
+      ? this.cityStates().length
+      : undefined;
+  }
+
+  /** The player chooses how many city states to have (#2299). */
+  chooseCityStates(count: number): void {
+    this.#cityStatesChosen = true;
+    this.setCityStates(count);
+  }
+
+  /** The civilizations `seat` can have: a city state's, those only ever one, and then any other. */
+  civilizationsFor(seat: Pick<SeatState, 'cityState'>): CivilizationOption[] {
+    return seat.cityState
+      ? [...(this.data.cityStates ?? []), ...this.data.civilizations]
+      : this.data.civilizations;
   }
 
   /**
@@ -947,36 +1255,37 @@ export class GameSetup {
     );
   }
 
-  // Computer seats added at the end, up to the fewest the game has, as far as there's room.
+  // Computer seats added after the rest, up to the fewest the game has, as far as there's room. A city state isn't one of
+  //  those.
   #fillSeats(): void {
-    while (
-      this.seats.length < this.minSeats() &&
-      this.seats.length < this.maxSeats()
-    ) {
-      this.seats.push(this.#newSeat('computer'));
+    while (this.#playerSeats() < this.minSeats() && this.canAddSeat()) {
+      this.#insertSeat();
     }
   }
 
-  /** The fewest seats stay: a game needs one, and the rules may need more. */
-  canRemoveSeat(): boolean {
-    return this.seats.length > this.minSeats();
+  /** The fewest seats stay: a game needs one, and the rules may need more. A city state's isn't one of them. */
+  canRemoveSeat(seat: Pick<SeatState, 'cityState'> = {}): boolean {
+    return Boolean(seat.cityState) || this.#playerSeats() > this.minSeats();
   }
 
   removeSeat(index: number): void {
-    if (this.canRemoveSeat()) {
+    if (this.canRemoveSeat(this.seats[index])) {
       this.seats.splice(index, 1);
     }
   }
 
   /**
    * One person plays at a page (#161): a seat can be made human only while no other one is, unless the game may have
-   *  more than one person in it (#2128), each at a page of their own, which isn't offered yet.
+   *  more than one person in it (#2128), each at a page of their own, which isn't offered yet. Never a city state's.
    */
   canBeHuman(seat: SeatState): boolean {
     return (
       seat.kind === 'human' ||
-      severalPeopleAsked() ||
-      !this.seats.some((other) => other !== seat && other.kind === 'human')
+      (!seat.cityState &&
+        (severalPeopleAsked() ||
+          !this.seats.some(
+            (other) => other !== seat && other.kind === 'human'
+          )))
     );
   }
 
@@ -1106,19 +1415,33 @@ export class GameSetup {
     return this.#ruledOutAsk;
   }
 
-  /** The civilizations the other seats have chosen, which this one can't. */
+  /**
+   * The civilizations the other seats have chosen, which this one can't; and for a city state, all of theirs, where they
+   *  need every one that's left.
+   */
   taken(except: SeatState): Set<string> {
-    return new Set(
-      this.seats
+    const borrowed = this.#borrowing().filter((seat) => seat !== except).length,
+      spare =
+        !except.cityState ||
+        this.#playerSeats() + borrowed < this.data.civilizations.length;
+
+    return new Set([
+      ...this.seats
         .filter((seat) => seat !== except && seat.civilization !== RANDOM)
-        .map((seat) => seat.civilization)
-    );
+        .map((seat) => seat.civilization),
+      ...(spare
+        ? []
+        : this.data.civilizations
+            .map(({ name }) => name)
+            .filter((name) => name !== except.civilization)),
+    ]);
   }
 
   civilization(seat: SeatState): CivilizationOption | null {
     return (
-      this.data.civilizations.find(({ name }) => name === seat.civilization) ??
-      null
+      this.civilizationsFor(seat).find(
+        ({ name }) => name === seat.civilization
+      ) ?? null
     );
   }
 
@@ -1165,6 +1488,10 @@ export class GameSetup {
       seat.ai !== '' &&
       seat.ai !== this.data.aiClients[0]
         ? { ai: seat.ai }
+        : {}),
+      ...(seat.cityState ? { cityState: true } : {}),
+      ...(seat.cityState && (seat.cityStateType ?? RANDOM) !== RANDOM
+        ? { cityStateType: seat.cityStateType }
         : {}),
     }));
   }
@@ -1239,6 +1566,7 @@ export class GameSetup {
     this.#starting = true;
     this.#cancelled = false;
     this.#changeFailed = false;
+    this.settleCustomSize();
 
     // Until the changes are still: one made while waiting is waited for too.
     let pending: Promise<void>;
@@ -1310,7 +1638,13 @@ export class GameSetup {
       rememberNewGame(game, {
         topologyId: this.topologyId,
         size: this.size.key,
-        players: this.seats.length,
+        players: this.#playerSeats(),
+        // Rules without any keep what the game's others had.
+        ...(this.offersCityStates()
+          ? { cityStates: this.cityStates().length }
+          : lastNewGame(game).cityStates === undefined
+          ? {}
+          : { cityStates: lastNewGame(game).cityStates }),
         // Only for a game that has had any (#1817): one without keeps what it always kept.
         ...(addOns === undefined ? {} : { addOns }),
         ...(clearedAddOns === undefined ? {} : { clearedAddOns }),
@@ -1319,9 +1653,15 @@ export class GameSetup {
       this.offersAddOns() ||
       this.#addOnsBefore?.[game] !== undefined
     ) {
-      // On Earth or a size typed in, the add-ons are still what the game is played with next time (#1817): the rest
-      //  stays as the last game that set it left it.
-      rememberAddOns(game, addOns ?? [], undefined, clearedAddOns);
+      // On Earth or a size typed in, the add-ons are still what the game is played with next time (#1817), and so are the
+      //  city states, which come with one (#2299): the rest stays as the last game that set it left it.
+      rememberAddOns(
+        game,
+        addOns ?? [],
+        undefined,
+        clearedAddOns,
+        this.rememberedCityStates()
+      );
     }
 
     if (onFinished) {

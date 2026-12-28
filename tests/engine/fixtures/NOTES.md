@@ -967,3 +967,70 @@ The checksums (`3fa76a42 / 64f1d95e / 6b7fc403`), state, DTO and random-call cou
   Prague, Lisbon…) out of the spares, and Sumer takes its cities from the Babylonian list, which gains 14 of its own.
 - `client-transcript.json` is re-recorded for the same reason: its rival is now the Malians, not the Greeks (331
   messages, as before).
+
+## Accepted change: computer players' costs follow the difficulty, and the lead from AD
+
+- **Play doesn't change:** every checksum, state hash, count and random call is as it was, at turns 1, 10 and 50. The
+  game is on King, where a computer player's food box is the same as a person's, it has no person to lead, and it ends
+  in BC. `computerCosts` checks the costs themselves, on four levels, before and after AD.
+- **Three more rules:** `civ1-difficulty:turn/start/rank-leader`, `civ1-difficulty:player/turn-start/city-costs` and
+  `civ1-city:city/captured/set-growth-cost`.
+- **The DTO's bytes and hash move at turn 50:** a grown or shrunk city's food box is now set by its cost rules, so the
+  change recorded on its cost is named `setCost` where it was `city-grow` or `city-shrink`. Nothing else in it differs.
+- `client-transcript.json` is re-recorded for the same reason: 11 of its 331 messages carry a food box's cost. With
+  those names made one, every message is as it was.
+
+## Accepted change: city states (#2299)
+
+- **The game is played as before:** no seat is a city state's, so the players, every state hash and checksum, the
+  counts and the random calls are as they were.
+- **Seven more rules** in the counts: the City states add-on registers `base-city-limit`'s and `base-city-state`'s six as
+  it loads, which change nothing for a player without a limit on its cities, and its own `CivilizationAllowed`, beside
+  the Civilizations add-on's, which allows everything on a random map.
+- **The DTO's hash moves,** and not its size: the add-on's eight civilizations, which only ever play as city states, have
+  attributes too, and it loads before the Civilizations add-on, so attributes made after theirs take other ids.
+- `client-transcript.json` is re-recorded for the same reason. The messages and their order are as they were.
+
+## Accepted change: influence with city states (#2299)
+
+- **The game is played as before:** no seat is a city state's, so the players, every state hash and checksum and the
+  random calls are as they were.
+- **36 more rules** in the counts: `base-city-state-influence`'s and the City states add-on's, for influence, gifts, what
+  each type gives, and peace and war with city states. They change nothing for a player who has met none.
+- **The DTO grows by 16 bytes a player:** each says which city states it has met, `"cityStates":[]` here.
+- `client-transcript.json` is re-recorded for the same reason. The messages and their order are as they were.
+
+## Accepted change: entering a city state's land (#2299)
+
+- **The game is played as before:** no seat is a city state's, so the players, every state hash and checksum, the DTO
+  and the random calls are as they were.
+- **Five more rules** in the counts: the City states add-on's `MayEnterLand`, `OnLand` and `Moved`, and two more of its
+  numbers, for what each turn on a city state's land costs and how low it takes influence. They change nothing for a
+  player who has met none.
+
+## Accepted change: military units on a city state's land (#2299)
+
+- **The game is played as before:** no seat is a city state's, so the players, every state hash and checksum, the DTO
+  and the random calls are as they were.
+- **Two more rules** in the counts: the City states add-on's `Impassable`, which has computer players' military units go
+  round a city state's land, and the `Priority` of the strategy that has them leave it.
+
+## Accepted change: meeting a city state, its welcome gold, and religions (#2299)
+
+- **The game is played as before:** no seat is a city state's, so the players, every state hash and checksum, the DTO
+  and the random calls are as they were.
+- **Four more rules** in the counts: the City states add-on's `VisibilityChanged` and `TurnStart`, by which seeing a city
+  state's city or borders meets it, its `Present`, the gold it welcomes a player with, and its `FoundsReligions`.
+
+## Accepted change: what computer players pay for gifts (#2299)
+
+- **The game is played as before:** no seat is a city state's, so the players, every state hash and checksum, the DTO
+  and the random calls are as they were.
+- **One more rule** in the counts: `city-states-civ1:gift-price/difficulty`, a `GiftPrice`.
+
+## Accepted change: tiles sent without `rubble` where there's none (#1671)
+
+- **The game is played as before:** only what the client sends changes, so the conformance fixture is as it was.
+- `client-transcript.json` is re-recorded: 90 of its 331 messages leave out `"rubble":null`, on 1,431 tiles the player
+  knows. With it put back, every message and their order are as they were.
+- **24 are still sent,** on the stand-ins for tiles the player hasn't discovered, where the engine's serialiser adds it.

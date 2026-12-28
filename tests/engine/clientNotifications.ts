@@ -1675,11 +1675,11 @@ const contextOf = ({
   });
 
   expect(
-    'our city going over to the barbarians',
+    'our city going over to the barbarians, told beside End Turn as a captured one is',
     diplomat('city:incited', [ourCity, barbarians, us]),
     [
       'Diplomat.incited.independence',
-      false,
+      true,
       { city: 'Rome', inciter: 'barbarians', originalPlayer: 'us' },
     ]
   );

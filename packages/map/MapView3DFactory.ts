@@ -6,6 +6,7 @@
 //  `MapView3DDeps`, made by the page's own bundle: the 3D script imports nothing that has state of its own, so no
 //  registry or singleton is bundled twice.
 
+import type { FlagMark } from '@civ-clone/ui-client/lib/unitMarks';
 import { City, Tile, Unit } from '@civ-clone/ui-protocol/types';
 import { CityOpener, MapPortal } from './MapPortal';
 import MapRenderer from './MapRenderer';
@@ -109,7 +110,7 @@ export type MapView3DDeps = {
   };
   // A city's name as the page's other maps and windows give it (the locale's, by its founder), or its own name.
   cityName?: (city: City) => string;
-  // How a city opens from the map (`cityOpeners` in `ui-client`): the player's own, or a watcher's.
+  // How a city opens from the map (`cityOpeners` in `ui-client`): the player's, or a watcher's.
   cityOpener: CityOpener;
   // The sets of models to draw units with (docs/3d-renderer.md §10), by their manifests' addresses, the first first:
   //  each unit type one has a model for is drawn with the first's that does once it's loaded (or a later's till then,
@@ -135,6 +136,12 @@ export type MapView3DDeps = {
   //  change, returning what stops it. 1 where there's none.
   unitSize?: {
     get(): number;
+    onChange(changed: () => void): () => void;
+  };
+  // Whether units stand on bases, as the player chose it, and what tells of a change, returning what stops it. They do
+  //  where there's none.
+  unitBases?: {
+    get(): boolean;
     onChange(changed: () => void): () => void;
   };
   // Whether the grid's lines are drawn, as the player chose it, and what tells of a change, returning what stops it.
@@ -172,11 +179,19 @@ export type MapView3DDeps = {
     rivals(): boolean;
     onChange?(changed: () => void): () => void;
   };
+  // Drawn as a picture behind something else rather than to be played on (`menuWorld`): no stands under units nor
+  //  ripples round ships, no flags, health bars or cities' names, smoke of particles where units fall and shots land,
+  //  a camera tilted as low as asked, and units walking at `walk`'s pace.
+  backdrop?: {
+    walk: { step: number; ramp: number; most: number };
+    // The least far off the haze hides everything, in tiles.
+    haze: number;
+  };
   // The letter for what a busy unit is doing, as the 2D map writes it over the unit (the locale's), or nothing.
   unitStatus?: (unit: Unit) => string | null;
-  // What a game's plugins mark a unit with (`unitMarks`): each mark's text, in order, said on its flag after the rest.
+  // What a game's plugins mark a unit with (`unitMarks`), in order, each said or drawn on its flag after the rest.
   //  Read as each unit is marked. Left out, none.
-  unitMarks?: (unit: Unit) => readonly string[];
+  unitMarks?: (unit: Unit) => readonly FlagMark[];
   // How the unit awaiting orders is marked, as the player chose it in Options or the theme says (`unitMarkerMode`): a
   //  blink, a ring, or both. Read at each blink, so a choice takes at the next; a ring where there's none.
   unitMarker?: () => UnitMarkerMode;

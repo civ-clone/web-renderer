@@ -30,13 +30,7 @@ import MapRenderer from '@civ-clone/ui-map/MapRenderer';
 import type { MapHeading } from '@civ-clone/ui-client/lib/unitActionKeys';
 import groundDirections from './layouts/directions';
 import World from '@civ-clone/ui-client/lib/World';
-import {
-  FLASH_SIZE,
-  SpecialSize,
-  Stage,
-  StageFactory,
-  createStage,
-} from './stage';
+import { SpecialSize, Stage, StageFactory, createStage } from './stage';
 import type {
   PondModel,
   SpecialModels,
@@ -71,6 +65,7 @@ import {
   lowestPitch,
   settled,
   sightFor,
+  hazeAtLeast,
   toScreen,
   zoomed,
 } from './camera/orbit';
@@ -154,7 +149,7 @@ import { squareCity, squareYields } from '@civ-clone/ui-client/lib/yieldMap';
 //  has begun one: one takes 17–25 ms, so a frame builds one, and more only where they're quicker.
 const BUILD_BUDGET = 10;
 
-// How many units' facings are kept at most.
+// How many units' facings are kept, at most, but for those of units still drawn.
 const FACINGS_KEPT = 4000;
 
 // `delta` radians taken the short way round: between half a turn either way.
@@ -351,9 +346,9 @@ export class MapView3D implements MapRenderer {
   //  it once it's there.
   #walkingUnits = new Map<string, Unit>();
   #heldFor = new Map<string, Set<string>>();
-  // Those of them that set off aboard something: a rival's isn't said to be aboard once it's in port, though it's still
-  //  sailing in (#1966).
-  #setOffAboard = new Set<string>();
+  // Those of them a ship carries, as each one's last step said: a rival's isn't said to be aboard once it's in port,
+  //  though it's still sailing in (#1966), and one that's left its ship may still be.
+  #carried = new Set<string>();
   // What each walker was last drawn as.
   #walkersDrawn = new Map<string, string>();
   // How far each walker's gone, by its id, and where it was last drawn: its figures' legs keep up (`STRIDE`).
@@ -440,7 +435,7 @@ export class MapView3D implements MapRenderer {
   #releasedFrom = new Map<string, Marked>();
   #markedAtRelease: Set<string> | null = null;
   #before = new Map<string, Before>();
-  #fallen = new Map<string, Unit[]>();
+  #fallen = new Map<string, { units: Unit[]; defender: string }>();
   // The battles whose attackers have moved on from them, won (`#movedOn`): their parts over before the battles are.
   #attackersDone = new Set<string>();
   // The puffs of smoke drawn where losers fall, and where shots land, by id (`#puff`, `#placeShots`).
@@ -476,6 +471,7 @@ export class MapView3D implements MapRenderer {
   #gone = new Set<string>();
   // How the player chose units to move, and whether others' are shown walking.
   #walkOptions: MapView3DDeps['walks'];
+  #backdrop: MapView3DDeps['backdrop'];
   // The unit whose ring is shown, and the square it's on as the map has it: the active unit, but while it walks on after
   //  the game's chosen another, its moves spent, the ring and the camera wait for it to get there (§8.2), so the next unit
   //  isn't shown picked while the last is still walking. Where the camera was asked to go meanwhile, the last asked for.
@@ -657,6 +653,8 @@ export class MapView3D implements MapRenderer {
   //  however many arrived.
   #modelsArrived = false;
   #stopUnitSize: () => void = (): void => {};
+  #stopUnitBases: () => void = (): void => {};
+  #unitBases = true;
   #stopGrid: () => void = (): void => {};
   #stopTileIcons: () => void = (): void => {};
   // Whether a mark drawn as a special has its badge too.
@@ -773,6 +771,8 @@ export class MapView3D implements MapRenderer {
     });
     this.#walks = new Walks(this.#land.layout.period());
     this.#walkOptions = deps.walks;
+    this.#backdrop = deps.backdrop;
+    hazeAtLeast(deps.backdrop?.haze ?? 0);
     this.#inner = innerOf(this.#land.layout, deps.world.topology());
     // Read just now, by the land.
     this.#worldTiles = deps.world.tiles();
@@ -806,11 +806,18 @@ export class MapView3D implements MapRenderer {
       period: this.#land.layout.period(),
       ground: this.#land.ground(),
       grid: this.#land.layout.topologyId,
+      backdrop: deps.backdrop,
       yieldIcon: deps.yieldIcon,
       // The marks are drawn as the yields are, each by its own name.
       yieldDrawing: (name) =>
         this.#markDrawings.get(name) ?? deps.yieldDrawing?.(name) ?? null,
     });
+
+    // Before any marker's made.
+    // A backdrop's units have none.
+    this.#unitBases =
+      deps.backdrop === undefined && (deps.unitBases?.get() ?? true);
+    this.#stage.setUnitBases?.(this.#unitBases);
 
     // After the stage: one that can't be made leaves no minimap behind it.
     if (deps.minimapCanvas !== null) {
@@ -897,6 +904,7 @@ export class MapView3D implements MapRenderer {
         orbit: () => this.#orbit,
         lookHeight: () => this.#lookHeight ?? 0,
         setOrbit: (orbit) => this.setOrbit(orbit),
+        zoomTo: (orbit) => this.#zoomTo(orbit),
         settle: (orbit) => this.#settle(orbit),
       },
       {
@@ -932,6 +940,16 @@ export class MapView3D implements MapRenderer {
 
         if (size !== this.#unitSize && !this.#disposed) {
           this.#unitSize = size;
+          this.#markAll();
+          this.#draw();
+        }
+      }) ?? ((): void => {});
+    // And with or without their bases.
+    this.#stopUnitBases =
+      deps.unitBases?.onChange((): void => {
+        if (!this.#disposed) {
+          this.#unitBases = deps.unitBases?.get() ?? true;
+          this.#stage.setUnitBases?.(this.#unitBases);
           this.#markAll();
           this.#draw();
         }
@@ -1374,6 +1392,7 @@ export class MapView3D implements MapRenderer {
     this.#canvas.removeEventListener('pointerdown', this.#pressed, true);
 
     this.#stopUnitSize();
+    this.#stopUnitBases();
     this.#stopGrid();
     this.#stopTileIcons();
     this.#stopQuality();
@@ -1441,7 +1460,7 @@ export class MapView3D implements MapRenderer {
    */
   mapEvent(event: MapEvent): void {
     if (event.kind === 'moved') {
-      this.#walk(event.unit, event.from, event.to);
+      this.#walk(event.unit, event.from, event.to, event.carried === true);
       this.#face(event.unit.id, event.from, event.to);
 
       return;
@@ -1569,6 +1588,8 @@ export class MapView3D implements MapRenderer {
     // Standing where it walked to, waiting for its step's patch: it fights from there, and the battle's patch is the one
     //  it waits for now.
     this.#stepsOn(attacker.id);
+    // Drawn on its own from now on, though a ship brought it there.
+    this.#carried.delete(attacker.id);
 
     const [fromU, fromV] = this.#land.layout.centre(
         attacker.tile.x,
@@ -1640,7 +1661,9 @@ export class MapView3D implements MapRenderer {
         target: this.#onLand(
           battle.fallsAt.at,
           battle.fallsAt.lift +
-            (defenderFlies ? airborneMiddle(this.#unitSize) : SHOT_TARGET)
+            (defenderFlies
+              ? airborneMiddle(this.#unitSize, this.#unitBases)
+              : SHOT_TARGET)
         ),
         figures: shooter.figures,
         rate: pace.clips.rate,
@@ -1683,7 +1706,12 @@ export class MapView3D implements MapRenderer {
   //  nor a rival's off the screen, or with others' units' moves not shown, unless it's walking already; nor one the
   //  page doesn't have where it set off from, as one stepping out of the dark: those are drawn where the patch puts
   //  them, at once.
-  #walk(unit: MapEventUnit, from: Coordinate, to: Coordinate): void {
+  #walk(
+    unit: MapEventUnit,
+    from: Coordinate,
+    to: Coordinate,
+    carried: boolean
+  ): void {
     const speed = this.#walkOptions?.speed() ?? 'normal';
 
     // The unit ringed: where it is now, as the map has it, walked or not.
@@ -1731,14 +1759,14 @@ export class MapView3D implements MapRenderer {
       return;
     }
 
-    const pace = own ? OWN_PACE : RIVALS_PACE;
+    const pace = this.#backdrop?.walk ?? (own ? OWN_PACE : RIVALS_PACE);
 
     this.#walkingUnits.set(unit.id, seen);
 
-    if (seen.aboard) {
-      this.#setOffAboard.add(unit.id);
-    } else if (!walking) {
-      this.#setOffAboard.delete(unit.id);
+    if (carried) {
+      this.#carried.add(unit.id);
+    } else {
+      this.#carried.delete(unit.id);
     }
 
     this.#awaiting.set(unit.id, {
@@ -2031,7 +2059,8 @@ export class MapView3D implements MapRenderer {
     opacity = 1,
     clip: (Fighter['clip'] & { under?: ClipUnder }) | null = null
   ): void {
-    const signature = marker === null ? null : JSON.stringify(marker);
+    const signature =
+      marker === null ? null : JSON.stringify([marker, this.#unitBases]);
 
     if (signature !== (this.#walkersDrawn.get(id) ?? null)) {
       this.#stage.setWalker(id, marker);
@@ -2090,8 +2119,13 @@ export class MapView3D implements MapRenderer {
 
   // What a walker's drawn as: its units alone, as a square's marked, the one on top the one ringed or the best
   //  defender; their figures turned as it goes, not as they last went. Nothing with its units hidden (`t`), unless
-  //  the one ringed is among them.
+  //  the one ringed is among them; nor for one of only what a ship carries, whose steps came too long after the ship's
+  //  to ride along with it (`RIDE`), as the ship's drawn on its own walk (#2379).
   #walkerMarker(ids: readonly string[]): TileMarker | null {
+    if (ids.every((id) => this.#carried.has(id) && id !== this.#ringed)) {
+      return null;
+    }
+
     const units = ids.flatMap((id) => {
       const unit = this.#walkingUnits.get(id);
 
@@ -2099,9 +2133,9 @@ export class MapView3D implements MapRenderer {
         return [];
       }
 
-      // Aboard until it's there, as it set off, whatever its patch says of it since.
-      return !unit.aboard && this.#setOffAboard.has(id)
-        ? [{ ...unit, aboard: 'set off aboard' }]
+      // Aboard until it's there, whatever its patch says of it since.
+      return !unit.aboard && this.#carried.has(id)
+        ? [{ ...unit, aboard: true as const }]
         : [unit];
     });
 
@@ -2110,22 +2144,30 @@ export class MapView3D implements MapRenderer {
     return this.#unitsMarker(units, this.#ringed, true);
   }
 
-  // What units on their own are drawn as, as a square's are marked, with no city.
+  // What units on their own are drawn as, as a tile's are marked, with no city: always one of them, as one aboard a
+  //  ship that's drawn without it, an aircraft taking off or attacking say, isn't seen as its cargo.
   #unitsMarker(
     units: Unit[],
     ringed: string | null = this.#ringed,
     // At sea where they are, or are going, so a ship's drawn rather than what it carries (#1962).
-    atSea: boolean = isSea(units[0]?.tile ?? {})
+    atSea: boolean = isSea(units[0]?.tile ?? {}),
+    // The one on top, whichever's ringed or the best defender: by default, as a tile has them.
+    onTop: string | null = null
   ): TileMarker | null {
     return this.#ringedAsChosen(
       markerFor(
-        { city: null, units, isWater: atSea },
+        {
+          city: null,
+          units,
+          isWater: atSea && units.some(({ aboard }) => !aboard),
+        },
         ringed,
         this.#unitsShown,
         this.#words,
         () => 0,
         this.#unitSize,
-        this.#modelOf
+        this.#modelOf,
+        onTop
       )
     );
   }
@@ -2193,7 +2235,7 @@ export class MapView3D implements MapRenderer {
       this.#heldFor.get(unit)?.forEach((key) => squares.add(key));
       this.#heldFor.delete(unit);
       this.#walkingUnits.delete(unit);
-      this.#setOffAboard.delete(unit);
+      this.#carried.delete(unit);
     });
   }
 
@@ -2356,7 +2398,7 @@ export class MapView3D implements MapRenderer {
 
         if (leaving !== false && leaving < 1) {
           this.#puffs.add(muzzle);
-          this.#stage.puff(muzzle, from, leaving, look.muzzle, 0);
+          this.#stage.puff(muzzle, from, leaving, look.muzzle, true);
           puffed.add(muzzle);
         }
 
@@ -2378,13 +2420,7 @@ export class MapView3D implements MapRenderer {
 
         if (landed < 1) {
           this.#puffs.add(hit);
-          this.#stage.puff(
-            hit,
-            to,
-            landed,
-            look.hit,
-            look.burst ? FLASH_SIZE : null
-          );
+          this.#stage.puff(hit, to, landed, look.hit, look.burst);
           puffed.add(hit);
         }
 
@@ -2410,7 +2446,7 @@ export class MapView3D implements MapRenderer {
     });
   }
 
-  // A puff of smoke where the loser `fighter` falls (`markers/puff.ts`), as far through as it's faded: its id.
+  // A puff of smoke where the loser `fighter` falls (`billows.ts`), as far through as it's faded: its id.
   #puff(fighter: Fighter): string {
     const { battle, opacity, flies } = fighter,
       id = `${battle}-puff`;
@@ -2419,7 +2455,10 @@ export class MapView3D implements MapRenderer {
     // An aircraft's where it's drawn, in the air.
     this.#stage.puff(
       id,
-      this.#flownTo(fighter, flies ? airborneMiddle(this.#unitSize) : 0),
+      this.#flownTo(
+        fighter,
+        flies ? airborneMiddle(this.#unitSize, this.#unitBases) : 0
+      ),
       1 - opacity
     );
 
@@ -2524,7 +2563,7 @@ export class MapView3D implements MapRenderer {
     }
 
     if (shown && battle.won && fell.length > 0) {
-      this.#fallen.set(battle.id, fell);
+      this.#fallen.set(battle.id, { units: fell, defender: battle.defender });
     }
 
     this.#mark(x, y);
@@ -2984,7 +3023,14 @@ export class MapView3D implements MapRenderer {
     }
 
     const marker = fighter.fallen
-      ? this.#unitsMarker(fallen!)
+      ? // The unit that fought on top, as the fall's paced for it, though another there may be the best defender by its
+        //  own defence alone, as a stack's drawn: the engine picks by the ground and the attacker too (#1344).
+        this.#unitsMarker(
+          fallen!.units,
+          this.#ringed,
+          undefined,
+          fallen!.defender
+        )
       : this.#walkerMarker([fighter.unit]);
 
     this.#drawFigure(
@@ -3183,13 +3229,20 @@ export class MapView3D implements MapRenderer {
       return;
     }
 
-    // Rounded, so a marker's drawn again only for a turn that shows. The longest unseen to move let go, past a few
-    //  thousand: units die, and their ids aren't seen again.
+    // Rounded, so a marker's drawn again only for a turn that shows. Past a few thousand, the longest unseen to move of
+    //  those drawn nowhere let go: units die, and their ids aren't seen again, but one fortified for most of a game still
+    //  faces the way it did.
     this.#facings.delete(id);
     this.#facings.set(id, Math.round(Math.atan2(du, dv) * 1000) / 1000);
 
     if (this.#facings.size > FACINGS_KEPT) {
-      this.#facings.delete(this.#facings.keys().next().value!);
+      for (const kept of this.#facings.keys()) {
+        if (kept !== id && !this.#drawnAnywhere(kept)) {
+          this.#facings.delete(kept);
+
+          break;
+        }
+      }
     }
     [from, to].forEach(({ x, y }) => this.#mark(x, y));
     this.#draw();
@@ -3253,12 +3306,23 @@ export class MapView3D implements MapRenderer {
   }
 
   /**
+   * The units marked again, as a game's plugins' art has loaded or changed: they're drawn from looks, not from the 2D
+   *  sprites (#1822), but what a plugin draws on their flags (`unitMarks`) may be from its art. Those that look the same
+   *  are left as they are.
+   */
+  redrawSprites(): void {
+    [...this.#unitsMarked].forEach((key) => {
+      const [x, y] = key.split(',').map(Number) as [number, number];
+
+      this.#mark(x, y);
+    });
+    this.#draw();
+  }
+
+  /**
    * The 3D map isn't drawn with the 2D art, but the unit panel and windows are, so another set chosen mid-game (#1118)
    *  is `redrawn`, for the game to draw them again with it.
    */
-  /** Nothing to do: the 3D map draws its units from looks read as each is drawn, not from the 2D sprites (#1822). */
-  redrawSprites(): void {}
-
   redrawArt(): 'redrawn' | 'unchanged' {
     const id = this.#art.id();
 
@@ -3437,16 +3501,42 @@ export class MapView3D implements MapRenderer {
 
   /** Brings the camera `steps` nearer, or further away for fewer than none, about the point it looks at. */
   zoomBy(steps: number): void {
-    this.#endHover();
-    this.#orbit = this.#settle(zoomed(this.#orbit, steps));
+    this.#zoomTo(zoomed(this.#orbit, steps));
+  }
 
-    // Both ends of a glide, so it carries on at the new distance rather than easing back to the old one, each settled
-    //  as the camera is: drawn back, looking down as far as it does.
-    if (this.#glide !== null) {
-      this.#glide.from = this.#settle(zoomed(this.#glide.from, steps));
-      this.#glide.to = this.#settle(zoomed(this.#glide.to, steps));
+  // The camera put at `orbit`, nearer or further: a glide under way carries on from there at that distance rather than
+  //  easing back to the old one, both its ends moved over the ground by as much as the camera is, so what's under the
+  //  pointer stays under it.
+  #zoomTo(orbit: Orbit): void {
+    const glide = this.#glide;
+
+    if (glide === null) {
+      this.setOrbit(orbit);
+
+      return;
     }
 
+    const [u, v] = this.#orbit.focus,
+      // From where the glide has it down the world, not where a pole holds the camera, so the next frame draws it where
+      //  it's put now.
+      glideV =
+        this.#period().v === null
+          ? glide.from.focus[1] +
+            (glide.to.focus[1] - glide.from.focus[1]) * glide.drawn
+          : v,
+      byU = orbit.focus[0] - u,
+      byV = orbit.focus[1] - glideV,
+      // Looking down as far as the camera does at that distance; but not kept within the poles, as the camera is each
+      //  frame: one end held there and not the other would shift what's between them.
+      zoomedEnd = (end: Orbit): Orbit => ({
+        ...this.#settle({ ...end, distance: orbit.distance }),
+        focus: [end.focus[0] + byU, end.focus[1] + byV],
+      });
+
+    this.#endHover();
+    glide.from = zoomedEnd(glide.from);
+    glide.to = zoomedEnd(glide.to);
+    this.#orbit = this.#settle(orbit);
     this.#draw();
   }
 
@@ -3462,13 +3552,15 @@ export class MapView3D implements MapRenderer {
       return false;
     }
 
-    // As the camera will look: where it's gliding to, or where it's to go once the ring's moved on.
+    // As the camera will look: where it's gliding to, held at the poles as it will be, or where it's to go once the
+    //  ring's moved on.
     const after = this.#centreAfter,
+      going = this.#glide === null ? this.#orbit : this.#settle(this.#glide.to),
       orbit: Orbit =
         after === null
-          ? this.#glide?.to ?? this.#orbit
+          ? going
           : {
-              ...(this.#glide?.to ?? this.#orbit),
+              ...going,
               focus: this.#land.layout.centre(after.x, after.y),
             },
       [u, v] = this.#land.layout.centre(x, y),
@@ -3986,6 +4078,11 @@ export class MapView3D implements MapRenderer {
   //  distance needs on this world (`lowestPitch`), so drawn back, it doesn't see the world repeat to the horizon; and
   //  over the land under it (`clearOf`), so close in and tilted low it's not inside a mountain behind its focus.
   #settle(orbit: Orbit): Orbit {
+    // A backdrop's camera is put where it's asked, never moved by hand.
+    if (this.#backdrop !== undefined) {
+      return orbit;
+    }
+
     const kept = clampOrbit(orbit),
       period = this.#period(),
       lowest = {
@@ -4320,7 +4417,11 @@ export class MapView3D implements MapRenderer {
           : this.#standsOn(x, y),
         v,
       ],
-      signature = marker === null ? null : JSON.stringify([marker, at]);
+      // With the units' bases, so a unit's drawn again where Options shows or hides them.
+      signature =
+        marker === null
+          ? null
+          : JSON.stringify([marker, at, marker.unit ? this.#unitBases : null]);
 
     const changed = signature !== (this.#marked.get(key) ?? null);
 
@@ -5396,12 +5497,11 @@ export class MapView3D implements MapRenderer {
       : null;
   }
 
-  // The camera's distance kept when it's changed, once it's stayed the same for a moment: not mid-glide, which only
-  //  passes through, nor every frame of a pinch or a zoom. Taken down, the distance it was at or gliding to is kept at
-  //  once.
+  // The camera's distance kept when it's changed, once it's stayed the same for a moment: not every frame of a pinch or
+  //  a zoom. A glide puts nothing off, as none changes the distance: both its ends are at the camera's. Taken down, the
+  //  distance it's at is kept at once.
   #keepDistance(now = false): void {
-    const distance = (now ? this.#glide?.to ?? this.#orbit : this.#orbit)
-        .distance,
+    const { distance } = this.#orbit,
       stop = (): void => {
         if (this.#keeping !== null) {
           clearTimeout(this.#keeping);
@@ -5426,7 +5526,7 @@ export class MapView3D implements MapRenderer {
       return;
     }
 
-    if (this.#glide !== null || distance === this.#keptDistance) {
+    if (distance === this.#keptDistance) {
       stop();
 
       return;

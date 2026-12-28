@@ -21,6 +21,7 @@ import {
   faith,
   offers,
   saints,
+  vows,
 } from './fixtures/uiPackage/worker';
 import {
   PluginSetData,
@@ -42,7 +43,11 @@ import {
   contributions,
 } from '@civ-clone/ui-worker-client/contributions';
 import civilopediaData from '@civ-clone/ui-worker-client/lib/civilopedia';
-import { CivilopediaEntry } from '@civ-clone/ui-protocol/civilopedia';
+import {
+  CivilopediaEntry,
+  yieldClassOf,
+} from '@civ-clone/ui-protocol/civilopedia';
+import { typeNameOf } from '@civ-clone/core-data-object/DataObject';
 import Description from '@civ-clone/core-rule/Description';
 import Effect from '@civ-clone/core-rule/Effect';
 import Rule from '@civ-clone/core-rule/Rule';
@@ -77,6 +82,13 @@ import { defaultGame } from '@civ-clone/core-game/defaultGame';
 import registerNotifications from '@civ-clone/ui-worker-client/Client/notifications/registerNotifications';
 import { tmpdir } from 'os';
 import { workerRules } from '@civ-clone/ui-worker-client/workerRules';
+
+// How many contributions the default set's own add-ons bring: they load before the packages made here.
+const setBrings = contributions().filter(
+    ({ foreign }) => !('fixtureFaith' in (foreign?.City ?? {}))
+  ).length,
+  // Those made here.
+  added = () => contributions().slice(setBrings);
 
 const { uiPackagesIn } = require('../../tools/lib/uiPackages');
 
@@ -440,6 +452,15 @@ const run = async (): Promise<void> => {
   //  player is sent by the visibility filter, nor in a city sent in full. Gone afterwards, so the later checks of the
   //  city have no unit of it.
 
+  // From before it's first sent, what's said of `fixtureOdd`, which can't be.
+  const saidOfOdd: unknown[] = [],
+    logs = console.error;
+
+  console.error = (...args: unknown[]) =>
+    String(args[0]).includes("'fixtureOdd'")
+      ? saidOfOdd.push(args[0])
+      : logs(...args);
+
   const theirUnit = new FixtureMissionary(
       theirs,
       them!,
@@ -570,6 +591,89 @@ const run = async (): Promise<void> => {
     );
   }
 
+  // What a plugin shows everyone of a unit by key (`foreign.Unit.data`, #2383): read and copied as the unit is sent; one
+  //  that can't be said is null, and logged, and the unit still sent; its own player is sent the unit's own data alone.
+  {
+    const shownFields = (player: Player) => {
+      const { fixtureCreed, fixtureOdd } = sentTo(player) as {
+        fixtureCreed?: unknown;
+        fixtureOdd?: unknown;
+      };
+
+      return [fixtureCreed, fixtureOdd];
+    };
+
+    const first = shownFields(us!);
+
+    vows.push('poverty');
+
+    const then = shownFields(us!),
+      own = shownFields(them!);
+
+    console.error = logs;
+
+    expect(
+      "another player is sent what a plugin shows of a unit, as it is each time it's sent, and null for what it can't say; its own player isn't",
+      [first, then, own, saidOfOdd.length],
+      [
+        [{ of: 'FixtureMissionary', vows: ['silence'] }, null],
+        [{ of: 'FixtureMissionary', vows: ['silence', 'poverty'] }, null],
+        [undefined, undefined],
+        // Said once, however often it's sent.
+        1,
+      ]
+    );
+
+    expect(
+      'a key every unit has, that isn’t a plain name, that another plugin shows or keeps, or both of its own, or what isn’t a function of the unit, is refused',
+      [
+        () =>
+          contribute('@civ-clone/ui-x', {
+            foreign: { Unit: { data: { tile: () => 1 } } },
+          }),
+        () =>
+          contribute('@civ-clone/ui-x', {
+            foreign: { Unit: { data: { _creed: () => 1 } } },
+          }),
+        () =>
+          contribute('@civ-clone/ui-x', {
+            foreign: { Unit: { data: { fixtureCreed: () => 1 } } },
+          }),
+        () =>
+          contribute('@civ-clone/ui-x', {
+            foreign: { Unit: { data: { fixtureExperience: () => 1 } } },
+          }),
+        () =>
+          contribute('@civ-clone/ui-x', {
+            ownerOnly: { Unit: ['fixtureCreed'] },
+          }),
+        () =>
+          contribute('@civ-clone/ui-x', {
+            foreign: { Unit: { data: { fixtureOwn: () => 1 } } },
+            ownerOnly: { Unit: ['fixtureOwn'] },
+          }),
+        () =>
+          contribute('@civ-clone/ui-x', {
+            foreign: { Unit: { data: { fixtureNew: 'x' as any } } },
+          }),
+        () =>
+          contribute('@civ-clone/ui-x', {
+            foreign: { Unit: { data: [] as any } },
+          }),
+      ].map(refusal),
+      [
+        "@civ-clone/ui-x can't show 'tile' on another player's unit: it isn't a plain name, or every unit has it.",
+        "@civ-clone/ui-x can't show '_creed' on another player's unit: it isn't a plain name, or every unit has it.",
+        "@civ-clone/ui-x can't show 'fixtureCreed' on another player's unit: @civ-clone/ui-test-plugin already shows it, or keeps it from them.",
+        "@civ-clone/ui-x can't show 'fixtureExperience' on another player's unit: @civ-clone/ui-test-plugin already shows it, or keeps it from them.",
+        "@civ-clone/ui-x can't keep 'fixtureCreed' from another player: @civ-clone/ui-test-plugin shows it.",
+        "@civ-clone/ui-x can't both show 'fixtureOwn' on another player's unit and keep it from them.",
+        "@civ-clone/ui-x must give 'fixtureNew' of another player's unit with a function of the unit.",
+        "@civ-clone/ui-x must give what another player's unit shows by key.",
+      ]
+    );
+  }
+
   theirUnit.destroy();
 
   // What something else already acts on, or would be found for first, and a field the city has or another plugin
@@ -685,9 +789,9 @@ const run = async (): Promise<void> => {
   expect(
     'and leave what there was',
     [
-      contributions().length,
+      added().length,
       actionHandlers().length,
-      contributions().map(({ foreign }) => Object.keys(foreign!.City!)),
+      added().map(({ foreign }) => Object.keys(foreign!.City!)),
     ],
     [1, handlers.length, [['fixtureFaith', 'fixtureSaints']]]
   );
@@ -846,7 +950,7 @@ const run = async (): Promise<void> => {
           actionHandlers: [[MandatoryPlayerAction, async () => false]],
         })
       ),
-      Object.keys(contributions()[1]!.foreign!.City!),
+      Object.keys(added()[1]!.foreign!.City!),
     ],
     [
       "@civ-clone/ui-third's notices must each be an event and what tells of it.",
@@ -866,8 +970,8 @@ const run = async (): Promise<void> => {
           notifications: [['fixture:city-blessed', () => null]],
         })
       ),
-      contributions().length,
-      Object.keys(contributions()[0]!.foreign!.City!),
+      added().length,
+      Object.keys(added()[0]!.foreign!.City!),
     ],
     [
       '@civ-clone/ui-test-plugin has contributed already: a package brings all it adds in one call.',
@@ -1086,10 +1190,18 @@ const run = async (): Promise<void> => {
         // Listed only as a yield, a link to its class goes to the yield's entry.
         class FixtureMercy extends Yield {}
 
+        // One within another yield, which the page may have words for only as a class (#2344).
+        class FixtureZeal extends FixtureGrace {}
+
         contribute('@civ-clone/ui-yield-link-plugin', {
           civilopedia: () => [
             { Item: FixtureMercy, kind: 'yield' },
-            { Item: FixtureCreed, kind: 'concept', links: [FixtureMercy] },
+            { Item: FixtureZeal, kind: 'yield' },
+            {
+              Item: FixtureCreed,
+              kind: 'concept',
+              links: [FixtureMercy, FixtureZeal],
+            },
           ],
         });
 
@@ -1098,6 +1210,14 @@ const run = async (): Promise<void> => {
           civilopediaData(defaultGame)
             .find(({ key }) => key === 'FixtureCreed')
             ?.links?.includes('Yield-FixtureMercy'),
+          true
+        );
+        expect(
+          'and one within another yield too, from which the page can tell its class',
+          civilopediaData(defaultGame)
+            .find(({ key }) => key === 'FixtureCreed')
+            ?.links?.map(yieldClassOf)
+            .includes(typeNameOf(FixtureZeal)),
           true
         );
       } finally {

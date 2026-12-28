@@ -320,20 +320,21 @@ const run = async (): Promise<void> => {
 
       return released();
     };
-    const keydown = (repeat: boolean): Event =>
+    const keydown = (key: string, repeat = false): Event =>
       Object.assign(new Event('keydown', { bubbles: true, cancelable: true }), {
-        key: repeat ? ' ' : 'a',
+        key,
         repeat,
       });
 
     expect(
-      'it stops waiting once the window loses the focus or another key is pressed, but not as Space repeats',
+      'it stops waiting once the window loses the focus or Space is pressed again, but not as it repeats, nor for another key pressed while it’s down (#2343)',
       [
         afterwards(new Event('blur')),
-        afterwards(keydown(false)),
-        afterwards(keydown(true)),
+        afterwards(keydown(' ')),
+        afterwards(keydown(' ', true)),
+        afterwards(keydown('a')),
       ],
-      [false, false, true]
+      [false, false, true, true]
     );
 
     actions.element().remove();

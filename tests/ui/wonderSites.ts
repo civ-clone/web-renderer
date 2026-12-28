@@ -41,7 +41,9 @@ import {
   siteFootprint,
   strip,
 } from '@civ-clone/ui-map-3d/overlay/sprawl';
-import overlayFor from '@civ-clone/ui-map-3d/overlay/overlayFor';
+import overlayFor, {
+  lookUpMarkedSpecials,
+} from '@civ-clone/ui-map-3d/overlay/overlayFor';
 import {
   ModelManifest,
   readModelManifest,
@@ -71,10 +73,12 @@ import {
   WonderModel,
   FARMSTEAD_COLOURS,
   FIELD_COLOURS,
+  GREAT_WALL_CLEAR,
   OverlayPlace,
   WALK_ROOM,
   layOverlay,
   soup,
+  walksIn,
 } from '@civ-clone/ui-map-3d/overlay/overlayMesh';
 import { IN_FRONT_OF_CITY } from '@civ-clone/ui-map-3d/markers/drawMarker';
 import Land from '@civ-clone/ui-map-3d/Land';
@@ -82,6 +86,8 @@ import { lookUpPluginNaturalWonders } from '@civ-clone/ui-models-builtin/natural
 import { Stage } from '@civ-clone/ui-map-3d/stage';
 import World from '@civ-clone/ui-client/lib/World';
 import { TopologyId } from '@civ-clone/ui-protocol/topology';
+import groundLayoutFor from '@civ-clone/ui-map-3d/layouts';
+import topologyFor from '@civ-clone/ui-client/lib/topologyFor';
 import { Color, Euler, Vector3 } from 'three';
 
 const failures: string[] = [];
@@ -1314,6 +1320,36 @@ const hullOf = (points: readonly Point[]): Point[] => {
   );
 }
 
+// The ways off a tile a Wonder keeps clear of (`walksIn`'s `paths`, #1480): the land beside it, but where its road or
+//  railroad goes that way, or a city waits there, which has its own way in.
+{
+  const walks = walksIn(
+    {
+      place: {
+        centre: [0, 0],
+        toward: (offset: readonly [number, number]) => offset,
+      } as unknown as OverlayPlace,
+    },
+    {
+      beside: [[1, 0]],
+      road: { joins: [[-1, 0]] },
+      railroad: { joins: [[0, -1]] },
+      walks: [
+        [1, 0],
+        [-1, 0],
+        [0, -1],
+        [0, 1],
+      ],
+    } as unknown as Parameters<typeof walksIn>[1]
+  );
+
+  expect(
+    'a Wonder’s walks leave out the ways a road or railroad takes, and into a city, which has its own',
+    [walks.paths.map(([, end]) => end), walks.lanes.length],
+    [[[0, 1]], 1]
+  );
+}
+
 // On every grid's land, as it's laid.
 {
   // Two chunks across and down (`chunkGrid`'s, about 16 across), so what's laid on one can be laid apart from
@@ -1986,6 +2022,83 @@ const hullOf = (points: readonly Point[]): Point[] => {
 
           return found;
         };
+        // The boxes `from` lays in `css`, each its twelve triangles' corners, across the ground, in the order laid.
+        const solidsIn = (from: Land, css: string): Point[][] => {
+          const colour = rgb(css),
+            points: Point[] = [];
+
+          new Set(
+            Array.from({ length: size * size }, (_, index) =>
+              from.overlayKeyOf(index % size, Math.floor(index / size))
+            )
+          ).forEach((chunk) => {
+            const [i, j] = chunk.split(',').map(Number) as [number, number],
+              mesh = from.overlayOf(i, j);
+
+            for (
+              let index = 0;
+              mesh !== null && index < mesh.positions.length;
+              index += 3
+            ) {
+              if (
+                colour.every(
+                  (part, n) => Math.abs(mesh.colours[index + n]! - part) < 1e-4
+                )
+              ) {
+                points.push([
+                  mesh.positions[index]! + mesh.u,
+                  mesh.positions[index + 2]! + mesh.v,
+                ]);
+              }
+            }
+          });
+
+          return Array.from(
+            { length: Math.ceil(points.length / 36) },
+            (_, at) => points.slice(at * 36, at * 36 + 36)
+          );
+        };
+        // Points down the middle of the box whose corners across the ground are `points`, from one end to the other.
+        const alongBox = (points: Point[]): Point[] => {
+          const far = (from: Point): Point =>
+              points.reduce((best, point) =>
+                Math.hypot(point[0] - from[0], point[1] - from[1]) >
+                Math.hypot(best[0] - from[0], best[1] - from[1])
+                  ? point
+                  : best
+              ),
+            // Two corners across it from each other, and the other two; its ends are halfway between the two nearest.
+            a = points[0]!,
+            c = far(a),
+            b = points.reduce((best, point) =>
+              Math.min(
+                Math.hypot(point[0] - a[0], point[1] - a[1]),
+                Math.hypot(point[0] - c[0], point[1] - c[1])
+              ) >
+              Math.min(
+                Math.hypot(best[0] - a[0], best[1] - a[1]),
+                Math.hypot(best[0] - c[0], best[1] - c[1])
+              )
+                ? point
+                : best
+            ),
+            d: Point = [a[0] + c[0] - b[0], a[1] + c[1] - b[1]],
+            mid = (p: Point, q: Point): Point => [
+              (p[0] + q[0]) / 2,
+              (p[1] + q[1]) / 2,
+            ],
+            short =
+              Math.hypot(a[0] - b[0], a[1] - b[1]) <
+              Math.hypot(a[0] - d[0], a[1] - d[1]),
+            [from, to] = short
+              ? [mid(a, b), mid(c, d)]
+              : [mid(a, d), mid(b, c)];
+
+          return Array.from({ length: 21 }, (_, n) => [
+            from[0] + ((to[0] - from[0]) * n) / 20,
+            from[1] + ((to[1] - from[1]) * n) / 20,
+          ]);
+        };
         const laidStone = (from: Land) => laidIn(from, looks);
 
         const stoneAt = laidStone(land),
@@ -2012,7 +2125,20 @@ const hullOf = (points: readonly Point[]): Point[] => {
         {
           const pieces = [...land.wallPieces()],
             walled = laidIn(land, [GREAT_WALL_STONE]),
+            // Its lengths and towers, each a box, by the tile its middle's on, so whose piece it is, though a
+            //  length reaches a little past the edge it meets the next at.
+            boxes = new Map<string, Point[][]>(),
             fault: string[] = [];
+
+          solidsIn(land, GREAT_WALL_STONE).forEach((points) => {
+            const [x, y] = land.layout.tileAt(
+                points.reduce((sum, [u]) => sum + u, 0) / points.length,
+                points.reduce((sum, [, v]) => sum + v, 0) / points.length
+              ),
+              key = `${x},${y}`;
+
+            boxes.set(key, [...(boxes.get(key) ?? []), points]);
+          });
 
           pieces.forEach(([key, { city, joins }]) => {
             const [x, y] = key.split(',').map(Number) as [number, number],
@@ -2044,7 +2170,11 @@ const hullOf = (points: readonly Point[]): Point[] => {
                 const [tu, tv] = land.layout.centre(nx, ny),
                   [du, dv] = [tu - cu, tv - cv],
                   span = Math.hypot(du, dv),
-                  near = points.filter(([u, , v]) => {
+                  // Along each length, from end to end, not only its corners, as one may lie straight across the way.
+                  near = [
+                    ...points.map(([u, , v]): Point => [u, v]),
+                    ...(boxes.get(key) ?? []).flatMap(alongBox),
+                  ].filter(([u, v]) => {
                     const along = ((u - cu) * du + (v - cv) * dv) / span;
 
                     return (
@@ -2065,12 +2195,12 @@ const hullOf = (points: readonly Point[]): Point[] => {
                   wu,
                   wv,
                 ]),
-                // How near the joint each side's wall comes.
+                // How near the joint each side's own wall comes.
                 nearest = (at: string) =>
                   Math.min(
-                    ...(walled.get(at) ?? []).map(([u, , v]) =>
-                      Math.hypot(u - joint[0], v - joint[1])
-                    )
+                    ...(boxes.get(at) ?? [])
+                      .flat()
+                      .map(([u, v]) => Math.hypot(u - joint[0], v - joint[1]))
                   ),
                 mine = nearest(key),
                 theirs = nearest(next);
@@ -2300,6 +2430,178 @@ const hullOf = (points: readonly Point[]): Point[] => {
           `${topologyId}: its Wonders hidden with the towns, and shown again`,
           [shown > 0, hidden, stoneIn(overlays) === shown],
           [true, 0, true]
+        );
+      }
+
+      // The Great Wall's run reaching into a chunk its gate isn't in, where none of the tiles beside its city or its
+      //  gate are (#1485): hidden with the towns (`t`), and laid again when a mine under its gate moves it.
+      {
+        const gateOf = (from: Land) =>
+            [...from.wallPieces()].find(([, { gate }]) => gate)?.[0],
+          tileOf = (key: string) =>
+            key.split(',').map(Number) as [number, number],
+          // Whether any of `keys` is in a chunk none of the tiles on or beside `near` are.
+          apartFrom = (
+            from: Land,
+            world: World,
+            keys: string[],
+            near: string[]
+          ): boolean => {
+            const topology = world.topology(),
+              chunks = new Set(
+                near.map(tileOf).flatMap(([x, y]) =>
+                  [
+                    [x, y] as [number, number],
+                    ...topology
+                      .directions()
+                      .map((direction) => topology.neighbour(x, y, direction))
+                      .filter(
+                        (next): next is [number, number] => next !== null
+                      ),
+                  ].map(([nx, ny]) => from.overlayKeyOf(nx, ny))
+                )
+              );
+
+            return keys.some(
+              (key) => !chunks.has(from.overlayKeyOf(...tileOf(key)))
+            );
+          },
+          // Every place the city might stand, along the rows, of the land's tiles two from its edges.
+          centres = Array.from(
+            { length: (size - 4) * (size - 8) },
+            (_, index): [number, number] => [
+              2 + (index % (size - 4)),
+              2 + Math.floor(index / (size - 4)),
+            ]
+          ),
+          // A city there with the Wall, a mine under `mined`.
+          walledAt = (centre: [number, number], mined?: string) => {
+            const made = worldOf(topologyId, centre, ['GreatWall'], 8);
+
+            if (mined !== undefined) {
+              const [x, y] = tileOf(mined);
+
+              made.tiles[y * size + x]!.improvements.push({ _: 'Mine' });
+            }
+
+            const land = new Land(made.world);
+
+            return { ...made, land, gate: gateOf(land) };
+          },
+          // Where the run has a tile to hide apart from the city and the gate: as it's first laid, or as it is with a
+          //  mine under that gate, which not every grid has of the first.
+          hiding = (() => {
+            for (const centre of centres) {
+              const first = walledAt(centre).gate;
+
+              for (const mined of [undefined, first]) {
+                const made = walledAt(centre, mined);
+
+                if (
+                  made.gate !== undefined &&
+                  apartFrom(
+                    made.land,
+                    made.world,
+                    [...made.land.wallPieces().keys()],
+                    [`${centre[0]},${centre[1]}`, made.gate]
+                  )
+                ) {
+                  return made;
+                }
+              }
+            }
+          })()!,
+          { overlays, stage } = recording(),
+          // The chunks with any of the Wall's stone on them.
+          walled = () => {
+            const colour = rgb(GREAT_WALL_STONE);
+
+            return [...overlays]
+              .filter(([, mesh]) =>
+                mesh?.colours.some(
+                  (_, index) =>
+                    index % 3 === 0 &&
+                    colour.every(
+                      (part, n) =>
+                        Math.abs(mesh.colours[index + n]! - part) < 1e-4
+                    )
+                )
+              )
+              .map(([key]) => key)
+              .sort();
+          };
+
+        hiding.land.queueAll(0, 0);
+        hiding.land.build(stage, null);
+
+        const shown = walled();
+
+        hiding.land.showTowns(false, 0, 0);
+        hiding.land.build(stage, null);
+
+        const hidden = walled();
+
+        hiding.land.showTowns(true, 0, 0);
+        hiding.land.build(stage, null);
+        expect(
+          `${topologyId}: the Great Wall’s run in a chunk away from its city and gate, hidden with the towns, and shown again`,
+          [shown.length > 1, hidden, walled()],
+          [true, [], shown]
+        );
+
+        // Where the run a mine under its gate moves changes apart from the gate, old and new.
+        const moving = (() => {
+            for (const centre of centres) {
+              const made = walledAt(centre);
+
+              if (made.gate === undefined) {
+                continue;
+              }
+
+              const after = walledAt(centre, made.gate),
+                was = [...made.land.wallPieces().keys()],
+                is = [...after.land.wallPieces().keys()];
+
+              if (
+                after.gate !== undefined &&
+                apartFrom(
+                  made.land,
+                  made.world,
+                  [
+                    ...was.filter((key) => !is.includes(key)),
+                    ...is.filter((key) => !was.includes(key)),
+                  ],
+                  [made.gate, after.gate]
+                )
+              ) {
+                return made;
+              }
+            }
+          })()!,
+          [x, y] = tileOf(moving.gate!),
+          played = recording();
+
+        moving.land.queueAll(0, 0);
+        moving.land.build(played.stage, null);
+        moving.tiles[y * size + x]!.improvements.push({ _: 'Mine' });
+        moving.land.changed([[x, y]], 0, 0);
+        moving.land.build(played.stage, null);
+
+        const fresh = new Land(moving.world),
+          loaded = recording(),
+          mine = written(played.overlays);
+
+        fresh.queueAll(0, 0);
+        fresh.build(loaded.stage, null);
+        expect(
+          `${topologyId}: a mine under the Great Wall’s gate moves its run, laid in every chunk as a fresh map lays it`,
+          [
+            gateOf(moving.land) !== moving.gate,
+            [...written(loaded.overlays)]
+              .filter(([key, laid]) => laid !== mine.get(key))
+              .map(([key]) => key),
+          ],
+          [true, []]
         );
       }
 
@@ -2645,6 +2947,30 @@ const hullOf = (points: readonly Point[]): Point[] => {
       }
 
       {
+        // One a mark stands for, a deposit once its advance is known, say, moves nothing, on the map played on or on a
+        //  fresh one (#2141).
+        const made = mined(['Pyramids'], ['11,10', '9,10']),
+          land = new Land(made.world),
+          before = placedIn(land),
+          marked = pyramidsOn(land),
+          stop = lookUpMarkedSpecials(({ x, y }) =>
+            `${x},${y}` === marked ? [{ special: 'Iron' }] : []
+          );
+
+        try {
+          const [played, fresh] = after(made, land, marked, () => {});
+
+          expect(
+            'by hand: a special a mark brings to its tile doesn’t move it',
+            [played, fresh],
+            [before, before]
+          );
+        } finally {
+          stop();
+        }
+      }
+
+      {
         const made = mined(['Pyramids'], ['11,10', '9,10']),
           land = new Land(made.world),
           [played, fresh] = after(made, land, pyramidsOn(land), (tile) => {
@@ -2886,6 +3212,56 @@ const hullOf = (points: readonly Point[]): Point[] => {
       '1,0',
       [],
     ]
+  );
+}
+
+// Hills first, and stopping at another Wonder's tile, where a run has a choice: from its gate, three tiles beside it
+//  across an edge, one of them hills, whichever the city's seed would have next; and one of them another Wonder's.
+{
+  const ringed = (hill: string | null) =>
+      ['2,0', '2,1', '2,-1', '3,0'].map((at) =>
+        ground(at, 2, { hill: at === hill })
+      ),
+    edges = (key: string) => (key === '2,0' ? ['2,1', '2,-1', '3,0'] : ['2,0']),
+    runOf = (seed: number, hill: string | null, other: string | null) =>
+      [
+        ...wallRuns(
+          [cityOf(['GreatWall', 'Pyramids'], ringed(hill), '0,0', seed)],
+          new Map<string, WonderPlace>([
+            ['2,0', { city: '0,0', wonder: 'GreatWall', kind: 'line' }],
+            ...(other === null
+              ? []
+              : [
+                  [
+                    other,
+                    { city: '0,0', wonder: 'Pyramids', kind: 'land' },
+                  ] as [string, WonderPlace],
+                ]),
+          ]),
+          edges
+        ).keys(),
+      ].filter((key) => key !== '2,0'),
+    seeds = Array.from({ length: 24 }, (_, seed) => seed + 1),
+    beside = ['2,1', '2,-1', '3,0'];
+
+  expect(
+    'the Great Wall’s run takes the hills beside it before flat land, whatever its city’s seed; and never another Wonder’s tile, on its own ring',
+    [
+      // Two of the three each time, one each way: with no hills, not the same two for every seed.
+      new Set(seeds.map((seed) => runOf(seed, null, null).sort().join())).size >
+        1,
+      beside.flatMap((hill) =>
+        seeds.filter((seed) => runOf(seed, hill, null)[0] !== hill)
+      ),
+      beside.flatMap((other) =>
+        seeds.filter((seed) => {
+          const run = runOf(seed, null, other);
+
+          return run.length !== 2 || run.includes(other);
+        })
+      ),
+    ],
+    [true, [], []]
   );
 }
 
@@ -3174,6 +3550,108 @@ const hullOf = (points: readonly Point[]): Point[] => {
     ]
   );
 }
+
+// On every grid, across a tile of an even row and an odd, between each two edges it may join across, and from each
+//  to a run's end, for a city anywhere it may be: some bow keeps all its straight lengths clear of the middle, so none's
+//  laid through a unit there.
+(['square', 'staggered-iso', 'hex-odd-r'] as TopologyId[]).forEach(
+  (topologyId) => {
+    const topology = topologyFor({ width: 20, height: 20, topologyId }),
+      layout = groundLayoutFor({
+        width: 20,
+        height: 20,
+        topologyId,
+        wrapsY: topology.wrapsY(),
+      }),
+      through: string[] = [];
+    let tried = 0;
+
+    [10, 11].forEach((y) => {
+      const centre = layout.centre(10, y),
+        toward = (direction: Parameters<typeof topology.offset>[0]): Point => {
+          const [dx, dy] = topology.offset(direction, 10, y);
+
+          return layout.centre(10 + dx, y + dy);
+        },
+        beside = topology.edgeDirections().map(toward),
+        ways = topology.directions().map((direction): Point => {
+          const [u, v] = toward(direction);
+
+          return [u - centre[0], v - centre[1]];
+        });
+
+      for (let dy = -6; dy <= 6; dy++) {
+        for (let dx = -4; dx <= 4; dx++) {
+          const city = layout.centre(10 + dx, y + dy),
+            toCity: Point = [city[0] - centre[0], city[1] - centre[1]],
+            away = Math.hypot(...toCity);
+
+          // Not on the tile, nor beside it: a wall's on its city's edge, two tiles out.
+          if (away < 1.5 || away > 3) {
+            continue;
+          }
+
+          const out = (at: Point): number =>
+            Math.hypot(at[0] - city[0], at[1] - city[1]);
+
+          beside.forEach((a, first) =>
+            [null, ...beside.slice(first + 1)].forEach((b) => {
+              // As many steps out as the tile itself, as each tile of a run is: within 0.65 of as far, by its middle.
+              if (
+                [a, b].some(
+                  (each) => each !== null && Math.abs(out(each) - away) > 0.65
+                )
+              ) {
+                return;
+              }
+
+              const joints = [a, b]
+                  .filter((each): each is Point => each !== null)
+                  .map((each) => wallJoint(centre, each, city)),
+                course = wallCourse(
+                  centre,
+                  joints,
+                  toCity,
+                  GREAT_WALL_CLEAR,
+                  b === null
+                    ? wallEnd(centre, joints[0]!, toCity, ways)
+                    : undefined
+                );
+              let nearest = Infinity;
+
+              course.slice(1).forEach((to, index) => {
+                const from = course[index]!;
+
+                for (let along = 0; along <= 1; along += 0.05) {
+                  nearest = Math.min(
+                    nearest,
+                    Math.hypot(
+                      from[0] + (to[0] - from[0]) * along - centre[0],
+                      from[1] + (to[1] - from[1]) * along - centre[1]
+                    )
+                  );
+                }
+              });
+              tried++;
+
+              if (nearest < GREAT_WALL_CLEAR - 1e-9) {
+                through.push(
+                  `${y} ${dx},${dy} ${first} ${b}: ${nearest.toFixed(4)}`
+                );
+              }
+            })
+          );
+        }
+      }
+    });
+
+    expect(
+      `${topologyId}: the wall’s course clear of the middle all along, wherever it joins and its city is`,
+      [tried > 50, through.slice(0, 6)],
+      [true, []]
+    );
+  }
+);
 
 // `names.wonder` as a set of models' manifest names it (`modelSet.ts`): by the engine's name for each Wonder, drawn by a
 //  model the set has, and by none that draws a plant or a special.

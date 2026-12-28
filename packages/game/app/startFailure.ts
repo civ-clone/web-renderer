@@ -7,6 +7,7 @@ const FALLBACK = {
   body: 'The game could not start. Reload the page to try again.',
   reload: 'Reload',
   menu: 'Back to the menu',
+  'not-loaded': 'That save could not be loaded.',
 };
 
 // An error's message, for saying: anything thrown, `Error` or not.
@@ -17,18 +18,23 @@ const describe = (error: unknown): string =>
  * Tells the player the game could not start (#850). A failure while starting used to be logged and nothing more, which
  *  left a blank page. It is a `<dialog>`, shown as a modal where the browser can, so it is over whatever was drawn
  *  before the failure. The error goes in as text: it can hold text from a save file. With `toMenu`, a save that was
- *  being loaded can be left for the menu (#1114), as Reload tries loading it again.
+ *  being loaded can be left for the menu (#1114), as Reload tries loading it again; and with `menuFirst`, going back is
+ *  what's put first, for one that trying again may only stop again (#1193).
  */
 export const showStartFailure = (
   error: unknown,
   parent: HTMLElement = document.body,
   reload: () => void = (): void => window.location.reload(),
-  toMenu: (() => void) | null = null
+  toMenu: (() => void) | null = null,
+  menuFirst: boolean = false
 ): HTMLDialogElement => {
   const dialog = document.createElement('dialog'),
     what = document.createElement('p'),
+    first = menuFirst && toMenu !== null,
     again = s<HTMLButtonElement>(
-      '<button type="button" class="btn-primary"></button>'
+      `<button type="button" class="btn-${
+        first ? 'secondary' : 'primary'
+      }"></button>`
     ),
     detail = describe(error),
     // In the game's words once it has them. Its text may not have loaded even then (it is fetched after i18next
@@ -44,7 +50,7 @@ export const showStartFailure = (
   dialog.className = 'start-failure';
   dialog.setAttribute('role', 'alertdialog');
 
-  what.textContent = say('body');
+  what.textContent = say(first ? 'not-loaded' : 'body');
   dialog.setAttribute('aria-label', what.textContent);
   dialog.append(what);
 
@@ -61,12 +67,19 @@ export const showStartFailure = (
 
   if (toMenu !== null) {
     const menu = s<HTMLButtonElement>(
-      '<button type="button" class="btn-secondary"></button>'
+      `<button type="button" class="btn-${
+        first ? 'primary' : 'secondary'
+      }"></button>`
     );
 
     menu.textContent = say('menu');
     menu.addEventListener('click', (): void => toMenu());
-    dialog.append(menu);
+    // First in the page too, so the dialog opens with the focus on it.
+    if (first) {
+      again.before(menu);
+    } else {
+      dialog.append(menu);
+    }
   }
 
   parent.append(dialog);

@@ -15,7 +15,6 @@ import { autoModeOf } from '@civ-clone/civ2-city/lib/autoMode';
 import capitalizationGoldOf from '@civ-clone/civ2-city/lib/capitalizationGold';
 import citySquareYields from '@civ-clone/ui-worker-client/AdditionalData/cityTileYields';
 import cityStyle from '../lib/cityStyle';
-import progressAfterChange from '../lib/productionChange';
 import {
   isBuildingCapitalization,
   isCapitalization,
@@ -55,14 +54,14 @@ export const capitalizationGold = (
 
 /**
  * What the build list adds to an item (`WorkerRules.buildItemDetails`): the progress a change to it would leave
- *  (civ2-city's change penalty, `progressAfterChange`), and, for Capitalization, the gold it would make each turn.
+ *  (civ2-city's change penalty, by `CityBuild#progressAfter`), and, for Capitalization, the gold it would make each turn.
  */
 export const buildItemDetails = (
   cityBuild: CityBuild,
   Item: Buildable,
   rules: RuleRegistry
 ): { progressAfterChange: number; goldPerTurn?: number } => ({
-  progressAfterChange: progressAfterChange(cityBuild, Item, rules),
+  progressAfterChange: cityBuild.progressAfter(Item),
   ...(isCapitalization(Item)
     ? { goldPerTurn: capitalizationGoldOf(cityBuild.city(), rules) }
     : {}),

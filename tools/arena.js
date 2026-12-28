@@ -673,11 +673,25 @@ const bundle = async (root, { pluginPath, pluginSetsPath, variantsPath }) => {
             // An installed package that imports the AI's rules or their ids (civ1-enhanced registers one of its
             //  rules and names others) gets the candidate's, not the installed copy: a rule set acts on the
             //  candidate's rules alone, and the baseline keeps its own. Only those modules: anything else an installed
-            //  package imported from the AI would be its play, which the bundle check below must still refuse.
+            //  package imported from the AI would be its play, which the bundle check below must still refuse. But for
+            //  the city states' (#2299): they play for neither side, by the AI's helpers (`lib`), and both sides meet
+            //  the same ones.
             build.onResolve(
-              { filter: /^@civ-clone\/simple-ai-client\/(RuleIds$|Rules\/)/ },
+              {
+                filter:
+                  /^@civ-clone\/simple-ai-client\/(RuleIds$|Rules\/|lib\/)/,
+              },
               (args) => {
                 if (!/[\\/]node_modules[\\/]/.test(args.importer)) {
+                  return undefined;
+                }
+
+                if (
+                  args.path.startsWith('@civ-clone/simple-ai-client/lib/') &&
+                  !/[\\/]node_modules[\\/]@civ-clone[\\/]city-states(-[^\\/]+)?[\\/]/.test(
+                    args.importer
+                  )
+                ) {
                   return undefined;
                 }
 
@@ -691,10 +705,10 @@ const bundle = async (root, { pluginPath, pluginSetsPath, variantsPath }) => {
                   return {
                     errors: [
                       {
-                        text: `the candidate has no ${module}.ts, which the installed rule sets import (${path.relative(
+                        text: `the candidate has no ${module}.ts, which an installed package imports (${path.relative(
                           webRenderer,
                           args.importer
-                        )}): a candidate needs to be at least as new as the installed simple-ai-client's rules`,
+                        )}): a candidate needs to be at least as new as the installed simple-ai-client`,
                       },
                     ],
                   };

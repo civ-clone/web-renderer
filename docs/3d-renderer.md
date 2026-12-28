@@ -1416,16 +1416,15 @@ How plants are placed:
     On the debug page's worlds, rivers are short, up to about 8 squares draining; a long one on a real map widens more.
     Courses reach at least as far, and are listed under at least as many squares, as they did at 0.08, so what keeps
     off a river (a route along its bank) is told of it at least as far off.
-  - **Springs** (#1590, `SPRING`, `Course#spring`): where a river rises, its water's a round pool 0.1 out from its middle
-    rather than the river's end, 0.055 either side there. Relief says where (`refresh`), once it knows which way every
+  - **Springs** (#1590, #2275, `SPRING`, `Course#spring`): where a river rises, its water narrows to its end over its
+    last three points (`TAPER`), as at any end nothing else meets (`Course#lone`), rather than ending round, and the
+    ground round it's damp. Relief says where (`refresh`), once it knows which way every
     course flows: at a square only one course meets, which flows away from it; on a river that meets the sea or a lake
     somewhere, as one that meets neither only drains to its lowest square for want of knowing where it goes; with every
     square beside it seen, so it isn't a river running on into the unknown and its spring doesn't come and go as the
-    squares round it are found (it does come once its river's mouth is); and with nothing built on it, as a pond's. It's
-    water alone, laid and given its depth with the river's (`ribbonOf`, `waterOf`): the channel's bed is flat 0.26 out
-    from its end, so the land isn't cut again for it. What's laid on the land beside a river goes by the river's width
-    there, not the pool's. A square that's a river's end counts as changed when it's built on or cleared, so the pool
-    goes or comes then.
+    tiles round it are found (it does come once its river's mouth is); and with nothing built on it, as a pond's. The
+    channel's cut as it is along the rest of the river. When a river's tile is built on or cleared, its rivers are
+    looked at again, and only one whose spring, or pond, comes or goes then counts as changed.
   - **Channel:** across its water and `FLOOR` (0.18, about the land's mesh's diagonal) past it, or past 0.08 where
     it's narrower (`bedWidthOf`), so a narrow river's channel is cut as it always was, the land is cut flat to its bed,
     so no triangle under its water rises over it, wherever the mesh's points fall. Its bank rises back to the land over
@@ -2683,7 +2682,8 @@ Landmark buildings replace ordinary lots near the middle:
     id, so a war's ruins don't all go at once. Once it's gone and sent as gone, its record's forgotten and
     isn't saved.
   - **Sent** as the tile's `rubble` (`AdditionalData/rubble.ts`): the city's founder (`City#originalPlayer`), and how
-    far it's broken down, from 0 to 1; none once it's gone, or where a city stands on the square again. The squares
+    far it's broken down, from 0 to 1; none once it's gone, or where a city stands on the square again. A tile the
+    player knows with none is sent without the key (`fullTile`, `visibilityFilter.ts`), as nearly every one is. The squares
     whose rubble changes are sent again at each turn's start (`patchEvents.ts`). A square a player knew in a save made
     before there was rubble is given its key when it's loaded (`addMissingTileKeys`), so it's sent too.
   - **Drawn** (`overlayMesh.ts`'s `rubble`): laid out as a town of size 3 was (`RUBBLE_SIZE`, `overlayFor.ts`), its
@@ -2810,7 +2810,8 @@ A Wonder stands on one of its city's squares, near the city, as Civ5 places them
     - of its kind: a `harbour` on the sea beside the land, else on the coast, else on any land a town could build on
       (not mountains, nor a square never seen); a `coast` else on any such land;
     - the nearest ring first, a `line` the furthest;
-    - then the ground it prefers, then one with no special, then a seed from the city, the Wonder and the square.
+    - then the ground it prefers, then one with no special of its land's own (a mark's may come later, and moves no
+      Wonder, `ownSpecialsOn`), then a seed from the city, the Wonder and the tile.
     - A `harbour`'s sea is never the square a city's street runs down to its quay on, its own city's or another's.
     - A Wonder that finds no square isn't drawn: a city can have more Wonders than squares that suit them.
   - **Taken ground:** a mine, a fortress, an airbase, a hut or a city rules a square out. Fields don't: they give way
@@ -2853,11 +2854,12 @@ A Wonder stands on one of its city's squares, near the city, as Civ5 places them
     halfway between the lowest of the ground under its site and the highest, so it's sunk no more into the high side
     than it stands over the low; at sea, its origin on the water's surface, its waterline. Every Wonder but the Great
     Wall, whose run the map lays (below): the Pyramids, the Statue of Liberty, Shakespeare's Theatre, Women's Suffrage,
-    the Hoover Dam, King Richard's Crusade, Magellan's Expedition, Darwin's Voyage, the Eiffel Tower and Copernicus'
-    Observatory, from models-realistic-by; the Hanging Gardens, the Colossus, the Lighthouse, the Great Library, the
-    Oracle and Sun Tzu's War Academy, from models-0ad; Michelangelo's Chapel, Marco Polo's Embassy, J.S. Bach's
-    Cathedral, Leonardo's Workshop, Isaac Newton's College, Adam Smith's Trading Co., the United Nations, the Manhattan
-    Project, the Apollo Program, SETI and the Cure for Cancer, from models-realistic-cc0.
+    the Hoover Dam, King Richard's Crusade, Magellan's Expedition, Darwin's Voyage, the Eiffel Tower, Copernicus'
+    Observatory and Religion's Stonehenge, from models-realistic-by; the Hanging Gardens, the Colossus, the
+    Lighthouse, the Great Library, the Oracle and Sun Tzu's War Academy, from models-0ad; Michelangelo's Chapel, Marco
+    Polo's Embassy, J.S. Bach's Cathedral, Leonardo's Workshop, Isaac Newton's College, Adam Smith's Trading Co., the
+    United Nations, the Manhattan Project, the Apollo Program, SETI and the Cure for Cancer, from
+    models-realistic-cc0.
   - **The Great Wall's run** (`wonders.ts`'s `wallRuns`, `walls.ts`): from its own square, its gate, along its city's
     edge each way, through the squares beside each across an edge, as far as two each way (`WALL_REACH`): each the next
     of its city's squares as far out as its own that a Wonder could stand on, with no special, and no Wonder's square;
@@ -2987,7 +2989,7 @@ Built in P2 (`packages/protocol/mapEvents.ts`, `packages/worker-client/Client/ma
 type MapEventUnit = { id: string; type: string; player: string; tile: { x: number; y: number } };
 
 mapEvent:
-  | { kind: 'moved'; unit: MapEventUnit; from: { x: number; y: number }; to: { x: number; y: number } }
+  | { kind: 'moved'; unit: MapEventUnit; from: { x: number; y: number }; to: { x: number; y: number }; carried?: true }
   | { kind: 'battle'; attacker: MapEventUnit; defender: MapEventUnit; winner: 'attacker' | 'defender' };
 ```
 
@@ -3132,12 +3134,12 @@ mapEvent:
     that stood fades away where it stood over 0.6 s, from the blow, as what was drawn there: the stack's size with it,
     as a stack dies with its defender outside a city or fortress in Civ1; what's left there, as in a city, is shown at
     once. The defender turns to face its attacker as the battle comes, as it did before. Walking quickly halves it all.
-  - **A puff of smoke** (third part: `packages/map-3d/markers/puff.ts`) where the loser falls, from the blow, as it
-    fades: where what fell stood, or at the edge, for an attacker that lost. Seven grey blobs, lighter and darker, burst
-    out, rising and spreading, swelling at once to their biggest a quarter of the way through and shrinking away to
-    nothing as the loser's gone, the middle one last. They're solid shapes made by code, as the figures are, not
-    see-through smoke, so they're drawn with the land and the units, and neither the sea nor the cloud needs drawing in
-    another order round them. Not with nothing drawn falling (units hidden), and not for a battle shown at once; a
+  - **A puff of smoke** (third part; `packages/map-3d/billows.ts`) where the loser falls, from the blow, as it
+    fades: where what fell stood, or at the edge, for an attacker that lost. Eighteen billows of the same smoke as
+    rises from a burning city (`plume.ts`, §7.4), burst out once from there, rising, swelling and thinning away as the
+    loser goes. They're see-through, and drawn as a city's smoke is (`SMOKE_ORDER`), so the sea and the cloud don't
+    paint over them. Each puff has a material of its own, kept for the next once it's gone, so the shader isn't
+    compiled again each battle. Not with nothing drawn falling (units hidden), and not for a battle shown at once; a
     battle ended at once, as one before its blow is by a step or a key, takes its puff with it.
   - **Guns, catapults, bows, muskets and aircraft** (fourth to seventh parts, and bombers since: `unitFire` in
     `packages/models-builtin/units.ts`, `Fires` and `FIRE_PACE` in `shots.ts`, `firePoints` in
@@ -3342,7 +3344,8 @@ mapEvent:
     slant, the ground ahead is foreshortened and a diagonal key can look a little off. Unturned, they're the 2D map's
     own. On the hex grid, where up and down move nothing unturned, they move a unit once the view is turned to put a
     neighbour within a sixteenth of a turn (22.5°) of straight ahead or behind.
-- **Following:** centring on a unit glides the focus to it. It's instant under reduced motion.
+- **Following:** centring on a unit glides the focus to it. It's instant under reduced motion. The wheel zooms a glide as it goes,
+  which carries on to its tile; a drag, a pinch or a turn takes hold of the map, and the glide stops where it is.
 - **The sidebar:** squares under the sidebar (`setCovered`) count as off screen, so the active unit is kept clear of it,
   as on the 2D map.
 
@@ -3783,23 +3786,26 @@ mix(owner, white, alpha)`. An owner's colour darker than `TINT_FLOOR` (a luminan
   ([civ-clone/models-realistic-by](https://github.com/civ-clone/models-realistic-by), CC BY 4.0, from Sketchfab, but
   for the Paratrooper, generated for civ.one under the canopy from Sketchfab):
 
-  - 21 models, each drawing a unit type: Diplomat, Paratrooper, Fanatic, Mech. Inf., Cannon, Artillery, Howitzer,
+  - 29 models, each drawing a unit type: Diplomat, Paratrooper, Fanatic, Mech. Inf., Cannon, Artillery, Howitzer,
     Tank, Freight, Nuclear, Cruise Missile, Fighter, Helicopter, Stealth Fighter, Galleon, Destroyer, Cruiser, AEGIS
-    Cruiser, Battleship, Submarine and Carrier;
+    Cruiser, Battleship, Submarine and Carrier; Religion's Missionary, Great Prophet and Inquisitor; and the Great
+    people add-on's Great Scientist, Great Engineer, Great Merchant, Great Artist and Great General;
   - 13 drawing specials: an elephant, an elk, a seal, a pheasant, a blue whale, wheat, canna lilies for spice, a log
     pile for a grassland's shield, crystals for gems, a banana for fruit, coal, a date palm for an oasis and a pumpjack
     for oil;
-  - 10 drawing Wonders (§7.6);
-  - about 14.1 MB in all, and 2.1 MB more for the rigged copies of those that have clips (2026-12-09, textures halved).
+  - 11 drawing Wonders (§7.6);
+  - about 16.7 MB in all, and 5.3 MB more for the rigged copies of those that have clips (2026-12-27).
 
   The realistic ones are reduced from far finer models, each to a few thousand triangles, with its colours baked into
-  one texture (JPEG, 256 px for people and 512 px for the rest), and a second, of up to 256 px, where a prop was put in
-  (the Partisan's molotov, the Diplomat's hat, the Paratrooper's canopy, the Fanatic's torch, the Riflemen's, Marines'
-  and Alpine Troops' rifles, the Musketmen's musket, the Cavalry's sabre, the Dragoon's carbine). Each ship floats with
-  its waterline at its origin, and each but the people has a scale of its own, so all sit beside each other and 0 A.D.'s
-  units. Each takes its owner's colour on one part, such as a coat, a sail, a band along a hull or the wingtips: a
-  second material says so (`extras.playerColour`) over the faces that take it, with a PNG at half the texture's size,
-  grey where the colour goes, whose alpha is the mask. The Paratrooper, canopy and all, is as tall as the Knight.
+  one texture (JPEG, 256 px for people and 512 px for the rest), and a second, of up to 256 px, where a prop was put
+  in (such as the Partisan's molotov, the Diplomat's hat, the Paratrooper's canopy, the Fanatic's and the Inquisitor's
+  torch, the Riflemen's, Marines' and Alpine Troops' rifles, the Musketmen's musket, the Cavalry's sabre, the
+  Dragoon's carbine). Each ship floats with its waterline at its origin, and each but the people has a scale of its
+  own, so all sit beside each other and 0 A.D.'s units. Each takes its owner's colour on one part, such as a coat, a
+  sail, a band along a hull or the wingtips (the Great General on two, his uniform and his lance's pennant): a
+  material of its own says so (`extras.playerColour`) over the faces that take it, with a PNG at half the texture's
+  size, grey where the colour goes, whose alpha is the mask. The map tints each such material, however many a model
+  has. The Paratrooper, canopy and all, is as tall as the Knight.
 
   Each is a dependency of the renderer, pinned by its commit in the lockfile. One package here
   (`packages/models-hosted`) declares the three (`civ-clone.hostedModels`), and gives the page them in order, 0 A.D.'s
@@ -4015,9 +4021,8 @@ each kind goes as it would (`SHOT_LOOKS` in `shots.ts`):
   as before, firing every shot.
 - **Drawn** (`#placeShots`, `Stage#shot`, `Stage#puff`): each points the way it's going (`shotHeading`), the arc's
   tangent, but for a bottle and a stone, which tumble, and a shell, a ball. The smoke where it leaves a muzzle is
-  timed from when it left, so a bullet that leaves and lands between one frame and the next still shows it. Its flash
-  is solid and unlit, as the bottle's flame is: no see-through shapes, so nothing needs drawing in another order. A
-  puff takes a size, and a flash.
+  timed from when it left, so a bullet that leaves and lands between one frame and the next still shows it. A flash is
+  the young smoke alight, gone a third of the way through its puff. A puff takes a size, and whether it flashes.
 - **The Partisans' bottle** goes as it did: none of its numbers changed.
 - **Rifles:** the Riflemen, Musketmen and Marines have rigged copies since models-realistic-cc0 d1851f9d, and the Alpine
   Troops since its 9ce1b464, and the Dragoons, from the saddle, since its 97fec702, which needed nothing here. Each
