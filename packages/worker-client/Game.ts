@@ -1081,7 +1081,8 @@ export class Game implements IGame {
         return seat;
       }
 
-      const { ai, ...rest } = seat;
+      // A person's seat has no AI client, nor a personality of its own (#2361): that is a computer's.
+      const { ai, personality, ...rest } = seat;
 
       return { ...rest, kind: 'human', remote: waiting.shift() };
     });
