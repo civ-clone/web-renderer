@@ -126,13 +126,7 @@ const receivers = new Map<string, (data: any, meta?: { id: number }) => void>(),
   say = (message: unknown, seat: string = 'guest'): void =>
     receivers.get('remote')!({ seat, message }),
   count = (messages: Message[], channel: string): number =>
-    messages.filter((message) => message.channel === channel).length,
-  // What JSON would lose of a message: the paths of what doesn't come back as it went.
-  lostToJson = (value: unknown): boolean =>
-    !isDeepStrictEqual(
-      JSON.parse(JSON.stringify(value ?? null)),
-      value ?? null
-    );
+    messages.filter((message) => message.channel === channel).length;
 
 new Game(transport, civOnePlugins);
 

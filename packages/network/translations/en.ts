@@ -7,6 +7,8 @@ i18next.addResources('en', 'default', {
   'Network.waiting': 'Connected. Waiting for the host to start the game…',
   'Network.lost':
     'The connection to the host has gone and couldn’t be made again. Load the page again to try once more.',
+  'Network.noCopy':
+    'The host hasn’t sent you the game to keep a copy of yet. Try again in a moment.',
   'Network.noArt':
     'The art this game’s map is drawn with couldn’t be loaded, so you have left the game. Load the page again to try once more.',
   'Network.Host.about':

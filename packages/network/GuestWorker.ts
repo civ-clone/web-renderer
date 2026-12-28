@@ -1,10 +1,25 @@
 import { NetworkPipe } from './types';
+import { t } from 'i18next';
 import GuestCopy from './GuestCopy';
 import topologyOf from './lib/topologyOf';
 
-// Said where a save is asked for before the host has sent the game to keep.
-const NO_COPY =
-  'The host hasn’t sent the game to keep a copy of yet. Try again in a moment.';
+// A save's file as the browser keeps one: gzipped where it can be, and plain where it can't.
+const packedBlob = (text: string): Promise<Blob> => {
+  const Compression = (
+    globalThis as {
+      CompressionStream?: new (format: 'gzip') => TransformStream<
+        Uint8Array,
+        Uint8Array
+      >;
+    }
+  ).CompressionStream;
+
+  return Compression === undefined
+    ? Promise.resolve(new Blob([text], { type: 'application/json' }))
+    : new Response(
+        new Blob([text]).stream().pipeThrough(new Compression('gzip'))
+      ).blob();
+};
 
 const isOrder = (message: unknown): boolean =>
   (message as { channel?: unknown } | null)?.channel === 'action';
@@ -143,48 +158,54 @@ export class GuestWorker extends EventTarget {
       return false;
     }
 
-    const file = this.copy.file();
+    const file = this.copy.file(),
+      details =
+        data?.details === undefined
+          ? {}
+          : { details: { ...data.details, game: this.copy.game } },
+      say = (channel: string, said: object): void =>
+        void this.dispatchEvent(
+          new MessageEvent('message', { data: { channel, data: said } })
+        );
 
+    // What carries the game over to a new page, or passes it on, is the host's: nothing here answers it.
     if (
-      file === null ||
       typeof data?.name !== 'string' ||
-      data.autosave !== undefined ||
       data.handOver === true ||
       data.passOn === true
     ) {
-      // Nothing the host's page answers either: said, where the player asked for a save and there is none to give.
-      if (
-        typeof data?.name === 'string' &&
-        data.autosave === undefined &&
-        data.handOver !== true
-      ) {
-        this.dispatchEvent(
-          new MessageEvent('message', {
-            data: {
-              channel: 'saveFailed',
-              data: { message: NO_COPY },
-            },
-          })
+      return true;
+    }
+
+    const { name, autosave } = data;
+
+    // One taken as a turn started, for this browser to keep as it keeps its own games': packed where it can be, as
+    //  the worker packs one. Before the game has come to keep, there is none, and nothing is said of it.
+    if (autosave !== undefined) {
+      if (file !== null && (autosave === 'start' || autosave === 'autosave')) {
+        void packedBlob(file).then(
+          (blob): void =>
+            say('autosaveGame', {
+              name,
+              kind: autosave,
+              data: blob,
+              ...details,
+            }),
+          (error: unknown): void => console.warn(error)
         );
       }
 
       return true;
     }
 
-    this.dispatchEvent(
-      new MessageEvent('message', {
-        data: {
-          channel: 'saveGame',
-          data: {
-            name: data.name,
-            data: file,
-            ...(data.details === undefined
-              ? {}
-              : { details: { ...data.details, game: this.copy.game } }),
-          },
-        },
-      })
-    );
+    // Asked for by the player: said, where the host hasn't sent the game to keep yet.
+    if (file === null) {
+      say('saveFailed', { message: t('Network.noCopy') });
+
+      return true;
+    }
+
+    say('saveGame', { name, data: file, ...details });
 
     return true;
   }

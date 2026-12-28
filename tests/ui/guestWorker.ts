@@ -2,6 +2,12 @@
 //  connections come and go, and what it hands the page of a game whose map can't be readied.
 
 import GuestWorker from '@civ-clone/ui-network/GuestWorker';
+import {
+  changesBetween,
+  copyOf,
+  fileOf,
+} from '@civ-clone/ui-protocol/lib/gameCopy';
+import { pack } from '@civ-clone/ui-protocol/lib/packed';
 import { NetworkPipe } from '@civ-clone/ui-network/types';
 
 const failures: string[] = [];
@@ -109,6 +115,169 @@ const settled = (): Promise<void> =>
       [one.got, two.got],
       [[{ hello: true, name: 'Zed' }], [{ hello: true, name: 'Zed' }]]
     );
+  }
+
+  // The whole game, which the host sends for this player to keep a copy of (#2128): kept here, and nothing of the
+  //  page's. A save the page asks for is that copy.
+  {
+    const file = {
+        format: 2,
+        meta: { turn: 1 },
+        entities: [{ id: 'A-1', n: 1 }, { id: 'B-1' }],
+        game: 'the game',
+      },
+      next = {
+        ...file,
+        meta: { turn: 2 },
+        entities: [{ id: 'A-1', n: 2 }, { id: 'B-1' }, { id: 'C-1' }],
+      },
+      one = copyOf(file),
+      two = copyOf(next, one),
+      about = { game: 'the game', opensAs: 'Player-2' },
+      whole = {
+        ...about,
+        turn: 1,
+        whole: await pack(fileOf(one)),
+        fingerprint: one.fingerprint,
+      },
+      changes = {
+        ...about,
+        turn: 2,
+        changes: await pack(JSON.stringify(changesBetween(one, two))),
+      },
+      keeper = new GuestWorker(async () => true),
+      link = pipe(),
+      told: { channel: string; data: any }[] = [],
+      moment = (): Promise<void> =>
+        new Promise((resolve) => setTimeout(resolve, 60));
+
+    keeper.addEventListener('message', (event): void => {
+      told.push((event as MessageEvent).data);
+    });
+    keeper.attach(link);
+
+    keeper.postMessage({ channel: 'save', data: { name: 'mine' } });
+    keeper.postMessage({
+      channel: 'save',
+      data: { name: 'auto', autosave: 'autosave' },
+    });
+    keeper.postMessage({
+      channel: 'save',
+      data: { name: 'over', handOver: true },
+    });
+    await moment();
+
+    expect(
+      'a save asked for before the game has come to keep is said to have failed, and one nobody asked for is let go',
+      told.map(({ channel }) => channel),
+      ['saveFailed']
+    );
+    expect('and the host is asked for none of them', link.got, [
+      { hello: true },
+    ]);
+
+    link.say({ channel: 'copy', data: whole });
+    await moment();
+    link.say({ channel: 'copy', data: changes });
+    await moment();
+
+    expect(
+      'the game sent to keep, and what changed in it, is kept and not handed to the page',
+      [told.length, keeper.copy.fingerprint, keeper.copy.turn],
+      [1, two.fingerprint, 2]
+    );
+
+    keeper.postMessage({
+      channel: 'save',
+      data: { name: 'mine', details: { turn: 2 } },
+    });
+    keeper.postMessage({
+      channel: 'save',
+      data: { name: 'auto', autosave: 'autosave', details: { turn: 2 } },
+    });
+    keeper.postMessage({
+      channel: 'save',
+      data: { name: 'theirs', passOn: true },
+    });
+    await moment();
+
+    const [, saved, kept] = told;
+
+    expect(
+      'a save is then their copy, as their own file, of this game',
+      saved,
+      {
+        channel: 'saveGame',
+        data: {
+          name: 'mine',
+          data: fileOf(two, 'Player-2'),
+          details: { turn: 2, game: 'the game' },
+        },
+      }
+    );
+    expect(
+      'and so is one taken as a turn starts, for the browser to keep',
+      [
+        told.length,
+        kept?.channel,
+        kept?.data.name,
+        kept?.data.kind,
+        kept?.data.details,
+        kept?.data.data instanceof Blob,
+        kept === undefined
+          ? null
+          : await new Response(
+              (kept.data.data as Blob)
+                .stream()
+                .pipeThrough(new DecompressionStream('gzip'))
+            ).text(),
+      ],
+      [
+        3,
+        'autosaveGame',
+        'auto',
+        'autosave',
+        { turn: 2, game: 'the game' },
+        true,
+        fileOf(two, 'Player-2'),
+      ]
+    );
+    expect('still with nothing asked of the host', link.got.length, 1);
+
+    // What doesn't fit the copy held: the whole game is asked for, once until it comes.
+    link.say({ channel: 'copy', data: changes });
+    link.say({ channel: 'copy', data: { ...changes, changes: 'nonsense' } });
+    link.say({ channel: 'copy', data: null });
+    await moment();
+
+    expect(
+      'what doesn’t fit the copy held is not kept, and the whole game is asked for once',
+      [keeper.copy.fingerprint, link.got.slice(1)],
+      [two.fingerprint, [{ channel: 'copy', data: null }]]
+    );
+
+    link.say({ channel: 'copy', data: whole });
+    await moment();
+    link.say({ channel: 'copy', data: whole });
+    link.say({ channel: 'copy', data: { ...changes, game: 'another' } });
+    await moment();
+
+    expect(
+      'and may be again once it has come',
+      [keeper.copy.fingerprint, link.got.length],
+      [one.fingerprint, 3]
+    );
+
+    // A new connection is told which copy is held.
+    link.close();
+
+    const again = pipe();
+
+    keeper.attach(again);
+
+    expect('a new connection is told which copy this page holds', again.got, [
+      { hello: true, copy: one.fingerprint },
+    ]);
   }
 
   worker.postMessage({ channel: 'action', data: 'now' });

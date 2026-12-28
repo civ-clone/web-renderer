@@ -338,11 +338,11 @@ export const withChanges = (
       const stack: [string | null, number][] = [[root, 0]];
 
       while (stack.length > 0) {
-        const top = stack[stack.length - 1],
+        const top = stack[stack.length - 1]!,
           before = ahead.get(top[0]) ?? [];
 
         if (top[1] < before.length) {
-          stack.push([before[top[1]++], 0]);
+          stack.push([before[top[1]++]!, 0]);
 
           continue;
         }
