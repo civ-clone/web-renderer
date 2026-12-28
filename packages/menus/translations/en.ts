@@ -201,6 +201,7 @@ i18next.addResources('en', 'default', {
   'ResumeGame.where': 'Playing from',
   'ResumeGame.where-away': 'Away',
   'ResumeGame.where-guest': 'Player {{number}} who joined',
+  'ResumeGame.where-guest-named': '{{name}} (player {{number}} who joined)',
   'ResumeGame.where-here': 'This page',
   'ResumeGame.title': 'Resume game',
   'ResumeGame.unknown-leader': 'Unknown leader',

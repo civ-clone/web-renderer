@@ -73,6 +73,7 @@
     "./lib/handovers": "./lib/handovers.ts",
     "./lib/happinessCauses": "./lib/happinessCauses.ts",
     "./lib/hosting": "./lib/hosting.ts",
+    "./lib/playerName": "./lib/playerName.ts",
     "./lib/instanceOf": "./lib/instanceOf.ts",
     "./lib/interactionLabels": "./lib/interactionLabels.ts",
     "./lib/interactionWords": "./lib/interactionWords.ts",

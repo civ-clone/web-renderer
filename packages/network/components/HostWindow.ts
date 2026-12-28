@@ -1,7 +1,13 @@
 import { NotificationWindow } from '@civ-clone/ui-component-window/NotificationWindow';
 import button from '@civ-clone/ui-component-button/button';
 import { t } from 'i18next';
+import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { HostedGuests } from '../hostGames';
+import { NAME_LENGTH } from '@civ-clone/ui-protocol/lib/playerName';
+import {
+  rememberPlayerName,
+  rememberedPlayerName,
+} from '@civ-clone/ui-client/lib/playerName';
 import {
   canOpenNewGame,
   isNewGameStarting,
@@ -85,8 +91,9 @@ const backedOut = (hosted: HostedGuests): void => {
 };
 
 /**
- * What the host of a game for players somewhere else sees before starting it (#162): the link to send them, and who
- * has joined. Whoever has joined when a game starts plays in a computer player's place.
+ * What the host of a game for players somewhere else sees before starting it (#162): their own name to give, which
+ * everybody in such a game has, then the link to send them, and who has joined. Whoever has joined when a game starts
+ * plays in a computer player's place.
  */
 export class HostWindow extends NotificationWindow {
   // The one open, if any: the menu's item and the page opening both ask for it.
@@ -113,6 +120,11 @@ export class HostWindow extends NotificationWindow {
   constructor(hosted: HostedGuests) {
     const body = document.createElement('div'),
       about = document.createElement('p'),
+      nameRow = document.createElement('p'),
+      nameLabel = document.createElement('label'),
+      name = document.createElement('input'),
+      needed = document.createElement('p'),
+      who = document.createElement('ul'),
       row = document.createElement('p'),
       link = document.createElement('input'),
       copy = button(t('Network.Host.copy')),
@@ -134,6 +146,31 @@ export class HostWindow extends NotificationWindow {
         ]
           .filter(Boolean)
           .join(' ');
+
+        // Each by the name they typed, which is theirs to choose and so only ever text here.
+        who.hidden = guests.length === 0;
+        who.replaceChildren(
+          ...guests.map(({ name }, index) => {
+            const item = document.createElement('li');
+
+            // Plain, as it is set as text and not markup, and always with the number they came in, which is this
+            //  page's to say: a name alone could be another's.
+            item.textContent =
+              name === ''
+                ? plainText('Network.Host.unnamed', { number: index + 1 })
+                : plainText('Network.Host.named', { name, number: index + 1 });
+
+            return item;
+          })
+        );
+      },
+      // Nobody is sent the link, and no game is started, by a host with no name.
+      given = (): void => {
+        const ready = hosted.name() !== '';
+
+        row.hidden = !ready;
+        needed.hidden = ready;
+        start.disabled = !ready;
       },
       // Tells whoever has joined, and asks which game as the menu's New game does. Where there is no menu to ask
       //  (a game is on already), the window only closes.
@@ -142,6 +179,13 @@ export class HostWindow extends NotificationWindow {
           return;
         }
 
+        if (hosted.name() === '') {
+          name.focus();
+
+          return;
+        }
+
+        rememberPlayerName(hosted.name());
         this.close();
 
         if (openNewGame()) {
@@ -153,6 +197,27 @@ export class HostWindow extends NotificationWindow {
     body.className = 'network-host';
     about.textContent = t('Network.Host.about');
     limits.textContent = t('Network.Host.limits');
+
+    needed.textContent = t('Network.Host.name-needed');
+    needed.id = 'network-host-name-needed';
+    name.setAttribute('aria-describedby', needed.id);
+    who.setAttribute('aria-label', t('Network.Host.who'));
+    nameLabel.textContent = `${t('Network.Host.name')} `;
+    name.type = 'text';
+    name.maxLength = NAME_LENGTH;
+    name.setAttribute('autocomplete', 'nickname');
+    // As given before in this visit, or the last time in this browser.
+    name.value = hosted.name() || rememberedPlayerName();
+    hosted.setName(name.value);
+    nameLabel.append(name);
+    nameRow.append(nameLabel);
+
+    name.addEventListener('input', (): void => {
+      hosted.setName(name.value);
+      given();
+    });
+    // Kept for next time once it is typed, and not letter by letter: a name being cleared isn't one.
+    name.addEventListener('change', (): void => rememberPlayerName(name.value));
 
     link.type = 'text';
     link.readOnly = true;
@@ -172,7 +237,7 @@ export class HostWindow extends NotificationWindow {
 
     row.append(link, ' ', copy);
     actions.append(start);
-    body.append(about, row, joined, limits, actions);
+    body.append(about, nameRow, needed, row, joined, who, limits, actions);
 
     super(t('Network.Host.title'), body, { classes: 'networkHostWindow' });
 
@@ -198,6 +263,11 @@ export class HostWindow extends NotificationWindow {
       })
     );
     show();
+    given();
+
+    if (hosted.name() === '') {
+      name.focus();
+    }
   }
 
   // Enter starts, as the button says; Escape closes, and the menu has the way back.
@@ -207,6 +277,7 @@ export class HostWindow extends NotificationWindow {
         // Copy and the close button are pressed by it as any button is, and a held key starts nothing twice.
         if (
           event.repeat ||
+          event.isComposing ||
           (event.target as HTMLElement | null)?.closest?.('button') != null
         ) {
           return;

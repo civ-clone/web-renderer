@@ -1,3 +1,7 @@
+import {
+  PLAYER_NAMES,
+  cleanPlayerName,
+} from '@civ-clone/ui-protocol/lib/playerName';
 import { REMOTE_SEATS } from '@civ-clone/ui-protocol/lib/remote';
 import Transport from '@civ-clone/ui-client/Transport';
 import { setHosting } from '@civ-clone/ui-client/lib/hosting';
@@ -19,8 +23,12 @@ const GRACE = 8000,
 
 export type HostedGuests = {
   link: string;
-  /** Who is connected, and how each connection stands. */
-  guests(): { id: string; state: PipeState }[];
+  /** Who is connected, how each connection stands, and the name each typed: empty where their page gave none. */
+  guests(): { id: string; state: PipeState; name: string }[];
+  /** The host's own name, as last given. */
+  name(): string;
+  /** What the host types as their own name. */
+  setName(name: string): void;
   /** Calls `listener` whenever who is here changes. Returns what stops it. */
   onChange(listener: () => void): () => void;
   /** Whether anybody new can find the game just now. */
@@ -42,7 +50,8 @@ export type HostedGuests = {
  * sent the game as it stands.
  *
  * A guest's page is named by its connection, never by anything it sends, and what it sends only ever goes to the
- * worker as that guest's own.
+ * worker as that guest's own. The name its player typed is a label beside that, cleaned as it arrives, and the worker
+ * is told each one (`playerNames`) for the seats' names.
  */
 export const hostGames = async (
   transport: Transport,
@@ -90,7 +99,9 @@ export const hostGames = async (
 
           seated.delete(id);
           arrivals.delete(id);
+          names.delete(id);
           seats();
+          named();
           transport.send('remote', { seat: id, gone: true });
           changed();
         }, grace)
@@ -102,7 +113,26 @@ export const hostGames = async (
       transport.send('setOption', {
         name: REMOTE_SEATS,
         value: [...seated],
+      }),
+    // What each of them typed as their name, where their page gave one.
+    names: Map<string, string> = new Map(),
+    named = (): void =>
+      transport.send('setOption', {
+        name: PLAYER_NAMES,
+        value: {
+          host: own,
+          guests: Object.fromEntries(
+            [...seated].flatMap((id): [string, string][] => {
+              const name = names.get(id);
+
+              return name === undefined ? [] : [[id, name]];
+            })
+          ),
+        },
       });
+
+  // The host's own name.
+  let own = '';
 
   // Something of the host page's own, to every page that is here.
   const say = (what: string): void =>
@@ -207,7 +237,16 @@ export const hostGames = async (
           greeted.add(pipe);
           stay(id);
           seated.add(id);
+
+          // Read from the one hello that is heeded, and kept from before where this one gives none.
+          const name = cleanPlayerName((message as { name?: unknown }).name);
+
+          if (name !== '') {
+            names.set(id, name);
+          }
+
           seats();
+          named();
           transport.send('remote', { seat: id, here: true });
           changed();
 
@@ -243,6 +282,7 @@ export const hostGames = async (
   // For the page's menus, which load a save with whoever is here in it (#2128).
   setHosting({
     guests: () => [...seated],
+    name: (guest) => names.get(guest) ?? '',
     settingUp: () => say('setup'),
     waiting: () => say('waiting'),
   });
@@ -253,7 +293,17 @@ export const hostGames = async (
       [...seated].map((id) => ({
         id,
         state: present(id) ? states.get(id) ?? 'connected' : 'unsteady',
+        name: names.get(id) ?? '',
       })),
+    name: () => own,
+    setName: (name) => {
+      const cleaned = cleanPlayerName(name);
+
+      if (cleaned !== own) {
+        own = cleaned;
+        named();
+      }
+    },
     onChange: (listener) => {
       listeners.push(listener);
 
@@ -273,6 +323,7 @@ export const hostGames = async (
       leaving.forEach((timer) => clearTimeout(timer));
       leaving.clear();
       seated.clear();
+      names.clear();
       setHosting(null);
       room.close();
     },

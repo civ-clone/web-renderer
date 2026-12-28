@@ -93,6 +93,24 @@ const settled = (): Promise<void> =>
     [{ hello: true }, { channel: 'getOptions', data: 'early' }]
   );
 
+  // What the player typed as their name goes with the word that this page is here, each time it says so.
+  {
+    const called = new GuestWorker(async () => true),
+      one = pipe(),
+      two = pipe();
+
+    called.name = 'Zed';
+    called.attach(one);
+    one.close();
+    called.attach(two);
+
+    expect(
+      'the name goes with each word that the page is here',
+      [one.got, two.got],
+      [[{ hello: true, name: 'Zed' }], [{ hello: true, name: 'Zed' }]]
+    );
+  }
+
   worker.postMessage({ channel: 'action', data: 'now' });
 
   expect('what is posted while connected goes at once', first.got.at(-1), {

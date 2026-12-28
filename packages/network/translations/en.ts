@@ -20,8 +20,18 @@ i18next.addResources('en', 'default', {
   'Network.Host.limits':
     'This is an early test. The game is in your browser, so the others play for as long as this page is open, and the computer plays for anyone whose connection goes.',
   'Network.Host.link': 'The link to your game',
+  'Network.Host.name': 'Your name',
+  'Network.Host.named': '{{name}} (player {{number, number}})',
+  'Network.Host.name-needed': 'Type your name to get the link.',
   'Network.Host.start': 'Start game',
   'Network.Host.title': 'A game with other players',
+  'Network.Host.unnamed': 'Player {{number, number}}',
+  'Network.Host.who': 'Who has joined',
+  'Network.Join.about':
+    'What are you called? The host sees this beside your seat.',
+  'Network.Join.join': 'Join',
+  'Network.Join.name': 'Your name',
+  'Network.Join.title': 'Join a game',
   'Network.Menu.invite': 'Play with others',
   'Network.Menu.key.invite': 'W',
   'Network.settingUp': 'The host is setting the game up…',
