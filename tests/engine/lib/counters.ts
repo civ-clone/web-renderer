@@ -100,6 +100,12 @@ const PLAYER_EVENTS: [
   // A destroyed civilization brought back.
   ['respawned', 'player:respawned', (player) => player],
   ['citiesFounded', 'city:created', (city) => city.player()],
+  // The improvements its cities gained, built or bought (#2361): what a leader who prizes building should have more of.
+  [
+    'improvementsBuilt',
+    'city-improvement:created',
+    (improvement, city) => city.player(),
+  ],
 ];
 
 // Counts for the game, one per event.

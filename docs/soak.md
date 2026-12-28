@@ -35,6 +35,20 @@ does. `node tools/soak.js --help` lists every option.
 | `--allow-errors`                                   |                   | Don't fail a game for errors it logged and carried on from.                                                                                                                                                                          |
 | `--json <file>`                                    |                   | Every game's report, as below.                                                                                                                                                                                                       |
 
+## Proving a leader scale
+
+`--scale <a,b,…>` (#2361) plays every seed twice for each scale named, by class name (`MilitarismScale`): once with
+one player at -1 on it and once at 1, everything else the same. `--subject <n>` says which player, counted from 1 in
+the order they're made (default 1). The same seed gives that player the same leader and start both times, so what
+differs is the scale.
+
+After the games it prints, for each scale, that player's counters at each end, the mean change from -1 to 1, and how
+many standard errors that is from none (a paired t over the seeds). A change of 2 or more is marked `*`, and 3 or more
+`**`. Twelve measures are compared, so about every other scale would show one `*` by chance alone: `**`, or the same
+measure marked under both rule sets, is the safer sign. The JSON report carries the same under `scales`.
+
+A scale nobody stands on stops each game before it starts, as it does a seat in the setup.
+
 ## What it reports
 
 One line per game, with the counts of what happened in it under it (below),

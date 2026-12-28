@@ -247,6 +247,101 @@ forbidden.games.forEach(({ run: report, problems }) => {
   expect('forbidden: problems', problems.length, 1);
 });
 
+// A scale proved (#2361): each seed twice, the first player at each end, and that player's counters set side by side.
+const { compareScales, pairedT } = require('./soak.js');
+
+expect(
+  'paired t: no games, one, the same move every time, none, and a spread',
+  [[], [2], [1, 1, 1], [0, 0], [1, 2, 3, 4]].map((moves) => {
+    const { n, mean, t } = pairedT(moves);
+
+    return [
+      n,
+      mean,
+      t === null || Number.isFinite(t) ? t && +t.toFixed(3) : 'all',
+    ];
+  }),
+  [
+    [0, null, null],
+    [1, 2, null],
+    [3, 1, 'all'],
+    [2, 0, 0],
+    [4, 2.5, 3.873],
+  ]
+);
+
+const scaled = run('scaled', [
+    '--set',
+    'civ1',
+    '--seeds',
+    '1,2',
+    '--turns',
+    '30',
+    '--scale',
+    'MilitarismScale',
+    '--subject',
+    '2',
+  ]),
+  ends = scaled.games.map(({ seed, scale, place, run: report }) => [
+    seed,
+    scale,
+    place,
+    report?.personality?.player,
+    report?.personality?.places,
+    // The player given the place is among those counted.
+    (report?.counters?.players ?? []).some(
+      ({ id }) => id === report?.personality?.id
+    ),
+  ]);
+
+expect('scaled: exit code', scaled.code, 0);
+expect(
+  'scaled: each seed played with the second player at each end',
+  ends.sort(),
+  [1, 2]
+    .flatMap((seed) =>
+      [-1, 1].map((place) => [
+        seed,
+        'MilitarismScale',
+        place,
+        2,
+        { MilitarismScale: place },
+        true,
+      ])
+    )
+    .sort()
+);
+
+const [compared] = compareScales(
+  [1, 2].map((seed) => ({
+    scale: 'MilitarismScale',
+    seed,
+    low: scaled.games.find((game) => game.seed === seed && game.place === -1)
+      ?.run,
+    high: scaled.games.find((game) => game.seed === seed && game.place === 1)
+      ?.run,
+  }))
+);
+
+expect(
+  'scaled: both seeds compared, on every measure a game counts',
+  [compared?.seeds, compared?.measures.every(({ n }) => n === 2)],
+  [[1, 2], true]
+);
+
+const refused = run('refused', [
+  '--set',
+  'civ1',
+  '--seeds',
+  '1',
+  '--turns',
+  '5',
+  '--scale',
+  'NerveScale',
+]);
+
+expect('a scale nobody stands on: exit code', refused.code, 1);
+
 fs.rmSync(directory, { recursive: true, force: true });
 
 if (failures.length > 0) {
@@ -255,5 +350,5 @@ if (failures.length > 0) {
 }
 
 console.log(
-  'PASS soak self-test (fixed turns, until game over, isolation, counts)'
+  'PASS soak self-test (fixed turns, until game over, isolation, counts, scales)'
 );

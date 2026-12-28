@@ -39,6 +39,9 @@ const usage = `usage: soak.js [options]
   --jobs <n>              games at once, default half the CPUs
   --timeout <seconds>     per game, default 1800
   --allow-errors          don't fail a game for errors it logged and carried on from
+  --scale <a,b,…>         prove leader scales (#2361), by class name: each seed is played twice for each, with one
+                          player at -1 on it and at 1, and that player's counters are compared
+  --subject <n>           the player given the place, counted from 1, default 1
   --json <file>           write every game's report to file`;
 
 const parseArguments = (args) => {
@@ -55,7 +58,9 @@ const parseArguments = (args) => {
       jobs: Math.max(1, Math.floor(os.cpus().length / 2)),
       json: null,
       players: null,
+      scales: null,
       seeds: null,
+      subject: 1,
       set: null,
       timeout: 1800,
       turns: null,
@@ -135,6 +140,15 @@ const parseArguments = (args) => {
           .split(',')
           .map((seed) => number('--seeds', seed));
         break;
+      case '--scale':
+        options.scales = value()
+          .split(',')
+          .map((scale) => scale.trim())
+          .filter((scale) => scale !== '');
+        break;
+      case '--subject':
+        options.subject = number('--subject', value());
+        break;
       case '--set':
         options.set = value();
         break;
@@ -174,7 +188,7 @@ const parseArguments = (args) => {
 };
 
 // `run.ts`'s configuration for one game: only what was asked for, so `run.ts`'s defaults stay the conformance run's.
-const configFor = (options, seed) => {
+const configFor = (options, seed, personality = null) => {
   const config = {
     seed,
     turns: options.turns,
@@ -200,6 +214,10 @@ const configFor = (options, seed) => {
     }
   });
 
+  if (personality !== null) {
+    config.personality = personality;
+  }
+
   return config;
 };
 
@@ -223,9 +241,9 @@ const bundle = (directory) => {
 
 // One game, in a process of its own. Its stdout goes to a file, which node writes synchronously, so a long game's
 //  document isn't cut off by `process.exit()` before a pipe drains; the AI logs there too.
-const play = (entry, directory, options, seed) =>
+const play = (entry, directory, options, seed, personality = null, tag = '') =>
   new Promise((resolve) => {
-    const outPath = path.join(directory, `seed-${seed}.out`),
+    const outPath = path.join(directory, `seed-${seed}${tag}.out`),
       fd = fs.openSync(outPath, 'w'),
       started = Date.now(),
       stderr = [];
@@ -235,7 +253,9 @@ const play = (entry, directory, options, seed) =>
       cwd: webRenderer,
       env: {
         ...process.env,
-        CONFORMANCE_CONFIG: JSON.stringify(configFor(options, seed)),
+        CONFORMANCE_CONFIG: JSON.stringify(
+          configFor(options, seed, personality)
+        ),
       },
       stdio: ['ignore', fd, 'pipe'],
     });
@@ -324,6 +344,133 @@ const problems = (game, options) => {
 };
 
 const pad = (value, width) => String(value).padEnd(width);
+
+// What is compared of the player given a place, from its counters (`tests/engine/lib/counters.ts`).
+const MEASURES = [
+  ['advances known', (counts) => counts.advancesKnown],
+  ['wars', (counts) => counts.treaties?.war],
+  ['peaces', (counts) => counts.treaties?.peace],
+  ['cities held', (counts) => counts.cities],
+  ['cities founded', (counts) => counts.citiesFounded],
+  ['citizens', (counts) => counts.population],
+  ['units built', (counts) => counts.unitsBuilt],
+  ['ships built', (counts) => counts.unitsBuiltByKind?.naval],
+  ['improvements built', (counts) => counts.improvementsBuilt],
+  ['wonders built', (counts) => counts.wondersBuilt],
+  ['cities captured', (counts) => counts.citiesCaptured],
+  ['cities lost', (counts) => counts.citiesLost],
+];
+
+// A measure moved by this much is marked, and by this much marked twice. With a dozen measures, about every other
+//  scale would show one past the first mark by chance alone; past the second, about one in ten.
+const MARK = 2,
+  CLEAR = 3;
+
+// The mean of the differences and how far it is from none in standard errors (a paired t), for games played twice.
+const pairedT = (differences) => {
+  const n = differences.length;
+
+  if (n === 0) {
+    return { n, mean: null, t: null };
+  }
+
+  const mean = differences.reduce((sum, value) => sum + value, 0) / n,
+    variance =
+      n < 2
+        ? 0
+        : differences.reduce((sum, value) => sum + (value - mean) ** 2, 0) /
+          (n - 1),
+    error = Math.sqrt(variance / n);
+
+  // Every game moved by the same amount: none at all is no move, and any other is as clear as it can be.
+  return {
+    n,
+    mean,
+    t:
+      n < 2
+        ? null
+        : error === 0
+        ? mean === 0
+          ? 0
+          : Infinity * mean
+        : mean / error,
+  };
+};
+
+// The counters of the player a game gave a place to, or `null` for a game with no report of them.
+const subjectOf = (run) =>
+  run?.counters?.players.find(({ id }) => id === run.personality?.id) ?? null;
+
+// For each scale, each measure of the player at -1 beside the same player at 1 in the same game otherwise: `pairs` is
+//  a list of `{ scale, seed, low, high }`, each end a game's `run` report or `null`. A seed missing either end is left out.
+const compareScales = (pairs) =>
+  [...new Set(pairs.map(({ scale }) => scale))].map((scale) => {
+    const played = pairs
+      .filter((pair) => pair.scale === scale)
+      .map(({ seed, low, high }) => ({
+        seed,
+        low: subjectOf(low),
+        high: subjectOf(high),
+      }))
+      .filter(({ low, high }) => low !== null && high !== null);
+
+    const measures = MEASURES.map(([name, read]) => {
+      const both = played
+          .map(({ low, high }) => [read(low), read(high)])
+          .filter((ends) => ends.every((end) => typeof end === 'number')),
+        mean = (values) =>
+          values.length === 0
+            ? null
+            : values.reduce((sum, value) => sum + value, 0) / values.length;
+
+      return {
+        name,
+        low: mean(both.map(([low]) => low)),
+        high: mean(both.map(([, high]) => high)),
+        ...pairedT(both.map(([low, high]) => high - low)),
+      };
+    });
+
+    return {
+      scale,
+      seeds: played.map(({ seed }) => seed),
+      measures,
+      // Whether anything moved past the first mark, as the plan asks (#2361), and past the second.
+      moved: measures.some(({ t }) => t !== null && Math.abs(t) >= MARK),
+      clear: measures.some(({ t }) => t !== null && Math.abs(t) >= CLEAR),
+    };
+  });
+
+const describeScale = ({ scale, seeds, measures, moved, clear }) => {
+  const figure = (value) =>
+    value === null ? '-' : Number.isFinite(value) ? value.toFixed(2) : '∞';
+
+  return [
+    `${scale}: ${seeds.length} seed(s) played at both ends; ${
+      clear
+        ? 'moves the game'
+        : moved
+        ? 'may move the game'
+        : 'moves nothing measured'
+    }`,
+    `  ${pad('', 20)}${pad('at -1', 9)}${pad('at 1', 9)}${pad('change', 9)}t`,
+    ...measures.map(
+      ({ name, low, high, mean, t }) =>
+        `  ${pad(name, 20)}${pad(figure(low), 9)}${pad(figure(high), 9)}${pad(
+          figure(mean),
+          9
+        )}${figure(t)}${
+          t === null
+            ? ''
+            : Math.abs(t) >= CLEAR
+            ? ' **'
+            : Math.abs(t) >= MARK
+            ? ' *'
+            : ''
+        }`
+    ),
+  ].join('\n');
+};
 
 // A game's counters (`tests/engine/lib/counters.ts`), summed over its players: `null` for a report without them.
 const totals = (counters) => {
@@ -476,12 +623,16 @@ const main = async () => {
   }
 
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'soak-')),
-    started = Date.now();
+    started = Date.now(),
+    // With scales to prove, each seed is played twice for each.
+    count =
+      options.seeds.length *
+      (options.scales === null ? 1 : options.scales.length * 2);
 
   console.log(
     `soak: set ${options.set ?? '(default)'}, grid ${
       options.grid ?? 'square'
-    }, ${options.clients} clients, ${options.seeds.length} game(s), ${
+    }, ${options.clients} clients, ${count} game(s), ${
       options.untilGameOver
         ? `until game over (limit turn ${options.turns})`
         : `${options.turns} turns`
@@ -489,30 +640,67 @@ const main = async () => {
       options.forbidPrefixes.length > 0
         ? `, forbidding ${options.forbidPrefixes.join(', ')}`
         : ''
-    }, ${Math.min(options.jobs, options.seeds.length)} at once`
+    }${
+      options.scales === null
+        ? ''
+        : `, player ${options.subject} at each end of ${options.scales.join(
+            ', '
+          )}`
+    }, ${Math.min(options.jobs, count)} at once`
   );
 
   const entry = bundle(directory);
 
-  const games = await pool(options.seeds, options.jobs, async (seed) => {
-    const game = await play(entry, directory, options, seed),
-      found = problems(game, options);
+  // A game for each seed, or with scales to prove, two for each seed and scale: the player at -1 on it, and at 1.
+  const asked =
+    options.scales === null
+      ? options.seeds.map((seed) => ({ seed }))
+      : options.scales.flatMap((scale) =>
+          options.seeds.flatMap((seed) =>
+            [-1, 1].map((place) => ({ seed, scale, place }))
+          )
+        );
 
-    console.log(line(game, found));
+  const games = await pool(
+    asked,
+    options.jobs,
+    async ({ seed, scale, place }) => {
+      const game = {
+          ...(await play(
+            entry,
+            directory,
+            options,
+            seed,
+            scale === undefined
+              ? null
+              : { player: options.subject, places: { [scale]: place } },
+            scale === undefined ? '' : `-${scale}-${place}`
+          )),
+          ...(scale === undefined ? {} : { scale, place }),
+        },
+        found = problems(game, options);
 
-    if (found.length > 0 && game.stderr.trim() !== '' && !game.run) {
       console.log(
-        game.stderr
-          .trim()
-          .split('\n')
-          .slice(-15)
-          .map((text) => `           ${text}`)
-          .join('\n')
+        `${scale === undefined ? '' : `${pad(`${scale} ${place}`, 22)} `}${line(
+          game,
+          found
+        )}`
       );
-    }
 
-    return { ...game, problems: found };
-  });
+      if (found.length > 0 && game.stderr.trim() !== '' && !game.run) {
+        console.log(
+          game.stderr
+            .trim()
+            .split('\n')
+            .slice(-15)
+            .map((text) => `           ${text}`)
+            .join('\n')
+        );
+      }
+
+      return { ...game, problems: found };
+    }
+  );
 
   fs.rmSync(directory, { recursive: true, force: true });
 
@@ -539,6 +727,39 @@ const main = async () => {
     );
   }
 
+  // Each scale's two ends, seed by seed.
+  const scales =
+    options.scales === null
+      ? null
+      : compareScales(
+          options.scales.flatMap((scale) =>
+            options.seeds.map((seed) => {
+              const end = (place) =>
+                games.find(
+                  (game) =>
+                    game.scale === scale &&
+                    game.seed === seed &&
+                    game.place === place &&
+                    game.problems.length === 0
+                )?.run ?? null;
+
+              return { scale, seed, low: end(-1), high: end(1) };
+            })
+          )
+        );
+
+  if (scales !== null) {
+    console.log(
+      `\n${scales
+        .map(describeScale)
+        .join(
+          '\n\n'
+        )}\n\n  * |t| of ${MARK} or more, ** ${CLEAR} or more: with ${
+        MEASURES.length
+      } measures, one past the first mark is likely by chance alone.`
+    );
+  }
+
   if (options.json) {
     fs.writeFileSync(
       options.json,
@@ -546,6 +767,7 @@ const main = async () => {
         {
           options,
           seconds,
+          ...(scales === null ? {} : { scales }),
           games: games.map(({ stderr, ...game }) => game),
         },
         null,
@@ -567,4 +789,10 @@ if (require.main === module) {
   main();
 }
 
-module.exports = { configFor, parseArguments, totals };
+module.exports = {
+  compareScales,
+  configFor,
+  pairedT,
+  parseArguments,
+  totals,
+};

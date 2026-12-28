@@ -47,6 +47,10 @@ export type Options = {
   set: string | null;
   // Play until the game has a result, with `config.turns` as a limit, rather than to `config.turns`.
   untilGameOver: boolean;
+  // One player given places of its own (civ-clone/web-renderer#2361), as a seat is in the setup: which player, counted
+  //  from 1 in the order they're made, and where it stands by scale, from -1 to 1. `null` for a game whose players
+  //  all stand where their leaders do.
+  personality: { player: number; places: { [scale: string]: number } } | null;
 };
 
 const CLIENTS: Clients[] = ['end-turn', 'simple-ai'],
@@ -56,6 +60,7 @@ const CLIENTS: Clients[] = ['end-turn', 'simple-ai'],
     'clients',
     'forbidPrefixes',
     'grid',
+    'personality',
     'report',
     'set',
     'untilGameOver',
@@ -70,6 +75,7 @@ export const options: Options = {
   report: OPTIONS.some((option) => option in supplied),
   set: supplied.set ?? null,
   untilGameOver: supplied.untilGameOver === true,
+  personality: supplied.personality ?? null,
 };
 
 if (!CLIENTS.includes(options.clients)) {
