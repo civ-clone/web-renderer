@@ -115,6 +115,83 @@ fixed.games.forEach(({ seed, run: report, problems }) => {
   );
 });
 
+// Add-ons ticked by id, with the glue that waits on them, and how often their rules ran.
+const withAddOns = run('addOns', [
+  '--set',
+  'civ2',
+  '--grid',
+  'staggered-iso',
+  '--add-ons',
+  'religion,civilizations',
+  '--games',
+  '1',
+  '--turns',
+  '40',
+]);
+
+expect('add-ons: exit code', withAddOns.code, 0);
+withAddOns.games.forEach(({ run: report, problems }) => {
+  expect('add-ons: problems', problems.length, 0);
+  expect('add-ons: ticked', report?.addOns, ['civilizations', 'religion']);
+  expect('add-ons: glue', report?.also, [
+    '@civ-clone/civilizations-civ2',
+    '@civ-clone/religion-civ2',
+  ]);
+  expect(
+    'add-ons: a computer player asked what faith buys, at Civilization II’s prices',
+    report?.addOnRules['religion-civ2:faith-price/difficulty'] > 0,
+    true
+  );
+});
+
+// City states are played only where they're asked for, and their add-on's rules have nothing to do without any.
+const withCityStates = run('cityStates', [
+  '--set',
+  'civ2',
+  '--grid',
+  'staggered-iso',
+  '--add-ons',
+  'city-states',
+  '--city-states',
+  '3',
+  '--games',
+  '1',
+  '--turns',
+  '20',
+]);
+
+expect('city states: exit code', withCityStates.code, 0);
+withCityStates.games.forEach(({ run: report, problems }) => {
+  expect('city states: problems', problems.length, 0);
+  expect(
+    'city states: they are in the game, beside the four players',
+    [
+      report?.counters?.players.length,
+      report?.addOnRules['base-city-state:player/spawn/found-city'] > 0,
+    ],
+    [7, true]
+  );
+});
+
+expect(
+  'add-ons: none ticked',
+  run('noAddOns', [
+    '--set',
+    'civ2-enhanced',
+    '--add-ons',
+    'none',
+    '--clients',
+    'end-turn',
+    '--grid',
+    'staggered-iso',
+    '--games',
+    '1',
+    '--turns',
+    '5',
+  ]).games.map(({ run: report }) => [report?.addOns, report?.also]),
+  [[[], []]]
+);
+
 // With nobody to keep playing, a game that has ended carries on, and the run stops at the next turn.
 const ended = run('ended', [
   '--set',

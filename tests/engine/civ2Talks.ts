@@ -64,6 +64,7 @@ import Talks, {
   registerTalkEvents,
 } from '@civ-clone/ui-worker-client/Client/Talks';
 import { askAudience } from '@civ-clone/civ2-diplomacy/lib/audiences';
+import ConductsDiplomacy from '@civ-clone/civ2-diplomacy/Rules/ConductsDiplomacy';
 import Terminate from '@civ-clone/core-diplomacy/Negotiation/Terminate';
 import TurnStart from '@civ-clone/core-player/Rules/TurnStart';
 import World from '@civ-clone/core-world/World';
@@ -79,6 +80,7 @@ import { pluginsFrom } from '@civ-clone/ui-worker-client/Plugins';
 import { stubView } from './lib/view';
 import { talksGroup } from '@civ-clone/ui-client/lib/talksMenu';
 import { DIALOGUE } from '@civ-clone/civ2-diplomacy/lib/talks';
+import Effect from '@civ-clone/core-rule/Effect';
 import Denunciation from '@civ-clone/civ2-diplomacy/Dialogues/Denunciation';
 import Dialogue from '@civ-clone/core-diplomacy/Negotiation/Dialogue';
 import { reconstituteData } from '@civ-clone/core-data-client/reconstituteData';
@@ -405,6 +407,21 @@ const run = async (): Promise<void> => {
     ],
     [true, false, false]
   );
+
+  // As City states has it. Its rule goes again, for the talks below.
+  const holdsNone = new ConductsDiplomacy(
+    new Effect((one: Player, other: Player): boolean =>
+      [one, other].every((player) => player !== them)
+    )
+  );
+
+  defaultGame.rules.register(holdsNone);
+  expect(
+    'nor with one Civilization II’s rules hold no talks with, whatever contact they have',
+    currentWorkerRules()!.mayOpenTalks!(us, them, dependencies),
+    false
+  );
+  defaultGame.rules.unregister(holdsNone);
 
   // The menu at each treaty level: civ2-diplomacy's `diplo_proposal_menu`.
   const firstLevel = (menu: string[]): string[] =>

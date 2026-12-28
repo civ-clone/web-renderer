@@ -53,6 +53,26 @@ const check = (): void => {
     ],
     [true, 28]
   );
+  // What tells an Ironclad from a Battleship, and how far a Fighter flies.
+  expect(
+    'a unit says its hit points and firepower, and an aircraft its fuel',
+    ['Spearman', 'Battleship', 'Fighter', 'Bomber'].map((key) => {
+      const stats = entries.find((entry) => entry.key === key)?.stats;
+
+      return [
+        key,
+        stats?.hitPoints ?? null,
+        stats?.firepower ?? null,
+        stats?.fuel ?? null,
+      ];
+    }),
+    [
+      ['Spearman', 10, 1, null],
+      ['Battleship', 40, 2, null],
+      ['Fighter', 20, 2, 1],
+      ['Bomber', 20, 2, 2],
+    ]
+  );
   expect(
     'what it costs to enter Ocean is said to be what it costs ships, and no land says so (#1312)',
     entries.flatMap(({ key, effects }) =>

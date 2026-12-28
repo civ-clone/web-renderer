@@ -6,7 +6,7 @@ import i18next from 'i18next';
 i18next.addResources('en', 'ruleset', {
   'civ2-enhanced.name': 'Enhanced rules',
   'civ2-enhanced.description':
-    'Rules where this game can play differently from the original Civilization II. One left unticked plays as the original did.',
+    'Rules where this game can play differently from the original Civilization II. One left unticked plays as it does without the enhanced rules.',
   'civ2-enhanced.attitude-drift.name':
     'A computer player’s feelings toward you change a little each turn, from where they are',
   'civ2-enhanced.attitude-drift.description':
@@ -73,4 +73,47 @@ i18next.addResources('en', 'ruleset', {
     'In talks, you can offer to declare war only on civilizations you’ve met',
   'civ2-enhanced.war-menu-met.description':
     'In the original, the favours you can offer include war on every other civilization, even one you’ve never met.',
+});
+
+// The sets civ1-enhanced has too, all on to start with. Each says what a game without it does, which isn't always what
+//  the original did (#2422).
+i18next.addResources('en', 'ruleset', {
+  'civ2-enhanced.crowding-keeps-city-spacing.name':
+    'Computer players settle no nearer than 4 tiles to your cities',
+  'civ2-enhanced.crowding-keeps-city-spacing.description':
+    'Above Chieftain, a computer player that knows fewer advances than you has its Settlers found cities up against yours, but no nearer than 4 tiles to any city. Without this, they settle as near as 2 tiles.',
+  'civ2-enhanced.settlers-wait-for-size-two.name':
+    'A city of size 1 waits until it is size 2 to complete Settlers or Engineers',
+  'civ2-enhanced.settlers-wait-for-size-two.description':
+    'Your only city still builds them at once, and stays at size 1. Without this, any other city of size 1 is lost when it completes them.',
+  'civ2-enhanced.obsolete-builds.name':
+    'A city stops building what it can no longer build',
+  'civ2-enhanced.obsolete-builds.description':
+    'You choose again, keeping the shields, when a discovery of yours makes the item obsolete, when you gain a Wonder that takes its place, or when the city loses an improvement the item needs. Without this, the city goes on and finishes it.',
+  'civ2-enhanced.captured-city-build.name':
+    'A city you capture stops building what it was, and you choose again',
+  'civ2-enhanced.captured-city-build.description':
+    'Without this, whoever captures a city goes on building what its last owner was.',
+  'civ2-enhanced.coastal-wonders.name':
+    'Only a coastal city can build the Colossus, the Lighthouse, Magellan’s Expedition or Darwin’s Voyage',
+  'civ2-enhanced.coastal-wonders.description':
+    'In the original, an inland city can build them too.',
+  'civ2-enhanced.barbarian-leader-ransom.name':
+    'A Barbarian leader killed with his escort pays his ransom',
+  'civ2-enhanced.barbarian-leader-ransom.description':
+    'In the original, he pays only when he is the unit that defends and loses.',
+  'civ2-enhanced.talks-before-an-empty-city.name':
+    'Talks before an empty city can be taken',
+  'civ2-enhanced.talks-before-an-empty-city.description':
+    'Any unit next to another player’s city with no units in it, ships and aircraft too, meets the city’s owner, so the two of you can talk before the city can be taken. This applies only when one of you is a person, you have no ceasefire, peace or alliance, and you have not talked in the last 16 turns.',
+});
+
+// What a build one of its rules holds back says, as civ1-enhanced's.
+i18next.addResources('en', 'default', {
+  'City.Build.Held.waiting.civ2-enhanced.city.hold.settlers-until-size-two':
+    'Waiting until the city is size 2',
+  'City.Build.Held.cannot-complete.civ2-enhanced.city.hold.settlers-until-size-two':
+    'Can’t be completed until the city is size 2',
+  'City.Build.Held.purchase.civ2-enhanced.city.hold.settlers-until-size-two':
+    '{{- item}} can’t be completed until the city is size 2.',
 });

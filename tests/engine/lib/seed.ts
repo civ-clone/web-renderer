@@ -31,6 +31,10 @@ export type Clients = 'end-turn' | 'simple-ai';
 // How `run.ts` plays, beyond the game itself (civ-clone/web-renderer#1008): `tools/soak.js` sets these. They are kept
 //  out of `config` because `config` is part of the result document, which the conformance fixture compares whole.
 export type Options = {
+  // The add-ons ticked (#1817), by id: `null` for those a new game of the set has ticked, none for the set alone.
+  addOns: string[] | null;
+  // City states played beside `config.players` (#2299), which only the City states add-on has.
+  cityStates: number;
   clients: Clients;
   // Rule ids with any of these prefixes must not be registered once the set has loaded.
   forbidPrefixes: string[];
@@ -47,6 +51,8 @@ export type Options = {
 
 const CLIENTS: Clients[] = ['end-turn', 'simple-ai'],
   OPTIONS = [
+    'addOns',
+    'cityStates',
     'clients',
     'forbidPrefixes',
     'grid',
@@ -56,6 +62,8 @@ const CLIENTS: Clients[] = ['end-turn', 'simple-ai'],
   ];
 
 export const options: Options = {
+  addOns: supplied.addOns ?? null,
+  cityStates: supplied.cityStates ?? 0,
   clients: supplied.clients ?? 'simple-ai',
   forbidPrefixes: supplied.forbidPrefixes ?? [],
   grid: supplied.grid ?? null,

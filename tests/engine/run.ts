@@ -17,6 +17,7 @@ import { spawnClientsWith } from './lib/spawnedClients';
 import Built from '@civ-clone/core-world/Rules/Built';
 import Effect from '@civ-clone/core-rule/Effect';
 import Player from '@civ-clone/core-player/Player';
+import Rule from '@civ-clone/core-rule/Rule';
 import SimpleAIClient from '@civ-clone/simple-ai-client/SimpleAIClient';
 import BarbarianClient from '@civ-clone/simple-ai-client/BarbarianClient';
 import EndTurnClient from './lib/EndTurnClient';
@@ -24,7 +25,7 @@ import { Snapshot, checksum, snapshot } from './lib/checksum';
 import type { Counting } from './lib/counters';
 import World from '@civ-clone/core-world/World';
 import pluginSets from '../../src/js/pluginSets';
-import { pluginsFrom } from '@civ-clone/ui-worker-client/Plugins';
+import { composition, pluginsFrom } from '@civ-clone/ui-worker-client/Plugins';
 import { defaultGame } from '@civ-clone/core-game/defaultGame';
 import { typeNameOf } from '@civ-clone/core-data-object/DataObject';
 import { instance as cityRegistryInstance } from '@civ-clone/core-city/CityRegistry';
@@ -44,6 +45,8 @@ let stopped = false;
 
 // The `run` report's measurements, kept only when `options.report` is on.
 const measured = {
+  // How often each rule the add-ons brought ran, by its id, from once the plugins are in.
+  addOnRules: new Map<string, number>(),
   aiActionLimits: 0,
   aiActionsFailed: 0,
   // What happened in the game (`lib/counters`), counted from once the set has loaded.
@@ -136,6 +139,9 @@ const report = (endReason: string) => {
 
   return {
     set: options.set ?? pluginSets.default,
+    addOns: composed.addOns,
+    also: composed.also,
+    addOnRules: Object.fromEntries([...measured.addOnRules].sort()),
     grid: world?.topologyId() ?? options.grid,
     clients: options.clients,
     untilGameOver: options.untilGameOver,
@@ -309,6 +315,13 @@ engine.on('turn:start', (turn: number): void => {
   }
 });
 
+const clientFor = (player: Player): EndTurnClient | SimpleAIClient =>
+  options.clients === 'end-turn'
+    ? new EndTurnClient(player)
+    : new SimpleAIClient(player);
+
+let seatCityStates: (() => void) | null = null;
+
 // Registered before the plugins load, so it runs ahead of the `engine:start`
 // handler that builds the world — the same ordering packages/worker-client/Game.ts relies
 // on.
@@ -329,13 +342,11 @@ engine.on('engine:start', (): void => {
   new Array(config.players).fill(0).forEach((): void => {
     const player = new Player();
 
-    clientRegistryInstance.register(
-      options.clients === 'end-turn'
-        ? new EndTurnClient(player)
-        : new SimpleAIClient(player)
-    );
+    clientRegistryInstance.register(clientFor(player));
     playerRegistryInstance.register(player);
   });
+
+  seatCityStates?.();
 });
 
 if (options.grid !== null) {
@@ -423,6 +434,43 @@ if (!set) {
   );
 }
 
+// Composed as a new game is (#2298): with the set's core add-ons, and those it ticks for a new game unless
+//  `options.addOns` says which.
+const composed =
+  plugins.compose?.(set!.id, options.addOns ?? undefined) ??
+  composition(plugins, set!, options.addOns ?? undefined);
+
+// Counts how often each rule the add-ons and what came with them brought runs: a rule's id starts with its package's
+//  name. One that never does in several games may never be asked by the rule set it's played with.
+const countAddOnRules = (): void => {
+  const brought = new Set(
+      Object.keys(composed.manifest)
+        .filter((name) => !(name in set!.manifest))
+        .map((name) => name.replace('@civ-clone/', ''))
+    ),
+    process = Rule.prototype.process;
+
+  ruleRegistryInstance
+    .entries()
+    .map((rule) => rule.id())
+    .filter(
+      (id: string | null): id is string =>
+        id !== null && brought.has(id.split(':')[0]!)
+    )
+    .forEach((id) => measured.addOnRules.set(id, 0));
+
+  Rule.prototype.process = function (this: Rule, ...args: any[]) {
+    const id = this.id(),
+      count = id === null ? undefined : measured.addOnRules.get(id);
+
+    if (count !== undefined) {
+      measured.addOnRules.set(id!, count + 1);
+    }
+
+    return process.apply(this, args as any);
+  };
+};
+
 // What the report reads once the set is in: imported only then, so the default run evaluates its modules in the order
 //  it always has.
 const measure = async (): Promise<void> => {
@@ -438,6 +486,8 @@ const measure = async (): Promise<void> => {
   measured.year = (turn: number) => year.value(turn);
   measured.loaded = Date.now();
 
+  countAddOnRules();
+
   const rules = ruleRegistryInstance.entries();
 
   measured.rules = rules.length;
@@ -451,12 +501,73 @@ const measure = async (): Promise<void> => {
     .sort();
 };
 
-// Composed as a new game is (#2298): with the set's core add-ons and those it ticks for a new game.
-(plugins.compose?.(set!.id) ?? set!)
+// City states, seated after the players as packages/worker-client/Game.ts seats them. Imported only for a game that asks
+//  for some, as `measure`'s are.
+const prepareCityStates = async (): Promise<void> => {
+  if (options.cityStates === 0) {
+    return;
+  }
+
+  const [
+    { cityStateTypes, drawCityState },
+    { makeCityState },
+    { mapToPlayFor },
+    { applySeatChoice },
+  ] = await Promise.all([
+    import('@civ-clone/ui-worker-client/lib/cityStates'),
+    import('@civ-clone/base-city-state/cityStateOf'),
+    import('@civ-clone/ui-worker-client/lib/civilizationsRuledOut'),
+    import('@civ-clone/ui-worker-client/lib/seats'),
+  ]);
+
+  if (cityStateTypes(defaultGame).length === 0) {
+    fail('this game has no city states to play', null);
+  }
+
+  seatCityStates = (): void => {
+    const chosen: any[] = [],
+      map = mapToPlayFor({
+        topologyId: options.grid ?? 'square',
+        earth: false,
+        width: config.width,
+        height: config.height,
+      });
+
+    for (let i = 0; i < options.cityStates; i++) {
+      const CivilizationType = drawCityState(
+          defaultGame,
+          chosen,
+          map,
+          defaultGame.rng,
+          config.players
+        ),
+        player = new Player();
+
+      if (CivilizationType === null) {
+        fail(`there is no room for ${options.cityStates} city states`, null);
+
+        return;
+      }
+
+      chosen.push(CivilizationType);
+      clientRegistryInstance.register(clientFor(player));
+      applySeatChoice(
+        player,
+        { CivilizationType, LeaderType: null },
+        defaultGame
+      );
+      makeCityState(defaultGame, player);
+      playerRegistryInstance.register(player);
+    }
+  };
+};
+
+composed
   .load()
   .then(async (): Promise<void> => {
     if (options.report) {
       await measure();
+      await prepareCityStates();
 
       if (measured.forbidden.length > 0) {
         finish('isolation', 1);

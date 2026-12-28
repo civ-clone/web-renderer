@@ -135,6 +135,14 @@ export const entryHtml = (
               defense: entry.stats.defence,
               movement: entry.stats.movement,
             }),
+            // Only under rules that have them (Civ2).
+            ...(['hitPoints', 'firepower', 'fuel'] as const).flatMap((stat) => {
+              const value = entry.stats![stat];
+
+              return value === undefined
+                ? []
+                : [t(`Civilopedia.stat.${stat}`, { count: value })];
+            }),
           ]),
       ...(entry.cost === null
         ? []

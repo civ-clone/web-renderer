@@ -227,6 +227,19 @@ expect(
   [33, 33]
 );
 expect(
+  "Civ2's wars and broken treaties, whether or not we've met them: Prepare for war",
+  [
+    ...['', '.unmet'].flatMap((met) => [
+      tune(`Diplomacy.war-declared${met}`),
+      tune(`Diplomacy.war-declared-on-us${met}`),
+      tune(`Diplomacy.treaty-broken${met}`),
+      tune(`Diplomacy.treaty-broken-by-war${met}`),
+    ]),
+    tune('Diplomacy.computers-made-peace'),
+  ],
+  [33, 33, 33, 33, 33, 33, 33, 33, null]
+);
+expect(
   'We Love the King Day, begun and ended',
   [tune('City.leader-celebration'), tune('City.leader-celebration-ended')],
   [34, 35]

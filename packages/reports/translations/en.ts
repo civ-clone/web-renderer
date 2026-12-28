@@ -380,6 +380,14 @@ i18next.addResources('en', 'default', {
   'Civilopedia.nothing-known': 'Nothing more is known about this yet.',
   'Civilopedia.stats':
     'Attack: {{attack, number}} · Defense: {{defense, number}} · Moves: {{movement, number}}',
+  // Civ2's: a whole unit's hit points, what it takes from the other side each round it wins, and how many turns an
+  //  aircraft can end away from a city, an airbase or a carrier.
+  'Civilopedia.stat.hitPoints_one': 'Hit points: {{count, number}}',
+  'Civilopedia.stat.hitPoints_other': 'Hit points: {{count, number}}',
+  'Civilopedia.stat.firepower_one': 'Firepower: {{count, number}}',
+  'Civilopedia.stat.firepower_other': 'Firepower: {{count, number}}',
+  'Civilopedia.stat.fuel_one': 'Fuel: {{count, number}} turn',
+  'Civilopedia.stat.fuel_other': 'Fuel: {{count, number}} turns',
   'Civilopedia.where': 'Can be built on {{terrains}}',
   'Civilopedia.section.advance': 'Civilization Advances',
   'Civilopedia.section.age': 'Ages',
