@@ -176,9 +176,8 @@ i18next.addResources('en', 'default', {
     '{{- advance}} was acquired before its research finished',
   'Actions.ChooseResearch.cleared.completed':
     'Research complete: {{- advance}}',
-  // Offers between people (#1835), each kind by its term's name.
   // What the player has been set to do (#2124), by whichever plugin sets it: the report, and the top bar's line. Each
-  //  objective's own words are its plugin's, by its id: `Objectives.<id>.title`, `.story` and `.completed`.
+  //  objective's own words are its plugin's, by its id: `Objectives.<id>.title`, `.story`, `.completed` and `.failed`.
   'ObjectivesReport.all-done': 'Every objective is done.',
   'ObjectivesReport.completed': 'Completed',
   'ObjectivesReport.failed': 'Failed',
@@ -192,6 +191,7 @@ i18next.addResources('en', 'default', {
   'ObjectivesReport.reward-label': 'Reward',
   'ObjectivesReport.stat': 'Objective',
   'ObjectivesReport.title': 'Objectives',
+  // Offers between people (#1835), each kind by its term's name.
   'Offers.accept': 'Accept',
   'Offers.answer': 'Answer',
   'Offers.change-deal': 'Change this offer…',
@@ -206,6 +206,9 @@ i18next.addResources('en', 'default', {
   'Offers.title': 'An offer',
   'Offers.withdraw': 'Withdraw offer',
   // The year and an amount a turn, as the HUD, the reports and the meeting window all show them.
+  // The two turns of a year, in a game with two turns to the year: `year` is the year as it is said above.
+  'GameDetails.half-year_early': 'Early {{year}}',
+  'GameDetails.half-year_late': 'Late {{year}}',
   'GameDetails.year_bce': '{{year, number(useGrouping: false)}} BCE',
   'GameDetails.year_ce': '{{year, number(useGrouping: false)}} CE',
   'Progress.per-turn': '{{count, number}} / turn',

@@ -54,7 +54,7 @@ const row = (entry: HallOfFameEntry, current: boolean): HTMLTableRowElement => {
     cell(
       t(`HallOfFame.reason.${entry.reason}`, { defaultValue: entry.reason })
     ),
-    cell(yearLabel(entry.year)),
+    cell(yearLabel(entry.year, entry.yearsPerTurn ?? null)),
     cell(entry.score.toLocaleString(), 'value'),
     cell(
       plainText('HallOfFame.rating', {

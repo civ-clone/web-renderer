@@ -55,6 +55,9 @@ export type SaveDetails = {
   turn: number;
   // Negative for BCE.
   year: number;
+  // How many years a turn is, where it is part of a year (a scenario's two turns to the year, 0.5), for Continue to
+  //  say which part of the year it is: left out in a game of whole years, and in older saves.
+  yearsPerTurn?: number;
   // Which game it's of, the same in every save of it (#1180), which the worker says: missing from older saves.
   game?: string;
 };

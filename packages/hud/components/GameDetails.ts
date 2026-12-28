@@ -8,18 +8,22 @@ export class GameDetails extends Element {
   #difficulty: GameDifficulty | null;
   #turn: Yield;
   #year: Yield;
+  #yearsPerTurn: number | null;
 
   constructor(
     element: HTMLElement,
     turn: Yield,
     year: Yield,
-    difficulty: GameDifficulty | null = null
+    difficulty: GameDifficulty | null = null,
+    // What the worker says of a game whose turns are parts of a year (`GameData.yearsPerTurn`).
+    yearsPerTurn: number | null = null
   ) {
     super(element);
 
     this.#difficulty = difficulty;
     this.#turn = turn;
     this.#year = year;
+    this.#yearsPerTurn = yearsPerTurn;
   }
 
   build(): void {
@@ -50,7 +54,7 @@ export class GameDetails extends Element {
   }
 
   year(year = this.#year.value): string {
-    return yearLabel(year);
+    return yearLabel(year, this.#yearsPerTurn);
   }
 }
 

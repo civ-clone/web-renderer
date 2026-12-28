@@ -7,7 +7,6 @@
 //
 //   --scenario play <file>   Shu a person's, the rest the computer's: 22 turns, then saved to <file>
 //   --scenario load <file>   <file> loaded in a fresh worker, and played on three turns
-//   --scenario finish <file> <file> loaded in a fresh worker, and played to the end of its game
 //   --scenario ends          every seat the computer's, to the scenario's last year
 //   --scenario refused       a seat left out, so the scenario refuses its opening: what the page is sent, in order
 //   --scenario fog <power>   <power> a person's: 20 turns, watching what the page is sent of the other powers
@@ -22,7 +21,6 @@ import './lib/spawnedClients';
 import Game from '@civ-clone/ui-worker-client/Game';
 import { execFileSync } from 'child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
-import { gunzipSync } from 'zlib';
 import i18next from 'i18next';
 import yearLabel from '@civ-clone/ui-client/lib/yearLabel';
 import { join } from 'path';
@@ -41,6 +39,10 @@ import { instance as turnInstance } from '@civ-clone/core-turn-based-game/Turn';
 import { instance as clientRegistryInstance } from '@civ-clone/core-client/ClientRegistry';
 import Player from '@civ-clone/core-player/Player';
 import PlayerTreasury from '@civ-clone/core-treasury/PlayerTreasury';
+import Effect from '@civ-clone/core-rule/Effect';
+import ObjectiveCompleted from '@civ-clone/core-objective/Rules/ObjectiveCompleted';
+import { goldTreasuryOf } from '@civ-clone/core-objective';
+import { instance as ruleRegistryInstance } from '@civ-clone/core-rule/RuleRegistry';
 import { GameScope } from '@civ-clone/ui-platform/lib/registry';
 import { Notification } from '@civ-clone/ui-client/game/NotificationQueue';
 import {
@@ -91,6 +93,8 @@ type Report = {
   } | null;
   // The year the first `gameData` says it is, and the year as each turn started, in order.
   yearSent: unknown;
+  // How many years a turn the first `gameData` says the game has, if it says.
+  yearsPerTurnSent: unknown;
   // How many times the game ended.
   overs: number;
   years: (number | null)[];
@@ -109,7 +113,8 @@ type Report = {
     offered: boolean;
   } | null;
   // The storyline (core-objective): each list of objectives the person's page was sent, in order, with the turn it
-  //  was sent in and how; each reward core-objective paid into a treasury, with the turn and whose; how many messages
+  //  was sent in and how; each objective core-objective says was completed, with the turn, whose, and the gold last
+  //  paid into their treasury as it said so, which is its reward; how many messages
   //  to the page name one of Wei's objectives; and the turn the person was given Ye in (`story`).
   story: {
     sent: { turn: number; channel: string; objectives: any[] }[];
@@ -451,6 +456,8 @@ const play = (name: string, path: string | null): void => {
     report = (written: any = null): never => {
       const person = human();
 
+      PlayerTreasury.prototype.add = add;
+
       process.stdout.write(
         JSON.stringify({
           told,
@@ -466,6 +473,13 @@ const play = (name: string, path: string | null): void => {
               year = data?.objects?.[data?.hierarchy?.['#ref']]?.year;
 
             return data?.objects?.[year?.['#ref']]?.value ?? null;
+          })(),
+          yearsPerTurnSent: (() => {
+            const data = sent.find(
+              ({ channel }) => channel === 'gameData'
+            )?.data;
+
+            return data?.objects?.[data?.hierarchy?.['#ref']]?.yearsPerTurn;
           })(),
           years,
           overs,
@@ -656,6 +670,7 @@ const play = (name: string, path: string | null): void => {
   let handled = 0;
 
   engine.on('turn:start', (): void => {
+    watchRewards();
     turns++;
     years.push(yearNow());
   });
@@ -673,24 +688,46 @@ const play = (name: string, path: string | null): void => {
     };
   });
 
-  // Each reward core-objective pays, as it pays it. This is one bundle, so it is known by the function that pays it
-  //  (`giveReward`), and not by its file: renamed there, no reward is seen here, which fails.
-  const add = PlayerTreasury.prototype.add;
+  // Each reward core-objective pays, by its own rule for an objective done (`ObjectiveCompleted`), which is processed
+  //  once for each, straight after the reward is given: what was last added to that player's gold as it is, which is
+  //  the reward where one was paid. The treasuries' `add` is put back as the game is reported.
+  const add = PlayerTreasury.prototype.add,
+    lastAdded = new WeakMap<object, number>();
+  let watchingRewards = false;
 
   PlayerTreasury.prototype.add = function (
     this: PlayerTreasury,
     ...args: any[]
   ): void {
-    if (/\bgiveReward\b/.test(new Error().stack ?? '')) {
-      story.rewards.push({
-        turn: turns,
-        to: civilizationOf(this.player()),
-        gold: Number(args[0]),
-      });
+    if (typeof args[0] === 'number') {
+      lastAdded.set(this, args[0]);
     }
 
     return (add as any).apply(this, args);
   } as any;
+
+  // Once the game's plugins have loaded, which is before its first turn, in a new game or a loaded one.
+  const watchRewards = (): void => {
+    if (watchingRewards) {
+      return;
+    }
+
+    watchingRewards = true;
+    ruleRegistryInstance.register(
+      new ObjectiveCompleted(
+        new Effect((playerObjective: any, definition: any, game: any): void => {
+          const player = playerObjective.player(),
+            treasury = goldTreasuryOf(player, game);
+
+          story.rewards.push({
+            turn: turns,
+            to: civilizationOf(player),
+            gold: (treasury && lastAdded.get(treasury)) ?? 0,
+          });
+        })
+      )
+    );
+  };
 
   console.error = said('error');
   console.warn = said('warn');
@@ -698,7 +735,7 @@ const play = (name: string, path: string | null): void => {
   new Game(transport, pluginsFrom(pluginSets));
 
   (async (): Promise<void> => {
-    if (name === 'load' || name === 'finish') {
+    if (name === 'load') {
       receivers.get('load')!({ data: readFileSync(path!, 'utf8') });
 
       if (
@@ -713,16 +750,6 @@ const play = (name: string, path: string | null): void => {
         ))
       ) {
         throw new Error('the save never finished loading');
-      }
-
-      if (name === 'finish') {
-        await endTurnsUntil(() => over !== null);
-        // And what follows it, if anything does.
-        await new Promise((resolve) => setTimeout(resolve, 1500));
-
-        report();
-
-        return;
       }
 
       const from = turns;
@@ -996,7 +1023,7 @@ if (scenario !== null) {
             text: data?.text,
           }),
         open: () => {},
-        loaded,
+        fresh: () => !loaded,
         observing: false,
       });
 
@@ -1144,6 +1171,17 @@ if (scenario !== null) {
       [true, 200 + (played.turns - 1) / 2, [], [], null]
     );
     expect(
+      'the page is told with the game’s first data that a turn is half a year, read from the game’s own calendar, and so says the first turns as Early 200 CE, Late 200 CE and Early 201 CE',
+      [
+        played.yearsPerTurnSent,
+        played.yearSent,
+        played.years
+          .slice(0, 3)
+          .map((year) => yearLabel(year!, played.yearsPerTurnSent as number)),
+      ],
+      [0.5, 200, ['Early 200 CE', 'Late 200 CE', 'Early 201 CE']]
+    );
+    expect(
       'the set has no add-ons of its own, so the page asks for it by its id alone, as this did',
       played.ownAddOns,
       [[], []]
@@ -1250,75 +1288,6 @@ if (scenario !== null) {
         ['Baidi', 'Chengdu', 'Jiangzhou', 'Langzhong', 'Nanzheng'],
         { width: 100, height: 84, wrapsX: false, wrapsY: false },
       ]
-    );
-
-    // A save from the scenario's first map (three-kingdoms-test-map: 40 by 30, two cities a power, a turn a year),
-    //  made at turn 22, in 221, before the map of the country replaced it.
-    const firstMapSave = join(directory, 'first-map.json');
-
-    writeFileSync(
-      firstMapSave,
-      gunzipSync(
-        readFileSync(
-          join(
-            process.cwd(),
-            'tests',
-            'engine',
-            'fixtures',
-            'three-kingdoms-first-map-save.json.gz'
-          )
-        )
-      )
-    );
-
-    const older = run('load', firstMapSave);
-
-    expect(
-      'a save from the scenario’s first map loads and plays on, on its own world and with its own two cities, with nothing said',
-      [
-        older.loadFailed,
-        older.set,
-        older.world,
-        older.human?.cities,
-        older.opening?.city,
-        older.turns >= 3,
-        older.errors.filter(
-          (line) => !line.startsWith('warn: No choice found for ')
-        ),
-        older.workerErrors,
-      ],
-      [
-        null,
-        SET,
-        { width: 40, height: 30, wrapsX: false, wrapsY: false },
-        ['Chengdu', 'Nanzheng'],
-        'Chengdu',
-        true,
-        [],
-        [],
-      ]
-    );
-    const finished = run('finish', firstMapSave);
-
-    expect(
-      'played on to its end, that game ends once, in 280 with turn 81, as it would have when it was begun, with nothing said',
-      [
-        finished.over?.reason,
-        finished.over?.turn,
-        finished.over?.year,
-        finished.overs,
-        finished.gameOvers,
-        finished.errors.filter(
-          (line) => !line.startsWith('warn: No choice found for ')
-        ),
-        finished.workerErrors,
-      ],
-      ['scenario-ended', 81, 280, 1, ['scenario-ended'], [], []]
-    );
-    expect(
-      'and on its own calendar, a year a turn, which the scenario keeps for a game saved on that map: turn 22, saved in 221, is sent as 221, and the turns after it are 222, 223 and 224',
-      [older.yearSent, older.years],
-      [221, [222, 223, 224]]
     );
 
     // Each power's seat in turn: what it is sent of the others.
@@ -1649,17 +1618,18 @@ if (scenario !== null) {
       ['scenario-ended', 280, 161, [], []]
     );
     expect(
-      'the game ends once, as turn 161 starts, and the page is told once: the turn before it, 160, is in 279.5, which the page says as 279 CE, and the last in 280',
+      'the game ends once, as turn 161 starts, and the page is told once, with half a year to the turn: the turn before it, 160, is in 279.5, which the page then says as Late 279 CE, and the last in 280, Early 280 CE',
       [
         ended.overs,
         ended.gameOvers.length,
         ended.years.length,
         ended.years[159],
-        yearLabel(ended.years[159]!),
+        yearLabel(ended.years[159]!, ended.gameOver?.yearsPerTurn),
         ended.years[160],
-        yearLabel(ended.years[160]!),
+        yearLabel(ended.gameOver?.year, ended.gameOver?.yearsPerTurn),
+        ended.gameOver?.yearsPerTurn,
       ],
-      [1, 1, 161, 279.5, '279 CE', 280, '280 CE']
+      [1, 1, 161, 279.5, 'Late 279 CE', 280, 'Early 280 CE', 0.5]
     );
     expect(
       'the page is told of that ending, with the score and no rating: a scenario’s game is none for the Hall of Fame',

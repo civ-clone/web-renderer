@@ -85,7 +85,12 @@ const facts = (row: IntelligenceRow): HTMLElement[] => [
     : [fact(t('Meeting.attitude'), attitudeName(row.attitude))]),
   ...(row.firstMet === null
     ? []
-    : [fact(t('Meeting.first-met'), yearLabel(row.firstMet))]),
+    : [
+        fact(
+          t('Meeting.first-met'),
+          yearLabel(row.firstMet, row.yearsPerTurn ?? null)
+        ),
+      ]),
   ...(row.details === null
     ? []
     : [

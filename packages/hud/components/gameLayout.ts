@@ -172,7 +172,8 @@ export const gameLayout =
           gameInfo,
           data.turn,
           data.year,
-          data.difficulty
+          data.difficulty,
+          data.yearsPerTurn ?? null
         ).build();
         new PlayerDetails(playerInfo, player, transport, {
           science: report('scienceReport', t('ScienceReport.title')),

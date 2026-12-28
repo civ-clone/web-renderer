@@ -295,7 +295,12 @@ export class GameSession {
             portal: this.#mapView.portal,
             transport: this.#deps.transport,
           }),
-        loaded: this.#deps.pendingSave !== null,
+        // A new game in its first turn. Not a save loaded here, nor a game joined from another page (#162), which
+        //  has no save of its own to load and may be joined, or come back to, at any turn: its objectives were said
+        //  when they were set.
+        fresh: () =>
+          this.#deps.pendingSave === null &&
+          Number(this.#gameState.data()?.turn?.value ?? 1) <= 1,
         observing: this.#observing,
       });
 
@@ -693,6 +698,7 @@ export class GameSession {
           player: () => gameState.data().player,
           turn: () => this.#core.turn(),
           year: () => Number(gameState.data()?.year?.value ?? 0),
+          yearsPerTurn: () => gameState.data()?.yearsPerTurn ?? null,
         },
         transport
       ),

@@ -8,6 +8,7 @@
 //  sent while talks are open is answered as any other action is once they are over, and the turn goes on (#491). An
 //  action that throws is answered too, with its patch, `actionHandled` and a `workerError`, and the turn goes on (#470).
 
+import partYearsPerTurn from '../lib/yearsPerTurn';
 import EventEmitter from '@dom111/typed-event-emitter/EventEmitter';
 import Engine from '@civ-clone/core-engine/Engine';
 import PlayerTile from '@civ-clone/core-player-world/PlayerTile';
@@ -185,7 +186,8 @@ export class TurnHandover {
         this.#context.difficulties.entries()[0] ?? null,
         gameUiPackages(),
         this.#startHelp,
-        this.#shared
+        this.#shared,
+        partYearsPerTurn(this.#context.year, this.#context.turn.value())
       ).toPlainObject((object: any) =>
         object === payload ? object : filter(object)
       )

@@ -44,6 +44,7 @@ const endingText = ({
     winner,
     you,
     year,
+    yearsPerTurn,
   }: GameOverDetails): string =>
     plainText(`GameOver.${reason}.body`, {
       // An ending the page has no words of its own for (a scenario's, #2353) is said in its package's, and without
@@ -51,7 +52,7 @@ const endingText = ({
       defaultValue: plainText('GameOver.ended.body', {
         leader: you.leader === null ? '' : leaderName(you.leader),
         nation: civilizationPlural(you.civilization),
-        year: yearLabel(year),
+        year: yearLabel(year, yearsPerTurn ?? null),
         context: you.leader === null ? 'no-leader' : undefined,
       }),
       context:
@@ -77,7 +78,7 @@ const endingText = ({
         winner === null || !winner.known
           ? ''
           : civilizationPlural(winner.civilization),
-      year: yearLabel(year),
+      year: yearLabel(year, yearsPerTurn ?? null),
     }),
   // Under rules that rank by titles (Civ2's, M2e), the title the rating earns; under the others, the leader it's like.
   ratingText = ({ famousLeader, rating, title }: GameOverDetails): string =>

@@ -550,6 +550,9 @@ export interface GameData extends EntityInstance {
   //  for a game that is this player's alone.
   shared?: true;
   year: Yield;
+  // How many years a turn is, where it is part of a year (a scenario's two turns to the year, 0.5), as the game's
+  //  own calendar has it: the page tells a year's turns apart by it. Left out in a game of whole years.
+  yearsPerTurn?: number;
 }
 
 export interface Notification {

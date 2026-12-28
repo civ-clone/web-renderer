@@ -302,14 +302,19 @@ const run = async (): Promise<void> => {
       started = new ObjectiveWatch();
 
     expect(
-      'a watch says nothing of the first list it sees of a player, as a save’s is; then each change once; and starts again with another player',
+      'a watch says nothing of the first list it sees of a player, as a save’s is; then each change once; and keeps each player’s apart, so another’s first list is taken note of too and the first’s is still followed from where it was',
       [
         ids(loaded.next('Player-1', after)),
         ids(loaded.next('Player-1', after)),
         ids(loaded.next('Player-2', before)),
         ids(loaded.next('Player-2', after)),
         ids(loaded.next('Player-2', after)),
-        ids(loaded.next('Player-1', before)),
+        ids(
+          loaded.next('Player-1', [
+            objective(YE, 'complete'),
+            objective(RIVER, 'complete'),
+          ])
+        ),
       ],
       [
         [[], []],
@@ -317,7 +322,7 @@ const run = async (): Promise<void> => {
         [[], []],
         [[YE], [RIVER]],
         [[], []],
-        [[], []],
+        [[RIVER], []],
       ]
     );
     expect(
@@ -370,6 +375,7 @@ const run = async (): Promise<void> => {
       noticeText(
         objectiveNotices({
           completed: [objective('fixture-unworded', 'complete')],
+          failed: [],
           activated: [],
         })[0]!,
         'body',
@@ -386,14 +392,56 @@ const run = async (): Promise<void> => {
     ]
   );
 
+  // One failed: said too, after those done, in its plugin's words where it has them and by its title where not.
+  i18next.addResources('en', 'default', {
+    [`Objectives.${RIVER}.failed`]: 'The fleet burned at its moorings.',
+  });
+
+  const failedNotices = objectiveNotices(
+    objectiveChanges(
+      [objective(RIVER, 'active'), objective('fixture-lost', 'active')],
+      [objective(RIVER, 'failed'), objective('fixture-lost', 'failed')]
+    )
+  );
+
+  expect(
+    'an objective failed is a notice too, with what its plugin says of that, or its title',
+    failedNotices.map((notice) => [
+      notice.key,
+      notice.bubble,
+      noticeText(notice, 'title', true),
+      noticeText(notice, 'body', true),
+    ]),
+    [
+      [
+        'Objective.failed',
+        true,
+        'Objective failed: Cross the river',
+        'The fleet burned at its moorings.',
+      ],
+      [
+        'Objective.failed',
+        true,
+        'Objective failed: Hold the pass',
+        'Hold the pass',
+      ],
+    ]
+  );
+
   // Followed in a game.
   const game = (
     objectives: unknown,
     {
       loaded = false,
+      late = false,
       observing = false,
       scope = new GameScope(),
-    }: { loaded?: boolean; observing?: boolean; scope?: GameScope } = {}
+    }: {
+      loaded?: boolean;
+      late?: boolean;
+      observing?: boolean;
+      scope?: GameScope;
+    } = {}
   ) => {
     const listeners: (() => void)[] = [],
       said: Notification[] = [],
@@ -409,7 +457,8 @@ const run = async (): Promise<void> => {
       },
       notify: (notification) => void said.push(notification),
       open: (id) => void opened.push(id),
-      loaded,
+      // A new game is new only in its first turn: `late` is once that has passed.
+      fresh: () => !loaded && !late,
       observing,
     });
 
@@ -507,12 +556,33 @@ const run = async (): Promise<void> => {
       ]
     );
     expect(
-      'nothing is said of what happened before the page was ready, and another player’s list, as a game passed from hand to hand gives one, is only taken note of',
+      'a game passed from hand to hand shows each player’s in turn, and each is followed apart: another player’s first list in a new game says theirs to do, once, and nothing of what was already done; and what changed for the first while the page was the other’s is said when it is theirs again',
       [
         started.update(story(), 'Player-2'),
         started.update(story(), 'Player-2'),
+        started.update(
+          [
+            objective(YE, 'complete'),
+            objective(RIVER, 'complete'),
+            objective(TILES, 'active'),
+          ],
+          'Player-1'
+        ),
+        started.update(story(), 'Player-2'),
+        started.update(
+          story().map((step) =>
+            step.id === RIVER ? { ...step, status: 'failed' as const } : step
+          ),
+          'Player-2'
+        ),
       ],
-      [[], []]
+      [
+        [`Objective.active ${RIVER}`],
+        [],
+        [`Objective.completed ${RIVER}`, `Objective.active ${TILES}`],
+        [],
+        [`Objective.failed ${RIVER}`],
+      ]
     );
 
     const figure = playerStats
@@ -678,6 +748,86 @@ const run = async (): Promise<void> => {
     );
     scope.dispose();
     expect('and nothing is left of either game', there(), nothing);
+  }
+
+  {
+    // A game with no save that isn't in its first turn: one joined from another page, or come back to.
+    const joined = game(before, { late: true });
+
+    expect(
+      'a game met part of the way through says nothing of the objectives it has, to its first player or to another, and then each change',
+      [
+        joined.begin(),
+        joined.update(story(), 'Player-2'),
+        joined.update(after),
+      ],
+      [[], [], [`Objective.completed ${YE}`, `Objective.active ${RIVER}`]]
+    );
+    joined.scope.dispose();
+    joined.followed.dispose();
+  }
+
+  {
+    // A plugin that has taken the names this would use: its own report, line and link, each called `objectives`.
+    const scope = new GameScope(),
+      theirs = (): null => null;
+
+    registerReport(scope, OBJECTIVES_REPORT, {
+      label: 'fixture',
+      group: 'reports',
+      open: () => null,
+    });
+    scope.register(playerStats, OBJECTIVES_REPORT, {
+      order: 1,
+      figure: theirs,
+    });
+    scope.register(noticeLinks, OBJECTIVES_REPORT, theirs);
+
+    const warned: string[] = [],
+      { warn } = console;
+    let clashing: ReturnType<typeof game> | null = null,
+      said: string[] = [],
+      thrown: unknown = null;
+
+    console.warn = (...args: unknown[]) => void warned.push(String(args[0]));
+
+    try {
+      clashing = game(before, { scope });
+      said = [...clashing.begin(), ...clashing.update(after)];
+    } catch (error) {
+      thrown = error;
+    } finally {
+      console.warn = warn;
+    }
+
+    expect(
+      'where a plugin has those names the game still starts and is still told of each change: the plugin’s own are left as they are, and what couldn’t be added is said once each, with no button offered for a report that isn’t there',
+      [
+        thrown,
+        said,
+        playerStats.get(OBJECTIVES_REPORT)?.figure === theirs,
+        noticeLinks.get(OBJECTIVES_REPORT) === theirs,
+        reportEntries.get(OBJECTIVES_REPORT)?.label,
+        warned.length,
+        warned.every((line) => line.startsWith('Objectives: ')),
+      ],
+      [
+        null,
+        [
+          `Objective.active ${YE}`,
+          `Objective.completed ${YE}`,
+          `Objective.active ${RIVER}`,
+        ],
+        true,
+        true,
+        'fixture',
+        2,
+        true,
+      ]
+    );
+    clashing?.followed.dispose();
+    scope.dispose();
+    expect('and nothing is left of that game either', there(), nothing);
   }
 };
 

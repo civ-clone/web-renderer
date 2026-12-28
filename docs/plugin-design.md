@@ -638,10 +638,17 @@ size})` straight after the unit and its letter, in a square at the tile's top ri
   game that has them, with no UI package naming the key (`hostPlayerKeys` in `ui-worker-client`), and
   `followObjectives` (`@civ-clone/ui-client/game/ObjectivesFollow`) adds an Objectives report (F10 unless a plugin's
   report has it), a line in the top bar and Objectives beside a notice's OK, through `registerReport`, `playerStats` and
-  `noticeLinks`, the first time the player has any. It says each objective as it's done and as it becomes the one to do,
-  once, and nothing of a save's as it loads. The plugin's UI package brings only the words, by id:
-  `Objectives.<id>.title`, `.story` and `.completed`, in the `default` namespace. What is shown is worked out in
-  `@civ-clone/ui-client/lib/objectives`, with no page needed. Steps still locked are counted, not named.
+  `noticeLinks`, the first time the player has any. It says each objective as it's done, as it fails and as it becomes
+  the one to do, once, to each player apart where a game is passed from hand to hand, and nothing of what a game
+  already had: a save's as it loads, or a game joined after its first turn. A plugin that has taken the id `objectives`
+  for a report, line or link of its own keeps it, and that part is left out. The plugin's UI package brings only the
+  words, by id: `Objectives.<id>.title`, `.story`, `.completed` and, optionally, `.failed`, in the `default`
+  namespace. What is shown is worked out in `@civ-clone/ui-client/lib/objectives`, with no page needed. Steps still
+  locked are counted, not named.
+- **Part years.** A game whose turn is part of a year (a scenario's two turns to the year) is told to the page as
+  `GameData.yearsPerTurn`, read from the game's own calendar (`partYearsPerTurn` in `ui-worker-client`), and with an
+  ending, a save's details and a first meeting's year. `yearLabel` takes it: with 0.5 the two turns are "Early 200 CE"
+  and "Late 200 CE". A game of whole years is told nothing and says its years as it always has.
 - **HUD player stats.** The top bar's stats take their order from `playerStats` in
   `@civ-clone/ui-client/lib/playerStats`: research is 10, age 20, warming 30, treasury 40, government 50 and
   trade rates 60. A plugin's stat says what it is (`figure({player, transport})`: a label, a value, a detail and its

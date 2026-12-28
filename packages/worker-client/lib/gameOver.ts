@@ -30,6 +30,7 @@ export const gameOverDetails = (
     level,
     score,
     year,
+    yearsPerTurn = null,
   }: {
     difficulty: string | null;
     discovery: string | null;
@@ -37,6 +38,8 @@ export const gameOverDetails = (
     level: number;
     score: CivilizationScore;
     year: number;
+    // Where a turn is part of a year (`partYearsPerTurn`).
+    yearsPerTurn?: number | null;
   },
   // A scenario's game (#2353) has its score and no rating, and with none it isn't entered in the Hall of Fame: the
   //  rating sets a whole game of Civilization beside its famous leaders, and the Hall of Fame ranks by it, with no
@@ -66,6 +69,7 @@ export const gameOverDetails = (
           },
     turn: gameResult.turn(),
     year,
+    ...(yearsPerTurn === null ? {} : { yearsPerTurn }),
     difficulty,
     score: unscored ? null : score,
     rating: rated?.rating ?? null,

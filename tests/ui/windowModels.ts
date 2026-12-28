@@ -500,6 +500,28 @@ const gameOver = (): void => {
     [['gameContinue'], 1, ['playing on']]
   );
 
+  // A game with two turns to the year (#2124) says which of them it ended in, as the worker says it has two.
+  const inYear = (given: Partial<GameOverDetails>): string => {
+    openGameOver(
+      { ...details, reason: 'scenario-ended', rating: null, ...given },
+      transport,
+      { leaving: () => {} }
+    ).close();
+
+    return ending.text.match(/(Early |Late )?\d+ B?CE/)?.[0] ?? ending.text;
+  };
+
+  expect(
+    'an ending says the year as the game counts it: whole, or the Early or Late turn of a year with two',
+    [
+      inYear({ year: 1900 }),
+      inYear({ year: 279.5 }),
+      inYear({ year: 279.5, yearsPerTurn: 0.5 }),
+      inYear({ year: 280, yearsPerTurn: 0.5 }),
+    ],
+    ['1900 CE', '279 CE', 'Late 279 CE', 'Early 280 CE']
+  );
+
   provideMainMenuReturn(() => void did.push('menu'));
   open(false);
   ending.toMainMenu();

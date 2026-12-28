@@ -15,6 +15,7 @@ export class TransferObject extends DataObject {
   #uiPackages: string[];
   #startHelp: StartHelp | null;
   #shared: boolean;
+  #yearsPerTurn: number | null;
 
   constructor(
     player: Player,
@@ -26,7 +27,10 @@ export class TransferObject extends DataObject {
     // What the player's poor start was given (#1781), which the welcome says.
     startHelp: StartHelp | null = null,
     // Whether the game is other people's too (#162, #2128): what ends it for everyone isn't this player's to do.
-    shared: boolean = false
+    shared: boolean = false,
+    // How many years a turn is, where it is part of a year (`partYearsPerTurn`), for the page to tell a year's turns
+    //  apart by.
+    yearsPerTurn: number | null = null
   ) {
     super();
 
@@ -37,6 +41,7 @@ export class TransferObject extends DataObject {
     this.#uiPackages = [...uiPackages];
     this.#startHelp = startHelp;
     this.#shared = shared;
+    this.#yearsPerTurn = yearsPerTurn;
 
     this.addKey('difficulty', 'player', 'turn', 'year');
 
@@ -53,6 +58,11 @@ export class TransferObject extends DataObject {
     // And only for a game that is other people's too.
     if (this.#shared) {
       this.addKey('shared');
+    }
+
+    // Likewise, only for a game whose turns are parts of a year.
+    if (this.#yearsPerTurn !== null) {
+      this.addKey('yearsPerTurn');
     }
   }
 
@@ -82,6 +92,10 @@ export class TransferObject extends DataObject {
 
   year(): Year {
     return this.#year;
+  }
+
+  yearsPerTurn(): number | null {
+    return this.#yearsPerTurn;
   }
 }
 

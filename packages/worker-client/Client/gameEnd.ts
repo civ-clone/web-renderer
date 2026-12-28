@@ -2,6 +2,7 @@
 //  ending window sent whenever the game ends (or a saved game that had ended loads), our own destruction as an ending,
 //  and the details the window shows. Another civilization's destruction is told in `notifications/player.ts`.
 
+import partYearsPerTurn from '../lib/yearsPerTurn';
 import { instance as gameIdInstance } from '../lib/gameId';
 import Advance from '@civ-clone/core-science/Advance';
 import Engine from '@civ-clone/core-engine/Engine';
@@ -63,6 +64,7 @@ export const gameOver = (
       level: workerRules().difficultyLevel(ctx.difficulties),
       score: ctx.civilizationScore(),
       year: ctx.year.value(gameResult.turn()),
+      yearsPerTurn: partYearsPerTurn(ctx.year, gameResult.turn()),
     }),
     game: gameIdInstance.value(),
   };

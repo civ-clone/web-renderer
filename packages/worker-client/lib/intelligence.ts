@@ -2,6 +2,7 @@
 //  details for a civilization the player holds an embassy with, and for any other it has met only what the player
 //  knows without one: its leader, and the player's own dealings with it (#419).
 
+import partYearsPerTurn from './yearsPerTurn';
 import { playerAge } from '@civ-clone/base-science-age/lib/ageOf';
 import {
   CityImprovementRegistry,
@@ -184,6 +185,21 @@ const firstMet = (
     : attempt(() => year.value(Math.min(...turns)), null);
 };
 
+// Whether that year is of a game whose turns are parts of a year, for the page to say which part.
+const yearsPerTurn = (
+  player: Player,
+  other: Player,
+  { interactionRegistry, year }: IntelligenceDependencies
+): { yearsPerTurn?: number } => {
+  const turns = dealings(player, other, interactionRegistry).map(
+      (interaction) => interaction.when()
+    ),
+    step =
+      turns.length === 0 ? null : partYearsPerTurn(year, Math.min(...turns));
+
+  return step === null ? {} : { yearsPerTurn: step };
+};
+
 const leaderOf = (player: Player): string | null => {
   const leader = player.civilization().leader();
 
@@ -339,6 +355,7 @@ export const intelligenceRows = (
           dependencies.ruleRegistry
         ),
         firstMet: firstMet(reader, player, dependencies),
+        ...yearsPerTurn(reader, player, dependencies),
         details: hasEmbassy(
           reader,
           player,

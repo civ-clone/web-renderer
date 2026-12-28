@@ -629,18 +629,41 @@ export class PlayerPatches {
   //  it's held back may turn on it (a resource freed by a unit disbanded elsewhere), and nothing
   //  else sends them. Not the cities themselves: the choices haven't changed (#2132). One that can't be worked out is
   //  logged, and the rest are sent.
+  // The page's own keys this game has data for (`hostPlayerKeys`), looked for again only when something has been
+  //  added to or taken from what the game's objects are sent with: this runs with every patch, and an ordinary game
+  //  has none.
+  #hostKeysFor = -1;
+  #hostKeysFound: string[] = [];
+
+  #hostKeys(): string[] {
+    const { length } = additionalDataRegistryInstance;
+
+    if (length !== this.#hostKeysFor) {
+      this.#hostKeysFor = length;
+      this.#hostKeysFound = hostPlayerKeys(
+        additionalDataRegistryInstance.getByType(Player)
+      );
+    }
+
+    return this.#hostKeysFound;
+  }
+
   #contributedKeys(): void {
     // The plugins' keys, then the page's own where the game has them (`hostPlayerKeys`): a game with neither sends
     //  nothing.
     const contributed = contributedPlayerKeys(),
-      provided = additionalDataRegistryInstance.getByType(Player),
-      keys = [...new Set([...contributed, ...hostPlayerKeys(provided)])];
+      host = this.#hostKeys(),
+      keys =
+        host.length === 0
+          ? contributed
+          : [...new Set([...contributed, ...host])];
 
     if (keys.length === 0) {
       return;
     }
 
     const player = this.#view().primary(),
+      provided = additionalDataRegistryInstance.getByType(Player),
       again = this.#playerKeysStale;
     let changed = false;
 

@@ -6,7 +6,7 @@ import plainText from '@civ-clone/ui-platform/lib/plainText';
 
 // What a player has been set to do (#2124), as any game's plugin sets it with core-objective: a scenario's storyline,
 //  a tutorial's steps. The page words each by its id, from whichever package brings the text
-//  (`Objectives.<id>.title`, `.story`, `.completed`), and shows the same list whoever set it. Nothing here draws: a
+//  (`Objectives.<id>.title`, `.story`, `.completed`, and `.failed` where it has one), and shows the same list whoever set it. Nothing here draws: a
 //  report's lines, a stat's figure and notices, as data, which each interface shows its own way.
 
 /** A player's objectives as they were sent, or none: anything that isn't one is left out. */
@@ -22,13 +22,13 @@ export const objectivesOf = (
     : [];
 
 /**
- * An objective's words, as text: its `title`, its `story` or what is said once it's `completed`. An id may have
+ * An objective's words, as text: its `title`, its `story` or what is said once it's `completed` or `failed`. An id may have
  *  anything in it (`three-kingdoms:wei/take-ye`), so it is never read as naming a namespace. Without the words, the
  *  title is the id and the rest is nothing.
  */
 export const objectiveText = (
   id: string,
-  part: 'title' | 'story' | 'completed'
+  part: 'title' | 'story' | 'completed' | 'failed'
 ): string =>
   plainText(`Objectives.${id}.${part}`, {
     defaultValue: part === 'title' ? id : '',
@@ -197,9 +197,10 @@ export const objectiveFigure = (
       };
 };
 
-/** What has changed between two of a player's lists: those now complete, and those now to do. */
+/** What has changed between two of a player's lists: those now complete, those now failed, and those now to do. */
 export type ObjectiveChanges = {
   completed: PlayerObjective[];
+  failed: PlayerObjective[];
   activated: PlayerObjective[];
 };
 
@@ -214,43 +215,58 @@ export const objectiveChanges = (
           objective.status === status && was.get(objective.id) !== status
       );
 
-  return { completed: became('complete'), activated: became('active') };
+  return {
+    completed: became('complete'),
+    failed: became('failed'),
+    activated: became('active'),
+  };
 };
 
 /**
- * Follows one page's player's objectives from one update to the next, and says what has changed since the last. The
- *  first list seen of a player is only taken note of: a save's are as they were left, and nothing is said of them
- *  again. A new game's (`fresh`) are new to the player, so those to do are said. Another player's list, as a game
- *  passed from hand to hand or a watcher's view gives one, starts again.
+ * Follows a page's players' objectives from one update to the next, and says what has changed since the last. Each
+ *  player's list is kept apart, by the player's id: a game passed from hand to hand shows one player's and then
+ *  another's, and what was done at the turn's start is said to whoever it was done for when the page is theirs again.
+ *
+ * The first list seen of a player is only taken note of: a save's are as they were left, and nothing is said of them
+ *  again. Unless it is `fresh`, a new game's first turn, where they are new to the player: then those to do are said.
  */
 export class ObjectiveWatch {
-  #player: string | null = null;
-  #last: PlayerObjective[] = [];
+  #last = new Map<string, PlayerObjective[]>();
 
   next(
     player: string,
     objectives: PlayerObjective[],
     fresh = false
   ): ObjectiveChanges {
-    const first = this.#player !== player,
+    const before = this.#last.get(player),
       changes =
-        first && !fresh
-          ? { completed: [], activated: [] }
-          : objectiveChanges(first ? [] : this.#last, objectives);
+        before !== undefined
+          ? objectiveChanges(before, objectives)
+          : {
+              completed: [],
+              failed: [],
+              activated: fresh
+                ? objectiveChanges([], objectives).activated
+                : [],
+            };
 
-    this.#player = player;
-    this.#last = objectives.map((objective) => ({ ...objective }));
+    this.#last.set(
+      player,
+      objectives.map((objective) => ({ ...objective }))
+    );
 
-    return first ? { completed: [], activated: changes.activated } : changes;
+    return changes;
   }
 }
 
 /**
- * The notices for some changes, as data, those complete first: each is held for the player to open, and says the
- *  objective's own words (`.completed` with its reward, or `.story`), or its title where it has none.
+ * The notices for some changes, as data, those complete first, then those failed: each is held for the player to
+ *  open, and says the objective's own words (`.completed` with its reward, `.failed` or `.story`), or its title where
+ *  it has none.
  */
 export const objectiveNotices = ({
   completed,
+  failed,
   activated,
 }: ObjectiveChanges): Notification[] => [
   ...completed.map((objective) => ({
@@ -266,6 +282,17 @@ export const objectiveNotices = ({
       ]
         .filter((part) => part)
         .join(' '),
+    },
+  })),
+  ...failed.map((objective) => ({
+    bubble: true,
+    key: 'Objective.failed',
+    data: {
+      objective: objective.id,
+      title: objectiveText(objective.id, 'title'),
+      text:
+        objectiveText(objective.id, 'failed') ||
+        objectiveText(objective.id, 'title'),
     },
   })),
   ...activated.map((objective) => ({
