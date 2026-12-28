@@ -11545,7 +11545,7 @@ chooseMapTileset('square', '');
     runFrames();
     roamer.zoomBy(2);
     runFrames(1);
-    // Gliding for as long as the distance takes to be kept, a frame at a time, from one square to the next.
+    // Gliding for as long as the distance takes to be kept, a frame at a time, from one tile to the next.
     roamer.centre(tiles[6] as Tile);
     await waitAMoment(() => runFrames(1));
 
@@ -11629,7 +11629,7 @@ chooseMapTileset('square', '');
     send('pointerup', 340, { button: 1 });
 
     expect(
-      'the wheel turned mid-glide zooms at once and the glide goes on to its square; turned by the middle button, it stops',
+      'the wheel turned mid-glide zooms at once and the glide goes on to its tile; turned by the middle button, it stops',
       [
         wheeled.distance < before.distance,
         goesOn,

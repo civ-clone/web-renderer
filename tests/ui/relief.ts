@@ -2709,10 +2709,10 @@ ids.forEach((topologyId) => {
   );
 });
 
-// Narrow worlds (#1226), too few squares across or down for a neighbour's nearest copy to be told by its index: every
+// Narrow worlds (#1226), too few tiles across or down for a neighbour's nearest copy to be told by its index: every
 //  mountain's joined to each copy of a neighbour that's as near as the nearest, over the seam or not, and to its own,
 //  where it's its own neighbour. Each way the grid has from it is a copy, by its offset; those further than the nearest
-//  copy of the same square, a corner's on a world one across, say, aren't joined.
+//  copy of the same tile, a corner's on a world one across, say, aren't joined.
 (
   [
     [

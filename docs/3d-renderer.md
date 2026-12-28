@@ -1422,8 +1422,8 @@ How plants are placed:
     course flows: at a square only one course meets, which flows away from it; on a river that meets the sea or a lake
     somewhere, as one that meets neither only drains to its lowest square for want of knowing where it goes; with every
     square beside it seen, so it isn't a river running on into the unknown and its spring doesn't come and go as the
-    squares round it are found (it does come once its river's mouth is); and with nothing built on it, as a pond's. The
-    channel's cut as it is along the rest of the river. When a river's square is built on or cleared, its rivers are
+    tiles round it are found (it does come once its river's mouth is); and with nothing built on it, as a pond's. The
+    channel's cut as it is along the rest of the river. When a river's tile is built on or cleared, its rivers are
     looked at again, and only one whose spring, or pond, comes or goes then counts as changed.
   - **Channel:** across its water and `FLOOR` (0.18, about the land's mesh's diagonal) past it, or past 0.08 where
     it's narrower (`bedWidthOf`), so a narrow river's channel is cut as it always was, the land is cut flat to its bed,
@@ -2810,7 +2810,7 @@ A Wonder stands on one of its city's squares, near the city, as Civ5 places them
       (not mountains, nor a square never seen); a `coast` else on any such land;
     - the nearest ring first, a `line` the furthest;
     - then the ground it prefers, then one with no special of its land's own (a mark's may come later, and moves no
-      Wonder, `ownSpecialsOn`), then a seed from the city, the Wonder and the square.
+      Wonder, `ownSpecialsOn`), then a seed from the city, the Wonder and the tile.
     - A `harbour`'s sea is never the square a city's street runs down to its quay on, its own city's or another's.
     - A Wonder that finds no square isn't drawn: a city can have more Wonders than squares that suit them.
   - **Taken ground:** a mine, a fortress, an airbase, a hut or a city rules a square out. Fields don't: they give way
@@ -3344,7 +3344,7 @@ mapEvent:
     own. On the hex grid, where up and down move nothing unturned, they move a unit once the view is turned to put a
     neighbour within a sixteenth of a turn (22.5°) of straight ahead or behind.
 - **Following:** centring on a unit glides the focus to it. It's instant under reduced motion. The wheel zooms a glide as it goes,
-  which carries on to its square; a drag, a pinch or a turn takes hold of the map, and the glide stops where it is.
+  which carries on to its tile; a drag, a pinch or a turn takes hold of the map, and the glide stops where it is.
 - **The sidebar:** squares under the sidebar (`setCovered`) count as off screen, so the active unit is kept clear of it,
   as on the 2D map.
 

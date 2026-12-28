@@ -2138,7 +2138,7 @@ export class MapView3D implements MapRenderer {
     ringed: string | null = this.#ringed,
     // At sea where they are, or are going, so a ship's drawn rather than what it carries (#1962).
     atSea: boolean = isSea(units[0]?.tile ?? {}),
-    // The one on top, whichever's ringed or the best defender: by default, as a square has them.
+    // The one on top, whichever's ringed or the best defender: by default, as a tile has them.
     onTop: string | null = null
   ): TileMarker | null {
     return this.#ringedAsChosen(

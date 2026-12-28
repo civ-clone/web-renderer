@@ -998,8 +998,8 @@ if (share(3)) {
       ]
     );
 
-    // One of your cities' Wonders on its square, once a deposit there's revealed: where it was, as big, on each of 40
-    //  squares, bare, with a special of its land's own and by a road, on land and at sea; and the deposit's drawn on a
+    // One of your cities' Wonders on its tile, once a deposit there's revealed: where it was, as big, on each of 40
+    //  tiles, bare, with a special of its land's own and by a road, on land and at sea; and the deposit's drawn on a
     //  spot of its own, clear of it (#2141).
     const revealed = (
       [
@@ -1051,7 +1051,7 @@ if (share(3)) {
     );
 
     expect(
-      'a deposit revealed on a Wonder’s square is drawn clear of it, and the Wonder stays where it was, as big',
+      'a deposit revealed on a Wonder’s tile is drawn clear of it, and the Wonder stays where it was, as big',
       revealed.map((each) =>
         [0, 1].map((which) => each.filter((one) => !one[which]).length)
       ),
@@ -5341,7 +5341,7 @@ if (share(2)) {
             turns.flatMap((angle) => {
               const out = (u: number, v: number) =>
                   Math.cos(angle) * (u - cu) + Math.sin(angle) * (v - cv),
-                // The sea on the square the shore's way, where it has a quay.
+                // The sea on the tile the shore's way, where it has a quay.
                 seaward = ways
                   .map((way): [number, [number, number]] => [
                     out(...flat.toward(way)) /

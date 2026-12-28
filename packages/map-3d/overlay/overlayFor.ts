@@ -119,7 +119,7 @@ export type SquareOverlay = {
   pollution: boolean;
   // Its features drawn as specials, as `[terrain, feature]`: not those drawn some other way (rivers).
   specials: (readonly [string, string])[];
-  // Those of them its marks brought to a Wonder's square, by feature (`revealedOn`): laid once the Wonder has its place.
+  // Those of them its marks brought to a Wonder's tile, by feature (`revealedOn`): laid once the Wonder has its place.
   revealed?: string[];
   hut: boolean;
   // Its terrain, and whether anything grows on it (`growthOf`): on a city's lot, nothing grows, as its sprawl's laid.
@@ -301,7 +301,7 @@ export const lookUpMarkedSpecials = (marked: MarkedSpecials): (() => void) => {
 };
 
 // `features` drawn as specials, each once: not those drawn some other way (`NOT_SPECIALS`), nor natural wonders, which
-//  fill their squares (`naturalWonder`).
+//  fill their tiles (`naturalWonder`).
 const asSpecials = (features: readonly string[]): string[] =>
   [...new Set(features)].filter(
     (feature) =>

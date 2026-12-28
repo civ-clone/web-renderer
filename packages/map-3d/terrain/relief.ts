@@ -958,8 +958,8 @@ export const createRelief = ({
         }${source.riverAt?.(x, y) === true ? ' river' : ''}`;
   };
 
-  // Whether the square at (`x`, `y`) is a river's, built on: a pond, or a spring, only where it's not. Anywhere on a
-  //  river, as where its network's joined as a tree (`joins.ts`), a square with rivers either side can be one's end.
+  // Whether the tile at (`x`, `y`) is a river's, built on: a pond, or a spring, only where it's not. Anywhere on a
+  //  river, as where its network's joined as a tree (`joins.ts`), a tile with rivers either side can be one's end.
   //  Apart from what it's read as, as its land's only changed where there was a pond or a spring, or is one now.
   const builtRiver = (x: number, y: number): boolean =>
     source.terrainAt(x, y) !== 'Unknown' &&
@@ -1023,7 +1023,7 @@ export const createRelief = ({
       }
     });
 
-    // A river's square built on, or cleared: its rivers looked at again, below, and only those whose pond or spring has
+    // A river's tile built on, or cleared: its rivers looked at again, below, and only those whose pond or spring has
     //  come or gone taken as changed.
     const rebuilt = nowBuilt.some((is, at) => is !== riversBuilt[at]);
 
@@ -1423,7 +1423,7 @@ export const createRelief = ({
     }
 
     // Each copy's way, one the near side of the world, one the far; and, level with it, the next either side, which on
-    //  a world one square across are as near a row up as it is, or the square's own, beside itself (#1226).
+    //  a world one tile across are as near a row up as it is, or the tile's own, beside itself (#1226).
     const copies = (delta: number, period: number): number[] => {
         const ahead = ((delta % period) + period) % period;
 
@@ -1835,8 +1835,8 @@ export const createRelief = ({
       edgeNeighbours(x, y).forEach(([nx, ny]) => {
         const there = index(nx, ny);
 
-        // Neither a river nor water: or never seen, which is neither. Nor itself, on a world one square across: a river
-        //  joins no copy of its own square, as it runs down a tree (`joinsOf`).
+        // Neither a river nor water: or never seen, which is neither. Nor itself, on a world one tile across: a river
+        //  joins no copy of its own tile. `joinsOf` drops such a ring too, so this only spares it the step.
         if (
           there === null ||
           there === at ||
@@ -2350,6 +2350,7 @@ export const createRelief = ({
           course.points,
           course.widths,
           course.levels,
+          // Only a safeguard: a pond's widths differ from a pool's already.
           course.pond,
         ]),
         into,

@@ -2125,7 +2125,7 @@ const hullOf = (points: readonly Point[]): Point[] => {
         {
           const pieces = [...land.wallPieces()],
             walled = laidIn(land, [GREAT_WALL_STONE]),
-            // Its lengths and towers, each a box, by the square its middle's on, so whose piece it is, though a
+            // Its lengths and towers, each a box, by the tile its middle's on, so whose piece it is, though a
             //  length reaches a little past the edge it meets the next at.
             boxes = new Map<string, Point[][]>(),
             fault: string[] = [];
@@ -2961,7 +2961,7 @@ const hullOf = (points: readonly Point[]): Point[] => {
           const [played, fresh] = after(made, land, marked, () => {});
 
           expect(
-            'by hand: a special a mark brings to its square doesn’t move it',
+            'by hand: a special a mark brings to its tile doesn’t move it',
             [played, fresh],
             [before, before]
           );
@@ -3215,7 +3215,7 @@ const hullOf = (points: readonly Point[]): Point[] => {
   );
 }
 
-// Hills first, and stopping at another Wonder's square, where a run has a choice: from its gate, three squares beside it
+// Hills first, and stopping at another Wonder's tile, where a run has a choice: from its gate, three tiles beside it
 //  across an edge, one of them hills, whichever the city's seed would have next; and one of them another Wonder's.
 {
   const ringed = (hill: string | null) =>
@@ -3245,7 +3245,7 @@ const hullOf = (points: readonly Point[]): Point[] => {
     beside = ['2,1', '2,-1', '3,0'];
 
   expect(
-    'the Great Wall’s run takes the hills beside it before flat land, whatever its city’s seed; and never another Wonder’s square, on its own ring',
+    'the Great Wall’s run takes the hills beside it before flat land, whatever its city’s seed; and never another Wonder’s tile, on its own ring',
     [
       // Two of the three each time, one each way: with no hills, not the same two for every seed.
       new Set(seeds.map((seed) => runOf(seed, null, null).sort().join())).size >
@@ -3551,7 +3551,7 @@ const hullOf = (points: readonly Point[]): Point[] => {
   );
 }
 
-// On every grid, across a square of an even row and an odd, between each two edges it may join across, and from each
+// On every grid, across a tile of an even row and an odd, between each two edges it may join across, and from each
 //  to a run's end, for a city anywhere it may be: some bow keeps all its straight lengths clear of the middle, so none's
 //  laid through a unit there.
 (['square', 'staggered-iso', 'hex-odd-r'] as TopologyId[]).forEach(
@@ -3586,7 +3586,7 @@ const hullOf = (points: readonly Point[]): Point[] => {
             toCity: Point = [city[0] - centre[0], city[1] - centre[1]],
             away = Math.hypot(...toCity);
 
-          // Not on the square, nor beside it: a wall's on its city's edge, two squares out.
+          // Not on the tile, nor beside it: a wall's on its city's edge, two tiles out.
           if (away < 1.5 || away > 3) {
             continue;
           }
@@ -3596,7 +3596,7 @@ const hullOf = (points: readonly Point[]): Point[] => {
 
           beside.forEach((a, first) =>
             [null, ...beside.slice(first + 1)].forEach((b) => {
-              // As many steps out as the square itself, as each square of a run is: within 0.65 of as far, by its middle.
+              // As many steps out as the tile itself, as each tile of a run is: within 0.65 of as far, by its middle.
               if (
                 [a, b].some(
                   (each) => each !== null && Math.abs(out(each) - away) > 0.65

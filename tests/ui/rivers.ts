@@ -4010,7 +4010,7 @@ ids.forEach((topologyId) => {
     dip = Infinity;
 
   mouths.forEach(({ course, u, v }) => {
-    // Past its square's middle, where the level every course there has in common is held over the sea's (`OVER_SEA`).
+    // Past its tile's middle, where the level every course there has in common is held over the sea's (`OVER_SEA`).
     for (let along = 0.25; along <= STEPS / 2 - 3; along += 0.25) {
       const [pu, pv, du, dv] = pointAlong(course, along),
         level = alongOf(course.levels, along),

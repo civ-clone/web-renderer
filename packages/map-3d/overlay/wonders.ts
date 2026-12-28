@@ -7,7 +7,7 @@
 //  as on one that's played on, and a city growing, its houses and the squares it works never move a Wonder. What can
 //  move one, documented as such: a mine, a fortress, an airbase or a hut on its square, or a city founded there, which
 //  takes the ground; such a square freed, by that going or another Wonder sold or lost, which may suit it better; the
-//  land or the sea changing, a special appearing or going, or a square newly seen; a city founded, lost or captured
+//  land or the sea changing, or a special of its land's own, or a tile newly seen; a city founded, lost or captured
 //  beside its area's sea, whose quay a `harbour` keeps off; and a Wonder built that chooses before it, in a city with
 //  a lower seed or earlier in the table in its own.
 
@@ -50,7 +50,8 @@ export type WonderGround = {
   quay: boolean;
   hill: boolean;
   river: boolean;
-  // Something on it drawn as a special: a Wonder covers one only where nothing else in its ring suits it.
+  // A special of its land's own, not one a mark brings (#2141): a Wonder covers one only where nothing else in its ring
+  //  suits it.
   special: boolean;
 };
 
@@ -102,7 +103,7 @@ export const suits = (kind: WonderSiteKind, ground: WonderGround): boolean => {
  *  `coast` on any land), and no square another Wonder took:
  *  - the nearest ring first, but a `line`'s the furthest, its city's outer edge;
  *  - then the ground it prefers, hills or a river, where it has a preference;
- *  - then a square with no special;
+ *  - then a tile with no special of its land's own;
  *  - then by a seed from the city, the Wonder and the square, so each Wonder of a city has an order of its own.
  *  A Wonder that finds no square isn't placed: a city can have more Wonders than squares that suit them.
  */

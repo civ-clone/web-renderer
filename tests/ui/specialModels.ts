@@ -506,7 +506,7 @@ const manifestOf = (special: unknown): unknown => ({
         }
       }
 
-      // A whale whose place is on the land, as an Ocean square's may be by a shore: none laid there (#1935).
+      // A whale whose place is on the land, as an Ocean tile's may be by a shore: none laid there (#1935).
       {
         const ashore = lay('Ocean', 'Whales', whale, 0.1).plants.get('whale');
 

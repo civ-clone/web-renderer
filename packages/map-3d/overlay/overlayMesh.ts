@@ -7297,7 +7297,7 @@ const aqueduct = (layer: Layer, overlay: SquareOverlay): void => {
 };
 
 /**
- * How far from its square's middle the Great Wall's run keeps: out of the room kept for a unit there, which holds its
+ * How far from its tile's middle the Great Wall's run keeps: out of the room kept for a unit there, which holds its
  *  stand, its ring and a fortified one's bank (`UNIT_ROOM`), by a gap, and by its gatehouse's corners, the widest of
  *  what stands on it.
  */
@@ -12016,7 +12016,7 @@ export const layOverlay = (
     naturalSite = naturalWonder(layer, overlay);
   }
 
-  // Each special on a spot of its own, by its place among them all: those a mark brought to a Wonder's square
+  // Each special on a spot of its own, by its place among them all: those a mark brought to a Wonder's tile
   //  (`revealed`) only once the Wonder has its place, so it stays there (#2141).
   const laySpecials = (revealed: boolean): void =>
     overlay.specials.forEach(([terrain, feature], index) => {
@@ -12028,7 +12028,7 @@ export const layOverlay = (
         models = layer.place.specialModel?.(terrain, feature) ?? null,
         apart = spreadBeasts(layer, look, index);
 
-      // A herd's beasts, or a shoal's fish, each on its own round the square, where there's room for them all; fish as
+      // A herd's beasts, or a shoal's fish, each on its own round the tile, where there's room for them all; fish as
       //  many as there's room for (`spreadBeasts`).
       if (apart !== null) {
         apart.forEach(([u, v, room], member) =>
@@ -12047,7 +12047,7 @@ export const layOverlay = (
         return;
       }
 
-      // On the land, where there's land for it: one that stands on it is drawn nowhere at sea, so on a square by the
+      // On the land, where there's land for it: one that stands on it is drawn nowhere at sea, so on a tile by the
       //  shore it would be lost (a mark's, with no badge, #2112).
       const atSea = look.shape === 'fish' || look.shape === 'whale',
         [u, v, room] =

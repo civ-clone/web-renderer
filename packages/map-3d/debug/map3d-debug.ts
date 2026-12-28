@@ -269,7 +269,7 @@ const start = (script: Map3DScript): void => {
 
   // However the camera's moved since (dragged, glided, zoomed about the pointer, sent by the minimap): once it's still,
   //  the address follows, and the arrows move on from there. Looked at four times a second; never mid-move, so an
-  //  arrow's move isn't taken back to the square it's leaving, however slowly frames come. A 3D map built before it could
+  //  arrow's move isn't taken back to the tile it's leaving, however slowly frames come. A 3D map built before it could
   //  say it's moving (`dist/map3d.js` is built apart from this page) is still once it's where it was the last look.
   let looked = view.portal.center();
 

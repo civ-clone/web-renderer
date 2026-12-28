@@ -2033,7 +2033,7 @@ class Land {
           quay: quays.has(key),
           hill: terrain === 'Hills',
           river: hasRiver(tile),
-          // Not a natural wonder, which isn't drawn as a special: it takes the square. Nor a mark's, which may come
+          // Not a natural wonder, which isn't drawn as a special: it takes the tile. Nor a mark's, which may come
           //  once the Wonder stands.
           special: ownSpecialsOn(tile).length > 0,
         };
