@@ -33,19 +33,24 @@ const expect = (description: string, actual: unknown, expected: unknown) => {
   }
 };
 
-// Each player's patches, with how many times their cities were all sent again.
-const patchesFor = () => {
-  const view = stubView(() => ({} as Player)),
+// The patches of a view of `owners`, one player's unless said, with how many times cities were all sent again, and whose.
+const patchesFor = (owners: Player[] = [{} as Player]) => {
+  const view = {
+      ...stubView(() => owners[0]!),
+      owners: () => owners,
+      owns: (player: Player) => owners.includes(player),
+    },
     patches = new PlayerPatches(
       { send: () => {} } as any,
       (() => (object: any) => object) as unknown as DataFilter,
       new ActionsState(),
       () => view
     ),
-    sent = { cities: 0 };
+    sent = { cities: 0, whose: [] as number[] };
 
-  patches.cities = (): void => {
+  patches.cities = (player?: Player): void => {
     sent.cities++;
+    sent.whose.push(owners.indexOf(player!));
   };
 
   return { patches, sent };
@@ -58,7 +63,12 @@ const keysFor = (registry: AdditionalDataRegistry): string[] =>
 setWorkerRules({} as any);
 
 // Before any rule: the game's own registries, which have none here. A player whose first data has gone.
-const before = patchesFor();
+const before = patchesFor(),
+  // And a view of two (#1860), as an observer's can be.
+  beforeOfTwo = patchesFor([{} as Player, {} as Player]);
+
+beforeOfTwo.patches.citiesSent();
+beforeOfTwo.patches.flush();
 
 {
   const { patches, sent } = before;
@@ -153,6 +163,15 @@ expect(
     sent.cities,
     1
   );
+}
+
+{
+  const { patches, sent } = beforeOfTwo;
+
+  patches.flush();
+  patches.flush();
+
+  expect("and in a view of several, each one's, once", sent.whose, [0, 1]);
 }
 
 {
