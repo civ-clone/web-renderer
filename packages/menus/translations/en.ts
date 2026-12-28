@@ -187,6 +187,10 @@ i18next.addResources('en', 'default', {
   // A game passed between people (#2128): whose seat this page plays, by its number in the table, and their name.
   'ResumeGame.opens-as':
     'More than one person plays this game. It opens here as seat {{number}}, and stops when another person’s turn comes, to be passed on to them.',
+  'ResumeGame.opens-as-hosted':
+    'More than one person plays this game. Seat {{number}} is played at this page.',
+  'ResumeGame.opens-as-hosted-named':
+    'More than one person plays this game. {{name}} (seat {{number}}) plays at this page.',
   'ResumeGame.opens-as-named':
     'More than one person plays this game. It opens here as {{name}} (seat {{number}}), and stops when another person’s turn comes, to be passed on to them.',
   'ResumeGame.hosting_one':

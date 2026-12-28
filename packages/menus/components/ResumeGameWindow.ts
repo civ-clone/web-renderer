@@ -353,9 +353,12 @@ export class ResumeGameWindow extends Window {
         ? []
         : [
             plainText(
-              here.name.trim() === ''
-                ? 'ResumeGame.opens-as'
-                : 'ResumeGame.opens-as-named',
+              // Hosted with nobody away, it stops for nobody.
+              `ResumeGame.opens-as${
+                hosted && !people.some((seat) => seat.where === AWAY)
+                  ? '-hosted'
+                  : ''
+              }${here.name.trim() === '' ? '' : '-named'}`,
               { name: here.name.trim(), number: this.#seats.indexOf(here) + 1 }
             ),
           ]),
