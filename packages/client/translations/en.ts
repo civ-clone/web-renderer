@@ -289,12 +289,12 @@ i18next.addResources('en', 'default', {
   // The difficulty a rule changes at: Civilization II's (#1291), and the original game's Barracks (#174).
   'Civilopedia.class.Prince': 'Prince',
   'Civilopedia.class.Emperor': 'Emperor',
-  // A terrain's work that is no tile improvement (#620).
+  // A terrain's work that is no tile improvement (#620), by the order that does it (#1312).
   'Civilopedia.class.TransformTerrain': 'Transforming the terrain',
-  'Civilopedia.class.ClearForest': 'Clearing the forest',
-  'Civilopedia.class.ClearJungle': 'Clearing the jungle',
-  'Civilopedia.class.ClearSwamp': 'Draining the swamp',
-  'Civilopedia.class.PlantForest': 'Planting a forest',
+  'Civilopedia.class.ClearForest': 'Clearing the forest by irrigation',
+  'Civilopedia.class.ClearJungle': 'Clearing the jungle by irrigation',
+  'Civilopedia.class.ClearSwamp': 'Draining the swamp by irrigation',
+  'Civilopedia.class.PlantForest': 'Planting a forest by mining',
   'GameOver.conquest.body':
     'The {{nation}} have conquered the entire world. All hail {{leader}} the Conqueror!',
   'GameOver.conquest.title': 'Game over',

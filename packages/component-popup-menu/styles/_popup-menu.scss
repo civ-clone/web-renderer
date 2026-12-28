@@ -5,10 +5,14 @@
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
+  max-width: 100%;
   opacity: 1;
   padding: 0.5rem;
   position: absolute;
-  transition: all 0.2s;
+  // Only as it fades: where it's put is measured and set at once (`PopupMenu#place`).
+  transition: opacity 0.2s;
+  // As wide as its rows, not what's left to the right of where it's put.
+  width: max-content;
 
   // Its rows scroll within it where the window is too short for them all (`PopupMenu#build`): down only, with room
   //  kept for a scrollbar that's always shown, so it doesn't cover the rows' ends.

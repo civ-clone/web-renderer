@@ -17,6 +17,7 @@ import {
   readPendingSave,
 } from '@civ-clone/ui-menus/lib/savedGame';
 import menuWorld, { MenuWorker } from './lib/menuWorld';
+import { followEnding } from '@civ-clone/ui-client/lib/endedGames';
 import { keepSave } from '@civ-clone/ui-client/lib/browserSaves';
 import askToRepair from '@civ-clone/ui-menus/components/repairSave';
 import {
@@ -89,6 +90,7 @@ import NotificationBar from './app/NotificationBar';
 import ChoiceHandler from '@civ-clone/ui-client/game/ChoiceHandler';
 import WorkerFailures from './app/WorkerFailures';
 import music from './app/music';
+import { SaveArtMissing } from '@civ-clone/ui-menus/lib/pluginSets';
 import showStartFailure from './app/startFailure';
 import EventSounds from '@civ-clone/ui-audio/eventSounds';
 
@@ -455,6 +457,11 @@ export class Renderer {
       let observerState: ObserverState | null = null;
       // A game loaded at its ending plays the ending's tune before its map arrives, which the game's start doesn't fade.
       let endingHeard = false;
+      // Whether it has ended, so its saves aren't Continue's to offer (#1180). Not a watched one's, whose ending is
+      //  nobody's own.
+      const ending = followEnding();
+      // Which game a save being loaded is of, where it says.
+      let loadedGame: unknown;
 
       transportDisposers.push(
         transport.receive('observer', (state): void => {
@@ -470,11 +477,14 @@ export class Renderer {
           if (observerState === null) {
             endingHeard = true;
             sounds.gameOver(details);
+
+            ending.ended(details.game);
           }
 
           openGameOver(details, transport, {
             observer: observerState !== null,
             leaving: allowLeaving,
+            playingOn: (): void => ending.playedOn(details.game),
           }).on('close', () => sounds.gameOverClosed());
         })
       );
@@ -608,6 +618,11 @@ export class Renderer {
             }));
 
             session.start(objectMap);
+
+            // Loaded from before its ending, it's being played again.
+            if (observerState === null) {
+              ending.started(loadedGame);
+            }
           }
         )
       );
@@ -640,6 +655,8 @@ export class Renderer {
         if (save === null) {
           return;
         }
+
+        loadedGame = (save as { game?: unknown }).game;
 
         // The art the save's map is drawn with, its rule set's when that names some (#1114), fetched first if it has
         //  to be (#1063), or another set ready for its grid, which is said, when it can't be (#1141). With none, the
@@ -694,7 +711,8 @@ export class Renderer {
               void (
                 handedOver ? discardPendingSave() : Promise.resolve()
               ).finally(() => returnToMainMenu())
-          : null
+          : null,
+        e instanceof SaveArtMissing
       );
     }
   }

@@ -54,6 +54,15 @@ const check = (): void => {
     [true, 28]
   );
   expect(
+    'what it costs to enter Ocean is said to be what it costs ships, and no land says so (#1312)',
+    entries.flatMap(({ key, effects }) =>
+      effects
+        .filter(({ type, domain }) => type === 'movement_cost' && domain)
+        .map(({ value, domain }) => [key, value, domain].join(' '))
+    ),
+    ['Ocean 1 water']
+  );
+  expect(
     'every city improvement says something it does',
     silent('improvement'),
     []

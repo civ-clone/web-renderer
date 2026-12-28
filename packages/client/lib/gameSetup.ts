@@ -255,6 +255,8 @@ export class GameSetup {
   // And the default add-ons it had cleared (#2298).
   readonly #clearedBefore: GameSetupPreset['clearedAddOns'];
 
+  readonly #drawable: TopologyId[] | null;
+
   topologyId: TopologyId = 'square';
   earth: boolean = false;
   size: WorldSize | null = defaultWorldSize;
@@ -314,8 +316,17 @@ export class GameSetup {
   // The setup closed while a start waited on a change: nothing is sent.
   #cancelled: boolean = false;
 
-  constructor(data: SetupData, preset: GameSetupPreset = {}) {
+  /**
+   * `drawable` are the grids a map can be drawn on here (#1161), which the setup keeps to: without the square one's art,
+   *  it starts on the first of the others, and has no Earth on a grid it can't draw. Null, or none, for every grid.
+   */
+  constructor(
+    data: SetupData,
+    preset: GameSetupPreset = {},
+    drawable: TopologyId[] | null = null
+  ) {
     this.data = data;
+    this.#drawable = drawable?.length ? drawable : null;
     this.#addOnsBefore = preset.addOns;
     this.#clearedBefore = preset.clearedAddOns;
 
@@ -344,7 +355,13 @@ export class GameSetup {
     //  size of that name (#1175), and on Earth only when its rules have an Earth of their own (#1176): the page's Earth
     //  maps are square and hex. It may be played on the other grids its art is for (#1249).
     const fixedGrid = this.fixedGrid(),
-      startGrid = this.defaultGrid();
+      ownGrid = this.defaultGrid(),
+      // Or, where the grid it would start on can't be drawn here, the first it can be on that can be.
+      startGrid =
+        this.#drawable === null ||
+        this.#drawable.includes(ownGrid ?? this.topologyId)
+          ? ownGrid
+          : this.gridChoices(this.#drawable)[0] ?? ownGrid;
 
     if (startGrid !== null) {
       const sizes = this.sizesOn(startGrid),
@@ -820,11 +837,14 @@ export class GameSetup {
       : [game.grid];
   }
 
-  /** Whether the game can be played on `topologyId`'s grid. */
+  /** Whether the game can be played on `topologyId`'s grid, and a map on it drawn here. */
   allowsGrid(topologyId: TopologyId): boolean {
     const grids = this.grids();
 
-    return grids === null || grids.includes(topologyId);
+    return (
+      (grids === null || grids.includes(topologyId)) &&
+      (this.#drawable === null || this.#drawable.includes(topologyId))
+    );
   }
 
   /** Of `drawable` (the grids a map can be drawn on), those the game can be played on. */
@@ -851,14 +871,16 @@ export class GameSetup {
 
   /**
    * The grid Earth is on: the rules' own Earth's (Civ2's), or else the grid chosen where Civilization's Earth is on it
-   *  (square or hex, #1555), or else square.
+   *  (square or hex, #1555), or else square, or hex where the square map can't be drawn here (#1161).
    */
   earthGrid(): TopologyId {
     return (
       this.rulesGrid() ??
       (earthWorldSizesFor(this.topologyId).length > 0
         ? this.topologyId
-        : 'square')
+        : (['square', 'hex-odd-r'] as const).find((grid) =>
+            this.allowsGrid(grid)
+          ) ?? 'square')
     );
   }
 
@@ -910,7 +932,7 @@ export class GameSetup {
         : [];
     }
 
-    return this.defaultGrid() === null
+    return this.defaultGrid() === null && this.allowsGrid(this.earthGrid())
       ? earthWorldSizesFor(this.earthGrid())
       : [];
   }

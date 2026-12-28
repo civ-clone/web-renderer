@@ -53,6 +53,8 @@ export type SaveDetails = {
   turn: number;
   // Negative for BCE.
   year: number;
+  // Which game it's of, the same in every save of it (#1180), which the worker says: missing from older saves.
+  game?: string;
 };
 
 // Something went wrong in the worker (#470). `notAnswering` is the page's own: the worker has said nothing for a while

@@ -829,7 +829,7 @@ const civ2Metadata: PackMetadata = {
     {
       const { log, transport } = fakeWorkers();
 
-      await followSavedRuleSet(transport, 'civ1-enhanced');
+      await followSavedRuleSet(transport, 'civ1-enhanced', 'square');
 
       expect(
         "following a save's rules fixes nothing in the worker, whatever add-ons the save has",
@@ -1997,6 +1997,38 @@ const civ2Metadata: PackMetadata = {
       "and starts there, on Civilization's huge square world, with Civ2's 7 civilizations",
       started(),
       ['square', 128, 80, 7, 'Prince']
+    );
+
+    closeAll();
+
+    // Civilization II last started on a grid that can't be drawn now (#1266), at a size its own grid doesn't have: it
+    //  starts on its own at its usual size, and says so.
+    log.length = 0;
+    stored.set(
+      'civ.newGame',
+      JSON.stringify({
+        'civ2-enhanced': { topologyId: 'undrawn', size: 'huge', players: 3 },
+      })
+    );
+
+    askNewGame(transport, undefined, noSetup);
+    await settle();
+
+    const undrawnSaid = shown().options[1];
+
+    choose('civ2-enhanced');
+    await settle();
+    choose('Prince');
+    await settle();
+    await settle();
+
+    expect(
+      "last on a grid that can't be drawn now, Civilization II says, and starts at, its own grid's usual size and civilizations",
+      [undrawnSaid, started()],
+      [
+        'Civilization II (preview): A normal world on the isometric grid, 7 civilizations',
+        ['staggered-iso', 50, 80, 7, 'Prince'],
+      ]
     );
 
     closeAll();

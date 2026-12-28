@@ -159,6 +159,41 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
   );
   loading.remove();
 
+  // One refused for art to import, which trying again may only refuse again (#1193): the menu first.
+  const menuFirst = showStartFailure(
+      new Error('needs art'),
+      document.body,
+      () => reloads.push(1),
+      () => left.push(1),
+      true
+    ),
+    [toMenu] = Array.from(menuFirst.querySelectorAll('button'));
+
+  toMenu?.dispatchEvent(new Event('click'));
+
+  expect(
+    'a save refused for art to import puts the menu first, and doesn’t say to reload',
+    [
+      menuFirst.querySelector('p')?.textContent,
+      Array.from(menuFirst.querySelectorAll('button')).map((button) => [
+        button.textContent,
+        button.className,
+      ]),
+      left.length,
+      reloads.length,
+    ],
+    [
+      'That save could not be loaded.',
+      [
+        ['Back to the menu', 'btn-primary'],
+        ['Reload', 'btn-secondary'],
+      ],
+      2,
+      1,
+    ]
+  );
+  menuFirst.remove();
+
   await i18next.init({ ...i18nOptions, lng: 'en' });
   await import('./lib/strings');
 

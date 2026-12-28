@@ -3,6 +3,7 @@ import {
   provideNewGame,
 } from '@civ-clone/ui-client/lib/mainMenu';
 import { BrowserSave, listSaves } from '@civ-clone/ui-client/lib/browserSaves';
+import { hasEnded } from '@civ-clone/ui-client/lib/endedGames';
 import { Element, s } from '@dom111/element';
 import ReleaseWindow, {
   fetchReleases,
@@ -62,11 +63,20 @@ export const continueDetail = (save: BrowserSave): string =>
     when: localeProvider.timeSince(new Date(save.savedAt)),
   });
 
-/** The newest save the browser holds, the autosave or the player's own, or `null` with none. */
-export const newestSave = (saves: BrowserSave[]): BrowserSave | null =>
+/**
+ * The newest save the browser holds, the autosave or the player's own, or `null` with none: not one of a game that
+ *  has ended (#1180), whoever kept it, which Load game still lists.
+ */
+export const newestSave = (
+  saves: BrowserSave[],
+  ended: (game: string | undefined) => boolean = hasEnded
+): BrowserSave | null =>
   saves.reduce<BrowserSave | null>(
     (newest, save) =>
-      newest === null || save.savedAt > newest.savedAt ? save : newest,
+      !ended(save.details?.game) &&
+      (newest === null || save.savedAt > newest.savedAt)
+        ? save
+        : newest,
     null
   );
 

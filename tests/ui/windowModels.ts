@@ -462,6 +462,7 @@ const gameOver = (): void => {
       openGameOver(details, transport, {
         observer,
         leaving: () => void did.push('leaving'),
+        playingOn: () => void did.push('playing on'),
       });
 
   Object.defineProperty(globalThis, 'localStorage', {
@@ -495,8 +496,8 @@ const gameOver = (): void => {
   keepPlaying?.();
   expect(
     'going on says so to the game, and closes it',
-    [sent, closed],
-    [['gameContinue'], 1]
+    [sent, closed, did.splice(0)],
+    [['gameContinue'], 1, ['playing on']]
   );
 
   provideMainMenuReturn(() => void did.push('menu'));

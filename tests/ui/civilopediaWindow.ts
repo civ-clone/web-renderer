@@ -1227,6 +1227,89 @@ const run = async (): Promise<void> => {
     true
   );
 
+  // A terrain says what it gives first, then what it costs, then what work makes of it and takes there (#1312), in the
+  //  same order whichever game's rules it comes from, each of which has them in an order of its own.
+  {
+    const named = (name: string) => ({ class: name, name, entry: false }),
+      trade = named('Trade'),
+      bonus = (improvement: string, yielded = 'Production') => ({
+        type: 'improvement_yield',
+        yield: named(yielded),
+        value: 1,
+        improvement: named(improvement),
+      }),
+      turns = (improvement: string, value: number) => ({
+        type: 'improvement_turns',
+        improvement: named(improvement),
+        value,
+        unit: named('Settlers'),
+      }),
+      irrigated = {
+        type: 'converts_to',
+        improvement: named('Irrigation'),
+        terrain: grassland,
+      },
+      transformed = {
+        type: 'converts_to',
+        improvement: named('TransformTerrain'),
+        terrain: named('Plains'),
+      },
+      gives = { type: 'terrain_yield', yield: trade, value: 1 },
+      costs = { type: 'movement_cost', value: 2 },
+      defends = { type: 'defence_bonus', value: 1.5 },
+      page = (effects: CivilopediaEntry['effects']): string | undefined =>
+        text(entryHtml(entry('Jungle', 'terrain', { effects }), data))
+          .split('What it does')[1]
+          ?.split('Requirements')[0],
+      whole =
+        'Each square gives 1 Trade' +
+        '+1 Food with Irrigation' +
+        '+1 Production with Mine' +
+        '+1 Trade with Road' +
+        'Costs 2 moves to enter' +
+        'Units defending here: defense ×1.5' +
+        'Irrigation turns it into Grassland' +
+        'Transforming the terrain turns it into Plains' +
+        'Clearing the jungle by irrigation here: 15 turns of Settlers work' +
+        'Road here: 4 turns of Settlers work';
+
+    expect(
+      'a terrain says its yields first, then its costs, then the work done there, the same for both games',
+      [
+        page([
+          irrigated,
+          costs,
+          defends,
+          turns('ClearJungle', 15),
+          turns('Road', 4),
+          bonus('Irrigation', 'Food'),
+          bonus('Mine'),
+          bonus('Road', 'Trade'),
+          gives,
+          transformed,
+        ]),
+        page([
+          bonus('Road', 'Trade'),
+          bonus('Irrigation', 'Food'),
+          bonus('Mine'),
+          gives,
+          costs,
+          turns('Road', 4),
+          turns('ClearJungle', 15),
+          defends,
+          irrigated,
+          transformed,
+        ]),
+      ],
+      [whole, whole]
+    );
+    expect(
+      'and water says it costs ships to enter',
+      page([{ type: 'movement_cost', value: 1, domain: 'water' }]),
+      'Costs ships 1 move to enter'
+    );
+  }
+
   // Pollution says what it takes from its square, what causes it and what cleans it up (#621), and a line that needs an
   //  advance says so, each in its own wording.
   const settlers = { class: 'Settlers', name: 'Settlers' },

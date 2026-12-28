@@ -13,7 +13,11 @@
 
 import './lib/grids';
 import './lib/artPacks';
-import { installTilesets } from '@civ-clone/ui-assets/lib/tilesets';
+import {
+  installTilesets,
+  setSheetFailed,
+} from '@civ-clone/ui-assets/lib/tilesets';
+import { assetStore } from '@civ-clone/ui-assets/AssetStore';
 import { failStore, resetStore, storedRecords } from './lib/FakeStore';
 import {
   fileName,
@@ -901,6 +905,52 @@ const reset = () => {
     alerts.join(),
     'That save’s map is Isometric, drawn with art from Civilization II, which hasn’t been imported, so it has not been loaded. Import it in Options, under Art and sound, then load the save again.'
   );
+
+  // The sheets that ship failed as the page started (#1193): tried again before the save is refused, on the menu, and
+  //  said, with what else would do.
+  {
+    const { loadHostedPack } = assetStore,
+      loadWith = async (topologyId: string): Promise<string> => {
+        reset();
+        await loadSaveFromFile(
+          new File([onGrid(topologyId)], 'art.civ-clone.json')
+        ).catch(() => {});
+
+        return alerts.join();
+      };
+
+    ['hex-pixelart', 'iso-pixelart'].forEach((id) =>
+      setSheetFailed(id, 'Failed to fetch')
+    );
+    assetStore.loadHostedPack = async (): Promise<void> => {
+      throw new Error('Failed to fetch');
+    };
+
+    expect(
+      'a save whose art couldn’t be loaded is refused saying so, where there’s nothing to import',
+      await loadWith('hex-odd-r'),
+      'That save’s map is Hex, drawn with Pixel art (hexagonal), which couldn’t be loaded (Failed to fetch), so the save has not been loaded. Check that you’re online, then load it again.'
+    );
+    expect(
+      'and what to import instead, where something can be',
+      await loadWith('staggered-iso'),
+      'That save’s map is Isometric, drawn with Pixel art (isometric), which couldn’t be loaded (Failed to fetch), so the save has not been loaded. Check that you’re online, then load it again, or import Civilization II in Options, under Art and sound.'
+    );
+    expect('and neither is handed over', storedRecords().size, 0);
+
+    assetStore.loadHostedPack = async (): Promise<void> => {};
+
+    expect(
+      'once its art can be loaded again, nothing is said',
+      await loadWith('hex-odd-r'),
+      ''
+    );
+    expect('and it loads', storedRecords().size, 1);
+
+    assetStore.loadHostedPack = loadHostedPack;
+    setSheetFailed('iso-pixelart', null);
+    reset();
+  }
   expect('and is not handed over', storedRecords().size, 0);
 
   // The sets installed as the page installs them: the pixel art's hexagonal and isometric ones with them, as they ship

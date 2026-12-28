@@ -211,4 +211,6 @@ export type GameOverDetails = {
   scoringComplete: boolean;
   // Every ending but your own destruction can be played on from.
   keepPlaying: boolean;
+  // Which game ended, as its saves say it (`SaveDetails`).
+  game?: string;
 };

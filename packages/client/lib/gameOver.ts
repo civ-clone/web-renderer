@@ -91,13 +91,18 @@ const endingText = ({
         });
 
 /**
- * Says how the game ended. `leaving` is called before the page goes back to the main menu, as the player has chosen to.
+ * Says how the game ended. `leaving` is called before the page goes back to the main menu, as the player has chosen to,
+ *  and `playingOn` as they keep playing instead.
  *  A watched game's ending (#607) is nobody's own: no Hall of Fame entry, and no keeping playing.
  */
 export const openGameOver = (
   details: GameOverDetails,
   transport: Transport,
-  { observer = false, leaving }: { observer?: boolean; leaving: () => void }
+  {
+    observer = false,
+    leaving,
+    playingOn = (): void => {},
+  }: { observer?: boolean; leaving: () => void; playingOn?: () => void }
 ): Opened => {
   const entry = observer ? null : hallOfFameEntry(details, Date.now()),
     opened: Opened = closesWithGame(
@@ -115,6 +120,7 @@ export const openGameOver = (
         keepPlaying:
           details.keepPlaying && !observer
             ? (): void => {
+                playingOn();
                 transport.send('gameContinue', null);
 
                 opened.close();
