@@ -283,3 +283,56 @@
     font-weight: normal;
   }
 }
+
+// A computer seat's personality (#2361), in either interface's setup: the button in its row, marked while the seat
+//  stands anywhere of its own, and the dials in a row of their own under it. Laid out in the table's flow, so nothing
+//  is drawn over anything else.
+.setup-personality-toggle {
+  margin: 0 0 0 0.25em;
+
+  &[data-set] {
+    color: var(--ui-accent);
+  }
+}
+
+.setup-personality {
+  column-gap: 2em;
+  display: grid;
+  // As many columns of dials as there's room for, each wide enough for a whole dial: its name, its ends, the least
+  //  of its track and its button come to about 28rem.
+  grid-template-columns: repeat(auto-fill, minmax(min(30rem, 100%), 1fr));
+  padding: 0.25rem 0 0.5rem;
+  row-gap: 0.15rem;
+  white-space: nowrap;
+}
+
+.setup-personality-dial {
+  align-items: center;
+  column-gap: 0.5em;
+  display: grid;
+  grid-template-columns: 7.5em 6.5em minmax(5rem, 1fr) 6.5em max-content;
+
+  .low {
+    color: var(--ui-fg-muted);
+    text-align: right;
+  }
+
+  .high {
+    color: var(--ui-fg-muted);
+  }
+
+  input[type='range'] {
+    margin: 0;
+    min-width: 0;
+    width: 100%;
+  }
+
+  // Left alone: shown where the seat would stand, but faint.
+  &[data-unset] input[type='range'] {
+    opacity: 0.45;
+  }
+
+  .setup-personality-reset {
+    margin: 0;
+  }
+}
