@@ -86,8 +86,10 @@ import {
   SeatChoice,
   TakenCivilizations,
   applySeatChoice,
+  applySeatPersonality,
   drawSeatChoice,
   resolveSeatChoice,
+  resolveSeatPersonality,
 } from './lib/seats';
 import hasMet from './lib/hasMet';
 import { playerProgress, turnProgress } from './lib/progress';
@@ -1034,6 +1036,7 @@ export class Game implements IGame {
 
       // The same, for `engine:start`.
       chosenCityStateType(defaultGame, seat);
+      resolveSeatPersonality(seat);
 
       return { seat, choice: resolveSeatChoice(seat, defaultGame, taken) };
     });
@@ -1078,7 +1081,8 @@ export class Game implements IGame {
         return seat;
       }
 
-      const { ai, ...rest } = seat;
+      // A person's seat has no AI client, nor a personality of its own (#2361): that is a computer's.
+      const { ai, personality, ...rest } = seat;
 
       return { ...rest, kind: 'human', remote: waiting.shift() };
     });
@@ -1506,6 +1510,7 @@ export class Game implements IGame {
           client = this.#createClient(player, seat, observed);
 
         applySeatChoice(player, choice, defaultGame);
+        applySeatPersonality(player, resolveSeatPersonality(seat), defaultGame);
 
         // Before it's given its units, for it to start with its one city (#2299).
         if (seat.cityState) {

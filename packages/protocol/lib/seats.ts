@@ -26,7 +26,22 @@ export type Seat = {
   cityState?: true;
   // That city state's type, which says what it gives its friends, by class name, or `random` (the default).
   cityStateType?: string;
+  // Where a computer seat's player stands on each scale it's given (civ-clone/web-renderer#2361), by the scale's class
+  //  name, from -1 to 1: `{ AggressionScale: 0.5 }`. On a scale left out, it stands where its leader does.
+  personality?: SeatPersonality;
 };
+
+/** A seat's own places, by scale: see `Seat.personality`. */
+export type SeatPersonality = { [scale: string]: number };
+
+const isSeatPersonality = (value: unknown): value is SeatPersonality =>
+  typeof value === 'object' &&
+  value !== null &&
+  !Array.isArray(value) &&
+  Object.values(value).every(
+    (place: unknown): boolean =>
+      typeof place === 'number' && place >= -1 && place <= 1
+  );
 
 const KINDS: SeatKind[] = ['human', 'computer'];
 
@@ -43,7 +58,10 @@ export const isSeat = (value: unknown): value is Seat =>
     ((value as Seat).cityState === true &&
       (value as Seat).kind === 'computer')) &&
   ((value as Seat).cityStateType === undefined ||
-    (value as Seat).cityState === true);
+    (value as Seat).cityState === true) &&
+  ((value as Seat).personality === undefined ||
+    ((value as Seat).kind === 'computer' &&
+      isSeatPersonality((value as Seat).personality)));
 
 /**
  * `seat` with the names a person typed for it (theirs, and who is connected for it) kept free of tag characters, as
