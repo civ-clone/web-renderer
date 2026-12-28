@@ -4,6 +4,8 @@
 export type Hosting = {
   /** Who is connected, as the host's page names them, in the order they came. */
   guests(): string[];
+  /** What the one connected as `guest` typed as their name, or nothing where they gave none. Only ever a label. */
+  name(guest: string): string;
   /** Tells them the host is setting a game up, and that it has yet to start one after all. */
   settingUp(): void;
   waiting(): void;

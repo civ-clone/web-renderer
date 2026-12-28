@@ -1,0 +1,55 @@
+// The name a person types for themself in a game played from more than one page (#162, #2128), as every page and the
+//  worker read it. It is only ever a label: who somebody is, is their connection, never what their page says.
+import { withoutTagCharacters } from '../yieldMark';
+
+/** The most of a name that is kept. */
+export const NAME_LENGTH = 32;
+
+/**
+ * `value` as a name to show: no tag or control characters, which would be invisible to everybody it reaches, runs of
+ * space as one, and no longer than `NAME_LENGTH`. Empty where it is no name at all.
+ */
+export const cleanPlayerName = (value: unknown): string =>
+  typeof value !== 'string'
+    ? ''
+    : [
+        ...withoutTagCharacters(value)
+          // Control and formatting characters, and the marks that turn text round.
+          .replace(/[\p{Cc}\p{Cf}\p{Co}\p{Cs}\p{Zl}\p{Zp}]/gu, '')
+          .replace(/\s+/gu, ' ')
+          .trim(),
+      ]
+        .slice(0, NAME_LENGTH)
+        .join('')
+        .trim();
+
+/** The option the host's page sets to say what each person is called: not one of the engine's options. */
+export const PLAYER_NAMES = 'playerNames';
+
+/** The host's own name, and that of each page connected, by the name the host's page gives the connection. */
+export type PlayerNames = {
+  host: string;
+  guests: { [id: string]: string };
+};
+
+/** `value` as the names it gives, each cleaned: whatever of it can't be read is nobody's name. */
+export const playerNames = (value: unknown): PlayerNames => {
+  const { host, guests } = (
+      typeof value === 'object' && value !== null ? value : {}
+    ) as { host?: unknown; guests?: unknown },
+    named: [string, string][] =
+      typeof guests === 'object' && guests !== null && !Array.isArray(guests)
+        ? Object.entries(guests).map(([id, name]): [string, string] => [
+            id,
+            cleanPlayerName(name),
+          ])
+        : [];
+
+  return {
+    host: cleanPlayerName(host),
+    // A map, so that an id such as `constructor` names nothing a plain object answers to.
+    guests: Object.fromEntries(named.filter(([, name]) => name !== '')),
+  };
+};
+
+export default cleanPlayerName;

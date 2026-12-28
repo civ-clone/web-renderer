@@ -266,6 +266,14 @@ const playGuestTurn = async (move: boolean): Promise<string[]> => {
 (async (): Promise<void> => {
   receivers.get('setOption')!({ name: 'automateLocalPlayer', value: true });
   receivers.get('setOption')!({ name: 'remoteSeats', value: ['guest'] });
+  // What each typed as their name, as the host's page says it: for the seats, which nobody named.
+  receivers.get('setOption')!({
+    name: 'playerNames',
+    value: {
+      host: 'Hattie',
+      guests: { guest: 'Gus\u{E0041}', nobody: 'Nobody', constructor: 7 },
+    },
+  });
 
   Object.entries({
     width: 40,
@@ -453,6 +461,22 @@ const playGuestTurn = async (move: boolean): Promise<string[]> => {
     'a save has both people’s seats as people’s',
     (JSON.stringify(saved).match(/"kind":"human"/g) ?? []).length,
     2
+  );
+
+  const seatNames: string[] = [];
+
+  JSON.stringify(saved, (key, value) => {
+    if (value?.kind === 'human') {
+      seatNames.push(value.name ?? null);
+    }
+
+    return value;
+  });
+
+  expect(
+    'each by the name they typed, the host first, as nobody named their seats',
+    seatNames,
+    ['Hattie', 'Gus']
   );
 
   // What the guest was sent, as JSON would carry it: the page it goes to is at the far end of a connection that

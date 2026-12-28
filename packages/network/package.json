@@ -14,6 +14,7 @@
   "exports": {
     "./GuestWorker": "./GuestWorker.ts",
     "./components/HostWindow": "./components/HostWindow.ts",
+    "./components/NameWindow": "./components/NameWindow.ts",
     "./hostGames": "./hostGames.ts",
     "./joinGame": "./joinGame.ts",
     "./lib/networkAsked": "./lib/networkAsked.ts"

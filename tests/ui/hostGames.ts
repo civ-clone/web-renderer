@@ -63,11 +63,16 @@ const pipe = (id: string): FakePipe => {
 };
 
 // What the page sent the worker, and the worker's way to send the page something for a seat.
-const sent: [string, unknown][] = [];
+const sent: [string, unknown][] = [],
+  // What it was told each person is called, each time: kept apart from who is here.
+  named: { host: string; guests: { [id: string]: string } }[] = [];
 let toPage: (envelope: { seat: string; message: unknown }) => void = () => {};
 
 const transport = {
-    send: (channel: string, data: unknown) => void sent.push([channel, data]),
+    send: (channel: string, data: any) =>
+      void (channel === 'setOption' && data.name === 'playerNames'
+        ? named.push(data.value)
+        : sent.push([channel, data])),
     receive: (channel: string, handler: typeof toPage) => {
       if (channel === 'remote') {
         toPage = handler;
@@ -127,6 +132,15 @@ let arrive: (pipe: NetworkPipe) => void = () => {};
   first.say({ hello: true });
 
   expect('here, once', told(), ['seats ann', 'here ann']);
+  expect('a page that gives no name has none', named.at(-1), {
+    host: '',
+    guests: {},
+  });
+  expect(
+    'and is listed without one',
+    hosted.guests().map(({ id, name }) => [id, name]),
+    [['ann', '']]
+  );
 
   first.say({ channel: 'action', data: 1 });
   toPage({ seat: 'ann', message: 'yours' });
@@ -232,6 +246,106 @@ let arrive: (pipe: NetworkPipe) => void = () => {};
   expect('and the connection that asked again is closed', last.closed, true);
 
   await wait(GRACE * 2);
+  told();
+
+  // What each types as their name comes with the word that they are here, and is only ever a label: cleaned as it
+  //  arrives, and never who they are.
+  const called = pipe('zed'),
+    hostile = pipe('yan'),
+    wordless = pipe('xia');
+
+  arrive(called);
+  called.say({ hello: true, name: '  Zed   the\u0000 Great\u{E0041}  ' });
+  arrive(hostile);
+  hostile.say({ hello: true, name: `\u202E${'x'.repeat(200)}` });
+  arrive(wordless);
+  wordless.say({ hello: true, name: { toString: () => 'ann' } });
+
+  expect(
+    'a name is kept without what can’t be seen, and no longer than a name is',
+    named.at(-1)?.guests,
+    { zed: 'Zed the Great', yan: 'x'.repeat(32) }
+  );
+  expect(
+    'and they are still who their connection says',
+    told().filter((line) => line.startsWith('here')),
+    ['here zed', 'here yan', 'here xia']
+  );
+  expect(
+    'whoever is listed has their name beside them',
+    hosted
+      .guests()
+      .filter(({ id }) => ['zed', 'yan', 'xia'].includes(id))
+      .map(({ id, name }) => [id, name]),
+    [
+      ['zed', 'Zed the Great'],
+      ['yan', 'x'.repeat(32)],
+      ['xia', ''],
+    ]
+  );
+
+  // A name sent in any other message is nobody's.
+  called.say({ name: 'Somebody else', channel: 'action', data: 2 });
+  called.say({ hello: true, name: 'Somebody else' });
+
+  expect(
+    'a name is taken once for a connection',
+    named.at(-1)?.guests.zed,
+    'Zed the Great'
+  );
+  told();
+
+  // Back on a new connection, with another name or none.
+  called.close();
+
+  const again = pipe('zed');
+
+  arrive(again);
+  again.say({ hello: true });
+
+  expect(
+    'a page back with no name keeps the one it had',
+    named.at(-1)?.guests.zed,
+    'Zed the Great'
+  );
+
+  again.close();
+
+  const renamed = pipe('zed');
+
+  arrive(renamed);
+  renamed.say({ hello: true, name: 'Zee' });
+
+  expect(
+    'and one back with another is called that',
+    named.at(-1)?.guests.zed,
+    'Zee'
+  );
+
+  // The host's own.
+  hosted.setName('  Hattie\n ');
+
+  expect(
+    'the host’s name is told too',
+    [named.at(-1)?.host, hosted.name()],
+    ['Hattie', 'Hattie']
+  );
+
+  const tellings = named.length;
+
+  hosted.setName('Hattie');
+
+  expect('once, while it is the same', named.length, tellings);
+
+  hostile.close();
+  wordless.close();
+  renamed.close();
+  await wait(GRACE * 2);
+
+  expect('whoever has gone is no longer named', named.at(-1), {
+    host: 'Hattie',
+    guests: {},
+  });
   told();
 
   // The host pressing Start is said to the pages that are here, and to nobody else.

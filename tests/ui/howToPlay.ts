@@ -217,7 +217,7 @@ const run = async (): Promise<void> => {
     'the classic one, which has neither, tells of neither',
     [
       body(help).textContent!.includes('Right-click'),
-      body(help).textContent!.includes('Press and hold on a square'),
+      body(help).textContent!.includes('Press and hold on a tile'),
       body(help).textContent!.includes('on any tile to see what’s there'),
     ],
     [false, true, false]

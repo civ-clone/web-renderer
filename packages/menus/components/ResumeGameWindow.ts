@@ -63,6 +63,8 @@ export class ResumeGameWindow extends Window {
   #done = false;
   // Who has joined a game hosted here (#162), each of whom can be given a person's seat.
   #guests: string[];
+  // What each of them typed as their name, or nothing: a label only, and only ever shown as text.
+  #guestName: (guest: string) => string;
   #resumeButton!: HTMLButtonElement;
   #onDone: ResumeHandler;
   // Says who the file opens as, in a game with more than one person in it (#2128).
@@ -85,7 +87,8 @@ export class ResumeGameWindow extends Window {
         ({ current, playerId }) => current && people.includes(playerId)
       )?.playerId ?? people[0],
     warning: string | null = null,
-    guests: string[] = []
+    guests: string[] = [],
+    guestName: (guest: string) => string = () => ''
   ) {
     super(
       t('ResumeGame.title'),
@@ -98,6 +101,7 @@ export class ResumeGameWindow extends Window {
 
     this.#aiClients = aiClients;
     this.#guests = guests;
+    this.#guestName = guestName;
     this.#onDone = onDone;
     this.#opensAsOf = opensAsOf;
     this.#warning = warning;
@@ -210,7 +214,8 @@ export class ResumeGameWindow extends Window {
         },
         (people) => opensAs(file, people),
         ResumeGameWindow.warning(compared, seen.latest[seen.latest.length - 1]),
-        guests
+        guests,
+        (guest) => hosted?.name(guest) ?? ''
       );
     });
   }
@@ -390,11 +395,9 @@ export class ResumeGameWindow extends Window {
               selected: seat.where === HERE,
             }),
             ...this.#guests.map((guest, number) =>
-              option(
-                guest,
-                t('ResumeGame.where-guest', { number: number + 1 }),
-                { selected: seat.where === guest }
-              )
+              option(guest, this.#guestLabel(guest, number), {
+                selected: seat.where === guest,
+              })
             ),
             option(AWAY, t('ResumeGame.where-away'), {
               selected: seat.where === AWAY,
@@ -480,6 +483,23 @@ export class ResumeGameWindow extends Window {
         return row;
       })
     );
+  }
+
+  // Who has joined, as the host is to know them: by the name they typed, with their number where two typed the same,
+  //  and by number alone where their page gave none.
+  #guestLabel(guest: string, index: number): string {
+    const name = this.#guestName(guest).trim(),
+      number = index + 1;
+
+    if (name === '') {
+      return t('ResumeGame.where-guest', { number });
+    }
+
+    return this.#guests.some(
+      (other) => other !== guest && this.#guestName(other).trim() === name
+    )
+      ? t('ResumeGame.where-guest-named', { name, number })
+      : name;
   }
 
   // Hosted, one of the people plays at this page: the one the host says, or, with none said, the first who isn't

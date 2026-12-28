@@ -316,6 +316,7 @@ const open = async ({
             where: 'Playing from',
             'where-away': 'Away',
             'where-guest': 'Joined {{number}}',
+            'where-guest-named': '{{name}} (joined {{number}})',
             'where-here': 'Here',
             resume: 'Resume',
             title: 'Resume game',
@@ -827,6 +828,7 @@ const open = async ({
 
       setHosting({
         guests: () => ['guest-a', 'guest-b'],
+        name: () => '',
         settingUp: () => said.push('setup'),
         waiting: () => said.push('waiting'),
       });
@@ -903,9 +905,49 @@ const open = async ({
         'Player-1': { kind: 'human', name: 'Ann', here: true },
       });
 
+      // By the names they typed, which are theirs to choose: text, and told apart where two are the same.
+      const labels = async (names: { [guest: string]: string }) => {
+        setHosting({
+          guests: () => ['guest-a', 'guest-b'],
+          name: (guest) => names[guest] ?? '',
+          settingUp: () => {},
+          waiting: () => {},
+        });
+
+        const named = await open(passed),
+          where = named.cell(named.rows()[0], 'where')!,
+          found = [...where.querySelectorAll('option')].map((option) => [
+            option.textContent,
+            option.children.length,
+          ]);
+
+        click(named.closeBox());
+        await settle();
+
+        return found.slice(1, 3);
+      };
+
+      expect(
+        'whoever has joined is offered by the name they typed, or by number without one',
+        await labels({ 'guest-a': 'Bob <b>bold</b>' }),
+        [
+          ['Bob <b>bold</b>', 0],
+          ['Joined 2', 0],
+        ]
+      );
+      expect(
+        'and two who typed the same are told apart',
+        await labels({ 'guest-a': 'Sam', 'guest-b': 'Sam' }),
+        [
+          ['Sam (joined 1)', 0],
+          ['Sam (joined 2)', 0],
+        ]
+      );
+
       // Everybody somewhere else.
       setHosting({
         guests: () => ['guest-a', 'guest-b'],
+        name: () => '',
         settingUp: () => {},
         waiting: () => said.push('waiting'),
       });

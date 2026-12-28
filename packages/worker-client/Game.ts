@@ -4,6 +4,11 @@ import { registerPeopleRules } from './lib/people';
 import RemoteSeatTransport from './RemoteSeatTransport';
 import { REMOTE_SEATS, RemoteInbound } from '@civ-clone/ui-protocol/lib/remote';
 import {
+  PLAYER_NAMES,
+  PlayerNames,
+  playerNames,
+} from '@civ-clone/ui-protocol/lib/playerName';
+import {
   Handover,
   LONGEST_HANDOVER_NAME,
   MOST_HANDOVERS,
@@ -162,6 +167,8 @@ export class Game implements IGame {
   // The players whose pages are somewhere else (#162), by the name the host's page gives each: who is connected, to
   //  be seated when a game starts, and then each one's own transport and the client that plays their seat.
   #remoteSeats: string[] = [];
+  // What each of them typed as their name, and the host as theirs: for the seats nobody has named.
+  #playerNames: PlayerNames = playerNames(null);
   #remotes: Map<
     string,
     { transport: RemoteSeatTransport; client: DataTransferClient }
@@ -817,6 +824,13 @@ export class Game implements IGame {
       return;
     }
 
+    // What they are each called, and the host: neither is the engine's.
+    if (name === PLAYER_NAMES) {
+      this.#playerNames = playerNames(value);
+
+      return;
+    }
+
     if (name === 'automateLocalPlayer') {
       this.#automateLocalPlayer = !!value;
       this.#localPlayerClient?.setAutomationEnabled(this.#automateLocalPlayer);
@@ -1259,12 +1273,28 @@ export class Game implements IGame {
     }
   }
 
-  #createClient(player: Player, seat: Seat, paced: boolean = false): Client {
-    const client = this.#makeClient(player, seat, paced);
+  #createClient(player: Player, given: Seat, paced: boolean = false): Client {
+    const seat = this.#named(given),
+      client = this.#makeClient(player, seat, paced);
 
     this.#seats.set(client, seat);
 
     return client;
+  }
+
+  // A person's seat that nobody named, in a game hosted for others (#162), takes the name its player typed: whoever is
+  //  connected for it, or the host at this page. A name the seat was given, as it was set up or saved, stays.
+  #named(seat: Seat): Seat {
+    if (seat.kind !== 'human' || seat.away || (seat.name ?? '').trim() !== '') {
+      return seat;
+    }
+
+    const name =
+      seat.remote !== undefined
+        ? this.#playerNames.guests[seat.remote]
+        : this.#playerNames.host;
+
+    return typeof name === 'string' && name !== '' ? { ...seat, name } : seat;
   }
 
   #makeClient(player: Player, seat: Seat, paced: boolean): Client {
