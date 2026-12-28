@@ -192,7 +192,7 @@ export const objectiveLines = (objectives: PlayerObjective[]): ShownLine[] => {
             ]),
       ]
     ),
-    ...(current.length === 0 && hidden === 0
+    ...(current.length === 0 && hidden === 0 && failed.length === 0
       ? [
           {
             kind: 'text' as const,

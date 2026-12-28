@@ -300,6 +300,13 @@ const run = async (): Promise<void> => {
     ]
   );
   expect(
+    'with the last one failed, it doesn’t say every objective is done',
+    objectiveLines([objective(YE, 'failed', { failedTurn: 3 })]).some(
+      (line) => line.kind === 'text' && line.text === 'Every objective is done.'
+    ),
+    false
+  );
+  expect(
     'the top bar’s line is the one to do, with how far along it is, and nothing for a player with nothing to do now',
     [
       objectiveFigure(story()),
