@@ -54,7 +54,8 @@ export type ResumeHandler = (changes: SeatChanges | null) => void;
  * over a computer seat or hand theirs to the computer before the game goes on. City states aren't listed (#2299): only
  * the computer plays one, so there's nothing to choose. The world is as it was saved, so nothing of it is offered; one
  * human seat (#161), unless the game is passed between people (#2128), which isn't offered yet: the window then says
- * whose seat the file opens at. Resume hands back only the seats that changed; closing the window hands back nothing,
+ * whose seat the file opens at. With people joined to a game hosted here (#162), it asks where each person's seat is
+ * played from: this page, one of them, or nowhere yet. Resume hands back only the seats that changed; closing the window hands back nothing,
  * and no game loads.
  */
 export class ResumeGameWindow extends Window {
@@ -537,6 +538,11 @@ export class ResumeGameWindow extends Window {
   }
 
   #resume(): void {
+    // However it was asked for: Enter isn't a way round a game that can't be resumed as it is set.
+    if (this.#resumeButton.disabled) {
+      return;
+    }
+
     const changes = this.#changes();
 
     this.#done = true;

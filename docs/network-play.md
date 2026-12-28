@@ -657,7 +657,7 @@ A room needs the host's page open for anybody to move, and some pairs of network
 ([Limits](#limits)). Neither is true of a save. So the same game is to be played both ways
 ([#2128](https://github.com/civ-clone/web-renderer/issues/2128)): live, from a link, while everyone is there, and passed
 on as a file, at the pace of correspondence chess, when they aren't. The save is what moves between the two. What is
-built so far is the file alone, behind `?p2p=1`.
+built so far is the file, and hosting a game from one, behind `?p2p=1`.
 
 ### What is built
 
@@ -744,8 +744,13 @@ A game that is passed on can be played live from any of its files, by whoever ha
   does, and treats every other person as away. A seat given to somebody who isn't connected, or who went while the
   game was being put back, is not sent anywhere: the first is somebody away's, and the computer plays for the second
   as for anybody whose connection goes.
-- **Whoever joined is sent the game as it is put back,** once, with what the file kept for them to be told. They are
-  told the host is setting a game up while the resume window is open.
+- **Whoever joined is sent the game as it is put back,** once, with what the file kept for them to be told. Those who
+  haven't been sent a game yet are told the host is setting one up while the resume window is open.
+- **A load that doesn't ask about seats leaves a guest's seat as somebody away's.** The seat is a person's in the file,
+  and the room doesn't outlast the page: a game carried over a reload for new art or another interface, a load that
+  needs a new page, and a save being fixed all go on without the guests, and stop at their turn to be passed on. The
+  host brings them back with Load game once they have joined again, or hands their seats to the computer there.
+  Before this their seats became computer players without a word.
 - **A seat played from somewhere else is saved as a person's,** with its name. It was saved as a computer's before, so
   a save from a live game made before this has its guests as computer players: the host makes those seats people's
   again in the resume window, which is offered for any seat while somebody has joined.

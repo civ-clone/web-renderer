@@ -885,6 +885,19 @@ const open = async ({
         }
       );
 
+      // A seat that stays away, unchanged, is the file's to say.
+      view = await open(passed);
+      choose(view.cell(view.rows()[0], 'where'), 'here');
+
+      expect(
+        'this page given to another person, whoever had it is away',
+        wheres(view),
+        ['here', 'away', null]
+      );
+      expect('and Resume says nothing of them', await resumed(view), {
+        'Player-1': { kind: 'human', name: 'Ann', here: true },
+      });
+
       // Everybody somewhere else.
       setHosting({
         guests: () => ['guest-a', 'guest-b'],
@@ -902,6 +915,12 @@ const open = async ({
         [wheres(view), view.resume().disabled],
         [['guest-b', 'guest-a', null], true]
       );
+      view.element.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })
+      );
+      await settle();
+
+      expect('by Enter either', view.settled.result, 'pending');
 
       choose(view.cell(view.rows()[0], 'where'), 'away');
 

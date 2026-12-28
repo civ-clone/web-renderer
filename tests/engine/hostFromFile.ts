@@ -48,6 +48,8 @@ type Report = {
       progress: unknown[];
     };
   };
+  // Whether anybody somewhere else was sent the game before the host's own page was.
+  guestsFirst: boolean;
   // Who the page was asked to pass things on to that isn't connected.
   strays: string[];
   bound: string[];
@@ -94,6 +96,10 @@ const play = (name: string, from: string, to?: string): void => {
         if (channel === 'remote') {
           const message = structuredClone(data.message);
 
+          if (message.channel === 'gameData' && !has('gameData')) {
+            report.guestsFirst = true;
+          }
+
           remote.push({
             seat: data.seat,
             channel: message.channel,
@@ -126,6 +132,7 @@ const play = (name: string, from: string, to?: string): void => {
       people: {},
       sentWhole: [],
       guests: {},
+      guestsFirst: false,
       strays: [],
       bound: [],
       passedOn: null,
@@ -335,6 +342,37 @@ const play = (name: string, from: string, to?: string): void => {
       finish();
     }
 
+    // A file at Cat's turn, hosted by Cat with Bob joined and Ann away: Bob is sent the game as it is put back, though
+    //  the turn isn't his, and who the game waits for.
+    if (how === 'later') {
+      say(['bob']);
+      receivers.get('load')!({
+        data,
+        seats: {
+          [Bob]: seat('Bob', 'bob'),
+          [Cat]: { kind: 'human', name: 'Cat', here: true },
+        },
+      });
+
+      await passOn();
+
+      finish();
+    }
+
+    // Bob goes while the game is being put back: the computer plays for him, as for anybody who goes.
+    if (how === 'left') {
+      say(['bob']);
+      receivers.get('load')!({
+        data,
+        seats: { [Bob]: seat('Bob', 'bob'), [Ann]: mine },
+      });
+      receivers.get('setOption')!({ name: 'remoteSeats', value: [] });
+
+      await passOn();
+
+      finish();
+    }
+
     // Bob's seat given to somebody who isn't connected: Bob is away, and it is his turn.
     if (how === 'stale') {
       say(['bob']);
@@ -504,10 +542,9 @@ if (scenario !== null) {
   expect('once, as their turn is handed over', hosted.guests.bob?.games, 1);
   expect(
     'with what the file kept for them',
-    hosted.guests.bob?.told.length,
-    (hosted.kept[Bob] ?? []).length
+    JSON.stringify(hosted.guests.bob?.told ?? []).includes('Kept.for-bob'),
+    true
   );
-  expect('which is something', (hosted.kept[Bob] ?? []).length > 0, true);
   expect('nothing goes to anybody who isn’t connected', hosted.strays, []);
   expect(
     'the game stops at the turn of the one who is away',
@@ -529,9 +566,8 @@ if (scenario !== null) {
   expect('and is Cat’s to open', hosted.opensAs, Cat);
   expect(
     'what the file kept for the one somewhere else isn’t kept again once they have it',
-    (hosted.notices[Bob] ?? []).length < (hosted.kept[Bob] ?? []).length ||
-      (hosted.kept[Bob] ?? []).length === 0,
-    true
+    JSON.stringify(hosted.notices).includes('Kept.for-bob'),
+    false
   );
   expect('its history says it was passed on twice', hosted.handovers.length, 2);
 
@@ -542,6 +578,47 @@ if (scenario !== null) {
   expect('as Cat, whose turn it is', opened.sentWhole, [Cat]);
   expect('and it is handed over', opened.turnStarted, true);
   expect('with nothing sent anywhere else', opened.strays, []);
+
+  // Hosted at somebody else's turn.
+  const later = run('host', second, '', 'later');
+
+  expect(
+    'hosted at the host’s own turn, the one somewhere else is sent their game as it is put back, before the host’s turn is, once',
+    [
+      later.refused,
+      later.guests.bob?.whole,
+      later.guests.bob?.games,
+      later.guestsFirst,
+    ],
+    [null, [Bob], 1, true]
+  );
+  expect(
+    'and who the game is waiting for',
+    later.guests.bob?.progress.some((notice: any) =>
+      ['Game.progress.player', 'Game.progress.unmet-player'].includes(
+        notice?.key
+      )
+    ),
+    true
+  );
+  expect(
+    'the host plays their own seat, and the game stops for the one away',
+    [later.sentWhole, later.passedOn?.name],
+    [[Cat], 'Ann']
+  );
+
+  // Gone before the game is back.
+  const left = run('host', first, '', 'left');
+
+  expect(
+    'somebody who goes while the game is put back is played for by the computer: the game goes on to the one away',
+    [
+      left.refused,
+      left.guests.bob?.channels.includes('turnStarted'),
+      left.passedOn?.name,
+    ],
+    [null, false, 'Cat']
+  );
 
   // A seat given to somebody who isn't connected.
   const stale = run('host', first, '', 'stale');
