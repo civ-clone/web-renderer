@@ -56,7 +56,7 @@ import {
   rememberNewGame,
 } from './lastNewGame';
 import { preselectedDifficulty, rememberDifficulty } from './difficulty';
-import { leadersAsked } from './leadersAsked';
+import { leadersAsked, scalesOffered } from './leadersAsked';
 import { t } from 'i18next';
 import { unlessRequestFailed } from './unlessRequestFailed';
 
@@ -237,7 +237,8 @@ export const requestSetupData = async (
   transport: Transport,
   // The rule sets switched in a setup before this one (#1248): those the rules know are made.
   ruleSetChoices: RuleSetChoice[] = [],
-  // Whether a computer's seat is offered a personality: not yet, unless the page's address asks.
+  // Whether a computer's seat is offered every scale of a personality, not only the three shown to change a game:
+  //  not yet, unless the page's address asks.
   leaders: boolean = leadersAsked()
 ): Promise<SetupData> => {
   const [playable, aiClients, difficulties, ruleSets, existing] =
@@ -273,9 +274,10 @@ export const requestSetupData = async (
         ? []
         : await transport.request(new CityStateTypes()),
     // A worker that answers nothing offers none.
-    leaderScales: leaders
-      ? (await transport.request(new LeaderScales()))?.scales ?? []
-      : [],
+    leaderScales: scalesOffered(
+      (await transport.request(new LeaderScales()))?.scales ?? [],
+      leaders
+    ),
     difficulties,
     existing,
     ruleSets,

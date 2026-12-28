@@ -15,6 +15,7 @@ import GameSetup, {
 } from '@civ-clone/ui-client/lib/gameSetup';
 import GameSetupForm from '@civ-clone/ui-interface-modern/components/GameSetupForm';
 import GameSetupWindow from '@civ-clone/ui-interface-classic/components/GameSetupWindow';
+import { scalesOffered } from '@civ-clone/ui-client/lib/leadersAsked';
 import Request from '@civ-clone/core-data-client/Request';
 import Transport from '@civ-clone/ui-client/Transport';
 import i18next from 'i18next';
@@ -187,16 +188,39 @@ const run = async (): Promise<void> => {
   });
   await import('@civ-clone/ui-menus/translations/en');
 
-  // Not offered, unless the page's address asks.
-  const plain = await open(GameSetupForm);
+  // The three shown to change a game, for everyone; every scale only where the page's address asks.
+  const plain = await open(GameSetupForm),
+    plainSeats = plain.rows().length;
+
+  click(plain.toggles()[0]!);
+  await settle();
 
   expect(
-    'a page that doesn’t ask offers no personality, and asks the worker for no scales',
+    'a page that doesn’t ask offers each computer’s seat the scales shown to change a game, of those the rules have',
+    [plain.toggles().length, plain.dials().map(({ scale }) => scale)],
+    [plainSeats - 1, ['AggressionScale']]
+  );
+  expect(
+    'which scales those are: the three a leader’s traits stand on, and all of them where asked',
     [
-      plain.toggles().length,
-      plain.log.some(({ channel }) => channel === 'leaderScales'),
+      scalesOffered(
+        [
+          'AggressionScale',
+          'MilitarismScale',
+          'DevelopmentScale',
+          'LearningScale',
+          'NerveScale',
+        ],
+        false
+      ),
+      scalesOffered(['AggressionScale', 'LearningScale'], true),
+      scalesOffered(['LearningScale'], false),
     ],
-    [0, false]
+    [
+      ['AggressionScale', 'MilitarismScale', 'DevelopmentScale'],
+      ['AggressionScale', 'LearningScale'],
+      [],
+    ]
   );
 
   (globalThis as any).location = { search: '?leaders=1' };
