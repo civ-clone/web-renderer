@@ -21,7 +21,13 @@ import {
   rememberDifficulty,
 } from '@civ-clone/ui-client/lib/difficulty';
 import Difficulties from '@civ-clone/ui-protocol/Requests/Difficulties';
-import WorldSizes from '@civ-clone/ui-protocol/Requests/WorldSizes';
+import WorldSizes, {
+  WorldChoiceOption,
+} from '@civ-clone/ui-protocol/Requests/WorldSizes';
+import {
+  offeredWorldChoices,
+  worldChoiceOptions,
+} from '@civ-clone/ui-client/lib/worldChoices';
 import Request from '@civ-clone/core-data-client/Request';
 import { TopologyId } from '@civ-clone/ui-client/lib/topologyFor';
 import Transport from '@civ-clone/ui-client/Transport';
@@ -481,7 +487,12 @@ const startChosenGame = (
     topologyId = newGameGrid(own, before, grids),
     last = lastOnGrid(own, before, topologyId);
 
-  const start = (topologyId: TopologyId, sizes: WorldSize[]): void => {
+  const start = (
+    topologyId: TopologyId,
+    sizes: WorldSize[],
+    // What the rules offer about the world: each as it was last picked, or random.
+    choices: WorldChoiceOption[] = []
+  ): void => {
     const size = newGameSize(sizes, last),
       players = newGamePlayers(size, last);
 
@@ -495,6 +506,7 @@ const startChosenGame = (
           difficulty,
           players,
           cityStates: newGameCityStates(size, last),
+          ...worldChoiceOptions(choices, last.worldChoices),
         },
         onFinished
       )
@@ -531,7 +543,13 @@ const startChosenGame = (
   //  offer none (Civ1's).
   transport
     .request(new WorldSizes())
-    .then((answer) => start(topologyId, sizesForGrid(topologyId, answer)))
+    .then((answer) =>
+      start(
+        topologyId,
+        sizesForGrid(topologyId, answer),
+        offeredWorldChoices(answer)
+      )
+    )
     // Not answered: the player has been told (#580), and nothing more is asked.
     .catch(unlessRequestFailed);
 };

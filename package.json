@@ -291,6 +291,7 @@
     "test:single-choice": "node tools/run-suite.js ui singleChoice",
     "test:game-options": "node tools/run-suite.js ui gameOptions",
     "test:game-menu-entries": "node tools/run-suite.js ui gameMenuEntries",
+    "test:world-choices": "node tools/run-suite.js engine worldChoices",
     "test:worker-sizes": "node tools/run-suite.js engine worldSizesData",
     "test:yield-marks": "node tools/run-suite.js ui yieldMarks",
     "test:yields-3d": "node tools/run-suite.js ui yields3d",

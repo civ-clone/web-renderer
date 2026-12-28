@@ -4,6 +4,7 @@
 //  just means the defaults.
 
 import { TopologyId } from './topologyFor';
+import { WorldChoicesPicked } from './worldChoices';
 
 export type LastNewGameStorage = Pick<Storage, 'getItem' | 'setItem'>;
 
@@ -22,6 +23,8 @@ export type LastNewGame = {
    *  add-ons are ticked whatever `addOns` says, so a default that is new since is ticked.
    */
   clearedAddOns?: string[];
+  /** What was picked of the choices its rules offer about the world, by their keys: any other was random. */
+  worldChoices?: WorldChoicesPicked;
 };
 
 const storageKey = 'civ.newGame';
@@ -92,6 +95,17 @@ export const lastNewGame = (
     }
   });
 
+  const picked: unknown = stored.worldChoices;
+
+  if (
+    picked !== null &&
+    typeof picked === 'object' &&
+    !Array.isArray(picked) &&
+    Object.values(picked).every((value) => typeof value === 'string')
+  ) {
+    last.worldChoices = { ...picked } as WorldChoicesPicked;
+  }
+
   return last;
 };
 
@@ -115,7 +129,10 @@ export const addOnsToKeep = (
   ],
 });
 
-/** Keeps what `game` was started with, for New Game to start it with next time. */
+/**
+ * Keeps what `game` was started with, for New Game to start it with next time. What was picked about its world stays as
+ *  it was: `rememberWorldChoices` keeps that.
+ */
 export const rememberNewGame = (
   game: string,
   choices: Required<Pick<LastNewGame, 'topologyId' | 'size' | 'players'>> &
@@ -123,9 +140,17 @@ export const rememberNewGame = (
   storage: () => LastNewGameStorage | null = browserStorage
 ): void => {
   try {
+    const { worldChoices } = lastNewGame(game, storage);
+
     storage()?.setItem(
       storageKey,
-      JSON.stringify({ ...readAll(storage), [game]: choices })
+      JSON.stringify({
+        ...readAll(storage),
+        [game]: {
+          ...choices,
+          ...(worldChoices === undefined ? {} : { worldChoices }),
+        },
+      })
     );
   } catch {
     // Storage is blocked or full: the next game starts with the defaults instead.
@@ -158,6 +183,31 @@ export const rememberAddOns = (
           addOns,
           ...(clearedAddOns === undefined ? {} : { clearedAddOns }),
           ...(cityStates === undefined ? {} : { cityStates }),
+        },
+      })
+    );
+  } catch {
+    // Storage is blocked or full: the next game starts with the defaults instead.
+  }
+};
+
+/** Keeps what was picked about `game`'s world, leaving the rest of what it was last started with as it is. */
+export const rememberWorldChoices = (
+  game: string,
+  worldChoices: WorldChoicesPicked,
+  storage: () => LastNewGameStorage | null = browserStorage
+): void => {
+  try {
+    const all = readAll(storage),
+      stored = all[game];
+
+    storage()?.setItem(
+      storageKey,
+      JSON.stringify({
+        ...all,
+        [game]: {
+          ...(stored !== null && typeof stored === 'object' ? stored : {}),
+          worldChoices,
         },
       })
     );

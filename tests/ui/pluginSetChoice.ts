@@ -30,6 +30,7 @@ const noSetup = (): void => {};
 import GameSetup from '@civ-clone/ui-client/lib/gameSetup';
 import GameSetupForm from '@civ-clone/ui-interface-modern/components/GameSetupForm';
 import GameSetupWindow from '@civ-clone/ui-interface-classic/components/GameSetupWindow';
+import { madeUpChoices } from './lib/worldChoices';
 import { PackMetadata } from '@civ-clone/ui-assets/lib/packs';
 import {
   RequestFailed,
@@ -187,6 +188,8 @@ const fakeWorkers = () => {
       conflict: null as string | null,
       // The rule sets' answer waits on it, when given.
       holdRules: null as Promise<void> | null,
+      // What the game's rules offer about its world.
+      choices: [] as object[],
       // The add-ons the worker offers (#1817), none by default: with none, its answer says nothing of them, as a worker
       //  or a build without any does. `chosenAddOns` are those fixed with `chosen`.
       addOns: [] as { id: string; sets: string[]; conflictsWith: string[] }[],
@@ -412,7 +415,7 @@ const fakeWorkers = () => {
           case 'worldSizes':
             return Promise.resolve(
               load().startsWith('civ2')
-                ? civ2WorldSizes
+                ? { ...civ2WorldSizes, choices: worker.choices }
                 : { sizes: [], custom: null }
             );
           default:
@@ -2001,6 +2004,43 @@ const civ2Metadata: PackMetadata = {
 
     closeAll();
 
+    // What was picked about its world last, sent again, with every other choice its rules offer unset: the worker may
+    //  have what a game before gave it.
+    log.length = 0;
+    worker.choices = madeUpChoices;
+    stored.set(
+      'civ.newGame',
+      JSON.stringify({
+        'civ2-enhanced': { worldChoices: { seas: 'deep', wind: 'gone' } },
+      })
+    );
+
+    askNewGame(transport, undefined, noSetup);
+    await settle();
+    choose('civ2-enhanced');
+    await settle();
+    choose('Prince');
+    await settle();
+    await settle();
+
+    const { seas, wind } = log.find(
+      ([channel]) => channel === 'setOptions'
+    )![1] as { [option: string]: unknown };
+
+    expect(
+      'Civilization II starts with what was last picked about its world, the rest random, and keeps it',
+      [
+        seas,
+        // As text: undefined would tell the worker nothing.
+        String(wind),
+        JSON.parse(stored.get('civ.newGame')!)['civ2-enhanced'].worldChoices,
+      ],
+      [1, 'null', { seas: 'deep', wind: 'gone' }]
+    );
+
+    worker.choices = [];
+    closeAll();
+
     // Civilization II last started on a grid that can't be drawn now (#1266), at a size its own grid doesn't have: it
     //  starts on its own at its usual size, and says so.
     log.length = 0;
@@ -3288,6 +3328,72 @@ const civ2Metadata: PackMetadata = {
       ],
       [false, 'size:normal']
     );
+  }
+
+  // What's picked about the world goes with the setup to the same game's other rules, and through a game with nothing to
+  //  pick and back; and is kept for next time, but not from Earth.
+  {
+    const setup = (choices: object[], preset: any = {}) =>
+        new GameSetup(
+          {
+            aiClients: ['SimpleAIClient'],
+            civilizations: [],
+            difficulties: [],
+            existing: { seas: 1 },
+            worldSizes: { ...civ2WorldSizes, choices },
+          } as any,
+          preset
+        ),
+      first = setup(madeUpChoices);
+
+    first.pickWorldChoice('wind', 'wild');
+
+    const other = setup(madeUpChoices, first.carried()),
+      without = setup([], first.carried()),
+      back = setup(madeUpChoices, without.carried(first.carried()));
+
+    back.pickWorldChoice('wind', 'random');
+
+    const random = setup(madeUpChoices, back.carried(first.carried()));
+
+    expect(
+      'what is picked about the world is random at first, whatever the worker still has, is carried to another setup and through one with none to pick, and is random again once put back',
+      [
+        setup(madeUpChoices).worldChoicesPicked,
+        other.worldChoicesPicked,
+        without.worldChoicesPicked,
+        setup(madeUpChoices, without.carried(first.carried()))
+          .worldChoicesPicked,
+        random.worldChoicesPicked,
+      ],
+      [{}, { wind: 'wild' }, {}, { wind: 'wild' }, {}]
+    );
+
+    const before = globalThis.localStorage.getItem('civ.newGame'),
+      started = async (map: (setup: GameSetup) => void): Promise<unknown> => {
+        const game = setup(madeUpChoices, first.carried());
+
+        globalThis.localStorage.setItem('civ.newGame', '{}');
+        map(game);
+        await game.start({
+          request: () => Promise.resolve(null),
+          send: () => {},
+        } as any);
+
+        return lastNewGame('').worldChoices ?? null;
+      };
+
+    expect(
+      'it is kept for next time from a size offered or typed in, and not from Earth',
+      [
+        await started((game) => game.chooseMap('size:small')),
+        await started((game) => game.setCustomSize(40, 100)),
+        await started((game) => game.chooseMap('earth:small')),
+      ],
+      [{ wind: 'wild' }, { wind: 'wild' }, null]
+    );
+
+    globalThis.localStorage.setItem('civ.newGame', before ?? '{}');
   }
 
   // Civ2's rules' own sizes in the setup (#1175): what a size typed in may be, and how many civilizations it has room for.

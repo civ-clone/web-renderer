@@ -11,6 +11,7 @@ import {
 import {
   lastNewGame,
   rememberNewGame,
+  rememberWorldChoices,
 } from '@civ-clone/ui-client/lib/lastNewGame';
 import i18next from 'i18next';
 
@@ -178,6 +179,47 @@ const levels = [
         return lastNewGame('civ1', () => storage).cityStates ?? null;
       }),
       [0, 24, null, null, null]
+    );
+
+    // What was picked about its world, kept apart from the rest: neither loses the other.
+    items['civ.newGame'] = JSON.stringify({ civ1: { players: 5 } });
+    rememberWorldChoices('civ2', { climate: 'wet' }, () => storage);
+    rememberNewGame(
+      'civ2',
+      { topologyId: 'square', size: 'small', players: 3 },
+      () => storage
+    );
+
+    const kept = lastNewGame('civ2', () => storage);
+
+    rememberWorldChoices('civ2', {}, () => storage);
+
+    expect(
+      'what was picked about the world is kept with the rest, until it is all random',
+      [
+        kept,
+        lastNewGame('civ2', () => storage),
+        lastNewGame('civ1', () => storage),
+      ],
+      [
+        {
+          topologyId: 'square',
+          size: 'small',
+          players: 3,
+          worldChoices: { climate: 'wet' },
+        },
+        { topologyId: 'square', size: 'small', players: 3, worldChoices: {} },
+        { players: 5 },
+      ]
+    );
+    expect(
+      'and only where it is what it should be',
+      [['wet'], { climate: 1 }, 'wet', null].map((worldChoices) => {
+        items['civ.newGame'] = JSON.stringify({ civ2: { worldChoices } });
+
+        return lastNewGame('civ2', () => storage);
+      }),
+      [{}, {}, {}, {}]
     );
 
     items['civ.newGame'] = 'not JSON';

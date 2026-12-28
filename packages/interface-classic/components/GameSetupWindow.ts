@@ -21,11 +21,13 @@ import {
   cell,
   civilizationOptions,
   holdInput,
+  holdSelect,
   leaderName,
   option,
   personalityControls,
   select,
   showsPersonality,
+  worldChoiceSelects,
 } from '@civ-clone/ui-menus/lib/setupControls';
 import cityStatesSection, {
   CityStatesSection,
@@ -80,6 +82,8 @@ export class GameSetupWindow extends Window {
   #widthInput!: HTMLInputElement;
   #heightInput!: HTMLInputElement;
   #landInputs: HTMLInputElement[] = [];
+  // In the land's place, for rules with choices of their own about the world.
+  #worldChoices: { label: string; control: HTMLSelectElement }[] = [];
   // Why the size and land are held while Earth is chosen (#2043).
   #earthHint!: HTMLElement;
   #seatsBody!: HTMLTableSectionElement;
@@ -225,12 +229,15 @@ export class GameSetupWindow extends Window {
     const mapView = mapViewSelect();
     this.#widthInput = numberInput('width', setup.width, 'step="1" min="1"');
     this.#heightInput = numberInput('height', setup.height, 'step="1" min="1"');
+    this.#worldChoices = worldChoiceSelects(setup);
     this.#landInputs = (
-      [
-        ['landCoverage', 'step="0.01" min="0"'],
-        ['landSize', 'step="0.01" min="0"'],
-        ['maxIterations', 'step="1" min="1"'],
-      ] as const
+      this.#worldChoices.length > 0
+        ? []
+        : ([
+            ['landCoverage', 'step="0.01" min="0"'],
+            ['landSize', 'step="0.01" min="0"'],
+            ['maxIterations', 'step="1" min="1"'],
+          ] as const)
     ).map(([name, attributes]) => {
       const input = numberInput(name, setup.land[name], attributes);
 
@@ -325,9 +332,13 @@ export class GameSetupWindow extends Window {
         [
           [this.#widthInput, 'CustomizeWorld.width'],
           [this.#heightInput, 'CustomizeWorld.height'],
-          [this.#landInputs[0], 'CustomizeWorld.land-coverage'],
-          [this.#landInputs[1], 'CustomizeWorld.land-size'],
-          [this.#landInputs[2], 'CustomizeWorld.max-iterations'],
+          ...(this.#landInputs.length === 0
+            ? []
+            : [
+                [this.#landInputs[0], 'CustomizeWorld.land-coverage'],
+                [this.#landInputs[1], 'CustomizeWorld.land-size'],
+                [this.#landInputs[2], 'CustomizeWorld.max-iterations'],
+              ]),
         ] as [HTMLInputElement, string][]
       ).map(([input, label]) =>
         s(
@@ -335,6 +346,14 @@ export class GameSetupWindow extends Window {
             label
           )}</label></div>`,
           input
+        )
+      ),
+      ...this.#worldChoices.map(({ label, control }) =>
+        s(
+          `<div class="option"><label for="${elementId(
+            control
+          )}">${label}</label></div>`,
+          control
         )
       )
     );
@@ -437,6 +456,9 @@ export class GameSetupWindow extends Window {
     this.#earthHint.hidden = !setup.earth;
     [this.#widthInput, this.#heightInput, ...this.#landInputs].forEach(
       (input) => holdInput(input, setup.earth, this.#earthHint)
+    );
+    this.#worldChoices.forEach(({ control }) =>
+      holdSelect(control, setup.earth, this.#earthHint)
     );
 
     if (document.activeElement !== this.#widthInput) {
