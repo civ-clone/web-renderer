@@ -398,7 +398,8 @@ export class Game implements IGame {
         transport.send('notification', turnProgress(turn))
       );
 
-      // And what the round changed, for the copy of the game each of them keeps (#2128).
+      // And what the round changed, for the copy of the game each of them keeps (#2128): the whole game, the first
+      //  time, which is the first turn's start, since they are greeted just before it.
       if (this.#remotesGreeted) {
         this.#sendCopies();
       }
@@ -416,7 +417,6 @@ export class Game implements IGame {
       if (!this.#remotesGreeted) {
         this.#remotesGreeted = true;
         this.#remotes.forEach(({ client }) => client.greet());
-        this.#sendCopies();
       }
 
       this.#remotes.forEach(({ client, transport }) => {

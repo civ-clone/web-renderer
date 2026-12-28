@@ -391,9 +391,9 @@ loading === -1 &&
       ['whole', ['changes']]
     );
     expect(
-      'as each round starts',
-      [turnStarts >= 5, kinds().length >= turnStarts],
-      [true, true]
+      'once as each round starts, and no more: each is the whole game written out',
+      [turnStarts >= 5, kinds().length - turnStarts],
+      [true, 0]
     );
     expect(
       'each fits the copy they hold',

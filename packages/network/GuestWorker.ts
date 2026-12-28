@@ -158,7 +158,10 @@ export class GuestWorker extends EventTarget {
       return false;
     }
 
-    const file = this.copy.file(),
+    const file =
+        typeof data?.name === 'string'
+          ? this.copy.file(data.name)
+          : this.copy.file(),
       details =
         data?.details === undefined
           ? {}

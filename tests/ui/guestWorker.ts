@@ -145,6 +145,13 @@ const settled = (): Promise<void> =>
         turn: 2,
         changes: await pack(JSON.stringify(changesBetween(one, two))),
       },
+      // Their file: the host's, called what it was saved as here, and theirs to open.
+      named = (name: string): string =>
+        JSON.stringify({
+          ...next,
+          meta: { ...next.meta, name },
+          opensAs: 'Player-2',
+        }),
       keeper = new GuestWorker(async () => true),
       link = pipe(),
       told: { channel: string; data: any }[] = [],
@@ -210,7 +217,7 @@ const settled = (): Promise<void> =>
         channel: 'saveGame',
         data: {
           name: 'mine',
-          data: fileOf(two, 'Player-2'),
+          data: named('mine'),
           details: { turn: 2, game: 'the game' },
         },
       }
@@ -239,7 +246,7 @@ const settled = (): Promise<void> =>
         'autosave',
         { turn: 2, game: 'the game' },
         true,
-        fileOf(two, 'Player-2'),
+        named('auto'),
       ]
     );
     expect('still with nothing asked of the host', link.got.length, 1);

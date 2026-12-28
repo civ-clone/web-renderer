@@ -195,7 +195,7 @@ export const changesBetween = (
   let next: string | null = null;
 
   for (let index = after.order.length - 1; index >= 0; index--) {
-    const id = after.order[index],
+    const id = after.order[index]!,
       text = after.entities.get(id)!,
       had = before.entities.get(id);
 

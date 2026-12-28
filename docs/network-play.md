@@ -754,8 +754,8 @@ A game that is passed on can be played live from any of its files, by whoever ha
   a save from a live game made before this has its guests as computer players: the host makes those seats people's
   again in the resume window, which is offered for any seat while somebody has joined.
 - **The game still stops at the turn of somebody who is away.** The host is offered the file to pass on, and everybody
-  who joined is told the game has gone to a file. They are not sent the file: only the host has the game until every
-  player has a copy (next, below).
+  who joined is told the game has gone to a file. They are not sent that file, though each now holds a copy of the
+  game as the round started (below).
 - **A file's history says whom it was passed on for** (`Handover.to`), as a host can now pass a game on twice in one
   turn, to different people, where the turns between were played live.
 
@@ -783,15 +783,39 @@ Everybody in a game played from more than one page says what they are called.
 
 Guests aren't told each other's names, or the host's, apart from what the game itself says of a seat.
 
+### A copy for everybody
+
+Everybody in a game played live holds the whole of it, and not the host alone.
+
+- **The host's worker sends each guest the game as a save has it,** whole the first time, and from then on only what
+  changed, as each round starts (`copy`, `lib/gameCopy.ts`). A copy is the save's fields and its entities, each as
+  the text the host's own file has, so a guest's copy written out is the host's file to the letter.
+- **Changes say which copy they are for and what they leave** (`from` and `to`, fingerprints of the whole copy). A
+  guest's page makes them only to the copy they are for, and keeps the result only where it is what they say. Anything
+  else, and it asks for the game whole again, which it is sent once a round however often it asks.
+- **Everybody is sent the same copy.** It is the game, all of it, as a file passed on always was: what a guest's page
+  draws is still only what their seat may see, but their file has the rest, every seat's name with it. The player it
+  opens as is their own, set as their page writes the file out.
+- **Sent packed,** gzipped and as base64 inside the text the connection carries. A browser that can't pack sends no
+  copies, since unpacked they are tens of megabytes late in a game.
+- **A guest who connects again says which copy they hold,** with the word that they are here. It only ever decides
+  whether they are sent the game whole. A page loaded again holds none, and is sent it whole.
+- **A guest's Save Game writes their copy out,** and so does their page's autosave, kept in their own browser. Before
+  this a guest's Save Game did nothing. The file is the game as the round started, not as it is at that moment: their
+  moves since are in the next round's. Opened with Load Game, it is theirs to host from or to pass on.
+- **Nothing is sent to somebody who has gone,** and nothing at all in a game with nobody else in it.
+
+On a late game of my own (turn 280, 17 MB as text, 41,812 entities): the whole game packs to about 500 KB, and a round
+that changed 3% of its entities to 24 KB. The host's worker spends about 0.6 s a round on it beyond writing the save
+out, and a guest's page about 0.2 s; a guest's page takes about 1.5 s over the whole game when it is sent.
+
 ### What is still to come
 
 In the order #2128 has them:
 
-1. **A full copy for everybody while playing live,** kept up to date with the changes each round and not the whole
-   game, which is far smaller: on pairs of my own saves, compressed, a late game of 598 KB changed by about 60 KB a
-   turn.
-2. **Going from live play to a file** when somebody leaves or can't connect: today the computer plays for a guest
-   whose connection goes, and somebody who joins late can't take a seat that is away.
+1. **Going from live play to a file** when somebody leaves or can't connect: today the computer plays for a guest
+   whose connection goes, and somebody who joins late can't take a seat that is away. A guest now has the file to
+   carry on from, but nothing yet offers it to them when the host goes.
 
 Having the computer play for somebody who has stopped playing is by agreement: either of two people, or more than half
 of the others where there are more. Today the resume window lets whoever holds the file hand a seat to the computer.
@@ -804,8 +828,12 @@ of the others where there are more. Today the resume window lets whoever holds t
   when any player who isn't a computer's is destroyed
   ([#2347](https://github.com/civ-clone/web-renderer/issues/2347)). And a game that has ended, however it did, isn't
   passed on to say so.
-- **A guest doesn't compare the game's history with what their browser remembers,** as a file opened does. They
-  hold no copy of the game to carry on from, so there is nothing of theirs to split from yet; it comes with the copy.
+- **A guest doesn't compare the game's history with what their browser remembers,** as a file opened does, until
+  they open their copy as a file: it has the history in it. Comparing as the copy arrives comes with going from live
+  play to a file, which is when a guest's copy first becomes the game.
+- **Guests aren't shown each other's names** while playing, though their copy of the game has them.
+- **The copy is made on the worker's and the page's own threads:** a very late game pauses for the moments above as
+  each round starts.
 - **Those who joined are left where they are when the host leaves the game,** after passing it on or otherwise: told
   it has gone to a file, and shown the game as it was.
 - The player a file opens as isn't asked for: the resume window says whose seat it is.

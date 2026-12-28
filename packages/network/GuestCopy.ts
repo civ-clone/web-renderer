@@ -90,9 +90,42 @@ export class GuestCopy {
     this.#turn = turn;
   }
 
-  /** The game as a save's file, which opens as this player. Nothing, where no copy is held. */
-  file(): string | null {
-    return this.#copy === null ? null : fileOf(this.#copy, this.#opensAs);
+  /**
+   * The game as a save's file, which opens as this player, called `name` as a save of the host's own is called what
+   * it was saved as. Nothing, where no copy is held.
+   */
+  file(name?: string): string | null {
+    const copy = this.#copy;
+
+    if (copy === null) {
+      return null;
+    }
+
+    if (name === undefined) {
+      return fileOf(copy, this.#opensAs);
+    }
+
+    let meta: unknown;
+
+    try {
+      meta = JSON.parse(copy.fields.get('meta') ?? 'null');
+    } catch {
+      meta = null;
+    }
+
+    return fileOf(
+      {
+        ...copy,
+        fields: new Map(copy.fields).set(
+          'meta',
+          JSON.stringify({
+            ...(typeof meta === 'object' && meta !== null ? meta : {}),
+            name,
+          })
+        ),
+      },
+      this.#opensAs
+    );
   }
 }
 
