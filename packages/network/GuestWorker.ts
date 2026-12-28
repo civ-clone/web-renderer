@@ -31,6 +31,9 @@ export class GuestWorker extends EventTarget {
   #hadGame: boolean = false;
   #behind: boolean = false;
 
+  /** What this page's player is called, which the host is told each time this page says it is here. */
+  name: string = '';
+
   /** What the host's page says of its own: `setup` as the host starts setting a game up, `waiting` if it stops. */
   onHost: (said: string) => void = (): void => {};
 
@@ -63,7 +66,9 @@ export class GuestWorker extends EventTarget {
     });
 
     // Here, before anything else is said: the game as it stands, if there is one and this page has a seat in it.
-    pipe.send({ hello: true });
+    pipe.send(
+      this.name === '' ? { hello: true } : { hello: true, name: this.name }
+    );
 
     // Not the orders that waited: the host answers a page that is here with the game as it stands and whose turn it
     //  is, which is what the page then plays from. An order from before would be carried out on top of that: a turn

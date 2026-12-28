@@ -1,0 +1,168 @@
+// The name a person types for themself in a game with other people (#162): how it is cleaned, what the worker reads of
+//  the names the host's page says, and what this browser keeps for next time.
+
+import {
+  NAME_LENGTH,
+  cleanPlayerName,
+  playerNames,
+} from '@civ-clone/ui-protocol/lib/playerName';
+import {
+  givePlayerNameHere,
+  playerNameGivenHere,
+  rememberPlayerName,
+  rememberedPlayerName,
+} from '@civ-clone/ui-client/lib/playerName';
+
+const failures: string[] = [];
+let checks = 0;
+
+const expect = (description: string, actual: unknown, expected: unknown) => {
+  checks++;
+
+  if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+    failures.push(
+      `${description}\n    expected: ${JSON.stringify(
+        expected
+      )}\n    actual:   ${JSON.stringify(actual)}`
+    );
+  }
+};
+
+expect(
+  'a name is kept as typed',
+  cleanPlayerName('Zoë Ångström'),
+  'Zoë Ångström'
+);
+expect(
+  'without space round it, and with runs of space as one',
+  cleanPlayerName('  Ann \t\n of   Cleves '),
+  'Ann of Cleves'
+);
+expect(
+  'without what can’t be seen: tag, control and direction characters',
+  cleanPlayerName('A\u{E0041}n\u0000n\u202E\u200B\u2028'),
+  'Ann'
+);
+expect(
+  'no longer than a name is, counted in characters and not halves of one',
+  [...cleanPlayerName('😀'.repeat(NAME_LENGTH + 5))].length,
+  NAME_LENGTH
+);
+expect(
+  'and not ending in the space the cut left',
+  cleanPlayerName(`${'a'.repeat(NAME_LENGTH - 1)} b`),
+  'a'.repeat(NAME_LENGTH - 1)
+);
+expect(
+  'the joiners some scripts and emoji are written with stay',
+  [cleanPlayerName('می\u200Cخواهم'), cleanPlayerName('👨\u200D👩\u200D👧')],
+  ['می\u200Cخواهم', '👨\u200D👩\u200D👧']
+);
+expect(
+  'what is drawn as nothing is no name: blank letters, joiners or accents alone',
+  ['\u3164\u2800\u115F\uFFA0', '\u200D\u200C', '\u0301\u0302', 'A\u3164'].map(
+    cleanPlayerName
+  ),
+  ['', '', '', 'A']
+);
+expect(
+  'a line break or a tab between words is a space, and a very long text is cut before it is read',
+  [cleanPlayerName('Ann\nBob\tCat'), cleanPlayerName('x'.repeat(100000))],
+  ['Ann Bob Cat', 'x'.repeat(NAME_LENGTH)]
+);
+expect(
+  'what is no text is no name',
+  [undefined, null, 7, {}, ['Ann'], '   '].map(cleanPlayerName),
+  ['', '', '', '', '', '']
+);
+
+expect(
+  'the names the host’s page says are each cleaned, and what isn’t a name is left out',
+  playerNames({
+    host: ' Hattie ',
+    guests: { a: 'Ann\u0007', b: 7, c: '', d: { name: 'Dee' } },
+  }),
+  { host: 'Hattie', guests: { a: 'Ann' } }
+);
+expect(
+  'what can’t be read names nobody',
+  [null, 'names', [], { guests: ['Ann'] }, { host: {}, guests: null }].map(
+    playerNames
+  ),
+  Array(5).fill({ host: '', guests: {} })
+);
+
+expect(
+  'and nobody is named by what every object answers to',
+  ['constructor', '__proto__', 'toString'].map(
+    (id) => typeof playerNames({ guests: { a: 'Ann' } }).guests[id]
+  ),
+  ['undefined', 'undefined', 'undefined']
+);
+expect(
+  'though somebody called that by the page is',
+  playerNames({ guests: JSON.parse('{"constructor":"Con","__proto__":"Pro"}') })
+    .guests.constructor,
+  'Con'
+);
+
+// Kept for next time, in this browser.
+const kept: { [key: string]: string } = {},
+  storage = () => ({
+    getItem: (key: string) => kept[key] ?? null,
+    setItem: (key: string, value: string) => void (kept[key] = value),
+  }),
+  blocked = () => {
+    throw new Error('blocked');
+  };
+
+expect('nothing is remembered at first', rememberedPlayerName(storage), '');
+
+rememberPlayerName('  Ann  ', storage);
+
+expect('a name given is kept, cleaned', kept, { 'civ.playerName': 'Ann' });
+expect('and offered the next time', rememberedPlayerName(storage), 'Ann');
+
+rememberPlayerName('   ', storage);
+
+expect('no name at all replaces nothing', rememberedPlayerName(storage), 'Ann');
+
+kept['civ.playerName'] = 'A\u{E0041}nn\u202E';
+
+expect(
+  'what is read back is cleaned too, whatever put it there',
+  rememberedPlayerName(storage),
+  'Ann'
+);
+
+rememberPlayerName('Bob', blocked);
+
+expect('storage that is blocked means none', rememberedPlayerName(blocked), '');
+
+// And for this tab, apart from the browser's.
+const tab: { [key: string]: string } = {},
+  here = () => ({
+    getItem: (key: string) => tab[key] ?? null,
+    setItem: (key: string, value: string) => void (tab[key] = value),
+  });
+
+expect('nothing is given in a tab at first', playerNameGivenHere(here), '');
+
+givePlayerNameHere(' Cat ', here);
+
+expect(
+  'what is given in a tab is its own, and not the browser’s',
+  [playerNameGivenHere(here), rememberedPlayerName(storage)],
+  ['Cat', 'Ann']
+);
+
+if (failures.length) {
+  process.stderr.write(
+    `FAIL playerName (${failures.length} of ${checks}):\n  ${failures.join(
+      '\n  '
+    )}\n`
+  );
+  process.exit(1);
+}
+
+process.stdout.write(`PASS playerName (${checks} checks)\n`);

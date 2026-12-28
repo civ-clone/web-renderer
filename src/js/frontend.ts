@@ -24,6 +24,7 @@ import uiPageParts from './uiPackages';
 import GuestWorker from '@civ-clone/ui-network/GuestWorker';
 import { NotificationWindow } from '@civ-clone/ui-component-window/NotificationWindow';
 import HostWindow from '@civ-clone/ui-network/components/HostWindow';
+import NameWindow from '@civ-clone/ui-network/components/NameWindow';
 import hostGames from '@civ-clone/ui-network/hostGames';
 import joinGame from '@civ-clone/ui-network/joinGame';
 import {
@@ -101,11 +102,15 @@ if (joining) {
     { guest: true }
   )
     .init()
-    .then(() =>
-      joinGame(worker, window.location.href, {
+    // Everybody in such a game says what they are called, before anything is connected.
+    .then(() => NameWindow.ask())
+    .then((name) => {
+      worker.name = name;
+
+      return joinGame(worker, window.location.href, {
         lost: () => showStartFailure(new Error(t('Network.lost'))),
-      })
-    )
+      });
+    })
     .catch((error) => showStartFailure(error));
 } else {
   const transport = local(),
