@@ -208,7 +208,9 @@ const run = async (): Promise<void> => {
   const silent = fakeWorker(),
     asked = silent.transport.request.bind(silent.transport);
 
-  silent.transport.request = async (request: Request): Promise<unknown> => {
+  (silent.transport as { request: unknown }).request = async (
+    request: Request
+  ): Promise<unknown> => {
     if (request.channel() === 'leaderScales') {
       throw new Error('no such request');
     }
