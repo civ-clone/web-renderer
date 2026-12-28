@@ -12,11 +12,8 @@ import { Game } from '@civ-clone/core-game';
 import Leader from '@civ-clone/core-civilization/Leader';
 import LeaderScale from '@civ-clone/core-civilization/LeaderScale';
 import Player from '@civ-clone/core-player/Player';
-import {
-  TraitPlaceRegistry,
-  instance as traitPlaceRegistryInstance,
-} from '@civ-clone/core-civilization/TraitPlaceRegistry';
 import { cityStateTypes } from './cityStates';
+import { knownScales } from '@civ-clone/base-leader-personality/lib/knownScales';
 import { personalities } from '@civ-clone/base-leader-personality/Personality';
 import { registerPersonalities } from '@civ-clone/base-leader-personality/registerPersonalities';
 import { typeNameOf } from '@civ-clone/core-data-object/DataObject';
@@ -166,16 +163,12 @@ export type SeatPlaces = [typeof LeaderScale, number][];
 
 /**
  * The places a seat was given of its own (civ-clone/web-renderer#2361), resolved to the scales they are on, or throw
- *  for a scale no trait here has a place on. Checked before any player exists, as its other choices are.
+ *  for a scale nobody here can stand on: one no trait has a place on, and that follows no other. Checked before any player exists, as its other choices are.
  */
 export const resolveSeatPersonality = (
   seat: Seat,
-  traitPlaceRegistry: TraitPlaceRegistry = traitPlaceRegistryInstance
+  scales: (typeof LeaderScale)[] = knownScales()
 ): SeatPlaces => {
-  const scales = [
-    ...new Set(traitPlaceRegistry.entries().map((place) => place.scale())),
-  ];
-
   return Object.entries(seat.personality ?? {}).map(
     ([name, value]): [typeof LeaderScale, number] => {
       const ScaleType = scales.find(

@@ -148,6 +148,17 @@ const run = async (): Promise<void> => {
           Notification: { title: 'News' },
           Test: { title: '{{name}} has grown', body: 'To {{size}}' },
           Counted: { title_one: 'One city', title_other: '{{count}} cities' },
+          Ended: {
+            title: 'An agreement is over',
+            title_broken: 'An agreement was broken',
+            'title_run-out': 'An agreement has run its course',
+            title_Gold: 'An agreement in gold is over',
+            // What a context that isn't plain words would otherwise reach.
+            title_1: 'One',
+            'title_-broken': 'Hyphen first',
+            title_broken_one: 'A plural’s',
+            title_b2: 'A digit',
+          },
         },
       },
     },
@@ -206,6 +217,40 @@ const run = async (): Promise<void> => {
       noticeText({ key: 'Counted', data: { count: markup } }, 'title'),
     ],
     ['One city', '3 cities', 'Notification.title']
+  );
+  expect(
+    'a context is the notice’s to give as plain words, letters joined by hyphens, which picks another of its own texts',
+    [
+      noticeText({ key: 'Ended', data: {} }, 'title'),
+      noticeText({ key: 'Ended', data: { context: 'broken' } }, 'title'),
+      noticeText({ key: 'Ended', data: { context: 'run-out' } }, 'title'),
+      noticeText({ key: 'Ended', data: { context: 'Gold' } }, 'title'),
+      noticeText({ key: 'Ended', data: { context: 'unknown' } }, 'title'),
+    ],
+    [
+      'An agreement is over',
+      'An agreement was broken',
+      'An agreement has run its course',
+      'An agreement in gold is over',
+      'An agreement is over',
+    ]
+  );
+  expect(
+    'and nothing else is one, even where it would name a text: not a number, a digit, a hyphen first, a plural’s ending, markup, another key or a list',
+    [
+      1,
+      '1',
+      'b2',
+      '-broken',
+      'broken_one',
+      markup,
+      'broken.title',
+      'broken:x',
+      ['broken'],
+    ].map((context) =>
+      noticeText({ key: 'Ended', data: { context } }, 'title')
+    ),
+    Array(9).fill('An agreement is over')
   );
   expect(
     'and as text, for where a title is set as text, nothing is markup either way',

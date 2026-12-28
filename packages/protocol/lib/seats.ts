@@ -30,7 +30,8 @@ export type Seat = {
   // That city state's type, which says what it gives its friends, by class name, or `random` (the default).
   cityStateType?: string;
   // Where a computer seat's player stands on each scale it's given (civ-clone/web-renderer#2361), by the scale's class
-  //  name, from -1 to 1: `{ AggressionScale: 0.5 }`. On a scale left out, it stands where its leader does.
+  //  name, from -1 to 1: `{ AggressionScale: 0.5 }`. On a scale left out, it stands where its leader does, or
+  //  where the scale that one follows puts it.
   personality?: SeatPersonality;
 };
 
