@@ -23,6 +23,7 @@ import BarbarianClient from '@civ-clone/simple-ai-client/BarbarianClient';
 import EndTurnClient from './lib/EndTurnClient';
 import { Snapshot, checksum, snapshot } from './lib/checksum';
 import type { Counting } from './lib/counters';
+import type { Pace } from './lib/pace';
 import World from '@civ-clone/core-world/World';
 import pluginSets from '../../src/js/pluginSets';
 import { composition, pluginsFrom } from '@civ-clone/ui-worker-client/Plugins';
@@ -63,6 +64,8 @@ const measured = {
   } | null => null,
   lastTurn: 0,
   loaded: 0,
+  // The pace of research (`lib/pace`), when `options.pace` asks for it.
+  pace: null as Pace | null,
   rules: 0,
   started: Date.now(),
   turnsStarted: 0,
@@ -169,6 +172,7 @@ const report = (endReason: string) => {
     aiActionsFailed: measured.aiActionsFailed,
     aiActionLimits: measured.aiActionLimits,
     counters: measured.counting?.report() ?? null,
+    ...(measured.pace ? { pace: measured.pace.finish() } : {}),
     isolation: {
       forbidPrefixes: options.forbidPrefixes,
       rules: measured.rules,
@@ -320,7 +324,13 @@ const clientFor = (player: Player): EndTurnClient | SimpleAIClient =>
     ? new EndTurnClient(player)
     : new SimpleAIClient(player);
 
-let seatCityStates: (() => void) | null = null;
+let seatCityStates: (() => void) | null = null,
+  // `lib/personSeats`, once it's imported for a game that asks for people.
+  seatAsPerson:
+    | (<Client extends SimpleAIClient | EndTurnClient>(
+        client: Client
+      ) => Client)
+    | null = null;
 
 // Registered before the plugins load, so it runs ahead of the `engine:start`
 // handler that builds the world — the same ordering packages/worker-client/Game.ts relies
@@ -339,10 +349,13 @@ engine.on('engine:start', (): void => {
   // Before the players, as packages/worker-client/Game.ts does it.
   defaultGame.difficulty.set(Level);
 
-  new Array(config.players).fill(0).forEach((): void => {
-    const player = new Player();
+  new Array(config.players).fill(0).forEach((_, seat: number): void => {
+    const player = new Player(),
+      client = clientFor(player);
 
-    clientRegistryInstance.register(clientFor(player));
+    clientRegistryInstance.register(
+      seat < options.people && seatAsPerson ? seatAsPerson(client) : client
+    );
     playerRegistryInstance.register(player);
   });
 
@@ -484,6 +497,22 @@ const measure = async (): Promise<void> => {
   // Before the game starts, so that its first turn is counted.
   measured.counting = (await import('./lib/counters')).startCounting();
   measured.year = (turn: number) => year.value(turn);
+
+  if (options.people > 0) {
+    seatAsPerson = (await import('./lib/personSeats')).seatAsPerson;
+  }
+
+  if (options.pace !== null) {
+    measured.pace = (await import('./lib/pace')).startPace({
+      ...options.pace,
+      seed: config.seed,
+    });
+  }
+
+  if (options.grantAdvancesAt !== null) {
+    (await import('./lib/staged')).grantAdvancesAt(options.grantAdvancesAt);
+  }
+
   measured.loaded = Date.now();
 
   countAddOnRules();

@@ -14,6 +14,7 @@ const path = require('path');
 
 const { webRenderer } = require('./lib/paths');
 const { buildSync } = require('./lib/engineSources');
+const { advancesAtEnd, describePace } = require('./lib/pace');
 
 const START = '<<<conformance';
 const END = 'conformance>>>';
@@ -38,6 +39,14 @@ const usage = `usage: soak.js [options]
   --difficulty <name>     a difficulty's class name, default King
   --jobs <n>              games at once, default half the CPUs
   --timeout <seconds>     per game, default 1800
+  --people <n>            the first n players are people to the rules, though computer players play them, default none
+  --pace <file>           measure the pace of research (tests/engine/lib/pace.ts), adding each sample to file as JSON
+                          lines and printing a table at the end
+  --pace-every <n>        turns between samples, default 25
+  --min-advances <n>      fail unless the players know n advances each on average at the end (needs --pace)
+  --grant-advances-at <n> at turn n every player learns every advance and the largest has the Apollo Program, to show
+                          whether the space race can be won once research doesn't hold it back
+  --checkpoint <n>        hash the whole game at turn n, to compare two runs (repeatable)
   --allow-errors          don't fail a game for errors it logged and carried on from
   --json <file>           write every game's report to file`;
 
@@ -46,14 +55,20 @@ const parseArguments = (args) => {
       addOns: null,
       allowErrors: false,
       clients: 'simple-ai',
+      checkpoints: [],
       cityStates: null,
       difficulty: null,
       forbidPrefixes: [],
       games: 4,
+      grantAdvancesAt: null,
       grid: null,
       height: null,
       jobs: Math.max(1, Math.floor(os.cpus().length / 2)),
       json: null,
+      minAdvances: null,
+      pace: null,
+      paceEvery: 25,
+      people: null,
       players: null,
       seeds: null,
       set: null,
@@ -124,8 +139,26 @@ const parseArguments = (args) => {
       case '--json':
         options.json = path.resolve(value());
         break;
+      case '--checkpoint':
+        options.checkpoints.push(number(arg, value()));
+        break;
       case '--city-states':
         options.cityStates = number(arg, value());
+        break;
+      case '--grant-advances-at':
+        options.grantAdvancesAt = number(arg, value());
+        break;
+      case '--min-advances':
+        options.minAdvances = number(arg, value());
+        break;
+      case '--pace':
+        options.pace = path.resolve(value());
+        break;
+      case '--pace-every':
+        options.paceEvery = number(arg, value());
+        break;
+      case '--people':
+        options.people = number(arg, value());
         break;
       case '--players':
         options.players = number(arg, value());
@@ -168,6 +201,10 @@ const parseArguments = (args) => {
       `--seeds lists a seed more than once: ${options.seeds.join(',')}`
     );
   }
+  if (options.minAdvances !== null && options.pace === null) {
+    throw new Error('--min-advances needs --pace');
+  }
+
   options.turns ??= options.untilGameOver ? UNTIL_GAME_OVER_LIMIT : 50;
 
   return options;
@@ -179,7 +216,7 @@ const configFor = (options, seed) => {
     seed,
     turns: options.turns,
     // Snapshots are for the conformance fixture, and a long game's outgrow the heap.
-    checkpoints: [],
+    checkpoints: options.checkpoints ?? [],
     clients: options.clients,
     forbidPrefixes: options.forbidPrefixes,
     untilGameOver: options.untilGameOver,
@@ -189,8 +226,14 @@ const configFor = (options, seed) => {
     ['addOns', options.addOns],
     ['cityStates', options.cityStates],
     ['difficulty', options.difficulty],
+    ['grantAdvancesAt', options.grantAdvancesAt ?? null],
     ['grid', options.grid],
     ['height', options.height],
+    [
+      'pace',
+      options.pace ? { every: options.paceEvery, file: options.pace } : null,
+    ],
+    ['people', options.people ?? null],
     ['players', options.players],
     ['set', options.set],
     ['width', options.width],
@@ -264,11 +307,15 @@ const play = (entry, directory, options, seed) =>
       const output = fs.readFileSync(outPath, 'utf8'),
         start = output.indexOf(START),
         end = output.indexOf(END);
-      let run = null;
+      let run = null,
+        checksums = {};
 
       if (start !== -1 && end !== -1) {
         try {
-          run = JSON.parse(output.slice(start + START.length, end)).run ?? null;
+          const document = JSON.parse(output.slice(start + START.length, end));
+
+          run = document.run ?? null;
+          checksums = document.checksums ?? {};
         } catch (e) {}
       }
 
@@ -281,6 +328,7 @@ const play = (entry, directory, options, seed) =>
         timedOut,
         seconds: (Date.now() - started) / 1000,
         stderr: Buffer.concat(stderr).toString('utf8'),
+        checksums,
         run,
       });
     });
@@ -539,6 +587,26 @@ const main = async () => {
     );
   }
 
+  const paces = games
+      .filter((game) => game.run?.pace)
+      .map((game) => ({ seed: game.seed, pace: game.run.pace })),
+    advances =
+      paces.length > 0 ? advancesAtEnd(paces.map(({ pace }) => pace)) : null,
+    tooSlow =
+      options.minAdvances !== null && (advances ?? 0) < options.minAdvances;
+
+  if (paces.length > 0) {
+    console.log(`\n${describePace(paces)}`);
+  }
+
+  if (tooSlow) {
+    console.log(
+      `\nresearch is too slow: ${(advances ?? 0).toFixed(
+        1
+      )} advances a player, expected at least ${options.minAdvances}`
+    );
+  }
+
   if (options.json) {
     fs.writeFileSync(
       options.json,
@@ -555,12 +623,12 @@ const main = async () => {
   }
 
   console.log(
-    `\n${failed.length === 0 ? 'PASS' : 'FAIL'} soak: ${
+    `\n${failed.length === 0 && !tooSlow ? 'PASS' : 'FAIL'} soak: ${
       games.length - failed.length
     } of ${games.length} game(s) clean in ${seconds.toFixed(1)}s`
   );
 
-  process.exit(failed.length === 0 ? 0 : 1);
+  process.exit(failed.length === 0 && !tooSlow ? 0 : 1);
 };
 
 if (require.main === module) {

@@ -38,8 +38,16 @@ export type Options = {
   clients: Clients;
   // Rule ids with any of these prefixes must not be registered once the set has loaded.
   forbidPrefixes: string[];
+  // The turn at which every player learns every advance and Apollo is built (`lib/staged`, #1133), or `null`.
+  grantAdvancesAt: number | null;
   // A topology id (core-world's `TopologyId`), or `null` for the engine's default, the square grid.
   grid: string | null;
+  // The pace of research measured (`lib/pace`, #1133): a sample every so many turns, added to a file as it's taken.
+  //  `null` measures nothing.
+  pace: { every: number; file: string | null } | null;
+  // How many of `config.players`, the first ones, the rules take for people, though computer players play them all
+  //  (`lib/personSeats`, #1133).
+  people: number;
   // Whether the result document carries a `run` report: how the game ended, how long it took, what went wrong. On
   //  whenever any option here is given, so that the default run's document is the fixture's.
   report: boolean;
@@ -55,7 +63,10 @@ const CLIENTS: Clients[] = ['end-turn', 'simple-ai'],
     'cityStates',
     'clients',
     'forbidPrefixes',
+    'grantAdvancesAt',
     'grid',
+    'pace',
+    'people',
     'report',
     'set',
     'untilGameOver',
@@ -66,7 +77,10 @@ export const options: Options = {
   cityStates: supplied.cityStates ?? 0,
   clients: supplied.clients ?? 'simple-ai',
   forbidPrefixes: supplied.forbidPrefixes ?? [],
+  grantAdvancesAt: supplied.grantAdvancesAt ?? null,
   grid: supplied.grid ?? null,
+  pace: supplied.pace ?? null,
+  people: supplied.people ?? 0,
   report: OPTIONS.some((option) => option in supplied),
   set: supplied.set ?? null,
   untilGameOver: supplied.untilGameOver === true,
