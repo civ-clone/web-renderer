@@ -11642,6 +11642,69 @@ chooseMapTileset('square', '');
     );
     runFrames();
 
+    // Zoomed about a point up the screen, near the top of a world whose edges the camera's held at: the glide goes on
+    //  from where the wheel put it, at the next frame as much as at that turn, though it began too near the edge to be
+    //  moved by as much itself.
+    const topmost = tiles.reduce((a, b) => (b.y < a.y ? b : a)),
+      lowest = tiles.reduce((a, b) => (b.y > a.y ? b : a)),
+      wheel = (deltaY: number, clientY: number, ctrlKey = false): void =>
+        send('wheel', box.width / 2, {
+          clientY,
+          deltaMode: 0,
+          deltaY,
+          ctrlKey,
+          timeStamp: (now += 1000) + 100000,
+        });
+
+    roamer.setOrbit({
+      ...roamer.orbit(),
+      distance: 20,
+      focus: middleOf(topmost as Tile),
+    });
+    runFrames();
+    glideTo(lowest as Tile);
+    runFrames(4);
+
+    const began = now,
+      short = roamer.orbit().focus[1];
+
+    wheel(-120, box.height * 0.1);
+    now = began - 16;
+
+    const put = roamer.orbit().focus[1];
+
+    runFrames(1);
+
+    expect(
+      'the wheel turned up the screen mid-glide, by the world’s top edge, leaves the camera where it put it at the next frame',
+      [
+        roamer.portal.lockVerticalEdges(),
+        put < short,
+        put > 0,
+        Math.abs(roamer.orbit().focus[1] - put) < 1e-6,
+        roamer.moving(),
+      ],
+      [true, true, true, true, true]
+    );
+    runFrames();
+
+    // A trackpad's pinch, which comes as the wheel with Ctrl held, takes hold of the map as fingers do.
+    glideTo(topmost as Tile);
+
+    const pinchedFrom = [roamer.moving(), roamer.orbit().distance];
+
+    wheel(-20, box.height / 2, true);
+    expect(
+      'pinched on a trackpad mid-glide, the map zooms and stops where it is',
+      [
+        pinchedFrom[0],
+        roamer.orbit().distance < (pinchedFrom[1] as number),
+        roamer.moving(),
+      ],
+      [true, true, false]
+    );
+    runFrames();
+
     // More units seen to move than facings are kept: one drawn still, since before them all, faces the way it did; one
     //  drawn nowhere all that while, and so let go, faces south again.
     const turned = (id: string): void =>

@@ -3484,21 +3484,12 @@ export class MapView3D implements MapRenderer {
 
   /** Brings the camera `steps` nearer, or further away for fewer than none, about the point it looks at. */
   zoomBy(steps: number): void {
-    this.#endHover();
-    this.#orbit = this.#settle(zoomed(this.#orbit, steps));
-
-    // Both ends of a glide, so it carries on at the new distance rather than easing back to the old one, each settled
-    //  as the camera is: drawn back, looking down as far as it does.
-    if (this.#glide !== null) {
-      this.#glide.from = this.#settle(zoomed(this.#glide.from, steps));
-      this.#glide.to = this.#settle(zoomed(this.#glide.to, steps));
-    }
-
-    this.#draw();
+    this.#zoomTo(zoomed(this.#orbit, steps));
   }
 
-  // The camera put at `orbit`, zoomed about the pointer: a glide under way carries on from there, as `zoomBy` has it, both
-  //  its ends moved over the ground by as much as the camera is, so what's under the pointer stays under it.
+  // The camera put at `orbit`, nearer or further: a glide under way carries on from there at that distance rather than
+  //  easing back to the old one, both its ends moved over the ground by as much as the camera is, so what's under the
+  //  pointer stays under it.
   #zoomTo(orbit: Orbit): void {
     const glide = this.#glide;
 
@@ -3509,15 +3500,21 @@ export class MapView3D implements MapRenderer {
     }
 
     const [u, v] = this.#orbit.focus,
-      zoomedEnd = (end: Orbit): Orbit =>
-        this.#settle({
-          ...end,
-          distance: orbit.distance,
-          focus: [
-            end.focus[0] + orbit.focus[0] - u,
-            end.focus[1] + orbit.focus[1] - v,
-          ],
-        });
+      // From where the glide has it down the world, not where a pole holds the camera, so the next frame draws it where
+      //  it's put now.
+      glideV =
+        this.#period().v === null
+          ? glide.from.focus[1] +
+            (glide.to.focus[1] - glide.from.focus[1]) * glide.drawn
+          : v,
+      byU = orbit.focus[0] - u,
+      byV = orbit.focus[1] - glideV,
+      // Looking down as far as the camera does at that distance; but not kept within the poles, as the camera is each
+      //  frame: one end held there and not the other would shift what's between them.
+      zoomedEnd = (end: Orbit): Orbit => ({
+        ...this.#settle({ ...end, distance: orbit.distance }),
+        focus: [end.focus[0] + byU, end.focus[1] + byV],
+      });
 
     this.#endHover();
     glide.from = zoomedEnd(glide.from);

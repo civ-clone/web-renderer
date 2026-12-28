@@ -271,7 +271,7 @@ const start = (script: Map3DScript): void => {
   //  the address follows, and the arrows move on from there. Looked at four times a second; never mid-move, so an
   //  arrow's move isn't taken back to the tile it's leaving, however slowly frames come. A 3D map built before it could
   //  say it's moving (`dist/map3d.js` is built apart from this page) is still once it's where it was the last look.
-  let looked = view.portal.center();
+  let looked = { ...centre };
 
   const moving = (now: { x: number; y: number }): boolean =>
     (view as unknown as { moving?(): boolean }).moving?.() ??

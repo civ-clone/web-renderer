@@ -456,6 +456,12 @@ export class CameraInput {
     }
 
     this.#glide.stop();
+
+    // A trackpad's pinch comes as the wheel with Ctrl held, and takes hold of the map, as fingers do.
+    if (event.ctrlKey) {
+      this.#target.setOrbit(this.#target.orbit());
+    }
+
     this.#zoomAbout(steps, this.#at(event));
   }
 
