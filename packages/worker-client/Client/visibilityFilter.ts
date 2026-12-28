@@ -43,6 +43,23 @@ export type DataFilter = (
   options?: { tilesInFull?: boolean }
 ) => (object: DataObject | Busy) => any;
 
+// A tile as it goes in full: without `rubble` where there's none, which is nearly every tile the player knows (#1671). The page
+//  puts the tile it's sent in place of the one it held, so rubble that has gone goes from there too. A stand-in, as
+//  `toPlainObject` sends what `keys()` lists.
+const fullTile = (playerTile: PlayerTile): PlayerTile => {
+  const { rubble } = playerTile as PlayerTile & { rubble?: () => unknown };
+
+  if (rubble === undefined || rubble.call(playerTile) !== null) {
+    return playerTile;
+  }
+
+  const keys = (playerTile.keys() as string[]).filter(
+    (key) => key !== 'rubble'
+  );
+
+  return Object.create(playerTile, { keys: { value: () => keys } });
+};
+
 // A caller's filter can still send a tile as something else, a notification's stand-in say, and that stands.
 //  Otherwise a tile is a ref unless the caller asked for tiles in full (#138).
 export const filterPlayerTile = (
@@ -52,9 +69,11 @@ export const filterPlayerTile = (
 ): any => {
   const filtered = localFilter(playerTile);
 
-  return filtered !== playerTile || tilesInFull
-    ? filtered
-    : referenceObject(playerTile);
+  if (filtered !== playerTile) {
+    return filtered;
+  }
+
+  return tilesInFull ? fullTile(playerTile) : referenceObject(playerTile);
 };
 
 // Tiles go as refs unless asked for in full (#138). A `PlayerTile` goes in full in a tile patch (`serialiseTile`), and
@@ -162,7 +181,7 @@ export const serialiseTile = (
   const filter = dataFilter(filterToReference(Player, Unit, City));
 
   return playerTile.toPlainObject((object: any) =>
-    object === playerTile ? object : filter(object)
+    object === playerTile ? fullTile(playerTile) : filter(object)
   ) as ObjectMap;
 };
 

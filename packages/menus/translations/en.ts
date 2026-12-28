@@ -109,6 +109,7 @@ i18next.addResources('en', 'default', {
   'GameSetup.city-states': 'City states',
   'GameSetup.civilizations': 'Civilizations',
   'GameSetup.computer': 'Computer',
+  'GameSetup.earth-holds-size': 'Earth’s size and land are set by its map.',
   // Which game the setup is for (#668), shown once there is more than one.
   'GameSetup.game': 'Game',
   'GameSetup.game-failed': 'That game couldn’t be set up: {{- error}}',

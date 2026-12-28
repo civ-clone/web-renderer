@@ -991,11 +991,19 @@ const civ2Metadata: PackMetadata = {
           }
         },
         state = (root: Element | undefined) =>
-          rows(root).map(({ dataset, checked, disabled }) => [
-            dataset.addOn,
-            checked,
-            disabled,
-          ]);
+          rows(root).map((box) => [
+            box.dataset.addOn,
+            box.checked,
+            // Held, and still in the tab order, for its note to be read (#2043).
+            box.getAttribute('aria-disabled') === 'true' && !box.disabled,
+          ]),
+        // Whether a click on the add-on's checkbox does what it does anywhere else.
+        takesClick = (id: string): boolean =>
+          rows(setups()[0])
+            .find(({ dataset }) => dataset.addOn === id)!
+            .dispatchEvent(
+              new Event('click', { bubbles: true, cancelable: true })
+            );
 
       worker.single = true;
       worker.addOns = offer;
@@ -1109,9 +1117,10 @@ const civ2Metadata: PackMetadata = {
       );
 
       expect(
-        `${name}: the new setup has it ticked, the add-on it can't be played with disabled and saying so, the other choices kept, and the keyboard on the checkbox`,
+        `${name}: the new setup has it ticked, the add-on it can't be played with held, taking no click, and saying so, the other choices kept, and the keyboard on the checkbox`,
         [
           state(setups()[0]),
+          ['religion', 'fame', 'schism'].map(takesClick),
           text(
             setups()[0]!.querySelector(
               `#${rows(setups()[0])[2]!
@@ -1141,6 +1150,7 @@ const civ2Metadata: PackMetadata = {
             ['fame', false, false],
             ['schism', false, true],
           ],
+          [true, true, false],
           'Can’t be played with Religion.',
           'King',
           'Dom',
@@ -1245,10 +1255,10 @@ const civ2Metadata: PackMetadata = {
         `${name}: a core add-on is chosen with the set, ticked and fixed, and says it's part of the rules`,
         [
           log.find(([channel]) => channel === 'choosePluginSet'),
-          boxes().map(({ dataset, checked, disabled }) => [
-            dataset.addOn,
-            checked,
-            disabled,
+          boxes().map((box) => [
+            box.dataset.addOn,
+            box.checked,
+            box.getAttribute('aria-disabled') === 'true',
           ]),
           text(
             setup()?.querySelector(
@@ -1292,10 +1302,10 @@ const civ2Metadata: PackMetadata = {
           openDialogs()
             .find((dialog) => dialog.classList.contains('game-setup-window'))
             ?.querySelectorAll<HTMLInputElement>('input[data-add-on]') ?? []
-        ).map(({ dataset, checked, disabled }) => [
-          dataset.addOn,
-          checked,
-          disabled,
+        ).map((box) => [
+          box.dataset.addOn,
+          box.checked,
+          box.getAttribute('aria-disabled') === 'true',
         ]);
 
         closeAll();

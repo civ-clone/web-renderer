@@ -20,6 +20,7 @@ import startFromSetup, {
 import {
   cell,
   civilizationOptions,
+  holdInput,
   leaderName,
   option,
   select,
@@ -77,6 +78,8 @@ export class GameSetupWindow extends Window {
   #widthInput!: HTMLInputElement;
   #heightInput!: HTMLInputElement;
   #landInputs: HTMLInputElement[] = [];
+  // Why the size and land are held while Earth is chosen (#2043).
+  #earthHint!: HTMLElement;
   #seatsBody!: HTMLTableSectionElement;
   #cityStates: CityStatesSection | null = null;
   #addSeat!: HTMLButtonElement;
@@ -310,7 +313,12 @@ export class GameSetupWindow extends Window {
       })
     );
 
+    this.#earthHint = s(
+      `<p class="hint">${t('GameSetup.earth-holds-size')}</p>`
+    );
+
     advanced.append(
+      this.#earthHint,
       ...(
         [
           [this.#widthInput, 'CustomizeWorld.width'],
@@ -424,9 +432,10 @@ export class GameSetupWindow extends Window {
     }
 
     this.#gridSelect.disabled = setup.earthHoldsGrid();
-    this.#widthInput.disabled = setup.earth;
-    this.#heightInput.disabled = setup.earth;
-    this.#landInputs.forEach((input) => (input.disabled = setup.earth));
+    this.#earthHint.hidden = !setup.earth;
+    [this.#widthInput, this.#heightInput, ...this.#landInputs].forEach(
+      (input) => holdInput(input, setup.earth, this.#earthHint)
+    );
 
     if (document.activeElement !== this.#widthInput) {
       this.#widthInput.value = String(setup.width);

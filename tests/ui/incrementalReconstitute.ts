@@ -492,6 +492,38 @@ check(
     waitingObject.list[0] === waitingObject.ref
 );
 
+// A tile's `rubble` is only sent while there is some (#1671): the tile sent again without the key is a tile without it.
+const tileId = newId(),
+  sendTile = (rubble: PlainObject): Set<string> =>
+    update({
+      [tileId]: {
+        type: 'update',
+        value: {
+          hierarchy: ref(tileId),
+          objects: { [tileId]: { _: 'PlayerTile', id: tileId, ...rubble } },
+        },
+      },
+      [waiting]: {
+        type: 'update',
+        index: 'ref',
+        value: { hierarchy: ref(tileId), objects: {} },
+      },
+    });
+
+sendTile({ rubble: { player: null, broken: 0.9 } });
+
+const ruinedTile = waitingObject.ref,
+  brokenBefore = ruinedTile.rubble?.broken;
+
+sendTile({});
+
+check(
+  'a tile sent again without its rubble has none, and is the same object',
+  brokenBefore === 0.9 &&
+    waitingObject.ref === ruinedTile &&
+    !('rubble' in ruinedTile)
+);
+
 // An object that becomes a list cannot be refilled as one.
 update({
   [c]: {

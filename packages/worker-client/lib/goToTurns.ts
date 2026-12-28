@@ -3,6 +3,8 @@
 //  (`stepMovementCost`, simple-world-path), and the steps are walked as `moveAlongPath` walks them, through the rules,
 //  so nothing of a rule set's is written here.
 
+import CaptureCity from '@civ-clone/base-unit-action-capture-city/CaptureCity';
+import Move from '@civ-clone/base-unit-action-move/Move';
 import ShortStepChance from '@civ-clone/core-world-path/Rules/ShortStepChance';
 import { PathFinderRegistry } from '@civ-clone/core-world-path/PathFinderRegistry';
 import { RuleRegistry } from '@civ-clone/core-rule/RuleRegistry';
@@ -26,9 +28,31 @@ interface StepPricing {
 const pricesSteps = (pathFinder: object): pathFinder is StepPricing =>
   typeof (pathFinder as Partial<StepPricing>).stepMovementCost === 'function';
 
+// Whether a GoTo stops `unit` on `from`, a tile short of `last`, the end of its route: there's more to do there than move
+//  (something to attack, a city to take), which `moveOneStep` (base-unit-action-goto) leaves the player to choose. Asked
+//  as of a unit with moves, as it'll have when it's there: one with none is offered nothing.
+const stopsShort = (unit: Unit, last: Tile, from: Tile): boolean => {
+  const moves = unit.moves(),
+    left = moves.value();
+
+  moves.set(unit.movement().value());
+
+  try {
+    return unit
+      .actions(last, from)
+      .some(
+        (action) => !(action instanceof Move) || action instanceof CaptureCity
+      );
+  } finally {
+    moves.set(left);
+  }
+};
+
 /**
  * The turns `unit` would move on to reach `to` on a GoTo, counting this one when it has moves left: 1 when it gets there
  *  this turn, or next turn when it has none left now. `null` when there's no route; `undefined` when there's a route but no way to price its steps.
+ *
+ * Where it would stop a tile short of `to` (`stopsShort`), the turns are those to that tile.
  *
  * A step costing no more than the moves left spends them. A step it's short of moves for is tried with what's left,
  *  which ends its turn: it gets there with the chance the `ShortStepChance` rules give (certain with no rule, as the
@@ -78,6 +102,13 @@ export const goToTurns = (
 
   if (movement <= stopsAt) {
     return undefined;
+  }
+
+  if (
+    tiles.length > 1 &&
+    stopsShort(unit, tiles[tiles.length - 1]!, tiles[tiles.length - 2]!)
+  ) {
+    tiles.pop();
   }
 
   // A unit with no moves left this turn counts from the next.

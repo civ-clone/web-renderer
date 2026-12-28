@@ -2682,7 +2682,8 @@ Landmark buildings replace ordinary lots near the middle:
     id, so a war's ruins don't all go at once. Once it's gone and sent as gone, its record's forgotten and
     isn't saved.
   - **Sent** as the tile's `rubble` (`AdditionalData/rubble.ts`): the city's founder (`City#originalPlayer`), and how
-    far it's broken down, from 0 to 1; none once it's gone, or where a city stands on the square again. The squares
+    far it's broken down, from 0 to 1; none once it's gone, or where a city stands on the square again. A tile the
+    player knows with none is sent without the key (`fullTile`, `visibilityFilter.ts`), as nearly every one is. The squares
     whose rubble changes are sent again at each turn's start (`patchEvents.ts`). A square a player knew in a save made
     before there was rubble is given its key when it's loaded (`addMissingTileKeys`), so it's sent too.
   - **Drawn** (`overlayMesh.ts`'s `rubble`): laid out as a town of size 3 was (`RUBBLE_SIZE`, `overlayFor.ts`), its

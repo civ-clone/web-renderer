@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 
 // `toBullets` turns a commit message into the bullets `ReleaseWindow` lists
-// (#51). No bundling: `generate-changelog.mjs` is plain ESM with no imports
-// beyond node's own, so a dynamic `import()` is enough.
+// (#51), and `changedRepositories` says which repositories' commits go with
+// them, from what the lockfile installed before and after (#1970). No bundling:
+// `generate-changelog.mjs` is plain ESM with no imports beyond node's own, so a
+// dynamic `import()` is enough.
 
 const path = require('path');
 const { pathToFileURL } = require('url');
@@ -178,12 +180,102 @@ const cases = [
   ],
 ];
 
+// A lockfile with `packages` in it, as pnpm writes their keys.
+const lockfile = (...packages) =>
+  `lockfileVersion: '9.0'\n\npackages:\n\n${packages
+    .map((spec) => `  '@civ-clone/${spec}':\n    resolution: {}\n`)
+    .join('\n')}\nsnapshots:\n\n  '@civ-clone/not-a-package@9.9.9':\n`;
+
+const [a, b, c] = ['a', 'b', 'c'].map((letter) => letter.repeat(40)),
+  tarball = (repo, hash) =>
+    `https://codeload.github.com/civ-clone/${repo}/tar.gz/${hash}`,
+  // One of a plugin's packages, which its repository isn't named after.
+  ofPlugin = (name, repo, hash) =>
+    `${name}@${tarball(repo, hash)}#path:/packages/${name}`;
+
+// What two lockfiles say has changed: one entry for each repository, with the commits to list (#1970).
+const changes = [
+  [
+    "a plugin's packages are one entry, by its repository, from the commit it was at",
+    [
+      ofPlugin('religion', 'plugin-religion', a),
+      ofPlugin('base-yield-faith', 'plugin-religion', a),
+      ofPlugin('culture', 'plugin-culture', c),
+    ],
+    [
+      ofPlugin('religion', 'plugin-religion', b),
+      ofPlugin('base-yield-faith', 'plugin-religion', b),
+      ofPlugin('religion-new', 'plugin-religion', b),
+      ofPlugin('culture', 'plugin-culture', c),
+    ],
+    [['plugin-religion', 'updated', [[a, b]]]],
+  ],
+  [
+    'a plugin newly installed is one entry, with the log up to its commit',
+    [],
+    [
+      ofPlugin('religion', 'plugin-religion', a),
+      ofPlugin('base-yield-faith', 'plugin-religion', a),
+    ],
+    [['plugin-religion', 'added', [[null, a]]]],
+  ],
+  [
+    'one more package of a plugin at the same commit is no change, nor one fewer',
+    [
+      ofPlugin('religion', 'plugin-religion', a),
+      ofPlugin('culture', 'plugin-culture', a),
+      ofPlugin('culture-old', 'plugin-culture', a),
+    ],
+    [
+      ofPlugin('religion', 'plugin-religion', a),
+      ofPlugin('base-yield-faith', 'plugin-religion', a),
+      ofPlugin('culture', 'plugin-culture', a),
+    ],
+    [],
+  ],
+  [
+    "a plugin taken out is one entry, and one whose packages went elsewhere isn't",
+    [
+      ofPlugin('religion', 'plugin-religion', a),
+      ofPlugin('base-yield-faith', 'plugin-religion', a),
+      ofPlugin('culture', 'plugin-culture', a),
+    ],
+    ['culture@0.1.0'],
+    [
+      ['culture', 'updated', []],
+      ['plugin-religion', 'removed', []],
+    ],
+  ],
+  [
+    "a package in a repository of its own goes by its name, at a version or a commit, the newest where there's more than one",
+    [
+      'core-unit@0.1.9',
+      `civ1-unit@${tarball('civ1-unit', a)}`,
+      'core-city@0.1.1',
+      'core-old@0.1.0',
+    ],
+    [
+      'core-unit@0.1.9',
+      'core-unit@0.1.10',
+      `civ1-unit@${tarball('civ1-unit', b)}`,
+      'core-city@0.1.1',
+      'core-new@0.1.0',
+    ],
+    [
+      ['civ1-unit', 'updated', [[a, b]]],
+      ['core-new', 'added', [[null, '0.1.0']]],
+      ['core-old', 'removed', []],
+      ['core-unit', 'updated', [['0.1.9', '0.1.10']]],
+    ],
+  ],
+];
+
 // Entries that shipped with a trailer in them before #475, kept as they were
 // released.
 const SHIPPED_WITH_TRAILERS = ['0.1.0@f9a75f1'];
 
 (async () => {
-  const { toBullets } = await import(
+  const { changedRepositories, installedIn, toBullets } = await import(
     pathToFileURL(path.join(webRenderer, 'generate-changelog.mjs')).href
   );
 
@@ -191,6 +283,25 @@ const SHIPPED_WITH_TRAILERS = ['0.1.0@f9a75f1'];
 
   cases.forEach(([description, message, expected]) => {
     const actual = toBullets(message);
+
+    if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+      failures.push(
+        `${description}\n    expected: ${JSON.stringify(expected)}\n` +
+          `    actual:   ${JSON.stringify(actual)}`
+      );
+    }
+  });
+
+  changes.forEach(([description, before, after, expected]) => {
+    const actual = changedRepositories(
+      ...[before, after].map((packages) => installedIn(lockfile(...packages)))
+    ).map(({ repo, status, ranges }) => [
+      repo,
+      status,
+      ranges.map((range) =>
+        range.map((ref) => ref?.hash ?? ref?.version ?? null)
+      ),
+    ]);
 
     if (JSON.stringify(actual) !== JSON.stringify(expected)) {
       failures.push(
@@ -255,6 +366,6 @@ const SHIPPED_WITH_TRAILERS = ['0.1.0@f9a75f1'];
   }
 
   console.log(
-    `PASS changelog (${cases.length} messages; ${releases.length} entries, none empty)`
+    `PASS changelog (${cases.length} messages, ${changes.length} lockfile changes; ${releases.length} entries, none empty)`
   );
 })();

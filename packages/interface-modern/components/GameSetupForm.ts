@@ -9,6 +9,7 @@ import GameSetup, {
 import {
   cell,
   civilizationOptions,
+  holdInput,
   leaderName,
   option,
   select,
@@ -112,6 +113,8 @@ export class GameSetupForm extends Window {
   #gridSelect!: HTMLSelectElement;
   #heightInput!: HTMLInputElement;
   #landInputs: HTMLInputElement[] = [];
+  // Why the size and land are held while Earth is chosen (#2043).
+  #earthHint!: HTMLElement;
   #mapSelect!: HTMLSelectElement;
   #seatsBody!: HTMLTableSectionElement;
   #seatsNote!: HTMLElement;
@@ -351,7 +354,12 @@ export class GameSetupForm extends Window {
       })
     );
 
+    this.#earthHint = s(
+      `<p class="ui-field-hint">${t('GameSetup.earth-holds-size')}</p>`
+    );
+
     advanced.append(
+      this.#earthHint,
       s(
         '<div class="ui-game-setup-fields"></div>',
         ...(
@@ -502,8 +510,9 @@ export class GameSetupForm extends Window {
     this.#mapSelect.replaceChildren(...groups.values());
     this.#gridSelect.value = setup.topologyId;
     this.#gridSelect.disabled = setup.earthHoldsGrid();
+    this.#earthHint.hidden = !setup.earth;
     [this.#widthInput, this.#heightInput, ...this.#landInputs].forEach(
-      (input) => (input.disabled = setup.earth)
+      (input) => holdInput(input, setup.earth, this.#earthHint)
     );
 
     if (document.activeElement !== this.#widthInput) {

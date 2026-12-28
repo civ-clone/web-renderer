@@ -22,18 +22,23 @@ export interface Notice {
   ordersTaken?: boolean;
 }
 
+// The orders a notice may give: those the worker's own notices send, and no others, such as Disband (#2348). Play by file
+//  (#2128) would keep notices in a save, which is anybody's to have written. A plugin whose notices give another order
+//  has it added here.
+const noticeOrders: ReadonlySet<unknown> = new Set(['PromoteUnit']);
+
 /**
  * The order a notice gives its unit when it's opened, as the order's button would (a promotion to choose, say): its
- *  `order`, where it names one and a unit of ours, while the game takes orders. Otherwise, `null`, and the notice opens
- *  as a window.
+ *  `order`, where it's one a notice may give (`noticeOrders`) and the notice names a unit of ours, while the game takes
+ *  orders. Otherwise, `null`, and the notice opens as a window.
  */
 export const noticeOrder = (notice: Notice): string | null => {
   const order = notice.notification.data?.order;
 
   return notice.unit !== null &&
     notice.ordersTaken !== false &&
-    typeof order === 'string'
-    ? order
+    noticeOrders.has(order)
+    ? (order as string)
     : null;
 };
 

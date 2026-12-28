@@ -381,7 +381,10 @@ const run = async (): Promise<void> => {
   // The order isn't this suite's: only that the notice is answered as it's given.
   activate('Notice', {
     ...notice,
-    notification: { key: 'City.Build.completed', data: { order: 'Promote' } },
+    notification: {
+      key: 'City.Build.completed',
+      data: { order: 'PromoteUnit' },
+    },
     unit: { id: 'unit-1', moves: { value: 1 }, tile: { x: 1, y: 2 } },
   });
   expect(

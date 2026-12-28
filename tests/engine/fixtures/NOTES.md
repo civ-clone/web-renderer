@@ -1027,3 +1027,10 @@ The checksums (`3fa76a42 / 64f1d95e / 6b7fc403`), state, DTO and random-call cou
 - **The game is played as before:** no seat is a city state's, so the players, every state hash and checksum, the DTO
   and the random calls are as they were.
 - **One more rule** in the counts: `city-states-civ1:gift-price/difficulty`, a `GiftPrice`.
+
+## Accepted change: tiles sent without `rubble` where there's none (#1671)
+
+- **The game is played as before:** only what the client sends changes, so the conformance fixture is as it was.
+- `client-transcript.json` is re-recorded: 90 of its 331 messages leave out `"rubble":null`, on 1,431 tiles the player
+  knows. With it put back, every message and their order are as they were.
+- **24 are still sent,** on the stand-ins for tiles the player hasn't discovered, where the engine's serialiser adds it.

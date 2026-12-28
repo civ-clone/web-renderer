@@ -5,7 +5,10 @@
 // until it is let go, wherever that is, while one that started elsewhere
 // isn't a click on it (#490), with the real `GamePortal` under linkedom. And
 // that a map let go mid-drag glides on, but not for a player who has asked
-// their system for less motion (#856).
+// their system for less motion (#856). And, as the 3D map's camera copies them
+// (#1189): that a press that becomes a drag is no long press, that one that
+// barely moves is still a click, that one the browser takes comes to nothing,
+// and how far a map let go mid-drag glides.
 
 // Must stay first: `GamePortal` reaches windows that read `document.body` as
 //  they load.
@@ -16,6 +19,7 @@ import './lib/artPacks';
 
 import GamePortal from '@civ-clone/ui-game/GamePortal';
 import World from '@civ-clone/ui-client/lib/World';
+import { mapMenus } from '@civ-clone/ui-client/lib/mapMenus';
 import {
   clampOrigin,
   isWithinView,
@@ -160,12 +164,13 @@ const portal = new GamePortal(
 
 portal.on('tile-clicked', (x: number, y: number) => clicked.push(`${x},${y}`));
 
-// linkedom has no `PointerEvent`: an event with what the portal reads.
+// linkedom has no `PointerEvent`: an event with what the portal reads, at `time` ms, if when it came matters.
 const pointer = (
   type: string,
   x: number,
   y: number,
-  scrolled: number = 0
+  scrolled: number = 0,
+  time: number | null = null
 ): void => {
   const event = new Event(type, { cancelable: true });
 
@@ -181,6 +186,7 @@ const pointer = (
     pointerId: 7,
     x,
     y,
+    ...(time === null ? {} : { timeStamp: time }),
   }).forEach(([key, value]) => Object.defineProperty(event, key, { value }));
 
   canvas.dispatchEvent(event);
@@ -251,6 +257,193 @@ expect(
 );
 
 lessMotion = false;
+
+// What a press comes to (#1189), with the portal's timers and frames run by hand: how far the map moved each time, the
+//  clicks, and the menus a long press opened.
+const timers = new Map<number, { run: () => void; delay: number }>(),
+  moves: number[][] = [],
+  opened: string[] = [],
+  scrollBy = portal.scrollBy.bind(portal),
+  menus = mapMenus.current() as any,
+  unitMenu = menus.unitMenu,
+  ownSetTimeout = window.setTimeout,
+  ownClearTimeout = window.clearTimeout;
+
+let timerIds = 0,
+  frame: ((now: number) => void) | null = null;
+
+(window as any).setTimeout = (run: () => void, delay: number): number => {
+  timers.set(++timerIds, { run, delay });
+
+  return timerIds;
+};
+(window as any).clearTimeout = (id: number) => timers.delete(id);
+(window as any).requestAnimationFrame = (
+  callback: (now: number) => void
+): number => {
+  frame = callback;
+
+  return ++frames;
+};
+(window as any).cancelAnimationFrame = () => {
+  frame = null;
+};
+portal.scrollBy = (x: number, y: number) => {
+  moves.push([x, y].map((moved) => Math.round(moved * 100) / 100));
+  scrollBy(x, y);
+};
+menus.unitMenu = (
+  launcher: object,
+  x: number,
+  y: number,
+  { id }: { id: string }
+) => opened.push(`${id} ${x},${y}`);
+
+// `press`, then the 350 ms a long press takes, then the pointer let go at `x`, `y`: what came of it.
+const cameTo = (press: () => void, x: number, y: number) => {
+  [clicked, moves, opened].forEach((list) => list.splice(0));
+  timers.clear();
+  press();
+
+  [...timers].forEach(([id, { run, delay }]) => {
+    if (delay === 350) {
+      timers.delete(id);
+      run();
+    }
+  });
+
+  pointer('pointerup', x, y);
+
+  return { clicks: clicked.length, moves: [...moves], opened: [...opened] };
+};
+
+portal.setActiveUnit({ id: 'Unit-1' } as any);
+
+expect(
+  "a press held still opens the active unit's menu, and isn't a click",
+  cameTo(() => pointer('pointerdown', 40, 40), 40, 40),
+  { clicks: 0, moves: [], opened: ['Unit-1 40,40'] }
+);
+
+expect(
+  'one held with a wobble under 8 px does too',
+  cameTo(
+    () => {
+      pointer('pointerdown', 40, 40);
+      pointer('pointermove', 45, 45);
+    },
+    45,
+    45
+  ),
+  { clicks: 0, moves: [], opened: ['Unit-1 40,40'] }
+);
+
+expect(
+  'one that has become a drag never opens it, however long it is held',
+  cameTo(
+    () => {
+      pointer('pointerdown', 40, 40);
+      pointer('pointermove', 60, 50);
+    },
+    60,
+    50
+  ),
+  { clicks: 0, moves: [[-20, -10]], opened: [] }
+);
+
+expect(
+  'one the browser takes opens nothing, and neither moves the map nor clicks after',
+  cameTo(
+    () => {
+      pointer('pointerdown', 40, 40);
+      pointer('pointercancel', 40, 40);
+      pointer('pointermove', 70, 40);
+    },
+    70,
+    40
+  ),
+  { clicks: 0, moves: [], opened: [] }
+);
+
+expect(
+  'nor does a drag the browser takes glide on',
+  cameTo(
+    () => {
+      frame = null;
+      pointer('pointerdown', 40, 40);
+      pointer('pointermove', 60, 40);
+      pointer('pointermove', 90, 40);
+      pointer('pointercancel', 90, 40);
+    },
+    90,
+    40
+  ).moves.concat([[frame === null ? 0 : 1]]),
+  [[-20, 0], [-30, 0], [0]]
+);
+
+portal.setActiveUnit(null);
+
+expect(
+  'a press that moves under 8 px and is let go clicks, and leaves the map where it was',
+  cameTo(
+    () => {
+      pointer('pointerdown', 40, 40);
+      pointer('pointermove', 45, 45);
+    },
+    45,
+    45
+  ),
+  { clicks: 1, moves: [], opened: [] }
+);
+
+expect(
+  'one that moves 8 px is a drag, and no click',
+  cameTo(
+    () => {
+      pointer('pointerdown', 40, 40);
+      pointer('pointermove', 48, 40);
+    },
+    48,
+    40
+  ),
+  { clicks: 0, moves: [[-8, 0]], opened: [] }
+);
+
+// 50 px in 20 ms, let go 10 ms later: 2.5 px a ms, so 40 px in the glide's first 16 ms frame, and 0.92 of that in the
+//  next. The frame after is twice as long, and goes further for it.
+pointer('pointerdown', 40, 40, 0, 1000);
+pointer('pointermove', 60, 40, 0, 1010);
+pointer('pointermove', 90, 40, 0, 1020);
+moves.length = 0;
+pointer('pointerup', 90, 40, 0, 1030);
+
+[2000, 2016, 2048].forEach((now) => {
+  const next = frame;
+
+  frame = null;
+  next?.(now);
+});
+
+expect(
+  'a map let go mid-drag glides on as fast as it was dragged, slowing as it goes',
+  moves,
+  [
+    [-40, 0],
+    [-36.8, 0],
+    [-67.71, 0],
+  ]
+);
+
+pointer('pointerdown', 40, 40);
+
+expect('and is caught by a press, where it is', frame, null);
+
+pointer('pointercancel', 40, 40);
+
+portal.scrollBy = scrollBy;
+menus.unitMenu = unitMenu;
+window.setTimeout = ownSetTimeout;
+window.clearTimeout = ownClearTimeout;
 
 if (failures.length) {
   console.error(`FAIL map navigation\n  ${failures.join('\n  ')}`);

@@ -30,6 +30,7 @@ import cheatRows from '@civ-clone/ui-game/debug/cheats';
 import PopupMenu from '@civ-clone/ui-component-popup-menu/PopupMenu';
 import UnitActionMenu from '@civ-clone/ui-interface-classic/components/UnitActionMenu';
 import { applyInterface } from '@civ-clone/ui-platform/lib/interfaceMode';
+import { RequestFailed } from '@civ-clone/core-data-client/AbstractTransport';
 import i18next from 'i18next';
 import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
 
@@ -1715,6 +1716,26 @@ const menuOf = (options: Partial<UiMenuOptions> = {}, ran: string[] = []) =>
     await answer({ route: false, turns: null });
     expect('no route there, said so', detail(noRoute), ['No route']);
     noRoute.close();
+
+    const bare = openUnitMenu(100, 100, unit, ocean, transport, {
+      draw: noDraw,
+    })!;
+
+    await answer({ route: true, turns: null });
+    expect('a route, but no saying how long: left bare', detail(bare), [null]);
+    bare.close();
+
+    const failed = openUnitMenu(100, 100, unit, ocean, transport, {
+      draw: noDraw,
+    })!;
+
+    await answer(Promise.reject(new RequestFailed('goToTurns', 'no answer')));
+    expect(
+      "a request that failed: left bare, and the row's still there",
+      [detail(failed), failed.isOpen()],
+      [[null], true]
+    );
+    failed.close();
 
     const closed = openUnitMenu(100, 100, unit, ocean, transport, {
       draw: noDraw,

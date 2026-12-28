@@ -21,6 +21,7 @@ import Player from '@civ-clone/core-player/Player';
 import Tile from '@civ-clone/core-world/Tile';
 import Turn from '@civ-clone/core-turn-based-game/Turn';
 import { rubble as rubbleData } from '@civ-clone/ui-worker-client/AdditionalData/rubble';
+import UndiscoveredTile from '@civ-clone/core-player-world/UndiscoveredTile';
 import { addMissingTileKeys } from '@civ-clone/ui-worker-client/loadGame';
 import Game from '@civ-clone/core-game/Game';
 
@@ -229,6 +230,16 @@ expect(
   'read on the current turn',
   (data.data(square) as { broken: number } | null)?.broken,
   (turn.value() - 30) / turns
+);
+expect(
+  "a tile the player hasn't discovered says nothing of the rubble on it",
+  data.data(
+    Object.create(UndiscoveredTile.prototype, {
+      x: { value: () => square.x() },
+      y: { value: () => square.y() },
+    })
+  ),
+  null
 );
 
 // 7.
