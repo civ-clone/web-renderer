@@ -26,4 +26,5 @@ i18next.addResources('en-GB', 'default', {
   'NewGameWindow.customize': 'Customise…',
   'NewGameWindow.customize-meta':
     'Choose the civilisations, seats, rules and the exact world',
+  'Personality.MilitarismScale-low': 'Civilised',
 });

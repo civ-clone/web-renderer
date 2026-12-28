@@ -121,14 +121,15 @@
   overflow: auto;
 }
 
-// The rules, Advanced or the city states open: every seat is shown, the body scrolling to them, with no second scrollbar
+// The rules, Advanced, the city states or a seat's personality (#2361) open: every seat is shown, the body scrolling to them, with no second scrollbar
 //  inside it. The setup keeps its full height rather than shrinking to the body, so its padding stays below Add a seat.
 //  The table can still be wider than a phone, so it keeps its own scroll across, and its heading scrolls away with the
 //  rows.
 .ui-game-setup:has(
     .ui-game-setup-rules[open],
     .ui-game-setup-advanced[open],
-    .game-setup-choose-city-states[open]
+    .game-setup-choose-city-states[open],
+    .setup-personality-row
   ) {
   flex: none;
 

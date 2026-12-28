@@ -61,6 +61,7 @@ import isBarbarian from '@civ-clone/base-civilization-barbarian/isBarbarian';
 import { registerClasses } from '@civ-clone/core-save-game/registerClasses';
 import { DescribedClient, save } from '@civ-clone/core-save-game/save';
 import Civilization from '@civ-clone/core-civilization/Civilization';
+import { leaderScales } from './lib/leaderScales';
 import { typeNameOf } from '@civ-clone/core-data-object/DataObject';
 import requirementsData from './lib/requirements';
 import { instance as gameIdInstance } from './lib/gameId';
@@ -744,6 +745,12 @@ export class Game implements IGame {
     // The types a city state's seat chooses from. Answered as `civilizations` is.
     answer(this.#transport, 'cityStateTypes', () =>
       this.#load().then(() => cityStateTypeNames(defaultGame))
+    );
+
+    // The scales a computer seat can be given a place on, and where a seat would stand on those left alone
+    //  (civ-clone/web-renderer#2361). Answered as `civilizations` is.
+    answer(this.#transport, 'leaderScales', (query) =>
+      this.#load().then(() => leaderScales(defaultGame, query ?? null))
     );
 
     // For each seat of a game being set up, the civilizations the rules keep off its map beside the other seats'
