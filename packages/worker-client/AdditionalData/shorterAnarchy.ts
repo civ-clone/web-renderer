@@ -8,6 +8,7 @@ import Player from '@civ-clone/core-player/Player';
 import PlayerGovernment from '@civ-clone/core-government/PlayerGovernment';
 import { ShorterAnarchy } from '@civ-clone/ui-protocol/types';
 import Wonder from '@civ-clone/core-wonder/Wonder';
+import { isObsolete } from '@civ-clone/base-wonder/lib/obsolete';
 import { typeNameOf } from '@civ-clone/core-data-object/DataObject';
 
 const isWonder = (subject: unknown): subject is typeof Wonder =>
@@ -16,7 +17,8 @@ const isWonder = (subject: unknown): subject is typeof Wonder =>
 /**
  * The Wonder that shortens, or does away with, the Anarchy of a revolution (#2439): Civ1's Pyramids and Civ2's Statue
  *  of Liberty, from what the `AnarchyDuration` rules in play say of themselves. The one that works for the player now,
- *  if any does, and the shortest of those; `null` under rules with none.
+ *  if any does, and the shortest of those; `null` under rules with none, or once it's obsolete, when it does nothing for
+ *  anyone.
  */
 export const shorterAnarchyFor = (
   player: Player,
@@ -30,7 +32,9 @@ export const shorterAnarchyFor = (
         .descriptions()
         .filter(
           ({ type, subject }) =>
-            ['no_anarchy', 'anarchy_turns'].includes(type) && isWonder(subject)
+            ['no_anarchy', 'anarchy_turns'].includes(type) &&
+            isWonder(subject) &&
+            !isObsolete(subject)
         )
         .map(
           ({ type, subject, value }): ShorterAnarchy => ({

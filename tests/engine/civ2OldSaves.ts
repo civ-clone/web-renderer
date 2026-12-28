@@ -8,8 +8,9 @@
 //
 // Checked of each:
 //  - it loads without asking to be fixed, with the cities, units and players the file has;
-//  - it plays on, every turn started, with no error from the worker, nothing written to the console as a warning or an
-//    error, and research and units moving on;
+//  - it plays on for that many turns, or to the end of the game, with no error from the worker and nothing written to the
+//    console as a warning or an error;
+//  - its players between them know more advances than they did;
 //  - saved again, it has the rule sets it was loaded with.
 //
 //   node tools/run-suite.js engine civ2OldSaves
@@ -121,16 +122,16 @@ const play = async (path: string): Promise<void> => {
   let loaded: ReturnType<typeof holds> | null = null,
     played: ReturnType<typeof holds> | null = null,
     learned = 0,
-    turn = 0,
+    from = 0,
+    turns = 0,
     known = 0,
-    started = 0,
     over = false,
     resaved: any = null;
 
   engine.on('game:loaded', (): void => {
     loaded = holds();
     known = advances();
-    turn = defaultGame.turn.value();
+    from = defaultGame.turn.value();
   });
   engine.on('game:over', (): void => {
     over = true;
@@ -140,14 +141,14 @@ const play = async (path: string): Promise<void> => {
       return;
     }
 
-    started++;
+    // By the turn's number: a save taken between turns starts the turn it's in again.
+    turns = defaultGame.turn.value() - from;
 
-    if (started === TURNS) {
+    if (turns >= TURNS) {
       receivers.get('save')!({ name: 'again' });
       resaved = last('saveGame');
       played = holds();
       learned = advances();
-      turn = defaultGame.turn.value() - turn;
     }
   });
 
@@ -168,7 +169,7 @@ const play = async (path: string): Promise<void> => {
   });
   expect(
     `${label}: plays ${TURNS} turns, or to the end of the game`,
-    over ? 'over' : turn,
+    over ? 'over' : turns,
     over ? 'over' : TURNS
   );
   expect(
