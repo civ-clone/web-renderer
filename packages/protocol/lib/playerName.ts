@@ -14,14 +14,22 @@ export const cleanPlayerName = (value: unknown): string =>
     ? ''
     : [
         ...withoutTagCharacters(value)
-          // Control and formatting characters, and the marks that turn text round.
-          .replace(/[\p{Cc}\p{Cf}\p{Co}\p{Cs}\p{Zl}\p{Zp}]/gu, '')
+          // Control and formatting characters, and the marks that turn text round. The two joiners stay: they are
+          //  part of how some scripts, and some emoji, are written.
+          .replace(
+            /(?![\u200C\u200D])[\p{Cc}\p{Cf}\p{Co}\p{Cs}\p{Zl}\p{Zp}]/gu,
+            ''
+          )
+          // Letters and symbols that are drawn as nothing.
+          .replace(/[\u115F\u1160\u2800\u3164\uFFA0]/gu, '')
           .replace(/\s+/gu, ' ')
           .trim(),
       ]
         .slice(0, NAME_LENGTH)
         .join('')
-        .trim();
+        .trim()
+        // With nothing in it to read, such as joiners or accents alone, it is no name.
+        .replace(/^[^\p{L}\p{N}\p{S}\p{P}]*$/u, '');
 
 /** The option the host's page sets to say what each person is called: not one of the engine's options. */
 export const PLAYER_NAMES = 'playerNames';
@@ -47,8 +55,11 @@ export const playerNames = (value: unknown): PlayerNames => {
 
   return {
     host: cleanPlayerName(host),
-    // A map, so that an id such as `constructor` names nothing a plain object answers to.
-    guests: Object.fromEntries(named.filter(([, name]) => name !== '')),
+    // With no prototype, so that an id such as `constructor` names nothing but what the page said.
+    guests: Object.assign(
+      Object.create(null),
+      Object.fromEntries(named.filter(([, name]) => name !== ''))
+    ),
   };
 };
 

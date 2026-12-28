@@ -486,7 +486,7 @@ i18next.addResources('en', 'default', {
   'HowToPlay.desktop.click-elsewhere':
     'Click anywhere else to center the map there.',
   'HowToPlay.desktop.hold':
-    'Press and hold on a tile to see what the active unit can do there: move, attack, or go further.',
+    'Press and hold on a square to see what the active unit can do there: move, attack, or go further.',
   'HowToPlay.desktop.hold_right':
     'Right-click a square, or press and hold on it, to see what the active unit can do there: move, attack, or go further.',
   'HowToPlay.desktop.drag': 'Drag the map to move it.',
@@ -554,7 +554,7 @@ i18next.addResources('en', 'default', {
   'GameTip.city-founded_touch':
     'Your first city. Tap it to choose what it builds and which squares its people work.',
   'GameTip.unit-built_desktop':
-    'A new unit is ready. Move it with the arrow keys or the numeric keypad, or press and hold on a tile further away and choose Go to.',
+    'A new unit is ready. Move it with the arrow keys or the numeric keypad, or press and hold on a square further away and choose Go to.',
   'GameTip.unit-built_touch':
     'A new unit is ready. Press and hold a square next to it to move there, or one further away and choose Go to.',
   'GameTip.fortify_desktop':

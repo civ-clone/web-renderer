@@ -20,6 +20,20 @@ export const rememberedPlayerName = (
   }
 };
 
+// What this tab's player has given already, in this visit: a page loaded again mid-game goes straight back to it.
+const tabStorage = (): NameStorage | null => globalThis.sessionStorage ?? null;
+
+/** The name given in this tab already, or none. */
+export const playerNameGivenHere = (
+  storage: () => NameStorage | null = tabStorage
+): string => rememberedPlayerName(storage);
+
+/** Keeps `name` as the one given in this tab. */
+export const givePlayerNameHere = (
+  name: string,
+  storage: () => NameStorage | null = tabStorage
+): void => rememberPlayerName(name, storage);
+
 export const rememberPlayerName = (
   name: string,
   storage: () => NameStorage | null = browserStorage

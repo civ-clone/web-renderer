@@ -928,19 +928,19 @@ const open = async ({
       };
 
       expect(
-        'whoever has joined is offered by the name they typed, or by number without one',
-        await labels({ 'guest-a': 'Bob <b>bold</b>' }),
+        'whoever has joined is offered by the name they typed, as plain text, and always by number too',
+        await labels({ 'guest-a': 'Tom & <b>Jerry</b>' }),
         [
-          ['Bob <b>bold</b>', 0],
+          ['Tom & <b>Jerry</b> (joined 1)', 0],
           ['Joined 2', 0],
         ]
       );
       expect(
-        'and two who typed the same are told apart',
-        await labels({ 'guest-a': 'Sam', 'guest-b': 'Sam' }),
+        'so that two who typed the same, or what another choice says, are told apart',
+        await labels({ 'guest-a': 'Away', 'guest-b': 'Away' }),
         [
-          ['Sam (joined 1)', 0],
-          ['Sam (joined 2)', 0],
+          ['Away (joined 1)', 0],
+          ['Away (joined 2)', 0],
         ]
       );
 

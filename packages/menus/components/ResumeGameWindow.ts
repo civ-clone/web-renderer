@@ -485,21 +485,16 @@ export class ResumeGameWindow extends Window {
     );
   }
 
-  // Who has joined, as the host is to know them: by the name they typed, with their number where two typed the same,
-  //  and by number alone where their page gave none.
+  // Who has joined, as the host is to know them: by the name they typed, and always with the number they came in,
+  //  which is the host's page's to say. A name alone could be another's, or read as "This page" or "Away" beside it.
+  //  It is set as an option's text, so it is plain and not escaped for markup.
   #guestLabel(guest: string, index: number): string {
     const name = this.#guestName(guest).trim(),
       number = index + 1;
 
-    if (name === '') {
-      return t('ResumeGame.where-guest', { number });
-    }
-
-    return this.#guests.some(
-      (other) => other !== guest && this.#guestName(other).trim() === name
-    )
-      ? t('ResumeGame.where-guest-named', { name, number })
-      : name;
+    return name === ''
+      ? plainText('ResumeGame.where-guest', { number })
+      : plainText('ResumeGame.where-guest-named', { name, number });
   }
 
   // Hosted, one of the people plays at this page: the one the host says, or, with none said, the first who isn't

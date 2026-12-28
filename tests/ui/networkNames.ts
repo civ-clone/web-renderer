@@ -50,6 +50,17 @@ Object.defineProperty(globalThis, 'localStorage', {
   },
 });
 
+// And what this tab does.
+const tab = new Map<string, string>();
+
+Object.defineProperty(globalThis, 'sessionStorage', {
+  configurable: true,
+  value: {
+    getItem: (key: string): string | null => tab.get(key) ?? null,
+    setItem: (key: string, value: string): void => void tab.set(key, value),
+  },
+});
+
 // What linkedom leaves out, which the windows use: nothing here depends on what they do.
 Object.assign(globalThis, {
   MutationObserver: class {
@@ -126,6 +137,19 @@ const settle = (): Promise<void> =>
   expect('the window going', shown('networkNameWindow'), null);
   expect('the name is kept for next time', kept.get('civ.playerName'), 'Zed');
 
+  // The page loaded again in the same tab: straight back, as who it was.
+  given = null;
+  void NameWindow.ask().then((name) => (given = name));
+  await settle();
+
+  expect(
+    'a tab that has given a name isn’t asked again',
+    [given, shown('networkNameWindow')],
+    ['Zed', null]
+  );
+
+  // Another tab, or another day.
+  tab.clear();
   given = null;
   void NameWindow.ask().then((name) => (given = name));
 
@@ -206,6 +230,22 @@ const settle = (): Promise<void> =>
     'and starts nothing without one, by Enter or the button',
     [asked, shown('networkHostWindow') !== null],
     [0, true]
+  );
+
+  // Typed in the name, a key is the name's: the menu behind has keys of its own.
+  let heard = 0;
+
+  const hear = (): void => void heard++;
+
+  document.addEventListener('keydown', hear);
+  press(host.name, 'w');
+  press(host.element, 'w');
+  document.removeEventListener('keydown', hear);
+
+  expect(
+    'a key typed in the name goes no further, and one typed elsewhere in the window does as before',
+    heard,
+    1
   );
 
   type(host.name, ' Hattie ');

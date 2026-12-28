@@ -1,6 +1,7 @@
 import { NotificationWindow } from '@civ-clone/ui-component-window/NotificationWindow';
 import button from '@civ-clone/ui-component-button/button';
 import { t } from 'i18next';
+import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { HostedGuests } from '../hostGames';
 import { NAME_LENGTH } from '@civ-clone/ui-protocol/lib/playerName';
 import {
@@ -152,9 +153,10 @@ export class HostWindow extends NotificationWindow {
           ...guests.map(({ name }, index) => {
             const item = document.createElement('li');
 
+            // Plain, as it is set as text and not markup. The list numbers each, in the order they came.
             item.textContent =
               name === ''
-                ? t('Network.Host.unnamed', { number: index + 1 })
+                ? plainText('Network.Host.unnamed', { number: index + 1 })
                 : name;
 
             return item;
@@ -195,6 +197,9 @@ export class HostWindow extends NotificationWindow {
     limits.textContent = t('Network.Host.limits');
 
     needed.textContent = t('Network.Host.name-needed');
+    needed.id = 'network-host-name-needed';
+    name.setAttribute('aria-describedby', needed.id);
+    who.setAttribute('aria-label', t('Network.Host.who'));
     nameLabel.textContent = `${t('Network.Host.name')} `;
     name.type = 'text';
     name.maxLength = NAME_LENGTH;
@@ -269,6 +274,7 @@ export class HostWindow extends NotificationWindow {
         // Copy and the close button are pressed by it as any button is, and a held key starts nothing twice.
         if (
           event.repeat ||
+          event.isComposing ||
           (event.target as HTMLElement | null)?.closest?.('button') != null
         ) {
           return;
@@ -287,6 +293,13 @@ export class HostWindow extends NotificationWindow {
         event.stopPropagation();
 
         this.close();
+
+        return;
+      }
+
+      // What is typed in the name is the name's, and no key of the menu behind.
+      if ((event.target as HTMLElement | null)?.closest?.('input') != null) {
+        event.stopPropagation();
       }
     });
   }

@@ -7,6 +7,8 @@ import {
   playerNames,
 } from '@civ-clone/ui-protocol/lib/playerName';
 import {
+  givePlayerNameHere,
+  playerNameGivenHere,
   rememberPlayerName,
   rememberedPlayerName,
 } from '@civ-clone/ui-client/lib/playerName';
@@ -52,6 +54,18 @@ expect(
   'a'.repeat(NAME_LENGTH - 1)
 );
 expect(
+  'the joiners some scripts and emoji are written with stay',
+  [cleanPlayerName('می\u200Cخواهم'), cleanPlayerName('👨\u200D👩\u200D👧')],
+  ['می\u200Cخواهم', '👨\u200D👩\u200D👧']
+);
+expect(
+  'what is drawn as nothing is no name: blank letters, joiners or accents alone',
+  ['\u3164\u2800\u115F\uFFA0', '\u200D\u200C', '\u0301\u0302', 'A\u3164'].map(
+    cleanPlayerName
+  ),
+  ['', '', '', 'A']
+);
+expect(
   'what is no text is no name',
   [undefined, null, 7, {}, ['Ann'], '   '].map(cleanPlayerName),
   ['', '', '', '', '', '']
@@ -71,6 +85,20 @@ expect(
     playerNames
   ),
   Array(5).fill({ host: '', guests: {} })
+);
+
+expect(
+  'and nobody is named by what every object answers to',
+  ['constructor', '__proto__', 'toString'].map(
+    (id) => playerNames({ guests: { a: 'Ann' } }).guests[id]
+  ),
+  [undefined, undefined, undefined]
+);
+expect(
+  'though somebody called that by the page is',
+  playerNames({ guests: JSON.parse('{"constructor":"Con","__proto__":"Pro"}') })
+    .guests.constructor,
+  'Con'
 );
 
 // Kept for next time, in this browser.
@@ -105,6 +133,23 @@ expect(
 rememberPlayerName('Bob', blocked);
 
 expect('storage that is blocked means none', rememberedPlayerName(blocked), '');
+
+// And for this tab, apart from the browser's.
+const tab: { [key: string]: string } = {},
+  here = () => ({
+    getItem: (key: string) => tab[key] ?? null,
+    setItem: (key: string, value: string) => void (tab[key] = value),
+  });
+
+expect('nothing is given in a tab at first', playerNameGivenHere(here), '');
+
+givePlayerNameHere(' Cat ', here);
+
+expect(
+  'what is given in a tab is its own, and not the browser’s',
+  [playerNameGivenHere(here), rememberedPlayerName(storage)],
+  ['Cat', 'Ann']
+);
 
 if (failures.length) {
   process.stderr.write(

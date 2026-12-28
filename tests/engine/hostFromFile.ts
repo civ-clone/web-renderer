@@ -309,6 +309,14 @@ const play = (name: string, from: string, to?: string): void => {
       say = (ids: string[]): void => {
         connected.push(...ids);
         receivers.get('setOption')!({ name: 'remoteSeats', value: ids });
+        // What each typed as their name, and the host: for seats nobody named, which these aren't.
+        receivers.get('setOption')!({
+          name: 'playerNames',
+          value: {
+            host: 'Hattie',
+            guests: Object.fromEntries(ids.map((id) => [id, `typed ${id}`])),
+          },
+        });
       };
 
     // Bob, whom the file is for, plays from somewhere else; Ann hosts; Cat is away.
