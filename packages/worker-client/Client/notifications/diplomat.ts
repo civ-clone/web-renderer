@@ -89,7 +89,7 @@ export const diplomatNotifications: NotificationTable = [
       ![inciter, originalPlayer].some((candidate) => ctx.view.owns(candidate))
         ? null
         : // A city that goes over to the barbarians, incited or of its own accord, is leaving for nobody's
-          //  civilization: it declares independence (#1712).
+          //  civilization: it declares independence (#1712), told beside End Turn as a captured one is (#2344).
           new Notification(
             isBarbarian(inciter)
               ? 'Diplomat.incited.independence'
@@ -98,7 +98,8 @@ export const diplomatNotifications: NotificationTable = [
               city,
               inciter,
               originalPlayer,
-            }
+            },
+            isBarbarian(inciter)
           ),
   ],
 

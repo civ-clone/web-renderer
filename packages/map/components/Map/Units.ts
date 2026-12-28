@@ -49,8 +49,14 @@ export class Units extends Map implements IMap {
       return;
     }
 
-    const unit = unitShown(units, null, isSea(tile) && !tile.city)!,
-      stacked = units.length > 1,
+    const unit = unitShown(units, null, isSea(tile) && !tile.city);
+
+    // Only what a ship that's moving on carries (#2379).
+    if (unit === null) {
+      return;
+    }
+
+    const stacked = units.length > 1,
       image = this.renderUnit(unit, stacked),
       [anchorX, anchorY] = this.anchor();
 

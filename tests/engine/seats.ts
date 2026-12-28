@@ -12,6 +12,9 @@
 //  player and client registries must be empty and neither `engine:start` nor `game:start` may have been heard; these
 //  checks are reported on their own as well.
 //
+// What a person's seat leaves to chance is drawn where the game's set up seat by seat, and asked for where it isn't, or
+//  where they play from their own page (#2350): those games' choices are answered by the stub, not automation.
+//
 // The first scenario's last checks, that a civilization or leader chosen for a seat survives `world:built`, depend on
 //  civ1-player keeping a preset choice, and are reported on their own so that they do not hide the others.
 
@@ -21,7 +24,13 @@ import './lib/seed';
 import Game from '@civ-clone/ui-worker-client/Game';
 import civOnePlugins from './lib/plugins';
 import Player from '@civ-clone/core-player/Player';
+import Civilization from '@civ-clone/core-civilization/Civilization';
+import CivilizationAllowed from '@civ-clone/core-world-generator/Rules/CivilizationAllowed';
+import Effect from '@civ-clone/core-rule/Effect';
+import RuleRegistry from '@civ-clone/core-rule/RuleRegistry';
+import { drawSeatChoice } from '@civ-clone/ui-worker-client/lib/seats';
 import { execFileSync } from 'child_process';
+import reconstituteData from '@civ-clone/core-data-client/reconstituteData';
 import { instance as clientRegistryInstance } from '@civ-clone/core-client/ClientRegistry';
 import { instance as engine } from '@civ-clone/core-engine/Engine';
 import { instance as playerRegistryInstance } from '@civ-clone/core-player/PlayerRegistry';
@@ -32,10 +41,17 @@ type Seat = {
   leader?: string;
   ai?: string;
   name?: string;
+  remote?: string;
 };
 
 type RuleSetChoice = { id: string; value: boolean | string };
-type Setup = { seats?: Seat[]; players?: number; ruleSets?: RuleSetChoice[] };
+type Setup = {
+  seats?: Seat[];
+  players?: number;
+  ruleSets?: RuleSetChoice[];
+  // Options sent before the game's own, as a setup whose game didn't start leaves them.
+  before?: { [option: string]: unknown };
+};
 
 // "Units go obsolete" (#158), switched off.
 const OBSOLESCENCE = 'civ1-unit:obsolescence',
@@ -107,6 +123,21 @@ const SCENARIOS: { [name: string]: Setup } = {
   computers: {
     seats: [{ kind: 'computer' }, { kind: 'computer' }, { kind: 'computer' }],
   },
+  // A person's seat left on Random, in part or altogether (#2350).
+  'asked:random': {
+    seats: [{ kind: 'human' }, { kind: 'computer', civilization: 'Roman' }],
+  },
+  'asked:leader': {
+    seats: [{ kind: 'human', civilization: 'Roman' }, { kind: 'computer' }],
+  },
+  'asked:players': {
+    before: { seats: [{ kind: 'human' }, { kind: 'computer' }] },
+    seats: undefined,
+    players: 2,
+  },
+  'asked:remote': {
+    seats: [{ kind: 'human' }, { kind: 'human', remote: 'guest' }],
+  },
   requests: { players: 3 },
   // Started without units going obsolete (#158).
   rules: { players: 3, ruleSets: [OBSOLESCENCE_OFF] },
@@ -133,10 +164,17 @@ type Report = {
   registered: { players: number; clients: number } | null;
   workerErrors: any[];
   replies: [string, any][];
+  // The choices asked of the person here, and of the one playing from another page.
+  asked: string[];
+  askedAway: string[];
 };
 
 const scenarioIndex = process.argv.indexOf('--scenario'),
   scenario = scenarioIndex === -1 ? null : process.argv[scenarioIndex + 1];
+
+// Which choice a question is.
+const keyOf = (data: any): string =>
+  (reconstituteData(structuredClone(data)) as any).key;
 
 const named = (value: any): string => value?.sourceClass?.()?.name ?? '';
 
@@ -153,7 +191,12 @@ const play = (name: string, setup: Setup): void => {
       registered: null,
       workerErrors: [],
       replies: [],
+      asked: [],
+      askedAway: [],
     },
+    // The first of the choices offered.
+    answerTo = (data: any): unknown =>
+      (reconstituteData(structuredClone(data)) as any).choices[0].id,
     transport: any = {
       receive: (
         channel: string,
@@ -163,13 +206,38 @@ const play = (name: string, setup: Setup): void => {
 
         return () => receivers.delete(channel);
       },
-      receiveOnce: () => () => {},
+      receiveOnce: (channel: string, handler: (data: any) => void) => {
+        receivers.set(channel, handler);
+
+        return () => receivers.delete(channel);
+      },
       reply: (channel: string, data: any) =>
         report.replies.push([channel, data]),
       request: () => new Promise(() => {}),
       send: (channel: string, data: any) => {
         if (channel === 'workerError') {
           report.workerErrors.push(data);
+        }
+
+        if (channel === 'chooseFromList') {
+          // Not plain data yet, as the page's transport makes it.
+          const [choice] = data.choices();
+
+          report.asked.push(data.key());
+          setTimeout(() => receivers.get('chooseFromList')!(choice.id()));
+        }
+
+        if (channel === 'remote' && data.message.channel === 'chooseFromList') {
+          report.askedAway.push(keyOf(data.message.data));
+          setTimeout(() =>
+            receivers.get('remote')!({
+              seat: data.seat,
+              message: {
+                channel: 'chooseFromList',
+                data: answerTo(data.message.data),
+              },
+            })
+          );
         }
       },
     },
@@ -250,10 +318,17 @@ const play = (name: string, setup: Setup): void => {
   }
 
   // Played by the computer, so that nobody need answer the human seat's choices.
-  receivers.get('setOption')!({ name: 'automateLocalPlayer', value: true });
+  receivers.get('setOption')!({
+    name: 'automateLocalPlayer',
+    value: !name.startsWith('asked:'),
+  });
 
-  Object.entries({ ...SMALL_MAP, ...setup }).forEach(([option, value]) =>
-    receivers.get('setOption')!({ name: option, value })
+  const { before = {}, ...options } = setup;
+
+  [before, { ...SMALL_MAP, ...options }].forEach((sent) =>
+    Object.entries(sent).forEach(([option, value]) =>
+      receivers.get('setOption')!({ name: option, value })
+    )
   );
 
   receivers.get('start')!(null);
@@ -431,6 +506,144 @@ if (scenario !== null) {
       'SimpleAIClient',
       'SimpleAIClient',
     ]);
+  }
+
+  // A person's seat left to chance (#2350).
+  {
+    const [random, leader, players, remote] = [
+        'asked:random',
+        'asked:leader',
+        'asked:players',
+        'asked:remote',
+      ].map(run),
+      questions = ['choose-civilization', 'choose-leader'];
+
+    expect(
+      'left on Random in the setup, it is given a civilization and a leader, and nothing is asked',
+      [
+        random!.asked,
+        random!.players.map(({ client }) => client),
+        random!.players[0]!.civilization !== 'Roman',
+        random!.players[0]!.leader !== null,
+      ],
+      [[], ['DataTransferClient', 'SimpleAIClient'], true, true]
+    );
+    expect(
+      'nor is a leader left on Random',
+      [leader!.asked, leader!.players[0]!.civilization],
+      [[], 'Roman']
+    );
+    expect(
+      'started without a setup, though one was sent before, it is asked',
+      players!.asked.filter((key) => questions.includes(key))[0],
+      'choose-civilization'
+    );
+    expect(
+      'and so is a person on another page, where the one here is not',
+      [remote!.asked, remote!.askedAway[0]],
+      [[], 'choose-civilization']
+    );
+  }
+
+  // The draw itself: never what another seat has, nor what the rules keep off the map beside it, unless nothing's left.
+  {
+    const civilization = (name: string) =>
+        ({ [name]: class extends Civilization {} }[name]!),
+      [One, Two, Three, Four] = ['One', 'Two', 'Three', 'Four'].map(
+        civilization
+      ),
+      all = [One, Two, Three, Four],
+      rules = new RuleRegistry(),
+      map = {
+        topologyId: 'square',
+        generatorId: 'earth',
+        width: 80,
+        height: 50,
+      },
+      nothing = { CivilizationType: null, LeaderType: null },
+      drawn = (chosen: unknown[], choice: any = nothing): string[] => [
+        ...new Set(
+          [0, 0.2, 0.4, 0.6, 0.8, 0.99].map((random) => {
+            const { CivilizationType, LeaderType } = drawSeatChoice(
+              choice,
+              chosen as any,
+              map,
+              {
+                civilizations: { entries: () => all },
+                leaders: {
+                  getByCivilization: (Type: Function) => [
+                    { name: `${Type.name}-leader` },
+                  ],
+                },
+                rules,
+              } as any,
+              () => random
+            );
+
+            return `${CivilizationType?.name} ${LeaderType?.name}`;
+          })
+        ),
+      ],
+      beside = drawn([One]),
+      // How many random numbers a draw of `One`'s leader takes, and whom it draws with the highest.
+      leaderOf = (...names: string[]): [string | undefined, number] => {
+        let taken = 0;
+
+        const { LeaderType } = drawSeatChoice(
+          { CivilizationType: One, LeaderType: null } as any,
+          [One] as any,
+          map,
+          {
+            civilizations: { entries: () => all },
+            leaders: {
+              getByCivilization: () => names.map((name) => ({ name })),
+            },
+            rules,
+          } as any,
+          () => {
+            taken++;
+
+            return 0.99;
+          }
+        );
+
+        return [LeaderType?.name, taken];
+      };
+
+    expect(
+      'a leader is drawn from several; a single one is had without a random number, so a seeded game stays as it was',
+      [leaderOf('first', 'second'), leaderOf('only')],
+      [
+        ['second', 1],
+        ['only', 0],
+      ]
+    );
+
+    // Two and One start too close together to share this Earth.
+    rules.register(
+      new CivilizationAllowed(
+        new Effect(
+          (Type: unknown, chosen: readonly unknown[], { generatorId }: any) =>
+            generatorId !== 'earth' || Type !== Two || !chosen.includes(One)
+        )
+      )
+    );
+
+    expect(
+      'any civilization no other seat has, with a leader of its own; not one ruled out beside another’s on this map, unless there is no other; and what was chosen is kept',
+      [
+        beside,
+        drawn([One]),
+        drawn([One, Three, Four]),
+        drawn([Three], { CivilizationType: Three, LeaderType: null }),
+      ],
+      [
+        ['Two Two-leader', 'Three Three-leader', 'Four Four-leader'],
+        ['Three Three-leader', 'Four Four-leader'],
+        ['Two Two-leader'],
+        ['Three Three-leader'],
+      ]
+    );
   }
 
   // No human at all.

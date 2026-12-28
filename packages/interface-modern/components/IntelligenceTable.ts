@@ -10,7 +10,12 @@ import { advanceNames } from '@civ-clone/ui-client/lib/advances';
 import { cityNameText } from '@civ-clone/ui-client/components/lib/city';
 import { button } from '@civ-clone/ui-component-button/button';
 import { civilizationPlural, leaderName } from '@civ-clone/ui-client/lib/names';
-import { OfferLine, offerLines } from '@civ-clone/ui-client/lib/offers';
+import {
+  OfferLine,
+  betweenTurns,
+  offerLines,
+  redrawWithTurn,
+} from '@civ-clone/ui-client/lib/offers';
 import { nationCell } from './lib/nationCell';
 import { s } from '@dom111/element';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
@@ -225,6 +230,10 @@ export class IntelligenceTable extends FilterableWindow {
   // Whether the report is being asked for again as something was done about an offer.
   #focusOffer = false;
   #civilization: string | null;
+  // As the engine last sent them.
+  #rows: IntelligenceRow[] = [];
+  // The row whose details are under the table.
+  #detailed: IntelligenceRow | null = null;
   #details: HTMLElement = s(
     '<div class="ui-report-details-area" aria-live="polite"></div>'
   );
@@ -326,6 +335,8 @@ export class IntelligenceTable extends FilterableWindow {
       s('<div></div>', this.#empty, this.#table.element(), this.#details)
     );
 
+    redrawWithTurn(this, () => this.#turnChanged());
+
     this.update();
   }
 
@@ -340,6 +351,7 @@ export class IntelligenceTable extends FilterableWindow {
         ? rows
         : rows.filter((row) => row.civilization === this.#civilization);
 
+    this.#rows = shown;
     this.#statuses.clear();
     shown.forEach(({ civilization }) => {
       const status =
@@ -362,7 +374,8 @@ export class IntelligenceTable extends FilterableWindow {
     // An embassy just established: what it tells us, straight away. Or the one whose offers have changed.
     const chosen = shown.find(
       ({ civilization }) =>
-        civilization === (this.#chosen ?? this.#civilization)
+        civilization ===
+        (this.#chosen ?? this.#detailed?.civilization ?? this.#civilization)
     );
 
     if (chosen !== undefined) {
@@ -380,11 +393,43 @@ export class IntelligenceTable extends FilterableWindow {
     this.reread();
   }
 
+  // What can be sent from the details goes as the turn ends, and is asked for afresh as the next starts (#2344): for
+  //  every row, whichever's details are shown, as any may be opened then.
+  #turnChanged(): void {
+    const sends = ({ offers, talks }: IntelligenceRow): boolean =>
+        Boolean(offers || talks),
+      row = this.#detailed;
+
+    if (!betweenTurns()) {
+      if (this.#rows.some(sends)) {
+        // Whichever's details are shown once it's answered.
+        this.#chosen = null;
+        this.update();
+      }
+
+      return;
+    }
+
+    if (row === null || !sends(row)) {
+      return;
+    }
+
+    const within = this.#details.contains(document.activeElement);
+
+    this.#showDetails(row);
+
+    // On a button that's gone: back to the row it was about.
+    if (within) {
+      this.#table.rowElement(row.civilization)?.focus();
+    }
+  }
+
   #showDetails(row: IntelligenceRow): void {
+    this.#detailed = row;
     this.#details.replaceChildren(
       renderIntelligenceDetails(
         row,
-        (chosen) => this.#openTalks(chosen),
+        betweenTurns() ? null : (chosen) => this.#openTalks(chosen),
         offerLines(row, this.#transport, () => this.#offersChanged(row))
       )
     );

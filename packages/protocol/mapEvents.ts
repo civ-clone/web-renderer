@@ -27,6 +27,8 @@ export type UnitMoved = {
   unit: MapEventUnit;
   from: MapEventSquare;
   to: MapEventSquare;
+  // Whether a ship (or other transport) carried it there, having made the step first.
+  carried?: true;
 };
 
 /** A battle, and who won it. The loser is gone from its square in the patches that follow. */

@@ -4155,10 +4155,12 @@ chooseMapTileset('square', '');
       unit: Tile['units'][number],
       from: [number, number],
       to: [number, number],
-      player = 'Player-1'
+      player = 'Player-1',
+      carried = false
     ) =>
       glider.mapEvent({
         kind: 'moved',
+        ...(carried ? { carried } : {}),
         unit: {
           id: unit.id,
           type: 'Phalanx',
@@ -4652,7 +4654,7 @@ chooseMapTileset('square', '');
 
   repatched([0, 1, [ship, cargo]], [1, 1, []]);
   stepped(ship, [0, 1], [1, 1]);
-  stepped(cargo, [0, 1], [1, 1]);
+  stepped(cargo, [0, 1], [1, 1], 'Player-1', true);
   patch([0, 1, []], [1, 1, [ship, cargo]]);
   runFrames(3);
 
@@ -4663,7 +4665,7 @@ chooseMapTileset('square', '');
   // A rival's isn't said to be aboard once it's in port, which its patch, coming while it still sails in, says.
   repatched([1, 1, []], [0, 1, [ship, cargo]]);
   stepped(ship, [0, 1], [1, 1]);
-  stepped(cargo, [0, 1], [1, 1]);
+  stepped(cargo, [0, 1], [1, 1], 'Player-1', true);
   patch([0, 1, []], [1, 1, [ship, { ...cargo, aboard: null }]]);
   runFrames(3);
 
@@ -4680,6 +4682,53 @@ chooseMapTileset('square', '');
     [false, ['Unit-S'], [['Unit-S', 2]]]
   );
   repatched([1, 1, []]);
+
+  // What a ship carries is never drawn while the ship moves on at sea (#2379), though its step comes too long after the
+  //  ship's to ride along with it: not on the tile left, nor walking on the water. One that leaves its ship is.
+  const sea = [0, 1].map((x) => tiles[1 * 4 + x] as Tile),
+    wasWater = sea.map(({ isWater }) => isWater),
+    walkersShown = () => [...walkers.values()].map(({ unit }) => unit?.id),
+    slow: unknown[] = [];
+
+  sea.forEach((tile) => (tile.isWater = true));
+  repatched([0, 1, [ship, cargo]], [1, 1, []]);
+  walkersSet.length = 0;
+  stepped(ship, [0, 1], [1, 1]);
+  patch([0, 1, [cargo]], [1, 1, [ship]]);
+  runFrames(5);
+  slow.push(unitOn(0, 1), walkersShown());
+  stepped(cargo, [0, 1], [1, 1], 'Player-1', true);
+  patch([0, 1, []], [1, 1, [ship, cargo]]);
+  runFrames(1);
+  slow.push(walkersShown());
+  runFrames();
+  slow.push(
+    unitOn(1, 1),
+    walkersSet.some(([, marker]) => marker?.unit?.id === cargo.id)
+  );
+
+  stepped(cargo, [1, 1], [0, 1]);
+  patch([1, 1, [ship]], [0, 1, [{ ...cargo, aboard: null }]]);
+  runFrames(1);
+  slow.push(walkersShown());
+  runFrames();
+  slow.push(unitOn(0, 1));
+
+  expect(
+    'a ship’s cargo isn’t drawn as the ship moves on, however late its step; one that leaves its ship is, walking and there',
+    slow,
+    [
+      null,
+      ['Unit-S'],
+      ['Unit-S'],
+      ['Unit-S', 2],
+      false,
+      ['Unit-P'],
+      ['Unit-P', 1],
+    ]
+  );
+  sea.forEach((tile, index) => (tile.isWater = wasWater[index]!));
+  repatched([0, 1, []], [1, 1, []]);
 
   // Out of a city: from where it stood, in front of the buildings, at the height a unit in a city stands at (its stand
   //  over the highest of the land under it, at the square's middle), though the land in front lies a little higher or
@@ -5855,6 +5904,35 @@ chooseMapTileset('square', '');
       ],
     ]
   );
+
+  // One attacking from aboard its ship, as an aircraft does from its Carrier, is drawn attacking, straight after the ship
+  //  has carried it there too (#2379).
+  const flown = { ...walker, aboard: 'Unit-S' } as Tile['units'][number],
+    carrier = unitOf('Unit-S', 1);
+
+  repatched([0, 1, [carrier, flown]], [1, 1, []], [2, 1, [rival]]);
+  stepped(carrier, [0, 1], [1, 1]);
+  runFrames(5);
+  stepped(flown, [0, 1], [1, 1], 'Player-1', true);
+  patch([0, 1, []], [1, 1, [carrier, flown]]);
+  fought(flown, [1, 1], rival, [2, 1], 'attacker');
+  patch([1, 1, [carrier, flown]], [2, 1, []]);
+
+  const fromAboard = new Set<unknown>();
+
+  for (let frame = 0; frame < 60; frame++) {
+    runFrames(1);
+    fighters()
+      .filter(([drawnAs]) => drawnAs === 'battle')
+      .forEach(([, id]) => fromAboard.add(id));
+  }
+
+  expect(
+    'a unit attacking from aboard its ship is drawn attacking',
+    [...fromAboard],
+    ['Unit-A']
+  );
+  repatched([1, 1, []], [2, 1, []]);
 
   // Lost: the attacker fades away at the edge, and never comes back; the defender stands.
   repatched([1, 1, [walker]], [2, 1, [rival]]);

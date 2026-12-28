@@ -36,6 +36,7 @@ import {
 } from '../../contributions';
 import { narrowedOnTile, wasSentTo } from '../foreignForViewer';
 import { Rubble, instance as rubbleInstance } from '../../lib/rubble';
+import { sendMoved } from '../../AdditionalData/aboard';
 import { sendsTileYields } from '../../AdditionalData/cityTileYields';
 import type UnknownCity from '../../UnknownObjects/City';
 import {
@@ -67,7 +68,7 @@ export type PatchEventsContext = Pick<
     // The rubble destroyed cities leave, which breaks down as the turns go (`lib/rubble.ts`): every client's the same.
     rubble?: Pick<Rubble, 'changing'>;
     // Whether a unit that moved was aboard something: the game's own, unless given.
-    transports?: Pick<typeof defaultGame.transports, 'hasUnit'>;
+    transports?: Pick<typeof defaultGame.transports, 'getByUnit' | 'hasUnit'>;
   };
 
 export const registerPatchEvents = (
@@ -307,7 +308,7 @@ export const registerPatchEvents = (
         'hasCargo' in unit ||
         (ctx.transports ?? defaultGame.transports).hasUnit(unit);
 
-      ctx.patches.flush();
+      sendMoved(unit, () => ctx.patches.flush(), ctx.transports);
 
       if (boarding) {
         ctx.patches.tile(fromTile);

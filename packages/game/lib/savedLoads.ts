@@ -1,4 +1,5 @@
 import { t } from 'i18next';
+import { storeCarriedRaised } from '@civ-clone/ui-client/lib/raisedActions';
 import {
   AskRepair,
   PendingLoad,
@@ -9,6 +10,19 @@ import {
 // An error's message, for saying: anything thrown, `Error` or not.
 const describe = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
+
+/**
+ * Drops what was raised in a game handed over (#2107), unless `load` is the save that was: the hand-over's may have been
+ *  given up for the menu, and another save, whose player can have the same id, loaded from there (#2343).
+ */
+export const keepRaisedFor = (
+  load: PendingLoad | null,
+  handedOver: boolean
+): void => {
+  if (load === null || !handedOver) {
+    storeCarriedRaised(null);
+  }
+};
 
 /** The name a save handed over has, for its fixed copy's: the file's own, or none to speak of. */
 export const savedName = ({ data }: PendingLoad): string => {

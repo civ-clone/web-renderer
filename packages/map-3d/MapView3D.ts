@@ -346,9 +346,9 @@ export class MapView3D implements MapRenderer {
   //  it once it's there.
   #walkingUnits = new Map<string, Unit>();
   #heldFor = new Map<string, Set<string>>();
-  // Those of them that set off aboard something: a rival's isn't said to be aboard once it's in port, though it's still
-  //  sailing in (#1966).
-  #setOffAboard = new Set<string>();
+  // Those of them a ship carries, as each one's last step said: a rival's isn't said to be aboard once it's in port,
+  //  though it's still sailing in (#1966), and one that's left its ship may still be.
+  #carried = new Set<string>();
   // What each walker was last drawn as.
   #walkersDrawn = new Map<string, string>();
   // How far each walker's gone, by its id, and where it was last drawn: its figures' legs keep up (`STRIDE`).
@@ -1460,7 +1460,7 @@ export class MapView3D implements MapRenderer {
    */
   mapEvent(event: MapEvent): void {
     if (event.kind === 'moved') {
-      this.#walk(event.unit, event.from, event.to);
+      this.#walk(event.unit, event.from, event.to, event.carried === true);
       this.#face(event.unit.id, event.from, event.to);
 
       return;
@@ -1588,6 +1588,8 @@ export class MapView3D implements MapRenderer {
     // Standing where it walked to, waiting for its step's patch: it fights from there, and the battle's patch is the one
     //  it waits for now.
     this.#stepsOn(attacker.id);
+    // Drawn on its own from now on, though a ship brought it there.
+    this.#carried.delete(attacker.id);
 
     const [fromU, fromV] = this.#land.layout.centre(
         attacker.tile.x,
@@ -1704,7 +1706,12 @@ export class MapView3D implements MapRenderer {
   //  nor a rival's off the screen, or with others' units' moves not shown, unless it's walking already; nor one the
   //  page doesn't have where it set off from, as one stepping out of the dark: those are drawn where the patch puts
   //  them, at once.
-  #walk(unit: MapEventUnit, from: Coordinate, to: Coordinate): void {
+  #walk(
+    unit: MapEventUnit,
+    from: Coordinate,
+    to: Coordinate,
+    carried: boolean
+  ): void {
     const speed = this.#walkOptions?.speed() ?? 'normal';
 
     // The unit ringed: where it is now, as the map has it, walked or not.
@@ -1756,10 +1763,10 @@ export class MapView3D implements MapRenderer {
 
     this.#walkingUnits.set(unit.id, seen);
 
-    if (seen.aboard) {
-      this.#setOffAboard.add(unit.id);
-    } else if (!walking) {
-      this.#setOffAboard.delete(unit.id);
+    if (carried) {
+      this.#carried.add(unit.id);
+    } else {
+      this.#carried.delete(unit.id);
     }
 
     this.#awaiting.set(unit.id, {
@@ -2112,8 +2119,13 @@ export class MapView3D implements MapRenderer {
 
   // What a walker's drawn as: its units alone, as a square's marked, the one on top the one ringed or the best
   //  defender; their figures turned as it goes, not as they last went. Nothing with its units hidden (`t`), unless
-  //  the one ringed is among them.
+  //  the one ringed is among them; nor for one of only what a ship carries, whose steps came too long after the ship's
+  //  to ride along with it (`RIDE`), as the ship's drawn on its own walk (#2379).
   #walkerMarker(ids: readonly string[]): TileMarker | null {
+    if (ids.every((id) => this.#carried.has(id) && id !== this.#ringed)) {
+      return null;
+    }
+
     const units = ids.flatMap((id) => {
       const unit = this.#walkingUnits.get(id);
 
@@ -2121,9 +2133,9 @@ export class MapView3D implements MapRenderer {
         return [];
       }
 
-      // Aboard until it's there, as it set off, whatever its patch says of it since.
-      return !unit.aboard && this.#setOffAboard.has(id)
-        ? [{ ...unit, aboard: 'set off aboard' }]
+      // Aboard until it's there, whatever its patch says of it since.
+      return !unit.aboard && this.#carried.has(id)
+        ? [{ ...unit, aboard: true as const }]
         : [unit];
     });
 
@@ -2132,7 +2144,8 @@ export class MapView3D implements MapRenderer {
     return this.#unitsMarker(units, this.#ringed, true);
   }
 
-  // What units on their own are drawn as, as a square's are marked, with no city.
+  // What units on their own are drawn as, as a tile's are marked, with no city: always one of them, as one aboard a
+  //  ship that's drawn without it, an aircraft taking off or attacking say, isn't seen as its cargo.
   #unitsMarker(
     units: Unit[],
     ringed: string | null = this.#ringed,
@@ -2143,7 +2156,11 @@ export class MapView3D implements MapRenderer {
   ): TileMarker | null {
     return this.#ringedAsChosen(
       markerFor(
-        { city: null, units, isWater: atSea },
+        {
+          city: null,
+          units,
+          isWater: atSea && units.some(({ aboard }) => !aboard),
+        },
         ringed,
         this.#unitsShown,
         this.#words,
@@ -2218,7 +2235,7 @@ export class MapView3D implements MapRenderer {
       this.#heldFor.get(unit)?.forEach((key) => squares.add(key));
       this.#heldFor.delete(unit);
       this.#walkingUnits.delete(unit);
-      this.#setOffAboard.delete(unit);
+      this.#carried.delete(unit);
     });
   }
 

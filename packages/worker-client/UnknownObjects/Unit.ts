@@ -5,6 +5,7 @@ import Player from '@civ-clone/core-player/Player';
 import Tile from '@civ-clone/core-world/Tile';
 import { defaultGame } from '@civ-clone/core-game/defaultGame';
 import UnitImprovement from '@civ-clone/core-unit-improvement/UnitImprovement';
+import { isAboard } from '../AdditionalData/aboard';
 // Read when a stand-in is made, never as this is imported: contributions imports this.
 import {
   ForeignValue,
@@ -120,7 +121,7 @@ export class Unit extends DataObject {
     return unit !== null &&
       unit.tile().isWater() &&
       defaultGame.cities.getByTile(unit.tile()) === null &&
-      defaultGame.transports.hasUnit(unit)
+      isAboard(unit)
       ? true
       : null;
   }

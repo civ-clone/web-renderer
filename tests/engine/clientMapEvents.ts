@@ -6,7 +6,7 @@
 //   the way) sends nothing;
 // - a move goes with the unit as the page holds it (a rival's by its stand-in), its player, and the squares it left and
 //   entered: the player's own always, anyone else's between squares the player knows, one in sight, and everyone's to
-//   a watcher of the whole map;
+//   a watcher of the whole map; and it says so where a ship carried the unit;
 // - a battle: both sides and who won; the player's own always (attacking or attacked), anyone else's between known
 //   squares, one side in sight; a defeat that wasn't a battle sends nothing, and a defeat raised twice is sent once;
 // - a failure telling of one doesn't escape into the engine's move or attack;
@@ -15,6 +15,8 @@
 import registerMapEvents from '@civ-clone/ui-worker-client/Client/mapEvents';
 import { MapEvent } from '@civ-clone/ui-protocol/mapEvents';
 import { Move } from '@civ-clone/library-unit/Actions/Move';
+import TransportManifest from '@civ-clone/core-unit-transport/TransportManifest';
+import { defaultGame } from '@civ-clone/core-game/defaultGame';
 import { SneakMove } from '@civ-clone/library-unit/Actions/SneakMove';
 
 const failures: string[] = [];
@@ -223,6 +225,29 @@ const player = (id: string, pageId: string = id) => ({
       moved('Diplomat-1', 'Diplomat', 'Player-1', near, nearToo),
     ]
   );
+}
+
+// A ship's cargo steps after it, to where it is: carried (#2379). One that steps off its ship isn't.
+{
+  const { emit, sent } = setUp(),
+    trireme = unitOf('Trireme', ours, near, 'Trireme-1'),
+    musketeers = unitOf('Musketeers', ours, near, 'Musketeers-1'),
+    manifest = new TransportManifest(trireme, musketeers, near);
+
+  defaultGame.transports.register(manifest);
+  step(emit, trireme, near, nearToo);
+  step(emit, musketeers, near, nearToo);
+  step(emit, musketeers, nearToo, near);
+  defaultGame.transports.unregister(manifest);
+
+  expect('cargo is said to be carried, and landing not', sent, [
+    moved('Trireme-1', 'Trireme', 'Player-1', near, nearToo),
+    {
+      ...moved('Musketeers-1', 'Musketeers', 'Player-1', near, nearToo),
+      carried: true,
+    },
+    moved('Musketeers-1', 'Musketeers', 'Player-1', nearToo, near),
+  ]);
 }
 
 // Not steps.

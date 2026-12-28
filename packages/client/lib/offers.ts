@@ -1,7 +1,11 @@
 import { IntelligenceRow } from '@civ-clone/ui-protocol/reports';
 import { PutOffer, offerText, offeredText } from './offerText';
 import { closeWithView } from './reports';
-import { OpenedWith, closesWithGame } from '@civ-clone/ui-platform/lib/opened';
+import {
+  Opened,
+  OpenedWith,
+  closesWithGame,
+} from '@civ-clone/ui-platform/lib/opened';
 import { offerDeals } from './offerDeals';
 import Transport from '../Transport';
 import { civilizationPlural } from './names';
@@ -17,6 +21,49 @@ import { tell } from './messages';
 const withTurn = new OpenedWith();
 
 export const closeOfferWindows = (): void => withTurn.close();
+
+// Whether the player's turn has ended and the next hasn't started, when nothing is listening for an offer, nor for
+//  anything else sent from a report (#2344).
+let turnOver = false;
+
+export const betweenTurns = (): boolean => turnOver;
+
+// The reports open that can send something, with what draws each again.
+const reports = new Map<Opened, () => void>();
+
+/**
+ * Has `report` drawn again as the player's turn ends, without what can't be sent till the next (`betweenTurns`), and as
+ *  the next starts, with what can be sent then.
+ */
+export const redrawWithTurn = (report: Opened, redraw: () => void): void => {
+  report.on('close', () => reports.delete(report));
+  reports.set(report, redraw);
+};
+
+const setTurnOver = (over: boolean): void => {
+  if (turnOver === over) {
+    return;
+  }
+
+  turnOver = over;
+
+  [...reports.values()].forEach((redraw) => {
+    // One that fails mustn't leave the rest as they were, nor stop the turn.
+    try {
+      redraw();
+    } catch (error) {
+      console.error("A report couldn't be drawn again:", error);
+    }
+  });
+};
+
+/** The player's turn has ended: what's open on an offer closes, and the reports say no more than they can do. */
+export const offersTurnEnded = (): void => {
+  closeOfferWindows();
+  setTurnOver(true);
+};
+
+export const offersTurnStarted = (): void => setTurnOver(false);
 
 // Whether an offer put to the player still stands, as the game being played says (`GameFeed`): a report left open goes on
 //  showing one that has lapsed, whose button then does nothing (#2253).
@@ -123,7 +170,7 @@ export type OfferLine = {
 
 /**
  * What the Intelligence Report says and does of offers with one civilization: theirs to answer, the player's own to take
- *  back, and what may be offered. None where a person doesn't play them.
+ *  back, and what may be offered. None where a person doesn't play them, nor between the player's turns.
  */
 export const offerLines = (
   { civilization, offers }: IntelligenceRow,
@@ -131,7 +178,7 @@ export const offerLines = (
   // Once something's been done that the report doesn't show yet.
   changed: () => void
 ): OfferLine[] => {
-  if (!offers) {
+  if (!offers || turnOver) {
     return [];
   }
 

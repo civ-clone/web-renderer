@@ -100,7 +100,7 @@ export const coloursOf = (
 
 /**
  * The unit the 2D map draws on top of `units` (`unitShown`): the active one, or the best defender, `atSea` of those
- *  aboard nothing.
+ *  aboard nothing, if any is.
  */
 export const unitOnTop = (
   units: readonly Unit[],

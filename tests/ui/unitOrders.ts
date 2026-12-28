@@ -6,6 +6,8 @@
 import { Tile, Unit, UnitAction } from '@civ-clone/ui-protocol/types';
 import ActiveUnitController from '@civ-clone/ui-client/game/ActiveUnitController';
 import openCarriedOrder, {
+  mapHeldForOrder,
+  onMapLetGo,
   provideOpenWindows,
 } from '@civ-clone/ui-client/lib/carriedOrder';
 import {
@@ -14,10 +16,17 @@ import {
   unitActionAnswered,
   unitActionPrompts,
 } from '@civ-clone/ui-client/lib/unitActionPrompts';
+import {
+  InterfaceManifest,
+  SLOTS,
+  applyInterface,
+  registerInterface,
+} from '@civ-clone/ui-platform/lib/interfaceMode';
 import HaltedUnits from '@civ-clone/ui-client/lib/haltedUnits';
 import { TransportHandledAction } from '@civ-clone/ui-protocol/Transport';
 import UnitOrderPrompts from '@civ-clone/ui-client/game/UnitOrderPrompts';
 import { neighbourOrders } from '@civ-clone/ui-client/lib/unitActions';
+import { choiceList } from '@civ-clone/ui-client/lib/choiceList';
 import topologyFor from '@civ-clone/ui-client/lib/topologyFor';
 
 const failures: string[] = [];
@@ -302,6 +311,186 @@ const mapStays = async (): Promise<void> => {
   expect('an order with no window of its own holds nothing', drawn(), [
     'setCenter:0',
   ]);
+
+  // More of what a hold can end with, or go on over (#2343). Windows that say when they close, as the page's do.
+  {
+    type Shown = { isConnected: boolean; close(): void };
+
+    const shown: Shown[] = [],
+      show = (): Shown => {
+        const listeners: (() => void)[] = [],
+          window = {
+            isConnected: true,
+            addEventListener: (_: 'close', listener: () => void) =>
+              void listeners.push(listener),
+            close: (): void => {
+              window.isConnected = false;
+              shown.splice(shown.indexOf(window), 1);
+              listeners.forEach((listener) => listener());
+            },
+          };
+
+        shown.push(window);
+
+        return window;
+      },
+      // What each window of the order's does once it's chosen from.
+      picks: (() => void)[] = [],
+      asks = ({ action, perform }: UnitActionPromptContext): void => {
+        const window = show();
+
+        picks.push((): void => {
+          window.close();
+          perform(action).then((actions) => {
+            if (actions?.length) {
+              asks({ action, perform } as UnitActionPromptContext);
+            }
+          });
+        });
+      },
+      unregisterAsks = unitActionPrompts.register('FixtureHeld', {
+        prompt: asks,
+      }),
+      replies: ((orders: unknown[]) => void)[] = [],
+      offered = [act('FixtureHeld', 3)],
+      give = async (id: string, orders: unknown[] = offered) => {
+        const given = openCarriedOrder(makeUnit(id, 3), 'FixtureHeld', {
+          portal: { isVisible: () => true, setCenter: () => {} },
+          transport: {
+            request: () =>
+              new Promise((resolve) => void replies.push(resolve as any)),
+            send: () => {},
+          } as any,
+        });
+
+        replies.shift()!(orders);
+        await given;
+      },
+      hear = (id: string): void =>
+        unitActionAnswered({ id, unitAction: 'FixtureHeld' }, null);
+    let lets = 0;
+
+    const stop = onMapLetGo(() => lets++);
+
+    provideOpenWindows(() => shown.slice());
+
+    // The last choice made: its frame comes before what's still offered does.
+    await give('B');
+    picks.shift()!();
+    await settled();
+    hear('B');
+
+    const early = [mapHeldForOrder(), lets];
+
+    replies.shift()!([]);
+    await settled();
+
+    const answeredLast = [lets, mapHeldForOrder()];
+
+    await give('B');
+    shown[0]!.close();
+
+    const closing = lets;
+
+    await settled();
+    expect(
+      'the map is asked to be drawn again once an order lets it go: its last choice answered, or its window closed',
+      [early, answeredLast, closing, lets],
+      [[true, 0], [1, false], 1, 2]
+    );
+    picks.splice(0);
+
+    // Two units' windows.
+    await give('B');
+    await give('C');
+    shown[1]!.close();
+    await settled();
+
+    const oneLeft = [mapHeldForOrder(), lets];
+
+    shown[0]!.close();
+    await settled();
+    expect(
+      'one of two orders’ windows closed, the other still holds the map',
+      [oneLeft, mapHeldForOrder(), lets],
+      [[true, 2], false, 3]
+    );
+    picks.splice(0);
+
+    // Something else's window, opened as soon as the page gets on to the next thing after the answer.
+    await give('B');
+    picks.shift()!();
+    hear('B');
+
+    let news: Shown | null = null;
+
+    setTimeout(() => (news = show()));
+    replies.shift()!([]);
+    await settled();
+    expect(
+      'a window opened by something else as the order’s answer comes doesn’t hold it',
+      [news !== null, shown.length, mapHeldForOrder()],
+      [true, 1, false]
+    );
+    news!.close();
+
+    // One that leads to another window before it's sent: a target to choose, here.
+    let target: (value: string) => void = () => {};
+
+    choiceList.provide('fixture', (_title, _rows, onChoose) => {
+      const window = show();
+
+      target = (value): void => {
+        window.close();
+        onChoose(value);
+      };
+
+      return { ...window, autoChosen: () => false, on: () => {} };
+    });
+    registerInterface({
+      schema: 1,
+      id: 'fixture',
+      name: 'fixture',
+      theme: 'fixture',
+      slots: Object.fromEntries(
+        SLOTS.map((slot) => [slot, 'fixture'])
+      ) as InterfaceManifest['slots'],
+      features: [],
+    });
+    applyInterface('fixture', null, {
+      setAttribute: () => {},
+    } as unknown as HTMLElement);
+
+    await give('B', [{ ...offered[0]!, targets: ['One', 'Two'] }]);
+    picks.shift()!();
+    await settled();
+
+    const second = [shown.length, mapHeldForOrder()];
+
+    shown[0]!.close();
+    await settled();
+
+    const unsent = mapHeldForOrder();
+
+    await give('B', [{ ...offered[0]!, targets: ['One', 'Two'] }]);
+    picks.shift()!();
+    target('One');
+    await settled();
+
+    const sent = [shown.length, mapHeldForOrder()];
+
+    hear('B');
+    replies.shift()!([]);
+    await settled();
+    expect(
+      'a second window holds it too, closed without an answer lets it go, and chosen from holds it till that’s answered',
+      [second, unsent, sent, mapHeldForOrder()],
+      [[1, true], false, [0, true], false]
+    );
+
+    stop();
+    unregisterAsks();
+  }
 
   provideOpenWindows(() => []);
 };

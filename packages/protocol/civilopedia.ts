@@ -125,3 +125,7 @@ export interface UnavailableBuildItem {
  *  name can be another's too (the Trade yield, the Trade advance).
  */
 export const yieldEntryKey = (name: string): string => `Yield-${name}`;
+
+/** The class name of the yield whose entry's key is `key`, or `null` for another kind's. */
+export const yieldClassOf = (key: string): string | null =>
+  key.startsWith('Yield-') ? key.slice('Yield-'.length) : null;

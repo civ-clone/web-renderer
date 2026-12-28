@@ -252,9 +252,10 @@ const run = async (): Promise<void> => {
     }
   }
 
-  // A report left open past the turn's end still has its Answer button, which then does nothing (#2253).
+  // An Answer button there as the turn ends, which goes with it (#2344), does nothing if it's pressed (#2253).
   {
     applyInterface('classic', null);
+    received.turnStarted!();
 
     const [line] = offerLines(
         rowWith({
@@ -277,8 +278,6 @@ const run = async (): Promise<void> => {
 
         return count;
       };
-
-    received.turnStarted!();
 
     const whileItStands = await opens();
 
@@ -357,6 +356,173 @@ const run = async (): Promise<void> => {
       ]
     );
     report.close();
+  }
+
+  // Left open as the turn ends, what it could send goes, as nothing listens for it; it's back, as things are then, with
+  //  the next turn (#2344).
+  for (const [look, Report] of [
+    ['classic', IntelligenceReport],
+    ['modern', IntelligenceTable],
+  ] as const) {
+    applyInterface(look, null);
+
+    let asked = 0;
+
+    const put = { id: 'Offer-9', kinds: ['PeaceTerm'] },
+      before = {
+        ...rowWith({ may: ['PeaceTerm'], made: null, put }),
+        talks: true,
+      },
+      after = {
+        ...rowWith({ may: ['PeaceTerm'], made: null, put: null }),
+        talks: true,
+      },
+      reportOf = (rows: IntelligenceRow[][]) =>
+        new Report({
+          ...transport,
+          request: () => {
+            asked++;
+
+            return Promise.resolve(rows.length > 1 ? rows.shift() : rows[0]);
+          },
+        } as unknown as Transport),
+      report = reportOf([[before], [after]]),
+      // One with nothing to send isn't touched.
+      quiet = reportOf([[rowWith(null)]]),
+      buttons = (from: typeof report): (string | undefined)[] =>
+        Array.from(
+          from
+            .element()
+            .querySelectorAll(':scope > .body button:not(.btn-bare)')
+        ).map(({ textContent }) => textContent?.trim());
+
+    await settle();
+
+    if (look === 'modern') {
+      [report, quiet].forEach((shown) =>
+        (shown as IntelligenceTable)
+          .table()
+          .element()
+          .querySelector<HTMLElement>('tbody tr')!
+          .click()
+      );
+    }
+
+    const kept = quiet.element().querySelector('.body p, .ui-report-details'),
+      inTurn = buttons(report);
+
+    received.turnEnded!();
+
+    const between = [buttons(report), asked];
+
+    received.turnStarted!();
+    await settle();
+
+    expect(
+      `an Intelligence Report left open: nothing to press between turns, and what can be done now in the next (${look})`,
+      [
+        inTurn,
+        between,
+        buttons(report),
+        asked,
+        quiet.element().contains(kept),
+        sent.splice(0),
+      ],
+      [
+        ['Send an emissary', 'Answer', 'Offer peace'],
+        [[], 2],
+        ['Send an emissary', 'Offer peace'],
+        3,
+        true,
+        [],
+      ]
+    );
+
+    // One whose answer comes only after the turn has ended has none either; and one that's closed isn't asked about.
+    const late = reportOf([[after]]);
+
+    received.turnEnded!();
+    await settle();
+
+    if (look === 'modern') {
+      (late as IntelligenceTable)
+        .table()
+        .element()
+        .querySelector<HTMLElement>('tbody tr')!
+        .click();
+    }
+
+    const lateButtons = buttons(late);
+
+    [report, quiet, late].forEach((shown) => shown.close());
+    received.turnStarted!();
+    await settle();
+    expect(
+      `nor has one opened as the turn ended, and one closed asks nothing (${look})`,
+      [lateButtons, asked],
+      [[], 4]
+    );
+  }
+
+  // The modern report asks again as the next turn starts whichever row's details are open, or none: any may be opened
+  //  then, and mustn't bring back last turn's buttons.
+  {
+    applyInterface('modern', null);
+
+    const rows = (put: { id: string; kinds: string[] } | null) => [
+        {
+          ...rowWith({ may: ['PeaceTerm'], made: null, put } as OfferKinds),
+          talks: true,
+        },
+        { ...rowWith(null), civilization: 'Zulu' },
+      ],
+      answers = [rows({ id: 'Offer-10', kinds: ['PeaceTerm'] }), rows(null)];
+
+    for (const open of [null, 1]) {
+      let asked = 0;
+
+      const report = new IntelligenceTable({
+          ...transport,
+          request: () => Promise.resolve(answers[Math.min(asked++, 1)]),
+        } as unknown as Transport),
+        press = (row: number): void =>
+          report
+            .table()
+            .element()
+            .querySelectorAll<HTMLElement>('tbody tr')
+            [row]!.click();
+
+      await settle();
+
+      const order = Array.from(
+          report.table().element().querySelectorAll('tbody tr')
+        ).map(({ textContent }) => /Zulu/.test(textContent ?? '')),
+        zulu = order.indexOf(true),
+        other = order.indexOf(false);
+
+      if (open !== null) {
+        press(zulu);
+      }
+
+      received.turnEnded!();
+      received.turnStarted!();
+      await settle();
+      press(other);
+
+      expect(
+        `the modern report, with ${
+          open === null ? 'no row open' : 'one open that can send nothing'
+        } as the turn ends, has none of last turn’s buttons for another opened in the next`,
+        [
+          asked,
+          Array.from(
+            report.element().querySelectorAll('.ui-report-details-area button')
+          ).map(({ textContent }) => textContent?.trim()),
+        ],
+        [2, ['Send an emissary', 'Offer peace']]
+      );
+      report.close();
+    }
   }
 
   const action = {

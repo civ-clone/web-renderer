@@ -1,8 +1,10 @@
 import {
   CivilopediaEntry,
+  yieldClassOf,
   yieldEntryKey,
 } from '@civ-clone/ui-protocol/civilopedia';
 import {
+  EntriesByKey,
   classLink,
   entryName,
   subjectLine,
@@ -65,6 +67,20 @@ const section = (heading: string, lines: string[]): string =>
         .join('')}</ul></section>`;
 
 const unique = (lines: string[]): string[] => Array.from(new Set(lines));
+
+// What an entry points to (`links`), as a link to its entry, or in its class's own words where it has none here: `null`
+//  for what the page can neither list nor name, as a yield within another with no words of its own (#2009). A yield's
+//  key is its entry's, so its class is named by what's in it, and never links to another kind's entry of that name
+//  (#2344).
+const linked = (key: string, entries: EntriesByKey): string | null => {
+  if (entries.has(key)) {
+    return classLink(key, entries);
+  }
+
+  const words = `Civilopedia.class.${yieldClassOf(key) ?? key}`;
+
+  return i18next.exists(words) ? escape(t(words)) : null;
+};
 
 // Whether `value`, an entry's effects or a field of one, names the yield `entry` is about (#1276): by its class name,
 //  or, for a yield of its own, a yield within it that has no entry.
@@ -192,13 +208,8 @@ export const entryHtml = (
       t('Civilopedia.heading.links'),
       unique(
         (entry.links ?? [])
-          // Not to what the page can neither list nor name: a yield within another, with no words of its own (#2009).
-          //  A class with words and no entry is still said.
-          .filter(
-            (key) =>
-              entries.has(key) || i18next.exists(`Civilopedia.class.${key}`)
-          )
-          .map((key) => classLink(key, entries))
+          .map((key) => linked(key, entries))
+          .filter((html): html is string => html !== null)
       )
     ),
     section(

@@ -52,8 +52,8 @@ export interface ReportTableOptions<Row> {
   // A row of the player's own, among everyone's (a Wonder of yours, #992): marked as the sidebar's Power list marks
   //  yours, and named so for a screen reader (`aria-current`).
   current?: (row: Row) => boolean;
-  // The footer, by column key; the first column says what it is unless it's given.
-  totals?: (rows: Row[]) => { [key: string]: ReportCell };
+  // The footer, by column key; the first column says what it is unless it's given. `null` for no footer.
+  totals?: (rows: Row[]) => { [key: string]: ReportCell } | null;
   caption?: string;
   // Names the table for a screen reader when it has no caption, as the only table in its window.
   label?: string;
@@ -460,6 +460,12 @@ export class ReportTable<Row> {
 
     const totals = this.#totals(rows),
       element = document.createElement('tr');
+
+    if (totals === null) {
+      this.#foot.replaceChildren();
+
+      return;
+    }
 
     element.append(
       ...this.#columns.map((column, index) => {
