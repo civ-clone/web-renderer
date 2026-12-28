@@ -37,8 +37,9 @@ export type SeatChoice = {
  * Resolve the civilization, and the leader, a seat chose, or throw for a choice that can't be met: a name nothing
  * answers to, a leader without a civilization or of another one, or a civilization already chosen for a seat. `taken`
  * is shared across one game's seats. `random` or nothing leaves that choice to be drawn (`drawSeatChoice`), or to the
- * `world:built` rules, which keep whatever is set beforehand (civ1-player). A city state's seat can also have a civilization that is only ever one
- * (#2299); with none in the game, its plugins have no city states, and the seat is refused.
+ * `world:built` rules, which keep whatever is set beforehand (civ1-player). A city state's seat can also have a
+ * civilization that is only ever one (#2299); with none in the game, its plugins have no city states, and the seat is
+ * refused.
  */
 export const resolveSeatChoice = (
   seat: Seat,

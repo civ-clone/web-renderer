@@ -147,7 +147,9 @@ export const registerMapEvents = (
         unit: mapEventUnit(unit, from, ctx),
         from: square(from),
         to: square(to),
-        // On the tile it's come to already: one the unit has left is on the tile it left (#2379).
+        // On the tile it's come to already: one the unit has left is on the tile it left (#2379). Sent of a rival's too,
+        //  even into port, where its tile doesn't say what's aboard: a unit seen coming in from the sea, and without
+        //  this drawn beside its ship on the way (#1966), has shown as much.
         ...(carrierOf(unit)?.tile() === to ? { carried: true } : {}),
       });
     }),
