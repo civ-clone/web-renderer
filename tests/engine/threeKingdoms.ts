@@ -7,10 +7,12 @@
 //
 //   --scenario play <file>   Shu a person's, the rest the computer's: 22 turns, then saved to <file>
 //   --scenario load <file>   <file> loaded in a fresh worker, and played on three turns
+//   --scenario finish <file> <file> loaded in a fresh worker, and played to the end of its game
 //   --scenario ends          every seat the computer's, to the scenario's last year
 //   --scenario refused       a seat left out, so the scenario refuses its opening: what the page is sent, in order
 //   --scenario fog <power>   <power> a person's: 20 turns, watching what the page is sent of the other powers
 //   --scenario researched    Shu a person's, who is given every advance there is, then three turns
+//   --scenario story <file>   Wei a person's: six turns, saved to <file>, then given Ye, and a turn more
 //
 // Imports `src/js/pluginSets.ts`, never `src/js/plugins.ts`, which would run every plugin in the default set.
 
@@ -38,6 +40,16 @@ import { instance as yearInstance } from '@civ-clone/core-game-year/Year';
 import { instance as turnInstance } from '@civ-clone/core-turn-based-game/Turn';
 import { instance as clientRegistryInstance } from '@civ-clone/core-client/ClientRegistry';
 import Player from '@civ-clone/core-player/Player';
+import PlayerTreasury from '@civ-clone/core-treasury/PlayerTreasury';
+import { GameScope } from '@civ-clone/ui-platform/lib/registry';
+import { Notification } from '@civ-clone/ui-client/game/NotificationQueue';
+import {
+  OBJECTIVES_REPORT,
+  followObjectives,
+} from '@civ-clone/ui-client/game/ObjectivesFollow';
+import { playerStats } from '@civ-clone/ui-client/lib/playerStats';
+import { pluginReports } from '@civ-clone/ui-client/lib/pluginReports';
+import reportEntries from '@civ-clone/ui-client/lib/reportEntries';
 import pluginSets from '../../src/js/pluginSets';
 import { pluginsFrom } from '@civ-clone/ui-worker-client/Plugins';
 import {
@@ -96,6 +108,15 @@ type Report = {
     asked: number;
     offered: boolean;
   } | null;
+  // The storyline (core-objective): each list of objectives the person's page was sent, in order, with the turn it
+  //  was sent in and how; each reward core-objective paid into a treasury, with the turn and whose; how many messages
+  //  to the page name one of Wei's objectives; and the turn the person was given Ye in (`story`).
+  story: {
+    sent: { turn: number; channel: string; objectives: any[] }[];
+    rewards: { turn: number; to: string; gold: number }[];
+    named: number;
+    given: number | null;
+  };
   // Who plays: each player's civilization, leader and client, in player order.
   players: { civilization: string; leader: string | null; client: string }[];
   // The person's own: the units and cities they have, by name.
@@ -234,6 +255,12 @@ const play = (name: string, path: string | null): void => {
   const known = new Map<string, any>(),
     fog: Report['fog'] = { first: [], others: 0, unseen: [] },
     years: Report['years'] = [];
+  const story: Report['story'] = {
+    sent: [],
+    rewards: [],
+    named: 0,
+    given: null,
+  };
   let overs = 0,
     personId: string | null = null,
     research: Report['research'] = null,
@@ -245,9 +272,14 @@ const play = (name: string, path: string | null): void => {
     // Only where a person plays: a game that is watched is sent everything.
     if (
       (channel !== 'gameData' && channel !== 'gameDataPatch') ||
-      !['play', 'fog', 'researched'].includes(name)
+      !['play', 'load', 'fog', 'researched', 'story'].includes(name)
     ) {
       return;
+    }
+
+    if (channel === 'gameData' && personId === null) {
+      personId =
+        data?.objects?.[data?.hierarchy?.['#ref']]?.player?.['#ref'] ?? null;
     }
 
     const found: any[] = [],
@@ -264,15 +296,19 @@ const play = (name: string, path: string | null): void => {
           found.push(value);
         }
 
+        // The person's objectives, wherever their player is in what is sent, whole or as a patch of it.
+        if (value.id === personId && 'objectives' in value) {
+          story.sent.push({
+            turn: turns,
+            channel,
+            objectives: JSON.parse(JSON.stringify(value.objectives)),
+          });
+        }
+
         Object.values(value).forEach(look);
       };
 
     look(data);
-
-    if (channel === 'gameData' && personId === null) {
-      personId =
-        data?.objects?.[data?.hierarchy?.['#ref']]?.player?.['#ref'] ?? null;
-    }
 
     const person = human(),
       world =
@@ -434,6 +470,17 @@ const play = (name: string, path: string | null): void => {
           years,
           overs,
           fog: { ...fog, first: [...fog.first].sort() },
+          story: {
+            ...story,
+            // But for the save itself, which holds every player's records.
+            named: sent.filter(
+              ({ channel, data }) =>
+                channel !== 'saveGame' &&
+                (JSON.stringify(data ?? null) ?? '').includes(
+                  'three-kingdoms-wei-'
+                )
+            ).length,
+          },
           research,
           players: playerRegistryInstance.entries().map((player) => ({
             civilization: civilizationOf(player),
@@ -626,13 +673,32 @@ const play = (name: string, path: string | null): void => {
     };
   });
 
+  // Each reward core-objective pays, as it pays it. This is one bundle, so it is known by the function that pays it
+  //  (`giveReward`), and not by its file: renamed there, no reward is seen here, which fails.
+  const add = PlayerTreasury.prototype.add;
+
+  PlayerTreasury.prototype.add = function (
+    this: PlayerTreasury,
+    ...args: any[]
+  ): void {
+    if (/\bgiveReward\b/.test(new Error().stack ?? '')) {
+      story.rewards.push({
+        turn: turns,
+        to: civilizationOf(this.player()),
+        gold: Number(args[0]),
+      });
+    }
+
+    return (add as any).apply(this, args);
+  } as any;
+
   console.error = said('error');
   console.warn = said('warn');
 
   new Game(transport, pluginsFrom(pluginSets));
 
   (async (): Promise<void> => {
-    if (name === 'load') {
+    if (name === 'load' || name === 'finish') {
       receivers.get('load')!({ data: readFileSync(path!, 'utf8') });
 
       if (
@@ -647,6 +713,16 @@ const play = (name: string, path: string | null): void => {
         ))
       ) {
         throw new Error('the save never finished loading');
+      }
+
+      if (name === 'finish') {
+        await endTurnsUntil(() => over !== null);
+        // And what follows it, if anything does.
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+
+        report();
+
+        return;
       }
 
       const from = turns;
@@ -688,7 +764,13 @@ const play = (name: string, path: string | null): void => {
     options = scenarioOptions(
       description,
       // In the refused game too, where a computer player is first to be given a turn.
-      name === 'ends' ? null : name === 'fog' ? path! : PLAY_AS,
+      name === 'ends'
+        ? null
+        : name === 'fog'
+        ? path!
+        : name === 'story'
+        ? 'Wei'
+        : PLAY_AS,
       (await ask('difficulties', null))[0]?.name ?? ''
     );
 
@@ -724,6 +806,32 @@ const play = (name: string, path: string | null): void => {
       await endTurnsUntil(() => turns >= 20);
 
       report();
+
+      return;
+    }
+
+    if (name === 'story') {
+      // Past the turn the first step is done in, with the second to do: saved there, in the middle of the story.
+      await endTurnsUntil(() => turns >= 6);
+
+      const written = saved();
+
+      writeFileSync(path!, JSON.stringify(written));
+
+      // Ye changes hands as a city taken does, through the rules, in the person's own turn.
+      const person = human()!,
+        ye = cityRegistryInstance
+          .entries()
+          .find((city) => city.name() === 'Ye')!;
+
+      story.given = turns;
+      ye.capture(person);
+
+      const from = turns;
+
+      await endTurnsUntil(() => turns >= from + 1);
+
+      report(written);
 
       return;
     }
@@ -843,6 +951,79 @@ if (scenario !== null) {
     resources: {},
   });
   require('@civ-clone/ui-client/translations/en');
+  // Each objective's own words, as the scenario's UI package brings them to the page.
+  require('@civ-clone/ui-three-kingdoms/translations/en');
+
+  const text = (key: string): string =>
+    i18next.t(key, { ns: 'default', nsSeparator: false });
+
+  // What the page makes of the objectives a person was sent, by its own follower (`followObjectives`), in the order
+  //  a game's page does it: made from the first data, begun once a notice can be shown, then told of each update.
+  //  Whether the Objectives report and the top bar's line are there by the end, and each notice with the turn it was
+  //  said in (0 as the page begins).
+  const followed = (
+    { story }: Report,
+    loaded: boolean
+  ): {
+    there: boolean[];
+    notices: { turn: number; key: string; title: unknown; text: unknown }[];
+  } => {
+    const [first, ...rest] = story.sent,
+      scope = new GameScope(),
+      listeners: (() => void)[] = [],
+      notices: ReturnType<typeof followed>['notices'] = [];
+    let turn = 0,
+      player: any = {
+        id: 'Player-person',
+        ...(first?.channel === 'gameData'
+          ? { objectives: first.objectives }
+          : {}),
+      };
+
+    try {
+      const following = followObjectives(scope, {
+        player: () => player,
+        onUpdated: (listener) => {
+          listeners.push(listener);
+
+          return () => void listeners.splice(listeners.indexOf(listener), 1);
+        },
+        notify: ({ key, data }: Notification) =>
+          void notices.push({
+            turn,
+            key,
+            title: data?.title,
+            text: data?.text,
+          }),
+        open: () => {},
+        loaded,
+        observing: false,
+      });
+
+      following.begin();
+
+      (first?.channel === 'gameData' ? rest : story.sent).forEach(
+        (update): void => {
+          turn = update.turn;
+          player = { ...player, objectives: update.objectives };
+          listeners.forEach((listener) => listener());
+        }
+      );
+
+      following.dispose();
+
+      return {
+        there: [
+          reportEntries.has(OBJECTIVES_REPORT),
+          pluginReports.has(OBJECTIVES_REPORT),
+          playerStats.has(OBJECTIVES_REPORT),
+        ],
+        notices,
+      };
+    } finally {
+      scope.dispose();
+    }
+  };
 
   const directory = mkdtempSync(join(tmpdir(), 'three-kingdoms-')),
     path = join(directory, 'three-kingdoms.json'),
@@ -1117,13 +1298,27 @@ if (scenario !== null) {
         [],
       ]
     );
-    // Known, and wrong: the year is worked out from the turn by the calendar the scenario has now, two turns to the
-    //  year, so a game saved in 221 is loaded into 210.5 and would end at turn 161, not 81. The save doesn't say which
-    //  calendar it was played by. Pinned so that a fix shows here.
+    const finished = run('finish', firstMapSave);
+
     expect(
-      'but its years are counted by the scenario’s calendar as it is now: turn 22, saved in 221, is sent as 210.5, and the turns after it go on by halves',
+      'played on to its end, that game ends once, in 280 with turn 81, as it would have when it was begun, with nothing said',
+      [
+        finished.over?.reason,
+        finished.over?.turn,
+        finished.over?.year,
+        finished.overs,
+        finished.gameOvers,
+        finished.errors.filter(
+          (line) => !line.startsWith('warn: No choice found for ')
+        ),
+        finished.workerErrors,
+      ],
+      ['scenario-ended', 81, 280, 1, ['scenario-ended'], [], []]
+    );
+    expect(
+      'and on its own calendar, a year a turn, which the scenario keeps for a game saved on that map: turn 22, saved in 221, is sent as 221, and the turns after it are 222, 223 and 224',
       [older.yearSent, older.years],
-      [210.5, [211, 211.5, 212]]
+      [221, [222, 223, 224]]
     );
 
     // Each power's seat in turn: what it is sent of the others.
@@ -1162,6 +1357,250 @@ if (scenario !== null) {
       'and Wei and Hebei, who are sent others’ units, show that the watch counts them',
       [seen.Wei!.fog.others > 0, seen.Hebei!.fog.others > 0],
       [true, true]
+    );
+
+    // The storyline (core-objective, through the plugin's own definitions): what a person is sent of it, and what the
+    //  page's own follower makes of that, with the words the scenario's UI package brings.
+    const WEI = 'three-kingdoms-wei',
+      STEPS = [
+        'hold-the-river',
+        'take-ye',
+        'take-nanpi',
+        'unite-the-north',
+        'march-south',
+      ].map((step) => `${WEI}-${step}`),
+      statuses = (list: any[] | undefined): unknown[] =>
+        (list ?? []).map(({ id, status, completedTurn }) => [
+          id,
+          status,
+          completedTurn,
+        ]),
+      standing = (
+        ...done: (number | null)[]
+      ): [string, string, number | null][] =>
+        STEPS.map((id, index) => [
+          id,
+          index < done.length
+            ? 'complete'
+            : index === done.length
+            ? 'active'
+            : 'locked',
+          done[index] ?? null,
+        ]),
+      // A notice as the follower makes it: a step done, with its own words and its reward, or a step to do.
+      done = (turn: number, step: number, gold: number) => ({
+        turn,
+        key: 'Objective.completed',
+        title: text(`Objectives.${STEPS[step]}.title`),
+        text: `${text(`Objectives.${STEPS[step]}.completed`)} ${text(
+          'ObjectivesReport.reward'
+        ).replace('{{gold, number}}', String(gold))}`,
+      }),
+      toDo = (turn: number, step: number) => ({
+        turn,
+        key: 'Objective.active',
+        title: text(`Objectives.${STEPS[step]}.title`),
+        text: text(`Objectives.${STEPS[step]}.story`),
+      }),
+      quiet = ({ errors, workerErrors }: Report): unknown[] => [
+        errors.filter((line) => !line.startsWith('warn: No choice found for ')),
+        workerErrors,
+      ],
+      asWei = seen.Wei!,
+      weiFirst = asWei.story.sent[0],
+      weiFollowed = followed(asWei, false);
+
+    expect(
+      'the plugin’s words are there for every step: a title, a story and what is said once it is done, each its own',
+      [
+        STEPS.every((id) =>
+          ['title', 'story', 'completed'].every((part) => {
+            const key = `Objectives.${id}.${part}`;
+
+            return text(key) !== key && text(key).length > 3;
+          })
+        ),
+        text(`Objectives.${STEPS[1]}.title`),
+      ],
+      [true, 'Take Ye']
+    );
+    expect(
+      'a person as Wei is sent five objectives with the game’s first data: the first to do, the rest locked',
+      [weiFirst?.channel, weiFirst?.turn, statuses(weiFirst?.objectives)],
+      ['gameData', 1, standing()]
+    );
+    expect(
+      'each as core-objective’s `PlayerObjectiveData` says, which is what the page’s own type says: these keys, of these kinds',
+      (weiFirst?.objectives ?? []).map((objective: any) =>
+        Object.entries(objective)
+          .map(
+            ([key, value]) =>
+              `${key}:${
+                value === null
+                  ? 'null'
+                  : Array.isArray(value)
+                  ? 'array'
+                  : typeof value
+              }`
+          )
+          .join(' ')
+      ),
+      STEPS.map(
+        () =>
+          `id:string group:string status:string condition:object progress:object requires:array reward:object endsGame:null completedTurn:null failedTurn:null`
+      )
+    );
+    expect(
+      'the first asks for three cities kept until 202 and gives 50 gold, and the second is locked behind it with nothing counted yet',
+      [
+        weiFirst?.objectives[0]?.condition?.type,
+        weiFirst?.objectives[0]?.progress,
+        weiFirst?.objectives[0]?.reward,
+        weiFirst?.objectives[1]?.requires,
+        weiFirst?.objectives[1]?.progress,
+        weiFirst?.objectives[1]?.reward,
+      ],
+      [
+        'all-of',
+        { current: 3, target: 4 },
+        { gold: 50 },
+        [STEPS[0]],
+        { current: 0, target: 0 },
+        { gold: 75 },
+      ]
+    );
+    expect(
+      'nothing changes until turn 5, which is in 202: there the first is complete and the second, to take Ye, is to do, and so it stays for the twenty turns',
+      [
+        asWei.years[4],
+        [
+          ...new Set(
+            asWei.story.sent.map(
+              ({ turn, objectives }) =>
+                `${turn < 5 ? 'before' : 'from 5'} ${JSON.stringify(
+                  statuses(objectives)
+                )}`
+            )
+          ),
+        ],
+      ],
+      [
+        202,
+        [
+          `before ${JSON.stringify(standing())}`,
+          `from 5 ${JSON.stringify(standing(5))}`,
+        ],
+      ]
+    );
+    expect(
+      'the 50 gold is paid once, on that turn, and nothing else is in the twenty',
+      asWei.story.rewards,
+      [{ turn: 5, to: 'Wei', gold: 50 }]
+    );
+    expect(
+      'the page’s follower, given what was sent, has the Objectives report and the top bar’s line, says the first step as the game begins, and on turn 5 says exactly one step done, with its reward, and one to do, in the plugin’s own words: nothing more in twenty turns',
+      [weiFollowed.there, weiFollowed.notices],
+      [
+        [true, true, true],
+        [toDo(0, 0), done(5, 0, 50), toDo(5, 1)],
+      ]
+    );
+    expect(
+      'and those words are the plugin’s: Cao Cao’s line held, and Ye to take',
+      [
+        String(weiFollowed.notices[1]?.text).startsWith('The line held.'),
+        String(weiFollowed.notices[1]?.text).endsWith('Reward: 50 gold.'),
+        weiFollowed.notices[2]?.title,
+        String(weiFollowed.notices[2]?.text).endsWith('Take Ye.'),
+      ],
+      [true, true, 'Take Ye', true]
+    );
+
+    // Shu has no storyline, in a game where Wei, the computer's, has its own.
+    const shuFollowed = followed(played, false);
+
+    expect(
+      'a person as Shu is sent no objective, and nothing they are sent names one of Wei’s, whose computer player has them and is paid for the first all the same',
+      [
+        played.story.sent.filter(({ objectives }) => objectives.length > 0),
+        played.story.named,
+        played.story.rewards.filter(({ to }) => to !== 'Wei'),
+        played.story.rewards[0],
+      ],
+      [[], 0, [], { turn: 5, to: 'Wei', gold: 50 }]
+    );
+    expect(
+      'so their page has no Objectives report and no line in the top bar, and is told nothing',
+      [shuFollowed.there, shuFollowed.notices],
+      [[false, false, false], []]
+    );
+    expect(
+      'nor after their save is loaded',
+      [
+        loaded.story.sent.filter(({ objectives }) => objectives.length > 0),
+        loaded.story.named,
+        followed(loaded, true),
+      ],
+      [[], 0, { there: [false, false, false], notices: [] }]
+    );
+
+    // Wei again, saved in the middle of the story, and then given Ye through the rules, as a city taken is.
+    const storyFile = join(directory, 'story.json'),
+      story = run('story', storyFile),
+      storyFollowed = followed(story, false),
+      last = story.story.sent[story.story.sent.length - 1];
+
+    expect(
+      'given Ye on turn 6, Wei’s second step is complete on that same turn and not the next, the third, to take Nanpi, is to do, and 75 gold is paid once, after the 50, with nothing going wrong',
+      [
+        story.story.given,
+        story.human?.cities.includes('Ye'),
+        statuses(last?.objectives),
+        story.story.rewards,
+        quiet(story),
+      ],
+      [
+        6,
+        true,
+        standing(5, 6),
+        [
+          { turn: 5, to: 'Wei', gold: 50 },
+          { turn: 6, to: 'Wei', gold: 75 },
+        ],
+        [[], []],
+      ]
+    );
+    expect(
+      'and the page says each once: the first step as the game begins, on turn 5 the first done and Ye to take, on turn 6 Ye taken and Nanpi to take',
+      storyFollowed.notices,
+      [toDo(0, 0), done(5, 0, 50), toDo(5, 1), done(6, 1, 75), toDo(6, 2)]
+    );
+
+    const storyLoaded = run('load', storyFile),
+      storyLoadedFirst = storyLoaded.story.sent[0];
+
+    expect(
+      'the save made on turn 6, before Ye, loads with the story as it stood, sent with the first data: the first step done on turn 5 and Ye to take, and so it stays as the game is played on, with nothing paid again and nothing going wrong',
+      [
+        storyLoaded.loadFailed,
+        storyLoadedFirst?.channel,
+        [
+          ...new Set(
+            storyLoaded.story.sent.map(({ objectives }) =>
+              JSON.stringify(statuses(objectives))
+            )
+          ),
+        ],
+        storyLoaded.turns >= 3,
+        storyLoaded.story.rewards,
+        quiet(storyLoaded),
+      ],
+      [null, 'gameData', [JSON.stringify(standing(5))], true, [], [[], []]]
+    );
+    expect(
+      'and the page of a loaded game has the report and the line, and says nothing of what was said before the save',
+      followed(storyLoaded, true),
+      { there: [true, true, true], notices: [] }
     );
 
     const researched = run('researched');

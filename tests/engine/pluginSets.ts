@@ -2219,9 +2219,13 @@ if (scenario !== null) {
       .sort(byPackageName)
   );
   expect(
-    "a set a plugin declares has, beyond the set it is built on, only its own repository's packages and what they depend on: Three Kingdoms and core-scenario",
+    "a set a plugin declares has, beyond the set it is built on, only its own repository's packages and what they depend on: Three Kingdoms, core-scenario, and core-objective for its storyline",
     declaredSetOnly.sort(byPackageName),
-    ['@civ-clone/core-scenario', '@civ-clone/three-kingdoms']
+    [
+      '@civ-clone/core-objective',
+      '@civ-clone/core-scenario',
+      '@civ-clone/three-kingdoms',
+    ]
   );
   expect(
     "civ1 is the same but civ1-enhanced: the twelve civilizations Civilization hasn't are the Civilizations add-on's (#2298)",
