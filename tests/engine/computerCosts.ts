@@ -15,9 +15,11 @@ import { Greek, Roman } from '@civ-clone/civ1-civilization/Civilizations';
 import Added from '@civ-clone/core-player/Rules/Added';
 import City from '@civ-clone/core-city/City';
 import Client from '@civ-clone/core-client/Client';
+import Effect from '@civ-clone/core-rule/Effect';
 import FillGenerator from '@civ-clone/simple-world-generator/tests/lib/FillGenerator';
 import { Gold } from '@civ-clone/civ1-treasury/Yields';
 import { Grassland } from '@civ-clone/civ1-world/Terrains';
+import { Low } from '@civ-clone/core-rule/Priorities';
 import Player from '@civ-clone/core-player/Player';
 import PlayerWorld from '@civ-clone/core-player-world/PlayerWorld';
 import { Settlers } from '@civ-clone/civ1-unit/Units';
@@ -181,6 +183,29 @@ const run = async (): Promise<void> => {
   defaultGame.difficulty.set(Chieftain);
   costs();
   expect('on Chieftain: no less from AD', nextTurn(), [64, 32]);
+
+  // As the turn loop starts a turn, with the packages' events in the order the set loads them: the turn's own rules
+  //  (disasters, uprisings, the ranking) are done before the first player's turn starts, with its income and growth.
+  const order: string[] = [];
+
+  defaultGame.rules.register(
+    new Start(
+      new Low(),
+      new Effect((): void => {
+        order.push('turn');
+      })
+    ),
+    new TurnStart(
+      new Effect((): void => {
+        order.push('player');
+      })
+    )
+  );
+  defaultGame.engine.emit('turn:start', defaultGame.turn.increment());
+  expect('the turn’s rules run before a player’s turn starts', order, [
+    'turn',
+    'player',
+  ]);
 
   finished = true;
 
