@@ -167,8 +167,6 @@ export class Game implements IGame {
   #notices: Map<string, Notification[]> = new Map();
   // Whose turn the game is waiting at, who is away, by player id: whose the save that passes it on is to open.
   #passingTo: string | null = null;
-  // Which game this is (#2128), the same in every save of it and at every page it is passed on to: a UUID made as it
-  //  starts, or as a save from before there was one is loaded.
   // Whether other people are in the game who play at pages of their own in turn (#2128), known before any client is made.
   #shared: boolean = false;
 
