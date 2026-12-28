@@ -102,6 +102,12 @@ const PLAYER_EVENTS: [
   // A destroyed civilization brought back.
   ['respawned', 'player:respawned', (player) => player],
   ['citiesFounded', 'city:created', (city) => city.player()],
+  // Fights (#2361): a unit beaten counts for the player whose unit beat it, and against the player it was.
+  ['battlesWon', 'unit:defeated', (unit, by) => by.player()],
+  ['unitsLost', 'unit:defeated', (unit) => unit.player()],
+  // A city falling into disorder, and a tile near one polluted.
+  ['disorders', 'city:civil-disorder', (city) => city.player()],
+  ['pollutions', 'city:polluted', (city) => city.player()],
   // The improvements its cities gained, built or bought (#2361): what a leader who prizes building should have more of.
   //  Not a Wonder, which is an improvement too and has a counter of its own, nor the Palace, which a capital is given.
   [

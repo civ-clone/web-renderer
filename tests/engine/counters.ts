@@ -226,6 +226,17 @@ const spaceshipOf = (
 
   engine.emit('wonder:built', new Pyramids(), cityOf(second));
   engine.emit('wonder:built', new ApolloProgram(), cityOf(second));
+  // A fight the first player's unit won over the second's, twice; a city of the third's in disorder and polluted.
+  [1, 2].forEach(() =>
+    engine.emit(
+      'unit:defeated',
+      { player: () => second },
+      { player: () => first },
+      {}
+    )
+  );
+  engine.emit('city:civil-disorder', cityOf(third));
+  engine.emit('city:polluted', cityOf(third), {});
   [new Temple(), new Temple(), new Colossus(), new Palace()].forEach(
     (improvement) =>
       engine.emit('city-improvement:created', improvement, cityOf(second))
@@ -331,6 +342,19 @@ const spaceshipOf = (
     'units built, in all and by kind',
     [of(first).unitsBuilt, of(first).unitsBuiltByKind],
     [7, { air: 4, naval: 1, missile: 2, nuclear: 2, trade: 1, agent: 1 }]
+  );
+  expect(
+    'fights won and units lost, disorder and pollution',
+    [
+      [of(first).battlesWon, of(first).unitsLost],
+      [of(second).battlesWon, of(second).unitsLost],
+      [of(third).disorders, of(third).pollutions, of(first).disorders],
+    ],
+    [
+      [2, 0],
+      [0, 2],
+      [1, 1, 0],
+    ]
   );
   expect(
     'improvements built: not a Wonder, nor the Palace',
