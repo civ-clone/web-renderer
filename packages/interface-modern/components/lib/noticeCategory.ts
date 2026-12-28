@@ -25,6 +25,7 @@ const categories: [NoticeCategory, string[]][] = [
       'GoodyHut.action-performed.Gold',
       'Unit.trade-route-delivered',
       'Unit.trade-route-established',
+      'Unit.trade-route-received',
     ],
   ],
   [

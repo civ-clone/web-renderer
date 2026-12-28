@@ -20,7 +20,7 @@ import {
 import unitDetailsList from '@civ-clone/ui-hud/lib/unitDetailsList';
 import glyph from '@civ-clone/ui-platform/lib/glyphs';
 import renameUnit from '@civ-clone/ui-client/lib/renameUnit';
-import { unitName } from '@civ-clone/ui-client/lib/unitLabel';
+import { unitGoodsText, unitName } from '@civ-clone/ui-client/lib/unitLabel';
 
 export type UnitDetailsDeps = Omit<UnitPanelDeps, 'unitAction'>;
 
@@ -209,6 +209,16 @@ export class UnitDetails extends Element {
       button.addEventListener('click', () => this.#deps.portal.openCity(city));
 
       this.append(button);
+    }
+
+    // What a Caravan or Freight carries (Civ2, #1087).
+    const goods = unitGoodsText(unit);
+
+    if (goods !== null) {
+      const carried = s('<span class="goods"></span>');
+
+      carried.textContent = goods;
+      this.append(carried);
     }
 
     this.append(tile(unit));

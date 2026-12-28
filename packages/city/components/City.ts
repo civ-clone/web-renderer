@@ -1,5 +1,6 @@
 import {
   City as CityData,
+  CityGoods,
   CityImprovement,
   Specialist,
   SpendCost,
@@ -35,6 +36,7 @@ import {
   canToggleLock,
   cityKeyCommand,
 } from '@civ-clone/ui-client/lib/cityKeys';
+import goodsName from '@civ-clone/ui-client/lib/goodsName';
 import keepFocus from './lib/keepFocus';
 import { reduceKnownYield } from '@civ-clone/ui-client/lib/yieldMap';
 import progressBar from '@civ-clone/ui-component-progress-bar/ProgressBar';
@@ -157,42 +159,92 @@ const heldNoteId = (city: CityData): string => `city-held-${city.id}`,
 
     return marker;
   },
-  // The routes this city holds, and what each adds to its trade (#57).
+  // What the city supplies or demands, on a line (Civ2, #1087): goods already carried, or a demand already met, in
+  //  brackets, with the words for it to point at and for a screen reader.
+  renderGoods = (kind: 'supply' | 'demand', listed: CityGoods[]): Node => {
+    const list = s('<span class="goods-list"></span>'),
+      line = s(
+        `<p class="trade-goods trade-${kind}"><span class="name">${t(
+          kind === 'supply' ? 'City.trade-supplies' : 'City.trade-demands'
+        )}</span></p>`,
+        list
+      );
+
+    list.append(
+      ...listed.flatMap(({ goods, taken }, index): (Node | string)[] => {
+        const name = goodsName(goods),
+          item = s(`<span class="goods${taken ? ' taken' : ''}"></span>`),
+          separated = index === 0 ? [item] : [', ', item];
+
+        if (!taken) {
+          item.textContent = name;
+
+          return separated;
+        }
+
+        const shown = s('<span aria-hidden="true"></span>'),
+          said = s('<span class="visually-hidden"></span>');
+
+        shown.textContent = plainText('City.trade-taken', { goods: name });
+        said.textContent = plainText(`City.trade-${kind}-taken`, {
+          goods: name,
+        });
+        item.title = said.textContent;
+        item.append(shown, said);
+
+        return separated;
+      })
+    );
+
+    return line;
+  },
+  // What the city supplies and demands, under rules where cities do (Civ2's, #1087), then the routes it holds, and what
+  //  each adds to its trade (#57).
   renderTradeRoutes = (city: CityData): Node | string =>
-    city.tradeRoutes?.length
+    city.tradeRoutes?.length || city.tradeGoods
       ? s(
           `<div class="trade-routes"><header>${t(
-            'City.trade-routes'
+            city.tradeGoods ? 'City.trade' : 'City.trade-routes'
           )}</header></div>`,
-          ...city.tradeRoutes.map((route) => {
+          ...(city.tradeGoods
+            ? [
+                renderGoods('supply', city.tradeGoods.supplies),
+                renderGoods('demand', city.tradeGoods.demands),
+              ]
+            : []),
+          ...(city.tradeRoutes ?? []).map((route) => {
             // Already escaped by `Generic.city-name`, so not again (as `TopCitiesReport` does).
             const name = t('Generic.city-name', {
                 civilization: route.civilization,
                 name: route.name,
               }),
               // What the route carries, under rules that keep it (Civ2's, M2d part 2).
-              goods = route.goods
-                ? escape(
-                    t(`TradeRoute.goods.${route.goods}`, {
-                      defaultValue: route.goods,
-                    })
-                  )
-                : null;
+              goods = route.goods ? escape(goodsName(route.goods)) : null,
+              { food } = route;
 
-            // One Trade icon a point, as the city's own yields are drawn (#683), with the words for a screen reader.
+            // One Trade icon a point, as the city's own yields are drawn (#683), with the words for a screen reader; or
+            //  Food, for a route that sends some away.
             return s(
               `<p class="trade-route"><span class="visually-hidden">${plainText(
                 'City.trade-route',
                 {
                   city: name,
-                  context: goods === null ? undefined : 'goods',
+                  context:
+                    food !== undefined
+                      ? 'food'
+                      : goods === null
+                      ? undefined
+                      : 'goods',
+                  food,
                   goods,
                   trade: route.trade,
                 }
               )}</span><span class="name" aria-hidden="true">${name}${
                 goods === null ? '' : ` (${goods})`
-              }</span></p>`,
-              ...yieldImages({ _: 'Trade', value: route.trade })
+              }${food !== undefined && food < 0 ? ' \u2212' : ''}</span></p>`,
+              ...(food === undefined
+                ? yieldImages({ _: 'Trade', value: route.trade })
+                : yieldImages({ _: 'Food', value: food }, true))
             );
           })
         )

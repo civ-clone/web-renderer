@@ -8,6 +8,7 @@ import { NoticeAnswer, ask, tell } from './messages';
 import { cityNameText } from '../components/lib/city';
 import { ChoiceList, openChoice } from './choiceList';
 import { Opened } from '@civ-clone/ui-platform/lib/opened';
+import goodsName from './goodsName';
 import { actionLabel, nameOf, neighbourOrders } from './unitActions';
 import { Registry } from '@civ-clone/ui-platform/lib/registry';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
@@ -857,6 +858,28 @@ export const performWithPrompts = (
   perform(action);
 };
 
+// Under rules with supply and demand (Civ2's, #1087), what the player is asked says first whether the city wants what
+//  the unit carries: nothing of food, which no city lists.
+const caravanQuestion = (unit: UnitData, move: UnitAction): string => {
+  const { city } = move.to,
+    listed =
+      city?.tradeGoods && unit.goods && unit.goods !== 'Food'
+        ? city.tradeGoods.demands
+        : null;
+
+  return listed === null
+    ? t('TradeRoute.will-you')
+    : t('TradeRoute.will-you', {
+        city: cityName(move),
+        context: listed.some(
+          ({ goods, taken }) => !taken && goods === unit.goods
+        )
+          ? 'wanted'
+          : 'unwanted',
+        goods: goodsName(unit.goods!),
+      });
+};
+
 /**
  * The window a unit arriving at a tile chooses from, if it gets one: a Diplomat arriving at a rival city chooses what
  * to do there (#58), a Caravan entering one of your cities chooses whether to stop (#57), a unit next to a treaty
@@ -949,7 +972,7 @@ export const openArrivalWindow = (
 
   if (caravan.length > 0 && move) {
     return openChoice(
-      t('TradeRoute.will-you'),
+      caravanQuestion(unit, move),
       [move, ...caravan].map((action) => {
         const label =
           action === move

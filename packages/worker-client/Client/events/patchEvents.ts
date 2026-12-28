@@ -631,6 +631,17 @@ export const registerPatchEvents = (
     }
   );
 
+  // What a unit just built carries, once the player has answered (Civ2's Caravans, #1087): the unit and the city that
+  //  supplies it.
+  on('unit:trade-goods-chosen', (unit: Unit, city: City) => {
+    if (!ctx.view.owns(unit.player())) {
+      return;
+    }
+
+    ctx.patches.unit(unit);
+    ctx.patches.city(city);
+  });
+
   // A bribed or defecting unit stays where it is but changes colour, and moves between the two players' lists.
   on(
     'unit:transferred',

@@ -68,6 +68,10 @@ i18next.addResources('en', 'default', {
   'ChooseFromList.diplomacy.incident-offer-alliance.choice.true':
     'End the alliance',
   'ChooseFromList.diplomacy.incident-offer-alliance.title': 'Incident',
+  // What a Caravan or Freight just built carries (Civ2, #1087): what its city supplies, or food.
+  'ChooseFromList.city.trade-goods.body':
+    'What should the new {{data.unit, unitName}} from {{- data.city, cityName}} carry?',
+  'ChooseFromList.city.trade-goods.title': 'Goods to trade',
   'ChooseFromList.choose-civilization.body': '',
   'ChooseFromList.choose-civilization.choice':
     '$t(Generic.civilization-name.name, { "civilization": "{{value._}}", "ns": "default" })',
@@ -212,6 +216,7 @@ i18next.addResources('en', 'default', {
     '{{- choice}}',
   'ChoiceWindow.ChooseFromList.capture-city.steal-advance.primary':
     'Acquire {{- choice}}',
+  'ChoiceWindow.ChooseFromList.city.trade-goods.primary': 'Carry {{- choice}}',
   'ChoiceWindow.ChooseFromList.choose-civilization.primary':
     'Play as the {{- choice}}',
   'ChoiceWindow.ChooseFromList.choose-civilization.random':
@@ -474,6 +479,13 @@ i18next.addResources('en', 'default', {
   'Treaty.title': 'Peace treaty',
   'TradeRoute.keep-moving': 'Keep moving',
   'TradeRoute.will-you': 'Will you?',
+  // Where cities supply and demand goods (Civ2, #1087): whether this one wants what the unit carries.
+  'TradeRoute.will-you_wanted': '{{city}} wants our {{goods}}. Will you?',
+  'TradeRoute.will-you_unwanted':
+    '{{city}} has no demand for our {{goods}}. Will you?',
+  // What a Caravan carries, on its card and in a list of units (Civ2, #1087).
+  'UnitGoods.carrying': 'Carrying {{goods}}',
+  'UnitGoods.city-and-goods': '{{city}}, carrying {{goods}}',
   // A unit's name, then its state, in the stack window and the active unit's card (#694).
   'UnitLabel.label': '{{unit}}',
   'UnitLabel.label_state': '{{unit}} ({{states, list(type: unit)}})',

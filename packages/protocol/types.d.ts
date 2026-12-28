@@ -102,16 +102,23 @@ export interface City extends EntityInstance<'City'> {
   tiles: PlayerTile[];
   tilesWorked: PlayerTile[];
   // Only for your own cities (#57).
-  // `goods`, under rules that keep what a route carries (Civ2's, M2d part 2), by its `TradeRoute.goods.*` key.
+  // `goods`, under rules that keep what a route carries (Civ2's, M2d part 2), by its `TradeRoute.goods.*` key; `food`,
+  //  where it carries food in place of trade (#1087), what it adds to the city's each turn: below 0 as it's sent away.
   tradeRoutes?: {
     civilization: string;
+    food?: number;
     goods?: string;
     name: string;
     trade: number;
   }[];
+  // What the city supplies and demands, by `TradeRoute.goods.*` key, under rules with supply and demand (Civ2's, #1087):
+  //  `null` until its owner can trade. `taken` for a supply already carried, or a demand already met.
+  tradeGoods?: { supplies: CityGoods[]; demands: CityGoods[] } | null;
   units: Unit[];
   yields: Yield[];
 }
+
+export type CityGoods = { goods: string; taken: boolean };
 
 export type Specialist = EntityInstance<
   'Entertainer' | 'TaxCollector' | 'Scientist'
@@ -354,6 +361,9 @@ export interface Unit extends EntityInstance {
   fuel?: { range: number; turnsLeft: number } | null;
   // The damage a unit deals each round of a battle it wins (Civ2). Not sent by rules without it.
   firepower?: number | null;
+  // What a unit carries to trade, by its `TradeRoute.goods.*` key (Civ2's Caravan and Freight, #1087); `null` for a unit
+  //  that doesn't. Not sent by rules without it.
+  goods?: string | null;
   // The hit points a unit has left and its most (Civ2): a unit hurt in battle keeps its damage until it heals. Not
   //  sent by rules without them.
   hitPoints?: { current: number; max: number } | null;
