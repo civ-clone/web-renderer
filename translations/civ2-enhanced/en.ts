@@ -12,9 +12,9 @@ i18next.addResources('en', 'ruleset', {
   'civ2-enhanced.attitude-drift.description':
     'In the original, a slip in the game resets them each turn, so every computer player you’ve met stays as cold toward you as it can be, except in a turn when your units are inside its borders.',
   'civ2-enhanced.border-intruders.name':
-    'Every square near a computer player’s city that your units stand on counts against you',
+    'Every tile near a computer player’s city that your units stand on counts against you',
   'civ2-enhanced.border-intruders.description':
-    'In the original, only the first such square near each city counts.',
+    'In the original, only the first such tile near each city counts.',
   'civ2-enhanced.treaty-breaking.name':
     'A computer player that breaks a treaty with you tells you so',
   'civ2-enhanced.treaty-breaking.description':
@@ -106,6 +106,34 @@ i18next.addResources('en', 'ruleset', {
     'Talks before an empty city can be taken',
   'civ2-enhanced.talks-before-an-empty-city.description':
     'Any unit next to another player’s city with no units in it, ships and aircraft too, meets the city’s owner, so the two of you can talk before the city can be taken. This applies only when one of you is a person, you have no ceasefire, peace or alliance, and you have not talked in the last 16 turns.',
+});
+
+// The holes civ1-enhanced closes that Civilization II has too, all on to start with: computer players and people play by
+//  the same rules, a theft at random is even, and any unit makes contact.
+i18next.addResources('en', 'ruleset', {
+  'civ2-enhanced.computer-players-pay-upkeep.name':
+    'Computer players pay upkeep for their city improvements',
+  'civ2-enhanced.computer-players-pay-upkeep.description':
+    'A computer player pays each turn for the upkeep of its city improvements, as you do. In the original, computer players keep theirs for nothing.',
+  'civ2-enhanced.pollution-in-every-city.name':
+    'Every civilization’s cities can cause pollution',
+  'civ2-enhanced.pollution-in-every-city.description':
+    'In the original, computer players’ cities never pollute, and pollution near them counts only half toward global warming.',
+  'civ2-enhanced.civil-war-by-captor.name':
+    'Any empire can split in civil war, yours too',
+  'civ2-enhanced.civil-war-by-captor.description':
+    'A civilization with more than 4 cities that loses its capital to a weaker one, or to the Barbarians, splits in two: some of its cities break away as a new civilization, with half the gold, and the two are at war. In the original, only a computer player’s empire splits, and usually only when it is stronger than you, whoever took the capital.',
+  'civ2-enhanced.uprisings-in-every-city.name':
+    'Barbarian uprisings can break out near any civilization’s cities',
+  'civ2-enhanced.uprisings-in-every-city.description':
+    'In the original, they break out only near yours.',
+  'civ2-enhanced.even-advance-stealing.name':
+    'Every advance a Diplomat or Spy could steal at random is equally likely',
+  'civ2-enhanced.even-advance-stealing.description':
+    'In the original, they take the first advance they can from a random place in the list of advances, so some are likelier than others. In a space race, an advance the spaceship needs still comes first.',
+  'civ2-enhanced.contact-by-any-unit.name': 'Any unit makes contact',
+  'civ2-enhanced.contact-by-any-unit.description':
+    'You first make contact with another civilization when any of your units is next to one of its units or cities, an empty city included. Without this, it takes a unit next to one of theirs, and two computer players meet only on land.',
 });
 
 // What a build one of its rules holds back says, as civ1-enhanced's.

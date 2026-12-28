@@ -209,7 +209,7 @@ i18next.addResources('en', 'default', {
     'Your units attack barbarian defenders at ×{{value}}',
   'Civilopedia.effect.clause.against_attack_multiplier': '',
   'Civilopedia.effect.civil_war':
-    'If its city is captured, a computer player’s empire may split in a civil war',
+    'If its city is captured, the empire may split in a civil war',
   'Civilopedia.effect.relocates':
     'Building it in another city moves your capital there',
   'Civilopedia.effect.free_in_first_city': 'Your first city has one free',

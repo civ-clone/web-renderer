@@ -18,4 +18,14 @@ i18next.addResources('en-GB', 'ruleset', {
     'In talks, you can offer to declare war only on civilisations you’ve met',
   'civ2-enhanced.war-menu-met.description':
     'In the original, the favours you can offer include war on every other civilisation, even one you’ve never met.',
+  'civ2-enhanced.pollution-in-every-city.name':
+    'Every civilisation’s cities can cause pollution',
+  'civ2-enhanced.pollution-in-every-city.description':
+    'In the original, computer players’ cities never pollute, and pollution near them counts only half towards global warming.',
+  'civ2-enhanced.civil-war-by-captor.description':
+    'A civilisation with more than 4 cities that loses its capital to a weaker one, or to the Barbarians, splits in two: some of its cities break away as a new civilisation, with half the gold, and the two are at war. In the original, only a computer player’s empire splits, and usually only when it is stronger than you, whoever took the capital.',
+  'civ2-enhanced.uprisings-in-every-city.name':
+    'Barbarian uprisings can break out near any civilisation’s cities',
+  'civ2-enhanced.contact-by-any-unit.description':
+    'You first make contact with another civilisation when any of your units is next to one of its units or cities, an empty city included. Without this, it takes a unit next to one of theirs, and two computer players meet only on land.',
 });
