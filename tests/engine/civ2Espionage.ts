@@ -39,7 +39,7 @@ import {
 import PlantNuclearDevice from '@civ-clone/base-unit-action-plant-nuclear-device/PlantNuclearDevice';
 import { consequenceOf } from '@civ-clone/ui-rules-civ2/AdditionalData/missions';
 import { incidentOfferDeclined } from '@civ-clone/civ2-diplomacy/lib/espionage';
-import { ROUTE_GOODS } from '@civ-clone/ui-rules-civ2/lib/routeGoods';
+import { ROUTE_GOODS } from '@civ-clone/civ2-city/lib/olderRouteGoods';
 import Added from '@civ-clone/core-player/Rules/Added';
 import { Barracks } from '@civ-clone/civ2-city-improvement/CityImprovements';
 import City from '@civ-clone/core-city/City';
@@ -64,6 +64,7 @@ import { currentWorkerRules } from '@civ-clone/ui-worker-client/workerRules';
 import { defaultGame } from '@civ-clone/core-game/defaultGame';
 import dependenciesOf from '@civ-clone/civ2-diplomacy/lib/dependenciesOf';
 import { instance as engine } from '@civ-clone/core-engine/Engine';
+import DataTransferClient from '@civ-clone/ui-worker-client/DataTransferClient';
 import espionageNotices from '@civ-clone/ui-rules-civ2/espionageNotices';
 import { espionageIncident } from '@civ-clone/civ2-diplomacy/lib/espionage';
 import { ChoiceMeta } from '@civ-clone/core-client/ChoiceMeta';
@@ -75,6 +76,7 @@ import makeContact from '@civ-clone/base-diplomacy-interaction-contact/makeConta
 import pluginSets from '../../src/js/pluginSets';
 import { pluginsFrom } from '@civ-clone/ui-worker-client/Plugins';
 import registerIncidentOffers from '@civ-clone/ui-worker-client/Client/incidentOffers';
+import { setUnitGoods } from '@civ-clone/base-city-trade-route/lib/unitGoods';
 import { TradeGoods } from '@civ-clone/civ2-city/lib/cityGoods';
 import TradeRoute from '@civ-clone/core-city/TradeRoute';
 import tradeNotices from '@civ-clone/ui-rules-civ2/tradeNotices';
@@ -751,6 +753,48 @@ const run = async (): Promise<void> => {
       [[['Babylon', undefined]], [['Babylon', 'Uranium']]]
     );
 
+    const goodsOf = (city: City) =>
+        routesOf(city).map((route) => [route.to().name(), route.goods()]),
+      deliver = (goods: string) => {
+        const caravan = fullMoves(
+          new Caravan(rome, us, beside, defaultGame.rules)
+        );
+
+        setUnitGoods(caravan, goods);
+        missionsOf(caravan)
+          .find((action) => named(action) === 'EstablishTradeRoute')!
+          .perform();
+      };
+
+    deliver('Uranium');
+
+    const same = goodsOf(rome);
+
+    deliver('Oil');
+
+    expect(
+      'a delivery of the goods an older route is shown with adds no second route of them, and other goods do',
+      [
+        same,
+        goodsOf(rome),
+        pendingEffectRegistryInstance.getByHandler(ROUTE_GOODS).length,
+      ],
+      [
+        [['Babylon', 'Uranium']],
+        [
+          ['Babylon', 'Uranium'],
+          ['Babylon', 'Oil'],
+        ],
+        0,
+      ]
+    );
+
+    pendingEffectRegistryInstance.register(
+      new PendingEffect(ROUTE_GOODS, rome, {
+        partner: babylon.id(),
+        goods: 'Uranium',
+      })
+    );
     engine.emit('city:destroyed', babylon, them);
 
     expect(
@@ -1024,7 +1068,7 @@ const run = async (): Promise<void> => {
         'Scandal!: Our dealings with the Babylonians have caused a scandal. The Senate has brought the government down, and we have fallen into Anarchy.',
         null,
         'Trade route established: Our traders from Rome have sold their Leather in Babylon, earning 90 gold and as much again in research.',
-        'Trade route established: Our traders from Rome have sold their Leather in Babylon, where it was in demand, earning 90 gold and as much again in research.',
+        'Trade route established: Our traders from Rome have sold their Leather to eager buyers in Babylon, earning 90 gold and as much again in research.',
         'Food delivered: Our traders from Rome have brought 15 food to Babylon.',
         'Traders arrive: Traders of the Babylonians from Babylon have brought Leather to Rome. It sends them Wine in return.',
         'Traders arrive: Traders of the Babylonians from Babylon have brought Leather to Rome.',
@@ -1038,6 +1082,39 @@ const run = async (): Promise<void> => {
       told('civ2:agent-lost', ourSpy, babylon, embassy, false),
       null
     );
+  }
+
+  // A person who leaves with a Caravan's question open (#162): the computer answers for them, with what it holds, not at
+  //  random.
+  {
+    const client = new DataTransferClient(us, {
+        receive: () => () => {},
+        receiveOnce: () => () => {},
+        send: () => {},
+      } as any),
+      chosen = Promise.all(
+        Array.from({ length: 8 }, () =>
+          client.chooseFromList(
+            new ChoiceMeta(
+              ['Silk', 'Wine', 'Gems', 'Food'],
+              'city.trade-goods',
+              {
+                city: rome,
+                unit: new Caravan(rome, us, beside, defaultGame.rules),
+              }
+            )
+          )
+        )
+      );
+
+    client.leave();
+
+    expect(
+      'a Caravan’s question left unanswered keeps the goods it holds, the first offered',
+      await chosen,
+      Array.from({ length: 8 }, () => 'Silk')
+    );
+    client.dispose();
   }
 
   finished = true;

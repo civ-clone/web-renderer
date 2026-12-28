@@ -66,11 +66,8 @@ import espionageNotices from './espionageNotices';
 import tradeNotices from './tradeNotices';
 import { cityTradeGoods, unitGoods } from './AdditionalData/tradeGoods';
 import incidentOffer from './lib/incidentOffer';
-import {
-  forgetRouteGoodsListener,
-  routeFood,
-  routeGoods,
-} from './lib/routeGoods';
+import { forgetRouteGoodsListener, routeFood } from './lib/routeGoods';
+import { routeGoods } from '@civ-clone/civ2-city/lib/olderRouteGoods';
 import { missionConsequences, missionTargets } from './AdditionalData/missions';
 import reputationNotices from './Rules/reputationNotices';
 import warNotices from './Rules/warNotices';
@@ -330,7 +327,7 @@ export const register = (): void => {
     ...espionageEvents(engineInstance)
   );
 
-  // What an older save says a trade route carries, forgotten with a destroyed city.
+  // What an older save says a trade route carries, until it's on the route, forgotten with a destroyed city.
   engineInstance.on('city:destroyed', forgetRouteGoodsListener());
 };
 

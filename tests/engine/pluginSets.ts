@@ -72,7 +72,7 @@ import { instance as interactionRegistryInstance } from '@civ-clone/core-diploma
 import isBarbarian from '@civ-clone/base-civilization-barbarian/isBarbarian';
 import { CITY_GOODS } from '@civ-clone/civ2-city/lib/cityGoods';
 import PendingEffect from '@civ-clone/core-pending-effect/PendingEffect';
-import { ROUTE_GOODS } from '@civ-clone/ui-rules-civ2/lib/routeGoods';
+import { ROUTE_GOODS } from '@civ-clone/civ2-city/lib/olderRouteGoods';
 import TradeRoute from '@civ-clone/core-city/TradeRoute';
 import { instance as tradeRouteRegistryInstance } from '@civ-clone/core-city/TradeRouteRegistry';
 import {

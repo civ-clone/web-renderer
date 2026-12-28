@@ -413,9 +413,14 @@ export class DataTransferClient extends Client implements IClient {
     }
 
     // Sent to the UI to choose, alongside any other prompt open (see `Client/ChoicePrompt.ts`), or chosen at random if
-    //  it answers with an unknown id.
+    //  it answers with an unknown id. Whoever leaves before answering has the computer answer it, as it does once it
+    //  plays for them (`leave`).
     return this.#choicePrompt.promptChoice(meta, () =>
-      super.chooseFromList(meta)
+      this.#context.automation.enabled
+        ? (this.#context.automation.client.chooseFromList(meta) as Promise<
+            DataForChoiceMeta<ChoiceMeta<Name>>
+          >)
+        : super.chooseFromList(meta)
     );
   }
 

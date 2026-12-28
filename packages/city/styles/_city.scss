@@ -414,15 +414,15 @@
 // What the city supplies and demands (#1087): each a line of goods that wraps under its own start.
 .trade-goods {
   display: flex;
-  gap: 0.5em;
+  flex-wrap: wrap;
+  gap: 0 0.5em;
   margin: 0;
 
+  // Under its name where there isn't room for it beside.
   .goods-list {
+    flex: 1 1 7em;
     min-width: 0;
-  }
-
-  .goods {
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
 
   .goods.taken {

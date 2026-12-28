@@ -51,7 +51,7 @@ i18next.addResources('en', 'notification', {
   'Unit.trade-route-delivered.body': `Our traders from {{- home, cityName}} have sold their $t(TradeRoute.goods.{{goods}}, { "defaultValue": "{{goods}}", "ns": "default" }) in {{- city, cityName}}, earning {{bonus, number}} gold and as much again in research.`,
   // Where the city demanded them (#1087).
   'Unit.trade-route-delivered.in-demand.title': 'Trade route established',
-  'Unit.trade-route-delivered.in-demand.body': `Our traders from {{- home, cityName}} have sold their $t(TradeRoute.goods.{{goods}}, { "defaultValue": "{{goods}}", "ns": "default" }) in {{- city, cityName}}, where it was in demand, earning {{bonus, number}} gold and as much again in research.`,
+  'Unit.trade-route-delivered.in-demand.body': `Our traders from {{- home, cityName}} have sold their $t(TradeRoute.goods.{{goods}}, { "defaultValue": "{{goods}}", "ns": "default" }) to eager buyers in {{- city, cityName}}, earning {{bonus, number}} gold and as much again in research.`,
   'Unit.trade-route-delivered.food.title': 'Food delivered',
   'Unit.trade-route-delivered.food.body': `Our traders from {{- home, cityName}} have brought {{food, number}} food to {{- city, cityName}}.`,
   // Told to the city's owner, with what the city sends back.

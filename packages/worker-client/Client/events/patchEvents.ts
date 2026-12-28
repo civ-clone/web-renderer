@@ -618,15 +618,17 @@ export const registerPatchEvents = (
     handedOver([player, previousPlayer], [city])
   );
 
-  // Both cities' trade changes (#411). The player is told of it in `Client/notifications/unit.ts`.
+  // Both cities' trade changes (#411), so another player's delivery changes the city of ours it reaches. The player is
+  //  told of it in `Client/notifications/unit.ts`.
   on(
     'unit:trade-route-established',
     (player: Player, home: City, city: City) => {
-      if (!ctx.view.owns(player)) {
+      if (ctx.view.owns(player)) {
+        ctx.patches.city(home);
+      } else if (!ctx.view.owns(city.player())) {
         return;
       }
 
-      ctx.patches.city(home);
       ctx.patches.city(city);
     }
   );
