@@ -69,6 +69,11 @@ class Monarchy extends Government {}
 // What `wonder:built` and a hut name, by class.
 class ApolloProgram {}
 class Pyramids {}
+// What `city-improvement:created` names: an improvement, a Wonder, which is one too, and the Palace.
+class Temple {}
+class Wonder {}
+class Colossus extends Wonder {}
+class Palace {}
 class Barbarians {}
 
 // A unit of `Type` whose rule set gives it `traits`, made without a tile or player: only its class and traits are read.
@@ -221,6 +226,10 @@ const spaceshipOf = (
 
   engine.emit('wonder:built', new Pyramids(), cityOf(second));
   engine.emit('wonder:built', new ApolloProgram(), cityOf(second));
+  [new Temple(), new Temple(), new Colossus(), new Palace()].forEach(
+    (improvement) =>
+      engine.emit('city-improvement:created', improvement, cityOf(second))
+  );
 
   engine.emit('player:spaceship:part-built', third);
   engine.emit('player:spaceship:part-built', third);
@@ -322,6 +331,11 @@ const spaceshipOf = (
     'units built, in all and by kind',
     [of(first).unitsBuilt, of(first).unitsBuiltByKind],
     [7, { air: 4, naval: 1, missile: 2, nuclear: 2, trade: 1, agent: 1 }]
+  );
+  expect(
+    'improvements built: not a Wonder, nor the Palace',
+    [of(second).improvementsBuilt, of(first).improvementsBuilt],
+    [2, 0]
   );
   expect(
     'Wonders built, and Apollo',

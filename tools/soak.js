@@ -60,7 +60,7 @@ const parseArguments = (args) => {
       players: null,
       scales: null,
       seeds: null,
-      subject: 1,
+      subject: null,
       set: null,
       timeout: 1800,
       turns: null,
@@ -183,6 +183,40 @@ const parseArguments = (args) => {
     );
   }
   options.turns ??= options.untilGameOver ? UNTIL_GAME_OVER_LIMIT : 50;
+
+  if (options.scales !== null) {
+    options.subject ??= 1;
+
+    if (options.scales.length === 0) {
+      throw new Error('--scale names no scale');
+    }
+
+    // A scale twice would play its games twice, and its two runs would share a file.
+    if (new Set(options.scales).size !== options.scales.length) {
+      throw new Error(
+        `--scale lists a scale more than once: ${options.scales.join(',')}`
+      );
+    }
+
+    // `run.ts` plays four unless told (`lib/seed.ts`).
+    const players = options.players ?? 4;
+
+    if (
+      !Number.isInteger(options.subject) ||
+      options.subject < 1 ||
+      options.subject > players
+    ) {
+      throw new Error(
+        `--subject ${options.subject}: the game has players 1 to ${players}`
+      );
+    }
+  } else if (options.subject !== null) {
+    throw new Error(
+      '--subject says which player --scale places: it needs --scale'
+    );
+  }
+
+  options.subject ??= 1;
 
   return options;
 };
@@ -361,10 +395,98 @@ const MEASURES = [
   ['cities lost', (counts) => counts.citiesLost],
 ];
 
-// A measure moved by this much is marked, and by this much marked twice. With a dozen measures, about every other
-//  scale would show one past the first mark by chance alone; past the second, about one in ten.
-const MARK = 2,
-  CLEAR = 3;
+// A measure is marked where a move its size would come about by chance less often than this, and marked twice where
+//  less often than this. With a dozen measures, nearly every other scale that does nothing would still show one past
+//  the first mark (1 - 0.95^12 is 46%), and about one in seventeen one past the second (6%).
+const MARK = 0.05,
+  CLEAR = 0.005,
+  // With fewer seeds than this nothing is marked: two games that happen to move the same way say very little.
+  MIN_SEEDS = 6;
+
+// The regularised incomplete beta function, by its continued fraction (Lentz's method).
+const logGamma = (x) => {
+    const c = [
+      76.18009172947146, -86.50532032941677, 24.01409824083091,
+      -1.231739572450155, 0.1208650973866179e-2, -0.5395239384953e-5,
+    ];
+    let y = x,
+      sum = 1.000000000190015;
+
+    c.forEach((value) => (sum += value / ++y));
+
+    return (
+      (x + 0.5) * Math.log(x + 5.5) -
+      (x + 5.5) +
+      Math.log((2.5066282746310005 * sum) / x)
+    );
+  },
+  betaFraction = (a, b, x) => {
+    const TINY = 1e-300;
+    let c = 1,
+      d = 1 - ((a + b) * x) / (a + 1);
+
+    d = 1 / (Math.abs(d) < TINY ? TINY : d);
+
+    let h = d;
+
+    for (let m = 1; m <= 500; m++) {
+      const step = (numerator) => {
+        d = 1 + numerator * d;
+        d = 1 / (Math.abs(d) < TINY ? TINY : d);
+        c = 1 + numerator / c;
+        c = Math.abs(c) < TINY ? TINY : c;
+
+        return d * c;
+      };
+
+      h *= step((m * (b - m) * x) / ((a + 2 * m - 1) * (a + 2 * m)));
+
+      const change = step(
+        (-(a + m) * (a + b + m) * x) / ((a + 2 * m) * (a + 2 * m + 1))
+      );
+
+      h *= change;
+
+      if (Math.abs(change - 1) < 1e-12) {
+        break;
+      }
+    }
+
+    return h;
+  },
+  incompleteBeta = (a, b, x) => {
+    if (x <= 0) {
+      return 0;
+    }
+
+    if (x >= 1) {
+      return 1;
+    }
+
+    const front = Math.exp(
+      logGamma(a + b) -
+        logGamma(a) -
+        logGamma(b) +
+        a * Math.log(x) +
+        b * Math.log(1 - x)
+    );
+
+    return x < (a + 1) / (a + b + 2)
+      ? (front * betaFraction(a, b, x)) / a
+      : 1 - (front * betaFraction(b, a, 1 - x)) / b;
+  };
+
+// How often a t this far from none, either way, comes about by chance with `freedom` degrees of freedom (Student's t).
+const chanceOf = (t, freedom) =>
+  t === null || freedom < 1
+    ? null
+    : !Number.isFinite(t)
+    ? 0
+    : incompleteBeta(freedom / 2, 0.5, freedom / (freedom + t * t));
+
+// How a measure is marked: 2 past the second mark, 1 past the first, 0 otherwise or with too few seeds to say.
+const markOf = ({ n, p }) =>
+  p === null || n < MIN_SEEDS ? 0 : p < CLEAR ? 2 : p < MARK ? 1 : 0;
 
 // The mean of the differences and how far it is from none in standard errors (a paired t), for games played twice.
 const pairedT = (differences) => {
@@ -383,18 +505,16 @@ const pairedT = (differences) => {
     error = Math.sqrt(variance / n);
 
   // Every game moved by the same amount: none at all is no move, and any other is as clear as it can be.
-  return {
-    n,
-    mean,
-    t:
-      n < 2
-        ? null
-        : error === 0
-        ? mean === 0
-          ? 0
-          : Infinity * mean
-        : mean / error,
-  };
+  const t =
+    n < 2
+      ? null
+      : error === 0
+      ? mean === 0
+        ? 0
+        : Infinity * mean
+      : mean / error;
+
+  return { n, mean, t, p: chanceOf(t, n - 1) };
 };
 
 // The counters of the player a game gave a place to, or `null` for a game with no report of them.
@@ -435,19 +555,34 @@ const compareScales = (pairs) =>
       scale,
       seeds: played.map(({ seed }) => seed),
       measures,
-      // Whether anything moved past the first mark, as the plan asks (#2361), and past the second.
-      moved: measures.some(({ t }) => t !== null && Math.abs(t) >= MARK),
-      clear: measures.some(({ t }) => t !== null && Math.abs(t) >= CLEAR),
+      // Whether anything moved past the first mark, as the plan asks (#2361), and past the second: `null` with too
+      //  few seeds to say.
+      moved:
+        played.length < MIN_SEEDS
+          ? null
+          : measures.some((measure) => markOf(measure) >= 1),
+      clear:
+        played.length < MIN_SEEDS
+          ? null
+          : measures.some((measure) => markOf(measure) >= 2),
     };
   });
 
 const describeScale = ({ scale, seeds, measures, moved, clear }) => {
   const figure = (value) =>
-    value === null ? '-' : Number.isFinite(value) ? value.toFixed(2) : '∞';
+    value === null
+      ? '-'
+      : Number.isFinite(value)
+      ? value.toFixed(2)
+      : value < 0
+      ? '-∞'
+      : '∞';
 
   return [
     `${scale}: ${seeds.length} seed(s) played at both ends; ${
-      clear
+      clear === null
+        ? `too few to say (${MIN_SEEDS} or more are needed)`
+        : clear
         ? 'moves the game'
         : moved
         ? 'may move the game'
@@ -455,19 +590,11 @@ const describeScale = ({ scale, seeds, measures, moved, clear }) => {
     }`,
     `  ${pad('', 20)}${pad('at -1', 9)}${pad('at 1', 9)}${pad('change', 9)}t`,
     ...measures.map(
-      ({ name, low, high, mean, t }) =>
+      ({ name, low, high, mean, t, n, p }) =>
         `  ${pad(name, 20)}${pad(figure(low), 9)}${pad(figure(high), 9)}${pad(
           figure(mean),
           9
-        )}${figure(t)}${
-          t === null
-            ? ''
-            : Math.abs(t) >= CLEAR
-            ? ' **'
-            : Math.abs(t) >= MARK
-            ? ' *'
-            : ''
-        }`
+        )}${figure(t)}${['', ' *', ' **'][markOf({ n, p })]}`
     ),
   ].join('\n');
 };
@@ -752,13 +879,20 @@ const main = async () => {
     console.log(
       `\n${scales
         .map(describeScale)
-        .join(
-          '\n\n'
-        )}\n\n  * |t| of ${MARK} or more, ** ${CLEAR} or more: with ${
+        .join('\n\n')}\n\n  * a move this size would come by chance less than ${
+        MARK * 100
+      }% of the time, ** less than ${CLEAR * 100}%: with ${
         MEASURES.length
-      } measures, one past the first mark is likely by chance alone.`
+      } measures, a scale that does nothing shows a * nearly half the time.`
     );
   }
+
+  // A scale with no seed played at both ends proved nothing, whatever its games did.
+  const unproved = (scales ?? []).filter(({ seeds }) => seeds.length === 0);
+
+  unproved.forEach(({ scale }) =>
+    console.error(`${scale}: no seed was played cleanly at both ends`)
+  );
 
   if (options.json) {
     fs.writeFileSync(
@@ -770,19 +904,27 @@ const main = async () => {
           ...(scales === null ? {} : { scales }),
           games: games.map(({ stderr, ...game }) => game),
         },
-        null,
+        // JSON has no infinity, and would write none at all.
+        (key, value) =>
+          value === Infinity
+            ? 'Infinity'
+            : value === -Infinity
+            ? '-Infinity'
+            : value,
         2
       ) + '\n'
     );
   }
 
   console.log(
-    `\n${failed.length === 0 ? 'PASS' : 'FAIL'} soak: ${
-      games.length - failed.length
-    } of ${games.length} game(s) clean in ${seconds.toFixed(1)}s`
+    `\n${
+      failed.length === 0 && unproved.length === 0 ? 'PASS' : 'FAIL'
+    } soak: ${games.length - failed.length} of ${
+      games.length
+    } game(s) clean in ${seconds.toFixed(1)}s`
   );
 
-  process.exit(failed.length === 0 ? 0 : 1);
+  process.exit(failed.length === 0 && unproved.length === 0 ? 0 : 1);
 };
 
 if (require.main === module) {
@@ -790,6 +932,7 @@ if (require.main === module) {
 }
 
 module.exports = {
+  chanceOf,
   compareScales,
   configFor,
   pairedT,

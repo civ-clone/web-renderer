@@ -89,7 +89,9 @@ const TREATY_CLASSES: { [treaty in Treaty]: string } = {
 const PLAYER_EVENTS: [
   counter: string,
   event: string,
-  playerOf: (...args: any[]) => Player | null
+  playerOf: (...args: any[]) => Player | null,
+  // Whether this one counts, where not every such event does.
+  counts?: (...args: any[]) => boolean
 ][] = [
   // A government that fell into Anarchy by itself (disorder under a Democracy).
   ['governmentCollapses', 'player:government:collapsed', (player) => player],
@@ -101,10 +103,12 @@ const PLAYER_EVENTS: [
   ['respawned', 'player:respawned', (player) => player],
   ['citiesFounded', 'city:created', (city) => city.player()],
   // The improvements its cities gained, built or bought (#2361): what a leader who prizes building should have more of.
+  //  Not a Wonder, which is an improvement too and has a counter of its own, nor the Palace, which a capital is given.
   [
     'improvementsBuilt',
     'city-improvement:created',
     (improvement, city) => city.player(),
+    (improvement) => !isA(improvement, 'Wonder') && !isA(improvement, 'Palace'),
   ],
 ];
 
@@ -391,8 +395,12 @@ export const startCounting = (): Counting => {
     }
   );
 
-  PLAYER_EVENTS.forEach(([counter, event, playerOf]): void =>
+  PLAYER_EVENTS.forEach(([counter, event, playerOf, counts]): void =>
     engine.on(event, (...args: any[]): void => {
+      if (counts && !attempt(() => counts(...args), false)) {
+        return;
+      }
+
       const entry = countsOf(attempt(() => playerOf(...args), null));
 
       if (entry) {

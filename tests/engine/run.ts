@@ -44,6 +44,9 @@ let world: World | null = null;
 let stopped = false;
 // The worker's own way of giving a seat its places, loaded when a run asks for one (`options.personality`).
 let seats: typeof import('@civ-clone/ui-worker-client/lib/seats') | null = null;
+let placeOf:
+  | typeof import('@civ-clone/base-leader-personality/lib/playerPlace')
+  | null = null;
 
 // The `run` report's measurements, kept only when `options.report` is on.
 const measured = {
@@ -68,6 +71,12 @@ const measured = {
   rules: 0,
   // The player given places of its own, by id, for its counters to be found by.
   subject: null as string | null,
+  // What the report reads back of that player: where it stands on each scale it was placed on, and its turn among
+  //  the players, both asked of the game and not copied from the options.
+  subjectStands: (): {
+    stands: { [scale: string]: number | null };
+    order: number;
+  } | null => null,
   started: Date.now(),
   turnsStarted: 0,
   year: (turn: number): number | null => null,
@@ -152,7 +161,11 @@ const report = (endReason: string) => {
     personality:
       options.personality === null
         ? null
-        : { ...options.personality, id: measured.subject },
+        : {
+            ...options.personality,
+            id: measured.subject,
+            ...(measured.subjectStands() ?? { stands: null, order: null }),
+          },
     endReason,
     ending: gameResult
       ? {
@@ -360,6 +373,19 @@ engine.on('engine:start', (): void => {
           personality: options.personality.places,
         });
 
+  if (
+    options.personality !== null &&
+    !(
+      Number.isInteger(options.personality.player) &&
+      options.personality.player >= 1 &&
+      options.personality.player <= config.players
+    )
+  ) {
+    throw new RangeError(
+      `There is no player ${options.personality.player} to give a place: the game has ${config.players}.`
+    );
+  }
+
   new Array(config.players).fill(0).forEach((_, index): void => {
     const player = new Player();
 
@@ -367,6 +393,15 @@ engine.on('engine:start', (): void => {
     if (options.personality?.player === index + 1) {
       seats!.applySeatPersonality(player, places, defaultGame);
       measured.subject = player.id();
+      measured.subjectStands = () => ({
+        stands: Object.fromEntries(
+          places.map(([ScaleType]) => [
+            typeNameOf(ScaleType),
+            placeOf!.ownPlace(player, ScaleType),
+          ])
+        ),
+        order: playerRegistryInstance.entries().indexOf(player) + 1,
+      });
     }
 
     clientRegistryInstance.register(clientFor(player));
@@ -607,6 +642,9 @@ composed
     //  order it always has.
     if (options.personality !== null) {
       seats = await import('@civ-clone/ui-worker-client/lib/seats');
+      placeOf = await import(
+        '@civ-clone/base-leader-personality/lib/playerPlace'
+      );
     }
 
     engine.emit('plugins:load:end');
