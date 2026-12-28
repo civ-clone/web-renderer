@@ -1,5 +1,10 @@
 import { NetworkPipe } from './types';
+import GuestCopy from './GuestCopy';
 import topologyOf from './lib/topologyOf';
+
+// Said where a save is asked for before the host has sent the game to keep.
+const NO_COPY =
+  'The host hasn’t sent the game to keep a copy of yet. Try again in a moment.';
 
 const isOrder = (message: unknown): boolean =>
   (message as { channel?: unknown } | null)?.channel === 'action';
@@ -15,6 +20,9 @@ const isOrder = (message: unknown): boolean =>
  *   connection being made and that game arriving.
  * - The game as it arrives (`gameData`) is held until `prepare` has readied what its map is drawn with, and everything
  *   after it waits its turn behind it: only then does the page know which grid the game is on.
+ * - The whole game, which the host sends for this player to keep a copy of (`copy`, #2128), is kept here and is nothing
+ *   the page draws from. A save the page asks for (`save`) is that copy, written out as this player's own file, and
+ *   isn't asked of the host: an autosave, or anything else a save can be, is the host's alone.
  * - A game whose map can't be readied is not handed on, and neither is anything after it: the connection is let go,
  *   so that nobody waits on a player who can't see the game (`onFailed`).
  */
@@ -33,6 +41,11 @@ export class GuestWorker extends EventTarget {
 
   /** What this page's player is called, which the host is told each time this page says it is here. */
   name: string = '';
+
+  /** The copy of the whole game this player keeps (#2128). */
+  readonly copy: GuestCopy = new GuestCopy();
+  // Whether the whole game has been asked for again, and hasn't come yet: asked once, whatever else comes meanwhile.
+  #copyAsked: boolean = false;
 
   /** What the host's page says of its own: `setup` as the host starts setting a game up, `waiting` if it stops. */
   onHost: (said: string) => void = (): void => {};
@@ -66,9 +79,15 @@ export class GuestWorker extends EventTarget {
     });
 
     // Here, before anything else is said: the game as it stands, if there is one and this page has a seat in it.
-    pipe.send(
-      this.name === '' ? { hello: true } : { hello: true, name: this.name }
-    );
+    //  With what this player is called, and which copy of the game this page holds, if any.
+    pipe.send({
+      hello: true,
+      ...(this.name === '' ? {} : { name: this.name }),
+      ...(this.copy.fingerprint === undefined
+        ? {}
+        : { copy: this.copy.fingerprint }),
+    });
+    this.#copyAsked = false;
 
     // Not the orders that waited: the host answers a page that is here with the game as it stands and whose turn it
     //  is, which is what the page then plays from. An order from before would be carried out on top of that: a turn
@@ -89,6 +108,12 @@ export class GuestWorker extends EventTarget {
       return;
     }
 
+    // A save of the player's own: their copy of the game, as the worker would have answered. Without a copy there is
+    //  nothing to save, and the host is asked nothing: a save there is the host's.
+    if (this.#saved(message)) {
+      return;
+    }
+
     if (this.#pipe === null) {
       this.#waiting.push(message);
 
@@ -100,6 +125,68 @@ export class GuestWorker extends EventTarget {
     }
 
     this.#pipe.send(message);
+  }
+
+  #saved(message: unknown): boolean {
+    const { channel, data } = (message ?? {}) as {
+      channel?: unknown;
+      data?: {
+        name?: unknown;
+        autosave?: unknown;
+        handOver?: unknown;
+        passOn?: unknown;
+        details?: object;
+      } | null;
+    };
+
+    if (channel !== 'save') {
+      return false;
+    }
+
+    const file = this.copy.file();
+
+    if (
+      file === null ||
+      typeof data?.name !== 'string' ||
+      data.autosave !== undefined ||
+      data.handOver === true ||
+      data.passOn === true
+    ) {
+      // Nothing the host's page answers either: said, where the player asked for a save and there is none to give.
+      if (
+        typeof data?.name === 'string' &&
+        data.autosave === undefined &&
+        data.handOver !== true
+      ) {
+        this.dispatchEvent(
+          new MessageEvent('message', {
+            data: {
+              channel: 'saveFailed',
+              data: { message: NO_COPY },
+            },
+          })
+        );
+      }
+
+      return true;
+    }
+
+    this.dispatchEvent(
+      new MessageEvent('message', {
+        data: {
+          channel: 'saveGame',
+          data: {
+            name: data.name,
+            data: file,
+            ...(data.details === undefined
+              ? {}
+              : { details: { ...data.details, game: this.copy.game } }),
+          },
+        },
+      })
+    );
+
+    return true;
   }
 
   terminate(): void {
@@ -121,6 +208,25 @@ export class GuestWorker extends EventTarget {
           data?: unknown;
           host?: unknown;
         };
+
+        // The whole game, or what changed in it, for the copy this player keeps: nothing of the page's. A copy that
+        //  what came doesn't fit is asked for whole, once until it comes.
+        if (channel === 'copy') {
+          const fits = await this.copy.take(data);
+
+          if (this.#latest !== from) {
+            return;
+          }
+
+          if (fits) {
+            this.#copyAsked = false;
+          } else if (!this.#copyAsked) {
+            this.#copyAsked = true;
+            this.#pipe?.send({ channel: 'copy', data: null });
+          }
+
+          return;
+        }
 
         // The host's page saying something of its own, which is no message of the game's.
         if (channel === undefined && typeof host === 'string') {

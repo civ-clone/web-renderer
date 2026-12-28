@@ -12,6 +12,7 @@
     "@civ-clone/ui-protocol": "workspace:*"
   },
   "exports": {
+    "./GuestCopy": "./GuestCopy.ts",
     "./GuestWorker": "./GuestWorker.ts",
     "./components/HostWindow": "./components/HostWindow.ts",
     "./components/NameWindow": "./components/NameWindow.ts",

@@ -3,6 +3,7 @@ import {
   cleanPlayerName,
 } from '@civ-clone/ui-protocol/lib/playerName';
 import { REMOTE_SEATS } from '@civ-clone/ui-protocol/lib/remote';
+import { claimedFingerprint } from '@civ-clone/ui-protocol/lib/gameCopy';
 import Transport from '@civ-clone/ui-client/Transport';
 import { setHosting } from '@civ-clone/ui-client/lib/hosting';
 import loadNetwork from './lib/loadNetwork';
@@ -247,7 +248,15 @@ export const hostGames = async (
 
           seats();
           named();
-          transport.send('remote', { seat: id, here: true });
+          // What it says it holds of the game (#2128), which the worker reads as no more than whether to send the
+          //  game whole.
+          const copy = claimedFingerprint((message as { copy?: unknown }).copy);
+
+          transport.send('remote', {
+            seat: id,
+            here: true,
+            ...(copy === undefined ? {} : { copy }),
+          });
           changed();
 
           return;
