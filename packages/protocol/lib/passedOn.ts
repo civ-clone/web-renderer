@@ -82,7 +82,8 @@ export const sentNotice = (value: unknown): SentNotice | null => {
 /**
  * One time the game was passed on (#2128), or the computer was given a person's seat: at which turn, whose seat it was,
  *  by player id (who passed it on, or whose the computer took), and their name as the game has it. Its id is its own,
- *  drawn as it happens, so two that happened apart are never the same one.
+ *  drawn as it happens, so two that happened apart are never the same one. And whose turn it was passed on for (`to`),
+ *  by player id: with others playing from somewhere else (#162), one person can pass it on twice in a turn.
  */
 export type Handover = {
   id: string;
@@ -90,6 +91,7 @@ export type Handover = {
   seat: string;
   name?: string;
   computer?: true;
+  to?: string;
 };
 
 /** The most of them a file is read for: far more than a game has. */
@@ -104,7 +106,7 @@ export const handover = (value: unknown): Handover | null => {
     return null;
   }
 
-  const { id, turn, seat, name, computer } = value as {
+  const { id, turn, seat, name, computer, to } = value as {
     [key: string]: unknown;
   };
 
@@ -130,6 +132,7 @@ export const handover = (value: unknown): Handover | null => {
       ? { name }
       : {}),
     ...(computer === true ? { computer: true } : {}),
+    ...(typeof to === 'string' && /^[\w-]{1,64}$/.test(to) ? { to } : {}),
   };
 };
 

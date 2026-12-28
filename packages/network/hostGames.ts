@@ -1,5 +1,6 @@
 import { REMOTE_SEATS } from '@civ-clone/ui-protocol/lib/remote';
 import Transport from '@civ-clone/ui-client/Transport';
+import { setHosting } from '@civ-clone/ui-client/lib/hosting';
 import loadNetwork from './lib/loadNetwork';
 import { NetworkPipe, PipeState } from './types';
 
@@ -35,7 +36,8 @@ export type HostedGuests = {
  * Hosts games for players somewhere else (#162), from this page: opens a room they join with its link, and passes
  * what each one's page and their seat in the worker say to each other, inside the worker's `remote` channel.
  *
- * The worker is told who is connected (`remoteSeats`), and seats them when a game next starts. It is told when one
+ * The worker is told who is connected (`remoteSeats`), and seats them when a game next starts, or where the host
+ * says as a save is loaded (#2128). It is told when one
  * goes, so that nobody is kept waiting on them, and when one is here, so that a page that has only just arrived is
  * sent the game as it stands.
  *
@@ -238,6 +240,13 @@ export const hostGames = async (
     },
   });
 
+  // For the page's menus, which load a save with whoever is here in it (#2128).
+  setHosting({
+    guests: () => [...seated],
+    settingUp: () => say('setup'),
+    waiting: () => say('waiting'),
+  });
+
   return {
     link: room.link,
     guests: () =>
@@ -264,6 +273,7 @@ export const hostGames = async (
       leaving.forEach((timer) => clearTimeout(timer));
       leaving.clear();
       seated.clear();
+      setHosting(null);
       room.close();
     },
   };

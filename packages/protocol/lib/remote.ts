@@ -24,5 +24,8 @@ export type RemoteInbound =
   | { seat: string; here: true }
   | { seat: string; gone: true };
 
-/** The option the host's page sets to say who is connected, before a game starts: each takes a computer's seat. */
+/**
+ * The option the host's page sets to say who is connected: as a game starts, each takes a computer's seat, and as a
+ *  save is loaded, the seat the host gives them (#2128).
+ */
 export const REMOTE_SEATS = 'remoteSeats';

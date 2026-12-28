@@ -249,7 +249,10 @@ const metInFile = (
   return met;
 };
 
-/** Seats reassigned on Load, by player id: only `kind`, `name` and `ai` count, as every player has its civilization. */
+/**
+ * Seats reassigned on Load, by player id: only `kind`, `name` and `ai` count, as every player has its civilization, and
+ *  where a person's seat is played from in a game hosted for others (`here`, `remote`).
+ */
 export type SeatChanges = { [playerId: string]: Seat };
 
 export const isSeatChanges = (value: unknown): value is SeatChanges =>

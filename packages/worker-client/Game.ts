@@ -1223,12 +1223,8 @@ export class Game implements IGame {
   #describeClient(client: Client): DescribedClient {
     const seat = this.#seats.get(client);
 
-    // A seat played from somewhere else (#162) is saved as the computer's: a save is loaded by one page, with nobody
-    //  connected to it, and a second human seat is refused there.
-    if (seat?.remote !== undefined) {
-      return { kind: 'ai', module: typeNameOf(SimpleAIClient) };
-    }
-
+    // A seat played from somewhere else (#162) is a person's, and saved as one (#2128): whoever loads the file says
+    //  where each of them is then.
     return {
       kind: seat?.kind === 'human' ? 'human' : 'ai',
       // As `#aiClientType` names one, so that a load finds the same class.
@@ -1292,13 +1288,21 @@ export class Game implements IGame {
       return new (paced ? this.#paced(AIClientType) : AIClientType)(player);
     }
 
+    // What a file kept for the player to be told (#2128), wherever they now are.
+    const notices = this.#notices.get(player.id()) ?? [];
+
+    this.#notices.delete(player.id());
+
     // A player somewhere else (#162) has a transport of their own, through the host's page.
     if (seat.remote !== undefined) {
       const id = seat.remote,
         transport = new RemoteSeatTransport((message): void =>
           this.#transport.send('remote', { seat: id, message })
         ),
-        client = new DataTransferClient(player, transport, { remote: true });
+        client = new DataTransferClient(player, transport, {
+          notices,
+          remote: true,
+        });
 
       this.#remotes.set(id, { transport, client });
 
@@ -1307,10 +1311,6 @@ export class Game implements IGame {
 
       return client;
     }
-
-    const notices = this.#notices.get(player.id()) ?? [];
-
-    this.#notices.delete(player.id());
 
     // Somebody who is away (#2128): their seat is minded, on a transport that goes nowhere, until their turn comes and
     //  the game is passed on to them.
@@ -1408,7 +1408,24 @@ export class Game implements IGame {
     // Of the players the file has, as the page reassigned them (#608): a client listed for a player the game no
     //  longer has makes nobody human.
     // The changes as own entries only: a file names the ids, and `constructor` is one a plain object answers to.
-    const changed = new Map<string, Seat>(Object.entries(changes));
+    // A seat is played from somewhere else (#162) only by somebody who is connected, and by one of them once: any
+    //  other is a person's all the same, and they are away.
+    const connected = new Set<string>(this.#remoteSeats),
+      changed = new Map<string, Seat>(
+        Object.entries(changes).map(([playerId, seat]): [string, Seat] => {
+          if (seat.remote === undefined) {
+            return [playerId, seat];
+          }
+
+          if (seat.kind === 'human' && connected.delete(seat.remote)) {
+            return [playerId, seat];
+          }
+
+          const { remote, ...rest } = seat;
+
+          return [playerId, rest];
+        })
+      );
 
     // A city state is always the computer's (#2299), as `isSeat` has it for a new game.
     if (
@@ -1437,8 +1454,8 @@ export class Game implements IGame {
     this.#observer?.dispose();
     this.#observer = observed ? new Observer(this.#transport) : null;
 
-    // The people in it (#2128): whoever the file is for plays at this page (`opensAs`), and the others are away. What
-    //  each was told while they were away comes with it.
+    // The people in it (#2128): one plays at this page, each of the others from somewhere else or not at all yet
+    //  (`here`, below). What each was told while they were away comes with it.
     const people = (Array.isArray(file.clients) ? file.clients : [])
         .filter(
           (descriptor) =>
@@ -1449,8 +1466,28 @@ export class Game implements IGame {
         .map(({ playerId }) => playerId)
         // A file that lists one twice has one person in it all the same.
         .filter((playerId, index, all) => all.indexOf(playerId) === index),
-      here = opensAs(file as { opensAs?: unknown }, people);
+      // Those of them who aren't playing from somewhere else: one plays here, the one the page says (`Seat.here`), as
+      //  it does when the file may be for somebody somewhere else to open, or the one the file is for. The rest are
+      //  away.
+      apart = people.filter(
+        (playerId) => changed.get(playerId)?.remote === undefined
+      ),
+      here =
+        apart.find((playerId) => changed.get(playerId)?.here === true) ??
+        opensAs(file as { opensAs?: unknown }, apart);
 
+    // A game hosted for others is played here too: the page with the game is somebody's in it.
+    if (people.length > apart.length && here === undefined) {
+      this.#transport.send('loadFailed', {
+        message:
+          'One of the people in the game has to play at this page, for others to join it.',
+      });
+
+      return;
+    }
+
+    // Nobody from the game before this one.
+    this.#forgetRemotes();
     this.#forgetAway();
     this.#shared = people.length > 1;
     this.#handovers = handovers((file as { handovers?: unknown }).handovers);
@@ -1546,7 +1583,9 @@ export class Game implements IGame {
             this.#createClient(
               player,
               ((given: Seat): Seat =>
-                given.kind === 'human' && player.id() !== here
+                given.kind === 'human' &&
+                given.remote === undefined &&
+                player.id() !== here
                   ? { ...given, away: true }
                   : given)(
                 this.#seatAvailableHere(
@@ -1590,6 +1629,7 @@ export class Game implements IGame {
             }
 
             this.#greetLocalPlayer();
+            this.#greetRemotes();
           },
           repairs
         );
@@ -1621,6 +1661,54 @@ export class Game implements IGame {
     client.greet();
   }
 
+  // The same for each player somewhere else (#162), as the loaded game goes on: a game that starts sends it as its
+  //  first turn does. One whose turn it is has it from the turn; one who went while the game was being put back is
+  //  played for, as anybody who goes is.
+  #greetRemotes(): void {
+    const [current] = defaultGame.currentPlayers.entries(),
+      connected = new Set<string>(this.#remoteSeats);
+
+    this.#remotesGreeted = true;
+
+    this.#remotes.forEach(({ client, transport }, id): void => {
+      if (!connected.has(id)) {
+        client.leave();
+
+        return;
+      }
+
+      if (current === client.player()) {
+        return;
+      }
+
+      client.greet();
+
+      const notice =
+        current === undefined
+          ? null
+          : playerProgress(
+              current,
+              client.player(),
+              (reader: Player, other: Player): boolean =>
+                hasMet(reader, other, registries)
+            );
+
+      if (notice !== null) {
+        transport.send('notification', notice);
+      }
+    });
+  }
+
+  // Nobody somewhere else from the game before this one.
+  #forgetRemotes(): void {
+    this.#remotes.forEach(({ client, transport }) => {
+      client.dispose();
+      transport.dispose();
+    });
+    this.#remotes.clear();
+    this.#remotesGreeted = false;
+  }
+
   // Nobody away from the game before this one, nor anything kept for them.
   #forgetAway(): void {
     this.#away.forEach((client) => client.dispose());
@@ -1648,20 +1736,32 @@ export class Game implements IGame {
         last === undefined ||
         last.computer === true ||
         last.turn !== turn ||
-        last.seat !== reader.id()
+        last.seat !== reader.id() ||
+        // For somebody else: one from before a file said whom it was for is the same stop.
+        (last.to !== undefined && last.to !== player.id())
       ) {
         // Said only as it happens: a stop come back to from an old save is no news, and what the browser has seen
         //  since stays what it remembers.
         if (
           this.#handedOver(
             reader.id(),
-            this.#seats.get(this.#localPlayerClient!)?.name
+            this.#seats.get(this.#localPlayerClient!)?.name,
+            false,
+            player.id()
           )
         ) {
           this.#sayHandovers();
         }
       }
     }
+
+    // Everybody playing from somewhere else is told too: the game waits for a file to come back, and not for them.
+    this.#remotes.forEach(({ transport }): void =>
+      transport.send('notification', {
+        key: 'Game.progress.passed-on',
+        data: {},
+      })
+    );
 
     this.#transport.send('passOn', {
       name: seat?.name ?? null,
@@ -1674,7 +1774,12 @@ export class Game implements IGame {
 
   // One more for the game's history: `seat`'s player passed it on, or the computer was given their seat.
   //  Whether there was room for it: a history as long as one is read is added to no more.
-  #handedOver(seat: string, name?: unknown, computer = false): boolean {
+  #handedOver(
+    seat: string,
+    name?: unknown,
+    computer = false,
+    to?: string
+  ): boolean {
     if (this.#handovers.length >= MOST_HANDOVERS) {
       return false;
     }
@@ -1690,6 +1795,7 @@ export class Game implements IGame {
         ? {}
         : { name: name.slice(0, LONGEST_HANDOVER_NAME) }),
       ...(computer ? { computer: true as const } : {}),
+      ...(to === undefined ? {} : { to }),
     });
 
     return true;
@@ -1724,12 +1830,7 @@ export class Game implements IGame {
     this.#playing = true;
 
     // Nobody from the game before this one.
-    this.#remotes.forEach(({ client, transport }) => {
-      client.dispose();
-      transport.dispose();
-    });
-    this.#remotes.clear();
-    this.#remotesGreeted = false;
+    this.#forgetRemotes();
     this.#forgetAway();
     this.#handovers = [];
 

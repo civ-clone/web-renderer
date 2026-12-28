@@ -24,6 +24,9 @@ export type Seat = {
   // A human seat whose player isn't at this page or connected to it (#2128): the game stops at their turn, to be passed
   //  on to them. The worker's own to say, never the page's.
   away?: boolean;
+  // The human seat played at the page itself, as a save is loaded with others played from somewhere else (#2128): the
+  //  page's to say then, as the file may be one of theirs to open. Read of no other seat list.
+  here?: boolean;
   // A computer seat that plays as a city state (#2299): it holds a single city. Its civilization is one of the game's city
   //  states or any other, and one of its city states when left to chance.
   cityState?: true;
@@ -58,6 +61,8 @@ export const isSeat = (value: unknown): value is Seat =>
       (value as Record<string, unknown>)[key] === undefined ||
       typeof (value as Record<string, unknown>)[key] === 'string'
   ) &&
+  ((value as Seat).here === undefined ||
+    typeof (value as Seat).here === 'boolean') &&
   ((value as Seat).cityState === undefined ||
     ((value as Seat).cityState === true &&
       (value as Seat).kind === 'computer')) &&

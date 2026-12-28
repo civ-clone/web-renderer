@@ -459,8 +459,13 @@ export class GameSession {
       sounds = this.#sounds;
 
     // Only for a new game: "you have risen" is an introduction, and a
-    // loaded game has already had one. A watched game is nobody's to be welcomed to.
-    if (this.#deps.pendingSave === null && !this.#observing) {
+    // loaded game has already had one. A watched game is nobody's to be welcomed to. Nor is one well under way, which
+    //  a page that joins somebody else's game (#162) can be sent: one loaded there (#2128), or come back to.
+    if (
+      this.#deps.pendingSave === null &&
+      !this.#observing &&
+      Number(gameState.data()?.turn?.value ?? 0) <= 1
+    ) {
       const advanceName = (advance: string): string =>
           t(`${advance}.name`, {
             defaultValue: advance,
