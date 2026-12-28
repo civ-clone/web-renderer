@@ -10,7 +10,7 @@
 //  - it loads without asking to be fixed, with the cities, units and players the file has;
 //  - it plays on, every turn started, with no error from the worker, nothing written to the console as a warning or an
 //    error, and research and units moving on;
-//  - saved again, it has the rule sets it was loaded with.
+//  - saved again, it has the rule sets it was loaded with: all of them off, those added since too, if all were (#2432).
 //
 //   node tools/run-suite.js engine civ2OldSaves
 //   node tools/run-suite.js engine civ2OldSaves -- <file>…   (any saves, played the same way)
@@ -24,6 +24,7 @@ import { gunzipSync } from 'zlib';
 import pluginSets from '../../src/js/pluginSets';
 import { pluginsFrom } from '@civ-clone/ui-worker-client/Plugins';
 import { readFileSync } from 'fs';
+import { ruleSetStarts } from '@civ-clone/civ2-enhanced/ruleSetStarts';
 import { spawnSync } from 'child_process';
 
 const name = 'civ2OldSaves',
@@ -112,6 +113,16 @@ const play = async (path: string): Promise<void> => {
       defaultGame.playerResearch
         .entries()
         .reduce((total, research) => total + research.complete().length, 0),
+    // Every set that started on in the version it was made with, switched off, and none switched on.
+    starts: string[] | undefined =
+      ruleSetStarts[file.engine.plugins['@civ-clone/civ2-enhanced']],
+    switchedOff = file.ruleSets.choices
+      .filter(({ value }: { value: unknown }) => value === false)
+      .map(({ id }: { id: string }) => id),
+    allOff =
+      starts !== undefined &&
+      starts.every((id) => switchedOff.includes(id)) &&
+      file.ruleSets.choices.length === switchedOff.length,
     inFile = (slot: string): number => file.registries[slot].length;
 
   console.warn = complain;
@@ -187,9 +198,13 @@ const play = async (path: string): Promise<void> => {
   if (resaved !== null) {
     expect(`${label}: its players learn`, learned > known, true);
     expect(
-      `${label}: and saved again, it has the rule sets it had`,
+      `${label}: and saved again, it has the rule sets it had, those added since off if all of them were (#2432)`,
       JSON.parse(resaved.data).ruleSets,
-      { choices: file.ruleSets.choices }
+      {
+        choices: allOff
+          ? [{ id: 'civ2-enhanced', value: false }]
+          : file.ruleSets.choices,
+      }
     );
   }
 

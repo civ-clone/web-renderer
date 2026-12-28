@@ -10,7 +10,10 @@ import {
   RuleSetsAnswer,
   RuleSetsQuery,
 } from '@civ-clone/ui-protocol/Requests/RuleSets';
-import { RuleSetRegistry } from '@civ-clone/core-rule/RuleSetRegistry';
+import {
+  PackageVersions,
+  RuleSetRegistry,
+} from '@civ-clone/core-rule/RuleSetRegistry';
 import { defaultGame } from '@civ-clone/core-game/defaultGame';
 
 const isChoice = (value: unknown): value is RuleSetChoice =>
@@ -123,10 +126,13 @@ export const applyRuleSets = (
  */
 export const checkSavedRuleSets = (
   choices: unknown,
+  // The version of each plugin the save was made with (`engine.plugins`): with it, a save that had every set of a parent
+  //  off keeps those added since off too (#2432), here as when it's put back.
+  madeWith: PackageVersions | undefined,
   ruleSets: RuleSetRegistry = defaultGame.ruleSets
 ): RuleSetProblem[] => {
   if (isChoices(choices)) {
-    ruleSets.restore(choices);
+    ruleSets.restore(choices, madeWith);
   } else {
     ruleSets.reset();
   }
