@@ -427,12 +427,12 @@ i18next.addResources('en', 'default', {
   'Diplomat.plant-device.go-ahead': 'Set it off',
   // Disbanding in a city that gets something for it (Civ2, #2438).
   'Disband.title': 'Disband this unit?',
-  'Disband.body_one': `{{unit}} will be gone for good, and {{- city}} will add {{count, number}} ${yieldMark(
+  'Disband.body_one': `{{unit}} will be gone for good, and {{- city}} will get {{count, number}} ${yieldMark(
     'Production'
-  )}shield to what it’s building.`,
-  'Disband.body_other': `{{unit}} will be gone for good, and {{- city}} will add {{count, number}} ${yieldMark(
+  )}shield towards what it builds.`,
+  'Disband.body_other': `{{unit}} will be gone for good, and {{- city}} will get {{count, number}} ${yieldMark(
     'Production'
-  )}shields to what it’s building.`,
+  )}shields towards what it builds.`,
   'Disband.disband': 'Disband',
   'Diplomat.bribe.title': 'Bribe',
   'Diplomat.bribe.body': `{{nation}} {{unit}} will desert for {{cost, number}} ${yieldMark(

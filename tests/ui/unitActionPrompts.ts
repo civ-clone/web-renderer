@@ -215,7 +215,7 @@ const latest = () => {
     [shown().title, shown().body, sent.length],
     [
       'Disband this unit?',
-      'Diplomat will be gone for good, and Ur will add 20 shields to what it’s building.',
+      'Diplomat will be gone for good, and Ur will get 20 shields towards what it builds.',
       sentBeforeDisband,
     ]
   );

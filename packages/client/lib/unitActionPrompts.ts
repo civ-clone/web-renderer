@@ -663,7 +663,7 @@ unitActionPrompts.register('BribeUnit', {
     bribeWindow(action as CostedAction, goldOf(unit.player), perform),
 });
 
-/** A disbanding that adds to what the city there is building, as the rules say (Civ2's, #2438): how many shields. */
+/** A disbanding that adds to what the city there builds, as the rules say (Civ2's, #2438): how many shields. */
 type ProductiveDisband = UnitAction & { production?: number };
 
 // Disbanding a unit asks first only where the rules say the city it's in gets something for it: the unit goes for good,
