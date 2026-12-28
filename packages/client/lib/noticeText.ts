@@ -11,9 +11,10 @@ import { t } from 'i18next';
  */
 // What i18next reads as how to fill the text in, which a notice's data is never to say: it comes from the worker, and
 //  through it from a save file or another person's page (#2128). A count is a notice's to give, as a number: the
-//  words to use for it, and the text to fall back to, are not.
+//  words to use for it, and the text to fall back to, are not. Nor is a context, but as plain words: letters, joined
+//  by hyphens (`done`, `war-by-us`, `Gold`). All that can do is pick another of the notice's own texts
+//  (`Deals.ended.title_done`), or of a text that one names (`$t(…)`), which is the page's own too.
 const options = new Set([
-    'context',
     'fallbackLng',
     'interpolation',
     'joinArrays',
@@ -36,7 +37,10 @@ const options = new Set([
         ([name, value]) =>
           !options.has(name) &&
           !name.startsWith('defaultValue') &&
-          (name !== 'count' || typeof value === 'number')
+          (name !== 'count' || typeof value === 'number') &&
+          (name !== 'context' ||
+            (typeof value === 'string' &&
+              /^[A-Za-z]+(-[A-Za-z]+)*$/.test(value)))
       )
     );
 
