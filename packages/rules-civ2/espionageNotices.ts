@@ -1,7 +1,6 @@
-// What Civ2's rules tell a person of Diplomats, Spies and Caravans (M2d part 2, #1007): water poisoned, an agent caught
-//  or lost, a nuclear device set off or found out, what an espionage incident came to, a Senate's scandal, and a
-//  Caravan's or Freight's delivery, which pays research as well as gold, and (#1079) a Spy's escape and a theft
-//  stopped. A theft, a sabotage, an incited city and a bribed unit are told by the shared notices, as Civ1's are. A
+// What Civ2's rules tell a person of Diplomats and Spies (M2d part 2, #1007): water poisoned, an agent caught or lost,
+//  a nuclear device set off or found out, what an espionage incident came to, a Senate's scandal, and (#1079) a Spy's
+//  escape and a theft stopped. A theft, a sabotage, an incited city and a bribed unit are told by the shared notices, as Civ1's are. A
 //  civilization the person hasn't met isn't named (#59).
 
 import {
@@ -206,28 +205,6 @@ export const espionageNotices = (): NotificationTable => [
             player: other,
           })
         : new Notification('Diplomacy.senate-scandal.unmet', {}),
-  ],
-
-  // A delivery pays its bonus in gold and as much again in research (civ2-city): told in place of the shared notice,
-  //  which speaks of coins alone.
-  [
-    'unit:trade-route-established',
-    (
-      ctx: NotificationContext,
-      player: Player,
-      home: City,
-      city: City,
-      goods: string,
-      bonus: number
-    ) =>
-      !ctx.view.owns(player)
-        ? null
-        : new Notification('Unit.trade-route-delivered', {
-            bonus,
-            city,
-            goods,
-            home,
-          }),
   ],
 ];
 

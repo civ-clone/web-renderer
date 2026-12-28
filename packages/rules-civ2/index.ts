@@ -63,12 +63,11 @@ import promoted from './Rules/promoted';
 import notifications from './notifications';
 import espionageEvents from './Rules/espionageEvents';
 import espionageNotices from './espionageNotices';
+import tradeNotices from './tradeNotices';
+import { cityTradeGoods, unitGoods } from './AdditionalData/tradeGoods';
 import incidentOffer from './lib/incidentOffer';
-import {
-  forgetRouteGoodsListener,
-  routeGoods,
-  routeGoodsListener,
-} from './lib/routeGoods';
+import { forgetRouteGoodsListener, routeFood } from './lib/routeGoods';
+import { routeGoods } from '@civ-clone/civ2-city/lib/olderRouteGoods';
 import { missionConsequences, missionTargets } from './AdditionalData/missions';
 import reputationNotices from './Rules/reputationNotices';
 import warNotices from './Rules/warNotices';
@@ -189,11 +188,17 @@ export const civ2Rules: WorkerRules = {
   },
   // An espionage incident under a treaty, which the victim may answer with war or the end of an alliance (M2d part 2).
   incidentOffer: incidentOffer(),
-  // What a trade route carries, kept as each Caravan or Freight arrives (`lib/routeGoods`).
-  tradeRouteGoods: (holder, partner) => routeGoods(holder, partner),
+  // What a trade route carries, and the food one of food sends (`lib/routeGoods`).
+  tradeRouteGoods: (route) => routeGoods(route),
+  tradeRouteFood: (route) => routeFood(route),
   // What it tells a person of its diplomacy, and of its Diplomats, Spies and Caravans (M2d part 2), and of the
   //  barbarians, the world and the endgame (M2e).
-  notifications: [...notifications, ...espionageNotices(), ...endgameNotices()],
+  notifications: [
+    ...notifications,
+    ...espionageNotices(),
+    ...endgameNotices(),
+    ...tradeNotices(),
+  ],
   // A treaty's end is told by what ended it (`civ2:war-on`, and civ2-diplomacy's own events), not as each ends; a
   //  delivery, with the research it pays too; a nuclear detonation, which doesn't name a device's planter.
   replacesNotices: [
@@ -307,6 +312,8 @@ export const register = (): void => {
     maxRates(),
     limitedRates(),
     ...cities(),
+    cityTradeGoods(),
+    unitGoods(),
     spaceshipSupply()
   );
 
@@ -322,8 +329,7 @@ export const register = (): void => {
     ...espionageEvents(engineInstance)
   );
 
-  // What each trade route carries, as Caravans and Freight arrive, and forgotten with a destroyed city.
-  engineInstance.on('unit:trade-route-established', routeGoodsListener());
+  // What an older save says a trade route carries, until it's on the route, forgotten with a destroyed city.
   engineInstance.on('city:destroyed', forgetRouteGoodsListener());
 };
 

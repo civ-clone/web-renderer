@@ -134,6 +134,7 @@ export const notificationTune = (
     case 'City.disaster.Discontent.corruption.taxes':
     case 'City.disaster.Discontent.scandal':
     case 'City.disaster.Discontent.scandal.taxes':
+    case 'City.food-route-ended':
     case 'City.food-storage-exhausted':
     case 'City.food-storage-exhausted.unit-lost':
       return tunes.disaster;

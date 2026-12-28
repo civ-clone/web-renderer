@@ -586,6 +586,20 @@ const run = async (): Promise<void> => {
       ]
     );
 
+    expect(
+      'a delivery to a rival sends both cities again, one of theirs to a city of ours sends ours, and one between others nothing (#1087)',
+      [
+        emit('unit:trade-route-established', us, inland, theirs),
+        emit('unit:trade-route-established', them, theirs, inland),
+        emit('unit:trade-route-established', them, theirs, theirs),
+      ],
+      [
+        [`city ${inland.name()}`, `city ${theirs.name()}`],
+        [`city ${inland.name()}`],
+        [],
+      ]
+    );
+
     const rivalUnit = new Warrior(
         null,
         them,

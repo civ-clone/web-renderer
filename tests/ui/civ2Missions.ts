@@ -9,7 +9,8 @@
 //   advance by its name, a building by its name, and the production; at random sends no choice;
 // - the incite window says what each price does to a treaty, where the rules say;
 // - a Spy beside a lone unit bribes it through the bribe window, with its price;
-// - the city screen's routes name what each carries, where it is sent;
+// - the city screen's routes name what each carries, where it is sent, and what the city supplies and demands (#1087);
+// - a Caravan's goods are asked for, shown on its lines, and wanted or not by the city it enters (#1087);
 // - the incident offer's words, and the new notices' keys have a title and a body.
 
 // Must stay first: the components read `document` as they load.
@@ -26,8 +27,13 @@ import {
   performWithPrompts,
 } from '@civ-clone/ui-client/lib/unitActionPrompts';
 import i18next, { t } from 'i18next';
+import addFormatters from '@civ-clone/ui-game/app/i18nFormatters';
 import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
 import { renderTradeRoutes } from '@civ-clone/ui-city/components/City';
+import {
+  unitGoodsText,
+  unitHomeText,
+} from '@civ-clone/ui-client/lib/unitLabel';
 
 const failures: string[] = [];
 let checks = 0,
@@ -123,6 +129,7 @@ const latest = () => {
 
 const run = async (): Promise<void> => {
   await i18next.init({ ...i18nOptions, lng: 'en' });
+  addFormatters(i18next);
   await import('./lib/strings');
   await import('../../translations/civ1-city-improvement/en');
   await import('../../translations/civ1-civilization/en');
@@ -501,19 +508,159 @@ const run = async (): Promise<void> => {
             trade: 3,
           },
           { civilization: 'Roman', name: 'Antium', trade: 1 },
+          {
+            civilization: 'Roman',
+            food: -1,
+            goods: 'Food',
+            name: 'Cumae',
+            trade: 0,
+          },
         ],
       } as unknown as City) as HTMLElement,
       rows = Array.from(routes.querySelectorAll('.trade-route')).map((row) => [
         text(row.querySelector('.visually-hidden')),
         text(row.querySelector('.name')),
+        row.querySelectorAll('.yield-icon').length,
       ]);
 
     expect(
       'each route names its partner, and what it carries where that is sent (Civ1 sends none)',
       rows,
       [
-        ['Babylon (Leather): +3', 'Babylon (Leather)'],
-        ['Antium: +1', 'Antium'],
+        ['Babylon (Leather): +3', 'Babylon (Leather)', 3],
+        ['Antium: +1', 'Antium', 1],
+        ['Cumae (Food): -1', 'Cumae (Food) \u2212', 1],
+      ]
+    );
+  }
+
+  // The city's supply and demand (#1087).
+
+  {
+    const listed = (goods: string, taken = false) => ({ goods, taken }),
+      drawn = (city: unknown) => renderTradeRoutes(city as City),
+      section = drawn({
+        tradeGoods: {
+          supplies: [listed('Hides'), listed('Wine', true), listed('Oil')],
+          demands: [listed('Silk'), listed('Gems'), listed('Coal', true)],
+        },
+        tradeRoutes: [],
+      }) as HTMLElement;
+
+    expect(
+      'a city says what it supplies and demands with no route yet, what is taken in brackets and in words',
+      [
+        text(section.querySelector('header')),
+        Array.from(section.querySelectorAll('.trade-goods')).map((line) => [
+          text(line.querySelector('.name')),
+          Array.from(line.querySelectorAll('.goods')).map((goods) =>
+            text(goods)
+          ),
+          (text(line.querySelector('.goods-list')).match(/, /g) ?? []).length,
+        ]),
+        (section.querySelector('.taken') as HTMLElement).title,
+      ],
+      [
+        'Trade',
+        [
+          [
+            'Supplies',
+            ['Leather', '(Wine)Wine: already being traded', 'Petroleum'],
+            2,
+          ],
+          [
+            'Demands',
+            ['Silk', 'Gems', '(Fuel)Fuel: already met by a trade route'],
+            2,
+          ],
+        ],
+        'Wine: already being traded',
+      ]
+    );
+    expect(
+      'and nothing before its owner can trade, nor under rules without it, with no route',
+      [drawn({ tradeGoods: null, tradeRoutes: [] }), drawn({})],
+      ['', '']
+    );
+  }
+
+  // What a Caravan carries: asked as it's built, on its lines, and as it enters a city (#1087).
+
+  {
+    const city = {
+        name: 'Rome',
+        originalPlayer: { civilization: { _: 'Roman' } },
+        tradeGoods: {
+          supplies: [],
+          demands: [
+            { goods: 'Silk', taken: false },
+            { goods: 'Gems', taken: true },
+          ],
+        },
+      },
+      caravan = (goods?: string | null) =>
+        ({ _: 'Caravan', city, goods } as unknown as Unit),
+      asked = (goods: string | undefined, to: unknown = city) => {
+        const actions = ['Move', 'EstablishTradeRoute'].map((_) => ({
+          _,
+          to: { city: to },
+        }));
+
+        openArrivalWindow(
+          caravan(goods),
+          actions as unknown as UnitAction[],
+          () => {}
+        );
+
+        const { title } = shown();
+
+        choose('Move');
+
+        return title;
+      };
+
+    expect(
+      'what it should carry: the goods and food by the names they have everywhere',
+      [
+        t('ChooseFromList.city.trade-goods.title'),
+        t('ChooseFromList.city.trade-goods.body', {
+          data: { city, unit: { _: 'Caravan' } },
+        }),
+        ...['Hides', 'Food'].map((goods) =>
+          t(`ChooseFromList.city.trade-goods.choice.${goods}`)
+        ),
+      ],
+      [
+        'Goods to trade',
+        'What should the new Caravan from Rome carry?',
+        'Leather',
+        'Food',
+      ]
+    );
+    expect(
+      'its lines: its home and its goods, or its home alone',
+      [
+        unitGoodsText(caravan('Hides')),
+        unitGoodsText(caravan(null)),
+        unitHomeText(caravan('Hides')),
+        unitHomeText(caravan(null)),
+        unitHomeText(caravan()),
+      ],
+      ['Carrying Leather', null, 'Rome, carrying Leather', 'Rome', 'Rome']
+    );
+    expect(
+      'entering a city: whether it wants the goods, a demand already met being none, and nothing of food or in Civ1',
+      [
+        asked('Silk'),
+        asked('Gems'),
+        asked('Food'),
+        asked(undefined, { ...city, tradeGoods: undefined }),
+      ],
+      [
+        'Rome wants our Silk. Will you?',
+        'Rome has no demand for our Gems. Will you?',
+        'Will you?',
+        'Will you?',
       ]
     );
   }
@@ -552,6 +699,11 @@ const run = async (): Promise<void> => {
 
   const keys = [
       'Unit.trade-route-delivered',
+      'Unit.trade-route-delivered.in-demand',
+      'Unit.trade-route-delivered.food',
+      'Unit.trade-route-received',
+      'Unit.trade-route-received.returned',
+      'City.food-route-ended',
       'Espionage.water-poisoned-by-us',
       'Espionage.water-poisoned',
       'Espionage.water-poisoned.unmet',

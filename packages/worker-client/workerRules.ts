@@ -17,6 +17,7 @@ import type { PlayerWorldRegistry } from '@civ-clone/core-player-world/PlayerWor
 import type RuleRegistry from '@civ-clone/core-rule/RuleRegistry';
 import type { SaveableClass } from '@civ-clone/core-data-object/ClassRegistry';
 import type { SpecialistRegistry } from '@civ-clone/core-city/SpecialistRegistry';
+import type TradeRoute from '@civ-clone/core-city/TradeRoute';
 import type Unit from '@civ-clone/core-unit/Unit';
 import type Wonder from '@civ-clone/core-wonder/Wonder';
 import type { WonderRegistry } from '@civ-clone/core-wonder/WonderRegistry';
@@ -236,8 +237,10 @@ export type WorkerRules = {
     accept: (perpetrator: Player, victim: Player) => void;
     decline: (perpetrator: Player, victim: Player) => void;
   };
-  /** The goods `holder`'s trade route to `partner` carries, by its key, or `null`. None by default. */
-  tradeRouteGoods?: (holder: City, partner: City) => string | null;
+  /** The goods a trade route carries, by its key, or `null`. None by default. */
+  tradeRouteGoods?: (route: TradeRoute) => string | null;
+  /** The food a trade route adds to the city that holds it each turn, or `null` for one of trade. None by default. */
+  tradeRouteFood?: (route: TradeRoute) => number | null;
   /**
    * Whether `player` may open talks with `other` (from the Foreign Advisor), under rules where a person can (Civ2's).
    *  Not by default: in Civ1 only the computer players open talks (#1071). A `MayOpenTalks` rule may allow it too, such

@@ -102,9 +102,18 @@
     text-transform: var(--type-eyebrow-transform);
   }
 
+  .trade-goods,
   .trade-route {
     font-size: var(--type-detail-size);
     margin: 0;
+  }
+
+  .trade-goods .name {
+    color: var(--ui-fg-muted);
+  }
+
+  .trade-goods + .trade-route {
+    margin-top: 0.25rem;
   }
 }
 

@@ -42,6 +42,7 @@ i18next.addResources('en', 'default', {
   // A Spy's, under Civ2's rules (M2d part 2).
   'Diplomat.poison-water': 'Poison the Water Supply',
   'Diplomat.plant-nuclear-device': 'Plant a Nuclear Device',
+  'TradeRoute.goods.Food': 'Food',
   'TradeRoute.goods.Silk': 'Silk',
   'TradeRoute.goods.Silver': 'Silver',
   'TradeRoute.goods.Wine': 'Wine',
