@@ -74,6 +74,7 @@ import {
   STARTING_ADVANCES_COUNT,
   UNITED_NATIONS_STOPS_COMPUTER_WARS,
 } from '@civ-clone/civ1-enhanced/RuleSets';
+import { ruleSetStarts } from '@civ-clone/civ1-enhanced/ruleSetStarts';
 import {
   HYDRO_PLANT_SITE_RULE as CIV1_HYDRO_PLANT_SITE_RULE,
   POLLUTION_RULE as CIV1_POLLUTION_RULE,
@@ -322,9 +323,9 @@ const problems = (): void => {
   expect(
     'nor is a save loaded that chose the two, while one that chose one is, with the orphan to say',
     [
-      throws(() => checkSavedRuleSets([], ruleSets)),
-      throws(() => checkSavedRuleSets(undefined, ruleSets)),
-      checkSavedRuleSets(one.choices, ruleSets).map(({ kind }) => kind),
+      throws(() => checkSavedRuleSets([], {}, ruleSets)),
+      throws(() => checkSavedRuleSets(undefined, {}, ruleSets)),
+      checkSavedRuleSets(one.choices, {}, ruleSets).map(({ kind }) => kind),
     ],
     ['Error', 'Error', ['unknown-member']]
   );
@@ -349,7 +350,7 @@ const problems = (): void => {
       kinds(mistake),
       mistake.sets.map(({ id }) => id),
       throws(() => applyRuleSets([], mistakes)),
-      throws(() => checkSavedRuleSets([], mistakes)),
+      throws(() => checkSavedRuleSets([], {}, mistakes)),
     ],
     [['option-conflict true'], ['test:mistake'], 'Error', 'Error']
   );
@@ -716,8 +717,8 @@ const check = async (): Promise<void> => {
     allOff.seen,
     [
       ['set', 'off', true, drawn([])],
-      // The shortest list that says so: the new city that builds nothing starts off.
-      asPlayed.map((id) => ({ id, value: false })),
+      // As a whole, so a rule added later is off too (#2432).
+      [{ id: ENHANCED, value: false }],
       [],
       inForce([]),
     ]
@@ -1148,7 +1149,8 @@ const check = async (): Promise<void> => {
   // #1670: a save from before a set was added records nothing for it, and is played with it as it starts: on, so the
   //  computer players go on paying their upkeep.
   checkSavedRuleSets(
-    enhancedChoices.filter(({ id }) => id !== COMPUTER_PLAYERS_PAY_UPKEEP)
+    enhancedChoices.filter(({ id }) => id !== COMPUTER_PLAYERS_PAY_UPKEEP),
+    {}
   );
 
   expect(
@@ -1159,6 +1161,28 @@ const check = async (): Promise<void> => {
       ruleSets.state(CIVIL_WAR_BY_CAPTOR),
     ],
     ['on', true, 'off']
+  );
+
+  // #2432: made with a version that had every set off, the sets added since are off too. One left on, and the rest are
+  //  as it says.
+  const madeWith = { '@civ-clone/civ1-enhanced': '0.1.22' },
+    allOffThen = ruleSetStarts['0.1.22']!.map((id) => ({ id, value: false }));
+
+  expect(
+    'a save with every enhanced rule off keeps those added since off; with one left on, they start as they do',
+    [allOffThen, allOffThen.slice(1)].map((choices) => {
+      checkSavedRuleSets(choices, madeWith);
+
+      return [
+        ruleSets.state(ENHANCED),
+        ruleSets.state(CONTACT_BY_ANY_UNIT),
+        ruleSets.choices().length,
+      ];
+    }),
+    [
+      ['off', 'off', 1],
+      ['mixed', 'on', allOffThen.length - 1],
+    ]
   );
 
   ruleSets.reset();

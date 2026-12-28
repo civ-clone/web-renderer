@@ -1582,7 +1582,10 @@ export class Game implements IGame {
         // Sets that can't be used as the save chose them are said before the game is put back, and it isn't (#954).
         //  A set that names something not loaded is played without it, and said as a set the save chose that isn't
         //  here is.
-        const orphans = checkSavedRuleSets(file.ruleSets?.choices);
+        const orphans = checkSavedRuleSets(
+          file.ruleSets?.choices,
+          file.engine.plugins
+        );
 
         if (orphans.length > 0) {
           console.warn(
