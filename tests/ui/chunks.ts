@@ -479,13 +479,17 @@ ids.forEach((topologyId) => {
       );
 
     expect(
-      `${topologyId}: ${name} at ${x},${y} rebuilds every chunk it changes, and not the whole world`,
+      `${topologyId}: ${name} at ${x},${y} rebuilds every chunk it changes, and not the whole world, each as it is made afresh`,
       [
         differ.length > 0,
         differ.filter((key) => !rebuilt.has(key)),
         rebuilt.size < after.size,
+        // None with a ridge, say, kept from the land as it was.
+        [...rebuilt.keys()].filter(
+          (key) => !same(rebuilt.get(key)!, after.get(key)!)
+        ),
       ],
-      [true, [], true]
+      [true, [], true, []]
     );
 
     after.forEach((mesh, key) => before.set(key, mesh));

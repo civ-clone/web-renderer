@@ -506,6 +506,15 @@ const manifestOf = (special: unknown): unknown => ({
         }
       }
 
+      // A whale whose place is on the land, as an Ocean tile's may be by a shore: none laid there (#1935).
+      {
+        const ashore = lay('Ocean', 'Whales', whale, 0.1).plants.get('whale');
+
+        if (ashore !== undefined) {
+          faults.push(`${way}: a whale on the land ${ashore}`);
+        }
+      }
+
       // A whale far wider than it's long: never reaching past the most room a special takes (0.2), as its length alone
       //  would let it.
       {

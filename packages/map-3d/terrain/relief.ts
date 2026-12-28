@@ -832,6 +832,7 @@ export const createRelief = ({
   //  each was made by is from its own (`u`, `v` by turns).
   let squares: Square[] = [],
     read: string[] = [],
+    riversBuilt: boolean[] = [],
     ridgesIn: Ridge[][] = [],
     madeFrom: number[][] = [],
     // Which squares a range joins: peaks seen, on land.
@@ -954,16 +955,16 @@ export const createRelief = ({
 
             return quay === null ? '' : ` quay ${quay.join(',')}`;
           })()
-        }${
-          source.riverAt?.(x, y) === true
-            ? // Built on, or not: a pond, or a spring, only where it's not. Anywhere on a river, as where its
-              //  network's joined as a tree (`joins.ts`), a square with rivers either side can be one's end.
-              source.builtAt?.(x, y) === true
-              ? ' river built'
-              : ' river'
-            : ''
-        }`;
+        }${source.riverAt?.(x, y) === true ? ' river' : ''}`;
   };
+
+  // Whether the tile at (`x`, `y`) is a river's, built on: a pond, or a spring, only where it's not. Anywhere on a
+  //  river, as where its network's joined as a tree (`joins.ts`), a tile with rivers either side can be one's end.
+  //  Apart from what it's read as, as its land's only changed where there was a pond or a spring, or is one now.
+  const builtRiver = (x: number, y: number): boolean =>
+    source.terrainAt(x, y) !== 'Unknown' &&
+    source.riverAt?.(x, y) === true &&
+    source.builtAt?.(x, y) === true;
 
   const refresh = (
     released?: readonly (readonly [number, number])[]
@@ -975,7 +976,10 @@ export const createRelief = ({
       released.every(([x, y]) => {
         const at = index(x, y);
 
-        return at === null || read[at] === readAs(x, y);
+        return (
+          at === null ||
+          (read[at] === readAs(x, y) && riversBuilt[at] === builtRiver(x, y))
+        );
       })
     ) {
       return [];
@@ -984,7 +988,8 @@ export const createRelief = ({
     const names: string[] = [],
       water: boolean[] = [],
       entries: TerrainEntry[] = [],
-      now: string[] = [];
+      now: string[] = [],
+      nowBuilt: boolean[] = [];
 
     for (let y = 0; y < height; y++) {
       for (let x = 0; x < width; x++) {
@@ -994,6 +999,7 @@ export const createRelief = ({
         water.push(name !== 'Unknown' && source.waterAt(x, y));
         entries.push(terrainEntry(name));
         now.push(readAs(x, y));
+        nowBuilt.push(builtRiver(x, y));
       }
     }
 
@@ -1016,7 +1022,13 @@ export const createRelief = ({
         changed.push([at % width, Math.floor(at / width)]);
       }
     });
+
+    // A river's tile built on, or cleared: its rivers looked at again, below, and only those whose pond or spring has
+    //  come or gone taken as changed.
+    const rebuilt = nowBuilt.some((is, at) => is !== riversBuilt[at]);
+
     read = now;
+    riversBuilt = nowBuilt;
     lakes = lake;
 
     // How much of the water beside the land at `at` is a lake's, if there's any: none to weigh where there's no lake
@@ -1173,7 +1185,7 @@ export const createRelief = ({
     //  The land round a course is looked at again only where it may have changed: within a few steps of a square
     //  whose land has, as far as the sea's floor's walk, as land that comes or goes deepens or shallows the sea that
     //  far out, which the land at the shore is blended from.
-    if (changed.length > 0) {
+    if (changed.length > 0 || rebuilt) {
       const old = coursesBy,
         stale = new Set<number>(),
         walked: [number, number, number][] = [...reshaped.values()].map(
@@ -1410,11 +1422,12 @@ export const createRelief = ({
       return dx === 0 && dy === 0 ? [] : [[dx, dy]];
     }
 
-    // Each copy's way, one the near side of the world, one the far.
+    // Each copy's way, one the near side of the world, one the far; and, level with it, the next either side, which on
+    //  a world one tile across are as near a row up as it is, or the tile's own, beside itself (#1226).
     const copies = (delta: number, period: number): number[] => {
         const ahead = ((delta % period) + period) % period;
 
-        return ahead === 0 ? [0] : [ahead, ahead - period];
+        return ahead === 0 ? [0, period, -period] : [ahead, ahead - period];
       },
       [cu, cv] = layout.centre(x, y),
       ways = copies(nx - x, width).flatMap((dx) =>
@@ -1822,9 +1835,11 @@ export const createRelief = ({
       edgeNeighbours(x, y).forEach(([nx, ny]) => {
         const there = index(nx, ny);
 
-        // Neither a river nor water: or never seen, which is neither.
+        // Neither a river nor water: or never seen, which is neither. Nor itself, on a world one tile across: a river
+        //  joins no copy of its own tile. `joinsOf` drops such a ring too, so this only spares it the step.
         if (
           there === null ||
+          there === at ||
           (rivered[there] !== true && water[there] !== true)
         ) {
           return;
@@ -2331,7 +2346,13 @@ export const createRelief = ({
       const [mu, mv] = layout.centre(x, y);
 
       byKey.set(key, {
-        drawn: JSON.stringify([course.points, course.widths, course.levels]),
+        drawn: JSON.stringify([
+          course.points,
+          course.widths,
+          course.levels,
+          // Only a safeguard: a pond's widths differ from a pool's already.
+          course.pond,
+        ]),
         into,
         lows: lows[which] ?? [],
         link: {

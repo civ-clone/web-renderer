@@ -2709,6 +2709,206 @@ ids.forEach((topologyId) => {
   );
 });
 
+// Narrow worlds (#1226), too few tiles across or down for a neighbour's nearest copy to be told by its index: every
+//  mountain's joined to each copy of a neighbour that's as near as the nearest, over the seam or not, and to its own,
+//  where it's its own neighbour. Each way the grid has from it is a copy, by its offset; those further than the nearest
+//  copy of the same tile, a corner's on a world one across, say, aren't joined.
+(
+  [
+    [
+      'square',
+      2,
+      8,
+      [
+        [0, 2],
+        [1, 2],
+      ],
+    ],
+    ['square', 1, 8, [[0, 2]]],
+    [
+      'square',
+      1,
+      8,
+      [
+        [0, 2],
+        [0, 3],
+      ],
+    ],
+    [
+      'staggered-iso',
+      8,
+      4,
+      [
+        [2, 0],
+        [2, 2],
+      ],
+    ],
+    [
+      'staggered-iso',
+      8,
+      4,
+      [
+        [2, 1],
+        [2, 3],
+      ],
+    ],
+    ['staggered-iso', 8, 2, [[2, 1]]],
+    [
+      'staggered-iso',
+      1,
+      8,
+      [
+        [0, 2],
+        [0, 3],
+      ],
+    ],
+    ['staggered-iso', 1, 8, [[0, 2]]],
+    [
+      'hex-odd-r',
+      2,
+      8,
+      [
+        [0, 3],
+        [1, 3],
+      ],
+    ],
+    [
+      'hex-odd-r',
+      1,
+      8,
+      [
+        [0, 2],
+        [0, 3],
+      ],
+    ],
+    [
+      'hex-odd-r',
+      1,
+      8,
+      [
+        [0, 3],
+        [0, 4],
+      ],
+    ],
+    ['hex-odd-r', 1, 8, [[0, 2]]],
+  ] as [TopologyId, number, number, [number, number][]][]
+).forEach(([topologyId, across, down, mountains]) => {
+  const topology = topologyFor({ width: across, height: down, topologyId }),
+    layout = groundLayoutFor({
+      width: across,
+      height: down,
+      topologyId,
+      wrapsY: topology.wrapsY(),
+    }),
+    at = (n: number, period: number) => ((n % period) + period) % period,
+    // Each way from a mountain to another's copy, or its own, that's as near as any copy of that one is.
+    ways = mountains.flatMap(([x, y]) => {
+      const [cu, cv] = layout.centre(x, y),
+        found = topology.directions().flatMap((direction) => {
+          const [dx, dy] = topology.offset(direction, x, y),
+            [u, v] = layout.centre(x + dx, y + dy),
+            tx = at(x + dx, across),
+            ty = topology.wrapsY() ? at(y + dy, down) : y + dy;
+
+          return mountains.some(([mx, my]) => mx === tx && my === ty)
+            ? [{ to: `${tx},${ty}`, u, v, away: Math.hypot(u - cu, v - cv) }]
+            : [];
+        });
+
+      return found
+        .filter(({ to, away }) =>
+          found.every((other) => other.to !== to || away <= other.away + 1e-9)
+        )
+        .map(({ u, v }) => ({ cu, cv, u, v }));
+    }),
+    // How much a ridge raises the land halfway along each, at the most, over eight worlds.
+    risen = ways.map(() => 0),
+    steps: string[] = [],
+    seams: string[] = [],
+    { u: periodU, v: periodV } = layout.period();
+
+  for (let seed = 1; seed <= 8; seed++) {
+    const [ranged, apart] = [true, false].map((ranges) =>
+      createRelief({
+        layout,
+        seed,
+        ranges,
+        source: {
+          ...sourceFor(topology, (x, y) =>
+            mountains.some(([mx, my]) => mx === x && my === y)
+              ? 'Mountains'
+              : 'Grassland'
+          ),
+          width: across,
+          height: down,
+        },
+      })
+    ) as [ReliefMap, ReliefMap];
+
+    ways.forEach(({ cu, cv, u, v }, index) => {
+      const mu = (cu + u) / 2,
+        mv = (cv + v) / 2;
+
+      for (let off = -0.2; off <= 0.2; off += 0.05) {
+        // Square to the way.
+        const length = Math.hypot(u - cu, v - cv),
+          pu = mu - ((v - cv) / length) * off,
+          pv = mv + ((u - cu) / length) * off;
+
+        risen[index] = Math.max(
+          risen[index]!,
+          ranged.height(pu, pv) - apart.height(pu, pv)
+        );
+      }
+    });
+    steps.push(
+      ...stepsIn(
+        ranged,
+        layout,
+        Array.from({ length: across * down }, (_, index) => [
+          index % across,
+          Math.floor(index / across),
+        ]),
+        (_x, y) => !topology.wrapsY() && (y < 0 || y >= down)
+      )
+    );
+    ways.forEach(({ cu, cv, u, v }) => {
+      const [mu, mv] = [(cu + u) / 2, (cv + v) / 2];
+
+      if (
+        [
+          [periodU, 0],
+          [0, periodV ?? 0],
+        ].some(
+          ([du, dv]) =>
+            Math.abs(
+              ranged.height(mu, mv) - ranged.height(mu + du!, mv + dv!)
+            ) > 1e-9
+        )
+      ) {
+        seams.push(`${mu},${mv}`);
+      }
+    });
+  }
+
+  expect(
+    `${topologyId}, ${across} by ${down}, mountains at ${mountains.join(
+      ' and '
+    )}: joined to every copy of a neighbour as near as the nearest, and its own, with no step or seam`,
+    [
+      ways.length > 0,
+      ways.flatMap(({ cu, cv, u, v }, index) =>
+        risen[index]! < 0.02
+          ? [`${cu},${cv} to ${u},${v}: ${risen[index]!.toFixed(4)}`]
+          : []
+      ),
+      steps.slice(0, 3),
+      seams.slice(0, 3),
+    ],
+    [true, [], [], []]
+  );
+});
+
 if (failures.length > 0) {
   process.stderr.write(
     `FAIL relief: ${

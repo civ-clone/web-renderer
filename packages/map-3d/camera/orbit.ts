@@ -317,8 +317,10 @@ export const between = (
   period: { u: number; v: number | null },
   turn?: number
 ): Orbit => {
+  // Exactly half the way round, always the same way, however the ends were rounded: moved mid-glide by the wheel, they'd
+  //  otherwise turn it about.
   const short = (delta: number, span: number | null): number =>
-      span === null ? delta : delta - span * Math.round(delta / span),
+      span === null ? delta : delta - span * Math.round(delta / span + 1e-9),
     whole = Math.PI * 2,
     eased = t * t * (3 - 2 * t);
 

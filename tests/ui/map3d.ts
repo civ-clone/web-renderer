@@ -5828,6 +5828,34 @@ chooseMapTileset('square', '');
     ]
   );
 
+  // The game may have had another defend than the stack shows on top, its best defender by its own defence alone: what
+  //  fell is drawn with the one that fought on top, as its fall's paced for (#1344).
+  const sturdier = unitOf('Unit-S', 5, 'Player-2');
+
+  repatched([1, 1, [walker]], [2, 1, [rival, sturdier]]);
+  fought(walker, [1, 1], rival, [2, 1], 'attacker');
+  patch([1, 1, [walker]], [2, 1, []]);
+  runFrames(1);
+
+  const sturdierOnTop = unitOn(2, 1);
+
+  runFrames(12);
+
+  const fellOnTop = fighters();
+
+  runFrames();
+  expect(
+    'won against a stack whose best defender by its own defence isn’t the one that fought: that’s on top till the blow, but what falls has the one that fought on top',
+    [sturdierOnTop, fellOnTop],
+    [
+      ['Unit-S', 2],
+      [
+        ['battle', 'Unit-A', 1, 1],
+        ['battle-fallen', 'Unit-R', 2, 1],
+      ],
+    ]
+  );
+
   // Lost: the attacker fades away at the edge, and never comes back; the defender stands.
   repatched([1, 1, [walker]], [2, 1, [rival]]);
   walkersSet.length = 0;
@@ -11481,6 +11509,287 @@ chooseMapTileset('square', '');
   );
 
   optionsRegistry.set(MAP3D_DISTANCE_OPTION, 0);
+
+  // Glides, and what the player does meanwhile (#1209).
+  {
+    const roamer = makeMapView(deps2D) as MapView3D,
+      canvas = mapCanvas,
+      send = (type: string, clientX: number, more: object = {}): void =>
+        void canvas.dispatchEvent(
+          Object.assign(new Event(type, { cancelable: true }), {
+            clientX,
+            clientY: 300,
+            button: 0,
+            buttons: 1,
+            pointerId: 1,
+            isPrimary: true,
+            pointerType: 'mouse',
+            ...more,
+          })
+        ),
+      waitAMoment = async (frame = (): void => {}): Promise<void> => {
+        for (let wait = 0; wait < 7; wait++) {
+          await new Promise((resolve) => setTimeout(resolve, 100));
+          frame();
+        }
+      };
+
+    // On the clock run by hand again, so a glide lasts as many frames as it should however long they take here.
+    Object.defineProperty(performance, 'now', {
+      value: () => now,
+      configurable: true,
+    });
+    runFrames();
+    // Its first centring is at once: the next glides.
+    roamer.centre(tiles[5] as Tile);
+    runFrames();
+    roamer.zoomBy(2);
+    runFrames(1);
+    // Gliding for as long as the distance takes to be kept, a frame at a time, from one tile to the next.
+    roamer.centre(tiles[6] as Tile);
+    await waitAMoment(() => runFrames(1));
+
+    const gliding = roamer.moving(),
+      keptGliding = distanceKept(),
+      wanted = roamer.orbit().distance;
+
+    runFrames();
+
+    // Pinched further out, and back to the distance that's kept before it's stayed there: nothing more is kept.
+    const settled = roamer.orbit();
+
+    roamer.setOrbit({ ...settled, distance: settled.distance * 1.5 });
+    runFrames();
+    roamer.setOrbit(settled);
+    runFrames();
+    await waitAMoment();
+
+    expect(
+      'zoomed, then gliding, the distance is kept all the same; brought back to it before another’s been kept, no other is',
+      [gliding, keptGliding === wanted, distanceKept() === wanted],
+      [true, true, true]
+    );
+
+    // Dragged by the mouse, with no glide of the map's own.
+    const still = roamer.moving();
+
+    send('pointerdown', 300);
+    send('pointermove', 340);
+
+    const held = roamer.moving();
+
+    send('pointercancel', 340);
+    runFrames();
+
+    expect(
+      'the map is moving while it’s dragged, and not before or after',
+      [still, held, roamer.moving()],
+      [false, true, false]
+    );
+
+    // The wheel turned mid-glide, over the middle of the map: nearer, and it glides on to where it was going. A turn by
+    //  the middle button takes hold of the map instead, and it stops where it is.
+    const glideTo = (tile: Tile): void => {
+      roamer.centre(tile);
+      runFrames(4);
+    };
+
+    roamer.setOrbit({ ...roamer.orbit(), yaw: 0, pitch: 1 });
+    glideTo(tiles[5] as Tile);
+    runFrames();
+    glideTo(tiles[6] as Tile);
+
+    const before = roamer.orbit(),
+      box = {
+        width: canvas.clientWidth || 1,
+        height: canvas.clientHeight || 1,
+      };
+
+    send('wheel', box.width / 2, {
+      clientY: box.height / 2,
+      deltaMode: 0,
+      deltaY: -120,
+      ctrlKey: false,
+      timeStamp: 90000,
+    });
+
+    const wheeled = roamer.orbit(),
+      goesOn = roamer.moving();
+
+    runFrames();
+
+    const arrived = roamer.orbit();
+
+    glideTo(tiles[5] as Tile);
+
+    const partway = roamer.moving();
+
+    send('pointerdown', 300, { button: 1 });
+    send('pointermove', 340, { button: 1 });
+    send('pointerup', 340, { button: 1 });
+
+    expect(
+      'the wheel turned mid-glide zooms at once and the glide goes on to its tile; turned by the middle button, it stops',
+      [
+        wheeled.distance < before.distance,
+        goesOn,
+        arrived.distance === wheeled.distance,
+        arrived.focus.map((n) => Math.round(n * 100) / 100),
+        partway,
+        roamer.moving(),
+      ],
+      [true, true, true, middleOf(tiles[6] as Tile), true, false]
+    );
+    runFrames();
+
+    // Zoomed about a point up the screen, near the top of a world whose edges the camera's held at: the glide goes on
+    //  from where the wheel put it, at the next frame as much as at that turn, though it began too near the edge to be
+    //  moved by as much itself.
+    const topmost = tiles.reduce((a, b) => (b.y < a.y ? b : a)),
+      lowest = tiles.reduce((a, b) => (b.y > a.y ? b : a)),
+      wheel = (deltaY: number, clientY: number, ctrlKey = false): void =>
+        send('wheel', box.width / 2, {
+          clientY,
+          deltaMode: 0,
+          deltaY,
+          ctrlKey,
+          timeStamp: (now += 1000) + 100000,
+        });
+
+    roamer.setOrbit({
+      ...roamer.orbit(),
+      distance: 20,
+      focus: middleOf(topmost as Tile),
+    });
+    runFrames();
+    glideTo(lowest as Tile);
+    runFrames(4);
+
+    const began = now,
+      short = roamer.orbit().focus[1];
+
+    wheel(-120, box.height * 0.1);
+    now = began - 16;
+
+    const put = roamer.orbit().focus[1];
+
+    runFrames(1);
+
+    const next = roamer.orbit().focus[1];
+
+    // Turned further, until the edge holds the camera short of where the glide has it; then the other way.
+    [-240, -240, 240].forEach((deltaY) => {
+      wheel(deltaY, box.height * 0.1);
+    });
+    now = began - 16;
+
+    const putAgain = roamer.orbit().focus[1];
+
+    runFrames(1);
+
+    expect(
+      'the wheel turned up the screen mid-glide, by the world’s top edge, leaves the camera where it put it at the next frame',
+      [
+        roamer.portal.lockVerticalEdges(),
+        put < short,
+        put > 0,
+        Math.abs(next - put) < 1e-6,
+        Math.abs(roamer.orbit().focus[1] - putAgain) < 1e-6,
+        roamer.moving(),
+      ],
+      [true, true, true, true, true, true]
+    );
+    runFrames();
+
+    // A trackpad's pinch, which comes as the wheel with Ctrl held, takes hold of the map as fingers do.
+    glideTo(topmost as Tile);
+
+    const pinchedFrom = [roamer.moving(), roamer.orbit().distance];
+
+    wheel(-20, box.height / 2, true);
+    expect(
+      'pinched on a trackpad mid-glide, the map zooms and stops where it is',
+      [
+        pinchedFrom[0],
+        roamer.orbit().distance < (pinchedFrom[1] as number),
+        roamer.moving(),
+      ],
+      [true, true, false]
+    );
+    runFrames();
+
+    // More units seen to move than facings are kept: one drawn still, since before them all, faces the way it did; one
+    //  drawn nowhere all that while, and so let go, faces south again.
+    const turned = (id: string): void =>
+        roamer.mapEvent({
+          kind: 'moved',
+          unit: {
+            id,
+            type: 'Phalanx',
+            player: 'Player-1',
+            tile: { x: 1, y: 0 },
+          },
+          from: { x: 1, y: 0 },
+          to: { x: 2, y: 0 },
+        }),
+      faces = (): number | undefined => {
+        roamer.queueTile(town);
+        roamer.releaseTiles();
+        roamer.flush();
+        runFrames();
+
+        const facing = markers.get(townKey)?.unit?.facing;
+
+        return facing === undefined
+          ? undefined
+          : Math.round(facing * 100) / 100;
+      },
+      there = town.units;
+
+    const standing = (id: string): Unit =>
+      ({
+        id,
+        _: 'Phalanx',
+        __: ['Land'],
+        player: { id: 'Player-1' },
+        defence: { value: 2 },
+        busy: null,
+        improvements: [],
+        tile: town,
+      } as unknown as Unit);
+
+    town.units = [standing('Unit-P')];
+    faces();
+    turned('Unit-P');
+    turned('Unit-Away');
+
+    const facedEast = faces();
+
+    for (let n = 0; n < 4001; n++) {
+      turned(`Unit-Gone-${n}`);
+    }
+
+    const facesStill = faces();
+
+    town.units = [standing('Unit-Away')];
+
+    const letGo = faces();
+
+    town.units = there;
+
+    expect(
+      'thousands of units moving since, one still drawn faces the way it did; one not, south again',
+      [facedEast, facesStill, letGo],
+      [1.57, 1.57, 0]
+    );
+
+    roamer.dispose();
+    Object.defineProperty(performance, 'now', {
+      value: realNow,
+      configurable: true,
+    });
+    optionsRegistry.set(MAP3D_DISTANCE_OPTION, 0);
+  }
 
   // Stopped at the poles, as the player can ask: the camera stays within the world's rows, rather than going round.
   kept.lockVerticalEdges = true;

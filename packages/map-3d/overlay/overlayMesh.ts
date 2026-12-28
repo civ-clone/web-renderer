@@ -4242,7 +4242,7 @@ const STACK = 0.14,
  * How many chimneys a house on `lot` has in its era (`look`), as `rooftop` stands them: its era's, or none on some
  *  houses, by the lot's own share (apart from those its colours are picked by, `buildingOf`).
  */
-const chimneysOn = (lot: Lot, look: EraLook): number =>
+export const chimneysOn = (lot: Lot, look: EraLook): number =>
   (lot.roof * 13.7) % 1 < STACKED ? look.chimneys : 0;
 
 /**
@@ -7297,9 +7297,17 @@ const aqueduct = (layer: Layer, overlay: SquareOverlay): void => {
 };
 
 /**
+ * How far from its tile's middle the Great Wall's run keeps: out of the room kept for a unit there, which holds its
+ *  stand, its ring and a fortified one's bank (`UNIT_ROOM`), by a gap, and by its gatehouse's corners, the widest of
+ *  what stands on it.
+ */
+export const GREAT_WALL_CLEAR =
+  UNIT_ROOM + GAP + GREAT_WALL.tower * GATEHOUSE * Math.SQRT1_2;
+
+/**
  * A piece of the Great Wall's run across the square (`walls.ts`), where its overlay has one: from joint to joint, or out
- *  to its run's end, bowed away from its city clear of a unit at its middle, its ring and a fortified unit's bank; open
- *  where a way a unit walks, a road, a railroad or a river crosses it, a tower either side of each opening, at its
+ *  to its run's end, bowed away from its city clear of a unit at its middle (`GREAT_WALL_CLEAR`); open where a way a
+ *  unit walks, a road, a railroad or a river crosses it, a tower either side of each opening, at its
  *  run's end and at its middle; at the Wonder's own square, its gate, the opening at its middle between its gatehouse's
  *  larger towers, or a gatehouse where nothing crosses. Not over the water. What's laid after it keeps off it, as off
  *  a road.
@@ -7324,8 +7332,7 @@ const greatWall = (layer: Layer, overlay: SquareOverlay): void => {
       centre,
       joints,
       piece.city,
-      // Its gatehouse's corners too, the widest of what stands on it.
-      UNIT_ROOM + GAP + GREAT_WALL.tower * GATEHOUSE * Math.SQRT1_2,
+      GREAT_WALL_CLEAR,
       // A run's end between the ways off the square, not along one.
       joints.length === 1
         ? wallEnd(
@@ -9357,8 +9364,8 @@ const specialModels = (
       return;
     }
 
-    // Afloat, it's in the water: never laid on the land (#1935).
-    if (afloat && !fishSea(layer.ground(u, v))) {
+    // A whale's in the water: never laid on the land (#1935). A fish's place is in the sea already (`spreadBeasts`).
+    if (look.shape === 'whale' && !fishSea(layer.ground(u, v))) {
       return;
     }
 
@@ -12009,44 +12016,53 @@ export const layOverlay = (
     naturalSite = naturalWonder(layer, overlay);
   }
 
-  overlay.specials.forEach(([terrain, feature], index) => {
-    const look = specialLook(terrain, feature),
-      models = layer.place.specialModel?.(terrain, feature) ?? null,
-      apart = spreadBeasts(layer, look, index);
+  // Each special on a spot of its own, by its place among them all: those a mark brought to a Wonder's tile
+  //  (`revealed`) only once the Wonder has its place, so it stays there (#2141).
+  const laySpecials = (revealed: boolean): void =>
+    overlay.specials.forEach(([terrain, feature], index) => {
+      if ((overlay.revealed?.includes(feature) ?? false) !== revealed) {
+        return;
+      }
 
-    // A herd's beasts, or a shoal's fish, each on its own round the square, where there's room for them all; fish as
-    //  many as there's room for (`spreadBeasts`).
-    if (apart !== null) {
-      apart.forEach(([u, v, room], member) =>
-        special(
-          layer,
-          { ...look, count: 1 },
-          [u, v],
-          room,
-          (index + 1) * 10 + member + 100,
-          models,
-          member,
-          look.count
-        )
-      );
+      const look = specialLook(terrain, feature),
+        models = layer.place.specialModel?.(terrain, feature) ?? null,
+        apart = spreadBeasts(layer, look, index);
 
-      return;
-    }
+      // A herd's beasts, or a shoal's fish, each on its own round the tile, where there's room for them all; fish as
+      //  many as there's room for (`spreadBeasts`).
+      if (apart !== null) {
+        apart.forEach(([u, v, room], member) =>
+          special(
+            layer,
+            { ...look, count: 1 },
+            [u, v],
+            room,
+            (index + 1) * 10 + member + 100,
+            models,
+            member,
+            look.count
+          )
+        );
 
-    // On the land, where there's land for it: one that stands on it is drawn nowhere at sea, so on a square by the
-    //  shore it would be lost (a mark's, with no badge, #2112).
-    const atSea = look.shape === 'fish' || look.shape === 'whale',
-      [u, v, room] =
-        (atSea
-          ? null
-          : layer.claimMost(
-              ...SPOTS.special(index),
-              SPECIAL_ROOMS,
-              (u, v) => !inTheSea(layer.ground(u, v))
-            )) ?? layer.claimMost(...SPOTS.special(index), SPECIAL_ROOMS);
+        return;
+      }
 
-    special(layer, look, [u, v], room, index + 1, models);
-  });
+      // On the land, where there's land for it: one that stands on it is drawn nowhere at sea, so on a tile by the
+      //  shore it would be lost (a mark's, with no badge, #2112).
+      const atSea = look.shape === 'fish' || look.shape === 'whale',
+        [u, v, room] =
+          (atSea
+            ? null
+            : layer.claimMost(
+                ...SPOTS.special(index),
+                SPECIAL_ROOMS,
+                (u, v) => !inTheSea(layer.ground(u, v))
+              )) ?? layer.claimMost(...SPOTS.special(index), SPECIAL_ROOMS);
+
+      special(layer, look, [u, v], room, index + 1, models);
+    });
+
+  laySpecials(false);
 
   if (overlay.hut) {
     // Out of the water, as a farm's buildings are, where the shore or a river dips the land below it.
@@ -12134,6 +12150,8 @@ export const layOverlay = (
     wonderPlaceholder(layer, wonder, overlay.wonder!.name, afloat);
     glades.push(layer.taken[layer.taken.length - 1]!);
   }
+
+  laySpecials(true);
 
   const houses = suburbs(layer, overlay);
 

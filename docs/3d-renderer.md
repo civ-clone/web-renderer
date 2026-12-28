@@ -1416,16 +1416,15 @@ How plants are placed:
     On the debug page's worlds, rivers are short, up to about 8 squares draining; a long one on a real map widens more.
     Courses reach at least as far, and are listed under at least as many squares, as they did at 0.08, so what keeps
     off a river (a route along its bank) is told of it at least as far off.
-  - **Springs** (#1590, `SPRING`, `Course#spring`): where a river rises, its water's a round pool 0.1 out from its middle
-    rather than the river's end, 0.055 either side there. Relief says where (`refresh`), once it knows which way every
+  - **Springs** (#1590, #2275, `SPRING`, `Course#spring`): where a river rises, its water narrows to its end over its
+    last three points (`TAPER`), as at any end nothing else meets (`Course#lone`), rather than ending round, and the
+    ground round it's damp. Relief says where (`refresh`), once it knows which way every
     course flows: at a square only one course meets, which flows away from it; on a river that meets the sea or a lake
     somewhere, as one that meets neither only drains to its lowest square for want of knowing where it goes; with every
     square beside it seen, so it isn't a river running on into the unknown and its spring doesn't come and go as the
-    squares round it are found (it does come once its river's mouth is); and with nothing built on it, as a pond's. It's
-    water alone, laid and given its depth with the river's (`ribbonOf`, `waterOf`): the channel's bed is flat 0.26 out
-    from its end, so the land isn't cut again for it. What's laid on the land beside a river goes by the river's width
-    there, not the pool's. A square that's a river's end counts as changed when it's built on or cleared, so the pool
-    goes or comes then.
+    tiles round it are found (it does come once its river's mouth is); and with nothing built on it, as a pond's. The
+    channel's cut as it is along the rest of the river. When a river's tile is built on or cleared, its rivers are
+    looked at again, and only one whose spring, or pond, comes or goes then counts as changed.
   - **Channel:** across its water and `FLOOR` (0.18, about the land's mesh's diagonal) past it, or past 0.08 where
     it's narrower (`bedWidthOf`), so a narrow river's channel is cut as it always was, the land is cut flat to its bed,
     so no triangle under its water rises over it, wherever the mesh's points fall. Its bank rises back to the land over
@@ -2810,7 +2809,8 @@ A Wonder stands on one of its city's squares, near the city, as Civ5 places them
     - of its kind: a `harbour` on the sea beside the land, else on the coast, else on any land a town could build on
       (not mountains, nor a square never seen); a `coast` else on any such land;
     - the nearest ring first, a `line` the furthest;
-    - then the ground it prefers, then one with no special, then a seed from the city, the Wonder and the square.
+    - then the ground it prefers, then one with no special of its land's own (a mark's may come later, and moves no
+      Wonder, `ownSpecialsOn`), then a seed from the city, the Wonder and the tile.
     - A `harbour`'s sea is never the square a city's street runs down to its quay on, its own city's or another's.
     - A Wonder that finds no square isn't drawn: a city can have more Wonders than squares that suit them.
   - **Taken ground:** a mine, a fortress, an airbase, a hut or a city rules a square out. Fields don't: they give way
@@ -3343,7 +3343,8 @@ mapEvent:
     slant, the ground ahead is foreshortened and a diagonal key can look a little off. Unturned, they're the 2D map's
     own. On the hex grid, where up and down move nothing unturned, they move a unit once the view is turned to put a
     neighbour within a sixteenth of a turn (22.5°) of straight ahead or behind.
-- **Following:** centring on a unit glides the focus to it. It's instant under reduced motion.
+- **Following:** centring on a unit glides the focus to it. It's instant under reduced motion. The wheel zooms a glide as it goes,
+  which carries on to its tile; a drag, a pinch or a turn takes hold of the map, and the glide stops where it is.
 - **The sidebar:** squares under the sidebar (`setCovered`) count as off screen, so the active unit is kept clear of it,
   as on the 2D map.
 

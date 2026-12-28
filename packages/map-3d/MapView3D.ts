@@ -149,7 +149,7 @@ import { squareCity, squareYields } from '@civ-clone/ui-client/lib/yieldMap';
 //  has begun one: one takes 17–25 ms, so a frame builds one, and more only where they're quicker.
 const BUILD_BUDGET = 10;
 
-// How many units' facings are kept at most.
+// How many units' facings are kept, at most, but for those of units still drawn.
 const FACINGS_KEPT = 4000;
 
 // `delta` radians taken the short way round: between half a turn either way.
@@ -435,7 +435,7 @@ export class MapView3D implements MapRenderer {
   #releasedFrom = new Map<string, Marked>();
   #markedAtRelease: Set<string> | null = null;
   #before = new Map<string, Before>();
-  #fallen = new Map<string, Unit[]>();
+  #fallen = new Map<string, { units: Unit[]; defender: string }>();
   // The battles whose attackers have moved on from them, won (`#movedOn`): their parts over before the battles are.
   #attackersDone = new Set<string>();
   // The puffs of smoke drawn where losers fall, and where shots land, by id (`#puff`, `#placeShots`).
@@ -904,6 +904,7 @@ export class MapView3D implements MapRenderer {
         orbit: () => this.#orbit,
         lookHeight: () => this.#lookHeight ?? 0,
         setOrbit: (orbit) => this.setOrbit(orbit),
+        zoomTo: (orbit) => this.#zoomTo(orbit),
         settle: (orbit) => this.#settle(orbit),
       },
       {
@@ -2136,7 +2137,9 @@ export class MapView3D implements MapRenderer {
     units: Unit[],
     ringed: string | null = this.#ringed,
     // At sea where they are, or are going, so a ship's drawn rather than what it carries (#1962).
-    atSea: boolean = isSea(units[0]?.tile ?? {})
+    atSea: boolean = isSea(units[0]?.tile ?? {}),
+    // The one on top, whichever's ringed or the best defender: by default, as a tile has them.
+    onTop: string | null = null
   ): TileMarker | null {
     return this.#ringedAsChosen(
       markerFor(
@@ -2146,7 +2149,8 @@ export class MapView3D implements MapRenderer {
         this.#words,
         () => 0,
         this.#unitSize,
-        this.#modelOf
+        this.#modelOf,
+        onTop
       )
     );
   }
@@ -2542,7 +2546,7 @@ export class MapView3D implements MapRenderer {
     }
 
     if (shown && battle.won && fell.length > 0) {
-      this.#fallen.set(battle.id, fell);
+      this.#fallen.set(battle.id, { units: fell, defender: battle.defender });
     }
 
     this.#mark(x, y);
@@ -3002,7 +3006,14 @@ export class MapView3D implements MapRenderer {
     }
 
     const marker = fighter.fallen
-      ? this.#unitsMarker(fallen!)
+      ? // The unit that fought on top, as the fall's paced for it, though another there may be the best defender by its
+        //  own defence alone, as a stack's drawn: the engine picks by the ground and the attacker too (#1344).
+        this.#unitsMarker(
+          fallen!.units,
+          this.#ringed,
+          undefined,
+          fallen!.defender
+        )
       : this.#walkerMarker([fighter.unit]);
 
     this.#drawFigure(
@@ -3201,13 +3212,20 @@ export class MapView3D implements MapRenderer {
       return;
     }
 
-    // Rounded, so a marker's drawn again only for a turn that shows. The longest unseen to move let go, past a few
-    //  thousand: units die, and their ids aren't seen again.
+    // Rounded, so a marker's drawn again only for a turn that shows. Past a few thousand, the longest unseen to move of
+    //  those drawn nowhere let go: units die, and their ids aren't seen again, but one fortified for most of a game still
+    //  faces the way it did.
     this.#facings.delete(id);
     this.#facings.set(id, Math.round(Math.atan2(du, dv) * 1000) / 1000);
 
     if (this.#facings.size > FACINGS_KEPT) {
-      this.#facings.delete(this.#facings.keys().next().value!);
+      for (const kept of this.#facings.keys()) {
+        if (kept !== id && !this.#drawnAnywhere(kept)) {
+          this.#facings.delete(kept);
+
+          break;
+        }
+      }
     }
     [from, to].forEach(({ x, y }) => this.#mark(x, y));
     this.#draw();
@@ -3466,16 +3484,42 @@ export class MapView3D implements MapRenderer {
 
   /** Brings the camera `steps` nearer, or further away for fewer than none, about the point it looks at. */
   zoomBy(steps: number): void {
-    this.#endHover();
-    this.#orbit = this.#settle(zoomed(this.#orbit, steps));
+    this.#zoomTo(zoomed(this.#orbit, steps));
+  }
 
-    // Both ends of a glide, so it carries on at the new distance rather than easing back to the old one, each settled
-    //  as the camera is: drawn back, looking down as far as it does.
-    if (this.#glide !== null) {
-      this.#glide.from = this.#settle(zoomed(this.#glide.from, steps));
-      this.#glide.to = this.#settle(zoomed(this.#glide.to, steps));
+  // The camera put at `orbit`, nearer or further: a glide under way carries on from there at that distance rather than
+  //  easing back to the old one, both its ends moved over the ground by as much as the camera is, so what's under the
+  //  pointer stays under it.
+  #zoomTo(orbit: Orbit): void {
+    const glide = this.#glide;
+
+    if (glide === null) {
+      this.setOrbit(orbit);
+
+      return;
     }
 
+    const [u, v] = this.#orbit.focus,
+      // From where the glide has it down the world, not where a pole holds the camera, so the next frame draws it where
+      //  it's put now.
+      glideV =
+        this.#period().v === null
+          ? glide.from.focus[1] +
+            (glide.to.focus[1] - glide.from.focus[1]) * glide.drawn
+          : v,
+      byU = orbit.focus[0] - u,
+      byV = orbit.focus[1] - glideV,
+      // Looking down as far as the camera does at that distance; but not kept within the poles, as the camera is each
+      //  frame: one end held there and not the other would shift what's between them.
+      zoomedEnd = (end: Orbit): Orbit => ({
+        ...this.#settle({ ...end, distance: orbit.distance }),
+        focus: [end.focus[0] + byU, end.focus[1] + byV],
+      });
+
+    this.#endHover();
+    glide.from = zoomedEnd(glide.from);
+    glide.to = zoomedEnd(glide.to);
+    this.#orbit = this.#settle(orbit);
     this.#draw();
   }
 
@@ -3491,13 +3535,15 @@ export class MapView3D implements MapRenderer {
       return false;
     }
 
-    // As the camera will look: where it's gliding to, or where it's to go once the ring's moved on.
+    // As the camera will look: where it's gliding to, held at the poles as it will be, or where it's to go once the
+    //  ring's moved on.
     const after = this.#centreAfter,
+      going = this.#glide === null ? this.#orbit : this.#settle(this.#glide.to),
       orbit: Orbit =
         after === null
-          ? this.#glide?.to ?? this.#orbit
+          ? going
           : {
-              ...(this.#glide?.to ?? this.#orbit),
+              ...going,
               focus: this.#land.layout.centre(after.x, after.y),
             },
       [u, v] = this.#land.layout.centre(x, y),
@@ -5434,12 +5480,11 @@ export class MapView3D implements MapRenderer {
       : null;
   }
 
-  // The camera's distance kept when it's changed, once it's stayed the same for a moment: not mid-glide, which only
-  //  passes through, nor every frame of a pinch or a zoom. Taken down, the distance it was at or gliding to is kept at
-  //  once.
+  // The camera's distance kept when it's changed, once it's stayed the same for a moment: not every frame of a pinch or
+  //  a zoom. A glide puts nothing off, as none changes the distance: both its ends are at the camera's. Taken down, the
+  //  distance it's at is kept at once.
   #keepDistance(now = false): void {
-    const distance = (now ? this.#glide?.to ?? this.#orbit : this.#orbit)
-        .distance,
+    const { distance } = this.#orbit,
       stop = (): void => {
         if (this.#keeping !== null) {
           clearTimeout(this.#keeping);
@@ -5464,7 +5509,7 @@ export class MapView3D implements MapRenderer {
       return;
     }
 
-    if (this.#glide !== null || distance === this.#keptDistance) {
+    if (distance === this.#keptDistance) {
       stop();
 
       return;
