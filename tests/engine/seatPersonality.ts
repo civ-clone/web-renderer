@@ -1,5 +1,5 @@
 // Can a computer seat be given a personality of its own, and does a save keep it (civ-clone/web-renderer#2361)? A game
-//  is set up through the worker's own receivers with one seat given places on two scales and one given none, played a
+//  is set up through the worker's own receivers with one seat given places on three scales, one of them split out of the original three, and one given none, played a
 //  few turns and saved; loaded through the worker's `load` receiver in a second process, the same player stands in the
 //  same places, and saving again writes them again. Played with the default rules and with Civilization II's. A seat
 //  that names a scale nothing has a place on stops the game before it starts.
@@ -39,10 +39,12 @@ import { tmpdir } from 'os';
 const NAME = 'seatPersonality',
   // Two of the original scales, and one split out of the third (#2361): it follows militarism until it is set apart.
   OWN = { AggressionScale: 0.5, DevelopmentScale: -1, LearningScale: 0.25 },
+  // Leaders who stand off the middle on militarism and development, so that a scale that follows one of those can't
+  //  be mistaken for one that follows nothing: Stalin is Militaristic, Genghis Khan that and Expansionist.
   SEATS: Seat[] = [
     { kind: 'human' },
-    { kind: 'computer', personality: OWN },
-    { kind: 'computer' },
+    { kind: 'computer', civilization: 'Russian', personality: OWN },
+    { kind: 'computer', civilization: 'Mongol', leader: 'GenghisKhan' },
   ],
   OPTIONS = { width: 40, height: 24, difficulty: 'Chieftain' },
   SCALES = [
@@ -377,6 +379,11 @@ if (scenario !== null) {
         given?.leader[2],
         OWN.DevelopmentScale,
       ]
+    );
+    expect(
+      `${id}: the leaders seated stand off the middle on the scales the others follow`,
+      [given?.leader[2], left?.leader[1], left?.leader[2]],
+      [1, 1, 1]
     );
     expect(
       `${id}: a seat given none stands where its leader does`,
