@@ -2,7 +2,8 @@ import { parseBooleanParam } from './parseBooleanParam';
 
 /**
  * The scales every setup offers a computer's seat (civ-clone/web-renderer#2361): the three a leader's traits stand on,
- *  each shown to change how a game goes (`npm run soak -- --scale`, docs/soak.md).
+ *  each shown to change how a game goes by a soak that played one player at each end of it on the same seeds
+ *  (civ-clone/web-renderer#2443).
  */
 export const offeredScales: string[] = [
   'AggressionScale',

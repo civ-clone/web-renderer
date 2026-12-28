@@ -1,5 +1,5 @@
 // A computer seat's personality in the game setup (civ-clone/web-renderer#2361), in both interfaces, built under
-//  linkedom and answered by a fake worker: not offered unless the page's address asks, the button and its dials for a
+//  linkedom and answered by a fake worker: the scales shown to change a game for everyone and the rest only where the page's address asks, the button and its dials for a
 //  computer's seat only, a dial left alone shown where the worker says the seat would stand, what Start sends for a
 //  dial moved and for one left alone again, and what a setup made from another keeps.
 
@@ -189,16 +189,38 @@ const run = async (): Promise<void> => {
   await import('@civ-clone/ui-menus/translations/en');
 
   // The three shown to change a game, for everyone; every scale only where the page's address asks.
-  const plain = await open(GameSetupForm),
-    plainSeats = plain.rows().length;
+  for (const Setup of [GameSetupForm, GameSetupWindow] as Asked[]) {
+    const id = Setup === GameSetupForm ? 'form' : 'window',
+      plain = await open(Setup),
+      plainSeats = plain.rows().length;
 
-  click(plain.toggles()[0]!);
-  await settle();
+    click(plain.toggles()[0]!);
+    await settle();
+
+    expect(
+      `${id}: a page that doesn’t ask offers each computer’s seat the scales shown to change a game, of those the rules have`,
+      [plain.toggles().length, plain.dials().map(({ scale }) => scale)],
+      [plainSeats - 1, ['AggressionScale']]
+    );
+  }
+
+  // A worker that can't say what scales there are: the setup still opens, with none to offer.
+  const silent = fakeWorker(),
+    asked = silent.transport.request.bind(silent.transport);
+
+  silent.transport.request = async (request: Request): Promise<unknown> => {
+    if (request.channel() === 'leaderScales') {
+      throw new Error('no such request');
+    }
+
+    return asked(request);
+  };
 
   expect(
-    'a page that doesn’t ask offers each computer’s seat the scales shown to change a game, of those the rules have',
-    [plain.toggles().length, plain.dials().map(({ scale }) => scale)],
-    [plainSeats - 1, ['AggressionScale']]
+    'a worker that fails to say what scales there are leaves the setup with none',
+    (await requestSetupData(silent.transport as unknown as Transport))
+      .leaderScales,
+    []
   );
   expect(
     'which scales those are: the three a leader’s traits stand on, and all of them where asked',

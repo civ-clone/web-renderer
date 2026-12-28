@@ -241,7 +241,7 @@ export const requestSetupData = async (
   //  not yet, unless the page's address asks.
   leaders: boolean = leadersAsked()
 ): Promise<SetupData> => {
-  const [playable, aiClients, difficulties, ruleSets, existing] =
+  const [playable, aiClients, difficulties, ruleSets, existing, scales] =
     await Promise.all([
       transport.request(new Civilizations()),
       transport.request(new AIClients()),
@@ -260,6 +260,9 @@ export const requestSetupData = async (
           'maxIterations',
         ])
       ),
+      // A personality is an extra: a worker that can't say what scales there are offers none, and the setup still
+      //  opens.
+      transport.request(new LeaderScales()).catch((): null => null),
     ]);
 
   const cityStates = playable.filter(({ cityStateOnly }) => cityStateOnly);
@@ -274,10 +277,7 @@ export const requestSetupData = async (
         ? []
         : await transport.request(new CityStateTypes()),
     // A worker that answers nothing offers none.
-    leaderScales: scalesOffered(
-      (await transport.request(new LeaderScales()))?.scales ?? [],
-      leaders
-    ),
+    leaderScales: scalesOffered(scales?.scales ?? [], leaders),
     difficulties,
     existing,
     ruleSets,
