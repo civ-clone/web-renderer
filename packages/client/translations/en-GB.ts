@@ -21,7 +21,11 @@ i18next.addResources('en-GB', 'default', {
   'GameOver.spaceship.body_unknown':
     'A civilisation we have never met has reached Alpha Centauri first. The stars will have to wait for the {{nation}}.',
   'Actions.Revolution.body':
-    'Overthrow your government? Your civilisation will fall into Anarchy for a few turns before you can choose a new one, unless you have the Pyramids.',
+    'Overthrow your government? Your civilisation will fall into Anarchy for a few turns before you can choose a new one.',
+  'Actions.Revolution.active-turns_one':
+    'Overthrow your government? As you have the {{wonder}}, your civilisation will be in Anarchy for only {{count}} turn before you can choose a new one.',
+  'Actions.Revolution.active-turns_other':
+    'Overthrow your government? As you have the {{wonder}}, your civilisation will be in Anarchy for only {{count}} turns before you can choose a new one.',
   'Senate.overruled': 'Overruled by the Senate. Action cancelled.',
   'Diplomat.plant-device.may-be-found':
     'If the world finds out who planted it, every civilisation in contact with us will declare war on us.',

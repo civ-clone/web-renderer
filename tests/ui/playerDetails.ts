@@ -194,6 +194,7 @@ const run = async (): Promise<void> => {
   await import('../../translations/civ1-trade-rate/en');
   await import('../../translations/civ1-civilization/en');
   await import('../../translations/civ1-government/en');
+  await import('../../translations/civ2-wonder/en');
 
   {
     const element = build(player());
@@ -733,6 +734,45 @@ const run = async (): Promise<void> => {
           'Choose again',
           'Cancel',
         ],
+      ]
+    );
+  }
+
+  // The Wonder that shortens Anarchy is the rules' to say, not the interface's (#2439).
+  {
+    const asked = (shorterAnarchy: unknown): string => {
+      const window = confirmRevolution(
+          { id: 'government', shorterAnarchy } as any,
+          { send: () => {} } as unknown as Transport
+        ),
+        text =
+          Array.from(document.querySelectorAll('dialog.confirmationWindow'))
+            .pop()!
+            .querySelector('p')
+            ?.textContent?.trim() ?? '';
+
+      window.close();
+
+      return text;
+    };
+
+    expect(
+      'the Revolution’s question names the Wonder the rules say shortens Anarchy, what it does, and whether you have it',
+      [
+        null,
+        { wonder: 'Pyramids', turns: 0, active: false },
+        { wonder: 'Pyramids', turns: 0, active: true },
+        { wonder: 'StatueOfLiberty', turns: 1, active: false },
+        { wonder: 'StatueOfLiberty', turns: 1, active: true },
+        { wonder: 'StatueOfLiberty', turns: 2, active: false },
+      ].map(asked),
+      [
+        'Overthrow your government? Your civilization will fall into Anarchy for a few turns before you can choose a new one.',
+        'Overthrow your government? Your civilization will fall into Anarchy for a few turns before you can choose a new one. With the Pyramids there would be none.',
+        'Overthrow your government? As you have the Pyramids, you can choose a new one at once, with no Anarchy.',
+        'Overthrow your government? Your civilization will fall into Anarchy for a few turns before you can choose a new one. With the Statue of Liberty it would last only 1 turn.',
+        'Overthrow your government? As you have the Statue of Liberty, your civilization will be in Anarchy for only 1 turn before you can choose a new one.',
+        'Overthrow your government? Your civilization will fall into Anarchy for a few turns before you can choose a new one. With the Statue of Liberty it would last only 2 turns.',
       ]
     );
   }
