@@ -8,6 +8,7 @@
 //
 // What it does, in headless Chrome, under each interface:
 //   - opens the page and waits for the title menu;
+//   - opens the game setup, and looks at what can't be changed in it, at rest, under the mouse and with focus (#2043);
 //   - loads a save made here, by the engine, a few turns in (`tests/engine/load.ts --save`), with its first seat
 //     given to a person, the way Load game hands a save over (`packages/menus/lib/savedGame.ts`);
 //   - opens each report by its key and closes it with Escape;
@@ -646,6 +647,146 @@ const answers = async (page, key, name) => {
   );
 };
 
+// Opens the game setup from the title menu: its own item in the classic interface, and the last row of New game's list
+//  in the modern one.
+const openSetup = async (page, mode) => {
+  await page.run(`
+    [...document.querySelectorAll('#mainmenu button')]
+      .find((button) => button.textContent.trim().startsWith(${JSON.stringify(
+        mode === 'modern' ? 'New game' : 'Customize…'
+      )}))
+      .click();
+  `);
+
+  if (mode === 'modern') {
+    await until(
+      page,
+      `${PRESS}
+      const row = [...document.querySelectorAll('dialog.window[open] .ui-choice-row')].find((row) =>
+        row.textContent.trim().startsWith('Customize…')
+      );
+
+      if (!row) {
+        return false;
+      }
+
+      press(row);
+
+      return true;`,
+      { timeout: 10_000, every: 100 }
+    );
+    await clickIn(page, 'ui-choice-window', '.btn-primary');
+  }
+};
+
+// The game setup's controls that can't be changed as things stand (`holdInput`, #2043): one of each kind marked, and one
+//  of its kind that can be. A radio button is held in a choice beneath a set that's off, so sets are switched off until
+//  there is one; the size is held by choosing Earth. No add-on on offer clashes with another or comes with its rules, so
+//  a checkbox has nothing to hold it: one is marked as `holdInput` would, for its looks alone.
+const markHeld = (page) =>
+  page.run(`
+    const setup = document.querySelector('.ui-game-setup, .game-setup'),
+      wait = () => new Promise((resolve) => setTimeout(resolve, 100)),
+      held = "[aria-disabled='true']",
+      find = (selector) => [...setup.querySelectorAll('.rule-set input')].find((input) => input.matches(selector)),
+      map = setup.querySelector('select[name=map]');
+
+    map.value = [...map.options].find(({ value }) => value.startsWith('earth:')).value;
+    map.dispatchEvent(new Event('change', { bubbles: true }));
+    await wait();
+
+    const tried = new Set();
+
+    while (!find('[type=radio]' + held)) {
+      const set = [...setup.querySelectorAll('.rule-set input[type=checkbox]:checked:not(' + held + ')')].find(
+        (input) => !tried.has(input.dataset.ruleSet)
+      );
+
+      if (!set) {
+        break;
+      }
+
+      tried.add(set.dataset.ruleSet);
+      set.click();
+      await wait();
+    }
+
+    setup.querySelectorAll('details').forEach((details) => (details.open = true));
+
+    if (!find('[type=checkbox]' + held)) {
+      find('[type=checkbox]').setAttribute('aria-disabled', 'true');
+    }
+
+    const marked = {
+      'held checkbox': find('[type=checkbox]' + held),
+      'live checkbox': find('[type=checkbox]:not(' + held + ')'),
+      'held radio': find('[type=radio]:not(:checked)' + held),
+      'live radio': [...setup.querySelectorAll('input[type=radio]')].find((input) => !input.matches(held) && input.offsetWidth > 2),
+      'held number': setup.querySelector('input[name=width]'),
+    };
+
+    Object.entries(marked).forEach(([name, input]) => input && (input.dataset.smoke = name));
+
+    return Object.keys(marked).filter((name) => !marked[name]);
+  `);
+
+// How the control marked `name` looks at rest, under the mouse, and with the keyboard's focus; and with `press`, whether
+//  a click and a key leave it as it was. Not for one that can be changed, as the change draws the rules again.
+const looksOf = async (page, name, { press = false } = {}) => {
+  const find = `const input = document.querySelector('[data-smoke="${name}"]');`,
+    look = () =>
+      page.run(`
+        ${find}
+
+        await Promise.all(input.getAnimations().map((animation) => animation.finished));
+
+        const { opacity, backgroundColor, borderTopColor } = getComputedStyle(input);
+
+        return {
+          look: [opacity, backgroundColor, borderTopColor].join(' '),
+          opacity: Number(opacity),
+          hover: input.matches(':hover'),
+          focus: input.matches(':focus-visible'),
+        };
+      `),
+    mouse = (type, { x, y }, params = {}) =>
+      page.send('Input.dispatchMouseEvent', { type, x, y, ...params });
+
+  await page.run(`${find} document.activeElement?.blur();`);
+  await mouse('mouseMoved', { x: 0, y: 0 });
+
+  const at = await page.run(`
+      ${find}
+
+      input.scrollIntoView({ block: 'center' });
+
+      const { left, top, width, height } = input.getBoundingClientRect();
+
+      return { x: left + width / 2, y: top + height / 2 };
+    `),
+    rest = await look();
+
+  await mouse('mouseMoved', at);
+
+  const hover = await look(),
+    value = `${find} return [input.checked, input.value].join(' ');`,
+    before = await page.run(value);
+
+  if (press) {
+    await mouse('mousePressed', at, { button: 'left', clickCount: 1 });
+    await mouse('mouseReleased', at, { button: 'left', clickCount: 1 });
+
+    await page.send('Input.insertText', { text: '5' });
+  }
+
+  const after = await page.run(value);
+
+  await mouse('mouseMoved', { x: 0, y: 0 });
+  await page.run(`${find} input.blur(); input.focus({ focusVisible: true });`);
+
+  return { rest, hover, focus: await look(), kept: before === after };
+};
+
 const main = async () => {
   const checks = [],
     check = (description, passed, detail = '') =>
@@ -696,6 +837,64 @@ const main = async () => {
           `${mode}: the title menu comes up`,
           await until(page, TITLE_MENU)
         );
+
+        await openSetup(page, mode);
+        await until(
+          page,
+          `return document.querySelector('.ui-game-setup select[name=map] option, .game-setup select[name=map] option') !== null;`
+        );
+
+        const missing = await markHeld(page);
+
+        check(
+          `${mode}: the game setup has a checkbox, a radio button and a number that can't be changed, and ones that can (#2043)`,
+          missing.length === 0,
+          missing.join(', ')
+        );
+
+        if (missing.length === 0) {
+          const looks = {
+            checkbox: [
+              await looksOf(page, 'held checkbox'),
+              await looksOf(page, 'live checkbox'),
+            ],
+            radio: [
+              await looksOf(page, 'held radio', { press: true }),
+              await looksOf(page, 'live radio'),
+            ],
+            number: [await looksOf(page, 'held number', { press: true })],
+          };
+
+          for (const [kind, [held, live]] of Object.entries(looks)) {
+            check(
+              `${mode}: a ${kind} that can't be changed looks it, and still does under the mouse and with focus`,
+              held.rest.opacity < (live?.rest.opacity ?? 1) &&
+                held.hover.hover &&
+                held.focus.focus &&
+                held.hover.look === held.rest.look &&
+                held.focus.look === held.rest.look,
+              JSON.stringify([held, live])
+            );
+
+            if (kind !== 'checkbox') {
+              check(
+                `${mode}: and a click, or a key typed, leaves it as it was`,
+                held.kept,
+                JSON.stringify(held)
+              );
+            }
+          }
+
+          check(
+            `${mode}: and the size says why, in words`,
+            (await page.run(`
+              const by = document.querySelector('[data-smoke="held number"]').getAttribute('aria-describedby'),
+                line = document.getElementById(by);
+
+              return line !== null && line.offsetHeight > 0 ? line.textContent : null;
+            `)) === 'Earth’s size and land are set by its map.'
+          );
+        }
 
         await load(page, url, save);
 
@@ -1137,7 +1336,7 @@ const main = async () => {
   }
 
   process.stdout.write(
-    `PASS ${NAME} (${checks.length} checks: both interfaces load a save, open every report and a city, and quit and load again on the same page; an older save is offered for fixing, and loads fixed; site data blocked; a worker's errors are heard)\n`
+    `PASS ${NAME} (${checks.length} checks: both interfaces dim what can't be changed in the game setup, load a save, open every report and a city, and quit and load again on the same page; an older save is offered for fixing, and loads fixed; site data blocked; a worker's errors are heard)\n`
   );
 };
 
