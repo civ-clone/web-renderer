@@ -339,8 +339,23 @@ const atPeace = (): boolean =>
 
 // The save this suite makes at its end, in a process of its own, as loading needs an engine that has played nothing. Its
 //  guest isn't back, so a computer player has their seat.
-const answerInLoadedGame = async (save: string): Promise<void> => {
-  receivers.get('load')!({ data: readFileSync(save, 'utf8') });
+const answerInLoadedGame = async (
+  save: string,
+  // Whether the guest's seat is given to the computer as the save loads: it is a person's in the file (#2128), and
+  //  they are away.
+  computer: boolean
+): Promise<void> => {
+  const data = readFileSync(save, 'utf8'),
+    file = JSON.parse(data),
+    guestId = file.clients.find(
+      ({ kind, playerId }: { kind: string; playerId: string }) =>
+        kind === 'human' && playerId !== file.opensAs
+    )?.playerId;
+
+  receivers.get('load')!({
+    data,
+    ...(computer ? { seats: { [guestId]: { kind: 'computer' } } } : {}),
+  });
   await until(() => host.count('turnStarted') > 0, 'the loaded game');
 
   const offer = defaultGame.interactions
@@ -356,14 +371,21 @@ const answerInLoadedGame = async (save: string): Promise<void> => {
   await host.act({ name: 'AnswerOffer', id: waiting?.id(), accept: true });
   finished = true;
   process.stdout.write(
-    `${JSON.stringify([report, offer.outcome(), host.told().at(-1)?.[0]])}\n`
+    `${JSON.stringify([
+      report?.put?.kinds ?? null,
+      offer.outcome(),
+      host.told().at(-1)?.[0],
+    ])}\n`
   );
   process.exit(0);
 };
 
 (async (): Promise<void> => {
   if (process.env.OFFERS_SAVE) {
-    return answerInLoadedGame(process.env.OFFERS_SAVE);
+    return answerInLoadedGame(
+      process.env.OFFERS_SAVE,
+      process.env.OFFERS_COMPUTER === '1'
+    );
   }
 
   receivers.get('setOption')!({ name: 'remoteSeats', value: ['guest'] });
@@ -909,15 +931,22 @@ const answerInLoadedGame = async (save: string): Promise<void> => {
     host.messages.find(({ channel }) => channel === 'saveGame')!.data.data
   );
 
-  const loaded = spawnSync(process.execPath, [process.argv[1]], {
-    encoding: 'utf8',
-    env: { ...process.env, OFFERS_SAVE: file },
-  });
+  const [loaded, taken] = ['0', '1'].map((computer) =>
+    spawnSync(process.execPath, [process.argv[1]], {
+      encoding: 'utf8',
+      env: { ...process.env, OFFERS_SAVE: file, OFFERS_COMPUTER: computer },
+    })
+  );
 
   rmSync(directory, { recursive: true });
   expect(
-    'loaded with the guest away, it can be answered, and has lapsed',
+    'loaded with the guest away, whose seat is still theirs, it is theirs still, and can be accepted',
     loaded.stdout.trim().split('\n').at(-1),
+    JSON.stringify([['PeaceTerm'], 'accepted', null])
+  );
+  expect(
+    'loaded with their seat given to the computer, it can be answered, and has lapsed',
+    taken.stdout.trim().split('\n').at(-1),
     JSON.stringify([null, 'lapsed', 'Offers.too-late'])
   );
 
