@@ -18,6 +18,7 @@ import {
 } from './worldSizes';
 import AIClients from '@civ-clone/ui-protocol/Requests/AIClients';
 import CityStateTypes from '@civ-clone/ui-protocol/Requests/CityStateTypes';
+import LeaderScales from '@civ-clone/ui-protocol/Requests/LeaderScales';
 import CivilizationsRuledOut, {
   CivilizationsRuledOutQuery,
 } from '@civ-clone/ui-protocol/Requests/CivilizationsRuledOut';
@@ -48,6 +49,7 @@ import {
   rememberNewGame,
 } from './lastNewGame';
 import { preselectedDifficulty, rememberDifficulty } from './difficulty';
+import { leadersAsked } from './leadersAsked';
 import { t } from 'i18next';
 import { unlessRequestFailed } from './unlessRequestFailed';
 
@@ -82,7 +84,12 @@ export type GameSetupPreset = {
     Partial<
       Pick<
         SeatState,
-        'civilization' | 'leader' | 'ai' | 'cityState' | 'cityStateType'
+        | 'civilization'
+        | 'leader'
+        | 'ai'
+        | 'cityState'
+        | 'cityStateType'
+        | 'personality'
       >
     >)[];
   /** Those set aside for want of room, which come back when there is some. */
@@ -166,6 +173,11 @@ export type SeatState = {
   cityState?: true;
   /** That city state's type, or `random` (as when it's left out). */
   cityStateType?: string;
+  /**
+   * Where a computer's seat stands of its own (civ-clone/web-renderer#2361), by scale, from -1 to 1. A scale left out is
+   *  left alone, which isn't the same as standing where it would anyway: nothing is sent for it.
+   */
+  personality?: { [scale: string]: number };
 };
 
 /** What the worker answers before the setup is built. */
@@ -176,6 +188,8 @@ export type SetupData = {
   cityStates?: CivilizationOption[];
   /** The types a city state can be. None, for a game with no city states. */
   cityStateTypes?: string[];
+  /** The scales a computer's seat can be given a place on (civ-clone/web-renderer#2361). None, where it isn't offered. */
+  leaderScales?: string[];
   difficulties: DifficultyOption[];
   existing: { [key: string]: any };
   /** The rule sets a new game can switch (#158), as they start. None, from a worker that offers none. */
@@ -205,11 +219,17 @@ export type MapChoice = {
 
 export const RANDOM = 'random';
 
+// A place a seat can be sent with: a remembered setup can hold anything.
+const isPlace = (place: unknown): place is number =>
+  typeof place === 'number' && place >= -1 && place <= 1;
+
 /** Asks the worker what there is to choose from. */
 export const requestSetupData = async (
   transport: Transport,
   // The rule sets switched in a setup before this one (#1248): those the rules know are made.
-  ruleSetChoices: RuleSetChoice[] = []
+  ruleSetChoices: RuleSetChoice[] = [],
+  // Whether a computer's seat is offered a personality: not yet, unless the page's address asks.
+  leaders: boolean = leadersAsked()
 ): Promise<SetupData> => {
   const [playable, aiClients, difficulties, ruleSets, existing] =
     await Promise.all([
@@ -243,6 +263,10 @@ export const requestSetupData = async (
       cityStates.length === 0
         ? []
         : await transport.request(new CityStateTypes()),
+    // A worker that answers nothing offers none.
+    leaderScales: leaders
+      ? (await transport.request(new LeaderScales()))?.scales ?? []
+      : [],
     difficulties,
     existing,
     ruleSets,
@@ -506,6 +530,16 @@ export class GameSetup {
       keep = (from: (typeof carried)[number]): SeatState => {
         const { kind, name, civilization, leader, ai, cityState } = from,
           cityStateType = from.cityStateType ?? RANDOM,
+          // The places it had on scales this game has, for a seat that can have them.
+          personality = Object.fromEntries(
+            Object.entries(from.personality ?? {}).filter(
+              ([scale, place]) =>
+                kind === 'computer' &&
+                !cityState &&
+                this.leaderScales().includes(scale) &&
+                isPlace(place)
+            )
+          ),
           seat = this.#newSeat(kind),
           found = this.civilizationsFor(from).find(
             (option) => option.name === civilization
@@ -525,6 +559,7 @@ export class GameSetup {
           ...(cityState && this.cityStateTypes().includes(cityStateType)
             ? { cityStateType }
             : {}),
+          ...(Object.keys(personality).length > 0 ? { personality } : {}),
         };
       };
 
@@ -616,6 +651,7 @@ export class GameSetup {
           ai,
           cityState,
           cityStateType,
+          personality,
         }) => ({
           kind,
           name,
@@ -624,6 +660,9 @@ export class GameSetup {
           ai,
           ...(cityState ? { cityState } : {}),
           ...(cityStateType === undefined ? {} : { cityStateType }),
+          ...(personality === undefined
+            ? {}
+            : { personality: { ...personality } }),
         })
       ),
       ...(this.offersCityStates()
@@ -1112,7 +1151,8 @@ export class GameSetup {
       seat.kind === 'computer' &&
       seat.civilization === RANDOM &&
       seat.ai === (this.data.aiClients[0] ?? '') &&
-      (seat.cityStateType ?? RANDOM) === RANDOM
+      (seat.cityStateType ?? RANDOM) === RANDOM &&
+      Object.keys(seat.personality ?? {}).length === 0
     );
   }
 
@@ -1295,6 +1335,86 @@ export class GameSetup {
     }
 
     seat.kind = kind;
+
+    // Only a computer's seat stands anywhere of its own.
+    if (kind === 'human') {
+      delete seat.personality;
+    }
+  }
+
+  /** The scales a computer's seat can be given a place on. None, where it isn't offered. */
+  leaderScales(): string[] {
+    return this.data.leaderScales ?? [];
+  }
+
+  /** Whether `seat` can be given places of its own: a computer's, and not a city state's, where there are scales. */
+  hasPersonality(seat: SeatState): boolean {
+    return (
+      seat.kind === 'computer' &&
+      !seat.cityState &&
+      this.leaderScales().length > 0
+    );
+  }
+
+  /** The places `seat` has of its own, for a seat that can have any. */
+  personality(seat: SeatState): { [scale: string]: number } {
+    return this.hasPersonality(seat)
+      ? Object.fromEntries(
+          Object.entries(seat.personality ?? {}).filter(
+            ([scale, place]) =>
+              this.leaderScales().includes(scale) && isPlace(place)
+          )
+        )
+      : {};
+  }
+
+  /** Puts `seat` at `place` on `scale`, or leaves that scale alone again (null). */
+  setPlace(seat: SeatState, scale: string, place: number | null): void {
+    const { [scale]: was, ...others } = seat.personality ?? {},
+      personality = {
+        ...others,
+        ...(place !== null && isPlace(place) ? { [scale]: place } : {}),
+      };
+
+    if (Object.keys(personality).length === 0) {
+      delete seat.personality;
+
+      return;
+    }
+
+    seat.personality = personality;
+  }
+
+  /** The leader `seat` is known to have, by class name: one chosen, or its civilization's only one. Null while it's left to chance. */
+  knownLeader(seat: SeatState): string | null {
+    const leaders = this.civilization(seat)?.leaders ?? [];
+
+    return leaders.length === 1
+      ? leaders[0]!
+      : leaders.includes(seat.leader)
+      ? seat.leader
+      : null;
+  }
+
+  /**
+   * Where `seat` would stand on each scale were that one left alone, as the rules say, its leader's part left out
+   *  while that's left to chance: what follows a place the seat has still follows it. Null from a worker that doesn't
+   *  answer.
+   */
+  async standing(
+    transport: Transport,
+    seat: SeatState
+  ): Promise<{ [scale: string]: number } | null> {
+    return (
+      (
+        await transport.request(
+          new LeaderScales({
+            leader: this.knownLeader(seat),
+            personality: this.personality(seat),
+          })
+        )
+      )?.unset ?? null
+    );
   }
 
   /** Nobody plays: the game is watched (#607). */
@@ -1492,6 +1612,9 @@ export class GameSetup {
       ...(seat.cityState ? { cityState: true } : {}),
       ...(seat.cityState && (seat.cityStateType ?? RANDOM) !== RANDOM
         ? { cityStateType: seat.cityStateType }
+        : {}),
+      ...(Object.keys(this.personality(seat)).length > 0
+        ? { personality: this.personality(seat) }
         : {}),
     }));
   }

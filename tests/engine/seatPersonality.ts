@@ -71,6 +71,8 @@ type Report = {
   // The personalities the file written holds, as it has them.
   saved: unknown[];
   errors: string[];
+  // What the worker tells a setup of the scales, asked of no seat, of Genghis Khan's, and of his with militarism set.
+  scales?: { scales: string[]; unset: { [scale: string]: number } }[];
 };
 
 const scenarioIndex = process.argv.indexOf('--scenario'),
@@ -110,7 +112,7 @@ const play = (name: string, id: string, path: string): void => {
 
       return false;
     },
-    ask = async (channel: string, data: unknown): Promise<void> => {
+    ask = async (channel: string, data: unknown): Promise<any> => {
       const id = 1000 + replies.length + sent.length;
 
       receivers.get(channel)!(data, { id });
@@ -118,6 +120,8 @@ const play = (name: string, id: string, path: string): void => {
       if (!(await until(() => replies.some((reply) => reply.id === id)))) {
         throw new Error(`${channel} wasn't answered`);
       }
+
+      return replies.find((reply) => reply.id === id)!.data;
     },
     errors = (): string[] =>
       sent
@@ -163,8 +167,10 @@ const play = (name: string, id: string, path: string): void => {
 
       return JSON.parse(message.data.data);
     },
+    scales: Report['scales'] = [],
     finish = (written: ReturnType<typeof saved> | null): never => {
       const report: Report = {
+        scales,
         seats: written === null ? [] : seats(),
         saved:
           written === null
@@ -220,6 +226,16 @@ const play = (name: string, id: string, path: string): void => {
 
     await ask('pluginSets', []);
     await ask('choosePluginSet', { id, addOns: [] });
+
+    // As a setup asks, before any game: the scales, and where a seat would stand on those left alone.
+    for (const query of [
+      null,
+      { leader: 'GenghisKhan', personality: {} },
+      { leader: 'GenghisKhan', personality: { MilitarismScale: -0.6 } },
+      { leader: null, personality: { Nerve: 1, AggressionScale: 9 } },
+    ]) {
+      scales.push(await ask('leaderScales', query));
+    }
 
     Object.entries({
       ...OPTIONS,
@@ -379,6 +395,39 @@ if (scenario !== null) {
         given?.leader[2],
         OWN.DevelopmentScale,
       ]
+    );
+    const [none, khan, civil, nobody] = played.scales ?? [],
+      pick = (
+        answer: typeof none,
+        ...names: string[]
+      ): (number | undefined)[] => names.map((name) => answer?.unset[name]);
+
+    expect(
+      `${id}: a setup is told the eleven scales, and of no seat nothing more`,
+      [none?.scales.length, none?.scales.slice(0, 3), none?.unset],
+      [11, ['AggressionScale', 'MilitarismScale', 'DevelopmentScale'], {}]
+    );
+    expect(
+      `${id}: Genghis Khan's seat, left alone, stands where he does, and what follows a scale follows his`,
+      pick(
+        khan,
+        'DevelopmentScale',
+        'SettlingScale',
+        'MilitarismScale',
+        'ArmyScale',
+        'LearningScale'
+      ),
+      [1, 1, 1, 1, -1]
+    );
+    expect(
+      `${id}: with militarism set, what follows it follows that, and militarism left alone would be his again`,
+      pick(civil, 'MilitarismScale', 'ArmyScale', 'LearningScale'),
+      [1, -0.6, 0.6]
+    );
+    expect(
+      `${id}: a seat with no leader yet, and places nobody can stand on, is told the middle`,
+      pick(nobody, 'AggressionScale', 'BoldnessScale'),
+      [0, 0]
     );
     expect(
       `${id}: the leaders seated stand off the middle on the scales the others follow`,

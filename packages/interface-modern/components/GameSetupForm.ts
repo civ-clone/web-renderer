@@ -12,7 +12,9 @@ import {
   holdInput,
   leaderName,
   option,
+  personalityControls,
   select,
+  showsPersonality,
 } from '@civ-clone/ui-menus/lib/setupControls';
 import cityStatesSection, {
   CityStatesSection,
@@ -553,7 +555,7 @@ export class GameSetupForm extends Window {
     this.#seatsBody.replaceChildren(
       ...setup.seats
         .filter(({ cityState }) => !cityState)
-        .map((seat, index) => this.#row(seat, index))
+        .flatMap((seat, index) => this.#row(seat, index))
     );
 
     this.#addSeat.disabled = !setup.canAddSeat();
@@ -564,10 +566,17 @@ export class GameSetupForm extends Window {
     // The same row, or the last when it was the one removed; failing its control, the first in it that takes the
     //  focus.
     if (focused) {
-      const row =
-        this.#seatsBody.children[
-          Math.min(focused.row, this.#seatsBody.children.length - 1)
-        ];
+      const found =
+          this.#seatsBody.children[
+            Math.min(focused.row, this.#seatsBody.children.length - 1)
+          ],
+        // A seat's control goes back to a seat's row: past the last, that's above its dials (#2361), where they're open.
+        row =
+          found?.classList.contains('setup-personality-row') &&
+          !focused.control.startsWith('[name="place-') &&
+          !focused.control.startsWith('[name="reset-')
+            ? found.previousElementSibling
+            : found;
 
       (
         row?.querySelector<HTMLElement>(`${focused.control}:not(:disabled)`) ??
@@ -579,7 +588,8 @@ export class GameSetupForm extends Window {
     }
   }
 
-  #row(seat: SeatState, index: number): HTMLTableRowElement {
+  // A seat's row, and the row of its personality's dials under it while they're open.
+  #row(seat: SeatState, index: number): HTMLTableRowElement[] {
     const setup = this.#setup,
       data = setup.data,
       number = index + 1,
@@ -696,7 +706,16 @@ export class GameSetupForm extends Window {
     });
 
     if (leader instanceof HTMLSelectElement) {
-      h(leader, { change: () => (seat.leader = leader.value) });
+      h(leader, {
+        change: () => {
+          seat.leader = leader.value;
+
+          // The dials left alone follow the leader.
+          if (showsPersonality(setup, seat)) {
+            this.#renderSeats();
+          }
+        },
+      });
     }
 
     h(aiSelect, { change: () => (seat.ai = aiSelect.value) });
@@ -723,7 +742,22 @@ export class GameSetupForm extends Window {
       cell(remove)
     );
 
-    return row;
+    const personality = personalityControls(
+      setup,
+      this.#transport,
+      seat,
+      number,
+      row.children.length,
+      () => this.#renderSeats()
+    );
+
+    if (personality.toggle !== null) {
+      personality.toggle.classList.add('btn-quiet');
+      // Beside the leader, whose it would otherwise be.
+      leader.after(personality.toggle);
+    }
+
+    return [row, ...(personality.row === null ? [] : [personality.row])];
   }
 
   async #start(): Promise<void> {

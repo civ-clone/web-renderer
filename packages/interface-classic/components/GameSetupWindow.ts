@@ -23,7 +23,9 @@ import {
   holdInput,
   leaderName,
   option,
+  personalityControls,
   select,
+  showsPersonality,
 } from '@civ-clone/ui-menus/lib/setupControls';
 import cityStatesSection, {
   CityStatesSection,
@@ -473,7 +475,7 @@ export class GameSetupWindow extends Window {
     this.#seatsBody.replaceChildren(
       ...setup.seats
         .filter(({ cityState }) => !cityState)
-        .map((seat, index) => {
+        .flatMap((seat, index) => {
           const civilization = setup.civilization(seat),
             kindSelect = select('kind', [
               option('human', t('GameSetup.human'), {
@@ -557,7 +559,16 @@ export class GameSetupWindow extends Window {
               this.#renderSeats();
             },
           });
-          h(leaderSelect, { change: () => (seat.leader = leaderSelect.value) });
+          h(leaderSelect, {
+            change: () => {
+              seat.leader = leaderSelect.value;
+
+              // The dials left alone follow the leader.
+              if (showsPersonality(setup, seat)) {
+                this.#renderSeats();
+              }
+            },
+          });
           h(aiSelect, { change: () => (seat.ai = aiSelect.value) });
 
           const row = document.createElement('tr'),
@@ -575,7 +586,21 @@ export class GameSetupWindow extends Window {
             cell(remove)
           );
 
-          return row;
+          const personality = personalityControls(
+            setup,
+            this.#transport,
+            seat,
+            index + 1,
+            row.children.length,
+            () => this.#renderSeats()
+          );
+
+          if (personality.toggle !== null) {
+            // Beside the leader, whose it would otherwise be.
+            leaderSelect.after(personality.toggle);
+          }
+
+          return [row, ...(personality.row === null ? [] : [personality.row])];
         })
     );
 
