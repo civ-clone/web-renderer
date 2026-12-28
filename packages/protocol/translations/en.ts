@@ -320,6 +320,9 @@ i18next.addResources('en', 'notification', {
   'Talks.refused.body':
     'Our emissary cannot reach $t(Generic.civilization-name.nation, { "civilization": "{{player.civilization._}}", "ns": "default" }) now.',
   'Talks.refused.title': 'No talks',
+  // A named part of the map found (#2124): the words are the page's, from the landmark's name.
+  'Landmark.found.body': '{{text}}',
+  'Landmark.found.title': '{{title}}',
   // An objective done, one failed and one now to do (#2124): the words are the objective's own, from its plugin.
   'Objective.active.body': '{{text}}',
   'Objective.active.title': 'New objective: {{title}}',

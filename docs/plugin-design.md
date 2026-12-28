@@ -650,6 +650,21 @@ size})` straight after the unit and its letter, in a square at the tile's top ri
   `GameData.yearsPerTurn`, read from the game's own calendar (`partYearsPerTurn` in `ui-worker-client`), and with an
   ending, a save's details and a first meeting's year. `yearLabel` takes it: with 0.5 the two turns are "Early 200 CE"
   and "Late 200 CE". A game of whole years is told nothing and says its years as it always has.
+- **Landmarks (#2124).** The named parts of a map a plugin defines with `@civ-clone/core-landmark` (a river, a
+  mountain range, a plain, a sea) the page shows itself, whoever defined them, and only as far as the player's own
+  `landmarks` data holds them: those they have seen any of, and of each the tiles they have seen. The worker keeps that
+  key up to date with no UI package naming it (`hostPlayerKeys`), working it out again only when the player sees
+  another tile or goes whole (`SEEN_PLAYER_KEYS`), as it can be thousands of tiles. `followLandmarks`
+  (`@civ-clone/ui-client/game/LandmarksFollow`) adds a "Part of" line under the active unit's tile, in both interfaces,
+  and a row to a tile's tooltip, through `unitDetailRows` and `squareTooltipRows`, the first time the player has any,
+  and says each landmark as it is found, once: one notice each for up to three found together, and one for them all
+  beyond that, with Show on map for a tile of it. What the player knows as the game starts, loads or is joined is
+  never said. The plugin's UI package brings only the words, by id, in the `default` namespace: `Landmarks.<id>.name`,
+  and where the page's patterns don't suit it `Landmarks.<id>.named` (the name as it stands in a sentence, for one
+  that takes no "the") and `Landmarks.<id>.found` (the notice's whole sentence, with `{{name}}` and `{{named}}`). One
+  with no words is its id as words, and one that carries a `name` of its own (named during play) is that, read as a
+  translation's key first. Which landmarks a tile is part of, and the seen tiles of each, are `LandmarkModel` in
+  `@civ-clone/ui-client/lib/landmarks`, with no page needed.
 - **HUD player stats.** The top bar's stats take their order from `playerStats` in
   `@civ-clone/ui-client/lib/playerStats`: research is 10, age 20, warming 30, treasury 40, government 50 and
   trade rates 60. A plugin's stat says what it is (`figure({player, transport})`: a label, a value, a detail and its

@@ -30,7 +30,7 @@ import { PutOffer } from '../lib/AnswerOffer';
 import withoutIdleRevolution from '../lib/revolutionChoice';
 import type UnknownCity from '../UnknownObjects/City';
 import { contributedPlayerKeys, plainData } from '../contributions';
-import hostPlayerKeys from '../lib/hostPlayerKeys';
+import hostPlayerKeys, { SEEN_PLAYER_KEYS } from '../lib/hostPlayerKeys';
 import { currentWorkerRules } from '../workerRules';
 import {
   sendsTileYields,
@@ -127,6 +127,8 @@ export class PlayerPatches {
 
   // A square newly seen, added to the player's world at its index there.
   seenTile(playerWorld: PlayerWorld, playerTile: PlayerTile): void {
+    // What the player is sent of what they have seen (`SEEN_PLAYER_KEYS`) may have more to it now.
+    this.#seenKeysFor.clear();
     this.#queuedTiles.add(playerTile);
     this.#dataQueue.add(
       playerWorld.id(),
@@ -634,12 +636,16 @@ export class PlayerPatches {
   //  has none.
   #hostKeysFor = -1;
   #hostKeysFound: string[] = [];
+  // Whose each key that says only what they have seen (`SEEN_PLAYER_KEYS`) was last worked out for, with no tile seen
+  //  since (`seenTile`): it is as it was sent, and isn't worked out again.
+  #seenKeysFor = new Map<string, string>();
 
   #hostKeys(): string[] {
     const { length } = additionalDataRegistryInstance;
 
     if (length !== this.#hostKeysFor) {
       this.#hostKeysFor = length;
+      this.#seenKeysFor.clear();
       this.#hostKeysFound = hostPlayerKeys(
         additionalDataRegistryInstance.getByType(Player)
       );
@@ -669,6 +675,15 @@ export class PlayerPatches {
 
     this.#playerKeysStale = false;
     keys.forEach((key) => {
+      // Nothing seen since it was last worked out for this player, so it is as it was sent.
+      if (
+        !again &&
+        this.#seenKeysFor.get(key) === player.id() &&
+        this.#playerKeysSent.has(key)
+      ) {
+        return;
+      }
+
       try {
         const value = plainData(
             provided
@@ -679,6 +694,10 @@ export class PlayerPatches {
           last = this.#playerKeysSent.get(key);
 
         this.#playerKeysFailed.delete(key);
+
+        if (SEEN_PLAYER_KEYS.has(key) && host.includes(key)) {
+          this.#seenKeysFor.set(key, player.id());
+        }
 
         if (last === sent && !again) {
           return;
@@ -704,6 +723,7 @@ export class PlayerPatches {
       } catch (error) {
         // Whatever the page has of it may be out of date by the time it can be.
         this.#playerKeysSent.delete(key);
+        this.#seenKeysFor.delete(key);
 
         if (!this.#playerKeysFailed.has(key)) {
           this.#playerKeysFailed.add(key);

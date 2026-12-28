@@ -253,6 +253,22 @@ export interface Player extends EntityInstance {
   // What the player has been set to do, in a game that sets anything (core-objective's `PlayerObjectiveData`): a
   //  scenario's storyline, a tutorial's steps. Their own only, the locked ones too.
   objectives?: PlayerObjective[];
+  // The named parts of the map the player has seen any of, in a game whose map has them (core-landmark's
+  //  `PlayerLandmarkData`): their own only, and of each only the tiles they have seen.
+  landmarks?: PlayerLandmark[];
+}
+
+// A named part of the map (a river, a mountain range, a plain, a sea) as far as a player has seen it, as
+//  core-landmark sends it: plain data, worded by its `id` (`Landmarks.<id>.name`).
+export interface PlayerLandmark {
+  id: string;
+  // What sort of thing it is, as a word: `river`, `mountain-range`, `plain`, `sea`, or a plugin's own.
+  kind: string;
+  // What it's called, for one named during play: a translation's key, or else the name itself. Most have none, and
+  //  are worded by their `id`.
+  name?: string;
+  // The tiles of it the player has seen, in the order it was defined: a tile may be in several landmarks.
+  tiles: { x: number; y: number }[];
 }
 
 // One thing a player has been set to do, as core-objective sends it: plain data, worded by its `id`.

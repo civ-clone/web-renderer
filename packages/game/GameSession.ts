@@ -5,6 +5,7 @@ import { City as CityData } from '@civ-clone/ui-protocol/types';
 import { assetStore } from '@civ-clone/ui-assets/AssetStore';
 import pluginArt, { spriteAliases } from '@civ-clone/ui-assets/lib/pluginArt';
 import { startUiPackages } from './lib/uiPackages';
+import followLandmarks from '@civ-clone/ui-client/game/LandmarksFollow';
 import followObjectives from '@civ-clone/ui-client/game/ObjectivesFollow';
 import { s } from '@dom111/element';
 import { t } from 'i18next';
@@ -306,6 +307,17 @@ export class GameSession {
 
       transportDisposers.push(objectives.dispose);
 
+      // The named parts of the map (#2124), where a plugin defines any: which a tile is part of, and a notice as
+      //  each is found. What the player knows already is taken note of here, and never said.
+      const landmarks = followLandmarks(this.#scope, {
+        player: () => this.#gameState.data().player,
+        onUpdated: (listener) => this.#gameState.onUpdated(listener),
+        notify: (notification) => this.#gameNotification(notification),
+        observing: this.#observing,
+      });
+
+      transportDisposers.push(landmarks.dispose);
+
       if (!this.#canBeDrawn()) {
         return;
       }
@@ -328,6 +340,8 @@ export class GameSession {
       this.#bindKeyboard();
       // A new game's first objectives are said now that a notice can be shown.
       objectives.begin();
+      // And a landmark found from now on is said.
+      landmarks.begin();
 
       // The game is here, whenever it's first drawn: a watched one waits for its first turn to end, with a pause
       //  that has to be within reach until then (#1715).

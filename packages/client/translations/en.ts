@@ -176,6 +176,19 @@ i18next.addResources('en', 'default', {
     '{{- advance}} was acquired before its research finished',
   'Actions.ChooseResearch.cleared.completed':
     'Research complete: {{- advance}}',
+  // The named parts of a game's map (#2124), by whichever plugin defines them. Each landmark's own words are its
+  //  plugin's, by its id: `Landmarks.<id>.name`, and where the patterns here don't suit it `.named` (its name as it
+  //  stands in a sentence, "Lake Tai" rather than "the Lake Tai") and `.found` (the whole sentence).
+  'Landmarks.found': 'You have found {{named}}.',
+  'Landmarks.found-several_one':
+    'You have found {{first}}, {{second}} and one more.',
+  'Landmarks.found-several_other':
+    'You have found {{first}}, {{second}} and {{count, number}} more.',
+  'Landmarks.found-several.title_one': '{{count, number}} landmark found',
+  'Landmarks.found-several.title_other': '{{count, number}} landmarks found',
+  'Landmarks.list': '{{names, list(type: unit)}}',
+  'Landmarks.named': 'the {{name}}',
+  'Landmarks.part-of': 'Part of',
   // What the player has been set to do (#2124), by whichever plugin sets it: the report, and the top bar's line. Each
   //  objective's own words are its plugin's, by its id: `Objectives.<id>.title`, `.story`, `.completed` and `.failed`.
   'ObjectivesReport.all-done': 'Every objective is done.',

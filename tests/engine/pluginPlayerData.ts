@@ -457,6 +457,117 @@ const clientOf = (
     );
   }
 
+  // The page's other key (#2124): the named parts of the map a player has seen, which can be thousands of tiles. It
+  //  says only what they have seen, so it isn't worked out again until they see another tile or go whole.
+  {
+    const seen = new Map<Player, { x: number; y: number }[]>([
+        [us, [{ x: 1, y: 2 }]],
+        [them, []],
+      ]),
+      asked = new Map<Player, number>(),
+      river = (player: Player) => ({
+        id: 'fixture-yellow-river',
+        kind: 'river',
+        tiles: seen.get(player) ?? [],
+      }),
+      landmarks = new AdditionalData(Player, 'landmarks', (player: Player) => {
+        asked.set(player, (asked.get(player) ?? 0) + 1);
+
+        return (seen.get(player) ?? []).length > 0 ? [river(player)] : [];
+      }),
+      world = { id: () => 'PlayerWorld-fixture', entries: () => [ourTile] },
+      // What is sent of the key, leaving out the tile that was seen.
+      keys = (client: ReturnType<typeof clientOf>) =>
+        client.sent().filter(([index]) => index === 'landmarks');
+
+    additionalDataRegistryInstance.register(landmarks);
+
+    try {
+      const ours = clientOf(us, ourTile),
+        theirs = clientOf(them, theirTile),
+        first = keys(ours),
+        askedFirst = asked.get(us),
+        again = [keys(ours), keys(ours), keys(ours)],
+        askedAgain = asked.get(us);
+
+      // Seen by the engine, which the client hasn't been told of: nothing says the key may have changed.
+      seen.set(us, [
+        { x: 1, y: 2 },
+        { x: 2, y: 2 },
+      ]);
+
+      const untold = keys(ours);
+
+      ours.patches.seenTile(world as any, ourTile);
+
+      const told = keys(ours),
+        askedTold = asked.get(us),
+        after = keys(ours);
+
+      // A tile seen that is part of no landmark: worked out once more, found as it was, and not sent.
+      ours.patches.seenTile(world as any, ourTile);
+
+      const elsewhere = keys(ours),
+        askedElsewhere = asked.get(us);
+
+      ours.patches.playerSent();
+
+      expect(
+        'a player’s landmarks go with the first patch, with no plugin naming them, and are not worked out again with each patch after it; a tile seen has them worked out once more, and sent if they have changed; and once the player has gone whole they go again',
+        [
+          first,
+          askedFirst,
+          again,
+          askedAgain,
+          untold,
+          told,
+          askedTold,
+          after,
+          elsewhere,
+          askedElsewhere,
+          keys(ours),
+          keys(ours),
+          asked.get(us),
+        ],
+        [
+          [['landmarks', [{ ...river(us), tiles: [{ x: 1, y: 2 }] }]]],
+          1,
+          [[], [], []],
+          1,
+          [],
+          [['landmarks', [river(us)]]],
+          2,
+          [],
+          [],
+          3,
+          [['landmarks', [river(us)]]],
+          [],
+          4,
+        ]
+      );
+      expect(
+        'each player is sent their own, one who has seen none an empty list',
+        keys(theirs),
+        [['landmarks', []]]
+      );
+      expect(
+        'the stand-in another player is sent has none of it',
+        JSON.stringify(
+          (unknownPlayerOf(us) as any).toPlainObject((object: any) => object)
+        ).includes('landmarks'),
+        false
+      );
+    } finally {
+      additionalDataRegistryInstance.unregister(landmarks);
+    }
+
+    expect(
+      'and none goes once nothing gives them',
+      clientOf(us, ourTile).sent(),
+      []
+    );
+  }
+
   const objectMap = { hierarchy: {}, objects: { us: { count: 5 } } } as any;
 
   expect(

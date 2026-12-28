@@ -442,9 +442,9 @@ const run = async (): Promise<void> => {
     ]
   );
   expect(
-    "the page's disposers stay first, then the screen's (#2184), the help's (#1295), the render frame's, the state's, one per receiver, the plugins' art's and their late sprites' (#1822, #1929) and what they borrow's (#2353), what shows a window's place on the map, what opens the player's actions for a unit order's window and what draws once it lets go of the map (#2343), and the map's art's and the hand-over's, and the trade rates window's close (#1058), and what follows the player's objectives (#2124)",
+    "the page's disposers stay first, then the screen's (#2184), the help's (#1295), the render frame's, the state's, one per receiver, the plugins' art's and their late sprites' (#1822, #1929) and what they borrow's (#2353), what shows a window's place on the map, what opens the player's actions for a unit order's window and what draws once it lets go of the map (#2343), and the map's art's and the hand-over's, and the trade rates window's close (#1058), and what follows the player's objectives and their landmarks (#2124)",
     transportDisposers.length,
-    1 + 1 + 3 + 16 + 1 + 3 + 1 + 1 + 1 + 2 + 1 + 1
+    1 + 1 + 3 + 16 + 1 + 3 + 1 + 1 + 1 + 2 + 1 + 1 + 1
   );
   expect('nothing went wrong starting', errors, []);
 
