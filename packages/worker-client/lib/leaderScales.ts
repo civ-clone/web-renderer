@@ -8,6 +8,7 @@ import Game from '@civ-clone/core-game/Game';
 import Leader from '@civ-clone/core-civilization/Leader';
 import Player from '@civ-clone/core-player/Player';
 import { knownScales } from '@civ-clone/base-leader-personality/lib/knownScales';
+import { instance as scaleDefaults } from '@civ-clone/base-leader-personality/ScaleDefault';
 import { playerPlace } from '@civ-clone/base-leader-personality/lib/playerPlace';
 import { typeNameOf } from '@civ-clone/core-data-object/DataObject';
 
@@ -32,10 +33,28 @@ export const leaderScales = (
   query: LeaderScalesQuery | null
 ): LeaderScalesAnswer => {
   const scales = knownScales(),
-    names = scales.map((ScaleType) => typeNameOf(ScaleType));
+    names = scales.map((ScaleType) => typeNameOf(ScaleType)),
+    // The scales each one's default reads, found by asking for it and noting what it asks: only the rules know.
+    follows = Object.fromEntries(
+      scales.flatMap((ScaleType): [string, string[]][] => {
+        const read = new Set<string>();
+
+        try {
+          scaleDefaults.defaultOf(ScaleType)?.from((Asked): number => {
+            read.add(typeNameOf(Asked));
+
+            return 0;
+          });
+        } catch (error) {
+          return [];
+        }
+
+        return read.size === 0 ? [] : [[typeNameOf(ScaleType), [...read]]];
+      })
+    );
 
   if (query === null) {
-    return { scales: names, unset: {} };
+    return { scales: names, unset: {}, follows };
   }
 
   const LeaderType =
@@ -53,6 +72,7 @@ export const leaderScales = (
 
   return {
     scales: names,
+    follows,
     unset: Object.fromEntries(
       scales.map((ScaleType): [string, number] => {
         // The seat's other places, as much of a registry as a place is read from: a personality made would be one

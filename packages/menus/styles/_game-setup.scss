@@ -298,12 +298,19 @@
 .setup-personality {
   column-gap: 2em;
   display: grid;
-  // As many columns of dials as there's room for, each wide enough for a whole dial: its name, its ends, the least
+  // As many columns of groups as there's room for, each wide enough for a whole dial: its name, its ends, the least
   //  of its track and its button come to about 28rem.
   grid-template-columns: repeat(auto-fill, minmax(min(30rem, 100%), 1fr));
   padding: 0.25rem 0 0.5rem;
-  row-gap: 0.15rem;
+  row-gap: 0.5rem;
   white-space: nowrap;
+}
+
+// A scale, and under it those that follow it while they're left alone.
+.setup-personality-group {
+  align-content: start;
+  display: grid;
+  row-gap: 0.15rem;
 }
 
 .setup-personality-dial {
@@ -311,6 +318,12 @@
   column-gap: 0.5em;
   display: grid;
   grid-template-columns: 7.5em 6.5em minmax(5rem, 1fr) 6.5em max-content;
+
+  // One that follows the scale above it: its name set in, and quieter.
+  &[data-follows] label {
+    color: var(--ui-fg-muted);
+    padding-left: 1em;
+  }
 
   .low {
     color: var(--ui-fg-muted);

@@ -199,6 +199,8 @@ export type SetupData = {
   cityStateTypes?: string[];
   /** The scales a computer's seat can be given a place on (civ-clone/web-renderer#2361). None, where it isn't offered. */
   leaderScales?: string[];
+  /** The scales each of those follows while it's left alone (#2361), for those that follow any. */
+  leaderFollows?: { [scale: string]: string[] };
   difficulties: DifficultyOption[];
   existing: { [key: string]: any };
   /** The rule sets a new game can switch (#158), as they start. None, from a worker that offers none. */
@@ -278,6 +280,7 @@ export const requestSetupData = async (
         : await transport.request(new CityStateTypes()),
     // A worker that answers nothing offers none.
     leaderScales: scalesOffered(scales?.scales ?? [], leaders),
+    leaderFollows: scales?.follows ?? {},
     difficulties,
     existing,
     ruleSets,
@@ -1373,6 +1376,32 @@ export class GameSetup {
   /** The scales a computer's seat can be given a place on. None, where it isn't offered. */
   leaderScales(): string[] {
     return this.data.leaderScales ?? [];
+  }
+
+  /**
+   * The scales offered, in groups (#2361): each scale that follows no other offered here, with after it those that
+   *  follow it first, in the order they're offered. A scale whose leaders aren't offered leads a group of its own.
+   */
+  leaderScaleGroups(): string[][] {
+    const offered = this.leaderScales(),
+      leaderOf = (scale: string): string | null =>
+        (this.data.leaderFollows?.[scale] ?? []).find(
+          (followed) => followed !== scale && offered.includes(followed)
+        ) ?? null;
+
+    const groups = offered
+        .filter((scale) => leaderOf(scale) === null)
+        .map((scale) => [
+          scale,
+          ...offered.filter((other) => leaderOf(other) === scale),
+        ]),
+      grouped = new Set(groups.flat());
+
+    // One that follows a scale which itself follows another is under neither: it's listed alone, not lost.
+    return [
+      ...groups,
+      ...offered.filter((scale) => !grouped.has(scale)).map((scale) => [scale]),
+    ];
   }
 
   /** Whether `seat` can be given places of its own: a computer's, and not a city state's, where there are scales. */

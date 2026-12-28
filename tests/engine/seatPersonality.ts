@@ -76,7 +76,11 @@ type Report = {
   saved: unknown[];
   errors: string[];
   // What the worker tells a setup of the scales, asked of no seat, of Genghis Khan's, and of his with militarism set.
-  scales?: { scales: string[]; unset: { [scale: string]: number } }[];
+  scales?: {
+    scales: string[];
+    unset: { [scale: string]: number };
+    follows?: { [scale: string]: string[] };
+  }[];
 };
 
 const scenarioIndex = process.argv.indexOf('--scenario'),
@@ -410,6 +414,20 @@ if (scenario !== null) {
       `${id}: a setup is told the eleven scales, and of no seat nothing more`,
       [none?.scales.length, none?.scales.slice(0, 3), none?.unset],
       [11, ['AggressionScale', 'MilitarismScale', 'DevelopmentScale'], {}]
+    );
+    expect(
+      `${id}: and which scales each one follows while it's left alone, for those that follow any`,
+      none?.follows,
+      {
+        LearningScale: ['MilitarismScale'],
+        BuildingScale: ['MilitarismScale'],
+        ArmyScale: ['MilitarismScale'],
+        WarWearinessScale: ['MilitarismScale'],
+        SettlingScale: ['DevelopmentScale'],
+        SeafaringScale: ['DevelopmentScale'],
+        BoldnessScale: ['AggressionScale'],
+        StewardshipScale: ['MilitarismScale', 'AggressionScale'],
+      }
     );
     expect(
       `${id}: the scales every setup offers are among them, by the names the rules give`,
