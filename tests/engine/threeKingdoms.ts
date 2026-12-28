@@ -126,6 +126,9 @@ type Report = {
     named: number;
     saved: number;
     given: number | null;
+    // The landmarks (core-landmark) the person's page was sent, each time: how many, and how many tiles of the
+    //  Yellow River.
+    marks: { turn: number; count: number; yellow: number }[];
   };
   // Who plays: each player's civilization, leader and client, in player order.
   players: { civilization: string; leader: string | null; client: string }[];
@@ -271,6 +274,7 @@ const play = (name: string, path: string | null): void => {
     named: 0,
     saved: 0,
     given: null,
+    marks: [],
   };
   let overs = 0,
     personId: string | null = null,
@@ -313,6 +317,17 @@ const play = (name: string, path: string | null): void => {
             turn: turns,
             channel,
             objectives: JSON.parse(JSON.stringify(value.objectives)),
+          });
+        }
+
+        if (value.id === personId && Array.isArray(value.landmarks)) {
+          story.marks.push({
+            turn: turns,
+            count: value.landmarks.length,
+            yellow:
+              value.landmarks.find(
+                ({ id }: any) => id === 'three-kingdoms-yellow-river'
+              )?.tiles?.length ?? 0,
           });
         }
 
@@ -502,16 +517,20 @@ const play = (name: string, path: string | null): void => {
             named: sent.filter(
               ({ channel, data }) =>
                 channel !== 'saveGame' &&
-                (JSON.stringify(data ?? null) ?? '').includes(
-                  'three-kingdoms-wei-'
-                )
+                // The Wei River is a landmark of the map, and everyone's to find.
+                (JSON.stringify(data ?? null) ?? '')
+                  .split('three-kingdoms-wei-river')
+                  .join('')
+                  .includes('three-kingdoms-wei-')
             ).length,
             saved: sent.filter(
               ({ channel, data }) =>
                 channel === 'saveGame' &&
-                (JSON.stringify(data ?? null) ?? '').includes(
-                  'three-kingdoms-wei-'
-                )
+                // The Wei River is a landmark of the map, and everyone's to find.
+                (JSON.stringify(data ?? null) ?? '')
+                  .split('three-kingdoms-wei-river')
+                  .join('')
+                  .includes('three-kingdoms-wei-')
             ).length,
           },
           research,
@@ -1434,6 +1453,18 @@ if (scenario !== null) {
         text(`Objectives.${STEPS[1]}.title`),
       ],
       [true, 'Take Ye']
+    );
+    expect(
+      'a person as Wei is sent the landmarks of their own country with the game’s first data, 14 of the map’s 45 and the 29 tiles of the Yellow River they can see, and never fewer after',
+      [
+        asWei.story.marks[0],
+        asWei.story.marks.every(
+          ({ count, yellow }, at, all) =>
+            at === 0 ||
+            (count >= all[at - 1].count && yellow >= all[at - 1].yellow)
+        ),
+      ],
+      [{ turn: 1, count: 14, yellow: 29 }, true]
     );
     expect(
       'a person as Wei is sent five objectives with the game’s first data: the first to do, the rest locked',

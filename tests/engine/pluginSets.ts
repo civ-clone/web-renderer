@@ -2219,9 +2219,10 @@ if (scenario !== null) {
       .sort(byPackageName)
   );
   expect(
-    "a set a plugin declares has, beyond the set it is built on, only its own repository's packages and what they depend on: Three Kingdoms, core-scenario, and core-objective for its storyline",
+    "a set a plugin declares has, beyond the set it is built on, only its own repository's packages and what they depend on: Three Kingdoms, core-scenario, core-objective for its storyline and core-landmark for its map's names",
     declaredSetOnly.sort(byPackageName),
     [
+      '@civ-clone/core-landmark',
       '@civ-clone/core-objective',
       '@civ-clone/core-scenario',
       '@civ-clone/three-kingdoms',
