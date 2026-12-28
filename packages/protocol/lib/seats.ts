@@ -21,6 +21,9 @@ export type Seat = {
   name?: string;
   // A human seat played from another page (#162): who is connected there, as the host's page names them.
   remote?: string;
+  // A human seat whose player isn't at this page or connected to it (#2128): the game stops at their turn, to be passed
+  //  on to them. The worker's own to say, never the page's.
+  away?: boolean;
   // A computer seat that plays as a city state (#2299): it holds a single city. Its civilization is one of the game's city
   //  states or any other, and one of its city states when left to chance.
   cityState?: true;
@@ -64,10 +67,10 @@ export const isSeat = (value: unknown): value is Seat =>
       isSeatPersonality((value as Seat).personality)));
 
 /**
- * `seat` with the names a person typed for it (theirs, and who is connected for it) kept free of tag characters, as
+ * `seat` without what only the worker says of it (`away`), and with the names a person typed for it (theirs, and who is connected for it) kept free of tag characters, as
  *  they never mark a yield (#1995), whole or in part: invisible, and seen by every player.
  */
-export const cleanSeat = (seat: Seat): Seat => ({
+export const cleanSeat = ({ away, ...seat }: Seat): Seat => ({
   ...seat,
   ...(seat.name === undefined ? {} : { name: withoutTagCharacters(seat.name) }),
   ...(seat.remote === undefined

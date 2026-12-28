@@ -39,7 +39,8 @@ const heldSentence = (
   plainText(
     [
       ...held
-        .filter((id): id is string => id !== null)
+        // Ids alone: what holds a build can have come from a save file's notice (#2128).
+        .filter((id): id is string => typeof id === 'string')
         .map((id) => `City.Build.Held.${kind}.${id.replace(/[:/]/g, '.')}`),
       `City.Build.Held.${kind}`,
     ],

@@ -237,6 +237,8 @@ i18next.addResources('en', 'default', {
   'GameMenu.retire-confirm':
     'Retiring ends the game now, and you see your Civilization Score. You can keep playing afterwards, but nothing more is scored.',
   'GameMenu.save-game': 'Save Game',
+  // A game passed on to the person whose turn it is (#2128), named for them. `{{- name}}`: a file's name, not markup.
+  'GameMenu.pass-on-name': 'For {{- name}}, turn {{turn}}, {{date}}',
   'GameMenu.save-name': 'The {{player}}, turn {{turn}}, {{date}}',
   'GameMenu.science-report': 'Science Report',
   'GameMenu.top-cities': 'Top Cities in the World',

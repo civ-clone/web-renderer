@@ -77,6 +77,12 @@ export const registerGameEnd = (
   const { transport } = ctx,
     disposers: TransportDisposer[] = [],
     listeners: [string, (...args: any[]) => void][] = [],
+    // Keeping playing after the ending isn't offered where it wouldn't be listened for: a watcher's, and a game that
+    //  is other people's too (#2128), where it isn't one player's to say.
+    over = (gameResult: GameResult): GameOverDetails => ({
+      ...gameOver(ctx, gameResult),
+      ...(readOnly ? { keepPlaying: false } : {}),
+    }),
     on = (event: string, listener: (...args: any[]) => void): void => {
       engine.on(event, listener);
 
@@ -94,7 +100,7 @@ export const registerGameEnd = (
 
         // A new result has already been sent, by `game:over`.
         if (gameResult !== null && gameResult.scoringComplete()) {
-          transport.send('gameOver', gameOver(ctx, gameResult));
+          transport.send('gameOver', over(gameResult));
         }
       })
     );
@@ -118,7 +124,7 @@ export const registerGameEnd = (
 
   // However the game ends, the ending window says so (#176). Our own destruction is one of the endings.
   on('game:over', (gameResult: GameResult) =>
-    transport.send('gameOver', gameOver(ctx, gameResult))
+    transport.send('gameOver', over(gameResult))
   );
 
   // A game saved after it ended, and before the players chose to keep playing, ends again as it loads.
@@ -126,7 +132,7 @@ export const registerGameEnd = (
     const gameResult = ctx.gameResults.get();
 
     if (gameResult !== null && !gameResult.scoringComplete()) {
-      transport.send('gameOver', gameOver(ctx, gameResult));
+      transport.send('gameOver', over(gameResult));
     }
   });
 
@@ -140,7 +146,7 @@ export const registerGameEnd = (
       if (gameResult !== null && gameResult.scoringComplete()) {
         transport.send(
           'gameOver',
-          gameOver(ctx, new GameResult('destroyed', null, ctx.turn.value()))
+          over(new GameResult('destroyed', null, ctx.turn.value()))
         );
       }
     }

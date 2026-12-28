@@ -3,6 +3,7 @@
 //  `GameSetupWindow`, which differs only in how it treats a civilization's lone leader (#868).
 
 import prepareStart, { worldBuilding } from './startPreparation';
+import severalPeopleAsked from './severalPeople';
 import {
   WorldSize,
   customSizeProblem,
@@ -1273,12 +1274,18 @@ export class GameSetup {
     }
   }
 
-  /** One human player for now (#161): a seat can be made human only while no other one is, and never a city state's. */
+  /**
+   * One person plays at a page (#161): a seat can be made human only while no other one is, unless the game may have
+   *  more than one person in it (#2128), each at a page of their own, which isn't offered yet. Never a city state's.
+   */
   canBeHuman(seat: SeatState): boolean {
     return (
       seat.kind === 'human' ||
       (!seat.cityState &&
-        !this.seats.some((other) => other !== seat && other.kind === 'human'))
+        (severalPeopleAsked() ||
+          !this.seats.some(
+            (other) => other !== seat && other.kind === 'human'
+          )))
     );
   }
 

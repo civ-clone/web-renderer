@@ -56,6 +56,8 @@ export type GameMenuRows = {
 export type GameMenuState = {
   /** Whether the whole map is being watched, which is nobody's game: no civilization's own reports then. */
   nobodys: boolean;
+  /** Whether the game is other people's too (#162, #2128): Retire, which ends it for everyone, isn't offered. */
+  shared?: boolean;
   /** Whether the player has a spaceship. */
   spaceship: boolean;
 };
@@ -80,6 +82,7 @@ const reportsIn = (
 /** What the menu offers now, each group in order. */
 export const gameMenuEntries = ({
   nobodys,
+  shared = false,
   spaceship,
 }: GameMenuState): Record<GameMenuGroup, GameMenuEntry[]> => ({
   game: [
@@ -127,13 +130,18 @@ export const gameMenuEntries = ({
     },
   ],
   end: [
-    {
-      label: 'GameMenu.retire',
-      key: null,
-      confirm: 'GameMenu.retire-confirm',
-      danger: true,
-      command: { do: 'retire' },
-    },
+    // Retiring ends the game for everyone in it, so it isn't one player's to do in a game that is other people's too.
+    ...(shared
+      ? []
+      : [
+          {
+            label: 'GameMenu.retire',
+            key: null,
+            confirm: 'GameMenu.retire-confirm',
+            danger: true,
+            command: { do: 'retire' } as const,
+          },
+        ]),
     {
       label: 'GameMenu.quit',
       key: null,

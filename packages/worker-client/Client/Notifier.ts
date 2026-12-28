@@ -63,6 +63,16 @@ export class Notifier {
     this.#transport.send('gameNotification', payload);
   }
 
+  /** What is held, as it would be sent: for a save to keep for a player who is away (#2128). */
+  held(): Notification[] {
+    return [...this.#held];
+  }
+
+  /** Holds `notifications`, as they were sent or would have been, ahead of any given from now on. */
+  hold(notifications: Notification[]): void {
+    this.#held.unshift(...notifications);
+  }
+
   // Sends what was held, in the order it was given.
   release(): void {
     this.#held

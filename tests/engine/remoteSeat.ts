@@ -313,6 +313,18 @@ const playGuestTurn = async (move: boolean): Promise<string[]> => {
   );
   expect('the host is sent the game too', count(host, 'gameData'), 1);
   expect(
+    'and both are told the game is other people’s too, where what ends it for everyone is nobody’s to do (#2128)',
+    [host, guest].map(
+      (sent) =>
+        (
+          reconstituteData(
+            sent.find(({ channel }) => channel === 'gameData')!.data
+          ) as any
+        ).shared
+    ),
+    [true, true]
+  );
+  expect(
     'and not the same one',
     isDeepStrictEqual(
       host
