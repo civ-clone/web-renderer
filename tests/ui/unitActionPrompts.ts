@@ -193,6 +193,35 @@ const latest = () => {
 
   expect('inciting sends InciteRevolt', sent.slice(-1), ['InciteRevolt']);
 
+  // Disbanding asks only where the rules say what the city gets (Civ2's, #2438): Civ1's is sent at once.
+  const disband = action('Disband', { production: 20 }),
+    disbandOutside = action('Disband', {}, unitTile),
+    dialogs = document.querySelectorAll('dialog').length;
+
+  [action('Disband'), disbandOutside].forEach((plain) =>
+    performWithPrompts(roman(0), plain, [plain], perform)
+  );
+  expect(
+    'disbanding for nothing is sent at once',
+    [sent.slice(-2), document.querySelectorAll('dialog').length],
+    [['Disband', 'Disband'], dialogs]
+  );
+
+  const sentBeforeDisband = sent.length;
+
+  performWithPrompts(roman(0), disband, [disband], perform);
+  expect(
+    'disbanding in a city that gets something says what, and waits',
+    [shown().title, shown().body, sent.length],
+    [
+      'Disband this unit?',
+      'Diplomat will be gone for good, and Ur will get 20 shields towards what it builds.',
+      sentBeforeDisband,
+    ]
+  );
+  press('Disband');
+  expect('and is sent once agreed', sent.slice(sentBeforeDisband), ['Disband']);
+
   performWithPrompts(roman(100), atWar[4], atWar, perform);
 
   expect('the incite window, unaffordable: only Forget it', shown().buttons, [

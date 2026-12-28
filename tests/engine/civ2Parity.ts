@@ -3,19 +3,24 @@
 //
 // - the tribes Civ1 has too carry its themes, tune for tune, and the others none;
 // - the player carries how near the world is to warming, for the status area's sun;
-// - a city that adds no research, in disorder or under Anarchy, sends `addsNoResearch` (#1767).
+// - a city that adds no research, under Anarchy, sends `addsNoResearch` (#1767), and one in disorder adds its own (#2440);
+// - on Chieftain, a person's city says how much more it adds toward an advance someone has discovered (#2440).
 
 import './lib/seed';
 import '@civ-clone/ui-worker-client/Game';
 import { Anarchy, Despotism } from '@civ-clone/civ2-government/Governments';
 import Added from '@civ-clone/core-player/Rules/Added';
-import { Deity } from '@civ-clone/civ2-difficulty/Difficulties';
+import { Chieftain, Deity } from '@civ-clone/civ2-difficulty/Difficulties';
+import Client from '@civ-clone/core-client/Client';
+import { Research } from '@civ-clone/civ2-science/Yields';
+import { Scientist } from '@civ-clone/base-city-specialist-scientist/Scientist';
+import { reduceYields } from '@civ-clone/core-yield/lib/reduceYields';
 import City from '@civ-clone/core-city/City';
 import FillGenerator from '@civ-clone/simple-world-generator/tests/lib/FillGenerator';
 import { Grassland } from '@civ-clone/civ2-world/Terrains';
 import Player from '@civ-clone/core-player/Player';
 import PlayerWorld from '@civ-clone/core-player-world/PlayerWorld';
-import { Roman } from '@civ-clone/civ2-civilization/Civilizations';
+import { Greek, Roman } from '@civ-clone/civ2-civilization/Civilizations';
 import World from '@civ-clone/core-world/World';
 import { instance as additionalDataRegistryInstance } from '@civ-clone/core-data-object/AdditionalDataRegistry';
 import { defaultGame } from '@civ-clone/core-game/defaultGame';
@@ -138,10 +143,49 @@ const run = async (): Promise<void> => {
   );
 
   expect(
-    'nor in disorder',
+    'in disorder it adds its research, as in Civ2',
     [inCivilDisorder(city, city.yields(), defaultGame.rules), noResearch()],
-    [true, true]
+    [true, undefined]
   );
+
+  // On Chieftain, toward what another civilization has discovered. Its citizens work what gives no trade, so its
+  //  research comes from Scientists.
+  defaultGame.difficulty.set(Chieftain);
+  defaultGame.clients.register(new Client(player));
+  defaultGame.specialists.register(new Scientist(city), new Scientist(city));
+
+  const other = new Player(defaultGame.rules);
+
+  other.setCivilization(new Greek());
+  defaultGame.players.register(other);
+  defaultGame.playerWorlds.register(
+    new PlayerWorld(other, world, defaultGame.rules)
+  );
+
+  const ours = defaultGame.playerResearch.getByPlayer(player),
+    [Known] = ours.offered(),
+    [research] = reduceYields(city.yields(), Research),
+    sent = () => [
+      additional(city, 'extraResearch'),
+      additional(ours, 'extraResearchFor'),
+    ];
+
+  expect(
+    'on Chieftain, nothing more toward what nobody has discovered',
+    [research > 0, ...sent()],
+    [true, undefined, undefined]
+  );
+
+  defaultGame.playerResearch.getByPlayer(other).addAdvance(Known);
+
+  expect('and as much again toward what another civilization has', sent(), [
+    research,
+    [Known.name],
+  ]);
+
+  defaultGame.difficulty.set(Deity);
+
+  expect('but only on Chieftain', sent(), [undefined, undefined]);
 
   finished = true;
 

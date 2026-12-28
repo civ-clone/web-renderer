@@ -97,7 +97,7 @@ import brokenTreaty from './AdditionalData/brokenTreaty';
 import civilDisorderDeclared from './AdditionalData/civilDisorderDeclared';
 import walledData, { walled } from './AdditionalData/walled';
 import eraData, { era } from './AdditionalData/era';
-import addsNoResearchData from './AdditionalData/addsNoResearch';
+import extraResearchData from './AdditionalData/extraResearch';
 import warming from './AdditionalData/warming';
 import registerNationalThemes from './nationalThemes';
 import unitTypeStats from './lib/unitTypeStats';
@@ -291,7 +291,7 @@ export const register = (): void => {
     walledData(),
     eraData(),
     warming(),
-    addsNoResearchData(),
+    ...extraResearchData(),
     terrainDefenceBonus(),
     terrainMoveCost(),
     unitHitPoints(),

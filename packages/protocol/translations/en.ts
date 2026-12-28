@@ -512,6 +512,13 @@ i18next.addResources('en', 'notification', {
   'Wonder.apollo-revealed.unmet.body':
     'A far away civilization’s $t({{wonder._}}.name, { "defaultValue": "{{wonder._}}", "ns": "wonder" }) has revealed the whole world to every civilization.',
   'Wonder.apollo-revealed.unmet.title': 'The world revealed',
+  // A computer player's Wonder a turn from finished (Civ2, #2440), by a met player or an unmet one.
+  'Wonder.almost-built.body':
+    'The $t({{player.civilization._}}.plural, { "defaultValue": "{{player.civilization._}}", "ns": "civilization" }) have nearly finished work on $t({{wonder}}.name, { "defaultValue": "{{wonder}}", "ns": "wonder" })!',
+  'Wonder.almost-built.title': 'Wonder nearly finished',
+  'Wonder.almost-built.unmet.body':
+    'A far away civilization has nearly finished work on $t({{wonder}}.name, { "defaultValue": "{{wonder}}", "ns": "wonder" })!',
+  'Wonder.almost-built.unmet.title': 'Wonder nearly finished',
 });
 
 // A civil war (base-civil-war), in our own words, for every rule set that has one (#125, M2e #1008): told to the
