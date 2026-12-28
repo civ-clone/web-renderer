@@ -9,6 +9,8 @@
 //   --scenario load <file>   <file> loaded in a fresh worker, and played on three turns
 //   --scenario ends          every seat the computer's, to the scenario's last year
 //   --scenario refused       a seat left out, so the scenario refuses its opening: what the page is sent, in order
+//   --scenario fog <power>   <power> a person's: 20 turns, watching what the page is sent of the other powers
+//   --scenario researched    Shu a person's, who is given every advance there is, then three turns
 //
 // Imports `src/js/pluginSets.ts`, never `src/js/plugins.ts`, which would run every plugin in the default set.
 
@@ -18,6 +20,9 @@ import './lib/spawnedClients';
 import Game from '@civ-clone/ui-worker-client/Game';
 import { execFileSync } from 'child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
+import { gunzipSync } from 'zlib';
+import i18next from 'i18next';
+import yearLabel from '@civ-clone/ui-client/lib/yearLabel';
 import { join } from 'path';
 import { tmpdir } from 'os';
 import { instance as cityBuildRegistryInstance } from '@civ-clone/core-city-build/CityBuildRegistry';
@@ -26,6 +31,7 @@ import { instance as engine } from '@civ-clone/core-engine/Engine';
 import withoutIdleRevolution from '@civ-clone/ui-worker-client/lib/revolutionChoice';
 import { instance as playerGovernmentRegistryInstance } from '@civ-clone/core-government/PlayerGovernmentRegistry';
 import { instance as playerRegistryInstance } from '@civ-clone/core-player/PlayerRegistry';
+import { instance as playerWorldRegistryInstance } from '@civ-clone/core-player-world/PlayerWorldRegistry';
 import { instance as playerResearchRegistryInstance } from '@civ-clone/core-science/PlayerResearchRegistry';
 import { instance as unitRegistryInstance } from '@civ-clone/core-unit/UnitRegistry';
 import { instance as yearInstance } from '@civ-clone/core-game-year/Year';
@@ -62,6 +68,33 @@ type Report = {
     height: unknown;
     wrapsX: unknown;
     wrapsY: unknown;
+  } | null;
+  // Where the page opens the map, which is on the first of the person's cities as the first `gameData` lists them
+  //  (`openingTile`): its name and place, whether its tile is among those sent, and how many tiles were.
+  opening: {
+    city: unknown;
+    at: unknown[];
+    sent: boolean;
+    tiles: number;
+  } | null;
+  // The year the first `gameData` says it is, and the year as each turn started, in order.
+  yearSent: unknown;
+  // How many times the game ended.
+  overs: number;
+  years: (number | null)[];
+  // What the page was sent of the other powers: their units and cities in the first `gameData`, each with its place;
+  //  how many times one was sent in all; and each sent on a tile the person hadn't seen as it was sent.
+  fog: { first: string[]; others: number; unseen: string[] };
+  // A person with nothing left to research: how many advances they know, what the rules say they could research and
+  //  are researching, what the page was last sent of their research, how many times it was sent an action to choose
+  //  research after that, and whether the rules still have one for them.
+  research: {
+    complete: number;
+    available: string[];
+    researching: string | null;
+    sent: { available: unknown; researching: unknown; complete: number } | null;
+    asked: number;
+    offered: boolean;
   } | null;
   // Who plays: each player's civilization, leader and client, in player order.
   players: { civilization: string; leader: string | null; client: string }[];
@@ -134,6 +167,7 @@ const play = (name: string, path: string | null): void => {
       request: () => new Promise(() => {}),
       send: (channel: string, data: any) => {
         sent.push({ channel, data });
+        watch(channel, data);
 
         // A question put to the person, as a neighbour's envoy puts one: they answer nothing in particular, which the
         //  worker takes as it would no answer at all, so the game goes on.
@@ -195,6 +229,88 @@ const play = (name: string, path: string | null): void => {
             .join(' ')}`.slice(0, 600)
         );
       };
+
+  // What the page knows, by id, as it is sent: a tile a unit names may have come in an earlier message.
+  const known = new Map<string, any>(),
+    fog: Report['fog'] = { first: [], others: 0, unseen: [] },
+    years: Report['years'] = [];
+  let overs = 0,
+    personId: string | null = null,
+    research: Report['research'] = null,
+    researchedAt = -1;
+
+  // Every unit and city of another power in what the page is sent, as it is sent: whether the person has seen the
+  //  tile it is on, as the engine has it at that moment.
+  function watch(channel: string, data: any): void {
+    // Only where a person plays: a game that is watched is sent everything.
+    if (
+      (channel !== 'gameData' && channel !== 'gameDataPatch') ||
+      !['play', 'fog', 'researched'].includes(name)
+    ) {
+      return;
+    }
+
+    const found: any[] = [],
+      looked = new Set<unknown>(),
+      look = (value: any): void => {
+        if (value === null || typeof value !== 'object' || looked.has(value)) {
+          return;
+        }
+
+        looked.add(value);
+
+        if (typeof value.id === 'string' && typeof value._ === 'string') {
+          known.set(value.id, value);
+          found.push(value);
+        }
+
+        Object.values(value).forEach(look);
+      };
+
+    look(data);
+
+    if (channel === 'gameData' && personId === null) {
+      personId =
+        data?.objects?.[data?.hierarchy?.['#ref']]?.player?.['#ref'] ?? null;
+    }
+
+    const person = human(),
+      world =
+        person === null
+          ? null
+          : playerWorldRegistryInstance.getByPlayer(person);
+
+    found.forEach((object): void => {
+      const owner = object.player?.['#ref'];
+
+      if (
+        typeof owner !== 'string' ||
+        owner === personId ||
+        object.tile === undefined
+      ) {
+        return;
+      }
+
+      const tile = known.get(object.tile?.['#ref']),
+        what = `${object.name ?? object._} at ${tile?.x},${tile?.y}`;
+
+      fog.others++;
+
+      if (channel === 'gameData' && fog.others <= 200 && years.length <= 1) {
+        fog.first.push(what);
+      }
+
+      if (
+        tile === undefined ||
+        world === null ||
+        world.get(tile.x, tile.y).constructor.name !== 'PlayerTile'
+      ) {
+        if (fog.unseen.length < 50) {
+          fog.unseen.push(what);
+        }
+      }
+    });
+  }
 
   let turns = 0,
     playerTurns = 0,
@@ -270,6 +386,32 @@ const play = (name: string, path: string | null): void => {
             wrapsY: found.wrapsY,
           };
     },
+    openingSent = (): Report['opening'] => {
+      const data = sent.find(({ channel }) => channel === 'gameData')?.data,
+        // The data is sent as objects by id, each naming another by `#ref`.
+        whole = (value: any): any =>
+          typeof value?.['#ref'] === 'string'
+            ? data.objects[value['#ref']]
+            : value,
+        list = (value: any): any[] =>
+          Object.values(whole(value) ?? {}).map(whole),
+        player = whole(whole(data?.hierarchy)?.player),
+        city = list(player?.cities)[0];
+
+      if (city === undefined) {
+        return null;
+      }
+
+      const tile = whole(city.tile),
+        tiles = list(whole(player.world)?.tiles);
+
+      return {
+        city: city.name,
+        at: [tile?.x, tile?.y],
+        sent: tiles.some(({ x, y }) => x === tile?.x && y === tile?.y),
+        tiles: tiles.length,
+      };
+    },
     report = (written: any = null): never => {
       const person = human();
 
@@ -280,6 +422,19 @@ const play = (name: string, path: string | null): void => {
           chosen,
           channels: [...new Set(sent.map(({ channel }) => channel))],
           world: worldSent(),
+          opening: openingSent(),
+          yearSent: (() => {
+            const data = sent.find(
+                ({ channel }) => channel === 'gameData'
+              )?.data,
+              year = data?.objects?.[data?.hierarchy?.['#ref']]?.year;
+
+            return data?.objects?.[year?.['#ref']]?.value ?? null;
+          })(),
+          years,
+          overs,
+          fog: { ...fog, first: [...fog.first].sort() },
+          research,
           players: playerRegistryInstance.entries().map((player) => ({
             civilization: civilizationOf(player),
             leader: leaderOf(player),
@@ -426,7 +581,11 @@ const play = (name: string, path: string | null): void => {
         try {
           const research = playerResearchRegistryInstance.getByPlayer(person);
 
-          if (research.researching() === null && research.available()[0]) {
+          if (
+            name !== 'researched' &&
+            research.researching() === null &&
+            research.available()[0]
+          ) {
             research.research(research.available()[0]!);
           }
         } catch {
@@ -451,6 +610,7 @@ const play = (name: string, path: string | null): void => {
 
   engine.on('turn:start', (): void => {
     turns++;
+    years.push(yearNow());
   });
 
   engine.on('player:turn-end', (): void => {
@@ -458,6 +618,7 @@ const play = (name: string, path: string | null): void => {
   });
 
   engine.on('game:over', (gameResult: any): void => {
+    overs++;
     over = {
       reason: gameResult.reason(),
       turn: gameResult.turn(),
@@ -527,7 +688,7 @@ const play = (name: string, path: string | null): void => {
     options = scenarioOptions(
       description,
       // In the refused game too, where a computer player is first to be given a turn.
-      name === 'ends' ? null : PLAY_AS,
+      name === 'ends' ? null : name === 'fog' ? path! : PLAY_AS,
       (await ask('difficulties', null))[0]?.name ?? ''
     );
 
@@ -551,6 +712,80 @@ const play = (name: string, path: string | null): void => {
 
     if (name === 'ends') {
       await until(() => over !== null, 60000);
+      // And what follows it, if anything does.
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+
+      report();
+
+      return;
+    }
+
+    if (name === 'fog') {
+      await endTurnsUntil(() => turns >= 20);
+
+      report();
+
+      return;
+    }
+
+    if (name === 'researched') {
+      await until(() => sent.some(({ channel }) => channel === 'turnStarted'));
+
+      const person = human()!,
+        playerResearch = playerResearchRegistryInstance.getByPlayer(person);
+
+      // Every advance of the scenario's, each as research discovers it: all but Future Technology, which there is
+      //  always another of.
+      const left = (): any[] =>
+        playerResearch
+          .available()
+          .filter((advance) => advance.name !== 'FutureTechnology');
+
+      for (let i = 0; i < 100 && left().length > 0; i++) {
+        playerResearch.research(left()[0]!);
+        playerResearch.add(playerResearch.cost());
+        playerResearch.check();
+      }
+
+      researchedAt = sent.length;
+
+      // What the page is sent of it once the person does anything, with the choice left to the page: End turn here,
+      //  which the rules don't take while there is research to choose.
+      receivers.get('action')!({ name: 'EndTurn' });
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+
+      const last = [...known.values()]
+        .filter(({ _ }) => _ === 'PlayerResearch')
+        .pop();
+
+      research = {
+        complete: playerResearch.complete().length,
+        available: playerResearch.available().map((advance) => advance.name),
+        researching: playerResearch.researching()?.name ?? null,
+        sent:
+          last === undefined
+            ? null
+            : {
+                available: last.available,
+                researching: last.researching,
+                complete: last.complete?.length,
+              },
+        asked: sent
+          .slice(researchedAt)
+          .filter(({ channel }) =>
+            ['gameData', 'gameDataPatch'].includes(channel)
+          )
+          .reduce(
+            (count, { data }) =>
+              count +
+              (JSON.stringify(data).match(/"_":"ChooseResearch"/g) ?? [])
+                .length,
+            0
+          ),
+        offered: person
+          .actions()
+          .some((action) => action.constructor.name === 'ChooseResearch'),
+      };
 
       report();
 
@@ -599,13 +834,23 @@ if (scenario !== null) {
     }
   };
 
+  // The page's own words for a year, to say the last years as it does (`yearLabel`).
+  i18next.init({
+    lng: 'en',
+    ns: ['default'],
+    defaultNS: 'default',
+    initAsync: false,
+    resources: {},
+  });
+  require('@civ-clone/ui-client/translations/en');
+
   const directory = mkdtempSync(join(tmpdir(), 'three-kingdoms-')),
     path = join(directory, 'three-kingdoms.json'),
-    run = (name: string): Report =>
+    run = (name: string, asked: string = path): Report =>
       JSON.parse(
         execFileSync(
           process.execPath,
-          [process.argv[1]!, '--scenario', name, path],
+          [process.argv[1]!, '--scenario', name, asked],
           {
             encoding: 'utf8',
             env: process.env,
@@ -660,9 +905,20 @@ if (scenario !== null) {
       ]
     );
     expect(
-      'the person is sent a world of 40 by 30 tiles with an edge on every side',
+      'the person is sent a world of 100 by 84 tiles with an edge on every side',
       played.world,
-      { width: 40, height: 30, wrapsX: false, wrapsY: false }
+      { width: 100, height: 84, wrapsX: false, wrapsY: false }
+    );
+    expect(
+      'the first of the person’s cities as the page is sent them is Chengdu, their capital, where the map opens, and its tile is among those sent: which are their own country’s, not the whole map’s, the rest being unseen',
+      [
+        played.opening?.city,
+        played.opening?.at,
+        played.opening?.sent,
+        (played.opening?.tiles ?? 0) > 0,
+        (played.opening?.tiles ?? 0) < (100 * 84) / 4,
+      ],
+      ['Chengdu', [24, 45], true, true, true]
     );
     expect(
       'the four powers are seated in the scenario’s order, each with its leader, the one chosen played by the page',
@@ -675,25 +931,25 @@ if (scenario !== null) {
       }))
     );
     expect(
-      'the person has Shu’s opening: Liu Bei, Chengdu and Nanzheng, with the four Halberdiers and the Migrants they open with, none lost by ending every turn, and the Halberdiers their cities built since',
+      'the person has Shu’s opening: Liu Bei and their five cities, Chengdu the capital, with the seven Halberdiers and the Migrants they open with, none lost by ending every turn, and the Halberdiers their cities built since',
       [
         played.human?.civilization,
         played.human?.leader,
         played.human?.cities,
         [...new Set(played.human?.units)],
         (played.human?.units ?? []).filter((unit) => unit === 'Halberdier')
-          .length >= 4,
+          .length >= 7,
       ],
       [
         'Shu',
         'LiuBei',
-        ['Chengdu', 'Nanzheng'],
+        ['Baidi', 'Chengdu', 'Jiangzhou', 'Langzhong', 'Nanzheng'],
         ['Halberdier', 'Migrants'],
         true,
       ]
     );
     expect(
-      `the game is played ${TURNS} turns, a year a turn from 200, with nothing going wrong: no error logged, by the computer players at the edges or by anything else`,
+      `the game is played ${TURNS} turns, two to the year from 200, with nothing going wrong: no error logged, by the computer players at the edges or by anything else`,
       [
         played.turns >= TURNS,
         played.year,
@@ -704,7 +960,7 @@ if (scenario !== null) {
         played.workerErrors,
         played.over,
       ],
-      [true, 200 + played.turns - 1, [], [], null]
+      [true, 200 + (played.turns - 1) / 2, [], [], null]
     );
     expect(
       'the set has no add-ons of its own, so the page asks for it by its id alone, as this did',
@@ -810,8 +1066,133 @@ if (scenario !== null) {
       [
         'Shu',
         'LiuBei',
-        ['Chengdu', 'Nanzheng'],
+        ['Baidi', 'Chengdu', 'Jiangzhou', 'Langzhong', 'Nanzheng'],
+        { width: 100, height: 84, wrapsX: false, wrapsY: false },
+      ]
+    );
+
+    // A save from the scenario's first map (three-kingdoms-test-map: 40 by 30, two cities a power, a turn a year),
+    //  made at turn 22, in 221, before the map of the country replaced it.
+    const firstMapSave = join(directory, 'first-map.json');
+
+    writeFileSync(
+      firstMapSave,
+      gunzipSync(
+        readFileSync(
+          join(
+            process.cwd(),
+            'tests',
+            'engine',
+            'fixtures',
+            'three-kingdoms-first-map-save.json.gz'
+          )
+        )
+      )
+    );
+
+    const older = run('load', firstMapSave);
+
+    expect(
+      'a save from the scenario’s first map loads and plays on, on its own world and with its own two cities, with nothing said',
+      [
+        older.loadFailed,
+        older.set,
+        older.world,
+        older.human?.cities,
+        older.opening?.city,
+        older.turns >= 3,
+        older.errors.filter(
+          (line) => !line.startsWith('warn: No choice found for ')
+        ),
+        older.workerErrors,
+      ],
+      [
+        null,
+        SET,
         { width: 40, height: 30, wrapsX: false, wrapsY: false },
+        ['Chengdu', 'Nanzheng'],
+        'Chengdu',
+        true,
+        [],
+        [],
+      ]
+    );
+    // Known, and wrong: the year is worked out from the turn by the calendar the scenario has now, two turns to the
+    //  year, so a game saved in 221 is loaded into 210.5 and would end at turn 161, not 81. The save doesn't say which
+    //  calendar it was played by. Pinned so that a fix shows here.
+    expect(
+      'but its years are counted by the scenario’s calendar as it is now: turn 22, saved in 221, is sent as 210.5, and the turns after it go on by halves',
+      [older.yearSent, older.years],
+      [210.5, [211, 211.5, 212]]
+    );
+
+    // Each power's seat in turn: what it is sent of the others.
+    const seen = Object.fromEntries(
+      SEATS.map(([civilization]) => [civilization, run('fog', civilization!)])
+    );
+
+    expect(
+      'no seat is ever sent a unit or a city of another power on a tile it hasn’t seen, in its first data or in the twenty turns after, with nothing going wrong',
+      Object.entries(seen).map(([civilization, { fog, errors, turns }]) => [
+        civilization,
+        fog.unseen,
+        turns >= 20,
+        errors.filter((line) => !line.startsWith('warn: No choice found for ')),
+      ]),
+      SEATS.map(([civilization]) => [civilization, [], true, []])
+    );
+    expect(
+      'as the game opens Wei is sent Ye and Hebei is sent Chenliu, with who stands in them, which each has seen from its own country, and Shu and Wu are sent nobody else’s',
+      Object.entries(seen).map(([civilization, { fog }]) => [
+        civilization,
+        fog.first.filter((what) => !what.startsWith('Halberdier ')).length > 0
+          ? fog.first
+              .filter((what) => /^(Ye|Chenliu) at /.test(what))
+              .map((what) => what.split(' ')[0])
+          : [],
+      ]),
+      [
+        ['Wei', ['Ye']],
+        ['Hebei', ['Chenliu']],
+        ['Shu', []],
+        ['Wu', []],
+      ]
+    );
+    expect(
+      'and Wei and Hebei, who are sent others’ units, show that the watch counts them',
+      [seen.Wei!.fog.others > 0, seen.Hebei!.fog.others > 0],
+      [true, true]
+    );
+
+    const researched = run('researched');
+
+    expect(
+      'a person who knows all eleven advances is offered Future Technology, as there is always another of: nothing is thrown, and the page is sent it as the one thing to research, with nothing being researched and an action to choose it, the turn not ending until it is',
+      [
+        researched.research?.complete,
+        researched.research?.available,
+        researched.research?.researching,
+        (researched.research?.sent?.available as any[])?.map(({ _ }) => _),
+        researched.research?.sent?.researching,
+        researched.research?.sent?.complete,
+        (researched.research?.asked ?? 0) > 0,
+        researched.research?.offered,
+        researched.turns,
+        researched.errors,
+        researched.workerErrors,
+      ],
+      [
+        11,
+        ['FutureTechnology'],
+        null,
+        ['FutureTechnology'],
+        null,
+        11,
+        true,
+        true,
+        1,
+        [],
+        [],
       ]
     );
 
@@ -826,7 +1207,20 @@ if (scenario !== null) {
         ended.errors,
         ended.workerErrors,
       ],
-      ['scenario-ended', 280, 81, [], []]
+      ['scenario-ended', 280, 161, [], []]
+    );
+    expect(
+      'the game ends once, as turn 161 starts, and the page is told once: the turn before it, 160, is in 279.5, which the page says as 279 CE, and the last in 280',
+      [
+        ended.overs,
+        ended.gameOvers.length,
+        ended.years.length,
+        ended.years[159],
+        yearLabel(ended.years[159]!),
+        ended.years[160],
+        yearLabel(ended.years[160]!),
+      ],
+      [1, 1, 161, 279.5, '279 CE', 280, '280 CE']
     );
     expect(
       'the page is told of that ending, with the score and no rating: a scenario’s game is none for the Hall of Fame',

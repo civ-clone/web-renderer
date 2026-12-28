@@ -505,7 +505,7 @@ const modernItems = (element: HTMLElement): string[] =>
         'autosave',
         () => {},
         () => Date.now(),
-        { civilization: 'Shu', turn: 22, year: 221 }
+        { civilization: 'Shu', turn: 22, year: 210.5 }
       );
 
       // A worker of its own, which says which computer players there are, as the seats' window asks.
