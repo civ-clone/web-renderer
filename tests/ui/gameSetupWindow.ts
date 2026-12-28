@@ -639,6 +639,22 @@ const run = async (): Promise<void> => {
     ),
     [true, true, true, true, true]
   );
+  // What each of the Advanced fields is described by, as a screen reader reads it, and whether that's on show.
+  const why = (): unknown[] =>
+    Array.from(view.q('details.advanced').querySelectorAll('input')).map(
+      (input) => {
+        const by = input.getAttribute('aria-describedby'),
+          line = by === null ? null : view.q(`#${by}`);
+
+        return line && [line.textContent, (line as HTMLElement).hidden];
+      }
+    );
+
+  expect(
+    "and each says why: Earth's size and land are its map's (#2043)",
+    why(),
+    new Array(5).fill(['GameSetup.earth-holds-size', false])
+  );
   expect(
     'Earth Normal is 80 by 50',
     [view.input('width').value, view.input('height').value],
@@ -654,6 +670,11 @@ const run = async (): Promise<void> => {
       (input) => held(input) || (input as HTMLInputElement).disabled
     ),
     [false, false, false, false, false]
+  );
+  expect(
+    'and nothing says they are held',
+    [why(), view.q('details.advanced .hint').hidden],
+    [[null, null, null, null, null], true]
   );
 
   choose(view.map(), 'earth:large');

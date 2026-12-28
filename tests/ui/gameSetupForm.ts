@@ -391,6 +391,29 @@ const run = async (): Promise<void> => {
     ),
     [true, true, true, true, true]
   );
+  // What each of the Advanced fields is described by, as a screen reader reads it, and whether that's on show.
+  const why = (): unknown[] =>
+    Array.from(view.q('details').querySelectorAll('input')).map((input) => {
+      const by = input.getAttribute('aria-describedby'),
+        line = by === null ? null : view.q(`#${by}`);
+
+      return line && [line.textContent, (line as HTMLElement).hidden];
+    });
+
+  expect(
+    "and each says why: Earth's size and land are its map's (#2043)",
+    why(),
+    new Array(5).fill(['GameSetup.earth-holds-size', false])
+  );
+
+  choose(view.map(), 'size:normal');
+  expect(
+    'and says nothing of it on a map whose size can be typed',
+    [why(), view.q('details .ui-field-hint').hidden],
+    [[null, null, null, null, null], true]
+  );
+  choose(view.map(), 'earth:normal');
+
   expect(
     'each field has a label and, but for land size, a unit',
     Array.from(view.q('details').querySelectorAll('.ui-field-unit')).length,
