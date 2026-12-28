@@ -11675,16 +11675,29 @@ chooseMapTileset('square', '');
 
     runFrames(1);
 
+    const next = roamer.orbit().focus[1];
+
+    // Turned further, until the edge holds the camera short of where the glide has it; then the other way.
+    [-240, -240, 240].forEach((deltaY) => {
+      wheel(deltaY, box.height * 0.1);
+    });
+    now = began - 16;
+
+    const putAgain = roamer.orbit().focus[1];
+
+    runFrames(1);
+
     expect(
       'the wheel turned up the screen mid-glide, by the world’s top edge, leaves the camera where it put it at the next frame',
       [
         roamer.portal.lockVerticalEdges(),
         put < short,
         put > 0,
-        Math.abs(roamer.orbit().focus[1] - put) < 1e-6,
+        Math.abs(next - put) < 1e-6,
+        Math.abs(roamer.orbit().focus[1] - putAgain) < 1e-6,
         roamer.moving(),
       ],
-      [true, true, true, true, true]
+      [true, true, true, true, true, true]
     );
     runFrames();
 

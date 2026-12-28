@@ -3535,13 +3535,15 @@ export class MapView3D implements MapRenderer {
       return false;
     }
 
-    // As the camera will look: where it's gliding to, or where it's to go once the ring's moved on.
+    // As the camera will look: where it's gliding to, held at the poles as it will be, or where it's to go once the
+    //  ring's moved on.
     const after = this.#centreAfter,
+      going = this.#glide === null ? this.#orbit : this.#settle(this.#glide.to),
       orbit: Orbit =
         after === null
-          ? this.#glide?.to ?? this.#orbit
+          ? going
           : {
-              ...(this.#glide?.to ?? this.#orbit),
+              ...going,
               focus: this.#land.layout.centre(after.x, after.y),
             },
       [u, v] = this.#land.layout.centre(x, y),

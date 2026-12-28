@@ -353,6 +353,24 @@ expect(
   ]
 );
 
+// Exactly half the world round, with its ends moved by the wheel as it goes, each rounded as it falls (#1209).
+expect(
+  'a glide half the way round the world keeps going the same way, however its ends are rounded',
+  [-1e-12, 0, 1e-12].flatMap((off) =>
+    [40, -40].map((far) =>
+      Math.round(
+        between(
+          { ...orbits[0]!, focus: [40, 10] },
+          { ...orbits[0]!, focus: [40 + far + off, 10] },
+          0.5,
+          { u: 80, v: null }
+        ).focus[0]
+      )
+    )
+  ),
+  [20, 20, 20, 20, 20, 20]
+);
+
 // How far it sees (#1316): as far as ever without a world, or on one too small to keep from repeating; on a wide one,
 //  no deeper along the way it looks than half the world round past its focus, the narrower way where it wraps both
 //  ways; and the haze beginning before it ends.
