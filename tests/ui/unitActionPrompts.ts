@@ -1481,6 +1481,32 @@ const latest = () => {
 
   expect('then sends SneakAttack', sent.slice(-1), ['SneakAttack']);
 
+  // The treaty it breaks is the one the rules say (#2439): Civ2's has ceasefires. Civ1's says nothing, and has only peace.
+  const attackedUnder = (treaty?: string | null): string => {
+    performWithPrompts(
+      attacker(1),
+      action('SneakAttack', { enemy: babylonian, treaty }, enemyTile),
+      [],
+      perform
+    );
+
+    const { body } = shown();
+
+    press('Cancel');
+
+    return body;
+  };
+
+  expect(
+    'a sneak attack says whether it breaks a ceasefire or a peace treaty',
+    [undefined, 'peace', 'ceasefire'].map(attackedUnder),
+    [
+      'Are you sure you want to attack Babylon? (This will terminate your current peace treaty)',
+      'Are you sure you want to attack Babylon? (This will terminate your current peace treaty)',
+      'Are you sure you want to attack Babylon? (This will break your ceasefire)',
+    ]
+  );
+
   // The treaty window closes before the part-of-a-move question opens. Closed after it, it took the focus back from the
   //  question, so a second Enter dismissed the question without attacking. linkedom can't move focus, so this checks
   //  the order: the treaty window has closed when the question is shown.

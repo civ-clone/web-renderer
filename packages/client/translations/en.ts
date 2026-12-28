@@ -363,7 +363,20 @@ i18next.addResources('en', 'default', {
   'Actions.CivilDisorder.title': 'Civil disorder in {{- city, cityName}}!',
   'Actions.EndTurn.title': 'End turn',
   'Actions.Revolution.body':
-    'Overthrow your government? Your civilization will fall into Anarchy for a few turns before you can choose a new one, unless you have the Pyramids.',
+    'Overthrow your government? Your civilization will fall into Anarchy for a few turns before you can choose a new one.',
+  // Then what the Wonder that shortens Anarchy would do, under rules with one (#2439), or, for a player it works for, one
+  //  of the two questions after these in its place.
+  'Actions.Revolution.wonder-none': 'With the {{wonder}} there would be none.',
+  'Actions.Revolution.wonder-turns_one':
+    'With the {{wonder}} it would last only {{count}} turn.',
+  'Actions.Revolution.wonder-turns_other':
+    'With the {{wonder}} it would last only {{count}} turns.',
+  'Actions.Revolution.active-none':
+    'Overthrow your government? As you have the {{wonder}}, you can choose a new one at once, with no Anarchy.',
+  'Actions.Revolution.active-turns_one':
+    'Overthrow your government? As you have the {{wonder}}, your civilization will be in Anarchy for only {{count}} turn before you can choose a new one.',
+  'Actions.Revolution.active-turns_other':
+    'Overthrow your government? As you have the {{wonder}}, your civilization will be in Anarchy for only {{count}} turns before you can choose a new one.',
   'Actions.Revolution.confirm': 'Revolution!',
   'Actions.Revolution.rechoose-confirm': 'Choose again',
   'Actions.Revolution.rechoose':
@@ -467,6 +480,8 @@ i18next.addResources('en', 'default', {
   'Senate.title': 'The Senate',
   'SneakAttack.title': 'Sneak attack?',
   'SneakAttack.body': `Are you sure you want to attack {{nation}}? (This will terminate your current peace treaty)`,
+  // The same under a ceasefire (Civ2's rules, #2439).
+  'SneakAttack.body_ceasefire': `Are you sure you want to attack {{nation}}? (This will break your ceasefire)`,
   // Attacking a player you've met and aren't at war with, but have no treaty with (Civ2, #1007).
   'UndeclaredAttack.title': 'Attack without war?',
   'UndeclaredAttack.body': `You are not at war with {{nation}}. Attacking them will start one. Attack anyway?`,

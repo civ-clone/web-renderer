@@ -31,12 +31,34 @@ import Revolution from '@civ-clone/base-player-action-revolution/Revolution';
 import { instance as pendingEffectRegistryInstance } from '@civ-clone/core-pending-effect';
 import { instance as playerGovernmentRegistryInstance } from '@civ-clone/core-government/PlayerGovernmentRegistry';
 import { instance as playerResearchRegistryInstance } from '@civ-clone/core-science/PlayerResearchRegistry';
-import { instance as ruleRegistryInstance } from '@civ-clone/core-rule/RuleRegistry';
+import {
+  RuleRegistry,
+  instance as ruleRegistryInstance,
+} from '@civ-clone/core-rule/RuleRegistry';
 import { instance as turnInstance } from '@civ-clone/core-turn-based-game/Turn';
 import { instance as engineInstance } from '@civ-clone/core-engine/Engine';
 import { Monarchy } from '@civ-clone/civ2-government/Governments';
 import registerRevolutionOffers from '@civ-clone/ui-worker-client/Client/revolutionOffers';
 import rechoose from '@civ-clone/ui-rules-civ2/AdditionalData/rechoose';
+import brokenTreaty from '@civ-clone/ui-rules-civ2/AdditionalData/brokenTreaty';
+import {
+  shorterAnarchy,
+  shorterAnarchyFor,
+} from '@civ-clone/ui-worker-client/AdditionalData/shorterAnarchy';
+import { getRules as pyramidsRules } from '@civ-clone/civ1-wonder/Rules/Player/anarchy-duration';
+import { getRules as statueOfLibertyRules } from '@civ-clone/civ2-wonder/Rules/Player/anarchy-duration';
+import { Pyramids, StatueOfLiberty } from '@civ-clone/civ2-wonder/Wonders';
+import AnarchyDuration from '@civ-clone/base-government-change/Rules/AnarchyDuration';
+import Ceasefire from '@civ-clone/base-diplomacy-declaration-ceasefire/Ceasefire';
+import Criterion from '@civ-clone/core-rule/Criterion';
+import {
+  Description,
+  EffectDescription,
+} from '@civ-clone/core-rule/Description';
+import Effect from '@civ-clone/core-rule/Effect';
+import InteractionRegistry from '@civ-clone/core-diplomacy/InteractionRegistry';
+import Peace from '@civ-clone/base-diplomacy-declaration-peace/Peace';
+import { SneakAttack } from '@civ-clone/civ2-unit/Actions';
 import Client from '@civ-clone/core-client/Client';
 import { instance as clientRegistryInstance } from '@civ-clone/core-client/ClientRegistry';
 
@@ -245,6 +267,80 @@ const run = async (): Promise<void> => {
     'the government chosen this turn, the Revolution window is told a revolution is a free re-choice',
     rechooseData.data(playerGovernment),
     true
+  );
+
+  // The Wonder the question names is the one the rules in play have shortening Anarchy (#2439).
+  const named = (rules: AnarchyDuration[]): unknown => {
+    const ruleRegistry = new RuleRegistry();
+
+    ruleRegistry.register(...rules);
+
+    return shorterAnarchy(ruleRegistry).data(playerGovernment);
+  };
+
+  expect(
+    'the Wonder that shortens Anarchy is the Statue of Liberty under Civ2’s rules, and the Pyramids under Civ1’s',
+    [named(statueOfLibertyRules()), named(pyramidsRules())],
+    [
+      { wonder: 'StatueOfLiberty', turns: 1, active: false },
+      { wonder: 'Pyramids', turns: 0, active: false },
+    ]
+  );
+
+  const ownRules = new RuleRegistry(),
+    shortening = (type: string, subject: unknown, value: number, has = true) =>
+      new AnarchyDuration(
+        new Criterion((): boolean => has),
+        new Effect((): number => value),
+        new Description({ type, subject, value } as EffectDescription)
+      );
+
+  expect(
+    'none is named under rules with none',
+    shorterAnarchyFor(player, ownRules),
+    null
+  );
+
+  ownRules.register(
+    shortening('no_anarchy', Pyramids, 0, false),
+    shortening('anarchy_turns', StatueOfLiberty, 1),
+    shortening('no_anarchy', Player, 0)
+  );
+
+  expect(
+    'and with more than one, the one that works for the player is',
+    shorterAnarchyFor(player, ownRules),
+    { wonder: 'StatueOfLiberty', turns: 1, active: true }
+  );
+
+  // The treaty an attack breaks (#2439).
+  const them = new Player(ruleRegistryInstance),
+    treatyOf = (interactions: InteractionRegistry): unknown =>
+      brokenTreaty(interactions)[0]!.data(
+        Object.assign(Object.create(SneakAttack.prototype), {
+          unit: () => ({ player: () => player }),
+          enemy: () => them,
+        })
+      ),
+    under = (...Types: (typeof Peace | typeof Ceasefire)[]): unknown => {
+      const interactions = new InteractionRegistry();
+
+      interactions.register(
+        ...Types.map((Type) =>
+          Object.assign(Object.create(Type.prototype), {
+            active: () => true,
+            players: () => [player, them],
+          })
+        )
+      );
+
+      return treatyOf(interactions);
+    };
+
+  expect(
+    'an attack says whether it breaks a ceasefire, a peace, or nothing',
+    [under(Ceasefire), under(Peace), under()],
+    ['ceasefire', 'peace', null]
   );
 
   const rechosen = await handleAction(ctx, {

@@ -515,6 +515,8 @@ const confirmSneak = (action: UnitAction, perform: Perform): void => {
           nation: civilization(enemy, 'plural'),
         })
       : plainText('SneakAttack.body', {
+          // The treaty it breaks, where the rules say (Civ2's `treaty`, #2439): a peace unless there are words for it.
+          context: asked(action).treaty ?? '',
           nation: t(`${enemy.civilization._}.nation`, {
             defaultValue: enemy.civilization._,
             ns: 'civilization',

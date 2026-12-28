@@ -280,12 +280,21 @@ export interface PlayerAction<
 
 export type Revolution = PlayerAction<PlayerGovernment>;
 
+// The Wonder that shortens a revolution's Anarchy under the rules in play (#2439), by name, to how many turns (0 for
+//  none at all), and whether it does so for the player now.
+export type ShorterAnarchy = {
+  wonder: string;
+  turns: number;
+  active: boolean;
+};
+
 export interface PlayerGovernment extends EntityInstance {
   // Turns until the new government can be chosen, or `null` with no revolution under way.
   anarchyTurns: number | null;
   // Whether a revolution now would be a free re-choice, with no Anarchy (Civ2's rules, in the turn a government was
   //  chosen, M2d).
   rechoose?: boolean;
+  shorterAnarchy?: ShorterAnarchy | null;
   available: Entity[];
   current: EntityInstance;
 }
@@ -387,6 +396,8 @@ export interface UnitAction<Types = string> extends EntityInstance<Types> {
   // What a mission would do to a treaty, under rules that say (Civ2, M2d part 2): `incident-if-lost`, `treaty-ends` or
   //  `treaty-kept`.
   consequence?: string | null;
+  // The treaty an attack breaks, `ceasefire` or `peace`, where the rules have more than one (Civ2's, #2439).
+  treaty?: string | null;
   // Whether the treaty a mission may break could bring the government down with it (Civ2's Senate, M2d part 2).
   scandal?: boolean;
   // Which of its `targets` the player chose, set by the page as the action is sent (M2b).

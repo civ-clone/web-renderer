@@ -93,6 +93,7 @@ import leaderTitleData from './AdditionalData/leaderTitle';
 import rechoose from './AdditionalData/rechoose';
 import { limitedRates, maxRates } from './AdditionalData/tradeRates';
 import stagedHappiness from '@civ-clone/civ2-city-happiness/lib/stagedHappiness';
+import brokenTreaty from './AdditionalData/brokenTreaty';
 import civilDisorderDeclared from './AdditionalData/civilDisorderDeclared';
 import walledData, { walled } from './AdditionalData/walled';
 import eraData, { era } from './AdditionalData/era';
@@ -299,6 +300,7 @@ export const register = (): void => {
     actionTargets(),
     pillageTargets(),
     ...missionTargets(),
+    ...brokenTreaty(),
     ...missionConsequences(),
     leaderTitleData(),
     rechoose(),

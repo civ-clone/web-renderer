@@ -8,6 +8,7 @@ import { ObjectMap } from '@civ-clone/core-data-object/DataObject';
 import MandatoryPlayerAction from '@civ-clone/core-player/MandatoryPlayerAction';
 import Player from '@civ-clone/core-player/Player';
 import PlayerAction from '@civ-clone/core-player/PlayerAction';
+import PlayerGovernment from '@civ-clone/core-government/PlayerGovernment';
 import PlayerResearch from '@civ-clone/core-science/PlayerResearch';
 import PlayerTile from '@civ-clone/core-player-world/PlayerTile';
 import PlayerTradeRates from '@civ-clone/core-trade-rate/PlayerTradeRates';
@@ -19,6 +20,8 @@ import Yield from '@civ-clone/core-yield/Yield';
 import { instance as additionalDataRegistryInstance } from '@civ-clone/core-data-object/AdditionalDataRegistry';
 import { instance as cityBuildRegistryInstance } from '@civ-clone/core-city-build/CityBuildRegistry';
 import { instance as cityRegistryInstance } from '@civ-clone/core-city/CityRegistry';
+import { ShorterAnarchy } from '@civ-clone/ui-protocol/types';
+import { instance as playerGovernmentRegistryInstance } from '@civ-clone/core-government/PlayerGovernmentRegistry';
 import { instance as playerResearchRegistryInstance } from '@civ-clone/core-science/PlayerResearchRegistry';
 import { instance as playerTreasuryRegistryInstance } from '@civ-clone/core-treasury/PlayerTreasuryRegistry';
 import { instance as unitRegistryInstance } from '@civ-clone/core-unit/UnitRegistry';
@@ -30,6 +33,7 @@ import { PutOffer } from '../lib/AnswerOffer';
 import type UnknownCity from '../UnknownObjects/City';
 import { contributedPlayerKeys, plainData } from '../contributions';
 import { currentWorkerRules } from '../workerRules';
+import { shorterAnarchyFor } from '../AdditionalData/shorterAnarchy';
 import {
   sendsTileYields,
   shareTileYields,
@@ -98,6 +102,8 @@ export class PlayerPatches {
   #tileYieldsSent = false;
   // Whether the player's first data has gone, with their cities in full (`citiesSent`).
   #citiesSentInFull = false;
+  // The Wonder that shortens the player's Anarchy (`shorterAnarchy`), as the page last had it.
+  #shorterAnarchySent: string | null = null;
   #transport: Transport<TransportDataMap>;
   // Whose units and cities are own, and what is known of each square, asked for on every use (#613).
   #view: () => View;
@@ -618,6 +624,7 @@ export class PlayerPatches {
    */
   citiesSent(): void {
     this.#citiesSentInFull = true;
+    this.#shorterAnarchySent = this.#shorterAnarchyNow()?.key ?? null;
     this.#tileYieldsSent ||= sendsTileYields();
   }
 
@@ -712,6 +719,59 @@ export class PlayerPatches {
     this.everyonesCities();
   }
 
+  // The Wonder that shortens the player's Anarchy, as it is now, with a key to compare: `null` for a player with no
+  //  government.
+  #shorterAnarchyNow(): {
+    government: PlayerGovernment;
+    key: string;
+    value: ShorterAnarchy | null;
+  } | null {
+    const player = this.#view().primary(),
+      [government] = playerGovernmentRegistryInstance.filter(
+        (playerGovernment) => playerGovernment.player() === player
+      );
+
+    if (government === undefined) {
+      return null;
+    }
+
+    const value = shorterAnarchyFor(player);
+
+    return {
+      government,
+      key: `${government.id()} ${JSON.stringify(value)}`,
+      value,
+    };
+  }
+
+  // Sent again when it has changed, as an update of that key of the government alone (#2439): a Wonder's city captured,
+  //  handed over or destroyed, or an advance anyone learns that makes it obsolete, sends no government. Compared as each
+  //  patch goes, whatever changed it. Not before the player's first data, which has it.
+  #shorterAnarchy(): void {
+    if (!this.#citiesSentInFull) {
+      return;
+    }
+
+    const now = this.#shorterAnarchyNow();
+
+    if (now === null || now.key === this.#shorterAnarchySent) {
+      return;
+    }
+
+    this.#shorterAnarchySent = now.key;
+    this.#dataQueue.update(
+      now.government.id(),
+      () =>
+        serialisePlayerPart(
+          this.#dataFilter,
+          this.#view().primary(),
+          now.value,
+          filterToReferenceAllExcept()
+        ),
+      'shorterAnarchy'
+    );
+  }
+
   flush(): void {
     if (this.#holds.size > 0) {
       // The queue keeps accumulating, and the listener flushes it all in one go when the action is done.
@@ -727,6 +787,7 @@ export class PlayerPatches {
    */
   flushNow(): void {
     this.#contributedKeys();
+    this.#shorterAnarchy();
     this.#tileYields();
 
     // Taken out of the queue before it is built, so it is emptied whether it goes or not: kept, what couldn't be sent
