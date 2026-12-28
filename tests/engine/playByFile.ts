@@ -45,6 +45,8 @@ type Report = {
   bound: string[];
   // Whose turn the game stopped at, as the page was told, and the player's id.
   passedOn: { name: string | null; civilization: string | null } | null;
+  // Each player's civilization, in the game's order.
+  civilizations: string[];
   stoppedAt: string | null;
   turn: number;
   // Of the file the scenario loaded: what it kept for the player it was opened as.
@@ -119,6 +121,7 @@ const play = (name: string, from: string, to?: string): void => {
       shared: false,
       bound: [],
       passedOn: null,
+      civilizations: [],
       stoppedAt: null,
       turn: 0,
       kept: [],
@@ -153,6 +156,9 @@ const play = (name: string, from: string, to?: string): void => {
               .name ?? 'none'
         );
       report.turn = turnInstance.value();
+      report.civilizations = playerRegistryInstance
+        .entries()
+        .map((player) => player.civilization().sourceClass().name);
       report.told = sent
         .filter(({ channel }) => channel === 'gameNotification')
         .map(({ data }) => data);
@@ -374,6 +380,11 @@ if (scenario !== null) {
     'Bob',
     'ai',
   ]);
+  expect(
+    'each player has a civilization of their own, the people’s drawn for them without their being asked',
+    [started.civilizations.length, new Set(started.civilizations).size],
+    [3, 3]
+  );
   expect(
     'and says which game it is',
     typeof started.gameId === 'string' && started.gameId !== '',

@@ -1020,7 +1020,7 @@ export class Game implements IGame {
       );
 
       if (choice.CivilizationType === null && drawn.CivilizationType !== null) {
-        chosen.push(drawn.CivilizationType);
+        chosen.push(drawn.CivilizationType as typeof Civilization);
       }
 
       return { seat, choice: drawn };
