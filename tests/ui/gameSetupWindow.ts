@@ -14,9 +14,11 @@ import './lib/selectValue';
 import GameSetupWindow, {
   GameSetupPreset,
 } from '@civ-clone/ui-interface-classic/components/GameSetupWindow';
+import { advancedControls, madeUpChoices } from './lib/worldChoices';
 import Request from '@civ-clone/core-data-client/Request';
 import Transport from '@civ-clone/ui-client/Transport';
 import i18next from 'i18next';
+import { requestSetupData } from '@civ-clone/ui-client/lib/gameSetup';
 
 const failures: string[] = [];
 let checks = 0,
@@ -1107,6 +1109,117 @@ const run = async (): Promise<void> => {
   );
 
   view.window.close();
+
+  // Rules with choices of their own about the world: a select for each in place of the land's numbers.
+  {
+    const { log, transport } = fakeWorker(),
+      data = {
+        ...(await requestSetupData(transport)),
+        worldSizes: { sizes: [], custom: null, choices: madeUpChoices },
+      },
+      choosing = (preset: GameSetupPreset = {}) =>
+        new GameSetupWindow(transport, data, undefined, preset),
+      sentLast = () =>
+        (({ seas, wind, ...rest }) => [
+          // As text, since undefined, which says nothing to the worker, would be null in what's compared.
+          String(seas),
+          String(wind),
+          'landCoverage' in rest || 'landSize' in rest,
+        ])(
+          log.filter(({ channel }) => channel === 'setOptions').pop()!
+            .args[0] as any
+        ),
+      start = async (root: Element): Promise<void> => {
+        click(root.querySelector('button.start')!);
+        await settle();
+        await settle();
+      },
+      window = choosing(),
+      root = window.element(),
+      pick = (name: string, value: string) =>
+        choose(root.querySelector(`select[name=${name}]`)!, value);
+
+    expect(
+      'the choices the rules offer take the place of the land, each random',
+      advancedControls(root),
+      ['width=80', 'height=50', 'seas=random', 'wind=random']
+    );
+    expect(
+      'each has a label of its own, and chance before its values',
+      ['seas', 'wind'].map((name) => {
+        const select = root.querySelector(`select[name=${name}]`)!;
+
+        return [
+          root.querySelector(`label[for="${select.id}"]`)?.textContent,
+          Array.from(select.querySelectorAll('option')).map(
+            (option) => (option as HTMLOptionElement).value
+          ),
+        ];
+      }),
+      [
+        ['WorldChoice.seas.name', ['random', 'shallow', 'deep']],
+        ['WorldChoice.wind.name', ['random', 'calm', 'wild']],
+      ]
+    );
+
+    pick('seas', 'deep');
+    pick('wind', 'calm');
+    choose(root.querySelector('select[name=map]')!, 'earth:normal');
+
+    expect(
+      'Earth holds them, saying why',
+      [
+        advancedControls(root),
+        root
+          .querySelector('select[name=seas]')!
+          .getAttribute('aria-describedby') !== null,
+      ],
+      [
+        [
+          'width=80 (held)',
+          'height=50 (held)',
+          'seas=deep (held)',
+          'wind=calm (held)',
+        ],
+        true,
+      ]
+    );
+
+    choose(root.querySelector('select[name=map]')!, 'size:normal');
+
+    expect(
+      'and lets them go as they were',
+      [
+        advancedControls(root),
+        root
+          .querySelector('select[name=seas]')!
+          .getAttribute('aria-describedby'),
+      ],
+      [['width=80', 'height=50', 'seas=deep', 'wind=calm'], null]
+    );
+
+    pick('seas', 'random');
+    await start(root);
+
+    expect(
+      'Start sends what was picked, one put back to Random as null, and no land',
+      sentLast(),
+      ['null', '0', false]
+    );
+
+    const again = choosing({ worldChoices: { seas: 'deep', wind: 'gone' } });
+
+    expect(
+      'opened from another setup, it has what that one picked, where it is still offered',
+      advancedControls(again.element()).slice(2),
+      ['seas=deep', 'wind=random']
+    );
+
+    choose(again.element().querySelector('select[name=map]')!, 'earth:normal');
+    await start(again.element());
+
+    expect('Earth is sent none of them', sentLast(), ['null', 'null', false]);
+  }
 
   finished = true;
 
