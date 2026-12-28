@@ -339,6 +339,7 @@
     "test:civ2-marines": "node tools/run-suite.js engine civ2Marines",
     "test:civ2-leonardo": "node tools/run-suite.js engine civ2Leonardo",
     "test:civ2-leonardo-save": "node tools/run-suite.js engine civ2LeonardoSave",
+    "test:civ2-old-saves": "node tools/run-suite.js engine civ2OldSaves",
     "test:civ2-cities-engine": "node tools/run-suite.js engine civ2Cities",
     "test:civ1-war-call": "node tools/run-suite.js engine civ1WarCall",
     "test:offers": "node tools/run-suite.js ui offers",
