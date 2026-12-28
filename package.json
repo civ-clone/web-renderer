@@ -297,6 +297,7 @@
     "test:game-options": "node tools/run-suite.js ui gameOptions",
     "test:game-menu-entries": "node tools/run-suite.js ui gameMenuEntries",
     "test:worker-sizes": "node tools/run-suite.js engine worldSizesData",
+    "test:year-label": "node tools/run-suite.js ui yearLabel",
     "test:yield-marks": "node tools/run-suite.js ui yieldMarks",
     "test:yields-3d": "node tools/run-suite.js ui yields3d",
     "test:drawn-art": "node tools/run-suite.js ui drawnArt",

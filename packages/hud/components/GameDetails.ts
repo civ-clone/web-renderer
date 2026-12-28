@@ -2,6 +2,7 @@ import { Element, s } from '@dom111/element';
 import { GameDifficulty, Yield } from '@civ-clone/ui-protocol/types';
 import { difficultyName } from '@civ-clone/ui-client/lib/difficulty';
 import { t } from 'i18next';
+import yearLabel from '@civ-clone/ui-client/lib/yearLabel';
 
 export class GameDetails extends Element {
   #difficulty: GameDifficulty | null;
@@ -49,10 +50,7 @@ export class GameDetails extends Element {
   }
 
   year(year = this.#year.value): string {
-    return t('GameDetails.year', {
-      year: Math.abs(year) || 1, // This ensures we show 1 CE, instead of 0 CE
-      context: year < 0 ? 'bce' : 'ce',
-    });
+    return yearLabel(year);
   }
 }
 
