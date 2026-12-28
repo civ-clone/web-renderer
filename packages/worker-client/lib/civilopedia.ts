@@ -19,7 +19,15 @@ import BuildItem from '@civ-clone/core-city-build/BuildItem';
 import CityBuild from '@civ-clone/core-city-build/CityBuild';
 import { orderedBuildItems } from '@civ-clone/core-city-build/Rules/BuildItemOrder';
 import CityImprovement from '@civ-clone/core-city-improvement/CityImprovement';
+import Civilization from '@civ-clone/core-civilization/Civilization';
 import Game from '@civ-clone/core-game/Game';
+import Leader from '@civ-clone/core-civilization/Leader';
+import {
+  AggressionScale,
+  DevelopmentScale,
+  MilitarismScale,
+} from '@civ-clone/core-civilization/LeaderScale';
+import { leaderPlace } from '@civ-clone/core-civilization/leaderPlace';
 import Government from '@civ-clone/core-government/Government';
 import Part from '@civ-clone/core-spaceship/Part';
 import Player from '@civ-clone/core-player/Player';
@@ -45,6 +53,7 @@ import {
   CivilopediaEntry,
   UnitStats,
   UnavailableBuildItem,
+  leaderEntryKey,
   yieldEntryKey,
 } from '@civ-clone/ui-protocol/civilopedia';
 
@@ -738,6 +747,46 @@ export const civilopediaData = (
       ),
     ];
   });
+
+  // Each leader of a civilization the game has (#2361): who they lead, and where their traits put them on the scales
+  //  a trait has a place on. Not the scales split out of those, which follow them until a player is given a place of
+  //  their own; nor a leader only a city state has, which no empire is led by.
+  (game.civilizations.entries() as (typeof Civilization)[]).forEach(
+    (CivilizationType) =>
+      (
+        game.leaders.getByCivilization(CivilizationType) as (typeof Leader)[]
+      ).forEach((LeaderType) => {
+        const name = typeNameOf(LeaderType),
+          key = leaderEntryKey(name);
+
+        // A leader two civilizations share is listed under the first.
+        if (all.some((made) => made.key === key)) {
+          return;
+        }
+
+        all.push({
+          key,
+          name,
+          kind: 'leader',
+          requires: [],
+          leadsTo: [],
+          cost: null,
+          stats: null,
+          effects: [],
+          leader: {
+            civilization: typeNameOf(CivilizationType),
+            places: Object.fromEntries(
+              [AggressionScale, MilitarismScale, DevelopmentScale].map(
+                (ScaleType): [string, number] => [
+                  typeNameOf(ScaleType),
+                  leaderPlace(LeaderType, ScaleType, game.traits),
+                ]
+              )
+            ),
+          },
+        });
+      })
+  );
 
   return all;
 };

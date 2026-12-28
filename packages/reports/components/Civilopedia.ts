@@ -20,6 +20,7 @@ import { yieldIcon } from '@civ-clone/ui-city/components/lib/cityYields';
 import yieldKinds from '@civ-clone/ui-assets/lib/yieldKinds';
 import { RequirementData } from '@civ-clone/ui-protocol/requirements';
 import FilterableWindow from '@civ-clone/ui-component-window/FilterableWindow';
+import { civilizationPlural } from '@civ-clone/ui-client/lib/names';
 import { escape, h } from '@civ-clone/ui-widgets/lib/html';
 import { s } from '@dom111/element';
 import i18next, { t } from 'i18next';
@@ -67,6 +68,23 @@ const section = (heading: string, lines: string[]): string =>
         .join('')}</ul></section>`;
 
 const unique = (lines: string[]): string[] => Array.from(new Set(lines));
+
+// Where a leader stands on a scale (#2361), from -1 to 1, in the words of the scale's ends: at an end, part of the way
+//  to one, or at neither.
+const standsAt = (scale: string, place: number): string => {
+  const end = (which: 'low' | 'high'): string =>
+      t(`Personality.${scale}-${which}`, {
+        defaultValue: t(`Personality.${which === 'low' ? 'less' : 'more'}`),
+      }),
+    towards = end(place < 0 ? 'low' : 'high'),
+    far = Math.abs(place);
+
+  return far >= 0.75
+    ? towards
+    : far >= 0.25
+    ? t('Civilopedia.leader.leaning', { end: towards })
+    : t('Civilopedia.leader.middle', { low: end('low'), high: end('high') });
+};
 
 // What an entry points to (`links`), as a link to its entry, or in its class's own words where it has none here: `null`
 //  for what the page can neither list nor name, as a yield within another with no words of its own (#2009). A yield's
@@ -160,7 +178,29 @@ export const entryHtml = (
 
   const lines = [
     text,
+    // A leader's (#2361): who they lead.
+    entry.leader?.civilization
+      ? `<p class="entry-text">${escape(
+          t('Civilopedia.leader.leads', {
+            civilization: civilizationPlural(entry.leader.civilization),
+          })
+        )}</p>`
+      : '',
     facts.length === 0 ? '' : `<p class="entry-facts">${facts.join(' · ')}</p>`,
+    // And where they stand on each scale their traits have a place on, in the words of the scale's ends.
+    section(
+      t('Civilopedia.heading.personality'),
+      Object.entries(entry.leader?.places ?? {}).map(([scale, place]) =>
+        escape(
+          t('Civilopedia.leader.place', {
+            scale: t(`Personality.${scale}`, {
+              defaultValue: scale.replace(/Scale$/, ''),
+            }),
+            stands: standsAt(scale, place),
+          })
+        )
+      )
+    ),
     // An advance's age, and an age's advances, by name (#1076).
     section(
       t('Civilopedia.heading.age'),

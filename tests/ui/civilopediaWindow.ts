@@ -45,7 +45,9 @@ import { HOOVER_DAM_PLANT_RULE_PREFIX } from '@civ-clone/civ1-wonder/RuleIds';
 import { RequirementData } from '@civ-clone/ui-protocol/requirements';
 import i18next from 'i18next';
 import { GameScope } from '@civ-clone/ui-platform/lib/registry';
-import civilopediaKinds from '@civ-clone/ui-client/lib/civilopediaKinds';
+import civilopediaKinds, {
+  kindsInOrder,
+} from '@civ-clone/ui-client/lib/civilopediaKinds';
 import yieldKinds from '@civ-clone/ui-assets/lib/yieldKinds';
 import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
 
@@ -297,6 +299,36 @@ const run = async (): Promise<void> => {
     'the index lists the ages in order, after the advances',
     text(indexHtml(ages)),
     'Civilization AdvancesElectricityRailroadAgesIndustrial AgeElectric Age'
+  );
+
+  // A leader's page (#2361): who they lead, and where they stand in the words of each scale's ends.
+  expect(
+    "a leader's page: who they lead and their personality, at an end, part of the way and at neither",
+    text(
+      entryHtml(
+        entry('Leader-GenghisKhan', 'leader', {
+          name: 'GenghisKhan',
+          leader: {
+            civilization: 'Mongol',
+            places: {
+              AggressionScale: 1,
+              MilitarismScale: -0.4,
+              DevelopmentScale: 0,
+            },
+          },
+        }),
+        data
+      )
+    ),
+    'GenghisKhanLeaderLeads the Mongol.Personality as a computer playerAggression: AggressiveMilitarism: somewhat CivilizedDevelopment: neither Perfectionist nor Expansionist'
+  );
+  expect(
+    'leaders have a section of their own in the index, before the concepts',
+    [
+      kindsInOrder().indexOf('leader') >= 0,
+      kindsInOrder().indexOf('leader') < kindsInOrder().indexOf('concept'),
+    ],
+    [true, true]
   );
 
   const musketman = entryHtml(data.entries.get('Musketman')!, data);
