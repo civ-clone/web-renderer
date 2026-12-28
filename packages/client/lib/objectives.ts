@@ -51,6 +51,39 @@ export const objectiveProgress = ({
     : null;
 };
 
+/**
+ * The cities it asks for, by what each is called now, in the order it asks for them and each once: a condition that
+ *  names a city is sent with its `name`, on its own or held by another (`all-of`, `any-of`). None for one that asks
+ *  for no city, or whose cities aren't named.
+ */
+export const objectiveCities = ({
+  condition,
+}: Pick<PlayerObjective, 'condition'>): string[] => {
+  const names: string[] = [],
+    seen = new Set<unknown>(),
+    look = (asked: unknown): void => {
+      if (asked === null || typeof asked !== 'object' || seen.has(asked)) {
+        return;
+      }
+
+      seen.add(asked);
+
+      const { name, conditions } = asked as PlayerObjective['condition'];
+
+      if (typeof name === 'string' && name !== '' && !names.includes(name)) {
+        names.push(name);
+      }
+
+      if (Array.isArray(conditions)) {
+        conditions.forEach(look);
+      }
+    };
+
+  look(condition);
+
+  return names;
+};
+
 /** The gold it's rewarded with, or null where there's none. */
 export const objectiveReward = ({
   reward,
@@ -73,6 +106,8 @@ export type ShownObjective = {
   story: string;
   progress: string | null;
   reward: number | null;
+  /** The cities it asks for, by name (`objectiveCities`). */
+  cities: string[];
 };
 
 /**
@@ -98,6 +133,7 @@ export const shownObjectives = (
         story: objectiveText(objective.id, 'story'),
         progress: status === 'active' ? objectiveProgress(objective) : null,
         reward: objectiveReward(objective),
+        cities: objectiveCities(objective),
       }));
 
   return {
@@ -117,29 +153,45 @@ export const objectiveLines = (objectives: PlayerObjective[]): ShownLine[] => {
   }
 
   return [
-    ...current.flatMap(({ title, story, progress, reward }): ShownLine[] => [
-      { kind: 'heading', text: title },
-      ...(story === '' ? [] : [{ kind: 'text' as const, text: story }]),
-      ...(progress === null
-        ? []
-        : [
-            {
-              kind: 'fact' as const,
-              label: plainText('ObjectivesReport.progress-label'),
-              value: progress,
-            },
-          ]),
-      ...(reward === null
-        ? []
-        : [
-            {
-              kind: 'fact' as const,
-              label: plainText('ObjectivesReport.reward-label'),
-              value: plainText('ObjectivesReport.gold', { gold: reward }),
-              picture: { yield: 'Gold' },
-            },
-          ]),
-    ]),
+    ...current.flatMap(
+      ({ title, story, progress, reward, cities }): ShownLine[] => [
+        { kind: 'heading', text: title },
+        ...(story === '' ? [] : [{ kind: 'text' as const, text: story }]),
+        // The cities it asks for, as they are called now: the story is the plugin's, written before any was renamed.
+        ...(cities.length === 0
+          ? []
+          : [
+              {
+                kind: 'fact' as const,
+                label: plainText('ObjectivesReport.cities-label', {
+                  count: cities.length,
+                }),
+                value: cities.join(
+                  plainText('ObjectivesReport.cities-between')
+                ),
+              },
+            ]),
+        ...(progress === null
+          ? []
+          : [
+              {
+                kind: 'fact' as const,
+                label: plainText('ObjectivesReport.progress-label'),
+                value: progress,
+              },
+            ]),
+        ...(reward === null
+          ? []
+          : [
+              {
+                kind: 'fact' as const,
+                label: plainText('ObjectivesReport.reward-label'),
+                value: plainText('ObjectivesReport.gold', { gold: reward }),
+                picture: { yield: 'Gold' },
+              },
+            ]),
+      ]
+    ),
     ...(current.length === 0 && hidden === 0
       ? [
           {

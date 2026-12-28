@@ -179,6 +179,9 @@ i18next.addResources('en', 'default', {
   // What the player has been set to do (#2124), by whichever plugin sets it: the report, and the top bar's line. Each
   //  objective's own words are its plugin's, by its id: `Objectives.<id>.title`, `.story`, `.completed` and `.failed`.
   'ObjectivesReport.all-done': 'Every objective is done.',
+  'ObjectivesReport.cities-between': ', ',
+  'ObjectivesReport.cities-label_one': 'City',
+  'ObjectivesReport.cities-label_other': 'Cities',
   'ObjectivesReport.completed': 'Completed',
   'ObjectivesReport.failed': 'Failed',
   'ObjectivesReport.gold': '{{gold, number}} gold',

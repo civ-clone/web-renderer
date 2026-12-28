@@ -260,8 +260,10 @@ export interface PlayerObjective {
   id: string;
   group: string | null;
   status: 'locked' | 'active' | 'complete' | 'failed';
-  // As it was defined, by its type's name and that type's own parameters.
-  condition: { type: string; [parameter: string]: unknown };
+  // As it was defined, by its type's name and that type's own parameters. One that asks for a city (`city-held`,
+  //  which names it by `city`, its id) says what the city is called now besides, as `name`, on its own or among the
+  //  `conditions` of an `all-of` or an `any-of`.
+  condition: ObjectiveCondition;
   // As last checked: 0 of 0 while locked.
   progress: { current: number; target: number };
   // The ids of those that must be complete before this one is active.
@@ -271,6 +273,13 @@ export interface PlayerObjective {
   endsGame: string | null;
   completedTurn: number | null;
   failedTurn: number | null;
+}
+
+export interface ObjectiveCondition {
+  type: string;
+  name?: string;
+  conditions?: ObjectiveCondition[];
+  [parameter: string]: unknown;
 }
 
 export interface PlayerTreasury extends EntityInstance<'Gold'> {

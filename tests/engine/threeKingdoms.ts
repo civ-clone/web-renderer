@@ -49,6 +49,7 @@ import {
   OBJECTIVES_REPORT,
   followObjectives,
 } from '@civ-clone/ui-client/game/ObjectivesFollow';
+import { objectiveCities } from '../../packages/client/lib/objectives';
 import { playerStats } from '@civ-clone/ui-client/lib/playerStats';
 import { pluginReports } from '@civ-clone/ui-client/lib/pluginReports';
 import reportEntries from '@civ-clone/ui-client/lib/reportEntries';
@@ -90,6 +91,8 @@ type Report = {
     at: unknown[];
     sent: boolean;
     tiles: number;
+    // Each of the person's cities as it was sent, with its size.
+    sizes: [unknown, unknown][];
   } | null;
   // The year the first `gameData` says it is, and the year as each turn started, in order.
   yearSent: unknown;
@@ -115,11 +118,13 @@ type Report = {
   // The storyline (core-objective): each list of objectives the person's page was sent, in order, with the turn it
   //  was sent in and how; each objective core-objective says was completed, with the turn, whose, and the gold last
   //  paid into their treasury as it said so, which is its reward; how many messages
-  //  to the page name one of Wei's objectives; and the turn the person was given Ye in (`story`).
+  //  to the page name one of Wei's objectives, and how many saves do; and the turn the person was given Ye in
+  //  (`story`).
   story: {
     sent: { turn: number; channel: string; objectives: any[] }[];
     rewards: { turn: number; to: string; gold: number }[];
     named: number;
+    saved: number;
     given: number | null;
   };
   // Who plays: each player's civilization, leader and client, in player order.
@@ -264,6 +269,7 @@ const play = (name: string, path: string | null): void => {
     sent: [],
     rewards: [],
     named: 0,
+    saved: 0,
     given: null,
   };
   let overs = 0,
@@ -451,6 +457,12 @@ const play = (name: string, path: string | null): void => {
         at: [tile?.x, tile?.y],
         sent: tiles.some(({ x, y }) => x === tile?.x && y === tile?.y),
         tiles: tiles.length,
+        sizes: list(player?.cities)
+          .map((city): [unknown, unknown] => [
+            city.name,
+            whole(city.growth)?.size ?? null,
+          ])
+          .sort(([a], [b]) => String(a).localeCompare(String(b))),
       };
     },
     report = (written: any = null): never => {
@@ -486,10 +498,17 @@ const play = (name: string, path: string | null): void => {
           fog: { ...fog, first: [...fog.first].sort() },
           story: {
             ...story,
-            // But for the save itself, which holds every player's records.
+            // But for the save itself, which holds the records of whoever has any.
             named: sent.filter(
               ({ channel, data }) =>
                 channel !== 'saveGame' &&
+                (JSON.stringify(data ?? null) ?? '').includes(
+                  'three-kingdoms-wei-'
+                )
+            ).length,
+            saved: sent.filter(
+              ({ channel, data }) =>
+                channel === 'saveGame' &&
                 (JSON.stringify(data ?? null) ?? '').includes(
                   'three-kingdoms-wei-'
                 )
@@ -629,11 +648,22 @@ const play = (name: string, path: string | null): void => {
           ({ channel }) => channel === 'turnStarted'
         ).length;
 
-        if (waiting === handled) {
+        // And again where the turn was handed over, End turn was sent and the turn is still theirs half a second on:
+        //  the rules don't take it while something must be done first, as when research is completed after the
+        //  hand-over and there is another advance to choose.
+        const index = (channel: string): number =>
+            sent.map((message) => message.channel).lastIndexOf(channel),
+          refused =
+            waiting === handled &&
+            ++waited >= 50 &&
+            index('turnStarted') > index('turnEnded');
+
+        if (waiting === handled && !refused) {
           return false;
         }
 
         handled = waiting;
+        waited = 0;
 
         unitRegistryInstance
           .getByPlayer(person)
@@ -667,7 +697,8 @@ const play = (name: string, path: string | null): void => {
         return false;
       }, 30000);
 
-  let handled = 0;
+  let handled = 0,
+    waited = 0;
 
   engine.on('turn:start', (): void => {
     watchRewards();
@@ -1129,6 +1160,17 @@ if (scenario !== null) {
       ['Chengdu', [24, 45], true, true, true]
     );
     expect(
+      'each of those cities opens at size 3, and the capital at 4',
+      played.opening?.sizes,
+      [
+        ['Baidi', 3],
+        ['Chengdu', 4],
+        ['Jiangzhou', 3],
+        ['Langzhong', 3],
+        ['Nanzheng', 3],
+      ]
+    );
+    expect(
       'the four powers are seated in the scenario’s order, each with its leader, the one chosen played by the page',
       played.players.filter(({ civilization }) => civilization !== 'Barbarian'),
       SEATS.map(([civilization, leader]) => ({
@@ -1420,9 +1462,18 @@ if (scenario !== null) {
       )
     );
     expect(
-      'the first asks for three cities kept until 202 and gives 50 gold, and the second is locked behind it with nothing counted yet',
+      'the first asks for three cities kept until 202, each named by its id and sent with what it is called, and gives 50 gold, and the second is locked behind it with nothing counted yet',
       [
         weiFirst?.objectives[0]?.condition?.type,
+        (weiFirst?.objectives[0]?.condition?.conditions ?? []).map(
+          ({ type, city, name, year }: any) => [type, typeof city, name ?? year]
+        ),
+        weiFirst === undefined ? [] : objectiveCities(weiFirst.objectives[0]),
+        weiFirst === undefined
+          ? []
+          : weiFirst.objectives.map(
+              (objective) => objectiveCities(objective).length
+            ),
         weiFirst?.objectives[0]?.progress,
         weiFirst?.objectives[0]?.reward,
         weiFirst?.objectives[1]?.requires,
@@ -1431,6 +1482,15 @@ if (scenario !== null) {
       ],
       [
         'all-of',
+        [
+          ['city-held', 'string', 'Xuchang'],
+          ['city-held', 'string', 'Luoyang'],
+          ['city-held', 'string', 'Chenliu'],
+          ['year-reached', 'undefined', 202],
+        ],
+        ['Xuchang', 'Luoyang', 'Chenliu'],
+        // Ye; Nanpi; the five cities Hebei opens with; the five Wu does.
+        [3, 1, 1, 5, 5],
         { current: 3, target: 4 },
         { gold: 50 },
         [STEPS[0]],
@@ -1485,18 +1545,18 @@ if (scenario !== null) {
       [true, true, 'Take Ye', true]
     );
 
-    // Shu has no storyline, in a game where Wei, the computer's, has its own.
+    // Shu has no storyline, and Wei's is a person's: the computer, playing Wei, is set none.
     const shuFollowed = followed(played, false);
 
     expect(
-      'a person as Shu is sent no objective, and nothing they are sent names one of Wei’s, whose computer player has them and is paid for the first all the same',
+      'a person as Shu is sent no objective, nothing they are sent names one of Wei’s, and with the computer playing Wei nobody has any: none is completed or paid for, and the save holds none',
       [
         played.story.sent.filter(({ objectives }) => objectives.length > 0),
         played.story.named,
-        played.story.rewards.filter(({ to }) => to !== 'Wei'),
-        played.story.rewards[0],
+        played.story.rewards,
+        played.story.saved,
       ],
-      [[], 0, [], { turn: 5, to: 'Wei', gold: 50 }]
+      [[], 0, [], 0]
     );
     expect(
       'so their page has no Objectives report and no line in the top bar, and is told nothing',

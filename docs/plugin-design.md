@@ -644,7 +644,8 @@ size})` straight after the unit and its letter, in a square at the tile's top ri
   for a report, line or link of its own keeps it, and that part is left out. The plugin's UI package brings only the
   words, by id: `Objectives.<id>.title`, `.story`, `.completed` and, optionally, `.failed`, in the `default`
   namespace. What is shown is worked out in `@civ-clone/ui-client/lib/objectives`, with no page needed. Steps still
-  locked are counted, not named.
+  locked are counted, not named. A condition that asks for a city is sent with what the city is called now
+  (`condition.name`), which the report lists under the story.
 - **Part years.** A game whose turn is part of a year (a scenario's two turns to the year) is told to the page as
   `GameData.yearsPerTurn`, read from the game's own calendar (`partYearsPerTurn` in `ui-worker-client`), and with an
   ending, a save's details and a first meeting's year. `yearLabel` takes it: with 0.5 the two turns are "Early 200 CE"

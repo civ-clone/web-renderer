@@ -17,6 +17,7 @@ import {
 import {
   ObjectiveWatch,
   objectiveChanges,
+  objectiveCities,
   objectiveFigure,
   objectiveLines,
   objectiveNotices,
@@ -170,6 +171,7 @@ const run = async (): Promise<void> => {
           story: 'Sun Quan’s fleet waits at the Red Cliffs.',
           progress: '3 of 5',
           reward: 1500,
+          cities: [],
         },
       ],
       completed: [
@@ -179,6 +181,7 @@ const run = async (): Promise<void> => {
           story: 'Yuan Shao holds Ye.',
           progress: null,
           reward: 150,
+          cities: [],
         },
       ],
       failed: [
@@ -188,6 +191,7 @@ const run = async (): Promise<void> => {
           story: '',
           progress: null,
           reward: null,
+          cities: [],
         },
       ],
       hidden: 2,
@@ -224,6 +228,54 @@ const run = async (): Promise<void> => {
       { kind: 'list', items: ['Take Ye'] },
       { kind: 'heading', text: 'Failed' },
       { kind: 'list', items: ['Hold the pass'] },
+    ]
+  );
+  // The cities a condition asks for, as core-objective sends them: each named by its id, with what it is called now.
+  const held = (city: string, name?: string) => ({
+      type: 'city-held',
+      city,
+      orDestroyed: true,
+      ...(name === undefined ? {} : { name }),
+    }),
+    north = objective(RIVER, 'active', {
+      condition: {
+        type: 'all-of',
+        conditions: [
+          held('City-6', 'Ye'),
+          {
+            type: 'any-of',
+            conditions: [held('City-7', 'Nanpi'), held('City-6', 'Ye')],
+          },
+          held('City-9'),
+          { type: 'year-reached', year: 207 },
+        ],
+      },
+    });
+
+  expect(
+    'the cities an objective asks for are read from what it is sent, however deep, each once and in order, and none where it asks for none or they aren’t named',
+    [
+      objectiveCities(north),
+      objectiveCities(
+        objective(YE, 'active', { condition: held('City-6', 'Ye') })
+      ),
+      objectiveCities(objective(YE, 'active', { condition: held('City-6') })),
+      objectiveCities(objective(YE, 'active')),
+      objectiveCities({ condition: null } as any),
+    ],
+    [['Ye', 'Nanpi'], ['Ye'], [], [], []]
+  );
+  expect(
+    'and the report says them under the story, as they are called now: one as City, several as Cities',
+    [
+      objectiveLines([north]).filter(({ kind }) => kind === 'fact'),
+      objectiveLines([
+        objective(YE, 'active', { condition: held('City-6', 'Yecheng') }),
+      ]).filter(({ kind }) => kind === 'fact'),
+    ],
+    [
+      [{ kind: 'fact', label: 'Cities', value: 'Ye, Nanpi' }],
+      [{ kind: 'fact', label: 'City', value: 'Yecheng' }],
     ]
   );
   expect(
