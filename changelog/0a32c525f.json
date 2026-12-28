@@ -1,0 +1,1 @@
+{"version":"0.1.0@0a32c525f","date":"2026-12-28T13:58:57.000Z","localChanges":["chore: work towards playing a game with other people by passing a save between you, not offered yet: under ?p2p=1 a game can have more than one person, and stops to be sent on when another's turn comes (#2346)"],"externalChanges":{}}
