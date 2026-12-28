@@ -8,6 +8,7 @@
 import { keyCapNodes } from '@civ-clone/ui-widgets/lib/keyCaps';
 import { keyMark } from '@civ-clone/ui-platform/lib/keyMark';
 import gameKeys, { helpCommands } from '@civ-clone/ui-client/lib/gameKeys';
+import { hasLandmarks } from '@civ-clone/ui-client/lib/landmarks';
 import { hasTileMarks } from '@civ-clone/ui-client/lib/tileMarks';
 import { keyName, keyToActions } from '@civ-clone/ui-client/lib/unitActionKeys';
 import Window from '@civ-clone/ui-component-window/Window';
@@ -123,6 +124,7 @@ const keyTable = (rows: [string[], string][]): HTMLDListElement => {
 export const gameKeyRows = (): [string[], string][] =>
   helpCommands
     .filter(([command]) => command !== 'toggleTileIcons' || hasTileMarks())
+    .filter(([command]) => command !== 'toggleLandmarkNames' || hasLandmarks())
     .map((commands): [string[], string] => [
       commands.map((command) => gameKeys[command]),
       t(`HowToPlay.key.${commands[0]}`),

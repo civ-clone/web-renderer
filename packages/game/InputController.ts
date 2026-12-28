@@ -14,6 +14,7 @@ import { mappedKeyFromEvent } from '@civ-clone/ui-platform/lib/mappedKey';
 import { openReport } from '@civ-clone/ui-client/lib/reports';
 import { openTradeRates } from '@civ-clone/ui-client/lib/tradeRates';
 import { t } from 'i18next';
+import { toggleLandmarkNames } from '@civ-clone/ui-client/lib/landmarkNames';
 import { toggleTileIcons } from '@civ-clone/ui-client/lib/tileIcons';
 
 // The game's keyboard on the page: reads each key press, asks `GameKeyboard` what it does, and carries it out (#2183).
@@ -259,6 +260,11 @@ export class InputController {
 
       case 'toggleTileIcons':
         toggleTileIcons();
+
+        return;
+
+      case 'toggleLandmarkNames':
+        toggleLandmarkNames();
 
         return;
 

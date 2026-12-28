@@ -90,6 +90,7 @@ i18next.addResources('en', 'default', {
   'GameOptions.rivals-walk': "Show other players' units moving on the 3D map",
   'GameOptions.grid-lines': 'Grid lines on the 3D map',
   'GameOptions.tile-icons': 'Icons over the tiles',
+  'GameOptions.landmark-names': 'Names of rivers, ranges and seas on the map',
   'GameOptions.colours': 'Colors on the 3D map',
   'GameOptions.colours-choice.filmic': 'Filmic',
   'GameOptions.colours-choice.neutral': 'Neutral',
@@ -525,6 +526,8 @@ i18next.addResources('en', 'default', {
   'HowToPlay.key.toggleUnits': 'Show or hide the units',
   'HowToPlay.key.toggleYields': 'Show or hide what each square yields',
   'HowToPlay.key.toggleTileIcons': 'Show or hide the icons over the tiles',
+  'HowToPlay.key.toggleLandmarkNames':
+    'Show or hide the names of rivers, ranges and seas on the map',
   'HowToPlay.key.firstAction': 'Go to the turn’s buttons',
   'HowToPlay.key.tradeRates': `Change your ${yieldMark('Gold')}tax, ${yieldMark(
     'Luxuries'

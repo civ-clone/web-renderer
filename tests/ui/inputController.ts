@@ -18,6 +18,15 @@ import InputController from '@civ-clone/ui-game/InputController';
 import gameKeys, { helpCommands } from '@civ-clone/ui-client/lib/gameKeys';
 import MapPortal from '@civ-clone/ui-map/MapPortal';
 import { tileIconsShown } from '@civ-clone/ui-client/lib/tileIcons';
+import {
+  GAME_LANDMARKS,
+  LandmarkModel,
+  landmarkModels,
+} from '@civ-clone/ui-client/lib/landmarks';
+import {
+  landmarkNamesShown,
+  toggleLandmarkNames,
+} from '@civ-clone/ui-client/lib/landmarkNames';
 import { tileMarks } from '@civ-clone/ui-client/lib/tileMarks';
 import { closeOpened } from '@civ-clone/ui-platform/lib/opened';
 import { onEndTurn } from '@civ-clone/ui-client/lib/endTurn';
@@ -698,6 +707,43 @@ const run = async (): Promise<void> => {
     [false, true, false]
   );
 
+  // `n`: nothing in a game whose map has no landmarks; the player's choice changed in one that has, once while it's
+  //  held.
+  press({ key: 'n' });
+
+  const unnamed = landmarkNamesShown(),
+    landmarks = new LandmarkModel();
+
+  landmarks.update([
+    {
+      id: 'fixture-han',
+      kind: 'river',
+      tiles: [1, 2, 3, 4, 5, 6].map((x) => ({ x, y: 1 })),
+    },
+  ]);
+
+  const leaveLandmarks = landmarkModels.register(GAME_LANDMARKS, landmarks);
+
+  press({ key: 'n' });
+  event = new KeyboardEvent('keydown', {
+    bubbles: true,
+    cancelable: true,
+    key: 'n',
+  });
+  Object.defineProperty(event, 'repeat', { value: true });
+  document.dispatchEvent(event);
+
+  const hidden = landmarkNamesShown();
+
+  press({ key: 'n' });
+  leaveLandmarks();
+
+  expect(
+    'n hides and shows the landmarks’ names on the map, where the map has any, once for a held key',
+    [unnamed, hidden, landmarkNamesShown()],
+    [true, false, true]
+  );
+
   // `g` held down: the player's choice changes once, not for each repeat.
   reset();
   event = new KeyboardEvent('keydown', {
@@ -1282,6 +1328,18 @@ const run = async (): Promise<void> => {
     mark: () => null,
   });
 
+  // And landmarks on its map, as their names' key does nothing without.
+  const landmarksForHelp = new LandmarkModel();
+
+  landmarksForHelp.update([
+    { id: 'fixture-han', kind: 'river', tiles: [{ x: 1, y: 1 }] },
+  ]);
+
+  const leaveLandmarksForHelp = landmarkModels.register(
+    GAME_LANDMARKS,
+    landmarksForHelp
+  );
+
   // A window that fails to open is only logged (`openReport`), so the log is checked too (#1684).
   const logged: string[] = [],
     logError = console.error;
@@ -1308,6 +1366,7 @@ const run = async (): Promise<void> => {
       dialogs = document.querySelectorAll('dialog').length,
       zoomed = zooms.length,
       icons = tileIconsShown(),
+      names = landmarkNamesShown(),
       ended = endTurnEvents;
 
     reset();
@@ -1320,6 +1379,7 @@ const run = async (): Promise<void> => {
       calls.length > 0 ||
       zooms.length > zoomed ||
       tileIconsShown() !== icons ||
+      landmarkNamesShown() !== names ||
       endTurnEvents > ended ||
       document.querySelectorAll('dialog').length > dialogs;
 
@@ -1335,6 +1395,13 @@ const run = async (): Promise<void> => {
   }
 
   unmarkForHelp();
+  leaveLandmarksForHelp();
+
+  // As it was: the names shown.
+  if (!landmarkNamesShown()) {
+    toggleLandmarkNames();
+  }
+
   process.off('unhandledRejection', rejected);
   console.error = logError;
   answers = null;

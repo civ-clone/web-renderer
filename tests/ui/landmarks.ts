@@ -18,13 +18,16 @@ import {
 import {
   LandmarkModel,
   LandmarkWatch,
+  hasLandmarks,
   landmarkName,
   landmarkNamed,
   landmarkNotices,
   landmarksLine,
   landmarksOf,
+  onLandmarksChanged,
   readableId,
-} from '../../packages/client/lib/landmarks';
+  shownLandmarks,
+} from '@civ-clone/ui-client/lib/landmarks';
 import {
   Player,
   PlayerLandmark,
@@ -850,9 +853,16 @@ const run = async (): Promise<void> => {
 
     unseen.begin();
     expect(
-      'a player who has seen none of a map’s landmarks has no lines yet, and is told of the first they find',
-      [there(), unseen.update([river]), there()],
-      [[false, false], [YELLOW], [true, true]]
+      'a player who has seen none of a map’s landmarks is in a game that has them all the same (so what shows and hides their names is there from the start), with no line on any tile, and is told of the first they find',
+      [
+        there(),
+        hasLandmarks(),
+        shownLandmarks()?.size,
+        shownFor(4, 2).tooltip,
+        unseen.update([river]),
+        hasLandmarks(),
+      ],
+      [[true, true], true, 0, [], [YELLOW], true]
     );
     unseen.scope.dispose();
     unseen.followed.dispose();
@@ -893,6 +903,47 @@ const run = async (): Promise<void> => {
     );
     watched.scope.dispose();
     watched.followed.dispose();
+  }
+
+  {
+    // What the map writes their names from: the game's landmarks, there only while the game has any.
+    const heard: number[] = [],
+      stop = onLandmarksChanged(() => void heard.push(1)),
+      none = game(undefined),
+      without = [hasLandmarks(), shownLandmarks(), heard.splice(0).length];
+
+    none.update([river]);
+
+    const found = [
+      hasLandmarks(),
+      shownLandmarks() === none.followed.model,
+      heard.splice(0).length > 0,
+    ];
+
+    none.update([river]);
+
+    const same = heard.splice(0).length;
+
+    none.update([{ ...river, tiles: [...river.tiles, { x: 0, y: 2 }] }]);
+
+    const more = heard.splice(0).length;
+
+    none.scope.dispose();
+    none.followed.dispose();
+    expect(
+      'the game’s landmarks are there for the map to write their names from once the player’s data says anything of them, what follows them is told as one is found or more of one is seen and not otherwise, and they go with the game',
+      [
+        without,
+        found,
+        same,
+        more,
+        hasLandmarks(),
+        shownLandmarks(),
+        heard.splice(0).length > 0,
+      ],
+      [[false, null, 0], [true, true, true], 0, 1, false, null, true]
+    );
+    stop();
   }
 
   {

@@ -18,6 +18,11 @@ import howToPlayPrompt, {
 import { applyInterface } from '@civ-clone/ui-platform/lib/interfaceMode';
 import { keyToActions } from '@civ-clone/ui-client/lib/unitActionKeys';
 import gameKeys from '@civ-clone/ui-client/lib/gameKeys';
+import {
+  GAME_LANDMARKS,
+  LandmarkModel,
+  landmarkModels,
+} from '@civ-clone/ui-client/lib/landmarks';
 import { tileMarks } from '@civ-clone/ui-client/lib/tileMarks';
 import i18next from 'i18next';
 import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
@@ -261,6 +266,32 @@ const run = async (): Promise<void> => {
     expect(
       'the tiles’ icons’ key is listed only in a game that marks tiles',
       [before, during, listsIcons()],
+      [false, true, false]
+    );
+  }
+
+  {
+    const listsNames = (): boolean =>
+        gameKeyRows().some(([[key]]) => key === gameKeys.toggleLandmarkNames),
+      before = listsNames(),
+      landmarks = new LandmarkModel();
+
+    landmarks.update([
+      {
+        id: 'fixture-han',
+        kind: 'river',
+        tiles: [1, 2, 3, 4, 5, 6].map((x) => ({ x, y: 1 })),
+      },
+    ]);
+
+    const leave = landmarkModels.register(GAME_LANDMARKS, landmarks),
+      during = listsNames();
+
+    leave();
+
+    expect(
+      'the landmarks’ names’ key is listed only in a game whose map has landmarks',
+      [before, during, listsNames()],
       [false, true, false]
     );
   }

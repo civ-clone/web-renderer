@@ -1,5 +1,6 @@
 import { Player, PlayerLandmark } from '@civ-clone/ui-protocol/types';
 import { Notification } from '../game/NotificationQueue';
+import { Registry } from '@civ-clone/ui-platform/lib/registry';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
 
 // The named parts of a game's map (#2124), as any plugin defines them with core-landmark: a river, a mountain range, a
@@ -155,19 +156,25 @@ export class LandmarkModel {
   #byId = new Map<string, KnownLandmark>();
   #known: string | null = null;
   #version = 0;
+  #whose = '';
+  #offered = false;
 
   /**
    * Takes a player's landmarks as they are now (`landmarksOf`), or none. Whether anything had changed, so that it
    *  was put together again.
    */
   update(landmarks: PlayerLandmark[] | null, whose = ''): boolean {
-    const known = `${whose}|${fingerprint(landmarks ?? [])}`;
+    const known = `${whose}|${landmarks === null ? 'none' : ''}|${fingerprint(
+      landmarks ?? []
+    )}`;
 
     if (known === this.#known) {
       return false;
     }
 
     this.#known = known;
+    this.#whose = whose;
+    this.#offered = landmarks !== null;
     this.#version++;
     this.#at = new Map();
     this.#byId = new Map();
@@ -216,6 +223,24 @@ export class LandmarkModel {
     return this.#version;
   }
 
+  /** Whose landmarks these are: the player's id, as `update` was last given it. */
+  get whose(): string {
+    return this.#whose;
+  }
+
+  /**
+   * Whether the player's data says anything of landmarks at all, even that they have seen none: so whether the
+   *  game's map has any.
+   */
+  get offered(): boolean {
+    return this.#offered;
+  }
+
+  /** How many landmarks the player has seen any of. */
+  get size(): number {
+    return this.#byId.size;
+  }
+
   /** Every landmark the player has seen any of, in order. */
   all(): KnownLandmark[] {
     return [...this.#byId.values()];
@@ -241,6 +266,57 @@ export class LandmarkModel {
     return this.at(x, y).map(({ name }) => name);
   }
 }
+
+/**
+ * The landmarks of the game on the page, where it has any: its player's, as `followLandmarks` keeps them, under
+ *  `GAME_LANDMARKS`. There for what draws the game without being handed them, the map's layer above all, and gone
+ *  with the game.
+ */
+export const landmarkModels = new Registry<LandmarkModel>(
+  'landmarks',
+  (model, id): void => {
+    if (!(model instanceof LandmarkModel)) {
+      throw new TypeError(`${id} must be a LandmarkModel.`);
+    }
+  }
+);
+
+export const GAME_LANDMARKS = 'game';
+
+/** The landmarks of the game on the page, or `null` in a game with none. */
+export const shownLandmarks = (): LandmarkModel | null =>
+  landmarkModels.get(GAME_LANDMARKS) ?? null;
+
+/**
+ * Whether the game on the page is one whose map has landmarks: its player's data says which they have seen, even
+ *  where that is none yet. So true from a game's start, and what hides and shows their names (Options, `n`, How to
+ *  play) is there throughout it, not from the first one found.
+ */
+export const hasLandmarks = (): boolean => shownLandmarks()?.offered ?? false;
+
+const changeListeners = new Set<() => void>();
+
+/**
+ * Calls `changed` whenever the landmarks of the game on the page have: one found, more of one seen, or the game's
+ *  gone. Returns what stops it.
+ */
+export const onLandmarksChanged = (changed: () => void): (() => void) => {
+  changeListeners.add(changed);
+
+  return (): void => void changeListeners.delete(changed);
+};
+
+/** Says the landmarks of the game on the page have changed. One told that fails is logged, and the rest still told. */
+export const landmarksChanged = (): void =>
+  changeListeners.forEach((changed) => {
+    try {
+      changed();
+    } catch (error) {
+      console.error('Something following the landmarks failed:', error);
+    }
+  });
+
+landmarkModels.onChange(landmarksChanged);
 
 /** A tile's landmarks' names as one line, "Yellow River, North China Plain", or `null` for a tile in none. */
 export const landmarksLine = (names: string[]): string | null =>

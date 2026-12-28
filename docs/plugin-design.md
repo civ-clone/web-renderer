@@ -664,7 +664,14 @@ size})` straight after the unit and its letter, in a square at the tile's top ri
   that takes no "the") and `Landmarks.<id>.found` (the notice's whole sentence, with `{{name}}` and `{{named}}`). One
   with no words is its id as words, and one that carries a `name` of its own (named during play) is that, read as a
   translation's key first. Which landmarks a tile is part of, and the seen tiles of each, are `LandmarkModel` in
-  `@civ-clone/ui-client/lib/landmarks`, with no page needed.
+  `@civ-clone/ui-client/lib/landmarks`, with no page needed. Each name is also written along its landmark on the map,
+  as a map's are (`LandmarkNames`, a layer of the 2D map's own, over the land and under the units and cities): a
+  river's along its course, an area's the way it is longest through its middle, in capitals spread along it, only
+  along the tiles seen, and not at all until those can hold it. Where the line goes and where each letter sits are
+  sums in `@civ-clone/ui-client/lib/landmarkLabels` (`spineOf`, `placeName`), which know no grid, so the square,
+  isometric and hexagonal maps share them. The player hides the names with `n` or in Options (Map), which is kept
+  (`landmarkNames`), and both are there only in a game whose map has landmarks. A plugin needs to do nothing for any
+  of it.
 - **HUD player stats.** The top bar's stats take their order from `playerStats` in
   `@civ-clone/ui-client/lib/playerStats`: research is 10, age 20, warming 30, treasury 40, government 50 and
   trade rates 60. A plugin's stat says what it is (`figure({player, transport})`: a label, a value, a detail and its

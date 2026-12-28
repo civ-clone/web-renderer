@@ -22,6 +22,8 @@ export const gameKeys = {
   toggleYields: 'y',
   // Only where a game's plugins mark tiles (`tileMarks`).
   toggleTileIcons: 'v',
+  // Only where a game's map has landmarks (`landmarkNames`): their names on the map.
+  toggleLandmarkNames: 'n',
   // Civilization V's: only a map with lines of its own to draw does anything (the 3D map, not offered).
   toggleGrid: 'g',
   zoomIn: 'z',
@@ -46,7 +48,7 @@ export const zoomKeys: { [key: string]: number } = {
 /**
  * What the How to play help lists, in its order: each command it names, with the keys that do it. Commands of a map
  *  that turns or draws its grid's lines (the 3D map, not offered) and the cheats aren't listed. The help leaves out
- *  `toggleTileIcons` in a game with no tile marks.
+ *  `toggleTileIcons` in a game with no tile marks, and `toggleLandmarkNames` in one whose map has no landmarks.
  */
 export const helpCommands: GameCommand[][] = [
   ['endTurn'],
@@ -57,6 +59,7 @@ export const helpCommands: GameCommand[][] = [
   ['toggleUnits'],
   ['toggleYields'],
   ['toggleTileIcons'],
+  ['toggleLandmarkNames'],
   ['firstAction'],
   ['tradeRates', 'tradeRatesDown'],
   ['civilopedia'],

@@ -1,8 +1,11 @@
 import {
+  GAME_LANDMARKS,
   LANDMARK_FOUND,
   LandmarkModel,
   LandmarkWatch,
+  landmarkModels,
   landmarkNotices,
+  landmarksChanged,
   landmarksLine,
   landmarksOf,
 } from '../lib/landmarks';
@@ -15,9 +18,9 @@ import { unitDetailRows } from '../lib/unitDetailRows';
 
 // The named parts of a game's map on the page (#2124), whichever plugin defines them: which of them a tile is part
 //  of, under the active unit's tile and in a tile's tooltip, and a notice as each is found, each through what a
-//  plugin's own would go through (`unitDetailRows`, `squareTooltipRows`, a notice as data). None of it is there until
-//  the player has a landmark, so a game with none is as it was. Only ever from the player's own data, which holds
-//  what they have seen and no more.
+//  plugin's own would go through (`unitDetailRows`, `squareTooltipRows`, a notice as data). None of it is there in a
+//  game whose players' data says nothing of landmarks, so a game with none is as it was. Only ever from the player's
+//  own data, which holds what they have seen and no more.
 
 /** What its lines are registered as. */
 export const LANDMARKS_LINE = 'landmarks';
@@ -69,10 +72,16 @@ export const followLandmarks = (
     },
     line = (x: number, y: number): string | null =>
       landmarksLine(model.namesAt(x, y)),
-    // Once, the first time the player has any: the line under the active unit's tile, in both interfaces, and the
-    //  row of a tile's tooltip.
+    // Once, the first time the player's data says anything of landmarks (that they have seen none yet, even): the
+    //  line under the active unit's tile, in both interfaces, the row of a tile's tooltip, and the landmarks
+    //  themselves for the map to write their names from.
     register = (): void => {
       registered = true;
+
+      part(
+        'their names on the map',
+        (): void => void scope.register(landmarkModels, GAME_LANDMARKS, model)
+      );
 
       part(
         'the line under a unit’s tile',
@@ -108,10 +117,13 @@ export const followLandmarks = (
       const current = player(),
         landmarks = landmarksOf(current);
 
-      model.update(landmarks, current?.id ?? '');
+      const changed = model.update(landmarks, current?.id ?? '');
 
-      if (!registered && landmarks !== null && landmarks.length > 0) {
+      if (!registered && landmarks !== null) {
+        // Which says they have changed, as it adds them.
         register();
+      } else if (changed && registered) {
+        landmarksChanged();
       }
 
       return landmarks;

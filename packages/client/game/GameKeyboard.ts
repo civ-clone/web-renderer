@@ -6,6 +6,7 @@ import { gameLacks } from '../lib/gameLacks';
 import { PlayerAction, Tile, Unit } from '@civ-clone/ui-protocol/types';
 import gameKeys, { zoomKeys } from '../lib/gameKeys';
 import reportEntries, { reportForKey } from '../lib/reportEntries';
+import { hasLandmarks } from '../lib/landmarks';
 import { hasTileMarks } from '../lib/tileMarks';
 
 /** Something a key asks of the interface. */
@@ -30,6 +31,7 @@ export type KeyCommand =
   | { do: 'toggleUnits' }
   | { do: 'toggleYields' }
   | { do: 'toggleTileIcons' }
+  | { do: 'toggleLandmarkNames' }
   | { do: 'toggleGrid' }
   | { do: 'zoom'; steps: number }
   // Turns the map, by eighths of a turn, or back to north.
@@ -298,6 +300,13 @@ export class GameKeyboard {
     if (key === gameKeys.toggleTileIcons) {
       return !repeat && hasTileMarks()
         ? shared({ do: 'toggleTileIcons' })
+        : shared();
+    }
+
+    // The landmarks' names on the map, the same way: nothing in a game whose map has none.
+    if (key === gameKeys.toggleLandmarkNames) {
+      return !repeat && hasLandmarks()
+        ? shared({ do: 'toggleLandmarkNames' })
         : shared();
     }
 

@@ -14,6 +14,7 @@ import {
 } from './map3dOptions';
 import { AUTOSAVE_CHOICES } from './browserSaves';
 import { hasFeature } from '@civ-clone/ui-platform/lib/interfaceMode';
+import { hasLandmarks } from './landmarks';
 import { hasTileMarks } from './tileMarks';
 import { instance as options } from '@civ-clone/ui-platform/GameOptionsRegistry';
 import { map3dOptionsApply } from './map3dChoice';
@@ -102,6 +103,8 @@ export const gameOptions = {
   ),
   // Whether every mark a game's plugins put on a tile has its icon, in a game that has any. See `tileIcons`.
   tileIcons: flag('tile-icons', false, hasTileMarks),
+  // Whether the landmarks' names are written on the map (#2124), in a game whose map has any. See `landmarkNames`.
+  landmarkNames: flag('landmark-names', true, hasLandmarks),
   // The tooltip for the tile under the mouse (#748), where the interface has it.
   squareTooltips: flag('square-tooltips', true, () =>
     hasFeature('squareTooltips')
@@ -142,6 +145,7 @@ export const optionScreen: readonly {
       'lockVerticalEdges',
       'unitMarker',
       'tileIcons',
+      'landmarkNames',
       'squareTooltips',
     ],
   },

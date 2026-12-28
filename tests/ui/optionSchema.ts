@@ -56,6 +56,7 @@ expect('what each option starts as', optionDefaults(), {
   lockVerticalEdges: false,
   unitMarker: 'theme',
   tileIcons: false,
+  landmarkNames: true,
   squareTooltips: true,
   map3dUnitSize: 1,
   map3dWalks: 'normal',
@@ -102,6 +103,7 @@ expect(
       'lockVerticalEdges',
       'unitMarker',
       'tileIcons',
+      'landmarkNames',
       'squareTooltips',
     ],
     [

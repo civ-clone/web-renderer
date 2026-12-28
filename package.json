@@ -299,6 +299,7 @@
     "test:worker-sizes": "node tools/run-suite.js engine worldSizesData",
     "test:objectives": "node tools/run-suite.js ui objectives",
     "test:landmarks": "node tools/run-suite.js ui landmarks",
+    "test:landmark-names": "node tools/run-suite.js ui landmarkNames",
     "test:year-label": "node tools/run-suite.js ui yearLabel",
     "test:yield-marks": "node tools/run-suite.js ui yieldMarks",
     "test:yields-3d": "node tools/run-suite.js ui yields3d",
