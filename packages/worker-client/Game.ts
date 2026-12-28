@@ -3,7 +3,15 @@ import DataTransferClient from './DataTransferClient';
 import { registerPeopleRules } from './lib/people';
 import RemoteSeatTransport from './RemoteSeatTransport';
 import { REMOTE_SEATS, RemoteInbound } from '@civ-clone/ui-protocol/lib/remote';
-import { opensAs, sentNotice } from '@civ-clone/ui-protocol/lib/passedOn';
+import {
+  Handover,
+  LONGEST_HANDOVER_NAME,
+  MOST_HANDOVERS,
+  handovers,
+  opensAs,
+  rememberHandovers,
+  sentNotice,
+} from '@civ-clone/ui-protocol/lib/passedOn';
 import Player from '@civ-clone/core-player/Player';
 import { SaveGame } from '@civ-clone/core-save-game/SaveGame';
 import SimpleAIClient from '@civ-clone/simple-ai-client/SimpleAIClient';
@@ -165,6 +173,9 @@ export class Game implements IGame {
   #away: Map<string, DataTransferClient> = new Map();
   // What a loaded file kept of what each player was told while they were away, by player id, until their client is made.
   #notices: Map<string, Notification[]> = new Map();
+  // Each time the game has been passed on, or the computer given a person's seat (#2128), in order: kept in its saves,
+  //  for a page to tell a file that is older than one it has seen, or that carried on differently.
+  #handovers: Handover[] = [];
   // Whose turn the game is waiting at, who is away, by player id: whose the save that passes it on is to open.
   #passingTo: string | null = null;
   // Whether other people are in the game who play at pages of their own in turn (#2128), known before any client is made.
@@ -432,6 +443,7 @@ export class Game implements IGame {
         also?: string[];
         rubble?: ReturnType<typeof rubbleInstance.toJSON>;
         notices?: { [playerId: string]: Notification[] };
+        handovers?: Handover[];
         opensAs?: string;
         kits?: ReturnType<typeof kitsInstance.toJSON>;
         game?: string;
@@ -479,6 +491,11 @@ export class Game implements IGame {
       }
 
       // What each player who is away has been told since they last played (#2128), for their own page to tell them.
+      // And each time it has been passed on, which a game played by one person never has been.
+      if (this.#handovers.length > 0) {
+        file.handovers = this.#handovers;
+      }
+
       const notices = Object.fromEntries(
         [...this.#away]
           .map(([playerId, client]): [string, Notification[]] => [
@@ -1429,6 +1446,24 @@ export class Game implements IGame {
 
     this.#forgetAway();
     this.#shared = people.length > 1;
+    this.#handovers = handovers((file as { handovers?: unknown }).handovers);
+
+    // The people the file has whose seats the page has given to the computer, in a game that had more than one: each
+    //  is said in its history, once the game is back, so their own turn, if they take it after all, shows as the game
+    //  having split.
+    const filed = (Array.isArray(file.clients) ? file.clients : []).filter(
+        (descriptor, index, all) =>
+          (players.size === 0 || players.has(descriptor.playerId)) &&
+          seatFromDescriptor(descriptor).kind === 'human' &&
+          all.findIndex(({ playerId }) => playerId === descriptor.playerId) ===
+            index
+      ),
+      takenOver =
+        filed.length > 1
+          ? filed.filter(
+              ({ playerId }) => changed.get(playerId)?.kind === 'computer'
+            )
+          : [];
 
     const { notices } = file as SaveGame & { notices?: unknown };
 
@@ -1522,6 +1557,18 @@ export class Game implements IGame {
             );
             markCityStates(defaultGame);
 
+            if (
+              takenOver.filter((descriptor) =>
+                this.#handedOver(
+                  descriptor.playerId,
+                  seatFromDescriptor(descriptor).name,
+                  true
+                )
+              ).length > 0
+            ) {
+              this.#sayHandovers();
+            }
+
             this.#observer?.observeFirst();
 
             // The fixed game, as it is now, kept beside the save it was fixed from, which is left as it was: saved
@@ -1584,12 +1631,68 @@ export class Game implements IGame {
 
     this.#passingTo = player.id();
 
+    // Passed on by whoever is here, once for this stop: the game saved here again, or loaded from a save made here,
+    //  is the same handover, and not another.
+    if (reader !== null) {
+      const turn = turnInstance.value(),
+        last = this.#handovers[this.#handovers.length - 1];
+
+      if (
+        last === undefined ||
+        last.computer === true ||
+        last.turn !== turn ||
+        last.seat !== reader.id()
+      ) {
+        // Said only as it happens: a stop come back to from an old save is no news, and what the browser has seen
+        //  since stays what it remembers.
+        if (
+          this.#handedOver(
+            reader.id(),
+            this.#seats.get(this.#localPlayerClient!)?.name
+          )
+        ) {
+          this.#sayHandovers();
+        }
+      }
+    }
+
     this.#transport.send('passOn', {
       name: seat?.name ?? null,
       civilization:
         reader !== null && hasMet(reader, player, registries)
           ? player.civilization().sourceClass().name
           : null,
+    });
+  }
+
+  // One more for the game's history: `seat`'s player passed it on, or the computer was given their seat.
+  //  Whether there was room for it: a history as long as one is read is added to no more.
+  #handedOver(seat: string, name?: unknown, computer = false): boolean {
+    if (this.#handovers.length >= MOST_HANDOVERS) {
+      return false;
+    }
+
+    this.#handovers.push({
+      // Not from the game's own numbers, as its id isn't (`lib/gameId.ts`).
+      id: Array.from(crypto.getRandomValues(new Uint32Array(2)), (part) =>
+        part.toString(36)
+      ).join(''),
+      turn: turnInstance.value(),
+      seat,
+      ...(typeof name !== 'string' || name === ''
+        ? {}
+        : { name: name.slice(0, LONGEST_HANDOVER_NAME) }),
+      ...(computer ? { computer: true as const } : {}),
+    });
+
+    return true;
+  }
+
+  // The page is told the game's history as it is now, for its browser to remember.
+  #sayHandovers(): void {
+    this.#transport.send('handovers', {
+      game: gameIdInstance.value(),
+      ...rememberHandovers(this.#handovers),
     });
   }
 
@@ -1621,6 +1724,7 @@ export class Game implements IGame {
     this.#remotes.clear();
     this.#remotesGreeted = false;
     this.#forgetAway();
+    this.#handovers = [];
 
     // Whether other people take their turns in this game at pages of their own (#2128): away, or joined from a link
     //  (#162), whose host's it is no more than anybody's.

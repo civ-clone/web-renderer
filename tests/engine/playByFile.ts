@@ -23,6 +23,12 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { ClientDescriptor } from '@civ-clone/core-save-game/SaveGame';
+import {
+  Handover,
+  RememberedHandovers,
+  compareHandovers,
+  rememberHandovers,
+} from '@civ-clone/ui-protocol/lib/passedOn';
 import { instance as clientRegistryInstance } from '@civ-clone/core-client/ClientRegistry';
 import { instance as currentPlayerRegistryInstance } from '@civ-clone/core-player/CurrentPlayerRegistry';
 import { instance as playerRegistryInstance } from '@civ-clone/core-player/PlayerRegistry';
@@ -67,6 +73,11 @@ type Report = {
   // Whose it says it is to open.
   opensAs: string | null;
   current: unknown;
+  // Its history of being passed on, as the file has it, as a second save of the same stop has it, and as the page
+  //  was last told it.
+  handovers: Handover[];
+  handoversAgain: Handover[];
+  said: ({ game: string } & RememberedHandovers) | null;
 };
 
 const SEATS = [
@@ -80,7 +91,7 @@ const SEATS = [
 
 const scenarioIndex = process.argv.indexOf('--scenario'),
   scenario = scenarioIndex === -1 ? null : process.argv[scenarioIndex + 1],
-  [input, output] =
+  [input, output, whose] =
     scenarioIndex === -1 ? [] : process.argv.slice(scenarioIndex + 2);
 
 // One page's part of the game in this process, driven through the worker's receivers as the page drives it, which
@@ -135,6 +146,9 @@ const play = (name: string, from: string, to?: string): void => {
       notices: {},
       opensAs: null,
       current: null,
+      handovers: [],
+      handoversAgain: [],
+      said: null,
     },
     finish = (failed: string | null = null): never => {
       report.failed = failed;
@@ -156,6 +170,9 @@ const play = (name: string, from: string, to?: string): void => {
               .name ?? 'none'
         );
       report.turn = turnInstance.value();
+      report.said =
+        sent.filter(({ channel }) => channel === 'handovers').pop()?.data ??
+        null;
       report.civilizations = playerRegistryInstance
         .entries()
         .map((player) => player.civilization().sourceClass().name);
@@ -207,6 +224,18 @@ const play = (name: string, from: string, to?: string): void => {
       report.notices = file.notices ?? {};
       report.opensAs = file.opensAs ?? null;
       report.current = file.registries.currentPlayers[0] ?? null;
+      report.handovers = file.handovers ?? [];
+
+      // The same stop saved again, as "Download it again" does, and as the player's own save of it would.
+      receivers.get('save')!({ name: 'passed on again', passOn: true });
+      receivers.get('save')!({ name: 'kept' });
+
+      const again = sent
+        .filter(({ channel }) => channel === 'saveGame')
+        .slice(1)
+        .map(({ data }) => JSON.parse(data.data).handovers ?? []);
+
+      report.handoversAgain = again.length === 2 ? again.flat() : [];
 
       writeFileSync(to!, saved!.data.data);
     };
@@ -243,6 +272,27 @@ const play = (name: string, from: string, to?: string): void => {
 
     if (name === 'pass') {
       receivers.get('setOption')!({ name: 'automateLocalPlayer', value: true });
+    }
+
+    // The computer given the seat of the person named, as the resume window would have it, and the game saved.
+    if (name === 'take') {
+      receivers.get('load')!({
+        data,
+        seats: { [whose!]: { kind: 'computer', ai: 'SimpleAIClient' } },
+      });
+
+      if (!(await until(() => has('handovers') || has('loadFailed')))) {
+        finish('the page was never told the game’s history');
+      }
+
+      receivers.get('save')!({ name: 'taken over' });
+
+      report.handovers =
+        JSON.parse(
+          sent.find(({ channel }) => channel === 'saveGame')?.data.data ?? '{}'
+        ).handovers ?? [];
+
+      finish();
     }
 
     receivers.get('load')!({ data });
@@ -298,7 +348,7 @@ const play = (name: string, from: string, to?: string): void => {
 };
 
 if (scenario !== null) {
-  if (!['start', 'pass', 'open'].includes(scenario) || !input) {
+  if (!['start', 'pass', 'open', 'take'].includes(scenario) || !input) {
     process.stderr.write(`FAIL playByFile: bad scenario '${scenario}'\n`);
     process.exit(1);
   }
@@ -409,8 +459,32 @@ if (scenario !== null) {
     ]
   );
 
+  expect(
+    'the file’s history says the first person passed it on, at that turn, and the page is told the same',
+    [
+      started.handovers.map(({ seat, name, turn, computer }) => [
+        seat,
+        name,
+        turn,
+        computer ?? false,
+      ]),
+      started.said,
+    ],
+    [
+      [[ann, 'Ann', started.turn, false]],
+      { game: started.gameId, ...rememberHandovers(started.handovers) },
+    ]
+  );
+  expect(
+    'saved again at the same stop, by either route, it is the same handover and not another',
+    started.handoversAgain,
+    [...started.handovers, ...started.handovers]
+  );
+
   let last = started,
     toldOfKept = 0;
+
+  const histories: Handover[][] = [started.handovers];
 
   for (let round = 1; round <= ROUNDS; round++) {
     const [here, away, awayName] =
@@ -459,9 +533,62 @@ if (scenario !== null) {
       []
     );
 
+    expect(
+      `round ${round}: the history has one more entry, by the player who played, after those it had`,
+      [
+        passed.handovers.slice(0, -1),
+        passed.handovers.slice(-1).map(({ seat }) => seat),
+        passed.handoversAgain,
+        passed.said?.count,
+      ],
+      [
+        last.handovers,
+        [here],
+        [...passed.handovers, ...passed.handovers],
+        round + 1,
+      ]
+    );
+
+    histories.push(passed.handovers);
+
     toldOfKept += passed.kept.length;
     last = passed;
   }
+
+  expect(
+    'every handover has an id of its own',
+    new Set(last.handovers.map(({ id }) => id)).size,
+    ROUNDS + 1
+  );
+
+  // What a browser that has seen one file makes of another: an older one, a newer one, and the game played on twice
+  //  from the same file.
+  const replayed = run('pass', path(2), join(directory, 'replayed.json')),
+    seen = (history: Handover[]) => rememberHandovers(history);
+
+  expect('a file already played on from plays again', replayed.failed, null);
+  expect(
+    'a later file continues an earlier one, an earlier one is older than a later one, and a file is the same as itself',
+    [
+      compareHandovers(seen(histories[3]!), histories[7]!).is,
+      compareHandovers(seen(histories[7]!), histories[3]!).is,
+      compareHandovers(seen(histories[7]!), histories[7]!).is,
+    ],
+    ['newer', 'older', 'same']
+  );
+  expect(
+    'played on twice from one file, the game has split: where, and who played each side, is said from either side',
+    [
+      compareHandovers(seen(histories[ROUNDS]!), replayed.handovers),
+      compareHandovers(seen(replayed.handovers), histories[ROUNDS]!),
+      replayed.handovers[3]!.id === histories[3]![3]!.id,
+    ],
+    [
+      { is: 'split', mine: histories[3]![3], theirs: replayed.handovers[3] },
+      { is: 'split', mine: replayed.handovers[3], theirs: histories[3]![3] },
+      false,
+    ]
+  );
 
   expect(
     'somebody was told of something that happened while they were away',
@@ -557,6 +684,57 @@ if (scenario !== null) {
     'as them, with the game waiting to be passed on',
     [theirs.sentWhole, theirs.order.includes('passOn')],
     [[other], true]
+  );
+
+  expect(
+    'and the stop is the handover it already was, so the page is told of none, and a browser that has seen more goes on remembering it',
+    theirs.said,
+    null
+  );
+
+  // The computer given a person's seat as the file is opened is in the history too, so that person's own turn, if
+  //  they take it after all, shows as a split.
+  const taken = run('take', path(ROUNDS), '-', other);
+
+  expect(
+    'a file opens with a person’s seat given to the computer',
+    taken.failed,
+    null
+  );
+  expect(
+    'which the history says, after what it had, and the page is told',
+    [
+      taken.handovers.slice(0, -1),
+      taken.handovers
+        .slice(-1)
+        .map(({ seat, name, computer }) => [seat, name, computer]),
+      taken.said?.count,
+    ],
+    [last.handovers, [[other, other === ann ? 'Ann' : 'Bob', true]], ROUNDS + 2]
+  );
+
+  // A history is a file's to have written too: it is read as far as it is one, and no further.
+  const rewritten = run(
+    'pass',
+    edited('history', {
+      handovers: [
+        last.handovers[0],
+        { id: '<img src=x>', turn: 1, seat: ann },
+        last.handovers[1],
+      ],
+    }),
+    join(directory, 'rewritten.json')
+  );
+
+  expect('a file with an odd history plays', rewritten.failed, null);
+  expect(
+    'and passed on, has only what of it was a history, and the new handover',
+    [
+      rewritten.handovers.length,
+      rewritten.handovers[0],
+      rewritten.handovers.every(({ id }) => /^[a-z0-9-]+$/.test(id)),
+    ],
+    [2, last.handovers[0], true]
   );
 
   // And a file with nothing where its players at turn should be opens as the first person.

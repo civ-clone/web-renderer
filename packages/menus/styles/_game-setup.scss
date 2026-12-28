@@ -65,6 +65,11 @@
     button.resume {
       margin: 0.5rem;
     }
+
+    // A file that is old, or whose game has split (#2128).
+    .resume-warning {
+      font-weight: var(--type-strong-weight);
+    }
   }
 }
 

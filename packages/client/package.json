@@ -69,6 +69,7 @@
     "./lib/government": "./lib/government.ts",
     "./lib/hallOfFame": "./lib/hallOfFame.ts",
     "./lib/haltedUnits": "./lib/haltedUnits.ts",
+    "./lib/handovers": "./lib/handovers.ts",
     "./lib/happinessCauses": "./lib/happinessCauses.ts",
     "./lib/instanceOf": "./lib/instanceOf.ts",
     "./lib/interactionLabels": "./lib/interactionLabels.ts",

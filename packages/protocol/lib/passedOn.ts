@@ -78,3 +78,145 @@ export const sentNotice = (value: unknown): SentNotice | null => {
 
   return named(hierarchy) || named(objects) ? null : { hierarchy, objects };
 };
+
+/**
+ * One time the game was passed on (#2128), or the computer was given a person's seat: at which turn, whose seat it was,
+ *  by player id (who passed it on, or whose the computer took), and their name as the game has it. Its id is its own,
+ *  drawn as it happens, so two that happened apart are never the same one.
+ */
+export type Handover = {
+  id: string;
+  turn: number;
+  seat: string;
+  name?: string;
+  computer?: true;
+};
+
+/** The most of them a file is read for: far more than a game has. */
+export const MOST_HANDOVERS = 10000;
+
+/** The longest name one is read with. */
+export const LONGEST_HANDOVER_NAME = 100;
+
+/** `value` as one, or null where it isn't: only what one has, read as a file anybody can have written. */
+export const handover = (value: unknown): Handover | null => {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return null;
+  }
+
+  const { id, turn, seat, name, computer } = value as {
+    [key: string]: unknown;
+  };
+
+  if (
+    typeof id !== 'string' ||
+    !/^[a-z0-9-]{1,64}$/.test(id) ||
+    typeof turn !== 'number' ||
+    !Number.isSafeInteger(turn) ||
+    turn < 0 ||
+    typeof seat !== 'string' ||
+    !/^[\w-]{1,64}$/.test(seat)
+  ) {
+    return null;
+  }
+
+  return {
+    id,
+    turn,
+    seat,
+    ...(typeof name === 'string' &&
+    name !== '' &&
+    name.length <= LONGEST_HANDOVER_NAME
+      ? { name }
+      : {}),
+    ...(computer === true ? { computer: true } : {}),
+  };
+};
+
+/**
+ * A game's history of them, in order, as a file has it: as far as it reads as one. Whatever follows an entry that isn't
+ *  one is left out, as each entry's place in the list is what says where two histories part.
+ */
+export const handovers = (value: unknown): Handover[] => {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  const read: Handover[] = [];
+
+  for (const entry of value.slice(0, MOST_HANDOVERS)) {
+    const one = handover(entry);
+
+    if (one === null) {
+      break;
+    }
+
+    read.push(one);
+  }
+
+  return read;
+};
+
+/** What a browser remembers of a game's history: how long it was, and the last of it. */
+export type RememberedHandovers = { count: number; latest: Handover[] };
+
+/** How many of the last of them are remembered. */
+export const HANDOVERS_REMEMBERED = 30;
+
+export const rememberHandovers = (
+  history: Handover[]
+): RememberedHandovers => ({
+  count: history.length,
+  latest: history.slice(-HANDOVERS_REMEMBERED),
+});
+
+/** `value` as what a browser remembers, or null where it isn't that. */
+export const rememberedHandovers = (
+  value: unknown
+): RememberedHandovers | null => {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return null;
+  }
+
+  const { count, latest } = value as { [key: string]: unknown },
+    read = handovers(latest);
+
+  return typeof count === 'number' &&
+    Number.isSafeInteger(count) &&
+    Array.isArray(latest) &&
+    read.length === latest.length &&
+    read.length === Math.min(count, HANDOVERS_REMEMBERED)
+    ? { count, latest: read }
+    : null;
+};
+
+/**
+ * How a file's history stands beside the one remembered: the `same`; `newer`, which continues it; `older`, which it
+ *  continues; or `split`, where each has an entry the other doesn't in the same place, which are given: `mine` the one
+ *  remembered, and `theirs` the file's. Only the last of what is remembered can be compared, so a file that parted
+ *  from it before that reads as older, and never as a split that can't be shown.
+ */
+export type HandoversCompared =
+  | { is: 'same' | 'newer' | 'older' }
+  | { is: 'split'; mine: Handover; theirs: Handover };
+
+export const compareHandovers = (
+  { count, latest }: RememberedHandovers,
+  file: Handover[]
+): HandoversCompared => {
+  const start = count - latest.length;
+
+  for (let index = start; index < Math.min(count, file.length); index++) {
+    const mine = latest[index - start]!,
+      theirs = file[index]!;
+
+    if (mine.id !== theirs.id) {
+      return { is: 'split', mine, theirs };
+    }
+  }
+
+  return {
+    is:
+      file.length === count ? 'same' : file.length > count ? 'newer' : 'older',
+  };
+};

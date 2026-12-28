@@ -18,6 +18,7 @@ import {
 } from '@civ-clone/ui-menus/lib/savedGame';
 import menuWorld, { MenuWorker } from './lib/menuWorld';
 import { followEnding } from '@civ-clone/ui-client/lib/endedGames';
+import { seeHandovers } from '@civ-clone/ui-client/lib/handovers';
 import { keepSave } from '@civ-clone/ui-client/lib/browserSaves';
 import askToRepair from '@civ-clone/ui-menus/components/repairSave';
 import {
@@ -504,7 +505,11 @@ export class Renderer {
       transportDisposers.push(
         transport.receive('passOn', (to): void => {
           passingOnTo = to;
-        })
+        }),
+        // What this browser has now seen of the game's being passed on, for a file opened later to be compared with.
+        transport.receive('handovers', ({ game, ...history }): void =>
+          seeHandovers(game, history)
+        )
       );
 
       const saveGameReceived = (

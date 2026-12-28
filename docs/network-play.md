@@ -693,6 +693,36 @@ built so far is the file alone, behind `?p2p=1`.
 - **The resume window names only what the player whose turn it is knows,** so opening a file doesn't show them another
   person's civilization before they have met.
 
+### Keeping it one game
+
+Two people can both carry on from the same file, and the game is then two. Nothing can prevent that without a server,
+so the page makes it hard to do by accident and says so when it has happened.
+
+- **The file keeps the game's history of being passed on** (`handovers`, at its top): one entry each time, with the
+  turn, whose seat passed it on, their name, and an id of its own drawn as it happens (`Game#handedOver`). A stop is
+  one handover however often it is saved: "Download it again", the player's own save of it, and that save loaded again
+  all have the same entry. A game one person plays has none, and its saves are as they were.
+- **The computer given a person's seat is an entry too,** made as a file is loaded with that change in the resume
+  window. If that person plays their turn after all, their file and this one have different entries in the same place.
+- **Each browser remembers the last history it saw of each game** (`lib/handovers.ts`, in `localStorage`, by the
+  game's id: how many entries, and the last 30 of them, for the 50 games seen most recently). The worker tells the
+  page the history as the game is passed on (`handovers`), and a file resumed from is remembered where it is newer.
+- **The resume window compares a file with what is remembered** (`compareHandovers`), on every way of loading one:
+  - the same, or one that continues it: nothing is said;
+  - one it continues: the file is old, and the window says so, with the turn and name of the last handover seen.
+    Resuming all the same doesn't change what is remembered, so the file is still old the next time. Passed on from
+    there, the game has split, and that side is what this browser then remembers;
+  - each has an entry the other doesn't in the same place: the game has split. The window says at which turn and by
+    whom each side was passed on. Resuming keeps the file's side in this browser; closing keeps the other. Nothing
+    is merged.
+- **Opening a file as anybody but the player it was saved for** takes handing a seat to the computer in the resume
+  window, which then says that the file was another player's to open.
+- **All of it is read as a file anybody can have written** (`handover`, `handovers`): an entry is only what one has,
+  a history is read as far as it is one, and names are shown as text.
+
+This catches accidents. Somebody who edits the file, or opens it in another browser, gets past it. A split that
+happened further back than a browser remembers reads as an old file.
+
 ### What it rests on
 
 Trust. The file holds the whole game, so whoever has it could read the map, or play a turn again until it goes well.
@@ -703,14 +733,12 @@ It suits people who know each other. Play between strangers needs the engine on 
 
 In the order #2128 has them:
 
-1. **A history of who passed the game on,** kept in the file and remembered by each browser, so that a page can say a
-   file is an old one, or that two people have carried on from the same one. Until then nothing says so.
-2. **Hosting from a file:** a loaded game hosted from a link, with each person who joins taking their own seat. A
+1. **Hosting from a file:** a loaded game hosted from a link, with each person who joins taking their own seat. A
    guest's seat is still saved as a computer's until then.
-3. **A full copy for everybody while playing live,** kept up to date with the changes each round and not the whole
+2. **A full copy for everybody while playing live,** kept up to date with the changes each round and not the whole
    game, which is far smaller: on pairs of my own saves, compressed, a late game of 598 KB changed by about 60 KB a
    turn.
-4. **Going from live play to a file** when somebody leaves or can't connect.
+3. **Going from live play to a file** when somebody leaves or can't connect.
 
 Having the computer play for somebody who has stopped playing is by agreement: either of two people, or more than half
 of the others where there are more. Today the resume window lets whoever holds the file hand a seat to the computer.
@@ -725,8 +753,7 @@ of the others where there are more. Today the resume window lets whoever holds t
   passed on to say so.
 - **A room and a file don't mix yet.** A game with a guest joined from a link and somebody away stops at the away
   player's turn as any does, and closes, which drops the guest. Hosting from a file is what brings the two together.
-- The player a file opens as isn't asked for, and there is no warning for opening it as somebody else: the resume
-  window says whose seat it is.
+- The player a file opens as isn't asked for: the resume window says whose seat it is.
 - A person who is away at the start of a new game is asked nothing as it starts. Their civilization and leader are
   what the setup chose for their seat, or drawn at random.
 - A player whose first turn comes from a file isn't shown the welcome.
