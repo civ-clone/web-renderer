@@ -274,6 +274,29 @@ const run = async (): Promise<void> => {
       emit('city:transferred', taken, victim, other),
     ];
 
+  // A unit bribed (#1860): the second's list of units, on the page, as it's bribed from a rival, by one, from the first
+  //  watched and by them.
+  const spy = new Warrior(null, captor, world.get(17, 7), rules),
+    listed = () => {
+      refreshed.flush();
+
+      const { units } = page!
+        .data()
+        .player.world.tiles.flatMap(({ city }) => (city ? [city] : []))
+        .find(({ name }) => name === 'Babylon')!.player as any;
+
+      return units
+        .filter((held: any) => held?.id === spy.id())
+        .map((held: any) => [held._, held.player.id === victim.id()]);
+    },
+    bribes = [captor, victim, captor, victim, other].map((player, index) => {
+      if (index > 0) {
+        spy.transfer(player);
+      }
+
+      return listed();
+    });
+
   refreshed.dispose();
   both.dispose();
   taken.transfer(other);
@@ -311,6 +334,12 @@ const run = async (): Promise<void> => {
       [['Babylon', 'Sparta'], ['Babylonian']],
       [['Athens', 'Babylon', 'Sparta'], ['Babylonian']],
     ]
+  );
+
+  expect(
+    'a unit bribed by a civilization watched that isn’t the first joins its units, in full, and one bribed from it leaves them',
+    bribes,
+    [[], [['Warrior', true]], [], [['Warrior', true]], []]
   );
 
   const sentOf = (player: Player): any[] =>

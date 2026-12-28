@@ -644,6 +644,18 @@ export const registerPatchEvents = (
       ctx.patches.wholePlayer(
         filterToReference(PlayerWorld, PlayerTile, Tile, City)
       );
+
+      // The whole player is the first of a view of several: another's list of units goes on its own, as their cities do
+      //  (`cityListGoes`), and with it the unit they've gained, which the page has had only as a rival's.
+      [player, previousPlayer]
+        .filter((owner) => ctx.view.owns(owner) && owner !== ctx.view.primary())
+        .forEach((owner) => {
+          ctx.patches.playerKey('units', owner);
+
+          if (owner === unit.player()) {
+            ctx.patches.unit(unit);
+          }
+        });
     }
   );
 
