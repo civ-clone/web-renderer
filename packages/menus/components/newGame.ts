@@ -490,7 +490,7 @@ const startChosenGame = (
   const start = (
     topologyId: TopologyId,
     sizes: WorldSize[],
-    // What the rules offer about the world: each as it was last picked, or random.
+    // What the rules offer about the world, each left random whatever was last picked: nothing here says what it is.
     choices: WorldChoiceOption[] = []
   ): void => {
     const size = newGameSize(sizes, last),
@@ -506,7 +506,7 @@ const startChosenGame = (
           difficulty,
           players,
           cityStates: newGameCityStates(size, last),
-          ...worldChoiceOptions(choices, last.worldChoices),
+          ...worldChoiceOptions(choices),
         },
         onFinished
       )

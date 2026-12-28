@@ -2004,16 +2004,10 @@ const civ2Metadata: PackMetadata = {
 
     closeAll();
 
-    // What was picked about its world last, sent again, with every other choice its rules offer unset: the worker may
-    //  have what a game before gave it.
+    // Every choice its rules offer about the world is left random, and said to be: the worker may have what a game
+    //  before gave it.
     log.length = 0;
     worker.choices = madeUpChoices;
-    stored.set(
-      'civ.newGame',
-      JSON.stringify({
-        'civ2-enhanced': { worldChoices: { seas: 'deep', wind: 'gone' } },
-      })
-    );
 
     askNewGame(transport, undefined, noSetup);
     await settle();
@@ -2028,14 +2022,10 @@ const civ2Metadata: PackMetadata = {
     )![1] as { [option: string]: unknown };
 
     expect(
-      'Civilization II starts with what was last picked about its world, the rest random, and keeps it',
-      [
-        seas,
-        // As text: undefined would tell the worker nothing.
-        String(wind),
-        JSON.parse(stored.get('civ.newGame')!)['civ2-enhanced'].worldChoices,
-      ],
-      [1, 'null', { seas: 'deep', wind: 'gone' }]
+      'Civilization II starts with every choice about its world unset',
+      // As text: undefined would tell the worker nothing.
+      [String(seas), String(wind)],
+      ['null', 'null']
     );
 
     worker.choices = [];
@@ -3331,7 +3321,7 @@ const civ2Metadata: PackMetadata = {
   }
 
   // What's picked about the world goes with the setup to the same game's other rules, and through a game with nothing to
-  //  pick and back; and is kept for next time, but not from Earth.
+  //  pick and back.
   {
     const setup = (choices: object[], preset: any = {}) =>
         new GameSetup(
@@ -3368,32 +3358,6 @@ const civ2Metadata: PackMetadata = {
       ],
       [{}, { wind: 'wild' }, {}, { wind: 'wild' }, {}]
     );
-
-    const before = globalThis.localStorage.getItem('civ.newGame'),
-      started = async (map: (setup: GameSetup) => void): Promise<unknown> => {
-        const game = setup(madeUpChoices, first.carried());
-
-        globalThis.localStorage.setItem('civ.newGame', '{}');
-        map(game);
-        await game.start({
-          request: () => Promise.resolve(null),
-          send: () => {},
-        } as any);
-
-        return lastNewGame('').worldChoices ?? null;
-      };
-
-    expect(
-      'it is kept for next time from a size offered or typed in, and not from Earth',
-      [
-        await started((game) => game.chooseMap('size:small')),
-        await started((game) => game.setCustomSize(40, 100)),
-        await started((game) => game.chooseMap('earth:small')),
-      ],
-      [{ wind: 'wild' }, { wind: 'wild' }, null]
-    );
-
-    globalThis.localStorage.setItem('civ.newGame', before ?? '{}');
   }
 
   // Civ2's rules' own sizes in the setup (#1175): what a size typed in may be, and how many civilizations it has room for.

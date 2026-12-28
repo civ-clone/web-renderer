@@ -54,7 +54,6 @@ import {
   lastNewGame,
   rememberAddOns,
   rememberNewGame,
-  rememberWorldChoices,
 } from './lastNewGame';
 import { preselectedDifficulty, rememberDifficulty } from './difficulty';
 import { leadersAsked } from './leadersAsked';
@@ -1834,11 +1833,6 @@ export class GameSetup {
         clearedAddOns,
         this.rememberedCityStates()
       );
-    }
-
-    // A size typed in has them as much as one offered.
-    if (!this.earth && this.worldChoices().length > 0) {
-      rememberWorldChoices(game, this.worldChoicesPicked);
     }
 
     if (onFinished) {
