@@ -81,6 +81,11 @@ i18next.addResources('en', 'ruleset', {
     'Every unit moves along a railroad for free',
   'civ1-enhanced.railroads-for-everyone.description':
     'Every unit, a computer player’s or one on a goto too, moves along a railroad for free. In the original, only your own units do, and only when you move them by hand: a unit on a goto, and every computer player’s unit, pays a road move for each step.',
+  // #1059
+  'civ1-enhanced.settlers-work-together.name':
+    'Settlers on the same tile work together',
+  'civ1-enhanced.settlers-work-together.description':
+    'Settlers doing the same job on a tile share the work, so two finish it in half the time, whether it’s a road, irrigation, a mine or clearing a forest. In the original, each does the whole job alone, and a second one there saves no time.',
   // #847
   'civ1-enhanced.coastal-wonders.name':
     'Only a coastal city can build the Colossus, the Lighthouse, Magellan’s Expedition or Darwin’s Voyage',
