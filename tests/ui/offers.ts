@@ -464,6 +464,67 @@ const run = async (): Promise<void> => {
     );
   }
 
+  // The modern report asks again as the next turn starts whichever row's details are open, or none: any may be opened
+  //  then, and mustn't bring back last turn's buttons.
+  {
+    applyInterface('modern', null);
+
+    const rows = (put: { id: string; kinds: string[] } | null) => [
+        {
+          ...rowWith({ may: ['PeaceTerm'], made: null, put } as OfferKinds),
+          talks: true,
+        },
+        { ...rowWith(null), civilization: 'Zulu' },
+      ],
+      answers = [rows({ id: 'Offer-10', kinds: ['PeaceTerm'] }), rows(null)];
+
+    for (const open of [null, 1]) {
+      let asked = 0;
+
+      const report = new IntelligenceTable({
+          ...transport,
+          request: () => Promise.resolve(answers[Math.min(asked++, 1)]),
+        } as unknown as Transport),
+        press = (row: number): void =>
+          report
+            .table()
+            .element()
+            .querySelectorAll<HTMLElement>('tbody tr')
+            [row]!.click();
+
+      await settle();
+
+      const order = Array.from(
+          report.table().element().querySelectorAll('tbody tr')
+        ).map(({ textContent }) => /Zulu/.test(textContent ?? '')),
+        zulu = order.indexOf(true),
+        other = order.indexOf(false);
+
+      if (open !== null) {
+        press(zulu);
+      }
+
+      received.turnEnded!();
+      received.turnStarted!();
+      await settle();
+      press(other);
+
+      expect(
+        `the modern report, with ${
+          open === null ? 'no row open' : 'one open that can send nothing'
+        } as the turn ends, has none of last turn’s buttons for another opened in the next`,
+        [
+          asked,
+          Array.from(
+            report.element().querySelectorAll('.ui-report-details-area button')
+          ).map(({ textContent }) => textContent?.trim()),
+        ],
+        [2, ['Send an emissary', 'Offer peace']]
+      );
+      report.close();
+    }
+  }
+
   const action = {
       _: 'AnswerOffer',
       id: 'AnswerOffer-1',

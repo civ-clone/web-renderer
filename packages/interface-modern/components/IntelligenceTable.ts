@@ -230,6 +230,8 @@ export class IntelligenceTable extends FilterableWindow {
   // Whether the report is being asked for again as something was done about an offer.
   #focusOffer = false;
   #civilization: string | null;
+  // As the engine last sent them.
+  #rows: IntelligenceRow[] = [];
   // The row whose details are under the table.
   #detailed: IntelligenceRow | null = null;
   #details: HTMLElement = s(
@@ -349,6 +351,7 @@ export class IntelligenceTable extends FilterableWindow {
         ? rows
         : rows.filter((row) => row.civilization === this.#civilization);
 
+    this.#rows = shown;
     this.#statuses.clear();
     shown.forEach(({ civilization }) => {
       const status =
@@ -371,7 +374,8 @@ export class IntelligenceTable extends FilterableWindow {
     // An embassy just established: what it tells us, straight away. Or the one whose offers have changed.
     const chosen = shown.find(
       ({ civilization }) =>
-        civilization === (this.#chosen ?? this.#civilization)
+        civilization ===
+        (this.#chosen ?? this.#detailed?.civilization ?? this.#civilization)
     );
 
     if (chosen !== undefined) {
@@ -389,18 +393,24 @@ export class IntelligenceTable extends FilterableWindow {
     this.reread();
   }
 
-  // What can be sent from the details goes as the turn ends, and is asked for afresh as the next starts (#2344).
+  // What can be sent from the details goes as the turn ends, and is asked for afresh as the next starts (#2344): for
+  //  every row, whichever's details are shown, as any may be opened then.
   #turnChanged(): void {
-    const row = this.#detailed;
+    const sends = ({ offers, talks }: IntelligenceRow): boolean =>
+        Boolean(offers || talks),
+      row = this.#detailed;
 
-    if (row === null || (!row.offers && !row.talks)) {
+    if (!betweenTurns()) {
+      if (this.#rows.some(sends)) {
+        // Whichever's details are shown once it's answered.
+        this.#chosen = null;
+        this.update();
+      }
+
       return;
     }
 
-    if (!betweenTurns()) {
-      this.#chosen = row.civilization;
-      this.update();
-
+    if (row === null || !sends(row)) {
       return;
     }
 
