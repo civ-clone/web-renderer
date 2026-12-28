@@ -71,6 +71,7 @@ import {
   UNITS_DONT_REPEAT,
   SDI_DEFENSE_SPARES_CITIES,
   SETTLERS_WAIT_FOR_SIZE_TWO,
+  SETTLERS_WORK_TOGETHER,
   STARTING_ADVANCES_COUNT,
   UNITED_NATIONS_STOPS_COMPUTER_WARS,
 } from '@civ-clone/civ1-enhanced/RuleSets';
@@ -99,6 +100,8 @@ import {
   RANSOM_RULE,
   REVALIDATE_BUILDS_RULE,
   SETTLERS_WAIT_RULE,
+  SHARED_JOBS_RULE,
+  SHARED_WORK_RULE,
   STEAL_RULE,
   TIERED_COST_RULE,
   UNITED_NATIONS_PACIFIED_RULE,
@@ -496,6 +499,8 @@ const check = async (): Promise<void> => {
         RAILROAD_FOR_EVERYONE_RULE,
         CIV1_RAILROAD_BY_HAND_RULE,
       ],
+      // #1059: rules added to Civ1's, so nothing to replace; on to start with.
+      [SETTLERS_WORK_TOGETHER, [SHARED_JOBS_RULE, SHARED_WORK_RULE], null],
       // #847: rules added to Civ1's, one for each Wonder of the sea, so nothing to replace; on to start with.
       [COASTAL_WONDERS, Object.values(COASTAL_WONDER_RULES), null],
       // #1307: today's special resources and Grassland and River shields, rolled for as each terrain is made, on to
@@ -873,6 +878,7 @@ const check = async (): Promise<void> => {
       { id: BARBARIAN_ACTIVITY, value: false },
       { id: RAILROADS_IN_CITIES, value: false },
       { id: RAILROADS_FOR_EVERYONE, value: false },
+      { id: SETTLERS_WORK_TOGETHER, value: false },
       { id: COASTAL_WONDERS, value: false },
       { id: RANDOM_SPECIAL_RESOURCES, value: false },
       { id: RANDOM_HUTS, value: false },
