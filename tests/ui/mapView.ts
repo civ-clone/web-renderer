@@ -1330,7 +1330,9 @@ const iconsShown = [tileIconsShown(), iconsRedrawn.splice(0)];
 const namesLayer = withBanners.portal.getLayer(LandmarkNames)!,
   namesRefreshed: number[] = [],
   landmarks = new LandmarkModel(),
-  refreshNames = namesLayer.refresh.bind(namesLayer);
+  refreshNames = namesLayer.refresh.bind(namesLayer),
+  // In a game with no landmarks the layer is no part of what the map puts on the screen.
+  namesWithNone = namesLayer.isVisible();
 
 namesLayer.refresh = () => {
   namesRefreshed.push(landmarks.version);
@@ -1357,7 +1359,12 @@ const namesHidden = [landmarkNamesShown(), namesLayer.isVisible()];
 
 toggleLandmarkNames();
 
-const namesShownAgain = [landmarkNamesShown(), namesLayer.isVisible()];
+const namesShownAgain = [
+  landmarkNamesShown(),
+  namesLayer.isVisible(),
+  // Laid out again as they're hidden, which lets go of what was, and as they're shown.
+  namesRefreshed.splice(0).length,
+];
 
 withBanners.dispose();
 toggleLandmarkNames();
@@ -1367,9 +1374,16 @@ const namesAfter = [namesLayer.isVisible(), namesRefreshed.splice(0)];
 toggleLandmarkNames();
 leaveLandmarks();
 expect(
-  'the landmarks’ names are a layer of the map’s, written again as the landmarks change, hidden and shown as the player chooses, and told nothing once the map is gone',
-  [namesAtFirst, namesHidden, namesShownAgain, namesAfter, namesRefreshed],
-  [[true, true, [1]], [false, false], [true, true], [true, []], []]
+  'the landmarks’ names are a layer of the map’s, not shown in a game with none, written again as the landmarks change, hidden and shown as the player chooses, and told nothing once the map is gone',
+  [
+    namesWithNone,
+    namesAtFirst,
+    namesHidden,
+    namesShownAgain,
+    namesAfter,
+    namesRefreshed,
+  ],
+  [false, [true, true, [1]], [false, false], [true, true, 2], [true, []], []]
 );
 toggleTileIcons();
 unmarkAll();

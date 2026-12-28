@@ -656,22 +656,59 @@ size})` straight after the unit and its letter, in a square at the tile's top ri
   key up to date with no UI package naming it (`hostPlayerKeys`), working it out again only when the player sees
   another tile or goes whole (`SEEN_PLAYER_KEYS`), as it can be thousands of tiles. `followLandmarks`
   (`@civ-clone/ui-client/game/LandmarksFollow`) adds a "Part of" line under the active unit's tile, in both interfaces,
-  and a row to a tile's tooltip, through `unitDetailRows` and `squareTooltipRows`, the first time the player has any,
+  and a row to a tile's tooltip, through `unitDetailRows` and `squareTooltipRows`, in a game whose player's data has
+  the `landmarks` key at all (an empty list, for a player who has seen none yet, is a game whose map has landmarks),
   and says each landmark as it is found, once: one notice each for up to three found together, and one for them all
   beyond that, with Show on map for a tile of it. What the player knows as the game starts, loads or is joined is
-  never said. The plugin's UI package brings only the words, by id, in the `default` namespace: `Landmarks.<id>.name`,
-  and where the page's patterns don't suit it `Landmarks.<id>.named` (the name as it stands in a sentence, for one
-  that takes no "the") and `Landmarks.<id>.found` (the notice's whole sentence, with `{{name}}` and `{{named}}`). One
+  never said; in a game whose map had no landmarks, the first to be named during play is. The plugin's UI package
+  brings only the words, by id, in the `default` namespace: `Landmarks.<id>.name`, and where the page's patterns don't
+  suit it `Landmarks.<id>.named` and `Landmarks.<id>.found` (the notice's whole sentence, with `{{name}}` and
+  `{{named}}`). `named` is the name as it stands in a sentence: the page's pattern is "the {{name}}", which is right
+  for a river, a range or a sea and wrong for much else ("Lake Tai", "Mount Tai"), and wrong in a language whose
+  article agrees with the name, so a plugin gives `Landmarks.<id>.named` wherever "the X" is not how it is said. One
   with no words is its id as words, and one that carries a `name` of its own (named during play) is that, read as a
-  translation's key first. Which landmarks a tile is part of, and the seen tiles of each, are `LandmarkModel` in
+  translation's key first, and stands in a sentence as it is, with no article and before any `named` its id has, as
+  nothing says how a name given in play reads. Which
+  landmarks a tile is part of, and the seen tiles of each, are `LandmarkModel` in
   `@civ-clone/ui-client/lib/landmarks`, with no page needed. Each name is also written along its landmark on the map,
   as a map's are (`LandmarkNames`, a layer of the 2D map's own, over the land and under the units and cities): a
   river's along its course, an area's the way it is longest through its middle, in capitals spread along it, only
-  along the tiles seen, and not at all until those can hold it. Where the line goes and where each letter sits are
-  sums in `@civ-clone/ui-client/lib/landmarkLabels` (`spineOf`, `placeName`), which know no grid, so the square,
-  isometric and hexagonal maps share them. The player hides the names with `n` or in Options (Map), which is kept
-  (`landmarkNames`), and both are there only in a game whose map has landmarks. A plugin needs to do nothing for any
-  of it.
+  along the tiles seen, and not at all until those can hold it. The letters are small beside a tile and set wide
+  apart, as an atlas's are: `SIZE` and `SPREAD` at the top of `LandmarkNames.ts` for the 2D map, and `NAMES.size` and
+  `NAMES.spread` in `landmarkNames.ts` for the 3D map, say how small and how wide, each map's own to tune (an area's
+  letters are at most 0.59 of a tile tall and a river's 0.37, and a name is spread to at most four times its
+  letters' own widths). Where the line goes and where each letter sits are
+  sums in `@civ-clone/ui-client/lib/landmarkLabels` (`spineOf`, `placeName`, `nameAlong`), which know no grid, so the
+  square, isometric and hexagonal maps share them, and the 3D map too: there each letter lies on the ground, turned as
+  the line runs and draped over the land as a border's band is, on the sea's surface over the sea
+  (`landmarkNames.ts` in `ui-map-3d`, given the landmarks and whose they are as `MapView3DDeps.landmarkNames`, as its
+  script shares no state with the page's). A name keeps clear of every city the map knows of and of the names written
+  already where it can, on both maps, and is written on a straight reach rather than round a tight bend. It is only
+  written where it can be read and only on its landmark: no letter is more than about eighty degrees from the way
+  the name as a whole reads, so a name too long for one reach of a hairpin or an S is written smaller along one
+  reach, or not at all, rather than round the turn with letters on their sides; and every letter is on a tile seen
+  of the landmark, so a sea seen all round an island has its name along one side of it, not across the island, and
+  no name crosses a gap not seen (two tiles are beside each other within one and a half times the distance between
+  neighbours, on the isometric grid with the screen stretched back to the grid's shape). What is laid out is kept for
+  the player looked at and the very tiles seen (`tilesKey`), so a watcher who changes player, or a game passed from
+  hand to hand, never has a name left along another player's tiles. On the 3D map a name is read from the camera's
+  left to its right: once the camera comes to rest somewhere from which a name would read upside down, it is laid
+  again the other way along (not while the camera moves); and a name whose letters would be under nine of the
+  screen's pixels tall from where the camera is isn't drawn, as the 2D map leaves it out below the same size. The
+  player hides the names with `n` or in Options (Map), which is kept (`landmarkNames`) and governs both maps, and both
+  are there, with their row in How to play, throughout a game whose map has landmarks and in no other. A game with
+  none, or with the names hidden, gains nothing: the 2D layer is then not shown, so not drawn, scrolled or put on the
+  screen, and reads nothing of the world. The 3D map's debug page names its world's ranges, rivers and seas with
+  `landmarks=1`. A plugin needs to do nothing for any of it. Known limits, as it stands:
+  - A watcher of several civilisations sees the landmarks of the one player the page is looking at, as that player
+    has seen them, not all that any of them has.
+  - The worker works the `landmarks` key out again when the player sees another tile or goes whole, and at no other
+    time, so a landmark named or made longer during play, on tiles the player has already seen, reaches the page
+    when they next see a new tile or at the next turn, not at once. It is worked out on every newly seen tile, over
+    every landmark; nothing has needed it cheaper yet.
+  - On the 3D map a name shows through whatever is nearer the camera than the ground it lies on, at half strength:
+    a forest's trees and a hill, which is what it is for, and units and cities too, which stand on it.
+  - A page that can't make the sheet of letters (no 2D canvas) draws no names on the 3D map.
 - **HUD player stats.** The top bar's stats take their order from `playerStats` in
   `@civ-clone/ui-client/lib/playerStats`: research is 10, age 20, warming 30, treasury 40, government 50 and
   trade rates 60. A plugin's stat says what it is (`figure({player, transport})`: a label, a value, a detail and its

@@ -17,6 +17,7 @@ import { PlayerTile, Tile } from '@civ-clone/ui-protocol/types';
 import Transport from '@civ-clone/ui-client/Transport';
 import World from '@civ-clone/ui-client/lib/World';
 import generateWorld from './generateWorld';
+import namedLandmarks from './namedLandmarks';
 import pageOptions from './pageOptions';
 import populate, {
   DEBUG_NATURAL_WONDERS,
@@ -157,6 +158,13 @@ const start = (script: Map3DScript): void => {
 
   // Told when `g` changes whether the grid's lines are drawn.
   let linesChanged: (() => void) | null = null;
+  // The world's landmarks, their names shown until `n` hides them.
+  let namesChanged: (() => void) | null = null,
+    namesShown = options.landmarks;
+
+  const landmarks = options.landmarks
+    ? namedLandmarks(terrain, options.edges)
+    : [];
 
   const world = new World({
       _: 'World',
@@ -165,6 +173,7 @@ const start = (script: Map3DScript): void => {
       width: options.width,
       height: options.height,
       topologyId: options.topologyId,
+      ...(options.edges ? { wrapsX: false, wrapsY: false } : {}),
       tiles: populated(
         terrain.flatMap((row, y) => row.map((name, x) => tileAt(x, y, name))),
         options
@@ -207,6 +216,16 @@ const start = (script: Map3DScript): void => {
 
           return () => {
             linesChanged = null;
+          };
+        },
+      },
+      landmarkNames: {
+        get: () => (namesShown ? landmarks : []),
+        onChange: (changed) => {
+          namesChanged = changed;
+
+          return () => {
+            namesChanged = null;
           };
         },
       },
@@ -254,6 +273,10 @@ const start = (script: Map3DScript): void => {
       x: () => view.zoomBy(-1),
       y: () => view.toggleYields(),
       g: () => view.toggleGrid(),
+      n: () => {
+        namesShown = !namesShown;
+        namesChanged?.();
+      },
     },
     // The camera's bearing, from the 3D view itself: the debug page knows it's that.
     yaw = (): number =>

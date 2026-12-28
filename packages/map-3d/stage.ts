@@ -58,6 +58,8 @@ import { packed, swaying } from './overlay/packed';
 import { blow, isStill, leanInstances, windUniforms } from './wind';
 import { HighlightMesh } from './highlight';
 import type { BorderMesh } from './borders';
+import { NameMesh, sheetCells, sheetUvs } from './landmarkNames';
+import { nameSheet } from './nameSheet';
 import { Tone, litColours } from './battleLights';
 import { WORKED_LIGHT } from './workedSquares';
 import gridMaterial from './grid';
@@ -116,6 +118,7 @@ import Water, {
   GRID_ORDER,
   Ground,
   HIGHLIGHT_ORDER,
+  NAME_ORDER,
   SHALLOW,
   FIRE_ORDER,
   FIRE_DEPTH_ORDER,
@@ -430,6 +433,12 @@ export interface Stage {
    */
   setBorders?(mesh: BorderMesh | null): void;
   /**
+   * The names of the map's landmarks (`landmarkNames.ts`, #2124), their letters as one, lying on the ground at every
+   *  copy of the world in sight; or none: what was drawn before goes. Never asked for in a game whose map has no
+   *  landmarks.
+   */
+  setNames?(mesh: NameMesh | null): void;
+  /**
    * A battle's square lit with motion reduced (`battleLights.ts`), by its key (`x,y`): its band (`highlight.ts`), as
    *  bright as `strength` says, a share of its band's own brightness (from 0, and above 1 more solid than the
    *  pointer's), at every copy of the world in sight; or, with no band, no longer lit. Its band's taken when it's first
@@ -661,6 +670,8 @@ const SKY = 0x9fb3c4,
   //  yields' icons do, on its square or in front of it, or a hill in front: fainter, but there, so a battle in a forest
   //  or a city is seen too.
   BATTLE_LIGHT_THROUGH = 0.6,
+  // How solid a landmark's name is where something nearer hides it (a forest's trees, a hill, what stands on it).
+  NAME_THROUGH = 0.5,
   // The squares a city works, lit (`workedSquares.ts`), in two tones as a battle's square is: a dark navy at its edge,
   //  standing out from light land, and a pale ice blue within, from dark land, once tone-mapped; apart from the
   //  pointer's warm white, a battle's red and orange and the active unit's gold ring, by more than their colour for a
@@ -1341,6 +1352,32 @@ export const createStage: StageFactory = (
       polygonOffsetFactor: HIGHLIGHT_OFFSET.factor,
       polygonOffsetUnits: HIGHLIGHT_OFFSET.units,
     }),
+    // The names of the map's landmarks (`landmarkNames.ts`), on the ground: their letters' sheet (`nameSheet`), seen
+    //  through round each letter, pulled in front of the land as the pointer's band is, and seen from under too, as a
+    //  letter over a crease in the land may be turned either way.
+    namesMaterial = new MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      depthWrite: false,
+      side: DoubleSide,
+      polygonOffset: true,
+      polygonOffsetFactor: HIGHLIGHT_OFFSET.factor,
+      polygonOffsetUnits: HIGHLIGHT_OFFSET.units,
+    }),
+    // A name where it's hidden (`NAME_THROUGH`), under a forest's trees or behind a hill: drawn only where something's
+    //  nearer than it is, and fainter, so a forest's name can still be read over its trees. Its offset is the name's
+    //  own, so the two are drawn exactly where the other isn't.
+    namesThroughMaterial = new MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: NAME_THROUGH,
+      depthWrite: false,
+      depthFunc: GreaterDepth,
+      side: DoubleSide,
+      polygonOffset: true,
+      polygonOffsetFactor: HIGHLIGHT_OFFSET.factor,
+      polygonOffsetUnits: HIGHLIGHT_OFFSET.units,
+    }),
     // A battle's band where it's hidden (`BATTLE_LIGHT_THROUGH`): drawn only where something's nearer than it is. Its
     //  offset is the band's own (`HIGHLIGHT_OFFSET`), so the two are drawn exactly where the other isn't.
     battleThroughMaterial = new MeshBasicMaterial({
@@ -1398,7 +1435,10 @@ export const createStage: StageFactory = (
     // The squares a city works lit now, likewise, as one; or none.
     workedPlaced: (Placed & { geometry: BufferGeometry }) | null = null,
     // The borders drawn now, likewise, as one; or none.
-    bordersPlaced: (Placed & { geometry: BufferGeometry }) | null = null;
+    bordersPlaced: (Placed & { geometry: BufferGeometry }) | null = null,
+    namesPlaced: (Placed & { geometry: BufferGeometry }) | null = null,
+    // The letters the names' sheet was last drawn for, in its order.
+    namesSheetFor: string | null = null;
 
   // Battles' squares lit with motion reduced, by their keys, at every copy of the world in sight: each's shape, how
   //  bright its band is at each point, and how bright it's lit (`Stage#lightBattle`).
@@ -2088,6 +2128,8 @@ export const createStage: StageFactory = (
     // Rivers' water too, so a course across the poles' water stops at them.
     riverWater.clippingPlanes = overlayMaterial.clippingPlanes;
     highlightMaterial.clippingPlanes = overlayMaterial.clippingPlanes;
+    namesMaterial.clippingPlanes = overlayMaterial.clippingPlanes;
+    namesThroughMaterial.clippingPlanes = overlayMaterial.clippingPlanes;
     battleThroughMaterial.clippingPlanes = overlayMaterial.clippingPlanes;
     lines.clippingPlanes = overlayMaterial.clippingPlanes;
     plantModels.forEach(({ parts }) =>
@@ -2140,11 +2182,13 @@ export const createStage: StageFactory = (
         );
       }
 
-      [highlightPlaced, workedPlaced, bordersPlaced].forEach((placed) => {
-        if (placed !== null) {
-          placed.drawn = copiesKept(placed, highlightGroup, placed.drawn);
+      [highlightPlaced, workedPlaced, bordersPlaced, namesPlaced].forEach(
+        (placed) => {
+          if (placed !== null) {
+            placed.drawn = copiesKept(placed, highlightGroup, placed.drawn);
+          }
         }
-      });
+      );
 
       battleLightsPlaced.forEach((placed) => {
         placed.drawn = copiesKept(placed, highlightGroup, placed.drawn);
@@ -3832,6 +3876,66 @@ export const createStage: StageFactory = (
       };
       bordersPlaced.drawn = copiesOf(bordersPlaced, highlightGroup);
     },
+    setNames: (mesh): void => {
+      namesPlaced?.drawn.forEach((drawn) => highlightGroup.remove(drawn));
+      namesPlaced?.geometry.dispose();
+      namesPlaced = null;
+
+      if (mesh === null || mesh.indices.length === 0) {
+        return;
+      }
+
+      // The sheet drawn again only for letters it hasn't, in another order.
+      const sheetFor = mesh.glyphs.join('\n');
+
+      if (sheetFor !== namesSheetFor) {
+        const sheet = nameSheet(
+          mesh.glyphs,
+          renderer.capabilities.getMaxAnisotropy()
+        );
+
+        namesMaterial.map?.dispose();
+        namesMaterial.map = sheet;
+        namesMaterial.needsUpdate = true;
+        namesThroughMaterial.map = sheet;
+        namesThroughMaterial.needsUpdate = true;
+        namesSheetFor = sheetFor;
+      }
+
+      // No sheet could be made (a page that can't draw one): no names, rather than each letter's piece all white.
+      if (namesMaterial.map === null) {
+        return;
+      }
+
+      const geometry = new BufferGeometry();
+
+      geometry.setAttribute('position', new BufferAttribute(mesh.positions, 3));
+      geometry.setAttribute(
+        'uv',
+        new BufferAttribute(sheetUvs(mesh, sheetCells(mesh.glyphs.length)), 2)
+      );
+      geometry.setIndex(new BufferAttribute(mesh.indices, 1));
+      geometry.computeBoundingSphere();
+
+      // From the world's origin, as its points are, over the borders and under the pointer's light (`NAME_ORDER`).
+      namesPlaced = {
+        geometry,
+        at: [0, 0, 0],
+        make: () => {
+          const names = new Mesh(geometry, namesMaterial),
+            // And fainter where anything nearer hides it.
+            through = new Mesh(geometry, namesThroughMaterial);
+
+          names.renderOrder = NAME_ORDER;
+          through.renderOrder = NAME_ORDER;
+          names.add(through);
+
+          return names;
+        },
+        drawn: [],
+      };
+      namesPlaced.drawn = copiesOf(namesPlaced, highlightGroup);
+    },
     lightBattle: (key, mesh, strength): void => {
       const placed = battleLightsPlaced.get(key);
 
@@ -4222,6 +4326,10 @@ export const createStage: StageFactory = (
       highlightPlaced?.geometry.dispose();
       workedPlaced?.geometry.dispose();
       bordersPlaced?.geometry.dispose();
+      namesPlaced?.geometry.dispose();
+      namesMaterial.map?.dispose();
+      namesMaterial.dispose();
+      namesThroughMaterial.dispose();
       battleLightsPlaced.forEach(({ geometry }) => geometry.dispose());
       highlightMaterial.dispose();
       battleThroughMaterial.dispose();

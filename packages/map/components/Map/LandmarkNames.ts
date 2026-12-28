@@ -1,11 +1,18 @@
 import {
   LabelBox,
+  LANDMARK_AREA_SIZES,
+  LANDMARK_COURSE_SIZES,
+  LANDMARK_EDGE,
   PlacedName,
   isCourseKind,
   isWaterKind,
+  nearTo,
+  tileSpanOf,
+  landmarkColours,
+  landmarkFont,
+  lettersOf,
   nameLetters,
-  placeName,
-  spineOf,
+  nameAlong,
   unwrapTiles,
 } from '@civ-clone/ui-client/lib/landmarkLabels';
 import { Rect, rectsIntersect, repeatOffsets } from '../../lib/viewport';
@@ -19,6 +26,9 @@ import { shownLandmarks } from '@civ-clone/ui-client/lib/landmarks';
 //  page is sent, so a name grows as its landmark is explored, and isn't written at all until what is seen can hold
 //  it.
 //
+// A game whose map has no landmarks, or whose player has their names hidden, gains nothing from it: the layer is
+//  then not shown, so it is neither drawn on, moved as the map scrolls, nor put on the screen with the others.
+//
 // Unlike the map's other layers this one draws nothing tile by tile: a name lies across many tiles. Each name is laid
 //  out once, in the world's own pixels, when the landmarks, the zoom, the art or the cities change, and from then on
 //  drawing is only putting those letters on the canvas wherever the window on the world has them.
@@ -27,42 +37,63 @@ import { shownLandmarks } from '@civ-clone/ui-client/lib/landmarks';
 type WrittenName = { placed: PlacedName; water: boolean };
 
 // The letters a name's size is measured from, in px: widths scale with the size.
+// How large letters are measured at, for their widths at any size.
 const MEASURED_AT = 100,
-  // How tall a name's letters may be, as parts of a tile: an area's as large as fits, a course's never large.
-  AREA_SIZES = [0.95, 0.8, 0.66, 0.54, 0.44],
-  COURSE_SIZES = [0.6, 0.5, 0.42],
-  // How tall a name's letters are, as a part of those sizes: small beside a tile, as an atlas's are.
+  // How tall a name's letters are, as a part of the sizes the shared layout offers (`LANDMARK_AREA_SIZES`,
+  //  `LANDMARK_COURSE_SIZES`, each a part of a tile): small beside a tile, as an atlas's are.
   SIZE = 0.62,
   // How far a name is spread along its landmark at the most, as so many times its letters' own widths: the gaps
   //  between small letters opened wide, so the name still reaches along what it names.
   SPREAD = 4,
   // Letters smaller than this, in px, can't be read: the name waits for a closer zoom.
-  SMALLEST = 9;
-
-/** The font a name is written in: a map's serif, a water's name in italics. */
-export const landmarkFont = (size: number, water: boolean): string =>
-  `${water ? 'italic ' : ''}600 ${size}px Georgia, 'Times New Roman', serif`;
-
-/** The colours a name is written in: pale over a dark edge, so it reads on any land, a water's name a paler blue. */
-export const landmarkColours = (
-  water: boolean
-): { fill: string; edge: string } => ({
-  fill: water ? 'rgba(214, 236, 255, 0.92)' : 'rgba(255, 250, 235, 0.92)',
-  edge: water ? 'rgba(8, 32, 64, 0.7)' : 'rgba(24, 16, 8, 0.7)',
-});
+  SMALLEST = 9,
+  // How far from the middle of a tile seen of its landmark a letter may be, in tiles: on the tile, or just off its
+  //  corner.
+  ON_TILE = 0.75;
 
 export class LandmarkNames extends Map {
   // What the names were last laid out for: the landmarks as they were, the size of a tile, and where the cities are.
   #laidOutFor: string | null = null;
   #names: WrittenName[] = [];
-  // Where the cities were when the names were laid out, as `x,y`: a name keeps clear of a city's.
-  #cities = new Set<string>();
+  // Each landmark's name as it was last laid out, by its id, or nothing written where the tiles seen couldn't hold
+  //  it, with what it was laid out for; and what all of them were laid out for (`#layOut`).
+  #laid = new globalThis.Map<
+    string,
+    { laidFor: string; written: WrittenName | null }
+  >();
+  #frame = '';
+  // Where the cities are, as `x,y`, which a name keeps clear of: read from the whole world the first time they are
+  //  wanted, and from then on from the tiles the map is told have changed, as the borders' owners are. And which
+  //  way round they are counted, which goes up as one comes or goes.
+  #cities: Set<string> | null = null;
+  #citiesChanged = 0;
+  // Whose landmarks were last laid out.
+  #whose = '';
+  // Whether the player wants the names shown (Options, or `n`).
+  #wanted = true;
+
+  constructor(...args: ConstructorParameters<typeof Map>) {
+    super(...args);
+
+    // Until there is a name to write: shown with the first.
+    this.setVisible(false);
+  }
 
   /** The names as they are laid out now, in world pixels: for a test, and for nothing else. */
   names(): PlacedName[] {
     this.#layOut();
 
     return this.#names.map(({ placed }) => placed);
+  }
+
+  /** Whether the player wants the names shown: hidden, nothing is laid out or drawn until they are wanted again. */
+  setWanted(wanted: boolean): void {
+    if (wanted === this.#wanted) {
+      return;
+    }
+
+    this.#wanted = wanted;
+    this.refresh();
   }
 
   /** The landmarks have changed: laid out again, and drawn. */
@@ -72,7 +103,19 @@ export class LandmarkNames extends Map {
     this.render();
   }
 
+  // Shown only while there is a name to write and the player wants them: otherwise it is no part of the map.
+  #shows(): boolean {
+    return this.#wanted && (shownLandmarks()?.size ?? 0) > 0;
+  }
+
   override render(): void {
+    if (!this.#shows()) {
+      this.setVisible(false);
+
+      return;
+    }
+
+    this.setVisible(true);
     this.clear();
     this.#layOut();
     this.#draw(null);
@@ -80,20 +123,56 @@ export class LandmarkNames extends Map {
 
   // A tile changing changes no name, unless a city has come or gone on it, which the names keep clear of.
   override update(tilesToUpdate: Tile[]): void {
-    if (
-      shownLandmarks() !== null &&
-      tilesToUpdate.some(
-        ({ x, y }) =>
-          Boolean(this.world().get(x, y).city) !== this.#cities.has(`${x},${y}`)
-      )
-    ) {
-      this.refresh();
+    const cities = this.#cities;
+
+    if (cities === null) {
+      return;
+    }
+
+    let changed = false;
+
+    tilesToUpdate.forEach(({ x, y }) => {
+      const key = `${x},${y}`,
+        has = Boolean(this.world().get(x, y).city);
+
+      if (has !== cities.has(key)) {
+        changed = true;
+
+        if (has) {
+          cities.add(key);
+        } else {
+          cities.delete(key);
+        }
+      }
+    });
+
+    if (changed) {
+      this.#citiesChanged++;
+
+      if (this.isVisible()) {
+        this.refresh();
+      }
     }
   }
 
   override renderTile(): void {}
 
+  // With nothing drawn, there's nothing to move.
+  protected override scrollTo(originX: number, originY: number): void {
+    if (!this.isVisible()) {
+      this.setOrigin(originX, originY);
+
+      return;
+    }
+
+    super.scrollTo(originX, originY);
+  }
+
   protected override renderRegion(rect: Rect): void {
+    if (!this.isVisible()) {
+      return;
+    }
+
     const context = this.context();
 
     context.save();
@@ -108,6 +187,18 @@ export class LandmarkNames extends Map {
     } finally {
       context.restore();
     }
+  }
+
+  // Where the cities are: read from the whole world once, then kept as the map says tiles have changed (`update`).
+  #cityKeys(): Set<string> {
+    this.#cities ??= new Set(
+      this.world()
+        .tiles()
+        .filter((tile) => Boolean(tile.city))
+        .map(({ x, y }) => `${x},${y}`)
+    );
+
+    return this.#cities;
   }
 
   // How wide each of `letters` is, for letters one px tall, in the hand they'll be written in.
@@ -128,40 +219,71 @@ export class LandmarkNames extends Map {
     const model = shownLandmarks(),
       projection = this.projection(),
       footprint = projection.footprint(),
-      world = this.world(),
-      cities =
-        model === null || model.size === 0
-          ? []
-          : world.tiles().filter((tile) => Boolean(tile.city)),
-      key =
-        model === null
-          ? ''
-          : JSON.stringify([
-              model.version,
-              footprint,
-              world.topologyId(),
-              cities.map(({ x, y }) => `${x},${y}`),
-            ]);
+      world = this.world();
+
+    if (model === null || model.size === 0 || !this.#wanted) {
+      this.#laidOutFor = null;
+      this.#names = [];
+      this.#laid.clear();
+
+      return;
+    }
+
+    // Another player's: the cities are those they know of.
+    if (model.whose !== this.#whose) {
+      this.#whose = model.whose;
+      this.#cities = null;
+    }
+
+    const cityKeys = this.#cityKeys(),
+      // What every name was laid out for: whose landmarks they are, the size of a tile, the grid, and where the
+      //  cities are. While that is as it was, only a landmark of which other tiles are seen, or whose name has
+      //  changed, is laid out again.
+      frame = JSON.stringify([
+        model.whose,
+        footprint,
+        world.topologyId(),
+        this.#citiesChanged,
+        // Which way it goes round, which locking the map's top and bottom changes.
+        projection.wrapPeriod(),
+      ]),
+      key = `${model.version}|${frame}`;
 
     if (key === this.#laidOutFor) {
       return;
     }
 
-    this.#laidOutFor = key;
-    this.#names = [];
-    this.#cities = new Set(cities.map(({ x, y }) => `${x},${y}`));
-
-    if (model === null || model.size === 0) {
-      return;
+    if (frame !== this.#frame) {
+      this.#frame = frame;
+      this.#laid.clear();
     }
 
-    const step = projection.tileStep(),
-      period = projection.wrapPeriod(),
-      // Two tiles are beside each other within this: a tile and a half of the longer step, which takes in a
-      //  square's corner neighbours and leaves out the tile after next.
-      reach = Math.max(step.x, step.y) * 1.5,
+    this.#laidOutFor = key;
+    this.#names = [];
+
+    const cities = [...cityKeys].map((place) => {
+      const [x, y] = place.split(',').map(Number) as [number, number];
+
+      return { x, y };
+    });
+
+    const period = projection.wrapPeriod(),
+      middleOf = ({ x, y }: { x: number; y: number }) => {
+        const [px, py] = projection.tileToPixel(x, y);
+
+        return { x: px + footprint.width / 2, y: py + footprint.height / 2 };
+      },
+      // A grid drawn flatter than it is (the isometric one, half as tall as it is wide) has its tiles as near each
+      //  other down the screen as across it: which are beside each other is told with the screen stretched back.
+      stretch = footprint.width / footprint.height,
+      flat = ({ x, y }: { x: number; y: number }) => ({ x, y: y * stretch }),
+      // How far apart two tiles side by side are, on this grid, so stretched; and two tiles are beside each other
+      //  within half as far again, which takes in a square's corner neighbours and leaves out the tile after next,
+      //  so a name is never written across a gap not seen.
+      span = tileSpanOf((x, y) => flat(middleOf({ x, y }))),
+      reach = span * 1.5,
       unit = Math.min(footprint.width, footprint.height),
-      sizesOf = (parts: number[]): number[] =>
+      sizesOf = (parts: readonly number[]): number[] =>
         parts
           .map((part) => part * SIZE * unit)
           .filter((size) => size >= SMALLEST),
@@ -170,11 +292,6 @@ export class LandmarkNames extends Map {
         height: world.height(),
         wrapsX: period.x !== null,
         wrapsY: period.y !== null,
-      },
-      middleOf = ({ x, y }: { x: number; y: number }) => {
-        const [px, py] = projection.tileToPixel(x, y);
-
-        return { x: px + footprint.width / 2, y: py + footprint.height / 2 };
       },
       // A city's name: about its tile, a few tiles wide, and hanging below it. Where the world goes round, a world
       //  further on too, as a landmark across the seam is laid out past the edge.
@@ -197,32 +314,70 @@ export class LandmarkNames extends Map {
         );
       });
 
-    model.all().forEach(({ kind, name, tiles }) => {
+    const landmarks = model.all(),
+      shown = new Set(landmarks.map(({ id }) => id));
+
+    [...this.#laid.keys()].forEach((id) => {
+      if (!shown.has(id)) {
+        this.#laid.delete(id);
+      }
+    });
+
+    landmarks.forEach(({ id, kind, name, tiles, seen }) => {
       const water = isWaterKind(kind),
         course = isCourseKind(kind),
-        letters = nameLetters(name);
+        letters = nameLetters(name),
+        // Its sort, its name and which of its tiles are seen.
+        laidFor = `${kind}\n${name}\n${seen}`,
+        had = this.#laid.get(id);
+
+      if (had !== undefined && had.laidFor === laidFor) {
+        if (had.written !== null) {
+          this.#names.push(had.written);
+        }
+
+        return;
+      }
+
+      this.#laid.set(id, { laidFor, written: null });
 
       if (letters.length === 0 || tiles.length === 0) {
         return;
       }
 
-      const spine = spineOf(unwrapTiles(tiles, wraps).map(middleOf), {
-          reach,
-          course,
-        }),
-        placed = placeName({
-          spine,
-          letters,
-          widths: this.#widths(letters, water),
-          sizes: sizesOf(course ? COURSE_SIZES : AREA_SIZES),
-          spread: SPREAD,
-          avoid,
-          // An area's name may go a row above or below its middle to keep clear of a city's.
-          ...(course ? {} : { aside: footprint.height * 1.25 }),
-        });
+      const middles = unwrapTiles(tiles, wraps).map(middleOf),
+        onTile = nearTo(middles.map(flat), span * ON_TILE),
+        placed = nameAlong(
+          middles,
+          { reach, course, stretch },
+          {
+            letters,
+            widths: this.#widths(letters, water),
+            sizes: sizesOf(
+              course ? LANDMARK_COURSE_SIZES : LANDMARK_AREA_SIZES
+            ),
+            spread: SPREAD,
+            // Clear of the cities' names, and of the other names as they are written now, where it can be.
+            avoid: [
+              ...avoid,
+              ...[...this.#laid].flatMap(([other, { written }]) =>
+                other === id || written === null
+                  ? []
+                  : lettersOf(written.placed)
+              ),
+            ],
+            // An area's name may go a row above or below its middle to keep clear of them.
+            ...(course ? {} : { aside: footprint.height * 1.25 }),
+            // Every letter on a tile seen of it, or all but: within three quarters of a tile of one's middle.
+            on: (x, y) => onTile(x, y * stretch),
+          }
+        );
 
       if (placed !== null) {
-        this.#names.push({ placed, water });
+        const written = { placed, water };
+
+        this.#laid.set(id, { laidFor, written });
+        this.#names.push(written);
       }
     });
   }
@@ -285,7 +440,7 @@ export class LandmarkNames extends Map {
           context.textAlign = 'center';
           context.textBaseline = 'middle';
           context.lineJoin = 'round';
-          context.lineWidth = Math.max(2, size / 5);
+          context.lineWidth = Math.max(2, size * LANDMARK_EDGE);
           context.strokeStyle = edge;
           context.fillStyle = fill;
 

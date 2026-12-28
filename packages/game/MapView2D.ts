@@ -251,17 +251,18 @@ export class MapView2D implements MapRenderer {
       portal.render();
     });
     // The landmarks' names: written again as one is found or more of one is seen, and shown or hidden as `n` or
-    //  Options says.
+    //  Options says. The layer shows itself only while there is a name to write and they're wanted, so a game with
+    //  no landmarks has no more put on its screen than it had.
     const landmarkNames = portal.getLayer(LandmarkNames)!;
 
-    landmarkNames.setVisible(landmarkNamesShown());
+    landmarkNames.setWanted(landmarkNamesShown());
     this.#stopLandmarks = [
       onLandmarksChanged((): void => {
         landmarkNames.refresh();
         portal.render();
       }),
       onLandmarkNamesChanged((): void => {
-        landmarkNames.setVisible(landmarkNamesShown());
+        landmarkNames.setWanted(landmarkNamesShown());
         portal.render();
       }),
     ];

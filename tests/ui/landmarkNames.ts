@@ -18,13 +18,18 @@ import {
 } from '@civ-clone/ui-client/lib/landmarks';
 import {
   LabelPoint,
+  PlacedName,
   isCourseKind,
   isWaterKind,
   lineLength,
+  nameAlong,
   nameLetters,
+  nearTo,
   placeName,
   pointAlong,
   spineOf,
+  tileSpanOf,
+  tilesKey,
   unwrapTiles,
 } from '@civ-clone/ui-client/lib/landmarkLabels';
 import {
@@ -347,19 +352,20 @@ const run = async (): Promise<void> => {
     spine: bend,
     letters,
     widths,
-    sizes: [8],
+    sizes: [12],
     fill: 1,
     spread: 10,
   })!;
 
   expect(
-    'round a bend the letters turn with the line: the first lies along it and the last runs down it',
+    'a name too long for either reach of a line with a bend in it goes round the bend, its letters turning with the line: the first lies along it and the last runs down it, more or less',
     [
       round(turned.letters[0]!.angle, 1),
-      round(turned.letters[8]!.angle, 1),
+      // More down than along.
+      turned.letters[8]!.angle > 1 && turned.letters[8]!.angle < 1.6,
       turned.letters[4]!.angle > 0 && turned.letters[4]!.angle < Math.PI / 2,
     ],
-    [0, round(Math.PI / 2, 1), true]
+    [0, true, true]
   );
 
   const long = [
@@ -424,6 +430,106 @@ const run = async (): Promise<void> => {
     ],
     [rounded(clear.letters.map(({ x, y }) => ({ x, y: y - 30 }))), 1]
   );
+  // A line out to the right and back again underneath, as a river that doubles back: a name on its lower reach.
+  const doubled = [
+      { x: 0, y: 0 },
+      { x: 300, y: 0 },
+      { x: 320, y: 20 },
+      { x: 300, y: 40 },
+      { x: 0, y: 40 },
+    ],
+    lower = placeName({
+      spine: doubled,
+      letters: nameLetters('Han'),
+      widths: [0.6, 0.6, 0.6],
+      sizes: [10],
+      avoid: [{ x: -20, y: -10, width: 360, height: 20 }],
+    })!,
+    // A long name on a line that turns a corner half way: spread out it would go round the corner, so it is
+    //  written less spread out, on one reach.
+    corner = [
+      { x: 0, y: 0 },
+      { x: 200, y: 0 },
+      { x: 200, y: 200 },
+    ],
+    tightened = placeName({
+      spine: corner,
+      letters,
+      widths,
+      sizes: [10],
+      fill: 1,
+      spread: 6,
+    })!;
+
+  expect(
+    'where the line runs back under a name it is written the other way along, so it reads from left to right, the right way up; and a name that spread out would go round a corner is written less spread out, on a straight reach',
+    [
+      lower.letters.map(({ letter }) => letter).join(''),
+      lower.letters.every(({ y }) => y === 40),
+      lower.letters[0]!.x < lower.letters[2]!.x,
+      lower.letters.every(({ angle }) => Math.abs(angle) < 1e-9),
+      new Set(tightened.letters.map(({ angle }) => round(angle))).size,
+      round(
+        Math.hypot(
+          tightened.letters[8]!.x - tightened.letters[0]!.x,
+          tightened.letters[8]!.y - tightened.letters[0]!.y
+        )
+      ) < 200,
+    ],
+    ['HAN', true, true, true, 1, true]
+  );
+
+  // An area in the shape of a crescent, and one with a ragged edge.
+  const crescent = spineOf(
+      grid(
+        Array.from({ length: 21 }, (_, x) =>
+          [0, 1, 2].map((row): [number, number] => [
+            x,
+            row + Math.round(((x - 10) / 10) ** 2 * 6),
+          ])
+        ).flat()
+      ),
+      { reach: REACH, course: false }
+    ),
+    ragged = spineOf(
+      grid([
+        ...block(0, 0, 20, 4),
+        ...[1, 4, 5, 9, 13, 14, 18].map((x): [number, number] => [x, 4]),
+        ...[2, 3, 8, 12, 17].map((x): [number, number] => [x, -1]),
+      ]),
+      { reach: REACH, course: false }
+    ),
+    turns = (line: LabelPoint[]): number =>
+      line.slice(2).reduce((sum, point, index) => {
+        const turn = Math.abs(
+          Math.atan2(
+            point.y - line[index + 1]!.y,
+            point.x - line[index + 1]!.x
+          ) -
+            Math.atan2(
+              line[index + 1]!.y - line[index]!.y,
+              line[index + 1]!.x - line[index]!.x
+            )
+        );
+
+        return sum + Math.min(turn, Math.PI * 2 - turn);
+      }, 0);
+
+  expect(
+    'an area’s line is the gentlest curve through its middle: it bends with a crescent, lower at its ends than in its middle, and runs all but straight through an area whose edge is ragged',
+    [
+      crescent[0]!.y > crescent[Math.floor(crescent.length / 2)]!.y + 20,
+      crescent[crescent.length - 1]!.y >
+        crescent[Math.floor(crescent.length / 2)]!.y + 20,
+      crescent.every(
+        ({ x }, index) => index === 0 || x > crescent[index - 1]!.x
+      ),
+      turns(ragged) < 0.2,
+      ragged.every(({ y }) => Math.abs(y - 15) < 4),
+    ],
+    [true, true, true, true, true]
+  );
+
   expect(
     'twice as close a zoom is the same name twice the size, in the same places on the land',
     rounded(
@@ -458,6 +564,159 @@ const run = async (): Promise<void> => {
       [true, null, null],
     ]
   );
+
+  // A name is only written where it can be read, and only on the landmark.
+  {
+    const wide = (name: string) => nameLetters(name).map(() => 0.7),
+      // How far each letter is turned from the way the name as a whole reads, at most, in degrees.
+      askew = ({ letters }: PlacedName): number => {
+        const reads = Math.atan2(
+          letters.reduce((sum, { angle }) => sum + Math.sin(angle), 0),
+          letters.reduce((sum, { angle }) => sum + Math.cos(angle), 0)
+        );
+
+        return Math.max(
+          ...letters.map(({ angle }) =>
+            Math.round(
+              (Math.acos(Math.min(1, Math.cos(angle - reads))) * 180) / Math.PI
+            )
+          )
+        );
+      },
+      // A river six tiles east, a tile down, and six back west: a hairpin.
+      hairpin = grid([...rowOf(0, 0, 5), [6, 1], ...rowOf(2, 0, 5).reverse()]),
+      // And one that turns back twice: an S.
+      bends = grid([
+        ...rowOf(0, 0, 4),
+        [5, 1],
+        ...rowOf(2, 0, 4).reverse(),
+        [-1, 3],
+        ...rowOf(4, 0, 4),
+      ]),
+      along = (
+        points: LabelPoint[],
+        name: string,
+        sizes: number[],
+        course = true
+      ) =>
+        nameAlong(
+          points,
+          { reach: REACH, course },
+          {
+            letters: nameLetters(name),
+            widths: wide(name),
+            sizes,
+            on: nearTo(points, 7.5),
+          }
+        ),
+      long = 'Brahmaputra River',
+      round8 = along(hairpin, long, [8, 4]),
+      onS = along(bends, 'Yangtze River', [8, 6, 4]);
+
+    expect(
+      'a name too long for one reach of a hairpin, which the whole line could hold at a larger size, is not written round the turn with letters on their sides or upside down: it is written smaller along one reach, every letter within a quarter turn of the rest, or not at all where no size given fits a reach; and the same round an S',
+      [
+        // The whole line is long enough for the larger size.
+        nameLetters(long).length * 0.7 * 8 <
+          lineLength(spineOf(hairpin, { reach: REACH, course: true })) * 0.9,
+        round8?.size,
+        round8 === null ? null : askew(round8) < 80,
+        round8?.letters.every(({ y }) => y < 10),
+        round8?.letters.map(({ letter }) => letter).join(''),
+        along(hairpin, long, [8]),
+        onS?.size,
+        onS === null ? null : askew(onS) < 80,
+        along(bends, 'Yangtze River', [8]),
+      ],
+      [true, 4, true, true, 'BRAHMAPUTRA RIVER', null, 4, true, null]
+    );
+
+    // A sea seen as a ring round an island five tiles across: its middle is the island.
+    const ring = grid(
+        block(0, 0, 9, 9).filter(([x, y]) => x < 2 || x > 6 || y < 2 || y > 6)
+      ),
+      island = (x: number, y: number) => x > 15 && x < 65 && y > 15 && y < 65,
+      across = placeName({
+        spine: spineOf(ring, { reach: REACH }),
+        letters: nameLetters('Inland Sea'),
+        widths: wide('Inland Sea'),
+        sizes: [9, 7, 5, 4],
+      })!,
+      sea = along(ring, 'Inland Sea', [9, 7, 5, 4], false),
+      onRing = nearTo(ring, 7.5),
+      // Two tiles of a landmark with a gap not seen between them, and too little of either to hold a name.
+      apart = along(grid([...rowOf(0, 0, 1), ...rowOf(0, 5, 6)]), 'Yellow', [
+        6,
+      ]),
+      // A plain too little of which is seen to hold its name across.
+      small = grid(block(0, 0, 4, 4));
+
+    expect(
+      'a name is written only on the tiles seen of its landmark: a sea seen all round an island has its name along one side of it, not across the island as its middle line would have it, nothing is written across a gap, and an area too little of which is seen to hold its name across has none',
+      [
+        across.letters.some(({ x, y }) => island(x, y)),
+        sea === null ? null : sea.letters.some(({ x, y }) => island(x, y)),
+        sea === null ? null : sea.letters.every(({ x, y }) => onRing(x, y)),
+        sea === null ? null : askew(sea) < 80,
+        apart,
+        [onRing(0, 0), onRing(7, 0), onRing(40, 40), onRing(-8, 0)],
+        along(small, 'Inland Sea', [5.5], false),
+      ],
+      [true, false, true, true, null, [true, true, false, false], null]
+    );
+
+    // Read from another side, as the 3D map's camera may be turned.
+    const east = grid(rowOf(0, 0, 11)),
+      read = (heading: number) =>
+        placeName({
+          spine: spineOf(east, { reach: REACH, course: true }),
+          letters: nameLetters('Han'),
+          widths: wide('Han'),
+          sizes: [6],
+          heading,
+        })!.letters.map(({ x, angle }) => [round(x, 0), round(angle)]);
+
+    expect(
+      'a name is written to be read from left to right by whoever looks: from the south as it is on the page, and from the north the other way along, each letter turned right round',
+      [read(0), read(Math.PI)],
+      [
+        [
+          [41, 0],
+          [55, 0],
+          [69, 0],
+        ],
+        [
+          [69, round(Math.PI)],
+          [55, round(Math.PI)],
+          [41, round(Math.PI)],
+        ],
+      ]
+    );
+
+    // Which tiles a list is, and how far apart tiles are.
+    const isoMiddle = (x: number, y: number) => ({
+      x: x * 64 + (Math.abs(y) % 2) * 32,
+      y: y * 16,
+    });
+
+    expect(
+      'what says which tiles are seen tells as many tiles elsewhere apart, and the same tiles are the same; and tiles side by side are as far apart as the nearest of those round one, on a grid of squares and on an isometric one stretched back to its shape',
+      [
+        tilesKey(grid(rowOf(4, 0, 3))) === tilesKey(grid(rowOf(4, 0, 3))),
+        tilesKey(grid(rowOf(4, 0, 3))) === tilesKey(grid(rowOf(4, 20, 23))),
+        tilesKey(grid(rowOf(4, 0, 3))) === tilesKey(grid(rowOf(4, 0, 4))),
+        tileSpanOf((x, y) => ({ x: x * 32, y: y * 32 })),
+        round(
+          tileSpanOf((x, y) => {
+            const middle = isoMiddle(x, y);
+
+            return { x: middle.x, y: middle.y * 2 };
+          })
+        ),
+      ],
+      [true, false, false, 32, 45.25]
+    );
+  }
 
   // The 2D map's layer.
   const worldOf = (grid: Grid, width: number, height: number, wraps = true) =>
@@ -608,6 +867,8 @@ const run = async (): Promise<void> => {
     layer.setViewport(0, 0, 640, 384);
     written();
 
+    const plainBefore = layer.names()[1];
+
     // More of the river seen: the name is laid out again along all of it.
     model.update([
       landmark('fixture-han', 'river', rowOf(4, 2, 18), 'Han'),
@@ -618,9 +879,15 @@ const run = async (): Promise<void> => {
     const further = written().slice(0, 3);
 
     expect(
-      'as more of a landmark is seen its name is laid out again along all of what is seen',
-      [text(further), further[2]![1] > river[2]![1]],
-      ['HAN', true]
+      'as more of a landmark is seen its name is laid out again along all of what is seen, and the others’ are left as they were laid',
+      [
+        text(further),
+        further[2]![1] > river[2]![1],
+        // By identity: the very layout it had.
+        layer.names()[1] === plainBefore,
+        layer.names().length,
+      ],
+      ['HAN', true, true, 2]
     );
 
     // A city founded where the plain's name is: the name is laid out again to keep clear of it.
@@ -671,6 +938,185 @@ const run = async (): Promise<void> => {
       [[], false]
     );
     stop();
+  }
+
+  // Whose landmarks they are.
+  {
+    const world = worldOf('square', 40, 30, false),
+      { layer, written } = layerOn(world),
+      unregister = landmarkModels.register(GAME_LANDMARKS, model),
+      // Where the name's letters are, in tiles across.
+      columns = (): number[] =>
+        (layer.names()[0]?.letters ?? []).map(({ x }) => Math.floor(x / 32)),
+      within = (from: number, to: number) =>
+        columns().length > 0 &&
+        columns().every((column) => column >= from && column <= to);
+
+    layer.setViewport(0, 0, 1280, 960);
+    written();
+    // One player has seen eleven tiles of the river in the west, and another as many in the east.
+    model.update(
+      [landmark('fixture-yellow', 'river', rowOf(4, 2, 12), 'Yellow')],
+      'Player-1'
+    );
+    layer.refresh();
+
+    const west = [within(2, 12), text(written())];
+
+    model.update(
+      [landmark('fixture-yellow', 'river', rowOf(20, 25, 35), 'Yellow')],
+      'Player-2'
+    );
+    layer.refresh();
+
+    const east = [within(25, 35), layer.names().length, text(written())];
+
+    // And the same player, were as many other tiles ever theirs.
+    model.update(
+      [landmark('fixture-yellow', 'river', rowOf(12, 5, 15), 'Yellow')],
+      'Player-2'
+    );
+    layer.refresh();
+
+    const moved = [within(5, 15), layer.names().length];
+
+    // Back to the first, as a game passed from hand to hand goes.
+    model.update(
+      [landmark('fixture-yellow', 'river', rowOf(4, 2, 12), 'Yellow')],
+      'Player-1'
+    );
+    layer.refresh();
+    expect(
+      'a name is laid along the tiles the player now looked at has seen, never left along another’s: as the page passes to a player who has seen as many tiles of it elsewhere it is written along theirs, and back along the first’s when it is theirs again',
+      [west, east, moved, within(2, 12), layer.names().length],
+      [[true, 'YELLOW'], [true, 1, 'YELLOW'], [true, 1], true, 1]
+    );
+    unregister();
+    layer.refresh();
+  }
+
+  // What a game gains from the layer when it has nothing to write.
+  {
+    const world = worldOf('square', 40, 30, false),
+      { layer, written, calls } = layerOn(world),
+      read = { tiles: 0 },
+      tiles = world.tiles.bind(world);
+
+    // How often every tile of the world is read.
+    world.tiles = (...args: Parameters<typeof tiles>) => {
+      read.tiles++;
+
+      return tiles(...args);
+    };
+    layer.setViewport(0, 0, 640, 384);
+    layer.render();
+    layer.update([world.get(5, 5)]);
+    layer.setViewport(32, 0, 640, 384);
+
+    const ordinary = [layer.isVisible(), calls.splice(0).length, read.tiles];
+
+    // A game whose map has landmarks, none of them seen yet.
+    const unregister = landmarkModels.register(GAME_LANDMARKS, model);
+
+    model.update([], 'Player-1');
+    layer.refresh();
+
+    const unseen = [
+      hasLandmarks(),
+      layer.isVisible(),
+      calls.splice(0).length,
+      read.tiles,
+    ];
+
+    model.update(
+      [landmark('fixture-han', 'river', rowOf(4, 2, 14), 'Han')],
+      'Player-1'
+    );
+    layer.refresh();
+
+    const shown = [layer.isVisible(), text(written()), read.tiles];
+
+    // Hidden by the player: not drawn, not moved, and nothing laid out, whatever changes.
+    layer.setWanted(false);
+    calls.splice(0);
+    model.update(
+      [landmark('fixture-han', 'river', rowOf(4, 2, 16), 'Han')],
+      'Player-1'
+    );
+    layer.refresh();
+    layer.render();
+    Object.assign(world.get(9, 4), { city: { id: 'City-1', name: 'Luoyang' } });
+    layer.update([world.get(9, 4)]);
+    layer.setViewport(64, 0, 640, 384);
+
+    const hidden = [layer.isVisible(), calls.splice(0).length, read.tiles];
+
+    layer.setWanted(true);
+
+    const again = [layer.isVisible(), text(written()), read.tiles];
+
+    // Full renders from here on read the cities from what the map has been told, never from every tile again.
+    layer.render();
+    layer.render();
+    Object.assign(world.get(9, 4), { city: null });
+    layer.update([world.get(9, 4)]);
+    expect(
+      'a game with no landmarks gains nothing from the layer: it is not shown, so neither drawn on, moved nor put on the screen, and never reads the world’s tiles; nor is it shown while the player has seen none, or has the names hidden, when nothing is laid out or drawn whatever changes; and shown, the cities are read from every tile once, then from the tiles the map says have changed',
+      [ordinary, unseen, shown, hidden, again, read.tiles, layer.isVisible()],
+      [
+        [false, 0, 0],
+        [true, false, 0, 0],
+        [true, 'HAN', 1],
+        [false, 0, 1],
+        [true, 'HAN', 1],
+        1,
+        true,
+      ]
+    );
+    world.tiles = tiles;
+    unregister();
+    layer.refresh();
+  }
+
+  // The isometric grid, whose rows are half a tile apart: tiles with a gap not seen between them aren't joined.
+  {
+    const world = worldOf('staggered-iso', 40, 30, false),
+      { layer } = layerOn(world, 2, 2000, 1200),
+      unregister = landmarkModels.register(GAME_LANDMARKS, model),
+      namesFor = (tiles: [number, number][]): number => {
+        model.update(
+          [landmark('fixture-gap', 'river', tiles, 'Yellow River')],
+          'iso'
+        );
+        layer.refresh();
+
+        return layer.names().length;
+      };
+
+    layer.setViewport(0, 0, 2000, 1200);
+    expect(
+      'on the isometric grid a name is written down a column of tiles each seen, and across a row of them, but not across tiles between that haven’t been seen',
+      [
+        // Down a column: every other row is the tile below.
+        namesFor([0, 2, 4, 6, 8, 10, 12].map((y) => [5, y])),
+        // Across a row, corner to corner.
+        namesFor(rowOf(6, 3, 9)),
+        // Down a diagonal, edge to edge.
+        namesFor([0, 1, 2, 3, 4, 5, 6, 7].map((y) => [5, y])),
+        // Two tiles with two not seen between them, in a column and in a row: neither can hold the name alone.
+        namesFor([
+          [5, 0],
+          [5, 6],
+        ]),
+        namesFor([
+          [3, 6],
+          [6, 6],
+        ]),
+      ],
+      [1, 1, 1, 0, 0]
+    );
+    unregister();
+    layer.refresh();
   }
 
   // Each grid the 2D map draws.

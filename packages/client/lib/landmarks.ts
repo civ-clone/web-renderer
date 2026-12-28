@@ -2,6 +2,7 @@ import { Player, PlayerLandmark } from '@civ-clone/ui-protocol/types';
 import { Notification } from '../game/NotificationQueue';
 import { Registry } from '@civ-clone/ui-platform/lib/registry';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
+import { tilesKey } from './landmarkLabels';
 
 // The named parts of a game's map (#2124), as any plugin defines them with core-landmark: a river, a mountain range, a
 //  plain, a sea. The page knows of each only what the player's own data holds: those they have seen any of, and of
@@ -122,22 +123,26 @@ const THROUGH = ['river', 'strait', 'pass', 'canal', 'wall', 'road'],
   kindRank = (kind: string): number =>
     THROUGH.includes(kind) ? 0 : AROUND.includes(kind) ? 2 : 1;
 
-/** A landmark as the page holds it: what it is called, and where each tile of it the player has seen is. */
+/**
+ * A landmark as the page holds it: what it is called, where each tile of it the player has seen is, and what says
+ *  which tiles those are (`tilesKey`), for what is laid out along them to know when they are others.
+ */
 export type KnownLandmark = {
   id: string;
   kind: string;
   name: string;
   tiles: readonly LandmarkPlace[];
+  seen: string;
 };
 
 const placeKey = (x: number, y: number): string => `${x},${y}`,
-  // What changes when a player's landmarks do. A landmark is never changed or taken away, and a tile once seen
-  //  stays seen, so how many there are of each says whether anything is new without reading thousands of tiles.
+  // What changes when a player's landmarks do: which there are, what each is called, and which tiles are seen of
+  //  each (`tilesKey`, a sum over them, which thousands of tiles cost little).
   fingerprint = (landmarks: PlayerLandmark[]): string =>
     landmarks
       .map(
         ({ id, kind, name, tiles }) =>
-          `${id}:${kind}:${name ?? ''}:${tiles.length}`
+          `${id}:${kind}:${name ?? ''}:${tilesKey(tiles)}`
       )
       .join('|'),
   none: readonly KnownLandmark[] = Object.freeze([]);
@@ -186,6 +191,7 @@ export class LandmarkModel {
           kind: landmark.kind,
           name: landmarkName(landmark),
           tiles: landmark.tiles,
+          seen: tilesKey(landmark.tiles),
         })
       )
       // One sent twice is taken once.

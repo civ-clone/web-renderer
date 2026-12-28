@@ -27,6 +27,7 @@ import {
   CreateMapView3D,
   MAP3D_GLOBAL,
   MapView3DDeps,
+  NamedLandmark,
 } from '@civ-clone/ui-map/MapView3DFactory';
 import MapView2D from '@civ-clone/ui-game/MapView2D';
 import MapView3D, { keptCity } from '@civ-clone/ui-map-3d/MapView3D';
@@ -89,6 +90,15 @@ import {
   prepareMap3D,
 } from '@civ-clone/ui-game/lib/map3d';
 import landmarkLooks from '@civ-clone/ui-map/lib/landmarkLooks';
+import {
+  GAME_LANDMARKS,
+  LandmarkModel,
+  landmarkModels,
+} from '@civ-clone/ui-client/lib/landmarks';
+import {
+  landmarkNamesShown,
+  toggleLandmarkNames,
+} from '@civ-clone/ui-client/lib/landmarkNames';
 import { unitLook } from '@civ-clone/ui-models-builtin/units';
 import { specialsOn } from '@civ-clone/ui-map-3d/overlay/overlayFor';
 import { landmarkLookOf } from '@civ-clone/ui-models-builtin/landmarks';
@@ -106,6 +116,7 @@ import {
 } from '@civ-clone/ui-map-3d/yields';
 import highlightOf, { HighlightMesh } from '@civ-clone/ui-map-3d/highlight';
 import type { BorderMesh } from '@civ-clone/ui-map-3d/borders';
+import type { NameMesh } from '@civ-clone/ui-map-3d/landmarkNames';
 import { TERRITORY_FILL_OPACITY } from '@civ-clone/ui-map/lib/territory';
 import { mergedBands } from '@civ-clone/ui-map-3d/workedSquares';
 import { BATTLE_LIGHT } from '@civ-clone/ui-map-3d/battleLights';
@@ -1027,6 +1038,75 @@ chooseMapTileset('square', '');
     [staged.splice(0), chunksSet.size > 0],
     [['resize 640×480@1', 'render', 'render'], true]
   );
+
+  // The names of the map's landmarks (#2124): the game's own, as the page's model has them, each with its name as
+  //  it's read; none while the player has them hidden (`n`, or Options), which governs this map as it does the 2D
+  //  one; and the map's told as one is found, more of one is seen, or the player's choice changes, until it stops
+  //  listening.
+  {
+    const handed = (given as MapView3DDeps | null)?.landmarkNames,
+      told: number[] = [],
+      stop = handed?.onChange(() => void told.push(handed.get().length)),
+      before = handed?.get(),
+      model = new LandmarkModel();
+
+    model.update(
+      [
+        {
+          id: 'fixture-han',
+          kind: 'river',
+          name: 'Han',
+          tiles: [
+            { x: 1, y: 1 },
+            { x: 2, y: 1 },
+          ],
+        },
+      ],
+      'Player-7'
+    );
+
+    const nobody = handed?.whose?.(),
+      leave = landmarkModels.register(GAME_LANDMARKS, model),
+      found = handed
+        ?.get()
+        .map(({ id, kind, name, tiles }) => ({ id, kind, name, tiles })),
+      whose = [nobody, handed?.whose?.()];
+
+    toggleLandmarkNames();
+
+    const hidden = [landmarkNamesShown(), handed?.get()];
+
+    toggleLandmarkNames();
+    stop?.();
+    toggleLandmarkNames();
+    toggleLandmarkNames();
+    leave();
+    // The map drew as it was told of each.
+    staged.length = 0;
+
+    expect(
+      'it is given the game’s landmarks to write the names of, each with its name as it’s read and the tiles seen of it, and whose they are; none while the player has them hidden, and is told as they change or the player’s choice does, until it stops listening',
+      [before, found, hidden, told, handed?.get(), whose],
+      [
+        [],
+        [
+          {
+            id: 'fixture-han',
+            kind: 'river',
+            name: 'Han',
+            tiles: [
+              { x: 1, y: 1 },
+              { x: 2, y: 1 },
+            ],
+          },
+        ],
+        [false, []],
+        [1, 0, 1],
+        [],
+        ['', 'Player-7'],
+      ]
+    );
+  }
 
   // `g` (#1754): the page wires the 3D map's toggle to the option Options keeps, which the map is told of.
   {
@@ -7798,6 +7878,362 @@ chooseMapTileset('square', '');
     whole.dispose();
   }
 
+  // The names of the map's landmarks (#2124), written along them on the ground: laid once, and again only for a
+  //  landmark more of which is seen, one whose land has moved, or one a city's been founded on; none while the player
+  //  has them hidden, and nothing asked of the stage in a game whose map has none.
+  {
+    const size = 16,
+      hill = [7, 4] as const,
+      land = Array.from({ length: size * size }, (_, index) => {
+        const [x, y] = [index % size, Math.floor(index / size)];
+
+        return {
+          ...tiles[0]!,
+          id: `Named-${x}-${y}`,
+          x,
+          y,
+          terrain: { _: 'Grassland', features: [] },
+          isLand: true,
+          isWater: false,
+          isCoast: false,
+          city: null,
+          goodyHut: null,
+          improvements: [],
+          units: [],
+          yields: [],
+        } as unknown as Tile;
+      }),
+      at = (x: number, y: number): Tile => land[y * size + x]!,
+      row = (y: number, from: number, to: number) =>
+        Array.from({ length: to - from + 1 }, (_, index) => ({
+          x: from + index,
+          y,
+        })),
+      cityNamed = (name: string) => ({
+        id: `City-${name}`,
+        name,
+        growth: { size: 1 },
+        player: {
+          id: 'Player-2',
+          civilization: {
+            attributes: [{ name: 'colors', value: ['#0000ff', '#000000'] }],
+          },
+        },
+        originalPlayer: { civilization: { _: 'Sumerians' } },
+        walled: false,
+        civilDisorderDeclared: false,
+      }),
+      named = {
+        list: [] as NamedLandmark[],
+        changed: null as (() => void) | null,
+        stopped: 0,
+        whose: 'Player-1',
+      },
+      namesSet: (NameMesh | null)[] = [],
+      viewWith = (names: boolean): MapView3D =>
+        new MapView3D(
+          {
+            activateUnit: () => {},
+            art: {
+              id: () => 'art',
+              scale: () => 1,
+              zoom: () => 1,
+            },
+            cameraDistance: { get: () => null, set: () => {} },
+            cityOpener: { opens: () => false, open: () => {} },
+            coveredBy: [],
+            ...(names
+              ? {
+                  landmarkNames: {
+                    get: () => named.list,
+                    whose: () => named.whose,
+                    onChange: (changed: () => void) => {
+                      named.changed = changed;
+
+                      return () => {
+                        named.changed = null;
+                        named.stopped++;
+                      };
+                    },
+                  },
+                }
+              : {}),
+            lockVerticalEdges: false,
+            mapCanvas: ownCanvas,
+            minimapCanvas: null,
+            playerId: 'Player-1',
+            squares: {
+              click: () => {},
+              prompt: () => ({ close: () => {} }),
+              menu: () => {},
+              menuOnRightClick: () => false,
+              menuOpen: () => false,
+              tooltip: () => false,
+              endTooltip: () => {},
+            },
+            transport,
+            world: new World({
+              id: 'PlayerWorld-Named',
+              width: size,
+              height: size,
+              tiles: land,
+            } as unknown as WorldData),
+          },
+          () => ({
+            ...fakeStage(),
+            setNames: (mesh: NameMesh | null) => void namesSet.push(mesh),
+          })
+        ),
+      take = (view: MapView3D, tile: Tile): void => {
+        view.queueTile(tile);
+        view.releaseTiles();
+        runFrames();
+      },
+      // Where a mesh's letters are, from the first's middle to the last's, across the ground, and how high they lie.
+      across = (mesh: NameMesh | null): number[] => {
+        const us = Array.from(
+          { length: (mesh?.positions.length ?? 0) / 3 },
+          (_, point) => mesh!.positions[point * 3]!
+        );
+
+        return [Math.min(...us), Math.max(...us)];
+      },
+      highest = (mesh: NameMesh | null): number =>
+        Math.max(
+          ...Array.from(
+            { length: (mesh?.positions.length ?? 0) / 3 },
+            (_, point) => mesh!.positions[point * 3 + 1]!
+          )
+        );
+
+    // A game whose map has no landmarks, or a page that says nothing of them: nothing asked of the stage.
+    const without = viewWith(false);
+
+    take(without, at(0, 0));
+    without.dispose();
+
+    const plain = viewWith(true);
+
+    take(plain, at(0, 0));
+
+    const none = namesSet.length;
+
+    // A river along a row, and a plain too little of which is seen to hold its name.
+    named.list = [
+      { id: 'han', kind: 'river', name: 'Han', tiles: row(4, 2, 9) },
+      {
+        id: 'plain',
+        kind: 'plain',
+        // Too long for the one tile seen of it, however narrow a test's letters are.
+        name: 'The Great Central Plain of the Middle Kingdom and Beyond',
+        tiles: row(9, 2, 2),
+      },
+    ];
+    named.changed!();
+
+    const first = namesSet.splice(0),
+      laid = first[0] ?? null;
+
+    // Nothing changed: a tile released, and the page telling of a change that's none.
+    take(plain, at(12, 12));
+    named.changed!();
+
+    const unchanged = namesSet.splice(0).length;
+
+    // More of the river seen: its name laid again, along all of it.
+    named.list = [{ ...named.list[0]!, tiles: row(4, 2, 13) }, named.list[1]!];
+    named.changed!();
+
+    const longer = namesSet.splice(0);
+
+    // A hill raised under the name: laid again on the land as it is now.
+    Object.assign(at(...hill), { terrain: { _: 'Mountains', features: [] } });
+    take(plain, at(...hill));
+
+    const raised = namesSet.splice(0);
+
+    // A city founded on one of its tiles: laid again, to keep clear of it.
+    Object.assign(at(5, 4), { city: cityNamed('Xiangyang') });
+    take(plain, at(5, 4));
+
+    const founded = namesSet.splice(0).length;
+
+    // A tile that's no landmark's: nothing laid again.
+    Object.assign(at(12, 12), { city: cityNamed('Far') });
+    take(plain, at(12, 12));
+
+    const elsewhere = namesSet.splice(0).length;
+
+    // A city beside the name, on no tile of the river's: laid again all the same, as a name keeps clear of any city.
+    Object.assign(at(6, 5), { city: cityNamed('Beside') });
+    take(plain, at(6, 5));
+
+    const beside = namesSet.splice(0).length;
+
+    // Hidden, as the player chose: taken away; and shown again.
+    const shown = named.list;
+
+    named.list = [];
+    named.changed!();
+
+    const hidden = namesSet.splice(0);
+
+    named.list = shown;
+    named.changed!();
+
+    const again = namesSet.splice(0);
+
+    // How far down the ground a mesh's letters lie, from the northmost to the southmost.
+    const down = (mesh: NameMesh | null): number[] => {
+        const vs = Array.from(
+          { length: (mesh?.positions.length ?? 0) / 3 },
+          (_, point) => mesh!.positions[point * 3 + 2]!
+        );
+
+        return [Math.min(...vs), Math.max(...vs)];
+      },
+      river = (y: number): NamedLandmark[] => [
+        { id: 'han', kind: 'river', name: 'Han', tiles: row(y, 2, 13) },
+      ];
+
+    // Another player looked at, who has seen as many tiles of the river, elsewhere: laid along theirs.
+    named.whose = 'Player-2';
+    named.list = river(11);
+    named.changed!();
+
+    const theirs = namesSet.splice(0);
+
+    // And as many other tiles for the same player: never taken for the same.
+    named.list = river(8);
+    named.changed!();
+
+    const others = namesSet.splice(0);
+
+    named.changed!();
+
+    const same = namesSet.splice(0).length;
+
+    // The camera turned right round: the name would read upside down, so it's laid again the other way along, once
+    //  the camera's come to rest; not for an eighth of a turn more, from where it still reads; and again back north.
+    plain.turnBy(4);
+    runFrames();
+
+    const round = namesSet.splice(0);
+
+    plain.turnBy(1);
+    runFrames();
+
+    const eighth = namesSet.splice(0).length;
+
+    plain.faceNorth();
+    runFrames();
+
+    const north = namesSet.splice(0);
+
+    // Zoomed right out, its letters are too small to read: taken away, and back as the camera comes in again.
+    plain.zoomBy(-60);
+    runFrames();
+
+    const far = namesSet.splice(0);
+
+    plain.zoomBy(1);
+    runFrames();
+
+    const stillFar = namesSet.splice(0).length;
+
+    plain.zoomBy(60);
+    runFrames();
+
+    const near = namesSet.splice(0);
+
+    plain.dispose();
+
+    expect(
+      'a name is laid along the tiles of the player looked at, never left along another’s who has seen as many, nor along as many other tiles of the same player’s; it is laid again the other way along once the camera, turned right round, has come to rest, and not for a turn it still reads from; and it is taken away from so far out that its letters can’t be read, and put back nearer in',
+      [
+        theirs.length,
+        // Row 11, where it was along row 4.
+        down(theirs[0] ?? null).map((v) => v > 11 && v < 12),
+        others.length,
+        down(others[0] ?? null).map((v) => v > 8 && v < 9),
+        same,
+        round.length,
+        across(round[0] ?? null).map((u) => Math.round(u * 100)),
+        JSON.stringify(round[0]?.positions) !==
+          JSON.stringify(others[0]?.positions),
+        eighth,
+        north.length,
+        JSON.stringify(north[0]?.positions) ===
+          JSON.stringify(others[0]?.positions),
+        far,
+        stillFar,
+        near.length,
+        JSON.stringify(near[0]?.positions) ===
+          JSON.stringify(others[0]?.positions),
+      ],
+      [
+        1,
+        [true, true],
+        1,
+        [true, true],
+        0,
+        1,
+        across(others[0] ?? null).map((u) => Math.round(u * 100)),
+        true,
+        0,
+        1,
+        true,
+        [null],
+        0,
+        1,
+        true,
+      ]
+    );
+
+    expect(
+      'the landmarks’ names are laid on the ground once the page says which, each letter of the sheet named once: a river’s along the tiles seen of it, and not a plain’s that too little is seen of; again only as more is seen (along all of it), the land under it moves (over the hill) or a city’s founded on it or beside its letters; taken away while they’re hidden; nothing asked in a game without them, nor once the map’s gone',
+      [
+        none,
+        first.length,
+        laid?.glyphs,
+        // Along row 4's middle, within the tiles seen.
+        across(laid).map((u) => u > 2 && u < 10),
+        unchanged,
+        longer.length,
+        across(longer[0] ?? null)[1]! > across(laid)[1]!,
+        raised.length,
+        highest(raised[0] ?? null) > highest(longer[0] ?? null) + 0.05,
+        founded,
+        elsewhere,
+        beside,
+        hidden,
+        again.length,
+        again[0]?.glyphs,
+        named.changed,
+        named.stopped,
+      ],
+      [
+        0,
+        1,
+        ['~A', '~H', '~N'],
+        [true, true],
+        0,
+        1,
+        true,
+        1,
+        true,
+        1,
+        0,
+        1,
+        [null],
+        1,
+        ['~A', '~H', '~N'],
+        null,
+        1,
+      ]
+    );
+  }
+
   // With less motion, a battle on a square the player hasn't seen, and one whose defender the page doesn't have there:
   //  neither lit, as neither would be fought.
   {
@@ -12021,11 +12457,12 @@ chooseMapTileset('square', '');
     );
 
   expect(
-    'map3d.js bundles three.js, its own code, the built-in model set, the emitter, and from the rest only the factory’s name, reduced motion, which unit a square shows, the shared gestures, the yields’ layout, the icons drawn in code, who holds each square (#1975), the city map’s zones (#1976), which improvements are promotions, how a tile’s mark looks, what’s on a tile (#2182), which players are city states (#2299) and the queue of tiles to draw (#2185), none with state of its own',
+    'map3d.js bundles three.js, its own code, the built-in model set, the emitter, and from the rest only the factory’s name, reduced motion, which unit a square shows, the shared gestures, the yields’ layout, the icons drawn in code, who holds each square (#1975), the city map’s zones (#1976), which improvements are promotions, how a tile’s mark looks, what’s on a tile (#2182), which players are city states (#2299), the queue of tiles to draw (#2185) and where a landmark’s name goes along it (#2124), none with state of its own',
     others.sort(),
     [
       'packages/client/lib/drawnIcons.ts',
       'packages/client/lib/instanceOf.ts',
+      'packages/client/lib/landmarkLabels.ts',
       'packages/client/lib/promotions.ts',
       'packages/client/lib/tileFacts.ts',
       'packages/client/lib/tileMarkLook.ts',

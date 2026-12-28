@@ -15,6 +15,7 @@ import {
   LANDMARKS_LINE,
   followLandmarks,
 } from '@civ-clone/ui-client/game/LandmarksFollow';
+import { tilesKey } from '@civ-clone/ui-client/lib/landmarkLabels';
 import {
   LandmarkModel,
   LandmarkWatch,
@@ -298,6 +299,7 @@ const run = async (): Promise<void> => {
           kind: 'mountain-range',
           name: 'Qinling',
           tiles: range.tiles,
+          seen: tilesKey(range.tiles),
         },
         [],
         null,
@@ -333,6 +335,19 @@ const run = async (): Promise<void> => {
         model.update(null, 'Player-2'),
         model.namesAt(4, 2),
         model.version,
+        // As many tiles of the same landmark, elsewhere: another player's, or the same player's. Never taken for
+        //  the same.
+        model.update([landmark(TAI, 'lake', row(9, 0, 3))], 'Player-1'),
+        model.update([landmark(TAI, 'lake', row(9, 0, 3))], 'Player-1'),
+        model.update([landmark(TAI, 'lake', row(9, 0, 3))], 'Player-2'),
+        model.update([landmark(TAI, 'lake', row(3, 5, 8))], 'Player-2'),
+        [model.whose, model.offered, model.all()[0]!.tiles[0]],
+        model.all()[0]!.seen === tilesKey(row(3, 5, 8)),
+        tilesKey(row(3, 5, 8)) === tilesKey(row(9, 0, 3)),
+        model.update([], 'Player-2'),
+        [model.offered, model.size],
+        model.update(null, 'Player-2'),
+        model.offered,
       ],
       [
         true,
@@ -346,6 +361,17 @@ const run = async (): Promise<void> => {
         true,
         [],
         6,
+        true,
+        false,
+        true,
+        true,
+        ['Player-2', true, { x: 5, y: 3 }],
+        true,
+        false,
+        true,
+        [true, 0],
+        true,
+        false,
       ]
     );
     expect(
