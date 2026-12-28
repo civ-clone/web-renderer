@@ -96,6 +96,10 @@ import stagedHappiness from '@civ-clone/civ2-city-happiness/lib/stagedHappiness'
 import civilDisorderDeclared from './AdditionalData/civilDisorderDeclared';
 import walledData, { walled } from './AdditionalData/walled';
 import eraData, { era } from './AdditionalData/era';
+import addsNoResearchData from './AdditionalData/addsNoResearch';
+import warming from './AdditionalData/warming';
+import registerNationalThemes from './nationalThemes';
+import unitTypeStats from './lib/unitTypeStats';
 import { levelOf } from '@civ-clone/civ2-difficulty/level';
 import {
   conquestBonusFor,
@@ -234,6 +238,8 @@ export const civ2Rules: WorkerRules = {
       cost,
       () => 1
     ),
+  // A unit type's hit points, firepower and fuel, for the Civilopedia.
+  unitTypeStats,
   // A unit that runs out of fuel says so itself (`unit:out-of-fuel`), so nothing lost at sea is a fuel loss.
   needsFuel: (): boolean => false,
   // Standing or lost, in RULES.TXT's order, for the Wonders of the World report.
@@ -283,6 +289,8 @@ export const register = (): void => {
     civilDisorderDeclared(),
     walledData(),
     eraData(),
+    warming(),
+    addsNoResearchData(),
     terrainDefenceBonus(),
     terrainMoveCost(),
     unitHitPoints(),
@@ -302,6 +310,8 @@ export const register = (): void => {
 
   // The tradition each tribe's buildings are built in, for the 3D map, from its city style.
   registerBuildingStyles();
+  // The themes of the tribes Civ1 has too, whose music Civ2's games play.
+  registerNationalThemes();
 
   ruleRegistryInstance.register(
     promoted(engineInstance),

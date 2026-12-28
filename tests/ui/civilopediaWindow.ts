@@ -164,6 +164,18 @@ const requirements = [
       stats: { attack: 2, defence: 3, movement: 1, visibility: 1 },
     }),
     entry('Trireme', 'unit', { requires: ['naval/coast'] }),
+    // Civ2's, with numbers Civ1's units haven't.
+    entry('Bomber', 'unit', {
+      stats: {
+        attack: 12,
+        defence: 1,
+        movement: 8,
+        visibility: 2,
+        hitPoints: 20,
+        firepower: 2,
+        fuel: 2,
+      },
+    }),
     entry('Gunpowder', 'advance', { leadsTo: ['musketman/requires'] }),
     entry('Conscription', 'advance', { leadsTo: ['musketman/obsolete'] }),
     entry('Electricity', 'advance', { leadsTo: ['pyramids/obsolete'] }),
@@ -225,6 +237,32 @@ const run = async (): Promise<void> => {
   await import('../../translations/civ1-wonder/en');
   await import('../../translations/civ1-world/en');
   await import('../../translations/civ1-enhanced/en');
+
+  // Civ2's numbers, which Civ1's units haven't: `entries`' Bomber and Musketman.
+  expect(
+    "a unit's page gives its hit points, firepower and fuel, where its rules have them",
+    ['Bomber', 'Musketman'].map((name) => {
+      const unit = entries.find((item) => item.name === name)!,
+        page = text(
+          entryHtml(unit, {
+            entries: new Map([[unit.key, unit]]),
+            requirements: new Map(),
+          })
+        );
+
+      return [
+        'Hit points: 20',
+        'Firepower: 2',
+        'Fuel: 2 turns',
+        'Hit points',
+        'Fuel',
+      ].map((words) => page.includes(words));
+    }),
+    [
+      [true, true, true, true, true],
+      [false, false, false, false, false],
+    ]
+  );
 
   // Ages (#1076): an advance names its age, an age lists its advances, and the index has the ages in the order a
   //  civilization moves through them, the Industrial Age before the Electric, not by name.

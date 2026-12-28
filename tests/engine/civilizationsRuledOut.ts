@@ -8,8 +8,13 @@
 // - a seat's own choice is among its ruled-out civilizations where it can't play beside the others;
 // - on the Normal hexagonal Earth the Celts are ruled out beside the French, and on the Huge one the Carthaginians can
 //   play beside the Romans.
+//
+// And with Civilization II (Enhanced), whose Earth puts each of the add-on's near its real capital: with every seat's
+//  choice allowed, no two start too near each other, and a random map is left alone. Each set is loaded in a process of
+//  its own, as they share the default game.
 
 import './lib/seed';
+import { execFileSync } from 'node:child_process';
 import { defaultGame } from '@civ-clone/core-game/defaultGame';
 import civilizationsRuledOut from '@civ-clone/ui-worker-client/lib/civilizationsRuledOut';
 import pluginSets from '../../src/js/pluginSets';
@@ -30,7 +35,52 @@ const expect = (description: string, actual: unknown, expected: unknown) => {
   }
 };
 
-const run = async (): Promise<void> => {
+const civ2 = async (): Promise<void> => {
+  await pluginsFrom(pluginSets).compose!('civ2-enhanced').load();
+
+  const ask = (seats: (string | null)[], earth = true) =>
+      civilizationsRuledOut(
+        {
+          map: { topologyId: 'staggered-iso', earth, width: 40, height: 50 },
+          seats,
+        },
+        defaultGame.civilizations,
+        defaultGame.rules
+      ),
+    names = defaultGame.civilizations
+      .entries()
+      .map((CivilizationType) => CivilizationType.name);
+
+  expect(
+    "Civ2: the add-on's 43 follow the game's own 21",
+    [names.length, names.indexOf('Inca') >= 21, names.includes('Celtic')],
+    [64, true, true]
+  );
+
+  // Somewhere in crowded Europe, one civilization keeps another out, both ways round.
+  const pairs = names.flatMap((name) =>
+    ask([name, null])[1]!.map((ruledOut) => [name, ruledOut])
+  );
+
+  expect('Civ2: some start too near each other', pairs.length > 0, true);
+  expect(
+    'Civ2: whichever is chosen first, the other is ruled out',
+    pairs.filter(([a, b]) => !ask([b!, null])[1]!.includes(a!)),
+    []
+  );
+  expect(
+    "Civ2: none of the game's own 21 rules out another of them",
+    pairs.filter((pair) => pair.every((name) => names.indexOf(name) < 21)),
+    []
+  );
+  expect(
+    'Civ2: on a random map, nothing is ruled out',
+    names.filter((name) => ask([name, null], false)[1]!.length > 0),
+    []
+  );
+};
+
+const civ1 = async (): Promise<void> => {
   const plugins = pluginsFrom(pluginSets);
 
   await plugins.compose!('civ1-enhanced').load();
@@ -111,6 +161,25 @@ const run = async (): Promise<void> => {
     })[1]!.includes('Carthaginian'),
     false
   );
+};
+
+const run = async (): Promise<void> => {
+  if (process.argv.includes('--civ2')) {
+    await civ2();
+    process.stdout.write(JSON.stringify({ checks, failures }));
+    process.exit(0);
+  }
+
+  await civ1();
+
+  const fromCiv2 = JSON.parse(
+    execFileSync(process.execPath, [process.argv[1]!, '--civ2'], {
+      encoding: 'utf8',
+    })
+  );
+
+  checks += fromCiv2.checks;
+  failures.push(...fromCiv2.failures);
 
   if (failures.length) {
     process.stderr.write(

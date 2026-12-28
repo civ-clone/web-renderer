@@ -26,6 +26,7 @@ import Player from '@civ-clone/core-player/Player';
 import { RuleRegistry } from '@civ-clone/core-rule/RuleRegistry';
 import { Requirement } from '@civ-clone/core-requirement/Requirement';
 import Terrain from '@civ-clone/core-terrain/Terrain';
+import { currentWorkerRules } from '../workerRules';
 import { Water } from '@civ-clone/core-terrain/Types';
 import TileImprovement from '@civ-clone/core-tile-improvement/TileImprovement';
 import Unit from '@civ-clone/core-unit/Unit';
@@ -114,12 +115,16 @@ const baseYield = (
   return unitYield.value();
 };
 
-/** A unit's numbers before anything modifies them, from the ruleset's `BaseYield` rules. */
+/**
+ * A unit's numbers before anything modifies them, from the ruleset's `BaseYield` rules, and those only some rules have
+ *  (`WorkerRules.unitTypeStats`).
+ */
 export const unitStats = (UnitType: Class, rules: RuleRegistry): UnitStats => ({
   attack: baseYield(UnitType, Attack, rules),
   defence: baseYield(UnitType, Defence, rules),
   movement: baseYield(UnitType, Movement, rules),
   visibility: baseYield(UnitType, Visibility, rules),
+  ...currentWorkerRules()?.unitTypeStats?.(UnitType as typeof Unit, rules),
 });
 
 /**
