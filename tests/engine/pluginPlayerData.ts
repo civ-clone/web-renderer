@@ -379,6 +379,84 @@ const clientOf = (
     clearContributions();
   }
 
+  // The page's own key (#2124): a player's objectives, which an engine package gives them and no UI package names.
+  //  Kept up as a plugin's key is, in a game that has them, and not there at all in one that hasn't.
+  {
+    expect(
+      'with no plugin, and nothing giving a player objectives, still no key goes',
+      clientOf(us, ourTile).sent(),
+      []
+    );
+
+    const step = (status: string, current = 0) => ({
+        id: 'fixture:story/first.step',
+        group: 'fixture',
+        status,
+        condition: { type: 'cities-owned', count: 2 },
+        progress: { current, target: 2 },
+        requires: [],
+        reward: { gold: 50 },
+        endsGame: null,
+        completedTurn: null,
+        failedTurn: null,
+      }),
+      set = new Map<Player, object[]>([[us, [step('active')]]]),
+      objectives = new AdditionalData(
+        Player,
+        'objectives',
+        (player: Player) => set.get(player) ?? []
+      );
+
+    additionalDataRegistryInstance.register(objectives);
+
+    try {
+      const ours = clientOf(us, ourTile),
+        theirs = clientOf(them, theirTile),
+        first = ours.sent(),
+        again = ours.sent();
+
+      set.set(us, [step('active', 1)]);
+
+      const further = ours.sent();
+
+      set.set(us, [step('complete', 2)]);
+
+      const done = ours.sent();
+
+      ours.patches.playerSent();
+      expect(
+        'in a game that gives a player objectives they go with the first patch, as they are, with no plugin naming them; not again as they are; again as one gets further, and as it is done; and once the player has gone whole',
+        [first, again, further, done, ours.sent(), ours.sent()],
+        [
+          [['objectives', [step('active')]]],
+          [],
+          [['objectives', [step('active', 1)]]],
+          [['objectives', [step('complete', 2)]]],
+          [['objectives', [step('complete', 2)]]],
+          [],
+        ]
+      );
+      expect('and each player is sent their own', theirs.sent(), [
+        ['objectives', []],
+      ]);
+      expect(
+        'the stand-in another player is sent has none of it',
+        JSON.stringify(
+          (unknownPlayerOf(us) as any).toPlainObject((object: any) => object)
+        ).includes('objectives'),
+        false
+      );
+    } finally {
+      additionalDataRegistryInstance.unregister(objectives);
+    }
+
+    expect(
+      'and none goes once nothing gives them',
+      clientOf(us, ourTile).sent(),
+      []
+    );
+  }
+
   const objectMap = { hierarchy: {}, objects: { us: { count: 5 } } } as any;
 
   expect(

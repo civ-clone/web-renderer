@@ -320,6 +320,11 @@ i18next.addResources('en', 'notification', {
   'Talks.refused.body':
     'Our emissary cannot reach $t(Generic.civilization-name.nation, { "civilization": "{{player.civilization._}}", "ns": "default" }) now.',
   'Talks.refused.title': 'No talks',
+  // An objective done, and one now to do (#2124): the words are the objective's own, from its plugin.
+  'Objective.active.body': '{{text}}',
+  'Objective.active.title': 'New objective: {{title}}',
+  'Objective.completed.body': '{{text}}',
+  'Objective.completed.title': 'Objective completed: {{title}}',
   // What became of an offer to another person (#1835), and of one to us.
   'Offers.accepted.body':
     '$t(Generic.civilization-name.nation-start, { "civilization": "{{player.civilization._}}", "ns": "default" }) accepted our offer of {{offered}}.',

@@ -633,6 +633,15 @@ size})` straight after the unit and its letter, in a square at the tile's top ri
   `openReport` logs one that fails to open. A key is checked against every other kind (`keyTaken` in `gameKeys.ts`,
   which each key registry lists its keys to), so a report's key and a unit order's can't clash either way. Not yet: How
   to play lists only the built-in reports' keys, a plugin's window has no eyebrow key.
+- **Objectives (#2124).** What a plugin sets a player to do with `@civ-clone/core-objective` (a scenario's storyline, a
+  tutorial's steps) the page shows itself, whoever set it: the worker keeps the player's `objectives` up to date in any
+  game that has them, with no UI package naming the key (`hostPlayerKeys` in `ui-worker-client`), and
+  `followObjectives` (`@civ-clone/ui-client/game/ObjectivesFollow`) adds an Objectives report (F10 unless a plugin's
+  report has it), a line in the top bar and Objectives beside a notice's OK, through `registerReport`, `playerStats` and
+  `noticeLinks`, the first time the player has any. It says each objective as it's done and as it becomes the one to do,
+  once, and nothing of a save's as it loads. The plugin's UI package brings only the words, by id:
+  `Objectives.<id>.title`, `.story` and `.completed`, in the `default` namespace. What is shown is worked out in
+  `@civ-clone/ui-client/lib/objectives`, with no page needed. Steps still locked are counted, not named.
 - **HUD player stats.** The top bar's stats take their order from `playerStats` in
   `@civ-clone/ui-client/lib/playerStats`: research is 10, age 20, warming 30, treasury 40, government 50 and
   trade rates 60. A plugin's stat says what it is (`figure({player, transport})`: a label, a value, a detail and its

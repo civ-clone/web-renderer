@@ -250,6 +250,27 @@ export interface Player extends EntityInstance {
   treasuries: PlayerTreasury[];
   units: Unit[];
   world: World;
+  // What the player has been set to do, in a game that sets anything (core-objective's `PlayerObjectiveData`): a
+  //  scenario's storyline, a tutorial's steps. Their own only, the locked ones too.
+  objectives?: PlayerObjective[];
+}
+
+// One thing a player has been set to do, as core-objective sends it: plain data, worded by its `id`.
+export interface PlayerObjective {
+  id: string;
+  group: string | null;
+  status: 'locked' | 'active' | 'complete' | 'failed';
+  // As it was defined, by its type's name and that type's own parameters.
+  condition: { type: string; [parameter: string]: unknown };
+  // As last checked: 0 of 0 while locked.
+  progress: { current: number; target: number };
+  // The ids of those that must be complete before this one is active.
+  requires: string[];
+  reward: { gold?: number } | null;
+  // The reason the game ends for once it's complete, if it ends it.
+  endsGame: string | null;
+  completedTurn: number | null;
+  failedTurn: number | null;
 }
 
 export interface PlayerTreasury extends EntityInstance<'Gold'> {

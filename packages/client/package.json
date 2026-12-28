@@ -23,6 +23,7 @@
     "./game/GameSaves": "./game/GameSaves.ts",
     "./game/GameState": "./game/GameState.ts",
     "./game/Notices": "./game/Notices.ts",
+    "./game/ObjectivesFollow": "./game/ObjectivesFollow.ts",
     "./game/NotificationQueue": "./game/NotificationQueue.ts",
     "./game/ScreenModel": "./game/ScreenModel.ts",
     "./game/TradeRatesModel": "./game/TradeRatesModel.ts",

@@ -177,6 +177,21 @@ i18next.addResources('en', 'default', {
   'Actions.ChooseResearch.cleared.completed':
     'Research complete: {{- advance}}',
   // Offers between people (#1835), each kind by its term's name.
+  // What the player has been set to do (#2124), by whichever plugin sets it: the report, and the top bar's line. Each
+  //  objective's own words are its plugin's, by its id: `Objectives.<id>.title`, `.story` and `.completed`.
+  'ObjectivesReport.all-done': 'Every objective is done.',
+  'ObjectivesReport.completed': 'Completed',
+  'ObjectivesReport.failed': 'Failed',
+  'ObjectivesReport.gold': '{{gold, number}} gold',
+  'ObjectivesReport.hidden_one': 'One more step follows.',
+  'ObjectivesReport.hidden_other': '{{count, number}} more steps follow.',
+  'ObjectivesReport.none': 'There are no objectives.',
+  'ObjectivesReport.progress': '{{current, number}} of {{target, number}}',
+  'ObjectivesReport.progress-label': 'Progress',
+  'ObjectivesReport.reward': 'Reward: {{gold, number}} gold.',
+  'ObjectivesReport.reward-label': 'Reward',
+  'ObjectivesReport.stat': 'Objective',
+  'ObjectivesReport.title': 'Objectives',
   'Offers.accept': 'Accept',
   'Offers.answer': 'Answer',
   'Offers.change-deal': 'Change this offer…',

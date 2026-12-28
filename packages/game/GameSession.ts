@@ -5,6 +5,7 @@ import { City as CityData } from '@civ-clone/ui-protocol/types';
 import { assetStore } from '@civ-clone/ui-assets/AssetStore';
 import pluginArt, { spriteAliases } from '@civ-clone/ui-assets/lib/pluginArt';
 import { startUiPackages } from './lib/uiPackages';
+import followObjectives from '@civ-clone/ui-client/game/ObjectivesFollow';
 import { s } from '@dom111/element';
 import { t } from 'i18next';
 import { ObjectMap } from '@civ-clone/core-data-object/DataObject';
@@ -39,6 +40,7 @@ import Notifications, {
 import {
   closeViewWindows,
   openIntelligenceReport,
+  openReport,
 } from '@civ-clone/ui-client/lib/reports';
 import HaltedUnits from '@civ-clone/ui-client/lib/haltedUnits';
 import Transport from '@civ-clone/ui-client/Transport';
@@ -281,6 +283,24 @@ export class GameSession {
       // What the game's UI packages bring to the page (#1823), before anything is drawn or built from it.
       startUiPackages(this.#gameState.data().uiPackages, this.#scope);
 
+      // What the player has been set to do (#2124), where a plugin sets anything: after the UI packages, whose reports
+      //  have their keys first.
+      const objectives = followObjectives(this.#scope, {
+        player: () => this.#gameState.data().player,
+        onUpdated: (listener) => this.#gameState.onUpdated(listener),
+        notify: (notification) => this.#gameNotification(notification),
+        open: (id) =>
+          openReport(id, {
+            player: this.#gameState.data().player,
+            portal: this.#mapView.portal,
+            transport: this.#deps.transport,
+          }),
+        loaded: this.#deps.pendingSave !== null,
+        observing: this.#observing,
+      });
+
+      transportDisposers.push(objectives.dispose);
+
       if (!this.#canBeDrawn()) {
         return;
       }
@@ -301,6 +321,8 @@ export class GameSession {
       this.#receiveDiplomatReports();
       this.#followArt();
       this.#bindKeyboard();
+      // A new game's first objectives are said now that a notice can be shown.
+      objectives.begin();
 
       // The game is here, whenever it's first drawn: a watched one waits for its first turn to end, with a pause
       //  that has to be within reach until then (#1715).

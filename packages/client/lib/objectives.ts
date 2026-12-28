@@ -1,0 +1,282 @@
+import { Player, PlayerObjective } from '@civ-clone/ui-protocol/types';
+import { Notification } from '../game/NotificationQueue';
+import { PlayerStatFigure } from './playerStats';
+import { ShownLine } from './shownLines';
+import plainText from '@civ-clone/ui-platform/lib/plainText';
+
+// What a player has been set to do (#2124), as any game's plugin sets it with core-objective: a scenario's storyline,
+//  a tutorial's steps. The page words each by its id, from whichever package brings the text
+//  (`Objectives.<id>.title`, `.story`, `.completed`), and shows the same list whoever set it. Nothing here draws: a
+//  report's lines, a stat's figure and notices, as data, which each interface shows its own way.
+
+/** A player's objectives as they were sent, or none: anything that isn't one is left out. */
+export const objectivesOf = (
+  player: Pick<Player, 'objectives'> | null | undefined
+): PlayerObjective[] =>
+  Array.isArray(player?.objectives)
+    ? player!.objectives.filter(
+        (objective) =>
+          typeof objective?.id === 'string' &&
+          ['locked', 'active', 'complete', 'failed'].includes(objective.status)
+      )
+    : [];
+
+/**
+ * An objective's words, as text: its `title`, its `story` or what is said once it's `completed`. An id may have
+ *  anything in it (`three-kingdoms:wei/take-ye`), so it is never read as naming a namespace. Without the words, the
+ *  title is the id and the rest is nothing.
+ */
+export const objectiveText = (
+  id: string,
+  part: 'title' | 'story' | 'completed'
+): string =>
+  plainText(`Objectives.${id}.${part}`, {
+    defaultValue: part === 'title' ? id : '',
+    ns: 'default',
+    nsSeparator: false,
+  });
+
+/** How far along it is, where there is more than one of something to do: "3 of 5". */
+export const objectiveProgress = ({
+  progress,
+}: Pick<PlayerObjective, 'progress'>): string | null => {
+  const current = Number(progress?.current),
+    target = Number(progress?.target);
+
+  return Number.isFinite(current) && Number.isFinite(target) && target > 1
+    ? plainText('ObjectivesReport.progress', {
+        current: Math.max(0, Math.min(current, target)),
+        target,
+      })
+    : null;
+};
+
+/** The gold it's rewarded with, or null where there's none. */
+export const objectiveReward = ({
+  reward,
+}: Pick<PlayerObjective, 'reward'>): number | null => {
+  const gold = Number(reward?.gold);
+
+  return Number.isFinite(gold) && gold > 0 ? gold : null;
+};
+
+const rewardText = (objective: PlayerObjective): string | null => {
+  const gold = objectiveReward(objective);
+
+  return gold === null ? null : plainText('ObjectivesReport.reward', { gold });
+};
+
+/** An objective as it's shown: its words, how far along it is and what it's rewarded with. */
+export type ShownObjective = {
+  id: string;
+  title: string;
+  story: string;
+  progress: string | null;
+  reward: number | null;
+};
+
+/**
+ * What to show of a player's objectives: those to do now, those done, those failed, and how many are still to come,
+ *  which aren't named.
+ */
+export type ShownObjectives = {
+  current: ShownObjective[];
+  completed: ShownObjective[];
+  failed: ShownObjective[];
+  hidden: number;
+};
+
+export const shownObjectives = (
+  objectives: PlayerObjective[]
+): ShownObjectives => {
+  const shown = (status: PlayerObjective['status']): ShownObjective[] =>
+    objectives
+      .filter((objective) => objective.status === status)
+      .map((objective) => ({
+        id: objective.id,
+        title: objectiveText(objective.id, 'title'),
+        story: objectiveText(objective.id, 'story'),
+        progress: status === 'active' ? objectiveProgress(objective) : null,
+        reward: objectiveReward(objective),
+      }));
+
+  return {
+    current: shown('active'),
+    completed: shown('complete'),
+    failed: shown('failed'),
+    hidden: objectives.filter(({ status }) => status === 'locked').length,
+  };
+};
+
+/** The Objectives report's lines. */
+export const objectiveLines = (objectives: PlayerObjective[]): ShownLine[] => {
+  const { current, completed, failed, hidden } = shownObjectives(objectives);
+
+  if (objectives.length === 0) {
+    return [{ kind: 'text', text: plainText('ObjectivesReport.none') }];
+  }
+
+  return [
+    ...current.flatMap(({ title, story, progress, reward }): ShownLine[] => [
+      { kind: 'heading', text: title },
+      ...(story === '' ? [] : [{ kind: 'text' as const, text: story }]),
+      ...(progress === null
+        ? []
+        : [
+            {
+              kind: 'fact' as const,
+              label: plainText('ObjectivesReport.progress-label'),
+              value: progress,
+            },
+          ]),
+      ...(reward === null
+        ? []
+        : [
+            {
+              kind: 'fact' as const,
+              label: plainText('ObjectivesReport.reward-label'),
+              value: plainText('ObjectivesReport.gold', { gold: reward }),
+              picture: { yield: 'Gold' },
+            },
+          ]),
+    ]),
+    ...(current.length === 0 && hidden === 0
+      ? [
+          {
+            kind: 'text' as const,
+            text: plainText('ObjectivesReport.all-done'),
+          },
+        ]
+      : []),
+    ...(hidden === 0
+      ? []
+      : [
+          {
+            kind: 'text' as const,
+            text: plainText('ObjectivesReport.hidden', { count: hidden }),
+          },
+        ]),
+    ...(completed.length === 0
+      ? []
+      : [
+          {
+            kind: 'heading' as const,
+            text: plainText('ObjectivesReport.completed'),
+          },
+          { kind: 'list' as const, items: completed.map(({ title }) => title) },
+        ]),
+    ...(failed.length === 0
+      ? []
+      : [
+          {
+            kind: 'heading' as const,
+            text: plainText('ObjectivesReport.failed'),
+          },
+          { kind: 'list' as const, items: failed.map(({ title }) => title) },
+        ]),
+  ];
+};
+
+/**
+ * The top bar's figure: the objective to do now, the first where there are several, with how far along it is. None
+ *  for a player with nothing to do now.
+ */
+export const objectiveFigure = (
+  objectives: PlayerObjective[],
+  activate?: () => void
+): PlayerStatFigure | null => {
+  const [first] = shownObjectives(objectives).current;
+
+  return first === undefined
+    ? null
+    : {
+        label: plainText('ObjectivesReport.stat'),
+        value: first.title,
+        ...(first.progress === null ? {} : { detail: first.progress }),
+        ...(activate === undefined ? {} : { activate }),
+      };
+};
+
+/** What has changed between two of a player's lists: those now complete, and those now to do. */
+export type ObjectiveChanges = {
+  completed: PlayerObjective[];
+  activated: PlayerObjective[];
+};
+
+export const objectiveChanges = (
+  before: PlayerObjective[],
+  after: PlayerObjective[]
+): ObjectiveChanges => {
+  const was = new Map(before.map(({ id, status }) => [id, status])),
+    became = (status: PlayerObjective['status']): PlayerObjective[] =>
+      after.filter(
+        (objective) =>
+          objective.status === status && was.get(objective.id) !== status
+      );
+
+  return { completed: became('complete'), activated: became('active') };
+};
+
+/**
+ * Follows one page's player's objectives from one update to the next, and says what has changed since the last. The
+ *  first list seen of a player is only taken note of: a save's are as they were left, and nothing is said of them
+ *  again. A new game's (`fresh`) are new to the player, so those to do are said. Another player's list, as a game
+ *  passed from hand to hand or a watcher's view gives one, starts again.
+ */
+export class ObjectiveWatch {
+  #player: string | null = null;
+  #last: PlayerObjective[] = [];
+
+  next(
+    player: string,
+    objectives: PlayerObjective[],
+    fresh = false
+  ): ObjectiveChanges {
+    const first = this.#player !== player,
+      changes =
+        first && !fresh
+          ? { completed: [], activated: [] }
+          : objectiveChanges(first ? [] : this.#last, objectives);
+
+    this.#player = player;
+    this.#last = objectives.map((objective) => ({ ...objective }));
+
+    return first ? { completed: [], activated: changes.activated } : changes;
+  }
+}
+
+/**
+ * The notices for some changes, as data, those complete first: each is held for the player to open, and says the
+ *  objective's own words (`.completed` with its reward, or `.story`), or its title where it has none.
+ */
+export const objectiveNotices = ({
+  completed,
+  activated,
+}: ObjectiveChanges): Notification[] => [
+  ...completed.map((objective) => ({
+    bubble: true,
+    key: 'Objective.completed',
+    data: {
+      objective: objective.id,
+      title: objectiveText(objective.id, 'title'),
+      text: [
+        objectiveText(objective.id, 'completed') ||
+          objectiveText(objective.id, 'title'),
+        rewardText(objective),
+      ]
+        .filter((part) => part)
+        .join(' '),
+    },
+  })),
+  ...activated.map((objective) => ({
+    bubble: true,
+    key: 'Objective.active',
+    data: {
+      objective: objective.id,
+      title: objectiveText(objective.id, 'title'),
+      text:
+        objectiveText(objective.id, 'story') ||
+        objectiveText(objective.id, 'title'),
+    },
+  })),
+];

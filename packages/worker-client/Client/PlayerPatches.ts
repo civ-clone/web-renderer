@@ -30,6 +30,7 @@ import { PutOffer } from '../lib/AnswerOffer';
 import withoutIdleRevolution from '../lib/revolutionChoice';
 import type UnknownCity from '../UnknownObjects/City';
 import { contributedPlayerKeys, plainData } from '../contributions';
+import hostPlayerKeys from '../lib/hostPlayerKeys';
 import { currentWorkerRules } from '../workerRules';
 import {
   sendsTileYields,
@@ -629,14 +630,17 @@ export class PlayerPatches {
   //  else sends them. Not the cities themselves: the choices haven't changed (#2132). One that can't be worked out is
   //  logged, and the rest are sent.
   #contributedKeys(): void {
-    const keys = contributedPlayerKeys();
+    // The plugins' keys, then the page's own where the game has them (`hostPlayerKeys`): a game with neither sends
+    //  nothing.
+    const contributed = contributedPlayerKeys(),
+      provided = additionalDataRegistryInstance.getByType(Player),
+      keys = [...new Set([...contributed, ...hostPlayerKeys(provided)])];
 
     if (keys.length === 0) {
       return;
     }
 
     const player = this.#view().primary(),
-      provided = additionalDataRegistryInstance.getByType(Player),
       again = this.#playerKeysStale;
     let changed = false;
 
@@ -658,7 +662,9 @@ export class PlayerPatches {
         }
 
         // Not the first time, when the cities' builds go as they are with the player or have gone already.
-        changed ||= last !== undefined && last !== sent;
+        // Nor for one of the page's own, which no city's build turns on.
+        changed ||=
+          contributed.includes(key) && last !== undefined && last !== sent;
 
         this.#playerKeysSent.set(key, sent);
         this.#dataQueue.update(
