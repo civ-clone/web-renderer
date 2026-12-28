@@ -200,7 +200,9 @@ export class ResumeGameWindow extends Window {
             seeHandovers(game, history);
           }
 
-          if (changes === null && guests.length > 0) {
+          // Whoever has joined and isn't sent a game by this waits for the host again: the window closed, or no
+          //  seat given them. Those sent one hear nothing of it.
+          if (guests.length > 0) {
             hosted?.waiting();
           }
 

@@ -884,6 +884,11 @@ const open = async ({
           'Player-3': { kind: 'human', remote: 'guest-a' },
         }
       );
+      expect(
+        'and whoever was given no seat is told the host has yet to start a game for them',
+        said,
+        ['setup', 'waiting']
+      );
 
       // A seat that stays away, unchanged, is the file's to say.
       view = await open(passed);

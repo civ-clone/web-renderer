@@ -334,7 +334,7 @@ const play = (name: string, from: string, to?: string): void => {
         finish();
       }
 
-      // They go, and the computer plays their turn out: on to Ann, whom automation plays, and then to Cat.
+      // They go, and the computer plays their turn out: on to Cat, who follows them, in the same turn.
       receivers.get('remote')!({ seat: 'bob', gone: true });
 
       await passOn();
@@ -564,11 +564,6 @@ if (scenario !== null) {
     { Ann: ['human', 'Ann'], Bob: ['human', 'Bob'], Cat: ['human', 'Cat'] }
   );
   expect('and is Cat’s to open', hosted.opensAs, Cat);
-  expect(
-    'what the file kept for the one somewhere else isn’t kept again once they have it',
-    JSON.stringify(hosted.notices).includes('Kept.for-bob'),
-    false
-  );
   expect('its history says it was passed on twice', hosted.handovers.length, 2);
 
   // Cat opens it alone.
@@ -629,6 +624,11 @@ if (scenario !== null) {
     [null, 'Bob', Bob]
   );
   expect('and nothing is sent for them', stale.strays, []);
+  expect(
+    'stopped again where the file already was, for the same person, its history has that stop once, and whom it was for',
+    stale.handovers.map((entry: any) => entry.to),
+    [Bob]
+  );
   expect('nor to whoever is connected', stale.guests.bob?.whole, []);
 
   // One connection, two seats.

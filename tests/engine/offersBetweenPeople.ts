@@ -338,7 +338,7 @@ const atPeace = (): boolean =>
       .set(new GovernmentType());
 
 // The save this suite makes at its end, in a process of its own, as loading needs an engine that has played nothing. Its
-//  guest isn't back, so a computer player has their seat.
+//  guest isn't back: their seat is theirs still, and they are away, or it is given to the computer.
 const answerInLoadedGame = async (
   save: string,
   // Whether the guest's seat is given to the computer as the save loads: it is a person's in the file (#2128), and

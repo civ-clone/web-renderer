@@ -741,9 +741,8 @@ A game that is passed on can be played live from any of its files, by whoever ha
   can't be resumed.
 - **The page says which seat is its own** (`Seat.here`), as the file may be for one of those who joined to open. The
   worker (`Game#load`) plays that seat at the page, gives each named guest's seat a transport of its own as a new game
-  does, and treats every other person as away. A seat given to somebody who isn't connected, or who went while the
-  game was being put back, is not sent anywhere: the first is somebody away's, and the computer plays for the second
-  as for anybody whose connection goes.
+  does, and treats every other person as away. A seat given to somebody who isn't connected is somebody away's. For
+  somebody who went while the game was being put back, the computer plays, as for anybody whose connection goes.
 - **Whoever joined is sent the game as it is put back,** once, with what the file kept for them to be told. Those who
   haven't been sent a game yet are told the host is setting one up while the resume window is open.
 - **A load that doesn't ask about seats leaves a guest's seat as somebody away's.** The seat is a person's in the file,

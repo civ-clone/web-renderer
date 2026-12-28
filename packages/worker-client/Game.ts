@@ -1454,8 +1454,8 @@ export class Game implements IGame {
     this.#observer?.dispose();
     this.#observer = observed ? new Observer(this.#transport) : null;
 
-    // The people in it (#2128): whoever the file is for plays at this page (`opensAs`), and the others are away. What
-    //  each was told while they were away comes with it.
+    // The people in it (#2128): one plays at this page, each of the others from somewhere else or not at all yet
+    //  (`here`, below). What each was told while they were away comes with it.
     const people = (Array.isArray(file.clients) ? file.clients : [])
         .filter(
           (descriptor) =>
