@@ -282,7 +282,11 @@ export class ResumeGameWindow extends Window {
       unmet = this.#seats.filter((seat) => !seat.saved.known);
 
     // Opened as anybody but whoever it was saved for, which changing the seats can do, is a step to take knowingly.
-    const other = this.#savedFor !== undefined && opener !== this.#savedFor;
+    //  With nobody left to open it as, it is only watched.
+    const other =
+      this.#savedFor !== undefined &&
+      opener !== undefined &&
+      opener !== this.#savedFor;
 
     this.#opensAs.hidden = people.length < 2 && !other;
     this.#opensAs.textContent = [

@@ -17,6 +17,10 @@ const storageKey = 'civ.handovers';
 /** How many games' are kept, the latest seen: the oldest goes first. */
 export const GAMES_REMEMBERED = 50;
 
+// A game's id as the worker makes one (`lib/gameId.ts`), and no longer: a file names it, and it is kept.
+const isGame = (game: unknown): game is string =>
+  typeof game === 'string' && /^[\w-]{1,64}$/.test(game);
+
 const browserStorage = (): HandoversStorage | null =>
   globalThis.localStorage ?? null;
 
@@ -29,7 +33,7 @@ const stored = (
 
     return Array.isArray(kept)
       ? kept.flatMap((entry: unknown): [string, RememberedHandovers][] => {
-          if (!Array.isArray(entry) || typeof entry[0] !== 'string') {
+          if (!Array.isArray(entry) || !isGame(entry[0])) {
             return [];
           }
 
@@ -48,7 +52,7 @@ export const handoversSeen = (
   game: unknown,
   storage: () => HandoversStorage | null = browserStorage
 ): RememberedHandovers =>
-  (typeof game === 'string'
+  (isGame(game)
     ? stored(storage).find(([id]) => id === game)?.[1]
     : undefined) ?? { count: 0, latest: [] };
 
@@ -62,7 +66,7 @@ export const seeHandovers = (
     ? rememberHandovers(history)
     : rememberedHandovers(history);
 
-  if (typeof game !== 'string' || game === '' || remembered === null) {
+  if (!isGame(game) || remembered === null) {
     return;
   }
 

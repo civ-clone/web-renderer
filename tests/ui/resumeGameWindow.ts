@@ -914,6 +914,42 @@ const open = async ({
     ]);
 
     view = await open(
+      filed(
+        entry('a', 1, 'Ann'),
+        entry('e', 5, '{{mine}} $t(ResumeGame.title)', true),
+        entry('f', 6)
+      )
+    );
+
+    expect(
+      'named, the computer is said to play for them, and a name is never read as a text of the page’s own',
+      warned(view),
+      [
+        [
+          'Split: mine turn 3 by the computer, theirs turn 5 by the computer for {{mine}} $t(ResumeGame.title)',
+          'alert',
+          0,
+        ],
+      ]
+    );
+
+    click(view.closeBox());
+    await settle();
+
+    view = await open(filed(entry('a', 1, 'Ann'), entry('g', 7)));
+
+    expect('and a person with no name is somebody', warned(view), [
+      [
+        'Split: mine turn 3 by the computer, theirs turn 7 by somebody',
+        'alert',
+        0,
+      ],
+    ]);
+
+    click(view.closeBox());
+    await settle();
+
+    view = await open(
       filed(entry('a', 1, 'Ann'), { id: '<b>' }, entry('z', 9))
     );
 

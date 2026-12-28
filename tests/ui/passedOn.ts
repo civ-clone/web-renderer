@@ -392,17 +392,44 @@ const run = async (): Promise<void> => {
     seeHandovers(`game-${game}`, list('a'), storage);
   }
 
-  seeHandovers('game-10', list('a', 'b'), storage);
-
   expect(
     'only so many games are remembered, the longest unseen going first',
     [
       JSON.parse(kept.get('civ.handovers')!).length,
       handoversSeen('game-4', storage).count,
       handoversSeen('game-5', storage).count,
-      handoversSeen('game-10', storage).count,
     ],
-    [GAMES_REMEMBERED, 0, 1, 2]
+    [GAMES_REMEMBERED, 0, 1]
+  );
+
+  seeHandovers('game-5', list('a', 'b'), storage);
+  seeHandovers('game-new', list('a'), storage);
+
+  expect(
+    'and one seen again is the latest seen, so another goes before it',
+    [
+      handoversSeen('game-5', storage).count,
+      handoversSeen('game-6', storage).count,
+      handoversSeen('game-7', storage).count,
+    ],
+    [2, 0, 1]
+  );
+
+  kept.clear();
+  seeHandovers('x'.repeat(65), list('a'), storage);
+  seeHandovers('<img>', list('a'), storage);
+  kept.set(
+    'civ.handovers',
+    JSON.stringify([['x'.repeat(65), rememberHandovers(list('a'))]])
+  );
+
+  expect(
+    'a game id that isn’t one, however a file or the browser came by it, is neither kept nor read',
+    [
+      handoversSeen('x'.repeat(65), storage).count,
+      handoversSeen('<img>', storage).count,
+    ],
+    [0, 0]
   );
   expect(
     'a browser that keeps nothing says nothing',

@@ -1647,9 +1647,11 @@ export class Game implements IGame {
           reader.id(),
           this.#seats.get(this.#localPlayerClient!)?.name
         );
-      }
 
-      this.#sayHandovers();
+        // Said only as it happens: a stop come back to from an old save is no news, and what the browser has seen
+        //  since stays what it remembers.
+        this.#sayHandovers();
+      }
     }
 
     this.#transport.send('passOn', {

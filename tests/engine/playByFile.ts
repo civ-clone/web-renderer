@@ -687,9 +687,9 @@ if (scenario !== null) {
   );
 
   expect(
-    'and the stop is the handover it already was, which the page is told again',
-    [theirs.said?.count, theirs.said?.latest.slice(-1)[0]?.id],
-    [ROUNDS + 1, last.handovers[ROUNDS]!.id]
+    'and the stop is the handover it already was, so the page is told of none, and a browser that has seen more goes on remembering it',
+    theirs.said,
+    null
   );
 
   // The computer given a person's seat as the file is opened is in the history too, so that person's own turn, if
