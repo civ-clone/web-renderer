@@ -663,6 +663,35 @@ unitActionPrompts.register('BribeUnit', {
     bribeWindow(action as CostedAction, goldOf(unit.player), perform),
 });
 
+/** A disbanding that adds to what the city there is building, as the rules say (Civ2's, #2438): how many shields. */
+type ProductiveDisband = UnitAction & { production?: number };
+
+// Disbanding a unit asks first only where the rules say the city it's in gets something for it: the unit goes for good,
+//  and what it's worth to the city is what the player weighs. Anywhere else, and under Civ1's rules, it's sent at once.
+unitActionPrompts.register('Disband', {
+  prompt: ({ unit, action, perform }): void => {
+    const { production } = action as ProductiveDisband,
+      city = action.to.city;
+
+    if (production === undefined || !city) {
+      perform(action);
+
+      return;
+    }
+
+    ask({
+      title: plainText('Disband.title'),
+      text: t('Disband.body', {
+        city: cityNameText(city),
+        count: production,
+        unit: t(`${unit._}.name`, { defaultValue: unit._, ns: 'unit' }),
+      }),
+      yes: plainText('Disband.disband'),
+      onYes: () => perform(action),
+    });
+  },
+});
+
 // Sends an attack with less than a full move left only once the player says so, as Civ1 and Civ2 ask: the engine
 //  scales the attack by the moves left. Anything else, and an `Overruled` sneak attack (which attacks nobody), is
 //  sent as it is. A GoTo never attacks (it stops short, #357), so only an order the player gives comes through here.

@@ -86,10 +86,10 @@ export interface City extends EntityInstance<'City'> {
   //  (#1069). A rival's city's too. Absent under rules that don't say.
   walled?: boolean;
   // Research the city adds a second time toward the advances its player's `extraResearchFor` lists, under rules where
-  //  research can count twice (Civ1's Chieftain, #174). Missing where it adds none.
+  //  research can count twice (Chieftain, #174). Missing where it adds none.
   extraResearch?: number;
   // `true` when the city adds no research this turn though its yields show some, as the rules say (Civ1: in disorder,
-  //  or under Anarchy, #1680). Missing otherwise.
+  //  or under Anarchy, #1680; Civ2: under Anarchy). Missing otherwise.
   addsNoResearch?: true;
   // `true` when none of its gold reaches the treasury and no upkeep is paid, though its yields show both, as the rules
   //  say (Civ1: under Anarchy). Missing otherwise.

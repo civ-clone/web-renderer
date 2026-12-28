@@ -425,6 +425,15 @@ i18next.addResources('en', 'default', {
   'Diplomat.plant-device.may-be-found':
     'If the world finds out who planted it, every civilization in contact with us will declare war on us.',
   'Diplomat.plant-device.go-ahead': 'Set it off',
+  // Disbanding in a city that gets something for it (Civ2, #2438).
+  'Disband.title': 'Disband this unit?',
+  'Disband.body_one': `{{unit}} will be gone for good, and {{- city}} will add {{count, number}} ${yieldMark(
+    'Production'
+  )}shield to what it’s building.`,
+  'Disband.body_other': `{{unit}} will be gone for good, and {{- city}} will add {{count, number}} ${yieldMark(
+    'Production'
+  )}shields to what it’s building.`,
+  'Disband.disband': 'Disband',
   'Diplomat.bribe.title': 'Bribe',
   'Diplomat.bribe.body': `{{nation}} {{unit}} will desert for {{cost, number}} ${yieldMark(
     'Gold'

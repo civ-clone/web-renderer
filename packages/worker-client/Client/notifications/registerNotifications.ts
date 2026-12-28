@@ -74,6 +74,8 @@ export const registrationOrder: string[] = [
   'city:partisans',
   'city:nuclear-meltdown',
   'wonder:apollo-revealed',
+  // #2440
+  'wonder:almost-built',
   'unit:upgraded',
   'player:respawned',
   'player:spaceship:part-built',
