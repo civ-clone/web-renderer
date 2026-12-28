@@ -32,7 +32,7 @@ const unitColumn = <Row extends { unit: string }>(): ReportColumn<Row> => ({
 });
 
 const statColumn = (
-  key: keyof MilitaryStatusRow['stats'],
+  key: 'attack' | 'defence' | 'movement' | 'visibility',
   icon: GlyphName
 ): ReportColumn<MilitaryStatusRow> => ({
   key,

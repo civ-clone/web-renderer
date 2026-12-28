@@ -24,6 +24,7 @@ const UNTIL_GAME_OVER_LIMIT = 1000;
 const usage = `usage: soak.js [options]
 
   --set <id>              the plugin set (src/js/pluginSets.ts), default its default
+  --add-ons <a,b,…>       the add-ons ticked, by id, or none for the set alone; default those a new game has ticked
   --grid <topology>       square, staggered-iso or hex-odd-r, default square
   --clients <kind>        ${CLIENTS.join(' or ')}, default simple-ai
   --games <n>             games to play, seeds 1 to n, default 4
@@ -32,6 +33,7 @@ const usage = `usage: soak.js [options]
   --until-game-over       play until the game ends; reaching the turn limit first fails the game
   --forbid-prefix <p>     fail a game whose rules include an id starting with p (repeatable)
   --players <n>           default 4
+  --city-states <n>       city states beside them, default none; needs the City states add-on
   --width <n>, --height <n>  default 60 by 40 (an even height for staggered-iso and hex-odd-r)
   --difficulty <name>     a difficulty's class name, default King
   --jobs <n>              games at once, default half the CPUs
@@ -41,8 +43,10 @@ const usage = `usage: soak.js [options]
 
 const parseArguments = (args) => {
   const options = {
+      addOns: null,
       allowErrors: false,
       clients: 'simple-ai',
+      cityStates: null,
       difficulty: null,
       forbidPrefixes: [],
       games: 4,
@@ -81,6 +85,12 @@ const parseArguments = (args) => {
       };
 
     switch (arg) {
+      case '--add-ons': {
+        const ids = value();
+
+        options.addOns = ids === 'none' ? [] : ids.split(',');
+        break;
+      }
       case '--allow-errors':
         options.allowErrors = true;
         break;
@@ -113,6 +123,9 @@ const parseArguments = (args) => {
         break;
       case '--json':
         options.json = path.resolve(value());
+        break;
+      case '--city-states':
+        options.cityStates = number(arg, value());
         break;
       case '--players':
         options.players = number(arg, value());
@@ -173,6 +186,8 @@ const configFor = (options, seed) => {
   };
 
   [
+    ['addOns', options.addOns],
+    ['cityStates', options.cityStates],
     ['difficulty', options.difficulty],
     ['grid', options.grid],
     ['height', options.height],
@@ -392,6 +407,20 @@ const describeTotals = (sum, indent) => {
     .join('\n');
 };
 
+// What the game's add-ons did, on a line: how many of their rules ran, and the ids of those that never did.
+const describeAddOns = (run, indent) => {
+  const rules = Object.entries(run.addOnRules ?? {}),
+    idle = rules.filter(([, times]) => times === 0).map(([id]) => id);
+
+  return run.addOns?.length > 0
+    ? `\n${indent}add-ons ${run.addOns.join(', ')}: ${
+        rules.length - idle.length
+      } of ${rules.length} rules ran${
+        idle.length > 0 ? `; never: ${idle.join(', ')}` : ''
+      }`
+    : '';
+};
+
 const line = (game, found) => {
   const run = game.run;
 
@@ -415,6 +444,7 @@ const line = (game, found) => {
     run.counters
       ? `\n${describeTotals(totals(run.counters), '           ')}`
       : '',
+    describeAddOns(run, '           '),
   ].join('  ');
 };
 

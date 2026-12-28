@@ -99,6 +99,16 @@ export const notificationTune = (
     case 'Player.declaration-broken':
     // A peace that was a sham, ended in battle (#2283).
     case 'Player.sneak-attacked':
+    // Civ2's own: a war we're drawn into, whoever declared it, and a treaty with us broken.
+    //  `.unmet` is by a player we haven't met.
+    case 'Diplomacy.war-declared':
+    case 'Diplomacy.war-declared.unmet':
+    case 'Diplomacy.war-declared-on-us':
+    case 'Diplomacy.war-declared-on-us.unmet':
+    case 'Diplomacy.treaty-broken':
+    case 'Diplomacy.treaty-broken.unmet':
+    case 'Diplomacy.treaty-broken-by-war':
+    case 'Diplomacy.treaty-broken-by-war.unmet':
       return tunes.prepareForWar;
 
     case 'City.leader-celebration':

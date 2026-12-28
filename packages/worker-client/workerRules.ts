@@ -24,6 +24,7 @@ import type { CityImprovementRegistry } from '@civ-clone/core-city-improvement/C
 import type { InteractionRegistry } from '@civ-clone/core-diplomacy/InteractionRegistry';
 import type { PlayerGovernmentRegistry } from '@civ-clone/core-government/PlayerGovernmentRegistry';
 import type { Treaty } from '@civ-clone/ui-protocol/reports';
+import type { UnitStats } from '@civ-clone/ui-protocol/civilopedia';
 import type {
   BuildingStyle,
   Era,
@@ -99,6 +100,14 @@ export type WorkerRules = {
    *  (#968): asked of the rules' own function, without spending any moves. Certain where the rules don't say.
    */
   shortStepCertain?: (unit: Unit, cost: number) => boolean;
+  /**
+   * The numbers a type of unit has under these rules beside those every rule set gives (`UnitStats`), for the
+   *  Civilopedia and the lists that show them: Civ2's hit points, firepower and fuel. Under rules without it, none.
+   */
+  unitTypeStats?: (
+    UnitType: typeof Unit,
+    rules: RuleRegistry
+  ) => Pick<UnitStats, 'hitPoints' | 'firepower' | 'fuel'>;
   /** Whether `unit` needs fuel, so a loss at the end of a turn was running out of it rather than being lost at sea. */
   needsFuel: (unit: Unit) => boolean;
   /** Every Wonder ever built, standing or lost, in the order the rule set's Wonders report lists them (#971, #992). */

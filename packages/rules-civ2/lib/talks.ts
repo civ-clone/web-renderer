@@ -11,6 +11,7 @@ import {
 import { Contact } from '@civ-clone/library-diplomacy/Interactions';
 import Player from '@civ-clone/core-player/Player';
 import { RelationRegistries } from '@civ-clone/ui-worker-client/workerRules';
+import { conductsDiplomacy } from '@civ-clone/civ2-diplomacy/lib/conductsDiplomacy';
 import { hasEmbassy } from '@civ-clone/base-diplomacy/lib/embassy';
 import isBarbarian from '@civ-clone/base-civilization-barbarian/isBarbarian';
 import isHuman from '@civ-clone/civ2-difficulty/isHuman';
@@ -20,6 +21,9 @@ import isHuman from '@civ-clone/civ2-difficulty/isHuman';
  *  or has an embassy with through a Wonder (Marco Polo's Embassy or the United Nations: a `TemporaryEmbassy`, while it
  *  owns it, #2050), which is how the original sees every civilization. The original also lists everyone once anybody
  *  has built the United Nations; here only its owner does.
+ *
+ * Nor to one these rules hold no talks with (`ConductsDiplomacy`), as a city state: an add-on may open some of its own
+ *  (`MayOpenTalks`).
  */
 export const mayOpenTalks = (
   person: Player,
@@ -31,6 +35,7 @@ export const mayOpenTalks = (
   !isBarbarian(other) &&
   isHuman(person, clientRegistry) &&
   !isHuman(other, clientRegistry) &&
+  conductsDiplomacy({ ruleRegistry }, person, other) &&
   (interactionRegistry
     .getByPlayers(person, other)
     .some((interaction) => interaction instanceof Contact) ||

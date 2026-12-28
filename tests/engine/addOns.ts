@@ -1164,16 +1164,16 @@ if (scenario === 'classes') {
     // --- civ.one's own build -----------------------------------------------------------------------------------------
 
     expect(
-      'civ.one has City states and Civilizations, offered for Civ1 until each has glue for Civ2, and Culture, Deals, Great people, Natural Wonders, Promotions, Religion, Strategic resources and Upgrades, each offered for every set, with the glue that waits on each',
+      'civ.one has City states, Civilizations, Culture, Deals, Great people, Natural Wonders, Promotions, Religion, Strategic resources and Upgrades, each offered for every set, with the glue that waits on each',
       [
         pluginSets.addOns.map(({ id, sets }) => [id, sets]),
         pluginSets.also.map(({ name, when }) => [name, when]),
       ],
       [
         [
-          ['city-states', ['civ1', 'civ1-enhanced']],
-          ['civilizations', ['civ1', 'civ1-enhanced']],
           ...[
+            'city-states',
+            'civilizations',
             'culture',
             'deals',
             'great-people',
@@ -1199,6 +1199,16 @@ if (scenario === 'classes') {
             ],
           ],
           [
+            '@civ-clone/city-states-civ2',
+            [
+              '@civ-clone/city-states',
+              '@civ-clone/civ2-civilization',
+              '@civ-clone/civ2-diplomacy',
+              '@civ-clone/civ2-earth-generator',
+              '@civ-clone/simple-ai-client',
+            ],
+          ],
+          [
             '@civ-clone/city-states-religion',
             ['@civ-clone/city-states', '@civ-clone/religion'],
           ],
@@ -1208,6 +1218,14 @@ if (scenario === 'classes') {
               '@civ-clone/civilizations',
               '@civ-clone/civ1-civilization',
               '@civ-clone/civ1-earth-generator',
+            ],
+          ],
+          [
+            '@civ-clone/civilizations-civ2',
+            [
+              '@civ-clone/civilizations',
+              '@civ-clone/civ2-civilization',
+              '@civ-clone/civ2-earth-generator',
             ],
           ],
           [
@@ -1275,6 +1293,14 @@ if (scenario === 'classes') {
             ],
           ],
           [
+            '@civ-clone/religion-civ2',
+            [
+              '@civ-clone/religion',
+              '@civ-clone/civ2-civilization',
+              '@civ-clone/civ2-difficulty',
+            ],
+          ],
+          [
             '@civ-clone/strategic-resources-civ1',
             ['@civ-clone/strategic-resources', '@civ-clone/civ1-unit'],
           ],
@@ -1297,6 +1323,10 @@ if (scenario === 'classes') {
           [
             '@civ-clone/upgrades-civ1',
             ['@civ-clone/upgrades', '@civ-clone/civ1-unit'],
+          ],
+          [
+            '@civ-clone/upgrades-civ2',
+            ['@civ-clone/upgrades', '@civ-clone/civ2-unit'],
           ],
         ],
       ]
@@ -1326,7 +1356,7 @@ if (scenario === 'classes') {
       [true, []]
     );
     expect(
-      'so each of its sets is played as itself, but civ1-enhanced, which ticks City states and Civilizations for a new game (#2298, #2299)',
+      'so each of its sets is played as itself, but the enhanced ones: each ticks City states and Civilizations for a new game (#2298, #2299)',
       pluginSets.sets.map(({ id }) =>
         (({ addOns, also, manifest }) => [
           addOns,
@@ -1342,6 +1372,12 @@ if (scenario === 'classes') {
           ? [
               ['city-states', 'civilizations'],
               ['@civ-clone/city-states-civ1', '@civ-clone/civilizations-civ1'],
+              false,
+            ]
+          : id === 'civ2-enhanced'
+          ? [
+              ['city-states', 'civilizations'],
+              ['@civ-clone/city-states-civ2', '@civ-clone/civilizations-civ2'],
               false,
             ]
           : [[], [], true]

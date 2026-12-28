@@ -111,6 +111,11 @@ export interface UnitStats {
   defence: number;
   movement: number;
   visibility: number;
+  // Only from rules that have them (Civ2): the hit points a whole unit has, the damage it deals a round it wins, and
+  //  the turns an aircraft can end away from where it refuels.
+  hitPoints?: number;
+  firepower?: number;
+  fuel?: number;
 }
 
 /** An item a city can't build, by its save key and class name, with the ids of the rules that refuse it. */

@@ -88,8 +88,10 @@ set lacks.
 - Otherwise, the page asks the worker which sets there are for the art installed, hosted sets included (`pluginSets`,
   which loads nothing and says which set, if any, is fixed). It offers the default and each set with art of its own: "Which game?" in New
   Game, and a Game select in both interfaces' setup.
-- A game with a `tileset` (Civ2's) is played on that pack's grid, with no grid question and no Earth, and the setup asks
-  its set for the levels, civilizations, rule sets and AI clients. Earth is always the default set's.
+- Each game offers the grids that can be drawn with the art installed, and asks only where there is more than one. Earth
+  asks which game first, once there is more than one to play, then is played on the grid that game's Earth is on
+  (Civilization II's is isometric; Civilization's is square or hex). The setup asks the game's set for the levels,
+  civilizations, rule sets and AI clients.
 - A game other than the one the worker has fixed gets a new worker. The page's transport is a `ReplaceableTransport`
   (`packages/client`): it rejects the requests still waiting on the old worker, as ones the page has been told of, ends
   that worker and starts another. Everything listening on the transport goes on listening, to the new one, and the
