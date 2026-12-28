@@ -710,7 +710,8 @@ so the page makes it hard to do by accident and says so when it has happened.
 - **The resume window compares a file with what is remembered** (`compareHandovers`), on every way of loading one:
   - the same, or one that continues it: nothing is said;
   - one it continues: the file is old, and the window says so, with the turn and name of the last handover seen.
-    Resuming all the same doesn't change what is remembered, so the file is still old the next time;
+    Resuming all the same doesn't change what is remembered, so the file is still old the next time. Passed on from
+    there, the game has split, and that side is what this browser then remembers;
   - each has an entry the other doesn't in the same place: the game has split. The window says at which turn and by
     whom each side was passed on. Resuming keeps the file's side in this browser; closing keeps the other. Nothing
     is merged.

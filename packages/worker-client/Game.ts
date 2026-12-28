@@ -1557,15 +1557,15 @@ export class Game implements IGame {
             );
             markCityStates(defaultGame);
 
-            takenOver.forEach((descriptor): void =>
-              this.#handedOver(
-                descriptor.playerId,
-                seatFromDescriptor(descriptor).name,
-                true
-              )
-            );
-
-            if (takenOver.length > 0) {
+            if (
+              takenOver.filter((descriptor) =>
+                this.#handedOver(
+                  descriptor.playerId,
+                  seatFromDescriptor(descriptor).name,
+                  true
+                )
+              ).length > 0
+            ) {
               this.#sayHandovers();
             }
 
@@ -1643,14 +1643,16 @@ export class Game implements IGame {
         last.turn !== turn ||
         last.seat !== reader.id()
       ) {
-        this.#handedOver(
-          reader.id(),
-          this.#seats.get(this.#localPlayerClient!)?.name
-        );
-
         // Said only as it happens: a stop come back to from an old save is no news, and what the browser has seen
         //  since stays what it remembers.
-        this.#sayHandovers();
+        if (
+          this.#handedOver(
+            reader.id(),
+            this.#seats.get(this.#localPlayerClient!)?.name
+          )
+        ) {
+          this.#sayHandovers();
+        }
       }
     }
 
@@ -1664,9 +1666,10 @@ export class Game implements IGame {
   }
 
   // One more for the game's history: `seat`'s player passed it on, or the computer was given their seat.
-  #handedOver(seat: string, name?: unknown, computer = false): void {
+  //  Whether there was room for it: a history as long as one is read is added to no more.
+  #handedOver(seat: string, name?: unknown, computer = false): boolean {
     if (this.#handovers.length >= MOST_HANDOVERS) {
-      return;
+      return false;
     }
 
     this.#handovers.push({
@@ -1681,6 +1684,8 @@ export class Game implements IGame {
         : { name: name.slice(0, LONGEST_HANDOVER_NAME) }),
       ...(computer ? { computer: true as const } : {}),
     });
+
+    return true;
   }
 
   // The page is told the game's history as it is now, for its browser to remember.

@@ -418,6 +418,9 @@ const run = async (): Promise<void> => {
   kept.clear();
   seeHandovers('x'.repeat(65), list('a'), storage);
   seeHandovers('<img>', list('a'), storage);
+
+  expect('a game id that isn’t one is never kept', kept.size, 0);
+
   kept.set(
     'civ.handovers',
     JSON.stringify([['x'.repeat(65), rememberHandovers(list('a'))]])
