@@ -11,6 +11,11 @@ import {
   listSaves,
 } from '@civ-clone/ui-client/lib/browserSaves';
 import {
+  ENDED_GAMES,
+  followEnding,
+  hasEnded,
+} from '@civ-clone/ui-client/lib/endedGames';
+import {
   failStore,
   limitStore,
   resetStore,
@@ -204,6 +209,90 @@ Object.defineProperty(globalThis, 'navigator', {
   ]);
 
   resetStore();
+
+  // The games that have ended (#1180), which Continue passes over, as the page follows the one it has open.
+  {
+    const stored = new Map<string, string>(),
+      storage = () => ({
+        getItem: (key: string) => stored.get(key) ?? null,
+        setItem: (key: string, value: string) => void stored.set(key, value),
+      }),
+      ended = (...games: (string | undefined)[]) =>
+        games.map((game) => hasEnded(game, storage)),
+      played = followEnding(storage);
+
+    played.started(undefined);
+
+    const before = ended('one', 'two', undefined);
+
+    played.ended('one');
+
+    expect(
+      'a game has ended once it does, and no other has, nor one that a save says nothing of',
+      [before, ended('one', 'two', undefined)],
+      [
+        [false, false, false],
+        [true, false, false],
+      ]
+    );
+
+    played.playedOn('one');
+
+    const goneOn = ended('one');
+
+    played.ended('one');
+
+    expect('until it is played on, and again as it ends again', goneOn, [
+      false,
+    ]);
+    expect('it has ended still', ended('one'), [true]);
+
+    // Loaded at its ending, which is said before the map comes: it has ended yet.
+    const atItsEnding = followEnding(storage);
+
+    atItsEnding.ended('one');
+    atItsEnding.started('one');
+
+    const stillEnded = ended('one');
+
+    followEnding(storage).started('one');
+
+    expect(
+      'loaded at its ending it has ended still, and loaded from before it, it is being played again',
+      [stillEnded, ended('one')],
+      [[true], [false]]
+    );
+
+    // Only so many are kept, the latest to end.
+    for (let game = 0; game <= ENDED_GAMES; game++) {
+      played.ended(`game ${game}`);
+    }
+
+    expect(
+      'the latest to end are kept, and the oldest let go',
+      ended('game 0', 'game 1', `game ${ENDED_GAMES}`),
+      [false, true, true]
+    );
+
+    stored.set('civ.endedGames', 'not JSON');
+
+    const unreadable = ended('one');
+
+    followEnding(() => {
+      throw new Error('blocked');
+    }).ended('one');
+
+    expect(
+      'storage that is blocked, or holds something else, has none',
+      [
+        unreadable,
+        hasEnded('one', () => {
+          throw new Error('blocked');
+        }),
+      ],
+      [[false], false]
+    );
+  }
 
   // Which turns are saved: a new game's first, kept as its start, then an autosave every 5, 10 or 20 turns where that
   //  is chosen.

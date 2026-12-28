@@ -582,26 +582,43 @@ const PRESS = `
 
 // Chooses `item` from the game menu, in either interface.
 const gameMenu = async (page, item) => {
-  await page.run(
-    `${PRESS} press(document.querySelector('#game-menu button'));`
-  );
+  // The last one opened is on the page a moment longer as it fades, and its items do nothing.
+  if (
+    !(await until(
+      page,
+      `return document.querySelector('[role=menuitem]') === null;`,
+      { every: 50 }
+    ))
+  ) {
+    throw new Error(`A menu was still open before “${item}” was chosen.`);
+  }
+
   await until(
     page,
+    // Opened again where something closed it before it was read: a window only just closed takes the focus back.
     `${PRESS}
-    const row = [...document.querySelectorAll('[role=menuitem]')].find((row) =>
-      row.textContent.trim().startsWith(${JSON.stringify(item)})
-    );
+    const rows = [...document.querySelectorAll('[role=menuitem]')],
+      row = rows.find((row) =>
+        row.textContent.trim().startsWith(${JSON.stringify(item)})
+      );
 
     if (!row) {
+      if (rows.length === 0) {
+        press(document.querySelector('#game-menu button'));
+      }
+
       return false;
     }
 
     press(row);
 
     return true;`,
-    { timeout: 5_000, every: 100 }
+    { timeout: 20_000, every: 100 }
   );
 };
+
+// The games that have ended, as the page keeps them (`endedGames.ts`).
+const ENDED = `JSON.parse(localStorage.getItem('civ.endedGames') ?? '[]')`;
 
 // Answers the confirmation that is open with OK.
 const confirm = (page) =>
@@ -618,7 +635,7 @@ const confirm = (page) =>
     ok.click();
 
     return true;`,
-    { timeout: 5_000, every: 100 }
+    { timeout: 20_000, every: 100 }
   );
 
 // Clicks the first `selector` in the window with class `name`, once it is open.
@@ -787,9 +804,207 @@ const looksOf = async (page, name, { press = false } = {}) => {
   return { rest, hover, focus: await look(), kept: before === after };
 };
 
+// The window as `width` by `height`, from here on.
+const resize = async (page, width, height) => {
+  await page.send('Emulation.setDeviceMetricsOverride', {
+    width,
+    height,
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
+  await sleep(300);
+};
+
+const mouse = (page, type, x, y) =>
+  page.send('Input.dispatchMouseEvent', {
+    type,
+    x,
+    y,
+    ...(type === 'mouseMoved' ? {} : { button: 'left', clickCount: 1 }),
+  });
+
+// The classic popup menu that's open: its box, how much of it there is to scroll, and what's under (`x`, `y`) in it.
+const popup = (page, x = 0, y = 0) =>
+  page.run(`
+    const menu = document.querySelector('.popup-menu:not(.hide)');
+
+    if (menu === null) {
+      return null;
+    }
+
+    const { left, top, right, bottom } = menu.getBoundingClientRect();
+
+    return {
+      left, top, right, bottom,
+      scrolls: menu.hasAttribute('data-scrolls'),
+      cut: menu.scrollHeight - menu.clientHeight,
+      under: document.elementFromPoint(${x}, ${y})?.closest('.popup-menu button')?.className ?? null,
+    };
+  `);
+
+// The classic interface's popup menus (#1315, #1752), which only a browser lays out and scrolls, and whose capturing
+//  listeners only it tells from others.
+const classicMenus = async (page, check) => {
+  const said = JSON.stringify;
+
+  await resize(page, 1280, 800);
+
+  // A press held on the map at its foot: the unit's menu, upwards, whole, with Close under the press.
+  const x = 640,
+    y = 785;
+
+  await mouse(page, 'mouseMoved', x, y);
+  await mouse(page, 'mousePressed', x, y);
+  await until(
+    page,
+    `return document.querySelector('.popup-menu:not(.hide)') !== null;`,
+    {
+      timeout: 5_000,
+      every: 100,
+    }
+  );
+
+  const unit = await popup(page, x, y);
+
+  check(
+    "classic: a unit's menu opened at the window's foot is whole, with Close under the press",
+    unit !== null &&
+      unit.top >= 0 &&
+      unit.left >= 0 &&
+      unit.right <= 1280 &&
+      unit.bottom <= 800 &&
+      !unit.scrolls &&
+      unit.cut <= 0 &&
+      /close/.test(unit.under ?? ''),
+    said(unit)
+  );
+
+  await mouse(page, 'mouseReleased', x, y);
+  await sleep(300);
+
+  check(
+    'classic: and letting go there closes it',
+    (await popup(page)) === null,
+    said(await popup(page))
+  );
+
+  // The Game menu in a window too short for it, which is then made taller and shorter again.
+  await resize(page, 1280, 260);
+  await page.run(
+    `${PRESS} press(document.querySelector('#game-menu button'));`
+  );
+
+  const short = await popup(page);
+
+  await resize(page, 1280, 800);
+
+  const tall = await popup(page);
+
+  await resize(page, 1280, 260);
+
+  const again = await popup(page);
+
+  check(
+    'classic: the Game menu scrolls in a window too short for it, and follows the window as it is resized',
+    short?.scrolls &&
+      short.cut > 0 &&
+      short.bottom <= 260 &&
+      tall?.scrolls === false &&
+      tall.cut <= 0 &&
+      again?.scrolls &&
+      again.bottom <= 260,
+    said([short, tall, again])
+  );
+
+  // Its own box, beside its rows, as its scrollbar is: pressed there and let go outside, it stays; then a press outside
+  //  closes it.
+  if (again !== null) {
+    await mouse(page, 'mousePressed', again.left + 3, again.top + 40);
+    await mouse(page, 'mouseReleased', 600, 200);
+    await sleep(300);
+
+    const kept = await popup(page);
+
+    await mouse(page, 'mousePressed', 600, 200);
+    await mouse(page, 'mouseReleased', 600, 200);
+    await sleep(300);
+
+    const closed = await popup(page);
+
+    check(
+      'classic: a drag from beside its rows let go outside leaves it open, and a press outside closes it',
+      kept !== null && closed === null,
+      said([kept, closed])
+    );
+  }
+
+  // Its listeners on the page capture: a press on its own box never let go is forgotten at the next press, though what
+  //  that lands on keeps the press to itself; and they're taken away with it, as they were added.
+  const listeners = await page.run(`
+    ${PRESS}
+    const left = [],
+      { addEventListener, removeEventListener } = document.body,
+      own = ([type, , options]) => type + ' ' + (options === true),
+      send = (target, type) =>
+        target.dispatchEvent(new PointerEvent(type, { bubbles: true })),
+      quiet = document.createElement('div');
+
+    document.body.addEventListener = function (...given) {
+      left.push(own(given));
+
+      return addEventListener.apply(this, given);
+    };
+    document.body.removeEventListener = function (...given) {
+      const at = left.indexOf(own(given));
+
+      if (at !== -1) {
+        left.splice(at, 1);
+      }
+
+      return removeEventListener.apply(this, given);
+    };
+
+    quiet.addEventListener('pointerdown', (event) => event.stopPropagation());
+    document.body.append(quiet);
+    press(document.querySelector('#game-menu button'));
+
+    const menu = document.querySelector('.popup-menu:not(.hide)'),
+      added = left.length;
+
+    send(menu, 'pointerdown');
+    send(quiet, 'pointerdown');
+    send(quiet, 'pointerup');
+
+    quiet.remove();
+    delete document.body.addEventListener;
+    delete document.body.removeEventListener;
+
+    return { added, left, closed: menu.classList.contains('hide') };
+  `);
+
+  check(
+    'classic: a press on its own box never let go is forgotten at the next, wherever that is, and its listeners go with it',
+    listeners.added > 0 && listeners.left.length === 0 && listeners.closed,
+    said(listeners)
+  );
+
+  await page.send('Emulation.clearDeviceMetricsOverride');
+  await sleep(300);
+};
+
+// Each check made, whether it passed, and more of it where it didn't.
+const checks = [];
+
+const failures = () =>
+  checks
+    .filter(([, passed]) => !passed)
+    .map(
+      ([description, , detail]) =>
+        `  ${description}${detail ? `\n    ${detail}` : ''}\n`
+    );
+
 const main = async () => {
-  const checks = [],
-    check = (description, passed, detail = '') =>
+  const check = (description, passed, detail = '') =>
       checks.push([description, Boolean(passed), detail]),
     chrome = findChrome();
 
@@ -1073,6 +1288,23 @@ const main = async () => {
         );
         await page.send('Emulation.clearDeviceMetricsOverride');
 
+        // Nothing makes the page itself taller or wider than the window (#1315), for a `focus()` to scroll to.
+        const over = await page.run(`
+          const { scrollWidth, scrollHeight } = document.documentElement;
+
+          return [scrollWidth - window.innerWidth, scrollHeight - window.innerHeight];
+        `);
+
+        check(
+          `${mode}: the page is no larger than the window`,
+          over.every((by) => by <= 0),
+          JSON.stringify(over)
+        );
+
+        if (mode === 'classic') {
+          await classicMenus(page, check);
+        }
+
         // Quit and Load Game without a new page (#673): the game is taken down, the menu comes back, and a save loads
         //  into a second game, all on the page that was there. Something only this page has says it is the same one.
         await page.run(`window.smokePage = 'kept';`);
@@ -1087,6 +1319,29 @@ const main = async () => {
           )
         );
 
+        // Retired from, and then played on (#1180): the game is one that has ended, for Continue, only until then.
+        await gameMenu(page, 'Retire');
+        await confirm(page);
+
+        const retired = await until(
+          page,
+          `return document.querySelector('dialog.game-over[open]') !== null && ${ENDED}.length === 1;`
+        );
+
+        await page.run(`
+          window.smokeEnded = localStorage.getItem('civ.endedGames');
+          document.querySelector('dialog.game-over[open] .btn-primary')?.click();
+        `);
+
+        check(
+          `${mode}: a game retired from has ended, until it is played on`,
+          retired &&
+            (await until(
+              page,
+              `return document.querySelector('dialog.game-over') === null && ${ENDED}.length === 0;`
+            ))
+        );
+
         await gameMenu(page, 'Quit');
         await confirm(page);
 
@@ -1096,8 +1351,7 @@ const main = async () => {
             page,
             `return document.querySelector('#mainmenu button') !== null &&
               document.querySelector('#game.active') === null &&
-              document.querySelector('dialog[open]') === null;`,
-            { timeout: 10_000 }
+              document.querySelector('dialog[open]') === null;`
           ),
           JSON.stringify(await page.run(openWindows))
         );
@@ -1110,6 +1364,10 @@ const main = async () => {
           !(await answers(page, 'F1', 'city-status'))
         );
 
+        // As if it had ended after it was saved.
+        await page.run(
+          `localStorage.setItem('civ.endedGames', window.smokeEnded);`
+        );
         await page.run(`
           [...document.querySelectorAll('#mainmenu button')]
             .find((button) => /^Load/i.test(button.textContent.trim()))
@@ -1121,6 +1379,10 @@ const main = async () => {
         check(
           `${mode}: the save loads into a game there, whose reports answer their keys`,
           await inGame(page)
+        );
+        check(
+          `${mode}: and, loaded from before it ended, it is being played again`,
+          await until(page, `return ${ENDED}.length === 0;`)
         );
         check(
           `${mode}: still on the same page`,
@@ -1321,16 +1583,13 @@ const main = async () => {
     server.close();
   }
 
-  const failed = checks.filter(([, passed]) => !passed);
+  const failed = failures();
 
   if (failed.length > 0) {
     process.stdout.write(
-      `FAIL ${NAME} (${failed.length} of ${checks.length} checks)\n${failed
-        .map(
-          ([description, , detail]) =>
-            `  ${description}${detail ? `\n    ${detail}` : ''}`
-        )
-        .join('\n')}\n`
+      `FAIL ${NAME} (${failed.length} of ${
+        checks.length
+      } checks)\n${failed.join('')}`
     );
     process.exit(1);
   }
@@ -1341,6 +1600,9 @@ const main = async () => {
 };
 
 main().catch((error) => {
-  process.stdout.write(`FAIL ${NAME}: ${error.stack ?? error}\n`);
+  // With what had failed before it, which is often why.
+  process.stdout.write(
+    `FAIL ${NAME}: ${error.stack ?? error}\n${failures().join('')}`
+  );
   process.exit(1);
 });

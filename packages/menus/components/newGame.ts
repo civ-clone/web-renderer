@@ -353,6 +353,29 @@ export const newGameGrid = (
     ? own
     : grids[0] ?? own ?? 'square';
 
+/**
+ * What a game was last started with, as far as it still goes for a new one on `grid`: a game back on its own grid
+ *  (Civ2's), as the one it was last on can't be drawn now, has the size and the civilizations of its own there, as the
+ *  other grid's may not be among them (#1266).
+ */
+const lastOnGrid = (
+  own: TopologyId | null,
+  last: LastNewGame,
+  grid: TopologyId
+): LastNewGame => {
+  if (
+    grid !== own ||
+    last.topologyId === undefined ||
+    last.topologyId === grid
+  ) {
+    return last;
+  }
+
+  const { size, players, cityStates, ...rest } = last;
+
+  return rest;
+};
+
 /** Of the grids a map can be drawn on, those a game with `game` can be played on (#1249): Civ2's, those its art is for. */
 const playableGrids = (game: Parameters<typeof gameGrids>[0]): TopologyId[] => {
   const drawable = supportedTopologies(),
@@ -419,11 +442,12 @@ export const newGameCityStates = (size: WorldSize, last: LastNewGame): number =>
  */
 export const newGameSummary = (
   own: TopologyId | null,
-  last: LastNewGame,
+  before: LastNewGame,
   grids: TopologyId[] = supportedTopologies()
 ): string => {
-  const size = newGameSize(worldSizes, last),
-    grid = newGameGrid(own, last, grids);
+  const grid = newGameGrid(own, before, grids),
+    last = lastOnGrid(own, before, grid),
+    size = newGameSize(worldSizes, last);
 
   return plainText('NewGameWindow.game-meta', {
     size: t(`NewGameWindow.size-name.${size.key}`, { defaultValue: size.key }),
@@ -453,7 +477,9 @@ const startChosenGame = (
   // The add-ons the game is played with (#1817), when it offers any: kept for next time as they were.
   addOns?: string[]
 ): void => {
-  const last = lastNewGame(game);
+  const before = lastNewGame(game),
+    topologyId = newGameGrid(own, before, grids),
+    last = lastOnGrid(own, before, topologyId);
 
   const start = (topologyId: TopologyId, sizes: WorldSize[]): void => {
     const size = newGameSize(sizes, last),
@@ -493,8 +519,6 @@ const startChosenGame = (
         .catch(gameFailed)
     );
   };
-
-  const topologyId = newGameGrid(own, last, grids);
 
   // The only game there is asks nothing more of the worker than it always has.
   if (!rulesKnown) {
@@ -669,8 +693,14 @@ export const askEarth = (
       return;
     }
 
-    // Square, as it always was, where neither can be drawn.
-    play(earthGrids[0] ?? 'square');
+    // Neither can be drawn here (#1161): nothing is asked for a game that couldn't be shown.
+    if (earthGrids[0] === undefined) {
+      gameFailed(new Error(t('NewGameWindow.no-earth-art')));
+
+      return;
+    }
+
+    play(earthGrids[0]);
   };
 
   if (!mayOfferOtherGames()) {

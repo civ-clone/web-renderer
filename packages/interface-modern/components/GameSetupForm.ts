@@ -133,7 +133,7 @@ export class GameSetupForm extends Window {
     });
 
     this.#onFinished = onFinished;
-    this.#setup = new GameSetup(data, preset);
+    this.#setup = new GameSetup(data, preset, supportedTopologies());
     this.#transport = transport;
 
     this.#build(preset);

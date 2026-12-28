@@ -57,6 +57,7 @@
     "./lib/drawnIcons": "./lib/drawnIcons.ts",
     "./lib/empireTotals": "./lib/empireTotals.ts",
     "./lib/endTurn": "./lib/endTurn.ts",
+    "./lib/endedGames": "./lib/endedGames.ts",
     "./lib/findCity": "./lib/findCity.ts",
     "./lib/gameHandOver": "./lib/gameHandOver.ts",
     "./lib/gameKeys": "./lib/gameKeys.ts",

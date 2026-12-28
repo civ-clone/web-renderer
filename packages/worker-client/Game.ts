@@ -54,6 +54,7 @@ import { DescribedClient, save } from '@civ-clone/core-save-game/save';
 import Civilization from '@civ-clone/core-civilization/Civilization';
 import { typeNameOf } from '@civ-clone/core-data-object/DataObject';
 import requirementsData from './lib/requirements';
+import { instance as gameIdInstance } from './lib/gameId';
 import { instance as kitsInstance } from './lib/wearKits';
 import {
   chosenCityStateType,
@@ -398,6 +399,12 @@ export class Game implements IGame {
     handOver?: boolean;
     details?: SaveDetails;
   }): void {
+    // What it's of says which game it is too, for the page to tell without reading the file (#1180).
+    const kept: SaveDetails | undefined =
+      details === undefined
+        ? undefined
+        : { ...details, game: gameIdInstance.value() };
+
     let data: string;
 
     try {
@@ -407,6 +414,7 @@ export class Game implements IGame {
         also?: string[];
         rubble?: ReturnType<typeof rubbleInstance.toJSON>;
         kits?: ReturnType<typeof kitsInstance.toJSON>;
+        game?: string;
       } = save(defaultGame, {
         name,
         describeClient: (client: unknown): DescribedClient =>
@@ -435,6 +443,9 @@ export class Game implements IGame {
       // Each player's away kit (`lib/wearKits.ts`), which the game doesn't keep either, so each wears the same one
       //  after a load.
       file.kits = kitsInstance.toJSON();
+
+      // Which game it is, the same in every save of it (`lib/gameId.ts`).
+      file.game = gameIdInstance.value();
 
       data = JSON.stringify(file);
     } catch (error) {
@@ -469,7 +480,7 @@ export class Game implements IGame {
     }
 
     if (autosave === undefined) {
-      this.#transport.send('saveGame', { name, data, details });
+      this.#transport.send('saveGame', { name, data, details: kept });
 
       return;
     }
@@ -497,7 +508,7 @@ export class Game implements IGame {
           name,
           kind: autosave,
           data: blob,
-          details,
+          details: kept,
         })
       )
       .catch((error: Error): void =>
@@ -1357,6 +1368,7 @@ export class Game implements IGame {
         // Each player's away kit, worn as the game loads: none in a save made before there were any, whose players
         //  are given theirs again.
         kitsInstance.restore((file as SaveGame & { kits?: unknown }).kits);
+        gameIdInstance.restore((file as SaveGame & { game?: unknown }).game);
 
         // Each client from the seat the save records, or the one the page reassigned it to (#608): a person's
         //  again, or the AI that served it.
@@ -1452,6 +1464,7 @@ export class Game implements IGame {
     // No rubble but what this game's cities leave.
     rubbleInstance.clear();
     kitsInstance.clear();
+    gameIdInstance.restore();
 
     // A game nobody here plays is watched instead (#607): the page sees it as one of its players, and can hold the
     //  turns. Made before the engine starts, so it hears the game start.

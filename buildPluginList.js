@@ -328,6 +328,8 @@ write(
   __dirname + '/src/js/addOns.ts',
   `// Written by \`buildPluginList.js\` (#1817): the add-ons civ.one has, which the frontend tells the menus.\nexport const installedAddOns: string[] = ${JSON.stringify(
     addOns.map(({ id }) => id)
+  )};\n// The game a new game is unless another is chosen (#1193).\nexport const defaultSet = ${JSON.stringify(
+    defaultSet.id
   )};\n`
 );
 

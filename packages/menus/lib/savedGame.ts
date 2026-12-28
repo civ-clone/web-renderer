@@ -19,6 +19,11 @@ import {
   isSupportedTopology,
   tilesetToImport,
 } from '@civ-clone/ui-map/lib/supportedTopologies';
+import {
+  MapArt,
+  retryHostedTilesets,
+} from '@civ-clone/ui-assets/lib/installPacks';
+import { installedTilesets } from '@civ-clone/ui-assets/lib/tilesets';
 import { t } from 'i18next';
 
 /**
@@ -311,8 +316,33 @@ export const gridName = (topologyId: string): string =>
  * Why a world on `topologyId`'s grid can't be drawn here, for telling the player: the art its map needs hasn't been
  *  imported (its art pack's, #97), or the grid can't be drawn at all.
  */
-export const unsupportedGridMessage = (topologyId: string): string => {
-  const tileset = tilesetToImport(topologyId);
+export const unsupportedGridMessage = (
+  topologyId: string,
+  // The art that ships for the grid and couldn't be loaded, with why (`retryHostedTilesets`).
+  failed: MapArt['failed'] = []
+): string => {
+  // One that ships and has only now failed is installed still, and no reason not to import another.
+  const tileset = tilesetToImport(
+      topologyId,
+      installedTilesets().filter(
+        ({ id }) => !failed.some(({ tileset }) => tileset.id === id)
+      )
+    ),
+    [first] = failed;
+
+  if (first !== undefined) {
+    return t(
+      tileset === null
+        ? 'SavedGame.art-not-loaded'
+        : 'SavedGame.art-not-loaded-or-import',
+      {
+        grid: gridName(topologyId),
+        art: first.tileset.name,
+        reason: first.reason,
+        ...(tileset === null ? {} : { tileset: tileset.name }),
+      }
+    );
+  }
 
   return tileset === null
     ? t('SavedGame.needs-grid', { grid: gridName(topologyId) })
@@ -419,8 +449,13 @@ export const loadSaveFromFile = async (
     throw new Error(message);
   }
 
+  // Art that ships but couldn't be loaded as the page started, offline say, is tried again first (#1193).
+  const failed = isSupportedTopology(topologyId)
+    ? []
+    : await retryHostedTilesets(topologyId);
+
   if (!isSupportedTopology(topologyId)) {
-    const message = unsupportedGridMessage(topologyId);
+    const message = unsupportedGridMessage(topologyId, failed);
 
     window.alert(message);
 

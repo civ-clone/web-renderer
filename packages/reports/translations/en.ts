@@ -293,6 +293,11 @@ i18next.addResources('en', 'default', {
     '+{{percent}}% {{yield}} with {{improvement}}, rounded down',
   'Civilopedia.effect.movement_cost_one': 'Costs {{count}} move to enter',
   'Civilopedia.effect.movement_cost_other': 'Costs {{count}} moves to enter',
+  // Water's, which only ships enter (#1312).
+  'Civilopedia.effect.movement_cost_water_one':
+    'Costs ships {{count}} move to enter',
+  'Civilopedia.effect.movement_cost_water_other':
+    'Costs ships {{count}} moves to enter',
   'Civilopedia.effect.defence_bonus':
     'Units defending here: defense ×{{value}}',
   'Civilopedia.effect.converts_to': '{{improvement}} turns it into {{terrain}}',

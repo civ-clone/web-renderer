@@ -25,6 +25,7 @@ import {
   keepSave,
   listSaves,
 } from '@civ-clone/ui-client/lib/browserSaves';
+import { followEnding } from '@civ-clone/ui-client/lib/endedGames';
 import Transport from '@civ-clone/ui-client/Transport';
 import addFormatters from '@civ-clone/ui-game/app/i18nFormatters';
 import { applyInterface } from '@civ-clone/ui-platform/lib/interfaceMode';
@@ -596,6 +597,91 @@ const save = (
       year: 1945,
     });
 
+    // Its game over (#1180): not offered to go on with, but still in Load game.
+    {
+      const [kept] = await listSaves(),
+        stored = new Map<string, string>(),
+        had = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+
+      Object.defineProperty(globalThis, 'localStorage', {
+        configurable: true,
+        value: {
+          getItem: (key: string) => stored.get(key) ?? null,
+          setItem: (key: string, value: string) => void stored.set(key, value),
+        },
+      });
+
+      // The player's own, after the game's last autosave.
+      await deleteSave(kept.savedAt);
+      await keepSave(
+        kept.name,
+        kept.data,
+        'player',
+        () => {},
+        () => kept.savedAt,
+        { ...kept.details!, game: 'over' }
+      );
+
+      const [own] = await listSaves();
+
+      followEnding().ended('over');
+
+      const { menu, element } = await openMenu();
+
+      expect(
+        'the player’s own save of a game that has ended is not offered by Continue, and is kept as it was for Load game',
+        [
+          element.querySelector('[data-item="continue"]'),
+          element.querySelector('[data-item="load-game"]') !== null,
+          await listSaves(),
+        ],
+        [null, true, [own]]
+      );
+
+      menu.remove();
+
+      // Asked for as the turn started, and kept only once the game had ended.
+      await keepSave(
+        kept.name,
+        kept.data,
+        'autosave',
+        () => {},
+        () => own.savedAt + 1,
+        own.details
+      );
+
+      const { menu: later, element: afterLate } = await openMenu(),
+        all = await listSaves();
+
+      expect(
+        'nor is an autosave that comes in after the game has ended',
+        [afterLate.querySelector('[data-item="continue"]'), all.length],
+        [null, 2]
+      );
+
+      later.remove();
+
+      for (const { savedAt } of all) {
+        await deleteSave(savedAt);
+      }
+
+      if (had === undefined) {
+        delete (globalThis as { localStorage?: unknown }).localStorage;
+      } else {
+        Object.defineProperty(globalThis, 'localStorage', had);
+      }
+
+      // As it was, for what follows.
+      await keepSave(
+        kept.name,
+        kept.data,
+        'autosave',
+        () => {},
+        () => kept.savedAt + 1,
+        kept.details
+      );
+    }
+
     const { element } = await openMenu(),
       continueItem = element.querySelector('[data-item="continue"]');
 
@@ -706,6 +792,23 @@ const save = (
     5
   );
   expect('with none, nothing', newestSave([]), null);
+
+  const of = (savedAt: number, kind: BrowserSave['kind'], game: string) =>
+    save(savedAt, kind, { civilization: 'Roman', turn: 5, year: -3800, game });
+
+  expect(
+    'nor is one of a game that has ended (#1180): the newest still being played is, or nothing',
+    [
+      ...[
+        [of(6, 'player', 'over'), of(5, 'autosave', 'over'), save(4, 'start')],
+        [of(6, 'player', 'over'), of(3, 'autosave', 'on')],
+        [of(6, 'player', 'over')],
+      ].map(
+        (saves) => newestSave(saves, (game) => game === 'over')?.savedAt ?? null
+      ),
+    ],
+    [4, 3, null]
+  );
 
   finished = true;
 

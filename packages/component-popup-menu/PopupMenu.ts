@@ -34,6 +34,9 @@ export class PopupMenu extends Element {
   #targetPointerUpListener: (event: PointerEvent) => void = () => {};
   #targetPressListener: (event: Event) => void = () => {};
   #targetCancelListener: () => void = () => {};
+  #resizeListener: () => void = () => this.place();
+  // It has been placed once, so how far it's scrolled is the player's.
+  #placed = false;
   #centerX: number;
   #centerY: number;
   // An item has run: a press's `pointerup` and a click with no pointer behind it must not both run one.
@@ -87,9 +90,6 @@ export class PopupMenu extends Element {
 
       return;
     }
-
-    this.element().style.setProperty('left', this.#centerX + 'px');
-    this.element().style.setProperty('top', this.#centerY + 'px');
 
     this.removeClass('hide');
 
@@ -160,22 +160,62 @@ export class PopupMenu extends Element {
 
     this.#options.target.append(this.element());
 
-    // No taller than the window has left under its top: its rows scroll within it, as the page itself doesn't
-    //  (#1315).
-    const { top } = this.element().getBoundingClientRect();
-
-    this.element().style.setProperty(
-      'max-height',
-      `${Math.max(0, window.innerHeight - top)}px`
-    );
-    this.element().toggleAttribute(
-      'data-scrolls',
-      this.element().scrollHeight > this.element().clientHeight
-    );
+    this.place();
+    window.addEventListener('resize', this.#resizeListener);
 
     if (this.#options.byKeyboard) {
       this.#items()[0]?.focus();
     }
+  }
+
+  /**
+   * Puts the menu where it was opened, whole within the window where it can be (#1752), as it opens and whenever the
+   *  window or what's in it changes size: below the press, or above it where it doesn't fit below and there's more room
+   *  above, and moved in from the sides. No taller than the room it has: its rows scroll within it, as the page itself
+   *  doesn't (#1315). It isn't slid up over the press instead, as that would leave whichever row landed there under the
+   *  finger that opened it, to be run as it's let go. Opened upwards, that's Close.
+   */
+  protected place(): void {
+    const element = this.element(),
+      { style } = element,
+      { innerWidth, innerHeight } = window,
+      scrolled = element.scrollTop;
+
+    // Its own size, and how far its alignment draws it from the point it's put at (`transform`).
+    style.setProperty('left', '0px');
+    style.setProperty('top', '0px');
+    style.removeProperty('max-height');
+    element.removeAttribute('data-scrolls');
+
+    const { top: shiftY, height } = element.getBoundingClientRect(),
+      top = Math.min(innerHeight, Math.max(0, this.#centerY + shiftY)),
+      // As far past the press as the menu opened downwards starts before it.
+      bottom = Math.min(innerHeight, Math.max(0, this.#centerY - shiftY)),
+      below = innerHeight - top,
+      upwards = height > below && bottom > below,
+      room = upwards ? bottom : below,
+      scrolls = height > room;
+
+    // Before its width is measured, as a menu that scrolls is wider by the room kept for its scrollbar.
+    element.toggleAttribute('data-scrolls', scrolls);
+
+    const { left: shiftX, width } = element.getBoundingClientRect(),
+      left = Math.max(0, Math.min(this.#centerX + shiftX, innerWidth - width));
+
+    style.setProperty('left', `${left - shiftX}px`);
+    style.setProperty(
+      'top',
+      `${(upwards ? bottom - Math.min(height, room) : top) - shiftY}px`
+    );
+    style.setProperty('max-height', `${room}px`);
+
+    if (scrolls) {
+      // As it opens upwards, its last row is by the press; after that, it's as the player scrolled it.
+      element.scrollTop =
+        upwards && !this.#placed ? element.scrollHeight : scrolled;
+    }
+
+    this.#placed = true;
   }
 
   // An item: run by a press on it, or by a click with no pointer behind it, which is Enter or Space on the focused
@@ -284,6 +324,7 @@ export class PopupMenu extends Element {
       super.remove();
     }, 250);
 
+    window.removeEventListener('resize', this.#resizeListener);
     off(this.#options.target, 'pointerup', this.#targetPointerUpListener);
     this.#options.target.removeEventListener(
       'pointerdown',

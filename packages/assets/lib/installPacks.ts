@@ -12,6 +12,7 @@ import {
   isHosted,
   keepsMetadata,
   mapTileset,
+  mapTilesetOption,
   reinstallHostedTileset,
   ruleSetMapTileset,
   setSheetFailed,
@@ -24,6 +25,7 @@ import {
   ownInterfaceArt,
 } from './interfaceArt';
 import { TilesetDescriptor, spriteKey } from '../tilesets/TilesetDescriptor';
+import { instance as gameOptions } from '@civ-clone/ui-platform/GameOptionsRegistry';
 import { setSpriteAnchors } from './spriteAnchors';
 
 /**
@@ -158,11 +160,26 @@ const loadMapInterfaceArt = async (
   }
 };
 
+/** That a map has no art to be drawn with (`ensureMapArt`): each set whose sheet couldn't be loaded, with why. */
+export class MapArtFailed extends Error {
+  constructor(readonly failed: MapArt['failed']) {
+    super(
+      failed
+        .slice(0, 1)
+        .map(
+          ({ tileset: { id, name }, reason }) =>
+            `${name} (${id}) couldn't be loaded: ${reason}`
+        )
+        .join()
+    );
+  }
+}
+
 /** What a map on a grid is drawn with as a game starts or loads (`ensureMapArt`), and the art it fell back from. */
 export type MapArt = {
   /** The set the map is drawn with. */
   tileset: TilesetDescriptor;
-  /** The sets passed over as their sheets couldn't be loaded, with why. */
+  /** The sets the map would have been drawn with, passed over as their sheets couldn't be loaded, with why. */
   failed: { tileset: TilesetDescriptor; reason: string }[];
 };
 
@@ -176,27 +193,45 @@ export const retryHostedTilesets = async (
   store: AssetStore = assetStore
 ): Promise<MapArt['failed']> => {
   const installed = installedTilesets(),
-    failed: MapArt['failed'] = [];
+    // At once, as each can take as long as a sheet is waited for.
+    tried = await Promise.all(
+      bundledTilesets()
+        .filter(
+          (bundled) =>
+            bundled.grid === topologyId &&
+            isHosted(bundled) &&
+            !installed.includes(bundled) &&
+            sheetFailure(bundled.id) !== null
+        )
+        .map(async (tileset): Promise<MapArt['failed']> => {
+          try {
+            await ensureTilesetLoaded(tileset, store);
+            reinstallHostedTileset(tileset);
 
-  for (const tileset of bundledTilesets().filter(
-    (bundled) =>
-      bundled.grid === topologyId &&
-      isHosted(bundled) &&
-      !installed.includes(bundled) &&
-      sheetFailure(bundled.id) !== null
-  )) {
-    try {
-      await ensureTilesetLoaded(tileset, store);
-      reinstallHostedTileset(tileset);
-    } catch (error) {
-      failed.push({
-        tileset,
-        reason: sheetFailure(tileset.id) ?? String(error),
-      });
-    }
-  }
+            return [];
+          } catch (error) {
+            return [
+              { tileset, reason: sheetFailure(tileset.id) ?? String(error) },
+            ];
+          }
+        })
+    );
 
-  return failed;
+  return tried.flat();
+};
+
+// Whether a map on `used`'s grid, drawn with it, would have been drawn with the hosted set `id` had its sheet loaded, as
+//  `mapTileset` settles it: the player's choice first, then an imported set, then the first that ships.
+const wouldHaveDrawn = (id: string, used: TilesetDescriptor): boolean => {
+  const chosen = gameOptions.get(mapTilesetOption(used.grid), ''),
+    order = bundledTilesets().map(({ id }) => id);
+
+  return (
+    id === chosen ||
+    (used.id !== chosen &&
+      isHosted(used) &&
+      order.indexOf(id) < order.indexOf(used.id))
+  );
 };
 
 /**
@@ -204,13 +239,15 @@ export const retryHostedTilesets = async (
  *  before a game on that grid starts or loads. A hosted set whose sheet can't be loaded, offline say, is passed over
  *  for the next set ready for the grid (#1141), and resolves saying which were. Each set for the grid is tried again
  *  first, a hosted one left uninstalled as its sheet failed as the page started among them, installed again once it
- *  loads. Rejects, saying why, when a set failed and none is left installed for the grid to draw with.
+ *  loads. Rejects, saying why (`MapArtFailed`), when a set failed and none is left installed for the grid to draw with.
  */
 export const ensureMapArt = async (
   topologyId: string,
   store: AssetStore = assetStore
 ): Promise<MapArt> => {
   const failed: MapArt['failed'] = [],
+    // Those left uninstalled as the page started, which the map mightn't have been drawn with anyway.
+    retried = new Set<TilesetDescriptor>(),
     tried = async (tileset: TilesetDescriptor): Promise<boolean> => {
       try {
         await ensureTilesetLoaded(tileset, store);
@@ -235,6 +272,7 @@ export const ensureMapArt = async (
   //  art is drawn on the grid, whatever happens to it.
   if (ruleSetMapTileset(topologyId) === null) {
     failed.push(...(await retryHostedTilesets(topologyId, store)));
+    failed.forEach(({ tileset }) => retried.add(tileset));
   }
 
   for (;;) {
@@ -248,9 +286,7 @@ export const ensureMapArt = async (
       (sheetFailure(tileset.id) !== null ||
         !installedTilesets().includes(tileset))
     ) {
-      throw new Error(
-        `${first.tileset.name} (${first.tileset.id}) couldn't be loaded: ${first.reason}`
-      );
+      throw new MapArtFailed(failed);
     }
 
     if (await tried(tileset)) {
@@ -258,7 +294,14 @@ export const ensureMapArt = async (
       // Not waited for: see `startFallbackInterfaceArt`.
       void startFallbackInterfaceArt(tileset, store);
 
-      return { tileset, failed };
+      // Only what it fell back from is said (#1158): not a set for the grid that wouldn't have drawn it.
+      return {
+        tileset,
+        failed: failed.filter(
+          ({ tileset: other }) =>
+            !retried.has(other) || wouldHaveDrawn(other.id, tileset)
+        ),
+      };
     }
   }
 };

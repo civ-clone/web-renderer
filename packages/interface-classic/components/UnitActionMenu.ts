@@ -55,6 +55,8 @@ export class UnitActionMenu extends PopupMenu {
             label,
             detail: text,
           });
+          // Wider now, maybe past the window's edge.
+          this.place();
         }
       })
     );

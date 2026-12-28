@@ -96,7 +96,7 @@ export class GameSetupWindow extends Window {
       modal: true,
     });
 
-    this.#setup = new ClassicGameSetup(data, preset);
+    this.#setup = new ClassicGameSetup(data, preset, supportedTopologies());
     this.#onFinished = onFinished;
     this.#transport = transport;
 

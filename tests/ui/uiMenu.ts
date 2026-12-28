@@ -1456,41 +1456,154 @@ const menuOf = (options: Partial<UiMenuOptions> = {}, ran: string[] = []) =>
 
     expect('an item that throws still closes its menu', shown(), 0);
 
-    // A window too short for its rows (#1315): no taller than what's left under its top, where its rows scroll, as
-    //  the page itself doesn't.
-    const view = window as unknown as { innerHeight: number },
-      { innerHeight } = view,
+    // Where it's put (#1315, #1752). linkedom does no layout, so the menu here is 200 px wide and `tall`, in a window
+    //  1000 px by `high`, drawn from the point it's put at by its alignment as the stylesheet draws it.
+    const view = window as unknown as {
+        innerHeight: number;
+        innerWidth: number;
+      },
+      { innerHeight, innerWidth } = view,
       proto = HTMLElement.prototype as unknown as {
         getBoundingClientRect?: () => DOMRect;
       },
-      had = Object.getOwnPropertyDescriptor(proto, 'getBoundingClientRect');
+      had = Object.getOwnPropertyDescriptor(proto, 'getBoundingClientRect'),
+      px = (menu: PopupMenu, name: string): number =>
+        parseFloat(menu.element().style.getPropertyValue(name)),
+      scrolled: string[] = [];
+    let tall = 300;
 
     view.innerHeight = 500;
-    proto.getBoundingClientRect = () => ({ top: 120 } as DOMRect);
+    view.innerWidth = 1000;
+    proto.getBoundingClientRect = function (this: HTMLElement): DOMRect {
+      const centred = this.classList.contains('center'),
+        most = parseFloat(this.style.getPropertyValue('max-height')),
+        height = Number.isNaN(most) ? tall : Math.min(tall, most),
+        // Wider by the room kept for a scrollbar.
+        width = this.hasAttribute('data-scrolls') ? 216 : 200;
 
-    let capped: PopupMenu;
+      return {
+        left:
+          parseFloat(this.style.getPropertyValue('left')) -
+          (centred ? width / 2 : 0),
+        top:
+          parseFloat(this.style.getPropertyValue('top')) - (centred ? 16 : 0),
+        width,
+        height,
+      } as DOMRect;
+    };
 
-    const scrolled: string[] = [];
+    const placed = (
+        x: number,
+        y: number,
+        align: 'left' | 'center' = 'left'
+      ): PopupMenu =>
+        new PopupMenu(
+          launcher,
+          x,
+          y,
+          [{ label: 'One', action: () => scrolled.push('one') }],
+          { align }
+        ),
+      // Its box as it's drawn, and whether its rows scroll.
+      box = (menu: PopupMenu) => {
+        const { left, top, height } = menu.element().getBoundingClientRect();
 
-    try {
-      capped = new PopupMenu({}, 0, 120, [
-        { label: 'One', action: () => scrolled.push('one') },
-      ]);
-    } finally {
-      if (had === undefined) {
-        delete proto.getBoundingClientRect;
-      } else {
-        Object.defineProperty(proto, 'getBoundingClientRect', had);
-      }
-
-      view.innerHeight = innerHeight;
-    }
+        return [left, top, height, menu.element().hasAttribute('data-scrolls')];
+      };
 
     expect(
-      'the classic menu is no taller than the window has left under its top',
-      capped.element().style.getPropertyValue('max-height'),
-      '380px'
+      'the classic menu opens at the press where it fits, and one about the press a little above it',
+      [box(placed(50, 120)), box(placed(500, 120, 'center'))],
+      [
+        [50, 120, 300, false],
+        [400, 104, 300, false],
+      ]
     );
+    expect(
+      'near the foot of the window it opens upwards, its last row by the press, rather than as a sliver',
+      [box(placed(50, 480)), box(placed(500, 460, 'center'))],
+      [
+        [50, 180, 300, false],
+        [400, 176, 300, false],
+      ]
+    );
+    expect(
+      'and near the window’s sides it’s moved in, whole',
+      [
+        box(placed(950, 0)),
+        box(placed(990, 100, 'center')),
+        box(placed(10, 100, 'center')),
+      ],
+      [
+        [800, 0, 300, false],
+        [800, 84, 300, false],
+        [0, 84, 300, false],
+      ]
+    );
+
+    tall = 450;
+    expect(
+      'too tall for either side, it has the larger, where its rows scroll',
+      [box(placed(0, 120)), box(placed(0, 400))],
+      [
+        [0, 120, 380, true],
+        [0, 0, 400, true],
+      ]
+    );
+
+    expect(
+      'and is whole at the window’s right side, with the room kept for its scrollbar',
+      [box(placed(950, 120)), box(placed(990, 120, 'center'))],
+      [
+        [784, 120, 380, true],
+        [784, 104, 396, true],
+      ]
+    );
+
+    // The window made shorter while it's open, then as it was.
+    tall = 300;
+
+    const resized = placed(0, 100),
+      sizes = [box(resized)];
+
+    [350, 500].forEach((high) => {
+      view.innerHeight = high;
+      window.dispatchEvent(new Event('resize'));
+      sizes.push(box(resized));
+    });
+
+    expect(
+      'a menu that’s open follows the window as it’s made shorter, and taller again',
+      sizes,
+      [
+        [0, 100, 300, false],
+        [0, 100, 250, true],
+        [0, 100, 300, false],
+      ]
+    );
+
+    resized.remove();
+    view.innerHeight = 200;
+    window.dispatchEvent(new Event('resize'));
+    expect(
+      'and one that’s closed no longer does',
+      px(resized, 'max-height'),
+      400
+    );
+
+    view.innerHeight = 500;
+    tall = 450;
+
+    const capped = placed(0, 120);
+
+    if (had === undefined) {
+      delete proto.getBoundingClientRect;
+    } else {
+      Object.defineProperty(proto, 'getBoundingClientRect', had);
+    }
+
+    view.innerHeight = innerHeight;
+    view.innerWidth = innerWidth;
 
     // Its scrollbar dragged and let go: a press that began on the menu's own box, not a row, leaves it open wherever
     //  it's let go, and runs no row it's let go over.
@@ -1516,6 +1629,17 @@ const menuOf = (options: Partial<UiMenuOptions> = {}, ran: string[] = []) =>
       'a press on a row after one on the scrollbar runs the row and closes the menu',
       [shown(), scrolled],
       [0, ['one']]
+    );
+
+    // A press on the scrollbar whose release never came (let go outside the browser): the next press isn't one on it.
+    placed(0, 0);
+    pointer('pointerdown', open()!);
+    pointer('pointerdown', document.body);
+    pointer('pointerup', document.body);
+    expect(
+      'a press outside after one on the scrollbar that was never let go closes the menu',
+      shown(),
+      0
     );
 
     const panned = new PopupMenu({}, 0, 0, [

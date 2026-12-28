@@ -37,6 +37,7 @@ import {
 } from '@civ-clone/ui-assets/tilesets/TilesetDescriptor';
 import {
   PackState,
+  bundledTilesets,
   chooseMapTileset,
   installTilesets,
   installedTilesets,
@@ -50,10 +51,15 @@ import {
   sheetFailure,
 } from '@civ-clone/ui-assets/lib/tilesets';
 import {
+  SaveArtMissing,
+  askGameChoices,
   followSavedRuleSet,
   mayOfferOtherGames,
   presentTilesets,
+  setDefaultPluginSet,
 } from '@civ-clone/ui-menus/lib/pluginSets';
+import '@civ-clone/ui-map-isometric/projection';
+import '@civ-clone/ui-map-square/projection';
 import interfaceArt, {
   interfaceSpriteKey,
   provideInterfaceArt,
@@ -62,6 +68,8 @@ import interfaceArt, {
 import { readFileSync, existsSync } from 'fs';
 import { crc32, deflateSync, inflateSync } from 'zlib';
 import { Store } from '@civ-clone/ui-platform/Store';
+import Transport from '@civ-clone/ui-client/Transport';
+import { assetStore } from '@civ-clone/ui-assets/AssetStore';
 import civ1Json from '@civ-clone/ui-tileset-civ1/civ1.json';
 import civ2Json from '@civ-clone/ui-tileset-civ2/civ2.json';
 import getPreloadedImage from '@civ-clone/ui-assets/lib/getPreloadedImage';
@@ -1525,9 +1533,9 @@ const ids = (tilesets: TilesetDescriptor[]): string[] =>
       [false, false, true, true]
     );
     expect(
-      'and a save loading on it stops too, saying why, for the page to say',
+      'and a save loading on it stops too, saying why, and what to do, for the page to say',
       loadRefused,
-      "Pixel art (civ1-pixelart) couldn't be loaded: Failed to fetch"
+      'That save’s map is Square, drawn with Pixel art, which couldn’t be loaded (Failed to fetch), so the save has not been loaded. Check that you’re online, then load it again, or import Civilization in Options, under Art and sound.'
     );
 
     expect(
@@ -1587,6 +1595,122 @@ const ids = (tilesets: TilesetDescriptor[]): string[] =>
         ],
         [true, 'civ1-pixelart', true]
       );
+    }
+
+    // The connection lost once the page is open (#1193): the art that ships for a grid never tried yet counts as there,
+    //  so it's only found not to load as the save's map is about to be drawn with it.
+    {
+      const isometric = bundledTilesets().find(
+          ({ id }) => id === 'iso-pixelart'
+        )!,
+        isoRules = (tilesets: string[]) =>
+          ({
+            request: async (request: { args: () => unknown[] }) => ({
+              sets: [
+                { id: 'civ1', tileset: null },
+                {
+                  id: 'iso',
+                  tileset: tilesets[0],
+                  tilesets: tilesets.filter((id) =>
+                    (request.args()[0] as string[]).includes(id)
+                  ),
+                },
+              ],
+              default: 'civ1',
+              chosen: null,
+            }),
+          } as any),
+        isoSave = (pluginSet?: string) => ({
+          pluginSet,
+          entities: [
+            { type: 'World', state: { _topologyId: 'staggered-iso' } },
+          ],
+        }),
+        refusal = (tilesets: string[], pluginSet?: string) =>
+          prepareSavedMapArt(isoRules(tilesets), isoSave(pluginSet)).then(
+            () => null,
+            (error: Error) => [error.message, error instanceof SaveArtMissing]
+          ),
+        failure = sheetFailure('iso-pixelart');
+
+      installTilesets({
+        civ2: { complete: false, metadata: null },
+      });
+      setSheetFailed('iso-pixelart', null);
+
+      const { loadHostedPack } = assetStore,
+        untried =
+          installedTilesets().includes(isometric) &&
+          sheetFailure('iso-pixelart') === null;
+
+      assetStore.loadHostedPack = async (): Promise<void> => {
+        throw new Error('Failed to fetch');
+      };
+
+      const said = [
+        await refusal(['civ2', 'iso-pixelart'], 'iso'),
+        await refusal(['iso-pixelart'], 'iso'),
+        await refusal([], 'civ1'),
+      ];
+
+      assetStore.loadHostedPack = loadHostedPack;
+      setRuleSetTileset(null);
+
+      const stem =
+        'That save’s map is Isometric, drawn with Pixel art (isometric), which couldn’t be loaded (Failed to fetch), so the save has not been loaded. Check that you’re online, then load it again';
+
+      expect(
+        "a save whose map's art was never tried before, and can't be loaded now, is refused saying why and what to do, as one found missing at the start is",
+        [untried, said],
+        [
+          true,
+          [
+            [
+              `${stem}, or import ${civ2Json.name} in Options, under Art and sound.`,
+              true,
+            ],
+            [`${stem}.`, true],
+            [
+              `${stem}, or import ${civ2Json.name} in Options, under Art and sound.`,
+              true,
+            ],
+          ],
+        ]
+      );
+
+      // Asked for together (#1193): New Game doesn't wait for one sheet to time out before it tries the next.
+      const tried: string[] = [];
+
+      installTilesets({
+        'iso-pixelart': { complete: false, metadata: null },
+        'hex-pixelart': { complete: false, metadata: null },
+        'civ1-pixelart': { complete: false, metadata: null },
+      });
+      ['iso-pixelart', 'hex-pixelart', 'civ1-pixelart'].forEach((id) =>
+        setSheetFailed(id, 'offline')
+      );
+      assetStore.loadHostedPack = ({ id }): Promise<void> => {
+        tried.push(id);
+
+        return new Promise(() => {});
+      };
+      void askGameChoices(isoRules([]));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      assetStore.loadHostedPack = loadHostedPack;
+
+      expect(
+        'New Game tries every sheet that failed at once',
+        [...tried].sort(),
+        ['civ1-pixelart', 'hex-pixelart', 'iso-pixelart']
+      );
+
+      ['iso-pixelart', 'hex-pixelart', 'civ1-pixelart'].forEach((id) =>
+        setSheetFailed(id, null)
+      );
+      // As it was, for what follows.
+      setSheetFailed('iso-pixelart', failure);
+      offline = false;
+      await installPacks(new AssetStore(civ1));
     }
 
     // The game setup's Start waits for it too, and stays open without it.
@@ -1990,7 +2114,7 @@ const ids = (tilesets: TilesetDescriptor[]): string[] =>
 
     // A save is drawn with the art its rule set names too (#1114), as the worker says which that is: the first of the
     //  set's own art it is asked with. Asked with the sets here first; when none of the set's art is here, again with
-    //  every pack that can be imported (here Civ1's, Civ2's and the imported square set above), to say which. The
+    //  every pack there is, to say which. The
     //  worker here draws Civ2's rules with Civ2's art, or else the fixture's hosted-iso, standing in for the isometric
     //  pixel art, whose sheet couldn't be fetched in this suite.
     {
@@ -2008,6 +2132,7 @@ const ids = (tilesets: TilesetDescriptor[]): string[] =>
                   {
                     id: 'civ2',
                     tileset: civ2.find((id) => tilesets.includes(id)) ?? null,
+                    tilesets: civ2.filter((id) => tilesets.includes(id)),
                   },
                 ].filter(
                   ({ id, tileset }) => id === 'civ1' || tileset !== null
@@ -2020,15 +2145,15 @@ const ids = (tilesets: TilesetDescriptor[]): string[] =>
         transport = worker(['civ2', 'hosted-iso']),
         here = presentTilesets();
 
-      await followSavedRuleSet(transport, 'civ2');
+      await followSavedRuleSet(transport, 'civ2', 'staggered-iso');
 
       const civ2Save = mapTileset('staggered-iso').id;
 
-      await followSavedRuleSet(transport, 'civ1');
+      await followSavedRuleSet(transport, 'civ1', 'staggered-iso');
 
       const civ1Save = mapTileset('staggered-iso').id;
 
-      await followSavedRuleSet(transport, undefined);
+      await followSavedRuleSet(transport, undefined, 'staggered-iso');
 
       expect(
         "a save with Civ2's rules is drawn with its art; one with rules that name none, or none, with the choice; each asked once, with the sets here",
@@ -2040,7 +2165,7 @@ const ids = (tilesets: TilesetDescriptor[]): string[] =>
       installTilesets({ civ2: { complete: false, metadata: null } });
       asked.length = 0;
 
-      await followSavedRuleSet(transport, 'civ2');
+      await followSavedRuleSet(transport, 'civ2', 'staggered-iso');
 
       expect(
         "without Civ2's art, a save with Civ2's rules is drawn with the isometric art that ships, asking once",
@@ -2049,7 +2174,7 @@ const ids = (tilesets: TilesetDescriptor[]): string[] =>
       );
 
       // And with none of its art here, as when the isometric art that ships couldn't be loaded either, it's refused,
-      //  naming the art to import, as the worker says when asked again with every pack that can be imported. One with
+      //  naming the art to import, as the worker says when asked again with every pack there is. One with
       //  Civ1's rules is asked once, and drawn as the player chose.
       installTilesets({
         civ2: { complete: false, metadata: null },
@@ -2058,17 +2183,21 @@ const ids = (tilesets: TilesetDescriptor[]): string[] =>
       asked.length = 0;
 
       const without = presentTilesets(),
-        refused = await followSavedRuleSet(transport, 'civ2').then(
+        refused = await followSavedRuleSet(
+          transport,
+          'civ2',
+          'staggered-iso'
+        ).then(
           () => '',
           (error: Error) => error.message
         );
 
       installTilesets({ civ2: { complete: false, metadata: null } });
 
-      await followSavedRuleSet(transport, 'civ1');
+      await followSavedRuleSet(transport, 'civ1', 'staggered-iso');
 
       expect(
-        "with none of its art here, a save with Civ2's rules is refused, naming Civ2's art, after asking with the sets here and then every pack that can be imported; one with Civ1's is asked once and drawn as the player chose",
+        "with none of its art here, a save with Civ2's rules is refused, naming Civ2's art, after asking with the sets here and then every pack there is; one with Civ1's is asked once and drawn as the player chose",
         [
           without.includes('hosted-iso'),
           /hasn’t been imported/.test(refused),
@@ -2081,11 +2210,109 @@ const ids = (tilesets: TilesetDescriptor[]): string[] =>
           true,
           true,
           'hosted-iso',
-          [without, ['civ1', 'civ2', 'imported-square'], presentTilesets()],
+          [without, ids(bundledTilesets()), presentTilesets()],
         ]
       );
 
+      // The art that ships failed to load, and does again as it's retried (#1193): that's said too, with why; and as
+      //  nothing's to be imported for rules drawn with that alone, trying again is all there is to do for them.
+      installTilesets({
+        civ2: { complete: false, metadata: null },
+        'hosted-iso': { complete: false, metadata: null },
+      });
+
+      const refusal = async (
+        worker: Transport,
+        pluginSet: string
+      ): Promise<[string, boolean]> =>
+        followSavedRuleSet(worker, pluginSet, 'staggered-iso', async () => [
+          { tileset: hostedIso, reason: 'Failed to fetch' },
+        ]).then(
+          () => ['', false] as [string, boolean],
+          (error: Error) => [error.message, error instanceof SaveArtMissing]
+        );
+
+      expect(
+        "the art that ships that couldn't be loaded is said, with why, beside Civ2's to import where that would do",
+        [
+          await refusal(transport, 'civ2'),
+          await refusal(worker(['hosted-iso']), 'civ2'),
+        ],
+        [
+          [
+            `That save’s map is Isometric, drawn with ${hostedIso.name}, which couldn’t be loaded (Failed to fetch), so the save has not been loaded. Check that you’re online, then load it again, or import ${civ2Json.name} in Options, under Art and sound.`,
+            true,
+          ],
+          [
+            `That save’s map is Isometric, drawn with ${hostedIso.name}, which couldn’t be loaded (Failed to fetch), so the save has not been loaded. Check that you’re online, then load it again.`,
+            true,
+          ],
+        ]
+      );
+
+      // As above, with art of its own here for another grid (#1266), which doesn't draw this save's.
+      {
+        const everyGrid = worker(['civ2', 'hosted-iso', 'civ1-pixelart']);
+
+        expect(
+          'a save is refused as much where its rules have art here for other grids alone, and one on such a grid, or on one they have none for, is not',
+          [
+            presentTilesets().includes('civ1-pixelart'),
+            await followSavedRuleSet(everyGrid, 'civ2', 'staggered-iso').then(
+              () => '',
+              (error: Error) => error.message
+            ),
+            await followSavedRuleSet(everyGrid, 'civ2', 'square').then(
+              () => ruleSetMapTileset('square')?.id,
+              (error: Error) => error.message
+            ),
+            await followSavedRuleSet(everyGrid, 'civ2', 'hex-odd-r').then(
+              () => ruleSetMapTileset('hex-odd-r'),
+              (error: Error) => error.message
+            ),
+          ],
+          [true, refused, 'civ1-pixelart', null]
+        );
+      }
+
+      // A worker that can't say: the default game needs no art of its own, and any other is refused.
+      const silent = {
+        request: () => Promise.reject(new Error('no answer')),
+      } as any;
+
+      setDefaultPluginSet('civ1');
+      logged.length = 0;
+
+      expect(
+        "with a worker that can't say which art a save's rules need, one of the default game goes on, and another is refused, saying why",
+        [
+          await refusal(silent, 'civ1'),
+          (await refusal(silent, 'civ2'))[0].endsWith(': no answer'),
+        ],
+        [['', false], true]
+      );
+
+      // New Game tries the art that failed as the page started again, before it asks which games there are.
+      setSheetFailed('hosted-iso', 'offline');
+
+      const { loadHostedPack } = assetStore;
+
+      assetStore.loadHostedPack = async (): Promise<void> => {};
+
+      const offered = (await askGameChoices(transport)).games.map(
+        ({ id }) => id
+      );
+
+      assetStore.loadHostedPack = loadHostedPack;
+
+      expect(
+        'New Game offers a game whose art couldn’t be loaded as the page started, once it can be',
+        [offered, presentTilesets().includes('hosted-iso')],
+        [['civ1', 'civ2'], true]
+      );
+
       installTilesets(civ2Installed);
+      setSheetFailed('iso-pixelart', 'offline');
     }
 
     options.set(mapTilesetOption('staggered-iso'), '');
@@ -2116,6 +2343,52 @@ const ids = (tilesets: TilesetDescriptor[]): string[] =>
       mapTileset('square').id,
       'civ1'
     );
+
+    // Two sets that ship for one grid, one of whose sheets failed as the page started and fails again (#1158): said only
+    //  where the map would have been drawn with it.
+    {
+      const failing = {
+          loadHostedPack: async ({ id }: AssetPack): Promise<void> => {
+            if (id === 'iso-pixelart') {
+              throw new Error('offline');
+            }
+          },
+        } as unknown as AssetStore,
+        saidWith = async (
+          choice: string,
+          civ2: boolean = false
+        ): Promise<[string, string[]]> => {
+          installTilesets({
+            ...(civ2 ? civ2Installed : {}),
+            'iso-pixelart': { complete: false, metadata: null },
+          });
+          setSheetFailed('iso-pixelart', 'offline');
+          chooseMapTileset('staggered-iso', choice);
+
+          const { tileset, failed } = await ensureMapArt(
+            'staggered-iso',
+            failing
+          );
+
+          return [tileset.id, failed.map(({ tileset }) => tileset.id)];
+        };
+
+      expect(
+        'a sheet that failed is said when the map would have been drawn with it, as chosen or as the first that ships, and not when another was chosen or imported',
+        [
+          await saidWith('iso-pixelart'),
+          await saidWith(''),
+          await saidWith('hosted-iso'),
+          await saidWith('', true),
+        ],
+        [
+          ['hosted-iso', ['iso-pixelart']],
+          ['hosted-iso', ['iso-pixelart']],
+          ['hosted-iso', []],
+          ['civ2', []],
+        ]
+      );
+    }
 
     chooseMapTileset('square', '');
     chooseMapTileset('staggered-iso', '');

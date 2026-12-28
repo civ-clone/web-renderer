@@ -49,6 +49,8 @@ i18next.addResources('en', 'default', {
   'StartFailure.reload': 'Reload',
   // A saved game whose load stopped before it began (#1114): left, rather than tried again.
   'StartFailure.menu': 'Back to the menu',
+  // One that trying again isn't sure to help, as art has to be imported first (#1193).
+  'StartFailure.not-loaded': 'That save could not be loaded.',
   'Welcome.you-have-risen':
     '$t(Generic.leader-name, { "leader": "{{player.civilization.leader._}}", "ns": "default" }), you have risen to become leader of $t(Generic.civilization-name.nation, { "civilization": "{{player.civilization._}}", "ns": "default" }).',
   // What a poor start was given as the game was set up, under Civ1's own rules (#1781).

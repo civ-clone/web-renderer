@@ -1,10 +1,11 @@
 import {
   MapArt,
+  MapArtFailed,
   ensureMapArt,
   retryHostedTilesets,
 } from '@civ-clone/ui-assets/lib/installPacks';
 import { tell } from '@civ-clone/ui-client/lib/messages';
-import { followSavedRuleSet, gameFailed } from './pluginSets';
+import { followSavedRuleSet, gameFailed, savedArtFailed } from './pluginSets';
 import Transport from '@civ-clone/ui-client/Transport';
 import { savedTopologyId } from './savedGame';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
@@ -57,7 +58,8 @@ export const prepareMapArt = async (topologyId: string): Promise<boolean> => {
  *  names some (`followSavedRuleSet`), or the player's for its grid, fetched if it has to be, or another set ready for
  *  the grid, which the player is told of. Rejects, saying why, when there's none: the load stops. A save whose rules
  *  have none of their art here tries the grid's hosted sets whose sheets failed as the page started again before it's
- *  refused, so one drawn with such a set (Civ2's, with the isometric pixel art) loads once it can be loaded again.
+ *  refused, so one drawn with such a set (Civ2's, with the isometric pixel art) loads once it can be loaded again. One
+ *  whose art is only found not to load now, not having been tried before, is refused the same way (#1193).
  */
 export const prepareSavedMapArt = async (
   transport: Transport,
@@ -70,11 +72,24 @@ export const prepareSavedMapArt = async (
     throw new TypeError(t('SavedGame.not-a-save'));
   }
 
-  await followSavedRuleSet(transport, save.pluginSet, () =>
+  await followSavedRuleSet(transport, save.pluginSet, topologyId, () =>
     retryHostedTilesets(topologyId)
   );
 
-  const art = await ensureMapArt(topologyId);
+  let art: MapArt;
+
+  try {
+    art = await ensureMapArt(topologyId);
+  } catch (error) {
+    throw error instanceof MapArtFailed
+      ? await savedArtFailed(
+          transport,
+          save.pluginSet,
+          topologyId,
+          error.failed
+        )
+      : error;
+  }
 
   sayMapArtFellBack(art);
 

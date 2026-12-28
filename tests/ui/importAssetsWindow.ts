@@ -53,6 +53,7 @@ import {
   installTilesets,
   mapTileset,
   mapTilesetOption,
+  setMapGrid,
   setRuleSetTileset,
 } from '@civ-clone/ui-assets/lib/tilesets';
 import { instance as gameOptions } from '@civ-clone/ui-platform/GameOptionsRegistry';
@@ -2745,6 +2746,34 @@ const run = async (): Promise<void> => {
 
         ruled.close();
         unruled.close();
+
+        // The game's on another grid (#1266): the square maps' art is the player's to choose, for the next game.
+        setMapGrid('staggered-iso');
+        chooseMapTileset('square', '');
+
+        const elsewhere = new LibraryWindow({}, { inGame: true });
+
+        await settle();
+
+        const offered = pixelUse(elsewhere).getAttribute('aria-disabled');
+
+        pixelUse(elsewhere).click();
+        await settle();
+
+        expect(
+          "in a game on another grid, the square maps' other art can be chosen, and is then marked as the one in use",
+          [
+            offered,
+            gameOptions.get(mapTilesetOption('square'), ''),
+            pixelUse(elsewhere).getAttribute('aria-disabled'),
+            pixelUse(elsewhere).title.includes('This game’s rules'),
+          ],
+          ['false', 'civ1-pixelart', 'true', false]
+        );
+
+        elsewhere.close();
+        chooseMapTileset('square', '');
+        setMapGrid();
         setRuleSetTileset(null);
       }
 

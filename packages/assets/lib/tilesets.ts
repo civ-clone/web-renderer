@@ -337,10 +337,13 @@ export const chosenMapTileset = (
   );
 };
 
-// The rule set's art for `topologyId`, or the installed set the player chose for it, or the one imported for it, or the
-//  one that ships with civ.one, of those whose sheet hasn't failed to load (#1141); or, with none, the bundled one.
-const settleMapTileset = (
-  topologyId: string
+/**
+ * What `topologyId`'s maps are drawn with by a game whose rule set names no art for them: the installed set the player
+ *  chose for it, or the one imported for it, or the one that ships with civ.one, of those whose sheet hasn't failed to
+ *  load (#1141); or, with none, the bundled one.
+ */
+export const playersMapTileset = (
+  topologyId: TopologyId | string
 ): TilesetDescriptor | undefined => {
   const installed = installedTilesets().filter(
       ({ grid, id }) => grid === topologyId && !unloadedSheets.has(id)
@@ -348,17 +351,21 @@ const settleMapTileset = (
     chosen = chosenMapTileset(topologyId);
 
   return (
-    ruleSetTilesetsOn(topologyId, false)[0] ??
-    // A grid the rule set names art for is drawn with none but its own (#1249), even one whose sheet failed, to be
-    //  fetched again (`ensureMapArt`): Civ2 on the square grid never falls back to Civ1's imported art, which lacks its
-    //  terrain and units.
-    ruleSetTilesetsOn(topologyId)[0] ??
     (chosen === null || unloadedSheets.has(chosen.id) ? null : chosen) ??
     installed.find((tileset) => !isHosted(tileset)) ??
     installed[0] ??
     bundledTilesets().find(({ grid }) => grid === topologyId)
   );
 };
+
+// The rule set's art for `topologyId`, or else the player's (`playersMapTileset`).
+const settleMapTileset = (topologyId: string): TilesetDescriptor | undefined =>
+  ruleSetTilesetsOn(topologyId, false)[0] ??
+  // A grid the rule set names art for is drawn with none but its own (#1249), even one whose sheet failed, to be
+  //  fetched again (`ensureMapArt`): Civ2 on the square grid never falls back to Civ1's imported art, which lacks its
+  //  terrain and units.
+  ruleSetTilesetsOn(topologyId)[0] ??
+  playersMapTileset(topologyId);
 
 /**
  * The tileset the map of a world on the `topologyId` grid is drawn with (#97, #1063): the art the game's rule set
@@ -401,6 +408,9 @@ export const setMapGrid = (
 ): void => {
   currentGrid = topologyId;
 };
+
+/** The grid of the game being played, as it last said (`setMapGrid`). */
+export const mapGrid = (): TopologyId | string => currentGrid;
 
 /**
  * Civ1's tileset, the pack registered as the interface's (`interfaceTileset`), whether or not it's imported. Nothing
