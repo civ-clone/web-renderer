@@ -2,10 +2,22 @@
 //  is a notice, and that a notice's data never says how its own text is filled in.
 
 import {
+  HANDOVERS_REMEMBERED,
+  Handover,
+  compareHandovers,
+  handover,
+  handovers,
   keptNotice,
   opensAs,
+  rememberHandovers,
+  rememberedHandovers,
   sentNotice,
 } from '@civ-clone/ui-protocol/lib/passedOn';
+import {
+  GAMES_REMEMBERED,
+  handoversSeen,
+  seeHandovers,
+} from '@civ-clone/ui-client/lib/handovers';
 import i18next from 'i18next';
 import noticeText from '@civ-clone/ui-client/lib/noticeText';
 
@@ -199,6 +211,208 @@ const run = async (): Promise<void> => {
     'and as text, for where a title is set as text, nothing is markup either way',
     noticeText({ key: 'Test', data: { name: markup } }, 'title', true),
     `${markup} has grown`
+  );
+
+  // The game's history of being passed on, and what a browser remembers of it.
+  const entry = (id: string, turn = 1, seat = 'Player-1'): Handover => ({
+      id,
+      turn,
+      seat,
+    }),
+    list = (...ids: string[]): Handover[] =>
+      ids.map((id, index) => entry(id, index + 1)),
+    compared = (mine: Handover[], theirs: Handover[]) =>
+      compareHandovers(rememberHandovers(mine), theirs);
+
+  expect(
+    'a handover is read with only what one has',
+    handover({
+      id: 'abc-1',
+      turn: 3,
+      seat: 'Player-2',
+      name: 'Bob',
+      computer: true,
+      html: '<b>',
+    }),
+    { id: 'abc-1', turn: 3, seat: 'Player-2', name: 'Bob', computer: true }
+  );
+  expect(
+    'one whose id, turn or seat isn’t what one has isn’t one, and a name too long or not text is left out',
+    [
+      handover({ id: '<img>', turn: 1, seat: 'Player-1' }),
+      handover({ id: 'a', turn: -1, seat: 'Player-1' }),
+      handover({ id: 'a', turn: 1.5, seat: 'Player-1' }),
+      handover({ id: 'a', turn: '1', seat: 'Player-1' }),
+      handover({ id: 'a', turn: 1, seat: 'Player 1<' }),
+      handover({ id: 'a', turn: 1, seat: 'Player-1', name: 'x'.repeat(101) }),
+      handover({ id: 'a', turn: 1, seat: 'Player-1', name: { toString: 1 } }),
+      handover(null),
+      handover(['a']),
+    ],
+    [
+      null,
+      null,
+      null,
+      null,
+      null,
+      { id: 'a', turn: 1, seat: 'Player-1' },
+      { id: 'a', turn: 1, seat: 'Player-1' },
+      null,
+      null,
+    ]
+  );
+  expect(
+    'a history is read as far as it is one, so no entry changes place',
+    [
+      handovers([entry('a'), entry('b'), { id: 'c' }, entry('d')]).map(
+        ({ id }) => id
+      ),
+      handovers('abc'),
+      handovers({ length: 2 }),
+    ],
+    [['a', 'b'], [], []]
+  );
+  expect(
+    'a file with the history remembered is the same, one that continues it is newer, and one it continues is older',
+    [
+      compared([], []),
+      compared([], list('a')),
+      compared(list('a', 'b'), list('a', 'b')),
+      compared(list('a', 'b'), list('a', 'b', 'c')),
+      compared(list('a', 'b'), list('a')),
+      compared(list('a', 'b'), []),
+    ].map(({ is }) => is),
+    ['same', 'newer', 'same', 'newer', 'older', 'older']
+  );
+  expect(
+    'where each has an entry the other doesn’t, the game has split, and both are given',
+    [
+      compared(list('a', 'b'), list('a', 'c')),
+      compared(list('a', 'b'), list('a', 'c', 'd', 'e')),
+      compared(list('a', 'b', 'f', 'g'), list('a', 'c')),
+      compared(list('a'), list('z')),
+    ],
+    [
+      { is: 'split', mine: entry('b', 2), theirs: entry('c', 2) },
+      { is: 'split', mine: entry('b', 2), theirs: entry('c', 2) },
+      { is: 'split', mine: entry('b', 2), theirs: entry('c', 2) },
+      { is: 'split', mine: entry('a', 1), theirs: entry('z', 1) },
+    ]
+  );
+
+  const long = list(
+      ...Array.from(
+        { length: HANDOVERS_REMEMBERED + 20 },
+        (_, index) => `e${index}`
+      )
+    ),
+    remembered = rememberHandovers(long);
+
+  expect(
+    'only the last of a long history is remembered, with how long it was',
+    [remembered.count, remembered.latest.length, remembered.latest[0]?.id],
+    [long.length, HANDOVERS_REMEMBERED, 'e20']
+  );
+  expect(
+    'which still tells the same, a newer and an older file, and a split within what is remembered',
+    [
+      compareHandovers(remembered, long).is,
+      compareHandovers(remembered, [...long, entry('new')]).is,
+      compareHandovers(remembered, long.slice(0, -3)).is,
+      compareHandovers(remembered, [...long.slice(0, -3), entry('other')]).is,
+    ],
+    ['same', 'newer', 'older', 'split']
+  );
+  expect(
+    'a file that parted from it before what is remembered is older, and never a split that can’t be shown',
+    [
+      compareHandovers(remembered, long.slice(0, 5)).is,
+      compareHandovers(remembered, [...long.slice(0, 5), entry('other')]).is,
+    ],
+    ['older', 'older']
+  );
+  expect(
+    'what is remembered is read as that, or not at all',
+    [
+      rememberedHandovers(remembered) !== null,
+      rememberedHandovers({ count: 2, latest: [entry('a')] }),
+      rememberedHandovers({ count: 1, latest: [{ id: '<b>' }] }),
+      rememberedHandovers({ count: '1', latest: [entry('a')] }),
+      rememberedHandovers(null),
+    ],
+    [true, null, null, null, null]
+  );
+
+  // Kept in the browser, by game.
+  const kept = new Map<string, string>(),
+    storage = () => ({
+      getItem: (key: string): string | null => kept.get(key) ?? null,
+      setItem: (key: string, value: string): void => void kept.set(key, value),
+    });
+
+  expect(
+    'nothing is remembered of a game never seen passed on',
+    handoversSeen('game-1', storage),
+    { count: 0, latest: [] }
+  );
+
+  seeHandovers('game-1', list('a', 'b'), storage);
+  seeHandovers('game-2', rememberHandovers(list('x')), storage);
+
+  expect(
+    'each game’s history is remembered apart, given whole or already cut down',
+    [
+      handoversSeen('game-1', storage).latest.map(({ id }) => id),
+      handoversSeen('game-2', storage).latest.map(({ id }) => id),
+      handoversSeen(undefined, storage).count,
+    ],
+    [['a', 'b'], ['x'], 0]
+  );
+
+  seeHandovers(undefined, list('q'), storage);
+  seeHandovers('game-1', { count: 5, latest: [] } as never, storage);
+
+  expect(
+    'a game with no id, or a history that isn’t one, changes nothing',
+    handoversSeen('game-1', storage).count,
+    2
+  );
+
+  kept.set('civ.handovers', '{"game-1":"<img>"}');
+
+  expect(
+    'and what the browser kept is read with the same care',
+    handoversSeen('game-1', storage),
+    { count: 0, latest: [] }
+  );
+
+  kept.clear();
+
+  for (let game = 0; game < GAMES_REMEMBERED + 5; game++) {
+    seeHandovers(`game-${game}`, list('a'), storage);
+  }
+
+  seeHandovers('game-10', list('a', 'b'), storage);
+
+  expect(
+    'only so many games are remembered, the longest unseen going first',
+    [
+      JSON.parse(kept.get('civ.handovers')!).length,
+      handoversSeen('game-4', storage).count,
+      handoversSeen('game-5', storage).count,
+      handoversSeen('game-10', storage).count,
+    ],
+    [GAMES_REMEMBERED, 0, 1, 2]
+  );
+  expect(
+    'a browser that keeps nothing says nothing',
+    [
+      handoversSeen('game-1', () => null).count,
+      seeHandovers('game-1', list('a'), () => {
+        throw new Error('blocked');
+      }),
+    ],
+    [0, undefined]
   );
 
   finished = true;

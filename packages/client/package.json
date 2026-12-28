@@ -66,6 +66,7 @@
     "./lib/gameOver": "./lib/gameOver.ts",
     "./lib/gameSetup": "./lib/gameSetup.ts",
     "./lib/gameWindows": "./lib/gameWindows.ts",
+    "./lib/handovers": "./lib/handovers.ts",
     "./lib/government": "./lib/government.ts",
     "./lib/hallOfFame": "./lib/hallOfFame.ts",
     "./lib/haltedUnits": "./lib/haltedUnits.ts",

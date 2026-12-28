@@ -5,7 +5,17 @@ import {
   savedSeats,
 } from '@civ-clone/ui-protocol/lib/savedSeats';
 import { Seat } from '@civ-clone/ui-protocol/lib/seats';
-import { opensAs } from '@civ-clone/ui-protocol/lib/passedOn';
+import {
+  Handover,
+  HandoversCompared,
+  compareHandovers,
+  handovers,
+  opensAs,
+} from '@civ-clone/ui-protocol/lib/passedOn';
+import {
+  handoversSeen,
+  seeHandovers,
+} from '@civ-clone/ui-client/lib/handovers';
 import Transport from '@civ-clone/ui-client/Transport';
 import Window from '@civ-clone/ui-component-window/Window';
 import {
@@ -47,7 +57,11 @@ export class ResumeGameWindow extends Window {
   // Says who the file opens as, in a game with more than one person in it (#2128).
   #opensAs: HTMLParagraphElement = document.createElement('p');
   #opensAsOf: (people: string[]) => string | undefined;
+  // Who the file is for, as it was saved, in a game with more than one person in it.
+  #savedFor: string | undefined;
   #seats: SeatState[];
+  // What is said of the file beside what this browser has seen of its game: that it is old, or has split.
+  #warning: string | null;
   #seatsBody!: HTMLTableSectionElement;
 
   constructor(
@@ -58,7 +72,8 @@ export class ResumeGameWindow extends Window {
     opensAsOf: (people: string[]) => string | undefined = (people) =>
       seats.find(
         ({ current, playerId }) => current && people.includes(playerId)
-      )?.playerId ?? people[0]
+      )?.playerId ?? people[0],
+    warning: string | null = null
   ) {
     super(
       t('ResumeGame.title'),
@@ -72,6 +87,7 @@ export class ResumeGameWindow extends Window {
     this.#aiClients = aiClients;
     this.#onDone = onDone;
     this.#opensAsOf = opensAsOf;
+    this.#warning = warning;
     this.#seats = seats
       .filter(({ seat }) => seat.cityState !== true)
       .map(
@@ -83,7 +99,45 @@ export class ResumeGameWindow extends Window {
         })
       );
 
+    const people = this.#seats
+      .filter((seat) => seat.kind === 'human')
+      .map((seat) => seat.saved.playerId);
+
+    this.#savedFor = people.length > 1 ? opensAsOf(people) : undefined;
+
     this.#build();
+  }
+
+  /**
+   * What to say of a file whose history of being passed on is `compared` with what this browser remembers, whose last
+   *  is `latest`: nothing, unless it is older or the game has split. Names are a file's own, and go in as text.
+   */
+  static warning(
+    compared: HandoversCompared,
+    latest: Handover | undefined
+  ): string | null {
+    const by = ({ computer, name }: Handover): string =>
+      computer
+        ? name === undefined
+          ? plainText('ResumeGame.by-computer-unnamed')
+          : plainText('ResumeGame.by-computer', { name })
+        : name ?? plainText('ResumeGame.somebody');
+
+    if (compared.is === 'split') {
+      return plainText('ResumeGame.split', {
+        mine: by(compared.mine),
+        mineTurn: compared.mine.turn,
+        theirs: by(compared.theirs),
+        theirsTurn: compared.theirs.turn,
+      });
+    }
+
+    return compared.is === 'older' && latest !== undefined
+      ? plainText('ResumeGame.old-file', {
+          name: by(latest),
+          turn: latest.turn,
+        })
+      : null;
   }
 
   /** Asks the worker which AI clients there are, shows the file's seats, and settles with what Resume or Close said. */
@@ -93,9 +147,33 @@ export class ResumeGameWindow extends Window {
   ): Promise<SeatChanges | null> {
     const aiClients = await transport.request(new AIClients());
 
+    // The file's history of being passed on (#2128), beside what this browser has seen of the same game.
+    const { game, handovers: filed } = file as {
+        game?: unknown;
+        handovers?: unknown;
+      },
+      history = handovers(filed),
+      seen = handoversSeen(game),
+      compared = compareHandovers(seen, history);
+
     return new Promise((resolve) => {
-      new ResumeGameWindow(savedSeats(file), aiClients, resolve, (people) =>
-        opensAs(file, people)
+      new ResumeGameWindow(
+        savedSeats(file),
+        aiClients,
+        (changes): void => {
+          // Played on from here, it is what this browser has seen: a newer file, or the side of a split that was
+          //  kept. An old file isn't, so that it is still said to be old the next time.
+          if (
+            changes !== null &&
+            (compared.is === 'newer' || compared.is === 'split')
+          ) {
+            seeHandovers(game, history);
+          }
+
+          resolve(changes);
+        },
+        (people) => opensAs(file, people),
+        ResumeGameWindow.warning(compared, seen.latest[seen.latest.length - 1])
       );
     });
   }
@@ -152,6 +230,7 @@ export class ResumeGameWindow extends Window {
       s(
         '<div class="game-setup resume-game"></div>',
         s(`<p>${t('ResumeGame.intro')}</p>`),
+        ...(this.#warning === null ? [] : [this.#warned(this.#warning)]),
         table,
         this.#opensAs,
         h(
@@ -182,6 +261,17 @@ export class ResumeGameWindow extends Window {
     });
   }
 
+  // As text, and said to anybody who doesn't see it: a file's names are in it.
+  #warned(warning: string): HTMLParagraphElement {
+    const said = document.createElement('p');
+
+    said.className = 'resume-warning';
+    said.setAttribute('role', 'alert');
+    said.textContent = warning;
+
+    return said;
+  }
+
   #renderSeats(showAI: boolean): void {
     const people = this.#seats.filter((seat) => seat.kind === 'human'),
       humanSeated = people.length > 0,
@@ -191,16 +281,23 @@ export class ResumeGameWindow extends Window {
       here = people.find((seat) => seat.saved.playerId === opener),
       unmet = this.#seats.filter((seat) => !seat.saved.known);
 
-    this.#opensAs.hidden = people.length < 2;
-    this.#opensAs.textContent =
-      here === undefined || people.length < 2
-        ? ''
-        : plainText(
-            here.name.trim() === ''
-              ? 'ResumeGame.opens-as'
-              : 'ResumeGame.opens-as-named',
-            { name: here.name.trim(), number: this.#seats.indexOf(here) + 1 }
-          );
+    // Opened as anybody but whoever it was saved for, which changing the seats can do, is a step to take knowingly.
+    const other = this.#savedFor !== undefined && opener !== this.#savedFor;
+
+    this.#opensAs.hidden = people.length < 2 && !other;
+    this.#opensAs.textContent = [
+      ...(here === undefined || people.length < 2
+        ? []
+        : [
+            plainText(
+              here.name.trim() === ''
+                ? 'ResumeGame.opens-as'
+                : 'ResumeGame.opens-as-named',
+              { name: here.name.trim(), number: this.#seats.indexOf(here) + 1 }
+            ),
+          ]),
+      ...(other ? [plainText('ResumeGame.opens-as-other')] : []),
+    ].join(' ');
 
     this.#seatsBody.replaceChildren(
       ...this.#seats.map((seat, index) => {

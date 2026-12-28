@@ -148,6 +148,17 @@ i18next.addResources('en', 'default', {
   'GameSetup.title': 'Game setup',
   'ResumeGame.intro':
     'Who plays each civilization? Take over a computer seat, or hand yours to the computer, before the game goes on.',
+  // A game passed between people (#2128): what the page says of a file that is old, that carried on differently
+  //  from what this browser has seen, or that is opened as somebody it isn't for.
+  'ResumeGame.by-computer': 'the computer, for {{name}}',
+  'ResumeGame.by-computer-unnamed': 'the computer, for another player',
+  'ResumeGame.old-file':
+    'This file is an old one. This browser has seen the game passed on since it was saved, last at turn {{turn}} by {{name}}. Playing on from it splits the game in two.',
+  'ResumeGame.opens-as-other':
+    'This file was saved for another player to open. Playing on as anybody else splits the game in two if they play on too.',
+  'ResumeGame.somebody': 'another player',
+  'ResumeGame.split':
+    'This game has split in two. This browser last saw it passed on at turn {{mineTurn}} by {{mine}}; this file has it passed on at turn {{theirsTurn}} by {{theirs}} instead. Nothing is merged: agree with the other players which to keep. Resuming keeps this file’s game here.',
   // A game passed between people (#2128): whose seat this page plays, by its number in the table, and their name.
   'ResumeGame.opens-as':
     'More than one person plays this game. It opens here as seat {{number}}, and stops when another person’s turn comes, to be passed on to them.',

@@ -210,7 +210,10 @@ const open = async ({
   cityStates = [],
   current = [],
   opensAs,
+  extra = {},
 }: {
+  // What else the file has, at its top.
+  extra?: { [name: string]: unknown };
   current?: string[];
   opensAs?: string;
   aiClients?: string[];
@@ -232,9 +235,8 @@ const open = async ({
     settled: { result: SeatChanges | null | 'pending' } = {
       result: 'pending',
     },
-    asked = ResumeGameWindow.ask(
-      transport,
-      save(
+    asked = ResumeGameWindow.ask(transport, {
+      ...save(
         clients,
         met,
         sightings,
@@ -243,8 +245,9 @@ const open = async ({
         cityStates,
         current,
         opensAs
-      )
-    ).then((result) => (settled.result = result));
+      ),
+      ...extra,
+    }).then((result) => (settled.result = result));
 
   await settle();
 
@@ -297,6 +300,13 @@ const open = async ({
           },
           ResumeGame: {
             intro: 'Who plays each civilization?',
+            'by-computer': 'the computer for {{name}}',
+            'by-computer-unnamed': 'the computer',
+            'old-file': 'Old: turn {{turn}} by {{name}}',
+            'opens-as-other': 'Not theirs to open',
+            somebody: 'somebody',
+            split:
+              'Split: mine turn {{mineTurn}} by {{mine}}, theirs turn {{theirsTurn}} by {{theirs}}',
             'opens-as': 'Opens as seat {{number}}',
             'opens-as-named': 'Opens as {{name}}, seat {{number}}',
             resume: 'Resume',
@@ -703,7 +713,17 @@ const open = async ({
     // Bob's seat handed to the computer: the file then opens at the person left, and is one person's game.
     choose(view.cell(view.rows()[1], 'kind'), 'computer');
 
-    expect('with one person left, it says nothing of it', opensAs(view), []);
+    expect(
+      'with one person left, it says only that the file wasn’t theirs to open',
+      opensAs(view),
+      ['Not theirs to open']
+    );
+
+    choose(view.cell(view.rows()[1], 'kind'), 'human');
+
+    expect('and no longer, once it is theirs again', opensAs(view), [
+      'Opens as Bob, seat 2',
+    ]);
 
     // Bob back, and the file as Ann's own save, taken while the third player moved: handed to the computer, her seat
     //  is no longer whose the file is, and it opens as the worker would have it, at the person left whose turn it is.
@@ -731,7 +751,7 @@ const open = async ({
     expect(
       'and with their seat handed to the computer, as the person whose turn it was saved at',
       opensAs(view),
-      ['Opens as Bob, seat 3']
+      ['Opens as Bob, seat 3 Not theirs to open']
     );
 
     delete (globalThis as { location?: unknown }).location;
@@ -764,6 +784,163 @@ const open = async ({
     await settle();
 
     delete (globalThis as { location?: unknown }).location;
+
+    // What this browser has seen of the game's being passed on, beside the file's history of it.
+    const kept = new Map<string, string>(),
+      entry = (id: string, turn: number, name?: string, computer = false) => ({
+        id,
+        turn,
+        seat: 'Player-1',
+        ...(name === undefined ? {} : { name }),
+        ...(computer ? { computer: true } : {}),
+      }),
+      remembered = (): string[] =>
+        (
+          (
+            JSON.parse(kept.get('civ.handovers') ?? '[]') as [
+              string,
+              { latest: { id: string }[] }
+            ][]
+          ).find(([game]) => game === 'game-1')?.[1].latest ?? []
+        ).map(({ id }) => id),
+      warned = (view: Awaited<ReturnType<typeof open>>) =>
+        Array.from(view.element.querySelectorAll('p.resume-warning')).map(
+          (paragraph) => [
+            paragraph.textContent,
+            paragraph.getAttribute('role'),
+            paragraph.children.length,
+          ]
+        ),
+      filed = (...handovers: unknown[]) => ({
+        ...passed,
+        extra: { game: 'game-1', handovers },
+      }),
+      resume = async (view: Awaited<ReturnType<typeof open>>) => {
+        click(view.element.querySelector('button.resume') as HTMLElement);
+        await settle();
+      };
+
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      value: {
+        getItem: (key: string): string | null => kept.get(key) ?? null,
+        setItem: (key: string, value: string): void =>
+          void kept.set(key, value),
+      },
+    });
+
+    view = await open(filed(entry('a', 1, 'Ann')));
+
+    expect('a file of a game never seen here says nothing', warned(view), []);
+
+    click(view.closeBox());
+    await settle();
+
+    expect(
+      'and closed without resuming, nothing is remembered',
+      remembered(),
+      []
+    );
+
+    view = await open(filed(entry('a', 1, 'Ann')));
+    await resume(view);
+
+    expect('resumed, its history is what this browser has seen', remembered(), [
+      'a',
+    ]);
+
+    view = await open(filed(entry('a', 1, 'Ann'), entry('b', 2, 'Bob')));
+
+    expect('a file that continues it says nothing', warned(view), []);
+
+    await resume(view);
+
+    expect('and is then what is remembered', remembered(), ['a', 'b']);
+
+    view = await open(filed(entry('a', 1, 'Ann'), entry('b', 2, 'Bob')));
+
+    expect('the same file again says nothing', warned(view), []);
+
+    await resume(view);
+
+    view = await open(filed(entry('a', 1, 'Ann')));
+
+    expect(
+      'an older file says so, with the last handover seen, as text',
+      warned(view),
+      [['Old: turn 2 by Bob', 'alert', 0]]
+    );
+
+    await resume(view);
+
+    expect(
+      'and resumed all the same, it doesn’t replace what was seen, so it is old the next time too',
+      [remembered(), view.settled.result],
+      [['a', 'b'], {}]
+    );
+
+    const markup = '<img src=x onerror=alert(1)>';
+
+    view = await open(
+      filed(entry('a', 1, 'Ann'), entry('c', 3, markup), entry('d', 4))
+    );
+
+    expect(
+      'a file that carried on differently says the game has split, where and by whom, a name as text whatever it is',
+      warned(view),
+      [[`Split: mine turn 2 by Bob, theirs turn 3 by ${markup}`, 'alert', 0]]
+    );
+
+    click(view.closeBox());
+    await settle();
+
+    expect('closed, the side seen here is kept', remembered(), ['a', 'b']);
+
+    view = await open(
+      filed(entry('a', 1, 'Ann'), entry('c', 3, undefined, true))
+    );
+
+    expect(
+      'the computer given a person’s seat is said as that, named or not',
+      warned(view),
+      [['Split: mine turn 2 by Bob, theirs turn 3 by the computer', 'alert', 0]]
+    );
+
+    await resume(view);
+
+    expect('resumed, the file’s side is the one kept here', remembered(), [
+      'a',
+      'c',
+    ]);
+
+    view = await open(
+      filed(entry('a', 1, 'Ann'), { id: '<b>' }, entry('z', 9))
+    );
+
+    expect('a history is read only as far as it is one', warned(view), [
+      ['Old: turn 3 by the computer', 'alert', 0],
+    ]);
+
+    click(view.closeBox());
+    await settle();
+
+    view = await open({ ...passed, extra: { handovers: [entry('q', 1)] } });
+
+    expect(
+      'a file that names no game is compared with nothing',
+      warned(view),
+      []
+    );
+
+    await resume(view);
+
+    expect(
+      'and remembered as nothing',
+      kept.get('civ.handovers')?.includes('q'),
+      false
+    );
+
+    delete (globalThis as { localStorage?: unknown }).localStorage;
   }
 
   finished = true;
