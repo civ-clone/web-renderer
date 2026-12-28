@@ -10,8 +10,15 @@ import Civilization from '@civ-clone/core-civilization/Civilization';
 import { IConstructor } from '@civ-clone/core-registry/Registry';
 import { Game } from '@civ-clone/core-game';
 import Leader from '@civ-clone/core-civilization/Leader';
+import LeaderScale from '@civ-clone/core-civilization/LeaderScale';
 import Player from '@civ-clone/core-player/Player';
+import {
+  TraitPlaceRegistry,
+  instance as traitPlaceRegistryInstance,
+} from '@civ-clone/core-civilization/TraitPlaceRegistry';
 import { cityStateTypes } from './cityStates';
+import { personalities } from '@civ-clone/base-leader-personality/Personality';
+import { registerPersonalities } from '@civ-clone/base-leader-personality/registerPersonalities';
 import { typeNameOf } from '@civ-clone/core-data-object/DataObject';
 
 export type SeatGame = Pick<
@@ -19,6 +26,7 @@ export type SeatGame = Pick<
   | 'attributes'
   | 'cityNames'
   | 'civilizations'
+  | 'classes'
   | 'extension'
   | 'leaders'
   | 'traits'
@@ -151,4 +159,61 @@ export const applySeatChoice = (
   if (LeaderType !== null) {
     civilization.setLeader(new LeaderType(game.traits));
   }
+};
+
+/** Where a seat's player is to stand, by scale. */
+export type SeatPlaces = [typeof LeaderScale, number][];
+
+/**
+ * The places a seat was given of its own (civ-clone/web-renderer#2361), resolved to the scales they are on, or throw
+ *  for a scale no trait here has a place on. Checked before any player exists, as its other choices are.
+ */
+export const resolveSeatPersonality = (
+  seat: Seat,
+  traitPlaceRegistry: TraitPlaceRegistry = traitPlaceRegistryInstance
+): SeatPlaces => {
+  const scales = [
+    ...new Set(traitPlaceRegistry.entries().map((place) => place.scale())),
+  ];
+
+  return Object.entries(seat.personality ?? {}).map(
+    ([name, value]): [typeof LeaderScale, number] => {
+      const ScaleType = scales.find(
+        (Available) => typeNameOf(Available) === name
+      );
+
+      if (!ScaleType) {
+        throw new TypeError(
+          `There is no '${name}' for a seat to stand on: there ${
+            scales.length === 1 ? 'is' : 'are'
+          } ${scales.map((Available) => typeNameOf(Available)).join(', ')}.`
+        );
+      }
+
+      return [ScaleType, value];
+    }
+  );
+};
+
+/**
+ * Give `player` the places its seat was given, as `resolveSeatPersonality` resolved them: it stands there whoever its
+ *  leader is, and a save keeps it. A seat given none leaves the game holding nothing for its player.
+ */
+export const applySeatPersonality = (
+  player: Player,
+  places: SeatPlaces,
+  game: SeatGame
+): void => {
+  if (places.length === 0) {
+    return;
+  }
+
+  // For a save to name it, whichever rules are being played.
+  registerPersonalities(game);
+
+  const personality = game.extension(personalities).forPlayer(player);
+
+  places.forEach(([ScaleType, value]) =>
+    personality.setPlace(ScaleType, value)
+  );
 };

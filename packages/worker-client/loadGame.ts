@@ -17,6 +17,7 @@ import PlayerTile from '@civ-clone/core-player-world/PlayerTile';
 import { registerBarbarianClasses } from './barbarians';
 import { repairGame } from './saveRepair';
 import { registerClasses } from '@civ-clone/core-save-game/registerClasses';
+import { registerPersonalities } from '@civ-clone/base-leader-personality/registerPersonalities';
 
 /**
  * Keep every city's name free of tag characters (#1995), as a rename does: a save made before a rename did, or
@@ -97,6 +98,8 @@ export const restoreGame = (
   registerClasses(defaultGame);
   registerDiplomacyClasses(defaultGame);
   registerBarbarianClasses(defaultGame);
+  // A seat's own personality (civ-clone/web-renderer#2361), which the worker gives whichever rules are played.
+  registerPersonalities(defaultGame);
 
   engine.registerPlugins(manifest);
 

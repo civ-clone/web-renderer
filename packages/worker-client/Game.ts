@@ -86,8 +86,10 @@ import {
   SeatChoice,
   TakenCivilizations,
   applySeatChoice,
+  applySeatPersonality,
   drawSeatChoice,
   resolveSeatChoice,
+  resolveSeatPersonality,
 } from './lib/seats';
 import hasMet from './lib/hasMet';
 import { playerProgress, turnProgress } from './lib/progress';
@@ -1034,6 +1036,7 @@ export class Game implements IGame {
 
       // The same, for `engine:start`.
       chosenCityStateType(defaultGame, seat);
+      resolveSeatPersonality(seat);
 
       return { seat, choice: resolveSeatChoice(seat, defaultGame, taken) };
     });
@@ -1506,6 +1509,7 @@ export class Game implements IGame {
           client = this.#createClient(player, seat, observed);
 
         applySeatChoice(player, choice, defaultGame);
+        applySeatPersonality(player, resolveSeatPersonality(seat), defaultGame);
 
         // Before it's given its units, for it to start with its one city (#2299).
         if (seat.cityState) {
