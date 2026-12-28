@@ -310,6 +310,8 @@ const open = async ({
               'Split: mine turn {{mineTurn}} by {{mine}}, theirs turn {{theirsTurn}} by {{theirs}}',
             'opens-as': 'Opens as seat {{number}}',
             'opens-as-named': 'Opens as {{name}}, seat {{number}}',
+            'opens-as-hosted': 'Hosted as seat {{number}}',
+            'opens-as-hosted-named': 'Hosted as {{name}}, seat {{number}}',
             hosting: '{{count}} joined',
             where: 'Playing from',
             'where-away': 'Away',
@@ -859,7 +861,7 @@ const open = async ({
         ['here', 'guest-a', null]
       );
       expect('which is nobody else opening the file', opensAs(view).slice(-1), [
-        'Opens as Ann, seat 1',
+        'Hosted as Ann, seat 1',
       ]);
 
       choose(view.cell(view.rows()[2], 'kind'), 'human');
