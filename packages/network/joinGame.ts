@@ -11,12 +11,16 @@ const TRIES = 5;
  * host: a connection that goes is made again, and the host's page then sends the game as it stands.
  *
  * Resolves once first connected. Rejects when the host can't be found or reached, and calls `lost` when a connection
- * that was made has gone and couldn't be made again.
+ * that was made has gone and couldn't be made again. That takes minutes to be sure of, so `looking` is called before
+ * it: with `true` once the host hasn't been found again at the first try, and with `false` if they then are.
  */
 export const joinGame = async (
   worker: GuestWorker,
   link: string,
-  { lost }: { lost: (error: unknown) => void }
+  {
+    lost,
+    looking = (): void => {},
+  }: { lost: (error: unknown) => void; looking?: (still: boolean) => void }
 ): Promise<void> => {
   const network = await loadNetwork(),
     stages: { [Stage in JoinProgress]: string } = {
@@ -97,9 +101,17 @@ export const joinGame = async (
             try {
               keep(await connect());
 
+              if (attempt > 0) {
+                looking(false);
+              }
+
               return;
             } catch (error) {
               last = error;
+
+              if (attempt === 0 && !worker.failed) {
+                looking(true);
+              }
             }
           }
 

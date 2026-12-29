@@ -677,7 +677,8 @@ const answerInLoadedGame = async (
   govern(guest, Despotism);
   endPeace();
 
-  // The guest goes: the computer answers nothing for them, and no leader meets with them.
+  // The guest goes: the computer answers nothing for them, and no leader meets with them. Their turn waits for them
+  //  (#2128) until the host, the only other person, has the computer play it.
   await offerPeace(host, guest);
   receivers.get('remote')!({ seat: 'guest', gone: true });
   expect(
@@ -689,7 +690,15 @@ const answerInLoadedGame = async (
   const started = host.count('turnStarted');
 
   govern(guest, Democracy);
+
+  const offered = host.count('passOn');
+
   await host.endTurn();
+  await until(
+    () => host.count('passOn') > offered,
+    'the game to wait for the guest'
+  );
+  receivers.get('playFor')!(null);
   await until(
     () => host.count('turnStarted') > started,
     "the host's next turn"

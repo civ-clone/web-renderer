@@ -38,9 +38,13 @@ i18next.addResources('en', 'default', {
   // The turn has come of a person who plays at a page of their own (#2128): the game is theirs to be sent, as a file.
   'PassOn.body':
     'If they play somewhere else, download the game and send them the file. They open it with Load Game, play their turn, and pass it on in the same way. If they are here with you, they can take their turn at this page.',
+  'PassOn.computer': 'Let the computer play for them',
   'PassOn.done': 'I have the file',
   'PassOn.download': 'Download the game',
   'PassOn.download-again': 'Download it again',
+  // Whoever it is was playing from a page of their own, and its connection has gone.
+  'PassOn.gone':
+    'Their connection has gone. The game waits for them, and goes on by itself if they come back.',
   // Or they take their turn at this same page (#161).
   'PassOn.here': 'They’re here',
   'PassOn.here.back': 'Back',

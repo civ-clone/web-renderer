@@ -25,6 +25,8 @@ i18next.addResources('en', 'default', {
   'Generic.width': 'Width',
   'Game.progress.passed-on':
     'The game has gone to somebody who is away, as a file. It goes on when the host has it back.',
+  'Game.progress.waiting':
+    'The game is waiting for a player whose connection has gone. It goes on when they are back.',
   'Game.progress.player':
     'The $t({{civilization}}.plural, { "defaultValue": "{{civilization}}", "ns": "civilization" }) are moving…',
   'Game.progress.turn': 'Turn {{turn, number}}',

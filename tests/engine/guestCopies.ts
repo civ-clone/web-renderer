@@ -541,6 +541,7 @@ loading === -1 &&
 
     // Gone: the computer plays for them, and nothing is sent to nobody.
     receivers.get('remote')!({ seat: 'guest', gone: true });
+    receivers.get('playFor')!(null);
     had = copies().length;
 
     const turnsBefore = turnStarts;

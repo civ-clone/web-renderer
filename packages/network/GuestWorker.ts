@@ -62,6 +62,11 @@ export class GuestWorker extends EventTarget {
   // The turn of what last didn't fit the copy, for which the whole game was asked again: asked once for a round,
   //  whatever else comes meanwhile, as the host answers once for one.
   #copyAsked: number | null | undefined = undefined;
+  /** The copy, where it is known to be of the game the page has: null where the page has been sent a game since. */
+  get kept(): GuestCopy | null {
+    return this.#stale ? null : this.copy;
+  }
+
   // Whether the page has been sent a game since the copy was last known to be of it.
   #stale: boolean = false;
   // The autosave the page asked for that waits for the copy to be of its turn: the latest only.
@@ -69,6 +74,9 @@ export class GuestWorker extends EventTarget {
     name: string;
     kind: 'start' | 'autosave';
     turn: number | null;
+    // The game the copy was of when it was asked for, where it was known to be the page's: another game's copy is
+    //  not what was asked for.
+    game: string | null;
     details?: object;
   } | null = null;
 
@@ -201,6 +209,7 @@ export class GuestWorker extends EventTarget {
           name,
           kind: autosave,
           turn: typeof turn === 'number' ? turn : null,
+          game: this.#stale ? null : this.copy.game,
           ...(data.details === undefined ? {} : { details: data.details }),
         };
         this.#autosaved();
@@ -247,8 +256,11 @@ export class GuestWorker extends EventTarget {
 
     this.#autosave = null;
 
-    // Of a later turn than was asked for: that turn's is not this, and the later turn asks for its own.
-    if (waiting.turn !== null && turn > waiting.turn) {
+    // Of a later turn than was asked for, or of another game: what was asked for is not this, and is not kept.
+    if (
+      (waiting.turn !== null && turn > waiting.turn) ||
+      (waiting.game !== null && waiting.game !== this.copy.game)
+    ) {
       return;
     }
 

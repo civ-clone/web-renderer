@@ -37,6 +37,7 @@ import City from '@civ-clone/core-city/City';
 import DataTransferClient from '@civ-clone/ui-worker-client/DataTransferClient';
 import MandatoryPlayerAction from '@civ-clone/core-player/MandatoryPlayerAction';
 import Negotiation from '@civ-clone/core-diplomacy/Negotiation';
+import Terminate from '@civ-clone/core-diplomacy/Negotiation/Terminate';
 import Player from '@civ-clone/core-player/Player';
 import SimpleAIClient from '@civ-clone/simple-ai-client/SimpleAIClient';
 import Tile from '@civ-clone/core-world/Tile';
@@ -804,6 +805,84 @@ const captureWithTalks = async (): Promise<void> => {
     answeredWithAPatch(after, 'ActiveUnit:Move'),
     true
   );
+
+  // Somebody who has gone from their page (#2128): what they were being asked is answered for them, and nothing is
+  //  agreed in their place.
+  {
+    answerWindows = false;
+
+    const leave = Object.assign(Object.create(Terminate.prototype), {
+        by: () => humanPlayer,
+      }),
+      // The other side's own leaving, which isn't theirs to take.
+      theirs = Object.assign(Object.create(Terminate.prototype), {
+        by: () => others()[0],
+      }),
+      asks = (choices: unknown[], key: string): Promise<unknown> =>
+        humanClient!.chooseFromList(
+          new ChoiceMeta(choices as any[], key as any)
+        ),
+      // Asked as they are, then gone as `goes` says: what each was answered with.
+      gone = async (goes: () => void): Promise<unknown[]> => {
+        const asked = [
+          asks(['Accept', theirs, leave], 'negotiation.next-step'),
+          asks(['Accept', theirs], 'negotiation.next-step'),
+          asks([false, true], 'diplomacy.incident-offer'),
+          asks([false, true], 'government.revolution-offer'),
+          asks([false, true], 'capture-city.palace-escape'),
+        ];
+
+        goes();
+
+        const answers = await Promise.all(asked.map(settled));
+
+        humanClient!.arrive(false);
+        // What is still open is theirs again: answered, to be out of the way.
+        while (windows.length > 0) {
+          await answer(windows[0], windows[0].choices()[0].value());
+        }
+
+        return answers.map((value) => (value === leave ? 'Terminate' : value));
+      };
+
+    expect(
+      'waited for outside their own turn, talks are left as theirs to leave or no step taken, an offer is let pass, and the Palace is moved',
+      await gone(() => humanClient!.wait(() => false)),
+      ['Terminate', undefined, false, false, true]
+    );
+    expect(
+      'waited for in their own turn, what they are asked waits for them',
+      await gone(() => humanClient!.wait(() => true)),
+      ['unsettled', 'unsettled', 'unsettled', 'unsettled', 'unsettled']
+    );
+
+    humanClient!.wait(() => false);
+
+    const later = await Promise.all(
+      [
+        asks(['Accept', leave], 'negotiation.next-step'),
+        asks([false, true], 'diplomacy.incident-offer'),
+      ].map(settled)
+    );
+
+    humanClient!.arrive(false);
+
+    expect(
+      'and what is asked once they have gone isn’t sent to their page: answered the same',
+      [later[0] === leave, later[1]],
+      [true, false]
+    );
+
+    const played = await gone(() => humanClient!.leave());
+
+    humanClient!.setAutomationEnabled(false);
+
+    expect(
+      'played by the computer, talks under way are left too',
+      played.slice(0, 2),
+      ['Terminate', undefined]
+    );
+  }
 
   passed = true;
 

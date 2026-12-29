@@ -25,6 +25,9 @@ import { instance as clientRegistryInstance } from '@civ-clone/core-client/Clien
 import { instance as currentPlayerRegistryInstance } from '@civ-clone/core-player/CurrentPlayerRegistry';
 import { instance as playerRegistryInstance } from '@civ-clone/core-player/PlayerRegistry';
 import Game from '@civ-clone/ui-worker-client/Game';
+import { instance as engine } from '@civ-clone/core-engine/Engine';
+import MandatoryPlayerAction from '@civ-clone/core-player/MandatoryPlayerAction';
+import { instance as playerWorldRegistryInstance } from '@civ-clone/core-player-world/PlayerWorldRegistry';
 import civOnePlugins from './lib/plugins';
 import reconstituteData from '@civ-clone/core-data-client/reconstituteData';
 import { savedSeats } from '@civ-clone/ui-protocol/lib/savedSeats';
@@ -33,6 +36,8 @@ type Report = {
   failed: string | null;
   // Why the load was refused, if it was.
   refused: string | null;
+  // Whether a guest's going was said while the game was being put back.
+  heardGone?: boolean;
   // Each person, by name, and the player that is theirs.
   people: { [name: string]: string };
   // The players the host's page was sent whole, and each guest's page, by who is connected.
@@ -57,8 +62,11 @@ type Report = {
     name: string | null;
     civilization: string | null;
     seats?: unknown;
+    gone?: boolean;
+    computer?: boolean;
   } | null;
   stoppedAt: string | null;
+  passedOnTimes?: number;
   // The turn handed over at the host's own page, if it was.
   turnStarted: boolean;
   // Of the file the scenario loaded: what it kept for each person.
@@ -323,6 +331,70 @@ const play = (name: string, from: string, to?: string): void => {
         });
       };
 
+    // A turn played from somewhere else: no orders for any unit, the first of whatever else is asked, and its end.
+    const endTurn = async (seat: string, playerId: string): Promise<void> => {
+      const player = playerRegistryInstance
+          .entries()
+          .find((candidate) => candidate.id() === playerId)!,
+        handled = (): number =>
+          remote.filter(
+            (message) =>
+              message.seat === seat && message.channel === 'actionHandled'
+          ).length,
+        act = async (action: { [key: string]: unknown }): Promise<void> => {
+          const before = handled();
+
+          receivers.get('remote')!({
+            seat,
+            message: { channel: 'action', data: action },
+          });
+
+          if (!(await until(() => handled() > before))) {
+            finish(`no answer to ${JSON.stringify(action)}`);
+          }
+        };
+
+      for (let step = 0; step < 300; step++) {
+        const [mandatory] = player
+          .actions()
+          .filter(
+            (action) =>
+              action instanceof MandatoryPlayerAction &&
+              action.constructor.name !== 'EndTurn'
+          );
+
+        if (!mandatory) {
+          await act({ name: 'EndTurn' });
+
+          return;
+        }
+
+        const value: any = mandatory.value();
+
+        if (mandatory.constructor.name === 'ChooseResearch') {
+          await act({
+            name: 'ChooseResearch',
+            id: value.id(),
+            chosen: value.available()[0].name,
+          });
+        } else if (mandatory.constructor.name === 'ActiveUnit') {
+          await act({
+            name: 'ActiveUnit',
+            id: value.id(),
+            unitAction: 'NoOrders',
+            target: playerWorldRegistryInstance
+              .getByPlayer(player)
+              .getByTile(value.tile())!
+              .id(),
+          });
+        } else {
+          finish(`asked for ${mandatory.constructor.name}`);
+        }
+      }
+
+      finish('the turn never ran out of things to do');
+    };
+
     // Bob, whom the file is for, plays from somewhere else; Ann hosts; Cat is away.
     if (how === 'guest') {
       say(['bob']);
@@ -346,8 +418,8 @@ const play = (name: string, from: string, to?: string): void => {
         finish();
       }
 
-      // They go, and the computer plays their turn out: on to Cat, who follows them, in the same turn.
-      receivers.get('remote')!({ seat: 'bob', gone: true });
+      // They play their turn out: on to Cat, who follows them, in the same turn.
+      await endTurn('bob', Bob);
 
       await passOn();
 
@@ -371,16 +443,32 @@ const play = (name: string, from: string, to?: string): void => {
       finish();
     }
 
-    // Bob goes while the game is being put back: the computer plays for him, as for anybody who goes.
+    // Bob goes while the game is being put back: he is waited for, as anybody who goes is. The page says both that
+    //  nobody is connected and that he has gone, as the host's page does: heard once his seat is there and before
+    //  the game moves, which is when it was taken as the computer's to play.
     if (how === 'left') {
       say(['bob']);
+      engine.once('game:loaded', (): void => {
+        receivers.get('setOption')!({ name: 'remoteSeats', value: [] });
+        receivers.get('remote')!({ seat: 'bob', gone: true });
+        report.heardGone = true;
+      });
       receivers.get('load')!({
         data,
         seats: { [Bob]: seat('Bob', 'bob'), [Ann]: mine },
       });
-      receivers.get('setOption')!({ name: 'remoteSeats', value: [] });
 
       await passOn();
+
+      // With three people in the game, the computer's playing for them isn't the host's alone to say.
+      receivers.get('playFor')!(null);
+      await new Promise((resolve) => setTimeout(resolve, 500));
+
+      report.stoppedAt =
+        currentPlayerRegistryInstance.entries()[0]?.id() ?? null;
+      report.passedOnTimes = sent.filter(
+        ({ channel }) => channel === 'passOn'
+      ).length;
 
       finish();
     }
@@ -623,13 +711,20 @@ if (scenario !== null) {
   const left = run('host', first, '', 'left');
 
   expect(
-    'somebody who goes while the game is put back is played for by the computer: the game goes on to the one away',
+    'somebody who goes while the game is put back is waited for, as anybody who goes is: the game is theirs to be sent, and not the computer’s to play alone with three people in it',
     [
+      left.heardGone,
       left.refused,
-      left.guests.bob?.channels.includes('turnStarted'),
       left.passedOn?.name,
+      left.passedOn?.gone,
+      left.passedOn?.computer,
     ],
-    [null, false, 'Cat']
+    [true, null, 'Bob', true, false]
+  );
+  expect(
+    'and the host’s asking for the computer to play is refused: the game still waits for them',
+    [left.stoppedAt, left.passedOnTimes],
+    [Bob, 1]
   );
 
   // A seat given to somebody who isn't connected.

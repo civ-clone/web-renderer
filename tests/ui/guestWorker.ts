@@ -378,6 +378,46 @@ const settled = (): Promise<void> =>
     expect('a new connection is told which copy this page holds', again.got, [
       { hello: true, copy: one.fingerprint },
     ]);
+
+    // A save that waits is for the game the copy was of when it was asked for: the host starts another, whose copy
+    //  comes to the same turn, and it is not kept as that one's.
+    const second = new GuestWorker(async () => true),
+      line = pipe(),
+      got: { channel: string; data: any }[] = [],
+      other = copyOf({ ...next, game: 'another game' });
+
+    second.addEventListener('message', (event): void => {
+      got.push((event as MessageEvent).data);
+    });
+    second.attach(line);
+    line.say({ channel: 'copy', data: whole });
+    await moment();
+    second.postMessage({
+      channel: 'save',
+      data: { name: 'waits', autosave: 'autosave', details: { turn: 2 } },
+    });
+    line.say({ channel: 'gameData', data: {} });
+    line.say({
+      channel: 'copy',
+      data: {
+        game: 'another game',
+        opensAs: 'Player-2',
+        turn: 2,
+        whole: await pack(fileOf(other)),
+        fingerprint: other.fingerprint,
+      },
+    });
+    await moment();
+    second.postMessage({ channel: 'save', data: { name: 'the new one' } });
+    await moment();
+
+    expect(
+      'a save that waited for one game’s copy is not kept from another’s, which a save asked for then is of',
+      got
+        .filter(({ channel }) => channel !== 'gameData')
+        .map(({ channel, data }) => [channel, JSON.parse(data.data).game]),
+      [['saveGame', 'another game']]
+    );
   }
 
   worker.postMessage({ channel: 'action', data: 'now' });

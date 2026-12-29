@@ -82,7 +82,8 @@ export const registerIncidentOffers = (
           return;
         }
 
-        if (ctx.automation.enabled) {
+        // Or stands in for a player who is waited for (#2128), whose answer the one who moved would wait on.
+        if (ctx.automation.answers) {
           rules.decline(perpetrator, victim);
 
           return;
@@ -103,7 +104,8 @@ export const registerIncidentOffers = (
           return;
         }
 
-        if (accepted === true) {
+        // They went while it was asked, and it was answered for them: let pass, whatever that answer was.
+        if (accepted === true && !ctx.automation.answers) {
           rules.accept(perpetrator, victim);
         } else {
           rules.decline(perpetrator, victim);

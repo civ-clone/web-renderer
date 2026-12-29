@@ -776,8 +776,8 @@ The same file serves people who share a screen
   Where opening it takes a new page (an interface or a theme with other art was chosen during the game), their
   connections go with the old one, and their seats wait for them as anybody's who is away.
 - **The file is kept before it is opened.** The game that was open is taken down before the next player's is known
-  to open, so a file that hasn't been downloaded is first kept with the browser's saves, as the latest of the saves
-  it makes by itself, or downloaded where the browser won't keep it. If it can be neither, it isn't opened.
+  to open, so the file is first kept with the browser's saves, as the latest of the saves it makes by itself, or
+  downloaded where the browser won't keep it and it hasn't been already. If it can be neither, it isn't opened.
 - The worker still plays one person at a time. Several at once, each with a transport of their own, is what a game
   hosted for others has.
 
@@ -835,16 +835,46 @@ On a late game of my own (turn 280, 17 MB as text, 41,812 entities): the whole g
 that changed 3% of its entities to 24 KB. The host's worker spends about 0.6 s a round on it beyond writing the save
 out, and a guest's page about 0.2 s; a guest's page takes about 1.5 s over the whole game when it is sent.
 
+### From live play to a file
+
+Nobody's going ends the game, or hands their seat to the computer unasked.
+
+- **A guest whose connection goes is waited for.** Nobody plays their seat, and a turn of their own waits, with
+  whatever they were being asked in it. What they are asked in somebody else's turn is answered for them
+  (`DataTransferClient#answerFor`), so that nobody is kept waiting on it, and nothing is agreed in their place:
+
+  - talks under way are left, or, where leaving isn't offered, no step is taken and the other side ends them;
+  - an offer after an incident, or of a revolution, is let pass;
+  - the Palace is moved from a capital that falls, where the rules offer that for gold;
+  - which advance is taken, in an exchange or from a captured city, is chosen as a computer player's client would.
+
+  A turn of theirs that starts while they are gone isn't begun: its audiences, its news and the offers put to them
+  wait with it, for their page when it is back, and a file passed on to them has the turn still to begin.
+
+- **At their turn the host is offered the game to pass on,** as for somebody away: download it for them, or have them
+  take the turn at the host's page. The host is told the connection has gone, and the other guests that the game is
+  waiting.
+- **If they come back, the game goes on by itself,** from where they were, and the offer goes.
+- **The computer can play for them until they are back,** where the host may say so alone: with two people in the
+  game. With more it takes the others' agreement, which nothing asks for yet (below).
+- **Before the game has started, the computer plays for a guest who goes,** as it always has: there is no game to
+  pass on, and what they are asked as it starts would keep everybody waiting.
+- **A guest whose host has gone is offered their copy.** Giving up on the host takes several tries and some
+  minutes, so the offer is made once the first try to find them again has failed, saying they are still being looked
+  for, and goes if they are found. The guest is told which turn their copy is of, and can download it or carry on
+  from it: it opens at their page as their own game, with the others away, to be passed on as a file or hosted for
+  them to join. Their page's address then no longer names the host's game. If the host still has the game too, the
+  two are the same game played twice from there, which each file's history shows when one is opened where the other
+  has been seen.
+
 ### What is still to come
 
-In the order #2128 has them:
-
-1. **Going from live play to a file** when somebody leaves or can't connect: today the computer plays for a guest
-   whose connection goes, and somebody who joins late can't take a seat that is away. A guest now has the file to
-   carry on from, but nothing yet offers it to them when the host goes.
-
-Having the computer play for somebody who has stopped playing is by agreement: either of two people, or more than half
-of the others where there are more. Today the resume window lets whoever holds the file hand a seat to the computer.
+- **A vote to have the computer play for somebody who has stopped playing,** where there are more than two people:
+  more than half of the others. Live, everybody is asked at once; by file, the vote travels in the file. Today, with
+  more than two, a game waits for a guest who has gone until they are back or the file has been to them, and the
+  resume window lets whoever holds a file hand a seat to the computer without asking anybody.
+- **Taking a seat that is away without loading the game again:** somebody who joins a game in progress is seated by
+  the host loading it, in the resume window.
 
 ### Not done in this step
 

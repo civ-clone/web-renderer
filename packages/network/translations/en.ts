@@ -9,6 +9,19 @@ i18next.addResources('en', 'default', {
     'The connection to the host has gone and couldn’t be made again. Load the page again to try once more.',
   'Network.noCarry':
     'a game played in somebody else’s page is theirs to carry over. Load the page again to join it as it is',
+  // The host has gone, and this player holds a copy of the game (#2128).
+  'Network.Lost.body':
+    'The connection to the host has gone and couldn’t be made again. You have your own copy of the game, as it was at the start of turn {{turn, number}}.',
+  'Network.Lost.body.looking':
+    'The connection to the host has gone, and they haven’t been found again yet. You have your own copy of the game, as it was at the start of turn {{turn, number}}.',
+  'Network.Lost.carryOn': 'Carry on from my copy',
+  'Network.Lost.download': 'Download my copy',
+  'Network.Lost.name': 'My copy, turn {{turn, number}}',
+  'Network.Lost.next':
+    'Carrying on opens it here as your own game: you can pass it on as a file, or host it for the others to join. If the host still has the game, agree with them which copy goes on. Or load this page again to look for the host once more.',
+  'Network.Lost.next.looking':
+    'This page is still looking for the host, and the game goes on if they are found. Or carry on from your copy now: it opens here as your own game, which you can pass on as a file or host for the others to join. If the host still has the game, agree with them which copy goes on.',
+  'Network.Lost.title': 'The host has gone',
   'Network.noCopy':
     'The host hasn’t sent you the game to keep a copy of, so there is nothing to save yet.',
   'Network.noArt':
@@ -22,7 +35,7 @@ i18next.addResources('en', 'default', {
   'Network.Host.joined_one': '{{count, number}} player has joined.',
   'Network.Host.joined_other': '{{count, number}} players have joined.',
   'Network.Host.limits':
-    'This is an early test. The game is in your browser, so the others play for as long as this page is open, and the computer plays for anyone whose connection goes.',
+    'This is an early test. The game is in your browser, so the others play for as long as this page is open. Each of them keeps a copy of it, and the game waits for anyone whose connection goes.',
   'Network.Host.link': 'The link to your game',
   'Network.Host.name': 'Your name',
   'Network.Host.named': '{{name}} (player {{number, number}})',
