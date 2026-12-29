@@ -12,6 +12,7 @@ import Engine from '@civ-clone/core-engine/Engine';
 import { IAction } from '@civ-clone/core-diplomacy/Negotiation/Action';
 import { IInteraction } from '@civ-clone/core-diplomacy/Interaction';
 import Initiate from '@civ-clone/core-diplomacy/Negotiation/Initiate';
+import { isMinded } from '../lib/people';
 import Terminate from '@civ-clone/core-diplomacy/Negotiation/Terminate';
 import Negotiation from '@civ-clone/core-diplomacy/Negotiation';
 import Player from '@civ-clone/core-player/Player';
@@ -415,8 +416,26 @@ export class Talks {
     let stalled = 0,
       lastFailure: unknown = null;
 
+    // One of them has gone from their page (#2128): the talks end there, as though they had ended them, and nothing
+    //  is settled for them by an answer made in their place.
+    const gone = (): Player | undefined =>
+      [this.player(), player].find((party) => isMinded(party));
+
     while (!negotiation.terminated()) {
-      const steps = negotiation.interactions().length;
+      const steps = negotiation.interactions().length,
+        left = gone();
+
+      if (left !== undefined) {
+        try {
+          negotiation.proceed(
+            new Terminate(left, negotiation, this.#context.rules) as IAction
+          );
+        } catch (error) {
+          console.error(error);
+        }
+
+        break;
+      }
 
       // The steps on offer, worked out once for the first player asked: each call makes new actions.
       let offered: IAction[] | null = negotiation.nextSteps();
@@ -455,7 +474,7 @@ export class Talks {
 
               const interaction = await resultPromise;
 
-              if (!interaction) {
+              if (!interaction || gone() !== undefined) {
                 return;
               }
 

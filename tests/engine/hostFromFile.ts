@@ -25,6 +25,7 @@ import { instance as clientRegistryInstance } from '@civ-clone/core-client/Clien
 import { instance as currentPlayerRegistryInstance } from '@civ-clone/core-player/CurrentPlayerRegistry';
 import { instance as playerRegistryInstance } from '@civ-clone/core-player/PlayerRegistry';
 import Game from '@civ-clone/ui-worker-client/Game';
+import { instance as engine } from '@civ-clone/core-engine/Engine';
 import MandatoryPlayerAction from '@civ-clone/core-player/MandatoryPlayerAction';
 import { instance as playerWorldRegistryInstance } from '@civ-clone/core-player-world/PlayerWorldRegistry';
 import civOnePlugins from './lib/plugins';
@@ -35,6 +36,8 @@ type Report = {
   failed: string | null;
   // Why the load was refused, if it was.
   refused: string | null;
+  // Whether a guest's going was said while the game was being put back.
+  heardGone?: boolean;
   // Each person, by name, and the player that is theirs.
   people: { [name: string]: string };
   // The players the host's page was sent whole, and each guest's page, by who is connected.
@@ -441,15 +444,19 @@ const play = (name: string, from: string, to?: string): void => {
     }
 
     // Bob goes while the game is being put back: he is waited for, as anybody who goes is. The page says both that
-    //  nobody is connected and that he has gone, as the host's page does.
+    //  nobody is connected and that he has gone, as the host's page does: heard once his seat is there and before
+    //  the game moves, which is when it was taken as the computer's to play.
     if (how === 'left') {
       say(['bob']);
+      engine.once('game:loaded', (): void => {
+        receivers.get('setOption')!({ name: 'remoteSeats', value: [] });
+        receivers.get('remote')!({ seat: 'bob', gone: true });
+        report.heardGone = true;
+      });
       receivers.get('load')!({
         data,
         seats: { [Bob]: seat('Bob', 'bob'), [Ann]: mine },
       });
-      receivers.get('setOption')!({ name: 'remoteSeats', value: [] });
-      receivers.get('remote')!({ seat: 'bob', gone: true });
 
       await passOn();
 
@@ -706,12 +713,13 @@ if (scenario !== null) {
   expect(
     'somebody who goes while the game is put back is waited for, as anybody who goes is: the game is theirs to be sent, and not the computer’s to play alone with three people in it',
     [
+      left.heardGone,
       left.refused,
       left.passedOn?.name,
       left.passedOn?.gone,
       left.passedOn?.computer,
     ],
-    [null, 'Bob', true, false]
+    [true, null, 'Bob', true, false]
   );
   expect(
     'and the host’s asking for the computer to play is refused: the game still waits for them',

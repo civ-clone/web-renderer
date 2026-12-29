@@ -79,6 +79,7 @@ import pluginSets from '../../src/js/pluginSets';
 import { pluginsFrom } from '@civ-clone/ui-worker-client/Plugins';
 import { stubView } from './lib/view';
 import { talksGroup } from '@civ-clone/ui-client/lib/talksMenu';
+import { setMinded } from '@civ-clone/ui-worker-client/lib/people';
 import { DIALOGUE } from '@civ-clone/civ2-diplomacy/lib/talks';
 import Effect from '@civ-clone/core-rule/Effect';
 import Denunciation from '@civ-clone/civ2-diplomacy/Dialogues/Denunciation';
@@ -648,6 +649,35 @@ const run = async (): Promise<void> => {
         : (mapsShared as Player[]).map((player) => player === us),
     ],
     [true, true, [true, false]]
+  );
+
+  // The person goes from their page as they are asked (#2128): what is answered in their place settles nothing, and the
+  //  talks end there.
+  freshTurn(allied, 20);
+  target = (step: any) => {
+    if (step.constructor.name !== 'ShareMaps') {
+      return false;
+    }
+
+    setMinded(us, true);
+
+    return true;
+  };
+
+  const leftTalks = await openTalks(allied);
+
+  setMinded(us, false);
+
+  expect(
+    'talks with somebody who goes while they are asked end there, with nothing proposed for them',
+    [
+      leftTalks.terminated(),
+      leftTalks
+        .interactions()
+        .some((step: any) => step.constructor.name === 'ShareMaps'),
+      leftTalks.interactions().at(-1)?.constructor.name,
+    ],
+    [true, false, 'Terminate']
   );
 
   // The computer player's audience (`civ2-diplomacy:audience-due`): heard at the next hand-over, once however often it

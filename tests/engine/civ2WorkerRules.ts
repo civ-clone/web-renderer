@@ -283,7 +283,19 @@ const run = async (): Promise<void> => {
   // The revolution offered as an advance makes a government available (M2d): asked of the person, the refusal first.
   const asked: unknown[][] = [],
     // As `Automation` answers: for a player who is waited for (#2128), outside their own turn.
-    automation = { enabled: false, answers: false },
+    automation = {
+      enabled: false,
+      answers: false,
+      // The computer player's own taking of it, which isn't for somebody who is only waited for.
+      client: {
+        governmentAvailable: (): boolean => {
+          taken.push('computer');
+
+          return true;
+        },
+      },
+    },
+    taken: string[] = [],
     whileAsked: (() => void)[] = [];
   let answer = false;
   const dispose = registerRevolutionOffers(engineInstance, {
@@ -330,7 +342,7 @@ const run = async (): Promise<void> => {
   engineInstance.emit('player:government:available', player, Monarchy);
   await new Promise((resolve) => setTimeout(resolve, 0));
 
-  const stoodIn = [asked.length, governmentName()];
+  const stoodIn = [asked.length, governmentName(), [...taken]];
 
   automation.answers = false;
   whileAsked.push(() => (automation.answers = true));
@@ -340,7 +352,7 @@ const run = async (): Promise<void> => {
   expect(
     'for a player who is waited for, nothing is asked and no revolution starts; nor for one who goes while it is asked',
     [stoodIn, asked.length, governmentName()],
-    [[1, 'Despotism'], 2, 'Despotism']
+    [[1, 'Despotism', []], 2, 'Despotism']
   );
 
   automation.answers = false;
