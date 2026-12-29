@@ -703,6 +703,7 @@ const civ2Metadata: PackMetadata = {
           'difficulties',
           'ruleSets',
           'getOptions',
+          'leaderScales',
         ],
         true,
       ]

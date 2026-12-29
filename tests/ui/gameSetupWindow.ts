@@ -242,9 +242,16 @@ const run = async (): Promise<void> => {
   let view = await open();
 
   expect(
-    'it asks the worker for the civilizations, AI clients, difficulties, rule sets and options, and nothing else',
+    'it asks the worker for the civilizations, AI clients, difficulties, rule sets, options and leader scales, and nothing else',
     view.log.map(({ channel }) => channel).sort(),
-    ['aiClients', 'civilizations', 'difficulties', 'getOptions', 'ruleSets']
+    [
+      'aiClients',
+      'civilizations',
+      'difficulties',
+      'getOptions',
+      'leaderScales',
+      'ruleSets',
+    ]
   );
   expect(
     'the options asked for are the ones the Advanced section shows',
