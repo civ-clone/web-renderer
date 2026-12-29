@@ -10,6 +10,8 @@ export type BuiltInCivilopediaKind =
   | 'spaceship'
   | 'tileImprovement'
   | 'terrain'
+  // A leader a player can be led by (#2361), keyed apart from every other kind (`Leader-Caesar`).
+  | 'leader'
   // A yield (#1276), keyed apart from every other kind (`Yield-Food`).
   | 'yield'
   // How something works, or what something is, rather than a thing in the game (#1821): a religion, say.
@@ -17,6 +19,9 @@ export type BuiltInCivilopediaKind =
 
 /** A built-in kind, or a game's plugin's own (#1821), which the page shows as it shows a concept. */
 export type CivilopediaKind = BuiltInCivilopediaKind | (string & {});
+
+/** A leader's entry's key (#2361): apart from every other kind's, as a leader can share a name with something else. */
+export const leaderEntryKey = (name: string): string => `Leader-${name}`;
 
 export interface CivilopediaEntry {
   /** The save key (`RailroadAdvance`), as requirement entries name their classes: unique across kinds. */
@@ -45,6 +50,11 @@ export interface CivilopediaEntry {
   effects: CivilopediaEffect[];
   /** A yield's group of yields (#1276): its own name for one straight from `Yield`, `Trade` for Corruption. */
   yield?: string;
+  /**
+   * A leader's (#2361): the civilization they lead, by its class name, and where their traits put them on each scale a
+   *  trait has a place on, from -1 to 1, by the scale's class name.
+   */
+  leader?: { civilization: string; places: { [scale: string]: number } };
   /** Other entries it points to, by their keys, as a game's plugin lists them for its own entries (#1821). */
   links?: string[];
   /** What its text is given to interpolate, as a game's plugin gives it for its own entries, so its numbers are the rules'. */
