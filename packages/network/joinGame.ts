@@ -1,5 +1,6 @@
 import { beginProgress } from '@civ-clone/ui-platform/lib/progress';
 import GuestWorker from './GuestWorker';
+import build from '@civ-clone/ui-client/lib/build';
 import loadNetwork from './lib/loadNetwork';
 import { JoinProgress, NetworkPipe } from './types';
 
@@ -33,6 +34,7 @@ export const joinGame = async (
 
       try {
         return await network.join(link, {
+          version: build.version,
           onProgress: (progress) => {
             stage.end();
             stage = beginProgress(stages[progress]);
@@ -61,6 +63,8 @@ export const joinGame = async (
             ? 'Network.settingUp'
             : said === 'waiting'
             ? stages.connected
+            : said === 'gathering'
+            ? 'Network.Server.gathering'
             : null;
 
         if (stage !== null && !over) {

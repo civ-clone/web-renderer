@@ -7,7 +7,7 @@ import { claimedFingerprint } from '@civ-clone/ui-protocol/lib/gameCopy';
 import Transport from '@civ-clone/ui-client/Transport';
 import { setHosting } from '@civ-clone/ui-client/lib/hosting';
 import loadNetwork from './lib/loadNetwork';
-import { NetworkPipe, PipeState } from './types';
+import { Network, NetworkPipe, PipeState } from './types';
 
 // How long a guest whose connection has closed is waited for before the computer plays for them, in ms.
 const GRACE = 8000,
@@ -60,10 +60,19 @@ export type HostedGuests = {
 export const hostGames = async (
   transport: Transport,
   page: string,
-  // How long each wait is, for the suites to shorten.
-  { grace = GRACE, helloWithin = HELLO_WITHIN } = {}
+  // How long each wait is, for the suites to shorten. And what makes the connections, for a server (#165), which has no
+  //  page to fetch it, nor menus to tell of it.
+  {
+    grace = GRACE,
+    helloWithin = HELLO_WITHIN,
+    connecting = null,
+  }: {
+    grace?: number;
+    helloWithin?: number;
+    connecting?: Pick<Network, 'host'> | null;
+  } = {}
 ): Promise<HostedGuests> => {
-  const network = await loadNetwork(),
+  const network = connecting ?? (await loadNetwork()),
     pipes: Map<string, NetworkPipe> = new Map(),
     states: Map<string, PipeState> = new Map(),
     // The connections whose page has said it is here. Until it has, a page is sent nothing and has no seat: what it
@@ -296,12 +305,14 @@ export const hostGames = async (
   });
 
   // For the page's menus, which load a save with whoever is here in it (#2128).
-  setHosting({
-    guests: () => [...seated],
-    name: (guest) => names.get(guest) ?? '',
-    settingUp: () => say('setup'),
-    waiting: () => say('waiting'),
-  });
+  if (connecting === null) {
+    setHosting({
+      guests: () => [...seated],
+      name: (guest) => names.get(guest) ?? '',
+      settingUp: () => say('setup'),
+      waiting: () => say('waiting'),
+    });
+  }
 
   return {
     link: room.link,
@@ -346,7 +357,11 @@ export const hostGames = async (
       leaving.clear();
       seated.clear();
       names.clear();
-      setHosting(null);
+
+      if (connecting === null) {
+        setHosting(null);
+      }
+
       room.close();
     },
   };

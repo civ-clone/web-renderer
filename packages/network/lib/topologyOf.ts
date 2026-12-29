@@ -22,4 +22,19 @@ export const topologyOf = (gameData: unknown): string => {
   return typeof topologyId === 'string' ? topologyId : 'square';
 };
 
+/** Whose game it is, by player id: the player it was sent to (#165). */
+export const playerOf = (gameData: unknown): string | null => {
+  const { hierarchy, objects } = (gameData ?? {}) as {
+      hierarchy?: unknown;
+      objects?: { [id: string]: unknown };
+    },
+    root = isRef(hierarchy) ? objects?.[hierarchy['#ref']] : hierarchy,
+    player = (root as { player?: unknown } | undefined)?.player,
+    id = isRef(player)
+      ? player['#ref']
+      : (player as { id?: unknown } | undefined)?.id;
+
+  return typeof id === 'string' ? id : null;
+};
+
 export default topologyOf;

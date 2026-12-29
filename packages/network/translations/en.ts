@@ -51,6 +51,24 @@ i18next.addResources('en', 'default', {
   'Network.Join.title': 'Join a game',
   'Network.Menu.invite': 'Play with others',
   'Network.Menu.key.invite': 'W',
+  // A game on a server (#165), and why the server let this page go.
+  'Network.Server.broken':
+    'This game has stopped working on the server, so it can’t be played for now.',
+  'Network.Server.busy':
+    'The server is playing as many games as it has room for. Load the page again in a while to try once more.',
+  'Network.Server.elsewhere':
+    'You have opened this game somewhere else, so this page has left it. Load the page again to play here instead.',
+  'Network.Server.full': 'Everybody this game is for has already joined it.',
+  'Network.Server.gathering':
+    'Connected. The game starts once everybody has joined and chosen who to play as…',
+  'Network.Server.idle':
+    'Nobody has done anything for a while, so the server has saved the game and put it away. Load the page again to carry on.',
+  'Network.Server.kept':
+    'The server keeps this game, and saves it as it goes: open the same link again to carry on.',
+  'Network.Server.no-room':
+    'There is no game at this link. It may have been put away for good after a long time.',
+  'Network.Server.version':
+    'This page and the server have different versions of the game. Load the page again, and if that doesn’t help, the server needs updating.',
   'Network.settingUp': 'The host is setting the game up…',
   'Network.Host.unreachable':
     'Nowhere to meet new players can be reached just now, so nobody new can join.',

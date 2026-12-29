@@ -105,8 +105,9 @@ Nothing is being built at the moment. In the order I'd take them:
   [#2444](https://github.com/civ-clone/web-renderer/issues/2444),
   [#2462](https://github.com/civ-clone/web-renderer/issues/2462) and
   [#2505](https://github.com/civ-clone/web-renderer/issues/2505).
-- **Later:** a dedicated host where no player holds the engine
-  ([#165](https://github.com/civ-clone/web-renderer/issues/165)).
+- **A dedicated host, where no player holds the engine**
+  ([#165](https://github.com/civ-clone/web-renderer/issues/165)): a first version is built, and runs nowhere yet
+  ([dedicated-host.md](dedicated-host.md)).
 
 ## The short version
 

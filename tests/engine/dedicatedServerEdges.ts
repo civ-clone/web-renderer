@@ -1,0 +1,633 @@
+// What a page or anybody else can throw at the server for games between people (#165), which every game on it is on: none
+//  of it may stop the server. The game's process is a stand-in that does nothing, so this is quick; `dedicatedServer`
+//  plays real ones.
+import { ChildProcess, fork } from 'child_process';
+import { mkdirSync, mkdtempSync, readdirSync, writeFileSync } from 'fs';
+import serve, { countedAs } from '../../src/js/server/serve';
+import type { AddressInfo } from 'net';
+import Rooms from '../../src/js/server/Rooms';
+import Store, { nameOf } from '../../src/js/server/Store';
+import { WebSocket } from 'ws';
+import { connect } from 'net';
+import { join } from 'path';
+import { joinServer, seatKey } from '@civ-clone/ui-network/joinServer';
+import { readServerLink } from '@civ-clone/ui-network/lib/serverLink';
+import { refusalIn } from '@civ-clone/ui-network/lib/refusals';
+import { randomBytes } from 'crypto';
+import { tmpdir } from 'os';
+
+const failures: string[] = [];
+let checks = 0;
+
+const expect = (what: string, actual: unknown, expected: unknown): void => {
+    checks++;
+
+    const [a, e] = [actual, expected].map((value) => JSON.stringify(value));
+
+    if (a !== e) {
+      failures.push(`${what}\n    expected: ${e}\n    actual:   ${a}`);
+    }
+  },
+  wait = (ms: number): Promise<void> =>
+    new Promise((resolve) => setTimeout(resolve, ms)),
+  until = async (what: string, done: () => boolean): Promise<void> => {
+    for (let i = 0; i < 600; i++) {
+      if (done()) {
+        return;
+      }
+
+      await wait(50);
+    }
+
+    throw new Error(`never: ${what}`);
+  };
+
+const directory = mkdtempSync(join(tmpdir(), 'dedicated-edges-')),
+  stub = join(directory, 'game.js'),
+  children: ChildProcess[] = [],
+  told: string[] = [],
+  KEY = 'the key to make a room with';
+
+writeFileSync(join(directory, 'index.html'), 'the page');
+mkdirSync(join(directory, 'dist'));
+writeFileSync(join(directory, 'dist', 'large.js'), 'x'.repeat(8_000_000));
+writeFileSync(
+  stub,
+  // Says what it is told that matters here, and does none of it: what a game would say, it is given to say, once with
+  //  its last breath.
+  `process.on('message', (message) => {
+    if (message.say) {
+      process.send(message.say, () => message.last && process.kill(process.pid, 'SIGKILL'));
+      return;
+    }
+    const said = JSON.stringify(message);
+    ['"start"', '"save"', '"load"', 'choosePluginSet'].filter((what) => said.includes(what)).forEach((stub) => process.send({ stub }));
+  }); process.on('disconnect', () => process.exit(0)); process.send({ channel: 'ready' });`
+);
+
+const run = async (): Promise<void> => {
+  const rooms = new Rooms(new Store(join(directory, 'data')), {
+      heap: 64,
+      games: 2,
+      rooms: 20,
+      emptyFor: 60000,
+      idleFor: 60000,
+      stuckFor: 60000,
+      forgetAfter: 60 * 60 * 1000,
+      placeKept: 500,
+      choosingKept: 1000,
+      start: () => {
+        const child = fork(stub, [], { serialization: 'advanced' });
+
+        children.push(child);
+        child.on('message', ({ stub }: any) => stub && told.push(stub));
+
+        return child;
+      },
+    }),
+    server = serve(
+      rooms,
+      {
+        address: 'http://localhost',
+        connections: 100,
+        createKey: KEY,
+        origins: [],
+        page: directory,
+        perAddress: 6,
+        proxied: false,
+      },
+      'one',
+      { stillFor: 1500, mostRequests: 24 }
+    );
+
+  await new Promise<void>((resolve) =>
+    server.listen(0, '127.0.0.1', () => resolve())
+  );
+
+  const { port } = server.address() as AddressInfo,
+    raw = (line: string): Promise<string> =>
+      new Promise((resolve) => {
+        const socket = connect(port, '127.0.0.1', () =>
+          socket.write(`${line}\r\nHost: x\r\nConnection: close\r\n\r\n`)
+        );
+        let said = '';
+
+        socket.on('data', (data) => (said += data));
+        socket.on('error', () => resolve('error'));
+        socket.on('close', () => resolve(said.split('\r\n')[0]!));
+      }),
+    make = async (people: number, more: object = {}): Promise<string> => {
+      const response = await fetch(`http://127.0.0.1:${port}/rooms`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${KEY}` },
+        body: JSON.stringify({ people, computers: 1, ...more }),
+      });
+
+      return readServerLink(((await response.json()) as any).link)!.room;
+    },
+    Socket: any = class extends WebSocket {
+      constructor(address: string) {
+        super(address, { origin: 'http://localhost' });
+      }
+    },
+    enter = (room: string, key: string) =>
+      joinServer(
+        { server: `ws://127.0.0.1:${port}/play`, room },
+        {
+          key: key.padEnd(24, '-'),
+          version: 'one',
+          WebSocket: Socket,
+          triedFor: 0,
+          refused: new Map(),
+        }
+      ),
+    refusal = (joining: Promise<unknown>): Promise<unknown> =>
+      joining.then(
+        () => 'let in',
+        (error) => refusalIn(error) ?? 'not reached'
+      );
+
+  // Addresses that aren't any.
+  for (const path of [
+    '//',
+    '///',
+    'http://[',
+    '/%',
+    '/%00',
+    '/../../etc/passwd',
+  ]) {
+    expect(
+      `${path} is answered`,
+      /^HTTP\/1\.1 (200|400|404) /.test(await raw(`GET ${path} HTTP/1.1`)),
+      true
+    );
+  }
+
+  // A message nested as deep as fits, after enough of them to have it read at all.
+  const deep = (levels: number): string =>
+      '['.repeat(levels) + ']'.repeat(levels),
+    first = await make(2);
+
+  for (const levels of [42, 1000, 3000, 5000, 8000, 30000]) {
+    const socket = new Socket(`ws://127.0.0.1:${port}/play`);
+    let code = 0;
+
+    socket.on('close', (closed: number) => (code = closed));
+    await new Promise((resolve) => socket.on('open', resolve));
+    socket.send(
+      JSON.stringify({
+        room: first,
+        key: 'deep'.padEnd(24, '-'),
+        version: 'one',
+      })
+    );
+    await new Promise((resolve) => socket.once('message', resolve));
+
+    socket.send(JSON.stringify({ hello: true }));
+    socket.send(deep(levels));
+    await until(
+      `a message ${levels} deep closes its connection`,
+      () => code !== 0
+    );
+    expect(`${levels} deep is refused`, code, 1007);
+  }
+
+  // More than a page has to say.
+  const talker = new Socket(`ws://127.0.0.1:${port}/play`);
+  let silenced = 0;
+
+  talker.on('close', (code: number) => (silenced = code));
+  await new Promise((resolve) => talker.on('open', resolve));
+  talker.send(
+    JSON.stringify({
+      room: first,
+      key: 'talker'.padEnd(24, '-'),
+      version: 'one',
+    })
+  );
+  await new Promise((resolve) => talker.once('message', resolve));
+
+  for (let i = 0; i < 12; i++) {
+    talker.send(JSON.stringify('x'.repeat(60000)));
+  }
+
+  await until('it is let go', () => silenced !== 0);
+  expect('for sending too much', silenced, 1008);
+
+  // A place given up before the game starts is somebody else's.
+  await wait(800);
+
+  const room = await make(2),
+    ann = await enter(room, 'ann'),
+    gone = await enter(room, 'gone');
+
+  expect(
+    'a room for two is full with two',
+    await refusal(enter(room, 'bob')),
+    'full'
+  );
+  gone.close();
+  await wait(800);
+  expect(
+    'and has a place once one has gone',
+    await refusal(enter(room, 'bob')),
+    'let in'
+  );
+  ann.close();
+
+  // Once it has started, while they choose who to play as, a place is its player's whether they are here or not.
+  const both = async (into: string): Promise<{ close(): void }[]> => {
+      const pipes = await Promise.all(
+        ['ann', 'bob'].map((key) => enter(into, key))
+      );
+
+      pipes.forEach((pipe, index) =>
+        pipe.send({ hello: true, name: ['ann', 'bob'][index] })
+      );
+
+      return pipes;
+    },
+    ending = async (): Promise<void> => {
+      const child = children.at(-1)!;
+
+      child.kill('SIGKILL');
+      await until('its process ends', () => child.signalCode !== null);
+    };
+
+  await wait(300);
+  await ending();
+  await wait(300);
+  told.length = 0;
+
+  const started = await make(2),
+    [anns, bobs] = await both(started);
+
+  await until('it is told to start', () => told.includes('"start"'));
+  anns!.close();
+  await wait(800);
+  expect(
+    'nobody else has the place of somebody away as they choose',
+    await refusal(enter(started, 'carl')),
+    'full'
+  );
+
+  const back = await enter(started, 'ann');
+
+  expect('who have it when they are back', back !== null, true);
+
+  // It stops with nothing saved: the places are for whoever comes, once those who had them have had time to.
+  back.close();
+  bobs!.close();
+  await ending();
+  await wait(800);
+  expect(
+    'a game that stops before its first save has places again',
+    [
+      await refusal(enter(started, 'carl')),
+      await refusal(enter(started, 'dee')),
+    ],
+    ['let in', 'let in']
+  );
+  await wait(300);
+  await ending();
+
+  // Its process ends as its rules are loaded: unlucky once, and not broken.
+  told.length = 0;
+
+  const ruled = await make(2, { set: 'civ2', addOns: [] });
+
+  await both(ruled);
+  await until('it is told its rules', () => told.includes('choosePluginSet'));
+  await ending();
+  await wait(300);
+  expect(
+    'a game that stops as its rules are loaded can be opened again',
+    await refusal(enter(ruled, 'ann')),
+    'let in'
+  );
+  await wait(300);
+  await ending();
+  await wait(300);
+
+  // Gone, back, and gone again: a place is kept from the last time.
+  const blinks = await make(2),
+    steady = await enter(blinks, 'ann');
+
+  (await enter(blinks, 'bob')).close();
+  await wait(300);
+  (await enter(blinks, 'bob')).close();
+  await wait(300);
+  expect(
+    'a place is kept from when somebody was last here',
+    await refusal(enter(blinks, 'carl')),
+    'full'
+  );
+  steady.close();
+  await wait(100);
+  await ending();
+  await wait(100);
+
+  // Put away as they choose who to play as, and somebody back before its process has ended.
+  told.length = 0;
+
+  const slow = await make(2),
+    slowly = await both(slow);
+
+  await until('it starts', () => told.includes('"start"'));
+  slowly.forEach((pipe) => pipe.close());
+  await wait(300);
+
+  const dying = children.at(-1)!,
+    kill = dying.kill.bind(dying);
+  let asked = false;
+
+  dying.kill = (signal): boolean => {
+    asked = true;
+    setTimeout(() => kill(signal), 500);
+
+    return true;
+  };
+  rooms.tend(Date.now() + 61000);
+  await until('it is to end', () => asked);
+  await refusal(enter(slow, 'ann'));
+  await until('it has ended', () => dying.signalCode !== null);
+  await wait(300);
+  told.length = 0;
+  await both(slow);
+  await until('it starts again from nothing', () => told.includes('"start"'));
+  expect('and is told of no save', told.includes('"load"'), false);
+  await ending();
+  await wait(300);
+
+  // Everybody goes as they choose: it doesn't play on without them.
+  told.length = 0;
+
+  const left = await make(2),
+    leaving = await both(left);
+
+  await until('it starts for them', () => told.includes('"start"'));
+  leaving.forEach((pipe) => pipe.close());
+
+  const alone = children.at(-1)!;
+
+  await until('it is ended', () => alone.signalCode !== null);
+  await wait(800);
+  expect(
+    'a game nobody has had a turn in ends with nobody in it',
+    [await refusal(enter(left, 'carl')), await refusal(enter(left, 'dee'))],
+    ['let in', 'let in']
+  );
+  await wait(300);
+  await ending();
+  await wait(300);
+
+  // Its process ends while its first save is on its way to the disk.
+  told.length = 0;
+
+  const saved = await make(2),
+    seats = ['ann', 'bob'].map((key) => nameOf(saved, key.padEnd(24, '-')));
+
+  await both(saved);
+  await until('it starts too', () => told.includes('"start"'));
+  // Only one of them has been sent their game: whose the other is, the save says.
+  [
+    { channel: 'gameData', data: { hierarchy: { player: { id: 'one' } } } },
+    { channel: 'turnStarted' },
+  ].forEach((message) =>
+    children.at(-1)!.send({
+      say: { channel: 'remote', data: { seat: seats[0], message } },
+    })
+  );
+  await until('it is asked for a save', () => told.includes('"save"'));
+  children.at(-1)!.send({
+    say: {
+      channel: 'saveGame',
+      data: {
+        data: JSON.stringify({
+          clients: ['one', 'two'].map((playerId) => ({
+            playerId,
+            kind: 'human',
+          })),
+          // Long enough in the packing for the process to be gone first.
+          filler: randomBytes(6_000_000).toString('base64'),
+        }),
+      },
+    },
+    last: true,
+  });
+
+  const store = new Store(join(directory, 'data'));
+
+  await until('it is saved', () => store.saved(nameOf(saved)));
+  await wait(300);
+  expect(
+    'a save that outlives its process is still theirs',
+    Object.values(store.read(nameOf(saved))!.players).sort(),
+    ['one', 'two']
+  );
+  expect('and nobody else’s', await refusal(enter(saved, 'carl')), 'full');
+  await enter(saved, 'ann');
+  await until('and is put back', () => told.includes('"load"'));
+  await ending();
+
+  // A link can name any server: none is told the key that a player has to a room on another.
+  const kept: { [name: string]: string } = {};
+
+  Object.defineProperty(globalThis, 'navigator', {
+    value: {},
+    configurable: true,
+  });
+  Object.defineProperty(globalThis, 'localStorage', {
+    value: {
+      getItem: (name: string) => kept[name] ?? null,
+      setItem: (name: string, value: string) => void (kept[name] = value),
+    },
+    configurable: true,
+  });
+
+  const [here, hereAgain, elsewhere] = [
+    await seatKey({ server: 'wss://here.example/play', room: first }),
+    await seatKey({ server: 'wss://here.example/play', room: first }),
+    await seatKey({ server: 'wss://elsewhere.example/play', room: first }),
+  ];
+
+  expect('a player has one key to a room', here === hereAgain, true);
+  expect('and another to it elsewhere', here === elsewhere, false);
+
+  // Files, and connections that are refused, of whoever goes half-way or never goes.
+  const held = (): number => readdirSync('/dev/fd').length,
+    connections = (): Promise<number> =>
+      new Promise((resolve) =>
+        server.getConnections((error, count) => resolve(count))
+      ),
+    // One is kept by what asked for the rooms.
+    connected = await connections(),
+    before = held(),
+    leavers = Array.from({ length: 20 }, () => {
+      const socket = connect(port, '127.0.0.1', () =>
+        socket.write('GET /dist/large.js HTTP/1.1\r\nHost: x\r\n\r\n')
+      );
+
+      socket.once('data', () => socket.destroy());
+      socket.on('error', () => {});
+
+      return socket;
+    }),
+    stayers = Array.from({ length: 20 }, () => {
+      const socket = connect(
+        { port, host: '127.0.0.1', allowHalfOpen: true },
+        () =>
+          socket.write(
+            'GET /elsewhere HTTP/1.1\r\nHost: x\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n'
+          )
+      );
+
+      socket.resume();
+      socket.on('error', () => {});
+
+      return socket;
+    });
+
+  await until('they have gone', () =>
+    leavers.every(({ destroyed }) => destroyed)
+  );
+  await wait(800);
+
+  expect(
+    'no refused connection is held open',
+    (await connections()) <= connected,
+    true
+  );
+  stayers.forEach((socket) => socket.destroy());
+  await wait(300);
+  expect('nor a file that was half sent', held() <= before + 2, true);
+
+  // Files asked for and never taken.
+  const starts: string[] = [],
+    idle = Array.from({ length: 30 }, () => {
+      const socket = connect(port, '127.0.0.1', () =>
+        socket.write('GET /dist/large.js HTTP/1.1\r\nHost: x\r\n\r\n')
+      );
+
+      socket.once('data', (data) => {
+        starts.push(String(data).slice(9, 12));
+        socket.pause();
+      });
+      socket.on('error', () => {});
+
+      return socket;
+    });
+
+  await until('each is answered', () => starts.length === 30);
+  expect(
+    'an address may ask for only so much at once',
+    starts.filter((status) => status === '429').length,
+    6
+  );
+
+  // Two of its waits, at most, and as long as a connection is kept for another request.
+  let open = Infinity;
+
+  for (let tries = 0; tries < 60 && open > connected; tries++) {
+    await wait(250);
+    open = await connections();
+  }
+
+  expect('what stands still is ended', open <= connected, true);
+  // This end of each is still open, and is in this process too.
+  expect('with its file', held() <= before + idle.length + 2, true);
+  idle.forEach((socket) => socket.destroy());
+
+  // Connections that ask for nothing.
+  const silent = Array.from({ length: 80 }, () => {
+    const socket = connect(port, '127.0.0.1');
+
+    socket.on('error', () => {});
+
+    return socket;
+  });
+
+  await wait(500);
+  expect(
+    'an address may hold only so many open',
+    (await connections()) <= 64,
+    true
+  );
+  silent.forEach((socket) => socket.destroy());
+  await wait(300);
+
+  // One address has only so many connections, and an IPv6 network counts as one.
+  await wait(300);
+
+  const many = Array.from(
+      { length: 8 },
+      () => new Socket(`ws://127.0.0.1:${port}/play`)
+    ),
+    opened = await Promise.all(
+      many.map(
+        (socket) =>
+          new Promise<number>((resolve) => {
+            socket.on('open', () => resolve(1));
+            socket.on('error', () => resolve(0));
+          })
+      )
+    );
+
+  expect(
+    'an address has no more connections than it may',
+    opened.reduce((all, one) => all + one, 0),
+    6
+  );
+  expect(
+    'who a connection is counted as from',
+    [
+      '1.2.3.4',
+      '::ffff:1.2.3.4',
+      '2001:db8:1:2:3:4:5:6',
+      '2001:db8:1:2::9',
+      '::1',
+    ].map(countedAs),
+    ['1.2.3.4', '1.2.3.4', '2001:db8:1:2', '2001:db8:1:2', '0:0:0:0']
+  );
+
+  expect(
+    'and the server is still there',
+    await raw('GET / HTTP/1.1'),
+    'HTTP/1.1 200 OK'
+  );
+
+  // Told to stop with its games, as a terminal or systemd tells them all: it finishes.
+  many.forEach((socket) => socket.terminate());
+  await wait(300);
+  children.forEach((child) => child.kill('SIGKILL'));
+  await Promise.race([
+    rooms.close(),
+    wait(10000).then(() => Promise.reject(new Error('never stopped'))),
+  ]);
+  expect('it stops though its games already have', true, true);
+};
+
+run().then(
+  (): void => {
+    if (failures.length > 0) {
+      process.stderr.write(
+        `FAIL dedicatedServerEdges: ${
+          failures.length
+        } of ${checks}\n  ${failures.join('\n  ')}\n`
+      );
+      process.exit(1);
+    }
+
+    process.stdout.write(`PASS dedicatedServerEdges: ${checks} checks\n`);
+    process.exit(0);
+  },
+  (error: unknown): void => {
+    children.forEach((child) => child.kill('SIGKILL'));
+    process.stderr.write(
+      `FAIL dedicatedServerEdges: ${(error as Error).stack}\n  ${failures.join(
+        '\n  '
+      )}\n`
+    );
+    process.exit(1);
+  }
+);

@@ -234,12 +234,21 @@ export class Game implements IGame {
   #plugins: Plugins;
   #composition: Composition | null = null;
 
+  // Whether this is a game on a server (#165): nobody plays at its own page, so everybody who isn't connected is away,
+  //  and nobody is sent a copy of the whole game, which would show them what their seat may not see.
+  #dedicated: boolean;
+
   // What is set up for every game in this worker, new or loaded, each in the order it has always been registered
   //  (#869): the engine's events the page hears of, then the page's messages and requests, the larger each to a
   //  handler of its own and the rest answered in groups.
-  constructor(transport: Transport<TransportDataMap>, plugins: Plugins) {
+  constructor(
+    transport: Transport<TransportDataMap>,
+    plugins: Plugins,
+    { dedicated = false }: { dedicated?: boolean } = {}
+  ) {
     this.#transport = transport;
     this.#plugins = plugins;
+    this.#dedicated = dedicated;
 
     watchForUnbegunGame(engine);
     this.#spawnClients();
@@ -1238,10 +1247,13 @@ export class Game implements IGame {
 
     // One person plays at this page (#161): the first seat that is a person's and nobody's somewhere else. Any other is
     //  somebody who is away (#2128), and the game is passed on to them when their turn comes.
-    const here = seats.find(
-      (seat: Seat): boolean =>
-        seat.kind === 'human' && seat.remote === undefined
-    );
+    //  On a server (#165) nobody does.
+    const here = this.#dedicated
+      ? undefined
+      : seats.find(
+          (seat: Seat): boolean =>
+            seat.kind === 'human' && seat.remote === undefined
+        );
 
     const resolved = seats
       .map(
@@ -1403,6 +1415,11 @@ export class Game implements IGame {
   // Everybody is sent the same: the game as a save has it, which is all of it. What their page draws is still only
   //  what their seat may see.
   #sendCopies(fresh: boolean = true): void {
+    // On a server (#165) nobody is: what a player may not see stays there.
+    if (this.#dedicated) {
+      return;
+    }
+
     if (fresh) {
       this.#copiesAsked.clear();
     }
@@ -2162,12 +2179,17 @@ export class Game implements IGame {
       apart = people.filter(
         (playerId) => changed.get(playerId)?.remote === undefined
       ),
-      here =
-        apart.find((playerId) => changed.get(playerId)?.here === true) ??
-        opensAs(file as { opensAs?: unknown }, apart);
+      here = this.#dedicated
+        ? undefined
+        : apart.find((playerId) => changed.get(playerId)?.here === true) ??
+          opensAs(file as { opensAs?: unknown }, apart);
 
-    // A game hosted for others is played here too: the page with the game is somebody's in it.
-    if (people.length > apart.length && here === undefined) {
+    // A game hosted for others is played here too: the page with the game is somebody's in it. Not on a server (#165).
+    if (
+      !this.#dedicated &&
+      people.length > apart.length &&
+      here === undefined
+    ) {
       this.#transport.send('loadFailed', {
         message:
           'One of the people in the game has to play at this page, for others to join it.',
@@ -2179,7 +2201,7 @@ export class Game implements IGame {
     // Nobody from the game before this one.
     this.#forgetRemotes();
     this.#forgetAway();
-    this.#shared = people.length > 1;
+    this.#shared = this.#dedicated || people.length > 1;
     this.#handovers = handovers((file as { handovers?: unknown }).handovers);
     // Only what was said by and about the people the game now has: a seat given to the computer here has no say, and
     //  nothing agreed about it stands if it is later a person's again.

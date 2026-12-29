@@ -696,10 +696,18 @@ expect(
   ],
   [true, []]
 );
+// But for a server (#165), which is no page: a game's process, which is its `backend.ts`, and the room that talks to it.
 expect(
   'and nothing else in civ.one’s own code imports the worker client',
   sourcesUnder(join(root, 'src'))
-    .filter((path) => path !== backend)
+    .filter(
+      (path) =>
+        ![
+          backend,
+          join(root, 'src/js/server/game.ts'),
+          join(root, 'src/js/server/Room.ts'),
+        ].includes(path)
+    )
     .filter((path) =>
       importsOf(path).some((target) => packageOf(target) === 'worker-client')
     )

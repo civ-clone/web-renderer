@@ -18,7 +18,12 @@
     "./hostGames": "./hostGames.ts",
     "./hostLost": "./hostLost.ts",
     "./joinGame": "./joinGame.ts",
-    "./lib/networkAsked": "./lib/networkAsked.ts"
+    "./lib/codec": "./lib/codec.ts",
+    "./lib/networkAsked": "./lib/networkAsked.ts",
+    "./lib/refusals": "./lib/refusals.ts",
+    "./lib/serverLink": "./lib/serverLink.ts",
+    "./lib/topologyOf": "./lib/topologyOf.ts",
+    "./types": "./types.ts"
   },
   "peerDependencies": {
     "i18next": "^26.4.3",

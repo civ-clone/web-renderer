@@ -343,6 +343,9 @@
     "test:passed-on": "node tools/run-suite.js ui passedOn",
     "test:destroyed-person": "node tools/run-suite.js engine destroyedPerson",
     "test:remote-seat": "node tools/run-suite.js engine remoteSeat",
+    "test:dedicated-game": "node tools/run-suite.js engine dedicatedGame",
+    "test:dedicated-server": "node tools/dedicated-server-test.js",
+    "test:dedicated-server-edges": "node tools/run-suite.js engine dedicatedServerEdges",
     "test:seats": "node tools/run-suite.js engine seats",
     "test:start-handicap": "node tools/run-suite.js engine startHandicap",
     "test:lazy-plugins": "node tools/run-suite.js engine lazyPlugins",
@@ -418,6 +421,8 @@
     "ts:compile": "tsc --build tsconfig.json",
     "ts:compile:tests": "node tools/typecheck-tests.js",
     "ts:compile:strict": "node tools/strict-types.js",
+    "preserver": "npm run -s build:generate-plugins-ts",
+    "server": "node tools/server.js",
     "watch": "node esbuild.js watch",
     "test:stage-glow": "node tools/run-suite.js ui stageGlow",
     "test:suite-part": "node tools/run-suite.js ui suitePart",
@@ -668,6 +673,7 @@
     "@fontsource/source-sans-3": "5.3.1",
     "@types/node": "^24.19.2",
     "@types/three": "0.187.0",
+    "@types/ws": "^8.18.2",
     "esbuild": "^0.28.2",
     "esbuild-sass-plugin": "^3.7.0",
     "glob": "^13.0.6",
@@ -1010,6 +1016,7 @@
     "idb": "^7.1.1",
     "link-room": "^0.2.0",
     "marked": "^18.1.1",
-    "three": "0.187.0"
+    "three": "0.187.0",
+    "ws": "^8.23.4"
   }
 }
