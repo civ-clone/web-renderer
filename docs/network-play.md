@@ -67,9 +67,9 @@ Nothing is being built at the moment. In the order I'd take them:
 
 **To decide, before any of it is offered without the flag**
 
-- **Whether to offer it.** Every part is merged and reaches civ.one, but starting or hosting such a game takes
-  `?p2p=1` in the address (a file somebody is sent opens without it). Taking the flag away is a decision, not a
-  piece of work.
+- **Whether to offer it.** Every part is merged and reaches civ.one, but starting, hosting or joining such a game takes
+  `?p2p=1` in the address (a file somebody is sent opens without it). Taking the flag away is a decision, not a piece of
+  work.
 - **Two people on two home networks, by hand,** which has not been done in civ.one ([Limits](#limits)): it is the
   case that can fail, and Safari and a Firefox host are untried.
 - **A relay (TURN), and whether to run a rendezvous of my own after all**
@@ -421,9 +421,10 @@ Two things that run taught:
 - **A public tracker being down is normal.** One of the three both sources list was unreachable on the day. The
   signaller announces on all of them and needs any one, and the default list is the two that answered.
 - **A player who vanishes is noticed slowly.** A page that closes cleanly says so at once. One that is killed is only
-  noticed when ICE gives up, which took some tens of seconds. Since 0.2.0 the library has a heartbeat of its own: a
-  peer not heard from for six seconds is `unsteady`, and after thirty it is closed. civ.one waits eight seconds more
-  for a guest whose connection has closed before the computer plays their seat.
+  noticed when ICE gives up, which took some tens of seconds. Since 0.2.0 the library has a heartbeat of its own: a peer
+  not heard from for six seconds is `unsteady`, and after thirty it is closed. civ.one waits eight seconds more for a
+  guest whose connection has closed before treating them as gone: their seat then waits for them
+  ([below](#from-live-play-to-a-file)).
 
 ### Trying it
 
@@ -470,8 +471,8 @@ this one, this says what was built.
   an alliance, a gift, maps) is only applied inside such a meeting.
 - **Between two people, the page opens nothing of its own accord** since #1798. Under the Civilization rules a
   Diplomat's Meet with Leader against a person's city still runs the script; Civilization II has no such order.
-- **A seat the computer is minding is a gap.** A guest the computer plays for is played by a computer player's client, which
-  has no such check: it can open the Civilization script against a person, who is then asked with no time limit,
+- **A seat the computer is minding is a gap.** A guest the computer plays for is played by a computer player's client,
+  which has no such check: it can open the Civilization script against a person, who is then asked with no time limit,
   and it answers computer players' talks for the seat, peace included.
 - **What the engine already has that this can use:** the proposals themselves (`OfferPeace`, `OfferCeasefire`,
   `ProposeAlliance`, `ExchangeKnowledge`, `Gift`, `ShareMaps` and the rest, in `library-diplomacy`), what making
@@ -640,8 +641,9 @@ comes back is sent with the rest.
 ### A seat the computer is minding
 
 A guest that has gone before the game starts, or whom the others have agreed the computer should play for
-([below](#somebody-who-has-stopped-playing)), is played by the computer until they are back. The computer is minding
-the seat and makes no agreement for its player. It still moves and fights for them, and where the rules allow it that can break a treaty:
+([below](#somebody-who-has-stopped-playing)), is played by the computer until they are back. The computer is minding the
+seat and makes no agreement for its player. The same holds for a guest who is waited for and for somebody away by file,
+whose seats nobody plays. It still moves and fights for them, and where the rules allow it that can break a treaty:
 
 - it makes and answers no offers, so offers to that seat lapse in the ordinary way unless its player is back first;
 - a pick owed to that seat from an exchange waits until its player is back;
@@ -803,7 +805,8 @@ A game that is passed on can be played live from any of its files, by whoever ha
 - **The page says which seat is its own** (`Seat.here`), as the file may be for one of those who joined to open. The
   worker (`Game#load`) plays that seat at the page, gives each named guest's seat a transport of its own as a new game
   does, and treats every other person as away. A seat given to somebody who isn't connected is somebody away's. For
-  somebody who went while the game was being put back, the computer plays, as for anybody whose connection goes.
+  somebody who went while the game was being put back, the computer plays, as for a guest who goes before a game has
+  started.
 - **Whoever joined is sent the game as it is put back,** once, with what the file kept for them to be told. Those who
   haven't been sent a game yet are told the host is setting one up while the resume window is open.
 - **A load that doesn't ask about seats leaves a guest's seat as somebody away's.** The seat is a person's in the file,
@@ -849,9 +852,8 @@ Everybody in a game played from more than one page says what they are called.
 - **Whoever joins is asked before anything is connected,** and the host before there is a link to send or a game to
   start. Neither goes on without a name. The name given last time in the same browser is offered first
   (`localStorage`, `civ.playerName`).
-- **A guest is asked once for a tab** (`sessionStorage`, the same key). A page loaded again in the middle of a game
-  goes straight back as who it was: the host waits only moments for a page that has gone before the computer plays
-  its turn.
+- **A guest is asked once for a tab** (`sessionStorage`, the same key). A page loaded again in the middle of a game goes
+  straight back as who it was: the host waits only moments for a page that has gone before treating its player as gone.
 - **A name is a label, never who somebody is.** A guest's page sends it with the word that it is here (`hello`), and the
   host's page reads it only from the one such word it heeds for a connection. It is cleaned as it arrives
   (`cleanPlayerName`: no tag, control or direction characters, at most 32 characters) and only ever shown as text. A
@@ -1026,9 +1028,8 @@ A game that ends with people away from it is theirs to see ended too
 
 - **Starting such a game needs the flag; opening one doesn't.** Whoever is sent a file opens it with Load Game at any
   page.
-- **A guest doesn't compare the game's history with what their browser remembers,** as a file opened does, until
-  they open their copy as a file: it has the history in it. Comparing as the copy arrives comes with going from live
-  play to a file, which is when a guest's copy first becomes the game.
+- **A guest doesn't compare the game's history with what their browser remembers,** as a file opened does, until they
+  open their copy as a file: it has the history in it. Comparing as the copy arrives is still to build.
 - **Guests aren't shown each other's names** while playing, though their copy of the game has them.
 - **The copy is made on the worker's and the page's own threads:** a very late game pauses for the moments above as
   each round starts.
