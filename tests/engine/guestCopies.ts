@@ -480,12 +480,40 @@ loading === -1 &&
 
     // Back, at a page that says which copy it holds.
     had = copies().length;
+
+    const backAt = guest.length;
+
     receivers.get('remote')!({
       seat: 'guest',
       here: true,
       copy: kept.fingerprint,
     });
     await settled();
+
+    const marker = copies().at(-1)!.data,
+      sinceBack = guest.slice(backAt).map(({ channel }) => channel);
+
+    // Their page is sent the game before it is told which copy is of it: the other way about, the page would take
+    //  the copy for one of a game it no longer has.
+    expect(
+      'it is said after the game is sent again, and is of the game, the turn and the player the copy was',
+      [
+        sinceBack.indexOf('gameData') !== -1 &&
+          sinceBack.indexOf('gameData') < sinceBack.lastIndexOf('copy'),
+        [marker.game, marker.turn, marker.opensAs],
+        'whole' in marker || 'changes' in marker,
+      ],
+      [true, [kept.game, kept.turn, sent.opensAs], false]
+    );
+    expect(
+      'and a copy of another turn, or of another game, is not the one it says',
+      [
+        await kept.take({ ...marker, turn: marker.turn + 1 }),
+        await kept.take({ ...marker, game: 'another' }),
+        await kept.take({ ...marker, held: 'another' }),
+      ],
+      [false, false, false]
+    );
 
     expect(
       'a guest back with the copy they would be sent is sent only that it is the one, which it is',
