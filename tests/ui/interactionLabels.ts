@@ -316,11 +316,11 @@ const rendered = (label: string): boolean =>
   //  over (#2206), so it doesn't say that knowledge is exchanged. After the rest, as its words are added to Civ1's.
   await import('../../translations/civ2-diplomacy/en');
 
-  const exchange = (...terms: object[]) =>
+  const accepted = (name: string, ...terms: object[]) =>
     interactionLabel(
       entity('Accept', ['Resolution'], {
         proposal: {
-          ...(proposal('ExchangeKnowledge') as object),
+          ...(proposal(name) as object),
           settled: { terms },
         },
       }),
@@ -330,13 +330,24 @@ const rendered = (label: string): boolean =>
 
   expect(
     'their answer to an exchange they sold us an advance for',
-    exchange(),
-    'You have what you paid for. We have nothing to exchange.'
+    accepted('ExchangeKnowledge'),
+    'You have what you paid for.'
   );
   expect(
     'their answer to an exchange they make',
-    exchange({ _: 'AdvanceTerm' }),
+    accepted('ExchangeKnowledge', { _: 'AdvanceTerm' }),
     "OK, let's exchange knowledge."
+  );
+
+  expect(
+    'their answer to a call for help they sold us an advance for',
+    accepted('AskAlly'),
+    'You have what you paid for.'
+  );
+  expect(
+    'their answer to a call for help they give',
+    accepted('AskAlly', { _: 'AdvanceTerm' }),
+    'We will help you, as allies should.'
   );
 
   finished = true;
