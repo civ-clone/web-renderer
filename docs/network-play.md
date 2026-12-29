@@ -21,13 +21,13 @@ that is said here.
   `unsteady` or `closed`), **and knows a page that comes back** (a key the page keeps for the tab, so the host sees
   the same member and can give it its place again). The card game uses both: a player whose connection goes gets
   their seat back.
-- **A first cut in civ.one, behind `?p2p=1`:** civ-clone/web-renderer#1798, merged and not offered in any menu
-  without the flag. The host's page shows a link and relays between the worker and each guest; the worker gives each
-  guest's seat a transport and a client of its own, so the visibility filter that serves the local player serves
-  them; a guest's page has no worker. In that first cut a guest whose connection went was waited for, then played by the
-  computer until they were back; that has since changed (the game waits, and is offered as a file, below). What it
-  doesn't do yet is in civ-clone/web-renderer#1830. It also has no setting yet for ICE servers
-  or the rendezvous, and doesn't keep the host's signing key, so a host that loads its page again makes a new link.
+- **A first cut in civ.one, behind `?p2p=1`:** civ-clone/web-renderer#1798, merged and not offered in any menu without
+  the flag. The host's page shows a link and relays between the worker and each guest; the worker gives each guest's
+  seat a transport and a client of its own, so the visibility filter that serves the local player serves them; a guest's
+  page has no worker. In that first cut a guest whose connection went was waited for, then played by the computer until
+  they were back; that has since changed (the game waits, and is offered as a file, below). What it doesn't do yet is in
+  civ-clone/web-renderer#1830. It also has no setting yet for ICE servers or the rendezvous, and doesn't keep the host's
+  signing key, so a host that loads its page again makes a new link.
 - **Played by hand in civ.one:** a Chrome host and a Firefox guest on one machine, past turn 80.
 - **Talks between two people are built in part** ([below](#talks-between-two-people)): one sends an offer and the other
   answers it on their own turn. Without a plugin, the offer is peace. With the Deals add-on, it can be a
@@ -44,8 +44,8 @@ that is said here.
   - the computer playing for somebody who has stopped, once the others agree;
   - a person whose civilization is destroyed being told so while the game goes on for the rest;
   - a game that ends being offered as a file for each of those who are away, each seeing their own ending.
-- **Run in a browser for most of it, by script:** two or three pages of one Chrome through a game by file, taking turns at
-  one page, the vote, going from live to a file, the host being lost, and an ended game's file. Three follow-ups
+- **Run in a browser for most of it, by script:** two or three pages of one Chrome through a game by file, taking turns
+  at one page, the vote, going from live to a file, the host being lost, and an ended game's file. Three follow-ups
   (kept notices for a guest who has gone, a guest asking for the vote, and the last small fixes to names) and the
   destroyed-person ending were checked by their test suites only.
 - **Shown by its tests:** three isolated browser contexts of one Chromium, sharing nothing but the link, find each
