@@ -281,7 +281,8 @@ export const personalityControls = (
     return { toggle, row: null };
   }
 
-  const dials = setup.leaderScales().map((scale) => {
+  const groups = setup.leaderScaleGroups(),
+    dials = groups.flat().map((scale) => {
       const { name, low, high } = scaleLabels(scale),
         input = s<HTMLInputElement>(
           `<input type="range" name="place-${scale}" min="${-STEPS}" max="${STEPS}" step="1">`
@@ -368,6 +369,11 @@ export const personalityControls = (
         input.focus();
       });
 
+      // One listed under the scale it follows while it's left alone.
+      if (groups.some(([first]) => first === scale) === false) {
+        element.setAttribute('data-follows', '');
+      }
+
       return { scale, show, element };
     }),
     cellElement = document.createElement('td'),
@@ -410,7 +416,27 @@ export const personalityControls = (
       `<div class="setup-personality" role="group" aria-label="${t(
         'GameSetup.personality'
       )} ${number}"></div>`,
-      ...dials.map(({ element }) => element)
+      // A group for each scale that leads one, with those that follow it under it.
+      ...groups.map((group) => {
+        const members = group.map(
+            (scale) => dials.find((dial) => dial.scale === scale)!.element
+          ),
+          element = s(
+            '<div class="setup-personality-group"></div>',
+            ...members
+          );
+
+        // Told as a group under the name of the scale that leads it, where any follow it.
+        if (members.length > 1) {
+          element.setAttribute('role', 'group');
+          element.setAttribute(
+            'aria-labelledby',
+            elementId(members[0]!.querySelector('label')!)
+          );
+        }
+
+        return element;
+      })
     )
   );
   row.className = 'setup-personality-row';

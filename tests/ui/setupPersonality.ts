@@ -47,7 +47,8 @@ const expect = (description: string, actual: unknown, expected: unknown) => {
   }
 };
 
-const SCALES = ['AggressionScale', 'BoldnessScale', 'NerveScale'],
+// Boldness is offered last and drawn second, under the scale it follows: what is drawn is not the order offered.
+const SCALES = ['AggressionScale', 'NerveScale', 'BoldnessScale'],
   // Caesar is aggressive, and boldness follows aggression: the seat's own, where it has one.
   LEADERS: { [leader: string]: number } = { JuliusCaesar: 1, Hammurabi: -1 },
   civilizations = [
@@ -88,7 +89,16 @@ const fakeWorker = () => {
             ];
 
             if (query === null) {
-              return { scales: SCALES, unset: {} };
+              return {
+                scales: SCALES,
+                unset: {},
+                // Boldness, offered last, follows Aggression first of two, so it's drawn second; and one that names
+                //  itself and a scale nobody offers, which leads its own.
+                follows: {
+                  BoldnessScale: ['AggressionScale', 'NerveScale'],
+                  NerveScale: ['NerveScale', 'MilitarismScale'],
+                },
+              };
             }
 
             const leader = LEADERS[query.leader ?? ''] ?? 0;
@@ -156,6 +166,7 @@ const open = async (Setup: Asked) => {
             dial.querySelector('.high')!.textContent,
           ],
           input: dial.querySelector('input') as HTMLInputElement,
+          follows: dial.hasAttribute('data-follows'),
           reset: dial.querySelector('button') as HTMLButtonElement,
           unset: dial.hasAttribute('data-unset'),
         })
@@ -199,8 +210,15 @@ const run = async (): Promise<void> => {
 
     expect(
       `${id}: a page that doesn’t ask offers each computer’s seat the scales shown to change a game, of those the rules have`,
-      [plain.toggles().length, plain.dials().map(({ scale }) => scale)],
-      [plainSeats - 1, ['AggressionScale']]
+      [
+        plain.toggles().length,
+        plain.dials().map(({ scale }) => scale),
+        // The one dial is a group of its own, following nothing.
+        plain.rows()[2]!.querySelectorAll('.setup-personality-group').length,
+        plain.dials().some(({ follows }) => follows),
+        plain.rows()[2]!.querySelector('[role=group] [role=group]'),
+      ],
+      [plainSeats - 1, ['AggressionScale'], 1, false, null]
     );
   }
 
@@ -275,6 +293,33 @@ const run = async (): Promise<void> => {
     click(view.toggles()[0]!);
     await settle();
 
+    expect(
+      `${id}: the dials are in groups, each scale with those that follow it under it, marked`,
+      [
+        Array.from(
+          view.rows()[2]!.querySelectorAll('.setup-personality-group')
+        ).map((group) =>
+          Array.from(group.querySelectorAll('.setup-personality-dial')).map(
+            (dial) => dial.getAttribute('data-scale')
+          )
+        ),
+        view.dials().map(({ follows }) => follows),
+        // A group with followers is named by the scale that leads it; one alone isn't a group to a reader.
+        Array.from(
+          view.rows()[2]!.querySelectorAll('.setup-personality-group')
+        ).map((group) =>
+          group.getAttribute('role') === 'group'
+            ? document.getElementById(group.getAttribute('aria-labelledby')!)
+                ?.textContent
+            : null
+        ),
+      ],
+      [
+        [['AggressionScale', 'BoldnessScale'], ['NerveScale']],
+        [false, true, false],
+        ['Aggression', null],
+      ]
+    );
     expect(
       `${id}: opened, a row of dials follows the seat's, one for each scale, named, with its ends`,
       [
@@ -506,6 +551,22 @@ const run = async (): Promise<void> => {
         { kind: 'computer', name: '' },
       ],
     });
+
+  expect(
+    'groups straight from the setup, and one whose leader itself follows is listed alone',
+    [
+      setup.leaderScaleGroups(),
+      new GameSetup({
+        ...data,
+        leaderScales: ['A', 'B', 'C'],
+        leaderFollows: { B: ['A'], C: ['B'] },
+      }).leaderScaleGroups(),
+    ],
+    [
+      [['AggressionScale', 'BoldnessScale'], ['NerveScale']],
+      [['A', 'B'], ['C']],
+    ]
+  );
 
   setup.setPlace(setup.seats[0]!, 'AggressionScale', 0.2);
   setup.setPlace(setup.seats[0]!, 'BoldnessScale', 7);
