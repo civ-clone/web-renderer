@@ -316,7 +316,7 @@
   white-space: normal;
 
   input {
-    font-family: ui-monospace, monospace;
+    font-family: var(--font-mono);
     margin: 0;
     min-width: 0;
     // The whole of its column: a text field is otherwise as narrow as the setup's other ones.
