@@ -49,6 +49,7 @@ import { instance as ruleRegistryInstance } from '@civ-clone/core-rule/RuleRegis
 import { instance as spaceshipRegistryInstance } from '@civ-clone/core-spaceship/SpaceshipRegistry';
 import { instance as tileImprovementRegistryInstance } from '@civ-clone/core-tile-improvement/TileImprovementRegistry';
 import { instance as traitRegistryInstance } from '@civ-clone/core-civilization/TraitRegistry';
+import { instance as unitRegistryInstance } from '@civ-clone/core-unit/UnitRegistry';
 import startCounting from './lib/counters';
 
 const failures: string[] = [];
@@ -321,6 +322,54 @@ const spaceshipOf = (
     researchOf(second, {})
   );
 
+  // Turns at war, attackers kept and cities overseas (#2361). The second and third players are at war (above). Two
+  //  turns start; they make peace; a third starts. The third player has one attacker by land throughout: its other
+  //  land unit defends better than it attacks, and its ship isn't a land unit.
+  class Land extends Unit {}
+
+  const unitWith = (
+    Type: typeof Unit,
+    player: Player,
+    attack: number,
+    defence: number
+  ): Unit =>
+    Object.assign(Object.create(Type.prototype), {
+      player: () => player,
+      attack: () => ({ value: () => attack }),
+      defence: () => ({ value: () => defence }),
+      destroyed: () => false,
+    });
+
+  unitRegistryInstance.register(
+    unitWith(Land, third, 4, 1),
+    unitWith(Land, third, 1, 2),
+    unitWith(Naval, third, 4, 1)
+  );
+  engine.emit('turn:start', 2);
+  engine.emit('turn:start', 3);
+  makePeace(dependencies, second, third);
+  await Promise.resolve();
+  engine.emit('turn:start', 4);
+
+  // A fifth player's cities: its first on one landmass, another beside it, one on a second landmass, and one whose
+  //  landmass can't be told. Only the one on the second landmass is overseas.
+  const fifth = new Player(),
+    onLand = (land: string | null): City =>
+      Object.assign(cityOfSize(fifth, 1)[0], { tile: () => ({ land }) });
+
+  playerRegistryInstance.register(fifth);
+  engine.emit('world:built', {
+    _landMassRegistry: {
+      getByTile: (tile: { land: string | null } | null) => tile?.land ?? null,
+    },
+  });
+  ['home', 'home', 'away', null].forEach((land): void => {
+    const city = onLand(land);
+
+    cityRegistryInstance.register(city);
+    engine.emit('city:created', city);
+  });
+
   const report = counting.report(),
     of = (player: Player) =>
       report.players.find(({ id }) => id === player.id())!;
@@ -335,8 +384,8 @@ const spaceshipOf = (
     ],
     [
       { ceasefire: 1, peace: 1, alliance: 2, war: 0 },
-      { ceasefire: 1, peace: 1, alliance: 2, war: 1 },
-      { ceasefire: 0, peace: 0, alliance: 1, war: 1 },
+      { ceasefire: 1, peace: 2, alliance: 2, war: 1 },
+      { ceasefire: 0, peace: 1, alliance: 1, war: 1 },
       { ceasefire: 0, peace: 0, alliance: 1, war: 0 },
     ]
   );
@@ -348,7 +397,27 @@ const spaceshipOf = (
       report.game.alliance,
       report.game.war,
     ],
-    [1, 1, 3, 1]
+    [1, 2, 3, 1]
+  );
+  expect(
+    'the turns that started at war, until the peace, and none for players never at war',
+    [
+      of(second).turnsAtWar,
+      of(third).turnsAtWar,
+      of(first).turnsAtWar,
+      of(fourth).turnsAtWar,
+    ],
+    [2, 2, 0, 0]
+  );
+  expect(
+    "a player's attackers by land, added up over each turn's start",
+    [of(third).attackerTurns, of(first).attackerTurns],
+    [3, 0]
+  );
+  expect(
+    "cities on another landmass than a player's first, and none where its first city's landmass can't be told",
+    [of(fifth).citiesOverseas, of(third).citiesOverseas],
+    [1, 0]
   );
   expect(
     'government changes after the first turn, revolutions into Anarchy, and a collapse',

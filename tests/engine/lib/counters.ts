@@ -27,6 +27,7 @@ import { instance as playerResearchRegistryInstance } from '@civ-clone/core-scie
 import { instance as spaceshipRegistryInstance } from '@civ-clone/core-spaceship/SpaceshipRegistry';
 import { instance as tileImprovementRegistryInstance } from '@civ-clone/core-tile-improvement/TileImprovementRegistry';
 import { instance as traitRegistryInstance } from '@civ-clone/core-civilization/TraitRegistry';
+import { instance as unitRegistryInstance } from '@civ-clone/core-unit/UnitRegistry';
 
 /** By the name of a class in the prototype chain, as the arena tells unit types apart. */
 const isA = (value: unknown, name: string): boolean => {
@@ -166,6 +167,15 @@ export type PlayerCounts = {
   // At the end, the tiles around its cities that are still polluted: `pollutions` counts pollution appearing, which
   //  a player that cleans up well and one that never does show alike.
   pollutedTiles: number;
+  // What three of a leader's finer scales change (#2361), which the counts above can't show:
+  //  - the turns that started with the player at war with somebody: the last treaty declared between them was a war.
+  //    A bolder leader declares no more wars than another, but makes peace less readily;
+  //  - its attackers, land units with more attack than defence, added up over each turn's start: the army a leader
+  //    keeps, where `unitsBuilt` counts what is built to replace losses too;
+  //  - at the end, its cities on another landmass than the first city it founded.
+  turnsAtWar: number;
+  attackerTurns: number;
+  citiesOverseas: number;
   // And `PLAYER_EVENTS`' counters.
   [counter: string]: unknown;
 };
@@ -222,12 +232,76 @@ export const startCounting = (): Counting => {
           cities: 0,
           population: 0,
           pollutedTiles: 0,
+          turnsAtWar: 0,
+          attackerTurns: 0,
+          citiesOverseas: 0,
           ...Object.fromEntries(PLAYER_EVENTS.map(([counter]) => [counter, 0])),
         });
       }
 
       return counts.get(player)!;
     };
+
+  // The last treaty declared between each pair of players, a war among them: what stands between them now.
+  const standing = new Map<string, [treaty: Treaty, players: Player[]]>(),
+    // Where each player founded its first city, and the world, for the landmass a tile is on.
+    homes = new Map<Player, unknown>();
+  let world: unknown = null;
+
+  // The landmass `tile` is on, as the arena reads it; `null` at sea or before the world is built.
+  const landMassAt = (tile: unknown): unknown =>
+    attempt(
+      () =>
+        (
+          world as { _landMassRegistry: { getByTile(tile: unknown): unknown } }
+        )._landMassRegistry.getByTile(tile) ?? null,
+      null
+    );
+
+  engine.on('world:built', (built: unknown): void => {
+    world = built;
+  });
+
+  engine.on('city:created', (city: any): void => {
+    attempt((): void => {
+      const player = city.player();
+
+      if (!homes.has(player)) {
+        homes.set(player, city.tile());
+      }
+    }, undefined);
+  });
+
+  // Each player's wars and attackers at each turn's start.
+  engine.on('turn:start', (): void => {
+    const atWar = new Set<Player>();
+
+    standing.forEach(([treaty, players]): void => {
+      if (treaty === 'war') {
+        players.forEach((player) => atWar.add(player));
+      }
+    });
+
+    playerRegistryInstance.entries().forEach((player: Player): void => {
+      const entry = countsOf(player)!;
+
+      if (atWar.has(player)) {
+        entry.turnsAtWar += 1;
+      }
+
+      entry.attackerTurns += attempt(
+        () =>
+          unitRegistryInstance
+            .getByPlayer(player)
+            .filter(
+              (unit) =>
+                isA(unit, 'Land') &&
+                unit.attack().value() > unit.defence().value()
+            ).length,
+        0
+      );
+    });
+  });
 
   // Each player's government at each turn's start.
   engine.on('turn:start', (): void => {
@@ -321,6 +395,8 @@ export const startCounting = (): Counting => {
           ) {
             return;
           }
+
+          standing.set(pairOf(players), [treaty, players]);
 
           if (treaty === 'peace') {
             if (pendingPeaces.size === 0) {
@@ -493,6 +569,18 @@ export const startCounting = (): Counting => {
             )
           )
       ).size,
+      // A city whose landmass can't be read, or a player with no first city on record, counts none.
+      citiesOverseas: ((): number => {
+        const home = homes.has(player) ? landMassAt(homes.get(player)) : null;
+
+        return home === null
+          ? 0
+          : cities.filter((city) => {
+              const landMass = landMassAt(attempt(() => city.tile(), null));
+
+              return landMass !== null && landMass !== home;
+            }).length;
+      })(),
       spaceshipsLaunched: ships.filter((ship) => ship.launched() !== false)
         .length,
       spaceshipsArrived: ships.filter((ship) => ship.successful() === true)
