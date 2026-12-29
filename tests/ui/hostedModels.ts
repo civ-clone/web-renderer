@@ -153,10 +153,39 @@ expect(
   ],
   [
     `dist/sets/${base}.json`,
-    '0 A.D.: ancient units and Wonders',
+    '0 A.D.: ancient units, plants, Wonders and buildings',
     Object.keys(source.models).map((name) => [name, `${base}.${name}.glb`]),
     'read',
     source.names,
+  ]
+);
+
+// The Three Kingdoms scenario's units and buildings are drawn from this set, so a repin that dropped one would leave
+//  it on its built-in look without another check noticing (#2476).
+const names = manifest.names as {
+  unit?: Record<string, string>;
+  building?: Record<string, string>;
+};
+
+expect(
+  "it draws the Three Kingdoms' five units and two buildings",
+  [
+    ...['Migrants', 'Halberdier', 'Crossbowman', 'Lancer', 'TowerShip'].map(
+      (unit) => [unit, names.unit?.[unit] ?? null]
+    ),
+    ...['BeaconTower', 'AncestralShrine'].map((building) => [
+      building,
+      names.building?.[building] ?? null,
+    ]),
+  ],
+  [
+    ['Migrants', 'migrants'],
+    ['Halberdier', 'halberdier'],
+    ['Crossbowman', 'crossbowman'],
+    ['Lancer', 'lancer'],
+    ['TowerShip', 'tower-ship'],
+    ['BeaconTower', 'beacon-tower'],
+    ['AncestralShrine', 'ancestral-shrine'],
   ]
 );
 
