@@ -24,6 +24,7 @@ import PlayerGovernment from '@civ-clone/core-government/PlayerGovernment';
 import PlayerResearch from '@civ-clone/core-science/PlayerResearch';
 import SingleUse from '@civ-clone/base-unit-trait-single-use/SingleUse';
 import Spaceship from '@civ-clone/core-spaceship/Spaceship';
+import TileImprovement from '@civ-clone/core-tile-improvement/TileImprovement';
 import TradeMissions from '@civ-clone/base-unit-trait-trade-missions/TradeMissions';
 import Trait from '@civ-clone/core-civilization/Trait';
 import Unit from '@civ-clone/core-unit/Unit';
@@ -46,6 +47,7 @@ import { instance as playerRegistryInstance } from '@civ-clone/core-player/Playe
 import { instance as playerResearchRegistryInstance } from '@civ-clone/core-science/PlayerResearchRegistry';
 import { instance as ruleRegistryInstance } from '@civ-clone/core-rule/RuleRegistry';
 import { instance as spaceshipRegistryInstance } from '@civ-clone/core-spaceship/SpaceshipRegistry';
+import { instance as tileImprovementRegistryInstance } from '@civ-clone/core-tile-improvement/TileImprovementRegistry';
 import { instance as traitRegistryInstance } from '@civ-clone/core-civilization/TraitRegistry';
 import startCounting from './lib/counters';
 
@@ -259,6 +261,25 @@ const spaceshipOf = (
   const standing = [cityOfSize(third, 3), cityOfSize(third, 2)],
     gone = cityOfSize(third, 4, true);
 
+  // Tiles around the two standing cities, one of them reached by both. Two are polluted, the shared one among them,
+  //  and the third only has a road: the shared tile counts once, and the road not at all.
+  class Pollution extends TileImprovement {}
+  class Road extends TileImprovement {}
+
+  const [near, shared, far] = [{}, {}, {}] as any[];
+
+  Object.assign(standing[0]![0], {
+    tiles: () => ({ entries: () => [near, shared] }),
+  });
+  Object.assign(standing[1]![0], {
+    tiles: () => ({ entries: () => [shared, far] }),
+  });
+  tileImprovementRegistryInstance.register(
+    new Pollution(near),
+    new Pollution(shared),
+    new Road(far)
+  );
+
   [...standing, gone].forEach(([city, growth]): void => {
     cityRegistryInstance.register(city);
     cityGrowthRegistryInstance.register(growth);
@@ -402,6 +423,15 @@ const spaceshipOf = (
       [of(fourth).cities, of(fourth).population],
     ],
     [2, 2, 5, 0, [1, 0]]
+  );
+  expect(
+    'the polluted tiles left around its cities, each once, and none for a city whose tiles cannot be read',
+    [
+      of(third).pollutedTiles,
+      of(first).pollutedTiles,
+      of(fourth).pollutedTiles,
+    ],
+    [2, 0, 0]
   );
   expect(
     "a player's leader and its traits by kind, and none for a player without a leader",
