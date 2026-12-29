@@ -63,10 +63,19 @@ type Report = {
     civilization: string | null;
     seats?: unknown;
     gone?: boolean;
-    computer?: boolean;
+    votes?: unknown;
   } | null;
   stoppedAt: string | null;
   passedOnTimes?: number;
+  votes?: unknown;
+  filed?: unknown;
+  // Whom the file says the computer plays for by agreement.
+  agreed?: unknown;
+  // Whether the game went on at an answer to a question no longer asked.
+  stale?: boolean;
+  // How much the one away had been told, before the computer played for them and after.
+  toldThem?: number[];
+  over?: boolean;
   // The turn handed over at the host's own page, if it was.
   turnStarted: boolean;
   // Of the file the scenario loaded: what it kept for each person.
@@ -460,15 +469,267 @@ const play = (name: string, from: string, to?: string): void => {
 
       await passOn();
 
-      // With three people in the game, the computer's playing for them isn't the host's alone to say.
+      // With three people in the game, the computer's playing for them isn't the host's alone to say: asked for, it
+      //  takes the other one too, and the game still waits. What the host said goes in the file.
+      receivers.get('playFor')!(null);
       receivers.get('playFor')!(null);
       await new Promise((resolve) => setTimeout(resolve, 500));
 
+      const offers = sent.filter(({ channel }) => channel === 'passOn');
+
       report.stoppedAt =
         currentPlayerRegistryInstance.entries()[0]?.id() ?? null;
+      report.passedOnTimes = offers.length;
+      report.votes = offers.at(-1)!.data.votes;
+
+      receivers.get('save')!({ name: 'asked', passOn: true });
+
+      const asked = sent.filter(({ channel }) => channel === 'saveGame').at(-1)!
+        .data.data;
+
+      report.filed = JSON.parse(asked).votes;
+
+      if (to) {
+        writeFileSync(to, asked);
+      }
+
+      finish();
+    }
+
+    // Asked live: Ann hosts, Bob and Cat play from pages of their own, and Bob's goes at his turn.
+    if (how === 'live' || how === 'counted') {
+      say(['bob', 'cat']);
+      receivers.get('load')!({
+        data,
+        seats: {
+          [Bob]: seat('Bob', 'bob'),
+          [Cat]: seat('Cat', 'cat'),
+          [Ann]: mine,
+        },
+      });
+
+      if (
+        !(await until(() =>
+          remote.some(
+            (message) =>
+              message.seat === 'bob' && message.channel === 'turnStarted'
+          )
+        ))
+      ) {
+        finish('the turn was never handed to the one somewhere else');
+      }
+
+      const asks = (seat: string): unknown[] =>
+        remote
+          .filter(
+            (message) =>
+              message.seat === seat && message.channel === 'playForAsked'
+          )
+          .map(({ data }) => data);
+
+      receivers.get('remote')!({ seat: 'bob', gone: true });
+      await until(() => has('passOn'));
+
+      const before = [asks('bob').length, asks('cat').length];
+
+      // Before anybody has asked, Cat's connection goes and comes back: what it takes follows who is there to say.
+      if (how === 'counted') {
+        const needed = (): unknown =>
+          sent.filter(({ channel }) => channel === 'passOn').at(-1)!.data.votes
+            .needed;
+
+        receivers.get('remote')!({ seat: 'cat', gone: true });
+        await until(() => needed() === 1);
+
+        const without = needed();
+
+        receivers.get('remote')!({ seat: 'cat', here: true });
+        await until(() => needed() === 2);
+
+        // Her page loading again changes nothing: nobody has asked, and it takes what it took, so the game isn't
+        //  offered again for it.
+        const offers = sent.filter(
+          ({ channel }) => channel === 'passOn'
+        ).length;
+
+        receivers.get('remote')!({ seat: 'cat', here: true });
+        await new Promise((resolve) => setTimeout(resolve, 200));
+        report.votes = [
+          without,
+          needed(),
+          sent.filter(({ channel }) => channel === 'passOn').length - offers,
+        ];
+      }
+
+      // Ann asks for the computer to play for him: Cat is asked, and Bob, who isn't there, is not.
+      receivers.get('playFor')!(null);
+      await until(() => asks('cat').length > 0);
+
+      const asked = [asks('bob').length, asks('cat')];
+
+      // Cat goes too, without saying: Ann is the only one left with a say, and has said. The computer plays.
+      if (how === 'counted') {
+        receivers.get('remote')!({ seat: 'cat', gone: true });
+
+        await until(() => has('passOnOver'));
+        report.over = has('passOnOver');
+        receivers.get('save')!({ name: 'counted' });
+
+        const counted = JSON.parse(
+          sent.filter(({ channel }) => channel === 'saveGame').at(-1)!.data.data
+        );
+
+        report.filed = counted.playedFor ?? null;
+        report.handovers = counted.handovers ?? [];
+
+        finish();
+      }
+
+      // What Bob's page might say while it is gone counts for nothing; nor does Cat's answer to a question about
+      //  somebody the game isn't waiting for, a dialog left open from before. Her answer about Bob does.
+      receivers.get('remote')!({
+        seat: 'bob',
+        message: { channel: 'playFor', data: null },
+      });
+      receivers.get('remote')!({
+        seat: 'cat',
+        message: { channel: 'playFor', data: { for: Ann } },
+      });
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      report.stale = has('passOnOver');
+      receivers.get('remote')!({
+        seat: 'cat',
+        message: { channel: 'playFor', data: { for: Bob } },
+      });
+
+      if (
+        !(await until(() =>
+          remote.some(
+            (message) =>
+              message.seat === 'cat' && message.channel === 'turnStarted'
+          )
+        ))
+      ) {
+        finish('the game never went on to the next one');
+      }
+
+      report.over = has('passOnOver');
+      report.votes = [before, asked, asks('cat').at(-1)];
+
+      // Bob is back: nobody plays for him, and what was agreed is forgotten.
+      receivers.get('remote')!({ seat: 'bob', here: true });
+      receivers.get('save')!({ name: 'back' });
+
+      const back = JSON.parse(
+        sent.filter(({ channel }) => channel === 'saveGame').at(-1)!.data.data
+      );
+
+      report.filed = back.votes ?? back.playedFor ?? null;
+
+      finish();
+    }
+
+    // The file with Ann's say in it, opened by Cat as herself: Bob is away, and it is his turn.
+    if (how === 'vote') {
+      receivers.get('load')!({
+        data,
+        seats: { [Cat]: { kind: 'human', name: 'Cat', here: true } },
+      });
+
+      await passOn();
+
+      report.votes = report.passedOn!.votes;
+
+      // Cat agrees: that is both of the others, so the computer plays his turn, and the game goes on to Cat's own,
+      //  which automation plays here, and stops for Ann.
+      receivers.get('playFor')!(null);
+
+      if (
+        !(await until(() =>
+          sent.some(
+            ({ channel, data }) => channel === 'passOn' && data.name === 'Ann'
+          )
+        ))
+      ) {
+        finish('the game never went on past the one the computer plays for');
+      }
+
+      report.over = has('passOnOver');
+
+      receivers.get('save')!({ name: 'played for', passOn: true });
+
+      const after = JSON.parse(
+        sent.filter(({ channel }) => channel === 'saveGame').at(-1)!.data.data
+      );
+
+      report.handovers = after.handovers ?? [];
+      report.filed = after.votes;
+      report.agreed = after.playedFor;
+      report.clients = after.clients;
+      // What Bob was told, before the computer played his turn and after.
+      report.toldThem = [
+        (JSON.parse(data).notices?.[Bob] ?? []).length,
+        (after.notices?.[Bob] ?? []).length,
+      ];
+
+      if (to) {
+        writeFileSync(to, JSON.stringify(after));
+      }
+
+      finish();
+    }
+
+    // That file again, opened by Ann: the computer still plays for Bob, with nobody asked.
+    if (how === 'voted') {
+      receivers.get('load')!({
+        data,
+        seats: { [Ann]: mine },
+      });
+
+      if (
+        !(await until(() =>
+          sent.some(
+            ({ channel, data }) => channel === 'passOn' && data.name === 'Cat'
+          )
+        ))
+      ) {
+        finish('the game never came round to the next one away');
+      }
+
       report.passedOnTimes = sent.filter(
-        ({ channel }) => channel === 'passOn'
+        ({ channel, data }) => channel === 'passOn' && data.name === 'Bob'
       ).length;
+      // How it stands for Cat, the next one away: Bob, whom the computer plays for, has no say in it.
+      report.votes = sent.find(
+        ({ channel, data }) => channel === 'passOn' && data.name === 'Cat'
+      )!.data.votes;
+
+      receivers.get('save')!({ name: 'on', passOn: true });
+
+      report.handovers =
+        JSON.parse(
+          sent.filter(({ channel }) => channel === 'saveGame').at(-1)!.data.data
+        ).handovers ?? [];
+
+      finish();
+    }
+
+    // Bob opens it as himself: nobody plays for him any more.
+    if (how === 'returned') {
+      receivers.get('load')!({
+        data,
+        seats: { [Bob]: { kind: 'human', name: 'Bob', here: true } },
+      });
+
+      await passOn();
+
+      receivers.get('save')!({ name: 'back', passOn: true });
+
+      const back = JSON.parse(
+        sent.filter(({ channel }) => channel === 'saveGame').at(-1)!.data.data
+      );
+
+      report.filed = back.votes ?? back.playedFor ?? null;
 
       finish();
     }
@@ -708,7 +969,9 @@ if (scenario !== null) {
   );
 
   // Gone before the game is back.
-  const left = run('host', first, '', 'left');
+  const asked = join(directory, 'asked.json'),
+    played = join(directory, 'played.json'),
+    left = run('host', first, asked, 'left');
 
   expect(
     'somebody who goes while the game is put back is waited for, as anybody who goes is: the game is theirs to be sent, and not the computer’s to play alone with three people in it',
@@ -717,14 +980,117 @@ if (scenario !== null) {
       left.refused,
       left.passedOn?.name,
       left.passedOn?.gone,
-      left.passedOn?.computer,
+      left.passedOn?.votes,
     ],
-    [true, null, 'Bob', true, false]
+    [true, null, 'Bob', true, { agreed: 0, needed: 2, for: Bob, mine: false }]
   );
   expect(
-    'and the host’s asking for the computer to play is refused: the game still waits for them',
-    [left.stoppedAt, left.passedOnTimes],
-    [Bob, 1]
+    'the host’s asking for the computer to play is one of the two it takes, however often it is said: the game still waits, and the host is told how it stands',
+    [left.stoppedAt, left.passedOnTimes, left.votes],
+    [Bob, 2, { agreed: 1, needed: 2, for: Bob, mine: true }]
+  );
+  expect('and the file says who has asked', left.filed, { [Bob]: [Ann] });
+
+  // The vote by file (#2128): each of the others opens the game as themselves, and says.
+  const vote = run('host', asked, played, 'vote');
+
+  expect(
+    'opened by another of them as themselves, the game stops for the one away, and they are told one has agreed',
+    [vote.refused, vote.failed, vote.passedOn?.name, vote.votes],
+    [null, null, 'Bob', { agreed: 1, needed: 2, for: Bob, mine: false }]
+  );
+  expect(
+    'once they agree too, the computer plays that turn and the game goes on, which its history says',
+    [
+      vote.over,
+      (vote.handovers as { seat: string; computer?: boolean }[]).some(
+        (handover) => handover.seat === Bob && handover.computer === true
+      ),
+      vote.filed,
+      vote.agreed,
+    ],
+    [true, true, { [Bob]: [Ann, Cat] }, [Bob]]
+  );
+  expect(
+    'what they had been told is still kept for them once the computer has played for them',
+    vote.toldThem![1] >= vote.toldThem![0],
+    true
+  );
+  expect(
+    'and their seat is still a person’s, for them to come back to',
+    kinds(vote.clients, vote.people).Bob,
+    kinds(left.clients, left.people).Bob
+  );
+
+  // And live.
+  const live = run('host', first, '', 'live');
+
+  expect(
+    'asked for while others are connected, each of them who is there is asked, and the game goes on once enough agree',
+    [live.refused, live.failed, live.stale, live.over, live.votes, live.filed],
+    [
+      null,
+      null,
+      false,
+      true,
+      [
+        [0, 0],
+        [
+          0,
+          [{ for: Bob, name: 'Bob', civilization: null, agreed: 1, needed: 2 }],
+        ],
+        null,
+      ],
+      null,
+    ]
+  );
+
+  const counted = run('host', first, '', 'counted');
+
+  expect(
+    'what it takes follows who is there to say, as one of them goes and comes back, and is said again only when it changes; and one going without saying leaves those who are there to decide: what had been agreed is then enough, the game goes on, and its history says so once',
+    [
+      counted.refused,
+      counted.failed,
+      counted.votes,
+      counted.over,
+      counted.filed,
+      (counted.handovers as { seat: string; computer?: boolean }[]).filter(
+        (handover) => handover.seat === Bob && handover.computer === true
+      ).length,
+    ],
+    [null, null, [1, 2, 0], true, [Bob], 1]
+  );
+
+  const voted = run('host', played, '', 'voted');
+
+  expect(
+    'opened again, the computer still plays for them, and the game never stops at their turn',
+    [voted.refused, voted.failed, voted.passedOnTimes],
+    [null, null, 0]
+  );
+  expect(
+    'whoever the computer plays for has no say on the next one away, so what it takes is still what those left can give',
+    voted.votes,
+    { agreed: 0, needed: 1, for: Cat, mine: false }
+  );
+  expect(
+    'and its history says the computer was given their seat once, as they agreed to it, and not again each time it plays',
+    [vote, voted].map(
+      ({ handovers }) =>
+        (handovers as { seat: string; computer?: boolean }[]).filter(
+          (handover) => handover.seat === Bob && handover.computer === true
+        ).length
+    ),
+    [1, 1]
+  );
+
+  const returned = run('host', played, '', 'returned');
+
+  expect(
+    'until they open it as themselves: nobody plays for them then, and what was agreed is forgotten',
+    [returned.refused, returned.failed, returned.filed],
+    [null, null, null]
   );
 
   // A seat given to somebody who isn't connected.

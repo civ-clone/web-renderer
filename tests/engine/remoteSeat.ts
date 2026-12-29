@@ -440,9 +440,13 @@ const playGuestTurn = async (move: boolean): Promise<string[]> => {
       host
         .slice(waited)
         .filter(({ channel }) => channel === 'passOn')
-        .map(({ data }) => [data.gone, data.computer, data.name]),
+        .map(({ data }) => [
+          data.gone,
+          data.votes && { ...data.votes, for: undefined },
+          data.name,
+        ]),
     ],
-    [0, [[true, true, 'Gus']]]
+    [0, [[true, { agreed: 0, needed: 1, mine: false }, 'Gus']]]
   );
 
   // Back while it waits: the game goes on from where they were, and there is nothing to pass on.

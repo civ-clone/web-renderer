@@ -223,3 +223,52 @@ export const compareHandovers = (
       file.length === count ? 'same' : file.length > count ? 'newer' : 'older',
   };
 };
+
+/** How the others stand on the computer's playing for somebody who isn't there: how many agree, of how many needed. */
+export type Agreement = { agreed: number; needed: number };
+
+/** The most people one game's votes are read for, and the most who are read as having voted on each. */
+export const MOST_VOTERS = 64;
+
+/**
+ * Who has agreed that the computer should play for whom (#2128), by player id, as a file has it: as far as it reads
+ * as that. What they are worth is the worker's to say, of the people the game then has.
+ */
+export const votes = (value: unknown): Map<string, Set<string>> => {
+  const read = new Map<string, Set<string>>();
+
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return read;
+  }
+
+  Object.entries(value)
+    .slice(0, MOST_VOTERS)
+    .forEach(([absent, voters]): void => {
+      if (!Array.isArray(voters)) {
+        return;
+      }
+
+      const named = voters
+        .slice(0, MOST_VOTERS)
+        .filter((voter): voter is string => typeof voter === 'string');
+
+      if (named.length > 0) {
+        read.set(absent, new Set(named));
+      }
+    });
+
+  return read;
+};
+
+/**
+ * Whom the computer plays for as the others agreed (#2128), by player id, as a file has it: as far as it reads as
+ * that.
+ */
+export const playedFor = (value: unknown): Set<string> =>
+  new Set(
+    Array.isArray(value)
+      ? value
+          .slice(0, MOST_VOTERS)
+          .filter((id): id is string => typeof id === 'string')
+      : []
+  );

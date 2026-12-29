@@ -38,7 +38,7 @@ import { closeAllWindows } from '@civ-clone/ui-component-window/Window';
 import { closeOpened } from '@civ-clone/ui-platform/lib/opened';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { tell } from '@civ-clone/ui-client/lib/messages';
-import offerPassOn, { PassingOnTo } from './lib/passOn';
+import offerPassOn, { PassingOnTo, askPlayFor } from './lib/passOn';
 import { stopGuarding } from '@civ-clone/ui-component-window/leaveGuard';
 import Notices from '@civ-clone/ui-client/game/Notices';
 import Notifications from '@civ-clone/ui-hud/components/Notifications';
@@ -514,14 +514,28 @@ export class Renderer {
         },
         // What offers it, while it does.
         passOnOffer: { close: () => void } | null = null,
+        playForAsk: { close: () => void } | null = null,
         // Whether the game has gone on since it was last to be passed on: the file is made in a moment, and whoever
         //  it is for may be back by then.
-        passOnOver = false;
+        passOnOver = false,
+        // How many saves have been made to be passed on, to tell the latest of them.
+        passOnSaves = 0;
 
       transportDisposers.push(
         transport.receive('passOn', (to): void => {
           passingOnTo = to;
           passOnOver = false;
+        }),
+        // Somebody has asked for the computer to play for whoever the game waits on, and this player, at a page of
+        //  their own, is asked; or there is nothing to say any more.
+        transport.receive('playForAsked', (asked): void => {
+          playForAsk?.close();
+          playForAsk =
+            asked === null
+              ? null
+              : askPlayFor(asked, (): void =>
+                  transport.send('playFor', { for: asked.for })
+                );
         }),
         // Whoever the game was waiting for is back, and it goes on: there is nothing to pass on.
         transport.receive('passOnOver', (): void => {
@@ -538,22 +552,31 @@ export class Renderer {
       const saveGameReceived = (
         saved: TransportDataMap['saveGame']['send']
       ): void => {
-        const { name, data, details, passOn } = saved;
+        const { name, data, details, passOn } = saved,
+          // The latest of the saves made to be passed on is the one offered: one made before it that takes longer to
+          //  pack doesn't take its place, with fewer of the others' says in it than the offer shows.
+          revision = passOn === true ? ++passOnSaves : passOnSaves;
 
         saveFile(data)
           .then(async (file: Blob): Promise<void> => {
             // The game as it is passed on (#2128) is the next player's to open, not this one's to go on with: it is
             //  downloaded to be sent to them, and kept here only where they take their turn at this page (#161).
             if (passOn === true) {
-              // They are back already: the game has gone on.
-              if (passOnOver) {
+              // They are back already: the game has gone on. Or a later save is on its way.
+              if (passOnOver || revision !== passOnSaves) {
                 return;
               }
 
               passOnOffer?.close();
               passOnOffer = offerPassOn(passingOnTo, {
                 // Where it is this player's to say, the computer plays for them until they are back.
-                playFor: (): void => transport.send('playFor', null),
+                playFor: (): void =>
+                  transport.send(
+                    'playFor',
+                    passingOnTo.votes === undefined
+                      ? null
+                      : { for: passingOnTo.votes.for }
+                  ),
                 download: (): Promise<void> => downloadFile(name, file),
                 // As the latest of the saves made by themselves: it is the game as it stands.
                 keep: (): Promise<boolean> =>

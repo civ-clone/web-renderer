@@ -55,6 +55,15 @@ export const offerPassOn = (
         ...(to.gone === true ? [plainText('PassOn.gone')] : []),
         plainText('PassOn.body'),
         plainText('PassOn.only-copy'),
+        // How the others stand on the computer's playing for them, where that takes more than one.
+        ...(to.votes !== undefined && to.votes.needed > 1
+          ? [
+              plainText(
+                to.votes.agreed > 0 ? 'PassOn.votes' : 'PassOn.votes.none',
+                { agreed: to.votes.agreed, needed: to.votes.needed }
+              ),
+            ]
+          : []),
       ],
       answers: [
         {
@@ -85,11 +94,18 @@ export const offerPassOn = (
           label: plainText('PassOn.here'),
           does: (): void => handOver(downloaded),
         },
-        // Or, where it is this player's to say, the computer plays for them until they are back.
-        ...(to.gone === true && to.computer === true
+        // Or the computer plays for them until they are back: this player's to say alone with two people in the
+        //  game, and otherwise to ask the others for, each of whom says once.
+        ...(to.votes !== undefined && !to.votes.mine
           ? [
               {
-                label: plainText('PassOn.computer'),
+                label: plainText(
+                  to.votes.needed === 1
+                    ? 'PassOn.computer'
+                    : to.votes.agreed > 0
+                    ? 'PassOn.agree'
+                    : 'PassOn.vote'
+                ),
                 does: (): void => uses.playFor(),
               },
             ]
@@ -187,5 +203,40 @@ export const offerPassOn = (
     },
   };
 };
+
+/** Who the others are asked about, and how they stand (`playForAsked`). */
+export type PlayForAsked = NonNullable<
+  TransportDataMap['playForAsked']['send']
+>;
+
+/**
+ * Somebody has asked for the computer to play for a player the game is waiting on (#2128), and this player hasn't
+ * said: they agree, or leave it. What was opened, to be closed when there is nothing to say any more.
+ */
+export const askPlayFor = (asked: PlayForAsked, agree: () => void): Opened =>
+  tell({
+    title: plainText('PlayFor.title'),
+    text: [
+      asked.name !== null
+        ? plainText('PlayFor.who.named', { name: asked.name })
+        : asked.civilization !== null
+        ? plainText('PlayFor.who.civilization', {
+            civilization: asked.civilization,
+          })
+        : plainText('PlayFor.who.unknown'),
+      plainText('PlayFor.body', {
+        agreed: asked.agreed,
+        needed: asked.needed,
+      }),
+    ],
+    answers: [
+      { label: plainText('PlayFor.agree'), does: agree },
+      {
+        label: plainText('PlayFor.not-now'),
+        does: (): void => {},
+        cancel: true,
+      },
+    ],
+  });
 
 export default offerPassOn;
