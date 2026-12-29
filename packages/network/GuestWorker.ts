@@ -189,7 +189,12 @@ export class GuestWorker extends EventTarget {
     if (data?.handOver === true) {
       // Not before this returns: a worker never answers while it is still being told.
       queueMicrotask((): void =>
-        say('saveFailed', { message: t('Network.noCarry'), handOver: true })
+        say('saveFailed', {
+          message: t(
+            this.#keptThere ? 'Network.Server.noCarry' : 'Network.noCarry'
+          ),
+          handOver: true,
+        })
       );
 
       return true;

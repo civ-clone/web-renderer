@@ -28,8 +28,7 @@ It answers with a link. Open it in two tabs, which are two players: the game sta
 The same link takes each of them back to their own seat, days later as well, in the same browser.
 
 A game is set up with `people` (1 to 6), `computers`, `width`, `height`, `difficulty`, `topology`, `set` and `addOns`.
-The
-sizes are even numbers. Anything else is refused.
+The sizes are even numbers. Anything else is refused. The server's address by itself says only that a link is needed.
 
 ## How it fits together
 
@@ -81,12 +80,14 @@ guess three times.
 |                                         | Turn 74    | Turns 271 to 280 (about 950 units) |
 | --------------------------------------- | ---------- | ---------------------------------- |
 | Processor, a round                      | 0.1 s      | 1 to 1.5 s                         |
-| The engine's live memory                | 56 MB      | 136 to 174 MB                      |
+| The engine's live memory                | 57 MB      | 104 to 122 MB (turns 280 to 305)   |
 | Sent to each player a round, compressed | 7 to 17 KB | about 190 to 450 KB                |
 
-- **Memory is what runs out.** A late game took about 370 MB of the machine with its heap held to 256 MB, and crashed
-  at 128 MB. `GAME_HEAP_MB` is 320 unless said, and `MAX_GAMES` what fits in three quarters of the machine at half as much
-  again.
+- **Memory is what runs out.** Two late games (turns 280 and 406) were played on for five turns, saved at each. With the
+  heap held to 192 MB each took about 400 MB of the machine at its most, which is as it saves or loads, and with 256 MB,
+  530 to 580 MB. At 160 MB the later one crashed. So `GAME_HEAP_MB` is 256 unless said, and `MAX_GAMES` what fits in
+  three quarters of the machine at twice that: 6 on a machine with 4 GB, and 3 with 2 GB. Games aren't all at their most
+  at once, but the machine should have some swap.
 - **The bill is the machine's.** Nothing here grows with use: past `MAX_GAMES` people are told the server is busy.
 
 ## Running it on a server
@@ -113,13 +114,14 @@ to load the page again.
 - **What a page sends is limited** in size and number, as a host's page limits it; only a page of this server's, or of
   `ORIGINS`, may connect; one address, or one IPv6 network, has 12 players' connections and 256 requests at most, or 64 connections of any kind with nothing in front, and the server 500 players' connections and 1,000 of all kinds. A request that stands still is ended within
   about a minute.
-- **Saves aren't taken from players.** A file is anybody's to have written, and two of my largest old saves stopped the
-  engine for more than 40 seconds when I measured them, for a reason I haven't found.
+- **Saves aren't taken from players, nor given to them,** and that isn't planned. The server is the only one with the
+  whole of a game, and a copy would tell a player what the others have. A file to load is anybody's to have written, and
+  two of my largest old saves stopped the engine for more than 40 seconds when I measured them, for a reason I haven't
+  found.
 
 ## What is still to come
 
 - Making a room, and choosing its options, from the page.
 - Moving a seat to another browser.
 - Leaving a page open without holding the game's memory: put away while everybody thinks, and back as somebody moves.
-- Hosting a saved game.
-- Taking less memory a game, which is games to a machine.
+- New art that needs a new page, such as the 3D map's, without loading the page again.

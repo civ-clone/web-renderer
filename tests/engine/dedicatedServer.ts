@@ -122,8 +122,21 @@ const run = async (): Promise<void> => {
 
   expect(
     'the page is served',
-    (await ask('/')).text,
+    (await ask('/?p2p=1')).text,
     '<title>the page</title>'
+  );
+  expect(
+    'and without what a link carries, that a link is needed',
+    (
+      await Promise.all(
+        ['/', '/index.html', '/?p2p=0'].map((path) => ask(path))
+      )
+    ).map(({ status, text }) => [status, text.includes('open the whole link')]),
+    [
+      [200, true],
+      [200, true],
+      [200, true],
+    ]
   );
   expect(
     'nothing beside it is',

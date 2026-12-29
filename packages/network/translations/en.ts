@@ -65,6 +65,9 @@ i18next.addResources('en', 'default', {
     'Nobody has done anything for a while, so the server has saved the game and put it away. Load the page again to carry on.',
   'Network.Server.kept':
     'The server keeps this game, and saves it as it goes: open the same link again to carry on.',
+  // Follows `SavedGame.could-not-carry-over`: new art was chosen that needs a new page.
+  'Network.Server.noCarry':
+    'the server keeps this game. Load the page again when you’re ready, and you’re back in your seat with the new art',
   'Network.Server.no-room':
     'There is no game at this link. It may have been put away for good after a long time.',
   'Network.Server.version':

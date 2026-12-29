@@ -9,6 +9,7 @@ import {
 } from '@civ-clone/ui-protocol/lib/gameCopy';
 import { pack } from '@civ-clone/ui-protocol/lib/packed';
 import { NetworkPipe } from '@civ-clone/ui-network/types';
+import i18next, { t } from 'i18next';
 
 const failures: string[] = [];
 let checks = 0;
@@ -62,6 +63,9 @@ const settled = (): Promise<void> =>
   new Promise((resolve) => setTimeout(resolve, 5));
 
 (async (): Promise<void> => {
+  await i18next.init({ lng: 'en', resources: {} });
+  await import('@civ-clone/ui-network/translations/en');
+
   // Whether the map can be readied, and the grids asked for.
   let ready: boolean | Error = true;
 
@@ -185,6 +189,35 @@ const settled = (): Promise<void> =>
     expect('and the host is asked for none of them', link.got, [
       { hello: true },
     ]);
+
+    // The same of a game on a server (#165), which is nobody's page.
+    {
+      const seated = new GuestWorker(async () => true),
+        server = pipe(),
+        why: unknown[] = [];
+
+      seated.addEventListener('message', (event): void => {
+        why.push((event as MessageEvent).data.data.message);
+      });
+      seated.attach(server);
+      server.say({ host: 'kept' });
+      seated.postMessage({
+        channel: 'save',
+        data: { name: 'over', handOver: true },
+      });
+      await moment();
+
+      expect(
+        'on a server, carrying the game over fails for a reason of its own',
+        [why, told[1]?.data.message],
+        [[t('Network.Server.noCarry')], t('Network.noCarry')]
+      );
+      expect(
+        'which is not the one a player’s page gives',
+        t('Network.Server.noCarry') === t('Network.noCarry'),
+        false
+      );
+    }
 
     link.say({ channel: 'copy', data: whole });
     await moment();

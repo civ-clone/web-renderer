@@ -94,6 +94,19 @@ const bodyOf = (request: IncomingMessage): Promise<unknown> =>
     });
   });
 
+// What the server's own address shows by itself, without the `?p2p=1` its links carry: the game's menu there would offer
+//  nothing of the server's, as if it weren't one.
+const NO_LINK = `<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>A server for civ.one games</title>
+<body style="font: 1rem/1.5 system-ui, sans-serif; max-width: 36rem; margin: 3rem auto; padding: 0 1rem">
+<h1>A server for civ.one games</h1>
+<p>It is running. To join a game, open the whole link you were sent: this is only the start of one.</p>
+</html>
+`;
+
 /** The page itself: `index.html`, its icon and what is under `dist/`, and nothing else that is beside them. */
 const servePage = (
   root: string,
@@ -118,6 +131,21 @@ const servePage = (
       ['index.html', 'favicon.ico'].includes(file) ||
       (file.startsWith(`dist${sep}`) &&
         !file.startsWith(join('dist', 'server')));
+
+  if (
+    file === 'index.html' &&
+    new URLSearchParams((request.url ?? '').split('?')[1]).get('p2p') !== '1'
+  ) {
+    response.writeHead(200, {
+      'Content-Type': TYPES['.html']!,
+      'Content-Length': Buffer.byteLength(NO_LINK),
+      'X-Content-Type-Options': 'nosniff',
+      'Cache-Control': 'no-cache',
+    });
+    response.end(request.method === 'HEAD' ? undefined : NO_LINK);
+
+    return;
+  }
 
   let size = -1;
 

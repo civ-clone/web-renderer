@@ -30,7 +30,7 @@ export type Config = {
   createKey: string;
   /** Other sites whose pages may join, as origins: this server's own always may. */
   origins: string[];
-  /** The engine's own memory for a game, in MB: a process takes about half as much again. */
+  /** The engine's own memory for a game, in MB: a process takes about twice it while it saves. */
   heap: number;
   /** The most games being played at once. */
   games: number;
@@ -52,7 +52,7 @@ const MINUTE = 60 * 1000,
   DAY = 24 * 60 * MINUTE;
 
 export const config = (): Config => {
-  const heap = number('GAME_HEAP_MB', 320),
+  const heap = number('GAME_HEAP_MB', 256),
     port = number('PORT', 8090);
 
   return {
@@ -70,7 +70,7 @@ export const config = (): Config => {
     // Three quarters of the machine, at what a late game's process takes.
     games: number(
       'MAX_GAMES',
-      Math.max(1, Math.floor((totalmem() / 1048576) * (0.75 / (heap * 1.5))))
+      Math.max(1, Math.floor((totalmem() / 1048576) * (0.75 / (heap * 2))))
     ),
     rooms: number('MAX_ROOMS', 200),
     perAddress: number('MAX_PER_ADDRESS', 12),
