@@ -227,13 +227,15 @@ if (scenario === 'report') {
   // The Civilopedia's entries in each game: alone, as they were counted before any of this (2107b29db), and with every
   //  add-on that can be ticked on it together, as this counts them now that City states and Great people are among
   //  them. That an ordinary game's are untouched is the next check's to say, entry by entry.
+  //  Each count includes a page for every leader the game has (#2456): 14 in Civilization, 21 in Civilization II,
+  //  and the Civilizations add-on's among those with every add-on.
   const BEFORE: { [game: string]: number } = {
-      civ1: 176,
-      'civ1+all': 340,
-      'civ1-enhanced': 184,
-      'civ1-enhanced+all': 348,
-      civ2: 245,
-      'civ2+all': 408,
+      civ1: 190,
+      'civ1+all': 525,
+      'civ1-enhanced': 198,
+      'civ1-enhanced+all': 533,
+      civ2: 266,
+      'civ2+all': 581,
     },
     // What a game would say differently were it read as a scenario's is. Religion's Hagia Sophia and Borobudur need
     //  either of two advances, Monotheism or Religion, of which each of these games has one: only the one the game
