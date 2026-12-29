@@ -108,8 +108,9 @@ i18next.addResources('en', 'ruleset', {
     'Any unit next to another player’s city with no units in it, ships and aircraft too, meets the city’s owner, so the two of you can talk before the city can be taken. This applies only when one of you is a person, you have no ceasefire, peace or alliance, and you have not talked in the last 16 turns.',
 });
 
-// The holes civ1-enhanced closes that Civilization II has too, all on to start with: computer players and people play by
-//  the same rules, a theft at random is even, and any unit makes contact.
+// The holes civ1-enhanced closes that Civilization II has too, all on to start with but computer players'
+//  upkeep (#1670): computer players and people play by the same rules, a theft at random is even, and any unit makes
+//  contact.
 i18next.addResources('en', 'ruleset', {
   'civ2-enhanced.computer-players-pay-upkeep.name':
     'Computer players pay upkeep for their city improvements',

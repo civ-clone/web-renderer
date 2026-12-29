@@ -550,7 +550,7 @@ const check = async (): Promise<void> => {
         CIVIL_WAR_OUTRANKS_CAPTOR_RULE,
         CIVIL_WAR_WHOSE_RULES,
       ],
-      // #1670: a rule added to Civ1's, having the computer players pay upkeep too, on to start with; v474.05's rule,
+      // #1670: a rule added to Civ1's, having the computer players pay upkeep too, off to start with; v474.05's rule,
       //  charging the person, stays.
       [COMPUTER_PLAYERS_PAY_UPKEEP, EVERYONE_PAYS_UPKEEP_RULE, null],
       // #1646: up to three random advances for each civilization as a game starts, as before, on to start with, in
@@ -600,8 +600,8 @@ const check = async (): Promise<void> => {
       ],
       [UNITS_DONT_REPEAT, NO_REPEAT_RULE, CIV1_REPEAT_UNIT_RULE],
     ],
-    // Those off to start with (#1814): only the new city that builds nothing.
-    startsOff = [NEW_CITIES_BUILD_NOTHING],
+    // Those off to start with (#1814): the computer players' upkeep (#1670), and the new city that builds nothing.
+    startsOff = [COMPUTER_PLAYERS_PAY_UPKEEP, NEW_CITIES_BUILD_NOTHING],
     // As a game starts: every one on but the variants that start off; the research sets (#1597) and the coastal
     //  Wonders (#847) start on.
     asPlayed = sets.map(([id]) => id).filter((id) => !startsOff.includes(id)),
@@ -655,7 +655,7 @@ const check = async (): Promise<void> => {
     asStarted = ruleSetsData(null);
 
   expect(
-    'the enhanced rules are a set the setup is told of, mixed: the new city that builds nothing off, the others on, as a game starts; nothing is chosen, and nothing is wrong',
+    'the enhanced rules are a set the setup is told of, mixed: the new city that builds nothing and the computer players’ upkeep off, the others on, as a game starts; nothing is chosen, and nothing is wrong',
     [enhanced(asStarted.sets), asStarted.choices, asStarted.problems],
     [['set', 'mixed', true, drawn(asPlayed)], [], []]
   );
@@ -729,7 +729,7 @@ const check = async (): Promise<void> => {
     ]
   );
   expect(
-    'and ticked again as one: every one on, the new city that builds nothing too',
+    'and ticked again as one: every one on, the computer players’ upkeep and the new city that builds nothing too',
     switched({ id: ENHANCED, value: true }, allOff.answer.choices).seen,
     [
       ['set', 'on', true, drawn(sets.map(([id]) => id))],
@@ -858,8 +858,8 @@ const check = async (): Promise<void> => {
   );
 
   // --- the enhanced rules started, saved and loaded (#954) ------------------------------------------------------
-  // Every set unticked but SDI Defense's and the obsolete build, which start on (#1814); the new city that builds
-  //  nothing, which starts off, left off.
+  // Every set unticked but SDI Defense's and the obsolete build, which start on (#1814); the computer players' upkeep
+  //  and the new city that builds nothing, which start off, left off.
   const enhancedChoices = [
       { id: HYDRO_PLANT_SITE, value: false },
       { id: BARBARIAN_LEADER_RANSOM, value: false },
@@ -887,7 +887,6 @@ const check = async (): Promise<void> => {
       { id: COMPUTER_PLAYERS_BUILD_WONDERS, value: false },
       { id: CROWDING_KEEPS_CITY_SPACING, value: false },
       { id: CIVIL_WAR_BY_CAPTOR, value: false },
-      { id: COMPUTER_PLAYERS_PAY_UPKEEP, value: false },
       { id: RANDOM_STARTING_ADVANCES, value: false },
       { id: DIPLOMATS_MEET_AS_AT_BORDERS, value: false },
       { id: TALKS_BEFORE_AN_EMPTY_CITY, value: false },
@@ -1152,21 +1151,34 @@ const check = async (): Promise<void> => {
     [null, 'Warrior', 'Warrior']
   );
 
-  // #1670: a save from before a set was added records nothing for it, and is played with it as it starts: on, so the
-  //  computer players go on paying their upkeep.
+  // A save from before a set was added records nothing for it, and is played with it as it starts: talks by any unit
+  //  on, and the computer players' upkeep (#1670), which was on, off.
   checkSavedRuleSets(
-    enhancedChoices.filter(({ id }) => id !== COMPUTER_PLAYERS_PAY_UPKEEP),
+    enhancedChoices.filter(({ id }) => id !== TALKS_BY_ANY_UNIT),
     {}
   );
 
   expect(
-    'a save from before the upkeep set is played with it on, and the computer players paying',
+    'a save that says nothing of a set is played with it as a game starts now: talks by any unit on, and the computer players’ upkeep off',
     [
+      ruleSets.state(TALKS_BY_ANY_UNIT),
       ruleSets.state(COMPUTER_PLAYERS_PAY_UPKEEP),
       rules.getById(EVERYONE_PAYS_UPKEEP_RULE)?.enabled(),
       ruleSets.state(CIVIL_WAR_BY_CAPTOR),
     ],
-    ['on', true, 'off']
+    ['on', 'off', false, 'off']
+  );
+
+  // And one that switched the upkeep on keeps it.
+  checkSavedRuleSets([{ id: COMPUTER_PLAYERS_PAY_UPKEEP, value: true }], {});
+
+  expect(
+    'a save that switched the computer players’ upkeep on keeps it on',
+    [
+      ruleSets.state(COMPUTER_PLAYERS_PAY_UPKEEP),
+      rules.getById(EVERYONE_PAYS_UPKEEP_RULE)?.enabled(),
+    ],
+    ['on', true]
   );
 
   // #2432: made with a version that had every set off, the sets added since are off too. One left on, and the rest are
@@ -1187,7 +1199,8 @@ const check = async (): Promise<void> => {
     }),
     [
       ['off', 'off', 1],
-      ['mixed', 'on', allOffThen.length - 1],
+      // Every one said to be off but the computer players' upkeep, which starts off now (#1670).
+      ['mixed', 'on', allOffThen.length - 2],
     ]
   );
 

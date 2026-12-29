@@ -336,9 +336,9 @@
         "hash": "8e8a4bc1"
       },
       "dto": {
-        "objects": 2576,
-        "bytes": 454673,
-        "hash": "eb3ee27f"
+        "objects": 2563,
+        "bytes": 450734,
+        "hash": "3c9bf235"
       },
       "registries": {
         "cities": 4,
@@ -687,9 +687,9 @@
         "hash": "dfaae5f6"
       },
       "dto": {
-        "objects": 32433,
-        "bytes": 5746885,
-        "hash": "472a8794"
+        "objects": 32379,
+        "bytes": 5730361,
+        "hash": "2aae807a"
       },
       "registries": {
         "cities": 4,
