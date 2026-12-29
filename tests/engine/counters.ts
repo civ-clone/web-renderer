@@ -42,6 +42,7 @@ import { instance as cityGrowthRegistryInstance } from '@civ-clone/core-city-gro
 import { instance as cityRegistryInstance } from '@civ-clone/core-city/CityRegistry';
 import { instance as engine } from '@civ-clone/core-engine/Engine';
 import { instance as interactionRegistryInstance } from '@civ-clone/core-diplomacy/InteractionRegistry';
+import { instance as landMassRegistryInstance } from '@civ-clone/core-world/LandMassRegistry';
 import { instance as playerGovernmentRegistryInstance } from '@civ-clone/core-government/PlayerGovernmentRegistry';
 import { instance as playerRegistryInstance } from '@civ-clone/core-player/PlayerRegistry';
 import { instance as playerResearchRegistryInstance } from '@civ-clone/core-science/PlayerResearchRegistry';
@@ -351,6 +352,17 @@ const spaceshipOf = (
   await Promise.resolve();
   engine.emit('turn:start', 4);
 
+  // The peace is broken with nothing declared: the war before it stands again, for one turn. Then the third player
+  //  leaves the game, as a destroyed player does, and the war is over for the second; it comes back for the report.
+  interactionRegistryInstance
+    .getByPlayers(second, third)
+    .filter((interaction) => interaction.constructor.name === 'Peace')
+    .forEach((peace) => (peace as any).expire());
+  engine.emit('turn:start', 5);
+  playerRegistryInstance.unregister(third);
+  engine.emit('turn:start', 6);
+  playerRegistryInstance.register(third);
+
   // A fifth player's cities: its first on one landmass, another beside it, one on a second landmass, and one whose
   //  landmass can't be told. Only the one on the second landmass is overseas.
   const fifth = new Player(),
@@ -358,11 +370,10 @@ const spaceshipOf = (
       Object.assign(cityOfSize(fifth, 1)[0], { tile: () => ({ land }) });
 
   playerRegistryInstance.register(fifth);
-  engine.emit('world:built', {
-    _landMassRegistry: {
-      getByTile: (tile: { land: string | null } | null) => tile?.land ?? null,
-    },
-  });
+  // The landmass registry, read as the counters read it: by the tile, as this world has no tiles of its own.
+  (landMassRegistryInstance as any).getByTile = (
+    tile: { land: string | null } | null
+  ) => tile?.land ?? null;
   ['home', 'home', 'away', null].forEach((land): void => {
     const city = onLand(land);
 
@@ -400,19 +411,19 @@ const spaceshipOf = (
     [1, 2, 3, 1]
   );
   expect(
-    'the turns that started at war, until the peace, and none for players never at war',
+    'the turns that started at war: until the peace and once it is broken, not once the enemy is gone, and none for players never at war',
     [
       of(second).turnsAtWar,
       of(third).turnsAtWar,
       of(first).turnsAtWar,
       of(fourth).turnsAtWar,
     ],
-    [2, 2, 0, 0]
+    [3, 3, 0, 0]
   );
   expect(
     "a player's attackers by land, added up over each turn's start",
     [of(third).attackerTurns, of(first).attackerTurns],
-    [3, 0]
+    [4, 0]
   );
   expect(
     "cities on another landmass than a player's first, and none where its first city's landmass can't be told",
