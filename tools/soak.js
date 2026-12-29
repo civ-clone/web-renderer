@@ -542,7 +542,7 @@ const MEASURES = [
   ['pollutions', (counts) => counts.pollutions],
   ['polluted tiles left', (counts) => counts.pollutedTiles],
   ['turns at war', (counts) => counts.turnsAtWar],
-  ['attackers kept (unit turns)', (counts) => counts.attackerTurns],
+  ['attacker turns', (counts) => counts.attackerTurns],
   ['cities overseas', (counts) => counts.citiesOverseas],
 ];
 
