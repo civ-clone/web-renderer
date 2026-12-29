@@ -886,7 +886,7 @@
     "@civ-clone/core-objective": "^0.1.1",
     "@civ-clone/core-pending-effect": "^0.1.2",
     "@civ-clone/core-player": "^0.1.10",
-    "@civ-clone/core-player-world": "^0.1.15",
+    "@civ-clone/core-player-world": "^0.1.16",
     "@civ-clone/core-power": "^0.1.0",
     "@civ-clone/core-registry": "^0.1.6",
     "@civ-clone/core-religion": "github:civ-clone/plugin-religion#d33777aa9e64fd5fe025c23ce5dae46984f14de7&path:/packages/core-religion",

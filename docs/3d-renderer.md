@@ -2744,7 +2744,8 @@ Landmark buildings replace ordinary lots near the middle:
     far it's broken down, from 0 to 1; none once it's gone, or where a city stands on the square again. A tile the
     player knows with none is sent without the key (`fullTile`, `visibilityFilter.ts`), as nearly every one is. The squares
     whose rubble changes are sent again at each turn's start (`patchEvents.ts`). A square a player knew in a save made
-    before there was rubble is given its key when it's loaded (`addMissingTileKeys`), so it's sent too.
+    before there was rubble is given its key when it's loaded (`onHydrated`, `core-player-world`'s `PlayerTile`), so
+    it's sent too.
   - **Drawn** (`overlayMesh.ts`'s `rubble`): laid out as a town of size 3 was (`RUBBLE_SIZE`, `overlayFor.ts`), its
     streets out to the roads coming in, in its founder's age and tradition. On each lot, the stubs of a house's walls
     in their own colours, some fallen, round a heap of what fell in: sooty while it's fresh, its roof's colour, then
