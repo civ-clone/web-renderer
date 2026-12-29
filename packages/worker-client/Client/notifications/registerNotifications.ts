@@ -56,6 +56,8 @@ export const registrationOrder: string[] = [
   // #787
   'city:building-cancelled',
   'city:building-held',
+  // #2422
+  'city:building-replaced',
   'player:research-complete',
   // #1076
   'player:age-reached',

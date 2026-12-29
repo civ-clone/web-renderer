@@ -360,6 +360,7 @@
     "test:civ2-leonardo-save": "node tools/run-suite.js engine civ2LeonardoSave",
     "test:civ2-old-saves": "node tools/run-suite.js engine civ2OldSaves",
     "test:civ2-cities-engine": "node tools/run-suite.js engine civ2Cities",
+    "test:civ2-captured-build": "node tools/run-suite.js engine civ2CapturedBuild",
     "test:civ1-war-call": "node tools/run-suite.js engine civ1WarCall",
     "test:offers": "node tools/run-suite.js ui offers",
     "test:offers-alone": "node tools/run-suite.js engine offersAlone",

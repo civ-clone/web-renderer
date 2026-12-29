@@ -448,6 +448,34 @@ const contextOf = ({
     ]
   );
 
+  // A unit gone obsolete in the build, whose replacement the city builds with its shields (Civ2's, #2422).
+  expect(
+    'our city builds what replaced an obsolete unit',
+    city('city:building-replaced', [
+      named('build', { city: () => ourCity }),
+      named('Warrior'),
+      named('Pikeman'),
+    ]),
+    [
+      'City.building-replaced',
+      false,
+      {
+        city: 'Rome',
+        item: { _: 'Warrior' },
+        replacement: { _: 'Pikeman' },
+      },
+    ]
+  );
+  expect(
+    "a rival's city does the same: not told",
+    city('city:building-replaced', [
+      named('build', { city: () => rivalCity }),
+      named('Warrior'),
+      named('Pikeman'),
+    ]),
+    null
+  );
+
   // A build paid for and waiting, which the engine says on every turn's check while it waits (#970): a wait is a run of
   //  consecutive turns with the event for the same build and item, told on its first turn only, whatever is chosen in
   //  between; only in our cities, by kind, as a bubble, with the city, the item and the ids the page words it from.
@@ -2061,6 +2089,7 @@ const contextOf = ({
     'City.building-held.spaceship-part',
     'City.building-held.unit',
     'City.building-held.wonder',
+    'City.building-replaced',
     'City.captured-by-us',
     'City.celebration-growth',
     'City.civil-disorder',
@@ -2277,6 +2306,7 @@ const contextOf = ({
       'city:building-complete',
       'city:building-cancelled',
       'city:building-held',
+      'city:building-replaced',
       'player:research-complete',
       'player:age-reached',
       'wonder:obsolete',

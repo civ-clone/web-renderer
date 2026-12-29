@@ -131,6 +131,10 @@ i18next.addResources('en', 'notification', {
   'City.building-held.other.body':
     'Production in {{- city, cityName}} is paid for. {{- reason}}.',
   'City.building-held.other.title': 'Production waiting',
+  // A unit gone obsolete while a city was building it, and the one it builds instead with the same shields (#2422).
+  'City.building-replaced.body':
+    '{{- city, cityName}} is building $t({{replacement._}}.name, { "defaultValue": "{{replacement._}}", "ns": "unit" }) now that $t({{item._}}.name, { "defaultValue": "{{item._}}", "ns": "unit" }) is obsolete.',
+  'City.building-replaced.title': 'Production changed',
   'City.building-complete.other.body':
     '{{- cityBuild.city, cityName}} has completed work on its build project!',
   'City.building-complete.other.title': 'Building complete!',
