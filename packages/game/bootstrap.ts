@@ -530,7 +530,7 @@ export class Renderer {
           civilization: null,
         },
         // What offers it, while it does.
-        passOnOffer: { close: () => void } | null = null,
+        passOnOffer: ReturnType<typeof offerPassOn> | null = null,
         playForAsk: { close: () => void } | null = null,
         // Whether the game has gone on since it was last to be passed on: the file is made in a moment, and whoever
         //  it is for may be back by then.
@@ -554,6 +554,21 @@ export class Renderer {
                   transport.send('playFor', { for: asked.for })
                 );
         }),
+        // How the others stand on the computer's playing for whoever the game waits on, changed with nothing new
+        //  said: the offer says so, with the file it has.
+        transport.receive(
+          'passOnCounted',
+          ({ for: absent, ...count }): void => {
+            const votes = passingOnTo.votes;
+
+            if (votes === undefined || votes.for !== absent) {
+              return;
+            }
+
+            passingOnTo = { ...passingOnTo, votes: { ...votes, ...count } };
+            passOnOffer?.counted(passingOnTo.votes!);
+          }
+        ),
         // Whoever the game was waiting for is back, and it goes on: there is nothing to pass on.
         transport.receive('passOnOver', (): void => {
           passOnOver = true;
@@ -587,13 +602,8 @@ export class Renderer {
               passOnOffer?.close();
               passOnOffer = offerPassOn(passingOnTo, {
                 // Where it is this player's to say, the computer plays for them until they are back.
-                playFor: (): void =>
-                  transport.send(
-                    'playFor',
-                    passingOnTo.votes === undefined
-                      ? null
-                      : { for: passingOnTo.votes.for }
-                  ),
+                playFor: (absent): void =>
+                  transport.send('playFor', { for: absent }),
                 download: (): Promise<void> => downloadFile(name, file),
                 // As the latest of the saves made by themselves: it is the game as it stands.
                 keep: (): Promise<boolean> =>
@@ -646,6 +656,11 @@ export class Renderer {
             );
           })
           .catch((error: Error): void => {
+            // A later save to pass on has taken this one's place, whatever became of it.
+            if (passOn === true && revision !== passOnSaves) {
+              return;
+            }
+
             window.alert(
               t('SavedGame.could-not-write', { error: describe(error) })
             );

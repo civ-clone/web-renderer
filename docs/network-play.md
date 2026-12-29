@@ -885,6 +885,12 @@ The computer plays for a person who isn't there once enough of the others agree,
   one person in it; the game stops for the one who isn't there, and they agree in the same dialog.
 - **What was agreed is kept as that** (`playedFor` in the file), and not worked out again from who said so, as who
   has a say changes. It is counted again whenever one of the others goes or comes back while the game waits.
+- **A say makes a new file; a count alone doesn't.** Each say is in the file, so the page that offers the game saves
+  it again and offers that (`passOn`). When only who has a say changes, the file is the same: the page is sent how it
+  now stands (`passOnCounted`) and its offer says so in place, with a file already downloaded still the one to send.
+  Each guest is told again too: asked, or that there is no longer anything to answer.
+- **What a file says about a seat that is now the computer's is dropped** when the game is opened: neither what that
+  player said, nor anything agreed about them.
 - **Once enough agree,** the computer plays the turn that was waiting and those after it. It is in the game's
   history, as a seat given to the computer is. The seat is still a person's, and what they are told is still kept for
   them.

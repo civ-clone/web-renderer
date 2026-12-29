@@ -256,6 +256,9 @@ declare global {
       },
       never
     >;
+    // How the others stand has changed while the game waits, one of them going or coming back, with nothing new said:
+    //  the file that passes the game on is the same, and only what the offer says of it changes.
+    passOnCounted: TransportData<Agreement & { for: string }, never>;
     // The player the game was waiting for is back, and it goes on: there is nothing to pass on after all.
     passOnOver: TransportData<null, never>;
     // This player would have the computer play for the player the game is waiting for, until they are back: it does

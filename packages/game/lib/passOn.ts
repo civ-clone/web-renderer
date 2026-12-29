@@ -17,8 +17,8 @@ export type PassOnUses = {
   toMenu: () => void;
   /** Says that the file couldn't be written. */
   notWritten: (error: unknown) => void;
-  /** Has the computer play for whoever the game waits on, until they are back. */
-  playFor: () => void;
+  /** Has the computer play for whoever the game waits on, until they are back: `absent`, whom the offer was about. */
+  playFor: (absent: string) => void;
 };
 
 /**
@@ -28,19 +28,30 @@ export type PassOnUses = {
  * next player's game isn't opened until they say they are there.
  */
 export const offerPassOn = (
-  to: PassingOnTo,
+  passingOnTo: PassingOnTo,
   uses: PassOnUses
-): { close: () => void } => {
+): {
+  close: () => void;
+  /** How the others stand has changed: what the offer says of it follows, with the same file. */
+  counted: (votes: NonNullable<PassingOnTo['votes']>) => void;
+} => {
   // Whichever of these is open.
   let shown: Opened | null = null,
     // Whether whoever the game waited on is back: nothing more is offered, whatever was under way.
-    over = false;
+    over = false,
+    to = passingOnTo,
+    // Whether the offer itself is what is open, and whether the file has been downloaded from it: what it is shown
+    //  again with when only the count changes.
+    offered: { downloaded: boolean } | null = null;
 
   const offer = (downloaded: boolean): void => {
     if (over) {
       return;
     }
 
+    // In place of whatever of this was open: the offer as it was counted while a download was under way, say.
+    shown?.close();
+    offered = { downloaded };
     shown = tell({
       title: plainText('PassOn.title'),
       text: [
@@ -106,7 +117,7 @@ export const offerPassOn = (
                     ? 'PassOn.agree'
                     : 'PassOn.vote'
                 ),
-                does: (): void => uses.playFor(),
+                does: (): void => uses.playFor(to.votes!.for),
               },
             ]
           : []),
@@ -121,6 +132,8 @@ export const offerPassOn = (
       return;
     }
 
+    shown?.close();
+    offered = null;
     shown = tell({
       title:
         to.name !== null
@@ -200,6 +213,14 @@ export const offerPassOn = (
       over = true;
       shown?.close();
       shown = null;
+    },
+    counted: (votes): void => {
+      to = { ...to, votes };
+
+      // Where the next player is taking their turn at this page, what it says is read when they go back to it.
+      if (!over && offered !== null) {
+        offer(offered.downloaded);
+      }
     },
   };
 };
