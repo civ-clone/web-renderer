@@ -15,16 +15,7 @@ const COLUMNS = [
   ['cities', (turn, players) => mean(players.map((p) => p.cities))],
   ['citizens', (turn, players) => mean(players.map((p) => p.citizens))],
   ['trade', (turn, players) => mean(players.map((p) => perTurn(p, 'Trade')))],
-  [
-    'bulbs',
-    (turn, players) =>
-      mean(
-        players.map(
-          ({ period }) =>
-            (period.bulbs.city + period.bulbs.other) / (period.turns || 1)
-        )
-      ),
-  ],
+  ['bulbs', (turn, players) => mean(players.map(bulbsOf))],
   ['science %', (turn, players) => mean(players.map((p) => p.rates.Research))],
   [
     'settlers',
@@ -42,6 +33,8 @@ const COLUMNS = [
 
 const perTurn = ({ period }, name) =>
     (period.yields[name] ?? 0) / (period.turns || 1),
+  bulbsOf = ({ period }) =>
+    (period.bulbs.city + period.bulbs.other) / (period.turns || 1),
   having = (kind, name) => (player) => player[kind][name] ?? 0;
 
 const cell = (value) =>
@@ -66,16 +59,23 @@ const samplesByTurn = (paces) => {
     .sort(([a], [b]) => a - b);
 };
 
-/** The mean advances known by a player at the last turn every game reached, or 0. */
-const advancesAtEnd = (paces) => {
+/** The players at the last sample every game reached. */
+const playersAtEnd = (paces) => {
   const last = Math.min(...paces.map(({ end }) => end)),
     [, players = []] =
       samplesByTurn(paces)
         .filter(([turn]) => turn <= last)
         .pop() ?? [];
 
-  return mean(players.map(({ advances }) => advances));
+  return players;
 };
+
+/** The mean advances known by a player at the last turn every game reached, or 0. */
+const advancesAtEnd = (paces) =>
+  mean(playersAtEnd(paces).map(({ advances }) => advances));
+
+/** The mean bulbs a player made a turn, since the sample before the last turn every game reached, or 0. */
+const bulbsAtEnd = (paces) => mean(playersAtEnd(paces).map(bulbsOf));
 
 /** When each thing first happened in a game, or `null`: the advance, the Wonder, the parts, the launch, the landing. */
 const milestonesOf = ({ advances, milestones }) => {
@@ -139,4 +139,10 @@ const describePace = (games) => {
   ].join('\n');
 };
 
-module.exports = { advancesAtEnd, describePace, milestonesOf, routesOf };
+module.exports = {
+  advancesAtEnd,
+  bulbsAtEnd,
+  describePace,
+  milestonesOf,
+  routesOf,
+};

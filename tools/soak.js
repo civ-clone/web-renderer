@@ -14,7 +14,7 @@ const path = require('path');
 
 const { webRenderer } = require('./lib/paths');
 const { buildSync } = require('./lib/engineSources');
-const { advancesAtEnd, describePace } = require('./lib/pace');
+const { advancesAtEnd, bulbsAtEnd, describePace } = require('./lib/pace');
 
 const START = '<<<conformance';
 const END = 'conformance>>>';
@@ -44,6 +44,7 @@ const usage = `usage: soak.js [options]
                           lines and printing a table at the end
   --pace-every <n>        turns between samples, default 25
   --min-advances <n>      fail unless the players know n advances each on average at the end (needs --pace)
+  --min-bulbs <n>         fail unless the players make n bulbs a turn each on average at the end (needs --pace)
   --grant-advances-at <n> at turn n every player learns every advance and the largest has the Apollo Program, to show
                           whether the space race can be won once research doesn't hold it back
   --checkpoint <n>        hash the whole game at turn n, to compare two runs (repeatable)
@@ -66,6 +67,7 @@ const parseArguments = (args) => {
       jobs: Math.max(1, Math.floor(os.cpus().length / 2)),
       json: null,
       minAdvances: null,
+      minBulbs: null,
       pace: null,
       paceEvery: 25,
       people: null,
@@ -151,6 +153,9 @@ const parseArguments = (args) => {
       case '--min-advances':
         options.minAdvances = number(arg, value());
         break;
+      case '--min-bulbs':
+        options.minBulbs = number(arg, value());
+        break;
       case '--pace':
         options.pace = path.resolve(value());
         break;
@@ -203,6 +208,10 @@ const parseArguments = (args) => {
   }
   if (options.minAdvances !== null && options.pace === null) {
     throw new Error('--min-advances needs --pace');
+  }
+
+  if (options.minBulbs !== null && options.pace === null) {
+    throw new Error('--min-bulbs needs --pace');
   }
 
   options.turns ??= options.untilGameOver ? UNTIL_GAME_OVER_LIMIT : 50;
@@ -590,22 +599,30 @@ const main = async () => {
   const paces = games
       .filter((game) => game.run?.pace)
       .map((game) => ({ seed: game.seed, pace: game.run.pace })),
-    advances =
-      paces.length > 0 ? advancesAtEnd(paces.map(({ pace }) => pace)) : null,
-    tooSlow =
-      options.minAdvances !== null && (advances ?? 0) < options.minAdvances;
+    shortfalls = [
+      ['advances a player', advancesAtEnd, options.minAdvances],
+      ['bulbs a turn a player', bulbsAtEnd, options.minBulbs],
+    ]
+      .filter(([, , least]) => least !== null)
+      .map(([what, read, least]) => [
+        what,
+        paces.length > 0 ? read(paces.map(({ pace }) => pace)) : 0,
+        least,
+      ])
+      .filter(([, value, least]) => value < least),
+    tooSlow = shortfalls.length > 0;
 
   if (paces.length > 0) {
     console.log(`\n${describePace(paces)}`);
   }
 
-  if (tooSlow) {
+  shortfalls.forEach(([what, value, least]) =>
     console.log(
-      `\nresearch is too slow: ${(advances ?? 0).toFixed(
+      `\nresearch is too slow: ${value.toFixed(
         1
-      )} advances a player, expected at least ${options.minAdvances}`
-    );
-  }
+      )} ${what}, expected at least ${least}`
+    )
+  );
 
   if (options.json) {
     fs.writeFileSync(

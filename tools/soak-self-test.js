@@ -43,10 +43,14 @@ const run = (name, args) => {
   if (!fs.existsSync(json)) {
     failures.push(`${name}: wrote no report (exit ${code})\n${output}`);
 
-    return { code, games: [] };
+    return { code, output, games: [] };
   }
 
-  return { code, games: JSON.parse(fs.readFileSync(json, 'utf8')).games };
+  return {
+    code,
+    output,
+    games: JSON.parse(fs.readFileSync(json, 'utf8')).games,
+  };
 };
 
 const fixed = run('fixed', [
@@ -249,9 +253,20 @@ const staged = run('staged', [
   '5',
   '--min-advances',
   '500',
+  '--min-bulbs',
+  '5000',
 ]);
 
-expect('staged: too few advances fails the soak', staged.code, 1);
+expect('staged: too few advances or bulbs fails the soak', staged.code, 1);
+expect(
+  'staged: it says which are too few',
+  ['advances a player', 'bulbs a turn a player'].map((what) =>
+    new RegExp(`research is too slow: [\\d.]+ ${what}, expected`).test(
+      staged.output
+    )
+  ),
+  [true, true]
+);
 staged.games.forEach(({ run: report, problems }) => {
   const samples = report?.pace?.samples ?? [],
     known = (turn) =>

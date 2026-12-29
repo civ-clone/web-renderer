@@ -35,6 +35,7 @@ does. `node tools/soak.js --help` lists every option.
 | `--pace <file>`                                    |                   | Measure the pace of research, as below, adding each sample to the file as a line of JSON.                                                                                                                                            |
 | `--pace-every <n>`                                 | 25                | Turns between samples. 1 follows an opening closely.                                                                                                                                                                                 |
 | `--min-advances <n>`                               |                   | Fail unless the players know n advances each, on average, at the end. Needs `--pace`.                                                                                                                                                |
+| `--min-bulbs <n>`                                  |                   | Fail unless the players make n bulbs a turn each, on average since the last sample, at the end. Needs `--pace`.                                                                                                                      |
 | `--grant-advances-at <n>`                          |                   | At turn n every player learns every advance and the one with the most citizens has the Apollo Program: a late game brought forward.                                                                                                  |
 | `--checkpoint <n>`                                 |                   | Hash the whole game at turn n, kept in the JSON as `checksums`, to compare two runs. Repeatable.                                                                                                                                     |
 | `--timeout <seconds>`                              | 1800              | Per game.                                                                                                                                                                                                                            |
@@ -121,6 +122,27 @@ npm run soak -- --set civ2 --grid staggered-iso --add-ons none --allow-errors \
 npm run soak -- --set civ2 --grid staggered-iso --add-ons none --allow-errors \
   --seeds 1,2 --until-game-over --grant-advances-at 300 --pace /tmp/pace.jsonl
 ```
+
+`npm run test:civ2-pace` (part of `npm test`) is the cheap check: one Civ2 game
+to turn 200, which fails if the players make fewer than 25 bulbs a turn each
+(`--min-bulbs`). It doesn't show the race can be won. After a change to how
+computer players settle, build or research, play the whole of it, half an hour
+or so with three jobs:
+
+```sh
+npm run soak -- --set civ2 --grid staggered-iso --add-ons none --difficulty King \
+  --seeds 1,2,3,4,5,6,7,8 --until-game-over --jobs 3 --pace /tmp/race.jsonl
+```
+
+Aim for a ship arriving in at least two of the eight games. Compare bulbs and
+cities too: which game is won turns on chance, and they show a change sooner.
+
+`--people` makes the rules treat a seat as a person's while a computer player
+plays it. In Civ1 and Civ2 without their Enhanced sets, a person's city that
+finishes a unit builds another by itself, and the computer player, asked only
+when a city has nothing to build, never changes it. So that seat keeps one or
+two cities, full of its first defender. A seat of yours with Automate on does
+the same.
 
 It prints a player's mean at each sample (advances, cities, citizens, trade and
 bulbs a turn, science rate, Settlers, Libraries and Universities), then for each

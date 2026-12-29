@@ -119,6 +119,7 @@
     "test:faith-prices": "node tools/run-suite.js engine faithPrices",
     "test:conformance": "npm run build:generate-plugins-ts && node tools/conformance.js",
     "test:conformance:update": "npm run build:generate-plugins-ts && node tools/conformance.js --update",
+    "test:civ2-pace": "npm run build:generate-plugins-ts && node tools/civ2-pace.js",
     "test:soak": "npm run build:generate-plugins-ts && node tools/soak-self-test.js",
     "test:hydration": "node tools/run-suite.js engine hydration",
     "test:improvement-obsolete": "node tools/run-suite.js engine improvementObsolete",
