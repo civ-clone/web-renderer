@@ -371,6 +371,7 @@ export class DataTransferClient extends Client implements IClient {
   wait(theirTurn: () => boolean): void {
     setMinded(this.player(), true);
     this.#waiting = theirTurn;
+    this.#context.automation.setStandingIn((): boolean => !theirTurn());
 
     // What they were asked outside a turn of their own keeps somebody else waiting: answered as the computer would.
     if (!theirTurn()) {
@@ -389,6 +390,7 @@ export class DataTransferClient extends Client implements IClient {
 
     setMinded(this.player(), false);
     this.#context.automation.setEnabled(false);
+    this.#context.automation.setStandingIn(null);
     this.#waiting = null;
 
     if (game) {
@@ -418,10 +420,7 @@ export class DataTransferClient extends Client implements IClient {
 
     // Asked of the computer where it plays for them, and where they are waited for (`wait`) and it isn't their own
     //  turn: what is asked in somebody else's would keep that player waiting, with nothing to say why.
-    if (
-      this.#context.automation.enabled ||
-      (this.#waiting !== null && !this.#waiting())
-    ) {
+    if (this.#context.automation.answers) {
       return this.#context.automation.client.chooseFromList(meta) as Promise<
         DataForChoiceMeta<ChoiceMeta<Name>>
       >;

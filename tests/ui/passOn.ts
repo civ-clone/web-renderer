@@ -301,6 +301,50 @@ const settle = async (): Promise<void> => {
 
   expect('and the cover goes too', open().length, 0);
 
+  // Back while the file is still being kept: the game that is open is not taken down for it.
+  let keptNow: (kept: boolean) => void = (): void => {};
+  const keeping = offerPassOn(
+    { ...to, gone: true },
+    {
+      ...uses(),
+      keep: (): Promise<boolean> =>
+        new Promise((resolve) => {
+          did.push('keep');
+          keptNow = resolve;
+        }),
+    }
+  );
+
+  await press('They’re here');
+  await press('Start my turn');
+  keeping.close();
+  keptNow(true);
+  await settle();
+
+  const refused = offerPassOn(
+    { ...to, gone: true },
+    {
+      ...uses(),
+      keep: (): Promise<boolean> =>
+        new Promise((resolve) => {
+          did.push('keep');
+          keptNow = resolve;
+        }),
+    }
+  );
+
+  await press('They’re here');
+  await press('Start my turn');
+  refused.close();
+  keptNow(false);
+  await settle();
+
+  expect(
+    'closed as they come back while the file is being kept, nothing is opened or downloaded once it is, and nothing is shown',
+    [did.splice(0), open().length],
+    [['keep', 'keep'], 0]
+  );
+
   finished = true;
 
   if (failures.length) {

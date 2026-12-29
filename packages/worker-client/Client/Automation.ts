@@ -17,6 +17,7 @@ export class Automation {
   #client: AIClient;
   #context: AutomationContext;
   #enabled: boolean;
+  #standingIn: (() => boolean) | null = null;
 
   constructor(client: AIClient, enabled: boolean, context: AutomationContext) {
     this.#client = client;
@@ -34,6 +35,19 @@ export class Automation {
 
   setEnabled(enabled: boolean): void {
     this.#enabled = !!enabled;
+  }
+
+  /**
+   * Whether the computer answers what the player is asked: where it plays for them, and, for a player who is waited
+   * for (#2128), whenever `standingIn` says, which is outside their own turn, as what is asked then keeps somebody
+   * else waiting.
+   */
+  get answers(): boolean {
+    return this.#enabled || this.#standingIn?.() === true;
+  }
+
+  setStandingIn(standingIn: (() => boolean) | null): void {
+    this.#standingIn = standingIn;
   }
 
   // Whether it is our turn, automated or not: the primary player's, whose whole state goes at the end of it. Another

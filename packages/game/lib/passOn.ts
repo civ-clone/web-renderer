@@ -132,6 +132,9 @@ export const offerPassOn = (
                 cover.close();
                 handOver(have);
               },
+              // Whoever it waited on is back meanwhile: the game that is open goes on, and is not taken down.
+              unlessOver = <Result>(does: () => Promise<Result>) =>
+                over ? new Promise<Result>((): void => {}) : does(),
               // The game here is taken down before theirs is known to open, and nothing else has their turn in it:
               //  the file is kept first, with the browser's saves, or handed to them where the browser won't keep it.
               //  One downloaded already may not have been kept, as a download can't say, so it is kept here too, and
@@ -143,13 +146,17 @@ export const offerPassOn = (
                   (inBrowser): Promise<boolean> | boolean =>
                     inBrowser ||
                     have ||
-                    uses.download().then((): boolean => (have = true))
+                    unlessOver(() => uses.download()).then(
+                      (): boolean => (have = true)
+                    )
                 );
 
             kept.then(
               (): void =>
                 // Whatever couldn't open it has said so.
-                void uses.open().catch((): void => again(have)),
+                void unlessOver(() => uses.open()).catch((): void =>
+                  again(have)
+                ),
               (error: unknown): void => {
                 uses.notWritten(error);
                 again(have);

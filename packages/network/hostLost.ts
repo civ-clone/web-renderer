@@ -25,13 +25,14 @@ export type CopyUses = {
  * caller's.
  */
 export const hostLost = (
-  copy: GuestCopy,
+  copy: GuestCopy | null,
   uses: CopyUses,
   looking: boolean = false
 ): { close: () => void } | null => {
-  const turn = copy.turn,
+  // None, where the page was sent another game after the copy was made: that one isn't the game they were playing.
+  const turn = copy?.turn ?? null,
     name = plainText('Network.Lost.name', { turn: turn ?? 0 }),
-    file = copy.file(name);
+    file = copy?.file(name) ?? null;
 
   if (file === null || turn === null) {
     return null;

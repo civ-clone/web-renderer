@@ -145,7 +145,7 @@ if (joining) {
         //  is then nobody's guest, so its address no longer names the host's game.
         lost: (): void => {
           offered?.close();
-          offered = hostLost(worker.copy, copyUses);
+          offered = hostLost(worker.kept, copyUses);
 
           if (offered === null) {
             showStartFailure(new Error(t('Network.lost')));
@@ -155,7 +155,7 @@ if (joining) {
         //  goes if they are found.
         looking: (still): void => {
           offered?.close();
-          offered = still ? hostLost(worker.copy, copyUses, true) : null;
+          offered = still ? hostLost(worker.kept, copyUses, true) : null;
         },
       });
     })

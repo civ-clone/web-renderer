@@ -82,7 +82,8 @@ export const registerIncidentOffers = (
           return;
         }
 
-        if (ctx.automation.enabled) {
+        // Or stands in for a player who is waited for (#2128), whose answer the one who moved would wait on.
+        if (ctx.automation.answers) {
           rules.decline(perpetrator, victim);
 
           return;

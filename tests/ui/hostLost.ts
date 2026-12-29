@@ -87,8 +87,8 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 0)),
 
   expect(
     'with no copy of the game there is nothing to offer',
-    [hostLost(new GuestCopy(), uses()), open().length],
-    [null, 0]
+    [hostLost(new GuestCopy(), uses()), hostLost(null, uses()), open().length],
+    [null, null, 0]
   );
 
   const copy = new GuestCopy(),

@@ -50,7 +50,7 @@ export const registerRevolutionOffers = (
     }
 
     // Automation's computer player takes it as it would its own, if it takes offers at all.
-    if (ctx.automation.enabled) {
+    if (ctx.automation.answers) {
       const client = ctx.automation.client as AIClient & {
         governmentAvailable?: (GovernmentType: typeof Government) => boolean;
       };

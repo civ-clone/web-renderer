@@ -62,6 +62,11 @@ export class GuestWorker extends EventTarget {
   // The turn of what last didn't fit the copy, for which the whole game was asked again: asked once for a round,
   //  whatever else comes meanwhile, as the host answers once for one.
   #copyAsked: number | null | undefined = undefined;
+  /** The copy, where it is known to be of the game the page has: null where the page has been sent a game since. */
+  get kept(): GuestCopy | null {
+    return this.#stale ? null : this.copy;
+  }
+
   // Whether the page has been sent a game since the copy was last known to be of it.
   #stale: boolean = false;
   // The autosave the page asked for that waits for the copy to be of its turn: the latest only.
