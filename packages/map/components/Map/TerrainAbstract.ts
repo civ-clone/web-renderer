@@ -52,11 +52,14 @@ export abstract class TerrainAbstract extends Map implements IMap {
       directions = world.topology().directions(),
       seen = new Set<string>(),
       extendedTilesToUpdate: Tile[] = [],
+      // Past an edge of the world there's no tile, and nothing drawn.
+      isInWorld = ({ x, y }: Tile): boolean =>
+        x >= 0 && y >= 0 && x < world.width() && y < world.height(),
       add = ({ x, y }: Tile): void => {
         const tile = world.get(x, y),
           key = `${tile.x},${tile.y}`;
 
-        if (seen.has(key)) {
+        if (seen.has(key) || !isInWorld(tile)) {
           return;
         }
 

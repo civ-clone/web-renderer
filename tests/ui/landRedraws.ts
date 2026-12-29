@@ -252,9 +252,10 @@ const land = (): object => {
     name: keyof typeof layers,
     world: World,
     at: [number, number],
-    pixels: Int32Array
+    pixels: Int32Array,
+    size?: [number, number]
   ): number => {
-    const fresh = drawn(name, world, at).pixels();
+    const fresh = drawn(name, world, at, size).pixels();
 
     return pixels.reduce(
       (count, pixel, index) => (pixel === fresh[index] ? count : count + 1),
@@ -332,21 +333,30 @@ const { error } = console;
 
     expect(`${name}, ${grid}: games not drawn as from nothing, of 40`, bad, 0);
 
-    // Something else on the tiles changed.
+    // Something else on the tiles changed, on a world that goes round and on one with edges.
+    [true, false].forEach((wraps) => {
+      seed = 5;
+
+      const world = worldOf(grid, [12, 12], wraps),
+        { layer, draws } = drawn(name, world, [0, 0]),
+        drew = draws();
+
+      world.tiles().forEach((tile) => Object.assign(tile, { units: [{}] }));
+      layer.update(world.tiles());
+
+      expect(
+        `${name}, ${grid}${
+          wraps ? '' : ' with edges'
+        }: tiles whose land is as it was aren't drawn, or composited, again`,
+        [draws() - drew, layer.dirtyRects().length],
+        [0, 0]
+      );
+    });
+
     seed = 5;
 
     const world = worldOf(grid),
-      { layer, draws, pixels } = drawn(name, world, [0, 0]),
-      drew = draws();
-
-    world.tiles().forEach((tile) => Object.assign(tile, { units: [{}] }));
-    layer.update(world.tiles());
-
-    expect(
-      `${name}, ${grid}: tiles whose land is as it was aren't drawn, or composited, again`,
-      [draws() - drew, layer.dirtyRects().length],
-      [0, 0]
-    );
+      { layer, pixels } = drawn(name, world, [0, 0]);
 
     // Other sprites by the same names.
     loadSprites();
@@ -412,11 +422,13 @@ grids.forEach((grid) => {
   );
 });
 
-// So is one drawn at several places, that failed at only the first of them, or the first few: some are off the canvas.
+// So is one drawn at several places, that failed at only the first of them, or the first few: some are off the
+//  canvas, which is big enough here for the hexes' to be on it more than once.
 grids.forEach((grid) => {
   seed = 11;
 
-  const world = worldOf(grid, [4, 4]);
+  const world = worldOf(grid, [4, 4]),
+    size: [number, number] = [520, 400];
 
   world.tiles().forEach((tile) => Object.assign(tile, { improvements: [] }));
 
@@ -434,10 +446,10 @@ grids.forEach((grid) => {
     const missing: number[] = [],
       left: number[] = [];
 
-    [1, 2, 3, 4].forEach((times) => {
+    for (let times = 1; times <= 12; times++) {
       Object.assign(tile, mined, { improvements: [] });
 
-      const { layer, pixels } = drawn('Landscape', world, [0, 0]);
+      const { layer, pixels } = drawn('Landscape', world, [0, 0], size);
 
       Object.assign(tile, mined);
       failing = mapTileset(grid).families.mine.sprite;
@@ -452,11 +464,11 @@ grids.forEach((grid) => {
 
       failing = null;
       console.error = error;
-      missing.push(wrong('Landscape', world, [0, 0], pixels()));
+      missing.push(wrong('Landscape', world, [0, 0], pixels(), size));
 
       layer.update([tile]);
-      left.push(wrong('Landscape', world, [0, 0], pixels()));
-    });
+      left.push(wrong('Landscape', world, [0, 0], pixels(), size));
+    }
 
     expect(
       `${grid}: a mine is missing from some of its places after ${how}`,
@@ -465,10 +477,53 @@ grids.forEach((grid) => {
     );
     expect(
       `${grid}: and is in all of them after the next update, after ${how}`,
-      left,
-      [0, 0, 0, 0]
+      left.filter((count) => count > 0),
+      []
     );
   });
+});
+
+// And one whose land is what it was, that failed as a scroll brought it back: it was drawn whole before, and isn't now.
+grids.forEach((grid) => {
+  seed = 13;
+
+  const world = worldOf(grid);
+
+  world.tiles().forEach((tile) => Object.assign(tile, { improvements: [] }));
+
+  const tile = world.get(1, 2);
+
+  Object.assign(tile, {
+    terrain: { _: 'Grassland', features: [] },
+    isWater: false,
+    isLand: true,
+    isCoast: false,
+    improvements: [{ _: 'Mine' }],
+  });
+
+  const { layer, pixels } = drawn('Landscape', world, [0, 0]);
+
+  layer.setViewport(180, 0, 260, 200);
+  failing = mapTileset(grid).families.mine.sprite;
+  timesLeft = Infinity;
+  console.error = () => {};
+  layer.setViewport(0, 0, 260, 200);
+  failing = null;
+  console.error = error;
+
+  expect(
+    `${grid}: a mine that couldn't be drawn as the map scrolled is missing`,
+    wrong('Landscape', world, [0, 0], pixels()) > 0,
+    true
+  );
+
+  layer.update([tile]);
+
+  expect(
+    `${grid}: and is there after the next update, its land as it was`,
+    wrong('Landscape', world, [0, 0], pixels()),
+    0
+  );
 });
 
 finished = true;
