@@ -1,4 +1,5 @@
 import type { Setup } from './Store';
+import { topologyIds } from '@civ-clone/core-world/topologies';
 
 // What may be asked of a new game, and within what: what isn't here can't be asked for, as an option is the engine's to
 //  read, and a world too large is this server's memory.
@@ -83,12 +84,26 @@ export const readSetup = (asked: unknown): Setup => {
     }
   });
 
+  // `topologyId` to the engine, which would start one it doesn't know only to stop.
+  const { topology, ...options } = rest as { [name: string]: string | number };
+
+  if (
+    topology !== undefined &&
+    !(topologyIds as readonly unknown[]).includes(topology)
+  ) {
+    throw new TypeError(`topology: one of ${topologyIds.join(', ')}.`);
+  }
+
   return {
     people: people as number,
     computers: computers as number,
     ...(set === undefined ? {} : { set: set as string }),
     ...(addOns === undefined ? {} : { addOns: addOns as string[] }),
-    options: { ...DEFAULTS, ...(rest as { [name: string]: string | number }) },
+    options: {
+      ...DEFAULTS,
+      ...options,
+      ...(topology === undefined ? {} : { topologyId: topology }),
+    },
   };
 };
 

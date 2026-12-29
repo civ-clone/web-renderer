@@ -2,7 +2,13 @@
 //  of it may stop the server. The game's process is a stand-in that does nothing, so this is quick; `dedicatedServer`
 //  plays real ones.
 import { ChildProcess, fork } from 'child_process';
-import { mkdirSync, mkdtempSync, readdirSync, writeFileSync } from 'fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  writeFileSync,
+} from 'fs';
 import serve, { countedAs } from '../../src/js/server/serve';
 import type { AddressInfo } from 'net';
 import Rooms from '../../src/js/server/Rooms';
@@ -18,6 +24,7 @@ import {
 import { readServerLink } from '@civ-clone/ui-network/lib/serverLink';
 import { refusalIn } from '@civ-clone/ui-network/lib/refusals';
 import { randomBytes } from 'crypto';
+import { readSetup } from '../../src/js/server/setup';
 import { tmpdir } from 'os';
 
 const failures: string[] = [];
@@ -70,7 +77,14 @@ writeFileSync(
 );
 
 const run = async (): Promise<void> => {
-  const rooms = new Rooms(new Store(join(directory, 'data')), {
+  // What a server that stopped half-way through a write left.
+  const orphan = join(directory, 'data', `${'a'.repeat(32)}.json.new`);
+
+  mkdirSync(join(directory, 'data'));
+  writeFileSync(orphan, '{');
+
+  const disk = new Store(join(directory, 'data')),
+    rooms = new Rooms(disk, {
       heap: 64,
       games: 2,
       rooms: 20,
@@ -567,6 +581,153 @@ const run = async (): Promise<void> => {
   sitting.forEach((pipe) => pipe.close());
   await ending();
   await wait(300);
+
+  // Gone and back as they choose, and gone again: they have as long to come back as from the last time.
+  told.length = 0;
+
+  const returns = await make(2),
+    leavingFirst = await both(returns);
+
+  await until('it starts for those who return', () => told.includes('"start"'));
+
+  const choosing = children.at(-1)!;
+
+  leavingFirst.forEach((pipe) => pipe.close());
+  await wait(600);
+
+  const again = await enter(returns, 'ann');
+
+  await wait(100);
+  again.close();
+  await wait(600);
+  expect(
+    'those who come back as they choose, and go again, have as long again',
+    choosing.signalCode,
+    null
+  );
+  await until('and no longer', () => choosing.signalCode !== null);
+  await wait(300);
+
+  // A civilization destroyed is no end to a game that goes on, and what a save needs beside it is written first.
+  told.length = 0;
+
+  const played = await make(2),
+    [plays, watches] = await both(played),
+    of = ['ann', 'bob'].map((key) => nameOf(played, key.padEnd(24, '-'))),
+    game = (): ChildProcess => children.at(-1)!,
+    toSeat = (seat: number, message: object): void =>
+      void game().send({
+        say: { channel: 'remote', data: { seat: of[seat], message } },
+      }),
+    saveIt = (): void =>
+      void game().send({
+        say: {
+          channel: 'saveGame',
+          data: {
+            data: JSON.stringify({
+              clients: ['one', 'two'].map((playerId) => ({
+                playerId,
+                kind: 'human',
+              })),
+            }),
+          },
+        },
+      }),
+    saves = (): number => told.filter((what) => what === '"save"').length,
+    write = disk.write.bind(disk);
+  let refusing = false,
+    refusedOnce = false;
+
+  await until('it starts for the last two', () => told.includes('"start"'));
+  toSeat(0, {
+    channel: 'gameData',
+    data: { hierarchy: { player: { id: 'one' } } },
+  });
+  toSeat(0, { channel: 'turnStarted' });
+  await until('it is asked for its first save', () => saves() === 1);
+  disk.write = (name, record): void => {
+    if (refusing) {
+      refusedOnce = true;
+
+      throw new Error('the disk is full, as it is here on purpose');
+    }
+
+    write(name, record);
+  };
+  refusing = true;
+  saveIt();
+  await until('whose is whose is to be written', () => refusedOnce);
+  await wait(200);
+  expect(
+    'a save isn’t kept before whose is whose in it is',
+    disk.saved(nameOf(played)),
+    false
+  );
+  refusing = false;
+  toSeat(0, { channel: 'turnStarted' });
+  await until('it is asked again', () => saves() === 2);
+  saveIt();
+  await until('and it is kept then', () => disk.saved(nameOf(played)));
+  expect(
+    'with everybody in it',
+    Object.values(disk.read(nameOf(played))!.players).sort(),
+    ['one', 'two']
+  );
+
+  watches!.close();
+  await wait(200);
+  toSeat(0, { channel: 'turnEnded' });
+  toSeat(0, { channel: 'gameOver', data: { goesOn: true } });
+  await wait(300);
+  expect('a defeat the game goes on after is no time to save', saves(), 2);
+  toSeat(0, { channel: 'gameOver', data: {} });
+  await until('its own ending is', () => saves() === 3);
+  saveIt();
+  await wait(200);
+  plays!.close();
+  await ending();
+  await wait(300);
+
+  // Nothing of a room that is forgotten is left, nor of a write that never finished.
+  expect(
+    'what a stopped write left is cleared away',
+    existsSync(orphan),
+    false
+  );
+
+  const oldName = 'b'.repeat(32),
+    ofOld = (): string[] =>
+      readdirSync(join(directory, 'data')).filter((file) =>
+        file.startsWith(oldName)
+      );
+
+  ['json', 'json.new', 'save.gz', 'save.gz.new', 'before.gz'].forEach((what) =>
+    writeFileSync(join(directory, 'data', `${oldName}.${what}`), 'x')
+  );
+  expect('a room has all of these', ofOld().length, 5);
+  disk.forget(oldName);
+  expect('and none once it is forgotten', ofOld(), []);
+
+  // The grid is asked for by the name the engine has for it.
+  expect(
+    'a game is set up on the grid asked for',
+    readSetup({ people: 2, topology: 'hex-odd-r' }).options,
+    { width: 80, height: 50, difficulty: 'Chieftain', topologyId: 'hex-odd-r' }
+  );
+
+  let unknownGrid = '';
+
+  try {
+    readSetup({ people: 2, topology: 'triangles' });
+  } catch (error) {
+    unknownGrid = (error as Error).message;
+  }
+
+  expect(
+    'and not on one there isn’t',
+    unknownGrid,
+    'topology: one of square, staggered-iso, hex-odd-r.'
+  );
 
   // Files, and connections that are refused, of whoever goes half-way or never goes.
   const held = (): number => readdirSync('/dev/fd').length,

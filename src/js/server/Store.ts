@@ -115,10 +115,18 @@ export class Store {
     });
   }
 
+  /** Everything of the room's, with what a write that was stopped half-way left. */
   forget(name: string): void {
-    ['json', 'save.gz', 'before.gz'].forEach((what) =>
-      rmSync(this.#at(name, what), { force: true })
+    ['json', 'json.new', 'save.gz', 'save.gz.new', 'before.gz'].forEach(
+      (what) => rmSync(this.#at(name, what), { force: true })
     );
+  }
+
+  /** Clears away what writes that were stopped half-way left: only before anything is being written. */
+  tidy(): void {
+    readdirSync(this.#directory)
+      .filter((file) => /^[0-9a-f]{32}\.(json|save\.gz)\.new$/.test(file))
+      .forEach((file) => rmSync(join(this.#directory, file), { force: true }));
   }
 }
 

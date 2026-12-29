@@ -100,6 +100,8 @@ export class Room {
   #goingAway: boolean = false;
   #leaving: Map<string, ReturnType<typeof setTimeout>> = new Map();
   #saveLater: ReturnType<typeof setTimeout> | null = null;
+  // From when the last of them left, while they choose who to play as.
+  #emptied: ReturnType<typeof setTimeout> | undefined;
 
   constructor(
     name: string,
@@ -198,6 +200,7 @@ export class Room {
 
     this.#pipes.get(member)?.refuse('elsewhere');
     this.#pipes.set(member, pipe);
+    clearTimeout(this.#emptied);
     clearTimeout(this.#leaving.get(member));
     this.#leaving.delete(member);
     this.#acted = Date.now();
@@ -220,7 +223,8 @@ export class Room {
       this.#leaveLater(member);
 
       if (this.#pipes.size === 0) {
-        setTimeout(
+        clearTimeout(this.#emptied);
+        this.#emptied = setTimeout(
           () => this.#stopChoosing(),
           this.#times.choosingKept ?? CHOOSING_KEPT
         ).unref();
@@ -643,10 +647,14 @@ export class Room {
         return;
 
       case 'gameOver':
+        // One player's civilization is destroyed, and the others play on: they are told of the game's own ending too.
+        if ((said.data as { goesOn?: boolean } | undefined)?.goesOn === true) {
+          return;
+        }
+
         live.over.add(seat);
 
-        // Its ending is worth keeping as a turn is, once everybody here has it: one player's civilization can be
-        //  destroyed while the others play on.
+        // Its ending is worth keeping as a turn is, once everybody here has it.
         if (this.#ended(live)) {
           live.changed = true;
           void this.save();
@@ -774,9 +782,15 @@ export class Room {
       });
     }
 
+    // Whose is whose first: a save put back without it would leave somebody in it with no seat.
+    if (!this.#touch()) {
+      live.changed = true;
+
+      return false;
+    }
+
     await this.#store.save(this.name, data);
     this.#from = 0;
-    this.#touch();
 
     return true;
   }

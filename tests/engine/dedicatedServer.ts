@@ -174,7 +174,12 @@ const run = async (): Promise<void> => {
   );
 
   // Rules that aren't the ones a game has unless told, with none of their add-ons.
-  const made = await make({ ...SMALL, set: 'civ2', addOns: [] });
+  const made = await make({
+    ...SMALL,
+    set: 'civ2',
+    addOns: [],
+    topology: 'hex-odd-r',
+  });
 
   expect('a room is made', made.status, 201);
 
@@ -300,6 +305,13 @@ const run = async (): Promise<void> => {
   expect(
     'with the rules asked for',
     /"civ2"/.test(new Store(data).saves(nameOf(room))[0]),
+    true
+  );
+  expect(
+    'on the grid asked for',
+    /"_topologyId":"hex-odd-r"/.test(
+      new Store(data).saves(nameOf(room))[0] ?? ''
+    ),
     true
   );
 

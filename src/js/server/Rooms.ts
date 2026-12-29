@@ -31,6 +31,7 @@ export class Rooms {
     this.#store = store;
     this.#options = options;
 
+    store.tidy();
     store.names().forEach((name) => this.#open(name));
     this.#tending = setInterval(
       (): void => this.tend(),
