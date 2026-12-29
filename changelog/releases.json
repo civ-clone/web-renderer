@@ -1,4 +1,6 @@
 [
+{"version":"0.1.0@4fad9e9b3","date":"2026-12-29T16:57:37.000Z","localChanges":["docs: where play with others stands, and what is next (#2507)"],"externalChanges":{}}
+,
 {"version":"0.1.0@2fffefc94","date":"2026-12-29T16:32:42.000Z","localChanges":["chore: play with others, not offered yet: a game that ends with somebody away offers a file of its ending for each of them (#2503)"],"externalChanges":{}}
 ,
 {"version":"0.1.0@759a00dad","date":"2026-12-29T16:18:05.000Z","localChanges":["On a map that doesn't go round, the land along its edges is also drawn again only when it has changed (#1236)."],"externalChanges":{}}
