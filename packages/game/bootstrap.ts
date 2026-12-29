@@ -578,7 +578,15 @@ export class Renderer {
         // What this browser has now seen of the game's being passed on, for a file opened later to be compared with.
         transport.receive('handovers', ({ game, ...history }): void =>
           seeHandovers(game, history)
-        )
+        ),
+        // The game is left: what offers it goes with it, and a file still being made for it is offered to nobody.
+        (): void => {
+          passOnOver = true;
+          passOnOffer?.close();
+          passOnOffer = null;
+          playForAsk?.close();
+          playForAsk = null;
+        }
       );
 
       const saveGameReceived = (

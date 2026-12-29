@@ -66,6 +66,14 @@ expect(
   ['', '', '', 'A']
 );
 expect(
+  'a letter keeps the accents a language writes on it, and no tall stack of them',
+  [
+    cleanPlayerName('Việt e\u0301'),
+    cleanPlayerName(`Z${'\u0301'.repeat(30)}o`),
+  ],
+  ['Việt e\u0301', `Z${'\u0301'.repeat(4)}o`]
+);
+expect(
   'a line break or a tab between words is a space, and a very long text is cut before it is read',
   [cleanPlayerName('Ann\nBob\tCat'), cleanPlayerName('x'.repeat(100000))],
   ['Ann Bob Cat', 'x'.repeat(NAME_LENGTH)]

@@ -365,6 +365,16 @@ let arrive: (pipe: NetworkPipe) => void = () => {};
 
   expect('once, while it is the same', named.length, tellings);
 
+  hosted.setName('');
+
+  expect(
+    'cleared, the host has no name to show, and their seat keeps the last one given',
+    [hosted.name(), named.at(-1)?.host],
+    ['', 'Hattie']
+  );
+
+  hosted.setName('Hattie');
+
   hostile.close();
   wordless.close();
   renamed.close();

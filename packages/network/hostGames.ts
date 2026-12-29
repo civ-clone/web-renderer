@@ -121,7 +121,9 @@ export const hostGames = async (
       transport.send('setOption', {
         name: PLAYER_NAMES,
         value: {
-          host: own,
+          // A name once given isn't taken back by clearing the box: a game started from the menu after that still has
+          //  it for the host's seat.
+          host: own || given,
           guests: Object.fromEntries(
             [...seated].flatMap((id): [string, string][] => {
               const name = names.get(id);
@@ -133,7 +135,9 @@ export const hostGames = async (
       });
 
   // The host's own name.
-  let own = '';
+  let own = '',
+    // The last one that was a name.
+    given = '';
 
   // Something of the host page's own, to every page that is here.
   const say = (what: string): void =>
@@ -310,6 +314,7 @@ export const hostGames = async (
 
       if (cleaned !== own) {
         own = cleaned;
+        given = cleaned || given;
         named();
       }
     },
