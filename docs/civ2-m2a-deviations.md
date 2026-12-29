@@ -171,6 +171,9 @@ The AI is the shared one (`simple-ai-client`). Since M2e part 2 it reads Civ2's 
   - **Settlers come first** whether or not the city has the food to keep them; Civ2 asks that it does. (civ2-city.) Not scheduled.
   - **A game saved part-way through a turn** works out again which land is full when it's loaded, where Civ2 keeps the turn's answer. (civ2-city.) By design.
   - **The rest of a city's score for Settlers,** once they don't come first, is the shared one. (simple-ai-client.) Not scheduled.
+  - **How many Settlers work the land** is counted over all of a player's land together, where Civ2 keeps to each land mass's own number. Civ2 also has one more where the Settlers are Engineers, never more than the land has work for, and none from the Settlers that belong to no city, which always found cities; here any of them may. (civ2-city, simple-ai-client.) Not scheduled.
+  - **A tile's fertility** follows its terrain as it is now; Civ2 works it out as the map is made and keeps it. (civ2-city.) By design: it would have to be saved.
+  - **Every rival counts** toward full land here, where Civ2 leaves out one with no units there, or only weak ones. (civ2-city.) Not scheduled.
   - **Settlers with too many cities on their land** don't join one as Civ2's do, beyond the shared rule for idle Settlers. (simple-ai-client.) Not scheduled.
   - **Crowding the city of a person who is ahead** goes by Civ1's score for the land, not Civ2's fertility. (simple-ai-client.) Not scheduled.
 - **Paying for builds** (#1133): a computer player pays a small share of its gold into its cities' builds every turn, a shield for each gold, as in Civ2: most for a Wonder, a Palace, and a city in disorder or with nobody in it, and a little for anything at all once it holds over 2,000. (civ2-city, base-strategy-ai, simple-ai-client.) Where it differs:

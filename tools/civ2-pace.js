@@ -3,7 +3,8 @@
 // Civ2's computer players still found cities and learn fast enough by turn 200 to reach the space race before the game
 // ends (civ-clone/web-renderer#1133): one game, long before that. docs/soak.md has the whole race, run by hand.
 //
-// They made 7 to 16 bulbs a turn each here while their Settlers worked the land before founding cities.
+// They made 33.7, 25.5, 13.6 and 3.1 bulbs a turn here, 19.0 on average, while their Settlers worked the land before
+// founding cities.
 
 const { spawnSync } = require('child_process');
 const fs = require('fs');
