@@ -112,6 +112,8 @@ export const unitCardSignature = (unit: Unit): string =>
     unit.hitPoints ?? null,
     unit.firepower ?? null,
     unit.fuel ?? null,
+    // What it carries (Civ2's Caravans, #1087).
+    unit.goods ?? null,
     unit.visibility.value,
     unit.city?.id,
     unit.city?.name,

@@ -600,6 +600,14 @@ const run = async (): Promise<void> => {
       ]
     );
 
+    const research = defaultGame.playerResearch.getByPlayer(us);
+
+    expect(
+      'an advance of ours sends our cities again, as the goods they list are shown with Trade (#1087)',
+      emit('player:research-complete', research),
+      [`update ${research.id()}`, 'cities']
+    );
+
     const rivalUnit = new Warrior(
         null,
         them,

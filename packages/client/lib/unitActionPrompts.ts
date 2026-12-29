@@ -416,14 +416,7 @@ const civilization = (
     ns: 'civilization',
   });
 
-const cityName = (action: UnitAction): string => {
-  const city = action.to.city!;
-
-  return t('Generic.city-name', {
-    civilization: city.originalPlayer.civilization._,
-    name: city.name,
-  });
-};
+const cityName = (action: UnitAction): string => cityNameText(action.to.city!);
 
 // The action `action` stands for: what was asked for, if a Senate overrules it (#133), and otherwise itself.
 const asked = (action: UnitAction): UnitAction =>

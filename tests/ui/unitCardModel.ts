@@ -153,6 +153,7 @@ expect('the same unit again says the same', signature() === first, true);
     ['its home’s name', { city: { id: 'city-1', name: 'Romulus' } }],
     ['its hit points', { hitPoints: { current: 1, max: 10 } }],
     ['its firepower', { firepower: 1 }],
+    ['what it carries', { goods: 'Gems' }],
     ['its fuel', { fuel: { turnsLeft: 1, range: 2 } }],
     ['where it is, across', { tile: { ...here, x: 9 } }],
     ['where it is, down', { tile: { ...here, y: 9 } }],

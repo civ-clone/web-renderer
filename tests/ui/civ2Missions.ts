@@ -655,12 +655,14 @@ const run = async (): Promise<void> => {
         asked('Gems'),
         asked('Food'),
         asked(undefined, { ...city, tradeGoods: undefined }),
+        asked('Silk', { ...city, name: "O'Brien" }),
       ],
       [
         'Rome wants our Silk. Will you?',
         'Rome has no demand for our Gems. Will you?',
         'Will you?',
         'Will you?',
+        "O'Brien wants our Silk. Will you?",
       ]
     );
   }

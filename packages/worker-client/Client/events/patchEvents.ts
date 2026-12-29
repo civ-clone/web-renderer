@@ -912,6 +912,10 @@ export const registerPatchEvents = (
       playerResearch.toPlainObject(ctx.dataFilter(filterToReference(Player)))
     );
 
+    if (workerRules().cityDataByAdvance === true) {
+      ctx.patches.cities(player);
+    }
+
     // Our own age goes as an update of that key alone, any other owner's in an observer's view too, with our cities'
     //  squares in the same patch, which the page takes in whole before it draws again.
     if (newEra) {

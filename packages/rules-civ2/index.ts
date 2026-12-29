@@ -160,6 +160,8 @@ export const civ2Rules: WorkerRules = {
   citySquareYields: true,
   // With no capital, a city building the Palace wastes no shields (civ2-city's `corruption`).
   cityBuildYields: true,
+  // What a city supplies and demands is listed once its owner knows Trade.
+  cityDataByAdvance: true,
   // Taken off Auto, it forgets its mode.
   autoBuildStopped: (cityBuild) => {
     setAutoMode(cityBuild, null);
