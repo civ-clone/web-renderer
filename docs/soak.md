@@ -33,6 +33,7 @@ does. `node tools/soak.js --help` lists every option.
 | `--jobs <n>`                                             | half the CPUs     | Games at once, each a process of its own.                                                                                                                                                                                            |
 | `--people <n>`                                           | none              | The first n players are people to the rules, though computer players play them (#1133): Civ2 prices research against the leading person, and its space race answers one.                                                             |
 | `--person-level <level>`, `--research-reference <level>` | none              | With `--people`: `median` or `leader`. See "The pace of research" below. Civ2 only.                                                                                                                                                  |
+| `--without <id>`                                         | none              | Switches a rule set off before the game starts, as `civ2-enhanced:ages`, to see what it changes. Repeatable.                                                                                                                         |
 | `--pace <file>`                                          |                   | Measure the pace of research, as below, adding each sample to the file as a line of JSON.                                                                                                                                            |
 | `--pace-every <n>`                                       | 25                | Turns between samples. 1 follows an opening closely.                                                                                                                                                                                 |
 | `--min-advances <n>`                                     |                   | Fail unless the players know n advances each, on average, at the end. Needs `--pace`.                                                                                                                                                |
@@ -154,7 +155,13 @@ only with another.
 Civ2 prices a computer player's research by how far it leads the best-informed person, and that seat is played weakly,
 so `--people 1` alone shows a race slower than one against somebody who keeps up. `--person-level leader` (or
 `median`) gives the person advances every 10 turns to keep level, and `--research-reference leader` only prices
-research as if it were level, to tell the price from what else a person changes.
+research as if it were level, to tell the price from what else a person changes. The second is for
+plain Civ2 only.
+
+With the person level with the leader, at King over seeds 1 to 8, a computer player's ship arrived by 2020 in 7 games of
+plain Civ2, and in 6 of the default set, `civ2-enhanced`, as it is with computer players paying no upkeep, its default
+(`--without civ2-enhanced:computer-players-pay-upkeep` in a build where they still do). With them paying it was 2: it
+takes most of their gold. A game swings by 30 turns or more on chance, so compare eight, not four.
 
 It prints a player's mean at each sample (advances, cities, citizens, trade and
 bulbs a turn, science rate, Settlers, Libraries and Universities), then for each

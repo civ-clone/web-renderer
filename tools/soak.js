@@ -32,6 +32,7 @@ const usage = `usage: soak.js [options]
   --seeds <a,b,…>         these seeds instead
   --turns <n>             play to turn n, default 50; with --until-game-over, the limit (default ${UNTIL_GAME_OVER_LIMIT})
   --until-game-over       play until the game ends; reaching the turn limit first fails the game
+  --without <id>          switch a rule set off (repeatable), as civ2-enhanced:ages
   --forbid-prefix <p>     fail a game whose rules include an id starting with p (repeatable)
   --players <n>           default 4
   --city-states <n>       city states beside them, default none; needs the City states add-on
@@ -67,6 +68,7 @@ const parseArguments = (args) => {
       cityStates: null,
       difficulty: null,
       forbidPrefixes: [],
+      without: [],
       fromSaves: false,
       games: 4,
       grantAdvancesAt: null,
@@ -142,6 +144,10 @@ const parseArguments = (args) => {
       case '--difficulty':
         options.difficulty = value();
         break;
+      case '--without':
+        options.without.push(value());
+        break;
+
       case '--forbid-prefix':
         options.forbidPrefixes.push(value());
         break;
@@ -281,6 +287,7 @@ const configFor = (options, seed) => {
     checkpoints: options.checkpoints ?? [],
     clients: options.clients,
     forbidPrefixes: options.forbidPrefixes,
+    without: options.without,
     untilGameOver: options.untilGameOver,
   };
 

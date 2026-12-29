@@ -62,6 +62,8 @@ export type Options = {
   set: string | null;
   // Play until the game has a result, with `config.turns` as a limit, rather than to `config.turns`.
   untilGameOver: boolean;
+  // Rule sets to switch off before the game starts, by id (#1133).
+  without: string[];
 };
 
 const CLIENTS: Clients[] = ['end-turn', 'simple-ai'],
@@ -81,6 +83,7 @@ const CLIENTS: Clients[] = ['end-turn', 'simple-ai'],
     'saveAt',
     'set',
     'untilGameOver',
+    'without',
   ];
 
 export const options: Options = {
@@ -99,6 +102,7 @@ export const options: Options = {
   saveAt: supplied.saveAt ?? null,
   set: supplied.set ?? null,
   untilGameOver: supplied.untilGameOver === true,
+  without: supplied.without ?? [],
 };
 
 if (!CLIENTS.includes(options.clients)) {

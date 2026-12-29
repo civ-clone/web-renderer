@@ -514,6 +514,14 @@ const measure = async (): Promise<void> => {
     seatAsPerson = (await import('./lib/personSeats')).seatAsPerson;
   }
 
+  if (options.without.length > 0) {
+    const { instance: ruleSets } = await import(
+      '@civ-clone/core-rule/RuleSetRegistry'
+    );
+
+    options.without.forEach((id) => ruleSets.set(id, false));
+  }
+
   // Before the pace is measured, so a turn's sample has what they were given as it started.
   if (options.personLevel !== null) {
     (await import('./lib/personLevel')).keepPeopleLevel(options.personLevel);
