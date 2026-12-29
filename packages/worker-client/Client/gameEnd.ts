@@ -79,10 +79,14 @@ export const registerGameEnd = (
   {
     readOnly = false,
     destroyed = (): void => {},
+    shared = false,
   }: {
     readOnly?: boolean;
-    // Called when our civilization is destroyed and the game goes on without us (#2347).
-    destroyed?: () => void;
+    // Called when our civilization is destroyed and the game goes on without us (#2347), with what the page was
+    //  told, to be told again if it wasn't there to hear it.
+    destroyed?: (ending: GameOverDetails) => void;
+    // Whether the game is other people's too: only then can it go on without us.
+    shared?: boolean;
   } = {}
 ): Disposer => {
   const { transport } = ctx,
@@ -177,7 +181,7 @@ export const registerGameEnd = (
 
       // With other people still in it the game doesn't end (#2347), which the rules say once the defeat has been
       //  seen to: then it is an ending for us alone, and the game goes on.
-      if (gameResult === null) {
+      if (gameResult === null && shared) {
         const turn = ctx.turn.value();
 
         setTimeout((): void => {
@@ -187,13 +191,15 @@ export const registerGameEnd = (
 
           outOfIt = true;
 
-          transport.send('gameOver', {
+          const ending: GameOverDetails = {
             ...over(new GameResult('destroyed', null, turn)),
             keepPlaying: false,
             goesOn: true,
-          });
+          };
 
-          destroyed();
+          transport.send('gameOver', ending);
+
+          destroyed(ending);
         });
       }
     }

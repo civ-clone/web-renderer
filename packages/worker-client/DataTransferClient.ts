@@ -85,6 +85,8 @@ export class DataTransferClient extends Client implements IClient {
   #turnWaiting: (() => void) | null = null;
   // The turn of a player who is away that waits, for the computer to play if the others agree to it.
   #awayTurn: (() => void) | null = null;
+  // What the page was told when the player's civilization was destroyed and the game went on (#2347).
+  #destroyedEnding: GameOverDetails | null = null;
   // Set by `dispose`: a choice or the initial data asked for from then on is never sent.
   #disposed: boolean = false;
   // What undoes each registration below: the engine listeners and the transport receivers (`dispose`).
@@ -316,12 +318,20 @@ export class DataTransferClient extends Client implements IClient {
     this.#disposers.push(
       registerGameEnd(engineInstance, this.#context, {
         readOnly: readOnly || remote || shared,
-        // Destroyed while the game goes on for the others (#2347): a turn of ours that was under way is over.
-        destroyed: (): void => {
+        shared: remote || shared,
+        // Destroyed while the game goes on for the others (#2347): nothing more is ours to answer, and a turn of
+        //  ours that was under way, or waiting to be taken, is over.
+        destroyed: (ending): void => {
+          this.#destroyedEnding = ending;
+          this.#context.automation.setEnabled(true);
+          this.#context.automation.setStandingIn((): boolean => true);
+          this.#choicePrompt.abandon();
+
           if (!this.#takeTurnWaiting()) {
             this.#turnHandover.playOut();
           }
 
+          this.playFor();
           transport.send('turnEnded', null);
         },
       })
@@ -436,6 +446,19 @@ export class DataTransferClient extends Client implements IClient {
       return;
     }
 
+    // Their civilization was destroyed while the game went on (#2347): a page that wasn't there to hear it, or has
+    //  been loaded again, is shown the game as it stands and told so. Nothing is theirs to play.
+    if (this.#destroyedEnding !== null) {
+      if (game) {
+        this.#turnHandover.sendInitialData();
+        this.#context.transport.send('turnEnded', null);
+      }
+
+      this.#context.transport.send('gameOver', this.#destroyedEnding);
+
+      return;
+    }
+
     setMinded(this.player(), false);
     this.#context.automation.setEnabled(false);
     this.#context.automation.setStandingIn(null);
@@ -454,6 +477,11 @@ export class DataTransferClient extends Client implements IClient {
     // What they were told while they were gone, now that their page has the game to read it against.
     this.#context.notifier.resume();
     this.#choicePrompt.askAgain();
+  }
+
+  // Whether the player's civilization was destroyed while the game went on for the others (#2347).
+  destroyed(): boolean {
+    return this.#destroyedEnding !== null;
   }
 
   /** What the player has been told that waits to be sent: for a player who is away (#2128), all of it. */

@@ -358,6 +358,9 @@ i18next.addResources('en', 'default', {
   'GameOver.destroyed.title': 'Your civilization is destroyed',
   // After the ending's own words, where other people are still playing (#2347).
   'GameOver.goes-on': 'The game goes on for the other players.',
+  // And where they are joined to this page's game.
+  'GameOver.goes-on.hosting':
+    'The game goes on for the other players, who are joined to it at this page: leaving for the main menu takes it from them.',
   'GameOver.destroyed.body_none':
     'Archaeologists of a later age uncover the ruins of the {{nation}}. One day, {{leader}} will return.',
   'GameOver.rating':

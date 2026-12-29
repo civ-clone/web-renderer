@@ -527,6 +527,34 @@ const gameOver = (): void => {
     [true, false]
   );
 
+  const watching: (boolean | null)[] = [];
+
+  [{ goesOn: true as const }, {}].forEach((given) => {
+    const opened = openGameOver(
+      { ...details, rating: null, keepPlaying: false, ...given },
+      transport,
+      { leaving: () => {} }
+    );
+
+    let closed = false;
+
+    opened.on('close', () => (closed = true));
+    watching.push(ending.keepWatching === null ? null : false);
+    ending.keepWatching?.();
+
+    if (ending.keepWatching !== null) {
+      watching.push(closed);
+    }
+
+    opened.close();
+  });
+
+  expect(
+    'and then it can be closed to keep watching, which an ending of the game itself can’t',
+    watching,
+    [false, true, null]
+  );
+
   expect(
     'an ending says the year as the game counts it: whole, or the Early or Late turn of a year with two',
     [

@@ -1,13 +1,10 @@
-// A player whose page is somewhere else (#162) plays a seat of their own, over a stub of the host page's transport
-//  through the worker's own `Game`. The host's page says who is connected (`setOption` `destroyedPersons`), and that player
-//  takes a computer's seat when the game starts. Everything to and from them goes inside the `remote` channel:
+// A person whose civilization is destroyed while another is still playing (#2347): a host and a guest whose page is
+//  somewhere else (#162), over a stub of the host page's transport through the worker's own `Game`.
 //
-// - they are sent the game as its first turn starts, as they may see it, and then their own turns;
-// - what they send moves their units and ends their turn, and the game goes on to the next player;
-// - what only the host may do (cheats, retiring, the menu's requests) is not theirs to do;
-// - when they go, the computer plays out their turn and their seat, and when they are back they are sent the game
-//   again and play on;
-// - a save records their seat as a person's (#2128), for whoever loads it to say where they play from.
+// - the guest is destroyed, in their own turn: the game doesn't end, they are told so at their own page, once, their
+//   turn is over and the game goes on;
+// - their page going and coming back is told again, and handed nothing to play;
+// - then the host is destroyed: nobody is left, and the game ends for the host, the guest not being told twice.
 //
 // The host's own seat is played by automation throughout, so nobody need answer for it.
 
@@ -16,17 +13,12 @@ import './lib/seed';
 
 import Defeated from '@civ-clone/core-player/Rules/Defeated';
 import Game from '@civ-clone/ui-worker-client/Game';
-import MandatoryPlayerAction from '@civ-clone/core-player/MandatoryPlayerAction';
 import Player from '@civ-clone/core-player/Player';
-import Unit from '@civ-clone/core-unit/Unit';
 import civOnePlugins from './lib/plugins';
 import { instance as clientRegistryInstance } from '@civ-clone/core-client/ClientRegistry';
 import { instance as engine } from '@civ-clone/core-engine/Engine';
 import { instance as ruleRegistryInstance } from '@civ-clone/core-rule/RuleRegistry';
 import { instance as playerRegistryInstance } from '@civ-clone/core-player/PlayerRegistry';
-import { instance as playerWorldRegistryInstance } from '@civ-clone/core-player-world/PlayerWorldRegistry';
-import codec from '@civ-clone/ui-network/lib/codec';
-import { isDeepStrictEqual } from 'util';
 import reconstituteData from '@civ-clone/core-data-client/reconstituteData';
 
 type Message = { channel: string; data?: any; id?: number };
@@ -126,13 +118,7 @@ const receivers = new Map<string, (data: any, meta?: { id: number }) => void>(),
   say = (message: unknown, seat: string = 'guest'): void =>
     receivers.get('remote')!({ seat, message }),
   count = (messages: Message[], channel: string): number =>
-    messages.filter((message) => message.channel === channel).length,
-  // What JSON would lose of a message: the paths of what doesn't come back as it went.
-  lostToJson = (value: unknown): boolean =>
-    !isDeepStrictEqual(
-      JSON.parse(JSON.stringify(value ?? null)),
-      value ?? null
-    );
+    messages.filter((message) => message.channel === channel).length;
 
 new Game(transport, civOnePlugins);
 
@@ -231,6 +217,32 @@ let guestPlayer: Player;
       .join(', ')} (the guest was ${guestCivilization})\n`
   );
 
+  // Their page goes, and is back: a page that wasn't there to hear it, or was loaded again, is told again.
+  receivers.get('remote')!({ seat: 'guest', gone: true });
+
+  const back = guest.length;
+
+  receivers.get('remote')!({ seat: 'guest', here: true });
+  await new Promise((resolve) => setTimeout(resolve, 100));
+
+  expect(
+    'back at their page, they are sent the game as it stands and told again; nothing is theirs to play or to answer',
+    [
+      guest
+        .slice(back)
+        .map(({ channel }) => channel)
+        .filter((channel) =>
+          /^(gameData|turn(Started|Ended)|gameOver|chooseFromList)$/.test(
+            channel
+          )
+        ),
+      overs(guest.slice(back)),
+    ],
+    [['gameData', 'turnEnded', 'gameOver'], [['destroyed', false, true]]]
+  );
+
+  const toldSoFar = overs(guest).length;
+
   // Then the host's: nobody is left, and the game ends.
   ruleRegistryInstance.process(
     Defeated,
@@ -243,8 +255,8 @@ let guestPlayer: Player;
 
   expect(
     'the last person destroyed ends the game, which they are told; whoever was destroyed before has been told theirs',
-    [over, overs(host), overs(guest)],
-    [['destroyed'], [['destroyed', false, null]], [['destroyed', false, true]]]
+    [over, overs(host), overs(guest).length],
+    [['destroyed'], [['destroyed', false, null]], toldSoFar]
   );
 
   finish();

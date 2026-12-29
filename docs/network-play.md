@@ -922,15 +922,24 @@ The computer plays for a person who isn't there once enough of the others agree,
 - **A person who is destroyed is told so, and the game goes on for the others**
   ([#2347](https://github.com/civ-clone/web-renderer/issues/2347)). The rules end the game as destroyed only when
   the last person in it is (`civ1-game-end`, `civ2-game-end`). Until then:
+
   - the destroyed person's page is shown the ending, with "The game goes on for the other players.", and the game
     isn't marked as ended in their browser;
   - a turn of theirs that was under way is over, and no other is handed to them;
-  - they have no say on the computer's playing for anybody, and what they had said no longer counts;
+  - they have no say on the computer's playing for anybody, and what they had said no longer counts. The one
+    exception is a destroyed host with nobody else left to say: then it is the hosting page's, so the game doesn't
+    wait on somebody for good;
+  - the ending can be closed with "Keep watching", and their page goes on showing the game;
+  - a page that wasn't there to hear it, or is loaded again, is told again as it comes back;
   - when the game does end, they aren't told a second ending.
-  - A host who is destroyed still hosts: leaving for the main menu takes the game from whoever is joined, as a
-    host's leaving always does. Their copies are theirs to go on from.
-  - Somebody away or gone whose seat is still a person's counts as a person here, so the game doesn't end as
-    destroyed while one of them is left.
+
+  A host who is destroyed still hosts: leaving for the main menu takes the game from whoever is joined, as a host's
+  leaving always does, and the ending says so where anybody is. Their copies are theirs to go on from.
+
+  Somebody away or gone whose seat is still a person's counts as a person, so the game doesn't end as destroyed
+  while one of them is left. Somebody away by file who is destroyed isn't passed the file again, so learns of it
+  only from the others.
+
 - **A guest doesn't compare the game's history with what their browser remembers,** as a file opened does, until
   they open their copy as a file: it has the history in it. Comparing as the copy arrives comes with going from live
   play to a file, which is when a guest's copy first becomes the game.

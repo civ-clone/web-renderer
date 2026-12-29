@@ -1529,6 +1529,14 @@ export class Game implements IGame {
       this.#votes.delete(id);
       this.#agreed.delete(id);
       this.#votes.forEach((voters) => voters.delete(id));
+
+      // It was them the game waited on: there is nobody to pass it on to.
+      if (this.#passingTo === id) {
+        this.#passOnOver();
+
+        return;
+      }
+
       this.#recount();
     });
   }
@@ -1543,9 +1551,19 @@ export class Game implements IGame {
         .map(([, { client }]) => client.player().id())
     );
 
-    return this.#people().filter(
-      (id) => id !== absent && !gone.has(id) && !this.#agreed.has(id)
-    );
+    const voters = this.#people().filter(
+        (id) => id !== absent && !gone.has(id) && !this.#agreed.has(id)
+      ),
+      host = this.#localPlayerClient?.player().id();
+
+    // With nobody left who has a say, it is the hosting page's, though its own civilization is destroyed (#2347):
+    //  otherwise the game would wait on somebody for good.
+    return voters.length === 0 &&
+      host !== undefined &&
+      host !== absent &&
+      this.#destroyed.has(host)
+      ? [host]
+      : voters;
   }
 
   // Who has a say has changed while the game waits for somebody, one of the others going or coming back: how it
@@ -1611,6 +1629,13 @@ export class Game implements IGame {
       remote.client.player() === player ||
       this.#copiesGone.has(id)
     ) {
+      return;
+    }
+
+    // Somebody whose civilization is destroyed (#2347) has no say: told that the game waits, and asked nothing.
+    if (this.#destroyed.has(remote.client.player().id())) {
+      remote.transport.send('playForAsked', null);
+
       return;
     }
 
@@ -2416,13 +2441,21 @@ export class Game implements IGame {
 
     this.#transport.send('passOn', {
       ...(gone === undefined ? {} : { gone: true }),
-      votes: {
-        ...agreement,
-        for: player.id(),
-        mine:
-          reader !== null &&
-          this.#votes.get(player.id())?.has(reader.id()) === true,
-      },
+      // Not for a reader whose civilization is destroyed (#2347), who has no say while anybody else does: theirs is
+      //  only to pass it on.
+      ...(reader !== null &&
+      this.#destroyed.has(reader.id()) &&
+      !this.#voters(player.id()).includes(reader.id())
+        ? {}
+        : {
+            votes: {
+              ...agreement,
+              for: player.id(),
+              mine:
+                reader !== null &&
+                this.#votes.get(player.id())?.has(reader.id()) === true,
+            },
+          }),
       name: seat?.name ?? null,
       civilization:
         reader !== null && hasMet(reader, player, registries)
