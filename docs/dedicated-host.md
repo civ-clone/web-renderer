@@ -86,7 +86,8 @@ guess three times.
 - **Memory is what runs out.** Two late games (turns 280 and 406) were played on for five turns, saved at each. With the
   heap held to 192 MB each took about 400 MB of the machine at its most, which is as it saves or loads, and with 256 MB,
   530 to 580 MB. At 160 MB the later one crashed. So `GAME_HEAP_MB` is 256 unless said, and `MAX_GAMES` what fits in
-  three quarters of the machine at twice that: 6 on a machine with 4 GB, and 3 with 2 GB. Games aren't all at their most
+  three quarters of the machine at twice that: 5 on a machine sold as 4 GB, and 2 on one sold as 2 GB, as the system
+  keeps some of it back. Games aren't all at their most
   at once, but the machine should have some swap.
 - **The bill is the machine's.** Nothing here grows with use: past `MAX_GAMES` people are told the server is busy.
 

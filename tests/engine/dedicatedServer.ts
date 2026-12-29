@@ -10,6 +10,7 @@
 // - with as many games as the server plays, another is refused until one is put away.
 //
 // `GAME_JS` is the built game (`tools/dedicated-server-test.js`).
+import { config } from '../../src/js/server/config';
 import { ChildProcess, fork } from 'child_process';
 import {
   existsSync,
@@ -71,7 +72,7 @@ writeFileSync(join(page, 'dist', 'server', 'server.js'), '');
 
 const run = async (): Promise<void> => {
   const rooms = new Rooms(new Store(data), {
-      heap: 320,
+      heap: 256,
       games: 1,
       rooms: 3,
       emptyFor: 1000,
@@ -83,7 +84,7 @@ const run = async (): Promise<void> => {
         const child = fork(process.env.GAME_JS!, [], {
           serialization: 'advanced',
           stdio: ['ignore', 'ignore', 'inherit', 'ipc'],
-          execArgv: ['--max-old-space-size=320'],
+          execArgv: ['--max-old-space-size=256'],
         });
 
         children.push(child);
@@ -129,14 +130,24 @@ const run = async (): Promise<void> => {
     'and without what a link carries, that a link is needed',
     (
       await Promise.all(
-        ['/', '/index.html', '/?p2p=0'].map((path) => ask(path))
+        ['/', '/index.html', '/?p2p=0', '/?theme=x'].map((path) => ask(path))
       )
     ).map(({ status, text }) => [status, text.includes('open the whole link')]),
-    [
-      [200, true],
-      [200, true],
-      [200, true],
-    ]
+    Array(4).fill([200, true])
+  );
+  expect(
+    'but not for a link with more in its address, or its own way of saying yes',
+    (
+      await Promise.all(
+        ['/?theme=x&p2p=1', '/?p2p=true'].map((path) => ask(path))
+      )
+    ).map(({ text }) => text),
+    Array(2).fill('<title>the page</title>')
+  );
+  expect(
+    'the games at once are what three quarters of the machine holds at twice a game’s heap',
+    [3.8, 1.9, 0.5].map((gb) => config(gb * 1024 ** 3).games),
+    [5, 2, 1]
   );
   expect(
     'nothing beside it is',

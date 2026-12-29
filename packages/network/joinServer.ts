@@ -190,7 +190,8 @@ const made = (): string =>
 /**
  * This player's key to a room, kept in the browser, so that a game played over days is still theirs after the page has
  * been closed. Two tabs of one browser are two players: each holds one of the keys kept here for as long as it is
- * open, and one that isn't held is the next tab's.
+ * open, and one that isn't held is the next tab's. A tab loaded again asks for the one it had first, or it would be
+ * the player of a tab closed meanwhile.
  *
  * Another for each server, whatever room a link says it is for: a link can name any server, and one that was told the
  * key to a room somewhere else could take the player's seat there.
@@ -201,6 +202,7 @@ export const seatKey = async ({
 }: ServerLink): Promise<string> => {
   const place = `${new URL(server).origin}.${room}`,
     at = (index: number): string => `civ.one.network.seat.${place}.${index}`,
+    MINE = `civ.one.network.seat.${place}.mine`,
     kept = (index: number): string => {
       const key = localStorage.getItem(at(index)) ?? made();
 
@@ -214,7 +216,13 @@ export const seatKey = async ({
       return kept(0);
     }
 
-    for (let index = 0; index < SEATS_HERE; index++) {
+    const mine = Number(sessionStorage.getItem(MINE) ?? 0),
+      indexes = Array.from({ length: SEATS_HERE }, (_, index) => index);
+
+    for (const index of [
+      ...indexes.filter((index) => index === mine),
+      ...indexes.filter((index) => index !== mine),
+    ]) {
       const held = await new Promise<boolean>((resolve, reject) => {
         navigator.locks
           .request(at(index), { ifAvailable: true }, (lock) => {
@@ -227,6 +235,8 @@ export const seatKey = async ({
       });
 
       if (held) {
+        sessionStorage.setItem(MINE, String(index));
+
         return kept(index);
       }
     }

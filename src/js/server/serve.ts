@@ -9,6 +9,7 @@ import type { Config } from './config';
 import { Duplex, pipeline } from 'stream';
 import type { RoomPipe } from './Room';
 import codec from '@civ-clone/ui-network/lib/codec';
+import { networkAsked } from '@civ-clone/ui-network/lib/networkAsked';
 import { readSetup } from './setup';
 import { serverLink } from '@civ-clone/ui-network/lib/serverLink';
 import { timingSafeEqual, createHash } from 'crypto';
@@ -134,7 +135,7 @@ const servePage = (
 
   if (
     file === 'index.html' &&
-    new URLSearchParams((request.url ?? '').split('?')[1]).get('p2p') !== '1'
+    !networkAsked((request.url ?? '').split('?')[1] ?? '')
   ) {
     response.writeHead(200, {
       'Content-Type': TYPES['.html']!,

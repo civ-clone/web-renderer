@@ -197,7 +197,9 @@ const settled = (): Promise<void> =>
         why: unknown[] = [];
 
       seated.addEventListener('message', (event): void => {
-        why.push((event as MessageEvent).data.data.message);
+        const { message, whole } = (event as MessageEvent).data.data;
+
+        why.push(message, whole);
       });
       seated.attach(server);
       server.say({ host: 'kept' });
@@ -210,7 +212,7 @@ const settled = (): Promise<void> =>
       expect(
         'on a server, carrying the game over fails for a reason of its own',
         [why, told[1]?.data.message],
-        [[t('Network.Server.noCarry')], t('Network.noCarry')]
+        [[t('Network.Server.noCarry'), true], t('Network.noCarry')]
       );
       expect(
         'which is not the one a player’s page gives',

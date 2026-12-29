@@ -8,7 +8,7 @@ i18next.addResources('en', 'default', {
   'Network.lost':
     'The connection to the host has gone and couldn’t be made again. Load the page again to try once more.',
   'Network.noCarry':
-    'a game played in somebody else’s page is theirs to carry over. Load the page again to join it as it is',
+    'The new art needs the page to be loaded again. The game is in the host’s page, so load this one when you’re ready and you join it again as it is.',
   // The host has gone, and this player holds a copy of the game (#2128).
   'Network.Lost.body':
     'The connection to the host has gone and couldn’t be made again. You have your own copy of the game, as it was at the start of turn {{turn, number}}.',
@@ -65,9 +65,9 @@ i18next.addResources('en', 'default', {
     'Nobody has done anything for a while, so the server has saved the game and put it away. Load the page again to carry on.',
   'Network.Server.kept':
     'The server keeps this game, and saves it as it goes: open the same link again to carry on.',
-  // Follows `SavedGame.could-not-carry-over`: new art was chosen that needs a new page.
+  // New art was chosen that needs a new page.
   'Network.Server.noCarry':
-    'the server keeps this game. Load the page again when you’re ready, and you’re back in your seat with the new art',
+    'The new art needs the page to be loaded again. The server keeps the game, so load it when you’re ready and you’re back in your seat.',
   'Network.Server.no-room':
     'There is no game at this link. It may have been put away for good after a long time.',
   'Network.Server.version':

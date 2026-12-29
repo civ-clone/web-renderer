@@ -201,6 +201,15 @@ const run = async (): Promise<void> => {
     [['Not carried over: full'], 1]
   );
 
+  alerts.splice(0);
+  deliver('saveFailed', { message: 'All of it.', handOver: true, whole: true });
+
+  expect(
+    'one that says all there is to say is said as it is (#2526)',
+    [alerts, reloads],
+    [['All of it.'], 1]
+  );
+
   // A save loaded as it is that an older version made is offered for fixing, rather than said and left; one
   //  that was being fixed and failed says it couldn't be fixed, and the page goes back to the menu.
   alerts.splice(0);

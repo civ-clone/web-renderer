@@ -194,6 +194,7 @@ export class GuestWorker extends EventTarget {
             this.#keptThere ? 'Network.Server.noCarry' : 'Network.noCarry'
           ),
           handOver: true,
+          whole: true,
         })
       );
 

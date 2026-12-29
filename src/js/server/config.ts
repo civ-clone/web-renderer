@@ -51,7 +51,8 @@ export type Config = {
 const MINUTE = 60 * 1000,
   DAY = 24 * 60 * MINUTE;
 
-export const config = (): Config => {
+/** The settings, from the environment, on a machine with `memory` bytes. */
+export const config = (memory: number = totalmem()): Config => {
   const heap = number('GAME_HEAP_MB', 256),
     port = number('PORT', 8090);
 
@@ -70,7 +71,7 @@ export const config = (): Config => {
     // Three quarters of the machine, at what a late game's process takes.
     games: number(
       'MAX_GAMES',
-      Math.max(1, Math.floor((totalmem() / 1048576) * (0.75 / (heap * 2))))
+      Math.max(1, Math.floor((memory / 1048576) * (0.75 / (heap * 2))))
     ),
     rooms: number('MAX_ROOMS', 200),
     perAddress: number('MAX_PER_ADDRESS', 12),

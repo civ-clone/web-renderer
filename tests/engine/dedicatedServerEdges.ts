@@ -454,6 +454,67 @@ const run = async (): Promise<void> => {
   expect('a player has one key to a room', here === hereAgain, true);
   expect('and another to it elsewhere', here === elsewhere, false);
 
+  // Two tabs of one browser: the second loaded again once the first is closed is still the second's player.
+  const locked = new Set<string>(),
+    tab = (): { open: () => Promise<string>; close: () => void } => {
+      const session: { [name: string]: string } = {},
+        holds: string[] = [];
+
+      return {
+        open: () => {
+          Object.defineProperty(globalThis, 'sessionStorage', {
+            value: {
+              getItem: (name: string) => session[name] ?? null,
+              setItem: (name: string, value: string) =>
+                void (session[name] = value),
+            },
+            configurable: true,
+          });
+          Object.defineProperty(globalThis, 'navigator', {
+            value: {
+              locks: {
+                request: async (
+                  name: string,
+                  options: unknown,
+                  given: (lock: object | null) => unknown
+                ): Promise<void> => {
+                  if (locked.has(name)) {
+                    given(null);
+
+                    return;
+                  }
+
+                  locked.add(name);
+                  holds.push(name);
+                  given({});
+                },
+              },
+            },
+            configurable: true,
+          });
+
+          return seatKey({ server: 'wss://here.example/play', room: first });
+        },
+        close: () => holds.splice(0).forEach((name) => locked.delete(name)),
+      };
+    },
+    [one, two] = [tab(), tab()],
+    ofOne = await one.open(),
+    ofTwo = await two.open();
+
+  one.close();
+  two.close();
+
+  expect(
+    'a tab loaded again is the player it was, though another’s seat is free',
+    [
+      ofOne === ofTwo,
+      (await two.open()) === ofTwo,
+      (await one.open()) === ofOne,
+    ],
+    [false, true, true]
+  );
+
   // Files, and connections that are refused, of whoever goes half-way or never goes.
   const held = (): number => readdirSync('/dev/fd').length,
     connections = (): Promise<number> =>
