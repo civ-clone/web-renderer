@@ -43,7 +43,8 @@
       text-align: left;
     }
 
-    input[type='text'] {
+    // A seat's name; the personality's code (#2361) is as wide as its own column.
+    input[type='text']:not([name='personality-code']) {
       width: 8em;
     }
 
@@ -304,6 +305,31 @@
   padding: 0.25rem 0 0.5rem;
   row-gap: 0.15rem;
   white-space: nowrap;
+}
+
+// The personality as text, under the dials: its name, the code, and what's wrong with one put in.
+.setup-personality-code {
+  align-items: center;
+  column-gap: 0.5em;
+  display: grid;
+  grid-template-columns: max-content minmax(10rem, 40rem);
+  padding: 0 0 0.5rem;
+  white-space: normal;
+
+  input {
+    font-family: var(--font-mono);
+    margin: 0;
+    min-width: 0;
+    // The whole of its column: a text field is otherwise as narrow as the setup's other ones.
+    width: 100%;
+  }
+
+  // What's wrong, on a line of its own under the code, whatever was put in.
+  .problem {
+    color: var(--ui-warn);
+    grid-column: 2;
+    overflow-wrap: anywhere;
+  }
 }
 
 // A scale, and under it those that follow it while they're left alone.

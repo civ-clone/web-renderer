@@ -160,6 +160,10 @@ i18next.addResources('en', 'default', {
   'GameSetup.more-city-states': 'More city states',
   'GameSetup.name': 'Name',
   'GameSetup.personality': 'Personality',
+  'GameSetup.personality-code': 'Code',
+  'GameSetup.personality-code-hint':
+    'This personality as text: copy it, or put in another',
+  'GameSetup.personality-code-unknown': 'Not understood: {{- parts}}',
   'GameSetup.personality-leave': 'Leave to its leader',
   'GameSetup.personality-left': 'As its leader',
   'GameSetup.personality-middle': 'In the middle',
