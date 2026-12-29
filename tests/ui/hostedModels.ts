@@ -160,6 +160,35 @@ expect(
   ]
 );
 
+// The Three Kingdoms scenario's units and buildings are drawn from this set, so a repin that dropped one would leave
+//  it on its built-in look without another check noticing (#2476).
+const names = manifest.names as {
+  unit?: Record<string, string>;
+  building?: Record<string, string>;
+};
+
+expect(
+  "it draws the Three Kingdoms' five units and two buildings",
+  [
+    ...['Migrants', 'Halberdier', 'Crossbowman', 'Lancer', 'TowerShip'].map(
+      (unit) => [unit, names.unit?.[unit] ?? null]
+    ),
+    ...['BeaconTower', 'AncestralShrine'].map((building) => [
+      building,
+      names.building?.[building] ?? null,
+    ]),
+  ],
+  [
+    ['Migrants', 'migrants'],
+    ['Halberdier', 'halberdier'],
+    ['Crossbowman', 'crossbowman'],
+    ['Lancer', 'lancer'],
+    ['TowerShip', 'tower-ship'],
+    ['BeaconTower', 'beacon-tower'],
+    ['AncestralShrine', 'ancestral-shrine'],
+  ]
+);
+
 expect(
   'each model copied as it is, as its SHA-256 says, a glTF binary whole in itself',
   Object.entries(source.models).map(([name, model]) => {
