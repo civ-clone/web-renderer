@@ -8,6 +8,7 @@
 //    (#1316).
 
 import {
+  BEYOND_EDGE,
   DISTANCE_MAX,
   DISTANCE_MIN,
   FIELD_OF_VIEW,
@@ -20,6 +21,7 @@ import {
   clampOrbit,
   clearOf,
   defaultOrbit,
+  edgeInset,
   eye,
   groundAt,
   lowestPitch,
@@ -232,17 +234,224 @@ expect(
 const wraps = { u: 80, v: 50 },
   stops = { u: 80, v: null };
 
+// Looking straight down the world from close in, the limits at its edges are easy to see: 2 from its focus, the
+//  ground is under the screen's top and bottom 2 tan 20° up and down it, and a third of that under the points a third
+//  of the way to them.
+const downward: Orbit = {
+    focus: [10, 20],
+    yaw: 0,
+    pitch: Math.PI / 2,
+    distance: 2,
+  },
+  third = (2 * Math.tan(FIELD_OF_VIEW / 2)) / 3;
+
 expect(
-  'its focus is kept on the world: round its period, and within its rows where it does not wrap over the poles',
+  'its focus is kept on the world: round its period, and within its rows where it does not wrap over the poles, as far from each edge as leaves a third of the screen past it',
   [
     settled({ ...orbits[0]!, focus: [-3, 52] }, wraps, 50).focus,
-    settled({ ...orbits[0]!, focus: [83, -4] }, stops, 47).focus,
-    settled({ ...orbits[0]!, focus: [10, 49] }, stops, 47).focus,
+    settled({ ...downward, focus: [83, -4] }, stops, 47).focus.map(
+      (value) => Math.round(value * 1e6) / 1e6
+    ),
+    settled({ ...downward, focus: [10, 49] }, stops, 47).focus.map(
+      (value) => Math.round(value * 1e6) / 1e6
+    ),
+    // Well inside the world, it's left where it is.
+    settled(downward, stops, 47).focus,
+    BEYOND_EDGE,
   ],
   [
     [77, 2],
-    [3, 0],
-    [10, 47],
+    [3, Math.round(third * 1e6) / 1e6],
+    [10, Math.round((47 - third) * 1e6) / 1e6],
+    [10, 20],
+    1 / 3,
+  ]
+);
+
+// At every yaw and pitch, and drawn in and back, a camera pushed past either edge of a world 60 down that doesn't
+//  wrap there shows no more than `BEYOND_EDGE` of the screen past it: the points that far in from the screen's top,
+//  bottom and sides are over the world, and one of them over the edge itself, so it's no further from it than that.
+const extent = 60,
+  inFrom = 1 - 2 * BEYOND_EDGE,
+  marks: [number, number][] = [
+    [0, inFrom],
+    [0, -inFrom],
+    [inFrom, 0],
+    [-inFrom, 0],
+  ],
+  pushed = orbits.flatMap((orbit) =>
+    [4, 20, 45].flatMap((distance) =>
+      [-500, 500].map((v) => ({
+        past: v,
+        orbit: settled(
+          { ...orbit, distance, focus: [12.5, v] },
+          stops,
+          extent,
+          aspect
+        ),
+      }))
+    )
+  ),
+  downs = ({ orbit }: { orbit: Orbit }): number[] =>
+    marks.map((mark) => groundAt(orbit, 0, mark, aspect)?.[1] ?? NaN);
+
+expect(
+  'pushed past an edge of a world that does not wrap there, the camera stops with a third of the screen past it and no more, however it is turned, tilted and drawn back',
+  [
+    pushed.filter((each) =>
+      downs(each).some((v) => !(v >= -1e-6 && v <= extent + 1e-6))
+    ).length,
+    pushed.filter(
+      (each) =>
+        !downs(each).some((v) => near(v, each.past < 0 ? 0 : extent, 1e-6))
+    ).length,
+    // The edge's own row of tiles, half a tile in, is on the screen: within its top and bottom, and its sides.
+    pushed.filter(({ orbit, past }) => {
+      const at = toScreen(
+        orbit,
+        0,
+        [orbit.focus[0], 0, past < 0 ? 0.5 : extent - 0.5],
+        aspect
+      );
+
+      return at === null || Math.abs(at[0]) > 1 || Math.abs(at[1]) > 1;
+    }).length,
+  ],
+  [0, 0, 0]
+);
+
+// Looking at land, its focus over the sea's level, which the edge and the cloud past it are drawn at: the same of the
+//  screen past the edge, measured where the screen's points are over that level.
+const raised = [0.3, 0.8].flatMap((look) =>
+  orbits.flatMap((orbit) =>
+    [2, 4, 20].flatMap((distance) =>
+      [-500, 500].map((v) => ({
+        look,
+        past: v,
+        orbit: settled(
+          { ...orbit, distance, focus: [12.5, v] },
+          stops,
+          extent,
+          aspect,
+          look
+        ),
+      }))
+    )
+  )
+);
+
+expect(
+  'looking at land over the sea’s level, the camera stops with the same third of the screen past the edge, where that’s drawn, not more of it for looking from higher',
+  [
+    raised.filter(({ orbit, look }) =>
+      marks.some((mark) => {
+        const v = groundAt(orbit, look, mark, aspect, 0)?.[1] ?? NaN;
+
+        return !(v >= -1e-6 && v <= extent + 1e-6);
+      })
+    ).length,
+    raised.filter(
+      ({ orbit, look, past }) =>
+        // One of them over the edge, or the focus held at the edge itself, with less of the screen past it.
+        !near(orbit.focus[1], past < 0 ? 0 : extent) &&
+        !marks.some((mark) =>
+          near(
+            groundAt(orbit, look, mark, aspect, 0)?.[1] ?? NaN,
+            past < 0 ? 0 : extent,
+            1e-6
+          )
+        )
+    ).length,
+    // Its focus never past the edge itself, as the edge behind the camera would have it, looking from high close in.
+    raised.filter(
+      ({ orbit }) => !(orbit.focus[1] >= 0 && orbit.focus[1] <= extent)
+    ).length,
+    edgeInset({ yaw: 0, pitch: degrees(25), distance: 2 }, aspect, 1, 0.9) < 0,
+    // Further from the edge than a camera looking at the sea's level keeps.
+    edgeInset(orbits[0]!, aspect, -1, 0.3) > edgeInset(orbits[0]!, aspect, -1),
+    near(
+      edgeInset(downward, aspect, -1, 0.3),
+      ((downward.distance + 0.3) / downward.distance) * third
+    ),
+  ],
+  [0, 0, 0, true, true, true]
+);
+
+expect(
+  'the limit follows the camera: further from the edge ahead of it than from the one behind, further drawn back, the same turned about, and by the screen’s width turned side on',
+  [
+    edgeInset(orbits[0]!, aspect, -1) > edgeInset(orbits[0]!, aspect, 1),
+    near(
+      edgeInset({ ...orbits[0]!, distance: 40 }, aspect, -1),
+      edgeInset(orbits[0]!, aspect, -1) * 2
+    ),
+    near(
+      edgeInset({ ...orbits[0]!, yaw: orbits[0]!.yaw + Math.PI }, aspect, 1),
+      edgeInset(orbits[0]!, aspect, -1)
+    ),
+    near(
+      edgeInset({ ...downward, yaw: Math.PI / 2 }, aspect, -1),
+      third * aspect
+    ),
+    near(
+      edgeInset({ ...downward, yaw: Math.PI / 2 }, aspect, 1),
+      third * aspect
+    ),
+    // Looking out over the horizon at the point it's measured by, as no camera of the map's does: as far as can be.
+    edgeInset({ yaw: 0, pitch: 0.05, distance: 20 }, aspect, -1) > 1e100,
+  ],
+  [true, true, true, true, true, true]
+);
+
+// Drawn back past where the two limits cross, tilted, so they aren't alike: the camera moves smoothly, never jumping.
+const sweep = Array.from({ length: 2001 }, (_, n) => 10 + n * 0.02).map(
+    (distance) =>
+      settled(
+        { focus: [10, -500], yaw: 0.3, pitch: PITCH_MIN, distance },
+        stops,
+        12,
+        aspect
+      ).focus[1]
+  ),
+  steps = sweep.slice(1).map((v, n) => Math.abs(v - sweep[n]!));
+
+expect(
+  'as the camera is drawn back past where it can keep that far from both edges, it moves smoothly to midway between where each would hold it, and stays on the world',
+  [
+    Math.max(...steps) < 0.02,
+    sweep[0]! < 4,
+    sweep.every((v) => v >= 0 && v <= 12),
+    near(
+      sweep[2000]!,
+      (edgeInset({ yaw: 0.3, pitch: PITCH_MIN, distance: 50 }, aspect, -1) +
+        12 -
+        edgeInset({ yaw: 0.3, pitch: PITCH_MIN, distance: 50 }, aspect, 1)) /
+        2
+    ),
+  ],
+  [true, true, true, true]
+);
+
+expect(
+  'drawn so far back that it cannot keep that far from both edges, it is kept midway between them; and a world that wraps over the poles has no limit there, whatever the screen',
+  [
+    settled({ ...downward, distance: 90, focus: [10, 3] }, stops, 12, aspect)
+      .focus,
+    settled({ ...downward, distance: 90, focus: [10, 11] }, stops, 12, aspect)
+      .focus,
+    settled({ ...downward, focus: [10, 0.25] }, wraps, 50, aspect).focus,
+    settled({ ...downward, focus: [10, 50.5] }, wraps, 50, aspect).focus,
+    // Across, the world goes round as it did, with no limit, on either.
+    settled({ ...downward, focus: [-0.25, 20] }, stops, 47, aspect).focus,
+    settled({ ...downward, focus: [80.25, 20] }, wraps, 50, aspect).focus,
+  ],
+  [
+    [10, 6],
+    [10, 6],
+    [10, 0.25],
+    [10, 0.5],
+    [79.75, 20],
+    [0.25, 20],
   ]
 );
 

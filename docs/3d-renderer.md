@@ -480,6 +480,10 @@ interface GroundLayout {
   square twice shows what's on it twice. Picking (§9.2) and tooltips answer for whichever copy is under the pointer.
 - **Edges:** an edge that doesn't wrap ends in deep ocean, faded into haze. The camera's focus point can't leave the
   world.
+  - As built (#2483): past the poles of a world that doesn't wrap over them, or that the player stops the camera at,
+    there's the cloud that covers what's never been seen (§4.5), not the sky's flat colour, and the camera stops with
+    no more than a third of the screen past the pole (§9.1). The world's only edges on the 3D map are its poles: it
+    still goes round east to west whatever the world says (#2451).
 - **How far the camera sees:** capped by a far distance with haze, so a low view doesn't draw the whole world over and
   over.
 
@@ -919,6 +923,24 @@ blended across squares.
     cloud comes down to it, not straight under it, so however low the camera is, the cloud lies over what's never been
     seen and no more. Before, it was read on a 3 by 3 grid 0.18 apart, and its edge was a soft-cornered staircase of
     tiles. The sea and its floor run on under it (§4.1), so nothing ends at a line there.
+  - **Past the poles** (#2483) of a world that doesn't wrap over them, or that the camera's stopped at: the cloud
+    carries on, whole, as there's nothing there to see, so what of the screen lies past the edge of the map is cloud
+    like the country never seen, and not the sky's flat colour behind a cloud that ended in a straight line. No
+    mesh of its own: the cloud's plane already lies under the camera as far as it sees (`Clouds#follow`), and its
+    shader used to leave out what was past a pole; now a point past one counts as never seen (`unseenAt`), there and
+    on the rings round it, so the cloud thins out over the tiles seen in the pole's own row just as it does over those
+    beside country never seen, by the same billows.
+    - **A bank of cloud, not a line along the pole.** Counting a point as never seen from the pole itself left a
+      straight seam there, and the land's own straight end showing through the thin cloud over it. So what's read
+      comes on to all cloud over a feather (`CLOUD_PAST.feather`, 0.15) from what's over the pole's own row, beginning
+      short of the pole, on the world's side: between 0.45 and 0.15 short (`CLOUD_PAST.from`, `.to`), in and out by
+      the cloud's own largest billows. The cloud is then most of itself over the pole, where the land ends, and whole
+      0.15 past it, however it billows; it's gone by where a unit stands on the pole's own row, half a tile in; and it
+      thickens smoothly between. The cloud's own height does the rest: trees and hills in the pole's row stand up
+      into it.
+    - The sea has no land to read past a pole: there it's open sea (`OPEN_SEA`), shelving to that from the pole's own
+      row, so a pole's land has a shore under the cloud and not the sky. It runs on for `PAST_EDGE` (0.75) past the
+      pole, well past where the cloud's whole; further out it's left out as before.
   - The map draws frames while any is clearing. It clears at once under reduced motion, or with no frames to clear over.
   - A chunk laid sends the whole texture again, as before. Between those, each frame sends only the points clearing,
     unless more than `WHOLE_FROM` (4,096, about 64 squares) are, or what was last asked was never sent (the context
@@ -3360,6 +3382,24 @@ mapEvent:
   which carries on to its tile; a drag, a pinch or a turn takes hold of the map, and the glide stops where it is.
 - **The sidebar:** squares under the sidebar (`setCovered`) count as off screen, so the active unit is kept clear of it,
   as on the 2D map.
+
+- **At an edge of the world** (#2483): where the world doesn't wrap over the poles, or the player stops the camera at
+  them, the camera stops with no more than `BEYOND_EDGE`, a third, of the screen past the pole (`edgeInset`,
+  `settled` in `camera/orbit.ts`), and what's past it is cloud (§4.5).
+
+  - Keeping only the focus on the world, as before, left half the screen past the pole.
+  - The pole's own row of tiles is then a sixth of the screen from its middle, to be seen and clicked, and a city on
+    it is shown near the middle. Centring on a tile nearer the pole than the camera goes brings it as near as it goes.
+  - It's measured where the ground lies under four points of the screen, each a third of the way from its middle to
+    its top, its bottom and either side, so it holds however the camera's turned, tilted and drawn back: further from
+    the pole ahead of the camera than from the one behind it, and further the further back it's drawn.
+  - The ground it's measured on is the sea's level, which the edge and the cloud past it are drawn at, with the
+    camera's focus as high over it as the land it looks at (`#lookHeight`): looking at hills close in and tilted low,
+    more of the screen was past the pole than a third.
+  - The page resized, the camera's settled again at once, as the limit goes by the screen's shape.
+  - Drawn so far back that it can't keep that far from both poles, the camera's kept midway between where each would
+    hold it, as the 2D map centres a world smaller than its view.
+  - Across, the world goes round on the 3D map whatever the world says (#2451), so there's no limit there yet.
 
 - **As built (slice 1.2):** `packages/map-3d/camera/orbit.ts`, and `CameraInput.ts` for the mouse, the wheel and touch. The distance runs from 2 to 90 world units (5 at the nearest until #1573's buildings had detail to show close up),
   24 by default, and a step of zoom brings the camera 1.12 times nearer. The haze starts at 1.2 times the distance and

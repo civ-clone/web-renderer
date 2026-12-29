@@ -2122,7 +2122,8 @@ export const createStage: StageFactory = (
     mapView = [orbit, height, seen];
     aim(orbit, height, seen);
 
-    // Stopped at the poles: nothing past them, as the 2D map shows nothing past its locked edges.
+    // Stopped at the poles: none of the world past them, as the 2D map shows nothing past its locked edges, but the
+    //  cloud that covers what's never been seen, carried on past them (#2483), with the sea under its edge.
     water.pastThePoles(seen.v !== null);
     clouds.pastThePoles(seen.v !== null);
     overlayMaterial.clippingPlanes = seen.v === null ? poles : null;

@@ -23,6 +23,8 @@ export type DebugWorldOptions = {
   seed: number;
   // How much of the world has been seen, from 0 to 1: the rest is `Unknown`, as the client gets it.
   seen: number;
+  // No ice at the poles: its first and last rows are country like any other, as a scenario's map's are.
+  temperate?: boolean;
 };
 
 export type DebugWorld = {
@@ -73,6 +75,7 @@ export const generateWorld = ({
   height,
   seed,
   seen,
+  temperate = false,
 }: DebugWorldOptions): DebugWorld => {
   const topology = topologyFor({ width, height, topologyId }),
     wrapsY = topology.wrapsY(),
@@ -100,7 +103,8 @@ export const generateWorld = ({
     mountainLevel = quantile(landElevation, 1 - MOUNTAINS),
     hillLevel = quantile(landElevation, 1 - MOUNTAINS - HILLS),
     // 0 at the equator and 1 at the poles.
-    latitude = (y: number): number => Math.abs(((y + 0.5) / height) * 2 - 1),
+    latitude = (y: number): number =>
+      temperate ? 0 : Math.abs(((y + 0.5) / height) * 2 - 1),
     terrain: string[][] = Array.from({ length: height }, () =>
       new Array<string>(width).fill('Ocean')
     );
@@ -117,7 +121,7 @@ export const generateWorld = ({
     }
 
     // The poles' ice, as on a Civ1 world: land or sea.
-    if (y === 0 || y === height - 1) {
+    if (!temperate && (y === 0 || y === height - 1)) {
       row[x] = 'Arctic';
 
       return;

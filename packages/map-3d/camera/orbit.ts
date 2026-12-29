@@ -284,25 +284,98 @@ export const panned = (
 };
 
 /**
+ * How much of the screen can lie past an edge of the world that doesn't go round, at the most, measured from the
+ *  screen's middle out to its side nearest the edge: a little less than half of it, which is what keeping only the
+ *  focus on the world gave (#2483). The edge's own tiles are then still well on the screen, a sixth of it from its
+ *  middle, to be seen and clicked, and a city on the edge is still shown near the middle.
+ */
+export const BEYOND_EDGE = 1 / 3;
+
+/**
+ * How far down the ground from an edge of the world the focus keeps, for no more than `BEYOND_EDGE` of the screen (as
+ *  wide as `aspect` times its height) to lie past it: the edge to the north (`towards` -1) or to the south (1). It's as
+ *  far towards the edge as the ground reaches under four points of the screen, each `1 - 2 × BEYOND_EDGE` of the way
+ *  from its middle to its top, its bottom and either side, so it follows the camera as it turns, tilts and zooms. As
+ *  far as can be where one of them is over the horizon. The ground is the sea's level, which the edge and the cloud
+ *  past it are drawn at, and the focus `height` over it, as it is over land.
+ */
+export const edgeInset = (
+  { yaw, pitch, distance }: Pick<Orbit, 'yaw' | 'pitch' | 'distance'>,
+  aspect: number,
+  towards: -1 | 1,
+  height = 0
+): number => {
+  const share = 1 - 2 * BEYOND_EDGE,
+    lean = share * Math.tan(FIELD_OF_VIEW / 2),
+    sinPitch = Math.sin(pitch),
+    cosPitch = Math.cos(pitch),
+    // How far ahead of the focus the ground is under the point above the screen's middle, and (less than none)
+    //  under the one below it; and how far to either side under the points beside it.
+    reach = (up: number): number => {
+      const falls = sinPitch - up * lean * cosPitch;
+
+      // The largest number rather than infinity, of which none, turned side on to the edge, isn't a number.
+      return falls <= 1e-6
+        ? Number.MAX_VALUE
+        : ((distance * sinPitch + height) * (cosPitch + up * lean * sinPitch)) /
+            falls -
+            distance * cosPitch;
+    },
+    // Ahead is north, where `v` falls, unturned: so towards the edge by this much of each unit ahead.
+    ahead = -towards * Math.cos(yaw);
+
+  return Math.max(
+    reach(1) * ahead,
+    reach(-1) * ahead,
+    // The ground under the screen's middle is further from the eye than the focus is, and ahead of it, where the
+    //  focus is over it; the points beside it are as far ahead.
+    (height / Math.max(sinPitch, 1e-6)) * cosPitch * ahead +
+      (distance + height / Math.max(sinPitch, 1e-6)) *
+        lean *
+        aspect *
+        Math.abs(Math.sin(yaw))
+  );
+};
+
+/**
  * `orbit` with its yaw within a turn, and its focus kept on the world: taken round its period where it wraps (`u`
- *  across, and `v` down where that's a number), and kept between 0 and `extentV` down where it doesn't.
+ *  across, and `v` down where that's a number), and where it doesn't, kept between 0 and `extentV` down and as far
+ *  from each as leaves no more than `BEYOND_EDGE` of the screen (as wide as `aspect` times its height) past the edge
+ *  (`edgeInset`), its focus `height` over the sea's level. Drawn so far back that it can't keep that far from both,
+ *  it's kept midway between where each would hold it.
  */
 export const settled = (
   orbit: Orbit,
   period: { u: number; v: number | null },
-  extentV: number
+  extentV: number,
+  aspect = 1,
+  height = 0
 ): Orbit => {
   const wrap = (value: number, span: number): number =>
       ((value % span) + span) % span,
     [u, v] = orbit.focus;
+  let down: number;
+
+  if (period.v !== null) {
+    down = wrap(v, period.v);
+  } else {
+    // Never past the edge itself: looking at high land close in, the edge behind the camera could be under a point
+    //  of the screen with the focus past it.
+    const north = Math.max(0, edgeInset(orbit, aspect, -1, height)),
+      south = extentV - Math.max(0, edgeInset(orbit, aspect, 1, height));
+
+    // Midway between the two limits where they've crossed, which is where they met, so nothing jumps as they cross;
+    //  on the world all the same, however far past each other they are.
+    down =
+      north > south
+        ? clamp((north + south) / 2, 0, extentV)
+        : clamp(v, north, south);
+  }
 
   return {
     ...orbit,
     yaw: normaliseYaw(orbit.yaw),
-    focus: [
-      wrap(u, period.u),
-      period.v === null ? clamp(v, 0, extentV) : wrap(v, period.v),
-    ],
+    focus: [wrap(u, period.u), down],
   };
 };
 

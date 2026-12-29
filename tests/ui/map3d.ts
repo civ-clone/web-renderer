@@ -50,8 +50,10 @@ import {
   PITCH_MAX,
   PITCH_MIN,
   ZOOM_STEP,
+  edgeInset,
   eye,
   lowestPitch,
+  settled,
 } from '@civ-clone/ui-map-3d/camera/orbit';
 import { instance as optionsRegistry } from '@civ-clone/ui-platform/GameOptionsRegistry';
 import Transport from '@civ-clone/ui-client/Transport';
@@ -162,6 +164,10 @@ import { promotionChain, veteranChain } from './lib/promotions';
 // A view close in on the land, as the nearest the camera came when these were written: the checks that look close
 //  up look from here, not from wherever the nearest is now.
 const CLOSE_UP = 5;
+// Close in over the first of the world's four rows, its third off the bottom of the screen: nearer than `CLOSE_UP`, as a
+//  camera stopped at the poles keeps further from them the further back it's drawn (`BEYOND_EDGE`, #2483), and from
+//  there its third row is on the screen.
+const LOOKING_AWAY = 4;
 const failures: string[] = [];
 let checks = 0,
   finished = false;
@@ -1161,15 +1167,22 @@ chooseMapTileset('square', '');
 
   view.centre(tiles[5]);
 
+  // Across to the tile; but stopped at the poles of a world of four rows, drawn back as it starts, it's kept about
+  //  midway down them, as it can't keep as far as it would from both (`BEYOND_EDGE`, #2483).
   expect(
     'centring moves its focus and draws it',
     [view.portal.center(), staged.splice(0)],
-    [{ x: 1, y: 1 }, ['render']]
+    [{ x: 1, y: 2 }, ['render']]
   );
   expect(
-    'and the camera looks at the middle of that square on the ground, no lower than the sea',
-    [lookedAt[0], lookedAt[1], lookedAt[2]! >= 0],
-    [1.5, 1.5, true]
+    'and the camera looks at the middle of that tile across the ground, midway down a world too small to move down, no lower than the sea',
+    [
+      lookedAt[0],
+      // A little past midway, as the camera keeps further from the pole ahead of it than from the one behind.
+      lookedAt[1]! > 2 && lookedAt[1]! < 2.5,
+      lookedAt[2]! >= 0,
+    ],
+    [1.5, true, true]
   );
 
   // What's on the screen: the canvas's box, as the DOM here has no layout, and what floats over it.
@@ -1223,7 +1236,13 @@ chooseMapTileset('square', '');
   //  looked at isn't.
   const before = view.orbit();
 
-  view.setOrbit({ ...before, yaw: 0, distance: CLOSE_UP });
+  // Over the tile's middle, where the camera goes close up: drawn back, it's kept about midway down the world.
+  view.setOrbit({
+    ...before,
+    yaw: 0,
+    distance: CLOSE_UP,
+    focus: view.land().layout.centre(1, 1),
+  });
 
   const closeUp = [
     view.portal.isVisible(1, 1, 1),
@@ -1325,7 +1344,7 @@ chooseMapTileset('square', '');
       Math.abs(view.orbit().distance - distance) < 1e-9,
       view.portal.center(),
     ],
-    [true, true, { x: 1, y: 1 }]
+    [true, true, { x: 1, y: 2 }]
   );
 
   // Close in and tilted low, moved from a mountain down to the plain before it: kept over the mountain behind it for the
@@ -3087,7 +3106,8 @@ chooseMapTileset('square', '');
     document.querySelectorAll('.pick-tile').length,
   ];
 
-  // The middle of the canvas: the square the camera looks at.
+  // The middle of the canvas: the tile the camera looks at, in the column it was sent to and, drawn back from a world
+  //  of four rows whose poles it stops at, the row just past midway down (`BEYOND_EDGE`).
   clickAt(box.width / 2, box.height / 2);
 
   expect(
@@ -3098,7 +3118,7 @@ chooseMapTileset('square', '');
       chooser.picking(),
       ownCanvas.classList.contains('picking-tile'),
     ],
-    [[true, true, 1], ['1,1'], false, false]
+    [[true, true, 1], ['1,2'], false, false]
   );
 
   // A unit's figures under the pointer, standing over the ground of another square: the click picks the unit's square.
@@ -3119,7 +3139,7 @@ chooseMapTileset('square', '');
   expect(
     'a click on a unit’s figures picks its square, not the ground behind them; a unit looked for no further than the land there',
     [picked, Math.abs(lookedWithin - (chooser.orbit().distance + 0.05)) < 0.1],
-    [['1,1', '2,0'], true]
+    [['1,2', '2,0'], true]
   );
 
   chooser.dispose();
@@ -3642,12 +3662,35 @@ chooseMapTileset('square', '');
 
   const glider = makeMapView(deps2D) as MapView3D,
     middleOf = (tile: Tile): [number, number] =>
-      [...glider.land().layout.centre(tile.x, tile.y)] as [number, number];
+      [...glider.land().layout.centre(tile.x, tile.y)] as [number, number],
+    // Where the camera comes to, sent to a tile, looking as it does now: the tile's middle across, and as near it down
+    //  the world as the camera goes, as the views here stop at the poles (`BEYOND_EDGE`): drawn back as it starts,
+    //  midway down a world of only four rows. Measured from the height of the land it looks at, which is that under
+    //  `over`: where it is now, having come there, or where it was when it was sent.
+    comesTo = (
+      tile: Tile,
+      of: MapView3D = glider,
+      over: readonly [number, number] = of.orbit().focus
+    ): [number, number] =>
+      [
+        ...settled(
+          { ...of.orbit(), focus: middleOf(tile) },
+          { u: 4, v: null },
+          of.land().extentV(),
+          box.width / box.height,
+          Math.max(0, of.land().heightAt(over[0], over[1]))
+        ).focus,
+      ] as [number, number];
 
   runFrames();
+
+  const sentFrom = [...glider.orbit().focus] as [number, number];
+
   glider.centre(tiles[5] as Tile);
 
-  const first = [...glider.orbit().focus];
+  // Where it comes to for the tile at the distance it's at now, before it's zoomed.
+  const first = [...glider.orbit().focus],
+    firstTo = comesTo(tiles[5] as Tile, glider, sentFrom);
 
   glider.centre(tiles[10] as Tile);
 
@@ -3671,15 +3714,16 @@ chooseMapTileset('square', '');
       Math.abs(zoomedStill - zoomedTo) < 1e-9,
       framesToEnd < 300,
       frames.size,
-      glider.orbit().focus,
+      // To within what the height it looks from is still easing by, over land.
+      glider.orbit().focus.map((value) => Math.round(value * 1e4) / 1e4),
     ],
     [
-      middleOf(tiles[5] as Tile),
-      middleOf(tiles[5] as Tile),
+      firstTo,
+      firstTo,
       true,
       true,
       0,
-      middleOf(tiles[10] as Tile),
+      comesTo(tiles[10] as Tile).map((value) => Math.round(value * 1e4) / 1e4),
     ]
   );
 
@@ -5334,7 +5378,7 @@ chooseMapTileset('square', '');
   glider.setOrbit({
     ...lookedFrom,
     focus: middleOf(tiles[0] as Tile),
-    distance: CLOSE_UP,
+    distance: LOOKING_AWAY,
   });
   runFrames();
   repatched([2, 2, [rival]]);
@@ -5371,7 +5415,7 @@ chooseMapTileset('square', '');
       markers.get(`${x},${y}`)?.unit?.active ?? null,
     walkerRinged = () => [...walkers.values()][0]?.unit?.active ?? null,
     focusOn = (x: number, y: number) => {
-      const [u, v] = middleOf(tiles[y * 4 + x] as Tile),
+      const [u, v] = comesTo(tiles[y * 4 + x] as Tile),
         [focusU, focusV] = glider.orbit().focus;
 
       return Math.hypot(focusU - u, focusV - v) < 0.01;
@@ -6126,7 +6170,7 @@ chooseMapTileset('square', '');
       glider.setOrbit({
         ...lookedFrom,
         focus: middleOf(tiles[0] as Tile),
-        distance: CLOSE_UP,
+        distance: LOOKING_AWAY,
       });
       runFrames();
 
@@ -11596,9 +11640,17 @@ chooseMapTileset('square', '');
     allowMotion();
     zoomTo(15)();
 
-    const drawnBackStopped = runFrames(10) <= 2;
+    // Within a few frames, not at once: drawn back, the camera's kept further from the poles it stops at
+    //  (`BEYOND_EDGE`), so it moves down the world, and the height it looks at follows the land's there.
+    const drawnBackStopped = runFrames(60) < 60;
 
-    zoomTo(5)();
+    // Brought in again, and back over the tile it was moved from.
+    glider.setOrbit({
+      ...glider.orbit(),
+      focus: middleOf(tiles[1 * 4 + 1] as Tile),
+      distance: 5,
+    });
+    runFrames();
     riverOn([[1, 1]]);
     glider.portal.render();
 
@@ -11674,7 +11726,8 @@ chooseMapTileset('square', '');
     allowMotion();
     zoomTo(15)();
 
-    const seaDrawnBackStopped = runFrames(10) <= 2;
+    // Within a few frames, as the river's do: the camera moves down the world as it's drawn back.
+    const seaDrawnBackStopped = runFrames(60) < 60;
 
     zoomTo(5)();
     seaOn([]);
@@ -12132,7 +12185,8 @@ chooseMapTileset('square', '');
 
     runFrames();
 
-    const arrived = roamer.orbit();
+    const arrived = roamer.orbit(),
+      arrivedAt = comesTo(tiles[6] as Tile, roamer);
 
     glideTo(tiles[5] as Tile);
 
@@ -12152,7 +12206,14 @@ chooseMapTileset('square', '');
         partway,
         roamer.moving(),
       ],
-      [true, true, true, middleOf(tiles[6] as Tile), true, false]
+      [
+        true,
+        true,
+        true,
+        arrivedAt.map((n) => Math.round(n * 100) / 100),
+        true,
+        false,
+      ]
     );
     runFrames();
 
@@ -12170,9 +12231,10 @@ chooseMapTileset('square', '');
           timeStamp: (now += 1000) + 100000,
         });
 
+    // Near enough for the camera to move down the world's four rows between the poles it stops at (`BEYOND_EDGE`).
     roamer.setOrbit({
       ...roamer.orbit(),
-      distance: 20,
+      distance: 6,
       focus: middleOf(topmost as Tile),
     });
     runFrames();
@@ -12305,18 +12367,31 @@ chooseMapTileset('square', '');
     optionsRegistry.set(MAP3D_DISTANCE_OPTION, 0);
   }
 
-  // Stopped at the poles, as the player can ask: the camera stays within the world's rows, rather than going round.
+  // Stopped at the poles, as the player can ask: the camera stays within the world's rows, rather than going round,
+  //  and as far from each pole as leaves no more than a third of the screen past it (`BEYOND_EDGE`, #2483).
   kept.lockVerticalEdges = true;
 
   const locked = makeMapView(deps2D) as MapView3D,
-    beyond = (view: MapView3D): number => {
-      view.setOrbit({ ...view.orbit(), focus: [1, 1000] });
+    beyond = (view: MapView3D, to = 1000): number => {
+      view.setOrbit({ ...view.orbit(), focus: [1, to] });
 
       return view.orbit().focus[1];
     },
+    // Drawn back as it starts, it can't keep that far from both poles of a world of four rows: it's kept midway.
+    lockedBack = [beyond(locked), beyond(locked, -1000)];
+
+  // Close in, it can.
+  locked.setOrbit({ ...locked.orbit(), distance: 3 });
+
+  const shape = mapCanvas.clientWidth / mapCanvas.clientHeight,
     lockedAt = beyond(locked),
+    lockedLook = (): number =>
+      Math.max(0, locked.land().heightAt(...locked.orbit().focus)),
+    lockedShort = edgeInset(locked.orbit(), shape, 1, lockedLook()),
     // The square it looks at, past the pole: the last row's, not the first's.
-    lockedCentre = locked.portal.center();
+    lockedCentre = locked.portal.center(),
+    lockedAbove = beyond(locked, -1000),
+    lockedShortAbove = edgeInset(locked.orbit(), shape, -1, lockedLook());
 
   // A glide from the top row to the bottom goes down the world, not over the pole it's stopped at: on the clock run by
   //  hand again.
@@ -12349,16 +12424,26 @@ chooseMapTileset('square', '');
   wrapping.dispose();
 
   expect(
-    'stopped at the poles, the camera stays at the world’s last row, looking at a square in it, glides down the world to a square, and nothing is drawn past them; otherwise it goes round, and so is the world drawn',
+    'stopped at the poles, the camera stays in the world’s last row, a third of the screen past the pole and no more, looking at a tile in it, and so at the first; drawn back from so small a world, midway down it; it glides down the world to a tile, and nothing is drawn past them; otherwise it goes round, and so is the world drawn',
     [
-      lockedAt === locked.land().extentV(),
+      [
+        // To within what the height it looks from is still easing by, over land.
+        Math.abs(lockedAt - (locked.land().extentV() - lockedShort)) < 0.01,
+        lockedShort > 0 && lockedShort < 0.5,
+        Math.abs(lockedAbove - lockedShortAbove) < 0.01,
+        lockedShortAbove > lockedShort && lockedShortAbove < 0.6,
+        // The same from either side, a little past midway: further from the pole ahead of it than the one behind.
+        lockedBack[0] === lockedBack[1] &&
+          lockedBack[0]! / locked.land().extentV() > 0.5 &&
+          lockedBack[0]! / locked.land().extentV() < 0.6,
+      ],
       lockedCentre,
       glidedTo,
       lockedDown,
       wrappedAt < locked.land().extentV(),
       wrappingDown,
     ],
-    [true, { x: 1, y: 3 }, bottom, null, true, 4]
+    [[true, true, true, true, true], { x: 1, y: 3 }, bottom, null, true, 4]
   );
 
   delete (globalThis as any).requestAnimationFrame;
