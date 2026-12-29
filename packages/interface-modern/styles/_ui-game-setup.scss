@@ -65,6 +65,14 @@
   margin: -0.25rem 0 0;
 }
 
+// A seat's personality dials fit the width of the seats' box that shows (#2455), in `menus`' styles. That box can't
+//  be measured as a container, as its table gives the window its width. It only has less room than its table when the
+//  window is as wide as a window gets, 90vw: this is what the screen is wider than the box by then, and the room either
+//  side of the dials.
+.ui-game-setup {
+  --setup-personality-spare: calc(10vw + 2.5rem);
+}
+
 .ui-game-setup-advanced,
 .ui-game-setup-rules {
   grid-column: 1 / -1;
@@ -116,8 +124,6 @@
 .ui-game-setup-table {
   border: 1px solid var(--ui-line);
   border-radius: var(--ui-radius-control);
-  // A seat's personality dials fit the width of this box that shows (#2455).
-  container: setup-seats / inline-size;
   flex: 1 1 auto;
   min-height: var(--game-setup-seats-min);
   overflow: auto;
@@ -155,7 +161,8 @@
   }
 
   // Drawn as every window's table headings are, and kept in view over the seats while the table scrolls. Nothing in
-  //  the rows is positioned or made its own layer, so nothing draws over them.
+  //  the rows draws over them: a seat's personality dials (#2361) stay put across the table, but while they are open
+  //  the table doesn't scroll down inside its box (above), so the headings are never held over them.
   thead th {
     background: var(--ui-sunken);
     border-bottom: 1px solid var(--ui-table-rule);

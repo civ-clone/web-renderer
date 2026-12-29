@@ -311,9 +311,10 @@
 
 // The dials and the code don't widen the seats' table or the window: they ask for no width of their own, and take
 //  the width the seats have. Where the table is wider than the box it scrolls sideways in, as on a phone (#2455), they
-//  take the width of that box that shows instead, and stay in it however the table is scrolled. The new interface names
-//  that box as a container; the classic setup's is its window, nearly as wide as a phone's screen, which `100cqi` is
-//  where there's no container. They are in a row of their own, so staying put draws them over nothing.
+//  take the width of that box that shows instead, and stay in it however the table is scrolled. Neither interface's
+//  box can be measured as a container, as what is in it gives the window its width; it is only too narrow for the
+//  table when the window is as wide as the screen lets it be, so each interface says what the screen (`100cqi`, with
+//  no container) is wider than its box by then. They are in a row of their own, so staying put draws them over nothing.
 .setup-personality,
 .setup-personality-code {
   box-sizing: border-box;
@@ -323,8 +324,8 @@
   width: 0;
 }
 
-// The classic setup, and the resume window: what the screen is wider than the window's inside by, and the room either
-//  side of the dials.
+// The classic setup: what a phone's screen is wider than the window's inside by, and the room either side of the
+//  dials.
 .game-setup {
   --setup-personality-spare: 2.5rem;
 }
