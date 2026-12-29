@@ -894,6 +894,9 @@ The computer plays for a person who isn't there once enough of the others agree,
 - **Once enough agree,** the computer plays the turn that was waiting and those after it. It is in the game's
   history, as a seat given to the computer is. The seat is still a person's, and what they are told is still kept for
   them.
+- **A guest whose connection has gone is kept what they are told too,** from when it goes: waited for or played by
+  the computer, the latest 500. It is in any file made meanwhile, as it is for somebody away, and it is sent to their
+  page when it is back, after the game itself, or with the hand-over of their turn if one is starting.
 - **They are back** when their page connects again, or when the game is opened as them or with them playing from a
   page of their own. What was agreed is then forgotten, and it takes asking again.
 - **An answer is about whoever it was asked of.** A page says whom it is agreeing about, so a dialog left open, or

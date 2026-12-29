@@ -362,11 +362,13 @@ export class DataTransferClient extends Client implements IClient {
 
   /**
    * Whoever played this seat has gone (#162): the computer plays it from here, the rest of a turn under way and the
-   * answer to anything they were being asked included, so that nobody else is kept waiting on them. Undone with
-   * `setAutomationEnabled(false)` when they are back.
+   * answer to anything they were being asked included, so that nobody else is kept waiting on them. What they
+   * are told is kept for them meanwhile. Undone with `arrive` when they are back.
    */
   leave(): void {
     setMinded(this.player(), true);
+    // What they are told while the computer plays is kept for them, as it is for somebody away.
+    this.#context.notifier.keep();
     this.#context.automation.setEnabled(true);
     this.#choicePrompt.abandon();
 
@@ -393,6 +395,8 @@ export class DataTransferClient extends Client implements IClient {
    */
   wait(theirTurn: () => boolean): void {
     setMinded(this.player(), true);
+    // Nothing reaches a page that has gone: what they are told is kept until they are back, or for the file.
+    this.#context.notifier.keep();
     this.#waiting = theirTurn;
     this.#context.automation.setStandingIn((): boolean => !theirTurn());
 
@@ -439,6 +443,8 @@ export class DataTransferClient extends Client implements IClient {
       this.#turnHandover.sendTurnState();
     }
 
+    // What they were told while they were gone, now that their page has the game to read it against.
+    this.#context.notifier.resume();
     this.#choicePrompt.askAgain();
   }
 

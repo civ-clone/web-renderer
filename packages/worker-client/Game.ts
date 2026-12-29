@@ -125,6 +125,7 @@ import hasMet from './lib/hasMet';
 import { playerProgress, turnProgress } from './lib/progress';
 import registries from './Client/registries';
 import Notification from '@civ-clone/ui-protocol/Notification';
+import { MOST_KEPT } from './Client/Notifier';
 import workerRules from './workerRules';
 import City from '@civ-clone/core-city/City';
 import { instance as rubbleInstance } from './lib/rubble';
@@ -137,7 +138,7 @@ export interface IGame {
 
 // A seat with its choices resolved and its AI client checked, ready to make a player and a client from.
 // The most of what a player was told while away that a save keeps for them: the latest.
-const MOST_NOTICES = 500;
+const MOST_NOTICES = MOST_KEPT;
 
 type ResolvedSeat = {
   seat: Seat;
@@ -560,8 +561,18 @@ export class Game implements IGame {
       file.playedFor = [...this.#agreed];
     }
 
+    // What each player who isn't there has been told meanwhile: those away, and those whose page has gone, who may
+    //  be sent this file, or be seated again from it.
     const notices = Object.fromEntries(
-      [...this.#away]
+      [
+        ...[...this.#away],
+        ...[...this.#remotes]
+          .filter(([id]) => this.#copiesGone.has(id))
+          .map(([, { client }]): [string, DataTransferClient] => [
+            client.player().id(),
+            client,
+          ]),
+      ]
         .map(([playerId, client]): [string, Notification[]] => [
           playerId,
           client.notices().slice(-MOST_NOTICES),
