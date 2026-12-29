@@ -25,10 +25,15 @@ export const cleanPlayerName = (value: unknown): string =>
             /(?![\u200C\u200D])[\p{Cc}\p{Cf}\p{Co}\p{Cs}\p{Zl}\p{Zp}]/gu,
             ''
           )
-          // No more accents on one letter than any writing puts there: a stack of them draws over the rows beside it.
-          .replace(/(\p{M}{4})\p{M}+/gu, '$1')
           // Letters and symbols that are drawn as nothing.
           .replace(/[\u115F\u1160\u2800\u3164\uFFA0\u{1D159}]/gu, '')
+          // No tall stack of accents on one letter, which draws over the rows beside it: six, more than names are
+          //  written with, of the marks that take no room of their own. After what is drawn as nothing has gone, and
+          //  through the joiners, neither of which starts a new letter.
+          .replace(
+            /((?:[\p{Mn}\p{Me}][\u200C\u200D]*){6})[\p{Mn}\p{Me}\u200C\u200D]+/gu,
+            '$1'
+          )
           .trim(),
       ]
         .slice(0, NAME_LENGTH)

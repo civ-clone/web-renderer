@@ -69,9 +69,23 @@ expect(
   'a letter keeps the accents a language writes on it, and no tall stack of them',
   [
     cleanPlayerName('Việt e\u0301'),
+    // Burmese, with five marks on one letter, one of them taking room of its own.
+    cleanPlayerName('\u101C\u103B\u103E\u102D\u102F\u1037'),
     cleanPlayerName(`Z${'\u0301'.repeat(30)}o`),
+    // Nor by putting between them what is taken out, or a joiner.
+    cleanPlayerName(`Z${'\u0301\u0301\u0301\u0301\u3164'.repeat(6)}o`),
+    cleanPlayerName(`Z${'\u0301\u0301\u0301\u0301\u200C'.repeat(6)}o`).replace(
+      /[\u200C]/g,
+      ''
+    ),
   ],
-  ['Việt e\u0301', `Z${'\u0301'.repeat(4)}o`]
+  [
+    'Việt e\u0301',
+    '\u101C\u103B\u103E\u102D\u102F\u1037',
+    `Z${'\u0301'.repeat(6)}o`,
+    `Z${'\u0301'.repeat(6)}o`,
+    `Z${'\u0301'.repeat(6)}o`,
+  ]
 );
 expect(
   'a line break or a tab between words is a space, and a very long text is cut before it is read',

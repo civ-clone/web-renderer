@@ -365,13 +365,18 @@ let arrive: (pipe: NetworkPipe) => void = () => {};
 
   expect('once, while it is the same', named.length, tellings);
 
-  hosted.setName('');
+  // Cleared letter by letter, as the box says it while it is typed in.
+  ['Hatti', 'H', ''].forEach((typed) => hosted.setName(typed, true));
 
   expect(
-    'cleared, the host has no name to show, and their seat keeps the last one given',
+    'cleared, the host has no name to show, and their seat keeps the last one that was typed out',
     [hosted.name(), named.at(-1)?.host],
     ['', 'Hattie']
   );
+
+  hosted.setName('');
+
+  expect('and still, once the box is left empty', named.at(-1)?.host, 'Hattie');
 
   hosted.setName('Hattie');
 

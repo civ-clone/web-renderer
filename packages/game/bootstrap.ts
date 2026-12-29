@@ -665,7 +665,7 @@ export class Renderer {
           })
           .catch((error: Error): void => {
             // A later save to pass on has taken this one's place, whatever became of it.
-            if (passOn === true && revision !== passOnSaves) {
+            if (passOn === true && (passOnOver || revision !== passOnSaves)) {
               return;
             }
 
