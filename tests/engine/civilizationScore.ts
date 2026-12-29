@@ -15,6 +15,7 @@ import {
 } from '@civ-clone/ui-worker-client/lib/civilizationScore';
 import { CivilizationScore } from '@civ-clone/ui-protocol/reports';
 import ChoiceMeta from '@civ-clone/core-client/ChoiceMeta';
+import CountsForConquest from '@civ-clone/base-game-end/Rules/CountsForConquest';
 import Effect from '@civ-clone/core-rule/Effect';
 import { IScoreTerm } from '@civ-clone/core-score/Rules/Score';
 import RuleRegistry from '@civ-clone/core-rule/RuleRegistry';
@@ -85,7 +86,10 @@ const checkPlainData = (): void => {
         // Seven players started: six opponents. Each world names its player: none are the barbarians (#169).
         playerWorlds: {
           length: 7,
-          entries: () => new Array(7).fill({ player: () => player }),
+          entries: () =>
+            [rival, ...new Array(6).fill(player)].map((owner) => ({
+              player: () => owner,
+            })),
         },
         rules,
       } as unknown as CivilizationScoreDependencies),
@@ -155,6 +159,17 @@ const checkPlainData = (): void => {
     "a game that didn't end in conquest gives no bonus",
     scoreOf(result(player, 'spaceship', true)).bonus,
     null
+  );
+
+  // One the game's own rules don't count, as City states' are (#2428).
+  rules.register(
+    new CountsForConquest(new Effect((other: Player) => other !== rival))
+  );
+
+  check(
+    "the bonus counts the opponents the game's own rules do",
+    scoreOf(result(player, 'conquest', true)).bonus,
+    conquestBonus(100, 5)
   );
 
   values.citizens = 2000;
