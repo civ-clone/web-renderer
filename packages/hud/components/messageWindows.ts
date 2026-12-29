@@ -45,7 +45,7 @@ const tipWindow = (
       ...paragraphs,
       label
     ),
-    { modal: modal === true }
+    { modal: modal === true, classes: ['notificationWindow', 'prose-window'] }
   );
 
   window.on('close', () => {
@@ -74,6 +74,7 @@ export const messageWindows: Messages = {
         ...(modal === undefined ? {} : { modal }),
         classes: [
           'confirmationWindow',
+          'prose-window',
           ...(name === undefined ? [] : [`${name}-window`]),
         ],
       }
@@ -99,13 +100,13 @@ export const messageWindows: Messages = {
     if (answers.length === 0) {
       return new NotificationWindow(escape(title), body, {
         ...options,
-        classes: ['notificationWindow', ...named],
+        classes: ['notificationWindow', 'prose-window', ...named],
       });
     }
 
     return new ActionWindow(escape(title), body, {
       ...options,
-      classes: ['actionWindow', ...named],
+      classes: ['actionWindow', 'prose-window', ...named],
       actions: Object.fromEntries(
         answers.map(({ label, does, cancel }, index) => [
           index === 0 ? 'primary' : `answer-${index}`,

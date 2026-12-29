@@ -47,6 +47,8 @@ export const talksWindows: OpenTalksStep = ({
       ]),
       {
         canClose: false,
+        // What was said is prose (#2474).
+        classes: ['actionWindow', 'prose-window'],
         actions: {
           primary: {
             label: t('Negotiation.continue'),

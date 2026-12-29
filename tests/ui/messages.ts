@@ -171,8 +171,10 @@ const run = async (): Promise<void> => {
       [
         open()[0]!.querySelector('button.close') === null,
         open()[0]!.classList.contains('pick-tile'),
+        // Prose, so no wider than is easy to read (#2474).
+        open()[0]!.classList.contains('prose-window'),
       ],
-      [true, true]
+      [true, true, true]
     );
     escape();
     expect(
@@ -244,6 +246,7 @@ const run = async (): Promise<void> => {
     await settle();
 
     const words = open()[0]!.querySelector('.game-tip p')?.textContent;
+    const tipIsProse = open()[0]!.classList.contains('prose-window');
 
     escape();
     tip();
@@ -253,8 +256,8 @@ const run = async (): Promise<void> => {
     escape();
     expect(
       `a tip can be told there are to be no more, as it closes (${look})`,
-      [words, stopped, open().length],
-      ['Found a <city>', ['stop'], 0]
+      [words, tipIsProse, stopped, open().length],
+      ['Found a <city>', true, ['stop'], 0]
     );
 
     const repaired = [askToRepair(), null as unknown as Promise<boolean>];
@@ -262,6 +265,7 @@ const run = async (): Promise<void> => {
     await settle();
 
     const isModal = open()[0]!.classList.contains('modal');
+    const askIsProse = open()[0]!.classList.contains('prose-window');
 
     button('fix').click();
     repaired[1] = askToRepair();
@@ -269,8 +273,8 @@ const run = async (): Promise<void> => {
     escape();
     expect(
       `fixing a save is agreed to, or not, whichever way it closes (${look})`,
-      [isModal, await Promise.all(repaired)],
-      [true, [true, false]]
+      [isModal, askIsProse, await Promise.all(repaired)],
+      [true, true, [true, false]]
     );
 
     choice(false);
