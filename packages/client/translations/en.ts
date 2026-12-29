@@ -356,6 +356,17 @@ i18next.addResources('en', 'default', {
     'The game ends in {{year}}, with {{leader}} leading the {{nation}}.',
   'GameOver.ended.body_no-leader': 'The game ends in {{year}}.',
   'GameOver.destroyed.title': 'Your civilization is destroyed',
+  // After the ending's own words, where other people are still playing (#2347).
+  'GameOver.goes-on.others': 'The game goes on for the other players.',
+  // The game ending later, for somebody destroyed before: the last of the others has been destroyed too.
+  'GameOver.after-yours.destroyed':
+    'Your civilization was destroyed, and now the last of the other players has been too: the game has ended.',
+  // Or it ended some other way.
+  'GameOver.after-yours.ended':
+    'Your civilization was destroyed, and the game has now ended for the other players too.',
+  // And where they are joined to this page's game.
+  'GameOver.goes-on.hosting':
+    'The game goes on for the other players, who are joined to it at this page: leaving for the main menu takes it from them.',
   'GameOver.destroyed.body_none':
     'Archaeologists of a later age uncover the ruins of the {{nation}}. One day, {{leader}} will return.',
   'GameOver.rating':

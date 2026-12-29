@@ -18,14 +18,20 @@ export class GameOverWindow extends Window {
     scoringComplete,
     hallOfFame: { entries, current },
     keepPlaying,
+    keepWatching,
     toMainMenu,
   }: ShownEnding) {
+    // Going on with the game, or, destroyed while the others play on (#2347), staying to watch it.
     const goOn =
-        keepPlaying === null
-          ? null
-          : h(button(t('GameOver.keep-playing'), { variant: 'primary' }), {
+        keepPlaying !== null
+          ? h(button(t('GameOver.keep-playing'), { variant: 'primary' }), {
               click: keepPlaying,
-            }),
+            })
+          : keepWatching !== null
+          ? h(button(t('GameOver.keep-watching'), { variant: 'primary' }), {
+              click: keepWatching,
+            })
+          : null,
       mainMenu = h(button(t('GameOver.main-menu')), {
         click: toMainMenu,
       });

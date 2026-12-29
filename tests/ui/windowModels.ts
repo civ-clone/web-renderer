@@ -19,6 +19,7 @@ import {
   stopGuarding,
 } from '@civ-clone/ui-component-window/leaveGuard';
 import { hallOfFame } from '@civ-clone/ui-client/lib/hallOfFame';
+import { setHosting } from '@civ-clone/ui-client/lib/hosting';
 import { provideMainMenuReturn } from '@civ-clone/ui-client/lib/mainMenu';
 import { gameWindows } from '@civ-clone/ui-client/lib/gameWindows';
 import CivilopediaModel from '@civ-clone/ui-client/game/CivilopediaModel';
@@ -510,6 +511,93 @@ const gameOver = (): void => {
 
     return ending.text.match(/(Early |Late )?\d+ B?CE/)?.[0] ?? ending.text;
   };
+
+  const said = (given: Partial<GameOverDetails>): string => {
+    openGameOver({ ...details, rating: null, ...given }, transport, {
+      leaving: () => {},
+    }).close();
+
+    return ending.text;
+  };
+
+  expect(
+    'destroyed with other people still playing (#2347), the ending says the game goes on for them, and only then',
+    [{ goesOn: true as const }, {}].map((given) =>
+      / The game goes on for the other players\.$/.test(said(given))
+    ),
+    [true, false]
+  );
+
+  expect(
+    'the others’ game ending after our own destruction isn’t ours: not its title, its words or a place in the Hall of Fame',
+    [
+      [{ reason: 'destroyed' }, { reason: 'conquest' }].map((given) => [
+        said({ afterYours: true, score: null, ...given }),
+        ending.title,
+        ending.hallOfFame.entries.length,
+      ]),
+      said({ reason: 'conquest' }) ===
+        said({ afterYours: true, reason: 'conquest' }),
+    ],
+    [
+      [
+        [
+          'Your civilization was destroyed, and now the last of the other players has been too: the game has ended.',
+          'The game has ended',
+          0,
+        ],
+        [
+          'Your civilization was destroyed, and the game has now ended for the other players too.',
+          'The game has ended',
+          0,
+        ],
+      ],
+      false,
+    ]
+  );
+
+  // Where anybody is joined to this page's game, the ending says what leaving does to them.
+  setHosting({ guests: () => [{}] } as unknown as Parameters<
+    typeof setHosting
+  >[0]);
+
+  const hostingSaid = said({ goesOn: true });
+
+  setHosting(null);
+
+  expect(
+    'a destroyed host with somebody joined is told that leaving takes the game from them',
+    /leaving for the main menu takes it from them\.$/.test(hostingSaid),
+    true
+  );
+
+  const watching: (boolean | null)[] = [];
+
+  [{ goesOn: true as const }, {}].forEach((given) => {
+    const opened = openGameOver(
+      { ...details, rating: null, keepPlaying: false, ...given },
+      transport,
+      { leaving: () => {} }
+    );
+
+    let closed = false;
+
+    opened.on('close', () => (closed = true));
+    watching.push(ending.keepWatching === null ? null : false);
+    ending.keepWatching?.();
+
+    if (ending.keepWatching !== null) {
+      watching.push(closed);
+    }
+
+    opened.close();
+  });
+
+  expect(
+    'and then it can be closed to keep watching, which an ending of the game itself can’t',
+    watching,
+    [false, true, null]
+  );
 
   expect(
     'an ending says the year as the game counts it: whole, or the Early or Late turn of a year with two',

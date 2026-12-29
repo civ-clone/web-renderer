@@ -11,6 +11,7 @@ import { Opened, closesWithGame } from '@civ-clone/ui-platform/lib/opened';
 import { civilizationPlural, leaderName } from './names';
 import Transport from '../Transport';
 import { gameWindows } from './gameWindows';
+import hosting from './hosting';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { returnToMainMenu } from './mainMenu';
 import yearLabel from './yearLabel';
@@ -32,6 +33,11 @@ export type ShownEnding = {
   hallOfFame: { entries: HallOfFameEntry[]; current: string | null };
   /** Goes on with the game, and closes this: `null` where it can't go on. */
   keepPlaying: (() => void) | null;
+  /**
+   * Closes this and stays to watch, where the player's civilization is destroyed and the game goes on for the other
+   * people in it (#2347): `null` otherwise.
+   */
+  keepWatching: (() => void) | null;
   /** Leaves the game for the main menu. */
   toMainMenu: () => void;
 };
@@ -117,10 +123,29 @@ export const openGameOver = (
     opened: Opened = closesWithGame(
       gameWindows.current().gameOver({
         reason: details.reason,
-        title: plainText(`GameOver.${details.reason}.title`, {
-          defaultValue: plainText('GameOver.ended.title'),
-        }),
-        text: endingText(details),
+        // The others' game ending, after our own destruction (#2347), isn't ours a second time.
+        title:
+          details.afterYours === true
+            ? plainText('GameOver.ended.title')
+            : plainText(`GameOver.${details.reason}.title`, {
+                defaultValue: plainText('GameOver.ended.title'),
+              }),
+        // Destroyed with other people still playing (#2347): the game is theirs to go on with.
+        text:
+          details.goesOn === true
+            ? `${endingText(details)} ${plainText(
+                // Whoever has joined this page's game loses it if the page leaves: said where anybody has.
+                (hosting()?.guests().length ?? 0) > 0
+                  ? 'GameOver.goes-on.hosting'
+                  : 'GameOver.goes-on.others'
+              )}`
+            : details.afterYours === true
+            ? plainText(
+                details.reason === 'destroyed'
+                  ? 'GameOver.after-yours.destroyed'
+                  : 'GameOver.after-yours.ended'
+              )
+            : endingText(details),
         score: details.score,
         rating: details.rating === null ? null : ratingText(details),
         scoringComplete: details.scoringComplete,
@@ -137,6 +162,8 @@ export const openGameOver = (
                 opened.close();
               }
             : null,
+        keepWatching:
+          details.goesOn === true ? (): void => opened.close() : null,
         toMainMenu: (): void => {
           leaving();
           // On this page, where the game can be taken down and the menu opened again (#673).
@@ -184,6 +211,7 @@ export const openScenarioRefused = (
         scoringComplete: false,
         hallOfFame: { entries: [], current: null },
         keepPlaying: null,
+        keepWatching: null,
         toMainMenu,
       })
     );

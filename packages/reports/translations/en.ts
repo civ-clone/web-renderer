@@ -496,6 +496,8 @@ i18next.addResources('en', 'default', {
   'CivilizationScoreReport.title': 'Civilization Score',
   'CivilizationScoreReport.total': 'Total',
   'GameOver.keep-playing': 'Keep playing',
+  // Your civilization is destroyed, and the others play on.
+  'GameOver.keep-watching': 'Keep watching',
   'GameOver.main-menu': 'Main menu',
   'GameOver.score': 'Civilization Score: {{score, number}}',
   'HallOfFame.column.civilization': 'Civilization',
