@@ -31,7 +31,7 @@ export const cleanPlayerName = (value: unknown): string =>
           //  written with, of the marks that take no room of their own. After what is drawn as nothing has gone, and
           //  through the joiners and the marks that do take room, none of which is sure to start a new letter.
           .replace(
-            /((?:[\p{Mn}\p{Me}][\p{Mc}\u200C\u200D]*){6})[\p{Mc}\u200C\u200D]*[\p{Mn}\p{Me}][\p{M}\u200C\u200D]*/gu,
+            /((?:[\p{Mn}\p{Me}][\p{Mc}\u200C\u200D]*){6})[\p{Mn}\p{Me}][\p{M}\u200C\u200D]*/gu,
             '$1'
           )
           .trim(),
