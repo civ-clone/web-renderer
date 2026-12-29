@@ -398,6 +398,9 @@ const playGuestTurn = async (move: boolean): Promise<string[]> => {
     'what the rules say is theirs to ask, and a request only the host may make is refused, by its id',
     guest
       .slice(before)
+      // Everybody's copy of the game is made as the round starts and arrives when it is ready, which may be now: it
+      //  answers nothing that was asked here.
+      .filter(({ channel }) => channel !== 'copy')
       .map(({ channel, data }) => [channel, data?.channel, data?.id]),
     [
       ['getRequirements', undefined, undefined],
