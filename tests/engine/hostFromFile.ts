@@ -642,7 +642,9 @@ const play = (name: string, from: string, to?: string): void => {
       // Ann asks: Cat and Dan are asked.
       receivers.get('playFor')!({ for: Bob });
       await until(() =>
-        of('dan', 'playForAsked').some((data) => data !== null)
+        of('dan', 'playForAsked').some(
+          (data) => ((data as any)?.agreed ?? 0) > 0
+        )
       );
 
       const asked = ['cat', 'dan'].map(
@@ -793,7 +795,9 @@ const play = (name: string, from: string, to?: string): void => {
 
       // Ann asks for the computer to play for him: Cat is asked, and Bob, who isn't there, is not.
       receivers.get('playFor')!(null);
-      await until(() => asks('cat').length > 0);
+      await until(() =>
+        asks('cat').some((ask) => ((ask as any)?.agreed ?? 0) > 0)
+      );
 
       const asked = [asks('bob').length, asks('cat')];
 

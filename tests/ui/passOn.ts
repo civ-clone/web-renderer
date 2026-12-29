@@ -447,6 +447,19 @@ const settle = async (): Promise<void> => {
   expect('and does', [did.splice(0), open().length], [['asked'], 0]);
 
   askPlayFor(
+    { for: 'Player-2', name: 'Bob', civilization: null, agreed: 0, needed: 1 },
+    (): void => void did.push('decided')
+  );
+
+  expect(
+    'where theirs is the only say, it is theirs to decide, and nothing is said of asking',
+    [/agree|ask/i.test(top()!.textContent ?? ''), buttons()],
+    [false, ['Let the computer play for them', 'Not now']]
+  );
+
+  await press('Not now');
+
+  askPlayFor(
     { for: 'Player-2', name: null, civilization: null, agreed: 1, needed: 3 },
     (): void => void did.push('agreed')
   );

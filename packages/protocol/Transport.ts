@@ -266,8 +266,8 @@ declare global {
     //  `for`, the player their page asked it of (`passOn`'s or `playForAsked`'s), so that an answer to a question no
     //  longer asked isn't taken as one about somebody else; with none, whoever the game waits on.
     playFor: TransportData<never, { for: string } | null>;
-    // Somebody has asked for that, and this player, at a page of their own, hasn't said: who it is of, as `passOn`
-    //  says it, and how the others stand. Null once there is nothing to say any more.
+    // This player, at a page of their own, hasn't said: who it is of, as `passOn` says it, and how the others stand.
+    //  With `agreed` of none, nobody has asked yet and it is theirs to. Null once there is nothing to say any more.
     playForAsked: TransportData<
       | ({
           for: string;
