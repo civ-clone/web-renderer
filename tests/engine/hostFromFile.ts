@@ -635,7 +635,7 @@ const play = (name: string, from: string, to?: string): void => {
         of('dan', 'notification')
           .slice(notices)
           .map((notice) => (notice as { key: string }).key),
-        // Told once more that there is nothing to answer.
+        // Offered it once more, to ask for himself.
         of('dan', 'playForAsked').slice(answers),
       ];
 

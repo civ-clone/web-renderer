@@ -453,11 +453,19 @@ const settle = async (): Promise<void> => {
 
   expect(
     'where theirs is the only say, it is theirs to decide, and nothing is said of asking',
-    [/agree|ask/i.test(top()!.textContent ?? ''), buttons()],
-    [false, ['Let the computer play for them', 'Not now']]
+    [
+      /agree|ask/i.test(top()!.textContent ?? ''),
+      /the computer can play for them until they are back\./.test(
+        top()!.textContent ?? ''
+      ),
+      buttons(),
+    ],
+    [false, true, ['Let the computer play for them', 'Not now']]
   );
 
-  await press('Not now');
+  await press('Let the computer play for them');
+
+  expect('and does', [did.splice(0), open().length], [['decided'], 0]);
 
   askPlayFor(
     { for: 'Player-2', name: null, civilization: null, agreed: 1, needed: 3 },
