@@ -192,22 +192,22 @@ importers:
         version: https://codeload.github.com/civ-clone/plugin-upgrades/tar.gz/7f1e0bf3fc8791a75f6bb8fadd1bc142e19d5210#path:/packages/base-leonardos-workshop(@civ-clone/base-science-advance-automobile@0.1.0)(@civ-clone/base-science-advance-invention@0.1.0)(@civ-clone/base-unit-improvement-veteran@0.2.1(@civ-clone/core-unit-promotion@0.1.3(@civ-clone/core-rule@0.1.15)(@civ-clone/core-unit-improvement@0.1.4)(@civ-clone/core-unit@0.1.43)(@civ-clone/core-yield@0.1.6)))(@civ-clone/base-unit-upgrade@0.2.2)(@civ-clone/base-wonder-leonardosworkshop@0.1.0)(@civ-clone/base-wonder@0.1.4)(@civ-clone/core-city-build@0.1.29)(@civ-clone/core-city@0.1.31)(@civ-clone/core-game@0.1.20)(@civ-clone/core-player@0.1.10)(@civ-clone/core-requirement@0.1.3)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-science@0.1.11)(@civ-clone/core-unit-promotion@0.1.3(@civ-clone/core-rule@0.1.15)(@civ-clone/core-unit-improvement@0.1.4)(@civ-clone/core-unit@0.1.43)(@civ-clone/core-yield@0.1.6))(@civ-clone/core-unit@0.1.43)
       '@civ-clone/base-natural-wonder-greatbarrierreef':
         specifier: github:civ-clone/plugin-natural-wonders#3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0&path:/packages/base-natural-wonder-greatbarrierreef
-        version: https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/base-natural-wonder-greatbarrierreef(@civ-clone/base-terrain-ocean@0.1.0)(@civ-clone/base-terrain-yield-food@0.1.0)(@civ-clone/base-terrain-yield-production@0.1.0)(@civ-clone/base-terrain-yield-trade@0.1.0)(@civ-clone/core-game@0.1.20)(@civ-clone/core-natural-wonder@https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/core-natural-wonder(@civ-clone/base-civilization-barbarian@0.1.1)(@civ-clone/base-global-warming@0.1.0)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-goody-hut@0.1.7)(@civ-clone/core-player-world@0.1.15)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-terrain-feature@0.1.5)(@civ-clone/core-terrain@0.1.4)(@civ-clone/core-tile-improvement@0.1.6)(@civ-clone/core-world-generator@0.1.14)(@civ-clone/core-world@0.1.29)(@civ-clone/core-yield@0.1.6))
+        version: https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/base-natural-wonder-greatbarrierreef(@civ-clone/base-terrain-ocean@0.1.0)(@civ-clone/base-terrain-yield-food@0.1.0)(@civ-clone/base-terrain-yield-production@0.1.0)(@civ-clone/base-terrain-yield-trade@0.1.0)(@civ-clone/core-game@0.1.20)(@civ-clone/core-natural-wonder@https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/core-natural-wonder(@civ-clone/base-civilization-barbarian@0.1.1)(@civ-clone/base-global-warming@0.1.0)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-goody-hut@0.1.7)(@civ-clone/core-player-world@0.1.16)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-terrain-feature@0.1.5)(@civ-clone/core-terrain@0.1.4)(@civ-clone/core-tile-improvement@0.1.6)(@civ-clone/core-world-generator@0.1.14)(@civ-clone/core-world@0.1.29)(@civ-clone/core-yield@0.1.6))
       '@civ-clone/base-natural-wonder-kilimanjaro':
         specifier: github:civ-clone/plugin-natural-wonders#3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0&path:/packages/base-natural-wonder-kilimanjaro
-        version: https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/base-natural-wonder-kilimanjaro(@civ-clone/base-terrain-grassland@0.1.0)(@civ-clone/base-terrain-hills@0.1.0)(@civ-clone/base-terrain-mountains@0.1.0)(@civ-clone/base-terrain-plains@0.1.0)(@civ-clone/base-terrain-yield-food@0.1.0)(@civ-clone/core-game@0.1.20)(@civ-clone/core-natural-wonder@https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/core-natural-wonder(@civ-clone/base-civilization-barbarian@0.1.1)(@civ-clone/base-global-warming@0.1.0)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-goody-hut@0.1.7)(@civ-clone/core-player-world@0.1.15)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-terrain-feature@0.1.5)(@civ-clone/core-terrain@0.1.4)(@civ-clone/core-tile-improvement@0.1.6)(@civ-clone/core-world-generator@0.1.14)(@civ-clone/core-world@0.1.29)(@civ-clone/core-yield@0.1.6))
+        version: https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/base-natural-wonder-kilimanjaro(@civ-clone/base-terrain-grassland@0.1.0)(@civ-clone/base-terrain-hills@0.1.0)(@civ-clone/base-terrain-mountains@0.1.0)(@civ-clone/base-terrain-plains@0.1.0)(@civ-clone/base-terrain-yield-food@0.1.0)(@civ-clone/core-game@0.1.20)(@civ-clone/core-natural-wonder@https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/core-natural-wonder(@civ-clone/base-civilization-barbarian@0.1.1)(@civ-clone/base-global-warming@0.1.0)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-goody-hut@0.1.7)(@civ-clone/core-player-world@0.1.16)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-terrain-feature@0.1.5)(@civ-clone/core-terrain@0.1.4)(@civ-clone/core-tile-improvement@0.1.6)(@civ-clone/core-world-generator@0.1.14)(@civ-clone/core-world@0.1.29)(@civ-clone/core-yield@0.1.6))
       '@civ-clone/base-natural-wonder-krakatoa':
         specifier: github:civ-clone/plugin-natural-wonders#3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0&path:/packages/base-natural-wonder-krakatoa
-        version: https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/base-natural-wonder-krakatoa(@civ-clone/base-terrain-ocean@0.1.0)(@civ-clone/base-terrain-yield-trade@0.1.0)(@civ-clone/core-game@0.1.20)(@civ-clone/core-natural-wonder@https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/core-natural-wonder(@civ-clone/base-civilization-barbarian@0.1.1)(@civ-clone/base-global-warming@0.1.0)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-goody-hut@0.1.7)(@civ-clone/core-player-world@0.1.15)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-terrain-feature@0.1.5)(@civ-clone/core-terrain@0.1.4)(@civ-clone/core-tile-improvement@0.1.6)(@civ-clone/core-world-generator@0.1.14)(@civ-clone/core-world@0.1.29)(@civ-clone/core-yield@0.1.6))
+        version: https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/base-natural-wonder-krakatoa(@civ-clone/base-terrain-ocean@0.1.0)(@civ-clone/base-terrain-yield-trade@0.1.0)(@civ-clone/core-game@0.1.20)(@civ-clone/core-natural-wonder@https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/core-natural-wonder(@civ-clone/base-civilization-barbarian@0.1.1)(@civ-clone/base-global-warming@0.1.0)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-goody-hut@0.1.7)(@civ-clone/core-player-world@0.1.16)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-terrain-feature@0.1.5)(@civ-clone/core-terrain@0.1.4)(@civ-clone/core-tile-improvement@0.1.6)(@civ-clone/core-world-generator@0.1.14)(@civ-clone/core-world@0.1.29)(@civ-clone/core-yield@0.1.6))
       '@civ-clone/base-natural-wonder-mountfuji':
         specifier: github:civ-clone/plugin-natural-wonders#3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0&path:/packages/base-natural-wonder-mountfuji
-        version: https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/base-natural-wonder-mountfuji(@civ-clone/base-terrain-hills@0.1.0)(@civ-clone/base-terrain-mountains@0.1.0)(@civ-clone/base-terrain-yield-trade@0.1.0)(@civ-clone/core-game@0.1.20)(@civ-clone/core-natural-wonder@https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/core-natural-wonder(@civ-clone/base-civilization-barbarian@0.1.1)(@civ-clone/base-global-warming@0.1.0)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-goody-hut@0.1.7)(@civ-clone/core-player-world@0.1.15)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-terrain-feature@0.1.5)(@civ-clone/core-terrain@0.1.4)(@civ-clone/core-tile-improvement@0.1.6)(@civ-clone/core-world-generator@0.1.14)(@civ-clone/core-world@0.1.29)(@civ-clone/core-yield@0.1.6))
+        version: https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/base-natural-wonder-mountfuji(@civ-clone/base-terrain-hills@0.1.0)(@civ-clone/base-terrain-mountains@0.1.0)(@civ-clone/base-terrain-yield-trade@0.1.0)(@civ-clone/core-game@0.1.20)(@civ-clone/core-natural-wonder@https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/core-natural-wonder(@civ-clone/base-civilization-barbarian@0.1.1)(@civ-clone/base-global-warming@0.1.0)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-goody-hut@0.1.7)(@civ-clone/core-player-world@0.1.16)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-terrain-feature@0.1.5)(@civ-clone/core-terrain@0.1.4)(@civ-clone/core-tile-improvement@0.1.6)(@civ-clone/core-world-generator@0.1.14)(@civ-clone/core-world@0.1.29)(@civ-clone/core-yield@0.1.6))
       '@civ-clone/base-natural-wonder-oldfaithful':
         specifier: github:civ-clone/plugin-natural-wonders#3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0&path:/packages/base-natural-wonder-oldfaithful
-        version: https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/base-natural-wonder-oldfaithful(@civ-clone/base-terrain-forest@0.1.0)(@civ-clone/base-terrain-grassland@0.1.0)(@civ-clone/base-terrain-hills@0.1.0)(@civ-clone/base-terrain-plains@0.1.0)(@civ-clone/base-terrain-tundra@0.1.0)(@civ-clone/base-terrain-yield-trade@0.1.0)(@civ-clone/core-game@0.1.20)(@civ-clone/core-natural-wonder@https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/core-natural-wonder(@civ-clone/base-civilization-barbarian@0.1.1)(@civ-clone/base-global-warming@0.1.0)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-goody-hut@0.1.7)(@civ-clone/core-player-world@0.1.15)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-terrain-feature@0.1.5)(@civ-clone/core-terrain@0.1.4)(@civ-clone/core-tile-improvement@0.1.6)(@civ-clone/core-world-generator@0.1.14)(@civ-clone/core-world@0.1.29)(@civ-clone/core-yield@0.1.6))
+        version: https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/base-natural-wonder-oldfaithful(@civ-clone/base-terrain-forest@0.1.0)(@civ-clone/base-terrain-grassland@0.1.0)(@civ-clone/base-terrain-hills@0.1.0)(@civ-clone/base-terrain-plains@0.1.0)(@civ-clone/base-terrain-tundra@0.1.0)(@civ-clone/base-terrain-yield-trade@0.1.0)(@civ-clone/core-game@0.1.20)(@civ-clone/core-natural-wonder@https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/core-natural-wonder(@civ-clone/base-civilization-barbarian@0.1.1)(@civ-clone/base-global-warming@0.1.0)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-goody-hut@0.1.7)(@civ-clone/core-player-world@0.1.16)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-terrain-feature@0.1.5)(@civ-clone/core-terrain@0.1.4)(@civ-clone/core-tile-improvement@0.1.6)(@civ-clone/core-world-generator@0.1.14)(@civ-clone/core-world@0.1.29)(@civ-clone/core-yield@0.1.6))
       '@civ-clone/base-natural-wonder-uluru':
         specifier: github:civ-clone/plugin-natural-wonders#3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0&path:/packages/base-natural-wonder-uluru
-        version: https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/base-natural-wonder-uluru(@civ-clone/base-terrain-desert@0.1.0)(@civ-clone/base-terrain-plains@0.1.0)(@civ-clone/base-terrain-yield-food@0.1.0)(@civ-clone/core-game@0.1.20)(@civ-clone/core-natural-wonder@https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/core-natural-wonder(@civ-clone/base-civilization-barbarian@0.1.1)(@civ-clone/base-global-warming@0.1.0)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-goody-hut@0.1.7)(@civ-clone/core-player-world@0.1.15)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-terrain-feature@0.1.5)(@civ-clone/core-terrain@0.1.4)(@civ-clone/core-tile-improvement@0.1.6)(@civ-clone/core-world-generator@0.1.14)(@civ-clone/core-world@0.1.29)(@civ-clone/core-yield@0.1.6))
+        version: https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/base-natural-wonder-uluru(@civ-clone/base-terrain-desert@0.1.0)(@civ-clone/base-terrain-plains@0.1.0)(@civ-clone/base-terrain-yield-food@0.1.0)(@civ-clone/core-game@0.1.20)(@civ-clone/core-natural-wonder@https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/core-natural-wonder(@civ-clone/base-civilization-barbarian@0.1.1)(@civ-clone/base-global-warming@0.1.0)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-goody-hut@0.1.7)(@civ-clone/core-player-world@0.1.16)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-terrain-feature@0.1.5)(@civ-clone/core-terrain@0.1.4)(@civ-clone/core-tile-improvement@0.1.6)(@civ-clone/core-world-generator@0.1.14)(@civ-clone/core-world@0.1.29)(@civ-clone/core-yield@0.1.6))
       '@civ-clone/base-pantheon-beliefs':
         specifier: github:civ-clone/plugin-religion#d33777aa9e64fd5fe025c23ce5dae46984f14de7&path:/packages/base-pantheon-beliefs
         version: https://codeload.github.com/civ-clone/plugin-religion/tar.gz/d33777aa9e64fd5fe025c23ce5dae46984f14de7#path:/packages/base-pantheon-beliefs(@civ-clone/core-game@0.1.20)(@civ-clone/core-religion@https://codeload.github.com/civ-clone/plugin-religion/tar.gz/d33777aa9e64fd5fe025c23ce5dae46984f14de7#path:/packages/core-religion(@civ-clone/core-city-build@0.1.29)(@civ-clone/core-city@0.1.31)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-unit@0.1.43)(@civ-clone/core-world@0.1.29))
@@ -627,7 +627,7 @@ importers:
         version: 0.1.1
       '@civ-clone/core-natural-wonder':
         specifier: github:civ-clone/plugin-natural-wonders#3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0&path:/packages/core-natural-wonder
-        version: https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/core-natural-wonder(@civ-clone/base-civilization-barbarian@0.1.1)(@civ-clone/base-global-warming@0.1.0)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-goody-hut@0.1.7)(@civ-clone/core-player-world@0.1.15)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-terrain-feature@0.1.5)(@civ-clone/core-terrain@0.1.4)(@civ-clone/core-tile-improvement@0.1.6)(@civ-clone/core-world-generator@0.1.14)(@civ-clone/core-world@0.1.29)(@civ-clone/core-yield@0.1.6)
+        version: https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/core-natural-wonder(@civ-clone/base-civilization-barbarian@0.1.1)(@civ-clone/base-global-warming@0.1.0)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-goody-hut@0.1.7)(@civ-clone/core-player-world@0.1.16)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-terrain-feature@0.1.5)(@civ-clone/core-terrain@0.1.4)(@civ-clone/core-tile-improvement@0.1.6)(@civ-clone/core-world-generator@0.1.14)(@civ-clone/core-world@0.1.29)(@civ-clone/core-yield@0.1.6)
       '@civ-clone/core-objective':
         specifier: ^0.1.1
         version: 0.1.1
@@ -638,8 +638,8 @@ importers:
         specifier: ^0.1.10
         version: 0.1.10
       '@civ-clone/core-player-world':
-        specifier: ^0.1.15
-        version: 0.1.15
+        specifier: ^0.1.16
+        version: 0.1.16
       '@civ-clone/core-power':
         specifier: ^0.1.0
         version: 0.1.0
@@ -3959,8 +3959,8 @@ packages:
   '@civ-clone/core-pending-effect@0.1.2':
     resolution: {integrity: sha512-hbiqAwJRedErKa/jK5NrKtJvjdeyOU+DXWYWov85pAzGPlhmCmOcmKeDMfKGMKt1+HZo1vict2oimcNNYmnzCw==}
 
-  '@civ-clone/core-player-world@0.1.15':
-    resolution: {integrity: sha512-OamrXnSvA110YFug5xuQWZEfFFCEYcmFkowXa0G80IgD3cUIkfCqIOGxcQ3ub5FLx+6/yZjlh9hIgucVDv6KWg==}
+  '@civ-clone/core-player-world@0.1.16':
+    resolution: {integrity: sha512-IUB32y+pxdm50gcZ7mYyM+IVwzbNagM7ndLoOv6mBFJ0YZGkfLZms8JLhnswtq9ZR/Y2OAtudl23HiJmh4b4YQ==}
 
   '@civ-clone/core-player@0.1.10':
     resolution: {integrity: sha512-s+FMpPYwz2wIOlMyzVBMuQ53lhLDoFT+RXCJbGuClJOK6pMBHWeJrNV/QaETC3xTEshHMkcLNdy4TTrtxJXGlw==}
@@ -6118,7 +6118,7 @@ snapshots:
       '@civ-clone/core-city-happiness': 0.1.2
       '@civ-clone/core-engine': 0.1.6
       '@civ-clone/core-player': 0.1.10
-      '@civ-clone/core-player-world': 0.1.15
+      '@civ-clone/core-player-world': 0.1.16
       '@civ-clone/core-rule': 0.1.15
       '@civ-clone/core-unit': 0.1.43
       '@civ-clone/core-world': 0.1.29
@@ -6528,7 +6528,7 @@ snapshots:
       '@civ-clone/core-deal': 0.1.2
       '@civ-clone/core-game': 0.1.20
       '@civ-clone/core-player': 0.1.10
-      '@civ-clone/core-player-world': 0.1.15
+      '@civ-clone/core-player-world': 0.1.16
       '@civ-clone/core-rule': 0.1.15
 
   '@civ-clone/base-deal-term-peace@0.1.0':
@@ -6616,7 +6616,7 @@ snapshots:
       '@civ-clone/core-city': 0.1.31
       '@civ-clone/core-diplomacy': 0.1.10
       '@civ-clone/core-player': 0.1.10
-      '@civ-clone/core-player-world': 0.1.15
+      '@civ-clone/core-player-world': 0.1.16
       '@civ-clone/core-rule': 0.1.15
       '@civ-clone/core-turn-based-game': 0.1.11
       '@civ-clone/core-unit': 0.1.43
@@ -6646,7 +6646,7 @@ snapshots:
       '@civ-clone/core-engine': 0.1.6
       '@civ-clone/core-government': 0.1.7
       '@civ-clone/core-player': 0.1.10
-      '@civ-clone/core-player-world': 0.1.15
+      '@civ-clone/core-player-world': 0.1.16
       '@civ-clone/core-power': 0.1.0
       '@civ-clone/core-rule': 0.1.15
       '@civ-clone/core-science': 0.1.11
@@ -6663,7 +6663,7 @@ snapshots:
       '@civ-clone/core-game': 0.1.20
       '@civ-clone/core-game-year': 0.1.6
       '@civ-clone/core-player': 0.1.10
-      '@civ-clone/core-player-world': 0.1.15
+      '@civ-clone/core-player-world': 0.1.16
       '@civ-clone/core-rule': 0.1.15
       '@civ-clone/core-science': 0.1.11
       '@civ-clone/core-turn-based-game': 0.1.11
@@ -6763,7 +6763,7 @@ snapshots:
       '@civ-clone/core-government': 0.1.7
       '@civ-clone/core-pending-effect': 0.1.2
       '@civ-clone/core-player': 0.1.10
-      '@civ-clone/core-player-world': 0.1.15
+      '@civ-clone/core-player-world': 0.1.16
       '@civ-clone/core-requirement': 0.1.3
       '@civ-clone/core-rule': 0.1.15
       '@civ-clone/core-science': 0.1.11
@@ -6924,16 +6924,16 @@ snapshots:
       '@civ-clone/core-unit': 0.1.43
       '@civ-clone/core-unit-promotion': 0.1.3(@civ-clone/core-rule@0.1.15)(@civ-clone/core-unit-improvement@0.1.4)(@civ-clone/core-unit@0.1.43)(@civ-clone/core-yield@0.1.6)
 
-  ? '@civ-clone/base-natural-wonder-greatbarrierreef@https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/base-natural-wonder-greatbarrierreef(@civ-clone/base-terrain-ocean@0.1.0)(@civ-clone/base-terrain-yield-food@0.1.0)(@civ-clone/base-terrain-yield-production@0.1.0)(@civ-clone/base-terrain-yield-trade@0.1.0)(@civ-clone/core-game@0.1.20)(@civ-clone/core-natural-wonder@https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/core-natural-wonder(@civ-clone/base-civilization-barbarian@0.1.1)(@civ-clone/base-global-warming@0.1.0)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-goody-hut@0.1.7)(@civ-clone/core-player-world@0.1.15)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-terrain-feature@0.1.5)(@civ-clone/core-terrain@0.1.4)(@civ-clone/core-tile-improvement@0.1.6)(@civ-clone/core-world-generator@0.1.14)(@civ-clone/core-world@0.1.29)(@civ-clone/core-yield@0.1.6))'
+  ? '@civ-clone/base-natural-wonder-greatbarrierreef@https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/base-natural-wonder-greatbarrierreef(@civ-clone/base-terrain-ocean@0.1.0)(@civ-clone/base-terrain-yield-food@0.1.0)(@civ-clone/base-terrain-yield-production@0.1.0)(@civ-clone/base-terrain-yield-trade@0.1.0)(@civ-clone/core-game@0.1.20)(@civ-clone/core-natural-wonder@https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/core-natural-wonder(@civ-clone/base-civilization-barbarian@0.1.1)(@civ-clone/base-global-warming@0.1.0)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-goody-hut@0.1.7)(@civ-clone/core-player-world@0.1.16)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-terrain-feature@0.1.5)(@civ-clone/core-terrain@0.1.4)(@civ-clone/core-tile-improvement@0.1.6)(@civ-clone/core-world-generator@0.1.14)(@civ-clone/core-world@0.1.29)(@civ-clone/core-yield@0.1.6))'
   : dependencies:
       '@civ-clone/base-terrain-ocean': 0.1.0
       '@civ-clone/base-terrain-yield-food': 0.1.0
       '@civ-clone/base-terrain-yield-production': 0.1.0
       '@civ-clone/base-terrain-yield-trade': 0.1.0
       '@civ-clone/core-game': 0.1.20
-      '@civ-clone/core-natural-wonder': https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/core-natural-wonder(@civ-clone/base-civilization-barbarian@0.1.1)(@civ-clone/base-global-warming@0.1.0)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-goody-hut@0.1.7)(@civ-clone/core-player-world@0.1.15)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-terrain-feature@0.1.5)(@civ-clone/core-terrain@0.1.4)(@civ-clone/core-tile-improvement@0.1.6)(@civ-clone/core-world-generator@0.1.14)(@civ-clone/core-world@0.1.29)(@civ-clone/core-yield@0.1.6)
+      '@civ-clone/core-natural-wonder': https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/core-natural-wonder(@civ-clone/base-civilization-barbarian@0.1.1)(@civ-clone/base-global-warming@0.1.0)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-goody-hut@0.1.7)(@civ-clone/core-player-world@0.1.16)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-terrain-feature@0.1.5)(@civ-clone/core-terrain@0.1.4)(@civ-clone/core-tile-improvement@0.1.6)(@civ-clone/core-world-generator@0.1.14)(@civ-clone/core-world@0.1.29)(@civ-clone/core-yield@0.1.6)
 
-  ? '@civ-clone/base-natural-wonder-kilimanjaro@https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/base-natural-wonder-kilimanjaro(@civ-clone/base-terrain-grassland@0.1.0)(@civ-clone/base-terrain-hills@0.1.0)(@civ-clone/base-terrain-mountains@0.1.0)(@civ-clone/base-terrain-plains@0.1.0)(@civ-clone/base-terrain-yield-food@0.1.0)(@civ-clone/core-game@0.1.20)(@civ-clone/core-natural-wonder@https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/core-natural-wonder(@civ-clone/base-civilization-barbarian@0.1.1)(@civ-clone/base-global-warming@0.1.0)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-goody-hut@0.1.7)(@civ-clone/core-player-world@0.1.15)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-terrain-feature@0.1.5)(@civ-clone/core-terrain@0.1.4)(@civ-clone/core-tile-improvement@0.1.6)(@civ-clone/core-world-generator@0.1.14)(@civ-clone/core-world@0.1.29)(@civ-clone/core-yield@0.1.6))'
+  ? '@civ-clone/base-natural-wonder-kilimanjaro@https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/base-natural-wonder-kilimanjaro(@civ-clone/base-terrain-grassland@0.1.0)(@civ-clone/base-terrain-hills@0.1.0)(@civ-clone/base-terrain-mountains@0.1.0)(@civ-clone/base-terrain-plains@0.1.0)(@civ-clone/base-terrain-yield-food@0.1.0)(@civ-clone/core-game@0.1.20)(@civ-clone/core-natural-wonder@https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/core-natural-wonder(@civ-clone/base-civilization-barbarian@0.1.1)(@civ-clone/base-global-warming@0.1.0)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-goody-hut@0.1.7)(@civ-clone/core-player-world@0.1.16)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-terrain-feature@0.1.5)(@civ-clone/core-terrain@0.1.4)(@civ-clone/core-tile-improvement@0.1.6)(@civ-clone/core-world-generator@0.1.14)(@civ-clone/core-world@0.1.29)(@civ-clone/core-yield@0.1.6))'
   : dependencies:
       '@civ-clone/base-terrain-grassland': 0.1.0
       '@civ-clone/base-terrain-hills': 0.1.0
@@ -6941,24 +6941,24 @@ snapshots:
       '@civ-clone/base-terrain-plains': 0.1.0
       '@civ-clone/base-terrain-yield-food': 0.1.0
       '@civ-clone/core-game': 0.1.20
-      '@civ-clone/core-natural-wonder': https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/core-natural-wonder(@civ-clone/base-civilization-barbarian@0.1.1)(@civ-clone/base-global-warming@0.1.0)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-goody-hut@0.1.7)(@civ-clone/core-player-world@0.1.15)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-terrain-feature@0.1.5)(@civ-clone/core-terrain@0.1.4)(@civ-clone/core-tile-improvement@0.1.6)(@civ-clone/core-world-generator@0.1.14)(@civ-clone/core-world@0.1.29)(@civ-clone/core-yield@0.1.6)
+      '@civ-clone/core-natural-wonder': https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/core-natural-wonder(@civ-clone/base-civilization-barbarian@0.1.1)(@civ-clone/base-global-warming@0.1.0)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-goody-hut@0.1.7)(@civ-clone/core-player-world@0.1.16)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-terrain-feature@0.1.5)(@civ-clone/core-terrain@0.1.4)(@civ-clone/core-tile-improvement@0.1.6)(@civ-clone/core-world-generator@0.1.14)(@civ-clone/core-world@0.1.29)(@civ-clone/core-yield@0.1.6)
 
-  '@civ-clone/base-natural-wonder-krakatoa@https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/base-natural-wonder-krakatoa(@civ-clone/base-terrain-ocean@0.1.0)(@civ-clone/base-terrain-yield-trade@0.1.0)(@civ-clone/core-game@0.1.20)(@civ-clone/core-natural-wonder@https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/core-natural-wonder(@civ-clone/base-civilization-barbarian@0.1.1)(@civ-clone/base-global-warming@0.1.0)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-goody-hut@0.1.7)(@civ-clone/core-player-world@0.1.15)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-terrain-feature@0.1.5)(@civ-clone/core-terrain@0.1.4)(@civ-clone/core-tile-improvement@0.1.6)(@civ-clone/core-world-generator@0.1.14)(@civ-clone/core-world@0.1.29)(@civ-clone/core-yield@0.1.6))':
+  '@civ-clone/base-natural-wonder-krakatoa@https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/base-natural-wonder-krakatoa(@civ-clone/base-terrain-ocean@0.1.0)(@civ-clone/base-terrain-yield-trade@0.1.0)(@civ-clone/core-game@0.1.20)(@civ-clone/core-natural-wonder@https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/core-natural-wonder(@civ-clone/base-civilization-barbarian@0.1.1)(@civ-clone/base-global-warming@0.1.0)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-goody-hut@0.1.7)(@civ-clone/core-player-world@0.1.16)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-terrain-feature@0.1.5)(@civ-clone/core-terrain@0.1.4)(@civ-clone/core-tile-improvement@0.1.6)(@civ-clone/core-world-generator@0.1.14)(@civ-clone/core-world@0.1.29)(@civ-clone/core-yield@0.1.6))':
     dependencies:
       '@civ-clone/base-terrain-ocean': 0.1.0
       '@civ-clone/base-terrain-yield-trade': 0.1.0
       '@civ-clone/core-game': 0.1.20
-      '@civ-clone/core-natural-wonder': https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/core-natural-wonder(@civ-clone/base-civilization-barbarian@0.1.1)(@civ-clone/base-global-warming@0.1.0)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-goody-hut@0.1.7)(@civ-clone/core-player-world@0.1.15)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-terrain-feature@0.1.5)(@civ-clone/core-terrain@0.1.4)(@civ-clone/core-tile-improvement@0.1.6)(@civ-clone/core-world-generator@0.1.14)(@civ-clone/core-world@0.1.29)(@civ-clone/core-yield@0.1.6)
+      '@civ-clone/core-natural-wonder': https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/core-natural-wonder(@civ-clone/base-civilization-barbarian@0.1.1)(@civ-clone/base-global-warming@0.1.0)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-goody-hut@0.1.7)(@civ-clone/core-player-world@0.1.16)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-terrain-feature@0.1.5)(@civ-clone/core-terrain@0.1.4)(@civ-clone/core-tile-improvement@0.1.6)(@civ-clone/core-world-generator@0.1.14)(@civ-clone/core-world@0.1.29)(@civ-clone/core-yield@0.1.6)
 
-  ? '@civ-clone/base-natural-wonder-mountfuji@https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/base-natural-wonder-mountfuji(@civ-clone/base-terrain-hills@0.1.0)(@civ-clone/base-terrain-mountains@0.1.0)(@civ-clone/base-terrain-yield-trade@0.1.0)(@civ-clone/core-game@0.1.20)(@civ-clone/core-natural-wonder@https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/core-natural-wonder(@civ-clone/base-civilization-barbarian@0.1.1)(@civ-clone/base-global-warming@0.1.0)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-goody-hut@0.1.7)(@civ-clone/core-player-world@0.1.15)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-terrain-feature@0.1.5)(@civ-clone/core-terrain@0.1.4)(@civ-clone/core-tile-improvement@0.1.6)(@civ-clone/core-world-generator@0.1.14)(@civ-clone/core-world@0.1.29)(@civ-clone/core-yield@0.1.6))'
+  ? '@civ-clone/base-natural-wonder-mountfuji@https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/base-natural-wonder-mountfuji(@civ-clone/base-terrain-hills@0.1.0)(@civ-clone/base-terrain-mountains@0.1.0)(@civ-clone/base-terrain-yield-trade@0.1.0)(@civ-clone/core-game@0.1.20)(@civ-clone/core-natural-wonder@https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/core-natural-wonder(@civ-clone/base-civilization-barbarian@0.1.1)(@civ-clone/base-global-warming@0.1.0)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-goody-hut@0.1.7)(@civ-clone/core-player-world@0.1.16)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-terrain-feature@0.1.5)(@civ-clone/core-terrain@0.1.4)(@civ-clone/core-tile-improvement@0.1.6)(@civ-clone/core-world-generator@0.1.14)(@civ-clone/core-world@0.1.29)(@civ-clone/core-yield@0.1.6))'
   : dependencies:
       '@civ-clone/base-terrain-hills': 0.1.0
       '@civ-clone/base-terrain-mountains': 0.1.0
       '@civ-clone/base-terrain-yield-trade': 0.1.0
       '@civ-clone/core-game': 0.1.20
-      '@civ-clone/core-natural-wonder': https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/core-natural-wonder(@civ-clone/base-civilization-barbarian@0.1.1)(@civ-clone/base-global-warming@0.1.0)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-goody-hut@0.1.7)(@civ-clone/core-player-world@0.1.15)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-terrain-feature@0.1.5)(@civ-clone/core-terrain@0.1.4)(@civ-clone/core-tile-improvement@0.1.6)(@civ-clone/core-world-generator@0.1.14)(@civ-clone/core-world@0.1.29)(@civ-clone/core-yield@0.1.6)
+      '@civ-clone/core-natural-wonder': https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/core-natural-wonder(@civ-clone/base-civilization-barbarian@0.1.1)(@civ-clone/base-global-warming@0.1.0)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-goody-hut@0.1.7)(@civ-clone/core-player-world@0.1.16)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-terrain-feature@0.1.5)(@civ-clone/core-terrain@0.1.4)(@civ-clone/core-tile-improvement@0.1.6)(@civ-clone/core-world-generator@0.1.14)(@civ-clone/core-world@0.1.29)(@civ-clone/core-yield@0.1.6)
 
-  ? '@civ-clone/base-natural-wonder-oldfaithful@https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/base-natural-wonder-oldfaithful(@civ-clone/base-terrain-forest@0.1.0)(@civ-clone/base-terrain-grassland@0.1.0)(@civ-clone/base-terrain-hills@0.1.0)(@civ-clone/base-terrain-plains@0.1.0)(@civ-clone/base-terrain-tundra@0.1.0)(@civ-clone/base-terrain-yield-trade@0.1.0)(@civ-clone/core-game@0.1.20)(@civ-clone/core-natural-wonder@https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/core-natural-wonder(@civ-clone/base-civilization-barbarian@0.1.1)(@civ-clone/base-global-warming@0.1.0)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-goody-hut@0.1.7)(@civ-clone/core-player-world@0.1.15)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-terrain-feature@0.1.5)(@civ-clone/core-terrain@0.1.4)(@civ-clone/core-tile-improvement@0.1.6)(@civ-clone/core-world-generator@0.1.14)(@civ-clone/core-world@0.1.29)(@civ-clone/core-yield@0.1.6))'
+  ? '@civ-clone/base-natural-wonder-oldfaithful@https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/base-natural-wonder-oldfaithful(@civ-clone/base-terrain-forest@0.1.0)(@civ-clone/base-terrain-grassland@0.1.0)(@civ-clone/base-terrain-hills@0.1.0)(@civ-clone/base-terrain-plains@0.1.0)(@civ-clone/base-terrain-tundra@0.1.0)(@civ-clone/base-terrain-yield-trade@0.1.0)(@civ-clone/core-game@0.1.20)(@civ-clone/core-natural-wonder@https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/core-natural-wonder(@civ-clone/base-civilization-barbarian@0.1.1)(@civ-clone/base-global-warming@0.1.0)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-goody-hut@0.1.7)(@civ-clone/core-player-world@0.1.16)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-terrain-feature@0.1.5)(@civ-clone/core-terrain@0.1.4)(@civ-clone/core-tile-improvement@0.1.6)(@civ-clone/core-world-generator@0.1.14)(@civ-clone/core-world@0.1.29)(@civ-clone/core-yield@0.1.6))'
   : dependencies:
       '@civ-clone/base-terrain-forest': 0.1.0
       '@civ-clone/base-terrain-grassland': 0.1.0
@@ -6967,15 +6967,15 @@ snapshots:
       '@civ-clone/base-terrain-tundra': 0.1.0
       '@civ-clone/base-terrain-yield-trade': 0.1.0
       '@civ-clone/core-game': 0.1.20
-      '@civ-clone/core-natural-wonder': https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/core-natural-wonder(@civ-clone/base-civilization-barbarian@0.1.1)(@civ-clone/base-global-warming@0.1.0)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-goody-hut@0.1.7)(@civ-clone/core-player-world@0.1.15)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-terrain-feature@0.1.5)(@civ-clone/core-terrain@0.1.4)(@civ-clone/core-tile-improvement@0.1.6)(@civ-clone/core-world-generator@0.1.14)(@civ-clone/core-world@0.1.29)(@civ-clone/core-yield@0.1.6)
+      '@civ-clone/core-natural-wonder': https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/core-natural-wonder(@civ-clone/base-civilization-barbarian@0.1.1)(@civ-clone/base-global-warming@0.1.0)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-goody-hut@0.1.7)(@civ-clone/core-player-world@0.1.16)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-terrain-feature@0.1.5)(@civ-clone/core-terrain@0.1.4)(@civ-clone/core-tile-improvement@0.1.6)(@civ-clone/core-world-generator@0.1.14)(@civ-clone/core-world@0.1.29)(@civ-clone/core-yield@0.1.6)
 
-  ? '@civ-clone/base-natural-wonder-uluru@https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/base-natural-wonder-uluru(@civ-clone/base-terrain-desert@0.1.0)(@civ-clone/base-terrain-plains@0.1.0)(@civ-clone/base-terrain-yield-food@0.1.0)(@civ-clone/core-game@0.1.20)(@civ-clone/core-natural-wonder@https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/core-natural-wonder(@civ-clone/base-civilization-barbarian@0.1.1)(@civ-clone/base-global-warming@0.1.0)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-goody-hut@0.1.7)(@civ-clone/core-player-world@0.1.15)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-terrain-feature@0.1.5)(@civ-clone/core-terrain@0.1.4)(@civ-clone/core-tile-improvement@0.1.6)(@civ-clone/core-world-generator@0.1.14)(@civ-clone/core-world@0.1.29)(@civ-clone/core-yield@0.1.6))'
+  ? '@civ-clone/base-natural-wonder-uluru@https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/base-natural-wonder-uluru(@civ-clone/base-terrain-desert@0.1.0)(@civ-clone/base-terrain-plains@0.1.0)(@civ-clone/base-terrain-yield-food@0.1.0)(@civ-clone/core-game@0.1.20)(@civ-clone/core-natural-wonder@https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/core-natural-wonder(@civ-clone/base-civilization-barbarian@0.1.1)(@civ-clone/base-global-warming@0.1.0)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-goody-hut@0.1.7)(@civ-clone/core-player-world@0.1.16)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-terrain-feature@0.1.5)(@civ-clone/core-terrain@0.1.4)(@civ-clone/core-tile-improvement@0.1.6)(@civ-clone/core-world-generator@0.1.14)(@civ-clone/core-world@0.1.29)(@civ-clone/core-yield@0.1.6))'
   : dependencies:
       '@civ-clone/base-terrain-desert': 0.1.0
       '@civ-clone/base-terrain-plains': 0.1.0
       '@civ-clone/base-terrain-yield-food': 0.1.0
       '@civ-clone/core-game': 0.1.20
-      '@civ-clone/core-natural-wonder': https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/core-natural-wonder(@civ-clone/base-civilization-barbarian@0.1.1)(@civ-clone/base-global-warming@0.1.0)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-goody-hut@0.1.7)(@civ-clone/core-player-world@0.1.15)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-terrain-feature@0.1.5)(@civ-clone/core-terrain@0.1.4)(@civ-clone/core-tile-improvement@0.1.6)(@civ-clone/core-world-generator@0.1.14)(@civ-clone/core-world@0.1.29)(@civ-clone/core-yield@0.1.6)
+      '@civ-clone/core-natural-wonder': https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/core-natural-wonder(@civ-clone/base-civilization-barbarian@0.1.1)(@civ-clone/base-global-warming@0.1.0)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-goody-hut@0.1.7)(@civ-clone/core-player-world@0.1.16)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-terrain-feature@0.1.5)(@civ-clone/core-terrain@0.1.4)(@civ-clone/core-tile-improvement@0.1.6)(@civ-clone/core-world-generator@0.1.14)(@civ-clone/core-world@0.1.29)(@civ-clone/core-yield@0.1.6)
 
   '@civ-clone/base-pantheon-beliefs@https://codeload.github.com/civ-clone/plugin-religion/tar.gz/d33777aa9e64fd5fe025c23ce5dae46984f14de7#path:/packages/base-pantheon-beliefs(@civ-clone/core-game@0.1.20)(@civ-clone/core-religion@https://codeload.github.com/civ-clone/plugin-religion/tar.gz/d33777aa9e64fd5fe025c23ce5dae46984f14de7#path:/packages/core-religion(@civ-clone/core-city-build@0.1.29)(@civ-clone/core-city@0.1.31)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-unit@0.1.43)(@civ-clone/core-world@0.1.29))':
     dependencies:
@@ -7033,7 +7033,7 @@ snapshots:
       '@civ-clone/core-engine': 0.1.6
       '@civ-clone/core-game': 0.1.20
       '@civ-clone/core-player': 0.1.10
-      '@civ-clone/core-player-world': 0.1.15
+      '@civ-clone/core-player-world': 0.1.16
       '@civ-clone/core-rule': 0.1.15
       '@civ-clone/core-terrain': 0.1.4
       '@civ-clone/core-unit': 0.1.43
@@ -7568,7 +7568,7 @@ snapshots:
       '@civ-clone/core-government': 0.1.7
       '@civ-clone/core-pending-effect': 0.1.2
       '@civ-clone/core-player': 0.1.10
-      '@civ-clone/core-player-world': 0.1.15
+      '@civ-clone/core-player-world': 0.1.16
       '@civ-clone/core-random': 0.1.2
       '@civ-clone/core-requirement': 0.1.3
       '@civ-clone/core-rule': 0.1.15
@@ -7616,7 +7616,7 @@ snapshots:
       '@civ-clone/core-game': 0.1.20
       '@civ-clone/core-great-person': 0.1.0(@civ-clone/base-civilization-barbarian@0.1.1)(@civ-clone/base-unit-type-land@0.1.0)(@civ-clone/core-city-happiness@0.1.2)(@civ-clone/core-city@0.1.31)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-unit@0.1.43)(@civ-clone/core-yield@0.1.6)
       '@civ-clone/core-player': 0.1.10
-      '@civ-clone/core-player-world': 0.1.15
+      '@civ-clone/core-player-world': 0.1.16
       '@civ-clone/core-rule': 0.1.15
       '@civ-clone/core-science': 0.1.11
       '@civ-clone/core-strategy': 0.1.6
@@ -9179,7 +9179,7 @@ snapshots:
       '@civ-clone/core-diplomacy': 0.1.10
       '@civ-clone/core-game': 0.1.20
       '@civ-clone/core-player': 0.1.10
-      '@civ-clone/core-player-world': 0.1.15
+      '@civ-clone/core-player-world': 0.1.16
       '@civ-clone/core-religion': https://codeload.github.com/civ-clone/plugin-religion/tar.gz/d33777aa9e64fd5fe025c23ce5dae46984f14de7#path:/packages/core-religion(@civ-clone/core-city-build@0.1.29)(@civ-clone/core-city@0.1.31)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-unit@0.1.43)(@civ-clone/core-world@0.1.29)
       '@civ-clone/core-rule': 0.1.15
       '@civ-clone/core-spaceship': 0.1.11
@@ -9365,7 +9365,7 @@ snapshots:
       '@civ-clone/core-game': 0.1.20
       '@civ-clone/core-government': 0.1.7
       '@civ-clone/core-player': 0.1.10
-      '@civ-clone/core-player-world': 0.1.15
+      '@civ-clone/core-player-world': 0.1.16
       '@civ-clone/core-rule': 0.1.15
       '@civ-clone/core-tile-improvement': 0.1.6
       '@civ-clone/core-treasury': 0.1.11
@@ -9466,7 +9466,7 @@ snapshots:
       '@civ-clone/core-game': 0.1.20
       '@civ-clone/core-government': 0.1.7
       '@civ-clone/core-player': 0.1.10
-      '@civ-clone/core-player-world': 0.1.15
+      '@civ-clone/core-player-world': 0.1.16
       '@civ-clone/core-rule': 0.1.15
       '@civ-clone/core-science': 0.1.11
       '@civ-clone/core-territory': 0.1.3
@@ -9592,7 +9592,7 @@ snapshots:
       '@civ-clone/core-goody-hut': 0.1.7
       '@civ-clone/core-government': 0.1.7
       '@civ-clone/core-player': 0.1.10
-      '@civ-clone/core-player-world': 0.1.15
+      '@civ-clone/core-player-world': 0.1.16
       '@civ-clone/core-power': 0.1.0
       '@civ-clone/core-rule': 0.1.15
       '@civ-clone/core-science': 0.1.11
@@ -9662,7 +9662,7 @@ snapshots:
       '@civ-clone/core-government': 0.1.7
       '@civ-clone/core-pending-effect': 0.1.2
       '@civ-clone/core-player': 0.1.10
-      '@civ-clone/core-player-world': 0.1.15
+      '@civ-clone/core-player-world': 0.1.16
       '@civ-clone/core-random': 0.1.2
       '@civ-clone/core-requirement': 0.1.3
       '@civ-clone/core-rule': 0.1.15
@@ -9694,7 +9694,7 @@ snapshots:
       '@civ-clone/core-engine': 0.1.6
       '@civ-clone/core-game': 0.1.20
       '@civ-clone/core-player': 0.1.10
-      '@civ-clone/core-player-world': 0.1.15
+      '@civ-clone/core-player-world': 0.1.16
       '@civ-clone/core-random': 0.1.2
       '@civ-clone/core-rule': 0.1.15
       '@civ-clone/core-science': 0.1.11
@@ -10486,7 +10486,7 @@ snapshots:
       '@civ-clone/core-government': 0.1.7
       '@civ-clone/core-pending-effect': 0.1.2
       '@civ-clone/core-player': 0.1.10
-      '@civ-clone/core-player-world': 0.1.15
+      '@civ-clone/core-player-world': 0.1.16
       '@civ-clone/core-random': 0.1.2
       '@civ-clone/core-rule': 0.1.15
       '@civ-clone/core-science': 0.1.11
@@ -10646,7 +10646,7 @@ snapshots:
       '@civ-clone/core-government': 0.1.7
       '@civ-clone/core-pending-effect': 0.1.2
       '@civ-clone/core-player': 0.1.10
-      '@civ-clone/core-player-world': 0.1.15
+      '@civ-clone/core-player-world': 0.1.16
       '@civ-clone/core-power': 0.1.0
       '@civ-clone/core-requirement': 0.1.3
       '@civ-clone/core-rule': 0.1.15
@@ -10772,7 +10772,7 @@ snapshots:
       '@civ-clone/core-goody-hut': 0.1.7
       '@civ-clone/core-pending-effect': 0.1.2
       '@civ-clone/core-player': 0.1.10
-      '@civ-clone/core-player-world': 0.1.15
+      '@civ-clone/core-player-world': 0.1.16
       '@civ-clone/core-rule': 0.1.15
       '@civ-clone/core-science': 0.1.11
       '@civ-clone/core-spaceship': 0.1.11
@@ -10788,7 +10788,7 @@ snapshots:
       '@civ-clone/core-difficulty': 0.1.0
       '@civ-clone/core-game': 0.1.20
       '@civ-clone/core-game-year': 0.1.6
-      '@civ-clone/core-player-world': 0.1.15
+      '@civ-clone/core-player-world': 0.1.16
       '@civ-clone/core-rule': 0.1.15
       '@civ-clone/core-spaceship': 0.1.11
 
@@ -10867,7 +10867,7 @@ snapshots:
       '@civ-clone/core-government': 0.1.7
       '@civ-clone/core-pending-effect': 0.1.2
       '@civ-clone/core-player': 0.1.10
-      '@civ-clone/core-player-world': 0.1.15
+      '@civ-clone/core-player-world': 0.1.16
       '@civ-clone/core-requirement': 0.1.3
       '@civ-clone/core-rule': 0.1.15
       '@civ-clone/core-science': 0.1.11
@@ -10910,7 +10910,7 @@ snapshots:
       '@civ-clone/core-game': 0.1.20
       '@civ-clone/core-government': 0.1.7
       '@civ-clone/core-player': 0.1.10
-      '@civ-clone/core-player-world': 0.1.15
+      '@civ-clone/core-player-world': 0.1.16
       '@civ-clone/core-random': 0.1.2
       '@civ-clone/core-rule': 0.1.15
       '@civ-clone/core-science': 0.1.11
@@ -11050,7 +11050,7 @@ snapshots:
       '@civ-clone/core-government': 0.1.7
       '@civ-clone/core-pending-effect': 0.1.2
       '@civ-clone/core-player': 0.1.10
-      '@civ-clone/core-player-world': 0.1.15
+      '@civ-clone/core-player-world': 0.1.16
       '@civ-clone/core-random': 0.1.2
       '@civ-clone/core-requirement': 0.1.3
       '@civ-clone/core-rule': 0.1.15
@@ -11073,7 +11073,7 @@ snapshots:
       '@civ-clone/core-city': 0.1.31
       '@civ-clone/core-game': 0.1.20
       '@civ-clone/core-player': 0.1.10
-      '@civ-clone/core-player-world': 0.1.15
+      '@civ-clone/core-player-world': 0.1.16
       '@civ-clone/core-rule': 0.1.15
       '@civ-clone/core-score': 0.1.0
       '@civ-clone/core-spaceship': 0.1.11
@@ -11505,7 +11505,7 @@ snapshots:
       '@civ-clone/core-government': 0.1.7
       '@civ-clone/core-pending-effect': 0.1.2
       '@civ-clone/core-player': 0.1.10
-      '@civ-clone/core-player-world': 0.1.15
+      '@civ-clone/core-player-world': 0.1.16
       '@civ-clone/core-power': 0.1.0
       '@civ-clone/core-requirement': 0.1.3
       '@civ-clone/core-rule': 0.1.15
@@ -11786,7 +11786,7 @@ snapshots:
       '@civ-clone/core-government': 0.1.7
       '@civ-clone/core-pending-effect': 0.1.2
       '@civ-clone/core-player': 0.1.10
-      '@civ-clone/core-player-world': 0.1.15
+      '@civ-clone/core-player-world': 0.1.16
       '@civ-clone/core-random': 0.1.2
       '@civ-clone/core-requirement': 0.1.3
       '@civ-clone/core-rule': 0.1.15
@@ -11843,12 +11843,12 @@ snapshots:
       '@civ-clone/core-data-object': 0.1.20
       '@civ-clone/core-game': 0.1.20
       '@civ-clone/core-player': 0.1.10
-      '@civ-clone/core-player-world': 0.1.15
+      '@civ-clone/core-player-world': 0.1.16
       '@civ-clone/core-registry': 0.1.6
       '@civ-clone/core-rule': 0.1.15
       '@civ-clone/core-world': 0.1.29
 
-  '@civ-clone/core-natural-wonder@https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/core-natural-wonder(@civ-clone/base-civilization-barbarian@0.1.1)(@civ-clone/base-global-warming@0.1.0)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-goody-hut@0.1.7)(@civ-clone/core-player-world@0.1.15)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-terrain-feature@0.1.5)(@civ-clone/core-terrain@0.1.4)(@civ-clone/core-tile-improvement@0.1.6)(@civ-clone/core-world-generator@0.1.14)(@civ-clone/core-world@0.1.29)(@civ-clone/core-yield@0.1.6)':
+  '@civ-clone/core-natural-wonder@https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/core-natural-wonder(@civ-clone/base-civilization-barbarian@0.1.1)(@civ-clone/base-global-warming@0.1.0)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-goody-hut@0.1.7)(@civ-clone/core-player-world@0.1.16)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-terrain-feature@0.1.5)(@civ-clone/core-terrain@0.1.4)(@civ-clone/core-tile-improvement@0.1.6)(@civ-clone/core-world-generator@0.1.14)(@civ-clone/core-world@0.1.29)(@civ-clone/core-yield@0.1.6)':
     dependencies:
       '@civ-clone/base-civilization-barbarian': 0.1.1
       '@civ-clone/base-global-warming': 0.1.0
@@ -11856,7 +11856,7 @@ snapshots:
       '@civ-clone/core-game': 0.1.20
       '@civ-clone/core-goody-hut': 0.1.7
       '@civ-clone/core-player': 0.1.10
-      '@civ-clone/core-player-world': 0.1.15
+      '@civ-clone/core-player-world': 0.1.16
       '@civ-clone/core-registry': 0.1.6
       '@civ-clone/core-rule': 0.1.15
       '@civ-clone/core-terrain': 0.1.4
@@ -11883,7 +11883,7 @@ snapshots:
       '@civ-clone/core-data-object': 0.1.20
       '@civ-clone/core-registry': 0.1.6
 
-  '@civ-clone/core-player-world@0.1.15':
+  '@civ-clone/core-player-world@0.1.16':
     dependencies:
       '@civ-clone/core-data-object': 0.1.20
       '@civ-clone/core-player': 0.1.10
@@ -11962,7 +11962,7 @@ snapshots:
       '@civ-clone/core-government': 0.1.7
       '@civ-clone/core-pending-effect': 0.1.2
       '@civ-clone/core-player': 0.1.10
-      '@civ-clone/core-player-world': 0.1.15
+      '@civ-clone/core-player-world': 0.1.16
       '@civ-clone/core-registry': 0.1.6
       '@civ-clone/core-rule': 0.1.15
       '@civ-clone/core-science': 0.1.11
@@ -12065,7 +12065,7 @@ snapshots:
       '@civ-clone/core-data-object': 0.1.20
       '@civ-clone/core-game': 0.1.20
       '@civ-clone/core-player': 0.1.10
-      '@civ-clone/core-player-world': 0.1.15
+      '@civ-clone/core-player-world': 0.1.16
       '@civ-clone/core-registry': 0.1.6
       '@civ-clone/core-world': 0.1.29
 
@@ -12226,7 +12226,7 @@ snapshots:
       '@civ-clone/core-game': 0.1.20
       '@civ-clone/core-goody-hut': 0.1.7
       '@civ-clone/core-player': 0.1.10
-      '@civ-clone/core-player-world': 0.1.15
+      '@civ-clone/core-player-world': 0.1.16
       '@civ-clone/core-registry': 0.1.6
       '@civ-clone/core-requirement': 0.1.3
       '@civ-clone/core-rule': 0.1.15
@@ -12467,7 +12467,7 @@ snapshots:
       '@civ-clone/base-terrain-yield-trade': 0.1.0
       '@civ-clone/core-city': 0.1.31
       '@civ-clone/core-city-growth': 0.1.6
-      '@civ-clone/core-player-world': 0.1.15
+      '@civ-clone/core-player-world': 0.1.16
 
   '@civ-clone/library-civilization@0.1.0':
     dependencies:
@@ -12723,7 +12723,7 @@ snapshots:
     dependencies:
       '@civ-clone/civ1-earth-generator': https://codeload.github.com/civ-clone/civ1-earth-generator/tar.gz/d1f170866274a2650cc7b35d57804679464e4173
       '@civ-clone/core-game': 0.1.20
-      '@civ-clone/core-natural-wonder': https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/core-natural-wonder(@civ-clone/base-civilization-barbarian@0.1.1)(@civ-clone/base-global-warming@0.1.0)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-goody-hut@0.1.7)(@civ-clone/core-player-world@0.1.15)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-terrain-feature@0.1.5)(@civ-clone/core-terrain@0.1.4)(@civ-clone/core-tile-improvement@0.1.6)(@civ-clone/core-world-generator@0.1.14)(@civ-clone/core-world@0.1.29)(@civ-clone/core-yield@0.1.6)
+      '@civ-clone/core-natural-wonder': https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/core-natural-wonder(@civ-clone/base-civilization-barbarian@0.1.1)(@civ-clone/base-global-warming@0.1.0)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-goody-hut@0.1.7)(@civ-clone/core-player-world@0.1.16)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-terrain-feature@0.1.5)(@civ-clone/core-terrain@0.1.4)(@civ-clone/core-tile-improvement@0.1.6)(@civ-clone/core-world-generator@0.1.14)(@civ-clone/core-world@0.1.29)(@civ-clone/core-yield@0.1.6)
       '@civ-clone/core-rule': 0.1.15
       '@civ-clone/core-world': 0.1.29
       '@civ-clone/natural-wonders': https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/natural-wonders(0b9be625c2090550f5dc329a2fcb9f00)
@@ -12732,7 +12732,7 @@ snapshots:
     dependencies:
       '@civ-clone/civ2-earth-generator': https://codeload.github.com/civ-clone/civ2-earth-generator/tar.gz/edcfeaa252af489ccfb13b66d619eb426dbe04ee
       '@civ-clone/core-game': 0.1.20
-      '@civ-clone/core-natural-wonder': https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/core-natural-wonder(@civ-clone/base-civilization-barbarian@0.1.1)(@civ-clone/base-global-warming@0.1.0)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-goody-hut@0.1.7)(@civ-clone/core-player-world@0.1.15)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-terrain-feature@0.1.5)(@civ-clone/core-terrain@0.1.4)(@civ-clone/core-tile-improvement@0.1.6)(@civ-clone/core-world-generator@0.1.14)(@civ-clone/core-world@0.1.29)(@civ-clone/core-yield@0.1.6)
+      '@civ-clone/core-natural-wonder': https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/core-natural-wonder(@civ-clone/base-civilization-barbarian@0.1.1)(@civ-clone/base-global-warming@0.1.0)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-goody-hut@0.1.7)(@civ-clone/core-player-world@0.1.16)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-terrain-feature@0.1.5)(@civ-clone/core-terrain@0.1.4)(@civ-clone/core-tile-improvement@0.1.6)(@civ-clone/core-world-generator@0.1.14)(@civ-clone/core-world@0.1.29)(@civ-clone/core-yield@0.1.6)
       '@civ-clone/core-rule': 0.1.15
       '@civ-clone/core-world': 0.1.29
       '@civ-clone/natural-wonders': https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/natural-wonders(0b9be625c2090550f5dc329a2fcb9f00)
@@ -12740,8 +12740,8 @@ snapshots:
   '@civ-clone/natural-wonders-religion@https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/natural-wonders-religion(7098300af0efc63af2eeec607a7bbd19)':
     dependencies:
       '@civ-clone/base-city-yield-luxuries': 0.1.0
-      '@civ-clone/base-natural-wonder-mountfuji': https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/base-natural-wonder-mountfuji(@civ-clone/base-terrain-hills@0.1.0)(@civ-clone/base-terrain-mountains@0.1.0)(@civ-clone/base-terrain-yield-trade@0.1.0)(@civ-clone/core-game@0.1.20)(@civ-clone/core-natural-wonder@https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/core-natural-wonder(@civ-clone/base-civilization-barbarian@0.1.1)(@civ-clone/base-global-warming@0.1.0)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-goody-hut@0.1.7)(@civ-clone/core-player-world@0.1.15)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-terrain-feature@0.1.5)(@civ-clone/core-terrain@0.1.4)(@civ-clone/core-tile-improvement@0.1.6)(@civ-clone/core-world-generator@0.1.14)(@civ-clone/core-world@0.1.29)(@civ-clone/core-yield@0.1.6))
-      '@civ-clone/base-natural-wonder-uluru': https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/base-natural-wonder-uluru(@civ-clone/base-terrain-desert@0.1.0)(@civ-clone/base-terrain-plains@0.1.0)(@civ-clone/base-terrain-yield-food@0.1.0)(@civ-clone/core-game@0.1.20)(@civ-clone/core-natural-wonder@https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/core-natural-wonder(@civ-clone/base-civilization-barbarian@0.1.1)(@civ-clone/base-global-warming@0.1.0)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-goody-hut@0.1.7)(@civ-clone/core-player-world@0.1.15)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-terrain-feature@0.1.5)(@civ-clone/core-terrain@0.1.4)(@civ-clone/core-tile-improvement@0.1.6)(@civ-clone/core-world-generator@0.1.14)(@civ-clone/core-world@0.1.29)(@civ-clone/core-yield@0.1.6))
+      '@civ-clone/base-natural-wonder-mountfuji': https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/base-natural-wonder-mountfuji(@civ-clone/base-terrain-hills@0.1.0)(@civ-clone/base-terrain-mountains@0.1.0)(@civ-clone/base-terrain-yield-trade@0.1.0)(@civ-clone/core-game@0.1.20)(@civ-clone/core-natural-wonder@https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/core-natural-wonder(@civ-clone/base-civilization-barbarian@0.1.1)(@civ-clone/base-global-warming@0.1.0)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-goody-hut@0.1.7)(@civ-clone/core-player-world@0.1.16)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-terrain-feature@0.1.5)(@civ-clone/core-terrain@0.1.4)(@civ-clone/core-tile-improvement@0.1.6)(@civ-clone/core-world-generator@0.1.14)(@civ-clone/core-world@0.1.29)(@civ-clone/core-yield@0.1.6))
+      '@civ-clone/base-natural-wonder-uluru': https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/base-natural-wonder-uluru(@civ-clone/base-terrain-desert@0.1.0)(@civ-clone/base-terrain-plains@0.1.0)(@civ-clone/base-terrain-yield-food@0.1.0)(@civ-clone/core-game@0.1.20)(@civ-clone/core-natural-wonder@https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/core-natural-wonder(@civ-clone/base-civilization-barbarian@0.1.1)(@civ-clone/base-global-warming@0.1.0)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-goody-hut@0.1.7)(@civ-clone/core-player-world@0.1.16)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-terrain-feature@0.1.5)(@civ-clone/core-terrain@0.1.4)(@civ-clone/core-tile-improvement@0.1.6)(@civ-clone/core-world-generator@0.1.14)(@civ-clone/core-world@0.1.29)(@civ-clone/core-yield@0.1.6))
       '@civ-clone/base-terrain-desert': 0.1.0
       '@civ-clone/base-terrain-forest': 0.1.0
       '@civ-clone/base-terrain-hills': 0.1.0
@@ -12751,7 +12751,7 @@ snapshots:
       '@civ-clone/base-terrain-yield-food': 0.1.0
       '@civ-clone/base-yield-faith': https://codeload.github.com/civ-clone/plugin-religion/tar.gz/d33777aa9e64fd5fe025c23ce5dae46984f14de7#path:/packages/base-yield-faith(@civ-clone/base-player@0.1.4)(@civ-clone/core-city@0.1.31)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-yield@0.1.6)
       '@civ-clone/core-game': 0.1.20
-      '@civ-clone/core-natural-wonder': https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/core-natural-wonder(@civ-clone/base-civilization-barbarian@0.1.1)(@civ-clone/base-global-warming@0.1.0)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-goody-hut@0.1.7)(@civ-clone/core-player-world@0.1.15)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-terrain-feature@0.1.5)(@civ-clone/core-terrain@0.1.4)(@civ-clone/core-tile-improvement@0.1.6)(@civ-clone/core-world-generator@0.1.14)(@civ-clone/core-world@0.1.29)(@civ-clone/core-yield@0.1.6)
+      '@civ-clone/core-natural-wonder': https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/core-natural-wonder(@civ-clone/base-civilization-barbarian@0.1.1)(@civ-clone/base-global-warming@0.1.0)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-goody-hut@0.1.7)(@civ-clone/core-player-world@0.1.16)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-terrain-feature@0.1.5)(@civ-clone/core-terrain@0.1.4)(@civ-clone/core-tile-improvement@0.1.6)(@civ-clone/core-world-generator@0.1.14)(@civ-clone/core-world@0.1.29)(@civ-clone/core-yield@0.1.6)
       '@civ-clone/natural-wonders': https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/natural-wonders(0b9be625c2090550f5dc329a2fcb9f00)
       '@civ-clone/religion': https://codeload.github.com/civ-clone/plugin-religion/tar.gz/d33777aa9e64fd5fe025c23ce5dae46984f14de7#path:/packages/religion(122390ba758d173a26d481b670f20870)
 
@@ -12759,16 +12759,16 @@ snapshots:
     dependencies:
       '@civ-clone/base-city-yield-gold': 0.1.1
       '@civ-clone/base-city-yield-happiness': 0.1.0
-      '@civ-clone/base-natural-wonder-greatbarrierreef': https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/base-natural-wonder-greatbarrierreef(@civ-clone/base-terrain-ocean@0.1.0)(@civ-clone/base-terrain-yield-food@0.1.0)(@civ-clone/base-terrain-yield-production@0.1.0)(@civ-clone/base-terrain-yield-trade@0.1.0)(@civ-clone/core-game@0.1.20)(@civ-clone/core-natural-wonder@https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/core-natural-wonder(@civ-clone/base-civilization-barbarian@0.1.1)(@civ-clone/base-global-warming@0.1.0)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-goody-hut@0.1.7)(@civ-clone/core-player-world@0.1.15)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-terrain-feature@0.1.5)(@civ-clone/core-terrain@0.1.4)(@civ-clone/core-tile-improvement@0.1.6)(@civ-clone/core-world-generator@0.1.14)(@civ-clone/core-world@0.1.29)(@civ-clone/core-yield@0.1.6))
-      '@civ-clone/base-natural-wonder-kilimanjaro': https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/base-natural-wonder-kilimanjaro(@civ-clone/base-terrain-grassland@0.1.0)(@civ-clone/base-terrain-hills@0.1.0)(@civ-clone/base-terrain-mountains@0.1.0)(@civ-clone/base-terrain-plains@0.1.0)(@civ-clone/base-terrain-yield-food@0.1.0)(@civ-clone/core-game@0.1.20)(@civ-clone/core-natural-wonder@https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/core-natural-wonder(@civ-clone/base-civilization-barbarian@0.1.1)(@civ-clone/base-global-warming@0.1.0)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-goody-hut@0.1.7)(@civ-clone/core-player-world@0.1.15)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-terrain-feature@0.1.5)(@civ-clone/core-terrain@0.1.4)(@civ-clone/core-tile-improvement@0.1.6)(@civ-clone/core-world-generator@0.1.14)(@civ-clone/core-world@0.1.29)(@civ-clone/core-yield@0.1.6))
-      '@civ-clone/base-natural-wonder-krakatoa': https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/base-natural-wonder-krakatoa(@civ-clone/base-terrain-ocean@0.1.0)(@civ-clone/base-terrain-yield-trade@0.1.0)(@civ-clone/core-game@0.1.20)(@civ-clone/core-natural-wonder@https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/core-natural-wonder(@civ-clone/base-civilization-barbarian@0.1.1)(@civ-clone/base-global-warming@0.1.0)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-goody-hut@0.1.7)(@civ-clone/core-player-world@0.1.15)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-terrain-feature@0.1.5)(@civ-clone/core-terrain@0.1.4)(@civ-clone/core-tile-improvement@0.1.6)(@civ-clone/core-world-generator@0.1.14)(@civ-clone/core-world@0.1.29)(@civ-clone/core-yield@0.1.6))
-      '@civ-clone/base-natural-wonder-mountfuji': https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/base-natural-wonder-mountfuji(@civ-clone/base-terrain-hills@0.1.0)(@civ-clone/base-terrain-mountains@0.1.0)(@civ-clone/base-terrain-yield-trade@0.1.0)(@civ-clone/core-game@0.1.20)(@civ-clone/core-natural-wonder@https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/core-natural-wonder(@civ-clone/base-civilization-barbarian@0.1.1)(@civ-clone/base-global-warming@0.1.0)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-goody-hut@0.1.7)(@civ-clone/core-player-world@0.1.15)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-terrain-feature@0.1.5)(@civ-clone/core-terrain@0.1.4)(@civ-clone/core-tile-improvement@0.1.6)(@civ-clone/core-world-generator@0.1.14)(@civ-clone/core-world@0.1.29)(@civ-clone/core-yield@0.1.6))
-      '@civ-clone/base-natural-wonder-oldfaithful': https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/base-natural-wonder-oldfaithful(@civ-clone/base-terrain-forest@0.1.0)(@civ-clone/base-terrain-grassland@0.1.0)(@civ-clone/base-terrain-hills@0.1.0)(@civ-clone/base-terrain-plains@0.1.0)(@civ-clone/base-terrain-tundra@0.1.0)(@civ-clone/base-terrain-yield-trade@0.1.0)(@civ-clone/core-game@0.1.20)(@civ-clone/core-natural-wonder@https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/core-natural-wonder(@civ-clone/base-civilization-barbarian@0.1.1)(@civ-clone/base-global-warming@0.1.0)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-goody-hut@0.1.7)(@civ-clone/core-player-world@0.1.15)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-terrain-feature@0.1.5)(@civ-clone/core-terrain@0.1.4)(@civ-clone/core-tile-improvement@0.1.6)(@civ-clone/core-world-generator@0.1.14)(@civ-clone/core-world@0.1.29)(@civ-clone/core-yield@0.1.6))
-      '@civ-clone/base-natural-wonder-uluru': https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/base-natural-wonder-uluru(@civ-clone/base-terrain-desert@0.1.0)(@civ-clone/base-terrain-plains@0.1.0)(@civ-clone/base-terrain-yield-food@0.1.0)(@civ-clone/core-game@0.1.20)(@civ-clone/core-natural-wonder@https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/core-natural-wonder(@civ-clone/base-civilization-barbarian@0.1.1)(@civ-clone/base-global-warming@0.1.0)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-goody-hut@0.1.7)(@civ-clone/core-player-world@0.1.15)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-terrain-feature@0.1.5)(@civ-clone/core-terrain@0.1.4)(@civ-clone/core-tile-improvement@0.1.6)(@civ-clone/core-world-generator@0.1.14)(@civ-clone/core-world@0.1.29)(@civ-clone/core-yield@0.1.6))
+      '@civ-clone/base-natural-wonder-greatbarrierreef': https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/base-natural-wonder-greatbarrierreef(@civ-clone/base-terrain-ocean@0.1.0)(@civ-clone/base-terrain-yield-food@0.1.0)(@civ-clone/base-terrain-yield-production@0.1.0)(@civ-clone/base-terrain-yield-trade@0.1.0)(@civ-clone/core-game@0.1.20)(@civ-clone/core-natural-wonder@https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/core-natural-wonder(@civ-clone/base-civilization-barbarian@0.1.1)(@civ-clone/base-global-warming@0.1.0)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-goody-hut@0.1.7)(@civ-clone/core-player-world@0.1.16)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-terrain-feature@0.1.5)(@civ-clone/core-terrain@0.1.4)(@civ-clone/core-tile-improvement@0.1.6)(@civ-clone/core-world-generator@0.1.14)(@civ-clone/core-world@0.1.29)(@civ-clone/core-yield@0.1.6))
+      '@civ-clone/base-natural-wonder-kilimanjaro': https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/base-natural-wonder-kilimanjaro(@civ-clone/base-terrain-grassland@0.1.0)(@civ-clone/base-terrain-hills@0.1.0)(@civ-clone/base-terrain-mountains@0.1.0)(@civ-clone/base-terrain-plains@0.1.0)(@civ-clone/base-terrain-yield-food@0.1.0)(@civ-clone/core-game@0.1.20)(@civ-clone/core-natural-wonder@https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/core-natural-wonder(@civ-clone/base-civilization-barbarian@0.1.1)(@civ-clone/base-global-warming@0.1.0)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-goody-hut@0.1.7)(@civ-clone/core-player-world@0.1.16)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-terrain-feature@0.1.5)(@civ-clone/core-terrain@0.1.4)(@civ-clone/core-tile-improvement@0.1.6)(@civ-clone/core-world-generator@0.1.14)(@civ-clone/core-world@0.1.29)(@civ-clone/core-yield@0.1.6))
+      '@civ-clone/base-natural-wonder-krakatoa': https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/base-natural-wonder-krakatoa(@civ-clone/base-terrain-ocean@0.1.0)(@civ-clone/base-terrain-yield-trade@0.1.0)(@civ-clone/core-game@0.1.20)(@civ-clone/core-natural-wonder@https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/core-natural-wonder(@civ-clone/base-civilization-barbarian@0.1.1)(@civ-clone/base-global-warming@0.1.0)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-goody-hut@0.1.7)(@civ-clone/core-player-world@0.1.16)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-terrain-feature@0.1.5)(@civ-clone/core-terrain@0.1.4)(@civ-clone/core-tile-improvement@0.1.6)(@civ-clone/core-world-generator@0.1.14)(@civ-clone/core-world@0.1.29)(@civ-clone/core-yield@0.1.6))
+      '@civ-clone/base-natural-wonder-mountfuji': https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/base-natural-wonder-mountfuji(@civ-clone/base-terrain-hills@0.1.0)(@civ-clone/base-terrain-mountains@0.1.0)(@civ-clone/base-terrain-yield-trade@0.1.0)(@civ-clone/core-game@0.1.20)(@civ-clone/core-natural-wonder@https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/core-natural-wonder(@civ-clone/base-civilization-barbarian@0.1.1)(@civ-clone/base-global-warming@0.1.0)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-goody-hut@0.1.7)(@civ-clone/core-player-world@0.1.16)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-terrain-feature@0.1.5)(@civ-clone/core-terrain@0.1.4)(@civ-clone/core-tile-improvement@0.1.6)(@civ-clone/core-world-generator@0.1.14)(@civ-clone/core-world@0.1.29)(@civ-clone/core-yield@0.1.6))
+      '@civ-clone/base-natural-wonder-oldfaithful': https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/base-natural-wonder-oldfaithful(@civ-clone/base-terrain-forest@0.1.0)(@civ-clone/base-terrain-grassland@0.1.0)(@civ-clone/base-terrain-hills@0.1.0)(@civ-clone/base-terrain-plains@0.1.0)(@civ-clone/base-terrain-tundra@0.1.0)(@civ-clone/base-terrain-yield-trade@0.1.0)(@civ-clone/core-game@0.1.20)(@civ-clone/core-natural-wonder@https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/core-natural-wonder(@civ-clone/base-civilization-barbarian@0.1.1)(@civ-clone/base-global-warming@0.1.0)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-goody-hut@0.1.7)(@civ-clone/core-player-world@0.1.16)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-terrain-feature@0.1.5)(@civ-clone/core-terrain@0.1.4)(@civ-clone/core-tile-improvement@0.1.6)(@civ-clone/core-world-generator@0.1.14)(@civ-clone/core-world@0.1.29)(@civ-clone/core-yield@0.1.6))
+      '@civ-clone/base-natural-wonder-uluru': https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/base-natural-wonder-uluru(@civ-clone/base-terrain-desert@0.1.0)(@civ-clone/base-terrain-plains@0.1.0)(@civ-clone/base-terrain-yield-food@0.1.0)(@civ-clone/core-game@0.1.20)(@civ-clone/core-natural-wonder@https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/core-natural-wonder(@civ-clone/base-civilization-barbarian@0.1.1)(@civ-clone/base-global-warming@0.1.0)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-goody-hut@0.1.7)(@civ-clone/core-player-world@0.1.16)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-terrain-feature@0.1.5)(@civ-clone/core-terrain@0.1.4)(@civ-clone/core-tile-improvement@0.1.6)(@civ-clone/core-world-generator@0.1.14)(@civ-clone/core-world@0.1.29)(@civ-clone/core-yield@0.1.6))
       '@civ-clone/core-city': 0.1.31
       '@civ-clone/core-data-object': 0.1.20
       '@civ-clone/core-game': 0.1.20
-      '@civ-clone/core-natural-wonder': https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/core-natural-wonder(@civ-clone/base-civilization-barbarian@0.1.1)(@civ-clone/base-global-warming@0.1.0)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-goody-hut@0.1.7)(@civ-clone/core-player-world@0.1.15)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-terrain-feature@0.1.5)(@civ-clone/core-terrain@0.1.4)(@civ-clone/core-tile-improvement@0.1.6)(@civ-clone/core-world-generator@0.1.14)(@civ-clone/core-world@0.1.29)(@civ-clone/core-yield@0.1.6)
+      '@civ-clone/core-natural-wonder': https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/core-natural-wonder(@civ-clone/base-civilization-barbarian@0.1.1)(@civ-clone/base-global-warming@0.1.0)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-goody-hut@0.1.7)(@civ-clone/core-player-world@0.1.16)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-terrain-feature@0.1.5)(@civ-clone/core-terrain@0.1.4)(@civ-clone/core-tile-improvement@0.1.6)(@civ-clone/core-world-generator@0.1.14)(@civ-clone/core-world@0.1.29)(@civ-clone/core-yield@0.1.6)
       '@civ-clone/core-player': 0.1.10
       '@civ-clone/core-registry': 0.1.6
       '@civ-clone/core-rule': 0.1.15
@@ -12983,7 +12983,7 @@ snapshots:
       '@civ-clone/core-government': 0.1.7
       '@civ-clone/core-pending-effect': 0.1.2
       '@civ-clone/core-player': 0.1.10
-      '@civ-clone/core-player-world': 0.1.15
+      '@civ-clone/core-player-world': 0.1.16
       '@civ-clone/core-power': 0.1.0
       '@civ-clone/core-random': 0.1.2
       '@civ-clone/core-registry': 0.1.6
@@ -13027,7 +13027,7 @@ snapshots:
       '@civ-clone/core-city': 0.1.31
       '@civ-clone/core-client': 0.1.4
       '@civ-clone/core-game': 0.1.20
-      '@civ-clone/core-player-world': 0.1.15
+      '@civ-clone/core-player-world': 0.1.16
       '@civ-clone/core-rule': 0.1.15
       '@civ-clone/core-terrain': 0.1.4
       '@civ-clone/core-unit': 0.1.43
@@ -13107,7 +13107,7 @@ snapshots:
       '@civ-clone/core-data-object': 0.1.20
       '@civ-clone/core-game': 0.1.20
       '@civ-clone/core-player': 0.1.10
-      '@civ-clone/core-player-world': 0.1.15
+      '@civ-clone/core-player-world': 0.1.16
       '@civ-clone/core-random': 0.1.2
       '@civ-clone/core-registry': 0.1.6
       '@civ-clone/core-requirement': 0.1.3
@@ -13270,7 +13270,7 @@ snapshots:
   '@civ-clone/ui-natural-wonders@https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/ui-natural-wonders(b040c273ea475b499f046ca8c3bf8548)':
     dependencies:
       '@civ-clone/core-game': 0.1.20
-      '@civ-clone/core-natural-wonder': https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/core-natural-wonder(@civ-clone/base-civilization-barbarian@0.1.1)(@civ-clone/base-global-warming@0.1.0)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-goody-hut@0.1.7)(@civ-clone/core-player-world@0.1.15)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-terrain-feature@0.1.5)(@civ-clone/core-terrain@0.1.4)(@civ-clone/core-tile-improvement@0.1.6)(@civ-clone/core-world-generator@0.1.14)(@civ-clone/core-world@0.1.29)(@civ-clone/core-yield@0.1.6)
+      '@civ-clone/core-natural-wonder': https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/core-natural-wonder(@civ-clone/base-civilization-barbarian@0.1.1)(@civ-clone/base-global-warming@0.1.0)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-goody-hut@0.1.7)(@civ-clone/core-player-world@0.1.16)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-terrain-feature@0.1.5)(@civ-clone/core-terrain@0.1.4)(@civ-clone/core-tile-improvement@0.1.6)(@civ-clone/core-world-generator@0.1.14)(@civ-clone/core-world@0.1.29)(@civ-clone/core-yield@0.1.6)
       '@civ-clone/natural-wonders': https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0#path:/packages/natural-wonders(0b9be625c2090550f5dc329a2fcb9f00)
       '@civ-clone/ui-assets': link:packages/assets
       '@civ-clone/ui-map': link:packages/map

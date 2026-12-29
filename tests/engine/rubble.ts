@@ -15,15 +15,15 @@ import {
   Rubble,
   rubbleLasts,
 } from '@civ-clone/ui-worker-client/lib/rubble';
+import AdditionalDataRegistry from '@civ-clone/core-data-object/AdditionalDataRegistry';
 import City from '@civ-clone/core-city/City';
 import CityRegistry from '@civ-clone/core-city/CityRegistry';
 import Player from '@civ-clone/core-player/Player';
+import PlayerTile from '@civ-clone/core-player-world/PlayerTile';
 import Tile from '@civ-clone/core-world/Tile';
 import Turn from '@civ-clone/core-turn-based-game/Turn';
 import { rubble as rubbleData } from '@civ-clone/ui-worker-client/AdditionalData/rubble';
 import UndiscoveredTile from '@civ-clone/core-player-world/UndiscoveredTile';
-import { addMissingTileKeys } from '@civ-clone/ui-worker-client/loadGame';
-import Game from '@civ-clone/core-game/Game';
 
 const failures: string[] = [];
 let checks = 0;
@@ -244,29 +244,33 @@ expect(
 
 // 7.
 {
-  const playerTile = (keys: string[]) => ({
-      keys: () => keys,
-      addKey: (...added: string[]) => keys.push(...added),
-    }),
-    old = playerTile(['id', 'terrain', 'city']),
-    current = playerTile(['id', 'terrain', 'city', 'rubble']);
+  const registry = new AdditionalDataRegistry();
 
-  addMissingTileKeys({
-    additionalData: {
-      getByType: () => ['city', 'rubble'].map((key) => ({ key: () => key })),
-    },
-    playerWorlds: {
-      entries: () => [{ entries: () => [old, current] }],
-    },
-  } as unknown as Game);
+  registry.register(rubbleData());
+
+  const known = new PlayerTile(square, founder, registry),
+    keys = [...known.keys()] as string[],
+    // As a save has them.
+    loadedWith = (saved: string[]): string[] => {
+      (known as unknown as { _keys: string[] })._keys = saved;
+      known.onHydrated();
+
+      return [...known.keys()] as string[];
+    };
 
   expect(
-    'a square known in an older save is given the key; one with it, nothing more',
-    [old.keys(), current.keys()],
+    'a tile a player knows says its rubble',
+    keys.includes('rubble'),
+    true
+  );
+  expect(
+    'one known in an older save is given the key; one with it, or with it many times over, has it once',
     [
-      ['id', 'terrain', 'city', 'rubble'],
-      ['id', 'terrain', 'city', 'rubble'],
-    ]
+      loadedWith(keys.filter((key) => key !== 'rubble')),
+      loadedWith([...keys]),
+      loadedWith([...keys, 'rubble', 'rubble']),
+    ].map((loaded) => [...loaded].sort()),
+    [keys, keys, keys].map((all) => [...all].sort())
   );
 }
 

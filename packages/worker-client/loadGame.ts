@@ -12,8 +12,6 @@ import { instance as engine } from '@civ-clone/core-engine/Engine';
 import { instance as turnInstance } from '@civ-clone/core-turn-based-game/Turn';
 import { registerDiplomacyClasses } from './diplomacy';
 import { PluginManifest } from './Plugins';
-import Tile from '@civ-clone/core-world/Tile';
-import PlayerTile from '@civ-clone/core-player-world/PlayerTile';
 import { registerBarbarianClasses } from './barbarians';
 import { repairGame } from './saveRepair';
 import { registerClasses } from '@civ-clone/core-save-game/registerClasses';
@@ -31,29 +29,6 @@ export const cleanCityNames = (game = defaultGame): void =>
       city.setName(name);
     }
   });
-
-/**
- * Give every square a player knows each piece of data the game gives a square now.
- *
- * A `PlayerTile` adds its data's keys only when it's made: hydrated from a save, it's given the data, but keeps the
- * keys the save listed, and a square's sent with only those. So a save made before the worker gave squares `rubble`
- * would never send it for a square its player had seen before it was made.
- */
-export const addMissingTileKeys = (game = defaultGame): void => {
-  const keys = game.additionalData
-    .getByType(Tile)
-    .map((additionalData) => additionalData.key() as keyof PlayerTile);
-
-  game.playerWorlds.entries().forEach((playerWorld) =>
-    playerWorld.entries().forEach((playerTile) => {
-      const missing = keys.filter((key) => !playerTile.keys().includes(key));
-
-      if (missing.length > 0) {
-        playerTile.addKey(...missing);
-      }
-    })
-  );
-};
 
 /**
  * Put a saved game back into a freshly started engine.
@@ -106,7 +81,6 @@ export const restoreGame = (
   hydrate(file, defaultGame);
 
   cleanCityNames(defaultGame);
-  addMissingTileKeys(defaultGame);
 
   const seats = new Map<string, Seat>(
     file.clients.map((descriptor: ClientDescriptor): [string, Seat] => [
