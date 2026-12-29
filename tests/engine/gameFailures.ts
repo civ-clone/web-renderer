@@ -396,6 +396,12 @@ engine.on = on;
         addOns: ['city-states'],
         also: ['@civ-clone/city-states-civ1'],
       }),
+      // Every Civ2 game names the package, with city states or without (#1133).
+      fromBeta(['@civ-clone/base-city-state', '@civ-clone/civ2-city'], {
+        pluginSet: 'civ2-enhanced',
+        addOns: ['civilizations'],
+        also: ['@civ-clone/civilizations-civ2'],
+      }),
     ],
     [
       [
@@ -412,6 +418,7 @@ engine.on = on;
       ],
       [false, ['civilizations'], ['@civ-clone/civilizations-civ1'], false],
       [false, ['city-states'], ['@civ-clone/city-states-civ1'], false],
+      [false, ['civilizations'], ['@civ-clone/civilizations-civ2'], false],
     ]
   );
 

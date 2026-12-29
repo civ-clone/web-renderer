@@ -95,7 +95,7 @@ const settle = async (): Promise<void> => {
       keep: step('keep', kept),
       open: step('open', undefined),
       toMenu: (): void => void did.push('toMenu'),
-      playFor: (): void => void did.push('playFor'),
+      playFor: (absent: string): void => void did.push(`playFor ${absent}`),
       notWritten: (error: unknown): void =>
         void did.push(`said: ${(error as Error).message}`),
     }),
@@ -275,7 +275,11 @@ const settle = async (): Promise<void> => {
 
   await press('Let the computer play for them');
 
-  expect('and asked for', [did.splice(0), open().length], [['playFor'], 0]);
+  expect(
+    'and asked for',
+    [did.splice(0), open().length],
+    [['playFor Player-2'], 0]
+  );
 
   // With more, it is asked of the others, and how they stand is said.
   offerPassOn(
@@ -301,7 +305,7 @@ const settle = async (): Promise<void> => {
 
   await press('Ask for the computer to play for them');
 
-  expect('and asked for', did.splice(0), ['playFor']);
+  expect('and asked for', did.splice(0), ['playFor Player-2']);
 
   offerPassOn(
     { ...to, votes: { agreed: 1, needed: 2, for: 'Player-2', mine: true } },
@@ -335,6 +339,73 @@ const settle = async (): Promise<void> => {
 
   closeAll();
 
+  // How the others stand changes with nothing new said, one of them going: the same offer, with the same file.
+  const counted = offerPassOn(
+    { ...to, votes: { agreed: 0, needed: 2, for: 'Player-2', mine: false } },
+    uses()
+  );
+
+  await press('Download the game');
+  did.splice(0);
+  counted.counted({ agreed: 0, needed: 1, for: 'Player-2', mine: false });
+
+  expect(
+    'a count that changes is said in the same offer, with the file still had and nothing made again',
+    [buttons(), open().length, did.splice(0)],
+    [
+      [
+        'Download it again',
+        'I have the file',
+        'They’re here',
+        'Let the computer play for them',
+      ],
+      1,
+      [],
+    ]
+  );
+
+  // While the next player is changing places, nothing of the offer is shown; back at it, it is as last counted.
+  await press('They’re here');
+  counted.counted({ agreed: 1, needed: 2, for: 'Player-2', mine: false });
+
+  expect(
+    'not shown over the next player taking their place',
+    [buttons(), open().length],
+    [['Start my turn', 'Back'], 1]
+  );
+
+  await press('Back');
+
+  expect('and as last counted when they go back to it', buttons(), [
+    'Download it again',
+    'I have the file',
+    'They’re here',
+    'Agree that the computer plays for them',
+  ]);
+
+  counted.close();
+  counted.counted({ agreed: 0, needed: 1, for: 'Player-2', mine: false });
+
+  expect('nor once it is over', open().length, 0);
+
+  // Nor once an answer has been pressed: what was asked for brings the next offer, with the file that has it in.
+  const answered = offerPassOn(
+    { ...to, votes: { agreed: 0, needed: 2, for: 'Player-2', mine: false } },
+    uses()
+  );
+
+  await press('Ask for the computer to play for them');
+  did.splice(0);
+  answered.counted({ agreed: 1, needed: 1, for: 'Player-2', mine: true });
+
+  expect(
+    'an offer that has been answered isn’t shown again for a count',
+    open().length,
+    0
+  );
+
+  answered.close();
+
   // Asked of a player at a page of their own.
   const question = askPlayFor(
     { for: 'Player-2', name: 'Bob', civilization: null, agreed: 1, needed: 2 },
@@ -354,6 +425,47 @@ const settle = async (): Promise<void> => {
   await press('Not now');
 
   expect('who can leave it', [did.splice(0), open().length], [[], 0]);
+
+  // Nobody has asked yet, of somebody whose connection has gone: theirs to ask for.
+  askPlayFor(
+    { for: 'Player-2', name: 'Bob', civilization: null, agreed: 0, needed: 2 },
+    (): void => void did.push('asked')
+  );
+
+  expect(
+    'with nobody having asked, a player at a page of their own can ask for it, and is told what it takes',
+    [
+      /once 2 of the other players agree/.test(top()!.textContent ?? ''),
+      /has asked/.test(top()!.textContent ?? ''),
+      buttons(),
+    ],
+    [true, false, ['Ask for the computer to play', 'Not now']]
+  );
+
+  await press('Ask for the computer to play');
+
+  expect('and does', [did.splice(0), open().length], [['asked'], 0]);
+
+  askPlayFor(
+    { for: 'Player-2', name: 'Bob', civilization: null, agreed: 0, needed: 1 },
+    (): void => void did.push('decided')
+  );
+
+  expect(
+    'where theirs is the only say, it is theirs to decide, and nothing is said of asking',
+    [
+      /agree|ask/i.test(top()!.textContent ?? ''),
+      /the computer can play for them until they are back\./.test(
+        top()!.textContent ?? ''
+      ),
+      buttons(),
+    ],
+    [false, true, ['Let the computer play for them', 'Not now']]
+  );
+
+  await press('Let the computer play for them');
+
+  expect('and does', [did.splice(0), open().length], [['decided'], 0]);
 
   askPlayFor(
     { for: 'Player-2', name: null, civilization: null, agreed: 1, needed: 3 },

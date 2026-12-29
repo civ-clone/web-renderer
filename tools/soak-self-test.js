@@ -175,6 +175,190 @@ withCityStates.games.forEach(({ run: report, problems }) => {
   );
 });
 
+// Measuring the pace of research (#1133) must not change the game: the same one, hashed whole, with it and without.
+const civ2 = ['--set', 'civ2', '--grid', 'staggered-iso', '--add-ons', 'none'],
+  measured = ['--seeds', '1', '--turns', '40', '--checkpoint', '40'],
+  unpaced = run('unpaced', [...civ2, ...measured]),
+  paceFile = path.join(directory, 'pace.jsonl'),
+  paced = run('paced', [
+    ...civ2,
+    ...measured,
+    '--pace',
+    paceFile,
+    '--pace-every',
+    '20',
+  ]);
+
+expect('pace: exit codes', [unpaced.code, paced.code], [0, 0]);
+expect(
+  'pace: a game was hashed',
+  /^[0-9a-f]+$/.test(unpaced.games[0]?.checksums?.['40'] ?? ''),
+  true
+);
+expect(
+  'pace: the game plays the same measured',
+  paced.games[0]?.checksums,
+  unpaced.games[0]?.checksums
+);
+paced.games.forEach(({ run: report }) => {
+  const { advances = [], samples = [] } = report?.pace ?? {};
+
+  expect(
+    'pace: a sample of each player at each turn asked for',
+    samples.map(({ turn, players }) => [turn, players.length]),
+    [
+      [1, 4],
+      [20, 4],
+      [40, 4],
+    ]
+  );
+  expect(
+    'pace: every advance a player knows was seen gained, by a route it can name',
+    advances.map(({ known, list }) => [
+      list.length === known,
+      list.some(({ route }) => route === 'other'),
+    ]),
+    advances.map(() => [true, false])
+  );
+  expect(
+    'pace: some were gained',
+    advances.some(({ known }) => known > 0),
+    true
+  );
+});
+expect(
+  'pace: a line for each sample and one for the end',
+  fs.existsSync(paceFile)
+    ? fs.readFileSync(paceFile, 'utf8').trim().split('\n').length
+    : 0,
+  4
+);
+
+// Saving a game doesn't change it, and it plays on from there the same each time.
+const saves = path.join(directory, 'saves'),
+  playedOn = [...civ2, ...measured, '--from-saves', '--saves', saves];
+
+const savedGame = run('saved', [
+    ...civ2,
+    ...measured,
+    '--save-at',
+    '30',
+    '--saves',
+    saves,
+  ]),
+  resumed = ['resumed', 'resumedAgain'].map((name) => run(name, playedOn));
+
+expect(
+  'saves: exit codes',
+  [savedGame, ...resumed].map(({ code }) => code),
+  [0, 0, 0]
+);
+expect(
+  'saves: the game plays the same saved',
+  savedGame.games[0]?.checksums,
+  unpaced.games[0]?.checksums
+);
+expect(
+  'saves: it plays on from turn 30',
+  resumed.map(({ games }) => games[0]?.run?.turnsPlayed),
+  [10, 10]
+);
+expect(
+  'saves: it plays on the same each time',
+  resumed[1].games[0]?.checksums,
+  resumed[0].games[0]?.checksums
+);
+
+// A person kept level with the computer players, and research priced as if one were.
+const levelled = ['--person-level', '--research-reference'].map((option) =>
+    run(option.slice(2), [
+      ...civ2,
+      ...['--seeds', '1', '--turns', '45', '--people', '1', option, 'leader'],
+      ...['--pace', path.join(directory, `${option.slice(2)}.jsonl`)],
+      ...['--pace-every', '10'],
+    ])
+  ),
+  // At turn 40: whether the person, the first seat, knows as many as every other.
+  isLevel = ({ games }) => {
+    const [person, ...others] = (
+      games[0]?.run?.pace?.samples.find(({ turn }) => turn === 40)?.players ??
+      []
+    ).map(({ advances }) => advances);
+
+    return others.length > 0 && person >= Math.max(...others);
+  };
+
+expect(
+  'person level: exit codes',
+  levelled.map(({ code }) => code),
+  [0, 0]
+);
+expect(
+  'person level: given advances to keep up, or not',
+  levelled.map(isLevel),
+  [true, false]
+);
+
+// A late game brought forward, with a seat the rules take for a person, and too few advances for what was asked.
+const staged = run('staged', [
+  ...civ2,
+  '--seeds',
+  '1',
+  '--turns',
+  '12',
+  '--grant-advances-at',
+  '10',
+  '--people',
+  '1',
+  '--pace',
+  path.join(directory, 'staged.jsonl'),
+  '--pace-every',
+  '5',
+  '--min-advances',
+  '500',
+  '--min-bulbs',
+  '5000',
+]);
+
+expect('staged: too few advances or bulbs fails the soak', staged.code, 1);
+expect(
+  'staged: it says which are too few',
+  ['advances a player', 'bulbs a turn a player'].map((what) =>
+    new RegExp(`research is too slow: [\\d.]+ ${what}, expected`).test(
+      staged.output
+    )
+  ),
+  [true, true]
+);
+staged.games.forEach(({ run: report, problems }) => {
+  const samples = report?.pace?.samples ?? [],
+    known = (turn) =>
+      samples
+        .find((sample) => sample.turn === turn)
+        ?.players.map(({ advances }) => advances) ?? [];
+
+  expect('staged: the game itself is clean', problems.length, 0);
+  expect(
+    'staged: the first seat is a person to the rules',
+    samples[0]?.players.map(({ computer }) => computer),
+    [false, true, true, true]
+  );
+  expect(
+    'staged: nobody knows much before it, and everybody everything after',
+    [
+      known(5).every((count) => count < 10),
+      known(12).every((count) => count > 80),
+    ],
+    [true, true]
+  );
+  expect(
+    'staged: one Apollo Program',
+    report?.pace?.milestones.filter(({ what }) => what === 'ApolloProgram')
+      .length,
+    1
+  );
+});
+
 expect(
   'add-ons: none ticked',
   run('noAddOns', [
@@ -537,5 +721,5 @@ if (failures.length > 0) {
 }
 
 console.log(
-  'PASS soak self-test (fixed turns, until game over, isolation, counts, scales)'
+  'PASS soak self-test (fixed turns, until game over, isolation, counts, pace, scales)'
 );
