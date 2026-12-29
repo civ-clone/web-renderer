@@ -292,6 +292,27 @@ let guestPlayer: Player;
     [['destroyed'], [['destroyed', false, null]], 1, true]
   );
 
+  // A page of theirs that comes back after that is told the game has ended, not that it goes on.
+  const afterEnd = guest.length;
+
+  receivers.get('remote')!({ seat: 'guest', gone: true });
+  receivers.get('remote')!({ seat: 'guest', here: true });
+  await new Promise((resolve) => setTimeout(resolve, 100));
+
+  expect(
+    'coming back after the game has ended, they are told it has, with no score of their own',
+    guest
+      .slice(afterEnd)
+      .filter(({ channel }) => channel === 'gameOver')
+      .map(({ data }) => [
+        data.afterYours ?? null,
+        data.goesOn ?? null,
+        data.score,
+        data.rating,
+      ]),
+    [[true, null, null, null]]
+  );
+
   finish();
 })().catch((error) => {
   failures.push(String(error?.stack ?? error));

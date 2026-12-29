@@ -19,6 +19,7 @@ import {
   stopGuarding,
 } from '@civ-clone/ui-component-window/leaveGuard';
 import { hallOfFame } from '@civ-clone/ui-client/lib/hallOfFame';
+import { setHosting } from '@civ-clone/ui-client/lib/hosting';
 import { provideMainMenuReturn } from '@civ-clone/ui-client/lib/mainMenu';
 import { gameWindows } from '@civ-clone/ui-client/lib/gameWindows';
 import CivilopediaModel from '@civ-clone/ui-client/game/CivilopediaModel';
@@ -528,18 +529,46 @@ const gameOver = (): void => {
   );
 
   expect(
-    'the others’ game ending after our own destruction isn’t ours a second time',
+    'the others’ game ending after our own destruction isn’t ours: not its title, its words or a place in the Hall of Fame',
     [
-      said({ afterYours: true, reason: 'destroyed' }),
-      ending.title,
-      said({ reason: 'destroyed' }) ===
-        said({ afterYours: true, reason: 'destroyed' }),
+      [{ reason: 'destroyed' }, { reason: 'conquest' }].map((given) => [
+        said({ afterYours: true, score: null, ...given }),
+        ending.title,
+        ending.hallOfFame.entries.length,
+      ]),
+      said({ reason: 'conquest' }) ===
+        said({ afterYours: true, reason: 'conquest' }),
     ],
     [
-      'The last of the other players has been destroyed too: the game has ended.',
-      'The game has ended',
+      [
+        [
+          'Your civilization was destroyed, and now the last of the other players has been too: the game has ended.',
+          'The game has ended',
+          0,
+        ],
+        [
+          'Your civilization was destroyed, and the game has now ended for the other players too.',
+          'The game has ended',
+          0,
+        ],
+      ],
       false,
     ]
+  );
+
+  // Where anybody is joined to this page's game, the ending says what leaving does to them.
+  setHosting({ guests: () => [{}] } as unknown as Parameters<
+    typeof setHosting
+  >[0]);
+
+  const hostingSaid = said({ goesOn: true });
+
+  setHosting(null);
+
+  expect(
+    'a destroyed host with somebody joined is told that leaving takes the game from them',
+    /leaving for the main menu takes it from them\.$/.test(hostingSaid),
+    true
   );
 
   const watching: (boolean | null)[] = [];

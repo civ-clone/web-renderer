@@ -319,6 +319,10 @@ export class DataTransferClient extends Client implements IClient {
       registerGameEnd(engineInstance, this.#context, {
         readOnly: readOnly || remote || shared,
         shared: remote || shared,
+        // And the others' game has since ended: what a page that comes back is told is that.
+        ended: (ending): void => {
+          this.#destroyedEnding = ending;
+        },
         // Destroyed while the game goes on for the others (#2347): nothing more is ours to answer, and a turn of
         //  ours that was under way, or waiting to be taken, is over.
         destroyed: (ending): void => {

@@ -505,6 +505,11 @@ export class Renderer {
             return;
           }
 
+          // One ending at a time: a second said (#2347: told again on coming back, or the others' game ending
+          //  after our own destruction) takes the place of one still open. Before this one is sounded, as closing
+          //  that one ends its own.
+          endingWindow?.close();
+
           // Ours to celebrate or lament: not a watcher's.
           if (observerState === null) {
             endingHeard = true;
@@ -515,10 +520,6 @@ export class Renderer {
               ending.ended(details.game);
             }
           }
-
-          // One ending at a time: a second said (#2347: told again on coming back, or the others' game ending
-          //  after our own destruction) takes the place of one still open.
-          endingWindow?.close();
 
           const opened = openGameOver(details, transport, {
             observer: observerState !== null,

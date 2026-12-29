@@ -79,12 +79,15 @@ export const registerGameEnd = (
   {
     readOnly = false,
     destroyed = (): void => {},
+    ended = (): void => {},
     shared = false,
   }: {
     readOnly?: boolean;
     // Called when our civilization is destroyed and the game goes on without us (#2347), with what the page was
     //  told, to be told again if it wasn't there to hear it.
     destroyed?: (ending: GameOverDetails) => void;
+    // Called with the ending of the others' game, told to somebody destroyed before it, to be told again likewise.
+    ended?: (ending: GameOverDetails) => void;
     // Whether the game is other people's too: only then can it go on without us.
     shared?: boolean;
   } = {}
@@ -146,16 +149,34 @@ export const registerGameEnd = (
 
   // Whether we have been told our civilization is destroyed while the game went on for the others (#2347).
   let outOfIt = false;
+  // Whether it has been destroyed in a game that is other people's too, which may yet go on without us.
+  let defeated = false;
 
   // However the game ends, the ending window says so (#176). Our own destruction is one of the endings. Somebody
   //  already told theirs is told that the others' game has ended, which isn't theirs a second time.
   on('game:over', (gameResult: GameResult) => {
-    transport.send(
-      'gameOver',
-      outOfIt
-        ? { ...over(gameResult), keepPlaying: false, afterYours: true }
-        : over(gameResult)
-    );
+    // Destroyed before, or just now by whoever's game this then ended as something else: it isn't our ending, and
+    //  nothing of it is ours to be scored on.
+    if (outOfIt || (defeated && gameResult.reason() !== 'destroyed')) {
+      outOfIt = true;
+
+      const ending: GameOverDetails = {
+        ...over(gameResult),
+        score: null,
+        rating: null,
+        famousLeader: null,
+        title: null,
+        keepPlaying: false,
+        afterYours: true,
+      };
+
+      transport.send('gameOver', ending);
+      ended(ending);
+
+      return;
+    }
+
+    transport.send('gameOver', over(gameResult));
   });
 
   // A game saved after it ended, and before the players chose to keep playing, ends again as it loads.
@@ -187,6 +208,8 @@ export const registerGameEnd = (
       //  seen to: then it is an ending for us alone, and the game goes on.
       if (gameResult === null && shared) {
         const turn = ctx.turn.value();
+
+        defeated = true;
 
         const timer = setTimeout((): void => {
           if (ctx.gameResults.get() !== null || outOfIt) {

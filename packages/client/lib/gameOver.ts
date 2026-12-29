@@ -125,7 +125,7 @@ export const openGameOver = (
         reason: details.reason,
         // The others' game ending, after our own destruction (#2347), isn't ours a second time.
         title:
-          details.afterYours === true && details.reason === 'destroyed'
+          details.afterYours === true
             ? plainText('GameOver.ended.title')
             : plainText(`GameOver.${details.reason}.title`, {
                 defaultValue: plainText('GameOver.ended.title'),
@@ -137,10 +137,14 @@ export const openGameOver = (
                 // Whoever has joined this page's game loses it if the page leaves: said where anybody has.
                 (hosting()?.guests().length ?? 0) > 0
                   ? 'GameOver.goes-on.hosting'
-                  : 'GameOver.goes-on'
+                  : 'GameOver.goes-on.others'
               )}`
-            : details.afterYours === true && details.reason === 'destroyed'
-            ? plainText('GameOver.after-yours.destroyed')
+            : details.afterYours === true
+            ? plainText(
+                details.reason === 'destroyed'
+                  ? 'GameOver.after-yours.destroyed'
+                  : 'GameOver.after-yours.ended'
+              )
             : endingText(details),
         score: details.score,
         rating: details.rating === null ? null : ratingText(details),
