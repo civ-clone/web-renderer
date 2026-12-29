@@ -3208,6 +3208,51 @@ chooseMapTileset('square', '');
     cornerInsets = [insetAt(-1, true), insetAt(-1, false)],
     edgedAcross = seenAcross.at(-1);
 
+  // A click at the minimap's edge from over the edgedPeak land there is: the camera stops where it would coming from
+  //  anywhere, by the land where it lands, not kept further from the edge by the height it looked at before.
+  const edgedLand = edgedView.land(),
+    edgedExtent = edgedLand.layout.extent(),
+    edgedPeak = Array.from({ length: 40 }, (_, n) => [
+      ((n % 8) + 0.5) * (edgedExtent.u / 8),
+      (Math.floor(n / 8) + 0.5) * (edgedExtent.v / 5),
+    ]).sort(
+      ([u1, v1], [u2, v2]) =>
+        edgedLand.heightAt(u2!, v2!) - edgedLand.heightAt(u1!, v1!)
+    )[0]!,
+    clickedFrom = (start: [number, number], x: number): number[] => {
+      edgedView.setOrbit({ ...edgedView.orbit(), distance: 3, focus: start });
+      minimapCanvas.dispatchEvent(
+        Object.assign(new Event('click'), { clientX: x, clientY: 50 })
+      );
+
+      return edgedView.orbit().focus.map((value) => Math.round(value * 1e4));
+    };
+
+  Object.defineProperty(minimapCanvas, 'getBoundingClientRect', {
+    value: () => ({ left: 0, top: 0, width: 100, height: 100 }),
+    configurable: true,
+  });
+
+  const edgedPeakHeight = edgedLand.heightAt(edgedPeak[0]!, edgedPeak[1]!),
+    fromHigh = [0, 100].map((x) =>
+      clickedFrom(edgedPeak as [number, number], x)
+    ),
+    fromThere = [0, 100].map((x) =>
+      clickedFrom(
+        [x === 0 ? 0 : edgedExtent.u, edgedExtent.v / 2] as [number, number],
+        x
+      )
+    );
+
+  delete (minimapCanvas as { getBoundingClientRect?: unknown })
+    .getBoundingClientRect;
+
+  expect(
+    'a click at the minimap’s edge from over high land brings the camera as near the edge as one from beside it, by the land where it lands',
+    [edgedPeakHeight > 0.3, fromHigh],
+    [true, fromThere]
+  );
+
   edgedView.dispose();
 
   expect(

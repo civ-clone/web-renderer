@@ -352,7 +352,11 @@ expect(
       /float begins = mix\(-0\.45, -0\.15, clamp\(billow \* 1\.8 - 0\.4, 0\.0, 1\.0\)\)/.test(
         cloudShader
       ) &&
-      /texture2D\(ground, heldIn\(uv\)\)\.b,\s*1\.0,/.test(cloudShader),
+      /texture2D\(ground, heldIn\(uv\)\)\.b,\s*1\.0,/.test(cloudShader) &&
+      // And its billows not taken round the way the world doesn't wrap, so past one edge they aren't the far edge's.
+      cloudShader.includes(
+        'first = vec2(wrapsU ? round.x : corner.x, wrapsV ? round.y : corner.y)'
+      ),
     // Read where the line of sight comes down, at the point and on the rings round it, so it thins out over the tiles
     //  seen inside the edge as it does over those beside country never seen.
     cloudShader.includes('unseen = unseenAt(point, begins) * 0.12;') &&

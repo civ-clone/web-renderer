@@ -873,12 +873,15 @@ export class MapView3D implements MapRenderer {
         (u, v) => {
           // Somewhere the player chose: not where the camera was to go once the ring's moved on.
           this.#centreAfter = null;
-          // Settled, so a glide to a point by an edge ends where the camera stops, not short of its time.
+          // Settled, so a glide to a point by an edge ends where the camera stops, not short of its time; and for the
+          //  land there, not the land the camera's over now, which may be higher and keep it further from the edge.
           this.#moveTo(
-            this.#settle({
+            this.#settleThere({
               ...(this.#glide?.to ?? this.#orbit),
               focus: [u, v],
-            })
+            }),
+            undefined,
+            true
           );
         }
       );
@@ -4489,7 +4492,8 @@ export class MapView3D implements MapRenderer {
   //  (`settled`); its pitch and distance within their ranges; looking down at least as far as its
   //  distance needs on this world (`lowestPitch`), so drawn back, it doesn't see the world repeat to the horizon; and
   //  over the land under it (`clearOf`), so close in and tilted low it's not inside a mountain behind its focus.
-  #settle(orbit: Orbit): Orbit {
+  //  `over` is the height it looks at, where that's not the height it looks at now (`#settleThere`).
+  #settle(orbit: Orbit, over?: number): Orbit {
     // A backdrop's camera is put where it's asked, never moved by hand.
     if (this.#backdrop !== undefined) {
       return orbit;
@@ -4504,7 +4508,8 @@ export class MapView3D implements MapRenderer {
         pitch: Math.max(kept.pitch, lowestPitch(kept.distance, period)),
       },
       [fu, fv] = lowest.focus,
-      look = this.#lookHeight ?? Math.max(0, this.#land.heightAt(fu, fv));
+      look =
+        over ?? this.#lookHeight ?? Math.max(0, this.#land.heightAt(fu, fv));
 
     return settled(
       {
@@ -4519,6 +4524,16 @@ export class MapView3D implements MapRenderer {
       width > 0 && height > 0 ? width / height : 1,
       look
     );
+  }
+
+  // The camera settled for somewhere it's to go, not where it is: by the height of the land it'll look at there, which
+  //  is the land where it stops, so worked out for where it's asked to go and then for where that leaves it.
+  #settleThere(orbit: Orbit): Orbit {
+    const heightAt = ([u, v]: readonly [number, number]): number =>
+        Math.max(0, this.#land.heightAt(u, v)),
+      first = this.#settle(orbit, heightAt(orbit.focus));
+
+    return this.#settle(orbit, heightAt(first.focus));
   }
 
   // How far along the world repeats as the camera goes round it: across, and down unless it doesn't wrap over the poles
@@ -4537,13 +4552,21 @@ export class MapView3D implements MapRenderer {
   #moveTo(
     target: Orbit,
     turn = this.#turnLeft() +
-      shortTurn(target.yaw - (this.#glide?.to ?? this.#orbit).yaw)
+      shortTurn(target.yaw - (this.#glide?.to ?? this.#orbit).yaw),
+    // Whether `target` is settled for the land there already (`#settleThere`), to be gone to as it is.
+    there = false
   ): void {
     // The square under the mouse is about to move away.
     this.#endHover();
 
     if (typeof requestAnimationFrame !== 'function' || prefersReducedMotion()) {
       this.#glide = null;
+
+      if (there) {
+        // Looking at the land there at once, so it isn't kept from the edge by the height it looked at before.
+        this.#lookHeight = Math.max(0, this.#land.heightAt(...target.focus));
+      }
+
       this.#orbit = this.#settle(target);
     } else {
       this.#glide = {

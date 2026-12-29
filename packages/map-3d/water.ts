@@ -1071,13 +1071,19 @@ float lattice(vec2 point) {
 }
 
 // Noise that repeats as the world does: \`cells\` lattice cells across and down it, taken round at its edges, so the
-//  cloud looks the same wherever the camera crosses the world's wrap.
+//  cloud looks the same wherever the camera crosses the world's wrap. The way the world doesn't wrap, the lattice
+//  isn't taken round, so the cloud past one edge isn't the far edge's over again (#2451).
 float noise(vec2 point, vec2 cells) {
   vec2 corner = floor(point),
     along = fract(point),
     eased = along * along * (3.0 - 2.0 * along),
-    first = mod(corner, cells),
-    next = mod(corner + 1.0, cells);
+    round = mod(corner, cells),
+    roundNext = mod(corner + 1.0, cells),
+    first = vec2(wrapsU ? round.x : corner.x, wrapsV ? round.y : corner.y),
+    next = vec2(
+      wrapsU ? roundNext.x : corner.x + 1.0,
+      wrapsV ? roundNext.y : corner.y + 1.0
+    );
 
   return mix(
     mix(lattice(first), lattice(vec2(next.x, first.y)), eased.x),
