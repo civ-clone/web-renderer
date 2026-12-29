@@ -61,7 +61,7 @@ export class GameOverWindow extends Window {
           : [
               s(
                 '<section class="pass-on"></section>',
-                s(`<p>${t('GameOver.pass-on.body')}</p>`),
+                s(`<p>${t('GameOver.pass-on.why')}</p>`),
                 ...passOn.map(({ to, download }) =>
                   // A button's label is markup, and who they are is as a file or a person gave it: escaped.
                   h(
