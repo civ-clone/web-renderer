@@ -9,7 +9,7 @@ import './lib/interfaces';
 import { applyInterface } from '@civ-clone/ui-platform/lib/interfaceMode';
 import i18next from 'i18next';
 import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
-import offerPassOn from '../../packages/game/lib/passOn';
+import offerPassOn, { askPlayFor } from '../../packages/game/lib/passOn';
 
 const failures: string[] = [];
 let checks = 0,
@@ -247,28 +247,128 @@ const settle = async (): Promise<void> => {
   closeAll();
   fails.clear();
 
-  // Somebody whose connection has gone (#2128): said, and the computer can play for them where that is this
-  //  player's alone to say.
+  // Somebody whose connection has gone (#2128): said.
   offerPassOn({ ...to, gone: true }, uses());
 
   expect(
-    'of somebody whose connection has gone it says so, and the computer isn’t offered where it isn’t theirs to say',
+    'of somebody whose connection has gone it says so',
     [/connection has gone/.test(top()!.textContent ?? ''), buttons()],
     [true, ['Download the game', 'They’re here']]
   );
 
   closeAll();
-  offerPassOn({ ...to, gone: true, computer: true }, uses());
 
-  expect('where it is, the computer is offered', buttons(), [
-    'Download the game',
-    'They’re here',
-    'Let the computer play for them',
-  ]);
+  // The computer can play for them: this player's alone to say with two people in the game.
+  offerPassOn(
+    { ...to, votes: { agreed: 0, needed: 1, for: 'Player-2', mine: false } },
+    uses()
+  );
+
+  expect(
+    'with two people in the game, the computer is offered, and nothing is said of anybody agreeing',
+    [buttons(), /agree/.test(top()!.textContent ?? '')],
+    [
+      ['Download the game', 'They’re here', 'Let the computer play for them'],
+      false,
+    ]
+  );
 
   await press('Let the computer play for them');
 
   expect('and asked for', [did.splice(0), open().length], [['playFor'], 0]);
+
+  // With more, it is asked of the others, and how they stand is said.
+  offerPassOn(
+    { ...to, votes: { agreed: 0, needed: 2, for: 'Player-2', mine: false } },
+    uses()
+  );
+
+  expect(
+    'with more, it is to ask for, and how many it takes is said',
+    [
+      buttons(),
+      /once 2 of the other players agree/.test(top()!.textContent ?? ''),
+    ],
+    [
+      [
+        'Download the game',
+        'They’re here',
+        'Ask for the computer to play for them',
+      ],
+      true,
+    ]
+  );
+
+  await press('Ask for the computer to play for them');
+
+  expect('and asked for', did.splice(0), ['playFor']);
+
+  offerPassOn(
+    { ...to, votes: { agreed: 1, needed: 2, for: 'Player-2', mine: true } },
+    uses()
+  );
+
+  expect(
+    'having asked, a player isn’t offered it again, and is told how it stands',
+    [
+      buttons(),
+      /Agreed so far: 1 of the 2 it takes/.test(top()!.textContent ?? ''),
+    ],
+    [['Download the game', 'They’re here'], true]
+  );
+
+  closeAll();
+  offerPassOn(
+    { ...to, votes: { agreed: 1, needed: 2, for: 'Player-2', mine: false } },
+    uses()
+  );
+
+  expect(
+    'another of them, shown the game after that, is offered to agree',
+    buttons(),
+    [
+      'Download the game',
+      'They’re here',
+      'Agree that the computer plays for them',
+    ]
+  );
+
+  closeAll();
+
+  // Asked of a player at a page of their own.
+  const question = askPlayFor(
+    { for: 'Player-2', name: 'Bob', civilization: null, agreed: 1, needed: 2 },
+    (): void => void did.push('agreed')
+  );
+
+  expect(
+    'a player at a page of their own is asked, of whom, and how it stands',
+    [
+      /waiting for Bob/.test(top()!.textContent ?? ''),
+      /1 of the 2/.test(top()!.textContent ?? ''),
+      buttons(),
+    ],
+    [true, true, ['Agree', 'Not now']]
+  );
+
+  await press('Not now');
+
+  expect('who can leave it', [did.splice(0), open().length], [[], 0]);
+
+  askPlayFor(
+    { for: 'Player-2', name: null, civilization: null, agreed: 1, needed: 3 },
+    (): void => void did.push('agreed')
+  );
+  await press('Agree');
+
+  expect('or agree', [did.splice(0), open().length], [['agreed'], 0]);
+
+  askPlayFor(
+    { for: 'Player-2', name: 'Bob', civilization: null, agreed: 2, needed: 3 },
+    () => {}
+  );
+  question.close();
+  top()?.remove();
 
   // They are back: whatever is open goes, and nothing under way brings it back.
   let downloaded: () => void = (): void => {};

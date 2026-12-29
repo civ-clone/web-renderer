@@ -312,6 +312,44 @@ const rendered = (label: string): boolean =>
     'We would agree, but that can no longer be done.'
   );
 
+  // Civ2's: a computer player that answers our exchange by selling us an advance has agreed with nothing left to hand
+  //  over (#2206), so it doesn't say that knowledge is exchanged. After the rest, as its words are added to Civ1's.
+  await import('../../translations/civ2-diplomacy/en');
+
+  const accepted = (name: string, ...terms: object[]) =>
+    interactionLabel(
+      entity('Accept', ['Resolution'], {
+        proposal: {
+          ...(proposal(name) as object),
+          settled: { terms },
+        },
+      }),
+      false,
+      true
+    );
+
+  expect(
+    'their answer to an exchange they sold us an advance for',
+    accepted('ExchangeKnowledge'),
+    'You have what you paid for.'
+  );
+  expect(
+    'their answer to an exchange they make',
+    accepted('ExchangeKnowledge', { _: 'AdvanceTerm' }),
+    "OK, let's exchange knowledge."
+  );
+
+  expect(
+    'their answer to a call for help they sold us an advance for',
+    accepted('AskAlly'),
+    'You have what you paid for.'
+  );
+  expect(
+    'their answer to a call for help they give',
+    accepted('AskAlly', { _: 'AdvanceTerm' }),
+    'We will help you, as allies should.'
+  );
+
   finished = true;
 
   if (failures.length > 0) {
