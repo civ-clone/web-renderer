@@ -169,7 +169,8 @@ const run = async (): Promise<void> => {
   );
 
   // The person: proposes `target` once, if the menu offers it, and leaves; turns down what the computer player asks.
-  let target: ((step: any) => boolean) | null = null;
+  let target: ((step: any) => boolean) | null = null,
+    receives = false;
   const menus: string[][] = [],
     said: string[] = [],
     person = Object.assign(Object.create(Client.prototype), {
@@ -200,8 +201,11 @@ const run = async (): Promise<void> => {
           return step;
         }
 
-        // An answer: what costs nothing is first (#674), so the last, a refusal, keeps the treaty where it is.
-        const step = choices[choices.length - 1];
+        // An answer: what costs nothing is first (#674), so the last, a refusal, keeps the treaty where it is. With
+        //  `receives`, an emissary is let in, once.
+        const step = choices[receives ? 0 : choices.length - 1];
+
+        receives = false;
 
         said.push(`answer ${step.constructor.name}`);
 
@@ -933,6 +937,45 @@ const run = async (): Promise<void> => {
     ];
 
   expect('every step of the talks is worded', words, []);
+
+  // A computer player met on an earlier turn, with no talks then, as a ship can meet one under the enhanced rules (#2434).
+  const acquaintance = computerPlayer(Babylonian);
+
+  // We have no gold or advance for it to demand, and it thinks too badly of us to offer peace.
+  const [research, ours] = [acquaintance, us].map((player) =>
+    defaultGame.playerResearch.getByPlayer(player)
+  );
+
+  ours!
+    .complete()
+    .filter((advance) => !research!.completed(advance.sourceClass()))
+    .forEach((advance) => research!.addAdvance(advance.sourceClass()));
+  treasury.subtract(treasury.value());
+  freshTurn(acquaintance, 80);
+  held = count();
+  receives = true;
+  talks.audienceDue(acquaintance);
+  await talks.holdAudiences();
+  receives = false;
+
+  const [visit] = negotiations.slice(held);
+
+  expect(
+    'a computer player met on an earlier turn, with nothing to propose, still comes, and greets us once received',
+    [
+      count() - held,
+      visit?.initiator() === acquaintance,
+      visit
+        ?.interactions()
+        .slice(0, 3)
+        .map((step) =>
+          step instanceof Dialogue
+            ? step.key().replace(/\.\d+$/, '')
+            : step.constructor.name
+        ) ?? [],
+    ],
+    [1, true, ['Initiate', 'Accept', DIALOGUE.greeting]]
+  );
 
   // A city state, by the add-on's own rules (#2427): last, as they stay.
   const peaceful = computerAt.peace!,
