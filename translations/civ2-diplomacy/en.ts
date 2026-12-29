@@ -41,6 +41,9 @@ i18next.addResources('en', 'diplomacy', {
 
   // Their answers to us. Not to what Civ1's talks have (an audience, peace, an exchange), which read as they always
   //  have.
+  // An exchange they answered by selling us an advance: nothing is exchanged.
+  'Answer.ExchangeKnowledge.Sold':
+    'You have what you paid for. We have nothing to exchange.',
   'Answer.ProposeAlliance.Accept':
     'Agreed. From today our peoples stand together.',
   'Answer.ProposeAlliance.Decline': 'We have no wish to be your allies.',
@@ -51,7 +54,7 @@ i18next.addResources('en', 'diplomacy', {
   'Answer.AskAlly.Decline': 'We cannot spare anything for you now.',
   'Answer.DemandWithdrawal.Accept':
     'Very well. Our units will leave your land.',
-  'Answer.DemandWithdrawal.Decline': 'Our units go where they please.',
+  'Answer.DemandWithdrawal.Decline': 'We have no units on your land.',
   'Answer.CancelAlliance.Accept': 'So be it. Our alliance is at an end.',
   'Answer.CancelAlliance.Decline': 'So be it. Our alliance is at an end.',
   'Answer.JoinWar.Accept': 'Very well. We will march against them.',
