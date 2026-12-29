@@ -412,6 +412,13 @@ export class DataTransferClient extends Client implements IClient {
    * the computer play for them (`leave`).
    */
   wait(theirTurn: () => boolean): void {
+    // Their civilization is destroyed (#2347): nothing is theirs to wait for. What they are told is still kept.
+    if (this.#destroyedEnding !== null) {
+      this.#context.notifier.keep();
+
+      return;
+    }
+
     setMinded(this.player(), true);
     // Nothing reaches a page that has gone: what they are told is kept until they are back, or for the file.
     this.#context.notifier.keep();
@@ -454,6 +461,8 @@ export class DataTransferClient extends Client implements IClient {
         this.#context.transport.send('turnEnded', null);
       }
 
+      // What they were told while they were gone, and are from now on.
+      this.#context.notifier.resume();
       this.#context.transport.send('gameOver', this.#destroyedEnding);
 
       return;

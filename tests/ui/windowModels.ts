@@ -527,6 +527,21 @@ const gameOver = (): void => {
     [true, false]
   );
 
+  expect(
+    'the others’ game ending after our own destruction isn’t ours a second time',
+    [
+      said({ afterYours: true, reason: 'destroyed' }),
+      ending.title,
+      said({ reason: 'destroyed' }) ===
+        said({ afterYours: true, reason: 'destroyed' }),
+    ],
+    [
+      'The last of the other players has been destroyed too: the game has ended.',
+      'The game has ended',
+      false,
+    ]
+  );
+
   const watching: (boolean | null)[] = [];
 
   [{ goesOn: true as const }, {}].forEach((given) => {

@@ -4,7 +4,8 @@
 // - the guest is destroyed, in their own turn: the game doesn't end, they are told so at their own page, once, their
 //   turn is over and the game goes on;
 // - their page going and coming back is told again, and handed nothing to play;
-// - then the host is destroyed: nobody is left, and the game ends for the host, the guest not being told twice.
+// - then the host is destroyed: nobody is left, and the game ends for the host, the guest being told that the
+//   others' game has ended.
 //
 // The host's own seat is played by automation throughout, so nobody need answer for it.
 
@@ -241,6 +242,30 @@ let guestPlayer: Player;
     [['gameData', 'turnEnded', 'gameOver'], [['destroyed', false, true]]]
   );
 
+  // And goes on being told what happens: notices aren't kept from them as from somebody gone.
+  const toldOf = (): number =>
+      guest.filter(
+        ({ channel, data }) =>
+          channel === 'gameNotification' &&
+          JSON.stringify(data).includes('Player.age-reached')
+      ).length,
+    toldBefore = toldOf();
+
+  engine.emit(
+    'player:age-reached',
+    { player: () => guestPlayer },
+    { name: 'Later' },
+    { name: 'Earlier' }
+  );
+
+  await new Promise((resolve) => setTimeout(resolve, 400));
+
+  expect(
+    'and they go on being told what happens, which isn’t kept from them as from somebody gone',
+    toldOf() - toldBefore,
+    1
+  );
+
   const toldSoFar = overs(guest).length;
 
   // Then the host's: nobody is left, and the game ends.
@@ -254,9 +279,17 @@ let guestPlayer: Player;
   await new Promise((resolve) => setTimeout(resolve, 100));
 
   expect(
-    'the last person destroyed ends the game, which they are told; whoever was destroyed before has been told theirs',
-    [over, overs(host), overs(guest).length],
-    [['destroyed'], [['destroyed', false, null]], toldSoFar]
+    'the last person destroyed ends the game, which they are told; whoever was destroyed before is told the others’ game has ended',
+    [
+      over,
+      overs(host),
+      overs(guest).length - toldSoFar,
+      guest
+        .filter(({ channel }) => channel === 'gameOver')
+        .map(({ data }) => data.afterYours ?? null)
+        .at(-1),
+    ],
+    [['destroyed'], [['destroyed', false, null]], 1, true]
   );
 
   finish();

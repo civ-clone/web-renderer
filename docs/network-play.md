@@ -926,15 +926,20 @@ The computer plays for a person who isn't there once enough of the others agree,
   - the destroyed person's page is shown the ending, with "The game goes on for the other players.", and the game
     isn't marked as ended in their browser;
   - a turn of theirs that was under way is over, and no other is handed to them;
-  - they have no say on the computer's playing for anybody, and what they had said no longer counts. The one
-    exception is a destroyed host with nobody else left to say: then it is the hosting page's, so the game doesn't
-    wait on somebody for good;
-  - the ending can be closed with "Keep watching", and their page goes on showing the game;
+  - a guest who is destroyed has no say on the computer's playing for anybody, and what they had said no longer
+    counts. A host who is destroyed keeps theirs: the game is still theirs to pass on, and otherwise it could come
+    to wait on somebody with nobody left to say;
+  - the ending can be closed with "Keep watching", and their page stays in the game, showing what their
+    civilization last saw of the world and what they are told of it;
   - a page that wasn't there to hear it, or is loaded again, is told again as it comes back;
-  - when the game does end, they aren't told a second ending.
+  - when the game does end, they are told that the others' game has ended, and it is marked as ended in their
+    browser then.
 
   A host who is destroyed still hosts: leaving for the main menu takes the game from whoever is joined, as a host's
   leaving always does, and the ending says so where anybody is. Their copies are theirs to go on from.
+
+  A save made after somebody was destroyed doesn't say so: the game it opens no longer has their seat, and a file
+  that was to open as them opens as whoever's turn it is.
 
   Somebody away or gone whose seat is still a person's counts as a person, so the game doesn't end as destroyed
   while one of them is left. Somebody away by file who is destroyed isn't passed the file again, so learns of it

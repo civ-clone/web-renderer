@@ -123,9 +123,13 @@ export const openGameOver = (
     opened: Opened = closesWithGame(
       gameWindows.current().gameOver({
         reason: details.reason,
-        title: plainText(`GameOver.${details.reason}.title`, {
-          defaultValue: plainText('GameOver.ended.title'),
-        }),
+        // The others' game ending, after our own destruction (#2347), isn't ours a second time.
+        title:
+          details.afterYours === true && details.reason === 'destroyed'
+            ? plainText('GameOver.ended.title')
+            : plainText(`GameOver.${details.reason}.title`, {
+                defaultValue: plainText('GameOver.ended.title'),
+              }),
         // Destroyed with other people still playing (#2347): the game is theirs to go on with.
         text:
           details.goesOn === true
@@ -135,6 +139,8 @@ export const openGameOver = (
                   ? 'GameOver.goes-on.hosting'
                   : 'GameOver.goes-on'
               )}`
+            : details.afterYours === true && details.reason === 'destroyed'
+            ? plainText('GameOver.after-yours.destroyed')
             : endingText(details),
         score: details.score,
         rating: details.rating === null ? null : ratingText(details),

@@ -147,12 +147,15 @@ export const registerGameEnd = (
   // Whether we have been told our civilization is destroyed while the game went on for the others (#2347).
   let outOfIt = false;
 
-  // However the game ends, the ending window says so (#176). Our own destruction is one of the endings. Not to
-  //  somebody already told theirs: the game that ends later is the others'.
+  // However the game ends, the ending window says so (#176). Our own destruction is one of the endings. Somebody
+  //  already told theirs is told that the others' game has ended, which isn't theirs a second time.
   on('game:over', (gameResult: GameResult) => {
-    if (!outOfIt) {
-      transport.send('gameOver', over(gameResult));
-    }
+    transport.send(
+      'gameOver',
+      outOfIt
+        ? { ...over(gameResult), keepPlaying: false, afterYours: true }
+        : over(gameResult)
+    );
   });
 
   // A game saved after it ended, and before the players chose to keep playing, ends again as it loads.

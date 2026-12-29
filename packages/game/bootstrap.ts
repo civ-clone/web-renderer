@@ -39,7 +39,7 @@ import {
 } from '@civ-clone/ui-client/lib/mainMenu';
 import { isReplaceable } from '@civ-clone/ui-client/ReplaceableTransport';
 import { closeAllWindows } from '@civ-clone/ui-component-window/Window';
-import { closeOpened } from '@civ-clone/ui-platform/lib/opened';
+import { Opened, closeOpened } from '@civ-clone/ui-platform/lib/opened';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { tell } from '@civ-clone/ui-client/lib/messages';
 import offerPassOn, { PassingOnTo, askPlayFor } from './lib/passOn';
@@ -479,6 +479,7 @@ export class Renderer {
       // Whether it has ended, so its saves aren't Continue's to offer (#1180). Not a watched one's, whose ending is
       //  nobody's own.
       const ending = followEnding();
+      let endingWindow: Opened | null = null;
       // Which game a save being loaded is of, where it says.
       let loadedGame: unknown;
 
@@ -515,11 +516,24 @@ export class Renderer {
             }
           }
 
-          openGameOver(details, transport, {
+          // One ending at a time: a second said (#2347: told again on coming back, or the others' game ending
+          //  after our own destruction) takes the place of one still open.
+          endingWindow?.close();
+
+          const opened = openGameOver(details, transport, {
             observer: observerState !== null,
             leaving: allowLeaving,
             playingOn: (): void => ending.playedOn(details.game),
-          }).on('close', () => sounds.gameOverClosed());
+          });
+
+          endingWindow = opened;
+          opened.on('close', (): void => {
+            if (endingWindow === opened) {
+              endingWindow = null;
+            }
+
+            sounds.gameOverClosed();
+          });
         })
       );
 
