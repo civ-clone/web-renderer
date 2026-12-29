@@ -43,7 +43,8 @@
       text-align: left;
     }
 
-    input[type='text'] {
+    // A seat's name; the personality's code (#2361) is as wide as its own column.
+    input[type='text']:not([name='personality-code']) {
       width: 8em;
     }
 
