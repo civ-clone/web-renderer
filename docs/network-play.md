@@ -876,7 +876,7 @@ The computer plays for a person who isn't there once enough of the others agree,
   while it lasts, has a guest whose connection has gone or somebody the computer already plays for: counted, they
   could make what it takes more than those left could ever give.
 - **Where it is asked.** Where the game stops to be passed on, for somebody away or for a guest whose connection has
-  gone. With two people the dialog offers "Let the computer play for them". With more it offers to ask for it, and
+  gone. Where one person's say is enough, as with two people, the dialog offers "Let the computer play for them". Where it takes more it offers to ask for it, and
   says how many have agreed and how many it takes.
 - **Live,** each guest who is connected and hasn't said is asked once somebody has asked for it, and can agree or
   leave it. A guest whose connection has gone has no say while it is gone.

@@ -204,6 +204,8 @@ export class Game implements IGame {
   // Whom the computer plays for as the others agreed, by player id, until they are back: kept as what was agreed,
   //  and not worked out again from who said so, as who has a say changes with who is there.
   #agreed: Set<string> = new Set();
+  // How many it took when the game was last offered to be passed on, to tell whether that has changed.
+  #needed: number = 0;
   // What is being sent of it, each after the one before: it is packed as it goes, which takes a moment.
   #copiesSending: Promise<void> = Promise.resolve();
   // The people in the game who are neither at this page nor connected to it (#2128), by their player's id, each with the
@@ -1308,6 +1310,8 @@ export class Game implements IGame {
       this.#playedFor.delete(envelope.seat);
       this.#votes.delete(remote.client.player().id());
       this.#agreed.delete(remote.client.player().id());
+      // Before anything is counted: they are there again, with a say on whoever else the game waits for.
+      this.#copiesGone.delete(envelope.seat);
 
       // The game was waiting for them: it goes on, and there is nothing to pass on.
       if (this.#passingTo === remote.client.player().id()) {
@@ -1318,8 +1322,6 @@ export class Game implements IGame {
 
       // And the game for their copy, unless the one they say they have is the one they would be sent. What they say
       //  only ever decides that.
-      this.#copiesGone.delete(envelope.seat);
-
       if (this.#remotesGreeted) {
         const held = claimedFingerprint(envelope.copy);
 
@@ -1499,9 +1501,19 @@ export class Game implements IGame {
       .entries()
       .find((candidate) => candidate.id() === this.#passingTo);
 
-    if (player !== undefined) {
-      this.#passOn(player);
+    if (player === undefined) {
+      return;
     }
+
+    // With nobody having asked and the same number needed, there is nothing new to say, and the page that offers the
+    //  game isn't made to save and offer it again for a guest's connection coming or going.
+    const { agreed, needed } = this.#agreement(player.id());
+
+    if (agreed === 0 && needed === this.#needed) {
+      return;
+    }
+
+    this.#passOn(player);
   }
 
   // The game no longer waits for whoever it was to be passed on to: the page that offered it is told, and so is
@@ -2195,6 +2207,8 @@ export class Game implements IGame {
 
     // The others have agreed that the computer plays for them: the game doesn't stop.
     const agreement = this.#agreement(player.id());
+
+    this.#needed = agreement.needed;
 
     if (this.#agreed.has(player.id())) {
       this.#playAbsent(player);

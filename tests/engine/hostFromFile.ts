@@ -532,6 +532,22 @@ const play = (name: string, from: string, to?: string): void => {
 
       const before = [asks('bob').length, asks('cat').length];
 
+      // Before anybody has asked, Cat's connection goes and comes back: what it takes follows who is there to say.
+      if (how === 'counted') {
+        const needed = (): unknown =>
+          sent.filter(({ channel }) => channel === 'passOn').at(-1)!.data.votes
+            .needed;
+
+        receivers.get('remote')!({ seat: 'cat', gone: true });
+        await until(() => needed() === 1);
+
+        const without = needed();
+
+        receivers.get('remote')!({ seat: 'cat', here: true });
+        await until(() => needed() === 2);
+        report.votes = [without, needed()];
+      }
+
       // Ann asks for the computer to play for him: Cat is asked, and Bob, who isn't there, is not.
       receivers.get('playFor')!(null);
       await until(() => asks('cat').length > 0);
@@ -541,6 +557,7 @@ const play = (name: string, from: string, to?: string): void => {
       // Cat goes too, without saying: Ann is the only one left with a say, and has said. The computer plays.
       if (how === 'counted') {
         receivers.get('remote')!({ seat: 'cat', gone: true });
+
         await until(() => has('passOnOver'));
         report.over = has('passOnOver');
         receivers.get('save')!({ name: 'counted' });
@@ -590,10 +607,11 @@ const play = (name: string, from: string, to?: string): void => {
       receivers.get('remote')!({ seat: 'bob', here: true });
       receivers.get('save')!({ name: 'back' });
 
-      report.filed =
-        JSON.parse(
-          sent.filter(({ channel }) => channel === 'saveGame').at(-1)!.data.data
-        ).votes ?? null;
+      const back = JSON.parse(
+        sent.filter(({ channel }) => channel === 'saveGame').at(-1)!.data.data
+      );
+
+      report.filed = back.votes ?? back.playedFor ?? null;
 
       finish();
     }
@@ -1017,17 +1035,18 @@ if (scenario !== null) {
   const counted = run('host', first, '', 'counted');
 
   expect(
-    'one of them going without saying leaves those who are there to decide: what had been agreed is then enough, the game goes on, and its history says so once',
+    'what it takes follows who is there to say, as one of them goes and comes back; and one going without saying leaves those who are there to decide: what had been agreed is then enough, the game goes on, and its history says so once',
     [
       counted.refused,
       counted.failed,
+      counted.votes,
       counted.over,
       counted.filed,
       (counted.handovers as { seat: string; computer?: boolean }[]).filter(
         (handover) => handover.seat === Bob && handover.computer === true
       ).length,
     ],
-    [null, null, true, [Bob], 1]
+    [null, null, [1, 2], true, [Bob], 1]
   );
 
   const voted = run('host', played, '', 'voted');
