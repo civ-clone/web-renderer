@@ -219,8 +219,14 @@ const run = async (): Promise<void> => {
       paragraphs('One.\n\nTwo,\nstill two.\n \n\n\nThree.\n\n'),
       paragraphs('One line\nand another.'),
       paragraphs(''),
+      paragraphs('\n\n One. \n\n'),
     ],
-    [['One.', 'Two,\nstill two.', 'Three.'], 'One line\nand another.', '']
+    [
+      ['One.', 'Two,\nstill two.', 'Three.'],
+      'One line\nand another.',
+      '',
+      'One.',
+    ]
   );
 
   i18next.addResources('en', 'default', {

@@ -59,7 +59,7 @@ export const noticeText = (
   }) as unknown as string;
 
 /**
- * A text's paragraphs: what a blank line parts, each as its own. A text without one is given back as it is, for whatever
+ * A text's paragraphs: what a blank line parts, each as its own. A text without one is given back as a text, for whatever
  *  shows it to set as it always has.
  */
 export const paragraphs = (text: string): string | string[] => {
@@ -68,7 +68,7 @@ export const paragraphs = (text: string): string | string[] => {
     .map((part) => part.trim())
     .filter((part) => part !== '');
 
-  return parts.length > 1 ? parts : text;
+  return parts.length > 1 ? parts : parts[0] ?? '';
 };
 
 /** A notice's body, in its paragraphs (`paragraphs`): a story told over several is shown as it was written (#2124). */
