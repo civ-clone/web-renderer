@@ -6,6 +6,7 @@ import { GroundLayout, GroundPoint, GroundWorld } from './GroundLayout';
 export const squareLayout = ({
   height,
   width,
+  wrapsX = true,
   wrapsY,
 }: GroundWorld): GroundLayout => ({
   topologyId: 'square',
@@ -20,7 +21,8 @@ export const squareLayout = ({
     Math.floor(u),
     Math.floor(v),
   ],
-  period: () => ({ u: width, v: wrapsY ? height : null }),
+  period: () => ({ u: wrapsX ? width : null, v: wrapsY ? height : null }),
+  extent: () => ({ u: width, v: height }),
 });
 
 export default squareLayout;

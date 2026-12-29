@@ -194,9 +194,9 @@ ids.forEach((topologyId) => {
   layouts.forEach((layout) =>
     lattices.forEach(({ name, terrain, spacing, every, plantsOf }) => {
       const period = layout.period(),
-        cellsU = Math.round(period.u / spacing),
+        cellsU = Math.round(period.u! / spacing),
         cellsV = period.v === null ? null : Math.round(period.v / spacing),
-        stepU = period.u / cellsU,
+        stepU = period.u! / cellsU,
         stepV =
           period.v === null || cellsV === null ? spacing : period.v / cellsV,
         planted = new Map<string, string[]>(),

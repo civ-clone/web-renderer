@@ -42,13 +42,17 @@ export const standAt = ({
   u: number;
   v: number;
   own: number;
-  period: { u: number; v: number | null };
+  period: { u: number | null; v: number | null };
   latitudeAt: (v: number) => number;
   weights: (latitude: number) => readonly number[];
   pick?: number;
 }): number => {
-  const cellsU = Math.max(1, Math.round(period.u / STAND_SPACING)),
-    stepU = period.u / cellsU,
+  const cellsU =
+      period.u === null
+        ? null
+        : Math.max(1, Math.round(period.u / STAND_SPACING)),
+    stepU =
+      period.u === null || cellsU === null ? STAND_SPACING : period.u / cellsU,
     cellsV =
       period.v === null
         ? null
@@ -65,7 +69,7 @@ export const standAt = ({
       const i = i0 + di,
         j = j0 + dj,
         // The same centre at every copy of the world.
-        ci = ((i % cellsU) + cellsU) % cellsU,
+        ci = cellsU === null ? i : ((i % cellsU) + cellsU) % cellsU,
         cj = cellsV === null ? j : ((j % cellsV) + cellsV) % cellsV,
         cu = (i + 0.5 + (fractionOf(ci, cj, 0) - 0.5) * 0.8) * stepU,
         cv = (j + 0.5 + (fractionOf(ci, cj, 1) - 0.5) * 0.8) * stepV,

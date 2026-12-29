@@ -32,13 +32,15 @@ import { COVER, ICE_FACE, coverGlsl, glslNumber } from './terrain/cover';
 
 /**
  * How far across and down the ground each surface's texture reaches before it repeats: about `SURFACE_TILE`, as many
- *  whole times as fit the world's period (down, where it wraps over the poles).
+ *  whole times as fit the world's period (across where it goes round, and down where it wraps over the poles).
  */
 export const surfaceTile = (period: {
-  u: number;
+  u: number | null;
   v: number | null;
 }): [number, number] => [
-  period.u / Math.max(1, Math.round(period.u / SURFACE_TILE)),
+  period.u === null
+    ? SURFACE_TILE
+    : period.u / Math.max(1, Math.round(period.u / SURFACE_TILE)),
   period.v === null
     ? SURFACE_TILE
     : period.v / Math.max(1, Math.round(period.v / SURFACE_TILE)),
@@ -71,10 +73,7 @@ const made = (): Uint8Array => (surfacesMade ??= surfaceTextures());
  *  runs `extent` down from pole to pole.
  */
 export const landMaterial = (
-  period: {
-    u: number;
-    v: number | null;
-  },
+  period: { u: number | null; v: number | null },
   extent: number
 ): { material: MeshStandardMaterial; detail: DataArrayTexture } => {
   const detail = new DataArrayTexture(

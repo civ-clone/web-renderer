@@ -870,7 +870,13 @@ export class MapView3D implements MapRenderer {
         (u, v) => {
           // Somewhere the player chose: not where the camera was to go once the ring's moved on.
           this.#centreAfter = null;
-          this.#moveTo({ ...(this.#glide?.to ?? this.#orbit), focus: [u, v] });
+          // Settled, so a glide to a point by an edge ends where the camera stops, not short of its time.
+          this.#moveTo(
+            this.#settle({
+              ...(this.#glide?.to ?? this.#orbit),
+              focus: [u, v],
+            })
+          );
         }
       );
     }
@@ -3279,7 +3285,7 @@ export class MapView3D implements MapRenderer {
 
           // Where it is, or a world further on, as a name across the seam is laid past the edge.
           if (
-            [u, u + periodU].some(
+            (periodU === null ? [u] : [u, u + periodU]).some(
               (at) =>
                 at >= box.x - reach &&
                 at <= box.x + box.width + reach &&
@@ -3887,17 +3893,18 @@ export class MapView3D implements MapRenderer {
     }
 
     const [u, v] = this.#orbit.focus,
-      // From where the glide has it down the world, not where a pole holds the camera, so the next frame draws it where
-      //  it's put now.
-      glideV =
-        this.#period().v === null
-          ? glide.from.focus[1] +
-            (glide.to.focus[1] - glide.from.focus[1]) * glide.drawn
-          : v,
-      byU = orbit.focus[0] - u,
-      byV = orbit.focus[1] - glideV,
-      // Looking down as far as the camera does at that distance; but not kept within the poles, as the camera is each
-      //  frame: one end held there and not the other would shift what's between them.
+      period = this.#period(),
+      // From where the glide has it down the world, or across it, not where a pole or a side of the world holds the
+      //  camera, so the next frame draws it where it's put now.
+      glided = (axis: 0 | 1, held: number, stops: boolean): number =>
+        stops
+          ? glide.from.focus[axis] +
+            (glide.to.focus[axis] - glide.from.focus[axis]) * glide.drawn
+          : held,
+      byU = orbit.focus[0] - glided(0, u, period.u === null),
+      byV = orbit.focus[1] - glided(1, v, period.v === null),
+      // Looking down as far as the camera does at that distance; but not kept within the world's edges, as the camera
+      //  is each frame: one end held there and not the other would shift what's between them.
       zoomedEnd = (end: Orbit): Orbit => ({
         ...this.#settle({ ...end, distance: orbit.distance }),
         focus: [end.focus[0] + byU, end.focus[1] + byV],
@@ -4028,9 +4035,13 @@ export class MapView3D implements MapRenderer {
     const [tileX, tileY] = this.#land.layout.tileAt(...ground),
       worldWidth = this.world.width(),
       worldHeight = this.world.height(),
-      wrapsY = this.#period().v !== null;
+      period = this.#period();
 
-    if (!wrapsY && (tileY < 0 || tileY >= worldHeight)) {
+    // Past an edge of the world, where it has one: no tile.
+    if (
+      (period.v === null && (tileY < 0 || tileY >= worldHeight)) ||
+      (period.u === null && (tileX < 0 || tileX >= worldWidth))
+    ) {
       return null;
     }
 
@@ -4266,18 +4277,18 @@ export class MapView3D implements MapRenderer {
   }
 
   // The square the camera looks at, on the world: past a pole the camera stops at, the row at that pole, not the far
-  //  one's.
+  //  one's, and past a side of a world that doesn't go round, the column at that side.
   #centreSquare(): Coordinate {
     const [x, y] = this.#land.layout.tileAt(...this.#orbit.focus),
-      width = this.world.width(),
-      height = this.world.height();
+      period = this.#period(),
+      on = (at: number, size: number, stops: boolean): number =>
+        stops
+          ? Math.min(size - 1, Math.max(0, at))
+          : ((at % size) + size) % size;
 
     return {
-      x: ((x % width) + width) % width,
-      y:
-        this.#period().v === null
-          ? Math.min(height - 1, Math.max(0, y))
-          : ((y % height) + height) % height,
+      x: on(x, this.world.width(), period.u === null),
+      y: on(y, this.world.height(), period.v === null),
     };
   }
 
@@ -4476,7 +4487,7 @@ export class MapView3D implements MapRenderer {
         ),
       },
       period,
-      this.#land.extentV(),
+      this.#land.layout.extent(),
       // As wide as the canvas is for its height, or as wide as it's tall before it's laid out.
       width > 0 && height > 0 ? width / height : 1,
       look
@@ -4485,7 +4496,7 @@ export class MapView3D implements MapRenderer {
 
   // How far along the world repeats as the camera goes round it: across, and down unless it doesn't wrap over the poles
   //  or the player stops the camera at them (`lockVerticalEdges`).
-  #period(): { u: number; v: number | null } {
+  #period(): { u: number | null; v: number | null } {
     const period = this.#land.layout.period(),
       // Before the portal's made, as the view starts, as it started.
       locked = this.portal?.lockVerticalEdges() ?? this.#lockAtStart;

@@ -33,11 +33,13 @@ export class Minimap3D {
   // How far the ground runs across and down.
   #across: number;
   #down: number;
-  // How far down the ground repeats, where the world wraps over the poles.
+  // How far across the ground repeats, where the world goes round, and down, where it wraps over the poles.
+  #periodU: number | null;
   #periodV: number | null;
   // The overview without the camera's patch, drawn when squares change.
   #overview: HTMLCanvasElement;
-  // Where each square is drawn: where it is, a world to the left, and a world up where the world wraps over the poles.
+  // Where each tile is drawn: where it is, a world to the left where the world goes round, and a world up where it
+  //  wraps over the poles.
   #copies: [number, number][];
   #onPick: (u: number, v: number) => void;
   #click = (event: MouseEvent): void => {
@@ -58,25 +60,22 @@ export class Minimap3D {
     this.#canvas = canvas;
     this.#layout = layout;
     this.#world = world;
-    this.#across = layout.period().u;
+    this.#across = layout.extent().u;
     this.#down = extentV;
     this.#onPick = onPick;
     this.#overview = document.createElement('canvas');
 
-    const { v: periodV } = layout.period();
+    const { u: periodU, v: periodV } = layout.period();
 
+    this.#periodU = periodU;
     this.#periodV = periodV;
 
-    this.#copies = [
-      [0, 0],
-      [-this.#across, 0],
-      ...(periodV === null
-        ? []
-        : ([
-            [0, -periodV],
-            [-this.#across, -periodV],
-          ] as [number, number][])),
-    ];
+    this.#copies = (periodU === null ? [0] : [0, -periodU]).flatMap((across) =>
+      (periodV === null ? [0] : [0, -periodV]).map((down): [number, number] => [
+        across,
+        down,
+      ])
+    );
 
     const width = Math.max(1, Math.round(this.#across * PX_PER_UNIT)),
       height = Math.max(1, Math.round(this.#down * PX_PER_UNIT));
@@ -144,8 +143,9 @@ export class Minimap3D {
         }
 
         context.fillStyle = terrainEntry(tile.terrain._).colour;
-        // The squares at the right edge spill past it, and at the bottom where the world wraps over the poles: they're
-        //  drawn again a world to the left, and up, where the overview shows the rest of them.
+        // The tiles at the right edge of a world that goes round spill past it, and at the bottom where the world
+        //  wraps over the poles: they're drawn again a world to the left, and up, where the overview shows the rest of
+        //  them.
         this.#copies.forEach(([across, down]) => {
           this.#outline(context, x, y, across, down);
           context.fill();
@@ -181,16 +181,17 @@ export class Minimap3D {
     );
   }
 
-  // A point on the ground on the overview, at every copy that could show on it: where it is, a world either side, and a
-  //  world up and down where the world wraps over the poles.
-  #everywhere(u: number, v: number): [number, number][] {
-    const downs =
-      this.#periodV === null ? [0] : [-this.#periodV, 0, this.#periodV];
+  // How far along each copy of the world that could show on the overview is: this one, and one either side where the
+  //  world repeats every `period`.
+  #laps(period: number | null): number[] {
+    return period === null ? [0] : [-period, 0, period];
+  }
 
-    return downs.flatMap((down) =>
-      [-this.#across, 0, this.#across].map((across) =>
-        this.#px(u + across, v + down)
-      )
+  // A point on the ground on the overview, at every copy that could show on it: where it is, a world either side
+  //  where the world goes round, and a world up and down where it wraps over the poles.
+  #everywhere(u: number, v: number): [number, number][] {
+    return this.#laps(this.#periodV).flatMap((down) =>
+      this.#laps(this.#periodU).map((across) => this.#px(u + across, v + down))
     );
   }
 
@@ -227,17 +228,16 @@ export class Minimap3D {
     context.strokeStyle = '#ffffff';
     context.lineWidth = 1;
 
-    // Taken into the world's period, and drawn at each copy that could show on the overview: across, and down too where
-    //  the world wraps over the poles.
-    const periodV = this.#periodV,
-      left = Math.min(...patch.map(([u]) => u)),
-      top = Math.min(...patch.map(([, v]) => v)),
-      shift = -this.#across * Math.floor(left / this.#across),
-      shiftV = periodV === null ? 0 : -periodV * Math.floor(top / periodV),
-      downs = periodV === null ? [0] : [-periodV, 0, periodV];
+    // Taken into the world's period, and drawn at each copy that could show on the overview: across where the world
+    //  goes round, and down where it wraps over the poles. Where it has an edge, it's drawn where it is, and what of
+    //  it is past the edge isn't on the overview.
+    const into = (least: number, period: number | null): number =>
+        period === null ? 0 : -period * Math.floor(least / period),
+      shift = into(Math.min(...patch.map(([u]) => u)), this.#periodU),
+      shiftV = into(Math.min(...patch.map(([, v]) => v)), this.#periodV);
 
-    downs.forEach((down) =>
-      [-this.#across, 0, this.#across].forEach((copy) => {
+    this.#laps(this.#periodV).forEach((down) =>
+      this.#laps(this.#periodU).forEach((copy) => {
         context.beginPath();
         patch.forEach(([u, v], index) => {
           const [px, py] = this.#px(u + shift + copy, v + shiftV + down);

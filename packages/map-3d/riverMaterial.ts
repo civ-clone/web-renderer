@@ -111,20 +111,21 @@ export const flowRivers = (
 };
 
 /**
- * A noise's lattice on a world repeating every `period` (`v` null where it doesn't repeat down), about `perUnit` cells
+ * A noise's lattice on a world repeating every `period` (null the way it doesn't repeat), about `perUnit` cells
  *  to a unit: how many cells to a unit across and down, a whole number of them in each period, and how many that is
  *  (0 where it doesn't repeat), so the noise repeats with the world, the same at every copy of it.
  */
 export const latticeOf = (
-  period: { u: number; v: number | null },
+  period: { u: number | null; v: number | null },
   perUnit: number
 ): [scaleU: number, scaleV: number, cellsU: number, cellsV: number] => {
-  const cellsU = Math.max(1, Math.round(period.u * perUnit)),
+  const cellsU =
+      period.u === null ? 0 : Math.max(1, Math.round(period.u * perUnit)),
     cellsV =
       period.v === null ? 0 : Math.max(1, Math.round(period.v * perUnit));
 
   return [
-    cellsU / period.u,
+    period.u === null ? perUnit : cellsU / period.u,
     period.v === null ? perUnit : cellsV / period.v,
     cellsU,
     cellsV,
@@ -139,10 +140,7 @@ export const latticeOf = (
  *  meet in a low sun without a seam.
  */
 export const riverMaterial = (
-  period: {
-    u: number;
-    v: number | null;
-  },
+  period: { u: number | null; v: number | null },
   sky: Color,
   lakes: DataTexture,
   ground: Ground,

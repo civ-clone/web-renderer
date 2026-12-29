@@ -231,6 +231,9 @@ expect(
   [true, true, DISTANCE_MIN, DISTANCE_MAX]
 );
 
+// A world 80 across, as these all are, and `v` down.
+const down = (v: number): { u: number; v: number } => ({ u: 80, v });
+
 const wraps = { u: 80, v: 50 },
   stops = { u: 80, v: null };
 
@@ -248,15 +251,15 @@ const downward: Orbit = {
 expect(
   'its focus is kept on the world: round its period, and within its rows where it does not wrap over the poles, as far from each edge as leaves a third of the screen past it',
   [
-    settled({ ...orbits[0]!, focus: [-3, 52] }, wraps, 50).focus,
-    settled({ ...downward, focus: [83, -4] }, stops, 47).focus.map(
+    settled({ ...orbits[0]!, focus: [-3, 52] }, wraps, down(50)).focus,
+    settled({ ...downward, focus: [83, -4] }, stops, down(47)).focus.map(
       (value) => Math.round(value * 1e6) / 1e6
     ),
-    settled({ ...downward, focus: [10, 49] }, stops, 47).focus.map(
+    settled({ ...downward, focus: [10, 49] }, stops, down(47)).focus.map(
       (value) => Math.round(value * 1e6) / 1e6
     ),
     // Well inside the world, it's left where it is.
-    settled(downward, stops, 47).focus,
+    settled(downward, stops, down(47)).focus,
     BEYOND_EDGE,
   ],
   [
@@ -286,7 +289,7 @@ const extent = 60,
         orbit: settled(
           { ...orbit, distance, focus: [12.5, v] },
           stops,
-          extent,
+          down(extent),
           aspect
         ),
       }))
@@ -331,7 +334,7 @@ const raised = [0.3, 0.8].flatMap((look) =>
         orbit: settled(
           { ...orbit, distance, focus: [12.5, v] },
           stops,
-          extent,
+          down(extent),
           aspect,
           look
         ),
@@ -403,13 +406,125 @@ expect(
   [true, true, true, true, true, true]
 );
 
+// A world with edges at its sides too (#2451), 80 across and 60 down: the same at its left and right edges, and both
+//  at a corner.
+const edged = { u: null, v: null },
+  acrosses = ({ orbit }: { orbit: Orbit }): number[] =>
+    marks.map((mark) => groundAt(orbit, 0, mark, aspect)?.[0] ?? NaN),
+  pushedAcross = orbits.flatMap((orbit) =>
+    [4, 20, 45].flatMap((distance) =>
+      [-500, 500].flatMap((u) =>
+        [-500, 30, 500].map((v) => ({
+          past: [u, v],
+          orbit: settled(
+            { ...orbit, distance, focus: [u, v] },
+            edged,
+            { u: 80, v: extent },
+            aspect
+          ),
+        }))
+      )
+    )
+  );
+
+expect(
+  'pushed past a side of a world that does not go round, the camera stops with a third of the screen past it and no more, as at a pole, however it is turned, tilted and drawn back; at a corner both hold',
+  [
+    pushedAcross.filter(
+      (each) =>
+        acrosses(each).some((u) => !(u >= -1e-6 && u <= 80 + 1e-6)) ||
+        downs(each).some((v) => !(v >= -1e-6 && v <= extent + 1e-6))
+    ).length,
+    // A mark over the side itself; and, pushed past a pole too, one over the pole.
+    pushedAcross.filter(
+      (each) =>
+        !acrosses(each).some((u) => near(u, each.past[0]! < 0 ? 0 : 80, 1e-6))
+    ).length,
+    pushedAcross.filter(
+      (each) =>
+        each.past[1] !== 30 &&
+        !downs(each).some((v) => near(v, each.past[1]! < 0 ? 0 : extent, 1e-6))
+    ).length,
+    // Not pushed down the world, it's left where it is down it.
+    pushedAcross.filter(
+      (each) => each.past[1] === 30 && !near(each.orbit.focus[1], 30)
+    ).length,
+    // Looking straight down, by the screen's width at a side, as by its height at a pole.
+    settled(
+      { ...downward, focus: [-4, -4] },
+      edged,
+      down(47),
+      aspect
+    ).focus.map((value) => Math.round(value * 1e6) / 1e6),
+    settled(
+      { ...downward, focus: [99, 99] },
+      edged,
+      down(47),
+      aspect
+    ).focus.map((value) => Math.round(value * 1e6) / 1e6),
+    // The limit across is the limit down for a camera turned a quarter of the way round.
+    near(
+      edgeInset(orbits[0]!, aspect, -1, 0.3, true),
+      edgeInset(
+        { ...orbits[0]!, yaw: orbits[0]!.yaw + Math.PI / 2 },
+        aspect,
+        -1,
+        0.3
+      )
+    ),
+    // Looking at high land close in, its focus is never past a side or a pole itself.
+    orbits
+      .flatMap((orbit) =>
+        [-500, 500].flatMap((u) =>
+          [-500, 500].map(
+            (v) =>
+              settled(
+                { ...orbit, distance: 2, focus: [u, v] },
+                edged,
+                { u: 80, v: extent },
+                aspect,
+                0.9
+              ).focus
+          )
+        )
+      )
+      .filter(([u, v]) => !(u! >= 0 && u! <= 80 && v! >= 0 && v! <= extent))
+      .length,
+    // A glide across it goes straight there, not the short way round a world that isn't round; and one copy's drawn.
+    between(
+      { ...downward, focus: [2, 20] },
+      { ...downward, focus: [78, 20] },
+      0.5,
+      edged
+    ).focus,
+    copiesNear([79, 2], 300, edged),
+    sightFor(20, edged).far === sightFor(20).far,
+  ],
+  [
+    0,
+    0,
+    0,
+    0,
+    [Math.round(third * aspect * 1e6) / 1e6, Math.round(third * 1e6) / 1e6],
+    [
+      Math.round((80 - third * aspect) * 1e6) / 1e6,
+      Math.round((47 - third) * 1e6) / 1e6,
+    ],
+    true,
+    0,
+    [40, 20],
+    [[0, 0]],
+    true,
+  ]
+);
+
 // Drawn back past where the two limits cross, tilted, so they aren't alike: the camera moves smoothly, never jumping.
 const sweep = Array.from({ length: 2001 }, (_, n) => 10 + n * 0.02).map(
     (distance) =>
       settled(
         { focus: [10, -500], yaw: 0.3, pitch: PITCH_MIN, distance },
         stops,
-        12,
+        down(12),
         aspect
       ).focus[1]
   ),
@@ -435,15 +550,23 @@ expect(
 expect(
   'drawn so far back that it cannot keep that far from both edges, it is kept midway between them; and a world that wraps over the poles has no limit there, whatever the screen',
   [
-    settled({ ...downward, distance: 90, focus: [10, 3] }, stops, 12, aspect)
-      .focus,
-    settled({ ...downward, distance: 90, focus: [10, 11] }, stops, 12, aspect)
-      .focus,
-    settled({ ...downward, focus: [10, 0.25] }, wraps, 50, aspect).focus,
-    settled({ ...downward, focus: [10, 50.5] }, wraps, 50, aspect).focus,
+    settled(
+      { ...downward, distance: 90, focus: [10, 3] },
+      stops,
+      down(12),
+      aspect
+    ).focus,
+    settled(
+      { ...downward, distance: 90, focus: [10, 11] },
+      stops,
+      down(12),
+      aspect
+    ).focus,
+    settled({ ...downward, focus: [10, 0.25] }, wraps, down(50), aspect).focus,
+    settled({ ...downward, focus: [10, 50.5] }, wraps, down(50), aspect).focus,
     // Across, the world goes round as it did, with no limit, on either.
-    settled({ ...downward, focus: [-0.25, 20] }, stops, 47, aspect).focus,
-    settled({ ...downward, focus: [80.25, 20] }, wraps, 50, aspect).focus,
+    settled({ ...downward, focus: [-0.25, 20] }, stops, down(47), aspect).focus,
+    settled({ ...downward, focus: [80.25, 20] }, wraps, down(50), aspect).focus,
   ],
   [
     [10, 6],
@@ -473,11 +596,11 @@ const across = between(
 expect(
   'a glide goes the short way round the world and round the compass, and starts and ends where it should',
   [
-    near(settled(across, wraps, 50).focus[0], 0) ||
-      near(settled(across, wraps, 50).focus[0], 80),
+    near(settled(across, wraps, down(50)).focus[0], 0) ||
+      near(settled(across, wraps, down(50)).focus[0], 80),
     near(Math.cos(across.yaw), 1),
     ends[0]!.focus,
-    [settled(ends[1]!, wraps, 50).focus, ends[1]!.distance],
+    [settled(ends[1]!, wraps, down(50)).focus, ends[1]!.distance],
   ],
   [true, true, [78, 10], [[2, 12], 30]]
 );

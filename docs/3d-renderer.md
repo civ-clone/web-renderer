@@ -482,8 +482,28 @@ interface GroundLayout {
   world.
   - As built (#2483): past the poles of a world that doesn't wrap over them, or that the player stops the camera at,
     there's the cloud that covers what's never been seen (§4.5), not the sky's flat colour, and the camera stops with
-    no more than a third of the screen past the pole (§9.1). The world's only edges on the 3D map are its poles: it
-    still goes round east to west whatever the world says (#2451).
+    no more than a third of the screen past the pole (§9.1).
+  - As built (#2451): a world with edges at its sides (#2354, `wrapsX` false), such as a scenario's map, isn't drawn
+    round east to west either. Before, `packages/map-3d` never read `wrapsX`, and such a world was repeated, with its
+    units, cities and names in the copies.
+    - **One rule for both ways.** A layout's `period()` is nothing across (`u`) where the world doesn't go round, as
+      it was already nothing down (`v`) where it doesn't wrap over the poles, and `extent()` says how far the world
+      runs each way: its period, or to the far side of its last column and the bottom of its last row (half a tile
+      further across than its width on the staggered and hexagonal grids, whose odd rows are set in). Everything that
+      asked "does it repeat down?" asks the same across: the copies drawn (`copiesNear`), the short way for a glide, a
+      walk or a shot (`between`, `Walks`), the tile under the pointer (none past a side), the tile the camera looks at
+      (the first or last column's past a side), the minimap's tiles and its outline of the view (drawn once, not a
+      world along), the names of landmarks, and every noise and lattice fitted to the world (`periodicNoise`,
+      `latticeOf`, the stands, the waves, the wind), which just isn't fitted the way the world doesn't repeat.
+    - **The land** doesn't read across the seam: the relief has no tile past a side (`ReliefSource#wrapsX`), so
+      mountains in the last column don't shape the first column's land, a lake at a side isn't taken for a closed one,
+      and a river, a road or a border doesn't join across (their neighbours are the topology's, which has none there).
+    - **The camera** stops at a side as it does at a pole, with no more than a third of the screen past it (§9.1), and
+      at a corner at both.
+    - **Past a side** it's the same bank of cloud as past a pole, with the sea under its edge (§4.5), going round a
+      corner where a side meets a pole; and what's laid on the land is clipped at the sides as at the poles
+      (`sidesAt`), for a staggered or hex world's odd rows, whose fields reach past it.
+    - A world that goes round is drawn as it was.
 - **How far the camera sees:** capped by a far distance with haze, so a low view doesn't draw the whole world over and
   over.
 
@@ -941,6 +961,11 @@ blended across squares.
     - The sea has no land to read past a pole: there it's open sea (`OPEN_SEA`), shelving to that from the pole's own
       row, so a pole's land has a shore under the cloud and not the sky. It runs on for `PAST_EDGE` (0.75) past the
       pole, well past where the cloud's whole; further out it's left out as before.
+    - **Past a side** of a world that doesn't go round (#2451) it's the same: how far past an edge a point is
+      (`pastEdges` in both shaders) counts the sides as it does the poles, each only where the world doesn't wrap that
+      way, and round a corner where a side meets a pole (`EDGE_CORNER`, 0.45: less than half a tile, so the corner's
+      own tile is no more under cloud than any other at an edge). The land's points are held at the side's own column
+      past it (`heldIn`), and the texture isn't repeated across.
   - The map draws frames while any is clearing. It clears at once under reduced motion, or with no frames to clear over.
   - A chunk laid sends the whole texture again, as before. Between those, each frame sends only the points clearing,
     unless more than `WHOLE_FROM` (4,096, about 64 squares) are, or what was last asked was never sent (the context
@@ -3387,7 +3412,9 @@ mapEvent:
   - The page resized, the camera's settled again at once, as the limit goes by the screen's shape.
   - Drawn so far back that it can't keep that far from both poles, the camera's kept midway between where each would
     hold it, as the 2D map centres a world smaller than its view.
-  - Across, the world goes round on the 3D map whatever the world says (#2451), so there's no limit there yet.
+  - Across, a world with edges at its sides (#2451) is the same: `edgeInset` measures to the west or east edge with
+    the camera turned a quarter of the way round, and `settled` holds the focus between the two. At a corner both
+    limits hold. A world that goes round has no limit across.
 
 - **As built (slice 1.2):** `packages/map-3d/camera/orbit.ts`, and `CameraInput.ts` for the mouse, the wheel and touch. The distance runs from 2 to 90 world units (5 at the nearest until #1573's buildings had detail to show close up),
   24 by default, and a step of zoom brings the camera 1.12 times nearer. The haze starts at 1.2 times the distance and

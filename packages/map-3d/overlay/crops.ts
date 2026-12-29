@@ -172,7 +172,7 @@ export const cropAt = (
   terrain: string,
   u: number,
   v: number,
-  period: { u: number; v: number | null },
+  period: { u: number | null; v: number | null },
   latitudeAt: (v: number) => number
 ): CropKind => {
   // The terrain's own crops, not a property every object inherits: a terrain named `toString` grows Grassland's too,

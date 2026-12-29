@@ -50,10 +50,10 @@ export type WindUniforms = {
 /**
  * The wind's uniforms for a world repeating every `period`: its gusts' waves across the land, as many to its period
  *  each way as are about `WIND.apart` apart (a whole number of them, so they're the same at every copy of the world;
- *  none down a world that doesn't repeat down, as they're along the wind, which is mostly across it).
+ *  just `WIND.apart` apart the way a world doesn't repeat).
  */
 export const windUniforms = (period: {
-  u: number;
+  u: number | null;
   v: number | null;
 }): WindUniforms => {
   const across = Math.cos(WIND.towards),
@@ -72,7 +72,9 @@ export const windUniforms = (period: {
     plumePhase: { value: 0 },
     windWave: {
       value: [
-        waves(period.u, across),
+        period.u === null
+          ? (Math.PI * 2 * across) / WIND.apart
+          : waves(period.u, across),
         period.v === null
           ? (Math.PI * 2 * down) / WIND.apart
           : waves(period.v, down),

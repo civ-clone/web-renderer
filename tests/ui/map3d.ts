@@ -297,6 +297,8 @@ const staged: string[] = [],
   asidesSeen: Orbit[] = [],
   // How far down the world the stage was asked to draw it round, each time it was asked for a view.
   seenDown: (number | null | undefined)[] = [],
+  // And across it.
+  seenAcross: (number | null | undefined)[] = [],
   // Every chunk of land built, in order, again or not.
   chunkBuilds: string[] = [],
   // What's laid on the land of each chunk made since, by `i,j`, or nothing.
@@ -594,6 +596,7 @@ const staged: string[] = [],
       asidesSeen.splice(0, asidesSeen.length, ...asides);
       lookedAt.splice(0, 3, orbit.focus[0], orbit.focus[1], height);
       seenDown.push(period?.v);
+      seenAcross.push(period?.u);
 
       if (viewsStaged) {
         staged.push('view');
@@ -3144,6 +3147,87 @@ chooseMapTileset('square', '');
 
   chooser.dispose();
 
+  // A world with edges at its sides too (#2451), as a scenario's map has: the camera stops at them as it does at a
+  //  pole, the world's drawn once, and there's no tile past a side to pick.
+  const roundAcross = seenAcross.at(-1),
+    edgedView = makeMapView({
+      ...deps2D,
+      mapPortal: ownCanvas,
+      world: {
+        ...worldData,
+        wrapsX: false,
+        wrapsY: false,
+      } as unknown as WorldData,
+    }) as MapView3D,
+    edgedShape = box.width / box.height,
+    edgedLook = (): number =>
+      Math.max(0, edgedView.land().heightAt(...edgedView.orbit().focus)),
+    pushedTo = (u: number, v: number): [number, number] => {
+      edgedView.setOrbit({ ...edgedView.orbit(), distance: 3, focus: [u, v] });
+
+      return [...edgedView.orbit().focus] as [number, number];
+    },
+    insetAt = (towards: -1 | 1, across: boolean): number =>
+      edgeInset(edgedView.orbit(), edgedShape, towards, edgedLook(), across),
+    west = pushedTo(-100, 2),
+    westInset = insetAt(-1, true),
+    westCentre = edgedView.portal.center(),
+    edgedPicked: string[] = [],
+    edgedClick = (clientX: number): void =>
+      ['pointerdown', 'pointerup'].forEach((type) =>
+        ownCanvas.dispatchEvent(
+          Object.assign(new Event(type), {
+            clientX,
+            clientY: box.height / 2,
+            button: 0,
+            pointerId: 1,
+            isPrimary: true,
+            pointerType: 'mouse',
+            timeStamp: 0,
+          })
+        )
+      );
+
+  edgedView.pickTile(
+    () => true,
+    (tile) => void edgedPicked.push(`${tile.x},${tile.y}`),
+    'Where?'
+  );
+  // A third of the way from the screen's middle to its side is over the world's edge: well left of that, there's no
+  //  tile; just right of it, the first column's.
+  edgedClick(box.width * 0.1);
+
+  const pickedPast = [edgedPicked.length, edgedView.picking()];
+
+  edgedClick(box.width * 0.4);
+
+  const east = pushedTo(100, 2),
+    eastInset = insetAt(1, true),
+    eastCentre = edgedView.portal.center(),
+    corner = pushedTo(-100, -100),
+    cornerInsets = [insetAt(-1, true), insetAt(-1, false)],
+    edgedAcross = seenAcross.at(-1);
+
+  edgedView.dispose();
+
+  expect(
+    'on a world with edges at its sides, the camera stops at each with a third of the screen past it and no more, and at a corner at both; it looks at a tile in the first column, or the last; the world’s drawn once, not round; and a click past a side picks nothing, where one inside it picks the first column’s tile',
+    [
+      [
+        Math.abs(west[0] - westInset) < 0.01 && west[1] === 2,
+        Math.abs(east[0] - (4 - eastInset)) < 0.01 && east[1] === 2,
+        westInset > 0 && westInset < 1 && eastInset > 0 && eastInset < 1,
+        Math.abs(corner[0] - cornerInsets[0]!) < 0.01 &&
+          Math.abs(corner[1] - cornerInsets[1]!) < 0.01,
+      ],
+      [westCentre.x, eastCentre.x],
+      [roundAcross, edgedAcross],
+      pickedPast,
+      edgedPicked.map((at) => at.split(',')[0]),
+    ],
+    [[true, true, true, true], [0, 3], [4, null], [0, true], ['0']]
+  );
+
   // The mouse resting on a square: its tooltip opens after a moment, through the page's own; a key closes it, and while
   //  the other players move none opens.
   // Whose map it is is asked each time, as a watcher's change of view may make it another's (#1239).
@@ -3676,7 +3760,7 @@ chooseMapTileset('square', '');
         ...settled(
           { ...of.orbit(), focus: middleOf(tile) },
           { u: 4, v: null },
-          of.land().extentV(),
+          of.land().layout.extent(),
           box.width / box.height,
           Math.max(0, of.land().heightAt(over[0], over[1]))
         ).focus,

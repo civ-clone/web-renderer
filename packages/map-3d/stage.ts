@@ -454,7 +454,7 @@ export interface Stage {
   view(
     orbit: Orbit,
     height: number,
-    period?: { u: number; v: number | null },
+    period?: { u: number | null; v: number | null },
     asides?: readonly Orbit[]
   ): void;
   /**
@@ -546,7 +546,7 @@ type PlantModel = {
 
 export type StageOptions = {
   // How far along the world repeats, across and down (`null` down for a world that doesn't wrap over the poles).
-  period: { u: number; v: number | null };
+  period: { u: number | null; v: number | null };
   // How the land's points lie on the ground, for the sea's surface to read their heights.
   ground: Ground;
   // The grid the world's squares lie on, for its lines (`grid.ts`): the square grid's, where it's not said.
@@ -687,7 +687,7 @@ const SKY = 0x9fb3c4,
 export const copiesNear = (
   focus: readonly [number, number],
   sight: number,
-  period: { u: number; v: number | null }
+  period: { u: number | null; v: number | null }
 ): [number, number][] => {
   const along = (middle: number, span: number | null): number[] => {
     if (span === null) {
@@ -720,7 +720,7 @@ export const copiesNear = (
  */
 export const markerSight = (
   orbit: Orbit,
-  period?: { u: number; v: number | null }
+  period?: { u: number | null; v: number | null }
 ): number =>
   Math.min(sightFor(orbit.distance, period).far, orbit.distance * 2.2);
 
@@ -801,7 +801,7 @@ export const letGoOfSkeletons = (drawn: Object3D): void =>
  */
 export const sightOf = (
   orbit: Orbit,
-  period: { u: number; v: number | null }
+  period: { u: number | null; v: number | null }
 ): {
   near: number;
   far: number;
@@ -824,7 +824,7 @@ export const sightOf = (
  */
 export const sightOfAll = (
   orbits: readonly [Orbit, ...Orbit[]],
-  period: { u: number; v: number | null }
+  period: { u: number | null; v: number | null }
 ): ReturnType<typeof sightOf> => {
   const [first, ...others] = orbits,
     own = sightOf(first, period);
@@ -850,6 +850,12 @@ export const sightOfAll = (
 export const polesAt = (extent: number): Plane[] => [
   new Plane(new Vector3(0, 0, 1), 0),
   new Plane(new Vector3(0, 0, -1), extent),
+];
+
+/** The planes that keep what lies between the sides of a world that doesn't go round, from 0 to `extent` across. */
+export const sidesAt = (extent: number): Plane[] => [
+  new Plane(new Vector3(1, 0, 0), 0),
+  new Plane(new Vector3(-1, 0, 0), extent),
 ];
 
 /**
@@ -1008,7 +1014,7 @@ export const aimCameras = (
   sun: DirectionalLight,
   orbit: Orbit,
   height: number,
-  seen: { u: number; v: number | null },
+  seen: { u: number | null; v: number | null },
   [low, high]: readonly [number, number]
 ): { near: number; far: number } => {
   const [u, v] = orbit.focus,
@@ -1257,6 +1263,10 @@ export const createStage: StageFactory = (
     //  drawn a period round too, where the land is theirs: `overlayCopies`).
     extent = ground.rows * ground.spacingV,
     poles = polesAt(extent),
+    // And at the sides of a world that doesn't go round (#2451), where a staggered or hex world's odd rows' fields
+    //  reach past it the same way: those planes too, each set made once.
+    sides = sidesAt(ground.columns * ground.spacingU),
+    edges = [...poles, ...sides],
     // What's marked on each square, and, once its unit's faded, how solid and with what materials of its own.
     markers = new Map<string, Marked>(),
     // The squares whose stacks idle (`idle`), and how far into their clips, by the clock, they were last posed.
@@ -2066,7 +2076,7 @@ export const createStage: StageFactory = (
   const aim = (
     orbit: Orbit,
     height: number,
-    seen: { u: number; v: number | null }
+    seen: { u: number | null; v: number | null }
   ): void => {
     const [u, v] = orbit.focus,
       heights = landHeights(),
@@ -2108,7 +2118,7 @@ export const createStage: StageFactory = (
   const view = (
     orbit: Orbit,
     height: number,
-    seen: { u: number; v: number | null } = period,
+    seen: { u: number | null; v: number | null } = period,
     others: readonly Orbit[] = []
   ): void => {
     const sight = sightOfAll([orbit, ...others], seen);
@@ -2120,7 +2130,14 @@ export const createStage: StageFactory = (
     //  cloud that covers what's never been seen, carried on past them (#2483), with the sea under its edge.
     water.pastThePoles(seen.v !== null);
     clouds.pastThePoles(seen.v !== null);
-    overlayMaterial.clippingPlanes = seen.v === null ? poles : null;
+    overlayMaterial.clippingPlanes =
+      seen.u === null
+        ? seen.v === null
+          ? edges
+          : sides
+        : seen.v === null
+        ? poles
+        : null;
     hazeMaterial.clippingPlanes = overlayMaterial.clippingPlanes;
     glowing.clippingPlanes = overlayMaterial.clippingPlanes;
     smoking.clippingPlanes = overlayMaterial.clippingPlanes;

@@ -25,8 +25,9 @@ export type ChunkGrid = {
   stepsV: number;
   spacingU: number;
   spacingV: number;
-  // Whether the world wraps down, over its poles, as it always does across.
+  // Whether the world wraps down, over its poles, and across, as it does unless it's said not to.
   wrapsV?: boolean;
+  wrapsU?: boolean;
 };
 
 /** A chunk's points, as three.js takes them, relative to the chunk's corner at (`u`, `v`). */
@@ -79,8 +80,9 @@ export const chunkGrid = (
   rows: number,
   { size = 16, perUnit = 8 }: { size?: number; perUnit?: number } = {}
 ): ChunkGrid => {
-  const { u: across, v: down } = layout.period(),
-    // A world that doesn't wrap over the poles: down to the last row's bottom.
+  const { u: round, v: down } = layout.period(),
+    // A world that doesn't go round: across to the far side of its last column, and down to its last row's bottom.
+    across = round ?? layout.extent().u,
     extentV =
       down ??
       Math.max(
@@ -100,6 +102,7 @@ export const chunkGrid = (
     spacingU: across / chunksU / stepsU,
     spacingV: extentV / chunksV / stepsV,
     wrapsV: down !== null,
+    wrapsU: round !== null,
   };
 };
 
@@ -126,7 +129,8 @@ export const carriedBy = (
 /**
  * The courses within reach of the chunk whose corner is at (`originU`, `originV`), relative to it, so it lays its water
  *  as deep and as much the sea's at each point as every course reaching there makes it (`waterOf`), where courses meet:
- *  each at every copy of the world near the chunk, as the world wraps across, and down where it wraps over its poles.
+ *  each at every copy of the world near the chunk, across where the world goes round, and down where it wraps over
+ *  its poles.
  */
 export const coursesNear = (
   grid: ChunkGrid,
@@ -138,11 +142,12 @@ export const coursesNear = (
     periodU = chunksU * stepsU * spacingU,
     periodV = chunksV * stepsV * spacingV,
     lapsV = grid.wrapsV === true ? [-periodV, 0, periodV] : [0],
+    lapsU = grid.wrapsU === false ? [0] : [-periodU, 0, periodU],
     // Its water reaches as far past the chunk, and a course reaching that far as far again.
     reach = WATER_REACH * 2;
 
   return courses.flatMap(({ course, u, v, flow }) =>
-    [-periodU, 0, periodU].flatMap((lapU) =>
+    lapsU.flatMap((lapU) =>
       lapsV
         .map((lapV) => ({
           course,
@@ -506,7 +511,8 @@ export const COAST_MOUTH = 0.01;
 
 /**
  * The chunks a change to `squares` can reach: their land within the kernel's reach, and the sea's floor within the walk
- *  from land, each by its index, `i` across and `j` down. Chunks past the world's edge are taken round its period.
+ *  from land, each by its index, `i` across and `j` down. Chunks past the world's edge are taken round its period, where it has
+ *  one that way, and left out where it hasn't.
  */
 export const chunksNear = (
   grid: ChunkGrid,
@@ -517,6 +523,7 @@ export const chunksNear = (
   const chunkU = grid.stepsU * grid.spacingU,
     chunkV = grid.stepsV * grid.spacingV,
     wraps = layout.period().v !== null,
+    round = layout.period().u !== null,
     found = new Set<string>();
 
   squares.forEach(([x, y]) => {
@@ -532,11 +539,16 @@ export const chunksNear = (
         j <= Math.floor((v + reach) / chunkV);
         j++
       ) {
-        if (!wraps && (j < 0 || j >= grid.chunksV)) {
+        if (
+          (!wraps && (j < 0 || j >= grid.chunksV)) ||
+          (!round && (i < 0 || i >= grid.chunksU))
+        ) {
           continue;
         }
 
-        const wrappedI = ((i % grid.chunksU) + grid.chunksU) % grid.chunksU,
+        const wrappedI = round
+            ? ((i % grid.chunksU) + grid.chunksU) % grid.chunksU
+            : i,
           wrappedJ = wraps
             ? ((j % grid.chunksV) + grid.chunksV) % grid.chunksV
             : j;

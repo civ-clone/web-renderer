@@ -243,7 +243,7 @@ export type OverlayPlace = {
   // Every neighbour's offset, as the topology has them.
   around: readonly (readonly [number, number])[];
   // How far apart the world's copies are, across, and down where it wraps over the poles.
-  period: { u: number; v: number | null };
+  period: { u: number | null; v: number | null };
   // The model a set of models draws a kind of plant on this square with, by its id among every set's, or nothing,
   //  where it's drawn as the built-in set's: a tree as a set's, set where it's drawn.
   plantModel?(kind: PlantKind): string | null;
@@ -11579,8 +11579,9 @@ const latticePlants = (
       (stands ?? []).map(
         ({ weight: [equator, poles] }) => equator + (poles - equator) * at
       ),
-    cellsU = Math.max(1, Math.round(period.u / spacing)),
-    stepU = period.u / cellsU,
+    cellsU =
+      period.u === null ? null : Math.max(1, Math.round(period.u / spacing)),
+    stepU = period.u === null || cellsU === null ? spacing : period.u / cellsU,
     cellsV =
       period.v === null ? null : Math.max(1, Math.round(period.v / spacing)),
     stepV = period.v === null || cellsV === null ? spacing : period.v / cellsV,
@@ -11612,7 +11613,7 @@ const latticePlants = (
   for (let j = firstJ; j <= lastJ; j++) {
     for (let i = firstI; i <= lastI; i++) {
       // The same point at every copy of the world.
-      const ci = ((i % cellsU) + cellsU) % cellsU,
+      const ci = cellsU === null ? i : ((i % cellsU) + cellsU) % cellsU,
         cj = cellsV === null ? j : ((j % cellsV) + cellsV) % cellsV,
         u =
           (i + 0.5 + (pointFraction(ci, cj, first + 0) * 2 - 1) * JITTER) *

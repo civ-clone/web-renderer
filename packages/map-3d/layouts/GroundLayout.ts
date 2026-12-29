@@ -7,8 +7,8 @@
 //  (`topologyFor`), which the layouts agree with, as the tests check.
 //
 // Squares are named by the world's own co-ordinates, not wrapped: `centre(x + width, y)` is the next copy of the world
-//  along, `period().u` further across, and `tileAt` gives back co-ordinates past the world's edges for points there.
-//  The caller wraps them, as `World.get` does.
+//  along, `period().u` further across where the world goes round, and `tileAt` gives back co-ordinates past the
+//  world's edges for points there. The caller wraps them, as `World.get` does.
 
 import { TopologyId } from '@civ-clone/ui-protocol/topology';
 
@@ -30,18 +30,28 @@ export interface GroundLayout {
    *  squares that share it, which one left to the rounding.
    */
   tileAt(u: number, v: number): [x: number, y: number];
-  /** How far apart the world's copies are: across always, and down on a world that wraps over the poles. */
-  period(): { u: number; v: number | null };
+  /**
+   * How far apart the world's copies are: across on a world that goes round east to west, and down on one that wraps
+   *  over the poles. Nothing where it has an edge instead (#2451).
+   */
+  period(): { u: number | null; v: number | null };
+  /**
+   * How far the world runs across and down: its period where it goes round, and where it has edges, to the far side
+   *  of its last column's tiles and the bottom of its last row's.
+   */
+  extent(): { u: number; v: number };
 }
 
 /**
- * What a layout needs of the world: its size, its grid, and whether it wraps over the poles (`Topology#wrapsY`). The
- *  staggered and hexagonal grids wrap over the poles only with an even number of rows, as their topologies say.
+ * What a layout needs of the world: its size, its grid, and whether it wraps over the poles (`Topology#wrapsY`) and
+ *  goes round east to west (`Topology#wrapsX`), as it does unless told it doesn't. The staggered and hexagonal grids
+ *  wrap over the poles only with an even number of rows, as their topologies say.
  */
 export type GroundWorld = {
   height: number;
   topologyId: TopologyId;
   width: number;
+  wrapsX?: boolean;
   wrapsY: boolean;
 };
 
