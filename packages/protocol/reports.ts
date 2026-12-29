@@ -218,4 +218,6 @@ export type GameOverDetails = {
   keepPlaying: boolean;
   // Which game ended, as its saves say it (`SaveDetails`).
   game?: string;
+  // Your civilization is destroyed and the game goes on for the other people in it (#2347): it has not ended.
+  goesOn?: true;
 };

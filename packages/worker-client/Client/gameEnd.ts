@@ -76,7 +76,14 @@ export const registerGameEnd = (
   engine: Pick<Engine, 'on' | 'off' | 'emit'>,
   ctx: GameEndContext,
   // An observer's client (#607) is told how the game ended, but can neither retire nor keep playing.
-  { readOnly = false }: { readOnly?: boolean } = {}
+  {
+    readOnly = false,
+    destroyed = (): void => {},
+  }: {
+    readOnly?: boolean;
+    // Called when our civilization is destroyed and the game goes on without us (#2347).
+    destroyed?: () => void;
+  } = {}
 ): Disposer => {
   const { transport } = ctx,
     disposers: TransportDisposer[] = [],
@@ -132,10 +139,16 @@ export const registerGameEnd = (
     );
   }
 
-  // However the game ends, the ending window says so (#176). Our own destruction is one of the endings.
-  on('game:over', (gameResult: GameResult) =>
-    transport.send('gameOver', over(gameResult))
-  );
+  // Whether we have been told our civilization is destroyed while the game went on for the others (#2347).
+  let outOfIt = false;
+
+  // However the game ends, the ending window says so (#176). Our own destruction is one of the endings. Not to
+  //  somebody already told theirs: the game that ends later is the others'.
+  on('game:over', (gameResult: GameResult) => {
+    if (!outOfIt) {
+      transport.send('gameOver', over(gameResult));
+    }
+  });
 
   // A game saved after it ended, and before the players chose to keep playing, ends again as it loads.
   on('game:loaded', () => {
@@ -158,6 +171,30 @@ export const registerGameEnd = (
           'gameOver',
           over(new GameResult('destroyed', null, ctx.turn.value()))
         );
+
+        return;
+      }
+
+      // With other people still in it the game doesn't end (#2347), which the rules say once the defeat has been
+      //  seen to: then it is an ending for us alone, and the game goes on.
+      if (gameResult === null) {
+        const turn = ctx.turn.value();
+
+        setTimeout((): void => {
+          if (ctx.gameResults.get() !== null || outOfIt) {
+            return;
+          }
+
+          outOfIt = true;
+
+          transport.send('gameOver', {
+            ...over(new GameResult('destroyed', null, turn)),
+            keepPlaying: false,
+            goesOn: true,
+          });
+
+          destroyed();
+        });
       }
     }
   });

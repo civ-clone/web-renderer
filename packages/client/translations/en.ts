@@ -356,6 +356,8 @@ i18next.addResources('en', 'default', {
     'The game ends in {{year}}, with {{leader}} leading the {{nation}}.',
   'GameOver.ended.body_no-leader': 'The game ends in {{year}}.',
   'GameOver.destroyed.title': 'Your civilization is destroyed',
+  // After the ending's own words, where other people are still playing (#2347).
+  'GameOver.goes-on': 'The game goes on for the other players.',
   'GameOver.destroyed.body_none':
     'Archaeologists of a later age uncover the ruins of the {{nation}}. One day, {{leader}} will return.',
   'GameOver.rating':

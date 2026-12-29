@@ -120,7 +120,11 @@ export const openGameOver = (
         title: plainText(`GameOver.${details.reason}.title`, {
           defaultValue: plainText('GameOver.ended.title'),
         }),
-        text: endingText(details),
+        // Destroyed with other people still playing (#2347): the game is theirs to go on with.
+        text:
+          details.goesOn === true
+            ? `${endingText(details)} ${plainText('GameOver.goes-on')}`
+            : endingText(details),
         score: details.score,
         rating: details.rating === null ? null : ratingText(details),
         scoringComplete: details.scoringComplete,

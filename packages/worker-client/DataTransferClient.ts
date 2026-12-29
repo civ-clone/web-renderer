@@ -316,6 +316,14 @@ export class DataTransferClient extends Client implements IClient {
     this.#disposers.push(
       registerGameEnd(engineInstance, this.#context, {
         readOnly: readOnly || remote || shared,
+        // Destroyed while the game goes on for the others (#2347): a turn of ours that was under way is over.
+        destroyed: (): void => {
+          if (!this.#takeTurnWaiting()) {
+            this.#turnHandover.playOut();
+          }
+
+          transport.send('turnEnded', null);
+        },
       })
     );
 

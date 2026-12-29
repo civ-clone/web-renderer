@@ -511,6 +511,22 @@ const gameOver = (): void => {
     return ending.text.match(/(Early |Late )?\d+ B?CE/)?.[0] ?? ending.text;
   };
 
+  const said = (given: Partial<GameOverDetails>): string => {
+    openGameOver({ ...details, rating: null, ...given }, transport, {
+      leaving: () => {},
+    }).close();
+
+    return ending.text;
+  };
+
+  expect(
+    'destroyed with other people still playing (#2347), the ending says the game goes on for them, and only then',
+    [{ goesOn: true as const }, {}].map((given) =>
+      / The game goes on for the other players\.$/.test(said(given))
+    ),
+    [true, false]
+  );
+
   expect(
     'an ending says the year as the game counts it: whole, or the Early or Late turn of a year with two',
     [

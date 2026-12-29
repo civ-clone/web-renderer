@@ -509,7 +509,10 @@ export class Renderer {
             endingHeard = true;
             sounds.gameOver(details);
 
-            ending.ended(details.game);
+            // Destroyed with other people still playing (#2347), the game itself hasn't ended.
+            if (details.goesOn !== true) {
+              ending.ended(details.game);
+            }
           }
 
           openGameOver(details, transport, {

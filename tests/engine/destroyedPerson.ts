@@ -1,0 +1,254 @@
+// A player whose page is somewhere else (#162) plays a seat of their own, over a stub of the host page's transport
+//  through the worker's own `Game`. The host's page says who is connected (`setOption` `destroyedPersons`), and that player
+//  takes a computer's seat when the game starts. Everything to and from them goes inside the `remote` channel:
+//
+// - they are sent the game as its first turn starts, as they may see it, and then their own turns;
+// - what they send moves their units and ends their turn, and the game goes on to the next player;
+// - what only the host may do (cheats, retiring, the menu's requests) is not theirs to do;
+// - when they go, the computer plays out their turn and their seat, and when they are back they are sent the game
+//   again and play on;
+// - a save records their seat as a person's (#2128), for whoever loads it to say where they play from.
+//
+// The host's own seat is played by automation throughout, so nobody need answer for it.
+
+// Must stay first: it seeds the engine's random source before any engine module evaluates.
+import './lib/seed';
+
+import Defeated from '@civ-clone/core-player/Rules/Defeated';
+import Game from '@civ-clone/ui-worker-client/Game';
+import MandatoryPlayerAction from '@civ-clone/core-player/MandatoryPlayerAction';
+import Player from '@civ-clone/core-player/Player';
+import Unit from '@civ-clone/core-unit/Unit';
+import civOnePlugins from './lib/plugins';
+import { instance as clientRegistryInstance } from '@civ-clone/core-client/ClientRegistry';
+import { instance as engine } from '@civ-clone/core-engine/Engine';
+import { instance as ruleRegistryInstance } from '@civ-clone/core-rule/RuleRegistry';
+import { instance as playerRegistryInstance } from '@civ-clone/core-player/PlayerRegistry';
+import { instance as playerWorldRegistryInstance } from '@civ-clone/core-player-world/PlayerWorldRegistry';
+import codec from '@civ-clone/ui-network/lib/codec';
+import { isDeepStrictEqual } from 'util';
+import reconstituteData from '@civ-clone/core-data-client/reconstituteData';
+
+type Message = { channel: string; data?: any; id?: number };
+
+const failures: string[] = [];
+let checks = 0,
+  finished = false;
+
+const expect = (description: string, actual: unknown, expected: unknown) => {
+    checks++;
+
+    const [a, e] = [actual, expected].map((value) => JSON.stringify(value));
+
+    if (a !== e) {
+      failures.push(`${description}\n    expected: ${e}\n    actual:   ${a}`);
+    }
+  },
+  finish = (): never => {
+    finished = true;
+
+    if (failures.length > 0) {
+      process.stderr.write(
+        `FAIL destroyedPerson: ${
+          failures.length
+        } of ${checks}\n  ${failures.join('\n  ')}\n`
+      );
+      process.exit(1);
+    }
+
+    process.stdout.write(`PASS destroyedPerson: ${checks} checks\n`);
+    process.exit(0);
+  };
+
+// A run that stops before it reports has checked nothing (#473).
+process.on('exit', (code: number): void => {
+  if (code === 0 && !finished) {
+    process.stderr.write(
+      'FAIL destroyedPerson: stopped before the checks ran\n'
+    );
+    process.exitCode = 1;
+  }
+});
+
+const receivers = new Map<string, (data: any, meta?: { id: number }) => void>(),
+  // What the host's page was sent, and what it was given to pass on to the player somewhere else.
+  host: Message[] = [],
+  guest: Message[] = [],
+  // To seats that nobody was seated in.
+  strays: string[] = [],
+  transport: any = {
+    receive: (channel: string, handler: (data: any, meta?: any) => void) => {
+      receivers.set(channel, handler);
+
+      return () => receivers.delete(channel);
+    },
+    receiveOnce: () => () => {},
+    reply: () => {},
+    request: () => new Promise(() => {}),
+    send: (channel: string, data: any) => {
+      if (channel !== 'remote') {
+        host.push({ channel, data });
+
+        return;
+      }
+
+      if (data.seat !== 'guest') {
+        strays.push(data.seat);
+
+        return;
+      }
+
+      // As the host's page passes it on: it has been through the worker's messages by then.
+      const message: Message = structuredClone(data.message);
+
+      guest.push(message);
+
+      // Whatever they are asked to choose (their civilization, as the game starts), they take the first.
+      if (message.channel === 'chooseFromList') {
+        const [choice] = (reconstituteData(message.data) as any).choices;
+
+        setTimeout(() => say({ channel: 'chooseFromList', data: choice.id }));
+      }
+    },
+  },
+  until = async (done: () => boolean, what: string): Promise<void> => {
+    for (let i = 0; i < 3000; i++) {
+      if (done()) {
+        return;
+      }
+
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+
+    failures.push(`waited too long for ${what}`);
+    finish();
+  },
+  say = (message: unknown, seat: string = 'guest'): void =>
+    receivers.get('remote')!({ seat, message }),
+  count = (messages: Message[], channel: string): number =>
+    messages.filter((message) => message.channel === channel).length,
+  // What JSON would lose of a message: the paths of what doesn't come back as it went.
+  lostToJson = (value: unknown): boolean =>
+    !isDeepStrictEqual(
+      JSON.parse(JSON.stringify(value ?? null)),
+      value ?? null
+    );
+
+new Game(transport, civOnePlugins);
+
+let guestPlayer: Player;
+
+(async (): Promise<void> => {
+  receivers.get('setOption')!({ name: 'automateLocalPlayer', value: true });
+  receivers.get('setOption')!({ name: 'remoteSeats', value: ['guest'] });
+  // What each typed as their name, as the host's page says it: for the seats, which nobody named.
+  receivers.get('setOption')!({
+    name: 'playerNames',
+    value: {
+      host: 'Hattie',
+      guests: { guest: 'Gus\u{E0041}', nobody: 'Nobody', constructor: 7 },
+    },
+  });
+
+  Object.entries({
+    width: 40,
+    height: 30,
+    difficulty: 'Chieftain',
+    players: 3,
+  }).forEach(([name, value]) => receivers.get('setOption')!({ name, value }));
+
+  receivers.get('start')!(null);
+
+  await until(() => count(guest, 'turnStarted') > 0, "the guest's first turn");
+
+  const [hostPlayer, second] = playerRegistryInstance.entries();
+
+  guestPlayer = second!;
+
+  const over: string[] = [];
+
+  engine.on(
+    'game:over',
+    (result: any): void => void over.push(result.reason())
+  );
+
+  let turns = 0;
+
+  engine.on('turn:start', (): void => void turns++);
+
+  const names = (): (string | undefined)[] =>
+      playerRegistryInstance
+        .entries()
+        .map(
+          (player: Player) =>
+            clientRegistryInstance.getBy('player', player)[0]?.constructor.name
+        ),
+    overs = (messages: Message[]): unknown[] =>
+      messages
+        .filter(({ channel }) => channel === 'gameOver')
+        .map(({ data }) => [
+          data.reason,
+          data.keepPlaying,
+          data.goesOn ?? null,
+        ]),
+    guestCivilization = guestPlayer.civilization().sourceClass().name,
+    turnsBefore = turns,
+    guestTurns = count(guest, 'turnStarted'),
+    ended = count(guest, 'turnEnded');
+
+  // The guest's civilization is destroyed, in their own turn: the game is the host's to go on with.
+  ruleRegistryInstance.process(Defeated, guestPlayer, hostPlayer!);
+
+  await until(() => turns >= turnsBefore + 2, 'the game to go on');
+
+  expect(
+    'a person destroyed while another is still playing doesn’t end the game, and is told so at their own page, once',
+    [over, overs(guest), overs(host)],
+    [[], [['destroyed', false, true]], []]
+  );
+  expect(
+    'their turn is over, and no other is handed to them',
+    [
+      count(guest, 'turnEnded') > ended,
+      count(guest, 'turnStarted') - guestTurns,
+    ],
+    [true, 0]
+  );
+  expect(
+    'they are no longer a player, and nobody takes their place as a person',
+    [
+      playerRegistryInstance.entries().includes(guestPlayer),
+      names().filter((name) => name === 'DataTransferClient').length,
+    ],
+    [false, 1]
+  );
+  process.stdout.write(
+    `destroyedPerson: after the guest, ${names().join(
+      ', '
+    )}; ${playerRegistryInstance
+      .entries()
+      .map((player: Player) => player.civilization().sourceClass().name)
+      .join(', ')} (the guest was ${guestCivilization})\n`
+  );
+
+  // Then the host's: nobody is left, and the game ends.
+  ruleRegistryInstance.process(
+    Defeated,
+    hostPlayer!,
+    playerRegistryInstance.entries().at(-1)!
+  );
+
+  await until(() => over.length > 0, 'the game to end');
+  await new Promise((resolve) => setTimeout(resolve, 100));
+
+  expect(
+    'the last person destroyed ends the game, which they are told; whoever was destroyed before has been told theirs',
+    [over, overs(host), overs(guest)],
+    [['destroyed'], [['destroyed', false, null]], [['destroyed', false, true]]]
+  );
+
+  finish();
+})().catch((error) => {
+  failures.push(String(error?.stack ?? error));
+  finish();
+});
