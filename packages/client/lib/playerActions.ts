@@ -1,5 +1,9 @@
 import { gameLacks } from './gameLacks';
-import { CityBuild, PlayerAction } from '@civ-clone/ui-protocol/types';
+import {
+  CityBuild,
+  PlayerAction,
+  PlayerResearch,
+} from '@civ-clone/ui-protocol/types';
 import { Notice } from '../game/Notices';
 import { Picture } from './shownLines';
 import { Registry } from '@civ-clone/ui-platform/lib/registry';
@@ -162,7 +166,18 @@ export const playerActions = new Registry<PlayerActionPlacement>(
     // The questions the engine is waiting on, then the units, then the standing notices, then End turn, which the
     //  engine offers only once nothing it must have is left.
     ['ChooseGovernment', { panel: 'primary', priority: 90, queue: 10 }],
-    ['ChooseResearch', { panel: 'primary', priority: 80, queue: 20 }],
+    [
+      'ChooseResearch',
+      {
+        panel: 'primary',
+        priority: 80,
+        queue: 20,
+        // Another choice for each advance learnt, as one can be given the moment it's chosen (Philosophy's free one,
+        //  Darwin's Voyage's): the next is then owed at once, and the action never goes.
+        holdsAutoEndTurn: ({ value }) =>
+          1 + ((value as PlayerResearch | undefined)?.complete?.length ?? 0),
+      },
+    ],
     [
       'CityBuild',
       {

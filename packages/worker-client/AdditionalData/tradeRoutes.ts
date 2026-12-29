@@ -11,6 +11,9 @@ import { typeNameOf } from '@civ-clone/core-data-object/DataObject';
 
 export type TradeRouteSummary = {
   civilization: string;
+  // The food it adds to the city each turn, in place of trade: below 0 for one that sends food away. Only under rules
+  //  with routes of food (Civ2's, #1087).
+  food?: number;
   // What the route carries, by its key, under rules that keep it (Civ2's, M2d part 2): absent otherwise.
   goods?: string;
   name: string;
@@ -20,7 +23,8 @@ export type TradeRouteSummary = {
 /**
  * The trade routes a city holds, each with its partner's name and the trade it adds, for the city screen (#57). The
  * routes themselves aren't sent, and a partner can be a city the player knows only by name. The trade is what the
- * ruleset's route rule added to the city's yields, whose provider is the partner's id.
+ * ruleset's route rule added to the city's yields, whose provider is the partner's id: all of it for the only route to a
+ * partner, and the next of them for each where there's more than one, as the rule goes through them in this order.
  */
 export const tradeRoutes = (
   tradeRouteRegistry: TradeRouteRegistry = tradeRouteRegistryInstance
@@ -36,21 +40,32 @@ export const tradeRoutes = (
       .yields()
       .flatMap((cityYield: Yield) => cityYield.values());
 
-    const goodsOf = currentWorkerRules()?.tradeRouteGoods;
+    const rules = currentWorkerRules(),
+      foodOf = (route: TradeRoute): number | null =>
+        rules?.tradeRouteFood?.(route) ?? null;
 
     return routes.map((route: TradeRoute): TradeRouteSummary => {
       const partner = route.to(),
-        goods = goodsOf?.(city, partner) ?? null;
+        goods = rules?.tradeRouteGoods?.(route) ?? null,
+        food = foodOf(route),
+        together = routes.filter((other) => other.to() === partner),
+        added = values
+          .filter(([, provider]) => provider === partner.id())
+          .map(([value]) => value);
 
       return {
         civilization: typeNameOf(
           partner.originalPlayer().civilization().sourceClass()
         ),
+        ...(food === null ? {} : { food }),
         ...(goods === null ? {} : { goods }),
         name: partner.name(),
-        trade: values
-          .filter(([, provider]) => provider === partner.id())
-          .reduce((total, [value]) => total + value, 0),
+        trade:
+          food !== null
+            ? 0
+            : together.length > 1
+            ? added[together.indexOf(route)] ?? 0
+            : added.reduce((total, value) => total + value, 0),
       };
     });
   });

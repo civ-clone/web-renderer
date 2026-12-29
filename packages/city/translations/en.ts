@@ -47,10 +47,20 @@ i18next.addResources('en', 'default', {
   'City.size': '{{size, number}}',
   'City.pollution':
     'Pollution {{count, number}}: this city may pollute the land around it',
+  // The trade routes with what the city supplies and demands, under rules with supply and demand (Civ2's, #1087).
+  'City.trade': 'Trade',
+  'City.trade-supplies': 'Supplies',
+  'City.trade-demands': 'Demands',
+  // Goods already carried by a route or a unit, or a demand already met.
+  'City.trade-taken': '({{goods}})',
+  'City.trade-supply-taken': '{{goods}}: already being traded',
+  'City.trade-demand-taken': '{{goods}}: already met by a trade route',
   'City.trade-routes': 'Trade routes',
   'City.trade-route': '{{city}}: +{{trade, number}}',
   // With what it carries, under rules that keep it (Civ2's, M2d part 2).
   'City.trade-route_goods': '{{city}} ({{goods}}): +{{trade, number}}',
+  // One that sends food away in place of trade (Civ2, #1087).
+  'City.trade-route_food': '{{city}} ({{goods}}): {{food, number}}',
   // A build that turns the city's shields into gold (Capitalization, M2c).
   'City.Build.gold-per-turn_one': `{{count, number}} ${yieldMark(
     'Gold'

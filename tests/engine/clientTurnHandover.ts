@@ -185,7 +185,7 @@ const patches = new PlayerPatches(
   transport,
   dataFilter,
   new ActionsState(),
-  () => player
+  () => view
 );
 
 // The real hold and flush; what the rest queue is recorded.

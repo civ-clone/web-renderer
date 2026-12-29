@@ -24,7 +24,7 @@ import {
 } from '@civ-clone/ui-client/lib/unitCard';
 import unitDetailsList from '@civ-clone/ui-hud/lib/unitDetailsList';
 import renameUnit from '@civ-clone/ui-client/lib/renameUnit';
-import { unitName } from '@civ-clone/ui-client/lib/unitLabel';
+import { unitGoodsText, unitName } from '@civ-clone/ui-client/lib/unitLabel';
 
 export type UnitCardDeps = Omit<UnitPanelDeps, 'unitAction'>;
 
@@ -311,6 +311,16 @@ export class UnitCard extends Element {
       home.addEventListener('click', () => this.#deps.portal.openCity(city));
 
       status.push(home);
+    }
+
+    // What a Caravan or Freight carries (Civ2, #1087).
+    const goods = unitGoodsText(unit);
+
+    if (goods !== null) {
+      const carried = s('<span class="ui-unit-card-goods"></span>');
+
+      carried.textContent = goods;
+      status.push(carried);
     }
 
     // The top of the card, as the City screen's units show it too (#2003).

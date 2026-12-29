@@ -1179,6 +1179,23 @@ const contextOf = ({
     ]
   );
 
+  // Its class comes, as it isn't built (#2440).
+  const Unbuilt = class Pyramids {};
+
+  expect(
+    'a Wonder almost finished: by a met player, by an unmet one, and none of ours',
+    [
+      city('wonder:almost-built', [Unbuilt, rivalCity], { met: [rival] }),
+      city('wonder:almost-built', [Unbuilt, rivalCity]),
+      city('wonder:almost-built', [Unbuilt, ourCity]),
+    ],
+    [
+      ['Wonder.almost-built', false, { player: 'rival', wonder: 'Pyramids' }],
+      ['Wonder.almost-built.unmet', false, { wonder: 'Pyramids' }],
+      null,
+    ]
+  );
+
   // Growth while celebrating (Civ2's rapture growth): told only under rules that ask for it, so not under Civ1's.
   expect(
     "a city's growth while celebrating, under Civ1's rules",
@@ -2145,6 +2162,8 @@ const contextOf = ({
     'Unit.trade-route-established',
     'Unit.upgraded',
     'Unit.upgraded.wonder',
+    'Wonder.almost-built',
+    'Wonder.almost-built.unmet',
     'Wonder.apollo-revealed',
     'Wonder.apollo-revealed.ours',
     'Wonder.apollo-revealed.unmet',
@@ -2274,6 +2293,7 @@ const contextOf = ({
       'city:partisans',
       'city:nuclear-meltdown',
       'wonder:apollo-revealed',
+      'wonder:almost-built',
       'unit:upgraded',
       'player:respawned',
       'player:spaceship:part-built',

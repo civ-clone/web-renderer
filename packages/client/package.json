@@ -72,6 +72,7 @@
     "./lib/gameOver": "./lib/gameOver.ts",
     "./lib/gameSetup": "./lib/gameSetup.ts",
     "./lib/gameWindows": "./lib/gameWindows.ts",
+    "./lib/goodsName": "./lib/goodsName.ts",
     "./lib/government": "./lib/government.ts",
     "./lib/hallOfFame": "./lib/hallOfFame.ts",
     "./lib/haltedUnits": "./lib/haltedUnits.ts",
@@ -143,6 +144,7 @@
     "./lib/unlessRequestFailed": "./lib/unlessRequestFailed.ts",
     "./lib/watchPlayer": "./lib/watchPlayer.ts",
     "./lib/watchedCities": "./lib/watchedCities.ts",
+    "./lib/worldChoices": "./lib/worldChoices.ts",
     "./lib/worldSizes": "./lib/worldSizes.ts",
     "./lib/yearLabel": "./lib/yearLabel.ts",
     "./lib/yieldMap": "./lib/yieldMap.ts"

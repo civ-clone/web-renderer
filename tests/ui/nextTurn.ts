@@ -941,6 +941,64 @@ const run = async (): Promise<void> => {
     raisedArea.remove();
   }
 
+  // An advance given the moment it's chosen (Philosophy's free one, under Civ2's rules) leaves another choice owed at once,
+  //  so the action never goes: the next is asked for, or nothing would be left on the button and the turn couldn't end.
+  {
+    const researchArea = document.createElement('div');
+
+    document.body.append(researchArea);
+
+    const researching = new NextTurn(researchArea, {
+        centreActiveUnit: () => {},
+        portal,
+        transport,
+      }),
+      choice = (known: string[], from: string) => {
+        const choose = action('ChooseResearch', `r-${known.length}`, {
+          id: 'research',
+          available: [{ _: from }],
+          complete: known.map((_) => ({ _, id: _ })),
+        });
+
+        researching.build(
+          nextTurnQueue([choose], [choose], false),
+          false,
+          player,
+          3
+        );
+      },
+      label = () =>
+        researchArea.querySelector('.ui-next-turn-label')?.textContent;
+
+    choice(['Philosophy'], 'Masonry');
+    researching.press();
+    await settle();
+    Array.from(document.querySelectorAll('button'))
+      .find((button) => button.textContent?.trim().startsWith('Research '))
+      ?.click();
+    await settle();
+
+    expect(
+      'an advance chosen, the choice is gone at once',
+      label(),
+      'Waiting for the other civilizations…'
+    );
+
+    choice(['Philosophy'], 'Masonry');
+
+    expect(
+      'and stays gone until the engine has the answer',
+      label(),
+      'Waiting for the other civilizations…'
+    );
+
+    choice(['Philosophy', 'Masonry'], 'Mathematics');
+
+    expect('given at once, the next is asked for', label(), 'Choose research');
+
+    researchArea.remove();
+  }
+
   finished = true;
 
   if (failures.length > 0) {

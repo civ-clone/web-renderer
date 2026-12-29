@@ -6,6 +6,10 @@ i18next.addResources('en-GB', 'default', {
   'Civilopedia.effect.scope.world': 'for every civilisation',
   'Civilopedia.effect.embassy_with_all':
     'Gives you an embassy with every civilisation',
+  'Civilopedia.effect.first_discovery_advances_one':
+    'The first civilisation to discover it gets {{count}} free advance',
+  'Civilopedia.effect.first_discovery_advances_other':
+    'The first civilisation to discover it gets {{count}} free advances',
   'Civilopedia.effect.shared_advances_one':
     'Gives you any advance that {{count}} other civilisation knows',
   'Civilopedia.effect.shared_advances_other':

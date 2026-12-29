@@ -316,6 +316,16 @@ const commitForRef = (repo, ref) => ref.hash
         return null;
     });
 
+// What an engine commit's message got wrong, put right for the player: such a message can't be reworded once it's on
+// that repository's `master`. The bullet as written → what it should have said.
+export const CORRECTED = new Map([
+    [
+        // civ2-unit#44
+        "Under Civilization II's rules, a unit disbanded in a city gives half its cost to what the city is building (civ-clone/web-renderer#2438). An attack on a computer player's first strike and other small differences from the original are gone (civ-clone/web-renderer#2440).",
+        "Under Civilization II's rules, a unit disbanded in a city gives half its cost to what the city is building (civ-clone/web-renderer#2438). A nuclear blast can destroy the fortress, railroad, mine and irrigation on the tiles around it, Nuclear Power lets your ships move one tile further, and an attack on a person's unit counts double if you've met and aren't at war (civ-clone/web-renderer#2440).",
+    ],
+]);
+
 // Oldest first, as the window lists them. `compare` pages past its first 250
 // commits; an added package has no base, so it gets its most recent hundred —
 // the same cap the original used.
@@ -345,7 +355,9 @@ const externalLog = (repo, from, to) => once(`log:${repo}:${from}:${to}`, async 
 
     // `npm version patch` commits with the bare version as its message, so every
     // published package would otherwise list `0.1.5` among its changes.
-    return messages.flatMap(toBullets).filter((bullet) => !/^v?\d+\.\d+\.\d+$/.test(bullet));
+    return messages.flatMap(toBullets)
+        .filter((bullet) => !/^v?\d+\.\d+\.\d+$/.test(bullet))
+        .map((bullet) => CORRECTED.get(bullet) ?? bullet);
 });
 
 const externalChanges = async (sha) => {

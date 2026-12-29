@@ -41,6 +41,54 @@ export const select = (
 };
 
 /**
+ * A select for each choice the rules offer about the world, chance first, with its label, for a setup to lay out. None
+ *  for rules that leave the land to the page.
+ */
+export const worldChoiceSelects = (
+  setup: GameSetup
+): { label: string; control: HTMLSelectElement }[] =>
+  setup.worldChoices().map(({ key, values }) => {
+    const label = (name: string): string =>
+        t(`WorldChoice.${key}.${name}`, { defaultValue: name, ns: 'world' }),
+      picked = setup.worldChoicesPicked[key] ?? RANDOM,
+      control = select(key, [
+        option(RANDOM, t('GameSetup.random'), { selected: picked === RANDOM }),
+        ...values.map((value) =>
+          option(value.key, label(value.key), {
+            selected: picked === value.key,
+          })
+        ),
+      ]);
+
+    control.addEventListener('change', () =>
+      setup.pickWorldChoice(key, control.value)
+    );
+
+    return {
+      label: t(`WorldChoice.${key}.name`, { defaultValue: key, ns: 'world' }),
+      control,
+    };
+  });
+
+/**
+ * Holds `control`, a select of the world's, while the map settles it, described by `why`, or lets it go again. It's
+ *  disabled, as the grid is, since a select has no way to be only read.
+ */
+export const holdSelect = (
+  control: HTMLSelectElement,
+  held: boolean,
+  why: HTMLElement
+): void => {
+  control.disabled = held;
+
+  if (held) {
+    control.setAttribute('aria-describedby', elementId(why));
+  } else {
+    control.removeAttribute('aria-describedby');
+  }
+};
+
+/**
  * What a seat's civilization is chosen from: chance, then those it can have, one another seat has or the rules keep off
  *  the map shown but not to be picked. A city state's (#2299) are in two groups, those only ever one first.
  */

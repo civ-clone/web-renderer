@@ -32,10 +32,14 @@ import {
   Fundamentalism,
   Republic,
 } from '@civ-clone/civ2-government/Governments';
+import {
+  PendingEffect,
+  instance as pendingEffectRegistryInstance,
+} from '@civ-clone/core-pending-effect';
 import PlantNuclearDevice from '@civ-clone/base-unit-action-plant-nuclear-device/PlantNuclearDevice';
 import { consequenceOf } from '@civ-clone/ui-rules-civ2/AdditionalData/missions';
 import { incidentOfferDeclined } from '@civ-clone/civ2-diplomacy/lib/espionage';
-import { routeGoodsListener } from '@civ-clone/ui-rules-civ2/lib/routeGoods';
+import { ROUTE_GOODS } from '@civ-clone/civ2-city/lib/olderRouteGoods';
 import Added from '@civ-clone/core-player/Rules/Added';
 import { Barracks } from '@civ-clone/civ2-city-improvement/CityImprovements';
 import City from '@civ-clone/core-city/City';
@@ -53,13 +57,14 @@ import PlayerWorld from '@civ-clone/core-player-world/PlayerWorld';
 import Tile from '@civ-clone/core-world/Tile';
 import Unit from '@civ-clone/core-unit/Unit';
 import World from '@civ-clone/core-world/World';
-import { Writing } from '@civ-clone/civ2-science/Advances';
+import { Trade, Writing } from '@civ-clone/civ2-science/Advances';
 import addFormatters from '@civ-clone/ui-game/app/i18nFormatters';
 import { instance as additionalDataRegistryInstance } from '@civ-clone/core-data-object/AdditionalDataRegistry';
 import { currentWorkerRules } from '@civ-clone/ui-worker-client/workerRules';
 import { defaultGame } from '@civ-clone/core-game/defaultGame';
 import dependenciesOf from '@civ-clone/civ2-diplomacy/lib/dependenciesOf';
 import { instance as engine } from '@civ-clone/core-engine/Engine';
+import DataTransferClient from '@civ-clone/ui-worker-client/DataTransferClient';
 import espionageNotices from '@civ-clone/ui-rules-civ2/espionageNotices';
 import { espionageIncident } from '@civ-clone/civ2-diplomacy/lib/espionage';
 import { ChoiceMeta } from '@civ-clone/core-client/ChoiceMeta';
@@ -71,7 +76,10 @@ import makeContact from '@civ-clone/base-diplomacy-interaction-contact/makeConta
 import pluginSets from '../../src/js/pluginSets';
 import { pluginsFrom } from '@civ-clone/ui-worker-client/Plugins';
 import registerIncidentOffers from '@civ-clone/ui-worker-client/Client/incidentOffers';
-import { routeGoods } from '@civ-clone/ui-rules-civ2/lib/routeGoods';
+import { setUnitGoods } from '@civ-clone/base-city-trade-route/lib/unitGoods';
+import { TradeGoods } from '@civ-clone/civ2-city/lib/cityGoods';
+import TradeRoute from '@civ-clone/core-city/TradeRoute';
+import tradeNotices from '@civ-clone/ui-rules-civ2/tradeNotices';
 import { stubView } from './lib/view';
 import { typeNameOf } from '@civ-clone/core-data-object/DataObject';
 
@@ -687,6 +695,11 @@ const run = async (): Promise<void> => {
 
   // A delivery's goods.
   {
+    // Built before the rules that give a city its tiles, by which its goods are worked out.
+    [rome, babylon].forEach((city) =>
+      Object.assign(city, { tiles: () => city.tile().getSurroundingArea(2) })
+    );
+
     const caravan = fullMoves(new Caravan(rome, us, beside, defaultGame.rules)),
       delivered: unknown[][] = [],
       listener = (...args: unknown[]) => delivered.push(args),
@@ -699,46 +712,162 @@ const run = async (): Promise<void> => {
     engine.off('unit:trade-route-established', listener);
 
     const [[, , , goods]] = delivered as [unknown, unknown, unknown, string][],
+      routesOf = (city: City) => defaultGame.tradeRoutes.getByCity(city),
       sent = (city: City) =>
-        (
-          additional(city, 'tradeRoutes') as { goods?: string; name: string }[]
-        ).map(({ goods, name }) => [name, goods]);
+        additional(city, 'tradeRoutes') as {
+          food?: number;
+          goods?: string;
+          name: string;
+          trade: number;
+        }[],
+      carrying = (city: City) =>
+        sent(city).map(({ goods, name }) => [name, goods]),
+      [there] = routesOf(rome),
+      [back] = routesOf(babylon);
 
     expect(
-      'a delivery’s goods are kept both ways, and sent with each city’s routes',
+      'a delivery’s goods are kept on the route each way, the way back with its own, and sent with each city’s routes',
       [
         typeof goods,
-        routeGoods(rome, babylon) === goods,
-        routeGoods(babylon, rome) === goods,
-        sent(rome),
-        sent(babylon),
+        there!.goods() === goods,
+        typeof back!.goods(),
+        back!.goods() !== goods,
+        carrying(rome),
+        carrying(babylon),
       ],
-      ['string', true, true, [['Babylon', goods]], [['Rome', goods]]]
+      [
+        'string',
+        true,
+        'string',
+        true,
+        [['Babylon', goods]],
+        [['Rome', back!.goods()]],
+      ]
     );
 
-    // A second delivery to the same partner keeps the goods that set the route up; a partner a city no longer has a
-    //  route to (one a full city replaced) is forgotten at its next delivery.
-    routeGoodsListener()(us, rome, babylon, 'Uranium');
+    // A second route to the same partner, with other goods, has its own trade; one of food sends 1 away.
+    defaultGame.tradeRoutes.register(
+      new TradeRoute(rome, babylon, goods === 'Silk' ? 'Wine' : 'Silk'),
+      new TradeRoute(rome, babylon, 'Food')
+    );
 
-    const keptFirst = [routeGoods(rome, babylon), routeGoods(babylon, rome)];
-
-    defaultGame.tradeRoutes
-      .getByCity(rome)
-      .forEach((route) => defaultGame.tradeRoutes.unregister(route));
-    routeGoodsListener()(us, rome, babylon, 'Uranium');
+    const trade = rome
+      .yields()
+      .flatMap((cityYield) => cityYield.values())
+      .filter(([, provider]) => provider === babylon.id())
+      .map(([value]) => value);
 
     expect(
-      'a repeat delivery keeps the first goods; a route that is gone keeps none',
-      [keptFirst, routeGoods(rome, babylon), routeGoods(babylon, rome)],
-      [[goods, goods], null, goods]
+      'each of the routes to one partner is sent with its own trade, or its food',
+      sent(rome).map(({ food, trade }) => [trade, food]),
+      [
+        [trade[0], undefined],
+        [trade[1], undefined],
+        [0, -1],
+      ]
     );
 
+    // A save from before the goods were kept on the route: what this package kept is still shown, by partner.
+    routesOf(rome).forEach((route) =>
+      defaultGame.tradeRoutes.unregister(route)
+    );
+    defaultGame.tradeRoutes.register(new TradeRoute(rome, babylon));
+
+    const before = carrying(rome);
+
+    pendingEffectRegistryInstance.register(
+      new PendingEffect(ROUTE_GOODS, rome, {
+        partner: babylon.id(),
+        goods: 'Uranium',
+      })
+    );
+
+    expect(
+      'an older save’s route shows the goods kept for it, or none',
+      [before, carrying(rome)],
+      [[['Babylon', undefined]], [['Babylon', 'Uranium']]]
+    );
+
+    const goodsOf = (city: City) =>
+        routesOf(city).map((route) => [route.to().name(), route.goods()]),
+      deliver = (goods: string) => {
+        const caravan = fullMoves(
+          new Caravan(rome, us, beside, defaultGame.rules)
+        );
+
+        setUnitGoods(caravan, goods);
+        missionsOf(caravan)
+          .find((action) => named(action) === 'EstablishTradeRoute')!
+          .perform();
+      };
+
+    deliver('Uranium');
+
+    const same = goodsOf(rome);
+
+    deliver('Oil');
+
+    expect(
+      'a delivery of the goods an older route is shown with adds no second route of them, and other goods do',
+      [
+        same,
+        goodsOf(rome),
+        pendingEffectRegistryInstance.getByHandler(ROUTE_GOODS).length,
+      ],
+      [
+        [['Babylon', 'Uranium']],
+        [
+          ['Babylon', 'Uranium'],
+          ['Babylon', 'Oil'],
+        ],
+        0,
+      ]
+    );
+
+    pendingEffectRegistryInstance.register(
+      new PendingEffect(ROUTE_GOODS, rome, {
+        partner: babylon.id(),
+        goods: 'Uranium',
+      })
+    );
     engine.emit('city:destroyed', babylon, them);
 
     expect(
-      'and forgotten with a destroyed city, both ways',
-      [routeGoods(rome, babylon), routeGoods(babylon, rome)],
-      [null, null]
+      'which are forgotten with a destroyed city',
+      pendingEffectRegistryInstance.getByHandler(ROUTE_GOODS).length,
+      0
+    );
+  }
+
+  // Supply and demand.
+  {
+    const caravan = new Caravan(rome, us, beside, defaultGame.rules),
+      unknown = additional(rome, 'tradeGoods');
+
+    defaultGame.playerResearch.getByPlayer(us).addAdvance(Trade);
+
+    const known = additional(rome, 'tradeGoods') as {
+      supplies: { goods: string; taken: boolean }[];
+      demands: { goods: string; taken: boolean }[];
+    };
+
+    expect(
+      'a city’s three supplies and three demands are sent once its owner knows Trade',
+      [
+        unknown,
+        known.supplies.length,
+        known.demands.length,
+        typeof known.supplies[0]!.goods,
+      ],
+      [null, 3, 3, 'string']
+    );
+    expect(
+      'and what a Caravan carries, but nothing for a unit that doesn’t trade',
+      [
+        additional(caravan, 'goods'),
+        additional(new Diplomat(rome, us, beside, defaultGame.rules), 'goods'),
+      ],
+      [TradeGoods.of(defaultGame).carried(caravan), null]
     );
   }
 
@@ -752,7 +881,7 @@ const run = async (): Promise<void> => {
       stranger = new Player(defaultGame.rules),
       // One we haven't met: never named.
       _named = stranger.setCivilization(new Aztec()),
-      table = espionageNotices(),
+      table = [...espionageNotices(), ...tradeNotices()],
       // As the page has the data: a city by its name and founder, a player by its civilization, a unit type by name.
       asSent = (value: any): any =>
         value instanceof City
@@ -920,13 +1049,66 @@ const run = async (): Promise<void> => {
       [
         told('civ2-government:senate-scandal', us, them),
         told('civ2-government:senate-scandal', them, us),
-        told('unit:trade-route-established', us, rome, babylon, 'Hides', 90),
-        told('unit:trade-route-established', them, babylon, rome, 'Hides', 90),
+        ...[
+          { demanded: 0, food: 0, returned: 'Wine' },
+          { demanded: 1, food: 0, returned: 'Wine' },
+        ].map((delivery) =>
+          told(
+            'unit:trade-route-established',
+            us,
+            rome,
+            babylon,
+            'Hides',
+            90,
+            delivery
+          )
+        ),
+        told('unit:trade-route-established', us, rome, babylon, 'Food', 0, {
+          demanded: 0,
+          food: 15,
+          returned: null,
+        }),
+        ...['Wine', null].map((returned) =>
+          told(
+            'unit:trade-route-established',
+            them,
+            babylon,
+            rome,
+            'Hides',
+            90,
+            {
+              demanded: 0,
+              food: 0,
+              returned,
+            }
+          )
+        ),
+        told(
+          'unit:trade-route-established',
+          them,
+          babylon,
+          babylon,
+          'Hides',
+          9,
+          {
+            demanded: 0,
+            food: 0,
+            returned: null,
+          }
+        ),
+        told('city:food-route-ended', rome, babylon),
+        told('city:food-route-ended', babylon, rome),
       ],
       [
         'Scandal!: Our dealings with the Babylonians have caused a scandal. The Senate has brought the government down, and we have fallen into Anarchy.',
         null,
         'Trade route established: Our traders from Rome have sold their Leather in Babylon, earning 90 gold and as much again in research.',
+        'Trade route established: Our traders from Rome have sold their Leather to eager buyers in Babylon, earning 90 gold and as much again in research.',
+        'Food delivered: Our traders from Rome have brought 15 food to Babylon.',
+        'Traders arrive: Traders of the Babylonians from Babylon have brought Leather to Rome. It sends them Wine in return.',
+        'Traders arrive: Traders of the Babylonians from Babylon have brought Leather to Rome.',
+        null,
+        'Food storage exhausted!: Rome has run out of food, and can no longer send any to Babylon.',
         null,
       ]
     );
@@ -935,6 +1117,39 @@ const run = async (): Promise<void> => {
       told('civ2:agent-lost', ourSpy, babylon, embassy, false),
       null
     );
+  }
+
+  // A person who leaves with a Caravan's question open (#162): the computer answers for them, with what it holds, not at
+  //  random.
+  {
+    const client = new DataTransferClient(us, {
+        receive: () => () => {},
+        receiveOnce: () => () => {},
+        send: () => {},
+      } as any),
+      chosen = Promise.all(
+        Array.from({ length: 8 }, () =>
+          client.chooseFromList(
+            new ChoiceMeta(
+              ['Silk', 'Wine', 'Gems', 'Food'],
+              'city.trade-goods',
+              {
+                city: rome,
+                unit: new Caravan(rome, us, beside, defaultGame.rules),
+              }
+            )
+          )
+        )
+      );
+
+    client.leave();
+
+    expect(
+      'a Caravan’s question left unanswered keeps the goods it holds, the first offered',
+      await chosen,
+      Array.from({ length: 8 }, () => 'Silk')
+    );
+    client.dispose();
   }
 
   finished = true;

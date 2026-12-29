@@ -1,5 +1,7 @@
+import goodsName from './goodsName';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { isPromotion, promotionsOf } from './promotions';
+import { cityName } from '../components/lib/city';
 import { Unit } from '@civ-clone/ui-protocol/types';
 
 /** What kind of unit it is, as its type is translated: `Musketman`. */
@@ -101,5 +103,29 @@ export const unitLabel = (
     context: states.length ? 'state' : undefined,
   });
 };
+
+/** What a unit that trades carries (Civ2's Caravan, #1087), `Carrying Silk`, as text, or `null` for any other. */
+export const unitGoodsText = (
+  unit: Partial<Pick<Unit, 'goods'>>
+): string | null =>
+  unit.goods
+    ? plainText('UnitGoods.carrying', { goods: goodsName(unit.goods) })
+    : null;
+
+/**
+ * The line under a unit in a list: its home city, with what it carries where it trades, `Rome, carrying Silk`, or
+ *  either alone, or `null` with neither.
+ */
+export const unitHomeText = (
+  unit: Pick<Unit, 'city'> & Partial<Pick<Unit, 'goods'>>
+): string | null =>
+  !unit.city
+    ? unitGoodsText(unit)
+    : unit.goods
+    ? plainText('UnitGoods.city-and-goods', {
+        city: cityName(unit.city),
+        goods: goodsName(unit.goods),
+      })
+    : cityName(unit.city);
 
 export default unitLabel;

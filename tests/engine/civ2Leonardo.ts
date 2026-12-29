@@ -19,6 +19,7 @@ import { NotificationContext } from '@civ-clone/ui-worker-client/Client/notifica
 import Player from '@civ-clone/core-player/Player';
 import PlayerResearch from '@civ-clone/core-science/PlayerResearch';
 import PlayerWorld from '@civ-clone/core-player-world/PlayerWorld';
+import { Roman } from '@civ-clone/civ2-civilization/Civilizations';
 import Unit from '@civ-clone/core-unit/Unit';
 import Veteran from '@civ-clone/base-unit-improvement-veteran/UnitImprovements/Veteran';
 import World from '@civ-clone/core-world/World';
@@ -69,6 +70,8 @@ const run = async (): Promise<void> => {
     addPlayer = () => {
       const player = new Player(defaultGame.rules);
 
+      // What a city trades depends on it (#1087).
+      player.setCivilization(new Roman());
       defaultGame.players.register(player);
       defaultGame.playerResearch.register(new PlayerResearch(player));
       defaultGame.playerWorlds.register(

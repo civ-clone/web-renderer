@@ -30,6 +30,7 @@ const noSetup = (): void => {};
 import GameSetup from '@civ-clone/ui-client/lib/gameSetup';
 import GameSetupForm from '@civ-clone/ui-interface-modern/components/GameSetupForm';
 import GameSetupWindow from '@civ-clone/ui-interface-classic/components/GameSetupWindow';
+import { madeUpChoices } from './lib/worldChoices';
 import { PackMetadata } from '@civ-clone/ui-assets/lib/packs';
 import {
   RequestFailed,
@@ -194,6 +195,8 @@ const fakeWorkers = () => {
       conflict: null as string | null,
       // The rule sets' answer waits on it, when given.
       holdRules: null as Promise<void> | null,
+      // What the game's rules offer about its world.
+      choices: [] as object[],
       // The add-ons the worker offers (#1817), none by default: with none, its answer says nothing of them, as a worker
       //  or a build without any does. `chosenAddOns` are those fixed with `chosen`.
       addOns: [] as { id: string; sets: string[]; conflictsWith: string[] }[],
@@ -445,7 +448,7 @@ const fakeWorkers = () => {
           case 'worldSizes':
             return Promise.resolve(
               load().startsWith('civ2')
-                ? civ2WorldSizes
+                ? { ...civ2WorldSizes, choices: worker.choices }
                 : { sizes: [], custom: null }
             );
           default:
@@ -2267,6 +2270,33 @@ const civ2Metadata: PackMetadata = {
 
     closeAll();
 
+    // Every choice its rules offer about the world is left random, and said to be: the worker may have what a game
+    //  before gave it.
+    log.length = 0;
+    worker.choices = madeUpChoices;
+
+    askNewGame(transport, undefined, noSetup);
+    await settle();
+    choose('civ2-enhanced');
+    await settle();
+    choose('Prince');
+    await settle();
+    await settle();
+
+    const { seas, wind } = log.find(
+      ([channel]) => channel === 'setOptions'
+    )![1] as { [option: string]: unknown };
+
+    expect(
+      'Civilization II starts with every choice about its world unset',
+      // As text: undefined would tell the worker nothing.
+      [String(seas), String(wind)],
+      ['null', 'null']
+    );
+
+    worker.choices = [];
+    closeAll();
+
     // Civilization II last started on a grid that can't be drawn now (#1266), at a size its own grid doesn't have: it
     //  starts on its own at its usual size, and says so.
     log.length = 0;
@@ -3553,6 +3583,46 @@ const civ2Metadata: PackMetadata = {
         next(civ2Custom, 'civ1-enhanced').setup.map(),
       ],
       [false, 'size:normal']
+    );
+  }
+
+  // What's picked about the world goes with the setup to the same game's other rules, and through a game with nothing to
+  //  pick and back.
+  {
+    const setup = (choices: object[], preset: any = {}) =>
+        new GameSetup(
+          {
+            aiClients: ['SimpleAIClient'],
+            civilizations: [],
+            difficulties: [],
+            existing: { seas: 1 },
+            worldSizes: { ...civ2WorldSizes, choices },
+          } as any,
+          preset
+        ),
+      first = setup(madeUpChoices);
+
+    first.pickWorldChoice('wind', 'wild');
+
+    const other = setup(madeUpChoices, first.carried()),
+      without = setup([], first.carried()),
+      back = setup(madeUpChoices, without.carried(first.carried()));
+
+    back.pickWorldChoice('wind', 'random');
+
+    const random = setup(madeUpChoices, back.carried(first.carried()));
+
+    expect(
+      'what is picked about the world is random at first, whatever the worker still has, is carried to another setup and through one with none to pick, and is random again once put back',
+      [
+        setup(madeUpChoices).worldChoicesPicked,
+        other.worldChoicesPicked,
+        without.worldChoicesPicked,
+        setup(madeUpChoices, without.carried(first.carried()))
+          .worldChoicesPicked,
+        random.worldChoicesPicked,
+      ],
+      [{}, { wind: 'wild' }, {}, { wind: 'wild' }, {}]
     );
   }
 

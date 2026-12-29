@@ -193,6 +193,35 @@ const latest = () => {
 
   expect('inciting sends InciteRevolt', sent.slice(-1), ['InciteRevolt']);
 
+  // Disbanding asks only where the rules say what the city gets (Civ2's, #2438): Civ1's is sent at once.
+  const disband = action('Disband', { production: 20 }),
+    disbandOutside = action('Disband', {}, unitTile),
+    dialogs = document.querySelectorAll('dialog').length;
+
+  [action('Disband'), disbandOutside].forEach((plain) =>
+    performWithPrompts(roman(0), plain, [plain], perform)
+  );
+  expect(
+    'disbanding for nothing is sent at once',
+    [sent.slice(-2), document.querySelectorAll('dialog').length],
+    [['Disband', 'Disband'], dialogs]
+  );
+
+  const sentBeforeDisband = sent.length;
+
+  performWithPrompts(roman(0), disband, [disband], perform);
+  expect(
+    'disbanding in a city that gets something says what, and waits',
+    [shown().title, shown().body, sent.length],
+    [
+      'Disband this unit?',
+      'Diplomat will be gone for good, and Ur will get 20 shields towards what it builds.',
+      sentBeforeDisband,
+    ]
+  );
+  press('Disband');
+  expect('and is sent once agreed', sent.slice(sentBeforeDisband), ['Disband']);
+
   performWithPrompts(roman(100), atWar[4], atWar, perform);
 
   expect('the incite window, unaffordable: only Forget it', shown().buttons, [
@@ -1480,6 +1509,32 @@ const latest = () => {
   press('Attack');
 
   expect('then sends SneakAttack', sent.slice(-1), ['SneakAttack']);
+
+  // The treaty it breaks is the one the rules say (#2439): Civ2's has ceasefires. Civ1's says nothing, and has only peace.
+  const attackedUnder = (treaty?: string | null): string => {
+    performWithPrompts(
+      attacker(1),
+      action('SneakAttack', { enemy: babylonian, treaty }, enemyTile),
+      [],
+      perform
+    );
+
+    const { body } = shown();
+
+    press('Cancel');
+
+    return body;
+  };
+
+  expect(
+    'a sneak attack says whether it breaks a ceasefire or a peace treaty',
+    [undefined, 'peace', 'ceasefire'].map(attackedUnder),
+    [
+      'Are you sure you want to attack Babylon? (This will terminate your current peace treaty)',
+      'Are you sure you want to attack Babylon? (This will terminate your current peace treaty)',
+      'Are you sure you want to attack Babylon? (This will break your ceasefire)',
+    ]
+  );
 
   // The treaty window closes before the part-of-a-move question opens. Closed after it, it took the focus back from the
   //  question, so a second Enter dismissed the question without attacking. linkedom can't move focus, so this checks

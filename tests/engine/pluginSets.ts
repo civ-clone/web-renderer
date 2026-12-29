@@ -79,10 +79,15 @@ import TreatyFlagsRecord from '@civ-clone/civ2-diplomacy/Records/TreatyFlagsReco
 import WarnedUnitsRecord from '@civ-clone/civ2-diplomacy/Records/WarnedUnitsRecord';
 import { instance as interactionRegistryInstance } from '@civ-clone/core-diplomacy/InteractionRegistry';
 import isBarbarian from '@civ-clone/base-civilization-barbarian/isBarbarian';
+import { CITY_GOODS } from '@civ-clone/civ2-city/lib/cityGoods';
+import PendingEffect from '@civ-clone/core-pending-effect/PendingEffect';
+import { ROUTE_GOODS } from '@civ-clone/civ2-city/lib/olderRouteGoods';
+import TradeRoute from '@civ-clone/core-city/TradeRoute';
+import { instance as tradeRouteRegistryInstance } from '@civ-clone/core-city/TradeRouteRegistry';
 import {
-  ROUTE_GOODS,
-  keepRouteGoods,
-} from '@civ-clone/ui-rules-civ2/lib/routeGoods';
+  setUnitGoods,
+  unitGoods,
+} from '@civ-clone/base-city-trade-route/lib/unitGoods';
 import { instance as cityRegistryInstance } from '@civ-clone/core-city/CityRegistry';
 import { instance as pendingEffectRegistryInstance } from '@civ-clone/core-pending-effect/PendingEffectRegistry';
 import { instance as unitRegistryInstance } from '@civ-clone/core-unit/UnitRegistry';
@@ -447,16 +452,30 @@ const civ2EndgameState = (rebelCivilization: string | null) => {
   };
 };
 
-// The goods rules-civ2 keeps for each trade route (M2d part 2): each record's holder, partner and goods, by city name.
-const routeGoodsRecords = (): string[][] =>
-  pendingEffectRegistryInstance.getByHandler(ROUTE_GOODS).map((effect) => [
-    (effect.target() as any).name(),
-    cityRegistryInstance
-      .entries()
-      .find((city) => city.id() === effect.data().partner)
-      ?.name() ?? 'missing',
-    effect.data().goods,
-  ]);
+// The goods traded (#1087): what each trade route carries, what rules-civ2 kept of it before the route said so (M2d
+//  part 2), what each city supplies and demands, and what the units given some carry, by city name.
+const goodsRecords = () => ({
+  routes: tradeRouteRegistryInstance
+    .entries()
+    .map((route) => [route.from().name(), route.to().name(), route.goods()]),
+  before: pendingEffectRegistryInstance
+    .getByHandler(ROUTE_GOODS)
+    .map((effect) => [
+      (effect.target() as any).name(),
+      cityRegistryInstance
+        .entries()
+        .find((city) => city.id() === effect.data().partner)
+        ?.name() ?? 'missing',
+      effect.data().goods,
+    ]),
+  cities: pendingEffectRegistryInstance
+    .getByHandler(CITY_GOODS)
+    .map((effect) => [(effect.target() as any).name(), effect.data()]),
+  units: unitRegistryInstance
+    .entries()
+    .map((unit) => unitGoods(unit))
+    .filter((goods) => goods !== null),
+});
 
 // A set as it is declared, and the package that declares it: null for one of the root's (`civ-clone.sets`).
 type Declaration = {
@@ -573,7 +592,7 @@ const play = (name: string, path: string): void => {
 
         if (name === 'load-civ2' && loadedState === null && loadFinished()) {
           loadedState = {
-            routeGoods: routeGoodsRecords(),
+            goods: goodsRecords(),
             endgame: civ2EndgameState(process.env.CIV2_REBELS || null),
           };
         }
@@ -834,20 +853,36 @@ const play = (name: string, path: string): void => {
       // One of each of the diplomacy's records and proposals, as a game with talks would have them.
       civ2DiplomacyRecords();
 
-      // And a trade route's goods, as a delivery keeps them, between the first two cities.
-      const [holder, partner] = cityRegistryInstance.entries();
+      // And trade routes between the first two cities, one with its goods and one from before routes had any, with the
+      //  record there was of them then, and a unit's goods.
+      const [holder, partner] = cityRegistryInstance.entries(),
+        [carrier] = unitRegistryInstance.entries();
 
       if (holder && partner) {
-        keepRouteGoods(holder, partner, 'Hides');
+        tradeRouteRegistryInstance.register(
+          new TradeRoute(holder, partner, 'Wine'),
+          new TradeRoute(partner, holder)
+        );
+        pendingEffectRegistryInstance.register(
+          new PendingEffect(ROUTE_GOODS, partner, {
+            partner: holder.id(),
+            goods: 'Hides',
+          })
+        );
       }
 
-      protocol.routeGoods = routeGoodsRecords();
+      if (carrier) {
+        setUnitGoods(carrier, 'Silk');
+      }
 
       // And the endgame's state (M2e part 1).
       const rebelCivilization = civ2Endgame();
 
       protocol.rebelCivilization = rebelCivilization;
       protocol.endgame = civ2EndgameState(rebelCivilization);
+
+      // With the city that has broken away.
+      protocol.goods = goodsRecords();
 
       const written = saved();
 
@@ -2654,13 +2689,18 @@ if (scenario !== null) {
     [[], []]
   );
 
+  const goodsSaved = (civ2Game.protocol as any)?.goods;
+
   expect(
-    'a civ2 game’s trade route goods are saved and loaded, holder and partner the same cities (M2d part 2)',
+    'a civ2 game’s goods are saved and loaded: each route’s, one with none and the record kept of it, each city’s and a unit’s (#1087)',
     [
-      (civ2Game.protocol as any)?.routeGoods?.length,
-      (civ2Loaded.protocol as any)?.routeGoods,
+      goodsSaved?.routes.map(([, , goods]: string[]) => goods),
+      goodsSaved?.before.length,
+      goodsSaved?.cities.length > 1,
+      goodsSaved?.units.includes('Silk'),
+      (civ2Loaded.protocol as any)?.goods,
     ],
-    [1, (civ2Game.protocol as any)?.routeGoods]
+    [['Wine', null], 1, true, true, goodsSaved]
   );
 
   const endgame = protocol.endgame,

@@ -470,6 +470,23 @@ export const cityNotifications: NotificationTable = [
           })
         : new Notification('Wonder.apollo-revealed.unmet', { wonder }),
   ],
+
+  // A computer player's Wonder a turn from finished (Civ2, #2440), told to everyone else, its builder named only once
+  //  met (#59). The Wonder isn't built, so it's its class that comes.
+  [
+    'wonder:almost-built',
+    (ctx: NotificationContext, WonderType: typeof Wonder, city: City) =>
+      ctx.view.owns(city.player())
+        ? null
+        : ctx.hasMet(city.player())
+        ? new Notification('Wonder.almost-built', {
+            player: city.player(),
+            wonder: WonderType.name,
+          })
+        : new Notification('Wonder.almost-built.unmet', {
+            wonder: WonderType.name,
+          }),
+  ],
 ];
 
 export default cityNotifications;

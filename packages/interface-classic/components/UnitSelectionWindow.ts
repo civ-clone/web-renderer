@@ -2,30 +2,30 @@ import Transport from '@civ-clone/ui-client/Transport';
 import Unit from '@civ-clone/ui-hud/components/Unit';
 import { GameData, Unit as UnitData } from '@civ-clone/ui-protocol/types';
 import Window from '@civ-clone/ui-component-window/Window';
-import { cityName } from '@civ-clone/ui-client/components/lib/city';
 import { h } from '@civ-clone/ui-widgets/lib/html';
 import { s } from '@dom111/element';
 import { t } from 'i18next';
 import { instance as dataChanges } from '@civ-clone/ui-client/lib/DataChanges';
-import unitLabel from '@civ-clone/ui-client/lib/unitLabel';
+import unitLabel, { unitHomeText } from '@civ-clone/ui-client/lib/unitLabel';
 
 type OnComplete = (unit: UnitData) => void;
 
 // One unit as a row (#694): its icon, its name and state, and under them the city that supports it. A free unit, such
-//  as a barbarian's, has no city, so no second line.
+//  as a barbarian's, has no city, so no second line. A Caravan's says what it carries too (Civ2, #1087).
 export const unitRow = (unit: UnitData): HTMLButtonElement => {
   const row = s<HTMLButtonElement>(
       '<button type="button" class="btn-bare unit-row"><span class="text"><span class="label"></span></span></button>'
     ),
-    text = row.querySelector('.text') as HTMLElement;
+    text = row.querySelector('.text') as HTMLElement,
+    home = unitHomeText(unit);
 
   // As text: these are translations and names, not markup.
   (text.querySelector('.label') as HTMLElement).textContent = unitLabel(unit);
 
-  if (unit.city) {
+  if (home !== null) {
     const city = s('<span class="city"></span>');
 
-    city.textContent = cityName(unit.city);
+    city.textContent = home;
     text.append(city);
   }
 

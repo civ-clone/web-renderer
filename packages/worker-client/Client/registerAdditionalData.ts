@@ -9,6 +9,7 @@ import { instance as additionalDataRegistryInstance } from '@civ-clone/core-data
 import queueHeld from '../AdditionalData/queueHeld';
 import researchCosts from '../AdditionalData/researchCosts';
 import rubble from '../AdditionalData/rubble';
+import shorterAnarchy from '../AdditionalData/shorterAnarchy';
 import stepCertain from '../AdditionalData/stepCertain';
 import tradeRoutes from '../AdditionalData/tradeRoutes';
 
@@ -28,6 +29,7 @@ export const register = (): void => {
     queueHeld(),
     researchCosts(),
     rubble(),
+    shorterAnarchy(),
     stepCertain(),
     tradeRoutes()
   );

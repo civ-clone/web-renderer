@@ -1043,3 +1043,14 @@ The checksums (`3fa76a42 / 64f1d95e / 6b7fc403`), state, DTO and random-call cou
   is sent with. Entity, object and registry counts are unchanged.
 - `client-transcript.json` moves for the same reason: the first `gameData` carries the two values, so its hash and
   the transcript's do (331 messages, as before).
+
+## Accepted change: the Wonder that shortens Anarchy is sent (#2439)
+
+- **The game is played as before:** only what the client sends changes, so the conformance fixture is as it was.
+- `client-transcript.json` is re-recorded: a player's government has `shorterAnarchy`, the Pyramids under Civ1's rules.
+  Without it, every message and their order are as they were.
+
+## Workers sharing a job added two rules (#1059)
+
+`civ1-enhanced`'s "Settlers work together" set registers one `SharedJob` and one `SharedWork` rule, so `rules.total`
+goes from 1383 to 1385 at each checkpoint. No checksum and no `dto` moved.
