@@ -2360,6 +2360,18 @@ Landmark buildings replace ordinary lots near the middle:
     kit and of the plugin's before it, in their names' order; where that leaves no room, clear only of the kit's the
     city has. Its footing is the one it's like, scaled each way (`footingOf`), and it's built by that one's code with
     its era's storeys scaled too.
+  - A set of models may draw one with a model of its own (`names.building`, §10), the earliest such set's, in place of
+    the landmark it's like: on the same site, facing as the site does, fitted to it as a Wonder's model is to its own
+    (`layBoxModel`: its box's middle on the site's, as big as fits it across and deep, no taller than `WONDER_TALL`,
+    1.75, of its width, its box's foot halfway between the lowest of the ground under it and the highest). The site is
+    the footing of the landmark it's like, scaled by the look (`footingOf`), so the look says how big the model's
+    drawn: a model whose footprint isn't the footing's shape fills the site one way and is narrower the other, and a
+    tall one is narrower both ways. The look is still needed, for its footing and where it's tried first: a building
+    with a model and no look isn't drawn, as the city's plan is made without knowing the sets' models. The model is
+    the same in every era and for every owner, with no owner's colour, has none of the smoke a Factory's look has, and
+    the city's smoke and flags keep clear of its box up to its top. With no set loaded, or none that names the
+    building, it's drawn as its look, as before. Each set's laid again once it's loaded, as its Wonders are
+    (`Land#growWith`).
   - A game's plugin's tile improvement can be drawn as one of the kit too (`improvementLooks`, docs/plugin-design.md
     section 7): a Holy Site as a Temple, say. Its square's overlay carries them (`SquareOverlay#pluginImprovements`,
     from `pluginImprovementsOf`) in their names' order, with the era they're built in: the first city beside the square
@@ -3748,12 +3760,27 @@ A model set is a set in the #1063 library, like a tileset [verified: `docs/asset
     +z, made 100 metres (100 of its units) to a square, whatever the set's `scale`, centred on its box, its foot at
     height 0, with no base under it, on an Ocean square its origin at the water's surface, its waterline. It's
     drawn only where the plugin gives the feature a look (`naturalWonderLooks`), which says it's a natural wonder; the
-    model takes the look's place. So `"names": { "naturalWonder": { "MountFuji": "mount-fuji" } }`.
+    model takes the look's place. So `"names": { "naturalWonder": { "MountFuji": "mount-fuji" } }`;
+  - each of a game's plugin's city buildings it draws, where it draws any (`names.building`, §7.3): by the engine's
+    name for the city improvement (`BeaconTower`), letters only, never one the map draws as a landmark by code of its
+    own (Palace, Temple, Marketplace, Factory, Library, Colosseum, Cathedral, Granary, University, Barracks,
+    Courthouse, Bank), drawn by one of its models, never one that draws anything else. Static: +y up, its front +z,
+    its origin at the middle of its footprint, on the ground. It's laid by its box, whatever the set's `scale`: as big
+    as fits the building's site across and deep and no taller than 1.75 of the site's width, so it's best made to the
+    shape of the footing of the landmark the plugin draws it like (a Temple's is 1.25 to 1 across to deep, Barracks'
+    about 1.55 to 1, a Cathedral's 1 to 1.5, deeper than it's wide). A city may have one and many cities are in view
+    at once, each a copy of it, far smaller than a Wonder: so at most 4,000 triangles, 1 MB and one 512 pixel texture
+    is asked of a set, which the map doesn't check. Its owner's colour isn't drawn on it, as on no model laid by its
+    box: a part marked for it (`extras.playerColour`) is drawn in its texture's own colours, so a set leaves the mark
+    out. It's
+    drawn only where the plugin gives the building a look (`landmarkLooks`), which says how much room it takes and
+    where; the model takes the look's place. So `"names": { "building": { "BeaconTower": "beacon-tower" } }`. No two
+    of the sets that ship draw the same building, as with unit types (`drawnByTwo`).
 
   A manifest that isn't one is refused, saying why, and the map draws the built-in set's figures.
 
 - **Loading** (`loadModels.ts`): the stage fetches the manifest, then each model that draws a unit type, a plant, a
-  special, a Wonder, pond life, a plugin's tile improvement or a plugin's natural wonder, glTF binaries read with
+  special, a Wonder, pond life, or a plugin's tile improvement, natural wonder or city building, glTF binaries read with
   three.js's `GLTFLoader`. Only from this site:
 
   - each address is checked before it's fetched (`onSite`), a redirect is refused, and each model must be beside the
@@ -3804,10 +3831,12 @@ mix(owner, white, alpha)`. An owner's colour darker than `TINT_FLOOR` (a luminan
 - **0 A.D.'s ancient units** ([civ-clone/models-0ad](https://github.com/civ-clone/models-0ad), CC BY-SA 3.0, adapted
   from Wildfire Games' art):
 
-  - 10 models, each drawing a unit type: Spearman, Archer, Swordman, Pikeman, Horseman, Chariot, Elephant, Catapult,
-    Caravan and Trireme, each posed as it stands still, from one atlas (and a second for what's see-through);
-  - 10 drawing trees and plants (§5.2) and 6 drawing Wonders (§7.6);
-  - about 10.6 MB in all.
+  - 15 models, each drawing a unit type: Spearman, Archer, Swordman, Pikeman, Horseman, Chariot, Elephant, Catapult,
+    Caravan and Trireme, and the Three Kingdoms scenario's Migrants, Halberdier, Crossbowman, Lancer and Tower Ship
+    from 0 A.D.'s Han, each posed as it stands still, from one atlas (and a second for what's see-through);
+  - 18 drawing trees and plants (§5.2), 6 drawing Wonders (§7.6) and 2 drawing that scenario's buildings (§7.3),
+    the Beacon Tower and the Ancestral Shrine;
+  - about 12.6 MB in all.
 
 - **Realistic units made for civ.one**
   ([civ-clone/models-realistic-cc0](https://github.com/civ-clone/models-realistic-cc0), CC0 1.0: generated with Meshy

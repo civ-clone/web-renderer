@@ -179,6 +179,9 @@ export class HostWindow extends NotificationWindow {
           return;
         }
 
+        // As it stands, typed out: Enter doesn't leave the box.
+        hosted.setName(name.value);
+
         if (hosted.name() === '') {
           name.focus();
 
@@ -213,11 +216,14 @@ export class HostWindow extends NotificationWindow {
     nameRow.append(nameLabel);
 
     name.addEventListener('input', (): void => {
-      hosted.setName(name.value);
+      hosted.setName(name.value, true);
       given();
     });
     // Kept for next time once it is typed, and not letter by letter: a name being cleared isn't one.
-    name.addEventListener('change', (): void => rememberPlayerName(name.value));
+    name.addEventListener('change', (): void => {
+      hosted.setName(name.value);
+      rememberPlayerName(name.value);
+    });
 
     link.type = 'text';
     link.readOnly = true;

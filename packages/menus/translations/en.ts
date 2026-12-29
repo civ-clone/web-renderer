@@ -351,16 +351,12 @@ i18next.addResources('en', 'default', {
   'NewGameWindow.customize': 'Customize…',
   'NewGameWindow.customize-meta':
     'Choose the civilizations, seats, rules and the exact world',
-  // The games a new game can be (#668), by plugin set: titles, spelled as the games are in every English. Civ2's rules
-  //  are a preview, and its saves may not load once more of them is in.
+  // The games a new game can be (#668), by plugin set: titles, spelled as the games are in every English.
   'PluginSet.civ1': 'Civilization, original rules',
   'PluginSet.civ1-enhanced': 'Civilization',
-  'PluginSet.civ2': 'Civilization II (preview)',
+  'PluginSet.civ2': 'Civilization II, original rules',
   // Civ2's rules with the fixes of the original's slips, which a game can turn off one by one (M2d).
-  'PluginSet.civ2-enhanced': 'Civilization II, enhanced (preview)',
-  // A game as the setup's cards name it (#1248), where its set's name says more than which game it is: its original
-  //  rules are chosen beneath it.
-  'PluginSetGame.civ2-enhanced': 'Civilization II (preview)',
+  'PluginSet.civ2-enhanced': 'Civilization II',
   'ReleaseWindow.behind-the-scenes': 'Behind the scenes',
   'ReleaseWindow.external-changes': 'External changes',
   'ReleaseWindow.failed': 'The release notes could not be loaded.',
@@ -385,7 +381,7 @@ i18next.addResources('en', 'default', {
     'That save’s map is {{- grid}}, drawn with art from {{- tileset}}, which hasn’t been imported, so it has not been loaded. Import it in Options, under Art and sound, then load the save again.',
   // A save whose rule set needs art of its own that hasn't been imported (#97): a Civ2 game without Civ2's art.
   'SavedGame.needs-rules-art':
-    'That save is a {{- game}} game, drawn with art from {{- tileset}}, which hasn’t been imported, so it has not been loaded. Import it in Options, under Art and sound, then load the save again.',
+    'That save is a game of {{- game}}, drawn with art from {{- tileset}}, which hasn’t been imported, so it has not been loaded. Import it in Options, under Art and sound, then load the save again.',
   // A save whose map is drawn with art that ships with civ.one, which couldn't be loaded (#1193): with no other to
   //  draw it with, or with a pack's art that could be imported instead.
   'SavedGame.art-not-loaded':
@@ -394,7 +390,7 @@ i18next.addResources('en', 'default', {
     'That save’s map is {{- grid}}, drawn with {{- art}}, which couldn’t be loaded ({{- reason}}), so the save has not been loaded. Check that you’re online, then load it again, or import {{- tileset}} in Options, under Art and sound.',
   // A save of another game (#1193), when which art draws it couldn't be found out.
   'SavedGame.rules-art-unknown':
-    'That save is a {{- game}} game, and the art it’s drawn with couldn’t be found out, so it has not been loaded: {{- error}}',
+    'That save is a game of {{- game}}, and the art it’s drawn with couldn’t be found out, so it has not been loaded: {{- error}}',
   'SavedGame.no-decompression':
     'this browser cannot read compressed saves — it has no `DecompressionStream`',
   'SavedGame.not-a-save': 'the file is not a civ-clone save',

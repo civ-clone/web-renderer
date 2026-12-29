@@ -23,6 +23,7 @@ import BarbarianClient from '@civ-clone/simple-ai-client/BarbarianClient';
 import EndTurnClient from './lib/EndTurnClient';
 import { Snapshot, checksum, snapshot } from './lib/checksum';
 import type { Counting } from './lib/counters';
+import type { Pace } from './lib/pace';
 import World from '@civ-clone/core-world/World';
 import pluginSets from '../../src/js/pluginSets';
 import { composition, pluginsFrom } from '@civ-clone/ui-worker-client/Plugins';
@@ -66,8 +67,12 @@ const measured = {
     turn: () => number;
     winner: () => Player | null;
   } | null => null,
+  // 1, but for a game played on from a save.
+  firstTurn: 1,
   lastTurn: 0,
   loaded: 0,
+  // The pace of research (`lib/pace`), when `options.pace` asks for it.
+  pace: null as Pace | null,
   rules: 0,
   // The player given places of its own, by id, for its counters to be found by.
   subject: null as string | null,
@@ -136,8 +141,8 @@ const winnerOf = (
 const report = (endReason: string) => {
   const ended = Date.now(),
     gameResult = measured.gameResult(),
-    // Turns 1 to the last one started, less that one: the game stops as it starts.
-    turnsPlayed = Math.max(0, measured.lastTurn - 1),
+    // The first turn to the last one started, less that one: the game stops as it starts.
+    turnsPlayed = Math.max(0, measured.lastTurn - measured.firstTurn),
     yearOf = (turn: number): number | null => {
       if (turn < 1) {
         return null;
@@ -190,6 +195,7 @@ const report = (endReason: string) => {
     aiActionsFailed: measured.aiActionsFailed,
     aiActionLimits: measured.aiActionLimits,
     counters: measured.counting?.report() ?? null,
+    ...(measured.pace ? { pace: measured.pace.finish() } : {}),
     isolation: {
       forbidPrefixes: options.forbidPrefixes,
       rules: measured.rules,
@@ -312,9 +318,14 @@ engine.on('turn:start', (turn: number): void => {
     );
   }
 
+  if (turn === options.saveAt?.turn) {
+    saveGame!();
+  }
+
   if (options.report) {
     if (measured.turnsStarted === 0) {
       measured.turnsStarted = Date.now();
+      measured.firstTurn = turn;
     }
 
     measured.lastTurn = turn;
@@ -345,7 +356,18 @@ const clientFor = (player: Player): EndTurnClient | SimpleAIClient =>
     ? new EndTurnClient(player)
     : new SimpleAIClient(player);
 
-let seatCityStates: (() => void) | null = null;
+// The players' ids, in the order they were seated.
+const seated: string[] = [];
+
+let seatCityStates: (() => void) | null = null,
+  // `lib/saves`, once it's imported for a game that asks to be saved.
+  saveGame: (() => void) | null = null,
+  // `lib/personSeats`, once it's imported for a game that asks for people.
+  seatAsPerson:
+    | (<Client extends SimpleAIClient | EndTurnClient>(
+        client: Client
+      ) => Client)
+    | null = null;
 
 // Registered before the plugins load, so it runs ahead of the `engine:start`
 // handler that builds the world — the same ordering packages/worker-client/Game.ts relies
@@ -389,6 +411,8 @@ engine.on('engine:start', (): void => {
   new Array(config.players).fill(0).forEach((_, index): void => {
     const player = new Player();
 
+    seated.push(player.id());
+
     // The player given places of its own (`options.personality`), before it plays anything.
     if (options.personality?.player === index + 1) {
       seats!.applySeatPersonality(player, places, defaultGame);
@@ -404,7 +428,11 @@ engine.on('engine:start', (): void => {
       });
     }
 
-    clientRegistryInstance.register(clientFor(player));
+    const client = clientFor(player);
+
+    clientRegistryInstance.register(
+      index < options.people && seatAsPerson ? seatAsPerson(client) : client
+    );
     playerRegistryInstance.register(player);
   });
 
@@ -480,7 +508,10 @@ engine.setOption('width', config.width);
 process.on('uncaughtException', (error) => fail('uncaught exception', error));
 process.on('unhandledRejection', (error) => fail('unhandled rejection', error));
 
-engine.start();
+// A game played on from a save starts nothing: its world and players are put back once the set is in.
+if (options.from === null) {
+  engine.start();
+}
 
 // The set (#668), the default unless `options.set` names another, as the worker loads it for a new game: each plugin
 //  imported in its turn, in name order, then the add-ons it starts with.
@@ -504,12 +535,16 @@ const composed =
 
 // Counts how often each rule the add-ons and what came with them brought runs: a rule's id starts with its package's
 //  name. One that never does in several games may never be asked by the rule set it's played with.
+//  Civ2's sets load base-city-state and base-city-limit too, to ask who is a city state, but neither has a rule until an
+//  add-on asks for it.
 const countAddOnRules = (): void => {
-  const brought = new Set(
-      Object.keys(composed.manifest)
+  const brought = new Set([
+      ...Object.keys(composed.manifest)
         .filter((name) => !(name in set!.manifest))
-        .map((name) => name.replace('@civ-clone/', ''))
-    ),
+        .map((name) => name.replace('@civ-clone/', '')),
+      'base-city-limit',
+      'base-city-state',
+    ]),
     process = Rule.prototype.process;
 
   ruleRegistryInstance
@@ -533,6 +568,17 @@ const countAddOnRules = (): void => {
   };
 };
 
+// Switches `options.without`'s rule sets off.
+const switchOff = async (): Promise<void> => {
+  if (options.without.length > 0) {
+    const { instance: ruleSets } = await import(
+      '@civ-clone/core-rule/RuleSetRegistry'
+    );
+
+    options.without.forEach((id) => ruleSets.set(id, false));
+  }
+};
+
 // What the report reads once the set is in: imported only then, so the default run evaluates its modules in the order
 //  it always has.
 const measure = async (): Promise<void> => {
@@ -546,6 +592,33 @@ const measure = async (): Promise<void> => {
   // Before the game starts, so that its first turn is counted.
   measured.counting = (await import('./lib/counters')).startCounting();
   measured.year = (turn: number) => year.value(turn);
+
+  if (options.people > 0) {
+    seatAsPerson = (await import('./lib/personSeats')).seatAsPerson;
+  }
+
+  await switchOff();
+
+  // Before the pace is measured, so a turn's sample has what they were given as it started.
+  if (options.personLevel !== null) {
+    (await import('./lib/personLevel')).keepPeopleLevel(options.personLevel);
+  }
+
+  if (options.pace !== null) {
+    measured.pace = (await import('./lib/pace')).startPace({
+      ...options.pace,
+      seed: config.seed,
+    });
+  }
+
+  if (options.researchReference !== null) {
+    (await import('./lib/personLevel')).priceAgainst(options.researchReference);
+  }
+
+  if (options.grantAdvancesAt !== null) {
+    (await import('./lib/staged')).grantAdvancesAt(options.grantAdvancesAt);
+  }
+
   measured.loaded = Date.now();
 
   countAddOnRules();
@@ -645,6 +718,38 @@ composed
       placeOf = await import(
         '@civ-clone/base-leader-personality/lib/playerPlace'
       );
+    }
+
+    if (options.saveAt !== null) {
+      const { prepareToSave, saveTo } = await import('./lib/saves'),
+        { file } = options.saveAt;
+
+      prepareToSave(composed.manifest);
+      saveGame = () => saveTo(file, seated);
+    }
+
+    if (options.from !== null) {
+      const { restoreFrom, resumeGame } = await import('./lib/saves');
+
+      world = restoreFrom(
+        options.from,
+        (player: Player, seat: number) => {
+          const client = clientFor(player);
+
+          // One who came in since, as a civil war's rebels do, had no seat.
+          return seat !== -1 && seat < options.people && seatAsPerson
+            ? seatAsPerson(client)
+            : client;
+        },
+        composed.manifest
+      );
+
+      // Again, as the save's own choices have replaced them.
+      await switchOff();
+
+      resumeGame();
+
+      return;
     }
 
     engine.emit('plugins:load:end');

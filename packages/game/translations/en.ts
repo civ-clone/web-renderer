@@ -50,6 +50,13 @@ i18next.addResources('en', 'default', {
   'PlayFor.agree': 'Agree',
   'PlayFor.body':
     'Another player has asked for the computer to play for them until they are back. Agreed so far: {{agreed, number}} of the {{needed, number}} it takes.',
+  // Nobody has asked yet: of a guest whose connection has gone, any of the others can.
+  'PlayFor.ask': 'Ask for the computer to play',
+  // Theirs is the only say.
+  'PlayFor.body.alone':
+    'If they have stopped playing, the computer can play for them until they are back.',
+  'PlayFor.body.none':
+    'If they have stopped playing, the computer can play for them until they are back, once {{needed, number}} of the other players agree. You can ask for that.',
   'PlayFor.not-now': 'Not now',
   'PlayFor.title': 'Let the computer play?',
   'PlayFor.who.civilization':

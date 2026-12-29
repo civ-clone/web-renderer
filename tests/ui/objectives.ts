@@ -41,7 +41,10 @@ import { applyInterface } from '@civ-clone/ui-platform/lib/interfaceMode';
 import { closeOpened } from '@civ-clone/ui-platform/lib/opened';
 import i18next from 'i18next';
 import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
-import noticeText from '@civ-clone/ui-client/lib/noticeText';
+import noticeText, {
+  noticeBody,
+  paragraphs,
+} from '@civ-clone/ui-client/lib/noticeText';
 import { playerStats } from '@civ-clone/ui-client/lib/playerStats';
 import { pluginReports } from '@civ-clone/ui-client/lib/pluginReports';
 
@@ -210,6 +213,38 @@ const run = async (): Promise<void> => {
     ],
     [null, '5 of 5', null]
   );
+  expect(
+    'a text’s paragraphs are what a blank line parts; one paragraph stays a text',
+    [
+      paragraphs('One.\n\nTwo,\nstill two.\n \n\n\nThree.\n\n'),
+      paragraphs('One line\nand another.'),
+      paragraphs(''),
+      paragraphs('\n\n One. \n\n'),
+    ],
+    [
+      ['One.', 'Two,\nstill two.', 'Three.'],
+      'One line\nand another.',
+      '',
+      'One.',
+    ]
+  );
+
+  i18next.addResources('en', 'default', {
+    [`Objectives.${RIVER}.story`]: 'The fleet waits.\n\nCross the river.',
+  });
+  expect(
+    'and the report gives a story’s paragraphs a line each',
+    objectiveLines(story()).slice(0, 3),
+    [
+      { kind: 'heading', text: 'Cross the river' },
+      { kind: 'text', text: 'The fleet waits.' },
+      { kind: 'text', text: 'Cross the river.' },
+    ]
+  );
+  i18next.addResources('en', 'default', {
+    [`Objectives.${RIVER}.story`]: 'Sun Quan’s fleet waits at the Red Cliffs.',
+  });
+
   expect(
     'the report’s lines say it: the step to do under its title, its story, how far and the reward; that more follow; then those done and failed',
     objectiveLines(story()),
@@ -409,7 +444,7 @@ const run = async (): Promise<void> => {
         data: {
           objective: YE,
           title: 'Take Ye',
-          text: 'Ye is ours, & Hebei <falls>. Reward: 150 gold.',
+          text: 'Ye is ours, & Hebei <falls>.\n\nReward: 150 gold.',
         },
       },
       {
@@ -421,6 +456,14 @@ const run = async (): Promise<void> => {
           text: 'Sun Quan’s fleet waits at the Red Cliffs.',
         },
       },
+    ]
+  );
+  expect(
+    'a notice’s window has its body in paragraphs: the reward after what is said of the step',
+    [noticeBody(notices[0]!), noticeBody(notices[1]!)],
+    [
+      ['Ye is ours, & Hebei <falls>.', 'Reward: 150 gold.'],
+      'Sun Quan’s fleet waits at the Red Cliffs.',
     ]
   );
   expect(
@@ -443,8 +486,8 @@ const run = async (): Promise<void> => {
     ],
     [
       'Objective completed: Take Ye',
-      'Ye is ours, & Hebei <falls>. Reward: 150 gold.',
-      'Ye is ours, &amp; Hebei &lt;falls&gt;. Reward: 150 gold.',
+      'Ye is ours, & Hebei <falls>.\n\nReward: 150 gold.',
+      'Ye is ours, &amp; Hebei &lt;falls&gt;.\n\nReward: 150 gold.',
       'New objective: Cross the river',
       'Sun Quan’s fleet waits at the Red Cliffs.',
       'fixture-unworded',

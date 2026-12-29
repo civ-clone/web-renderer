@@ -46,7 +46,8 @@ export const creditedUnits: ShippedModelSet = shipped('realistic-by');
 
 /**
  * Every set that ships with civ.one, in the order the 3D map takes them: a unit type is drawn by the first that has a
- *  model for it. None draws a type another does.
+ *  model for it. None draws a type another does, nor a game's plugin's city building another does
+ *  (`names.building`).
  */
 export const hostedModelSets: readonly ShippedModelSet[] = [
   ancientUnits,

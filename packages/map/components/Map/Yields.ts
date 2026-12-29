@@ -12,6 +12,7 @@ import Map from '../Map';
 import { yieldIconPath } from '@civ-clone/ui-assets/lib/yieldKinds';
 import { drawnSpriteImage } from '@civ-clone/ui-assets/lib/interfaceArt';
 import { Reach } from '../../lib/projection';
+import { Rect } from '../../lib/viewport';
 import { Tile } from '@civ-clone/ui-protocol/types';
 import { hasPreloadedImage } from '@civ-clone/ui-assets/lib/getPreloadedImage';
 import { imageSize } from '@civ-clone/ui-assets/lib/imageSize';
@@ -129,6 +130,46 @@ export class Yields extends Map {
     height: number;
     area: TileArea;
   } | null = null;
+  // Set when something would have been drawn while the layer was hidden, as it is until the player asks for it.
+  #missed: boolean = false;
+
+  // Hidden, nothing of it is seen, so nothing is drawn, for a change, a scroll or a new size: all of it is when it's
+  //  next shown (#1236).
+  override render(tiles: Tile[] = this.visibleTiles()): void {
+    this.#missed = !this.isVisible();
+
+    if (!this.#missed) {
+      super.render(tiles);
+    }
+  }
+
+  protected override renderRegion(rect: Rect): void {
+    if (!this.isVisible()) {
+      this.#missed = true;
+
+      return;
+    }
+
+    super.renderRegion(rect);
+  }
+
+  override update(tilesToUpdate: Tile[]): void {
+    if (!this.isVisible()) {
+      this.#missed ||= tilesToUpdate.length > 0;
+
+      return;
+    }
+
+    super.update(tilesToUpdate);
+  }
+
+  override setVisible(visible: boolean): void {
+    super.setVisible(visible);
+
+    if (visible && this.#missed) {
+      this.render();
+    }
+  }
 
   // Six columns at most, the last starting five sixths of the way across, and an icon no wider than half the box, as
   //  two rows of them have to fit down it. A pack's own icons, laid out in a part of the tile, stay within it.

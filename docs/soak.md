@@ -18,22 +18,34 @@ does. `node tools/soak.js --help` lists every option.
 
 ## Options
 
-| Option                                             | Default           |                                                                                                                                                                                                                                      |
-| -------------------------------------------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `--set <id>`                                       | the default set   | A set from `src/js/pluginSets.ts`, loaded as the worker loads it.                                                                                                                                                                    |
-| `--add-ons <a,b,…>`                                | those ticked      | The add-ons ticked, by id (`religion,culture`), or `none` for the set alone. Each game says how many of their rules ran, and which never did.                                                                                        |
-| `--grid <topology>`                                | `square`          | `square`, `staggered-iso` or `hex-odd-r`. The last two need an even `--height`.                                                                                                                                                      |
-| `--clients <kind>`                                 | `simple-ai`       | `simple-ai`, civ.one's computer players, or `end-turn`, players that end every turn without doing anything, so the set's own rules play the game alone. Players spawned during the game, the barbarians included, get the same kind. |
-| `--games <n>` / `--seeds <a,b,…>`                  | 4                 | Seeds 1 to n, or these.                                                                                                                                                                                                              |
-| `--turns <n>`                                      | 50                | Play to turn n. With `--until-game-over`, the limit: 1000 unless given.                                                                                                                                                              |
-| `--until-game-over`                                |                   | Play until the game has a result (core-turn-based-game's `GameResultRegistry`). A game still going at the limit fails.                                                                                                               |
-| `--forbid-prefix <p>`                              |                   | The isolation probe: once the set has loaded, list every rule id starting with `p`, and fail the game, before it starts, if there are any. Repeatable.                                                                               |
-| `--city-states <n>`                                | none              | City states played beside the players (#2299). Needs the City states add-on, whose rules have nothing to do without any.                                                                                                             |
-| `--players`, `--width`, `--height`, `--difficulty` | 4, 60, 40, `King` | As the conformance game.                                                                                                                                                                                                             |
-| `--jobs <n>`                                       | half the CPUs     | Games at once, each a process of its own.                                                                                                                                                                                            |
-| `--timeout <seconds>`                              | 1800              | Per game.                                                                                                                                                                                                                            |
-| `--allow-errors`                                   |                   | Don't fail a game for errors it logged and carried on from.                                                                                                                                                                          |
-| `--json <file>`                                    |                   | Every game's report, as below.                                                                                                                                                                                                       |
+| Option                                                   | Default           |                                                                                                                                                                                                                                      |
+| -------------------------------------------------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `--set <id>`                                             | the default set   | A set from `src/js/pluginSets.ts`, loaded as the worker loads it.                                                                                                                                                                    |
+| `--add-ons <a,b,…>`                                      | those ticked      | The add-ons ticked, by id (`religion,culture`), or `none` for the set alone. Each game says how many of their rules ran, and which never did.                                                                                        |
+| `--grid <topology>`                                      | `square`          | `square`, `staggered-iso` or `hex-odd-r`. The last two need an even `--height`.                                                                                                                                                      |
+| `--clients <kind>`                                       | `simple-ai`       | `simple-ai`, civ.one's computer players, or `end-turn`, players that end every turn without doing anything, so the set's own rules play the game alone. Players spawned during the game, the barbarians included, get the same kind. |
+| `--games <n>` / `--seeds <a,b,…>`                        | 4                 | Seeds 1 to n, or these.                                                                                                                                                                                                              |
+| `--turns <n>`                                            | 50                | Play to turn n. With `--until-game-over`, the limit: 1000 unless given.                                                                                                                                                              |
+| `--until-game-over`                                      |                   | Play until the game has a result (core-turn-based-game's `GameResultRegistry`). A game still going at the limit fails.                                                                                                               |
+| `--forbid-prefix <p>`                                    |                   | The isolation probe: once the set has loaded, list every rule id starting with `p`, and fail the game, before it starts, if there are any. Repeatable.                                                                               |
+| `--city-states <n>`                                      | none              | City states played beside the players (#2299). Needs the City states add-on, whose rules have nothing to do without any.                                                                                                             |
+| `--players`, `--width`, `--height`, `--difficulty`       | 4, 60, 40, `King` | As the conformance game.                                                                                                                                                                                                             |
+| `--jobs <n>`                                             | half the CPUs     | Games at once, each a process of its own.                                                                                                                                                                                            |
+| `--people <n>`                                           | none              | The first n players are people to the rules, though computer players play them (#1133): Civ2 prices research against the leading person, and its space race answers one.                                                             |
+| `--person-level <level>`, `--research-reference <level>` | none              | With `--people`: `median` or `leader`. See "The pace of research" below. Civ2 only.                                                                                                                                                  |
+| `--without <id>`                                         | none              | Switches a rule set off before the game starts, as `civ2-enhanced:ages`, to see what it changes. Repeatable.                                                                                                                         |
+| `--pace <file>`                                          |                   | Measure the pace of research, as below, adding each sample to the file as a line of JSON.                                                                                                                                            |
+| `--pace-every <n>`                                       | 25                | Turns between samples. 1 follows an opening closely.                                                                                                                                                                                 |
+| `--min-advances <n>`                                     |                   | Fail unless the players know n advances each, on average, at the end. Needs `--pace`.                                                                                                                                                |
+| `--min-bulbs <n>`                                        |                   | Fail unless the players make n bulbs a turn each, on average since the last sample, at the end. Needs `--pace`.                                                                                                                      |
+| `--grant-advances-at <n>`                                |                   | At turn n every player learns every advance and the one with the most citizens has the Apollo Program: a late game brought forward.                                                                                                  |
+| `--save-at <n>`                                          |                   | Save each game as turn n starts, one file a seed in `--saves`.                                                                                                                                                                       |
+| `--from-saves`                                           |                   | Play each seed on from its file in `--saves`, as below.                                                                                                                                                                              |
+| `--saves <directory>`                                    |                   | Where the saved games are.                                                                                                                                                                                                           |
+| `--checkpoint <n>`                                       |                   | Hash the whole game at turn n, kept in the JSON as `checksums`, to compare two runs. Repeatable.                                                                                                                                     |
+| `--timeout <seconds>`                                    | 1800              | Per game.                                                                                                                                                                                                                            |
+| `--allow-errors`                                         |                   | Don't fail a game for errors it logged and carried on from.                                                                                                                                                                          |
+| `--json <file>`                                          |                   | Every game's report, as below.                                                                                                                                                                                                       |
 
 ## Proving a leader scale
 
@@ -126,6 +138,77 @@ its line. The counts only listen and read, so a counted game plays as one that
 isn't, and they are imported only once the set has loaded, so the conformance
 run never has them.
 
+## Playing on from a save
+
+A change to the late game can be tried without playing the early one again: `--save-at 320 --saves <directory>` saves
+every seed, and `--from-saves --saves <directory>` plays them on (#1133). A save doesn't hold what the computer players
+remember, so a game played on isn't the one that carried on: compare it only with another played from the same save.
+`--without` still switches a rule set off. The players, the map, the difficulty and the city states are the save's,
+whatever the options say, and `--people` counts seats as the game started, so one lost since is still counted.
+
+## The pace of research
+
+`--pace` (#1133) shows how fast computer players learn, and why. It only
+listens and reads, so a measured game plays as one that isn't; the self-test
+compares the two.
+
+```sh
+# A few minutes: enough to compare two builds' openings.
+npm run soak -- --set civ2 --grid staggered-iso --add-ons none --allow-errors \
+  --seeds 1,2,3 --turns 150 --jobs 3 --pace /tmp/pace.jsonl
+# To the end: when each game reached the space race, and whether it was won.
+npm run soak -- --set civ2 --grid staggered-iso --add-ons none --allow-errors \
+  --seeds 1,2,3,4 --until-game-over --timeout 7200 --jobs 2 --pace /tmp/pace.jsonl
+# Whether the race can be won once research doesn't hold the players back.
+npm run soak -- --set civ2 --grid staggered-iso --add-ons none --allow-errors \
+  --seeds 1,2 --until-game-over --grant-advances-at 300 --pace /tmp/pace.jsonl
+```
+
+`npm run test:civ2-pace` (part of `npm test`) is the cheap check: one Civ2 game
+to turn 200, which fails if the players make fewer than 25 bulbs a turn each
+(`--min-bulbs`). It doesn't show the race can be won. After a change to how
+computer players settle, build or research, play the whole of it, which takes
+half an hour to an hour and a half with three jobs:
+
+```sh
+npm run soak -- --set civ2 --grid staggered-iso --add-ons none --difficulty King \
+  --seeds 1,2,3,4,5,6,7,8 --until-game-over --timeout 7200 --jobs 3 --pace /tmp/race.jsonl
+```
+
+Aim for a ship arriving in at least two of the eight games. Compare bulbs and
+cities too: which game is won turns on chance, and they show a change sooner.
+
+`--people` makes the rules treat a seat as a person's while a computer player
+plays it, as Automate does. Some of their rules differ, so compare such a game
+only with another.
+
+Civ2 prices a computer player's research by how far it leads the best-informed person, and that seat is played weakly,
+so `--people 1` alone shows a race slower than one against somebody who keeps up. `--person-level leader` (or
+`median`) gives the person advances every 10 turns to keep level, and `--research-reference leader` only prices
+research as if it were level, to tell the price from what else a person changes. The second is for
+plain Civ2 only.
+
+With the person level with the leader, at King over seeds 1 to 8, a computer player's ship arrived by 2020 in 7 games of
+plain Civ2, and in 6 of the default set, `civ2-enhanced`, as it is with computer players paying no upkeep, its default
+(`--without civ2-enhanced:computer-players-pay-upkeep` in a build where they still do). With them paying it was 2: it
+takes most of their gold. A game swings by 30 turns or more on chance, so compare eight, not four.
+
+It prints a player's mean at each sample (advances, cities, citizens, trade and
+bulbs a turn, science rate, Settlers, Libraries and Universities), then for each
+game when Space Flight was learnt, Apollo and the first part built, and a ship
+launched and arrived, and how many advances came by each route: researched,
+swapped between computer players, agreed in talks, stolen, captured with a
+city, found in a hut, given by a Wonder, or known at the start.
+
+The file has more. Each line names its `seed`. A sample has `turn`, `players`
+and `events` (treaties, captures and trade routes so far); each player has its
+government, rates, gold, improvements, Wonders, worked tiles, units, each city
+(`each`), and `period`, the sums since the last sample. The last line of a game
+has `end`, `milestones`, every advance with its turn, route and source file
+(`advances`), and each turn two computer players swapped advances with how often
+their units had met and what each could still have learnt from the other
+(`swaps`).
+
 ## How it works
 
 Each game is `tests/engine/run.ts`, the conformance game, bundled once and run
@@ -133,14 +216,17 @@ in a process per seed with `CONFORMANCE_CONFIG` set. `run.ts` takes these
 options beside the conformance game's own (`tests/engine/lib/seed.ts`'s
 `Options`):
 
-| Key              |                                                                                                               |
-| ---------------- | ------------------------------------------------------------------------------------------------------------- |
-| `set`            | The set's id, or the default. An unknown id fails, naming the sets there are.                                 |
-| `grid`           | A topology id, set as the engine's `topologyId` option. Unset, the engine's default.                          |
-| `clients`        | `simple-ai` or `end-turn` (`tests/engine/lib/EndTurnClient.ts`, an `AIClient` whose `takeTurn` does nothing). |
-| `untilGameOver`  | Play until the game has a result, with `turns` as the limit.                                                  |
-| `forbidPrefixes` | Rule id prefixes the isolation probe looks for.                                                               |
-| `report`         | Add the `run` report to the result document. Any of these options turns it on.                                |
+| Key               |                                                                                                               |
+| ----------------- | ------------------------------------------------------------------------------------------------------------- |
+| `set`             | The set's id, or the default. An unknown id fails, naming the sets there are.                                 |
+| `grid`            | A topology id, set as the engine's `topologyId` option. Unset, the engine's default.                          |
+| `clients`         | `simple-ai` or `end-turn` (`tests/engine/lib/EndTurnClient.ts`, an `AIClient` whose `takeTurn` does nothing). |
+| `untilGameOver`   | Play until the game has a result, with `turns` as the limit.                                                  |
+| `pace`            | `{ every, file }`: the pace of research, measured by `tests/engine/lib/pace.ts`.                              |
+| `people`          | How many players the rules take for people (`tests/engine/lib/personSeats.ts`).                               |
+| `grantAdvancesAt` | The turn of the late game brought forward (`tests/engine/lib/staged.ts`).                                     |
+| `forbidPrefixes`  | Rule id prefixes the isolation probe looks for.                                                               |
+| `report`          | Add the `run` report to the result document. Any of these options turns it on.                                |
 
 With none of them the run is exactly the conformance game: the same imports in
 the same order, no topology option set, and a result document without a `run`
@@ -149,4 +235,5 @@ only after the set has loaded, for the same reason.
 
 The self-test, `npm run test:soak` (part of `npm test`), plays Civ1 with
 end-turn players to turn 20 and to the game's end, checks a forbidden
-prefix fails the game, and that a game's counts are reported.
+prefix fails the game, that a game's counts are reported, and that measuring the
+pace leaves a Civ2 game as it was.

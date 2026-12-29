@@ -66,6 +66,34 @@ expect(
   ['', '', '', 'A']
 );
 expect(
+  'a letter keeps the accents a language writes on it, and no tall stack of them',
+  [
+    cleanPlayerName('Việt e\u0301'),
+    // Burmese, with five marks on one letter, one of them taking room of its own.
+    cleanPlayerName('\u101C\u103B\u103E\u102D\u102F\u1037'),
+    cleanPlayerName(`Z${'\u0301'.repeat(30)}o`),
+    // Nor by putting between them what is taken out, or a joiner.
+    cleanPlayerName(`Z${'\u0301\u0301\u0301\u0301\u3164'.repeat(6)}o`),
+    cleanPlayerName(`Z${'\u0301\u0301\u0301\u0301\u200C'.repeat(6)}o`).replace(
+      /[\u200C]/g,
+      ''
+    ),
+    // Or a mark that takes room, which some of them don't start a new letter with.
+    cleanPlayerName(`Z${`${'\u0301'.repeat(6)}\u{1D165}`.repeat(4)}o`),
+    // Six of them, and a joiner after, is as it was.
+    cleanPlayerName(`x${'\u0301'.repeat(6)}\u200Da`),
+  ],
+  [
+    'Việt e\u0301',
+    '\u101C\u103B\u103E\u102D\u102F\u1037',
+    `Z${'\u0301'.repeat(6)}o`,
+    `Z${'\u0301'.repeat(6)}o`,
+    `Z${'\u0301'.repeat(6)}o`,
+    `Z${'\u0301'.repeat(6)}\u{1D165}o`,
+    `x${'\u0301'.repeat(6)}\u200Da`,
+  ]
+);
+expect(
   'a line break or a tab between words is a space, and a very long text is cut before it is read',
   [cleanPlayerName('Ann\nBob\tCat'), cleanPlayerName('x'.repeat(100000))],
   ['Ann Bob Cat', 'x'.repeat(NAME_LENGTH)]

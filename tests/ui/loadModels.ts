@@ -104,6 +104,64 @@ const run = async (): Promise<void> => {
     [3, [shot], undefined, 0.5]
   );
 
+  // A model that draws only a game's plugin's city building (`names.building`): fetched, and handed to `built` with
+  //  the buildings it draws, and to nothing else.
+  serve({
+    'sets/built.json': tinyManifest(
+      {
+        archer: { file: 'archer.glb' },
+        tower: { file: 'tower.glb' },
+        gone: { file: 'gone.glb' },
+      },
+      {
+        unit: { Archer: 'archer' },
+        building: {
+          BeaconTower: 'tower',
+          AncestralShrine: 'tower',
+          Lost: 'gone',
+        },
+      }
+    ),
+    'sets/archer.glb': tinyGlb(),
+    'sets/tower.glb': tinyGlb(),
+  });
+
+  const told: [string, string, readonly string[], number][] = [],
+    unbuilt: string[] = [],
+    tell =
+      (as: string) =>
+      (id: string, model: { parts: unknown[] }, names: readonly string[]) =>
+        told.push([as, id, names, model.parts.length]);
+
+  await loadModels(
+    'sets/built.json',
+    tell('loaded'),
+    (id) => unbuilt.push(id),
+    () => undefined,
+    tell('grown'),
+    tell('specialised'),
+    tell('wondered'),
+    tell('ponded'),
+    tell('improved'),
+    tell('naturalised'),
+    tell('built')
+  );
+
+  expect(
+    'a model drawing a plugin’s city buildings is fetched and handed on as theirs, with its parts; one that can’t be had is said, and the rest go on',
+    [
+      told.map(([as, id, names, parts]) => [as, id, names, parts > 0]).sort(),
+      unbuilt,
+    ],
+    [
+      [
+        ['built', 'tower', ['BeaconTower', 'AncestralShrine'], true],
+        ['loaded', 'archer', ['Archer'], true],
+      ],
+      ['gone'],
+    ]
+  );
+
   finished = true;
 
   if (failures.length > 0) {
