@@ -40,6 +40,10 @@ const usage = `usage: soak.js [options]
   --jobs <n>              games at once, default half the CPUs
   --timeout <seconds>     per game, default 1800
   --people <n>            the first n players are people to the rules, though computer players play them, default none
+  --person-level <level>  every 10 turns give those people advances until they know as many as the computer players'
+                          median, or their leader (Civ2 only)
+  --research-reference <level>
+                          only price research as if they knew as many: median or leader (Civ2 only)
   --pace <file>           measure the pace of research (tests/engine/lib/pace.ts), adding each sample to file as JSON
                           lines and printing a table at the end
   --pace-every <n>        turns between samples, default 25
@@ -75,6 +79,8 @@ const parseArguments = (args) => {
       pace: null,
       paceEvery: 25,
       people: null,
+      personLevel: null,
+      researchReference: null,
       players: null,
       saveAt: null,
       saves: null,
@@ -95,6 +101,13 @@ const parseArguments = (args) => {
       }
 
       return parsed;
+    },
+    level = (name, value) => {
+      if (!['median', 'leader'].includes(value)) {
+        throw new Error(`${name} takes median or leader, not '${value}'`);
+      }
+
+      return value;
     };
 
   for (let i = 0; i < args.length; i++) {
@@ -174,6 +187,12 @@ const parseArguments = (args) => {
       case '--players':
         options.players = number(arg, value());
         break;
+      case '--person-level':
+        options.personLevel = level(arg, value());
+        break;
+      case '--research-reference':
+        options.researchReference = level(arg, value());
+        break;
       case '--save-at':
         options.saveAt = number(arg, value());
         break;
@@ -225,6 +244,13 @@ const parseArguments = (args) => {
     throw new Error('--min-advances needs --pace');
   }
 
+  if (
+    (options.personLevel !== null || options.researchReference !== null) &&
+    !options.people
+  ) {
+    throw new Error('--person-level and --research-reference need --people');
+  }
+
   if (options.minBulbs !== null && options.pace === null) {
     throw new Error('--min-bulbs needs --pace');
   }
@@ -271,6 +297,8 @@ const configFor = (options, seed) => {
       options.pace ? { every: options.paceEvery, file: options.pace } : null,
     ],
     ['people', options.people ?? null],
+    ['personLevel', options.personLevel ?? null],
+    ['researchReference', options.researchReference ?? null],
     ['players', options.players],
     ['set', options.set],
     ['width', options.width],

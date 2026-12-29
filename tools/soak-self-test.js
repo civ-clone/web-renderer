@@ -273,6 +273,36 @@ expect(
   resumed[0].games[0]?.checksums
 );
 
+// A person kept level with the computer players, and research priced as if one were.
+const levelled = ['--person-level', '--research-reference'].map((option) =>
+    run(option.slice(2), [
+      ...civ2,
+      ...['--seeds', '1', '--turns', '45', '--people', '1', option, 'leader'],
+      ...['--pace', path.join(directory, `${option.slice(2)}.jsonl`)],
+      ...['--pace-every', '10'],
+    ])
+  ),
+  // At turn 40: whether the person, the first seat, knows as many as every other.
+  isLevel = ({ games }) => {
+    const [person, ...others] = (
+      games[0]?.run?.pace?.samples.find(({ turn }) => turn === 40)?.players ??
+      []
+    ).map(({ advances }) => advances);
+
+    return others.length > 0 && person >= Math.max(...others);
+  };
+
+expect(
+  'person level: exit codes',
+  levelled.map(({ code }) => code),
+  [0, 0]
+);
+expect(
+  'person level: given advances to keep up, or not',
+  levelled.map(isLevel),
+  [true, false]
+);
+
 // A late game brought forward, with a seat the rules take for a person, and too few advances for what was asked.
 const staged = run('staged', [
   ...civ2,

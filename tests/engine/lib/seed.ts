@@ -48,6 +48,10 @@ export type Options = {
   // How many of `config.players`, the first ones, the rules take for people, though computer players play them all
   //  (`lib/personSeats`, #1133).
   people: number;
+  // Give those people advances, or price research as if they had them, to keep up with the computer players
+  //  (`lib/personLevel`, #1133), or `null`.
+  personLevel: 'median' | 'leader' | null;
+  researchReference: 'median' | 'leader' | null;
   // Whether the result document carries a `run` report: how the game ended, how long it took, what went wrong. On
   //  whenever any option here is given, so that the default run's document is the fixture's.
   report: boolean;
@@ -71,6 +75,8 @@ const CLIENTS: Clients[] = ['end-turn', 'simple-ai'],
     'grid',
     'pace',
     'people',
+    'personLevel',
+    'researchReference',
     'report',
     'saveAt',
     'set',
@@ -87,6 +93,8 @@ export const options: Options = {
   grid: supplied.grid ?? null,
   pace: supplied.pace ?? null,
   people: supplied.people ?? 0,
+  personLevel: supplied.personLevel ?? null,
+  researchReference: supplied.researchReference ?? null,
   report: OPTIONS.some((option) => option in supplied),
   saveAt: supplied.saveAt ?? null,
   set: supplied.set ?? null,

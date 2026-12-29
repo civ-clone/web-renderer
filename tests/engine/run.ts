@@ -514,11 +514,20 @@ const measure = async (): Promise<void> => {
     seatAsPerson = (await import('./lib/personSeats')).seatAsPerson;
   }
 
+  // Before the pace is measured, so a turn's sample has what they were given as it started.
+  if (options.personLevel !== null) {
+    (await import('./lib/personLevel')).keepPeopleLevel(options.personLevel);
+  }
+
   if (options.pace !== null) {
     measured.pace = (await import('./lib/pace')).startPace({
       ...options.pace,
       seed: config.seed,
     });
+  }
+
+  if (options.researchReference !== null) {
+    (await import('./lib/personLevel')).priceAgainst(options.researchReference);
   }
 
   if (options.grantAdvancesAt !== null) {
