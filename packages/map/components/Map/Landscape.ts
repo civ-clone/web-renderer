@@ -3,7 +3,12 @@ import {
   CoastStrip,
   TilesetDescriptor,
 } from '@civ-clone/ui-assets/tilesets/TilesetDescriptor';
-import { CoastQuartersArt, CoastStripArt, tileArt } from '../../lib/tileArt';
+import {
+  CoastQuartersArt,
+  CoastStripArt,
+  TileArt,
+  tileArt,
+} from '../../lib/tileArt';
 import TerrainAbstract from './TerrainAbstract';
 import { Tile } from '@civ-clone/ui-protocol/types';
 import { isDrawable } from '@civ-clone/ui-assets/lib/imageSize';
@@ -140,12 +145,8 @@ const buildCornersTile = (
  * sixth of the compositing.
  */
 export class Landscape extends TerrainAbstract {
-  protected override drawTile(
-    tile: Tile,
-    offsetX: number,
-    offsetY: number
-  ): void {
-    this.drawArt(tileArt(tile, this.artView(tile)), offsetX, offsetY);
+  protected override art(tile: Tile): readonly TileArt[] {
+    return tileArt(tile, this.artView(tile));
   }
 
   protected override drawCoast(

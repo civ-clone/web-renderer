@@ -30,6 +30,9 @@ const sprites = new Sprites();
 
 setSprites(sprites);
 
+/** Loads the same sprites over again, so everything drawn from them is due to be drawn afresh. */
+export const reloadSprites = (): void => setSprites(sprites);
+
 /** Loads an image as the sprite `./assets/<path>.png`. */
 export const preloadImage = (
   path: string,
