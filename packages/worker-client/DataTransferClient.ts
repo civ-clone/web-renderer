@@ -362,8 +362,8 @@ export class DataTransferClient extends Client implements IClient {
 
   /**
    * Whoever played this seat has gone (#162): the computer plays it from here, the rest of a turn under way and the
-   * answer to anything they were being asked included, so that nobody else is kept waiting on them. Undone with
-   * `setAutomationEnabled(false)` when they are back.
+   * answer to anything they were being asked included, so that nobody else is kept waiting on them. What they
+   * are told is kept for them meanwhile. Undone with `arrive` when they are back.
    */
   leave(): void {
     setMinded(this.player(), true);

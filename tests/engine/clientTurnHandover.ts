@@ -696,6 +696,24 @@ const run = async (): Promise<void> => {
       [4, ['gameNotification:gone']]
     );
 
+    // Back while a turn of theirs is being played out for them, which no hand-over follows: what was kept goes
+    //  ahead of the next thing they are told straight away.
+    holding = true;
+    kept.keep();
+    kept.notify(note('played out'));
+    kept.resume();
+    holding = false;
+
+    const before = told.length;
+
+    kept.notify(note('next'));
+
+    expect(
+      'or ahead of the next thing sent, where no hand-over follows',
+      told.slice(before),
+      ['gameNotification:played out', 'gameNotification:next']
+    );
+
     // However long they are gone, only the latest are kept.
     kept.keep();
 

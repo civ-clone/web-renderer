@@ -299,7 +299,7 @@ const play = (name: string, from: string, to?: string): void => {
     });
 
     // Something the file kept for Bob, as one made after he had been away a while would have.
-    if (how === 'guest' || how === 'kept') {
+    if (how === 'guest' || how === 'kept' || how === 'waited') {
       file.notices = {
         ...file.notices,
         [report.people.Bob]: [
@@ -457,9 +457,14 @@ const play = (name: string, from: string, to?: string): void => {
     //  the game moves, which is when it was taken as the computer's to play.
     // What a file kept for Bob is still his when his page goes as the game is put back: in the file made while he is
     //  gone, and sent to his page when it is back.
-    if (how === 'kept') {
+    //  `waited`, where the page says nobody is connected, so he is waited for and it is his own turn the game stops at.
+    if (how === 'kept' || how === 'waited') {
       say(['bob']);
       engine.once('game:loaded', (): void => {
+        if (how === 'waited') {
+          receivers.get('setOption')!({ name: 'remoteSeats', value: [] });
+        }
+
         receivers.get('remote')!({ seat: 'bob', gone: true });
       });
       receivers.get('load')!({
@@ -478,9 +483,25 @@ const play = (name: string, from: string, to?: string): void => {
             .map(({ data }) => (data as any)?.hierarchy?.key ?? null),
         before = told();
 
+      const sofar = remote.length;
+
       receivers.get('remote')!({ seat: 'bob', here: true });
       await until(() => told().length > 0);
       receivers.get('save')!({ name: 'back' });
+
+      // What his page was sent on coming back, in order, of the game, his turn and what was kept.
+      const order = remote
+        .slice(sofar)
+        .filter(
+          (message) =>
+            message.seat === 'bob' &&
+            ['gameData', 'turnStarted', 'gameNotification'].includes(
+              message.channel
+            )
+        )
+        .map(({ channel }) => channel);
+      report.stoppedAt =
+        currentPlayerRegistryInstance.entries()[0]?.id() ?? null;
 
       const back = JSON.parse(
         sent.filter(({ channel }) => channel === 'saveGame').at(-1)!.data.data
@@ -493,6 +514,7 @@ const play = (name: string, from: string, to?: string): void => {
         ),
         told(),
         back.notices?.[Bob] ?? null,
+        order,
       ];
 
       finish();
@@ -1270,8 +1292,27 @@ if (scenario !== null) {
 
   expect(
     'what a file kept for somebody whose page goes as the game is put back is still theirs: none of it sent to a page that isn’t there, all of it in the file made meanwhile, and sent when their page is back, after which nothing is kept',
-    [kept.refused, kept.failed, kept.votes],
+    [kept.refused, kept.failed, (kept.votes as unknown[]).slice(0, 4)],
     [null, null, [[], ['Kept.for-bob'], ['Kept.for-bob'], null]]
+  );
+
+  const waited = run('host', first, '', 'waited');
+
+  expect(
+    'and the same of somebody waited for at their own turn: kept while they are gone, and sent with the hand-over of the turn that waited, after the game and the turn, once each',
+    [waited.refused, waited.failed, waited.stoppedAt, waited.votes],
+    [
+      null,
+      null,
+      Bob,
+      [
+        [],
+        ['Kept.for-bob'],
+        ['Kept.for-bob'],
+        null,
+        ['gameData', 'turnStarted', 'gameNotification'],
+      ],
+    ]
   );
 
   const four = run('host', first, '', 'four');
