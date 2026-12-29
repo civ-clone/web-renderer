@@ -14,6 +14,7 @@ const path = require('path');
 
 const { webRenderer } = require('./lib/paths');
 const { buildSync } = require('./lib/engineSources');
+const { advancesAtEnd, bulbsAtEnd, describePace } = require('./lib/pace');
 
 const START = '<<<conformance';
 const END = 'conformance>>>';
@@ -31,6 +32,7 @@ const usage = `usage: soak.js [options]
   --seeds <a,b,…>         these seeds instead
   --turns <n>             play to turn n, default 50; with --until-game-over, the limit (default ${UNTIL_GAME_OVER_LIMIT})
   --until-game-over       play until the game ends; reaching the turn limit first fails the game
+  --without <id>          switch a rule set off (repeatable), as civ2-enhanced:ages
   --forbid-prefix <p>     fail a game whose rules include an id starting with p (repeatable)
   --players <n>           default 4
   --city-states <n>       city states beside them, default none; needs the City states add-on
@@ -38,6 +40,22 @@ const usage = `usage: soak.js [options]
   --difficulty <name>     a difficulty's class name, default King
   --jobs <n>              games at once, default half the CPUs
   --timeout <seconds>     per game, default 1800
+  --people <n>            the first n players are people to the rules, though computer players play them, default none
+  --person-level <level>  every 10 turns give those people advances until they know as many as the computer players'
+                          median, or their leader (Civ2 only)
+  --research-reference <level>
+                          only price research as if they knew as many: median or leader (plain Civ2 only)
+  --pace <file>           measure the pace of research (tests/engine/lib/pace.ts), adding each sample to file as JSON
+                          lines and printing a table at the end
+  --pace-every <n>        turns between samples, default 25
+  --min-advances <n>      fail unless the players know n advances each on average at the end (needs --pace)
+  --min-bulbs <n>         fail unless the players make n bulbs a turn each on average at the end (needs --pace)
+  --grant-advances-at <n> at turn n every player learns every advance and the largest has the Apollo Program, to show
+                          whether the space race can be won once research doesn't hold it back
+  --save-at <n>           save each game as turn n starts, in --saves
+  --from-saves            play each seed on from its save in --saves
+  --saves <directory>     where the games saved are, one file a seed
+  --checkpoint <n>        hash the whole game at turn n, to compare two runs (repeatable)
   --allow-errors          don't fail a game for errors it logged and carried on from
   --scale <a,b,…>         prove leader scales (#2361), by class name: each seed is played twice for each, with one
                           player at -1 on it and at 1, and that player's counters are compared
@@ -49,15 +67,28 @@ const parseArguments = (args) => {
       addOns: null,
       allowErrors: false,
       clients: 'simple-ai',
+      checkpoints: [],
       cityStates: null,
       difficulty: null,
       forbidPrefixes: [],
+      without: [],
+      fromSaves: false,
       games: 4,
+      grantAdvancesAt: null,
       grid: null,
       height: null,
       jobs: Math.max(1, Math.floor(os.cpus().length / 2)),
       json: null,
+      minAdvances: null,
+      minBulbs: null,
+      pace: null,
+      paceEvery: 25,
+      people: null,
+      personLevel: null,
+      researchReference: null,
       players: null,
+      saveAt: null,
+      saves: null,
       scales: null,
       seeds: null,
       subject: null,
@@ -77,6 +108,13 @@ const parseArguments = (args) => {
       }
 
       return parsed;
+    },
+    level = (name, value) => {
+      if (!['median', 'leader'].includes(value)) {
+        throw new Error(`${name} takes median or leader, not '${value}'`);
+      }
+
+      return value;
     };
 
   for (let i = 0; i < args.length; i++) {
@@ -111,6 +149,10 @@ const parseArguments = (args) => {
       case '--difficulty':
         options.difficulty = value();
         break;
+      case '--without':
+        options.without.push(value());
+        break;
+
       case '--forbid-prefix':
         options.forbidPrefixes.push(value());
         break;
@@ -129,11 +171,47 @@ const parseArguments = (args) => {
       case '--json':
         options.json = path.resolve(value());
         break;
+      case '--checkpoint':
+        options.checkpoints.push(number(arg, value()));
+        break;
       case '--city-states':
         options.cityStates = number(arg, value());
         break;
+      case '--grant-advances-at':
+        options.grantAdvancesAt = number(arg, value());
+        break;
+      case '--min-advances':
+        options.minAdvances = number(arg, value());
+        break;
+      case '--min-bulbs':
+        options.minBulbs = number(arg, value());
+        break;
+      case '--pace':
+        options.pace = path.resolve(value());
+        break;
+      case '--pace-every':
+        options.paceEvery = number(arg, value());
+        break;
+      case '--people':
+        options.people = number(arg, value());
+        break;
       case '--players':
         options.players = number(arg, value());
+        break;
+      case '--person-level':
+        options.personLevel = level(arg, value());
+        break;
+      case '--research-reference':
+        options.researchReference = level(arg, value());
+        break;
+      case '--save-at':
+        options.saveAt = number(arg, value());
+        break;
+      case '--from-saves':
+        options.fromSaves = true;
+        break;
+      case '--saves':
+        options.saves = path.resolve(value());
         break;
       case '--seeds':
         options.seeds = value()
@@ -182,7 +260,52 @@ const parseArguments = (args) => {
       `--seeds lists a seed more than once: ${options.seeds.join(',')}`
     );
   }
+  if (options.minAdvances !== null && options.pace === null) {
+    throw new Error('--min-advances needs --pace');
+  }
+
+  if (
+    (options.personLevel !== null || options.researchReference !== null) &&
+    !options.people
+  ) {
+    throw new Error('--person-level and --research-reference need --people');
+  }
+
+  // civ2-enhanced prices most advances by a rule of its own, which this leaves alone.
+  if (options.researchReference !== null && options.set !== 'civ2') {
+    throw new Error('--research-reference needs --set civ2');
+  }
+
+  if (options.minBulbs !== null && options.pace === null) {
+    throw new Error('--min-bulbs needs --pace');
+  }
+
+  if (
+    (options.saveAt !== null || options.fromSaves) !==
+    (options.saves !== null)
+  ) {
+    throw new Error('--saves goes with --save-at or --from-saves');
+  }
+
+  if (options.saveAt !== null && options.fromSaves) {
+    throw new Error("--save-at doesn't go with --from-saves");
+  }
+
+  // A scale's two ends would share a save or a sample's seed, and a game played on has its places from the save.
+  if (
+    options.scales !== null &&
+    (options.saves !== null || options.pace !== null)
+  ) {
+    throw new Error("--scale doesn't go with --saves or --pace");
+  }
+
   options.turns ??= options.untilGameOver ? UNTIL_GAME_OVER_LIMIT : 50;
+
+  if (options.saveAt !== null && options.saveAt > options.turns) {
+    throw new Error(
+      `--save-at ${options.saveAt}: the game stops at turn ${options.turns}`
+    );
+  }
 
   if (options.scales !== null) {
     options.subject ??= 1;
@@ -227,18 +350,33 @@ const configFor = (options, seed, personality = null) => {
     seed,
     turns: options.turns,
     // Snapshots are for the conformance fixture, and a long game's outgrow the heap.
-    checkpoints: [],
+    checkpoints: options.checkpoints ?? [],
     clients: options.clients,
     forbidPrefixes: options.forbidPrefixes,
+    without: options.without,
     untilGameOver: options.untilGameOver,
   };
 
+  const saved = options.saves
+    ? path.join(options.saves, `seed-${seed}.json.gz`)
+    : null;
+
   [
+    ['from', options.fromSaves ? saved : null],
+    ['saveAt', options.saveAt ? { turn: options.saveAt, file: saved } : null],
     ['addOns', options.addOns],
     ['cityStates', options.cityStates],
     ['difficulty', options.difficulty],
+    ['grantAdvancesAt', options.grantAdvancesAt ?? null],
     ['grid', options.grid],
     ['height', options.height],
+    [
+      'pace',
+      options.pace ? { every: options.paceEvery, file: options.pace } : null,
+    ],
+    ['people', options.people ?? null],
+    ['personLevel', options.personLevel ?? null],
+    ['researchReference', options.researchReference ?? null],
     ['players', options.players],
     ['set', options.set],
     ['width', options.width],
@@ -318,11 +456,15 @@ const play = (entry, directory, options, seed, personality = null, tag = '') =>
       const output = fs.readFileSync(outPath, 'utf8'),
         start = output.indexOf(START),
         end = output.indexOf(END);
-      let run = null;
+      let run = null,
+        checksums = {};
 
       if (start !== -1 && end !== -1) {
         try {
-          run = JSON.parse(output.slice(start + START.length, end)).run ?? null;
+          const document = JSON.parse(output.slice(start + START.length, end));
+
+          run = document.run ?? null;
+          checksums = document.checksums ?? {};
         } catch (e) {}
       }
 
@@ -335,6 +477,7 @@ const play = (entry, directory, options, seed, personality = null, tag = '') =>
         timedOut,
         seconds: (Date.now() - started) / 1000,
         stderr: Buffer.concat(stderr).toString('utf8'),
+        checksums,
         run,
       });
     });
@@ -754,6 +897,22 @@ const main = async () => {
     process.exit(2);
   }
 
+  if (options.saveAt !== null) {
+    // Before the games are played, not after hours of them.
+    fs.mkdirSync(options.saves, { recursive: true });
+  }
+
+  if (options.fromSaves) {
+    const missing = options.seeds
+      .map((seed) => path.join(options.saves, `seed-${seed}.json.gz`))
+      .filter((file) => !fs.existsSync(file));
+
+    if (missing.length > 0) {
+      console.error(`no such save: ${missing.join(', ')}`);
+      process.exit(2);
+    }
+  }
+
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'soak-')),
     started = Date.now(),
     // With scales to prove, each seed is played twice for each.
@@ -859,6 +1018,34 @@ const main = async () => {
     );
   }
 
+  const paces = games
+      .filter((game) => game.run?.pace)
+      .map((game) => ({ seed: game.seed, pace: game.run.pace })),
+    shortfalls = [
+      ['advances a player', advancesAtEnd, options.minAdvances],
+      ['bulbs a turn a player', bulbsAtEnd, options.minBulbs],
+    ]
+      .filter(([, , least]) => least !== null)
+      .map(([what, read, least]) => [
+        what,
+        paces.length > 0 ? read(paces.map(({ pace }) => pace)) : 0,
+        least,
+      ])
+      .filter(([, value, least]) => value < least),
+    tooSlow = shortfalls.length > 0;
+
+  if (paces.length > 0) {
+    console.log(`\n${describePace(paces)}`);
+  }
+
+  shortfalls.forEach(([what, value, least]) =>
+    console.log(
+      `\nresearch is too slow: ${value.toFixed(
+        1
+      )} ${what}, expected at least ${least}`
+    )
+  );
+
   // Each scale's two ends, seed by seed.
   const scales =
     options.scales === null
@@ -923,13 +1110,15 @@ const main = async () => {
 
   console.log(
     `\n${
-      failed.length === 0 && unproved.length === 0 ? 'PASS' : 'FAIL'
+      failed.length === 0 && !tooSlow && unproved.length === 0 ? 'PASS' : 'FAIL'
     } soak: ${games.length - failed.length} of ${
       games.length
     } game(s) clean in ${seconds.toFixed(1)}s`
   );
 
-  process.exit(failed.length === 0 && unproved.length === 0 ? 0 : 1);
+  process.exit(
+    failed.length === 0 && !tooSlow && unproved.length === 0 ? 0 : 1
+  );
 };
 
 if (require.main === module) {

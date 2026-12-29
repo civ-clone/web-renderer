@@ -430,8 +430,24 @@ const playGuestTurn = async (move: boolean): Promise<string[]> => {
     turnsBefore = turnStarts;
 
   receivers.get('remote')!({ seat: 'guest', gone: true });
+  // Something they are told while they are gone, part-way through a turn that had been handed to them: kept for
+  //  them, as nothing reaches a page that has gone.
+  engine.emit(
+    'player:age-reached',
+    { player: () => guestPlayer },
+    { name: 'Later' },
+    { name: 'Earlier' }
+  );
 
   await new Promise((resolve) => setTimeout(resolve, 400));
+
+  const toldOf = (messages: Message[]): number =>
+      messages.filter(
+        ({ channel, data }) =>
+          channel === 'gameNotification' &&
+          JSON.stringify(data).includes('Player.age-reached')
+      ).length,
+    toldWhileGone = toldOf(guest);
 
   expect(
     'the turn of a guest who has gone waits for them, and the host is told it is theirs to be sent',
@@ -464,6 +480,19 @@ const playGuestTurn = async (move: boolean): Promise<string[]> => {
       count(host.slice(waited), 'passOnOver'),
     ],
     [['gameData', 'turnStarted'], 1]
+  );
+  expect(
+    'what they were told while they were gone was kept, and is sent when they are back, once, after the game',
+    [
+      toldWhileGone,
+      toldOf(guest.slice(returned)),
+      guest
+        .slice(returned)
+        .map(({ channel }) => channel)
+        .filter((channel) => /^(gameData|gameNotification)$/.test(channel))
+        .slice(0, 1),
+    ],
+    [0, 1, ['gameData']]
   );
 
   // Gone again, and the host has the computer play for them: it plays out the turn, and the next ones.
