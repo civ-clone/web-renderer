@@ -200,7 +200,7 @@ The AI is the shared one (`simple-ai-client`). Since M2e part 2 it reads Civ2's 
   - **Only aggressive leaders** build the Manhattan Project and fire nuclear units; Civ2 lets any leader build it, more readily a militaristic or aggressive one. A nuclear unit flies to its target, where Civ2 moves it straight next to any target in reach of one of its cities, and "at war" means a war in force. By design.
   - **Air units may take up to 20 turns to build,** twice the limit for other units; at 10 turns, a bomber or nuclear unit was never started in the soaks. Civ2 has no such limit. By design.
   - **Helicopters raid** like bombers; a paratrooper never leaves its city without a defender; moving paratroopers into range and intercepting with fighters aren't done. (#1162.) Planned.
-- **Not yet:** carriers and airlift (#1124), fortresses and airbases (#1128). At Emperor with every advance known, computer players' Diplomats and Spies can loop without acting (#1125). (simple-ai-client.) Planned.
+- **Not yet:** carriers and airlift (#1124), fortresses and airbases (#1128). (simple-ai-client.) Planned.
 - **Barbarians** use the shared barbarian client on every grid. (simple-ai-client.)
 - **Caravans and Diplomats** (M2d part 2): computer players build Caravans and send them to set up routes, and send Diplomats and Spies on the mission Civ2 chooses for them. As in Civ2's code, a computer player's Caravan sets up a route at any of its own cities but its home and never helps build a Wonder, and computer players never plant a nuclear device. (simple-ai-client, civ2-unit.) By design.
 

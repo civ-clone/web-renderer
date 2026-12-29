@@ -57,22 +57,6 @@ import {
 
 type DataPatchValue = Parameters<DataQueue['add']>[1];
 
-/**
- * The yields the engine holds for `tile` as `player` sees it, or `undefined` if it has none: `Tile` keeps them until
- *  something that changes them makes it forget them, but has no way to ask for them without working them out again,
- *  which would give the new government's yields once a change of government is under way (#488). Anything but a list
- *  of yields there is taken as none, so the square goes.
- */
-const cachedYields = (tile: Tile, player: Player): Yield[] | undefined => {
-  const cache = (tile as unknown as { _yieldCache?: unknown })._yieldCache,
-    cached = cache instanceof Map ? cache.get(player) : undefined;
-
-  return Array.isArray(cached) &&
-    cached.every((tileYield) => tileYield instanceof Yield)
-    ? cached
-    : undefined;
-};
-
 // What a tile's yields send, each kind with what it is made up of, to compare.
 const yieldsKey = (yields: Yield[]): string =>
   JSON.stringify(
@@ -570,7 +554,9 @@ export class PlayerPatches {
         let before: string | undefined;
 
         try {
-          const cached = cachedYields(playerTile.tile(), player);
+          // Only the yields the engine already holds: working them out again would give the new government's once a change
+          //  of government is under way (#488). With none held, the tile is sent.
+          const cached = playerTile.tile().cachedYields(player);
 
           before = cached === undefined ? undefined : yieldsKey(cached);
         } catch {
