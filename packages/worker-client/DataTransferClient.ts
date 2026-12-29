@@ -509,6 +509,21 @@ export class DataTransferClient extends Client implements IClient {
   override async chooseFromList<Name extends keyof ChoiceMetaDataMap>(
     meta: ChoiceMeta<Name>
   ): Promise<DataForChoiceMeta<ChoiceMeta<Name>>> {
+    const answer = this.#choose(meta);
+
+    // However it's answered: asked, the only one there is, or by the computer.
+    if (meta.key() === 'capture-city.steal-advance') {
+      void answer.then(() =>
+        this.#sendCaptured(meta.data() as unknown as City | undefined)
+      );
+    }
+
+    return answer;
+  }
+
+  async #choose<Name extends keyof ChoiceMetaDataMap>(
+    meta: ChoiceMeta<Name>
+  ): Promise<DataForChoiceMeta<ChoiceMeta<Name>>> {
     // A client done with asks nothing more (`dispose`).
     if (this.#disposed) {
       return new Promise(() => {});
@@ -537,6 +552,29 @@ export class DataTransferClient extends Client implements IClient {
         ? this.#answerFor(meta)
         : super.chooseFromList(meta)
     );
+  }
+
+  // The advance taken for a captured city is chosen once the move that took it is done and its patch sent, and can decide
+  //  what the city goes on building (Civ2's, #2422). So what it changed is sent once the engine has settled it, which it
+  //  does as the answer reaches it: a task later. What learning the advance queued goes too. A choice can come without
+  //  its city, as `data` is optional.
+  #sendCaptured(city: City | undefined): void {
+    setTimeout((): void => {
+      if (this.#disposed) {
+        return;
+      }
+
+      try {
+        if (city && !city.destroyed()) {
+          this.#context.patches.city(city);
+        }
+
+        this.#context.patches.actions();
+        this.#context.patches.flush();
+      } catch (error) {
+        console.error(error);
+      }
+    }, 0);
   }
 
   // What is answered in the place of a player who isn't asked: one the computer plays for, or one who has gone from

@@ -13,16 +13,20 @@
 // - a rival's city, sent as a stand-in, with its style;
 // - whether a city is walled (#688, #1069): City Walls, or its owner's Great Wall, a rival's too;
 // - a person's new city starting on the best defender it can build, and building it again once finished, and a
-//   computer player's building nothing (#1828).
+//   computer player's building nothing (#1828);
+// - an obsolete unit's replacement, a captured city's build, and meeting the owner of an empty city (#2422).
 
 import './lib/seed';
 import { instance as playerTreasuryRegistryInstance } from '@civ-clone/core-treasury/PlayerTreasuryRegistry';
 import '@civ-clone/ui-worker-client/Game';
 import {
+  Alphabet,
   Automobile,
   CeremonialBurial,
   Corporation,
   Electronics,
+  Feudalism,
+  Gunpowder,
   Industrialization,
   Invention,
   Metallurgy,
@@ -40,6 +44,11 @@ import { defenders as civ2Defenders } from '@civ-clone/civ2-unit/registerRules';
 import PlayerPatches from '@civ-clone/ui-worker-client/Client/PlayerPatches';
 import ActionsState from '@civ-clone/ui-worker-client/Client/ActionsState';
 import { stubView } from './lib/view';
+import AIClient from '@civ-clone/core-ai-client/AIClient';
+import Advance from '@civ-clone/core-science/Advance';
+import Civilization from '@civ-clone/core-civilization/Civilization';
+import Contact from '@civ-clone/base-diplomacy-interaction-contact/Contact';
+import ProcessYield from '@civ-clone/core-city/Rules/ProcessYield';
 import Capitalization from '@civ-clone/base-city-improvement-capitalization/Capitalization';
 import City from '@civ-clone/core-city/City';
 import Client from '@civ-clone/core-client/Client';
@@ -890,6 +899,112 @@ const run = async (): Promise<void> => {
         ),
         true,
       ]
+    );
+  }
+
+  // Where Civ2 goes on as the original does (#2422), with every package's rules in: an obsolete unit's replacement, a
+  //  captured city's build, and meeting the owner of an empty city.
+  {
+    const newcomer = (civilization: Civilization): Player => {
+        const player = addPlayer();
+
+        // The rules are in by now, so joining gave it its research and the rest.
+        player.setCivilization(civilization);
+
+        return player;
+      },
+      captor = newcomer(new Babylonian()),
+      loser = newcomer(new German()),
+      researchOf = (player: Player) =>
+        defaultGame.playerResearch.getByPlayer(player),
+      buildOf = (city: City) => defaultGame.cityBuilds.getByCity(city),
+      buildingIn = (city: City) =>
+        buildOf(city).building()?.item().name ?? null,
+      settled = () => new Promise((resolve) => setTimeout(resolve, 0)),
+      met = () =>
+        defaultGame.interactions
+          .getByPlayers(captor, loser)
+          .some((interaction) => interaction instanceof Contact);
+
+    let chosen: typeof Advance = Gunpowder;
+
+    class Computer extends AIClient {
+      async chooseFromList(meta: any): Promise<any> {
+        return meta.choices()[0].value();
+      }
+    }
+
+    class Person extends Client {
+      async chooseFromList(): Promise<any> {
+        return chosen;
+      }
+    }
+
+    defaultGame.clients.register(new Person(captor), new Computer(loser));
+    [Alphabet, Gunpowder].forEach((AdvanceType) =>
+      researchOf(loser).addAdvance(AdvanceType)
+    );
+
+    // An obsolete build.
+    const ours = addCity(captor, world.get(50, 5), 'Ours');
+
+    buildOf(ours).build(Warrior as never);
+    buildOf(ours).progress().set(3);
+    researchOf(captor).addAdvance(Feudalism);
+
+    const none = new Production(0);
+
+    defaultGame.rules.process(ProcessYield, none, ours, [none]);
+    expect(
+      'a city building Warriors goes on to Pikemen with its shields once Feudalism is known (#2422)',
+      [buildingIn(ours), buildOf(ours).progress().value()],
+      ['Pikeman', 3]
+    );
+
+    // Contact, with a Warrior beside an empty city.
+    const empty = addCity(loser, world.get(50, 20), 'Empty'),
+      second = addCity(loser, world.get(50, 30), 'Second'),
+      before = met(),
+      scout = new Warrior(null, captor, world.get(51, 20), defaultGame.rules);
+
+    expect(
+      'a unit beside an empty city meets its owner (#2422)',
+      [before, defaultGame.units.getByTile(empty.tile()).length, met()],
+      [false, 0, true]
+    );
+    scout.destroy();
+
+    // Captures: a person takes an advance for each.
+    [empty, second].forEach((city) => {
+      defaultGame.cityGrowth.getByCity(city).grow();
+      defaultGame.cityGrowth.getByCity(city).grow();
+      buildOf(city).build(Musketman as never);
+    });
+    chosen = Alphabet;
+    second.capture(captor);
+    await settled();
+    expect(
+      'a captured city goes on to the last defender its new owner can build, when they can’t build its item (#2422)',
+      buildingIn(second),
+      'Pikeman'
+    );
+
+    chosen = Gunpowder;
+    empty.capture(captor);
+    await settled();
+    expect(
+      'and keeps the item when the advance taken for the city lets them build it (#2422)',
+      [researchOf(captor).completed(Gunpowder), buildingIn(empty)],
+      [true, 'Musketman']
+    );
+
+    buildOf(empty).build(Musketman as never);
+    empty.capture(loser);
+    await settled();
+    expect(
+      'a computer player that takes a city chooses again (#2422)',
+      buildingIn(empty),
+      null
     );
   }
 

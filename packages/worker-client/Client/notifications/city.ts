@@ -362,6 +362,24 @@ export const cityNotifications: NotificationTable = [
   // Told once while it waits (#970).
   ['city:building-held', buildingHeld],
 
+  // A unit gone obsolete in the build, and the one that took its place with its shields (Civ2's, #2422).
+  [
+    'city:building-replaced',
+    (
+      ctx: NotificationContext,
+      cityBuild: CityBuildItem,
+      Item: Function,
+      Replacement: Function
+    ) =>
+      !ctx.view.owns(cityBuild.city().player())
+        ? null
+        : new Notification('City.building-replaced', {
+            city: cityBuild.city(),
+            item: { _: Item.name },
+            replacement: { _: Replacement.name },
+          }),
+  ],
+
   [
     'wonder:obsolete',
     (ctx: NotificationContext, wonder: Wonder, city: City) =>

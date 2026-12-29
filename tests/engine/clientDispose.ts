@@ -254,7 +254,7 @@ const run = async (): Promise<void> => {
       //  nothing to steal, a cancelled build and another civilization's government (#972, #787, #1840) among them, and a
       //  city disaster's patch and notice (#150), 1 for a city gone over to the barbarians (#1712), and 1 for what a unit
       //  just built carries (#1087).
-      119,
+      120,
       [
         'action',
         'cheat',
