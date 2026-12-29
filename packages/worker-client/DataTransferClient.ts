@@ -51,7 +51,8 @@ import Notification from '@civ-clone/ui-protocol/Notification';
 import registerNotifications from './Client/notifications/registerNotifications';
 import registerPatchEvents from './Client/events/patchEvents';
 import Offers from './Client/Offers';
-import { isPersonsSeat, setMinded } from './lib/people';
+import { isMinded, isPersonsSeat, setMinded } from './lib/people';
+import Terminate from '@civ-clone/core-diplomacy/Negotiation/Terminate';
 import Talks, { registerTalkEvents } from './Client/Talks';
 import registerIncidentOffers from './Client/incidentOffers';
 import registerRevolutionOffers from './Client/revolutionOffers';
@@ -420,12 +421,10 @@ export class DataTransferClient extends Client implements IClient {
       return new Promise(() => {});
     }
 
-    // Asked of the computer where it plays for them, and where they are waited for (`wait`) and it isn't their own
-    //  turn: what is asked in somebody else's would keep that player waiting, with nothing to say why.
+    // Answered for them where the computer plays for them, and where they are waited for (`wait`) and it isn't their
+    //  own turn: what is asked in somebody else's would keep that player waiting, with nothing to say why.
     if (this.#context.automation.answers) {
-      return this.#context.automation.client.chooseFromList(meta) as Promise<
-        DataForChoiceMeta<ChoiceMeta<Name>>
-      >;
+      return this.#answerFor(meta);
     }
 
     if (meta.choices().length === 1 && 'negotiation.next-step' !== meta.key()) {
@@ -439,8 +438,49 @@ export class DataTransferClient extends Client implements IClient {
     // Sent to the UI to choose, alongside any other prompt open (see `Client/ChoicePrompt.ts`), or chosen at random if
     //  it answers with an unknown id.
     return this.#choicePrompt.promptChoice(meta, () =>
-      super.chooseFromList(meta)
+      // Whoever was asked has gone from their page meanwhile (`ChoicePrompt#abandon`): answered for them.
+      isMinded(this.player())
+        ? this.#answerFor(meta)
+        : super.chooseFromList(meta)
     );
+  }
+
+  // What is answered in the place of a player who isn't asked: one the computer plays for, or one who has gone from
+  //  their page and is waited for (#2128). Nothing is agreed for somebody who isn't there:
+  //  - talks under way are left, where leaving is offered, and otherwise no step is taken, which ends them;
+  //  - for one who is only waited for, an offer after an incident is let pass and a revolution not started, as they
+  //    are coming back (`incidentOffers`, `revolutionOffers`, which also hold where the computer plays);
+  //  - anything else is the computer player's to choose: an advance to take, where the palace goes.
+  #answerFor<Name extends keyof ChoiceMetaDataMap>(
+    meta: ChoiceMeta<Name>
+  ): Promise<DataForChoiceMeta<ChoiceMeta<Name>>> {
+    type Answer = DataForChoiceMeta<ChoiceMeta<Name>>;
+
+    const key: string = meta.key();
+
+    if (key === 'negotiation.next-step' && isMinded(this.player())) {
+      return Promise.resolve(
+        meta
+          .choices()
+          .map((choice) => choice.value())
+          .find((step) => step instanceof Terminate) as Answer
+      );
+    }
+
+    if (
+      !this.#context.automation.enabled &&
+      [
+        'diplomacy.incident-offer',
+        'diplomacy.incident-offer-alliance',
+        'government.revolution-offer',
+      ].includes(key)
+    ) {
+      return Promise.resolve(false as Answer);
+    }
+
+    return this.#context.automation.client.chooseFromList(
+      meta
+    ) as Promise<Answer>;
   }
 
   // What the UI sends on `action`, acted on (see `Client/handleAction.ts`). Says whether the turn is over. Not `async`,

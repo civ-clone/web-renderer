@@ -416,26 +416,8 @@ export class Talks {
     let stalled = 0,
       lastFailure: unknown = null;
 
-    // One of them has gone from their page (#2128): the talks end there, as though they had ended them, and nothing
-    //  is settled for them by an answer made in their place.
-    const gone = (): Player | undefined =>
-      [this.player(), player].find((party) => isMinded(party));
-
     while (!negotiation.terminated()) {
-      const steps = negotiation.interactions().length,
-        left = gone();
-
-      if (left !== undefined) {
-        try {
-          negotiation.proceed(
-            new Terminate(left, negotiation, this.#context.rules) as IAction
-          );
-        } catch (error) {
-          console.error(error);
-        }
-
-        break;
-      }
+      const steps = negotiation.interactions().length;
 
       // The steps on offer, worked out once for the first player asked: each call makes new actions.
       let offered: IAction[] | null = negotiation.nextSteps();
@@ -474,7 +456,7 @@ export class Talks {
 
               const interaction = await resultPromise;
 
-              if (!interaction || gone() !== undefined) {
+              if (!interaction) {
                 return;
               }
 
@@ -512,7 +494,8 @@ export class Talks {
           console.error(error);
         }
 
-        if (!(lastFailure instanceof Timeout)) {
+        // Nor where the player has gone from their page (#2128): no step is taken for them, which is what ends it.
+        if (!(lastFailure instanceof Timeout) && !isMinded(this.player())) {
           this.#context.transport.send('workerError', {
             message: describeError(lastFailure ?? 'the talks went nowhere'),
           });

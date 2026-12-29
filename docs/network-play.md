@@ -839,9 +839,13 @@ out, and a guest's page about 0.2 s; a guest's page takes about 1.5 s over the w
 
 Nobody's going ends the game, or hands their seat to the computer unasked.
 
-- **A guest whose connection goes is waited for.** Nobody plays their seat. What they are asked in somebody else's
-  turn is answered for them, so that nobody is kept waiting on it: an offer after an incident or of a revolution is let pass, and any
-  other choice is made for them. A turn of their own waits.
+- **A guest whose connection goes is waited for.** Nobody plays their seat, and a turn of their own waits, with
+  whatever they were being asked in it. What they are asked in somebody else's turn is answered for them
+  (`DataTransferClient#answerFor`), so that nobody is kept waiting on it, and nothing is agreed in their place:
+  - talks under way are left, or, where leaving isn't offered, no step is taken and the other side ends them;
+  - an offer after an incident, or of a revolution, is let pass;
+  - what is left is the computer player's to choose: an advance taken in an exchange or from a captured city, and
+    where the palace goes when the capital falls.
 - **At their turn the host is offered the game to pass on,** as for somebody away: download it for them, or have them
   take the turn at the host's page. The host is told the connection has gone, and the other guests that the game is
   waiting.
