@@ -548,10 +548,15 @@ const play = (name: string, from: string, to?: string): void => {
       receivers.get('remote')!({ seat: 'bob', gone: true });
       await until(() => has('passOn'));
 
+      if (!has('passOn')) {
+        finish('the game never stopped for the one who went');
+      }
+
       const first = sent.find(({ channel }) => channel === 'passOn')!.data
           .votes,
         stood = offers(),
-        notices = of('dan', 'notification').length;
+        notices = of('dan', 'notification').length,
+        answers = of('dan', 'playForAsked').length;
 
       // Dan's connection goes and comes back before anybody has asked: it takes two of those left either way, so
       //  the host's page is told nothing, and Dan, back, is told what the game waits on.
@@ -562,8 +567,11 @@ const play = (name: string, from: string, to?: string): void => {
 
       const flapped = [
         offers().map((count, index) => count - stood[index]),
-        of('dan', 'notification').length > notices,
-        of('dan', 'playForAsked').at(-1),
+        of('dan', 'notification')
+          .slice(notices)
+          .map((notice) => (notice as { key: string }).key),
+        // Told once more that there is nothing to answer.
+        of('dan', 'playForAsked').slice(answers),
       ];
 
       // Ann asks: Cat and Dan are asked.
@@ -577,7 +585,8 @@ const play = (name: string, from: string, to?: string): void => {
             (of(seat, 'playForAsked').at(-1) as { agreed: number } | null)
               ?.agreed ?? null
         ),
-        questions = of('dan', 'playForAsked').length;
+        questions = of('dan', 'playForAsked').length,
+        asking = offers();
 
       // Dan goes and comes back again: nothing has changed for anybody else, and Dan is asked again.
       receivers.get('remote')!({ seat: 'dan', gone: true });
@@ -586,6 +595,7 @@ const play = (name: string, from: string, to?: string): void => {
       await pause();
 
       const again = [
+        offers().map((count, index) => count - asking[index]),
         of('dan', 'playForAsked').length - questions,
         (of('dan', 'playForAsked').at(-1) as { for: string } | null)?.for ??
           null,
@@ -1223,9 +1233,9 @@ if (scenario !== null) {
       null,
       [
         { agreed: 0, needed: 2, for: Bob, mine: false },
-        [[0, 0], true, null],
+        [[0, 0], ['Game.progress.waiting'], [null]],
         [1, 1],
-        [1, Bob],
+        [[0, 0], 1, Bob],
       ],
       true,
       [Bob],

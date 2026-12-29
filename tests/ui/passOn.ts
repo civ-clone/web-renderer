@@ -388,6 +388,24 @@ const settle = async (): Promise<void> => {
 
   expect('nor once it is over', open().length, 0);
 
+  // Nor once an answer has been pressed: what was asked for brings the next offer, with the file that has it in.
+  const answered = offerPassOn(
+    { ...to, votes: { agreed: 0, needed: 2, for: 'Player-2', mine: false } },
+    uses()
+  );
+
+  await press('Ask for the computer to play for them');
+  did.splice(0);
+  answered.counted({ agreed: 1, needed: 1, for: 'Player-2', mine: true });
+
+  expect(
+    'an offer that has been answered isn’t shown again for a count',
+    open().length,
+    0
+  );
+
+  answered.close();
+
   // Asked of a player at a page of their own.
   const question = askPlayFor(
     { for: 'Player-2', name: 'Bob', civilization: null, agreed: 1, needed: 2 },

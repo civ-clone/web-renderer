@@ -2041,6 +2041,7 @@ export class Game implements IGame {
           absent,
           new Set([...voters].filter((voter) => people.includes(voter))),
         ])
+        .filter(([, voters]) => voters.size > 0)
     );
     this.#agreed = new Set(
       [...playedFor((file as { playedFor?: unknown }).playedFor)].filter(

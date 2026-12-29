@@ -40,8 +40,9 @@ export const offerPassOn = (
     // Whether whoever the game waited on is back: nothing more is offered, whatever was under way.
     over = false,
     to = passingOnTo,
-    // Whether the offer itself is what is open, and whether the file has been downloaded from it: what it is shown
-    //  again with when only the count changes.
+    // The offer itself, while it is what is open and unanswered, and whether the file has been downloaded from it:
+    //  what it is shown again with when only the count changes. Not once an answer is pressed, as what that leads to
+    //  shows whatever comes next, with what the count then is.
     offered: { downloaded: boolean } | null = null;
 
   const offer = (downloaded: boolean): void => {
@@ -76,52 +77,60 @@ export const offerPassOn = (
             ]
           : []),
       ],
-      answers: [
-        {
-          label: plainText(
-            downloaded ? 'PassOn.download-again' : 'PassOn.download'
-          ),
-          does: (): void => {
-            // Only a download that was made lets the player say they have it.
-            uses.download().then(
-              (): void => offer(true),
-              (error: unknown): void => {
-                uses.notWritten(error);
-                offer(downloaded);
-              }
-            );
+      answers: (
+        [
+          {
+            label: plainText(
+              downloaded ? 'PassOn.download-again' : 'PassOn.download'
+            ),
+            does: (): void => {
+              // Only a download that was made lets the player say they have it.
+              uses.download().then(
+                (): void => offer(true),
+                (error: unknown): void => {
+                  uses.notWritten(error);
+                  offer(downloaded);
+                }
+              );
+            },
           },
+          ...(downloaded
+            ? [
+                {
+                  label: plainText('PassOn.done'),
+                  does: (): void => uses.toMenu(),
+                },
+              ]
+            : []),
+          // Or they take their turn at this page: the same file, opened here in place of this game.
+          {
+            label: plainText('PassOn.here'),
+            does: (): void => handOver(downloaded),
+          },
+          // Or the computer plays for them until they are back: this player's to say alone with two people in the
+          //  game, and otherwise to ask the others for, each of whom says once.
+          ...(to.votes !== undefined && !to.votes.mine
+            ? [
+                {
+                  label: plainText(
+                    to.votes.needed === 1
+                      ? 'PassOn.computer'
+                      : to.votes.agreed > 0
+                      ? 'PassOn.agree'
+                      : 'PassOn.vote'
+                  ),
+                  does: (): void => uses.playFor(to.votes!.for),
+                },
+              ]
+            : []),
+        ] as { label: string; does: () => void }[]
+      ).map(({ label, does }) => ({
+        label,
+        does: (): void => {
+          offered = null;
+          does();
         },
-        ...(downloaded
-          ? [
-              {
-                label: plainText('PassOn.done'),
-                does: (): void => uses.toMenu(),
-              },
-            ]
-          : []),
-        // Or they take their turn at this page: the same file, opened here in place of this game.
-        {
-          label: plainText('PassOn.here'),
-          does: (): void => handOver(downloaded),
-        },
-        // Or the computer plays for them until they are back: this player's to say alone with two people in the
-        //  game, and otherwise to ask the others for, each of whom says once.
-        ...(to.votes !== undefined && !to.votes.mine
-          ? [
-              {
-                label: plainText(
-                  to.votes.needed === 1
-                    ? 'PassOn.computer'
-                    : to.votes.agreed > 0
-                    ? 'PassOn.agree'
-                    : 'PassOn.vote'
-                ),
-                does: (): void => uses.playFor(to.votes!.for),
-              },
-            ]
-          : []),
-      ],
+      })),
       mustAnswer: true,
       modal: true,
     });
