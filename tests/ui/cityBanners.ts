@@ -1157,6 +1157,163 @@ expect(
   );
 }
 
+// What an update draws (#1236): a banner that says what it did is left alone, and one that's changed, or that a scroll
+//  may have drawn only a part of, is drawn again.
+{
+  const updating = (form: string) => {
+    const cities: { [at: string]: any } = { '8,8': ownCity() },
+      drawn = draw(cities, { form }),
+      { layer } = drawn,
+      tile = layer.world().get(8, 8),
+      texts: string[] = [],
+      context = layer.context() as any,
+      record = context.fillText;
+
+    context.fillText = (text: string, ...at: any[]) => {
+      texts.push(text);
+      record(text, ...at);
+    };
+
+    return {
+      layer,
+      tile,
+      set: (city: object | null) => {
+        (tile as any).city = city;
+      },
+      update: () => {
+        texts.length = 0;
+        layer.update([tile]);
+
+        return [...texts];
+      },
+    };
+  };
+
+  const banner = updating('full');
+
+  expect('an update that changes nothing a banner says', banner.update(), []);
+
+  banner.set(ownCity({ growth: { ...ownCity().growth, size: 4 } }));
+
+  expect('one that changes its size draws it again', banner.update(), [
+    '4',
+    'Babylon',
+    '5',
+  ]);
+  expect('and only once', banner.update(), []);
+
+  // The city changes, and a scroll draws a part of its banner as it is now before the update reaches the map.
+  banner.set(ownCity({ growth: { ...ownCity().growth, size: 5 } }));
+  banner.layer.setViewport(120, 0, 320, 320);
+
+  expect(
+    'after a scroll that drew a part of it as it is now, all of it is drawn',
+    banner.update(),
+    ['5', 'Babylon', '5']
+  );
+  expect('and then it is left alone again', banner.update(), []);
+
+  banner.set(null);
+  banner.layer.update([banner.tile]);
+  banner.set(ownCity());
+
+  expect('a city founded where one had been is drawn', banner.update(), [
+    '3',
+    'Babylon',
+    '5',
+  ]);
+
+  // Founded, and a scroll draws a part of it first.
+  const founded = updating('full');
+
+  founded.set(null);
+  founded.layer.update([founded.tile]);
+  founded.set(ownCity());
+  founded.layer.setViewport(120, 0, 320, 320);
+
+  expect('so is a new city a scroll drew a part of', founded.update(), [
+    '3',
+    'Babylon',
+    '5',
+  ]);
+
+  // Gone, a scroll that clears a part of its banner, and back saying the same before an update.
+  const returned = updating('full');
+
+  returned.set(null);
+  returned.layer.setViewport(120, 0, 320, 320);
+  returned.set(ownCity());
+
+  expect(
+    'so is a city back where a part of it was cleared',
+    returned.update(),
+    ['3', 'Babylon', '5']
+  );
+
+  // One that can't be drawn: no colours to draw it in. The rest of the update is drawn, and it is tried again.
+  const broken = updating('full'),
+    other = broken.layer.world().get(8, 14) as any,
+    logged = console.error;
+  let errors = 0;
+
+  console.error = () => {
+    errors++;
+  };
+
+  broken.set(ownCity({ player: {} }));
+  other.city = ownCity({ name: 'Ur' });
+  broken.layer.update([broken.tile, other]);
+
+  expect("a city that can't be drawn is reported", errors > 0, true);
+
+  console.error = logged;
+  other.city = ownCity({ name: 'Ur' });
+
+  const quiet = broken.layer as any,
+    drawnOther: string[] = [],
+    context = quiet.context() as any,
+    fillText = context.fillText;
+
+  context.fillText = (text: string, ...at: any[]) => {
+    drawnOther.push(text);
+    fillText(text, ...at);
+  };
+  quiet.update([other]);
+
+  expect('and the others with it were drawn', drawnOther, []);
+
+  context.fillText = fillText;
+  broken.set(ownCity());
+
+  expect('as it is, once it can be', broken.update(), ['3', 'Babylon', '5']);
+
+  // A draw that fails part way: the same banner is drawn again at the next update.
+  const failing = updating('full'),
+    failingContext = failing.layer.context() as any,
+    recorded = failingContext.fillText;
+
+  failing.set(ownCity({ name: 'Akkad' }));
+  failingContext.fillText = () => {
+    throw new Error('not now');
+  };
+  console.error = () => {};
+  failing.update();
+  console.error = logged;
+  failingContext.fillText = recorded;
+
+  expect('one that failed to draw is tried again', failing.update(), [
+    '3',
+    'Akkad',
+    '5',
+  ]);
+
+  expect(
+    'the classic label, which cannot say what it says, is drawn each time',
+    updating('label').update().length > 0,
+    true
+  );
+}
+
 finished = true;
 
 if (failures.length > 0) {
