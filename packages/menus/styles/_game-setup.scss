@@ -298,6 +298,8 @@
 
 .setup-personality {
   column-gap: 2em;
+  // Its dials are laid out by its own width (below).
+  container: setup-personality / inline-size;
   display: grid;
   // As many columns of groups as there's room for, each wide enough for a whole dial: its name, its ends, the least
   //  of its track and its button come to about 28rem.
@@ -307,12 +309,32 @@
   white-space: nowrap;
 }
 
+// The dials and the code don't widen the seats' table or the window: they ask for no width of their own, and take
+//  the width the seats have. Where the table is wider than the box it scrolls sideways in, as on a phone (#2455), they
+//  take the width of that box that shows instead, and stay in it however the table is scrolled. The new interface names
+//  that box as a container; the classic setup's is its window, nearly as wide as a phone's screen, which `100cqi` is
+//  where there's no container. They are in a row of their own, so staying put draws them over nothing.
+.setup-personality,
+.setup-personality-code {
+  box-sizing: border-box;
+  left: 0.5rem;
+  min-width: min(100%, calc(100cqi - var(--setup-personality-spare, 1rem)));
+  position: sticky;
+  width: 0;
+}
+
+// The classic setup, and the resume window: what the screen is wider than the window's inside by, and the room either
+//  side of the dials.
+.game-setup {
+  --setup-personality-spare: 2.5rem;
+}
+
 // The personality as text, under the dials: its name, the code, and what's wrong with one put in.
 .setup-personality-code {
   align-items: center;
   column-gap: 0.5em;
   display: grid;
-  grid-template-columns: max-content minmax(10rem, 40rem);
+  grid-template-columns: max-content minmax(0, 40rem);
   padding: 0 0 0.5rem;
   white-space: normal;
 
@@ -378,5 +400,17 @@
 
   .setup-personality-reset {
     margin: 0;
+  }
+}
+
+// Where a whole dial doesn't fit across the dials' own width: the scale's name on a line of its own, then its two
+//  ends, the slider between them and its button.
+@container setup-personality (max-width: 32rem) {
+  .setup-personality-dial {
+    grid-template-columns: max-content minmax(3rem, 1fr) max-content max-content;
+
+    label {
+      grid-column: 1 / -1;
+    }
   }
 }

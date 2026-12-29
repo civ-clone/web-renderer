@@ -116,6 +116,8 @@
 .ui-game-setup-table {
   border: 1px solid var(--ui-line);
   border-radius: var(--ui-radius-control);
+  // A seat's personality dials fit the width of this box that shows (#2455).
+  container: setup-seats / inline-size;
   flex: 1 1 auto;
   min-height: var(--game-setup-seats-min);
   overflow: auto;
