@@ -332,8 +332,11 @@ const play = (name: string, from: string, to?: string): void => {
           endedFor: player,
         });
 
-        await until(() =>
-          sent.slice(before).some(({ channel }) => channel === 'saveGame')
+        // No file is made of one that isn't to be: long enough for one that is.
+        await until(
+          () =>
+            sent.slice(before).some(({ channel }) => channel === 'saveGame'),
+          300
         );
 
         const saved = sent
@@ -368,6 +371,10 @@ const play = (name: string, from: string, to?: string): void => {
         ended.theirs = await savedFor(whose!);
         ended.own = await savedFor(here!.id());
         ended.nobody = await savedFor('Player-999');
+
+        // A game kept playing after its ending keeps its result, and is a game like any other: nobody's file.
+        gameResultRegistryInstance.get()!.completeScoring();
+        ended.keptPlaying = await savedFor(whose!);
       } else {
         await new Promise((resolve) => setTimeout(resolve, 500));
       }
@@ -719,24 +726,30 @@ if (scenario !== null) {
     ]
   );
   expect(
-    'a file of the ending is made to open as them; not as anybody while the game goes on, as the player here, or as nobody in it',
-    [ended.early, ended.theirs, ended.own, ended.nobody],
+    'a file of the ending is made to open as them; none while the game goes on, for the player here, for nobody in it, or of a game kept playing',
+    [ended.early, ended.theirs, ended.own, ended.nobody, ended.keptPlaying],
     [
-      [endsAt, null],
+      [null, null],
       [endsAway, endsAway],
-      [endsAt, null],
-      [endsAt, null],
+      [null, null],
+      [null, null],
+      [null, null],
     ]
   );
   expect(
-    'opened, it shows them the ending as their own, and offers nothing to pass on',
+    'opened, it shows them the ending as their own, with a file for whoever else is away, and no turn to pass on',
     [
       openEndedRun.sentWhole,
       openEnded.order,
       openEnded.over,
       openEnded.loadFailed,
     ],
-    [[endsAway], ['gameOver'], [['date', ended.civilizations[endsAway]]], false]
+    [
+      [endsAway],
+      ['endedAway', 'gameOver'],
+      [['date', ended.civilizations[endsAway]]],
+      false,
+    ]
   );
 
   expect(

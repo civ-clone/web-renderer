@@ -52,6 +52,20 @@
     justify-content: center;
     margin-top: 1rem;
   }
+
+  // The files of the ending for the people away from the game (#2347): a button each, under what says why.
+  .pass-on {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    justify-content: center;
+    margin-top: 1rem;
+
+    p {
+      flex-basis: 100%;
+      margin: 0;
+    }
+  }
 }
 
 .hall-of-fame {

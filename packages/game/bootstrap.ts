@@ -705,7 +705,11 @@ export class Renderer {
           .catch((error: Error): void => {
             // A later save to pass on has taken this one's place, or the game has gone on or been left: the file
             //  isn't wanted, whatever became of it.
-            if (passOn === true && (passOnOver || revision !== passOnSaves)) {
+            if (
+              passOn === true &&
+              endedFor === undefined &&
+              (passOnOver || revision !== passOnSaves)
+            ) {
               return;
             }
 

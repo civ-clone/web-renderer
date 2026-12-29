@@ -617,6 +617,12 @@ export class Game implements IGame {
         ? askedFor
         : undefined;
 
+    // Asked for at any other time, or for anybody else, no file is made: not one that says it is theirs, and not
+    //  one taken for the turn's being passed on.
+    if (askedFor !== undefined && endedFor === undefined) {
+      return;
+    }
+
     // What it's of says which game it is too, for the page to tell without reading the file (#1180).
     const kept: SaveDetails | undefined =
       details === undefined
@@ -1529,11 +1535,19 @@ export class Game implements IGame {
     ].filter((id) => !this.#destroyed.has(id));
   }
 
+  // Whether the game has ended, and isn't being played on after its ending: a game kept playing (which only one played
+  //  alone can be) keeps its result for good, and is a game like any other if it is shared afterwards.
+  #ended(): boolean {
+    const result = registries.gameResults.get();
+
+    return result !== null && !result.scoringComplete();
+  }
+
   // Who is away from a game that has ended, and still in it (#2347): each sees its ending only from a file that opens
   //  as them. Nobody while the game goes on. Not somebody whose civilization was destroyed, who has no seat left
   //  for a file to open.
   #endedAway(): Player[] {
-    if (registries.gameResults.get() === null) {
+    if (!this.#ended()) {
       return [];
     }
 
@@ -1548,7 +1562,7 @@ export class Game implements IGame {
   // The game has ended with people away from it (#2347): the page is told who, before it is told the ending, to
   //  offer each of them a file of it. Only the page of somebody playing: a game being watched isn't theirs to send.
   #offerEnded(): void {
-    engine.on('game:over', (): void => {
+    const offer = (): void => {
       const reader = this.#localPlayerClient?.player() ?? null,
         away = this.#endedAway();
 
@@ -1571,7 +1585,12 @@ export class Game implements IGame {
           };
         })
       );
-    });
+    };
+
+    engine.on('game:over', offer);
+    // And of a game opened at its ending, which is said again as it loads: by whoever made the files and came
+    //  back to it, or by one of those it was sent to, with others still to send it to.
+    engine.on('game:loaded', offer);
   }
 
   // A person's civilization is destroyed and the game goes on for the others (#2347): nothing they said about
@@ -2438,7 +2457,7 @@ export class Game implements IGame {
   #passOn(player: Player): void {
     // A game that has ended waits for nobody (#2347): opened from a file of its ending at a turn that was somebody
     //  else's, there is no turn to pass on.
-    if (registries.gameResults.get() !== null) {
+    if (this.#ended()) {
       return;
     }
 

@@ -944,7 +944,9 @@ A game that ends with people away from it is theirs to see ended too
   the player here has met them, else a number.
 - Each file opens as the person it is for (`save`'s `endedFor`), so the ending they are shown, its words and its
   score, is their own and not that of whoever sent it. Such a file is only made of a game that has ended, for
-  somebody away from it: asked for at any other time, or for anybody else, it is the page's own save.
+  somebody away from it: asked for at any other time, or for anybody else, no file is made.
+- A game opened at its ending offers the files again: to whoever made them and came back to a save of it, and to
+  one of those it was sent to, for the others.
 - Opened, it shows the ending and nothing else: there is no turn to take, and the game isn't offered to be passed
   on again, whoever's turn it ended in.
 - Not offered: to somebody whose civilization was destroyed before the end, who has no seat left for a file to
