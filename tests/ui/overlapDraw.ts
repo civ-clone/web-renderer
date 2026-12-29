@@ -38,7 +38,7 @@
 //  runs one share of the projections: `npm test` runs four, side by side.
 
 // Must stay first: it gives the layers a `document` and the preloaded images to draw with.
-import { FakeImage, preloadImage } from './lib/fakeCanvas';
+import { FakeImage, preloadImage, reloadSprites } from './lib/fakeCanvas';
 import './lib/grids';
 import './lib/artPacks';
 
@@ -1750,6 +1750,9 @@ const eachTileOnce = (projection: ProjectionSpec, spec: LayerSpec): void => {
     ];
 
   updates.forEach(([description, tiles, square]) => {
+    // With sprites loaded since, as a tile whose land is as it was is otherwise left alone (#1236), and there'd be nothing
+    //  here to look at.
+    reloadSprites();
     layer.drawnAt = [];
     layer.update(tiles);
 

@@ -7,10 +7,42 @@ import {
 } from '../../lib/tileArt';
 import { Map, IMap } from '../Map';
 import { Tile } from '@civ-clone/ui-protocol/types';
-import { hasPreloadedImage } from '@civ-clone/ui-assets/lib/getPreloadedImage';
+import {
+  hasPreloadedImage,
+  spritesGeneration,
+} from '@civ-clone/ui-assets/lib/getPreloadedImage';
+import DrawnTiles from '../../lib/DrawnTiles';
 import tileMarksDrawn from '../../lib/tileMarksDrawn';
 
-export class TerrainAbstract extends Map implements IMap {
+/** A layer of the land, that draws each tile with the pictures `art` chooses for it. */
+export abstract class TerrainAbstract extends Map implements IMap {
+  // What each tile was last drawn with. A tile is updated whenever anything on it changes, a unit moving over it for one,
+  //  and its land is mostly what it was (#1236).
+  #drawn: DrawnTiles<readonly TileArt[]> = new DrawnTiles((tile) =>
+    this.art(tile)
+  );
+  // The sprites it was drawn from (`spritesGeneration`), as others are other pictures by the same names.
+  #sprites: number = spritesGeneration();
+
+  /** What `tile` is drawn with, in order. */
+  protected abstract art(tile: Tile): readonly TileArt[];
+
+  override render(tiles: Tile[] = this.visibleTiles()): void {
+    this.#sprites = spritesGeneration();
+    this.#drawn.rendering(() => super.render(tiles));
+  }
+
+  protected override drawTile(
+    tile: Tile,
+    offsetX: number,
+    offsetY: number
+  ): void {
+    // Where its art couldn't be chosen, choosing it again says why.
+    this.#drawn.drawing(tile, (art) =>
+      this.drawArt(art ?? this.art(tile), offsetX, offsetY)
+    );
+  }
+
   override update(tilesToUpdate: Tile[]): void {
     // A tile's terrain joins up with its neighbours', so they are drawn again too, each of them once. Told apart by
     //  where they are, as the tiles an update names aren't the world's own objects and an unseen tile is a new object
@@ -40,7 +72,13 @@ export class TerrainAbstract extends Map implements IMap {
       )
     );
 
-    return super.update(extendedTilesToUpdate);
+    // Sprites loaded since are drawn as they always were, wherever a tile is updated.
+    const changed =
+      this.#sprites === spritesGeneration()
+        ? extendedTilesToUpdate.filter((tile) => this.#drawn.changed(tile))
+        : extendedTilesToUpdate;
+
+    this.#drawn.updating(changed, () => super.update(changed));
   }
 
   /** What the pictures of `tile` are chosen by (`tileArt`): this layer's tileset, and the world round it. */
