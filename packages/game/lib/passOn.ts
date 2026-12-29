@@ -21,14 +21,20 @@ export type PassOnUses = {
   playFor: (absent: string) => void;
 };
 
-// Who has taken their turn at this page, in each game: they share it, so that their next turn is theirs to start, with
+// Who has started their turn at this page, in each game: they share it, so that their next turn is theirs to start, with
 //  nobody asked where they are. For as long as the tab is open, as opening a game may load the page again.
 const PLAYING_HERE = 'civ.one.playingHere',
   playingHere = (): { [game: string]: string[] } => {
+    // With nothing of its own to be found by a game's id, which a save may say is anything.
+    const here = Object.create(null);
+
     try {
-      return JSON.parse(sessionStorage.getItem(PLAYING_HERE) ?? '{}');
+      return Object.assign(
+        here,
+        JSON.parse(sessionStorage.getItem(PLAYING_HERE) ?? '{}')
+      );
     } catch {
-      return {};
+      return here;
     }
   },
   playsHere = ({ between, gone }: PassingOnTo): boolean =>
@@ -43,8 +49,8 @@ const PLAYING_HERE = 'civ.one.playingHere',
       console.warn(error);
     }
   },
-  // Whoever handed it to them is here as well, and will be handed it back. Returns what takes that back.
-  bothHere = ({ between }: PassingOnTo): (() => void) => {
+  // Whoever handed it to them is here as well, and will be handed it back.
+  bothHere = ({ between }: PassingOnTo): void => {
     const before = playingHere();
 
     if (between !== undefined) {
@@ -59,17 +65,16 @@ const PLAYING_HERE = 'civ.one.playingHere',
         ],
       });
     }
-
-    return (): void => keepPlayingHere(before);
   },
   // Gone back from: they aren't here after all, and are asked about until they take a turn here again.
   notHere = ({ between }: PassingOnTo): void => {
-    const before = playingHere();
+    const before = playingHere(),
+      here = between === undefined ? undefined : before[between.game];
 
-    if (between !== undefined && before[between.game] !== undefined) {
+    if (between !== undefined && here !== undefined) {
       keepPlayingHere({
         ...before,
-        [between.game]: before[between.game].filter((id) => id !== between.to),
+        [between.game]: here.filter((id) => id !== between.to),
       });
     }
   };
@@ -248,13 +253,11 @@ export const offerPassOn = (
             kept.then(
               (): void =>
                 void unlessOver((): Promise<void> => {
-                  const takeBack = bothHere(passingOnTo);
+                  // First, as opening it may load the page again.
+                  bothHere(passingOnTo);
 
                   // Whatever couldn't open it has said so.
-                  return uses.open().catch((): void => {
-                    takeBack();
-                    again(have);
-                  });
+                  return uses.open().catch((): void => again(have));
                 }),
               (error: unknown): void => {
                 uses.notWritten(error);

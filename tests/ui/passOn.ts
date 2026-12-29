@@ -364,7 +364,7 @@ const settle = async (): Promise<void> => {
     closeAll();
   }
 
-  // Not opened: nobody has taken a turn here yet.
+  // It couldn't be opened, but they are here: they said so.
   fails.add('open');
   offerPassOn(between('Ann', 'Bob', 'three'), uses());
   await press('They’re here');
@@ -373,8 +373,27 @@ const settle = async (): Promise<void> => {
   fails.clear();
   did.splice(0);
   offerPassOn(between('Ann', 'Bob', 'three'), uses());
-  expect('nor is one whose turn never opened here', covered(), false);
+  expect('one whose turn couldn’t be opened is still here', covered(), true);
   closeAll();
+
+  // A save may say its game's id is anything.
+  for (const game of ['constructor', '__proto__']) {
+    offerPassOn(between('Ann', 'Bob', game), uses());
+
+    const first = covered();
+
+    await press('They’re here');
+    await press('Start my turn');
+    closeAll();
+    did.splice(0);
+    offerPassOn(between('Bob', 'Ann', game), uses());
+    expect(
+      `a game whose id is ${game} is as any other`,
+      [first, covered()],
+      [false, true]
+    );
+    closeAll();
+  }
 
   // Somebody whose connection has gone (#2128): said.
   offerPassOn({ ...to, gone: true }, uses());
