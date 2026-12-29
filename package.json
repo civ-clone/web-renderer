@@ -32,6 +32,7 @@
     "test:game-copy": "node tools/run-suite.js ui gameCopy",
     "test:network-names": "node tools/run-suite.js ui networkNames",
     "test:pass-on": "node tools/run-suite.js ui passOn",
+    "test:host-lost": "node tools/run-suite.js ui hostLost",
     "test:join-game": "node tools/run-suite.js ui joinGame",
     "test:orders-across-turns": "node tools/run-suite.js ui ordersAcrossTurns",
     "test:join-city": "node tools/run-suite.js engine joinCity",

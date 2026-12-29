@@ -194,6 +194,8 @@ export class Game implements IGame {
   #copiesAsked: Set<string> = new Set();
   // Those whose page has gone, who are sent nothing until it is back and says what it holds.
   #copiesGone: Set<string> = new Set();
+  // Those of them the computer plays for until they are back, as the player here asked (#2128).
+  #playedFor: Set<string> = new Set();
   // What is being sent of it, each after the one before: it is packed as it goes, which takes a moment.
   #copiesSending: Promise<void> = Promise.resolve();
   // The people in the game who are neither at this page nor connected to it (#2128), by their player's id, each with the
@@ -238,6 +240,7 @@ export class Game implements IGame {
     transport.receive('remote', (envelope): void =>
       this.#remoteReceived(envelope)
     );
+    transport.receive('playFor', (): void => this.#playFor());
 
     this.#answerCivilopedia();
     this.#answerOptions();
@@ -430,6 +433,18 @@ export class Game implements IGame {
 
         if (notice !== null) {
           transport.send('notification', notice);
+        }
+      });
+
+      // The turn of somebody whose connection has gone waits for them (#2128), unless the computer plays for them: said to the
+      //  others after whose turn it is, so that it is what they are left reading.
+      this.#remotes.forEach(({ client }, id): void => {
+        if (
+          client.player() === player &&
+          this.#copiesGone.has(id) &&
+          !this.#playedFor.has(id)
+        ) {
+          this.#passOn(player);
         }
       });
 
@@ -1229,10 +1244,32 @@ export class Game implements IGame {
       return;
     }
 
+    // Gone (#2128): nobody plays their seat, and a turn of theirs waits for them. The host is offered the game to pass
+    //  on to them as a file, and may be able to have the computer play for them meanwhile.
     if ('gone' in envelope) {
-      remote.client.leave();
+      const [current] = defaultGame.currentPlayers.entries();
+
       this.#copiesGone.add(envelope.seat);
       this.#copiesHeld.delete(envelope.seat);
+
+      if (this.#playedFor.has(envelope.seat)) {
+        return;
+      }
+
+      // Before there is a game, nothing can be passed on, and what they are asked as it starts keeps everybody
+      //  waiting: the computer plays for them until they are back, as it always has.
+      if (!this.#remotesGreeted) {
+        this.#playedFor.add(envelope.seat);
+        remote.client.leave();
+
+        return;
+      }
+
+      remote.client.wait(this.#turnOf(remote.client));
+
+      if (current === remote.client.player()) {
+        this.#passOn(current);
+      }
 
       return;
     }
@@ -1241,6 +1278,13 @@ export class Game implements IGame {
     //  Before the first turn there is no game to send yet, and they are still theirs to play when it comes.
     if ('here' in envelope) {
       remote.client.arrive(this.#remotesGreeted);
+      this.#playedFor.delete(envelope.seat);
+
+      // The game was waiting for them: it goes on, and there is nothing to pass on.
+      if (this.#passingTo === remote.client.player().id()) {
+        this.#passingTo = null;
+        this.#transport.send('passOnOver', null);
+      }
 
       // And the game for their copy, unless the one they say they have is the one they would be sent. What they say
       //  only ever decides that.
@@ -1390,6 +1434,45 @@ export class Game implements IGame {
           }
         });
       });
+  }
+
+  // The player here would have the computer play for whoever the game is waiting for, whose connection has gone
+  //  (#2128), until they are back. Theirs to say alone only with two people in the game.
+  #playFor(): void {
+    const awaited = [...this.#remotes].find(
+      ([id, { client }]) =>
+        client.player().id() === this.#passingTo && this.#copiesGone.has(id)
+    );
+
+    if (awaited === undefined || !this.#mayPlayFor()) {
+      return;
+    }
+
+    const [id, { client }] = awaited;
+
+    this.#passingTo = null;
+    this.#playedFor.add(id);
+    client.leave();
+  }
+
+  // Whether it is the turn of `client`'s player, asked whenever it matters.
+  #turnOf(client: DataTransferClient): () => boolean {
+    return (): boolean => {
+      const [current] = defaultGame.currentPlayers.entries();
+
+      return current === client.player();
+    };
+  }
+
+  // Whether the player here may, alone, have the computer play for somebody who isn't there: with two people in a
+  //  game either may, and with more it takes the others' agreement, which nothing asks for yet.
+  #mayPlayFor(): boolean {
+    return (
+      (this.#localPlayerClient === null ? 0 : 1) +
+        this.#remotes.size +
+        this.#away.size <=
+      2
+    );
   }
 
   // A player somewhere else whose copy has gone wrong asks for the whole game again (#2128): once a round, since it
@@ -1888,7 +1971,7 @@ export class Game implements IGame {
 
   // The same for each player somewhere else (#162), as the loaded game goes on: a game that starts sends it as its
   //  first turn does. One whose turn it is has it from the turn; one who went while the game was being put back is
-  //  played for, as anybody who goes is.
+  //  waited for, as anybody who goes is.
   #greetRemotes(): void {
     const [current] = defaultGame.currentPlayers.entries(),
       connected = new Set<string>(this.#remoteSeats);
@@ -1896,9 +1979,17 @@ export class Game implements IGame {
     this.#remotesGreeted = true;
 
     this.#remotes.forEach(({ client, transport }, id): void => {
+      // Gone while the game was being put back: waited for, as anybody who goes is.
       if (!connected.has(id)) {
-        client.leave();
+        // Their going may have been heard before there was a game to wait in, and taken as the computer's to play.
+        this.#playedFor.delete(id);
+        client.setAutomationEnabled(false);
+        client.wait(this.#turnOf(client));
         this.#copiesGone.add(id);
+
+        if (current === client.player()) {
+          this.#passOn(current);
+        }
 
         return;
       }
@@ -1937,6 +2028,7 @@ export class Game implements IGame {
     this.#copiesHeld.clear();
     this.#copiesAsked.clear();
     this.#copiesGone.clear();
+    this.#playedFor.clear();
   }
 
   // Nobody away from the game before this one, nor anything kept for them.
@@ -1949,8 +2041,14 @@ export class Game implements IGame {
 
   // The turn has come of somebody who is away (#2128): the game waits here, and the page is told whose it is, to save
   //  the game and pass it on to them. Their civilization is said only where the player here has met them.
+  //
+  // The same for somebody who was playing from a page of their own, whose connection has gone: the game waits for them
+  //  to be back, and is theirs to be sent meanwhile.
   #passOn(player: Player): void {
-    const client = this.#away.get(player.id()),
+    const gone = [...this.#remotes.values()].find(
+        ({ client }) => client.player() === player
+      )?.client,
+      client = this.#away.get(player.id()) ?? gone,
       seat = client === undefined ? undefined : this.#seats.get(client),
       reader = this.#localPlayerClient?.player() ?? null;
 
@@ -1988,12 +2086,18 @@ export class Game implements IGame {
     // Everybody playing from somewhere else is told too: the game waits for a file to come back, and not for them.
     this.#remotes.forEach(({ transport }): void =>
       transport.send('notification', {
-        key: 'Game.progress.passed-on',
+        key:
+          gone === undefined
+            ? 'Game.progress.passed-on'
+            : 'Game.progress.waiting',
         data: {},
       })
     );
 
     this.#transport.send('passOn', {
+      ...(gone === undefined
+        ? {}
+        : { gone: true, computer: this.#mayPlayFor() }),
       name: seat?.name ?? null,
       civilization:
         reader !== null && hasMet(reader, player, registries)

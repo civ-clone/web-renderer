@@ -95,6 +95,7 @@ const settle = async (): Promise<void> => {
       keep: step('keep', kept),
       open: step('open', undefined),
       toMenu: (): void => void did.push('toMenu'),
+      playFor: (): void => void did.push('playFor'),
       notWritten: (error: unknown): void =>
         void did.push(`said: ${(error as Error).message}`),
     }),
@@ -175,8 +176,8 @@ const settle = async (): Promise<void> => {
 
   expect(
     'started, the file is kept in the browser before it is opened, behind a cover that has no answers',
-    [did.splice(0), covered(), buttons()],
-    [['keep', 'open'], true, []]
+    [did.splice(0), covered(), buttons(), top()!.querySelector('button')],
+    [['keep', 'open'], true, [], null]
   );
 
   closeAll();
@@ -215,10 +216,11 @@ const settle = async (): Promise<void> => {
   await press('They’re here');
   await press('Start my turn');
 
-  expect('a file already downloaded is opened as it is', did.splice(0), [
-    'download',
-    'open',
-  ]);
+  expect(
+    'a file already downloaded is kept too before it is opened, as a download can’t say it was kept',
+    did.splice(0),
+    ['download', 'keep', 'open']
+  );
 
   closeAll();
 
@@ -232,6 +234,115 @@ const settle = async (): Promise<void> => {
     'a game that isn’t opened leaves them asked again, still covered, with one cover and nothing said twice',
     [did.splice(0), covered(), buttons(), open().length],
     [['keep', 'open'], true, ['Start my turn', 'Back'], 1]
+  );
+
+  await press('Back');
+
+  expect(
+    'and Back then offers a file that was kept, and not downloaded, as still to be had',
+    buttons(),
+    ['Download the game', 'They’re here']
+  );
+
+  closeAll();
+  fails.clear();
+
+  // Somebody whose connection has gone (#2128): said, and the computer can play for them where that is this
+  //  player's alone to say.
+  offerPassOn({ ...to, gone: true }, uses());
+
+  expect(
+    'of somebody whose connection has gone it says so, and the computer isn’t offered where it isn’t theirs to say',
+    [/connection has gone/.test(top()!.textContent ?? ''), buttons()],
+    [true, ['Download the game', 'They’re here']]
+  );
+
+  closeAll();
+  offerPassOn({ ...to, gone: true, computer: true }, uses());
+
+  expect('where it is, the computer is offered', buttons(), [
+    'Download the game',
+    'They’re here',
+    'Let the computer play for them',
+  ]);
+
+  await press('Let the computer play for them');
+
+  expect('and asked for', [did.splice(0), open().length], [['playFor'], 0]);
+
+  // They are back: whatever is open goes, and nothing under way brings it back.
+  let downloaded: () => void = (): void => {};
+  const slow = offerPassOn(
+    { ...to, gone: true },
+    {
+      ...uses(),
+      download: (): Promise<void> =>
+        new Promise((resolve) => {
+          downloaded = resolve;
+        }),
+    }
+  );
+
+  await press('Download the game');
+  slow.close();
+  downloaded();
+  await settle();
+
+  expect(
+    'closed as they come back, a download still being made offers nothing when it is done',
+    open().length,
+    0
+  );
+
+  const covering = offerPassOn({ ...to, gone: true }, uses());
+
+  await press('They’re here');
+  covering.close();
+
+  expect('and the cover goes too', open().length, 0);
+
+  // Back while the file is still being kept: the game that is open is not taken down for it.
+  let keptNow: (kept: boolean) => void = (): void => {};
+  const keeping = offerPassOn(
+    { ...to, gone: true },
+    {
+      ...uses(),
+      keep: (): Promise<boolean> =>
+        new Promise((resolve) => {
+          did.push('keep');
+          keptNow = resolve;
+        }),
+    }
+  );
+
+  await press('They’re here');
+  await press('Start my turn');
+  keeping.close();
+  keptNow(true);
+  await settle();
+
+  const refused = offerPassOn(
+    { ...to, gone: true },
+    {
+      ...uses(),
+      keep: (): Promise<boolean> =>
+        new Promise((resolve) => {
+          did.push('keep');
+          keptNow = resolve;
+        }),
+    }
+  );
+
+  await press('They’re here');
+  await press('Start my turn');
+  refused.close();
+  keptNow(false);
+  await settle();
+
+  expect(
+    'closed as they come back while the file is being kept, nothing is opened or downloaded once it is, and nothing is shown',
+    [did.splice(0), open().length],
+    [['keep', 'keep'], 0]
   );
 
   finished = true;

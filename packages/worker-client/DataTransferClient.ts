@@ -51,7 +51,8 @@ import Notification from '@civ-clone/ui-protocol/Notification';
 import registerNotifications from './Client/notifications/registerNotifications';
 import registerPatchEvents from './Client/events/patchEvents';
 import Offers from './Client/Offers';
-import { isPersonsSeat, setMinded } from './lib/people';
+import { isMinded, isPersonsSeat, setMinded } from './lib/people';
+import Terminate from '@civ-clone/core-diplomacy/Negotiation/Terminate';
 import Talks, { registerTalkEvents } from './Client/Talks';
 import registerIncidentOffers from './Client/incidentOffers';
 import registerRevolutionOffers from './Client/revolutionOffers';
@@ -77,6 +78,11 @@ export class DataTransferClient extends Client implements IClient {
   #offers: Offers;
   // Called as the turn comes of a player who is away (#2128), in place of playing it: `null` for one who is here.
   #away: (() => void) | null;
+  // While whoever played this seat is waited for (`wait`): whether it is their turn.
+  #waiting: (() => boolean) | null = null;
+  // A turn of theirs that started while they were waited for, and is still all to do: taken once they are back, or
+  //  once the computer is to play it.
+  #turnWaiting: (() => void) | null = null;
   // Set by `dispose`: a choice or the initial data asked for from then on is never sent.
   #disposed: boolean = false;
   // What undoes each registration below: the engine listeners and the transport receivers (`dispose`).
@@ -344,6 +350,7 @@ export class DataTransferClient extends Client implements IClient {
    */
   dispose(): void {
     this.#disposed = true;
+    this.#turnWaiting = null;
     this.#disposers.splice(0).forEach((dispose) => dispose());
     this.#choicePrompt.cancel();
     this.#turnHandover.dispose();
@@ -358,7 +365,38 @@ export class DataTransferClient extends Client implements IClient {
     setMinded(this.player(), true);
     this.#context.automation.setEnabled(true);
     this.#choicePrompt.abandon();
-    this.#turnHandover.playOut();
+
+    // A turn that waited for them is the computer's to take, from its start; one they had begun is played out.
+    if (!this.#takeTurnWaiting()) {
+      this.#turnHandover.playOut();
+    }
+  }
+
+  #takeTurnWaiting(): boolean {
+    const take = this.#turnWaiting;
+
+    this.#turnWaiting = null;
+    take?.();
+
+    return take !== null;
+  }
+
+  /**
+   * Whoever played this seat has gone, and is waited for (#2128): nobody plays it, so a turn of theirs waits until
+   * they are back, or the game is passed on to them as a file. No meeting is opened with them meanwhile, and what
+   * they are asked outside a turn of their own is answered for them (`Automation#answers`). The others may still have
+   * the computer play for them (`leave`).
+   */
+  wait(theirTurn: () => boolean): void {
+    setMinded(this.player(), true);
+    this.#waiting = theirTurn;
+    this.#context.automation.setStandingIn((): boolean => !theirTurn());
+
+    // What they were asked outside a turn of their own keeps somebody else waiting: answered for them, and an offer
+    //  among it is let pass, whatever the answer (`incidentOffers`, `revolutionOffers`).
+    if (!theirTurn()) {
+      this.#choicePrompt.abandon();
+    }
   }
 
   /**
@@ -372,9 +410,16 @@ export class DataTransferClient extends Client implements IClient {
 
     setMinded(this.player(), false);
     this.#context.automation.setEnabled(false);
+    this.#context.automation.setStandingIn(null);
+    this.#waiting = null;
 
     if (game) {
       this.#turnHandover.sendInitialData();
+    }
+
+    // A turn that waited for them is taken now, as it would have been with them there; otherwise they are told
+    //  whether the turn is theirs.
+    if (!this.#takeTurnWaiting() && game) {
       this.#turnHandover.sendTurnState();
     }
 
@@ -398,10 +443,10 @@ export class DataTransferClient extends Client implements IClient {
       return new Promise(() => {});
     }
 
-    if (this.#context.automation.enabled) {
-      return this.#context.automation.client.chooseFromList(meta) as Promise<
-        DataForChoiceMeta<ChoiceMeta<Name>>
-      >;
+    // Answered for them where the computer plays for them, and where they are waited for (`wait`) and it isn't their
+    //  own turn: what is asked in somebody else's would keep that player waiting, with nothing to say why.
+    if (this.#context.automation.answers) {
+      return this.#answerFor(meta);
     }
 
     if (meta.choices().length === 1 && 'negotiation.next-step' !== meta.key()) {
@@ -415,8 +460,58 @@ export class DataTransferClient extends Client implements IClient {
     // Sent to the UI to choose, alongside any other prompt open (see `Client/ChoicePrompt.ts`), or chosen at random if
     //  it answers with an unknown id.
     return this.#choicePrompt.promptChoice(meta, () =>
-      super.chooseFromList(meta)
+      // Whoever was asked has gone from their page meanwhile (`ChoicePrompt#abandon`): answered for them.
+      isMinded(this.player())
+        ? this.#answerFor(meta)
+        : super.chooseFromList(meta)
     );
+  }
+
+  // What is answered in the place of a player who isn't asked: one the computer plays for, or one who has gone from
+  //  their page and is waited for (#2128). Nothing is agreed for somebody who isn't there:
+  //  - talks under way are left, where leaving is offered, and otherwise no step is taken, which ends them;
+  //  - for one who is only waited for, an offer after an incident is let pass and a revolution not started, as they
+  //    are coming back (`incidentOffers`, `revolutionOffers`, which also hold where the computer plays);
+  //  - the Palace is moved from a capital that falls, where that is offered;
+  //  - anything else is chosen as a computer player's client chooses it: which advance to take.
+  #answerFor<Name extends keyof ChoiceMetaDataMap>(
+    meta: ChoiceMeta<Name>
+  ): Promise<DataForChoiceMeta<ChoiceMeta<Name>>> {
+    type Answer = DataForChoiceMeta<ChoiceMeta<Name>>;
+
+    const key: string = meta.key();
+
+    if (key === 'negotiation.next-step' && isMinded(this.player())) {
+      return Promise.resolve(
+        meta
+          .choices()
+          .map((choice) => choice.value())
+          .find(
+            (step) => step instanceof Terminate && step.by() === this.player()
+          ) as Answer
+      );
+    }
+
+    if (
+      !this.#context.automation.enabled &&
+      [
+        'diplomacy.incident-offer',
+        'diplomacy.incident-offer-alliance',
+        'government.revolution-offer',
+      ].includes(key)
+    ) {
+      return Promise.resolve(false as Answer);
+    }
+
+    // Whether to pay for the Palace to move as the capital falls (Civilization II): paid, as it is only asked of
+    //  somebody who can, and what goes with the Palace otherwise, a spaceship with it, isn't to be had back for gold.
+    if (key === 'capture-city.palace-escape') {
+      return Promise.resolve(true as Answer);
+    }
+
+    return this.#context.automation.client.chooseFromList(
+      meta
+    ) as Promise<Answer>;
   }
 
   // What the UI sends on `action`, acted on (see `Client/handleAction.ts`). Says whether the turn is over. Not `async`,
@@ -538,6 +633,16 @@ export class DataTransferClient extends Client implements IClient {
       }
 
       return new Promise(() => {});
+    }
+
+    // Nor is the turn of a player who has gone from their page and is waited for (`wait`): begun for nobody, it would
+    //  hold its audiences and tell its news to a page that isn't there, and a file passed on to them would be without
+    //  them. It is taken when they are back (`arrive`), or when the computer is to play it (`leave`).
+    if (this.#waiting !== null && !this.#context.automation.enabled) {
+      return new Promise((resolve): void => {
+        this.#turnWaiting = (): void =>
+          resolve(this.#offers.aroundTurn(() => this.#turnHandover.takeTurn()));
+      });
     }
 
     return this.#offers.aroundTurn(() => this.#turnHandover.takeTurn());

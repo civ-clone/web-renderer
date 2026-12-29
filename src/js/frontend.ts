@@ -27,6 +27,12 @@ import HostWindow from '@civ-clone/ui-network/components/HostWindow';
 import NameWindow from '@civ-clone/ui-network/components/NameWindow';
 import hostGames from '@civ-clone/ui-network/hostGames';
 import joinGame from '@civ-clone/ui-network/joinGame';
+import hostLost, { CopyUses } from '@civ-clone/ui-network/hostLost';
+import {
+  downloadFile,
+  handOverSave,
+  saveFile,
+} from '@civ-clone/ui-menus/lib/savedGame';
 import {
   hasGameLink,
   networkAsked,
@@ -107,8 +113,50 @@ if (joining) {
     .then((name) => {
       worker.name = name;
 
+      // What a copy of the game is used for once the host has gone (#2128).
+      let offered: { close: () => void } | null = null;
+
+      const copyUses: CopyUses = {
+        download: async (name, file): Promise<void> =>
+          downloadFile(name, await saveFile(file)),
+        carryOn: async (file): Promise<void> => {
+          const guest = window.location.href;
+
+          window.history.replaceState(
+            null,
+            '',
+            window.location.pathname + window.location.search
+          );
+
+          try {
+            await handOverSave(file);
+          } catch (error) {
+            window.history.replaceState(null, '', guest);
+
+            throw error;
+          }
+        },
+        // `handOverSave` and a download that fails have said so themselves.
+        failed: (error): void => console.error(error),
+      };
+
       return joinGame(worker, window.location.href, {
-        lost: () => showStartFailure(new Error(t('Network.lost'))),
+        // The game is still theirs, as of the copy of it they hold: to keep, or to carry on from at this page, which
+        //  is then nobody's guest, so its address no longer names the host's game.
+        lost: (): void => {
+          offered?.close();
+          offered = hostLost(worker.kept, copyUses);
+
+          if (offered === null) {
+            showStartFailure(new Error(t('Network.lost')));
+          }
+        },
+        // Before that is sure, which takes minutes: the copy is offered while the host is looked for, and the offer
+        //  goes if they are found.
+        looking: (still): void => {
+          offered?.close();
+          offered = still ? hostLost(worker.kept, copyUses, true) : null;
+        },
       });
     })
     .catch((error) => showStartFailure(error));

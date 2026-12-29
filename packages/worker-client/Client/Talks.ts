@@ -12,6 +12,7 @@ import Engine from '@civ-clone/core-engine/Engine';
 import { IAction } from '@civ-clone/core-diplomacy/Negotiation/Action';
 import { IInteraction } from '@civ-clone/core-diplomacy/Interaction';
 import Initiate from '@civ-clone/core-diplomacy/Negotiation/Initiate';
+import { isMinded } from '../lib/people';
 import Terminate from '@civ-clone/core-diplomacy/Negotiation/Terminate';
 import Negotiation from '@civ-clone/core-diplomacy/Negotiation';
 import Player from '@civ-clone/core-player/Player';
@@ -493,7 +494,8 @@ export class Talks {
           console.error(error);
         }
 
-        if (!(lastFailure instanceof Timeout)) {
+        // Nor where the player has gone from their page (#2128): no step is taken for them, which is what ends it.
+        if (!(lastFailure instanceof Timeout) && !isMinded(this.player())) {
           this.#context.transport.send('workerError', {
             message: describeError(lastFailure ?? 'the talks went nowhere'),
           });

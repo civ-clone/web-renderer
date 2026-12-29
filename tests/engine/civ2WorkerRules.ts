@@ -281,11 +281,26 @@ const run = async (): Promise<void> => {
   turnInstance.set(12);
 
   // The revolution offered as an advance makes a government available (M2d): asked of the person, the refusal first.
-  const asked: unknown[][] = [];
+  const asked: unknown[][] = [],
+    // As `Automation` answers: for a player who is waited for (#2128), outside their own turn.
+    automation = {
+      enabled: false,
+      answers: false,
+      // The computer player's own taking of it, which isn't for somebody who is only waited for.
+      client: {
+        governmentAvailable: (): boolean => {
+          taken.push('computer');
+
+          return true;
+        },
+      },
+    },
+    taken: string[] = [],
+    whileAsked: (() => void)[] = [];
   let answer = false;
   const dispose = registerRevolutionOffers(engineInstance, {
     view: { owns: (other: Player) => other === player },
-    automation: { enabled: false },
+    automation,
     patches: { player: () => patched.push('player'), flush: () => {} },
     rules: ruleRegistryInstance,
     turn: turnInstance,
@@ -295,6 +310,7 @@ const run = async (): Promise<void> => {
         meta.choices().map((choice: any) => choice.value()),
         meta.data(),
       ]);
+      whileAsked.splice(0).forEach((does) => does());
 
       return answer;
     },
@@ -319,6 +335,28 @@ const run = async (): Promise<void> => {
   );
 
   answer = true;
+
+  // Somebody who is waited for is coming back: nothing is asked, and no revolution is started for them, nor for one
+  //  who went while it was asked, whatever is answered for them.
+  automation.answers = true;
+  engineInstance.emit('player:government:available', player, Monarchy);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+
+  const stoodIn = [asked.length, governmentName(), [...taken]];
+
+  automation.answers = false;
+  whileAsked.push(() => (automation.answers = true));
+  engineInstance.emit('player:government:available', player, Monarchy);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+
+  expect(
+    'for a player who is waited for, nothing is asked and no revolution starts; nor for one who goes while it is asked',
+    [stoodIn, asked.length, governmentName()],
+    [[1, 'Despotism', []], 2, 'Despotism']
+  );
+
+  automation.answers = false;
+  asked.length = 1;
   engineInstance.emit('player:government:available', player, Monarchy);
   await new Promise((resolve) => setTimeout(resolve, 0));
 

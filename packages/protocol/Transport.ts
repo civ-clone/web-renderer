@@ -235,14 +235,23 @@ declare global {
     //  player here has met them.
     //  `seats` is who plays from a page of their own, for the game to be opened at this page with them still in it
     //  (#161).
+    // `gone`, where they were playing from a page of their own and its connection has gone: the game goes on by
+    //  itself if they are back (`passOnOver`). `computer`, where the player here may have the computer play for them
+    //  until then (`playFor`): with two people in a game either may, and with more it takes the others' agreement.
     passOn: TransportData<
       {
         name: string | null;
         civilization: string | null;
         seats?: SeatChanges;
+        gone?: boolean;
+        computer?: boolean;
       },
       never
     >;
+    // The player the game was waiting for is back, and it goes on: there is nothing to pass on after all.
+    passOnOver: TransportData<null, never>;
+    // The computer is to play for the player the game is waiting for, whose connection has gone, until they are back.
+    playFor: TransportData<never, null>;
     // The game's history of being passed on (#2128), as it now is, for the browser to remember: which game, how many
     //  times, and the last of them.
     handovers: TransportData<{ game: string } & RememberedHandovers, never>;

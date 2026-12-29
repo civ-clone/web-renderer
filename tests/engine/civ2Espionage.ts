@@ -449,7 +449,14 @@ const run = async (): Promise<void> => {
     const offer = currentWorkerRules()!.incidentOffer!,
       asked: string[] = [],
       answer = { value: true as boolean },
-      automation = { enabled: false },
+      // As `Automation` answers: where the computer plays, and where it stands in for a player who is waited for.
+      automation = {
+        enabled: false,
+        standingIn: false,
+        get answers(): boolean {
+          return this.enabled || this.standingIn;
+        },
+      },
       handOvers: ((player: Player) => void)[] = [],
       handOver = () => handOvers.forEach((callback) => callback(us)),
       dispose = registerIncidentOffers(engine, {
@@ -465,10 +472,13 @@ const run = async (): Promise<void> => {
         },
         choose: async (meta: any) => {
           asked.push(meta.key());
+          whileAsked.splice(0).forEach((does) => does());
 
           return answer.value;
         },
       } as any),
+      // What happens while an offer is being asked.
+      whileAsked: (() => void)[] = [],
       settle = () => new Promise((resolve) => setTimeout(resolve, 0)),
       incident = () => espionageIncident(deps, them, us, () => 0.5, { engine });
 
@@ -544,6 +554,31 @@ const run = async (): Promise<void> => {
       [asked, treatyLevel(deps, us, them)],
       [[], TreatyLevel.Peace]
     );
+
+    // Somebody who is waited for (#2128): outside their own turn nothing is asked of them, and an offer they were
+    //  being asked as they went is let pass, whatever is answered for them.
+    automation.enabled = false;
+    automation.standingIn = true;
+    answer.value = true;
+    incident();
+    await settle();
+
+    const stoodIn = [[...asked], treatyLevel(deps, us, them)];
+
+    automation.standingIn = false;
+    whileAsked.push(() => (automation.standingIn = true));
+    incident();
+    await settle();
+
+    expect(
+      'for a player who is waited for, nothing is asked and the peace holds; one who goes while asked has it let pass, whatever is answered for them',
+      [stoodIn, asked, treatyLevel(deps, us, them)],
+      [[[], TreatyLevel.Peace], ['diplomacy.incident-offer'], TreatyLevel.Peace]
+    );
+
+    automation.standingIn = false;
+    automation.enabled = true;
+    answer.value = false;
 
     // The offer as the prompt sends it: the other civilization by name.
     {
