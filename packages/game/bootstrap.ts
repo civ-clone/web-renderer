@@ -543,8 +543,8 @@ export class Renderer {
           passingOnTo = to;
           passOnOver = false;
         }),
-        // Somebody has asked for the computer to play for whoever the game waits on, and this player, at a page of
-        //  their own, is asked; or there is nothing to say any more.
+        // This player, at a page of their own, is asked whether the computer should play for whoever the game waits
+        //  on, to agree or to be the first to ask; or there is nothing to say any more.
         transport.receive('playForAsked', (asked): void => {
           playForAsk?.close();
           playForAsk =

@@ -635,14 +635,16 @@ const play = (name: string, from: string, to?: string): void => {
         of('dan', 'notification')
           .slice(notices)
           .map((notice) => (notice as { key: string }).key),
-        // Told once more that there is nothing to answer.
+        // Offered it once more, to ask for himself.
         of('dan', 'playForAsked').slice(answers),
       ];
 
       // Ann asks: Cat and Dan are asked.
       receivers.get('playFor')!({ for: Bob });
       await until(() =>
-        of('dan', 'playForAsked').some((data) => data !== null)
+        of('dan', 'playForAsked').some(
+          (data) => ((data as any)?.agreed ?? 0) > 0
+        )
       );
 
       const asked = ['cat', 'dan'].map(
@@ -686,7 +688,12 @@ const play = (name: string, from: string, to?: string): void => {
     }
 
     // Asked live: Ann hosts, Bob and Cat play from pages of their own, and Bob's goes at his turn.
-    if (how === 'live' || how === 'counted') {
+    if (
+      how === 'live' ||
+      how === 'counted' ||
+      how === 'asks' ||
+      how === 'leftOpen'
+    ) {
       say(['bob', 'cat']);
       receivers.get('load')!({
         data,
@@ -723,6 +730,50 @@ const play = (name: string, from: string, to?: string): void => {
       await until(() => has('passOn'));
 
       const before = [asks('bob').length, asks('cat').length];
+
+      // Cat's connection goes with the question open at her page; Bob comes back, so nothing is waited for; then
+      //  Cat does, and is told there is nothing to answer.
+      if (how === 'leftOpen') {
+        receivers.get('remote')!({ seat: 'cat', gone: true });
+        receivers.get('remote')!({ seat: 'bob', here: true });
+        await until(() => has('passOnOver'));
+
+        const whileGone = told('cat').length;
+
+        receivers.get('remote')!({ seat: 'cat', here: true });
+
+        report.votes = [asks('cat').length, told('cat').slice(whileGone)];
+        report.over = has('passOnOver');
+
+        finish();
+      }
+
+      // Cat asks, from her own page, before the host has: the host's offer is to agree, and agreeing settles it.
+      if (how === 'asks') {
+        const offered = sent.filter(
+          ({ channel }) => channel === 'passOn'
+        ).length;
+
+        receivers.get('remote')!({
+          seat: 'cat',
+          message: { channel: 'playFor', data: { for: Bob } },
+        });
+        await until(
+          () =>
+            sent.filter(({ channel }) => channel === 'passOn').length > offered
+        );
+
+        report.votes = [
+          asks('cat'),
+          told('cat').at(-1),
+          sent.filter(({ channel }) => channel === 'passOn').at(-1)!.data.votes,
+        ];
+        receivers.get('playFor')!({ for: Bob });
+        await until(() => has('passOnOver'));
+        report.over = has('passOnOver');
+
+        finish();
+      }
 
       // Before anybody has asked, Cat's connection goes and comes back: what it takes follows who is there to say.
       if (how === 'counted') {
@@ -766,7 +817,9 @@ const play = (name: string, from: string, to?: string): void => {
 
       // Ann asks for the computer to play for him: Cat is asked, and Bob, who isn't there, is not.
       receivers.get('playFor')!(null);
-      await until(() => asks('cat').length > 0);
+      await until(() =>
+        asks('cat').some((ask) => ((ask as any)?.agreed ?? 0) > 0)
+      );
 
       const asked = [asks('bob').length, asks('cat')];
 
@@ -1229,7 +1282,7 @@ if (scenario !== null) {
   const live = run('host', first, '', 'live');
 
   expect(
-    'asked for while others are connected, each of them who is there is asked, and the game goes on once enough agree',
+    'when a guest’s connection goes, each of the others who is there can ask for the computer to play; asked for, each who hasn’t said is asked to agree, and the game goes on once enough do',
     [live.refused, live.failed, live.stale, live.over, live.votes, live.filed],
     [
       null,
@@ -1237,15 +1290,43 @@ if (scenario !== null) {
       false,
       true,
       [
-        [0, 0],
+        [0, 1],
         [
           0,
-          [{ for: Bob, name: 'Bob', civilization: null, agreed: 1, needed: 2 }],
+          [
+            { for: Bob, name: 'Bob', civilization: null, agreed: 0, needed: 2 },
+            { for: Bob, name: 'Bob', civilization: null, agreed: 1, needed: 2 },
+          ],
         ],
         null,
       ],
       null,
     ]
+  );
+
+  const asks = run('host', first, '', 'asks');
+
+  expect(
+    'a guest can ask for it before the host has: they aren’t asked again, and the host’s offer is then to agree, which settles it',
+    [asks.refused, asks.failed, asks.votes, asks.over],
+    [
+      null,
+      null,
+      [
+        [{ for: Bob, name: 'Bob', civilization: null, agreed: 0, needed: 2 }],
+        null,
+        { agreed: 1, needed: 2, for: Bob, mine: false },
+      ],
+      true,
+    ]
+  );
+
+  const leftOpen = run('host', first, '', 'leftOpen');
+
+  expect(
+    'a guest whose own connection went with the question open, back once nothing is waited for, is told there is nothing to answer',
+    [leftOpen.refused, leftOpen.failed, leftOpen.votes, leftOpen.over],
+    [null, null, [1, [null]], true]
   );
 
   const counted = run('host', first, '', 'counted');
@@ -1325,7 +1406,11 @@ if (scenario !== null) {
       null,
       [
         { agreed: 0, needed: 2, for: Bob, mine: false },
-        [[0, 0], ['Game.progress.waiting'], [null]],
+        [
+          [0, 0],
+          ['Game.progress.waiting'],
+          [{ for: Bob, name: 'Bob', civilization: null, agreed: 0, needed: 2 }],
+        ],
         [1, 1],
         [[0, 0], 1, Bob],
       ],

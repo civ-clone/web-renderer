@@ -879,7 +879,9 @@ The computer plays for a person who isn't there once enough of the others agree,
   gone. Where one person's say is enough, as with two people, the dialog offers "Let the computer play for them".
   Where it takes more it offers to ask for it, and says how many have agreed and how many it takes.
 - **Live,** each guest who is connected and hasn't said is asked once somebody has asked for it, and can agree or
-  leave it. A guest whose connection has gone has no say while it is gone.
+  leave it. When it is a guest's connection that has gone, each of the other guests is offered it straight away, to
+  ask for themselves ("Ask for the computer to play"); not for somebody playing by file, whose turn stops the game
+  every round. A guest whose connection has gone has no say while it is gone.
 - **By file,** what each has said travels in the file (`votes`, by player id). Whoever is sent the game opens it
   with Load Game and says which player they are under "Playing from", which is offered for any game with more than
   one person in it; the game stops for the one who isn't there, and they agree in the same dialog.
@@ -906,7 +908,8 @@ The computer plays for a person who isn't there once enough of the others agree,
 
 ### What is still to come
 
-- **A guest can agree, but not ask.** Only the page the game stops at offers to ask for the computer to play.
+- **For somebody playing by file, a guest can agree, but not ask.** Only the page the game stops at offers to ask
+  for the computer to play for them.
 - **Taking a seat that is away without loading the game again:** somebody who joins a game in progress is seated by
   the host loading it, in the resume window.
 

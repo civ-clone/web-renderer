@@ -426,6 +426,47 @@ const settle = async (): Promise<void> => {
 
   expect('who can leave it', [did.splice(0), open().length], [[], 0]);
 
+  // Nobody has asked yet, of somebody whose connection has gone: theirs to ask for.
+  askPlayFor(
+    { for: 'Player-2', name: 'Bob', civilization: null, agreed: 0, needed: 2 },
+    (): void => void did.push('asked')
+  );
+
+  expect(
+    'with nobody having asked, a player at a page of their own can ask for it, and is told what it takes',
+    [
+      /once 2 of the other players agree/.test(top()!.textContent ?? ''),
+      /has asked/.test(top()!.textContent ?? ''),
+      buttons(),
+    ],
+    [true, false, ['Ask for the computer to play', 'Not now']]
+  );
+
+  await press('Ask for the computer to play');
+
+  expect('and does', [did.splice(0), open().length], [['asked'], 0]);
+
+  askPlayFor(
+    { for: 'Player-2', name: 'Bob', civilization: null, agreed: 0, needed: 1 },
+    (): void => void did.push('decided')
+  );
+
+  expect(
+    'where theirs is the only say, it is theirs to decide, and nothing is said of asking',
+    [
+      /agree|ask/i.test(top()!.textContent ?? ''),
+      /the computer can play for them until they are back\./.test(
+        top()!.textContent ?? ''
+      ),
+      buttons(),
+    ],
+    [false, true, ['Let the computer play for them', 'Not now']]
+  );
+
+  await press('Let the computer play for them');
+
+  expect('and does', [did.splice(0), open().length], [['decided'], 0]);
+
   askPlayFor(
     { for: 'Player-2', name: null, civilization: null, agreed: 1, needed: 3 },
     (): void => void did.push('agreed')

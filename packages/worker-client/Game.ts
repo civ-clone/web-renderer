@@ -1535,6 +1535,11 @@ export class Game implements IGame {
       .find((candidate) => candidate.id() === this.#passingTo);
 
     if (player === undefined) {
+      // Nothing is waited for: a question they still had open, from before their own connection went, is closed.
+      if (back !== undefined) {
+        this.#remotes.get(back)?.transport.send('playForAsked', null);
+      }
+
       return;
     }
 
@@ -1566,7 +1571,8 @@ export class Game implements IGame {
   }
 
   // Somebody playing from a page of their own is told how the game stands while it waits for `player`: asked whether
-  //  the computer should play for them, once somebody has asked for that and where they haven't said; and otherwise
+  //  the computer should play for them, where they haven't said, once somebody has asked for that or, of a guest
+  //  whose connection has gone, straight away (`agreed` of none: theirs to ask for); and otherwise
   //  that there is nothing to answer, which closes a question from before. With `notice`, also that the game waits.
   #tellWaiting(
     id: string,
@@ -1602,7 +1608,9 @@ export class Game implements IGame {
 
     remote.transport.send(
       'playForAsked',
-      agreement.agreed > 0 &&
+      // Once somebody has asked. Or, of a guest whose connection has gone, to ask for it themselves: something that
+      //  has just happened, and not every round as the turn of somebody playing by file is.
+      (agreement.agreed > 0 || awaited !== undefined) &&
         !this.#votes.get(player.id())?.has(remote.client.player().id())
         ? {
             for: player.id(),
@@ -2375,7 +2383,8 @@ export class Game implements IGame {
     }
 
     // Everybody playing from somewhere else is told too: the game waits for a file to come back, and not for them.
-    //  Once somebody has asked for the computer to play for whoever it is, each of them who hasn't agreed is asked.
+    //  Each of them who hasn't agreed is asked whether the computer should play for whoever it is (see
+    //  `#tellWaiting` for when).
     this.#remotes.forEach((_, id): void =>
       this.#tellWaiting(id, player, agreement, true)
     );
