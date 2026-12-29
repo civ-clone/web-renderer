@@ -257,6 +257,52 @@ export interface Player extends EntityInstance {
   treasuries: PlayerTreasury[];
   units: Unit[];
   world: World;
+  // What the player has been set to do, in a game that sets anything (core-objective's `PlayerObjectiveData`): a
+  //  scenario's storyline, a tutorial's steps. Their own only, the locked ones too.
+  objectives?: PlayerObjective[];
+  // The named parts of the map the player has seen any of, in a game whose map has them (core-landmark's
+  //  `PlayerLandmarkData`): their own only, and of each only the tiles they have seen.
+  landmarks?: PlayerLandmark[];
+}
+
+// A named part of the map (a river, a mountain range, a plain, a sea) as far as a player has seen it, as
+//  core-landmark sends it: plain data, worded by its `id` (`Landmarks.<id>.name`).
+export interface PlayerLandmark {
+  id: string;
+  // What sort of thing it is, as a word: `river`, `mountain-range`, `plain`, `sea`, or a plugin's own.
+  kind: string;
+  // What it's called, for one named during play: a translation's key, or else the name itself. Most have none, and
+  //  are worded by their `id`.
+  name?: string;
+  // The tiles of it the player has seen, in the order it was defined: a tile may be in several landmarks.
+  tiles: { x: number; y: number }[];
+}
+
+// One thing a player has been set to do, as core-objective sends it: plain data, worded by its `id`.
+export interface PlayerObjective {
+  id: string;
+  group: string | null;
+  status: 'locked' | 'active' | 'complete' | 'failed';
+  // As it was defined, by its type's name and that type's own parameters. One that asks for a city (`city-held`,
+  //  which names it by `city`, its id) says what the city is called now besides, as `name`, on its own or among the
+  //  `conditions` of an `all-of` or an `any-of`.
+  condition: ObjectiveCondition;
+  // As last checked: 0 of 0 while locked.
+  progress: { current: number; target: number };
+  // The ids of those that must be complete before this one is active.
+  requires: string[];
+  reward: { gold?: number } | null;
+  // The reason the game ends for once it's complete, if it ends it.
+  endsGame: string | null;
+  completedTurn: number | null;
+  failedTurn: number | null;
+}
+
+export interface ObjectiveCondition {
+  type: string;
+  name?: string;
+  conditions?: ObjectiveCondition[];
+  [parameter: string]: unknown;
 }
 
 export interface PlayerTreasury extends EntityInstance<'Gold'> {
@@ -489,6 +535,10 @@ export interface World extends EntityInstance<'World'> {
   // Which grid the world is on (#89). A save made before the grid was recorded does not say: it is square.
   topologyId?: TopologyId;
   width: number;
+  // Whether the world goes round east to west (`wrapsX`) and north to south (`wrapsY`), or has edges there (#2354). A
+  //  world that does not say, an older engine's or an older save's, wraps both ways.
+  wrapsX?: boolean;
+  wrapsY?: boolean;
 }
 
 export interface Yield<Types = string> extends EntityInstance<Types> {
@@ -546,6 +596,9 @@ export interface GameData extends EntityInstance {
   //  for a game that is this player's alone.
   shared?: true;
   year: Yield;
+  // How many years a turn is, where it is part of a year (a scenario's two turns to the year, 0.5), as the game's
+  //  own calendar has it: the page tells a year's turns apart by it. Left out in a game of whole years.
+  yearsPerTurn?: number;
 }
 
 export interface Notification {

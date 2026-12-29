@@ -2,10 +2,11 @@
 //  `package.json`, and everything they depend on. Worked out here, when the plugin list is written, and nowhere in the
 //  browser.
 //
-//   sets: { [id]: { plugins: string[], extends?: string, rules?: string, hidden?: boolean,
-//    tileset?: string | string[], original?: string, addOns?: string[] } }
+//   sets: { [id]: { plugins: string[], extends?: string, rules?: string, hidden?: boolean, offered?: boolean,
+//    tileset?: string | string[], original?: string, addOns?: string[], defaultAddOns?: string[],
+//    scenario?: { seats: { civilization: string, leader?: string, choosable: boolean }[], topologyId?: string } } }
 //   plugins: [{ name, dependencies: string[], conflicts: string[], importsOnly?: string[], addOn?: { id: string },
-//    when?: string[] }], every plugin installed
+//    when?: string[], set?: { id: string, …what a set has } }], every plugin installed
 //   dependenciesOf: (name) => string[] | null, any other installed package's, or null for one that isn't installed
 //   conflicts: { [name]: string[] }, conflicts declared for plugins beside their own (`civ-clone.conflicts` in the root
 //    `package.json`): for plugins that don't declare them themselves yet, such as Civ2's against their Civ1 twins
@@ -44,6 +45,31 @@
 //  a new game of the set has ticked unless the player clears them: one the set's rules are usually played with, but
 //  needn't be. A save records them as it does any add-on, ticked or not. Each must be an add-on offered for the set,
 //  none a core add-on of it too, and none may conflict with another or with a core add-on.
+//
+// A plugin can **declare a set** (#2352) in its own `package.json`, `civ-clone.set: { id, … }`, with what a set in the
+//  root's `civ-clone.sets` has: a set that lives in a repository of its own, such as a scenario's, built on another
+//  set's packages. It is taken with the root's sets, after them, and is a set like any other: it may extend one of
+//  theirs or another plugin's, and be extended. The package that declares it is one of its plugins, named there or
+//  depended on, so a set is never there without its own package; leaving that package out (`civ-clone.excludes`) leaves
+//  its set out too. One id declared twice, by two plugins or by a plugin and the root, is a problem.
+//
+// A set's id, the root's or a plugin's, is lower-case letters, digits and hyphens, starting with a letter: the sets are
+//  kept by id in their order, which an id that reads as a number would jump, and one such as `__proto__` wouldn't be
+//  kept at all.
+//
+// A set New Game **doesn't offer** (`offered: false`, #2352) is played only when it is asked for by its id, as a
+//  scenario is from the menu it is chosen in. That isn't `hidden`, which is "not offered yet, unless its art is
+//  imported": this one is never listed, whatever art there is. Its own setting, as `hidden` is. It is a set like any
+//  other to the worker, in saves and for add-ons. Neither set a game gets without asking may be one, nor may a set
+//  New Game offers have one as its original rules. It can't be `hidden` as well, which says it will be offered.
+//
+// A set that is a **scenario** (`scenario`, #2353) says what the page needs of it before a game exists, to offer it in
+//  the Scenarios menu and to start it: its seats, in the order the game seats them, each a civilization and its
+//  leader by class name, and whether a person may play it; and the grid its map is on, when that isn't square. The
+//  page sends exactly those seats, one of them a person's. It is the set's own setting, as `offered` is, and a
+//  scenario is a set New Game doesn't offer (`offered: false`). A set whose plugin doesn't say it yet may have it
+//  said for it by the host, in `scenarios` (the root's `civ-clone.scenarios`, by set id): only for a set a plugin
+//  declares, and never beside the plugin's own, so that it goes once the plugin says it.
 
 // Plugins are ordered and looked up by package name (#474), which today is always the package's folder name too: an
 //  aliased install whose name differs from its folder would sort differently from main's directory order.
@@ -73,18 +99,173 @@ const tilesetsOf = ({ tileset }) => {
 const followedDependencies = ({ dependencies = [], importsOnly = [] }) =>
   dependencies.filter((name) => !importsOnly.includes(name));
 
+// What a set's id may be: the sets are kept by id, in order, in a plain object.
+const SET_ID = /^[a-z][a-z0-9-]*$/,
+  SET_ID_RULE =
+    "which isn't lower-case letters, digits and hyphens, starting with a letter";
+
+// What is wrong with a set's `scenario` (#2353), said as the rest of "… has `scenario` <it>, …": null for one that is
+//  what a scenario is. The page's `isScenarioDescription` (`packages/protocol/lib/scenario.ts`) holds the same rules.
+const scenarioProblem = (scenario) => {
+  if (
+    scenario === null ||
+    typeof scenario !== 'object' ||
+    Array.isArray(scenario)
+  ) {
+    return 'which isn\'t `{ "seats": [ … ] }`';
+  }
+
+  const { seats, topologyId } = scenario;
+
+  if (!Array.isArray(seats) || seats.length === 0) {
+    return 'which has no `seats`';
+  }
+
+  if (
+    seats.some(
+      (seat) =>
+        seat === null ||
+        typeof seat !== 'object' ||
+        typeof seat.civilization !== 'string' ||
+        seat.civilization === '' ||
+        ('leader' in seat &&
+          (typeof seat.leader !== 'string' || seat.leader === '')) ||
+        typeof seat.choosable !== 'boolean'
+    )
+  ) {
+    return 'whose seats aren\'t each `{ "civilization": "…", "leader": "…", "choosable": true or false }`, by class name';
+  }
+
+  if (
+    new Set(seats.map(({ civilization }) => civilization)).size !== seats.length
+  ) {
+    return 'which seats one civilization twice';
+  }
+
+  if (
+    topologyId !== undefined &&
+    (typeof topologyId !== 'string' || topologyId === '')
+  ) {
+    return "whose `topologyId` isn't a grid's id";
+  }
+
+  return null;
+};
+
+// A scenario as the build records it: what the page reads, and nothing else a declaration happens to hold.
+const scenarioOf = ({ seats, topologyId }) => ({
+  seats: seats.map(({ civilization, leader, choosable }) => ({
+    civilization,
+    ...(leader === undefined ? {} : { leader }),
+    choosable,
+  })),
+  ...(topologyId === undefined ? {} : { topologyId }),
+});
+
 const resolvePluginSets = (
-  sets,
+  rootSets,
   plugins,
   dependenciesOf = () => null,
-  conflicts = {}
+  conflicts = {},
+  // What the host says of a plugin's set that is a scenario, until its plugin says it (#2353), by set id.
+  scenarios = {}
 ) => {
   const installed = new Map(plugins.map((plugin) => [plugin.name, plugin])),
     problems = [],
+    // The root's sets, then those the plugins declare (#2352), and the package that declares each of those. Only
+    //  those with an id a set may have: any other is a problem, and no set.
+    //  Looked up by id with nothing inherited, so that a set extending `constructor` extends one there isn't.
+    sets = Object.assign(
+      Object.create(null),
+      Object.fromEntries(
+        Object.entries(rootSets).filter(([id]) => SET_ID.test(id))
+      )
+    ),
+    declaredBy = new Map(),
     resolved = [],
     loaded = new Set(),
     // Each set's plugins, and every package its walk reached, plugins and libraries alike.
     reached = new Map();
+
+  Object.keys(rootSets)
+    .filter((id) => !SET_ID.test(id))
+    .forEach((id) =>
+      problems.push(`set ${JSON.stringify(id)} has an id ${SET_ID_RULE}`)
+    );
+
+  plugins
+    .filter(({ set }) => set !== undefined)
+    .forEach(({ name, set }) => {
+      if (
+        set === null ||
+        typeof set !== 'object' ||
+        Array.isArray(set) ||
+        typeof set.id !== 'string' ||
+        set.id === ''
+      ) {
+        problems.push(
+          `${name} has \`civ-clone.set\` ${JSON.stringify(
+            set
+          )}, which isn't \`{ "id": "…", … }\``
+        );
+
+        return;
+      }
+
+      const { id, ...entry } = set;
+
+      if (!SET_ID.test(id)) {
+        problems.push(
+          `${name} declares the set ${JSON.stringify(id)}, ${SET_ID_RULE}`
+        );
+
+        return;
+      }
+
+      if (id in sets && !declaredBy.has(id)) {
+        problems.push(
+          `${name} declares the set ${id}, which \`civ-clone.sets\` has already`
+        );
+
+        return;
+      }
+
+      if (declaredBy.has(id)) {
+        problems.push(
+          `${name} and ${declaredBy.get(id)} both declare the set ${id}`
+        );
+
+        return;
+      }
+
+      sets[id] = entry;
+      declaredBy.set(id, name);
+    });
+
+  // What the host says of a plugin's scenario for it (#2353): taken as the set's own, where the plugin says none.
+  Object.entries(scenarios ?? {}).forEach(([id, scenario]) => {
+    if (!declaredBy.has(id)) {
+      problems.push(
+        `\`civ-clone.scenarios\` names ${JSON.stringify(
+          id
+        )}, which isn't a set a plugin declares: the root's own sets say \`scenario\` themselves`
+      );
+
+      return;
+    }
+
+    if ('scenario' in sets[id]) {
+      problems.push(
+        `\`civ-clone.scenarios\` names ${id}, and ${declaredBy.get(
+          id
+        )} says \`scenario\` itself now: take it out of \`civ-clone.scenarios\``
+      );
+
+      return;
+    }
+
+    sets[id] = { ...sets[id], scenario };
+  });
 
   // Every installed plugin `roots` name or depend on, however indirectly, and every package passed through on the way.
   const walk = (roots) => {
@@ -203,17 +384,58 @@ const resolvePluginSets = (
         )
     );
 
+    // A set a plugin declares is that plugin's: without its package, it would be the set it extends by another name.
+    if (declaredBy.has(id) && !members.has(declaredBy.get(id))) {
+      problems.push(
+        `${declaredBy.get(
+          id
+        )} declares the set ${id}, and isn't one of its plugins: name it in the set's \`plugins\``
+      );
+    }
+
     if (typeof rules !== 'string') {
       problems.push(`set ${id} has no worker rules (\`rules\`)`);
     }
 
     // Anything but true or false would otherwise read as "offered".
-    if ('hidden' in sets[id] && typeof sets[id].hidden !== 'boolean') {
+    ['hidden', 'offered'].forEach((key) => {
+      if (key in sets[id] && typeof sets[id][key] !== 'boolean') {
+        problems.push(
+          `set ${id} has \`${key}\` ${JSON.stringify(
+            sets[id][key]
+          )}, which isn't true or false`
+        );
+      }
+    });
+
+    // Hidden is "not offered yet", and this one never is.
+    if (sets[id].hidden === true && sets[id].offered === false) {
       problems.push(
-        `set ${id} has \`hidden\` ${JSON.stringify(
-          sets[id].hidden
-        )}, which isn't true or false`
+        `set ${id} is \`hidden\` and has \`offered: false\`: it's one or the other, as a hidden set is offered once its art is imported`
       );
+    }
+
+    // A scenario (#2353) is started from the Scenarios menu, with its own seats, and never from New Game.
+    if ('scenario' in sets[id]) {
+      const problem = scenarioProblem(sets[id].scenario);
+
+      if (problem !== null) {
+        problems.push(
+          `set ${id} has \`scenario\` ${JSON.stringify(
+            sets[id].scenario
+          )}, ${problem}`
+        );
+      } else if (!sets[id].scenario.seats.some(({ choosable }) => choosable)) {
+        problems.push(
+          `set ${id} is a scenario with no seat a person may play (\`choosable\`)`
+        );
+      }
+
+      if (sets[id].offered !== false) {
+        problems.push(
+          `set ${id} is a scenario (\`scenario\`), and New Game would offer it: a scenario has \`offered: false\``
+        );
+      }
     }
 
     // The art packs a set's games are drawn with, by tileset id, the first there is (Civ2's, then civ.one's own): a
@@ -265,17 +487,30 @@ const resolvePluginSets = (
           sets[id].original
         )}, which isn't another set's id`
       );
+    } else if (
+      'original' in sets[id] &&
+      sets[id].offered !== false &&
+      sets[sets[id].original].offered === false
+    ) {
+      // The setup offers a game's original rules beneath it, and never these.
+      problems.push(
+        `set ${id} has \`original\` ${JSON.stringify(
+          sets[id].original
+        )}, which New Game doesn't offer (\`offered: false\`)`
+      );
     }
 
     members.forEach((name) => loaded.add(name));
     // A hidden set is one a game can be played with that the page doesn't offer yet, unless the player has imported
     //  one of the art packs it names (`tileset`). Both its own settings, not the one it extends', so a set built on a
-    //  hidden one is offered unless it says otherwise.
+    //  hidden one is offered unless it says otherwise. One New Game doesn't offer (`offered: false`, #2352) is never
+    //  listed there, whatever art there is, and that is its own setting too.
     resolved.push({
       id,
       plugins: [...members].sort(byName),
       rules,
       hidden: sets[id].hidden === true,
+      offered: sets[id].offered !== false,
       tilesets: tilesetsOf(sets[id]) ?? [],
       original:
         typeof sets[id].original === 'string' ? sets[id].original : null,
@@ -285,6 +520,11 @@ const resolvePluginSets = (
       coreAddOns: [...new Set(core)].sort(),
       // And those it is played with unless they're cleared (#2298): checked with them.
       defaultAddOns: [...new Set(defaults)].sort(),
+      // What it is as a scenario (#2353), its own setting: null for a set that isn't one, or says it wrongly.
+      scenario:
+        'scenario' in sets[id] && scenarioProblem(sets[id].scenario) === null
+          ? scenarioOf(sets[id].scenario)
+          : null,
     });
   });
 
@@ -721,8 +961,8 @@ const resolvePluginSets = (
 };
 
 // What's wrong with the sets a game gets without asking (`civ-clone.defaultSet` and `setForSavesWithoutOne`), given the
-//  resolved sets: each must be a set, not a hidden one, which the page doesn't offer, and not one that needs art the
-//  player may not have imported.
+//  resolved sets: each must be a set, not a hidden one, which the page doesn't offer, nor one New Game never offers
+//  (#2352), and not one that needs art the player may not have imported.
 const defaultSetProblems = (config, sets) =>
   [
     ['defaultSet', 'the set a new game is played with'],
@@ -746,6 +986,14 @@ const defaultSetProblems = (config, sets) =>
         `\`civ-clone.${key}\`, ${what}, is ${JSON.stringify(
           config[key]
         )}, which is hidden`,
+      ];
+    }
+
+    if (set.offered === false) {
+      return [
+        `\`civ-clone.${key}\`, ${what}, is ${JSON.stringify(
+          config[key]
+        )}, which New Game doesn't offer`,
       ];
     }
 

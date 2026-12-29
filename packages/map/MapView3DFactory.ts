@@ -221,7 +221,24 @@ export type MapView3DDeps = {
     get(): boolean;
     onChange(changed: () => void): () => void;
   };
+  // The names of the map's landmarks to write along them (#2124): each landmark the player has seen any of, with its
+  //  name as it's read and the tiles seen of it; none while the player has them hidden, or in a game whose map has
+  //  none. And what tells of either changing, returning what stops it. Left out, none.
+  landmarkNames?: {
+    get(): readonly NamedLandmark[];
+    // Whose they are, the player's id: the names laid for one player's tiles are let go when it's another's.
+    whose?(): string;
+    onChange(changed: () => void): () => void;
+  };
   artChanged?: (changed: () => void) => () => void;
+};
+
+/** A landmark whose name the 3D map writes along it (`MapView3DDeps.landmarkNames`). */
+export type NamedLandmark = {
+  id: string;
+  kind: string;
+  name: string;
+  tiles: readonly { x: number; y: number }[];
 };
 
 /** A plugin's drawing of a yield in code (`MapView3DDeps.yieldDrawing`). */

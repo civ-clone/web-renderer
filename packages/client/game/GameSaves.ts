@@ -7,6 +7,8 @@ export type SavedGame = {
   player(): Pick<Player, 'civilization'>;
   turn(): number;
   year(): number;
+  /** How many years a turn is, where the worker says so (`GameData.yearsPerTurn`): a part of a year. */
+  yearsPerTurn?(): number | null;
 };
 
 /** Saves the game in play (#2184): the worker writes it, under the name and with the details given here. */
@@ -50,7 +52,8 @@ export class GameSaves {
 
   #save() {
     const civilization = this.#game.player().civilization._,
-      turn = this.#game.turn();
+      turn = this.#game.turn(),
+      yearsPerTurn = this.#game.yearsPerTurn?.() ?? null;
 
     return {
       // What it's downloaded under too.
@@ -62,7 +65,13 @@ export class GameSaves {
         turn,
       }),
       // What it's of, for the main menu's Continue to show (#749).
-      details: { civilization, turn, year: this.#game.year() },
+      details: {
+        civilization,
+        turn,
+        year: this.#game.year(),
+        // Only in a game whose turns are parts of a year, so any other's save says what it always has.
+        ...(yearsPerTurn === null ? {} : { yearsPerTurn }),
+      },
     };
   }
 }

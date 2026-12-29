@@ -30,8 +30,10 @@ import Transport from '@civ-clone/core-data-client/Transport';
 import ActionsState, { diffActions } from './ActionsState';
 import { View } from './View';
 import { PutOffer } from '../lib/AnswerOffer';
+import withoutIdleRevolution from '../lib/revolutionChoice';
 import type UnknownCity from '../UnknownObjects/City';
 import { contributedPlayerKeys, plainData } from '../contributions';
+import hostPlayerKeys, { SEEN_PLAYER_KEYS } from '../lib/hostPlayerKeys';
 import { currentWorkerRules } from '../workerRules';
 import { shorterAnarchyFor } from '../AdditionalData/shorterAnarchy';
 import {
@@ -131,6 +133,8 @@ export class PlayerPatches {
 
   // A square newly seen, added to the player's world at its index there.
   seenTile(playerWorld: PlayerWorld, playerTile: PlayerTile): void {
+    // What the player is sent of what they have seen (`SEEN_PLAYER_KEYS`) may have more to it now.
+    this.#seenKeysFor.clear();
     this.#queuedTiles.add(playerTile);
     this.#dataQueue.add(
       playerWorld.id(),
@@ -355,10 +359,11 @@ export class PlayerPatches {
       this.#view().primary().id(),
       () => {
         const held = this.#actions.held,
-          actions = this.#view()
-            .primary()
-            .actions()
-            .map((action) => held?.get(actionKey(action)) ?? action),
+          // In a scenario's game, without a revolution that would leave nothing to choose (#2353).
+          actions = withoutIdleRevolution(
+            this.#view().primary().actions(),
+            this.#view().primary()
+          ).map((action) => held?.get(actionKey(action)) ?? action),
           mandatory = actions.filter(
             (action) => action instanceof MandatoryPlayerAction
           ),
@@ -633,8 +638,38 @@ export class PlayerPatches {
   //  it's held back may turn on it (a resource freed by a unit disbanded elsewhere), and nothing
   //  else sends them. Not the cities themselves: the choices haven't changed (#2132). One that can't be worked out is
   //  logged, and the rest are sent.
+  // The page's own keys this game has data for (`hostPlayerKeys`), looked for again only when something has been
+  //  added to or taken from what the game's objects are sent with: this runs with every patch, and an ordinary game
+  //  has none.
+  #hostKeysFor = -1;
+  #hostKeysFound: string[] = [];
+  // Whose each key that says only what they have seen (`SEEN_PLAYER_KEYS`) was last worked out for, with no tile seen
+  //  since (`seenTile`): it is as it was sent, and isn't worked out again.
+  #seenKeysFor = new Map<string, string>();
+
+  #hostKeys(): string[] {
+    const { length } = additionalDataRegistryInstance;
+
+    if (length !== this.#hostKeysFor) {
+      this.#hostKeysFor = length;
+      this.#seenKeysFor.clear();
+      this.#hostKeysFound = hostPlayerKeys(
+        additionalDataRegistryInstance.getByType(Player)
+      );
+    }
+
+    return this.#hostKeysFound;
+  }
+
   #contributedKeys(): void {
-    const keys = contributedPlayerKeys();
+    // The plugins' keys, then the page's own where the game has them (`hostPlayerKeys`): a game with neither sends
+    //  nothing.
+    const contributed = contributedPlayerKeys(),
+      host = this.#hostKeys(),
+      keys =
+        host.length === 0
+          ? contributed
+          : [...new Set([...contributed, ...host])];
 
     if (keys.length === 0) {
       return;
@@ -647,6 +682,15 @@ export class PlayerPatches {
 
     this.#playerKeysStale = false;
     keys.forEach((key) => {
+      // Nothing seen since it was last worked out for this player, so it is as it was sent.
+      if (
+        !again &&
+        this.#seenKeysFor.get(key) === player.id() &&
+        this.#playerKeysSent.has(key)
+      ) {
+        return;
+      }
+
       try {
         const value = plainData(
             provided
@@ -658,12 +702,18 @@ export class PlayerPatches {
 
         this.#playerKeysFailed.delete(key);
 
+        if (SEEN_PLAYER_KEYS.has(key) && host.includes(key)) {
+          this.#seenKeysFor.set(key, player.id());
+        }
+
         if (last === sent && !again) {
           return;
         }
 
         // Not the first time, when the cities' builds go as they are with the player or have gone already.
-        changed ||= last !== undefined && last !== sent;
+        // Nor for one of the page's own, which no city's build turns on.
+        changed ||=
+          contributed.includes(key) && last !== undefined && last !== sent;
 
         this.#playerKeysSent.set(key, sent);
         this.#dataQueue.update(
@@ -680,6 +730,7 @@ export class PlayerPatches {
       } catch (error) {
         // Whatever the page has of it may be out of date by the time it can be.
         this.#playerKeysSent.delete(key);
+        this.#seenKeysFor.delete(key);
 
         if (!this.#playerKeysFailed.has(key)) {
           this.#playerKeysFailed.add(key);

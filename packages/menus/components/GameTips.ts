@@ -2,6 +2,7 @@
 //  each tip once a game. Every tip has "Don't show help again", which turns the option off; Options turns it back on.
 //  Tips wait their turn in the game's queue of notices (`Notifications`), and go from it when the help is turned off.
 
+import { gameLacks } from '@civ-clone/ui-client/lib/gameLacks';
 import {
   GameTip,
   hasNewUnit,
@@ -38,7 +39,13 @@ export const tipText = (tip: GameTip): string =>
     ? plainText(`GameTip.${tip}_${cannotHover() ? 'touch' : 'desktop'}`, {
         key: keyFor(tip === 'fortify' ? 'Fortify' : 'FoundCity'),
       })
-    : plainText(`GameTip.${tip}`);
+    : plainText(
+        `GameTip.${tip}`,
+        // Nothing of a Temple where the game has none to build (#2353).
+        tip === 'disorder' && gameLacks('temple')
+          ? { context: 'no-temple' }
+          : {}
+      );
 
 export class GameTips {
   #notifications: Notifications;

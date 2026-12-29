@@ -2,6 +2,7 @@
 //  ending window sent whenever the game ends (or a saved game that had ended loads), our own destruction as an ending,
 //  and the details the window shows. Another civilization's destruction is told in `notifications/player.ts`.
 
+import partYearsPerTurn from '../lib/yearsPerTurn';
 import { instance as gameIdInstance } from '../lib/gameId';
 import Advance from '@civ-clone/core-science/Advance';
 import Engine from '@civ-clone/core-engine/Engine';
@@ -14,6 +15,8 @@ import { ClientContext, Disposer, Registries } from './ClientContext';
 import { TransportDisposer } from '@civ-clone/core-data-client/Transport';
 import { gameOverDetails } from '../lib/gameOver';
 import { GameOverDetails } from '@civ-clone/ui-protocol/reports';
+import { SCENARIO_REFUSED } from '@civ-clone/ui-protocol/lib/scenario';
+import { gameNeverBegan } from '../lib/unbegunGame';
 
 export type GameEndContext = Pick<
   ClientContext,
@@ -61,6 +64,7 @@ export const gameOver = (
       level: workerRules().difficultyLevel(ctx.difficulties),
       score: ctx.civilizationScore(),
       year: ctx.year.value(gameResult.turn()),
+      yearsPerTurn: partYearsPerTurn(ctx.year, gameResult.turn()),
     }),
     game: gameIdInstance.value(),
   };
@@ -111,7 +115,13 @@ export const registerGameEnd = (
       transport.receive('gameContinue', () => {
         const gameResult = ctx.gameResults.get();
 
-        if (gameResult === null || gameResult.reason() === 'destroyed') {
+        // Nor a game that never began, its scenario's opening refused (#2370).
+        if (
+          gameResult === null ||
+          gameResult.reason() === 'destroyed' ||
+          gameResult.reason() === SCENARIO_REFUSED ||
+          gameNeverBegan()
+        ) {
           return;
         }
 

@@ -488,7 +488,11 @@ export const readDescriptor = (json: unknown): TilesetDescriptor => {
       throw new Error(`Tileset ${name}: ${problem}`);
     },
     // The topology's names for a square tile's eight neighbours, as a coast strip's bitmask has them.
-    squareDirections = createTopology('square', 2, 2).directions(),
+    // Only its names are read, which are the same whether or not the world has edges: it is told outright all the same.
+    squareDirections = createTopology('square', 2, 2, {
+      x: true,
+      y: true,
+    }).directions(),
     failure = firstFailure(schema, json);
 
   // What a schema can say, in its own words: see `x-message` in the schema.
@@ -544,7 +548,10 @@ export const readDescriptor = (json: unknown): TilesetDescriptor => {
   }
 
   // Each neighbour's name on the descriptor's own grid, now that the engine knows it.
-  const gridDirections = createTopology(grid, 2, 2).directions();
+  const gridDirections = createTopology(grid, 2, 2, {
+    x: true,
+    y: true,
+  }).directions();
 
   if (!scales.includes(defaultScale)) {
     refuse(`defaultScale ${defaultScale} is not in scales.`);

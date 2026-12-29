@@ -2,23 +2,28 @@ import { Element, s } from '@dom111/element';
 import { GameDifficulty, Yield } from '@civ-clone/ui-protocol/types';
 import { difficultyName } from '@civ-clone/ui-client/lib/difficulty';
 import { t } from 'i18next';
+import yearLabel from '@civ-clone/ui-client/lib/yearLabel';
 
 export class GameDetails extends Element {
   #difficulty: GameDifficulty | null;
   #turn: Yield;
   #year: Yield;
+  #yearsPerTurn: number | null;
 
   constructor(
     element: HTMLElement,
     turn: Yield,
     year: Yield,
-    difficulty: GameDifficulty | null = null
+    difficulty: GameDifficulty | null = null,
+    // What the worker says of a game whose turns are parts of a year (`GameData.yearsPerTurn`).
+    yearsPerTurn: number | null = null
   ) {
     super(element);
 
     this.#difficulty = difficulty;
     this.#turn = turn;
     this.#year = year;
+    this.#yearsPerTurn = yearsPerTurn;
   }
 
   build(): void {
@@ -49,10 +54,7 @@ export class GameDetails extends Element {
   }
 
   year(year = this.#year.value): string {
-    return t('GameDetails.year', {
-      year: Math.abs(year) || 1, // This ensures we show 1 CE, instead of 0 CE
-      context: year < 0 ? 'bce' : 'ce',
-    });
+    return yearLabel(year, this.#yearsPerTurn);
   }
 }
 

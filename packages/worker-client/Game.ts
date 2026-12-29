@@ -1,3 +1,7 @@
+import { setScenarioGame } from './lib/scenarioGame';
+import gameLacks, { listOrNone } from './lib/gameLacks';
+import cityFounders from './lib/cityFounders';
+import { holdUnbegun, watchForUnbegunGame } from './lib/unbegunGame';
 import Client from '@civ-clone/core-client/Client';
 import DataTransferClient from './DataTransferClient';
 import { registerPeopleRules } from './lib/people';
@@ -234,6 +238,7 @@ export class Game implements IGame {
     this.#transport = transport;
     this.#plugins = plugins;
 
+    watchForUnbegunGame(engine);
     this.#spawnClients();
     this.#wearKitsAsPlayersJoin();
     this.#warnOfUnknownRuleSets();
@@ -284,6 +289,8 @@ export class Game implements IGame {
         `There are no ${JSON.stringify(
           id
         )} rules here: the rules here are ${offeredSets(this.#plugins)
+          // Those New Game offers: one it doesn't (#2352) is asked for by what starts it, not picked from these.
+          .filter(({ offered }) => offered !== false)
           .map(({ id }) => id)
           .join(', ')}.`
       );
@@ -325,6 +332,8 @@ export class Game implements IGame {
 
     this.#composition = chosen;
     setGameUiPackages(chosen.ui);
+    // A scenario's ending is scored, and not rated (#2353).
+    setScenarioGame(set.scenario !== null);
 
     return chosen;
   }
@@ -743,6 +752,10 @@ export class Game implements IGame {
             : null,
           coreAddOns: [...set.coreAddOns],
           defaultAddOns: [...set.defaultAddOns],
+          // One New Game doesn't list (#2352) says so: it is here for what starts it, and for a save of it.
+          ...(set.offered === false ? { offered: false } : {}),
+          // A scenario (#2353) says what the page starts it with: its seats, and the grid its map is on.
+          ...(set.scenario === null ? {} : { scenario: set.scenario }),
         })),
         default: this.#plugins.default,
         chosen: this.#composition?.set.id ?? null,
@@ -934,6 +947,12 @@ export class Game implements IGame {
   ): void {
     // What the ruleset's things need, make obsolete and are replaced by, for the civilopedia (#37, #183).
     answer(transport, 'getRequirements', () => requirementsData());
+
+    // What the game has none of (#2353), for the page to leave out what is only about it.
+    answer(transport, 'gameLacks', () => listOrNone(() => gameLacks()));
+
+    // And which of its units found cities, for the help to name.
+    answer(transport, 'cityFounders', () => listOrNone(() => cityFounders()));
 
     // Every entry the civilopedia shows, with the requirement entries about it and a unit's numbers (#183).
     answer(transport, 'getCivilopedia', () => civilopediaData());
@@ -1688,7 +1707,8 @@ export class Game implements IGame {
 
   #createClient(player: Player, given: Seat, paced: boolean = false): Client {
     const seat = this.#named(given),
-      client = this.#makeClient(player, seat, paced);
+      // None of them takes a turn in a game that ended before it began (#2370).
+      client = holdUnbegun(this.#makeClient(player, seat, paced));
 
     this.#seats.set(client, seat);
 

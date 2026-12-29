@@ -20,6 +20,16 @@ import { GameScope } from '@civ-clone/ui-platform/lib/registry';
 import mapLayers from '@civ-clone/ui-map/lib/mapLayers';
 import Units from '@civ-clone/ui-map/components/Map/Units';
 import TileMarks from '@civ-clone/ui-map/components/Map/TileMarks';
+import {
+  GAME_LANDMARKS,
+  LandmarkModel,
+  landmarkModels,
+} from '@civ-clone/ui-client/lib/landmarks';
+import {
+  landmarkNamesShown,
+  toggleLandmarkNames,
+} from '@civ-clone/ui-client/lib/landmarkNames';
+import LandmarkNames from '@civ-clone/ui-map/components/Map/LandmarkNames';
 import { tileMarks } from '@civ-clone/ui-client/lib/tileMarks';
 import {
   tileIconsShown,
@@ -1315,7 +1325,66 @@ toggleTileIcons();
 
 const iconsShown = [tileIconsShown(), iconsRedrawn.splice(0)];
 
+// The landmarks' names (`n`, or Options): their layer is among the map's, shown until the player hides them; written
+//  again as the landmarks change; and nothing heard once the map's gone.
+const namesLayer = withBanners.portal.getLayer(LandmarkNames)!,
+  namesRefreshed: number[] = [],
+  landmarks = new LandmarkModel(),
+  refreshNames = namesLayer.refresh.bind(namesLayer),
+  // In a game with no landmarks the layer is no part of what the map puts on the screen.
+  namesWithNone = namesLayer.isVisible();
+
+namesLayer.refresh = () => {
+  namesRefreshed.push(landmarks.version);
+  refreshNames();
+};
+landmarks.update([
+  {
+    id: 'fixture-han',
+    kind: 'river',
+    tiles: [1, 2, 3, 4, 5, 6].map((x) => ({ x, y: 1 })),
+  },
+]);
+
+const leaveLandmarks = landmarkModels.register(GAME_LANDMARKS, landmarks),
+  namesAtFirst = [
+    landmarkNamesShown(),
+    namesLayer.isVisible(),
+    namesRefreshed.splice(0),
+  ];
+
+toggleLandmarkNames();
+
+const namesHidden = [landmarkNamesShown(), namesLayer.isVisible()];
+
+toggleLandmarkNames();
+
+const namesShownAgain = [
+  landmarkNamesShown(),
+  namesLayer.isVisible(),
+  // Laid out again as they're hidden, which lets go of what was, and as they're shown.
+  namesRefreshed.splice(0).length,
+];
+
 withBanners.dispose();
+toggleLandmarkNames();
+
+const namesAfter = [namesLayer.isVisible(), namesRefreshed.splice(0)];
+
+toggleLandmarkNames();
+leaveLandmarks();
+expect(
+  'the landmarks’ names are a layer of the map’s, not shown in a game with none, written again as the landmarks change, hidden and shown as the player chooses, and told nothing once the map is gone',
+  [
+    namesWithNone,
+    namesAtFirst,
+    namesHidden,
+    namesShownAgain,
+    namesAfter,
+    namesRefreshed,
+  ],
+  [false, [true, true, [1]], [false, false], [true, true, 2], [true, []], []]
+);
 toggleTileIcons();
 unmarkAll();
 seen.terrain = terrainBefore;

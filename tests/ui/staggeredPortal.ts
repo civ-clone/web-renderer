@@ -630,7 +630,7 @@ const pixels = (count: number, step: [number, number]): [number, number][] =>
 
           for (let copyY = -2; copyY <= 2; copyY++) {
             for (let copyX = -2; copyX <= 2; copyX++) {
-              const left = px + copyX * period.x - originX,
+              const left = px + copyX * period.x! - originX,
                 top = py + copyY * period.y! - originY;
 
               if (
@@ -674,6 +674,278 @@ const pixels = (count: number, step: [number, number]): [number, number][] =>
       expected()
     );
   });
+}
+
+// A world with edges (#2354): on an axis the world does not go round, the map stops at the edge. The view can't be
+//  moved past it, what is past it is no tile's (a click there finds nothing), no tile is drawn a world away from where
+//  it is, and the minimap's box is cut to the world. On the axis it still goes round, it does as it always has. On
+//  each grid's own projection and minimap, as the game makes them, so once is enough: not again for `--iso` and `--hex`.
+if (!iso && !hex) {
+  const { mapTileset } = require('@civ-clone/ui-assets/lib/tilesets'),
+    { overviewFor } = require('@civ-clone/ui-map/lib/overviewFor');
+
+  class Placed extends Map {
+    protected drawTile(): void {}
+
+    /** Where each tile in view lands on the canvas: its places across, and its places down, each once. */
+    places(): { [tile: string]: { across: number; down: number } } {
+      return Object.fromEntries(
+        this.visibleTiles().map((tile) => {
+          const placements = this.placements(tile);
+
+          return [
+            `${tile.x},${tile.y}`,
+            {
+              across: new Set(placements.map(([px]) => px)).size,
+              down: new Set(placements.map(([, py]) => py)).size,
+            },
+          ];
+        })
+      );
+    }
+  }
+
+  const edgedWorld = (
+      topologyId: string,
+      width: number,
+      height: number,
+      wraps: { x: boolean; y: boolean }
+    ) => {
+      const tiles: Tile[] = [];
+
+      for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+          tiles.push({
+            x,
+            y,
+            city: null,
+            isWater: false,
+            terrain: { _: 'Grassland' },
+            yields: [],
+            units: [],
+            improvements: [],
+          } as any);
+        }
+      }
+
+      return new World({
+        width,
+        height,
+        tiles,
+        topologyId,
+        wrapsX: wraps.x,
+        wrapsY: wraps.y,
+      } as any);
+    },
+    // The world px at the canvas's top left corner, worked back from where the portal puts a tile.
+    originOf = (portal: Portal): [number, number] => {
+      const [px, py] = portal.projection().tileToPixel(0, 0),
+        box = portal.boxOf({ x: 0, y: 0 });
+
+      return [px - box.x, py - box.y];
+    },
+    said = (wraps: { x: boolean; y: boolean }) =>
+      wraps.x
+        ? 'edges north and south'
+        : wraps.y
+        ? 'edges east and west'
+        : 'edges all round';
+
+  (['square', 'staggered-iso', 'hex-odd-r'] as const).forEach((grid) =>
+    [
+      { x: false, y: false },
+      { x: false, y: true },
+      { x: true, y: false },
+    ].forEach((wraps) => {
+      const label = `${grid}, ${said(wraps)}`,
+        big = edgedWorld(grid, 12, 16, wraps),
+        probe = new Portal(big, {} as any, fakeCanvas(8, 8).canvas, {
+          playerId: null,
+        }),
+        step = probe.projection().tileStep(),
+        size = probe.projection().worldSize(),
+        // Four columns and six rows of a world twelve by sixteen: smaller than the world both ways.
+        canvas = { width: step.x * 4, height: step.y * 6 },
+        portal = new Portal(
+          big,
+          {} as any,
+          fakeCanvas(canvas.width, canvas.height).canvas,
+          { playerId: null },
+          Placed,
+          overviewFor(mapTileset(grid)).layer
+        ),
+        layer = portal.getLayer(Placed)! as Placed,
+        period = portal.projection().wrapPeriod();
+
+      expect(
+        `${label}: the world has no copies along an axis with edges, and has them along one that goes round`,
+        [period.x === null, period.y === null],
+        [!wraps.x, !wraps.y]
+      );
+      expect(
+        `${label}: the world says which way it goes round`,
+        [big.wrapsX(), big.wrapsY()],
+        [wraps.x, wraps.y]
+      );
+
+      // Dragged as far as it will go each way, a world's size and more.
+      const ends = (
+        [
+          [-3 * size.width, 0],
+          [3 * size.width, 0],
+          [0, -3 * size.height],
+          [0, 3 * size.height],
+        ] as [number, number][]
+      ).map(([dx, dy]) => {
+        portal.setCenter(6, 8);
+        portal.scrollBy(dx, dy);
+
+        return originOf(portal);
+      });
+
+      if (!wraps.x) {
+        expect(
+          `${label}: dragged west and east, the view stops with the world's edge at the canvas's`,
+          [ends[0]![0], ends[1]![0]],
+          [0, size.width - canvas.width]
+        );
+      }
+
+      if (!wraps.y) {
+        expect(
+          `${label}: dragged north and south, the view stops with the world's edge at the canvas's`,
+          [ends[2]![1], ends[3]![1]],
+          [0, size.height - canvas.height]
+        );
+      }
+
+      // Centred on a corner tile, the view stops at each edge there, and the middle is still on a tile.
+      portal.setCenter(0, 0);
+      portal.render();
+
+      const [cornerX, cornerY] = originOf(portal);
+
+      expect(
+        `${label}: centred on a corner tile, the view is not moved past an edge`,
+        [wraps.x || cornerX === 0, wraps.y || cornerY === 0],
+        [true, true]
+      );
+      expect(
+        `${label}: and every tile in view is there once along an axis with edges`,
+        Object.entries(layer.places()).filter(
+          ([, { across, down }]) =>
+            (!wraps.x && across > 1) || (!wraps.y && down > 1)
+        ),
+        []
+      );
+      expect(
+        `${label}: a tile on the far side is not in view from an edge, though it is a step away round a world that goes round`,
+        [portal.isVisible(11, 0), portal.isVisible(0, 15)],
+        [wraps.x, wraps.y]
+      );
+
+      const [from, to] = portal.visibleRange();
+
+      expect(
+        `${label}: the tiles in view are counted from the edge, not from the far side`,
+        [wraps.x || from.x <= to.x, wraps.y || from.y <= to.y],
+        [true, true]
+      );
+
+      // The minimap: the world once, and the view's box cut to it.
+      const overview = portal.getLayers(
+          overviewFor(mapTileset(grid)).layer
+        )[0]!,
+        rects: number[][] = [],
+        minimap = new (overviewFor(mapTileset(grid)).minimap)(
+          {
+            width: 0,
+            height: 0,
+            offsetWidth: 1,
+            offsetHeight: 1,
+            addEventListener: () => {},
+            getContext: () =>
+              new Proxy(
+                {},
+                {
+                  get:
+                    (target, name) =>
+                    (...args: number[]) =>
+                      name === 'rect' ? rects.push(args) : undefined,
+                  set: () => true,
+                }
+              ),
+          } as any,
+          big,
+          portal,
+          overview
+        );
+
+      (
+        [
+          [0, 0],
+          [11, 15],
+        ] as [number, number][]
+      ).forEach(([x, y]) => {
+        rects.length = 0;
+        portal.setCenter(x, y);
+        portal.render();
+        minimap.update();
+
+        const { width, height } = overview.canvas(),
+          inside = rects.every(
+            ([left, top, across, down]) =>
+              (wraps.x || (left! >= 0 && left! + across! <= width)) &&
+              (wraps.y || (top! >= 0 && top! + down! <= height))
+          );
+
+        expect(
+          `${label}: centred on ${x},${y}, the minimap's box is drawn once along an axis with edges, inside the world`,
+          [
+            inside,
+            wraps.x || new Set(rects.map(([left]) => left)).size === 1,
+            wraps.y || new Set(rects.map(([, top]) => top)).size === 1,
+            rects.length > 0,
+          ],
+          [true, true, true, true]
+        );
+      });
+
+      // A world smaller than the canvas sits in the middle of it, with nothing of it drawn again beside it.
+      const small = edgedWorld(grid, 4, 4, wraps),
+        wide = new Portal(
+          small,
+          {} as any,
+          fakeCanvas(step.x * 12, step.y * 12).canvas,
+          { playerId: null },
+          Placed
+        ),
+        smallLayer = wide.getLayer(Placed)! as Placed;
+
+      wide.setCenter(1, 1);
+      wide.render();
+
+      const places = Object.values(smallLayer.places());
+
+      expect(
+        `${label}: a world smaller than the canvas is drawn once along an axis with edges, and again and again along one that goes round`,
+        [
+          places.length,
+          places.every(({ across }) => (across === 1) === !wraps.x),
+          places.every(({ down }) => (down === 1) === !wraps.y),
+        ],
+        [16, true, true]
+      );
+      expect(
+        `${label}: and a click past its edge finds no tile, where one past a seam finds the tile round the world`,
+        [
+          wide.tileAt(1, Math.trunc((step.y * 12) / 2)) === null,
+          wide.tileAt(Math.trunc((step.x * 12) / 2), 1) === null,
+        ],
+        [!wraps.x, !wraps.y]
+      );
+    })
+  );
 }
 
 finished = true;

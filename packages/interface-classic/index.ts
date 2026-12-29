@@ -131,6 +131,7 @@ choiceList.provide(
       intro = null,
       chosen = null,
       canClose = true,
+      autoChooseSingle = true,
       modal = false,
       plainLabel = ({ label }: ListRow) => label,
       plainIntro = intro,
@@ -143,6 +144,7 @@ choiceList.provide(
       plainIntro === null ? null : listIntro(plainIntro),
       {
         canClose,
+        autoChooseSingle,
         displayAll: true,
         modal,
       }

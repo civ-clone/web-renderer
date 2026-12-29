@@ -53,6 +53,11 @@ export const pageOptions = (search: string) => {
     lines: query.get('lines') === '1',
     // What each square yields shown, as `y` shows it in a game.
     yields: query.get('yields') === '1',
+    // The names of the world's larger ranges, rivers, forests, deserts and seas written along them (#2124), as a game
+    //  whose map has landmarks writes theirs; `n` hides and shows them.
+    landmarks: query.get('landmarks') === '1',
+    // A world with edges all round (#2354), rather than one that goes round.
+    edges: query.get('edges') === '1',
     // The camera's distance, if one was kept: the 3D map keeps it within its own range.
     distance: given('distance'),
     x: number('x', Math.floor(width / 2), 0, width - 1),

@@ -10,6 +10,17 @@ i18next.addResources('en', 'default', {
   'CustomizeWorld.max-iterations': 'Max iterations',
   'CustomizeWorld.width': '$t(Generic.width)',
   'DifficultyWindow.title': 'Difficulty level',
+  // Scenarios (#2353): games with a map, powers and opening of their own. The menu's item and its key, the list of
+  //  them, then who to play as. A scenario's own line under its name is `Scenario.<set>.description`, where its
+  //  package gives one.
+  'Scenarios.menu': 'Scenarios',
+  'Scenarios.key': 'S',
+  'Scenarios.title': 'Which scenario?',
+  'Scenarios.play-as': 'Play as…',
+  'Scenarios.seat': '{{- civilization}} ({{- leader}})',
+  'Scenarios.play': 'Play {{- scenario}}',
+  'Scenarios.play-as-seat': 'Play as {{- civilization}}',
+  'Scenarios.start': 'Start at {{- difficulty}}',
   'GameMenu.label': 'Game menu',
   'GameOptions.title': '$t(GameMenu.options)',
   'GameOptions.auto-end-turn': 'Auto End of Turn?',
@@ -79,6 +90,7 @@ i18next.addResources('en', 'default', {
   'GameOptions.rivals-walk': "Show other players' units moving on the 3D map",
   'GameOptions.grid-lines': 'Grid lines on the 3D map',
   'GameOptions.tile-icons': 'Icons over the tiles',
+  'GameOptions.landmark-names': 'Names of rivers, ranges and seas on the map',
   'GameOptions.colours': 'Colors on the 3D map',
   'GameOptions.colours-choice.filmic': 'Filmic',
   'GameOptions.colours-choice.neutral': 'Neutral',
@@ -463,7 +475,7 @@ i18next.addResources('en', 'default', {
   'HowToPlay.first.move_touch':
     'Move the active unit by pressing and holding a square next to it, and choosing what to do there. Press and hold a square further away, and choose Go to, to send it there.',
   'HowToPlay.first.city':
-    'Settlers build cities: with your Settlers active, choose “$t(unit:Action.FoundCity.name)”, from the unit’s buttons or its menu, and a city is built where they stand.',
+    '{{- settlers}} build cities: with your {{- settlers}} active, choose “$t(unit:Action.FoundCity.name)”, from the unit’s buttons or its menu, and a city is built where they stand.',
   'HowToPlay.first.production':
     'Each city builds one thing at a time. Open a city, on the map or from the Cities list, to choose what it builds and which squares its people work.',
   'HowToPlay.first.end-turn':
@@ -514,6 +526,8 @@ i18next.addResources('en', 'default', {
   'HowToPlay.key.toggleUnits': 'Show or hide the units',
   'HowToPlay.key.toggleYields': 'Show or hide what each square yields',
   'HowToPlay.key.toggleTileIcons': 'Show or hide the icons over the tiles',
+  'HowToPlay.key.toggleLandmarkNames':
+    'Show or hide the names of rivers, ranges and seas on the map',
   'HowToPlay.key.firstAction': 'Go to the turn’s buttons',
   'HowToPlay.key.tradeRates': `Change your ${yieldMark('Gold')}tax, ${yieldMark(
     'Luxuries'
@@ -546,9 +560,9 @@ i18next.addResources('en', 'default', {
   'GameTip.title': 'Help',
   'GameTip.stop': 'Don’t show help again',
   'GameTip.found-city_desktop':
-    'Your Settlers can build your first city where they stand: press {{key}}, or choose “$t(unit:Action.FoundCity.name)”. How to play, in the Game menu, has the rest of the controls.',
+    'Your {{- settlers}} can build your first city where they stand: press {{key}}, or choose “$t(unit:Action.FoundCity.name)”. How to play, in the Game menu, has the rest of the controls.',
   'GameTip.found-city_touch':
-    'Your Settlers can build your first city where they stand: choose “$t(unit:Action.FoundCity.name)” from their buttons. How to play, in the Game menu, has the rest of the controls.',
+    'Your {{- settlers}} can build your first city where they stand: choose “$t(unit:Action.FoundCity.name)” from their buttons. How to play, in the Game menu, has the rest of the controls.',
   'GameTip.city-founded_desktop':
     'Your first city. Click it to choose what it builds and which squares its people work.',
   'GameTip.city-founded_touch':
@@ -564,9 +578,12 @@ i18next.addResources('en', 'default', {
   'GameTip.research':
     'Choose what your people study next. Each advance brings new units, buildings or ways to govern.',
   'GameTip.expand':
-    'More cities mean more of everything. Build Settlers to found them, and to farm, mine and build roads on the land between.',
+    'More cities mean more of everything. Build {{- settlers}} to found them, and to farm, mine and build roads on the land between.',
   'GameTip.disorder':
     'A city in disorder builds nothing. Open it and make some of its people entertainers, or build a Temple there.',
+  // In a game with no Temple to build.
+  'GameTip.disorder_no-temple':
+    'A city in disorder builds nothing. Open it and make some of its people entertainers.',
   'GameTip.starving': `A city with no ${yieldMark(
     'Food'
   )}food left shrinks. Open it and have its people work squares with more ${yieldMark(

@@ -6,6 +6,7 @@ import { h } from '@civ-clone/ui-widgets/lib/html';
 import { s } from '@dom111/element';
 import { t } from 'i18next';
 import { unlessRequestFailed } from '@civ-clone/ui-client/lib/unlessRequestFailed';
+import yearLabel from '@civ-clone/ui-client/lib/yearLabel';
 import { attitudeName } from '@civ-clone/ui-client/lib/relations';
 import {
   TalksGroup,
@@ -52,13 +53,6 @@ export interface MeetingWindowOptions {
   intelligence?: Promise<IntelligenceRow[]> | null;
 }
 
-const year = (value: number): string =>
-  t('GameDetails.year', {
-    // There's no year 0: 1 CE.
-    year: Math.abs(value) || 1,
-    context: value < 0 ? 'bce' : 'ce',
-  });
-
 const fact = (label: string, value: string, tone: string | null = null) => {
   const item = s('<div class="ui-meeting-fact"></div>'),
     term = s('<dt></dt>'),
@@ -91,7 +85,12 @@ const facts = (row: IntelligenceRow): HTMLElement[] => [
     : [fact(t('Meeting.attitude'), attitudeName(row.attitude))]),
   ...(row.firstMet === null
     ? []
-    : [fact(t('Meeting.first-met'), year(row.firstMet))]),
+    : [
+        fact(
+          t('Meeting.first-met'),
+          yearLabel(row.firstMet, row.yearsPerTurn ?? null)
+        ),
+      ]),
   ...(row.details === null
     ? []
     : [

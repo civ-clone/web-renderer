@@ -54,18 +54,21 @@ export class HexProjection implements Projection {
   #width: number;
   #world: WorldDimensions;
   #worldSize: Size | null = null;
-  #wrapPeriod: { x: number; y: number | null } | null = null;
+  #wrapPeriod: { x: number | null; y: number | null } | null = null;
+  #wrapHorizontal: boolean;
   #wrapVertical: boolean;
 
   constructor(
     { width, height }: Size,
     world: WorldDimensions,
     wrapVertical: boolean = true,
-    reach: Reach = noReach
+    reach: Reach = noReach,
+    wrapHorizontal: boolean = true
   ) {
     this.#width = width;
     this.#height = height;
     this.#world = world;
+    this.#wrapHorizontal = wrapHorizontal;
     this.#wrapVertical = wrapVertical;
     this.#reach = Object.freeze({ ...reach });
     this.#footprint = { width, height };
@@ -185,12 +188,12 @@ export class HexProjection implements Projection {
     return this.#worldSize;
   }
 
-  wrapPeriod(): { x: number; y: number | null } {
+  wrapPeriod(): { x: number | null; y: number | null } {
     if (!this.#wrapPeriod) {
       const rows = this.#world.height();
 
       this.#wrapPeriod = {
-        x: this.#world.width() * this.#width,
+        x: this.#wrapHorizontal ? this.#world.width() * this.#width : null,
         // An odd number of rows can't wrap: the row below the last would have its parity, not row 0's.
         y:
           this.#wrapVertical && rows % 2 === 0

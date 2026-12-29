@@ -445,23 +445,32 @@ export class Map implements IMap {
       period = projection.wrapPeriod(),
       [tileX, tileY] = projection.tileToPixel(tile.x, tile.y),
       overhang = this.overhang(),
-      columns = repeatOffsets(
+      // On an axis the world has no copies along (an edge of the world, #2354, or the poles the view stops at), the
+      // tile is only where it is, if that is on the canvas at all.
+      along = (
+        position: number,
+        span: number | null,
+        whole: number,
+        extent: number,
+        size: number
+      ): number[] =>
+        repeatOffsets(position, span ?? whole, extent, size, overhang).filter(
+          (offset) => span !== null || offset === position
+        ),
+      worldSize = projection.worldSize(),
+      columns = along(
         tileX - this.#originX,
         period.x,
+        worldSize.width,
         this.#canvas.width,
-        width,
-        overhang
+        width
       ),
-      // A world that doesn't wrap over the poles has the tile only where it
-      // is, if that is on the canvas at all.
-      rows = repeatOffsets(
+      rows = along(
         tileY - this.#originY,
-        period.y ?? projection.worldSize().height,
+        period.y,
+        worldSize.height,
         this.#canvas.height,
-        height,
-        overhang
-      ).filter(
-        (offsetY) => period.y !== null || offsetY === tileY - this.#originY
+        height
       ),
       placements: [number, number][] = [];
 
@@ -479,11 +488,23 @@ export class Map implements IMap {
         this.tileset(),
         this.#world,
         this.tileSize(),
-        this.#wrapVertical
+        // Never past an edge of the world itself (#2354), whatever the portal asks.
+        this.#wrapVertical && this.#wrapsY(),
+        this.#wrapsX()
       );
     }
 
     return this.#projection;
+  }
+
+  // Whether the world goes round each way. A layer drawn on its own can be given a world that cannot say, which goes
+  //  round both ways, as every world did.
+  #wrapsX(): boolean {
+    return this.#world.wrapsX?.() ?? true;
+  }
+
+  #wrapsY(): boolean {
+    return this.#world.wrapsY?.() ?? true;
   }
 
   protected putImage(
@@ -704,8 +725,18 @@ export class Map implements IMap {
         },
         this.overhang()
       ),
-      columns = wrapIndices(...span.columns, this.#world.width()),
-      rows = wrapIndices(...span.rows, this.#world.height()),
+      // Wrapped round the world, but on an axis the world has an edge on (#2354): there the columns or rows past the
+      //  edge are no tile's.
+      indices = (
+        [first, last]: [number, number],
+        count: number,
+        wraps: boolean
+      ): number[] =>
+        wraps
+          ? wrapIndices(first, last, count)
+          : wrapIndices(Math.max(first, 0), Math.min(last, count), count),
+      columns = indices(span.columns, this.#world.width(), this.#wrapsX()),
+      rows = indices(span.rows, this.#world.height(), this.#wrapsY()),
       tiles: Tile[] = [];
 
     columns.forEach((x) =>

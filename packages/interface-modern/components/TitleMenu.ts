@@ -54,7 +54,7 @@ export const continueLabel = (save: BrowserSave): string =>
           civilization: save.details.civilization,
           player: { civilization: { _: save.details.civilization } },
         }),
-        year: yearLabel(save.details.year),
+        year: yearLabel(save.details.year, save.details.yearsPerTurn ?? null),
       });
 
 // Continue's second line: what kept the save, and how long ago.
@@ -195,7 +195,7 @@ export class TitleMenu extends Element {
                 name,
                 label: label(),
                 hotkey: hotkey(),
-                action,
+                action: (): void => action(finished),
               })
             ),
           ]

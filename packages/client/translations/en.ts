@@ -180,6 +180,37 @@ i18next.addResources('en', 'default', {
     '{{- advance}} was acquired before its research finished',
   'Actions.ChooseResearch.cleared.completed':
     'Research complete: {{- advance}}',
+  // The named parts of a game's map (#2124), by whichever plugin defines them. Each landmark's own words are its
+  //  plugin's, by its id: `Landmarks.<id>.name`, and where the patterns here don't suit it `.named` (its name as it
+  //  stands in a sentence, "Lake Tai" rather than "the Lake Tai") and `.found` (the whole sentence).
+  'Landmarks.found': 'You have found {{named}}.',
+  'Landmarks.found-several_one':
+    'You have found {{first}}, {{second}} and one more.',
+  'Landmarks.found-several_other':
+    'You have found {{first}}, {{second}} and {{count, number}} more.',
+  'Landmarks.found-several.title_one': '{{count, number}} landmark found',
+  'Landmarks.found-several.title_other': '{{count, number}} landmarks found',
+  'Landmarks.list': '{{names, list(type: unit)}}',
+  'Landmarks.named': 'the {{name}}',
+  'Landmarks.part-of': 'Part of',
+  // What the player has been set to do (#2124), by whichever plugin sets it: the report, and the top bar's line. Each
+  //  objective's own words are its plugin's, by its id: `Objectives.<id>.title`, `.story`, `.completed` and `.failed`.
+  'ObjectivesReport.all-done': 'Every objective is done.',
+  'ObjectivesReport.cities-between': ', ',
+  'ObjectivesReport.cities-label_one': 'City',
+  'ObjectivesReport.cities-label_other': 'Cities',
+  'ObjectivesReport.completed': 'Completed',
+  'ObjectivesReport.failed': 'Failed',
+  'ObjectivesReport.gold': '{{gold, number}} gold',
+  'ObjectivesReport.hidden_one': 'One more step follows.',
+  'ObjectivesReport.hidden_other': '{{count, number}} more steps follow.',
+  'ObjectivesReport.none': 'There are no objectives.',
+  'ObjectivesReport.progress': '{{current, number}} of {{target, number}}',
+  'ObjectivesReport.progress-label': 'Progress',
+  'ObjectivesReport.reward': 'Reward: {{gold, number}} gold.',
+  'ObjectivesReport.reward-label': 'Reward',
+  'ObjectivesReport.stat': 'Objective',
+  'ObjectivesReport.title': 'Objectives',
   // Offers between people (#1835), each kind by its term's name.
   'Offers.accept': 'Accept',
   'Offers.answer': 'Answer',
@@ -195,6 +226,9 @@ i18next.addResources('en', 'default', {
   'Offers.title': 'An offer',
   'Offers.withdraw': 'Withdraw offer',
   // The year and an amount a turn, as the HUD, the reports and the meeting window all show them.
+  // The two turns of a year, in a game with two turns to the year: `year` is the year as it is said above.
+  'GameDetails.half-year_early': 'Early {{year}}',
+  'GameDetails.half-year_late': 'Late {{year}}',
   'GameDetails.year_bce': '{{year, number(useGrouping: false)}} BCE',
   'GameDetails.year_ce': '{{year, number(useGrouping: false)}} CE',
   'Progress.per-turn': '{{count, number}} / turn',
@@ -310,6 +344,17 @@ i18next.addResources('en', 'default', {
   'GameOver.date.title': 'Game over',
   'GameOver.destroyed.body':
     'Archaeologists of a later age uncover the ruins of the {{nation}}, whose greatest discovery was {{discovery}}. One day, {{leader}} will return.',
+  // A scenario whose opening couldn't be placed (#2370), where its own package doesn't say it
+  //  (`GameOver.scenario-refused`).
+  'ScenarioRefused.title': 'The scenario could not be set up',
+  'ScenarioRefused.body':
+    'Its opening position could not be placed, so this game cannot be played.',
+  // An ending with no words of its own (#2353): a scenario's, whose package may give `GameOver.<reason>.title` and
+  //  `.body` (with `leader`, `nation`, `year` and `winner`).
+  'GameOver.ended.title': 'The game has ended',
+  'GameOver.ended.body':
+    'The game ends in {{year}}, with {{leader}} leading the {{nation}}.',
+  'GameOver.ended.body_no-leader': 'The game ends in {{year}}.',
   'GameOver.destroyed.title': 'Your civilization is destroyed',
   'GameOver.destroyed.body_none':
     'Archaeologists of a later age uncover the ruins of the {{nation}}. One day, {{leader}} will return.',

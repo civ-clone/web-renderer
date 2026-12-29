@@ -107,7 +107,7 @@ sizes.forEach(([width, height]) =>
 
     // A period and a tile more each way, so the seams and the negative side are in it.
     for (let py = -height; py < periodY! + height; py++) {
-      for (let px = -width; px < periodX + width; px++) {
+      for (let px = -width; px < periodX! + width; px++) {
         const [x, y] = projection.pixelToTile(px, py),
           [left, top] = projection.tileToPixel(x, y);
 
