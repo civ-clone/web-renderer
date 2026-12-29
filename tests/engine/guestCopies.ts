@@ -337,7 +337,7 @@ loading === -1 &&
         for (let had = -1; had !== copies().length; ) {
           had = copies().length;
 
-          await new Promise((resolve) => setTimeout(resolve, 150));
+          await new Promise((resolve) => setTimeout(resolve, 500));
         }
       },
       fits: boolean[] = [];

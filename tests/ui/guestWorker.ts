@@ -156,7 +156,7 @@ const settled = (): Promise<void> =>
       link = pipe(),
       told: { channel: string; data: any }[] = [],
       moment = (): Promise<void> =>
-        new Promise((resolve) => setTimeout(resolve, 60));
+        new Promise((resolve) => setTimeout(resolve, 200));
 
     keeper.addEventListener('message', (event): void => {
       told.push((event as MessageEvent).data);
@@ -166,7 +166,7 @@ const settled = (): Promise<void> =>
     keeper.postMessage({ channel: 'save', data: { name: 'mine' } });
     keeper.postMessage({
       channel: 'save',
-      data: { name: 'auto', autosave: 'autosave' },
+      data: { name: 'auto', autosave: 'autosave', details: { turn: 2 } },
     });
     keeper.postMessage({
       channel: 'save',
@@ -175,9 +175,12 @@ const settled = (): Promise<void> =>
     await moment();
 
     expect(
-      'a save asked for before the game has come to keep is said to have failed, and one nobody asked for is let go',
-      told.map(({ channel }) => channel),
-      ['saveFailed']
+      'a save asked for before the game has come to keep is said to have failed, as is one to carry the game over, which the page waits on; one nobody asked for is not',
+      told.map(({ channel, data }) => [channel, data.handOver === true]),
+      [
+        ['saveFailed', false],
+        ['saveFailed', true],
+      ]
     );
     expect('and the host is asked for none of them', link.got, [
       { hello: true },
@@ -185,46 +188,23 @@ const settled = (): Promise<void> =>
 
     link.say({ channel: 'copy', data: whole });
     await moment();
+
+    expect(
+      'the game sent to keep is kept and not handed to the page, and a save taken as turn 2 started waits for turn 2',
+      [told.length, keeper.copy.fingerprint, keeper.copy.turn],
+      [2, one.fingerprint, 1]
+    );
+
     link.say({ channel: 'copy', data: changes });
     await moment();
 
-    expect(
-      'the game sent to keep, and what changed in it, is kept and not handed to the page',
-      [told.length, keeper.copy.fingerprint, keeper.copy.turn],
-      [1, two.fingerprint, 2]
-    );
-
-    keeper.postMessage({
-      channel: 'save',
-      data: { name: 'mine', details: { turn: 2 } },
-    });
-    keeper.postMessage({
-      channel: 'save',
-      data: { name: 'auto', autosave: 'autosave', details: { turn: 2 } },
-    });
-    keeper.postMessage({
-      channel: 'save',
-      data: { name: 'theirs', passOn: true },
-    });
-    await moment();
-
-    const [, saved, kept] = told;
+    const kept = told[2];
 
     expect(
-      'a save is then their copy, as their own file, of this game',
-      saved,
-      {
-        channel: 'saveGame',
-        data: {
-          name: 'mine',
-          data: named('mine'),
-          details: { turn: 2, game: 'the game' },
-        },
-      }
-    );
-    expect(
-      'and so is one taken as a turn starts, for the browser to keep',
+      'what changed in it brings the copy up to date, and the save that waited is kept from it, for the browser to keep',
       [
+        keeper.copy.fingerprint,
+        keeper.copy.turn,
         told.length,
         kept?.channel,
         kept?.data.name,
@@ -240,6 +220,8 @@ const settled = (): Promise<void> =>
             ).text(),
       ],
       [
+        two.fingerprint,
+        2,
         3,
         'autosaveGame',
         'auto',
@@ -249,9 +231,34 @@ const settled = (): Promise<void> =>
         named('auto'),
       ]
     );
+
+    keeper.postMessage({
+      channel: 'save',
+      data: { name: 'mine', details: { turn: 2 } },
+    });
+    keeper.postMessage({
+      channel: 'save',
+      data: { name: 'theirs', passOn: true },
+    });
+    await moment();
+
+    expect(
+      'a save is then their copy, as their own file, of this game; passing it on is not theirs',
+      told.slice(3),
+      [
+        {
+          channel: 'saveGame',
+          data: {
+            name: 'mine',
+            data: named('mine'),
+            details: { turn: 2, game: 'the game' },
+          },
+        },
+      ]
+    );
     expect('still with nothing asked of the host', link.got.length, 1);
 
-    // What doesn't fit the copy held: the whole game is asked for, once until it comes.
+    // What doesn't fit the copy held: the whole game is asked for, once for a round.
     link.say({ channel: 'copy', data: changes });
     link.say({ channel: 'copy', data: { ...changes, changes: 'nonsense' } });
     link.say({ channel: 'copy', data: null });
@@ -263,6 +270,22 @@ const settled = (): Promise<void> =>
       [two.fingerprint, [{ channel: 'copy', data: null }]]
     );
 
+    link.say({
+      channel: 'copy',
+      data: { ...changes, turn: 3, changes: 'nonsense' },
+    });
+    link.say({
+      channel: 'copy',
+      data: { ...changes, turn: 3, changes: 'nonsense' },
+    });
+    await moment();
+
+    expect(
+      'and once more for the next round, where it still hasn’t come',
+      link.got.length,
+      3
+    );
+
     link.say({ channel: 'copy', data: whole });
     await moment();
     link.say({ channel: 'copy', data: whole });
@@ -270,9 +293,9 @@ const settled = (): Promise<void> =>
     await moment();
 
     expect(
-      'and may be again once it has come',
+      'and again once it has come',
       [keeper.copy.fingerprint, link.got.length],
-      [one.fingerprint, 3]
+      [one.fingerprint, 4]
     );
 
     // A new connection is told which copy is held.

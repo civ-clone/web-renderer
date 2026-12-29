@@ -1265,12 +1265,21 @@ export class Game implements IGame {
   // Everybody is sent the same: the game as a save has it, which is all of it. What their page draws is still only
   //  what their seat may see.
   #sendCopies(fresh: boolean = true): void {
-    if (this.#remotes.size === 0 || !canPack()) {
-      return;
-    }
-
     if (fresh) {
       this.#copiesAsked.clear();
+    }
+
+    // With nobody to send it to, nothing is made: whoever comes back is sent the game whole.
+    if (
+      !canPack() ||
+      ![...this.#remotes.keys()].some((id) => !this.#copiesGone.has(id))
+    ) {
+      if (fresh) {
+        this.#copy = null;
+        this.#copiesHeld.clear();
+      }
+
+      return;
     }
 
     const before = this.#copy;
@@ -1311,14 +1320,24 @@ export class Game implements IGame {
       return;
     }
 
-    const send = (ids: string[], sent: (id: string) => GameCopySent): void =>
-        ids.forEach((id): void => {
-          const remote = this.#remotes.get(id);
+    // Whose seats they are now: by the time it is packed another game may be here, with the same people in it.
+    const seats = new Map(
+        [...current, ...behind].map((id) => {
+          const { transport, client } = this.#remotes.get(id)!;
 
-          remote?.transport.send('copy', sent(id));
+          return [id, { transport, opensAs: client.player().id() }];
+        })
+      ),
+      send = (ids: string[], sent: (id: string) => GameCopySent): void =>
+        ids.forEach((id): void => {
+          const seat = seats.get(id)!;
+
+          // To the seat it was made for, if that is still the seat: one a load has replaced is sent its own game.
+          if (this.#remotes.get(id)?.transport === seat.transport) {
+            seat.transport.send('copy', sent(id));
+          }
         }),
-      opensAs = (id: string): string =>
-        this.#remotes.get(id)?.client.player().id() ?? '',
+      opensAs = (id: string): string => seats.get(id)!.opensAs,
       // Read now, and packed in turn: the game goes on meanwhile.
       changes =
         current.length > 0
@@ -1354,7 +1373,11 @@ export class Game implements IGame {
       .catch((error: unknown): void => {
         // Not sent: taken to hold nothing, and sent the whole game when next it can be.
         console.warn(error);
-        [...current, ...behind].forEach((id) => this.#copiesHeld.delete(id));
+        [...current, ...behind].forEach((id) => {
+          if (this.#remotes.get(id)?.transport === seats.get(id)!.transport) {
+            this.#copiesHeld.delete(id);
+          }
+        });
       });
   }
 

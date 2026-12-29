@@ -328,7 +328,13 @@ export const withChanges = (
 
     entities.set(id, text);
     marks.set(id, mark(text));
-    ahead.set(before, [...(ahead.get(before) ?? []), id]);
+    const placed = ahead.get(before);
+
+    if (placed === undefined) {
+      ahead.set(before, [id]);
+    } else {
+      placed.push(id);
+    }
   }
 
   // Each id after what was put in before it, and each of those after what was put in before them. Without calling

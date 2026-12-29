@@ -51,7 +51,7 @@ export const pack = async (text: string): Promise<string> => {
  */
 export const unpack = async (
   packed: string,
-  most: number = 256 * 1024 * 1024
+  most: number = 64 * 1024 * 1024
 ): Promise<string> => {
   const Decompression = streams().DecompressionStream;
 

@@ -212,6 +212,27 @@ expect(
   true
 );
 
+// Thousands put in before the same one, which an honest host never sends, are refused as quickly as any other: the
+//  page that reads them is somebody's game.
+expect(
+  'a great many put in before the same entity are placed, in the order given, without the page stopping for them',
+  (() => {
+    const at = Date.now(),
+      made = withChanges(two, {
+        from: two.fingerprint,
+        to: 'nothing',
+        add: Array.from({ length: 200000 }, (unused, index) => [
+          `Z-${index}`,
+          '{}',
+          null,
+        ]),
+      } as CopyChanges);
+
+    return [made, Date.now() - at < 5000];
+  })(),
+  [null, true]
+);
+
 // What doesn't fit is refused whole.
 const refused = (description: string, change: (changes: any) => void) => {
   const altered = wire(changes) as any;

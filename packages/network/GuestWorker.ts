@@ -59,8 +59,16 @@ export class GuestWorker extends EventTarget {
 
   /** The copy of the whole game this player keeps (#2128). */
   readonly copy: GuestCopy = new GuestCopy();
-  // Whether the whole game has been asked for again, and hasn't come yet: asked once, whatever else comes meanwhile.
-  #copyAsked: boolean = false;
+  // The turn of what last didn't fit the copy, for which the whole game was asked again: asked once for a round,
+  //  whatever else comes meanwhile, as the host answers once for one.
+  #copyAsked: number | null | undefined = undefined;
+  // The autosave the page asked for that waits for the copy to be of its turn: the latest only.
+  #autosave: {
+    name: string;
+    kind: 'start' | 'autosave';
+    turn: number | null;
+    details?: object;
+  } | null = null;
 
   /** What the host's page says of its own: `setup` as the host starts setting a game up, `waiting` if it stops. */
   onHost: (said: string) => void = (): void => {};
@@ -102,7 +110,7 @@ export class GuestWorker extends EventTarget {
         ? {}
         : { copy: this.copy.fingerprint }),
     });
-    this.#copyAsked = false;
+    this.#copyAsked = undefined;
 
     // Not the orders that waited: the host answers a page that is here with the game as it stands and whose turn it
     //  is, which is what the page then plays from. An order from before would be carried out on top of that: a turn
@@ -171,31 +179,34 @@ export class GuestWorker extends EventTarget {
           new MessageEvent('message', { data: { channel, data: said } })
         );
 
-    // What carries the game over to a new page, or passes it on, is the host's: nothing here answers it.
-    if (
-      typeof data?.name !== 'string' ||
-      data.handOver === true ||
-      data.passOn === true
-    ) {
+    // The game carried over to a new page isn't this page's to carry: said, as the page waits on an answer. Loaded
+    //  again, the page joins the game as it is.
+    if (data?.handOver === true) {
+      say('saveFailed', { message: t('Network.noCarry'), handOver: true });
+
+      return true;
+    }
+
+    // What passes the game on is the host's: nothing here answers it.
+    if (typeof data?.name !== 'string' || data.passOn === true) {
       return true;
     }
 
     const { name, autosave } = data;
 
-    // One taken as a turn started, for this browser to keep as it keeps its own games': packed where it can be, as
-    //  the worker packs one. Before the game has come to keep, there is none, and nothing is said of it.
+    // One taken as a turn started, for this browser to keep as it keeps its own games'. The page asks as its turn
+    //  starts, which can be before the round's changes have come: it waits for a copy that is of that turn.
     if (autosave !== undefined) {
-      if (file !== null && (autosave === 'start' || autosave === 'autosave')) {
-        void packedBlob(file).then(
-          (blob): void =>
-            say('autosaveGame', {
-              name,
-              kind: autosave,
-              data: blob,
-              ...details,
-            }),
-          (error: unknown): void => console.warn(error)
-        );
+      if (autosave === 'start' || autosave === 'autosave') {
+        const turn = (data.details as { turn?: unknown } | undefined)?.turn;
+
+        this.#autosave = {
+          name,
+          kind: autosave,
+          turn: typeof turn === 'number' ? turn : null,
+          ...(data.details === undefined ? {} : { details: data.details }),
+        };
+        this.#autosaved();
       }
 
       return true;
@@ -211,6 +222,51 @@ export class GuestWorker extends EventTarget {
     say('saveGame', { name, data: file, ...details });
 
     return true;
+  }
+
+  // The autosave that waits, kept from the copy once the copy is of its turn: packed where it can be, as the worker
+  //  packs one.
+  #autosaved(): void {
+    const waiting = this.#autosave,
+      turn = this.copy.turn;
+
+    if (
+      waiting === null ||
+      turn === null ||
+      (waiting.turn !== null && turn < waiting.turn)
+    ) {
+      return;
+    }
+
+    const file = this.copy.file(waiting.name);
+
+    this.#autosave = null;
+
+    if (file === null) {
+      return;
+    }
+
+    void packedBlob(file).then(
+      (blob): void =>
+        void this.dispatchEvent(
+          new MessageEvent('message', {
+            data: {
+              channel: 'autosaveGame',
+              data: {
+                name: waiting.name,
+                kind: waiting.kind,
+                data: blob,
+                ...(waiting.details === undefined
+                  ? {}
+                  : {
+                      details: { ...waiting.details, game: this.copy.game },
+                    }),
+              },
+            },
+          })
+        ),
+      (error: unknown): void => console.warn(error)
+    );
   }
 
   terminate(): void {
@@ -242,10 +298,18 @@ export class GuestWorker extends EventTarget {
             return;
           }
 
+          const turn = (data as { turn?: unknown } | null)?.turn,
+            round = typeof turn === 'number' ? turn : null;
+
           if (fits) {
-            this.#copyAsked = false;
-          } else if (!this.#copyAsked) {
-            this.#copyAsked = true;
+            this.#copyAsked = undefined;
+            this.#autosaved();
+          } else if (
+            this.#copyAsked === undefined ||
+            (round !== null &&
+              (this.#copyAsked === null || round > this.#copyAsked))
+          ) {
+            this.#copyAsked = round;
             this.#pipe?.send({ channel: 'copy', data: null });
           }
 
