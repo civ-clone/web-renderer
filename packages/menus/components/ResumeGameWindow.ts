@@ -63,7 +63,11 @@ export class ResumeGameWindow extends Window {
   #done = false;
   // Who has joined a game hosted here (#162), each of whom can be given a person's seat.
   #guests: string[];
+  // Whether where each person plays from is said, whatever the seats are changed to: of a game hosted, and of one
+  //  that came with more than one person in it.
   #placing: boolean;
+  // The heading of that column, shown while it is said.
+  #whereHeading: HTMLElement | null = null;
   // Whether the player has said where anybody plays from.
   #placed: boolean = false;
   // What each of them typed as their name, or nothing: a label only, and only ever shown as text.
@@ -261,13 +265,17 @@ export class ResumeGameWindow extends Window {
         'GameSetup.leader',
         'GameSetup.kind',
         'GameSetup.name',
-        ...(this.#placing ? ['ResumeGame.where'] : []),
+        'ResumeGame.where',
         ...(showAI ? ['GameSetup.ai'] : []),
       ].map((key) => {
         const column = document.createElement('th');
 
         column.scope = 'col';
         column.textContent = t(key);
+
+        if (key === 'ResumeGame.where') {
+          this.#whereHeading = column;
+        }
 
         return column;
       })
@@ -336,7 +344,7 @@ export class ResumeGameWindow extends Window {
       humanSeated = people.length > 0,
       hosted = this.#guests.length > 0,
       several = severalPeopleAsked() || hosted,
-      placing = this.#placing,
+      placing = this.#places(),
       mine = placing ? this.#settle(people) : undefined,
       // As the worker reads it, of the people as they now are (`opensAs`): hosted, whose seat the host says is theirs.
       opener = placing
@@ -344,6 +352,10 @@ export class ResumeGameWindow extends Window {
         : this.#opensAsOf(people.map((seat) => seat.saved.playerId)),
       here = people.find((seat) => seat.saved.playerId === opener),
       unmet = this.#seats.filter((seat) => !seat.saved.known);
+
+    if (this.#whereHeading !== null) {
+      this.#whereHeading.hidden = !placing;
+    }
 
     // Opened as anybody but whoever it was saved for, which changing the seats can do, is a step to take knowingly.
     //  With nobody left to open it as, it is only watched.
@@ -506,6 +518,15 @@ export class ResumeGameWindow extends Window {
       : plainText('ResumeGame.where-guest-named', { name, number });
   }
 
+  // Whether where each person plays from is said: also once a second seat is made a person's here, as each of them
+  //  then has to be able to say the seat at this page is theirs.
+  #places(): boolean {
+    return (
+      this.#placing ||
+      this.#seats.filter((seat) => seat.kind === 'human').length > 1
+    );
+  }
+
   // Whom the file opens as, of `people`, with nothing said of it: the file's to say, as the worker asks it.
   #opener(people: SeatState[]): string | undefined {
     return this.#opensAsOf(people.map((seat) => seat.saved.playerId));
@@ -558,7 +579,7 @@ export class ResumeGameWindow extends Window {
         placed =
           kind !== 'human' ||
           // With nobody joined, only a seat at this page that isn't the one the file is for needs saying.
-          !this.#placing ||
+          !this.#places() ||
           (this.#guests.length === 0 &&
             (where !== HERE || saved.playerId === opener))
             ? {}

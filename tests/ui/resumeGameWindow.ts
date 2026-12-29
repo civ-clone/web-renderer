@@ -781,12 +781,34 @@ const open = async ({
       [[], [], []]
     );
 
+    const heading = (): boolean | undefined =>
+        Array.from(view.element.querySelectorAll('table.seats th'))
+          .find((column) => column.textContent === 'Playing from')
+          ?.hasAttribute('hidden'),
+      places = (): (string | null)[] =>
+        view.rows().map((row) => {
+          const where = view.cell(row, 'where');
+
+          return where === null || where.hidden ? null : where.value;
+        });
+
+    expect(
+      'with one person in it, nothing is said of where anybody plays from',
+      [heading(), places()],
+      [true, [null, null, null]]
+    );
+
     choose(view.cell(view.rows()[2], 'kind'), 'human');
 
     expect(
       'and the file opens at the first person’s, saved at nobody’s turn',
       opensAs(view),
       ['Opens as Dom, seat 1']
+    );
+    expect(
+      'with a second person, each of them can say the seat at this page is theirs',
+      [heading(), places()],
+      [false, ['here', null, 'away']]
     );
 
     click(view.closeBox());

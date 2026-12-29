@@ -517,7 +517,9 @@ export class Renderer {
         playForAsk: { close: () => void } | null = null,
         // Whether the game has gone on since it was last to be passed on: the file is made in a moment, and whoever
         //  it is for may be back by then.
-        passOnOver = false;
+        passOnOver = false,
+        // How many saves have been made to be passed on, to tell the latest of them.
+        passOnSaves = 0;
 
       transportDisposers.push(
         transport.receive('passOn', (to): void => {
@@ -550,15 +552,18 @@ export class Renderer {
       const saveGameReceived = (
         saved: TransportDataMap['saveGame']['send']
       ): void => {
-        const { name, data, details, passOn } = saved;
+        const { name, data, details, passOn } = saved,
+          // The latest of the saves made to be passed on is the one offered: one made before it that takes longer to
+          //  pack doesn't take its place, with fewer of the others' says in it than the offer shows.
+          revision = passOn === true ? ++passOnSaves : passOnSaves;
 
         saveFile(data)
           .then(async (file: Blob): Promise<void> => {
             // The game as it is passed on (#2128) is the next player's to open, not this one's to go on with: it is
             //  downloaded to be sent to them, and kept here only where they take their turn at this page (#161).
             if (passOn === true) {
-              // They are back already: the game has gone on.
-              if (passOnOver) {
+              // They are back already: the game has gone on. Or a later save is on its way.
+              if (passOnOver || revision !== passOnSaves) {
                 return;
               }
 
