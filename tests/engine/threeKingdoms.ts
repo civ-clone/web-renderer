@@ -1422,7 +1422,7 @@ if (scenario !== null) {
         turn,
         key: 'Objective.completed',
         title: text(`Objectives.${STEPS[step]}.title`),
-        text: `${text(`Objectives.${STEPS[step]}.completed`)} ${text(
+        text: `${text(`Objectives.${STEPS[step]}.completed`)}\n\n${text(
           'ObjectivesReport.reward'
         ).replace('{{gold, number}}', String(gold))}`,
       }),
