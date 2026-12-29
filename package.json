@@ -303,6 +303,7 @@
     "test:specialists": "node tools/run-suite.js engine specialists",
     "test:standing-orders": "node tools/standing-orders.js",
     "test:terrain-job": "node tools/run-suite.js engine terrainJob",
+    "test:shared-work-client": "node tools/run-suite.js engine sharedWorkClient",
     "test:pillage": "node tools/run-suite.js engine pillage",
     "test:top-cities": "node tools/run-suite.js engine topCities",
     "test:wonders": "node tools/run-suite.js engine wonders",
