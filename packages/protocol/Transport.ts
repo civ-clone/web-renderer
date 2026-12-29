@@ -261,9 +261,11 @@ declare global {
     // `gone`, where they were playing from a page of their own and its connection has gone: the game goes on by
     //  itself if they are back (`passOnOver`). `votes`, how the others stand on the computer's playing for them
     //  until then (`playFor`): whom it is asked of, how many have agreed and how many it takes, and whether the player
-    //  here has.
+    //  here has. `between`, the game and the two players of it, by id, where somebody plays it at this page: for the
+    //  page to know who has taken their turn there before.
     passOn: TransportData<
       {
+        between?: { game: string; from: string; to: string };
         name: string | null;
         civilization: string | null;
         seats?: SeatChanges;

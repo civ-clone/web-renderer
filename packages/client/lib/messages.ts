@@ -44,6 +44,9 @@ export interface NoticeAnswer {
   does?: () => void;
   /** The one that backs out, as Escape does. */
   cancel?: boolean;
+  /** Only by choosing it: not what Enter does, though it's the first. For one that a key pressed again, for what was
+   *  there before, mustn't give. */
+  onlyChosen?: boolean;
 }
 
 /** Something to read, with answers where it has some. */

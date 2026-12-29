@@ -21,11 +21,70 @@ export type PassOnUses = {
   playFor: (absent: string) => void;
 };
 
+// Who has started their turn at this page, in each game: they share it, so that their next turn is theirs to start, with
+//  nobody asked where they are. For as long as the tab is open, as opening a game may load the page again.
+const PLAYING_HERE = 'civ.one.playingHere',
+  playingHere = (): { [game: string]: string[] } => {
+    // With nothing of its own to be found by a game's id, which a save may say is anything.
+    const here = Object.create(null);
+
+    try {
+      return Object.assign(
+        here,
+        JSON.parse(sessionStorage.getItem(PLAYING_HERE) ?? '{}')
+      );
+    } catch {
+      return here;
+    }
+  },
+  playsHere = ({ between, gone }: PassingOnTo): boolean =>
+    gone !== true &&
+    between !== undefined &&
+    playingHere()[between.game]?.includes(between.to) === true,
+  keepPlayingHere = (now: { [game: string]: string[] }): void => {
+    // Where the browser keeps nothing, they are asked each time.
+    try {
+      sessionStorage.setItem(PLAYING_HERE, JSON.stringify(now));
+    } catch (error) {
+      console.warn(error);
+    }
+  },
+  // Whoever handed it to them is here as well, and will be handed it back.
+  bothHere = ({ between }: PassingOnTo): void => {
+    const before = playingHere();
+
+    if (between !== undefined) {
+      keepPlayingHere({
+        ...before,
+        [between.game]: [
+          ...new Set([
+            ...(before[between.game] ?? []),
+            between.from,
+            between.to,
+          ]),
+        ],
+      });
+    }
+  },
+  // Gone back from: they aren't here after all, and are asked about until they take a turn here again.
+  notHere = ({ between }: PassingOnTo): void => {
+    const before = playingHere(),
+      here = between === undefined ? undefined : before[between.game];
+
+    if (between !== undefined && here !== undefined) {
+      keepPlayingHere({
+        ...before,
+        [between.game]: here.filter((id) => id !== between.to),
+      });
+    }
+  };
+
 /**
  * The game stops to be passed on (#2128): the file is offered until the player says they have it, as a download
  * can't say whether it was kept and nothing else has the next player's turn in it. Or the next player takes their
  * turn at this page (#161): whoever was playing has nothing of theirs left to see while they change places, and the
- * next player's game isn't opened until they say they are there.
+ * next player's game isn't opened until they say they are there. Once they have, they are taken to be there at each of
+ * their turns, until somebody goes back from that, which is how to pass the game on after all.
  */
 export const offerPassOn = (
   passingOnTo: PassingOnTo,
@@ -152,6 +211,8 @@ export const offerPassOn = (
       answers: [
         {
           label: plainText('PassOn.here.start'),
+          // Enter ends a turn, and may be pressed once more by whoever has just ended theirs.
+          onlyChosen: true,
           does: (): void => {
             // Still covered until the game that was open is taken down, which closes this with it.
             // Whether the player has been handed the file, now or before: what lets them say they have it.
@@ -191,10 +252,13 @@ export const offerPassOn = (
 
             kept.then(
               (): void =>
-                // Whatever couldn't open it has said so.
-                void unlessOver(() => uses.open()).catch((): void =>
-                  again(have)
-                ),
+                void unlessOver((): Promise<void> => {
+                  // First, as opening it may load the page again.
+                  bothHere(passingOnTo);
+
+                  // Whatever couldn't open it has said so.
+                  return uses.open().catch((): void => again(have));
+                }),
               (error: unknown): void => {
                 uses.notWritten(error);
                 again(have);
@@ -206,7 +270,10 @@ export const offerPassOn = (
         //  is still open.
         {
           label: plainText('PassOn.here.back'),
-          does: (): void => offer(downloaded),
+          does: (): void => {
+            notHere(passingOnTo);
+            offer(downloaded);
+          },
         },
       ],
       mustAnswer: true,
@@ -215,7 +282,11 @@ export const offerPassOn = (
     });
   };
 
-  offer(false);
+  if (playsHere(passingOnTo)) {
+    handOver(false);
+  } else {
+    offer(false);
+  }
 
   return {
     close: (): void => {

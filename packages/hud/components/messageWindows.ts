@@ -108,11 +108,13 @@ export const messageWindows: Messages = {
       ...options,
       classes: ['actionWindow', 'prose-window', ...named],
       actions: Object.fromEntries(
-        answers.map(({ label, does, cancel }, index) => [
+        answers.map(({ label, does, cancel, onlyChosen }, index) => [
           index === 0 ? 'primary' : `answer-${index}`,
           {
             label: escape(label),
             cancel,
+            // Enter is the primary button's.
+            ...(onlyChosen === true ? { variant: 'secondary' } : {}),
             action: (window) => {
               window.close();
 

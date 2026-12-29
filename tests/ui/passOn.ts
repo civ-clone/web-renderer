@@ -35,6 +35,17 @@ process.on('exit', (code: number): void => {
   }
 });
 
+// What a tab keeps, which Node has none of.
+const kept = new Map<string, string>();
+
+Object.defineProperty(globalThis, 'sessionStorage', {
+  configurable: true,
+  value: {
+    getItem: (key: string): string | null => kept.get(key) ?? null,
+    setItem: (key: string, value: string): void => void kept.set(key, value),
+  },
+});
+
 const settle = async (): Promise<void> => {
     for (let i = 0; i < 6; i++) {
       await new Promise((resolve) => setTimeout(resolve, 0));
@@ -246,6 +257,143 @@ const settle = async (): Promise<void> => {
 
   closeAll();
   fails.clear();
+
+  // Two who share the page: asked once, and then each of their turns is the next to start.
+  const between = (from: string, next: string, game = 'one') => ({
+    name: next,
+    civilization: null,
+    between: { game, from, to: next },
+  });
+
+  offerPassOn(between('Ann', 'Bob'), uses());
+
+  expect(
+    'the first time, whoever is next may be anywhere',
+    [covered(), buttons()],
+    [false, ['Download the game', 'They’re here']]
+  );
+
+  await press('They’re here');
+  await press('Start my turn');
+  closeAll();
+  did.splice(0);
+
+  for (const [from, next] of [
+    ['Bob', 'Ann'],
+    ['Ann', 'Bob'],
+  ]) {
+    offerPassOn(between(from, next), uses());
+
+    expect(
+      `then ${next}’s turn is theirs to start, still covered`,
+      [covered(), buttons(), top()!.textContent!.includes(`${next}’s turn`)],
+      [true, ['Start my turn', 'Back'], true]
+    );
+
+    await press('Start my turn');
+
+    expect('and opened as it was', did.splice(0), ['keep', 'open']);
+
+    closeAll();
+  }
+
+  offerPassOn(between('Bob', 'Ann'), uses());
+  await press('Back');
+
+  expect(
+    'Back is how to pass it on as a file after all',
+    [covered(), buttons()],
+    [false, ['Download the game', 'They’re here']]
+  );
+
+  closeAll();
+
+  // As when somebody else has agreed that the computer should play for them, which offers it afresh.
+  offerPassOn(between('Bob', 'Ann'), uses());
+
+  expect(
+    'and who was gone back from isn’t taken to be there the next time',
+    covered(),
+    false
+  );
+
+  await press('They’re here');
+  await press('Start my turn');
+  closeAll();
+  did.splice(0);
+  offerPassOn(between('Bob', 'Ann'), uses());
+
+  expect('until they take a turn there again', covered(), true);
+
+  closeAll();
+
+  // Ending a turn with Enter, and pressing it once more, in either interface.
+  for (const look of ['classic', 'modern']) {
+    applyInterface(look, null);
+    offerPassOn(between('Ann', 'Bob'), uses());
+    top()!.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        bubbles: true,
+        cancelable: true,
+        key: 'Enter',
+      })
+    );
+    await settle();
+
+    expect(
+      `Enter doesn’t start the next player’s turn (${look})`,
+      [did.splice(0), covered(), buttons()],
+      [[], true, ['Start my turn', 'Back']]
+    );
+
+    closeAll();
+  }
+
+  applyInterface('classic', null);
+
+  for (const [whom, to] of [
+    ['a third, who hasn’t been here,', between('Bob', 'Cat')],
+    ['the same players in another game', between('Ann', 'Bob', 'two')],
+    [
+      'one whose own page has lost its connection',
+      { ...between('Ann', 'Bob'), gone: true },
+    ],
+  ] as [string, Parameters<typeof offerPassOn>[0]][]) {
+    offerPassOn(to, uses());
+    expect(`${whom} is offered the file`, covered(), false);
+    closeAll();
+  }
+
+  // It couldn't be opened, but they are here: they said so.
+  fails.add('open');
+  offerPassOn(between('Ann', 'Bob', 'three'), uses());
+  await press('They’re here');
+  await press('Start my turn');
+  closeAll();
+  fails.clear();
+  did.splice(0);
+  offerPassOn(between('Ann', 'Bob', 'three'), uses());
+  expect('one whose turn couldn’t be opened is still here', covered(), true);
+  closeAll();
+
+  // A save may say its game's id is anything.
+  for (const game of ['constructor', '__proto__']) {
+    offerPassOn(between('Ann', 'Bob', game), uses());
+
+    const first = covered();
+
+    await press('They’re here');
+    await press('Start my turn');
+    closeAll();
+    did.splice(0);
+    offerPassOn(between('Bob', 'Ann', game), uses());
+    expect(
+      `a game whose id is ${game} is as any other`,
+      [first, covered()],
+      [false, true]
+    );
+    closeAll();
+  }
 
   // Somebody whose connection has gone (#2128): said.
   offerPassOn({ ...to, gone: true }, uses());
