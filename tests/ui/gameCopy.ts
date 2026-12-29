@@ -215,7 +215,7 @@ expect(
 // Thousands put in before the same one, which an honest host never sends, are refused as quickly as any other: the
 //  page that reads them is somebody's game.
 expect(
-  'a great many put in before the same entity are placed, in the order given, without the page stopping for them',
+  'a great many put in before the same entity, which don’t make the copy they say, are refused without the page stopping for them',
   (() => {
     const at = Date.now(),
       made = withChanges(two, {
@@ -231,6 +231,28 @@ expect(
     return [made, Date.now() - at < 5000];
   })(),
   [null, true]
+);
+
+expect(
+  'several put in before the same entity stand in the order given',
+  (() => {
+    const ids = ['Y-1', 'Y-2', 'Y-3'],
+      wanted = copyOf(
+        {
+          ...second,
+          entities: [...second.entities, ...ids.map((id) => entity(id))],
+        },
+        two
+      ),
+      made = withChanges(two, {
+        from: two.fingerprint,
+        to: wanted.fingerprint,
+        add: ids.map((id) => [id, JSON.stringify(entity(id)), null]),
+      } as CopyChanges);
+
+    return made?.order.slice(-3) ?? null;
+  })(),
+  ['Y-1', 'Y-2', 'Y-3']
 );
 
 // What doesn't fit is refused whole.

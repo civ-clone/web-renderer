@@ -258,6 +258,70 @@ const settled = (): Promise<void> =>
     );
     expect('still with nothing asked of the host', link.got.length, 1);
 
+    // Asked for when the copy is already of the turn, it is kept at once; one for a turn the copy is past is not kept
+    //  at all, as that turn's is not this.
+    keeper.postMessage({
+      channel: 'save',
+      data: { name: 'at once', autosave: 'autosave', details: { turn: 2 } },
+    });
+    keeper.postMessage({
+      channel: 'save',
+      data: { name: 'too late', autosave: 'autosave', details: { turn: 1 } },
+    });
+    await moment();
+
+    expect(
+      'a save taken as a turn starts is kept at once from a copy of that turn, and never from a later one',
+      told.slice(4).map(({ channel, data }) => [channel, data.name]),
+      [['autosaveGame', 'at once']]
+    );
+
+    // The page is sent a game: another, for all this can tell, so the copy held isn't saved as it until the host
+    //  says it is of it.
+    link.say({ channel: 'gameData', data: {} });
+    await moment();
+    keeper.postMessage({ channel: 'save', data: { name: 'whose?' } });
+    keeper.postMessage({
+      channel: 'save',
+      data: { name: 'whose?', autosave: 'start', details: { turn: 2 } },
+    });
+    await moment();
+
+    expect(
+      'once the page is sent a game, the copy held is not saved as it',
+      told.slice(5).map(({ channel }) => channel),
+      ['gameData', 'saveFailed']
+    );
+
+    link.say({
+      channel: 'copy',
+      data: { ...about, turn: 2, held: 'another' },
+    });
+    await moment();
+
+    expect(
+      'nor where the host says another copy is the one, which is then asked for',
+      [told.length, link.got.slice(1)],
+      [7, [{ channel: 'copy', data: null }]]
+    );
+
+    link.say({
+      channel: 'copy',
+      data: { ...about, turn: 2, held: two.fingerprint },
+    });
+    await moment();
+    keeper.postMessage({ channel: 'save', data: { name: 'mine again' } });
+    await moment();
+
+    expect(
+      'until the host says the copy held is the one: the save that waited is kept, and a save is the copy again',
+      told.slice(7).map(({ channel, data }) => [channel, data.name]),
+      [
+        ['autosaveGame', 'whose?'],
+        ['saveGame', 'mine again'],
+      ]
+    );
+
     // What doesn't fit the copy held: the whole game is asked for, once for a round.
     link.say({ channel: 'copy', data: changes });
     link.say({ channel: 'copy', data: { ...changes, changes: 'nonsense' } });
@@ -267,7 +331,13 @@ const settled = (): Promise<void> =>
     expect(
       'what doesn’t fit the copy held is not kept, and the whole game is asked for once',
       [keeper.copy.fingerprint, link.got.slice(1)],
-      [two.fingerprint, [{ channel: 'copy', data: null }]]
+      [
+        two.fingerprint,
+        [
+          { channel: 'copy', data: null },
+          { channel: 'copy', data: null },
+        ],
+      ]
     );
 
     link.say({
@@ -283,7 +353,7 @@ const settled = (): Promise<void> =>
     expect(
       'and once more for the next round, where it still hasn’t come',
       link.got.length,
-      3
+      4
     );
 
     link.say({ channel: 'copy', data: whole });
@@ -295,7 +365,7 @@ const settled = (): Promise<void> =>
     expect(
       'and again once it has come',
       [keeper.copy.fingerprint, link.got.length],
-      [one.fingerprint, 4]
+      [one.fingerprint, 5]
     );
 
     // A new connection is told which copy is held.

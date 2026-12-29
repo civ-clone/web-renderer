@@ -62,6 +62,8 @@ export class GuestWorker extends EventTarget {
   // The turn of what last didn't fit the copy, for which the whole game was asked again: asked once for a round,
   //  whatever else comes meanwhile, as the host answers once for one.
   #copyAsked: number | null | undefined = undefined;
+  // Whether the page has been sent a game since the copy was last known to be of it.
+  #stale: boolean = false;
   // The autosave the page asked for that waits for the copy to be of its turn: the latest only.
   #autosave: {
     name: string;
@@ -166,23 +168,18 @@ export class GuestWorker extends EventTarget {
       return false;
     }
 
-    const file =
-        typeof data?.name === 'string'
-          ? this.copy.file(data.name)
-          : this.copy.file(),
-      details =
-        data?.details === undefined
-          ? {}
-          : { details: { ...data.details, game: this.copy.game } },
-      say = (channel: string, said: object): void =>
-        void this.dispatchEvent(
-          new MessageEvent('message', { data: { channel, data: said } })
-        );
+    const say = (channel: string, said: object): void =>
+      void this.dispatchEvent(
+        new MessageEvent('message', { data: { channel, data: said } })
+      );
 
     // The game carried over to a new page isn't this page's to carry: said, as the page waits on an answer. Loaded
     //  again, the page joins the game as it is.
     if (data?.handOver === true) {
-      say('saveFailed', { message: t('Network.noCarry'), handOver: true });
+      // Not before this returns: a worker never answers while it is still being told.
+      queueMicrotask((): void =>
+        say('saveFailed', { message: t('Network.noCarry'), handOver: true })
+      );
 
       return true;
     }
@@ -212,14 +209,23 @@ export class GuestWorker extends EventTarget {
       return true;
     }
 
-    // Asked for by the player: said, where the host hasn't sent the game to keep yet.
+    // Asked for by the player: said, where the host hasn't sent the game to keep yet, or hasn't yet sent the one
+    //  the page now has.
+    const file = this.#stale ? null : this.copy.file(name);
+
     if (file === null) {
       say('saveFailed', { message: t('Network.noCopy') });
 
       return true;
     }
 
-    say('saveGame', { name, data: file, ...details });
+    say('saveGame', {
+      name,
+      data: file,
+      ...(data.details === undefined
+        ? {}
+        : { details: { ...data.details, game: this.copy.game } }),
+    });
 
     return true;
   }
@@ -232,15 +238,22 @@ export class GuestWorker extends EventTarget {
 
     if (
       waiting === null ||
+      this.#stale ||
       turn === null ||
       (waiting.turn !== null && turn < waiting.turn)
     ) {
       return;
     }
 
-    const file = this.copy.file(waiting.name);
-
     this.#autosave = null;
+
+    // Of a later turn than was asked for: that turn's is not this, and the later turn asks for its own.
+    if (waiting.turn !== null && turn > waiting.turn) {
+      return;
+    }
+
+    const file = this.copy.file(waiting.name),
+      game = this.copy.game;
 
     if (file === null) {
       return;
@@ -259,7 +272,7 @@ export class GuestWorker extends EventTarget {
                 ...(waiting.details === undefined
                   ? {}
                   : {
-                      details: { ...waiting.details, game: this.copy.game },
+                      details: { ...waiting.details, game },
                     }),
               },
             },
@@ -272,6 +285,7 @@ export class GuestWorker extends EventTarget {
   terminate(): void {
     this.#pipe?.close();
     this.#pipe = null;
+    this.#autosave = null;
   }
 
   // In the order they came, each once the one before it has been handed on.
@@ -302,6 +316,7 @@ export class GuestWorker extends EventTarget {
             round = typeof turn === 'number' ? turn : null;
 
           if (fits) {
+            this.#stale = false;
             this.#copyAsked = undefined;
             this.#autosaved();
           } else if (
@@ -321,6 +336,12 @@ export class GuestWorker extends EventTarget {
           this.onHost(host);
 
           return;
+        }
+
+        // The game, sent whole to the page: a new one, a loaded one, or the same again. Whichever, the copy held isn't
+        //  known to be of it until the host says so, with the copy or with which copy it should be.
+        if (channel === 'gameData') {
+          this.#stale = true;
         }
 
         const ready =

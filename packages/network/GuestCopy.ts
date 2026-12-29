@@ -39,7 +39,7 @@ export class GuestCopy {
    * asked for.
    */
   async take(sent: unknown): Promise<boolean> {
-    const { game, turn, opensAs, whole, fingerprint, changes } = (sent ??
+    const { game, turn, opensAs, whole, fingerprint, changes, held } = (sent ??
       {}) as { [key: string]: unknown };
 
     if (
@@ -48,6 +48,16 @@ export class GuestCopy {
       typeof turn !== 'number'
     ) {
       return false;
+    }
+
+    // Only which copy this should be: it is, or it isn't.
+    if (typeof held === 'string') {
+      return (
+        this.#copy !== null &&
+        this.#game === game &&
+        this.#turn === turn &&
+        this.#copy.fingerprint === held
+      );
     }
 
     try {

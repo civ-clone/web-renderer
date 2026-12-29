@@ -800,6 +800,10 @@ Everybody in a game played live holds the whole of it, and not the host alone.
   copies, since unpacked they are tens of megabytes late in a game.
 - **A guest who connects again says which copy they hold,** with the word that they are here. It only ever decides
   whether they are sent the game whole. A page loaded again holds none, and is sent it whole.
+- **A copy is only saved as the game the page has.** When a guest's page is sent a game (a new one, a loaded one, or
+  the same again), its copy isn't known to be of that game until the host sends the copy, or says which copy it
+  should be (`held`). A save asked for meanwhile is refused, and a save taken as a turn starts waits for the copy to
+  be of that turn.
 - **A guest's Save Game writes their copy out,** and so does their page's autosave, kept in their own browser. Before
   this a guest's Save Game did nothing. The file is the game as the round started, not as it is at that moment: their
   moves since are in the next round's. Opened with Load Game, it is theirs to host from or to pass on.

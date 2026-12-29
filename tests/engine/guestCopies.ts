@@ -331,7 +331,9 @@ loading === -1 &&
       kinds = (from: number = 0): string[] =>
         copies()
           .slice(from)
-          .map(({ data }) => ('whole' in data ? 'whole' : 'changes')),
+          .map(({ data }) =>
+            'whole' in data ? 'whole' : 'held' in data ? 'held' : 'changes'
+          ),
       // What is packed takes a moment to be sent: waited for until nothing more comes.
       settled = async (): Promise<void> => {
         for (let had = -1; had !== copies().length; ) {
@@ -486,9 +488,9 @@ loading === -1 &&
     await settled();
 
     expect(
-      'a guest back with the copy they would be sent is sent nothing',
-      kinds(had),
-      []
+      'a guest back with the copy they would be sent is sent only that it is the one, which it is',
+      [kinds(had), await kept.take(copies().at(-1)!.data)],
+      [['held'], true]
     );
 
     receivers.get('remote')!({ seat: 'guest', here: true, copy: 'another' });
@@ -504,7 +506,7 @@ loading === -1 &&
 
     expect(
       'one back with another, with nothing that could be one, or with none, is sent it whole',
-      kinds(had),
+      kinds(had).slice(1),
       ['whole', 'whole', 'whole']
     );
     taken = copies().length;
@@ -571,7 +573,7 @@ loading === -1 &&
     );
 
     const sizes = copies().map(
-      ({ data }) => (data.whole ?? data.changes).length
+      ({ data }) => (data.whole ?? data.changes ?? '').length
     );
 
     // The file their copy writes loads, as their own player's, at a page of their own: the host's seat is then

@@ -383,14 +383,22 @@ export const withChanges = (
 export const sizeOfChanges = (changes: CopyChanges): number =>
   JSON.stringify(changes).length;
 
-/** What a player somewhere else is sent of the game for their copy: the whole of it, or what changed. Each packed. */
+/**
+ * What a player somewhere else is sent of the game for their copy: the whole of it, or what changed, each packed; or
+ * only which copy they should be holding (`held`), where they said they hold one and the game was sent to their page
+ * again.
+ */
 export type GameCopySent = {
   /** Which game it is. */
   game: string;
   turn: number;
   /** The player whose copy it is, for the file their copy writes out. */
   opensAs: string;
-} & ({ whole: string; fingerprint: string } | { changes: string });
+} & (
+  | { whole: string; fingerprint: string }
+  | { changes: string }
+  | { held: string }
+);
 
 /** How long a fingerprint may be, as somebody else says theirs. */
 const LONGEST_FINGERPRINT = 32;

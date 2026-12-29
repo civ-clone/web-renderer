@@ -188,6 +188,7 @@ export class Game implements IGame {
   // The copy of the whole game last sent to the players somewhere else (#2128), for the next to be sent as what
   //  changed since, and the fingerprint of the copy each of them is taken to hold: those who aren't are sent it whole.
   #copy: GameCopy | null = null;
+  #copyTurn: number = 0;
   #copiesHeld: Map<string, string> = new Map();
   // Those who have asked for the whole game again this round: once is enough, whatever their page says.
   #copiesAsked: Set<string> = new Set();
@@ -1253,6 +1254,13 @@ export class Game implements IGame {
           this.#sendCopies(false);
         } else {
           this.#copiesHeld.set(envelope.seat, held);
+          // Said, as their page has just been sent the game again and can't otherwise tell that its copy is of it.
+          remote.transport.send('copy', {
+            game: gameIdInstance.value(),
+            turn: this.#copyTurn,
+            opensAs: remote.client.player().id(),
+            held,
+          });
         }
       }
     }
@@ -1287,10 +1295,12 @@ export class Game implements IGame {
     if (fresh || before === null) {
       try {
         this.#copy = copyOf(this.#file(''), before);
+        this.#copyTurn = turnInstance.value();
       } catch (error) {
         // A game that can't be written out is still played: nobody's copy is brought up to date, and each is sent
         //  the whole game when it next can be.
         console.warn(error);
+        this.#copy = null;
         this.#copiesHeld.clear();
 
         return;
@@ -1299,7 +1309,8 @@ export class Game implements IGame {
 
     const copy = this.#copy!,
       changed = before !== null && before !== copy,
-      turn = turnInstance.value(),
+      // The turn it was made in, which a later send of it is still of.
+      turn = this.#copyTurn,
       game = gameIdInstance.value(),
       // Whose copy is the one before, and so is sent what changed; and who is sent it whole.
       current: string[] = [],
