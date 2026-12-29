@@ -545,7 +545,20 @@ const play = (name: string, from: string, to?: string): void => {
 
         receivers.get('remote')!({ seat: 'cat', here: true });
         await until(() => needed() === 2);
-        report.votes = [without, needed()];
+
+        // Her page loading again changes nothing: nobody has asked, and it takes what it took, so the game isn't
+        //  offered again for it.
+        const offers = sent.filter(
+          ({ channel }) => channel === 'passOn'
+        ).length;
+
+        receivers.get('remote')!({ seat: 'cat', here: true });
+        await new Promise((resolve) => setTimeout(resolve, 200));
+        report.votes = [
+          without,
+          needed(),
+          sent.filter(({ channel }) => channel === 'passOn').length - offers,
+        ];
       }
 
       // Ann asks for the computer to play for him: Cat is asked, and Bob, who isn't there, is not.
@@ -1035,7 +1048,7 @@ if (scenario !== null) {
   const counted = run('host', first, '', 'counted');
 
   expect(
-    'what it takes follows who is there to say, as one of them goes and comes back; and one going without saying leaves those who are there to decide: what had been agreed is then enough, the game goes on, and its history says so once',
+    'what it takes follows who is there to say, as one of them goes and comes back, and is said again only when it changes; and one going without saying leaves those who are there to decide: what had been agreed is then enough, the game goes on, and its history says so once',
     [
       counted.refused,
       counted.failed,
@@ -1046,7 +1059,7 @@ if (scenario !== null) {
         (handover) => handover.seat === Bob && handover.computer === true
       ).length,
     ],
-    [null, null, [1, 2], true, [Bob], 1]
+    [null, null, [1, 2, 0], true, [Bob], 1]
   );
 
   const voted = run('host', played, '', 'voted');
