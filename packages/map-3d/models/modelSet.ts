@@ -4,6 +4,7 @@
 import { PLANT_KINDS } from '@civ-clone/ui-models-builtin/vegetation';
 import { IMPROVEMENTS } from '@civ-clone/ui-models-builtin/improvements';
 import { BUILT_IN_FEATURES } from '@civ-clone/ui-models-builtin/naturalWonders';
+import { LANDMARKS } from '@civ-clone/ui-models-builtin/landmarks';
 
 /**
  * A licence, or a credit's, by name and link; and, where it asks for one (CC BY, CC BY-SA), the credit shown wherever
@@ -93,7 +94,9 @@ export type ModelManifest = {
   //  plugin's tile improvements, where it draws any, by the engine's name for it (`HolySite`), by a model, in place of
   //  the look the plugin gives it (`improvementLooks` on the page), which it still needs; and each of a game's plugin's
   //  natural wonders, where it draws any, by the engine's name for its feature (`MountFuji`), by a model, in place of
-  //  the look the plugin gives it (`naturalWonderLooks` on the page), which it still needs.
+  //  the look the plugin gives it (`naturalWonderLooks` on the page), which it still needs; and each of a game's plugin's
+  //  city buildings, where it draws any, by the engine's name for it (`BeaconTower`), by a model, in place of the
+  //  landmark the plugin has it drawn as (`landmarkLooks` on the page), which it still needs.
   names: {
     unit: { [type: string]: string };
     plant?: { [plant: string]: string };
@@ -102,6 +105,7 @@ export type ModelManifest = {
     pond?: { [kind: string]: string };
     improvement?: { [improvement: string]: string };
     naturalWonder?: { [naturalWonder: string]: string };
+    building?: { [building: string]: string };
   };
 };
 
@@ -461,6 +465,35 @@ export const readModelManifest = (json: unknown): ModelManifest | string => {
     return `natural wonder ${unnatural[0]}: not a plugin's natural wonder, or drawn by a model the set hasn't, or that draws anything else`;
   }
 
+  if (names.building !== undefined && !isObject(names.building)) {
+    return 'building names not a list of city buildings';
+  }
+
+  // A game's plugin's city building by the engine's name for it, letters only, and none the map draws as a landmark by
+  //  code of its own (`LANDMARKS`: a temple, a palace and the rest), which no plugin can give a look, nor one every
+  //  object has; drawn by a model the set has, laid as big as its site, as a Wonder's is, so by none that draws
+  //  anything else.
+  const natural = new Set(Object.values(names.naturalWonder ?? {})),
+    unbuilt = Object.entries(names.building ?? {}).find(
+      ([building, id]) =>
+        !/^[A-Za-z]+$/.test(building) ||
+        building in Object.prototype ||
+        (LANDMARKS as readonly string[]).includes(building) ||
+        !isText(id) ||
+        !Object.prototype.hasOwnProperty.call(models, id) ||
+        planted.has(id) ||
+        special.has(id) ||
+        wondered.has(id) ||
+        ponded.has(id) ||
+        improved.has(id) ||
+        natural.has(id) ||
+        Object.values(names.unit as Record<string, unknown>).includes(id)
+    );
+
+  if (unbuilt !== undefined) {
+    return `building ${unbuilt[0]}: not a plugin's city building, or drawn by a model the set hasn't, or that draws anything else`;
+  }
+
   // Each model with its rigged copy as far as the map can play it, or none.
   return {
     ...json,
@@ -553,6 +586,43 @@ export const naturalWondersOf = (
   );
 
   return naturalWonders;
+};
+
+/** The plugins' city buildings each of `manifest`'s models draws, by the model: none, for a set that names none. */
+export const buildingsOf = (manifest: ModelManifest): Map<string, string[]> => {
+  const buildings = new Map<string, string[]>();
+
+  Object.entries(manifest.names.building ?? {}).forEach(([building, id]) =>
+    buildings.set(id, [...(buildings.get(id) ?? []), building])
+  );
+
+  return buildings;
+};
+
+/**
+ * What two of `sets` both draw, of one kind of thing a set names its models by (`unit`, `building`), each once: the
+ *  sets that ship with civ.one draw none, as the map draws each with the earliest set's, and the later's would never
+ *  be seen.
+ */
+export const drawnByTwo = (
+  sets: readonly { names: { [kind: string]: unknown } }[],
+  kind: keyof ModelManifest['names']
+): string[] => {
+  const drawn = sets.map(({ names }) => {
+    const named = names[kind];
+
+    return isObject(named) ? Object.keys(named) : [];
+  });
+
+  return [
+    ...new Set(
+      drawn.flatMap((each, index) =>
+        each.filter((name) =>
+          drawn.slice(index + 1).some((later) => later.includes(name))
+        )
+      )
+    ),
+  ];
 };
 
 /** The Wonders each of `manifest`'s models draws, by the model: none, for a set that names none. */
