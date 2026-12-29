@@ -58,8 +58,9 @@ export interface Notice {
   /** Over everything else, which waits until it's gone. */
   modal?: boolean;
   /** Which notice it is, for an interface that shows some its own way: `pick-tile` is answered on the map, so it's best
-   *  kept out of the map's way. */
-  name?: 'pick-tile' | 'welcome';
+   *  kept out of the map's way; `hand-over` is read while two players change places at one page, so the game behind it
+   *  is covered. */
+  name?: 'pick-tile' | 'welcome' | 'hand-over';
   /** A tip (#1295), and which: it can be told that no more are wanted, which is done as it closes. */
   tip?: { name: string; stopLabel: string; stop: () => void };
 }

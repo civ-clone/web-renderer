@@ -233,8 +233,14 @@ declare global {
     // The turn has come of a person who isn't at this page (#2128), and the game waits for them: it is theirs to be
     //  sent, as a save. Their name as the game was set up with it, and their civilization, by class name, where the
     //  player here has met them.
+    //  `seats` is who plays from a page of their own, for the game to be opened at this page with them still in it
+    //  (#161).
     passOn: TransportData<
-      { name: string | null; civilization: string | null },
+      {
+        name: string | null;
+        civilization: string | null;
+        seats?: SeatChanges;
+      },
       never
     >;
     // The game's history of being passed on (#2128), as it now is, for the browser to remember: which game, how many

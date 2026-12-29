@@ -95,3 +95,8 @@
 .window.pick-tile.size-auto {
   min-width: 0;
 }
+
+// Read while two players change places at one page (#161): nothing of the game that was open shows behind it.
+.window.hand-over.modal::backdrop {
+  background: var(--ui-shade, Canvas);
+}

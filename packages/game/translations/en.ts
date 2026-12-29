@@ -37,10 +37,19 @@ i18next.addResources('en', 'default', {
   'Observer.watching': 'Watching: the computer players are taking their turns…',
   // The turn has come of a person who plays at a page of their own (#2128): the game is theirs to be sent, as a file.
   'PassOn.body':
-    'Download the game and send them the file. They open it with Load Game, play their turn, and pass it on in the same way.',
+    'If they play somewhere else, download the game and send them the file. They open it with Load Game, play their turn, and pass it on in the same way. If they are here with you, they can take their turn at this page.',
   'PassOn.done': 'I have the file',
   'PassOn.download': 'Download the game',
   'PassOn.download-again': 'Download it again',
+  // Or they take their turn at this same page (#161).
+  'PassOn.here': 'They’re here',
+  'PassOn.here.back': 'Back',
+  'PassOn.here.body':
+    'Change places now. The game is hidden until the next player says they are ready.',
+  'PassOn.here.opening': 'Opening the game…',
+  'PassOn.here.start': 'Start my turn',
+  'PassOn.here.title': 'The next player’s turn',
+  'PassOn.here.title.named': '{{- name}}’s turn',
   'PassOn.not-saved':
     'The game couldn’t be saved to pass on. It waits here until it has been.',
   'PassOn.only-copy':

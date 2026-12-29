@@ -1999,6 +1999,22 @@ export class Game implements IGame {
         reader !== null && hasMet(reader, player, registries)
           ? player.civilization().sourceClass().name
           : null,
+      seats: Object.fromEntries(
+        Array.from(this.#remotes)
+          .filter(([, remote]) => remote.client.player() !== player)
+          .map(([id, remote]) => {
+            const name = this.#seats.get(remote.client)?.name;
+
+            return [
+              remote.client.player().id(),
+              {
+                kind: 'human' as const,
+                ...(name === undefined ? {} : { name }),
+                remote: id,
+              },
+            ];
+          })
+      ),
     });
   }
 

@@ -493,11 +493,12 @@ export const loadSaveFromFile = async (
 
 /**
  * Loads `load`: on this page, where it can be (#673), where nothing is handed over and nothing reloads, or by handing
- *  it over to the page a reload brings. Rejects, once it has said so, when it can't be handed over.
+ *  it over to the page a reload brings. Rejects, once it has said so, when it can't be handed over, or where the page
+ *  is already leaving its game.
  */
 export const loadSave = async (load: PendingLoad): Promise<void> => {
   if (loadHere !== null) {
-    loadHere(load);
+    await loadHere(load);
 
     return;
   }
@@ -510,7 +511,7 @@ export const handOverLoad = (load: PendingLoad): Promise<void> =>
   handOverSave(load.data, load.seats, undefined, load.repair, load.fixAs);
 
 /** Loads a save on the page as it is: whatever game is open is taken down, and the save's put in its place. */
-export type SaveLoader = (load: PendingLoad) => void;
+export type SaveLoader = (load: PendingLoad) => void | Promise<void>;
 
 let loadHere: SaveLoader | null = null;
 

@@ -1,0 +1,250 @@
+// The game stops to be passed on (#2128, `game/lib/passOn`): the file is offered until the player says they have it,
+//  or the next player takes their turn at the same page (#161), behind a cover, with the file kept before the game
+//  that is open is taken down for it.
+
+// Must stay first: `Window.ts` reads `document.body` as it loads.
+import './lib/dom';
+import './lib/interfaces';
+
+import { applyInterface } from '@civ-clone/ui-platform/lib/interfaceMode';
+import i18next from 'i18next';
+import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
+import offerPassOn from '../../packages/game/lib/passOn';
+
+const failures: string[] = [];
+let checks = 0,
+  finished = false;
+
+const expect = (description: string, actual: unknown, expected: unknown) => {
+  checks++;
+
+  if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+    failures.push(
+      `${description}\n    expected: ${JSON.stringify(
+        expected
+      )}\n    actual:   ${JSON.stringify(actual)}`
+    );
+  }
+};
+
+// A suite that stops before its checks would otherwise exit 0 (#473).
+process.on('exit', (code: number): void => {
+  if (code === 0 && !finished) {
+    process.stderr.write(`FAIL passOn: stopped after ${checks} checks\n`);
+    process.exitCode = 1;
+  }
+});
+
+const settle = async (): Promise<void> => {
+    for (let i = 0; i < 6; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+  },
+  open = (): HTMLElement[] =>
+    Array.from(
+      document.querySelectorAll<HTMLElement>(
+        'dialog.window:not(.ui-window-ghost)'
+      )
+    ),
+  top = (): HTMLElement | undefined => open().pop(),
+  buttons = (): string[] =>
+    Array.from(top()?.querySelectorAll<HTMLElement>('button') ?? [])
+      .map(({ textContent }) => textContent?.trim() ?? '')
+      .filter((label) => label !== ''),
+  press = async (label: string): Promise<void> => {
+    Array.from(top()!.querySelectorAll<HTMLElement>('button'))
+      .find(({ textContent }) => textContent?.trim() === label)!
+      .click();
+
+    await settle();
+  },
+  covered = (): boolean => top()?.classList.contains('hand-over') === true,
+  escape = async (): Promise<void> => {
+    top()!.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        bubbles: true,
+        cancelable: true,
+        key: 'Escape',
+      })
+    );
+
+    await settle();
+  };
+
+(async (): Promise<void> => {
+  await i18next.init({ ...i18nOptions, lng: 'en' });
+  await import('./lib/strings');
+
+  applyInterface('classic', null);
+
+  const did: string[] = [],
+    fails = new Set<string>(),
+    step =
+      <Result>(name: string, result: Result) =>
+      async (): Promise<Result> => {
+        did.push(name);
+
+        if (fails.has(name)) {
+          throw new Error(`no ${name}`);
+        }
+
+        return result;
+      },
+    uses = (kept: boolean = true) => ({
+      download: step('download', undefined),
+      keep: step('keep', kept),
+      open: step('open', undefined),
+      toMenu: (): void => void did.push('toMenu'),
+      notWritten: (error: unknown): void =>
+        void did.push(`said: ${(error as Error).message}`),
+    }),
+    to = { name: 'Bob', civilization: null },
+    closeAll = (): void => open().forEach((window) => window.remove());
+
+  offerPassOn(to, uses());
+
+  expect(
+    'the game is offered as a file, or to whoever is here; not yet as had',
+    [buttons(), covered()],
+    [['Download the game', 'They’re here'], false]
+  );
+
+  await escape();
+
+  expect('and can’t be put aside', open().length, 1);
+
+  await press('Download the game');
+
+  expect(
+    'downloaded, the player can say they have it',
+    [did.splice(0), buttons()],
+    [['download'], ['Download it again', 'I have the file', 'They’re here']]
+  );
+
+  await press('I have the file');
+
+  expect(
+    'which leaves the game',
+    [did.splice(0), open().length],
+    [['toMenu'], 0]
+  );
+
+  // A download that can't be made is said, and nothing is had.
+  fails.add('download');
+  offerPassOn(to, uses());
+  await press('Download the game');
+
+  expect(
+    'a download that fails is said, and the file is still to be had',
+    [did.splice(0), buttons()],
+    [
+      ['download', 'said: no download'],
+      ['Download the game', 'They’re here'],
+    ]
+  );
+
+  fails.clear();
+
+  // They're here: covered while they change places, and nothing is opened yet.
+  await press('They’re here');
+
+  expect(
+    'whoever is next is asked to say they are there, over a cover, with nothing opened',
+    [did.splice(0), buttons(), covered(), /Bob/.test(top()!.textContent ?? '')],
+    [[], ['Start my turn', 'Back'], true, true]
+  );
+
+  await escape();
+
+  expect(
+    'a stray Escape leaves the cover where it is',
+    [covered(), buttons()],
+    [true, ['Start my turn', 'Back']]
+  );
+
+  await press('Back');
+
+  expect(
+    'Back is the offer again',
+    [covered(), buttons()],
+    [false, ['Download the game', 'They’re here']]
+  );
+
+  await press('They’re here');
+  await press('Start my turn');
+
+  expect(
+    'started, the file is kept in the browser before it is opened, behind a cover that has no answers',
+    [did.splice(0), covered(), buttons()],
+    [['keep', 'open'], true, []]
+  );
+
+  closeAll();
+
+  // The browser won't keep it: handed to the player instead, before it is opened.
+  offerPassOn(to, uses(false));
+  await press('They’re here');
+  await press('Start my turn');
+
+  expect(
+    'a file the browser won’t keep is downloaded before it is opened',
+    did.splice(0),
+    ['keep', 'download', 'open']
+  );
+
+  closeAll();
+
+  // Neither: nothing is opened, as the game would be gone with nothing holding the turn.
+  fails.add('download');
+  offerPassOn(to, uses(false));
+  await press('They’re here');
+  await press('Start my turn');
+
+  expect(
+    'a file that can be neither kept nor downloaded is not opened: it is said, and they are asked again, still covered',
+    [did.splice(0), covered(), buttons()],
+    [['keep', 'download', 'said: no download'], true, ['Start my turn', 'Back']]
+  );
+
+  closeAll();
+  fails.clear();
+
+  // Already downloaded: not kept again.
+  offerPassOn(to, uses());
+  await press('Download the game');
+  await press('They’re here');
+  await press('Start my turn');
+
+  expect('a file already downloaded is opened as it is', did.splice(0), [
+    'download',
+    'open',
+  ]);
+
+  closeAll();
+
+  // It can't be opened, which whatever couldn't has said: asked again, and not said twice.
+  fails.add('open');
+  offerPassOn(to, uses());
+  await press('They’re here');
+  await press('Start my turn');
+
+  expect(
+    'a game that isn’t opened leaves them asked again, still covered, with one cover and nothing said twice',
+    [did.splice(0), covered(), buttons(), open().length],
+    [['keep', 'open'], true, ['Start my turn', 'Back'], 1]
+  );
+
+  finished = true;
+
+  if (failures.length) {
+    process.stderr.write(
+      `FAIL passOn (${failures.length} of ${checks}):\n  ${failures.join(
+        '\n  '
+      )}\n`
+    );
+    process.exit(1);
+  }
+
+  process.stdout.write(`PASS passOn (${checks} checks)\n`);
+  process.exit(0);
+})();

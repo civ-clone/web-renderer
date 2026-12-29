@@ -53,7 +53,11 @@ type Report = {
   // Who the page was asked to pass things on to that isn't connected.
   strays: string[];
   bound: string[];
-  passedOn: { name: string | null; civilization: string | null } | null;
+  passedOn: {
+    name: string | null;
+    civilization: string | null;
+    seats?: unknown;
+  } | null;
   stoppedAt: string | null;
   // The turn handed over at the host's own page, if it was.
   turnStarted: boolean;
@@ -608,6 +612,11 @@ if (scenario !== null) {
     'the host plays their own seat, and the game stops for the one away',
     [later.sentWhole, later.passedOn?.name],
     [[Cat], 'Ann']
+  );
+  expect(
+    'said with who plays from a page of their own, for the game to be opened at this page with them still in it',
+    later.passedOn?.seats,
+    { [Bob]: { kind: 'human', name: 'Bob', remote: 'bob' } }
   );
 
   // Gone before the game is back.
