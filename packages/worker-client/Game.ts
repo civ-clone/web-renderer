@@ -423,17 +423,6 @@ export class Game implements IGame {
         this.#remotes.forEach(({ client }) => client.greet());
       }
 
-      // The turn of somebody whose connection has gone waits for them (#2128), unless the computer plays for them.
-      this.#remotes.forEach(({ client }, id): void => {
-        if (
-          client.player() === player &&
-          this.#copiesGone.has(id) &&
-          !this.#playedFor.has(id)
-        ) {
-          this.#passOn(player);
-        }
-      });
-
       this.#remotes.forEach(({ client, transport }) => {
         const notice = playerProgress(
           player,
@@ -444,6 +433,18 @@ export class Game implements IGame {
 
         if (notice !== null) {
           transport.send('notification', notice);
+        }
+      });
+
+      // The turn of somebody whose connection has gone waits for them (#2128), unless the computer plays for them: said to the
+      //  others after whose turn it is, so that it is what they are left reading.
+      this.#remotes.forEach(({ client }, id): void => {
+        if (
+          client.player() === player &&
+          this.#copiesGone.has(id) &&
+          !this.#playedFor.has(id)
+        ) {
+          this.#passOn(player);
         }
       });
 
@@ -1970,7 +1971,7 @@ export class Game implements IGame {
 
   // The same for each player somewhere else (#162), as the loaded game goes on: a game that starts sends it as its
   //  first turn does. One whose turn it is has it from the turn; one who went while the game was being put back is
-  //  played for, as anybody who goes is.
+  //  waited for, as anybody who goes is.
   #greetRemotes(): void {
     const [current] = defaultGame.currentPlayers.entries(),
       connected = new Set<string>(this.#remoteSeats);
@@ -1980,6 +1981,9 @@ export class Game implements IGame {
     this.#remotes.forEach(({ client, transport }, id): void => {
       // Gone while the game was being put back: waited for, as anybody who goes is.
       if (!connected.has(id)) {
+        // Their going may have been heard before there was a game to wait in, and taken as the computer's to play.
+        this.#playedFor.delete(id);
+        client.setAutomationEnabled(false);
         client.wait(this.#turnOf(client));
         this.#copiesGone.add(id);
 

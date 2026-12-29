@@ -49,8 +49,14 @@ export const registerRevolutionOffers = (
       return;
     }
 
+    // A player who is waited for (#2128) is coming back: no revolution is started for them, and they can start one
+    //  themselves.
+    if (!ctx.automation.enabled && ctx.automation.answers) {
+      return;
+    }
+
     // Automation's computer player takes it as it would its own, if it takes offers at all.
-    if (ctx.automation.answers) {
+    if (ctx.automation.enabled) {
       const client = ctx.automation.client as AIClient & {
         governmentAvailable?: (GovernmentType: typeof Government) => boolean;
       };
@@ -73,7 +79,8 @@ export const registerRevolutionOffers = (
         } as any)
       )
       .then((accepted) => {
-        if (accepted !== true) {
+        // Not taken for somebody who went while it was asked, whatever was answered for them.
+        if (accepted !== true || ctx.automation.answers) {
           return;
         }
 

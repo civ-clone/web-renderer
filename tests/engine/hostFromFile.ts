@@ -440,7 +440,8 @@ const play = (name: string, from: string, to?: string): void => {
       finish();
     }
 
-    // Bob goes while the game is being put back: the computer plays for him, as for anybody who goes.
+    // Bob goes while the game is being put back: he is waited for, as anybody who goes is. The page says both that
+    //  nobody is connected and that he has gone, as the host's page does.
     if (how === 'left') {
       say(['bob']);
       receivers.get('load')!({
@@ -448,6 +449,7 @@ const play = (name: string, from: string, to?: string): void => {
         seats: { [Bob]: seat('Bob', 'bob'), [Ann]: mine },
       });
       receivers.get('setOption')!({ name: 'remoteSeats', value: [] });
+      receivers.get('remote')!({ seat: 'bob', gone: true });
 
       await passOn();
 

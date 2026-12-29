@@ -104,7 +104,8 @@ export const registerIncidentOffers = (
           return;
         }
 
-        if (accepted === true) {
+        // They went while it was asked, and it was answered for them: let pass, whatever that answer was.
+        if (accepted === true && !ctx.automation.answers) {
           rules.accept(perpetrator, victim);
         } else {
           rules.decline(perpetrator, victim);

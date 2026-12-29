@@ -365,15 +365,17 @@ export class DataTransferClient extends Client implements IClient {
 
   /**
    * Whoever played this seat has gone, and is waited for (#2128): nobody plays it, so a turn of theirs waits until
-   * they are back, or the game is passed on to them as a file. No meeting is opened with them meanwhile, and they
-   * answer no offers. The others may still have the computer play for them (`leave`).
+   * they are back, or the game is passed on to them as a file. No meeting is opened with them meanwhile, and what
+   * they are asked outside a turn of their own is answered for them (`Automation#answers`). The others may still have
+   * the computer play for them (`leave`).
    */
   wait(theirTurn: () => boolean): void {
     setMinded(this.player(), true);
     this.#waiting = theirTurn;
     this.#context.automation.setStandingIn((): boolean => !theirTurn());
 
-    // What they were asked outside a turn of their own keeps somebody else waiting: answered as the computer would.
+    // What they were asked outside a turn of their own keeps somebody else waiting: answered for them, and an offer
+    //  among it is let pass, whatever the answer (`incidentOffers`, `revolutionOffers`).
     if (!theirTurn()) {
       this.#choicePrompt.abandon();
     }
