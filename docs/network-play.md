@@ -4,8 +4,9 @@ How two or more browsers play one game with no game server: one player's page ho
 from a link. This is the design for the connecting part of [#162](https://github.com/civ-clone/web-renderer/issues/162),
 with the sources it rests on, and a record of the proof of concept that shows it working.
 
-Checked on 2026-12-08; where it stands and what is next were brought up to date on 2026-12-29. Numbers in square brackets are the [references](#references) at the end. Where a source says
-less than is commonly claimed for it, that is said here.
+Checked on 2026-12-08; where it stands and what is next were brought up to date on 2026-12-29. Numbers in square
+brackets are the [references](#references) at the end. Where a source says less than is commonly claimed for it,
+that is said here.
 
 ## Where this stands
 
@@ -23,8 +24,9 @@ less than is commonly claimed for it, that is said here.
 - **A first cut in civ.one, behind `?p2p=1`:** civ-clone/web-renderer#1798, merged and not offered in any menu
   without the flag. The host's page shows a link and relays between the worker and each guest; the worker gives each
   guest's seat a transport and a client of its own, so the visibility filter that serves the local player serves
-  them; a guest's page has no worker. A guest whose connection goes is waited for, then played by the computer until
-  they are back. What it doesn't do yet is in civ-clone/web-renderer#1830. It also has no setting yet for ICE servers
+  them; a guest's page has no worker. In that first cut a guest whose connection went was waited for, then played by the
+  computer until they were back; that has since changed (the game waits, and is offered as a file, below). What it
+  doesn't do yet is in civ-clone/web-renderer#1830. It also has no setting yet for ICE servers
   or the rendezvous, and doesn't keep the host's signing key, so a host that loads its page again makes a new link.
 - **Played by hand in civ.one:** a Chrome host and a Firefox guest on one machine, past turn 80.
 - **Talks between two people are built in part** ([below](#talks-between-two-people)): one sends an offer and the other
@@ -41,8 +43,8 @@ less than is commonly claimed for it, that is said here.
   - a guest whose connection goes being waited for, and the game offered to pass on to them as a file;
   - the computer playing for somebody who has stopped, once the others agree;
   - a person whose civilization is destroyed being told so while the game goes on for the rest;
-  - a game that ends being sent to those who are away, each seeing their own ending.
-- **Run in a browser for most of it, by script:** two pages of one Chrome through a game by file, taking turns at
+  - a game that ends being offered as a file for each of those who are away, each seeing their own ending.
+- **Run in a browser for most of it, by script:** two or three pages of one Chrome through a game by file, taking turns at
   one page, the vote, going from live to a file, the host being lost, and an ended game's file. Three follow-ups
   (kept notices for a guest who has gone, a guest asking for the vote, and the last small fixes to names) and the
   destroyed-person ending were checked by their test suites only.
@@ -65,17 +67,17 @@ Nothing is being built at the moment. In the order I'd take them:
 
 **To decide, before any of it is offered without the flag**
 
-- **Whether to offer it.** Every part is merged and reaches civ.one, but only with `?p2p=1` in the address. Taking
-  the flag away is a decision, not a piece of work.
+- **Whether to offer it.** Every part is merged and reaches civ.one, but starting or hosting such a game takes
+  `?p2p=1` in the address (a file somebody is sent opens without it). Taking the flag away is a decision, not a
+  piece of work.
 - **Two people on two home networks, by hand,** which has not been done in civ.one ([Limits](#limits)): it is the
   case that can fail, and Safari and a Firefox host are untried.
-- **A relay (TURN) and a rendezvous of our own**
+- **A relay (TURN), and whether to run a rendezvous of my own after all**
   ([#163](https://github.com/civ-clone/web-renderer/issues/163)): without a relay some pairs of networks never
   connect, and play by file is then the only way for them. A relay is a server to pay for.
 - **Whether a seat the computer was voted to play counts as a person** for the destroyed ending
   ([#2506](https://github.com/civ-clone/web-renderer/issues/2506)), and the choices I made inside the ruling on the
   vote, listed on [#2128](https://github.com/civ-clone/web-renderer/issues/2128).
-- **What Civilization II's multiplayer edition offered between people** ([question 10](#questions)).
 
 **To build**
 
@@ -86,12 +88,18 @@ Nothing is being built at the moment. In the order I'd take them:
   the same issue.
 - **A setting for ICE servers and the rendezvous** ([#162](https://github.com/civ-clone/web-renderer/issues/162)).
 - **More of talks between two people** without the Deals add-on, where the offer is peace alone: exchanging
-  knowledge, gifts of gold and advances, and an offer running out
-  ([#1835](https://github.com/civ-clone/web-renderer/issues/1835),
-  [#164](https://github.com/civ-clone/web-renderer/issues/164)), and the computer answering for a seat it is
+  knowledge and gifts of gold and advances under both rule sets; a ceasefire, an alliance, gifts of units, maps and
+  the order that ends an alliance under Civilization II, once what its multiplayer edition offered is checked
+  ([question 10](#questions)); and chat ([#1835](https://github.com/civ-clone/web-renderer/issues/1835),
+  [#164](https://github.com/civ-clone/web-renderer/issues/164)). And the computer answering for a seat it is
   minding ([#1855](https://github.com/civ-clone/web-renderer/issues/1855)).
+- **A guest asking for the computer to play for somebody who plays by file,** which only the page the game stops
+  at can do ([#2469](https://github.com/civ-clone/web-renderer/issues/2469)), and a guest comparing the game's
+  history as their copy arrives.
 - **Small points from the reviews,** none of which stops a game:
   [#1830](https://github.com/civ-clone/web-renderer/issues/1830),
+  [#2424](https://github.com/civ-clone/web-renderer/issues/2424),
+  [#2436](https://github.com/civ-clone/web-renderer/issues/2436),
   [#2444](https://github.com/civ-clone/web-renderer/issues/2444),
   [#2462](https://github.com/civ-clone/web-renderer/issues/2462) and
   [#2505](https://github.com/civ-clone/web-renderer/issues/2505).
@@ -462,7 +470,7 @@ this one, this says what was built.
   an alliance, a gift, maps) is only applied inside such a meeting.
 - **Between two people, the page opens nothing of its own accord** since #1798. Under the Civilization rules a
   Diplomat's Meet with Leader against a person's city still runs the script; Civilization II has no such order.
-- **A seat the computer is minding is a gap.** A guest that has gone is played by a computer player's client, which
+- **A seat the computer is minding is a gap.** A guest the computer plays for is played by a computer player's client, which
   has no such check: it can open the Civilization script against a person, who is then asked with no time limit,
   and it answers computer players' talks for the seat, peace included.
 - **What the engine already has that this can use:** the proposals themselves (`OfferPeace`, `OfferCeasefire`,
@@ -631,8 +639,9 @@ comes back is sent with the rest.
 
 ### A seat the computer is minding
 
-A guest that has gone is played by the computer until they are back. The computer is minding the seat and makes no
-agreement for its player. It still moves and fights for them, and where the rules allow it that can break a treaty:
+A guest that has gone before the game starts, or whom the others have agreed the computer should play for
+([below](#somebody-who-has-stopped-playing)), is played by the computer until they are back. The computer is minding
+the seat and makes no agreement for its player. It still moves and fights for them, and where the rules allow it that can break a treaty:
 
 - it makes and answers no offers, so offers to that seat lapse in the ordinary way unless its player is back first;
 - a pick owed to that seat from an exchange waits until its player is back;
@@ -708,7 +717,8 @@ A room needs the host's page open for anybody to move, and some pairs of network
 ([Limits](#limits)). Neither is true of a save. So the same game is to be played both ways
 ([#2128](https://github.com/civ-clone/web-renderer/issues/2128)): live, from a link, while everyone is there, and passed
 on as a file, at the pace of correspondence chess, when they aren't. The save is what moves between the two. All of
-it is built, behind `?p2p=1`; what is left is under [What is next](#what-is-next).
+it is built, behind `?p2p=1`; what is left is under [What is next](#what-is-next), and in more detail at the end of
+this section.
 
 ### What is built
 
@@ -1069,8 +1079,8 @@ A game that ends with people away from it is theirs to see ended too
 - [#161](https://github.com/civ-clone/web-renderer/issues/161), several human seats in one engine: no longer in the
   way of a player somewhere else, who has a seat with a transport and a client of its own.
   A second human seat at the page itself is now somebody who is away, whom the game is passed on to as a file
-  ([above](#passing-a-game-on-as-a-file)). Two people taking turns at one page, hot-seat, is what is left of that
-  issue.
+  ([above](#passing-a-game-on-as-a-file)). Two people taking turns at one page, hot-seat, is built too
+  ([above](#taking-turns-at-one-page)).
 - [#162](https://github.com/civ-clone/web-renderer/issues/162):
   - "Connecting without a server" becomes: Invite gives one link, and nothing is pasted back. This rests on the
     first [question](#questions) below, which is decided.
