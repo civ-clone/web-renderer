@@ -17,16 +17,22 @@ import DiplomaticMissions from '@civ-clone/base-unit-trait-diplomatic-missions/D
 import SingleUse from '@civ-clone/base-unit-trait-single-use/SingleUse';
 import TradeMissions from '@civ-clone/base-unit-trait-trade-missions/TradeMissions';
 import isBarbarian from '@civ-clone/base-civilization-barbarian/isBarbarian';
+import {
+  TreatyLevel,
+  treatyLevel,
+} from '@civ-clone/base-diplomacy/lib/treatyLevel';
 import { instance as cityGrowthRegistryInstance } from '@civ-clone/core-city-growth/CityGrowthRegistry';
 import { instance as cityRegistryInstance } from '@civ-clone/core-city/CityRegistry';
 import { instance as engine } from '@civ-clone/core-engine/Engine';
 import { instance as interactionRegistryInstance } from '@civ-clone/core-diplomacy/InteractionRegistry';
+import { instance as landMassRegistryInstance } from '@civ-clone/core-world/LandMassRegistry';
 import { instance as playerGovernmentRegistryInstance } from '@civ-clone/core-government/PlayerGovernmentRegistry';
 import { instance as playerRegistryInstance } from '@civ-clone/core-player/PlayerRegistry';
 import { instance as playerResearchRegistryInstance } from '@civ-clone/core-science/PlayerResearchRegistry';
 import { instance as spaceshipRegistryInstance } from '@civ-clone/core-spaceship/SpaceshipRegistry';
 import { instance as tileImprovementRegistryInstance } from '@civ-clone/core-tile-improvement/TileImprovementRegistry';
 import { instance as traitRegistryInstance } from '@civ-clone/core-civilization/TraitRegistry';
+import { instance as unitRegistryInstance } from '@civ-clone/core-unit/UnitRegistry';
 
 /** By the name of a class in the prototype chain, as the arena tells unit types apart. */
 const isA = (value: unknown, name: string): boolean => {
@@ -166,6 +172,16 @@ export type PlayerCounts = {
   // At the end, the tiles around its cities that are still polluted: `pollutions` counts pollution appearing, which
   //  a player that cleans up well and one that never does show alike.
   pollutedTiles: number;
+  // What three of a leader's finer scales change (#2361), which the counts above can't show:
+  //  - the turns that started with the player at war with somebody still in the game: a war declared, with no treaty
+  //    in force over it. A bolder leader declares no more wars than another, but makes peace less readily. Under
+  //    Civilization's rules two players who have met with no peace also fight undeclared, which isn't counted;
+  //  - its attackers, land units with more attack than defence, added up over each turn's start: the army a leader
+  //    keeps, where `unitsBuilt` counts what is built to replace losses too;
+  //  - at the end, its cities on another landmass than the first city it founded.
+  turnsAtWar: number;
+  attackerTurns: number;
+  citiesOverseas: number;
   // And `PLAYER_EVENTS`' counters.
   [counter: string]: unknown;
 };
@@ -222,12 +238,72 @@ export const startCounting = (): Counting => {
           cities: 0,
           population: 0,
           pollutedTiles: 0,
+          turnsAtWar: 0,
+          attackerTurns: 0,
+          citiesOverseas: 0,
           ...Object.fromEntries(PLAYER_EVENTS.map(([counter]) => [counter, 0])),
         });
       }
 
       return counts.get(player)!;
     };
+
+  // Where each player founded its first city.
+  const homes = new Map<Player, unknown>(),
+    // The landmass `tile` is on; `null` at sea, or where it can't be read.
+    landMassAt = (tile: unknown): unknown =>
+      attempt(
+        () => landMassRegistryInstance.getByTile(tile as any) ?? null,
+        null
+      ),
+    // Whether a war is in force between two players, as the rules read it (base-diplomacy's `treatyLevel`): one
+    //  declared, with no treaty in force over it. A peace that is dropped or broken leaves the war before it standing.
+    atWar = (player: Player, other: Player): boolean =>
+      attempt(
+        () =>
+          treatyLevel(
+            { interactionRegistry: interactionRegistryInstance } as any,
+            player,
+            other
+          ) === TreatyLevel.War,
+        false
+      );
+
+  engine.on('city:created', (city: any): void => {
+    attempt((): void => {
+      const player = city.player();
+
+      if (!homes.has(player)) {
+        homes.set(player, city.tile());
+      }
+    }, undefined);
+  });
+
+  // Each player's wars and attackers at each turn's start. Only players still in the game are asked about: a war
+  //  with one who has been destroyed is over.
+  engine.on('turn:start', (): void => {
+    const players = playerRegistryInstance.entries();
+
+    players.forEach((player: Player): void => {
+      const entry = countsOf(player)!;
+
+      if (players.some((other) => other !== player && atWar(player, other))) {
+        entry.turnsAtWar += 1;
+      }
+
+      entry.attackerTurns += attempt(
+        () =>
+          unitRegistryInstance
+            .getByPlayer(player)
+            .filter(
+              (unit) =>
+                isA(unit, 'Land') &&
+                unit.attack().value() > unit.defence().value()
+            ).length,
+        0
+      );
+    });
+  });
 
   // Each player's government at each turn's start.
   engine.on('turn:start', (): void => {
@@ -493,6 +569,18 @@ export const startCounting = (): Counting => {
             )
           )
       ).size,
+      // A city whose landmass can't be read, or a player with no first city on record, counts none.
+      citiesOverseas: ((): number => {
+        const home = homes.has(player) ? landMassAt(homes.get(player)) : null;
+
+        return home === null
+          ? 0
+          : cities.filter((city) => {
+              const landMass = landMassAt(attempt(() => city.tile(), null));
+
+              return landMass !== null && landMass !== home;
+            }).length;
+      })(),
       spaceshipsLaunched: ships.filter((ship) => ship.launched() !== false)
         .length,
       spaceshipsArrived: ships.filter((ship) => ship.successful() === true)

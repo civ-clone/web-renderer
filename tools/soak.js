@@ -541,11 +541,14 @@ const MEASURES = [
   ['disorders', (counts) => counts.disorders],
   ['pollutions', (counts) => counts.pollutions],
   ['polluted tiles left', (counts) => counts.pollutedTiles],
+  ['turns at war', (counts) => counts.turnsAtWar],
+  ['attacker turns', (counts) => counts.attackerTurns],
+  ['cities overseas', (counts) => counts.citiesOverseas],
 ];
 
 // A measure is marked where a move its size would come about by chance less often than this, and marked twice where
-//  less often than this. With seventeen measures, more than every other scale that does nothing would still show one
-//  past the first mark (1 - 0.95^17 is 58%), and about one in twelve one past the second (8%).
+//  less often than this. With twenty measures, about two in three scales that do nothing would still show one past the
+//  first mark (1 - 0.95^20 is 64%), and about one in ten one past the second (10%).
 const MARK = 0.05,
   CLEAR = 0.005,
   // With fewer seeds than this nothing is marked: two games that happen to move the same way say very little.
@@ -1075,7 +1078,7 @@ const main = async () => {
         MARK * 100
       }% of the time, ** less than ${CLEAR * 100}%: with ${
         MEASURES.length
-      } measures, a scale that does nothing shows a * about half the time.`
+      } measures, a scale that does nothing shows a * about two times in three.`
     );
   }
 
