@@ -1983,6 +1983,54 @@ Each is looked up by its type name in the model set.
   mostly faint, would be grainy and shimmer as the camera moves. It doesn't drift: that would
   need frames drawn all the time, as idling does. Fallout, when a rule sends it, can take the same haze, darker.
 
+### 5.5 Landmarks' names
+
+A map's landmarks (a river, a range, a plain, a sea: docs/plugin-design.md, Landmarks) have their names written along
+them on the ground (`landmarkNames.ts`), as a map's annotations are, not standing over it.
+
+- **Where:** the 2D map's own sums place the line and each letter (`@civ-clone/ui-client/lib/landmarkLabels`), over
+  the tiles' middles as the ground's layout has them, so both maps put a name in the same place. A name keeps clear of
+  cities and of the other names where it can, and is laid again the other way along once the camera has come to rest
+  somewhere it would read upside down from.
+- **Lying on the land:** each letter is a piece of the ground, turned as the line runs under it and laid on the land
+  as a border's band is (`lay`), cut along the land's cells, and on the sea's surface over the sea. It's drawn after
+  the borders and before the tile lit under the pointer (`NAME_ORDER`), and again at half strength where something
+  nearer hides it (`NAME_THROUGH`), so a forest's name reads over its trees.
+- **Raised over rough land:** letters draped over a range of mountains are stretched down every slope and can't be
+  read. So where the land under half a name's letters stands more than `NAMES.rough` of a tile (0.45) over the
+  lowest land under it (`reliefUnder` reads round each letter, and `NameRelief.most` is the middle one's highest),
+  the name is raised off it: every letter a flat piece at one height, still along the range's line as seen from
+  above. A water's name is never raised, a river's is a water's, and a plain's lies on the land as before, though a
+  letter or two of it are by a mountain's flank.
+  - **How high** (`NAMES.ridge`, `raisedTo`): 0.6 of the way from the lowest land under the name to the highest,
+    about where the range's ridges are, so the name lies among the peaks and the tallest stand through it (it shows at
+    half strength over them). At the highest peak's height it read cleanly from above, but from a low camera it
+    floated beside and behind the range it names.
+  - **Kept as it was:** what a name found under it is kept with it (`LaidName.relief`) and used when it's laid again
+    for a camera's turn or a city founded by it, so it doesn't change between raised and lying, or in height, as the
+    camera moves. It's placed as far clear as it was placed then, too (`LaidName.apart`), so it's laid by the rule
+    it was first laid by. It's read again only when the land under the landmark moves or other tiles of it are seen
+    (`#namesReshaped`), not when a new city moves the name along its landmark: it keeps its height there. Nothing
+    is read as a frame is drawn.
+  - **Clear of cities and other names:** seen from the side, a raised name is drawn that much further up the screen
+    than where it is on the ground. So it keeps further clear of cities and the other names, and they of it, by how
+    high it is over the lowest land under it (`NAMES.clear`, `keptClearOf`), in plan, where there is room.
+  - **Never over what stands on the map:** a name in the air could otherwise hide a unit or a city behind or under
+    it. Every solid part of a unit marks where it's seen in the stencil (`overNames`, `OVER_NAMES`), and a raised
+    name, with its half-strength copy, isn't drawn there (`notOverMarkers`), wherever the unit stands. Units are
+    drawn after the land and what's laid on it (`MODEL_ORDER`), so one hidden by a hill or a tree marks nothing
+    there. A
+    city's buildings are laid with the land, which doesn't mark, so each city marks about the room its buildings
+    take instead, with a part of which nothing is drawn (`MarkerKit#cityRoom`, `CITY_ROOM`): its middle isn't
+    under a name, though the outermost houses of a large one, and a Wonder beside it, can be. The room is left
+    out with the units' models where they'd be too small to see (`modelSeen`), so far off a letter can cross a
+    city (#2523). Flags, labels and
+    banners are drawn over everything as before. The land still hides a raised name as it does any other. This
+    takes a stencil with the map's depth (`stencil: true`), and no more drawing: one more batch of instances for
+    all the cities' rooms.
+- **Clicks** are found from the land and the units (§9.2), never from what's drawn of a name, so a click on a letter
+  goes to the tile behind it.
+
 ---
 
 ## 6. Units

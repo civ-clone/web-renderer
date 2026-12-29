@@ -32,6 +32,7 @@ import {
   Matrix4,
   Mesh,
   GreaterDepth,
+  NotEqualStencilFunc,
   MeshBasicMaterial,
   MeshStandardMaterial,
   NeutralToneMapping,
@@ -68,6 +69,7 @@ import riverMaterial, { RIVER_WATER, flowRivers } from './riverMaterial';
 import {
   ALOFT_PART,
   BADGES,
+  OVER_NAMES,
   FIGURES_PART,
   FIRES_FROM,
   Faded,
@@ -1072,6 +1074,19 @@ export const aimCameras = (
   return { near, far };
 };
 
+/**
+ * `material` drawn only where nothing that stands on the map has marked that it's seen (`overNames`), marking nothing
+ *  itself: a landmark's raised name's.
+ */
+export const notOverMarkers = <T extends Material>(material: T): T => {
+  material.stencilWrite = true;
+  material.stencilWriteMask = 0;
+  material.stencilRef = OVER_NAMES;
+  material.stencilFunc = NotEqualStencilFunc;
+
+  return material;
+};
+
 export const createStage: StageFactory = (
   canvas,
   { period, ground, grid = 'square', backdrop, yieldIcon, yieldDrawing }
@@ -1079,7 +1094,12 @@ export const createStage: StageFactory = (
   // How tall the canvas is in the page's pixels, as it was last sized: how big things look on it (`thinPlants`).
   let viewHeight = canvas.clientHeight || 1;
 
-  const renderer = new WebGLRenderer({ antialias: true, canvas }),
+  // With a stencil: what stands on the map marks where it's seen (`overNames`), for a landmark's raised name.
+  const renderer = new WebGLRenderer({
+      antialias: true,
+      canvas,
+      stencil: true,
+    }),
     scene = new Scene(),
     camera = new PerspectiveCamera(
       (FIELD_OF_VIEW * 180) / Math.PI,
@@ -1394,6 +1414,11 @@ export const createStage: StageFactory = (
       polygonOffsetFactor: HIGHLIGHT_OFFSET.factor,
       polygonOffsetUnits: HIGHLIGHT_OFFSET.units,
     }),
+    // A name raised over a range, and where it's hidden: as a name on the ground is, but for where a unit or a city
+    //  is seen (`OVER_NAMES`), in front of it or behind it, where neither's drawn, so lettering in the air never
+    //  hides a piece. Nothing's marked by them.
+    raisedNamesMaterial = notOverMarkers(namesMaterial.clone()),
+    raisedNamesThroughMaterial = notOverMarkers(namesThroughMaterial.clone()),
     // A battle's band where it's hidden (`BATTLE_LIGHT_THROUGH`): drawn only where something's nearer than it is. Its
     //  offset is the band's own (`HIGHLIGHT_OFFSET`), so the two are drawn exactly where the other isn't.
     battleThroughMaterial = new MeshBasicMaterial({
@@ -1689,8 +1714,10 @@ export const createStage: StageFactory = (
   ): Object3D => {
     const original = drawMarker(kit, marker, flying, rigged);
 
+    // But for the room a city's buildings take (`MarkerKit#cityRoom`), of which nothing is drawn.
     original.traverse((object) => {
-      object.castShadow = object instanceof Mesh;
+      object.castShadow =
+        object instanceof Mesh && object.material !== kit.cityRoom;
     });
 
     return original;
@@ -2154,6 +2181,8 @@ export const createStage: StageFactory = (
     highlightMaterial.clippingPlanes = overlayMaterial.clippingPlanes;
     namesMaterial.clippingPlanes = overlayMaterial.clippingPlanes;
     namesThroughMaterial.clippingPlanes = overlayMaterial.clippingPlanes;
+    raisedNamesMaterial.clippingPlanes = overlayMaterial.clippingPlanes;
+    raisedNamesThroughMaterial.clippingPlanes = overlayMaterial.clippingPlanes;
     battleThroughMaterial.clippingPlanes = overlayMaterial.clippingPlanes;
     lines.clippingPlanes = overlayMaterial.clippingPlanes;
     plantModels.forEach(({ parts }) =>
@@ -3919,10 +3948,15 @@ export const createStage: StageFactory = (
         );
 
         namesMaterial.map?.dispose();
-        namesMaterial.map = sheet;
-        namesMaterial.needsUpdate = true;
-        namesThroughMaterial.map = sheet;
-        namesThroughMaterial.needsUpdate = true;
+        [
+          namesMaterial,
+          namesThroughMaterial,
+          raisedNamesMaterial,
+          raisedNamesThroughMaterial,
+        ].forEach((material) => {
+          material.map = sheet;
+          material.needsUpdate = true;
+        });
         namesSheetFor = sheetFor;
       }
 
@@ -3939,6 +3973,13 @@ export const createStage: StageFactory = (
         new BufferAttribute(sheetUvs(mesh, sheetCells(mesh.glyphs.length)), 2)
       );
       geometry.setIndex(new BufferAttribute(mesh.indices, 1));
+      // Those lying on the land, then those raised over it, each drawn its own way.
+      geometry.addGroup(0, mesh.raisedFrom, 0);
+      geometry.addGroup(
+        mesh.raisedFrom,
+        mesh.indices.length - mesh.raisedFrom,
+        1
+      );
       geometry.computeBoundingSphere();
 
       // From the world's origin, as its points are, over the borders and under the pointer's light (`NAME_ORDER`).
@@ -3946,9 +3987,15 @@ export const createStage: StageFactory = (
         geometry,
         at: [0, 0, 0],
         make: () => {
-          const names = new Mesh(geometry, namesMaterial),
+          const names = new Mesh(geometry, [
+              namesMaterial,
+              raisedNamesMaterial,
+            ]),
             // And fainter where anything nearer hides it.
-            through = new Mesh(geometry, namesThroughMaterial);
+            through = new Mesh(geometry, [
+              namesThroughMaterial,
+              raisedNamesThroughMaterial,
+            ]);
 
           names.renderOrder = NAME_ORDER;
           through.renderOrder = NAME_ORDER;
@@ -4358,6 +4405,8 @@ export const createStage: StageFactory = (
       namesMaterial.map?.dispose();
       namesMaterial.dispose();
       namesThroughMaterial.dispose();
+      raisedNamesMaterial.dispose();
+      raisedNamesThroughMaterial.dispose();
       battleLightsPlaced.forEach(({ geometry }) => geometry.dispose());
       highlightMaterial.dispose();
       battleThroughMaterial.dispose();

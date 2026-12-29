@@ -1,19 +1,23 @@
 // A landmark's name written along it on the 3D map's ground (#2124), as far as it can be checked without WebGL: where
 //  the name goes is the 2D map's own sums over the ground's layout, on each grid; each letter is a piece of the
 //  ground about where it's placed, turned as the line runs, lying on the land (a slope's as the land lies, the sea's
-//  surface over the sea); the names as one for the stage, each letter of the sheet named once; where each letter is
-//  on the sheet; and the debug page's landmarks.
+//  surface over the sea); a name over rough land raised off it, flat, at one height, and kept so as it's laid again;
+//  the names as one for the stage, each letter of the sheet named once; where each letter is on the sheet; and the
+//  debug page's landmarks.
 
 import {
   NAMES,
   LaidName,
   glyphOf,
+  keptClearOf,
   letterOf,
   nameKey,
   nameMesh,
   nameOn,
   lettersTall,
+  raisedTo,
   readsBackwards,
+  reliefUnder,
   sheetCells,
   sheetUvs,
   tileSpan,
@@ -554,6 +558,270 @@ grids.forEach((grid) => {
       ],
       [0, 1, 0.25, round(2 / 3), 0.375, 0.5],
     ]
+  );
+}
+
+// A name over rough land, a range of mountains: raised off it, flat.
+{
+  const layout = layoutOf('square'),
+    // Peaks and valleys from 0 to 1 high, a tile or so apart; and land that rolls a quarter of a tile.
+    peaks = (tall: number): Ground => ({
+      at: (u, v) => tall * (0.5 + 0.5 * Math.sin(u * 4) * Math.sin(v * 4)),
+      spacingU: 0.125,
+      spacingV: 0.125,
+    }),
+    range: NamedLandmark = {
+      id: 'range',
+      kind: 'range',
+      name: 'Grey Mountains',
+      tiles: block(4, 10, 14, 3),
+    },
+    lake: NamedLandmark = { ...range, id: 'lake', kind: 'lake' },
+    raised = nameOn(layout, peaks(1), world, range, widthOf)!,
+    lying = nameOn(layout, peaks(0.25), world, range, widthOf)!,
+    onWater = nameOn(layout, peaks(1), world, lake, widthOf)!,
+    half = (raised.placed.size * NAMES.piece) / 2,
+    heights = raised.letters.flatMap((letter) =>
+      pointsOf(letter).map(([, height]) => round(height!, 6))
+    ),
+    relief = reliefUnder(
+      peaks(1),
+      raised.placed.letters.filter(({ letter }) => letter.trim() !== ''),
+      half * NAMES.around
+    );
+
+  expect(
+    'how high the land is under a name is its lowest and its highest round each letter, never under the sea’s surface; and it’s rough enough to raise a name off where they’re further apart than a part of a tile',
+    [
+      reliefUnder(
+        { at: (u) => u - 1, spacingU: 0.5, spacingV: 0.5 },
+        [
+          { x: 0, y: 0 },
+          { x: 3, y: 0 },
+        ],
+        0.5
+      ),
+      reliefUnder(flat(0.2), [], 0.5),
+      // Three letters, one of them by a peak: half of them are over land no higher than the middle one's.
+      reliefUnder(
+        { at: (u) => (u > 5 ? 2 : 0.1), spacingU: 0.5, spacingV: 0.5 },
+        [
+          { x: 0, y: 0 },
+          { x: 2, y: 0 },
+          { x: 6, y: 0 },
+        ],
+        0.5
+      ),
+      raisedTo({ lowest: 0, highest: NAMES.rough, most: NAMES.rough }, 1),
+      round(raisedTo({ lowest: 0.1, highest: 1.1, most: 1.1 }, 1)!),
+      // On a grid whose tiles are twice as far apart, twice as rough.
+      raisedTo(
+        { lowest: 0, highest: NAMES.rough * 2, most: NAMES.rough * 2 },
+        2
+      ),
+      // A letter or two by a peak, the others over land that's level: not raised for them.
+      raisedTo({ lowest: 0.1, highest: 2, most: 0.1 }, 1),
+      // As high as among the range's highest, though half its letters are over lower land.
+      round(raisedTo({ lowest: 0, highest: 1, most: 0.6 }, 1)!),
+    ],
+    [
+      { lowest: 0, highest: 2.5, most: 0 },
+      { lowest: 0, highest: 0, most: 0 },
+      { lowest: 0.1, highest: 2, most: 0.1 },
+      null,
+      round(0.1 + NAMES.ridge),
+      null,
+      null,
+      round(NAMES.ridge),
+    ]
+  );
+  expect(
+    'a range’s name over its peaks is raised: every letter a flat piece, four points and two triangles, at the one height, among the ridges and under the highest peak, where the 2D map’s sums place it; over land that only rolls it lies on the land as ever, and a water’s name is never raised',
+    [
+      raised.raised !== null &&
+        round(raised.raised) === round(raisedTo(relief, 1)!),
+      [round(raised.relief!.lowest), round(raised.relief!.highest)],
+      [...new Set(heights)],
+      raised.raised! < relief.highest && raised.raised! > relief.lowest,
+      raised.letters.every(
+        ({ positions, indices, locals }) =>
+          positions.length === 12 && indices.length === 6 && locals.length === 8
+      ),
+      raised.letters.map(({ glyph }) => glyph).join(''),
+      // Each piece about where its letter is placed, as large as a letter's on the land.
+      raised.letters.every((letter, index) => {
+        const placed = raised.placed.letters.filter(
+            ({ letter: each }) => each.trim() !== ''
+          )[index]!,
+          points = pointsOf(letter);
+
+        return (
+          Math.abs(points.reduce((sum, [u]) => sum + u!, 0) / 4 - placed.x) <
+            1e-9 &&
+          Math.abs(
+            points.reduce((sum, [, , v]) => sum + v!, 0) / 4 - placed.y
+          ) < 1e-9 &&
+          points.every(
+            ([u, , v]) =>
+              Math.abs(
+                Math.hypot(u! - placed.x, v! - placed.y) - half * Math.SQRT2
+              ) < 1e-9
+          )
+        );
+      }),
+      raised.letters[0]!.locals,
+      [lying.raised, lying.clear, lying.relief !== null],
+      lying.letters.some(({ positions }) => positions.length > 12),
+      [onWater.raised, onWater.clear, onWater.relief],
+      onWater.letters.some(({ positions }) => positions.length > 12),
+    ],
+    [
+      true,
+      [round(relief.lowest), round(relief.highest)],
+      [round(raisedTo(relief, 1)! + NAMES.lift, 6)],
+      true,
+      true,
+      'GREYMOUNTAINS',
+      true,
+      [0, 0, 1, 0, 1, 1, 0, 1],
+      [null, 0, true],
+      true,
+      [null, 0, null],
+      true,
+    ]
+  );
+
+  // Laid again, the land under it as it was: for a camera turned round, or a city founded by it.
+  const turned = nameOn(layout, peaks(1), world, range, widthOf, {
+      yaw: Math.PI,
+      relief: raised.relief,
+    })!,
+    // What it found is what's used, not the land read again: over land since flattened, it would lie on it.
+    kept = nameOn(layout, flat(0.2), world, range, widthOf, {
+      relief: raised.relief,
+    })!,
+    keptLying = nameOn(layout, peaks(1), world, range, widthOf, {
+      relief: lying.relief,
+    })!,
+    city = { x: 11, y: 11 },
+    byCity = nameOn(layout, peaks(1), world, range, widthOf, {
+      cities: [city],
+      relief: raised.relief,
+    })!,
+    // Laid first by the city, and then again as it was: where it was, placed as far clear as it was placed then.
+    firstByCity = nameOn(layout, peaks(1), world, range, widthOf, {
+      cities: [city],
+    })!,
+    againByCity = nameOn(layout, peaks(1), world, range, widthOf, {
+      cities: [city],
+      relief: firstByCity.relief,
+      apart: firstByCity.apart,
+    })!,
+    // Placed no further clear the first time (as where further clear isn't over rough land): nor is it laid again.
+    notApart = nameOn(layout, peaks(1), world, range, widthOf, {
+      cities: [city],
+      relief: raised.relief,
+      apart: 0,
+    })!,
+    lyingByCity = nameOn(layout, peaks(0.25), world, range, widthOf, {
+      cities: [city],
+    })!,
+    [cityU, cityV] = layout.centre(city.x, city.y),
+    nearest = ({ placed }: LaidName): number =>
+      round(
+        Math.min(
+          ...placed.letters
+            .filter(({ letter }) => letter.trim() !== '')
+            .map(({ x, y }) =>
+              Math.max(Math.abs(x - cityU), Math.abs(y - cityV))
+            )
+        )
+      );
+
+  expect(
+    'laid again as the camera turns, a raised name reads the other way along and stays as high as it was, by what it found under it before, which is used rather than read again; and one that lay on the land still lies on it',
+    [
+      readsBackwards(raised.placed, Math.PI),
+      readsBackwards(turned.placed, Math.PI),
+      turned.raised === raised.raised,
+      JSON.stringify(turned.relief) === JSON.stringify(raised.relief),
+      kept.raised === raised.raised,
+      kept.letters.every(({ positions }) => positions.length === 12),
+      keptLying.raised,
+      JSON.stringify(againByCity.placed) === JSON.stringify(firstByCity.placed),
+      againByCity.raised === firstByCity.raised,
+      againByCity.apart === firstByCity.apart,
+      [notApart.apart, notApart.raised === raised.raised],
+      JSON.stringify(notApart.placed) === JSON.stringify(lyingByCity.placed),
+    ],
+    [
+      true,
+      false,
+      true,
+      true,
+      true,
+      true,
+      null,
+      true,
+      true,
+      true,
+      [0, true],
+      true,
+    ]
+  );
+  expect(
+    'a raised name keeps further clear of a city and of other names than one on the land, by as much as it’s over the lowest land under it; and another name keeps as far clear of it',
+    [
+      round(raised.clear) ===
+        round((raised.raised! - raised.relief!.lowest) * NAMES.clear),
+      raised.clear > 0,
+      nearest(byCity) > nearest(lyingByCity),
+      nearest(byCity) >= round((NAMES.city[0] / 2) * 1 + byCity.clear),
+      keptClearOf(raised).map(({ x, y, width, height }) =>
+        [x, y, width, height].map((each) => round(each))
+      ),
+      JSON.stringify(keptClearOf(lying)) ===
+        JSON.stringify(lettersOf(lying.placed)),
+    ],
+    [
+      true,
+      true,
+      true,
+      true,
+      lettersOf(raised.placed).map(({ x, y, width, height }) =>
+        [
+          x - raised.clear,
+          y - raised.clear,
+          width + raised.clear * 2,
+          height + raised.clear * 2,
+        ].map((each) => round(each))
+      ),
+      true,
+    ]
+  );
+
+  // As one, for the stage: those lying on the land first, then those raised.
+  const river = nameOn(layout, flat(0.2), world, han, widthOf)!,
+    count = ({ letters }: LaidName): number =>
+      letters.reduce((sum, { indices }) => sum + indices.length, 0),
+    both = nameMesh([raised, river]);
+
+  expect(
+    'as one, the names lying on the land come first and those raised after, whatever order they’re given in, and where the raised ones start is said; with none raised, that’s the end',
+    [
+      both.raisedFrom === count(river),
+      both.indices.length === count(river) + count(raised),
+      // The raised name's points are the last: all at its height.
+      Array.from(both.positions.slice(-raised.letters.length * 12))
+        .filter((_, index) => index % 3 === 1)
+        .every(
+          (height) => round(height, 5) === round(raised.raised! + NAMES.lift, 5)
+        ),
+      nameMesh([river]).raisedFrom === count(river),
+      nameMesh([raised]).raisedFrom,
+      nameMesh([]).raisedFrom,
+    ],
+    [true, true, true, true, 0, 0]
   );
 }
 

@@ -15,18 +15,22 @@
 
 import type { FlagDrawing } from '@civ-clone/ui-client/lib/unitMarks';
 import {
+  AlwaysStencilFunc,
   Box3,
   BufferGeometry,
   CanvasTexture,
   Color,
+  CylinderGeometry,
   DoubleSide,
   FrontSide,
   Group,
   Material,
   Matrix4,
   Mesh,
+  MeshBasicMaterial,
   MeshStandardMaterial,
   Object3D,
+  ReplaceStencilOp,
   SRGBColorSpace,
   Sprite,
   SpriteMaterial,
@@ -46,6 +50,7 @@ import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js
 import TintedMaterial, { ownerTint } from './tinted';
 import { BADGE_LAYER } from './badges';
 import { instanced } from './instances';
+import { MODEL_ORDER } from '../water';
 import boundClips from './rigBounds';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {
@@ -61,6 +66,14 @@ import {
  *  are, so they read at a glance beside the cities and land, which are drawn life size. Their stands stay as they are.
  */
 export const UNIT_SCALE = 2;
+
+/**
+ * About the room a city's buildings take, on its tile's middle: how far across, of a tile's 1, and how tall. A
+ *  landmark's raised name keeps off it (`MarkerKit#cityRoom`). Taller than the tallest of them, a modern city's
+ *  nine storeys of 0.042 (`overlay/eras.ts`) and their roofs: the room marks only where it's seen, so a roof standing
+ *  out of it would hide it there, and be left for a name to cover.
+ */
+export const CITY_ROOM = { across: 0.9, tall: 0.45 };
 
 /**
  * How high over its stand an aircraft drawn with a model flies, times its size: as high as the built-in set's aircraft
@@ -184,7 +197,20 @@ export class MarkerKit {
   readonly geometries = {
     // The ring at the feet of the unit awaiting orders.
     ring: new TorusGeometry(0.23, 0.018, 8, 36),
+    // About where a city's buildings stand, from the ground up (`cityRoom`).
+    city: new CylinderGeometry(
+      CITY_ROOM.across / 2,
+      CITY_ROOM.across / 2,
+      CITY_ROOM.tall,
+      16
+    ).translate(0, CITY_ROOM.tall / 2, 0),
   };
+  // Where a city's buildings stand (`geometries.city`): nothing's drawn of it, nor does it hide anything. It only
+  //  marks where it's seen (`overNames`), as a city's buildings are laid with the land, which doesn't.
+  readonly cityRoom = new MeshBasicMaterial({
+    colorWrite: false,
+    depthWrite: false,
+  });
 
   // How thick the base under a unit is.
   get #stand(): number {
@@ -722,6 +748,7 @@ export class MarkerKit {
     this.#bodies.clear();
     [...this.#models].forEach(([id, model]) => this.#letGoOfModel(id, model));
     this.figureMaterial.dispose();
+    this.cityRoom.dispose();
     this.#flats.forEach((material) => material.dispose());
     this.#pointers.forEach((material) => {
       material.map?.dispose();
@@ -825,6 +852,24 @@ const label = (
   return badge(material, height * aspect, height, over);
 };
 
+/**
+ * What a marker's solid parts mark where they're seen, in the stencil: a landmark's name raised over a range
+ *  (`landmarkNames.ts`) isn't drawn there, so a unit or a city is never hidden by lettering, in front of the name or
+ *  behind it. Only where the part is seen: it's drawn after the land and what grows on it (`MODEL_ORDER`), and marks
+ *  nothing where they hide it.
+ */
+export const OVER_NAMES = 1;
+
+/** `material` marking where it's drawn (`OVER_NAMES`). A clone of it (`fade`) marks as it does. */
+export const overNames = <T extends Material>(material: T): T => {
+  material.stencilWrite = true;
+  material.stencilRef = OVER_NAMES;
+  material.stencilFunc = AlwaysStencilFunc;
+  material.stencilZPass = ReplaceStencilOp;
+
+  return material;
+};
+
 // Where a city's name stands, over its middle.
 const CITY_NAME_AT: [number, number, number] = [0, 0.36, 0];
 
@@ -849,6 +894,9 @@ const drawCity = (kit: MarkerKit, city: CityMarker): Group => {
       )
     );
   }
+
+  // Where its buildings stand, for a landmark's raised name to keep off (`overNames`).
+  group.add(instanced(new Mesh(kit.geometries.city, kit.cityRoom)));
 
   return group;
 };
@@ -1199,6 +1247,17 @@ export const drawMarker = (
     pawn.position.z = inFront;
     group.add(pawn);
   }
+
+  // Every solid part of it over a landmark's raised name, wherever it stands.
+  group.traverse((part) => {
+    if (part instanceof Mesh) {
+      part.renderOrder = MODEL_ORDER;
+      [part.material as Material | Material[]]
+        .flat()
+        .filter(({ transparent }) => !transparent)
+        .forEach(overNames);
+    }
+  });
 
   return group;
 };
