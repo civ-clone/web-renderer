@@ -382,6 +382,13 @@ export const SHALLOW = new Color('#3f8a8c');
 const DEEP = new Color('#173a52'),
   FOAM = new Color('#e8eeee');
 
+/**
+ * How far past a pole of a world that doesn't wrap over it the sea runs on, in world units: under the cloud there
+ *  (`Clouds`), which is whole within its edge's reach (`CLOUD_EDGE`) and half as much again of the pole, wherever
+ *  it's seen from: the cloud reads the ground where the line of sight comes down to it, as the sea's drawn.
+ */
+export const PAST_EDGE = 0.75;
+
 const vertexShader = /* glsl */ `
 #include <common>
 #include <fog_pars_vertex>
@@ -462,15 +469,25 @@ float surfNoise(vec2 point, float finer) {
   );
 }
 
+// The land's points at \`uv\`: past a pole the world isn't drawn past, the pole's own row, not the far pole's, which the
+//  texture of a world that wraps over them gives there.
+vec4 groundAt(vec2 uv) {
+  return texture2D(ground, wrapsV ? uv : vec2(uv.x, clamp(uv.y, 0.5 / size.y, 1.0 - 0.5 / size.y)));
+}
+
 void main() {
-  // Past the poles of a world that doesn't wrap over them: no sea, as there's no land under it to read.
-  if (!wrapsV && (vWorld.z < 0.0 || vWorld.z > extentV)) {
+  // Past the poles of a world that doesn't wrap over them, there's no land under the sea to read: it runs on only as
+  //  far as the cloud there is thin (\`PAST_EDGE\`), as it is at the pole's own row, so the cloud's edge has the sea
+  //  under it and not the sky.
+  if (!wrapsV && (vWorld.z < -${glslNumber(
+    PAST_EDGE
+  )} || vWorld.z > extentV + ${glslNumber(PAST_EDGE)})) {
     discard;
   }
 
   // The land's height here, from its points, each a texel's middle.
   vec2 uv = (vWorld.xz / cell + 0.5) / size;
-  vec4 here = texture2D(ground, uv);
+  vec4 here = groundAt(uv);
   float depth = -here.r;
 
   // How much of a river's mouth this is (\`NEVER_SEEN\`): where a river runs into the sea or a lake, there's no foam
@@ -486,10 +503,10 @@ void main() {
   // How steeply the land under the water falls away here, from its heights a point either side (\`SHORE\`), and so
   //  about how far from the shore this is.
   vec2 texel = 1.0 / size;
-  vec4 west = texture2D(ground, uv - vec2(texel.x, 0.0)),
-    east = texture2D(ground, uv + vec2(texel.x, 0.0)),
-    north = texture2D(ground, uv - vec2(0.0, texel.y)),
-    south = texture2D(ground, uv + vec2(0.0, texel.y));
+  vec4 west = groundAt(uv - vec2(texel.x, 0.0)),
+    east = groundAt(uv + vec2(texel.x, 0.0)),
+    north = groundAt(uv - vec2(0.0, texel.y)),
+    south = groundAt(uv + vec2(0.0, texel.y));
   float falls = length(vec2(west.r - east.r, north.r - south.r) / (2.0 * cell));
   float fromShore = depth / max(${glslNumber(SHORE.level)}, falls);
 
@@ -994,8 +1011,14 @@ float noise(vec2 point, vec2 cells) {
   );
 }
 
-// How much cloud's over the ground at a point, as it clears.
+// How much cloud's over the ground at a point, as it clears: all of it past the poles of a world that doesn't wrap
+//  over them, where there's nothing to see, so the cloud carries on past the edge of the map as it does over country
+//  never seen, and thins out over the tiles seen beside it the same way (#2483).
 float unseenAt(vec2 point) {
+  if (!wrapsV && (point.y < 0.0 || point.y > extent.y)) {
+    return 1.0;
+  }
+
   return texture2D(ground, (point / cell + 0.5) / size).b;
 }
 
@@ -1004,12 +1027,6 @@ void main() {
   //  ground, not straight under it, so however low the camera is, it lies over all that's never been seen and no more.
   vec3 sight = cameraPosition - vWorld;
   vec2 point = vWorld.xz - sight.xz * vWorld.y / max(sight.y, 0.001);
-
-  // Past the poles of a world that doesn't wrap over them, where the line of sight comes down: no cloud, as there's
-  //  nothing to have seen.
-  if (!wrapsV && (point.y < 0.0 || point.y > extent.y)) {
-    discard;
-  }
 
   // Its billows, in three sizes; the largest carries its edge in and out too, so it doesn't follow the tiles'.
   vec2 broad = max(vec2(1.0), floor(extent * ${glslNumber(
@@ -1101,7 +1118,10 @@ export class Clouds {
     this.mesh.renderOrder = CLOUD_ORDER;
   }
 
-  /** Whether it's drawn past the poles: only on a world that wraps over them, and not where the map's stopped there. */
+  /**
+   * Whether the world's drawn past the poles, under the cloud: only on a world that wraps over them, and not where the
+   *  map's stopped there. Where it isn't, the cloud is whole past them.
+   */
   pastThePoles(shown: boolean): void {
     this.mesh.material.uniforms['wrapsV']!.value = this.#wrapsV && shown;
   }

@@ -3929,10 +3929,10 @@ export class MapView3D implements MapRenderer {
       orbit: Orbit =
         after === null
           ? going
-          : {
+          : this.#settle({
               ...going,
               focus: this.#land.layout.centre(after.x, after.y),
-            },
+            }),
       [u, v] = this.#land.layout.centre(x, y),
       { u: periodU, v: periodV } = this.#period(),
       [focusU, focusV] = orbit.focus,
@@ -4283,17 +4283,20 @@ export class MapView3D implements MapRenderer {
 
   // Glides the camera to look at the middle of the square at (`x`, `y`), unless it's there already.
   #centreOn(x: number, y: number): void {
-    const [u, v] = this.#land.layout.centre(x, y),
-      [toU, toV] = (this.#glide?.to ?? this.#orbit).focus;
+    const going = this.#glide?.to ?? this.#orbit,
+      [toU, toV] = going.focus,
+      // As near the tile's middle as the camera comes: a tile by an edge of the world that doesn't go round is kept
+      //  off the middle of the screen (`BEYOND_EDGE`), and the glide ends where the camera will stop.
+      [u, v] = this.#settle({
+        ...going,
+        focus: this.#land.layout.centre(x, y),
+      }).focus;
 
     if (u === toU && v === toV) {
       return;
     }
 
-    const target: Orbit = {
-      ...(this.#glide?.to ?? this.#orbit),
-      focus: [u, v],
-    };
+    const target: Orbit = { ...going, focus: [u, v] };
 
     // The first time, as a game starts or loads: there at once.
     if (!this.#centred) {
@@ -4444,7 +4447,8 @@ export class MapView3D implements MapRenderer {
   }
 
   // The camera kept on the world, round its period, or within its rows where it doesn't wrap over the poles or the
-  //  player stops it at them; its pitch and distance within their ranges; looking down at least as far as its
+  //  player stops it at them, and far enough from them that no more than `BEYOND_EDGE` of the screen is past one
+  //  (`settled`); its pitch and distance within their ranges; looking down at least as far as its
   //  distance needs on this world (`lowestPitch`), so drawn back, it doesn't see the world repeat to the horizon; and
   //  over the land under it (`clearOf`), so close in and tilted low it's not inside a mountain behind its focus.
   #settle(orbit: Orbit): Orbit {
@@ -4455,6 +4459,8 @@ export class MapView3D implements MapRenderer {
 
     const kept = clampOrbit(orbit),
       period = this.#period(),
+      width = this.#canvas.clientWidth,
+      height = this.#canvas.clientHeight,
       lowest = {
         ...kept,
         pitch: Math.max(kept.pitch, lowestPitch(kept.distance, period)),
@@ -4470,7 +4476,9 @@ export class MapView3D implements MapRenderer {
         ),
       },
       period,
-      this.#land.extentV()
+      this.#land.extentV(),
+      // As wide as the canvas is for its height, or as wide as it's tall before it's laid out.
+      width > 0 && height > 0 ? width / height : 1
     );
   }
 
