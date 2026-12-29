@@ -143,6 +143,8 @@ run never has them.
 A change to the late game can be tried without playing the early one again: `--save-at 320 --saves <directory>` saves
 every seed, and `--from-saves --saves <directory>` plays them on (#1133). A save doesn't hold what the computer players
 remember, so a game played on isn't the one that carried on: compare it only with another played from the same save.
+`--without` still switches a rule set off. The players, the map, the difficulty and the city states are the save's,
+whatever the options say, and `--people` counts the players still in the game.
 
 ## The pace of research
 

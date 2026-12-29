@@ -169,8 +169,10 @@ const missingKeys = (
 //  ones. Diplomats meet a leader, not a king (#304, #915).
 // The package the twelve civilizations Civ1 lacks came from, before the Civilizations add-on (#2298).
 const WORLD_CIVILIZATIONS = '@civ-clone/civ1-world-civilizations';
-// The rules of a game with city states, which only the City states add-on brings (#2299).
+// The rules of a game with city states, which Civ1's sets have only from the City states add-on (#2299).
 const CITY_STATE_RULES = '@civ-clone/base-city-state';
+// Civ2's cities load those rules' package in every game, to ask who is a city state (#1133), so there it says nothing.
+const CIV2_CITIES = '@civ-clone/civ2-city';
 
 const renamedPlugins: { [plugin: string]: string } = {
     '@civ-clone/base-unit-action-meet-with-king':
@@ -531,7 +533,8 @@ export const saveRepairs = [
     },
   },
   // City states came with the Civilizations add-on before they had one of their own (#2299), on beta alone: a game from
-  //  then records their rules, and goes on with the add-on that has them now ticked, and its glue for Civ1's rules.
+  //  then records their rules, and goes on with the add-on that has them now ticked, and its glue for Civ1's rules, the
+  //  only ones that had them then.
   {
     id: 'city-states-add-on',
     issue: '#2299',
@@ -541,6 +544,7 @@ export const saveRepairs = [
     quietUntil: '2027-01-31',
     needs: (file) =>
       CITY_STATE_RULES in (file.engine?.plugins ?? {}) &&
+      !(CIV2_CITIES in (file.engine?.plugins ?? {})) &&
       Array.isArray(file.addOns) &&
       file.addOns.includes('civilizations') &&
       !file.addOns.includes('city-states') &&

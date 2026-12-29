@@ -530,12 +530,16 @@ const composed =
 
 // Counts how often each rule the add-ons and what came with them brought runs: a rule's id starts with its package's
 //  name. One that never does in several games may never be asked by the rule set it's played with.
+//  Civ2's sets load base-city-state and base-city-limit too, to ask who is a city state, but neither has a rule until an
+//  add-on asks for it.
 const countAddOnRules = (): void => {
-  const brought = new Set(
-      Object.keys(composed.manifest)
+  const brought = new Set([
+      ...Object.keys(composed.manifest)
         .filter((name) => !(name in set!.manifest))
-        .map((name) => name.replace('@civ-clone/', ''))
-    ),
+        .map((name) => name.replace('@civ-clone/', '')),
+      'base-city-limit',
+      'base-city-state',
+    ]),
     process = Rule.prototype.process;
 
   ruleRegistryInstance
@@ -559,6 +563,17 @@ const countAddOnRules = (): void => {
   };
 };
 
+// Switches `options.without`'s rule sets off.
+const switchOff = async (): Promise<void> => {
+  if (options.without.length > 0) {
+    const { instance: ruleSets } = await import(
+      '@civ-clone/core-rule/RuleSetRegistry'
+    );
+
+    options.without.forEach((id) => ruleSets.set(id, false));
+  }
+};
+
 // What the report reads once the set is in: imported only then, so the default run evaluates its modules in the order
 //  it always has.
 const measure = async (): Promise<void> => {
@@ -577,13 +592,7 @@ const measure = async (): Promise<void> => {
     seatAsPerson = (await import('./lib/personSeats')).seatAsPerson;
   }
 
-  if (options.without.length > 0) {
-    const { instance: ruleSets } = await import(
-      '@civ-clone/core-rule/RuleSetRegistry'
-    );
-
-    options.without.forEach((id) => ruleSets.set(id, false));
-  }
+  await switchOff();
 
   // Before the pace is measured, so a turn's sample has what they were given as it started.
   if (options.personLevel !== null) {
@@ -731,6 +740,9 @@ composed
         },
         composed.manifest
       );
+
+      // Again, as the save's own choices have replaced them.
+      await switchOff();
 
       resumeGame();
 

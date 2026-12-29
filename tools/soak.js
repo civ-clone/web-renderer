@@ -287,7 +287,21 @@ const parseArguments = (args) => {
     throw new Error('--saves goes with --save-at or --from-saves');
   }
 
+  // A scale's two ends would share a save or a sample's seed, and a game played on has its places from the save.
+  if (
+    options.scales !== null &&
+    (options.saves !== null || options.pace !== null)
+  ) {
+    throw new Error("--scale doesn't go with --saves or --pace");
+  }
+
   options.turns ??= options.untilGameOver ? UNTIL_GAME_OVER_LIMIT : 50;
+
+  if (options.saveAt !== null && options.saveAt > options.turns) {
+    throw new Error(
+      `--save-at ${options.saveAt}: the game stops at turn ${options.turns}`
+    );
+  }
 
   if (options.scales !== null) {
     options.subject ??= 1;
