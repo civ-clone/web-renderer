@@ -12,6 +12,8 @@
   // Prose (#2474), as in `_window.scss`.
   &.size-auto.prose-window:not(.maximised) {
     max-width: min(40em, 90vw);
+    // A long address or path in an error's words breaks rather than scrolling the window sideways.
+    overflow-wrap: anywhere;
   }
 
   @media (prefers-reduced-motion: no-preference) {
