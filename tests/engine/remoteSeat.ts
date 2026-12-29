@@ -140,6 +140,21 @@ engine.on('turn:start', (): void => {
   turnStarts++;
 });
 
+// The guest's own turns, as the engine starts and ends them.
+let guestTurnsStarted = 0,
+  guestTurnsEnded = 0;
+
+engine.on('player:turn-start', (player: Player): void => {
+  if (player === guestPlayer) {
+    guestTurnsStarted++;
+  }
+});
+engine.on('player:turn-end', (player: Player): void => {
+  if (player === guestPlayer) {
+    guestTurnsEnded++;
+  }
+});
+
 // The guest's go, played by hand through the `remote` channel: the first unit moves if it can, every other is given no
 //  orders, and the turn is ended.
 const playGuestTurn = async (move: boolean): Promise<string[]> => {
@@ -498,13 +513,19 @@ const playGuestTurn = async (move: boolean): Promise<string[]> => {
 
   // Gone while it is somebody else's turn (#2128): their own, when it comes, isn't begun for nobody. It waits whole,
   //  and is taken once they are back.
+  await until(
+    () => guestTurnsEnded === guestTurnsStarted,
+    'the guest’s turn to be over'
+  );
+
   const away = guest.length,
-    offers = count(host, 'passOn');
+    offers = count(host, 'passOn'),
+    turnsTheirs = guestTurnsStarted;
 
   receivers.get('remote')!({ seat: 'guest', gone: true });
 
   await until(
-    () => count(host, 'passOn') > offers,
+    () => guestTurnsStarted > turnsTheirs && count(host, 'passOn') > offers,
     'the game to wait for the guest at their next turn'
   );
   await new Promise((resolve) => setTimeout(resolve, 100));

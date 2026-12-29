@@ -849,7 +849,7 @@ Nobody's going ends the game, or hands their seat to the computer unasked.
   - which advance is taken, in an exchange or from a captured city, is chosen as a computer player's client would.
 
   A turn of theirs that starts while they are gone isn't begun: its audiences, its news and the offers put to them
-  wait with it, for their page when it is back or for the file when the game is passed on to them.
+  wait with it, for their page when it is back, and a file passed on to them has the turn still to begin.
 
 - **At their turn the host is offered the game to pass on,** as for somebody away: download it for them, or have them
   take the turn at the host's page. The host is told the connection has gone, and the other guests that the game is

@@ -350,6 +350,7 @@ export class DataTransferClient extends Client implements IClient {
    */
   dispose(): void {
     this.#disposed = true;
+    this.#turnWaiting = null;
     this.#disposers.splice(0).forEach((dispose) => dispose());
     this.#choicePrompt.cancel();
     this.#turnHandover.dispose();
