@@ -47,6 +47,9 @@ const usage = `usage: soak.js [options]
   --min-bulbs <n>         fail unless the players make n bulbs a turn each on average at the end (needs --pace)
   --grant-advances-at <n> at turn n every player learns every advance and the largest has the Apollo Program, to show
                           whether the space race can be won once research doesn't hold it back
+  --save-at <n>           save each game as turn n starts, in --saves
+  --from-saves            play each seed on from its save in --saves
+  --saves <directory>     where the games saved are, one file a seed
   --checkpoint <n>        hash the whole game at turn n, to compare two runs (repeatable)
   --allow-errors          don't fail a game for errors it logged and carried on from
   --json <file>           write every game's report to file`;
@@ -60,6 +63,7 @@ const parseArguments = (args) => {
       cityStates: null,
       difficulty: null,
       forbidPrefixes: [],
+      fromSaves: false,
       games: 4,
       grantAdvancesAt: null,
       grid: null,
@@ -72,6 +76,8 @@ const parseArguments = (args) => {
       paceEvery: 25,
       people: null,
       players: null,
+      saveAt: null,
+      saves: null,
       seeds: null,
       set: null,
       timeout: 1800,
@@ -168,6 +174,15 @@ const parseArguments = (args) => {
       case '--players':
         options.players = number(arg, value());
         break;
+      case '--save-at':
+        options.saveAt = number(arg, value());
+        break;
+      case '--from-saves':
+        options.fromSaves = true;
+        break;
+      case '--saves':
+        options.saves = path.resolve(value());
+        break;
       case '--seeds':
         options.seeds = value()
           .split(',')
@@ -214,6 +229,13 @@ const parseArguments = (args) => {
     throw new Error('--min-bulbs needs --pace');
   }
 
+  if (
+    (options.saveAt !== null || options.fromSaves) !==
+    (options.saves !== null)
+  ) {
+    throw new Error('--saves goes with --save-at or --from-saves');
+  }
+
   options.turns ??= options.untilGameOver ? UNTIL_GAME_OVER_LIMIT : 50;
 
   return options;
@@ -231,7 +253,13 @@ const configFor = (options, seed) => {
     untilGameOver: options.untilGameOver,
   };
 
+  const saved = options.saves
+    ? path.join(options.saves, `seed-${seed}.json.gz`)
+    : null;
+
   [
+    ['from', options.fromSaves ? saved : null],
+    ['saveAt', options.saveAt ? { turn: options.saveAt, file: saved } : null],
     ['addOns', options.addOns],
     ['cityStates', options.cityStates],
     ['difficulty', options.difficulty],

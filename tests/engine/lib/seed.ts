@@ -51,6 +51,9 @@ export type Options = {
   // Whether the result document carries a `run` report: how the game ended, how long it took, what went wrong. On
   //  whenever any option here is given, so that the default run's document is the fixture's.
   report: boolean;
+  // Save the game to `file` as turn `turn` starts, and play from a file saved so (`lib/saves`, #1133), or `null`.
+  saveAt: { turn: number; file: string } | null;
+  from: string | null;
   // A plugin set's id from `src/js/pluginSets.ts`, or `null` for its default.
   set: string | null;
   // Play until the game has a result, with `config.turns` as a limit, rather than to `config.turns`.
@@ -63,11 +66,13 @@ const CLIENTS: Clients[] = ['end-turn', 'simple-ai'],
     'cityStates',
     'clients',
     'forbidPrefixes',
+    'from',
     'grantAdvancesAt',
     'grid',
     'pace',
     'people',
     'report',
+    'saveAt',
     'set',
     'untilGameOver',
   ];
@@ -77,11 +82,13 @@ export const options: Options = {
   cityStates: supplied.cityStates ?? 0,
   clients: supplied.clients ?? 'simple-ai',
   forbidPrefixes: supplied.forbidPrefixes ?? [],
+  from: supplied.from ?? null,
   grantAdvancesAt: supplied.grantAdvancesAt ?? null,
   grid: supplied.grid ?? null,
   pace: supplied.pace ?? null,
   people: supplied.people ?? 0,
   report: OPTIONS.some((option) => option in supplied),
+  saveAt: supplied.saveAt ?? null,
   set: supplied.set ?? null,
   untilGameOver: supplied.untilGameOver === true,
 };

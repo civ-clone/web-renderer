@@ -291,6 +291,10 @@ engine.on('turn:start', (turn: number): void => {
     );
   }
 
+  if (turn === options.saveAt?.turn) {
+    saveGame!();
+  }
+
   if (options.report) {
     if (measured.turnsStarted === 0) {
       measured.turnsStarted = Date.now();
@@ -325,6 +329,8 @@ const clientFor = (player: Player): EndTurnClient | SimpleAIClient =>
     : new SimpleAIClient(player);
 
 let seatCityStates: (() => void) | null = null,
+  // `lib/saves`, once it's imported for a game that asks to be saved.
+  saveGame: (() => void) | null = null,
   // `lib/personSeats`, once it's imported for a game that asks for people.
   seatAsPerson:
     | (<Client extends SimpleAIClient | EndTurnClient>(
@@ -431,7 +437,10 @@ engine.setOption('width', config.width);
 process.on('uncaughtException', (error) => fail('uncaught exception', error));
 process.on('unhandledRejection', (error) => fail('unhandled rejection', error));
 
-engine.start();
+// A game played on from a save starts nothing: its world and players are put back once the set is in.
+if (options.from === null) {
+  engine.start();
+}
 
 // The set (#668), the default unless `options.set` names another, as the worker loads it for a new game: each plugin
 //  imported in its turn, in name order, then the add-ons it starts with.
@@ -603,6 +612,24 @@ composed
 
         return;
       }
+    }
+
+    if (options.saveAt !== null) {
+      const { prepareToSave, saveTo } = await import('./lib/saves'),
+        { file } = options.saveAt;
+
+      prepareToSave(composed.manifest);
+      saveGame = () => saveTo(file);
+    }
+
+    if (options.from !== null) {
+      const { restoreFrom, resumeGame } = await import('./lib/saves');
+
+      world = restoreFrom(options.from, clientFor, composed.manifest);
+
+      resumeGame();
+
+      return;
     }
 
     engine.emit('plugins:load:end');

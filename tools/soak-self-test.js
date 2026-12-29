@@ -236,6 +236,43 @@ expect(
   4
 );
 
+// Saving a game doesn't change it, and it plays on from there the same each time.
+const saves = path.join(directory, 'saves'),
+  playedOn = [...civ2, ...measured, '--from-saves', '--saves', saves];
+
+fs.mkdirSync(saves);
+
+const savedGame = run('saved', [
+    ...civ2,
+    ...measured,
+    '--save-at',
+    '30',
+    '--saves',
+    saves,
+  ]),
+  resumed = ['resumed', 'resumedAgain'].map((name) => run(name, playedOn));
+
+expect(
+  'saves: exit codes',
+  [savedGame, ...resumed].map(({ code }) => code),
+  [0, 0, 0]
+);
+expect(
+  'saves: the game plays the same saved',
+  savedGame.games[0]?.checksums,
+  unpaced.games[0]?.checksums
+);
+expect(
+  'saves: it plays on from turn 30',
+  resumed.map(({ games }) => games[0]?.run?.turnsPlayed),
+  [10, 10]
+);
+expect(
+  'saves: it plays on the same each time',
+  resumed[1].games[0]?.checksums,
+  resumed[0].games[0]?.checksums
+);
+
 // A late game brought forward, with a seat the rules take for a person, and too few advances for what was asked.
 const staged = run('staged', [
   ...civ2,

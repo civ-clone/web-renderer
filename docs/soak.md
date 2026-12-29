@@ -37,6 +37,9 @@ does. `node tools/soak.js --help` lists every option.
 | `--min-advances <n>`                               |                   | Fail unless the players know n advances each, on average, at the end. Needs `--pace`.                                                                                                                                                |
 | `--min-bulbs <n>`                                  |                   | Fail unless the players make n bulbs a turn each, on average since the last sample, at the end. Needs `--pace`.                                                                                                                      |
 | `--grant-advances-at <n>`                          |                   | At turn n every player learns every advance and the one with the most citizens has the Apollo Program: a late game brought forward.                                                                                                  |
+| `--save-at <n>`                                    |                   | Save each game as turn n starts, one file a seed in `--saves`.                                                                                                                                                                       |
+| `--from-saves`                                     |                   | Play each seed on from its file in `--saves`, as below.                                                                                                                                                                              |
+| `--saves <directory>`                              |                   | Where the saved games are.                                                                                                                                                                                                           |
 | `--checkpoint <n>`                                 |                   | Hash the whole game at turn n, kept in the JSON as `checksums`, to compare two runs. Repeatable.                                                                                                                                     |
 | `--timeout <seconds>`                              | 1800              | Per game.                                                                                                                                                                                                                            |
 | `--allow-errors`                                   |                   | Don't fail a game for errors it logged and carried on from.                                                                                                                                                                          |
@@ -104,6 +107,12 @@ their events and they count 0; when the engine gains one, its event goes in
 its line. The counts only listen and read, so a counted game plays as one that
 isn't, and they are imported only once the set has loaded, so the conformance
 run never has them.
+
+## Playing on from a save
+
+A change to the late game can be tried without playing the early one again: `--save-at 320 --saves <directory>` saves
+every seed, and `--from-saves --saves <directory>` plays them on (#1133). A save doesn't hold what the computer players
+remember, so a game played on isn't the one that carried on: compare it only with another played from the same save.
 
 ## The pace of research
 
