@@ -95,7 +95,7 @@ ids.forEach((topologyId) => {
   expect(
     `${topologyId}: the chunks divide the world's period exactly`,
     [
-      Math.abs(grid.chunksU * grid.stepsU * grid.spacingU - acrossPeriod) <
+      Math.abs(grid.chunksU * grid.stepsU * grid.spacingU - acrossPeriod!) <
         1e-9,
       Math.abs(grid.chunksV * grid.stepsV * grid.spacingV - downPeriod!) < 1e-9,
       grid.chunksU > 1 && grid.chunksV > 1,
@@ -135,7 +135,7 @@ ids.forEach((topologyId) => {
   expect(
     `${topologyId}: the last chunk across meets the first a period along`,
     rightColumn(last),
-    leftColumn(first, acrossPeriod)
+    leftColumn(first, acrossPeriod ?? undefined)
   );
 
   const normals = Array.from({ length: first.normals.length / 3 }, (_, n) => [
@@ -166,6 +166,37 @@ ids.forEach((topologyId) => {
       near.includes('2,2'),
     ],
     [true, true, true, false]
+  );
+
+  // A world with edges at its sides (#2451): its chunks reach the far side of its last column, and a change in its
+  //  first column doesn't reach the chunks of its last.
+  const edgedLayout = groundLayoutFor({
+      width,
+      height,
+      topologyId,
+      wrapsX: false,
+      wrapsY: topology.wrapsY(),
+    }),
+    edgedGrid = chunkGrid(edgedLayout, height, { size: 5, perUnit: 3 }),
+    edgedNear = chunksNear(edgedGrid, edgedLayout, [[0, 0]], 2).map(
+      ([i, j]) => `${i},${j}`
+    );
+
+  expect(
+    `${topologyId}: on a world with edges at its sides the chunks reach its far side, and a change in its first column doesn't reach its last`,
+    [
+      edgedGrid.wrapsU,
+      edgedGrid.chunksU * edgedGrid.stepsU * edgedGrid.spacingU >=
+        edgedLayout.extent().u - 1e-9,
+      edgedNear.includes('0,0'),
+      edgedNear.some((key) => Number(key.split(',')[0]) > 1),
+      edgedNear.every((key) => {
+        const [i, j] = key.split(',').map(Number);
+
+        return i! >= 0 && i! < edgedGrid.chunksU && j! >= 0;
+      }),
+    ],
+    [false, true, true, false, true]
   );
 
   // Every chunk a square's surroundings overlap, worked out the long way: each chunk's own box against the square's.

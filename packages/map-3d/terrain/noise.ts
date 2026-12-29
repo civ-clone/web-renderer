@@ -38,15 +38,17 @@ export const periodicNoise = ({
   seed,
 }: {
   cell: number;
-  period: { u: number; v: number | null };
+  period: { u: number | null; v: number | null };
   seed: number;
 }): Noise => {
-  const cellsU = Math.max(1, Math.round(period.u / cell)),
-    stepU = period.u / cellsU,
+  const cellsU =
+      period.u === null ? null : Math.max(1, Math.round(period.u / cell)),
+    stepU = period.u === null || cellsU === null ? cell : period.u / cellsU,
     cellsV =
       period.v === null ? null : Math.max(1, Math.round(period.v / cell)),
     stepV = period.v === null || cellsV === null ? cell : period.v / cellsV,
-    wrapU = (i: number): number => ((i % cellsU) + cellsU) % cellsU,
+    wrapU = (i: number): number =>
+      cellsU === null ? i : ((i % cellsU) + cellsU) % cellsU,
     wrapV = (j: number): number =>
       cellsV === null ? j : ((j % cellsV) + cellsV) % cellsV;
 

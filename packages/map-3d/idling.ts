@@ -38,7 +38,7 @@ export const idleSquares = (
   squares: Iterable<string>,
   { distance, focus }: Pick<Orbit, 'distance' | 'focus'>,
   centre: (x: number, y: number) => readonly [number, number],
-  period: { u: number; v: number | null },
+  period: { u: number | null; v: number | null },
   was: ReadonlySet<string>,
   seen: (x: number, y: number, margin: number) => boolean
 ): Set<string> => {
@@ -86,7 +86,7 @@ export const idlePoints = (
   points: Iterable<readonly [string, readonly [number, number]]>,
   orbit: Pick<Orbit, 'distance' | 'focus'>,
   tileAt: (u: number, v: number) => readonly [number, number],
-  period: { u: number; v: number | null },
+  period: { u: number | null; v: number | null },
   was: ReadonlySet<string>,
   seen: (x: number, y: number, margin: number) => boolean
 ): Set<string> => {

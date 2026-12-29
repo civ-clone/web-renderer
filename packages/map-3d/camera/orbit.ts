@@ -293,7 +293,8 @@ export const BEYOND_EDGE = 1 / 3;
 
 /**
  * How far down the ground from an edge of the world the focus keeps, for no more than `BEYOND_EDGE` of the screen (as
- *  wide as `aspect` times its height) to lie past it: the edge to the north (`towards` -1) or to the south (1). It's as
+ *  wide as `aspect` times its height) to lie past it: the edge to the north (`towards` -1) or to the south (1), or
+ *  `across` the world, the one to the west (-1) or to the east (1). It's as
  *  far towards the edge as the ground reaches under four points of the screen, each `1 - 2 × BEYOND_EDGE` of the way
  *  from its middle to its top, its bottom and either side, so it follows the camera as it turns, tilts and zooms. As
  *  far as can be where one of them is over the horizon. The ground is the sea's level, which the edge and the cloud
@@ -303,7 +304,8 @@ export const edgeInset = (
   { yaw, pitch, distance }: Pick<Orbit, 'yaw' | 'pitch' | 'distance'>,
   aspect: number,
   towards: -1 | 1,
-  height = 0
+  height = 0,
+  across = false
 ): number => {
   const share = 1 - 2 * BEYOND_EDGE,
     lean = share * Math.tan(FIELD_OF_VIEW / 2),
@@ -321,8 +323,10 @@ export const edgeInset = (
             falls -
             distance * cosPitch;
     },
-    // Ahead is north, where `v` falls, unturned: so towards the edge by this much of each unit ahead.
-    ahead = -towards * Math.cos(yaw);
+    // Ahead is north, where `v` falls, unturned: so towards the edge by this much of each unit ahead, and by `beside`
+    //  of each unit to either side.
+    ahead = across ? towards * Math.sin(yaw) : -towards * Math.cos(yaw),
+    beside = Math.abs(across ? Math.cos(yaw) : Math.sin(yaw));
 
   return Math.max(
     reach(1) * ahead,
@@ -330,52 +334,55 @@ export const edgeInset = (
     // The ground under the screen's middle is further from the eye than the focus is, and ahead of it, where the
     //  focus is over it; the points beside it are as far ahead.
     (height / Math.max(sinPitch, 1e-6)) * cosPitch * ahead +
-      (distance + height / Math.max(sinPitch, 1e-6)) *
-        lean *
-        aspect *
-        Math.abs(Math.sin(yaw))
+      (distance + height / Math.max(sinPitch, 1e-6)) * lean * aspect * beside
   );
 };
 
 /**
  * `orbit` with its yaw within a turn, and its focus kept on the world: taken round its period where it wraps (`u`
- *  across, and `v` down where that's a number), and where it doesn't, kept between 0 and `extentV` down and as far
- *  from each as leaves no more than `BEYOND_EDGE` of the screen (as wide as `aspect` times its height) past the edge
- *  (`edgeInset`), its focus `height` over the sea's level. Drawn so far back that it can't keep that far from both,
- *  it's kept midway between where each would hold it.
+ *  across and `v` down, each where it's a number), and where it doesn't, kept between 0 and the world's `extent` that
+ *  way and as far from each as leaves no more than `BEYOND_EDGE` of the screen (as wide as `aspect` times its height)
+ *  past the edge (`edgeInset`), its focus `height` over the sea's level. Drawn so far back that it can't keep that far
+ *  from both, it's kept midway between where each would hold it. At a corner of a world with edges both ways, both
+ *  hold.
  */
 export const settled = (
   orbit: Orbit,
-  period: { u: number; v: number | null },
-  extentV: number,
+  period: { u: number | null; v: number | null },
+  extent: { u: number; v: number },
   aspect = 1,
   height = 0
 ): Orbit => {
-  const wrap = (value: number, span: number): number =>
-      ((value % span) + span) % span,
+  const kept = (
+      value: number,
+      span: number | null,
+      reach: number,
+      across: boolean
+    ): number => {
+      if (span !== null) {
+        return ((value % span) + span) % span;
+      }
+
+      // Never past the edge itself: looking at high land close in, the edge behind the camera could be under a point
+      //  of the screen with the focus past it.
+      const first = Math.max(0, edgeInset(orbit, aspect, -1, height, across)),
+        last = reach - Math.max(0, edgeInset(orbit, aspect, 1, height, across));
+
+      // Midway between the two limits where they've crossed, which is where they met, so nothing jumps as they cross;
+      //  on the world all the same, however far past each other they are.
+      return first > last
+        ? clamp((first + last) / 2, 0, reach)
+        : clamp(value, first, last);
+    },
     [u, v] = orbit.focus;
-  let down: number;
-
-  if (period.v !== null) {
-    down = wrap(v, period.v);
-  } else {
-    // Never past the edge itself: looking at high land close in, the edge behind the camera could be under a point
-    //  of the screen with the focus past it.
-    const north = Math.max(0, edgeInset(orbit, aspect, -1, height)),
-      south = extentV - Math.max(0, edgeInset(orbit, aspect, 1, height));
-
-    // Midway between the two limits where they've crossed, which is where they met, so nothing jumps as they cross;
-    //  on the world all the same, however far past each other they are.
-    down =
-      north > south
-        ? clamp((north + south) / 2, 0, extentV)
-        : clamp(v, north, south);
-  }
 
   return {
     ...orbit,
     yaw: normaliseYaw(orbit.yaw),
-    focus: [wrap(u, period.u), down],
+    focus: [
+      kept(u, period.u, extent.u, true),
+      kept(v, period.v, extent.v, false),
+    ],
   };
 };
 
@@ -387,7 +394,7 @@ export const between = (
   from: Orbit,
   to: Orbit,
   t: number,
-  period: { u: number; v: number | null },
+  period: { u: number | null; v: number | null },
   turn?: number
 ): Orbit => {
   // Exactly half the way round, always the same way, however the ends were rounded: moved mid-glide by the wheel, they'd
@@ -429,12 +436,12 @@ export const hazeAtLeast = (far: number): void => {
  */
 export const sightFor = (
   distance: number,
-  period?: { u: number; v: number | null }
+  period?: { u: number | null; v: number | null }
 ): { near: number; far: number } => {
   const repeat =
       period === undefined
         ? Infinity
-        : Math.min(period.u, period.v ?? Infinity) / 2,
+        : Math.min(period.u ?? Infinity, period.v ?? Infinity) / 2,
     half = repeat < SMALL_WORLD ? Infinity : repeat,
     far = Math.min(Math.max(distance * 3.5, leastFar), distance + half);
 
@@ -457,7 +464,7 @@ export const sightFor = (
  */
 export const lowestPitch = (
   distance: number,
-  period?: { u: number; v: number | null }
+  period?: { u: number | null; v: number | null }
 ): number => {
   const half = FIELD_OF_VIEW / 2,
     // The pitch at which the top of the view, half the field of view above where the camera looks, meets the ground

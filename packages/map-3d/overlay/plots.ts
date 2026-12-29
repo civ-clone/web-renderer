@@ -77,7 +77,7 @@ export const fieldAngle = ({
   heightAt,
 }: {
   centre: readonly [number, number];
-  period: { u: number; v: number | null };
+  period: { u: number | null; v: number | null };
   heightAt: (u: number, v: number) => number;
 }): number => {
   const [u, v] = centre,

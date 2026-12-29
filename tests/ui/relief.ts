@@ -262,10 +262,10 @@ const seamsIn = (relief: ReliefMap, layout: GroundLayout): string[] => {
     seams: string[] = [];
 
   for (let index = 0; index < 400; index++) {
-    const u = (index * 0.731) % (acrossPeriod * 1.5),
+    const u = (index * 0.731) % (acrossPeriod! * 1.5),
       v = (index * 0.377) % ((downPeriod ?? 5) * 1.5),
       here = relief.height(u, v),
-      across = relief.height(u + acrossPeriod, v),
+      across = relief.height(u + acrossPeriod!, v),
       down = downPeriod === null ? here : relief.height(u, v + downPeriod);
 
     if (Math.abs(here - across) > 1e-9 || Math.abs(here - down) > 1e-9) {
@@ -2046,7 +2046,7 @@ ids.forEach((topologyId) => {
       ),
     }),
     points: [number, number][] = Array.from({ length: 400 }, (_, at) => [
-      (at * 0.173) % period.u,
+      (at * 0.173) % period.u!,
       (at * 0.119) % (period.v ?? 10),
     ]),
     [lu, lv] = layout.centre(3, 3),
@@ -2072,7 +2072,7 @@ ids.forEach((topologyId) => {
     'the dunes are the same at every copy of the world',
     points.every(
       ([u, v]) =>
-        Math.abs(dunes(u, v) - dunes(u + period.u, v - (period.v ?? 0) * 2)) <
+        Math.abs(dunes(u, v) - dunes(u + period.u!, v - (period.v ?? 0) * 2)) <
         1e-9
     ),
     true
@@ -2151,7 +2151,7 @@ ids.forEach((topologyId) => {
 
       return Math.abs(
         wrapping.sample(1e-5, v).height -
-          wrapping.sample(period.u - 1e-5, v).height
+          wrapping.sample(period.u! - 1e-5, v).height
       );
     });
 
@@ -2906,6 +2906,61 @@ ids.forEach((topologyId) => {
       seams.slice(0, 3),
     ],
     [true, [], [], []]
+  );
+});
+
+// A world with edges at its sides (#2451): the land at one side isn't shaped by what's at the other, as it is where
+//  the world goes round, and there's no tile past a side.
+ids.forEach((topologyId) => {
+  const reliefOf = (wrapsX: boolean, east: string): ReliefMap => {
+      const topology = topologyFor({
+          width,
+          height,
+          topologyId,
+          wrapsX,
+          wrapsY: false,
+        }),
+        terrainAt = (x: number): string =>
+          x === width - 1 ? east : x < 2 ? 'Grassland' : 'Plains';
+
+      return createRelief({
+        layout: groundLayoutFor({
+          width,
+          height,
+          topologyId,
+          wrapsX,
+          wrapsY: false,
+        }),
+        source: {
+          ...sourceFor(topology, terrainAt),
+          wrapsX,
+          wrapsY: false,
+        },
+      });
+    },
+    layout = groundLayoutFor({ width, height, topologyId, wrapsY: false }),
+    // Along the first column's western side, a little in from it, down the middle rows.
+    west = [3, 4, 5, 6].map((y): [number, number] => {
+      const [u, v] = layout.centre(0, y);
+
+      return [u - 0.4, v];
+    }),
+    heights = (relief: ReliefMap): number[] =>
+      west.map(([u, v]) => Math.round(relief.height(u, v) * 1e6) / 1e6),
+    [edgedHills, edgedPlains, roundHills, roundPlains] = [
+      reliefOf(false, 'Mountains'),
+      reliefOf(false, 'Plains'),
+      reliefOf(true, 'Mountains'),
+      reliefOf(true, 'Plains'),
+    ].map(heights);
+
+  expect(
+    `${topologyId}: on a world with edges at its sides, mountains in the last column don’t shape the first column’s land, as they do where the world goes round`,
+    [
+      JSON.stringify(edgedHills) === JSON.stringify(edgedPlains),
+      JSON.stringify(roundHills) === JSON.stringify(roundPlains),
+    ],
+    [true, false]
   );
 });
 

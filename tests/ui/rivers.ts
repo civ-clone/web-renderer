@@ -1237,7 +1237,7 @@ const flatArea = (mesh: {
       for (let y = 0; y < 70; y++) {
         for (let x = 0; x < 97; x++) {
           const [cu, cv] = layout.centre(x, y),
-            u = ((cu % period.u) + period.u) % period.u,
+            u = ((cu % period.u!) + period.u!) % period.u!,
             v =
               period.v === null ? cv : ((cv % period.v) + period.v) % period.v,
             [i, j] = carriedBy(grid, u, v),
@@ -1995,8 +1995,8 @@ ids.forEach((topologyId) =>
             v = sv + dv;
 
           return (
-            !near(seam.height(u, v), seam.height(u - period.u, v), 1e-12) ||
-            !near(seam.height(u, v), seam.height(u + period.u, v), 1e-12)
+            !near(seam.height(u, v), seam.height(u - period.u!, v), 1e-12) ||
+            !near(seam.height(u, v), seam.height(u + period.u!, v), 1e-12)
           );
         })
       );
@@ -2112,7 +2112,7 @@ ids.forEach((topologyId) =>
           chunkU = grid.stepsU * grid.spacingU,
           chunkV = grid.stepsV * grid.spacingV,
           drawnAt = (u: number, v: number): number => {
-            const wu = ((u % period.u) + period.u) % period.u,
+            const wu = ((u % period.u!) + period.u!) % period.u!,
               wv =
                 period.v === null ? v : ((v % period.v) + period.v) % period.v,
               i = Math.min(grid.chunksU - 1, Math.floor(wu / chunkU)),
@@ -2866,7 +2866,7 @@ ids.forEach((topologyId) => {
               (place) =>
                 Math.min(
                   place[axis],
-                  (axis === 4 ? period.u : period.v!) - place[axis]
+                  (axis === 4 ? period.u! : period.v!) - place[axis]
                 ) < 1
             ) && new Set(drawn.map(([chunk]) => of(chunk))).size > 1
         );
@@ -3459,7 +3459,7 @@ ids.forEach((topologyId) => {
     }),
     grid = chunkGrid(layout, 50),
     { spacingU, spacingV } = grid,
-    columns = Math.round(layout.period().u / spacingU),
+    columns = Math.round(layout.period().u! / spacingU),
     // Down too where the world wraps over its poles, as the texture does.
     period = layout.period().v,
     rows = period === null ? null : Math.round(period / spacingV),
@@ -3729,7 +3729,7 @@ ids.forEach((topologyId) => {
         period = layout.period(),
         keyOf = (u: number, v: number) =>
           `${Math.round(
-            (((u % period.u) + period.u) % period.u) * 1e4
+            (((u % period.u!) + period.u!) % period.u!) * 1e4
           )},${Math.round(
             (period.v === null ? v : ((v % period.v) + period.v) % period.v) *
               1e4

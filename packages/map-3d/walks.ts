@@ -372,7 +372,7 @@ const onWay = (
 
 /** The units walking on a map whose ground repeats every `period` across, and down where it wraps. */
 export class Walks {
-  #period: { u: number; v: number | null };
+  #period: { u: number | null; v: number | null };
   #walks = new Map<string, Walk>();
   // Which walk each unit walking is in.
   #walkOf = new Map<string, string>();
@@ -380,7 +380,7 @@ export class Walks {
   #dropped: string[] = [];
   #made = 0;
 
-  constructor(period: { u: number; v: number | null }) {
+  constructor(period: { u: number | null; v: number | null }) {
     this.#period = period;
   }
 

@@ -34,6 +34,7 @@ const roundAxial = (q: number, r: number): [number, number] => {
 export const hexOddRLayout = ({
   height,
   width,
+  wrapsX = true,
   wrapsY,
 }: GroundWorld): GroundLayout => {
   const centre = (x: number, y: number): GroundPoint => [
@@ -69,7 +70,16 @@ export const hexOddRLayout = ({
       return [q + (r - (r & 1)) / 2, r];
     },
     // A world that wraps over the poles has an even number of rows, so row 0 follows an odd row, as the topology needs.
-    period: () => ({ u: width, v: wrapsY ? height * ROW : null }),
+    period: () => ({
+      u: wrapsX ? width : null,
+      v: wrapsY ? height * ROW : null,
+    }),
+    // With edges, to the far side of an odd row's last tile, half a tile further across than an even row's, and to the
+    //  last row's bottom point.
+    extent: () => ({
+      u: wrapsX || height < 2 ? width : width + 0.5,
+      v: wrapsY ? height * ROW : (height - 1) * ROW + 2 * SIZE,
+    }),
   };
 };
 

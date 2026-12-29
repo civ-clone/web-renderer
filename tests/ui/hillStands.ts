@@ -452,7 +452,7 @@ const synthetic = (topologyId: Id, shift: number) => {
     wetBesideDark = 0;
 
   for (let v = 0.03; v < land.extentV() - spacingV; v += 0.043) {
-    for (let u = 0.03; u < layout.period().u; u += 0.043) {
+    for (let u = 0.03; u < layout.period().u!; u += 0.043) {
       const a = Math.floor(u / spacingU),
         b = Math.floor(v / spacingV),
         beside =

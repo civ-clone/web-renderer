@@ -114,7 +114,7 @@ export type BannerView = {
   width: number;
   height: number;
   // How far along the world repeats, across and down: `null` where it doesn't.
-  period: { u: number; v: number | null };
+  period: { u: number | null; v: number | null };
   // How far past the screen's edges a banner's place can be and still reach on to it.
   reach: number;
   // The land, for what it hides: none, and no banner's faded for it.

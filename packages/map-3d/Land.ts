@@ -272,12 +272,14 @@ class Land {
     const topology = world.topology(),
       width = world.width(),
       height = world.height(),
+      wrapsX = topology.wrapsX(),
       wrapsY = topology.wrapsY();
 
     this.layout = groundLayoutFor({
       width,
       height,
       topologyId: world.topologyId(),
+      wrapsX,
       wrapsY,
     });
     this.#relief = createRelief({
@@ -285,6 +287,7 @@ class Land {
       source: {
         width,
         height,
+        wrapsX,
         wrapsY,
         terrainAt: (x, y) => world.get(x, y).terrain._,
         waterAt: (x, y) => isSea(world.get(x, y)),
@@ -556,6 +559,7 @@ class Land {
       spacingU,
       spacingV,
       wrapsV: this.layout.period().v !== null,
+      wrapsU: this.layout.period().u !== null,
     };
   }
 

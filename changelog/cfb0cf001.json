@@ -1,0 +1,1 @@
+{"version":"0.1.0@cfb0cf001","date":"2026-12-29T15:58:14.000Z","localChanges":["As units move and turns pass, the map draws a tile's land again only when the land itself has changed, so a busy late game takes less work to show (#1236)."],"externalChanges":{}}

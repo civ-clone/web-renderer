@@ -48,13 +48,17 @@ import { glslNumber, smooth } from './terrain/cover';
 import { RIVER_WATER, latticeOf } from './riverMaterial';
 import { WIND } from './wind';
 
-/** How the land's points lie on the ground: how many across and down, how far apart, and whether it wraps down. */
+/**
+ * How the land's points lie on the ground: how many across and down, how far apart, and whether it wraps down, and
+ *  across, as it does unless it's said not to (#2451).
+ */
 export type Ground = {
   columns: number;
   rows: number;
   spacingU: number;
   spacingV: number;
   wrapsV: boolean;
+  wrapsU?: boolean;
 };
 
 /**
@@ -250,12 +254,12 @@ export const SURF = {
 } as const;
 
 /**
- * The waves' ridges across a world repeating every `period` (`v` null where it doesn't repeat down): each wave's
+ * The waves' ridges across a world repeating every `period` (null the way it doesn't repeat): each wave's
  *  (`SEA_WAVES`) vector, the way it runs and how many times it repeats a unit times a whole turn, fitted to a whole
  *  number of waves across the world each way it repeats, so a wave meets itself where the world does.
  */
 export const waveVectors = (period: {
-  u: number;
+  u: number | null;
   v: number | null;
 }): [number, number][] =>
   SEA_WAVES.waves.map(({ length, turn }) => {
@@ -266,7 +270,7 @@ export const waveVectors = (period: {
         (Math.round((wave * span) / (Math.PI * 2)) * Math.PI * 2) / span;
 
     return [
-      fitted(across, period.u),
+      period.u === null ? across : fitted(across, period.u),
       period.v === null ? down : fitted(down, period.v),
     ];
   });
@@ -404,6 +408,42 @@ export const PAST_EDGE = 0.75;
  */
 export const OPEN_SEA = { depth: 0.3, shelf: 0.12 } as const;
 
+/**
+ * How round the cloud's bank and the sea under it go at a corner of a world with edges both ways, in world units: the
+ *  radius the two edges' lines past the world meet in. Less than half a tile, so the cloud's no nearer the middle of
+ *  the corner's own tile, where a unit stands, than of any other at an edge.
+ */
+export const EDGE_CORNER = 0.45;
+
+// How far past an edge of the world a point on the ground is, for the sea's shader and the cloud's, which have how far
+//  the ground runs (`extent`) and which ways it wraps: less than none inside the world, by how far short of its
+//  nearest edge; counting only the ways it doesn't wrap, and round a corner where it wraps neither way.
+const pastEdgesGlsl = /* glsl */ `
+float pastEdges(vec2 point) {
+  vec2 past = max(-point, point - extent) + ${glslNumber(EDGE_CORNER)};
+
+  if (wrapsU) {
+    past.x = -1000.0;
+  }
+
+  if (wrapsV) {
+    past.y = -1000.0;
+  }
+
+  return length(max(past, 0.0)) + min(max(past.x, past.y), 0.0) - ${glslNumber(
+    EDGE_CORNER
+  )};
+}
+
+// Where the land's points are read for \`uv\`: the edge's own row or column past an edge of a world that doesn't wrap
+//  that way, not the far edge's, which the texture of a world that wraps would give there.
+vec2 heldIn(vec2 uv) {
+  vec2 held = clamp(uv, 0.5 / size, 1.0 - 0.5 / size);
+
+  return vec2(wrapsU ? uv.x : held.x, wrapsV ? uv.y : held.y);
+}
+`;
+
 const vertexShader = /* glsl */ `
 #include <common>
 #include <fog_pars_vertex>
@@ -436,8 +476,9 @@ uniform vec3 lakeDeep;
 uniform vec3 sky;
 uniform vec3 sunDirection;
 uniform vec3 sunColour;
-// How far the ground runs down, and whether it wraps down.
-uniform float extentV;
+// How far the ground runs across and down, and whether it wraps each way.
+uniform vec2 extent;
+uniform bool wrapsU;
 uniform bool wrapsV;
 // The waves (\`SEA_WAVES\`): each one's vector (\`waveVectors\`), and how far through its pass it is (\`seaPhases\`); and
 //  the surf's, and its noise's lattice (\`latticeOf\`).
@@ -484,32 +525,31 @@ float surfNoise(vec2 point, float finer) {
   );
 }
 
-// The land's points at \`uv\`. Past a pole the world isn't drawn past, there are none: it's open sea there
-//  (\`OPEN_SEA\`), shelving to it from the pole's own row (not the far pole's, which the texture of a world that wraps
-//  over them gives there) within \`OPEN_SEA.shelf\`, so a pole's land has a shore, not sky under the cloud's edge.
+${pastEdgesGlsl}
+
+// The land's points at \`uv\`. Past an edge the world isn't drawn past, a pole or a side, there are none: it's open
+//  sea there (\`OPEN_SEA\`), shelving to it from the edge's own row or column (\`heldIn\`) within \`OPEN_SEA.shelf\`, so
+//  land at the edge has a shore, not sky under the cloud's edge.
 vec4 groundAt(vec2 uv) {
-  if (wrapsV) {
+  if (wrapsU && wrapsV) {
     return texture2D(ground, uv);
   }
 
-  // How far down the ground the point is, a texel's middle being a point of the land's.
-  float down = (uv.y * size.y - 0.5) * cell.y,
-    past = max(-down, down - extentV);
-
+  // Where the point is on the ground, a texel's middle being a point of the land's.
   return mix(
-    texture2D(ground, vec2(uv.x, clamp(uv.y, 0.5 / size.y, 1.0 - 0.5 / size.y))),
+    texture2D(ground, heldIn(uv)),
     vec4(-${glslNumber(OPEN_SEA.depth)}, 0.0, 1.0, 0.0),
-    smoothstep(0.0, ${glslNumber(OPEN_SEA.shelf)}, past)
+    smoothstep(0.0, ${glslNumber(
+      OPEN_SEA.shelf
+    )}, pastEdges((uv * size - 0.5) * cell))
   );
 }
 
 void main() {
-  // Past the poles of a world that doesn't wrap over them, there's no land under the sea to read: it runs on, as open
+  // Past the edges of a world that doesn't wrap that way, there's no land under the sea to read: it runs on, as open
   //  sea (\`groundAt\`), only as far as the cloud there can be thin (\`PAST_EDGE\`), so the cloud's edge has the sea
   //  under it and not the sky.
-  if (!wrapsV && (vWorld.z < -${glslNumber(
-    PAST_EDGE
-  )} || vWorld.z > extentV + ${glslNumber(PAST_EDGE)})) {
+  if (pastEdges(vWorld.xz) > ${glslNumber(PAST_EDGE)}) {
     discard;
   }
 
@@ -733,7 +773,8 @@ export class Water {
     this.#texture.onUpdate = (): void => {
       this.#whole = false;
     };
-    this.#texture.wrapS = RepeatWrapping;
+    this.#texture.wrapS =
+      ground.wrapsU === false ? ClampToEdgeWrapping : RepeatWrapping;
     this.#texture.wrapT = ground.wrapsV ? RepeatWrapping : ClampToEdgeWrapping;
     this.#texture.magFilter = LinearFilter;
     this.#texture.minFilter = LinearFilter;
@@ -754,7 +795,8 @@ export class Water {
           sky: { value: sky.clone() },
           sunDirection: { value: SUN.direction.clone() },
           sunColour: { value: SUN.colour.clone() },
-          extentV: { value: 0 },
+          extent: { value: new Vector2() },
+          wrapsU: { value: true },
           wrapsV: { value: false },
           seaWaves: { value: [] },
           seaPhases: { value: SEA_WAVES.waves.map(() => 0) },
@@ -772,12 +814,16 @@ export class Water {
     material.uniforms['ground']!.value = this.#texture;
     material.uniforms['cell']!.value.set(ground.spacingU, ground.spacingV);
     material.uniforms['size']!.value.set(ground.columns, ground.rows);
-    material.uniforms['extentV']!.value = ground.rows * ground.spacingV;
+    material.uniforms['extent']!.value.set(
+      ground.columns * ground.spacingU,
+      ground.rows * ground.spacingV
+    );
+    material.uniforms['wrapsU']!.value = ground.wrapsU !== false;
     material.uniforms['wrapsV']!.value = ground.wrapsV;
 
     // Its waves, and its surf's breaks, fitted to the world, the same at every copy of it.
     const period = {
-      u: ground.columns * ground.spacingU,
+      u: ground.wrapsU === false ? null : ground.columns * ground.spacingU,
       v: ground.wrapsV ? ground.rows * ground.spacingV : null,
     };
 
@@ -1012,8 +1058,9 @@ const cloudFragmentShader = /* glsl */ `
 uniform sampler2D ground;
 uniform vec2 cell;
 uniform vec2 size;
-// How far the ground runs across and down, and whether it wraps down.
+// How far the ground runs across and down, and whether it wraps each way.
 uniform vec2 extent;
+uniform bool wrapsU;
 uniform bool wrapsV;
 
 varying vec3 vWorld;
@@ -1024,13 +1071,19 @@ float lattice(vec2 point) {
 }
 
 // Noise that repeats as the world does: \`cells\` lattice cells across and down it, taken round at its edges, so the
-//  cloud looks the same wherever the camera crosses the world's wrap.
+//  cloud looks the same wherever the camera crosses the world's wrap. The way the world doesn't wrap, the lattice
+//  isn't taken round, so the cloud past one edge isn't the far edge's over again (#2451).
 float noise(vec2 point, vec2 cells) {
   vec2 corner = floor(point),
     along = fract(point),
     eased = along * along * (3.0 - 2.0 * along),
-    first = mod(corner, cells),
-    next = mod(corner + 1.0, cells);
+    round = mod(corner, cells),
+    roundNext = mod(corner + 1.0, cells),
+    first = vec2(wrapsU ? round.x : corner.x, wrapsV ? round.y : corner.y),
+    next = vec2(
+      wrapsU ? roundNext.x : corner.x + 1.0,
+      wrapsV ? roundNext.y : corner.y + 1.0
+    );
 
   return mix(
     mix(lattice(first), lattice(vec2(next.x, first.y)), eased.x),
@@ -1039,25 +1092,27 @@ float noise(vec2 point, vec2 cells) {
   );
 }
 
-// How much cloud's over the ground at a point, as it clears. Past the poles of a world that doesn't wrap over them
-//  there's nothing to see, so the cloud carries on past the edge of the map as it does over country never seen
-//  (#2483): all of it from \`begins\` past the pole, which is short of it and which the cloud's billows take in and out
-//  (\`CLOUD_PAST\`), coming on over its feather from what's over the pole's own row. So there's no line along the pole,
-//  and its edge is a bank of cloud's, as it is anywhere it thins out over the tiles seen beside it.
-float unseenAt(vec2 point, float begins) {
-  if (wrapsV) {
-    return texture2D(ground, (point / cell + 0.5) / size).b;
-  }
+${pastEdgesGlsl}
 
-  // The pole's own row, not the far pole's, past it: as the texture of a world that wraps over them would give there.
+// How much cloud's over the ground at a point, as it clears. Past the edges of a world that doesn't wrap that way, its
+//  poles (#2483) and its sides (#2451), there's nothing to see, so the cloud carries on past the edge of the map as it
+//  does over country never seen: all of it from \`begins\` past the edge, which is short of it and which the cloud's
+//  billows take in and out (\`CLOUD_PAST\`), coming on over its feather from what's over the edge's own row or column
+//  (\`heldIn\`). So there's no line along the edge, and the cloud's is a bank of cloud's, as it is anywhere it thins
+//  out over the tiles seen beside it.
+float unseenAt(vec2 point, float begins) {
   vec2 uv = (point / cell + 0.5) / size;
 
+  if (wrapsU && wrapsV) {
+    return texture2D(ground, uv).b;
+  }
+
   return mix(
-    texture2D(ground, vec2(uv.x, clamp(uv.y, 0.5 / size.y, 1.0 - 0.5 / size.y))).b,
+    texture2D(ground, heldIn(uv)).b,
     1.0,
     smoothstep(0.0, ${glslNumber(
       CLOUD_PAST.feather
-    )}, max(-point.y, point.y - extent.y) - begins)
+    )}, pastEdges(point) - begins)
   );
 }
 
@@ -1136,6 +1191,7 @@ export class Clouds {
           cell: { value: new Vector2() },
           size: { value: new Vector2() },
           extent: { value: new Vector2() },
+          wrapsU: { value: true },
           wrapsV: { value: false },
         },
       ]),
@@ -1153,6 +1209,7 @@ export class Clouds {
       ground.columns * ground.spacingU,
       ground.rows * ground.spacingV
     );
+    material.uniforms['wrapsU']!.value = ground.wrapsU !== false;
     material.uniforms['wrapsV']!.value = ground.wrapsV;
 
     this.mesh = new Mesh(new PlaneGeometry(1, 1), material);

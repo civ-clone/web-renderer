@@ -82,6 +82,8 @@ const SEA_LOOK = 0.6;
 export type ReliefSource = {
   width: number;
   height: number;
+  // Whether the world goes round east to west, as it does unless it's said not to, and wraps over its poles.
+  wrapsX?: boolean;
   wrapsY: boolean;
   // The terrain at (`x`, `y`), on the world (`x` from 0 to `width`, `y` from 0 to `height`): `Unknown` for a square
   //  never seen.
@@ -488,7 +490,7 @@ export const DUNES = {
  *  where there's all of them; never below 0, so a desert's dunes rise from its level and never dip under the sea's.
  */
 export const dunesOf = (
-  period: { u: number; v: number | null },
+  period: { u: number | null; v: number | null },
   seed: number
 ): Noise => {
   const fitted = (wave: number, span: number | null): number =>
@@ -782,6 +784,7 @@ export const createRelief = ({
   source: ReliefSource;
 }): ReliefMap => {
   const { width, height, wrapsY } = source,
+    wrapsX = source.wrapsX ?? true,
     period = layout.period(),
     rolling = fractalNoise([
       periodicNoise({ cell: 0.7, period, seed }),
@@ -868,11 +871,15 @@ export const createRelief = ({
       return y * width + x;
     }
 
-    const wrappedX = ((x % width) + width) % width;
-
-    if (!wrapsY && (y < 0 || y >= height)) {
+    // Past an edge of a world that doesn't go round that way: no tile.
+    if (
+      (!wrapsY && (y < 0 || y >= height)) ||
+      (!wrapsX && (x < 0 || x >= width))
+    ) {
       return null;
     }
+
+    const wrappedX = ((x % width) + width) % width;
 
     const wrappedY = ((y % height) + height) % height;
 
@@ -1012,8 +1019,10 @@ export const createRelief = ({
         water,
         names.map((name) => name === 'Unknown'),
         neighboursOf,
-        // The world's poles, where it doesn't wrap over them.
-        (at) => !wrapsY && (at < width || at >= (height - 1) * width)
+        // The world's poles, where it doesn't wrap over them, and its sides, where it doesn't go round.
+        (at) =>
+          (!wrapsY && (at < width || at >= (height - 1) * width)) ||
+          (!wrapsX && (at % width === 0 || at % width === width - 1))
       ),
       changed: [number, number][] = [];
 
@@ -1410,13 +1419,13 @@ export const createRelief = ({
   ): [number, number][] => {
     // On a world six squares or more each way it wraps, a neighbour's nearest copy is the nearest by its index: it's
     //  a step or two away one way, and four or more the other.
-    if (width >= 6 && (!wrapsY || height >= 6)) {
+    if ((!wrapsX || width >= 6) && (!wrapsY || height >= 6)) {
       const nearest = (delta: number, period: number): number => {
           const ahead = ((delta % period) + period) % period;
 
           return ahead * 2 < period ? ahead : ahead - period;
         },
-        dx = nearest(nx - x, width),
+        dx = wrapsX ? nearest(nx - x, width) : nx - x,
         dy = wrapsY ? nearest(ny - y, height) : ny - y;
 
       return dx === 0 && dy === 0 ? [] : [[dx, dy]];
@@ -1430,7 +1439,7 @@ export const createRelief = ({
         return ahead === 0 ? [0, period, -period] : [ahead, ahead - period];
       },
       [cu, cv] = layout.centre(x, y),
-      ways = copies(nx - x, width).flatMap((dx) =>
+      ways = (wrapsX ? copies(nx - x, width) : [nx - x]).flatMap((dx) =>
         (wrapsY ? copies(ny - y, height) : [ny - y]).flatMap(
           (dy): [number, number, number][] => {
             if (dx === 0 && dy === 0) {
@@ -2364,7 +2373,7 @@ export const createRelief = ({
           toLevel: course.levels[STEPS] ?? 0,
         },
         course,
-        u: ((mu % period.u) + period.u) % period.u,
+        u: period.u === null ? mu : ((mu % period.u) + period.u) % period.u,
         v: period.v === null ? mv : ((mv % period.v) + period.v) % period.v,
       });
     });

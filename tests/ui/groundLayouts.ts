@@ -213,7 +213,7 @@ ids.forEach((topologyId) => {
         down = downPeriod === null ? null : layout.centre(x, y + height);
 
       return !(
-        same(across, [u + acrossPeriod, v]) &&
+        same(across, [u + acrossPeriod!, v]) &&
         (down === null || same(down, [u, v + downPeriod!]))
       );
     }),
@@ -490,6 +490,59 @@ expect(
     'not refused',
     "The staggered-iso grid can't wrap over the poles with an odd number of rows (5).",
     "The hex-odd-r grid can't wrap over the poles with an odd number of rows (5).",
+  ]
+);
+
+// A world with edges at its sides (#2451) has no period across either, and runs as far as its last column's tiles
+//  reach: on the staggered and hexagonal grids, half a tile further than its width, as their odd rows are set in.
+const edged = ids.map((topologyId) =>
+  groundLayoutFor({ width, height, topologyId, wrapsX: false, wrapsY: false })
+);
+
+expect(
+  'a world that does not go round east to west has no period across, and runs to the far side of its last column and the bottom of its last row',
+  [
+    edged.map((layout) => layout.period()),
+    edged.map((layout) => {
+      const { u, v } = layout.extent(),
+        outlines = [0, 1].flatMap((odd) => [
+          ...layout.outline(width - 1, odd),
+          ...layout.outline(odd, height - 1),
+        ]);
+
+      // As far as its tiles' outlines reach, each way.
+      return [
+        Math.abs(u - Math.max(...outlines.map(([at]) => at))) < 1e-9,
+        Math.abs(v - Math.max(...outlines.map(([, at]) => at))) < 1e-9,
+      ];
+    }),
+    // One that goes round runs a period each way, as it did, and goes round unless it's said not to.
+    ids.map((topologyId) => {
+      const layout = groundLayoutFor({
+        width,
+        height: 8,
+        topologyId,
+        wrapsY: true,
+      });
+
+      return (
+        layout.extent().u === layout.period().u &&
+        layout.extent().v === layout.period().v
+      );
+    }),
+  ],
+  [
+    [
+      { u: null, v: null },
+      { u: null, v: null },
+      { u: null, v: null },
+    ],
+    [
+      [true, true],
+      [true, true],
+      [true, true],
+    ],
+    [true, true, true],
   ]
 );
 

@@ -8,12 +8,19 @@
 //  - a square seen once its chunk's been laid has its water at once and clears its cloud over the time given; laid
 //    for the first time seen, it has none; only the points clearing are sent, once the whole texture has been.
 
-import { Color, DataUtils, Vector3 } from 'three';
+import {
+  ClampToEdgeWrapping,
+  Color,
+  DataUtils,
+  RepeatWrapping,
+  Vector3,
+} from 'three';
 import Water, {
   CLOUD_EDGE,
   CLOUD_HEIGHT,
   CLOUD_PAST,
   Clouds,
+  EDGE_CORNER,
   LAKE,
   OPEN_SEA,
   PAST_EDGE,
@@ -253,9 +260,7 @@ const wrapping = new Water({ ...ground, wrapsV: true }, new Color('#9fb3c4')),
   //  edge there (`PAST_EDGE`); and the cloud is whole (#2483), where the line of sight through it comes down to the
   //  ground, with nothing of it left out for being past them.
   seaStopsPastThePoles = (shader: string): boolean =>
-    new RegExp(
-      `if \\(!wrapsV && \\(vWorld\\.z < -${PAST_EDGE} \\|\\| vWorld\\.z > extentV \\+ ${PAST_EDGE}\\)\\) \\{\\s*discard;`
-    ).test(shader),
+    shader.includes(`if (pastEdges(vWorld.xz) > ${PAST_EDGE}) {\n    discard;`),
   cloudShader = clouds.mesh.material.fragmentShader,
   seaShader = water.mesh.material.fragmentShader,
   // The cloud over country all seen, `inside` a pole of a world that doesn't wrap over it (less than none is past
@@ -342,13 +347,15 @@ expect(
     // All cloud past a pole, coming on from the pole's own row's over a feather that begins short of the pole, in and
     //  out as the cloud billows, so there's no line along it.
     cloudShader.includes(
-      `smoothstep(0.0, ${CLOUD_PAST.feather}, max(-point.y, point.y - extent.y) - begins)`
+      `smoothstep(0.0, ${CLOUD_PAST.feather}, pastEdges(point) - begins)`
     ) &&
       /float begins = mix\(-0\.45, -0\.15, clamp\(billow \* 1\.8 - 0\.4, 0\.0, 1\.0\)\)/.test(
         cloudShader
       ) &&
-      /texture2D\(ground, vec2\(uv\.x, clamp\(uv\.y, 0\.5 \/ size\.y, 1\.0 - 0\.5 \/ size\.y\)\)\)\.b,\s*1\.0,/.test(
-        cloudShader
+      /texture2D\(ground, heldIn\(uv\)\)\.b,\s*1\.0,/.test(cloudShader) &&
+      // And its billows not taken round the way the world doesn't wrap, so past one edge they aren't the far edge's.
+      cloudShader.includes(
+        'first = vec2(wrapsU ? round.x : corner.x, wrapsV ? round.y : corner.y)'
       ),
     // Read where the line of sight comes down, at the point and on the rings round it, so it thins out over the tiles
     //  seen inside the edge as it does over those beside country never seen.
@@ -360,15 +367,13 @@ expect(
     // Past a pole the world isn't drawn past, the sea reads open sea, shelving to it from the pole's own row (not the
     //  far pole's, which the texture of a world that wraps over them would give there), so there's sea under the
     //  cloud's edge past a pole's land too: at its own point and those beside it.
-    /vec4 groundAt\(vec2 uv\) \{\s*if \(wrapsV\) \{\s*return texture2D\(ground, uv\);\s*\}/.test(
+    /vec4 groundAt\(vec2 uv\) \{\s*if \(wrapsU && wrapsV\) \{\s*return texture2D\(ground, uv\);\s*\}/.test(
       seaShader
     ) &&
       seaShader.includes(
-        `vec4(-${OPEN_SEA.depth}, 0.0, 1.0, 0.0),\n    smoothstep(0.0, ${OPEN_SEA.shelf}, past)`
+        `vec4(-${OPEN_SEA.depth}, 0.0, 1.0, 0.0),\n    smoothstep(0.0, ${OPEN_SEA.shelf}, pastEdges((uv * size - 0.5) * cell))`
       ) &&
-      /texture2D\(ground, vec2\(uv\.x, clamp\(uv\.y, 0\.5 \/ size\.y, 1\.0 - 0\.5 \/ size\.y\)\)\),/.test(
-        seaShader
-      ) &&
+      seaShader.includes('texture2D(ground, heldIn(uv)),') &&
       seaShader.match(/texture2D\(ground/g)?.length === 2 &&
       seaShader.match(/groundAt\(uv/g)?.length === 5,
     // The sea's strip runs on past where the cloud's whole, so the sea never ends where the cloud's thin.
@@ -389,6 +394,85 @@ expect(
   ]
 );
 
+// A world that doesn't go round east to west either (#2451): the sea and the cloud know it, the land's points aren't
+//  read round the world across, and how far past an edge a point is counts the sides as it does the poles.
+const edged = new Water({ ...ground, wrapsU: false }, new Color('#9fb3c4')),
+  edgedClouds = new Clouds(edged.texture(), { ...ground, wrapsU: false }),
+  // As the shaders work out how far past an edge of a world 8 across and 4 down a point is (`pastEdges`).
+  pastEdges = (
+    [u, v]: [number, number],
+    wrapsU: boolean,
+    wrapsV: boolean
+  ): number => {
+    const across = wrapsU ? -1000 : Math.max(-u, u - 8) + EDGE_CORNER,
+      down = wrapsV ? -1000 : Math.max(-v, v - 4) + EDGE_CORNER;
+
+    return (
+      Math.hypot(Math.max(across, 0), Math.max(down, 0)) +
+      Math.min(Math.max(across, down), 0) -
+      EDGE_CORNER
+    );
+  },
+  toMillionths = (value: number): number => Math.round(value * 1e6) / 1e6;
+
+expect(
+  'the sea and the cloud know whether the world goes round east to west: where it doesn’t, the land’s points are held at its sides too, and a point is as far past the world as past its nearest edge, round a corner where two meet',
+  [
+    [water, edged, clouds, edgedClouds].map(
+      ({ mesh }) => mesh.material.uniforms['wrapsU']!.value
+    ),
+    [water.texture().wrapS, edged.texture().wrapS],
+    [seaShader, cloudShader].map(
+      (shader) =>
+        shader.includes(
+          `vec2 past = max(-point, point - extent) + ${EDGE_CORNER};`
+        ) &&
+        /if \(wrapsU\) \{\s*past\.x = -1000\.0;\s*\}\s*if \(wrapsV\) \{\s*past\.y = -1000\.0;\s*\}/.test(
+          shader
+        ) &&
+        shader.includes(
+          `return length(max(past, 0.0)) + min(max(past.x, past.y), 0.0) - ${EDGE_CORNER};`
+        ) &&
+        shader.includes(
+          'return vec2(wrapsU ? uv.x : held.x, wrapsV ? uv.y : held.y);'
+        )
+    ),
+    // Past a pole alone, as it was: by how far past the pole, wherever across; and inside, by how far short.
+    [
+      pastEdges([-3, -0.25], true, false),
+      pastEdges([100, 4.5], true, false),
+      pastEdges([3, 1], true, false),
+    ].map(toMillionths),
+    // Past a side, the same; inside both, by how far short of the nearer; and going round wholly, never.
+    [
+      pastEdges([-0.25, 2], false, true),
+      pastEdges([8.5, 2], false, false),
+      pastEdges([0.2, 2], false, false),
+      pastEdges([-3, -3], true, true) < -100,
+    ].map((value) => (typeof value === 'number' ? toMillionths(value) : value)),
+    // Round a corner, as far past the world as past a quarter circle `EDGE_CORNER` in from both edges: further than
+    //  past either edge alone, so the cloud's bank and the sea under it go round the corner, not square to it.
+    toMillionths(pastEdges([-0.3, -0.3], false, false)) ===
+      toMillionths(
+        Math.hypot(0.3 + EDGE_CORNER, 0.3 + EDGE_CORNER) - EDGE_CORNER
+      ) &&
+      pastEdges([-0.3, -0.3], false, false) > 0.3 &&
+      // No nearer the middle of the corner's own tile than of any other at an edge, where a unit stands.
+      pastEdges([0.5, 0.5], false, false) === -0.5,
+  ],
+  [
+    [true, false, true, false],
+    [RepeatWrapping, ClampToEdgeWrapping],
+    [true, true],
+    [0.25, 0.5, -1],
+    [0.25, 0.5, -0.2, true],
+    true,
+  ]
+);
+
+edged.dispose();
+edgedClouds.dispose();
+
 // The cloud lies under the camera as far as it sees, not only over the world: at an edge of a world 60 down that
 //  doesn't wrap there, with the camera as far past it as it goes (`settled`), every part of the screen that looks down
 //  on ground within its sight is over the cloud's plane, past the edge too.
@@ -399,7 +483,7 @@ const edgeCover = [-500, 500].flatMap((v) =>
         const orbit = settled(
             { focus: [12.5, v], yaw, pitch, distance },
             { u: 80, v: null },
-            60,
+            { u: 80, v: 60 },
             16 / 9
           ),
           { far } = sightFor(distance, { u: 80, v: null });
@@ -625,7 +709,7 @@ expect(
 expect(
   'the cloud reads how much cloud’s over each point as it clears; the sea’s drawn under it, too, so it shows through the cloud’s soft edge',
   [
-    /texture2D\(ground, \(point \/ cell \+ 0\.5\) \/ size\)\.b;/.test(
+    /vec2 uv = \(point \/ cell \+ 0\.5\) \/ size;\s*if \(wrapsU && wrapsV\) \{\s*return texture2D\(ground, uv\)\.b;/.test(
       clouds.mesh.material.fragmentShader
     ),
     /here\.g >/.test(water.mesh.material.fragmentShader),

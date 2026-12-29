@@ -15,6 +15,7 @@ const HALF = Math.SQRT2 / 2;
 export const staggeredIsoLayout = ({
   height,
   width,
+  wrapsX = true,
   wrapsY,
 }: GroundWorld): GroundLayout => {
   const centre = (x: number, y: number): GroundPoint => [
@@ -48,8 +49,14 @@ export const staggeredIsoLayout = ({
     // A column is a whole diagonal along, and a row half a diagonal down: a world that wraps over the poles has an even
     //  number of rows, so row 0 follows an odd row, as the topology needs.
     period: () => ({
-      u: width * 2 * HALF,
+      u: wrapsX ? width * 2 * HALF : null,
       v: wrapsY ? height * HALF : null,
+    }),
+    // With edges, to the far point of an odd row's last tile, half a diagonal further across than an even row's, and
+    //  to the last row's bottom point.
+    extent: () => ({
+      u: (wrapsX || height < 2 ? 2 * width : 2 * width + 1) * HALF,
+      v: (wrapsY ? height : height + 1) * HALF,
     }),
   };
 };

@@ -13770,8 +13770,8 @@ shared(1, ['square', 'hex-odd-r', 'staggered-iso'] as const).forEach(
             // To a hundred-thousandth: two squares' points at one place differ by a 32-bit rounding, but points laid
             //  as near as 0.00004 apart, where a cell's cut along the land's, are two.
             const key = `${group}:${(
-              ((u % periodU) + periodU) %
-              periodU
+              ((u % periodU!) + periodU!) %
+              periodU!
             ).toFixed(5)},${v.toFixed(5)}`;
 
             heights.set(key, (heights.get(key) ?? new Set()).add(y - lift));

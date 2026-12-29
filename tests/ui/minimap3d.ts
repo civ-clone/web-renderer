@@ -294,6 +294,54 @@ expect(
 
 wrappingMinimap.dispose();
 
+// A world with edges at its sides (#2451): nothing of it is drawn a world along, nor the camera's patch.
+overviews.length = 0;
+
+const edged = fakeCanvas(),
+  edgedMinimap = new Minimap3D(
+    edged.canvas,
+    groundLayoutFor({
+      width,
+      height,
+      topologyId: 'square',
+      wrapsX: false,
+      wrapsY: false,
+    }),
+    world,
+    height,
+    () => undefined
+  ),
+  edgedOverview = overviews[0]!;
+
+edgedMinimap.redraw();
+edgedMinimap.show(
+  [
+    [-1, 1],
+    [1, 1],
+    [1, 3],
+    [-1, 3],
+  ],
+  { x: 0, y: 1 }
+);
+
+expect(
+  'on a world with edges at its sides, each seen tile is drawn once, a city and a stack once each, and the camera’s patch once where it is, past the edge and all, not a world along',
+  [
+    edgedOverview.drawn.filter(({ op }) => op === 'fill').length,
+    edgedOverview.drawn.filter(
+      ({ op, fill }) => op === 'fillRect' && fill === '#aa0000'
+    ).length,
+    edged.drawn.filter(({ op }) => op === 'moveTo').map(({ args }) => args),
+    // The unit awaiting orders, once.
+    edged.drawn.filter(
+      ({ op, fill }) => op === 'fillRect' && fill === '#ffffff'
+    ).length,
+  ],
+  [(width - 1) * height, 2, [[-4, 4]], 1]
+);
+
+edgedMinimap.dispose();
+
 if (failures.length > 0) {
   process.stderr.write(
     `FAIL minimap3d: ${
