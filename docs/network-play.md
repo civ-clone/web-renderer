@@ -855,8 +855,8 @@ Nobody's going ends the game, or hands their seat to the computer unasked.
   take the turn at the host's page. The host is told the connection has gone, and the other guests that the game is
   waiting.
 - **If they come back, the game goes on by itself,** from where they were, and the offer goes.
-- **The computer can play for them until they are back,** where the host may say so alone: with two people in the
-  game. With more it takes the others' agreement, which nothing asks for yet (below).
+- **The computer can play for them until they are back,** where the others agree to it (below): with two people in
+  the game, the host alone.
 - **Before the game has started, the computer plays for a guest who goes,** as it always has: there is no game to
   pass on, and what they are asked as it starts would keep everybody waiting.
 - **A guest whose host has gone is offered their copy.** Giving up on the host takes several tries and some
@@ -867,12 +867,37 @@ Nobody's going ends the game, or hands their seat to the computer unasked.
   two are the same game played twice from there, which each file's history shows when one is opened where the other
   has been seen.
 
+### Somebody who has stopped playing
+
+The computer plays for a person who isn't there once enough of the others agree, and only until they are back.
+
+- **Who decides.** More than half of the other people in the game who are there to say. With two people that is the
+  other one alone; with three, both of the others; with four, two of the three. Computer players have no say, nor,
+  while it lasts, has a guest whose connection has gone or somebody the computer already plays for: counted, they
+  could make what it takes more than those left could ever give.
+- **Where it is asked.** Where the game stops to be passed on, for somebody away or for a guest whose connection has
+  gone. With two people the dialog offers "Let the computer play for them". With more it offers to ask for it, and
+  says how many have agreed and how many it takes.
+- **Live,** each guest who is connected and hasn't said is asked once somebody has asked for it, and can agree or
+  leave it. A guest whose connection has gone has no say while it is gone.
+- **By file,** what each has said travels in the file (`votes`, by player id). Whoever is sent the game opens it
+  with Load Game and says which player they are under "Playing from", which is offered for any game with more than
+  one person in it; the game stops for the one who isn't there, and they agree in the same dialog.
+- **What was agreed is kept as that** (`playedFor` in the file), and not worked out again from who said so, as who
+  has a say changes. It is counted again whenever one of the others goes or comes back while the game waits.
+- **Once enough agree,** the computer plays the turn that was waiting and those after it. It is in the game's
+  history, as a seat given to the computer is. The seat is still a person's, and what they are told is still kept for
+  them.
+- **They are back** when their page connects again, or when the game is opened as them or with them playing from a
+  page of their own. What was agreed is then forgotten, and it takes asking again.
+- **An answer is about whoever it was asked of.** A page says whom it is agreeing about, so a dialog left open, or
+  an answer on its way as they came back, isn't taken as one about the next person the game waits for.
+- A file can be edited, so this stops nobody determined: it is for people who mean to play together, as the rest of
+  play by file is.
+
 ### What is still to come
 
-- **A vote to have the computer play for somebody who has stopped playing,** where there are more than two people:
-  more than half of the others. Live, everybody is asked at once; by file, the vote travels in the file. Today, with
-  more than two, a game waits for a guest who has gone until they are back or the file has been to them, and the
-  resume window lets whoever holds a file hand a seat to the computer without asking anybody.
+- **A guest can agree, but not ask.** Only the page the game stops at offers to ask for the computer to play.
 - **Taking a seat that is away without loading the game again:** somebody who joins a game in progress is seated by
   the host loading it, in the resume window.
 

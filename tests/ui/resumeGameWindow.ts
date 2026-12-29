@@ -812,19 +812,40 @@ const open = async ({
           return view.settled.result;
         };
 
-      expect(
-        'with nobody joined, nothing asks where anybody plays from',
-        await (async () => {
-          const view = await open(passed),
-            found = view.rows().map((row) => view.cell(row, 'where'));
+      // With nobody joined, whoever opens a game with several people in it can still say which of them they are
+      //  (#2128): the file was made for one of them, and may have come to another.
+      {
+        const alone = await open(passed);
 
-          click(view.closeBox());
-          await settle();
+        expect(
+          'with nobody joined, a game with several people in it says whose seat is at this page, the file’s own player’s, and offers no more than this page and away',
+          [wheres(alone), alone.values(alone.cell(alone.rows()[0], 'where'))],
+          [
+            ['away', 'here', null],
+            ['here', 'away'],
+          ]
+        );
+        expect(
+          'resumed as it is, nothing is said of who is where',
+          await resumed(alone),
+          {}
+        );
 
-          return found;
-        })(),
-        [null, null, null]
-      );
+        const mine = await open(passed);
+
+        choose(mine.cell(mine.rows()[0], 'where'), 'here');
+
+        expect(
+          'the other person says the seat is theirs: it is at this page, the file’s own player is away, and that is said to be a step to take knowingly',
+          [wheres(mine), opensAs(mine)],
+          [['here', 'away', null], ['Opens as Ann, seat 1 Not theirs to open']]
+        );
+        expect(
+          'and resumed, their seat is said to be at this page, and nothing of the other',
+          await resumed(mine),
+          { 'Player-1': { kind: 'human', name: 'Ann', here: true } }
+        );
+      }
 
       setHosting({
         guests: () => ['guest-a', 'guest-b'],

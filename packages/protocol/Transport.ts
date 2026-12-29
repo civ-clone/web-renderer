@@ -37,7 +37,7 @@ import {
 import { ObjectMap } from '@civ-clone/core-data-object/DataObject';
 import { DataPatch } from '@civ-clone/core-data-client/DataQueue';
 import Notification from './Notification';
-import { RememberedHandovers } from './lib/passedOn';
+import { Agreement, RememberedHandovers } from './lib/passedOn';
 import type { GameCopySent } from './lib/gameCopy';
 
 // civ.one's channels between the page and the worker (#825): what is sent on each and what comes back. The transport
@@ -236,22 +236,37 @@ declare global {
     //  `seats` is who plays from a page of their own, for the game to be opened at this page with them still in it
     //  (#161).
     // `gone`, where they were playing from a page of their own and its connection has gone: the game goes on by
-    //  itself if they are back (`passOnOver`). `computer`, where the player here may have the computer play for them
-    //  until then (`playFor`): with two people in a game either may, and with more it takes the others' agreement.
+    //  itself if they are back (`passOnOver`). `votes`, how the others stand on the computer's playing for them
+    //  until then (`playFor`): whom it is asked of, how many have agreed and how many it takes, and whether the player
+    //  here has.
     passOn: TransportData<
       {
         name: string | null;
         civilization: string | null;
         seats?: SeatChanges;
         gone?: boolean;
-        computer?: boolean;
+        votes?: Agreement & { for: string; mine: boolean };
       },
       never
     >;
     // The player the game was waiting for is back, and it goes on: there is nothing to pass on after all.
     passOnOver: TransportData<null, never>;
-    // The computer is to play for the player the game is waiting for, whose connection has gone, until they are back.
-    playFor: TransportData<never, null>;
+    // This player would have the computer play for the player the game is waiting for, until they are back: it does
+    //  once more than half of the others have said so, which with two people in the game is this one alone.
+    //  `for`, the player their page asked it of (`passOn`'s or `playForAsked`'s), so that an answer to a question no
+    //  longer asked isn't taken as one about somebody else; with none, whoever the game waits on.
+    playFor: TransportData<never, { for: string } | null>;
+    // Somebody has asked for that, and this player, at a page of their own, hasn't said: who it is of, as `passOn`
+    //  says it, and how the others stand. Null once there is nothing to say any more.
+    playForAsked: TransportData<
+      | ({
+          for: string;
+          name: string | null;
+          civilization: string | null;
+        } & Agreement)
+      | null,
+      never
+    >;
     // The game's history of being passed on (#2128), as it now is, for the browser to remember: which game, how many
     //  times, and the last of them.
     handovers: TransportData<{ game: string } & RememberedHandovers, never>;

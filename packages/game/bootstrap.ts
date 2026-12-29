@@ -38,7 +38,7 @@ import { closeAllWindows } from '@civ-clone/ui-component-window/Window';
 import { closeOpened } from '@civ-clone/ui-platform/lib/opened';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { tell } from '@civ-clone/ui-client/lib/messages';
-import offerPassOn, { PassingOnTo } from './lib/passOn';
+import offerPassOn, { PassingOnTo, askPlayFor } from './lib/passOn';
 import { stopGuarding } from '@civ-clone/ui-component-window/leaveGuard';
 import Notices from '@civ-clone/ui-client/game/Notices';
 import Notifications from '@civ-clone/ui-hud/components/Notifications';
@@ -514,6 +514,7 @@ export class Renderer {
         },
         // What offers it, while it does.
         passOnOffer: { close: () => void } | null = null,
+        playForAsk: { close: () => void } | null = null,
         // Whether the game has gone on since it was last to be passed on: the file is made in a moment, and whoever
         //  it is for may be back by then.
         passOnOver = false;
@@ -522,6 +523,17 @@ export class Renderer {
         transport.receive('passOn', (to): void => {
           passingOnTo = to;
           passOnOver = false;
+        }),
+        // Somebody has asked for the computer to play for whoever the game waits on, and this player, at a page of
+        //  their own, is asked; or there is nothing to say any more.
+        transport.receive('playForAsked', (asked): void => {
+          playForAsk?.close();
+          playForAsk =
+            asked === null
+              ? null
+              : askPlayFor(asked, (): void =>
+                  transport.send('playFor', { for: asked.for })
+                );
         }),
         // Whoever the game was waiting for is back, and it goes on: there is nothing to pass on.
         transport.receive('passOnOver', (): void => {
@@ -553,7 +565,13 @@ export class Renderer {
               passOnOffer?.close();
               passOnOffer = offerPassOn(passingOnTo, {
                 // Where it is this player's to say, the computer plays for them until they are back.
-                playFor: (): void => transport.send('playFor', null),
+                playFor: (): void =>
+                  transport.send(
+                    'playFor',
+                    passingOnTo.votes === undefined
+                      ? null
+                      : { for: passingOnTo.votes.for }
+                  ),
                 download: (): Promise<void> => downloadFile(name, file),
                 // As the latest of the saves made by themselves: it is the game as it stands.
                 keep: (): Promise<boolean> =>
