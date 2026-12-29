@@ -59,6 +59,7 @@ type Report = {
   strays: string[];
   bound: string[];
   passedOn: {
+    between?: { game: string; from: string; to: string };
     name: string | null;
     civilization: string | null;
     seats?: unknown;
@@ -1167,6 +1168,16 @@ if (scenario !== null) {
     'the game stops at the turn of the one who is away',
     [hosted.passedOn?.name, hosted.stoppedAt],
     ['Cat', Cat]
+  );
+  expect(
+    'which the page is told is between the host’s own player and them, in the game the file is of',
+    hosted.passedOn?.between,
+    { game: made.passedOn?.between?.game, from: Ann, to: Cat }
+  );
+  expect(
+    'a game that has an id',
+    typeof made.passedOn?.between?.game,
+    'string'
   );
   expect(
     'and whoever is somewhere else is told it has gone to a file',

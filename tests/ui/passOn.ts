@@ -308,6 +308,49 @@ const settle = async (): Promise<void> => {
 
   closeAll();
 
+  // As when somebody else has agreed that the computer should play for them, which offers it afresh.
+  offerPassOn(between('Bob', 'Ann'), uses());
+
+  expect(
+    'and who was gone back from isn’t taken to be there the next time',
+    covered(),
+    false
+  );
+
+  await press('They’re here');
+  await press('Start my turn');
+  closeAll();
+  did.splice(0);
+  offerPassOn(between('Bob', 'Ann'), uses());
+
+  expect('until they take a turn there again', covered(), true);
+
+  closeAll();
+
+  // Ending a turn with Enter, and pressing it once more, in either interface.
+  for (const look of ['classic', 'modern']) {
+    applyInterface(look, null);
+    offerPassOn(between('Ann', 'Bob'), uses());
+    top()!.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        bubbles: true,
+        cancelable: true,
+        key: 'Enter',
+      })
+    );
+    await settle();
+
+    expect(
+      `Enter doesn’t start the next player’s turn (${look})`,
+      [did.splice(0), covered(), buttons()],
+      [[], true, ['Start my turn', 'Back']]
+    );
+
+    closeAll();
+  }
+
+  applyInterface('classic', null);
+
   for (const [whom, to] of [
     ['a third, who hasn’t been here,', between('Bob', 'Cat')],
     ['the same players in another game', between('Ann', 'Bob', 'two')],

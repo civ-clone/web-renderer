@@ -35,20 +35,20 @@ const PLAYING_HERE = 'civ.one.playingHere',
     gone !== true &&
     between !== undefined &&
     playingHere()[between.game]?.includes(between.to) === true,
+  keepPlayingHere = (now: { [game: string]: string[] }): void => {
+    // Where the browser keeps nothing, they are asked each time.
+    try {
+      sessionStorage.setItem(PLAYING_HERE, JSON.stringify(now));
+    } catch (error) {
+      console.warn(error);
+    }
+  },
   // Whoever handed it to them is here as well, and will be handed it back. Returns what takes that back.
   bothHere = ({ between }: PassingOnTo): (() => void) => {
-    const before = playingHere(),
-      keep = (now: { [game: string]: string[] }): void => {
-        // Where the browser keeps nothing, they are asked each time.
-        try {
-          sessionStorage.setItem(PLAYING_HERE, JSON.stringify(now));
-        } catch (error) {
-          console.warn(error);
-        }
-      };
+    const before = playingHere();
 
     if (between !== undefined) {
-      keep({
+      keepPlayingHere({
         ...before,
         [between.game]: [
           ...new Set([
@@ -60,7 +60,18 @@ const PLAYING_HERE = 'civ.one.playingHere',
       });
     }
 
-    return (): void => keep(before);
+    return (): void => keepPlayingHere(before);
+  },
+  // Gone back from: they aren't here after all, and are asked about until they take a turn here again.
+  notHere = ({ between }: PassingOnTo): void => {
+    const before = playingHere();
+
+    if (between !== undefined && before[between.game] !== undefined) {
+      keepPlayingHere({
+        ...before,
+        [between.game]: before[between.game].filter((id) => id !== between.to),
+      });
+    }
   };
 
 /**
@@ -68,7 +79,7 @@ const PLAYING_HERE = 'civ.one.playingHere',
  * can't say whether it was kept and nothing else has the next player's turn in it. Or the next player takes their
  * turn at this page (#161): whoever was playing has nothing of theirs left to see while they change places, and the
  * next player's game isn't opened until they say they are there. Once they have, they are taken to be there at each of
- * their turns, and going back from that is how to pass the game on after all.
+ * their turns, until somebody goes back from that, which is how to pass the game on after all.
  */
 export const offerPassOn = (
   passingOnTo: PassingOnTo,
@@ -195,6 +206,8 @@ export const offerPassOn = (
       answers: [
         {
           label: plainText('PassOn.here.start'),
+          // Enter ends a turn, and may be pressed once more by whoever has just ended theirs.
+          onlyChosen: true,
           does: (): void => {
             // Still covered until the game that was open is taken down, which closes this with it.
             // Whether the player has been handed the file, now or before: what lets them say they have it.
@@ -235,11 +248,11 @@ export const offerPassOn = (
             kept.then(
               (): void =>
                 void unlessOver((): Promise<void> => {
-                  const notHere = bothHere(passingOnTo);
+                  const takeBack = bothHere(passingOnTo);
 
                   // Whatever couldn't open it has said so.
                   return uses.open().catch((): void => {
-                    notHere();
+                    takeBack();
                     again(have);
                   });
                 }),
@@ -254,7 +267,10 @@ export const offerPassOn = (
         //  is still open.
         {
           label: plainText('PassOn.here.back'),
-          does: (): void => offer(downloaded),
+          does: (): void => {
+            notHere(passingOnTo);
+            offer(downloaded);
+          },
         },
       ],
       mustAnswer: true,
