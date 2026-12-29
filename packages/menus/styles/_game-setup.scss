@@ -312,22 +312,23 @@
 // The dials and the code don't widen the seats' table or the window: they ask for no width of their own, and take
 //  the width the seats have. Where the table is wider than the box it scrolls sideways in, as on a phone (#2455), they
 //  take the width of that box that shows instead, and stay in it however the table is scrolled. Neither interface's
-//  box can be measured as a container, as what is in it gives the window its width; it is only too narrow for the
-//  table when the window is as wide as the screen lets it be, so each interface says what the screen (`100cqi`, with
-//  no container) is wider than its box by then. They are in a row of their own, so staying put draws them over nothing.
+//  box can be measured as a container, as what is in it gives the window its width. But it is only too narrow for the
+//  table when the window is as wide as a window gets, so each interface says how much room its box has then
+//  (`--setup-personality-room`). They are in a row of their own, so staying put draws them over nothing.
 .setup-personality,
 .setup-personality-code {
   box-sizing: border-box;
   left: 0.5rem;
-  min-width: min(100%, calc(100cqi - var(--setup-personality-spare, 1rem)));
+  min-width: min(100%, var(--setup-personality-room, 100%));
   position: sticky;
   width: 0;
 }
 
-// The classic setup: what a phone's screen is wider than the window's inside by, the room either side of the dials,
-//  and a scrollbar's width where a scrollbar takes any.
+// The classic setup: the widest its window gets (`_window.scss`'s `.size-auto`: 80vw, or its least width where that
+//  is more, which is nearly the screen's on a phone), less the window's border, the room either side of the dials and
+//  a scrollbar's width where a scrollbar takes any.
 .game-setup {
-  --setup-personality-spare: 3.5rem;
+  --setup-personality-room: calc(max(min(40em, 100vw - 1rem), 80vw) - 2.5rem);
 }
 
 // The personality as text, under the dials: its name, the code, and what's wrong with one put in.

@@ -67,10 +67,10 @@
 
 // A seat's personality dials fit the width of the seats' box that shows (#2455), in `menus`' styles. That box can't
 //  be measured as a container, as its table gives the window its width. It only has less room than its table when the
-//  window is as wide as a window gets, 90vw: this is what the screen is wider than the box by then, the room either
-//  side of the dials, and a scrollbar's width where a scrollbar takes any.
+//  window is as wide as a window gets, 90vw: this is the box's room then, less the window's padding, the room either
+//  side of the dials and a scrollbar's width where a scrollbar takes any.
 .ui-game-setup {
-  --setup-personality-spare: calc(10vw + 3.5rem);
+  --setup-personality-room: calc(90vw - 3.5rem);
 }
 
 .ui-game-setup-advanced,
