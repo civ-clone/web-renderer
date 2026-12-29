@@ -480,22 +480,19 @@ export const startCounting = (): Counting => {
       ),
       // Each tile once, however many of the player's cities reach it. Pollution is known by its class's name, as the
       //  rule sets each bring their own package for it.
-      pollutedTiles: attempt(
-        () =>
-          new Set(
-            cities
-              .flatMap((city) => city.tiles().entries())
-              .filter((tile) =>
+      pollutedTiles: new Set(
+        cities
+          .flatMap((city) => attempt(() => city.tiles().entries(), []))
+          .filter((tile) =>
+            attempt(
+              () =>
                 tileImprovementRegistryInstance
                   .getByTile(tile)
-                  .some(
-                    (improvement) =>
-                      improvement.constructor.name === 'Pollution'
-                  )
-              )
-          ).size,
-        0
-      ),
+                  .some((improvement) => isA(improvement, 'Pollution')),
+              false
+            )
+          )
+      ).size,
       spaceshipsLaunched: ships.filter((ship) => ship.launched() !== false)
         .length,
       spaceshipsArrived: ships.filter((ship) => ship.successful() === true)

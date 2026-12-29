@@ -44,7 +44,7 @@ differs is the scale.
 
 After the games it prints, for each scale, that player's counters at each end, the mean change from -1 to 1, and how
 many standard errors that is from none (a paired t over the seeds). A change that would come about by chance less than
-5% of the time, for that many seeds, is marked `*`, and less than 0.5% `**`. Sixteen measures are compared, so a scale
+5% of the time, for that many seeds, is marked `*`, and less than 0.5% `**`. Seventeen measures are compared, so a scale
 that does nothing still shows a `*` about half the time: `**`, or the same measure marked under both rule sets, is the
 safer sign. With fewer than six seeds played at both ends nothing is marked and the scale is called too few to say.
 The JSON report carries the same under `scales`, with each measure's `t` and its chance `p`; a `t` with no spread at
