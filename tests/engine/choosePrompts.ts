@@ -811,7 +811,13 @@ const captureWithTalks = async (): Promise<void> => {
   {
     answerWindows = false;
 
-    const leave = Object.create(Terminate.prototype),
+    const leave = Object.assign(Object.create(Terminate.prototype), {
+        by: () => humanPlayer,
+      }),
+      // The other side's own leaving, which isn't theirs to take.
+      theirs = Object.assign(Object.create(Terminate.prototype), {
+        by: () => others()[0],
+      }),
       asks = (choices: unknown[], key: string): Promise<unknown> =>
         humanClient!.chooseFromList(
           new ChoiceMeta(choices as any[], key as any)
@@ -819,10 +825,11 @@ const captureWithTalks = async (): Promise<void> => {
       // Asked as they are, then gone as `goes` says: what each was answered with.
       gone = async (goes: () => void): Promise<unknown[]> => {
         const asked = [
-          asks(['Accept', 'Decline', leave], 'negotiation.next-step'),
-          asks(['Accept', 'Decline'], 'negotiation.next-step'),
+          asks(['Accept', theirs, leave], 'negotiation.next-step'),
+          asks(['Accept', theirs], 'negotiation.next-step'),
           asks([false, true], 'diplomacy.incident-offer'),
           asks([false, true], 'government.revolution-offer'),
+          asks([false, true], 'capture-city.palace-escape'),
         ];
 
         goes();
@@ -839,14 +846,14 @@ const captureWithTalks = async (): Promise<void> => {
       };
 
     expect(
-      'waited for outside their own turn, talks are left or no step taken, and an offer is let pass',
+      'waited for outside their own turn, talks are left as theirs to leave or no step taken, an offer is let pass, and the Palace is moved',
       await gone(() => humanClient!.wait(() => false)),
-      ['Terminate', undefined, false, false]
+      ['Terminate', undefined, false, false, true]
     );
     expect(
       'waited for in their own turn, what they are asked waits for them',
       await gone(() => humanClient!.wait(() => true)),
-      ['unsettled', 'unsettled', 'unsettled', 'unsettled']
+      ['unsettled', 'unsettled', 'unsettled', 'unsettled', 'unsettled']
     );
 
     humanClient!.wait(() => false);

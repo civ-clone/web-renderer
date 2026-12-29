@@ -842,10 +842,15 @@ Nobody's going ends the game, or hands their seat to the computer unasked.
 - **A guest whose connection goes is waited for.** Nobody plays their seat, and a turn of their own waits, with
   whatever they were being asked in it. What they are asked in somebody else's turn is answered for them
   (`DataTransferClient#answerFor`), so that nobody is kept waiting on it, and nothing is agreed in their place:
+
   - talks under way are left, or, where leaving isn't offered, no step is taken and the other side ends them;
   - an offer after an incident, or of a revolution, is let pass;
-  - what is left is the computer player's to choose: an advance taken in an exchange or from a captured city, and
-    where the palace goes when the capital falls.
+  - the Palace is moved from a capital that falls, where the rules offer that for gold;
+  - which advance is taken, in an exchange or from a captured city, is chosen as a computer player's client would.
+
+  A turn of theirs that starts while they are gone isn't begun: its audiences, its news and the offers put to them
+  wait with it, for their page when it is back or for the file when the game is passed on to them.
+
 - **At their turn the host is offered the game to pass on,** as for somebody away: download it for them, or have them
   take the turn at the host's page. The host is told the connection has gone, and the other guests that the game is
   waiting.

@@ -80,6 +80,9 @@ export class DataTransferClient extends Client implements IClient {
   #away: (() => void) | null;
   // While whoever played this seat is waited for (`wait`): whether it is their turn.
   #waiting: (() => boolean) | null = null;
+  // A turn of theirs that started while they were waited for, and is still all to do: taken once they are back, or
+  //  once the computer is to play it.
+  #turnWaiting: (() => void) | null = null;
   // Set by `dispose`: a choice or the initial data asked for from then on is never sent.
   #disposed: boolean = false;
   // What undoes each registration below: the engine listeners and the transport receivers (`dispose`).
@@ -361,7 +364,20 @@ export class DataTransferClient extends Client implements IClient {
     setMinded(this.player(), true);
     this.#context.automation.setEnabled(true);
     this.#choicePrompt.abandon();
-    this.#turnHandover.playOut();
+
+    // A turn that waited for them is the computer's to take, from its start; one they had begun is played out.
+    if (!this.#takeTurnWaiting()) {
+      this.#turnHandover.playOut();
+    }
+  }
+
+  #takeTurnWaiting(): boolean {
+    const take = this.#turnWaiting;
+
+    this.#turnWaiting = null;
+    take?.();
+
+    return take !== null;
   }
 
   /**
@@ -398,6 +414,11 @@ export class DataTransferClient extends Client implements IClient {
 
     if (game) {
       this.#turnHandover.sendInitialData();
+    }
+
+    // A turn that waited for them is taken now, as it would have been with them there; otherwise they are told
+    //  whether the turn is theirs.
+    if (!this.#takeTurnWaiting() && game) {
       this.#turnHandover.sendTurnState();
     }
 
@@ -450,7 +471,8 @@ export class DataTransferClient extends Client implements IClient {
   //  - talks under way are left, where leaving is offered, and otherwise no step is taken, which ends them;
   //  - for one who is only waited for, an offer after an incident is let pass and a revolution not started, as they
   //    are coming back (`incidentOffers`, `revolutionOffers`, which also hold where the computer plays);
-  //  - anything else is the computer player's to choose: an advance to take, where the palace goes.
+  //  - the Palace is moved from a capital that falls, where that is offered;
+  //  - anything else is chosen as a computer player's client chooses it: which advance to take.
   #answerFor<Name extends keyof ChoiceMetaDataMap>(
     meta: ChoiceMeta<Name>
   ): Promise<DataForChoiceMeta<ChoiceMeta<Name>>> {
@@ -463,7 +485,9 @@ export class DataTransferClient extends Client implements IClient {
         meta
           .choices()
           .map((choice) => choice.value())
-          .find((step) => step instanceof Terminate) as Answer
+          .find(
+            (step) => step instanceof Terminate && step.by() === this.player()
+          ) as Answer
       );
     }
 
@@ -476,6 +500,12 @@ export class DataTransferClient extends Client implements IClient {
       ].includes(key)
     ) {
       return Promise.resolve(false as Answer);
+    }
+
+    // Whether to pay for the Palace to move as the capital falls (Civilization II): paid, as it is only asked of
+    //  somebody who can, and what goes with the Palace otherwise, a spaceship with it, isn't to be had back for gold.
+    if (key === 'capture-city.palace-escape') {
+      return Promise.resolve(true as Answer);
     }
 
     return this.#context.automation.client.chooseFromList(
@@ -602,6 +632,16 @@ export class DataTransferClient extends Client implements IClient {
       }
 
       return new Promise(() => {});
+    }
+
+    // Nor is the turn of a player who has gone from their page and is waited for (`wait`): begun for nobody, it would
+    //  hold its audiences and tell its news to a page that isn't there, and a file passed on to them would be without
+    //  them. It is taken when they are back (`arrive`), or when the computer is to play it (`leave`).
+    if (this.#waiting !== null && !this.#context.automation.enabled) {
+      return new Promise((resolve): void => {
+        this.#turnWaiting = (): void =>
+          resolve(this.#offers.aroundTurn(() => this.#turnHandover.takeTurn()));
+      });
     }
 
     return this.#offers.aroundTurn(() => this.#turnHandover.takeTurn());
