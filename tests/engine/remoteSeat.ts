@@ -496,6 +496,49 @@ const playGuestTurn = async (move: boolean): Promise<string[]> => {
     'that turn to end'
   );
 
+  // Gone while it is somebody else's turn (#2128): their own, when it comes, isn't begun for nobody. It waits whole,
+  //  and is taken once they are back.
+  const away = guest.length,
+    offers = count(host, 'passOn');
+
+  receivers.get('remote')!({ seat: 'guest', gone: true });
+
+  await until(
+    () => count(host, 'passOn') > offers,
+    'the game to wait for the guest at their next turn'
+  );
+  await new Promise((resolve) => setTimeout(resolve, 100));
+
+  const whileGone = guest
+    .slice(away)
+    .map(({ channel }) => channel)
+    .filter((channel) => /^(turnStarted|gameNotification)$/.test(channel));
+
+  const cameBack = guest.length;
+
+  receivers.get('remote')!({ seat: 'guest', here: true });
+
+  await until(
+    () => count(guest.slice(cameBack), 'turnStarted') > 0,
+    'the turn that waited to be taken'
+  );
+
+  expect(
+    'a turn that starts for a guest who has gone is not begun, nor its news told, until they are back: then the game, and the turn, once',
+    [
+      whileGone,
+      guest
+        .slice(cameBack)
+        .map(({ channel }) => channel)
+        .filter((channel) => /^(gameData|turn(Started|Ended))$/.test(channel)),
+    ],
+    [[], ['gameData', 'turnStarted']]
+  );
+
+  const whole = await playGuestTurn(false);
+
+  expect('and it is theirs to play to its end', whole.at(-1), 'EndTurn');
+
   // A save of it keeps both people's seats.
   receivers.get('save')!({ name: 'ours' });
 
