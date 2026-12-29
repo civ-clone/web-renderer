@@ -773,7 +773,10 @@ size})` straight after the unit and its letter, in a square at the tile's top ri
   be given another look. The page hands the registry to the 3D map's script as it does `unitLooks`, and the map reads
   it as each city is laid, so a plugin registers its looks as its page part starts, before the map is made. A plugin's
   landmarks are found room for after every built-in one, so none of those moves for one; among themselves they go in
-  their names' order, so one can move when the city builds another whose name comes before it.
+  their names' order, so one can move when the city builds another whose name comes before it. A hosted set of models
+  can draw it with a model of its own (`names.building: { BeaconTower: '<model id>' }`, docs/3d-renderer.md §10), in
+  place of the landmark it's like, on the same site; the look is still needed, as it says the room the building takes
+  and how big the model's drawn.
 - **Tile improvements on the 3D map.** A plugin's tile improvement can stand on its square on the 3D map through
   `improvementLooks` (`packages/map/lib/improvementLooks.ts`), by the engine's class name: the built-in landmark it's
   drawn `like`, or a shape no building has (`IMPROVEMENT_SHAPES`: `Camp`, a hide tent in a fenced yard, and `Derrick`, a

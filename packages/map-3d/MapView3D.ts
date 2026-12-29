@@ -690,6 +690,9 @@ export class MapView3D implements MapRenderer {
     string,
     { rank: number; model: WonderModel }
   >();
+  // The model each of a game's plugin's city buildings is drawn with, by the engine's name for it, likewise: the
+  //  earliest set that draws it draws it, and the landmark the plugin has it drawn as the rest.
+  #buildingModels = new Map<string, { rank: number; model: WonderModel }>();
   // Whether models have arrived since the squares were last marked: they're all marked again at the next frame, once
   //  however many arrived.
   #modelsArrived = false;
@@ -1222,6 +1225,24 @@ export class MapView3D implements MapRenderer {
               });
               grown = true;
             });
+        },
+        (id, buildings, box) => {
+          if (this.#disposed) {
+            return;
+          }
+
+          buildings
+            .filter(
+              (building) =>
+                (this.#buildingModels.get(building)?.rank ?? Infinity) > rank
+            )
+            .forEach((building) => {
+              this.#buildingModels.set(building, {
+                rank,
+                model: { id, ...box },
+              });
+              grown = true;
+            });
         }
       )
       // Laid again once for the set, once all its models have been tried, rather than for each as it arrives.
@@ -1287,6 +1308,12 @@ export class MapView3D implements MapRenderer {
       new Map(
         [...this.#naturalWonderModels].map(([naturalWonder, { model }]) => [
           naturalWonder,
+          model,
+        ])
+      ),
+      new Map(
+        [...this.#buildingModels].map(([building, { model }]) => [
+          building,
           model,
         ])
       )

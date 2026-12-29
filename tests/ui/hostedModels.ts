@@ -25,6 +25,7 @@ import {
   ClipRole,
   RiggedModel,
   readModelManifest,
+  drawnByTwo,
 } from '@civ-clone/ui-map-3d/models/modelSet';
 import { clipsOf, selfContained } from '@civ-clone/ui-map-3d/models/loadModels';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -84,7 +85,10 @@ const sha256 = (bytes: Buffer | string): string =>
   source = JSON.parse(shippedText.toString()) as {
     id: string;
     models: { [name: string]: { file: string; sha256: string } };
-    names: { unit: { [type: string]: string } };
+    names: {
+      unit: { [type: string]: string };
+      building?: { [building: string]: string };
+    };
   },
   hash = sha256(shippedText).slice(0, 12),
   output = mkdtempSync(join(tmpdir(), 'hosted-models-'));
@@ -655,19 +659,18 @@ expect(
   [2, 'usage: sets-asked-for.js <site>']
 );
 
-// Each unit type drawn by one set: none is drawn by two.
+// Each unit type drawn by one set: none is drawn by two (`drawnByTwo`, which the overlay's suite checks finds one that
+//  is).
 expect(
   'no unit type is drawn by two sets',
-  [source, ...realistic.map(({ source }) => source)].flatMap(
-    ({ names }, index, sets) =>
-      Object.keys(names.unit).filter((type) =>
-        sets
-          .slice(index + 1)
-          .some(({ names: later }) =>
-            Object.prototype.hasOwnProperty.call(later.unit, type)
-          )
-      )
-  ),
+  drawnByTwo([source, ...realistic.map(({ source }) => source)], 'unit'),
+  []
+);
+
+// Nor a game's plugin's city building (`names.building`).
+expect(
+  'no city building is drawn by two sets',
+  drawnByTwo([source, ...realistic.map(({ source }) => source)], 'building'),
   []
 );
 
