@@ -623,6 +623,11 @@ export const registerPatchEvents = (
   on(
     'unit:trade-route-established',
     (player: Player, home: City, city: City) => {
+      // Any of ours may have had the food of the route this one replaced (Civ2), even a rival's.
+      if (currentWorkerRules()?.tradeRoutesMoveFood === true) {
+        ctx.patches.everyonesCities();
+      }
+
       if (ctx.view.owns(player)) {
         ctx.patches.city(home);
       } else if (!ctx.view.owns(city.player())) {

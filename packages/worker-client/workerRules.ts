@@ -141,6 +141,8 @@ export type WorkerRules = {
   cityBuildYields?: boolean;
   /** Whether what's sent of a city can depend on its owner's advances (Civ2's supply and demand, with Trade), so a player's cities go again when they learn one. Not by default. */
   cityDataByAdvance?: boolean;
+  /** Whether a trade route can move food (Civ2's), so a delivery sends every city of ours again: a full city's new route takes the place of one, whose far end, any player's, gets that food no more. Not by default. */
+  tradeRoutesMoveFood?: boolean;
   /** A city taken off Auto, for rules that keep more than the flag (Civ2's Auto mode, M2c). Nothing by default. */
   autoBuildStopped?: (cityBuild: CityBuild) => void;
   /** Whether a city that grows while it celebrates is told so (Civ2's rapture growth). Not by default. */

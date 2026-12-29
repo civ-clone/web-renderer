@@ -162,6 +162,8 @@ export const civ2Rules: WorkerRules = {
   cityBuildYields: true,
   // What a city supplies and demands is listed once its owner knows Trade.
   cityDataByAdvance: true,
+  // A route carrying food takes it from one city to the other.
+  tradeRoutesMoveFood: true,
   // Taken off Auto, it forgets its mode.
   autoBuildStopped: (cityBuild) => {
     setAutoMode(cityBuild, null);

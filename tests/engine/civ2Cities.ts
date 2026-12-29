@@ -549,6 +549,7 @@ const run = async (): Promise<void> => {
                 : `update ${id}`
             ),
           cities: () => patched.push('cities'),
+          everyonesCities: () => patched.push("everyone's cities"),
           playerKey: () => {},
           flush: () => {},
         },
@@ -587,16 +588,16 @@ const run = async (): Promise<void> => {
     );
 
     expect(
-      'a delivery to a rival sends both cities again, one of theirs to a city of ours sends ours, and one between others nothing (#1087)',
+      'a delivery sends all our cities again, as any may have had the food of a route it replaced, and to a rival the one it reached (#1087)',
       [
         emit('unit:trade-route-established', us, inland, theirs),
         emit('unit:trade-route-established', them, theirs, inland),
         emit('unit:trade-route-established', them, theirs, theirs),
       ],
       [
-        [`city ${inland.name()}`, `city ${theirs.name()}`],
-        [`city ${inland.name()}`],
-        [],
+        ["everyone's cities", `city ${inland.name()}`, `city ${theirs.name()}`],
+        ["everyone's cities", `city ${inland.name()}`],
+        ["everyone's cities"],
       ]
     );
 
