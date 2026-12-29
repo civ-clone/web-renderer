@@ -1,7 +1,7 @@
 // A soak's games saved at a turn and played on from there (civ-clone/web-renderer#1133), so a change to the late game can
-//  be tried without playing the early one again. `tools/soak.js --save-at` and `--from` ask for it. A game played on from
-//  its save isn't the one that carried on, as the computer players' memories aren't saved: compare it only with another
-//  played from the same save.
+//  be tried without playing the early one again. `tools/soak.js --save-at` and `--from-saves` ask for it. A game played
+//  on from its save isn't the one that carried on, as the computer players' memories aren't saved: compare it only with
+//  another played from the same save.
 import { gunzipSync, gzipSync } from 'zlib';
 import { readFileSync, writeFileSync } from 'fs';
 import { restoreGame, resumeGame } from '@civ-clone/ui-worker-client/loadGame';
