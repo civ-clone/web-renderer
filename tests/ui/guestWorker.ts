@@ -2,6 +2,12 @@
 //  connections come and go, and what it hands the page of a game whose map can't be readied.
 
 import GuestWorker from '@civ-clone/ui-network/GuestWorker';
+import {
+  changesBetween,
+  copyOf,
+  fileOf,
+} from '@civ-clone/ui-protocol/lib/gameCopy';
+import { pack } from '@civ-clone/ui-protocol/lib/packed';
 import { NetworkPipe } from '@civ-clone/ui-network/types';
 
 const failures: string[] = [];
@@ -109,6 +115,269 @@ const settled = (): Promise<void> =>
       [one.got, two.got],
       [[{ hello: true, name: 'Zed' }], [{ hello: true, name: 'Zed' }]]
     );
+  }
+
+  // The whole game, which the host sends for this player to keep a copy of (#2128): kept here, and nothing of the
+  //  page's. A save the page asks for is that copy.
+  {
+    const file = {
+        format: 2,
+        meta: { turn: 1 },
+        entities: [{ id: 'A-1', n: 1 }, { id: 'B-1' }],
+        game: 'the game',
+      },
+      next = {
+        ...file,
+        meta: { turn: 2 },
+        entities: [{ id: 'A-1', n: 2 }, { id: 'B-1' }, { id: 'C-1' }],
+      },
+      one = copyOf(file),
+      two = copyOf(next, one),
+      about = { game: 'the game', opensAs: 'Player-2' },
+      whole = {
+        ...about,
+        turn: 1,
+        whole: await pack(fileOf(one)),
+        fingerprint: one.fingerprint,
+      },
+      changes = {
+        ...about,
+        turn: 2,
+        changes: await pack(JSON.stringify(changesBetween(one, two))),
+      },
+      // Their file: the host's, called what it was saved as here, and theirs to open.
+      named = (name: string): string =>
+        JSON.stringify({
+          ...next,
+          meta: { ...next.meta, name },
+          opensAs: 'Player-2',
+        }),
+      keeper = new GuestWorker(async () => true),
+      link = pipe(),
+      told: { channel: string; data: any }[] = [],
+      moment = (): Promise<void> =>
+        new Promise((resolve) => setTimeout(resolve, 200));
+
+    keeper.addEventListener('message', (event): void => {
+      told.push((event as MessageEvent).data);
+    });
+    keeper.attach(link);
+
+    keeper.postMessage({ channel: 'save', data: { name: 'mine' } });
+    keeper.postMessage({
+      channel: 'save',
+      data: { name: 'auto', autosave: 'autosave', details: { turn: 2 } },
+    });
+    keeper.postMessage({
+      channel: 'save',
+      data: { name: 'over', handOver: true },
+    });
+    await moment();
+
+    expect(
+      'a save asked for before the game has come to keep is said to have failed, as is one to carry the game over, which the page waits on; one nobody asked for is not',
+      told.map(({ channel, data }) => [channel, data.handOver === true]),
+      [
+        ['saveFailed', false],
+        ['saveFailed', true],
+      ]
+    );
+    expect('and the host is asked for none of them', link.got, [
+      { hello: true },
+    ]);
+
+    link.say({ channel: 'copy', data: whole });
+    await moment();
+
+    expect(
+      'the game sent to keep is kept and not handed to the page, and a save taken as turn 2 started waits for turn 2',
+      [told.length, keeper.copy.fingerprint, keeper.copy.turn],
+      [2, one.fingerprint, 1]
+    );
+
+    link.say({ channel: 'copy', data: changes });
+    await moment();
+
+    const kept = told[2];
+
+    expect(
+      'what changed in it brings the copy up to date, and the save that waited is kept from it, for the browser to keep',
+      [
+        keeper.copy.fingerprint,
+        keeper.copy.turn,
+        told.length,
+        kept?.channel,
+        kept?.data.name,
+        kept?.data.kind,
+        kept?.data.details,
+        kept?.data.data instanceof Blob,
+        kept === undefined
+          ? null
+          : await new Response(
+              (kept.data.data as Blob)
+                .stream()
+                .pipeThrough(new DecompressionStream('gzip'))
+            ).text(),
+      ],
+      [
+        two.fingerprint,
+        2,
+        3,
+        'autosaveGame',
+        'auto',
+        'autosave',
+        { turn: 2, game: 'the game' },
+        true,
+        named('auto'),
+      ]
+    );
+
+    keeper.postMessage({
+      channel: 'save',
+      data: { name: 'mine', details: { turn: 2 } },
+    });
+    keeper.postMessage({
+      channel: 'save',
+      data: { name: 'theirs', passOn: true },
+    });
+    await moment();
+
+    expect(
+      'a save is then their copy, as their own file, of this game; passing it on is not theirs',
+      told.slice(3),
+      [
+        {
+          channel: 'saveGame',
+          data: {
+            name: 'mine',
+            data: named('mine'),
+            details: { turn: 2, game: 'the game' },
+          },
+        },
+      ]
+    );
+    expect('still with nothing asked of the host', link.got.length, 1);
+
+    // Asked for when the copy is already of the turn, it is kept at once; one for a turn the copy is past is not kept
+    //  at all, as that turn's is not this.
+    keeper.postMessage({
+      channel: 'save',
+      data: { name: 'at once', autosave: 'autosave', details: { turn: 2 } },
+    });
+    keeper.postMessage({
+      channel: 'save',
+      data: { name: 'too late', autosave: 'autosave', details: { turn: 1 } },
+    });
+    await moment();
+
+    expect(
+      'a save taken as a turn starts is kept at once from a copy of that turn, and never from a later one',
+      told.slice(4).map(({ channel, data }) => [channel, data.name]),
+      [['autosaveGame', 'at once']]
+    );
+
+    // The page is sent a game: another, for all this can tell, so the copy held isn't saved as it until the host
+    //  says it is of it.
+    link.say({ channel: 'gameData', data: {} });
+    await moment();
+    keeper.postMessage({ channel: 'save', data: { name: 'whose?' } });
+    keeper.postMessage({
+      channel: 'save',
+      data: { name: 'whose?', autosave: 'start', details: { turn: 2 } },
+    });
+    await moment();
+
+    expect(
+      'once the page is sent a game, the copy held is not saved as it',
+      told.slice(5).map(({ channel }) => channel),
+      ['gameData', 'saveFailed']
+    );
+
+    link.say({
+      channel: 'copy',
+      data: { ...about, turn: 2, held: 'another' },
+    });
+    await moment();
+
+    expect(
+      'nor where the host says another copy is the one, which is then asked for',
+      [told.length, link.got.slice(1)],
+      [7, [{ channel: 'copy', data: null }]]
+    );
+
+    link.say({
+      channel: 'copy',
+      data: { ...about, turn: 2, held: two.fingerprint },
+    });
+    await moment();
+    keeper.postMessage({ channel: 'save', data: { name: 'mine again' } });
+    await moment();
+
+    expect(
+      'until the host says the copy held is the one: the save that waited is kept, and a save is the copy again',
+      told.slice(7).map(({ channel, data }) => [channel, data.name]),
+      [
+        ['autosaveGame', 'whose?'],
+        ['saveGame', 'mine again'],
+      ]
+    );
+
+    // What doesn't fit the copy held: the whole game is asked for, once for a round.
+    link.say({ channel: 'copy', data: changes });
+    link.say({ channel: 'copy', data: { ...changes, changes: 'nonsense' } });
+    link.say({ channel: 'copy', data: null });
+    await moment();
+
+    expect(
+      'what doesn’t fit the copy held is not kept, and the whole game is asked for once',
+      [keeper.copy.fingerprint, link.got.slice(1)],
+      [
+        two.fingerprint,
+        [
+          { channel: 'copy', data: null },
+          { channel: 'copy', data: null },
+        ],
+      ]
+    );
+
+    link.say({
+      channel: 'copy',
+      data: { ...changes, turn: 3, changes: 'nonsense' },
+    });
+    link.say({
+      channel: 'copy',
+      data: { ...changes, turn: 3, changes: 'nonsense' },
+    });
+    await moment();
+
+    expect(
+      'and once more for the next round, where it still hasn’t come',
+      link.got.length,
+      4
+    );
+
+    link.say({ channel: 'copy', data: whole });
+    await moment();
+    link.say({ channel: 'copy', data: whole });
+    link.say({ channel: 'copy', data: { ...changes, game: 'another' } });
+    await moment();
+
+    expect(
+      'and again once it has come',
+      [keeper.copy.fingerprint, link.got.length],
+      [one.fingerprint, 5]
+    );
+
+    // A new connection is told which copy is held.
+    link.close();
+
+    const again = pipe();
+
+    keeper.attach(again);
+
+    expect('a new connection is told which copy this page holds', again.got, [
+      { hello: true, copy: one.fingerprint },
+    ]);
   }
 
   worker.postMessage({ channel: 'action', data: 'now' });
