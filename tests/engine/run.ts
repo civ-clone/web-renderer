@@ -62,6 +62,8 @@ const measured = {
     turn: () => number;
     winner: () => Player | null;
   } | null => null,
+  // 1, but for a game played on from a save.
+  firstTurn: 1,
   lastTurn: 0,
   loaded: 0,
   // The pace of research (`lib/pace`), when `options.pace` asks for it.
@@ -126,8 +128,8 @@ const winnerOf = (
 const report = (endReason: string) => {
   const ended = Date.now(),
     gameResult = measured.gameResult(),
-    // Turns 1 to the last one started, less that one: the game stops as it starts.
-    turnsPlayed = Math.max(0, measured.lastTurn - 1),
+    // The first turn to the last one started, less that one: the game stops as it starts.
+    turnsPlayed = Math.max(0, measured.lastTurn - measured.firstTurn),
     yearOf = (turn: number): number | null => {
       if (turn < 1) {
         return null;
@@ -298,6 +300,7 @@ engine.on('turn:start', (turn: number): void => {
   if (options.report) {
     if (measured.turnsStarted === 0) {
       measured.turnsStarted = Date.now();
+      measured.firstTurn = turn;
     }
 
     measured.lastTurn = turn;
