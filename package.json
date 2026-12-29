@@ -893,7 +893,7 @@
     "@civ-clone/core-wonder": "^0.1.5",
     "@civ-clone/core-world": "^0.1.28",
     "@civ-clone/core-world-generator": "^0.1.14",
-    "@civ-clone/core-world-path": "^0.1.4",
+    "@civ-clone/core-world-path": "^0.1.5",
     "@civ-clone/core-yield": "^0.1.6",
     "@civ-clone/culture": "github:civ-clone/plugin-culture#e69baae0f486e24758ad6c949d7841efcbf68791&path:/packages/culture",
     "@civ-clone/culture-religion": "github:civ-clone/plugin-culture#e69baae0f486e24758ad6c949d7841efcbf68791&path:/packages/culture-religion",
