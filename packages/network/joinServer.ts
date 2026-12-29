@@ -1,4 +1,4 @@
-import { Refused, refusalOf } from './lib/refusals';
+import { Refused, refusalOf, refusalIn } from './lib/refusals';
 import codec from './lib/codec';
 import { JoinProgress, NetworkPipe, PipeState } from './types';
 import { ServerLink } from './lib/serverLink';
@@ -182,6 +182,11 @@ export const joinServer = async (
   }
 };
 
+// Where the tab keeps which of the browser's keys to a room is its own.
+const placeOf = ({ server, room }: ServerLink): string =>
+    `civ.one.network.seat.${new URL(server).origin}.${room}`,
+  mineAt = (link: ServerLink): string => `${placeOf(link)}.mine`;
+
 const made = (): string =>
   Array.from(crypto.getRandomValues(new Uint8Array(24)), (byte) =>
     byte.toString(16).padStart(2, '0')
@@ -190,19 +195,14 @@ const made = (): string =>
 /**
  * This player's key to a room, kept in the browser, so that a game played over days is still theirs after the page has
  * been closed. Two tabs of one browser are two players: each holds one of the keys kept here for as long as it is
- * open, and one that isn't held is the next tab's. A tab loaded again asks for the one it had first, or it would be
- * the player of a tab closed meanwhile.
+ * open, and one that isn't held is the next tab's. A tab loaded again asks first for the one it was let in with
+ * (`joinSeated`), or it would be the player of a tab closed meanwhile.
  *
  * Another for each server, whatever room a link says it is for: a link can name any server, and one that was told the
  * key to a room somewhere else could take the player's seat there.
  */
-export const seatKey = async ({
-  server,
-  room,
-}: ServerLink): Promise<string> => {
-  const place = `${new URL(server).origin}.${room}`,
-    at = (index: number): string => `civ.one.network.seat.${place}.${index}`,
-    MINE = `civ.one.network.seat.${place}.mine`,
+export const seatKey = async (link: ServerLink): Promise<string> => {
+  const at = (index: number): string => `${placeOf(link)}.${index}`,
     kept = (index: number): string => {
       const key = localStorage.getItem(at(index)) ?? made();
 
@@ -216,12 +216,14 @@ export const seatKey = async ({
       return kept(0);
     }
 
-    const mine = Number(sessionStorage.getItem(MINE) ?? 0),
-      indexes = Array.from({ length: SEATS_HERE }, (_, index) => index);
+    const mine = sessionStorage.getItem(mineAt(link)),
+      indexes = Array.from({ length: SEATS_HERE }, (_, index) => index),
+      isMine = (index: number): boolean =>
+        mine !== null && localStorage.getItem(at(index)) === mine;
 
     for (const index of [
-      ...indexes.filter((index) => index === mine),
-      ...indexes.filter((index) => index !== mine),
+      ...indexes.filter(isMine),
+      ...indexes.filter((index) => !isMine(index)),
     ]) {
       const held = await new Promise<boolean>((resolve, reject) => {
         navigator.locks
@@ -235,8 +237,6 @@ export const seatKey = async ({
       });
 
       if (held) {
-        sessionStorage.setItem(MINE, String(index));
-
         return kept(index);
       }
     }
@@ -246,6 +246,41 @@ export const seatKey = async ({
 
   // Nowhere to keep it, or every one of them is held: it lasts as long as the page.
   return made();
+};
+
+/**
+ * Joins as `joinServer` does, and has the tab keep the key it was let in with. One it is turned away with, as everybody
+ * the game is for has joined, is kept no longer: the player's own may be free by the time the page is loaded again.
+ */
+export const joinSeated = async (
+  link: ServerLink,
+  options: JoinServerOptions
+): Promise<NetworkPipe> => {
+  const keep = (key: string | null): void => {
+    try {
+      if (key === null) {
+        sessionStorage.removeItem(mineAt(link));
+      } else {
+        sessionStorage.setItem(mineAt(link), key);
+      }
+    } catch (error) {
+      console.warn(error);
+    }
+  };
+
+  try {
+    const pipe = await joinServer(link, options);
+
+    keep(options.key);
+
+    return pipe;
+  } catch (error) {
+    if (refusalIn(error) === 'full') {
+      keep(null);
+    }
+
+    throw error;
+  }
 };
 
 export default joinServer;

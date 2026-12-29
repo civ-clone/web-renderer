@@ -234,6 +234,7 @@ export class GuestWorker extends EventTarget {
     if (file === null) {
       say('saveFailed', {
         message: t(this.#keptThere ? 'Network.Server.kept' : 'Network.noCopy'),
+        whole: true,
       });
 
       return true;

@@ -10,7 +10,11 @@ import Store, { nameOf } from '../../src/js/server/Store';
 import { WebSocket } from 'ws';
 import { connect } from 'net';
 import { join } from 'path';
-import { joinServer, seatKey } from '@civ-clone/ui-network/joinServer';
+import {
+  joinSeated,
+  joinServer,
+  seatKey,
+} from '@civ-clone/ui-network/joinServer';
 import { readServerLink } from '@civ-clone/ui-network/lib/serverLink';
 import { refusalIn } from '@civ-clone/ui-network/lib/refusals';
 import { randomBytes } from 'crypto';
@@ -454,9 +458,22 @@ const run = async (): Promise<void> => {
   expect('a player has one key to a room', here === hereAgain, true);
   expect('and another to it elsewhere', here === elsewhere, false);
 
+  told.length = 0;
+
+  const seated = await make(2),
+    sitting = await both(seated);
+
+  await until('it starts for the two', () => told.includes('"start"'));
+
   // Two tabs of one browser: the second loaded again once the first is closed is still the second's player.
   const locked = new Set<string>(),
-    tab = (): { open: () => Promise<string>; close: () => void } => {
+    tab = (
+      link = { server: 'wss://here.example/play', room: first }
+    ): {
+      open: () => Promise<string>;
+      join: (key: string) => Promise<unknown>;
+      close: () => void;
+    } => {
       const session: { [name: string]: string } = {},
         holds: string[] = [];
 
@@ -467,6 +484,7 @@ const run = async (): Promise<void> => {
               getItem: (name: string) => session[name] ?? null,
               setItem: (name: string, value: string) =>
                 void (session[name] = value),
+              removeItem: (name: string) => void delete session[name],
             },
             configurable: true,
           });
@@ -493,27 +511,62 @@ const run = async (): Promise<void> => {
             configurable: true,
           });
 
-          return seatKey({ server: 'wss://here.example/play', room: first });
+          return seatKey(link);
         },
+        join: (key) =>
+          refusal(
+            joinSeated(link, {
+              key,
+              version: 'one',
+              WebSocket: Socket,
+              triedFor: 0,
+              refused: new Map(),
+            })
+          ),
         close: () => holds.splice(0).forEach((name) => locked.delete(name)),
       };
     },
-    [one, two] = [tab(), tab()],
-    ofOne = await one.open(),
-    ofTwo = await two.open();
+    // A game that has started, for Ann and Bob: this browser has Ann's key.
+    link = { server: `ws://127.0.0.1:${port}/play`, room: seated },
+    [annKey, bobKey] = ['ann', 'bob'].map((name) => name.padEnd(24, '-')),
+    [one, two] = [tab(link), tab(link)],
+    place = `civ.one.network.seat.${new URL(link.server).origin}.${seated}`;
+
+  kept[`${place}.0`] = annKey!;
+
+  const ofOne = await one.open(),
+    turnedAway = await two.join(await two.open());
 
   one.close();
   two.close();
 
   expect(
-    'a tab loaded again is the player it was, though another’s seat is free',
-    [
-      ofOne === ofTwo,
-      (await two.open()) === ofTwo,
-      (await one.open()) === ofOne,
-    ],
-    [false, true, true]
+    'a tab turned away while another has the seat gets it once that is closed',
+    [ofOne === annKey, turnedAway, (await two.open()) === annKey],
+    [true, 'full', true]
   );
+
+  two.close();
+  kept[`${place}.1`] = bobKey!;
+  await one.open();
+
+  const second = await two.open(),
+    letIn = await two.join(second);
+
+  one.close();
+  two.close();
+
+  expect(
+    'and one let in is the player it was once loaded again, though the other’s seat is free',
+    [second === bobKey, letIn, (await two.open()) === bobKey],
+    [true, 'let in', true]
+  );
+
+  two.close();
+
+  sitting.forEach((pipe) => pipe.close());
+  await ending();
+  await wait(300);
 
   // Files, and connections that are refused, of whoever goes half-way or never goes.
   const held = (): number => readdirSync('/dev/fd').length,

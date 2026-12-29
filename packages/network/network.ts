@@ -16,7 +16,7 @@ import {
 import type { MemberIdentity, Peer } from 'link-room';
 import { NETWORK_GLOBAL, Network, NetworkPipe } from './types';
 import codec from './lib/codec';
-import { joinServer, seatKey } from './joinServer';
+import { joinSeated, seatKey } from './joinServer';
 import { readServerLink } from './lib/serverLink';
 
 const APP_ID = 'civ.one',
@@ -127,7 +127,7 @@ const network: Network = {
     if (onServer !== null) {
       key ??= seatKey(onServer);
 
-      return joinServer(onServer, { key: await key, version, onProgress });
+      return joinSeated(onServer, { key: await key, version, onProgress });
     }
 
     const details = readRoomLink(link);
