@@ -2,6 +2,7 @@ import { Player, PlayerObjective } from '@civ-clone/ui-protocol/types';
 import { Notification } from '../game/NotificationQueue';
 import { PlayerStatFigure } from './playerStats';
 import { ShownLine } from './shownLines';
+import { paragraphs } from './noticeText';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
 
 // What a player has been set to do (#2124), as any game's plugin sets it with core-objective: a scenario's storyline,
@@ -156,7 +157,11 @@ export const objectiveLines = (objectives: PlayerObjective[]): ShownLine[] => {
     ...current.flatMap(
       ({ title, story, progress, reward, cities }): ShownLine[] => [
         { kind: 'heading', text: title },
-        ...(story === '' ? [] : [{ kind: 'text' as const, text: story }]),
+        // A story told over several paragraphs, each as its own line.
+        ...[paragraphs(story)]
+          .flat()
+          .filter((text) => text !== '')
+          .map((text) => ({ kind: 'text' as const, text })),
         // The cities it asks for, as they are called now: the story is the plugin's, written before any was renamed.
         ...(cities.length === 0
           ? []
@@ -333,7 +338,8 @@ export const objectiveNotices = ({
         rewardText(objective),
       ]
         .filter((part) => part)
-        .join(' '),
+        // The reward in a paragraph of its own, after what is said of the step.
+        .join('\n\n'),
     },
   })),
   ...failed.map((objective) => ({
