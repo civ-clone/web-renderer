@@ -241,7 +241,7 @@ export type PlayForAsked = NonNullable<
 
 /**
  * Somebody has asked for the computer to play for a player the game is waiting on (#2128), and this player hasn't
- * said: they agree, or leave it. What was opened, to be closed when there is nothing to say any more.
+ * said: they agree, or leave it. Or nobody has yet (`agreed` of none), and it is theirs to ask for. What was opened, to be closed when there is nothing to say any more.
  */
 export const askPlayFor = (asked: PlayForAsked, agree: () => void): Opened =>
   tell({
@@ -254,13 +254,16 @@ export const askPlayFor = (asked: PlayForAsked, agree: () => void): Opened =>
             civilization: asked.civilization,
           })
         : plainText('PlayFor.who.unknown'),
-      plainText('PlayFor.body', {
+      plainText(asked.agreed > 0 ? 'PlayFor.body' : 'PlayFor.body.none', {
         agreed: asked.agreed,
         needed: asked.needed,
       }),
     ],
     answers: [
-      { label: plainText('PlayFor.agree'), does: agree },
+      {
+        label: plainText(asked.agreed > 0 ? 'PlayFor.agree' : 'PlayFor.ask'),
+        does: agree,
+      },
       {
         label: plainText('PlayFor.not-now'),
         does: (): void => {},

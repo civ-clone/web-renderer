@@ -1602,7 +1602,9 @@ export class Game implements IGame {
 
     remote.transport.send(
       'playForAsked',
-      agreement.agreed > 0 &&
+      // Once somebody has asked. Or, of a guest whose connection has gone, to ask for it themselves: something that
+      //  has just happened, and not every round as the turn of somebody playing by file is.
+      (agreement.agreed > 0 || awaited !== undefined) &&
         !this.#votes.get(player.id())?.has(remote.client.player().id())
         ? {
             for: player.id(),
