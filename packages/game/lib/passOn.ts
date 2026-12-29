@@ -17,8 +17,8 @@ export type PassOnUses = {
   toMenu: () => void;
   /** Says that the file couldn't be written. */
   notWritten: (error: unknown) => void;
-  /** Has the computer play for whoever the game waits on, until they are back. */
-  playFor: () => void;
+  /** Has the computer play for whoever the game waits on, until they are back: `absent`, whom the offer was about. */
+  playFor: (absent: string) => void;
 };
 
 /**
@@ -28,19 +28,31 @@ export type PassOnUses = {
  * next player's game isn't opened until they say they are there.
  */
 export const offerPassOn = (
-  to: PassingOnTo,
+  passingOnTo: PassingOnTo,
   uses: PassOnUses
-): { close: () => void } => {
+): {
+  close: () => void;
+  /** How the others stand has changed: what the offer says of it follows, with the same file. */
+  counted: (votes: NonNullable<PassingOnTo['votes']>) => void;
+} => {
   // Whichever of these is open.
   let shown: Opened | null = null,
     // Whether whoever the game waited on is back: nothing more is offered, whatever was under way.
-    over = false;
+    over = false,
+    to = passingOnTo,
+    // The offer itself, while it is what is open and unanswered, and whether the file has been downloaded from it:
+    //  what it is shown again with when only the count changes. Not once an answer is pressed, as what that leads to
+    //  shows whatever comes next, with what the count then is.
+    offered: { downloaded: boolean } | null = null;
 
   const offer = (downloaded: boolean): void => {
     if (over) {
       return;
     }
 
+    // In place of whatever of this was open: the offer as it was counted while a download was under way, say.
+    shown?.close();
+    offered = { downloaded };
     shown = tell({
       title: plainText('PassOn.title'),
       text: [
@@ -65,52 +77,60 @@ export const offerPassOn = (
             ]
           : []),
       ],
-      answers: [
-        {
-          label: plainText(
-            downloaded ? 'PassOn.download-again' : 'PassOn.download'
-          ),
-          does: (): void => {
-            // Only a download that was made lets the player say they have it.
-            uses.download().then(
-              (): void => offer(true),
-              (error: unknown): void => {
-                uses.notWritten(error);
-                offer(downloaded);
-              }
-            );
+      answers: (
+        [
+          {
+            label: plainText(
+              downloaded ? 'PassOn.download-again' : 'PassOn.download'
+            ),
+            does: (): void => {
+              // Only a download that was made lets the player say they have it.
+              uses.download().then(
+                (): void => offer(true),
+                (error: unknown): void => {
+                  uses.notWritten(error);
+                  offer(downloaded);
+                }
+              );
+            },
           },
+          ...(downloaded
+            ? [
+                {
+                  label: plainText('PassOn.done'),
+                  does: (): void => uses.toMenu(),
+                },
+              ]
+            : []),
+          // Or they take their turn at this page: the same file, opened here in place of this game.
+          {
+            label: plainText('PassOn.here'),
+            does: (): void => handOver(downloaded),
+          },
+          // Or the computer plays for them until they are back: this player's to say alone with two people in the
+          //  game, and otherwise to ask the others for, each of whom says once.
+          ...(to.votes !== undefined && !to.votes.mine
+            ? [
+                {
+                  label: plainText(
+                    to.votes.needed === 1
+                      ? 'PassOn.computer'
+                      : to.votes.agreed > 0
+                      ? 'PassOn.agree'
+                      : 'PassOn.vote'
+                  ),
+                  does: (): void => uses.playFor(to.votes!.for),
+                },
+              ]
+            : []),
+        ] as { label: string; does: () => void }[]
+      ).map(({ label, does }) => ({
+        label,
+        does: (): void => {
+          offered = null;
+          does();
         },
-        ...(downloaded
-          ? [
-              {
-                label: plainText('PassOn.done'),
-                does: (): void => uses.toMenu(),
-              },
-            ]
-          : []),
-        // Or they take their turn at this page: the same file, opened here in place of this game.
-        {
-          label: plainText('PassOn.here'),
-          does: (): void => handOver(downloaded),
-        },
-        // Or the computer plays for them until they are back: this player's to say alone with two people in the
-        //  game, and otherwise to ask the others for, each of whom says once.
-        ...(to.votes !== undefined && !to.votes.mine
-          ? [
-              {
-                label: plainText(
-                  to.votes.needed === 1
-                    ? 'PassOn.computer'
-                    : to.votes.agreed > 0
-                    ? 'PassOn.agree'
-                    : 'PassOn.vote'
-                ),
-                does: (): void => uses.playFor(),
-              },
-            ]
-          : []),
-      ],
+      })),
       mustAnswer: true,
       modal: true,
     });
@@ -121,6 +141,8 @@ export const offerPassOn = (
       return;
     }
 
+    shown?.close();
+    offered = null;
     shown = tell({
       title:
         to.name !== null
@@ -200,6 +222,14 @@ export const offerPassOn = (
       over = true;
       shown?.close();
       shown = null;
+    },
+    counted: (votes): void => {
+      to = { ...to, votes };
+
+      // Where the next player is taking their turn at this page, what it says is read when they go back to it.
+      if (!over && offered !== null) {
+        offer(offered.downloaded);
+      }
     },
   };
 };
