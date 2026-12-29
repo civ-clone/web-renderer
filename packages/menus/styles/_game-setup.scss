@@ -306,6 +306,27 @@
   white-space: nowrap;
 }
 
+// The personality as text, under the dials: its name, the code, and what's wrong with one put in.
+.setup-personality-code {
+  align-items: center;
+  column-gap: 0.5em;
+  display: grid;
+  grid-template-columns: max-content minmax(10rem, 40rem) 1fr;
+  padding: 0 0 0.5rem;
+
+  input {
+    font-family: ui-monospace, monospace;
+    margin: 0;
+    min-width: 0;
+    // The whole of its column: a text field is otherwise as narrow as the setup's other ones.
+    width: 100%;
+  }
+
+  .problem {
+    color: var(--ui-warn);
+  }
+}
+
 // A scale, and under it those that follow it while they're left alone.
 .setup-personality-group {
   align-content: start;

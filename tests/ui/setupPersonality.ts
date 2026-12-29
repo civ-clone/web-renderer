@@ -15,6 +15,10 @@ import GameSetup, {
 } from '@civ-clone/ui-client/lib/gameSetup';
 import GameSetupForm from '@civ-clone/ui-interface-modern/components/GameSetupForm';
 import GameSetupWindow from '@civ-clone/ui-interface-classic/components/GameSetupWindow';
+import {
+  personalityCode,
+  personalityFromCode,
+} from '@civ-clone/ui-client/lib/personalityCode';
 import { scalesOffered } from '@civ-clone/ui-client/lib/leadersAsked';
 import Request from '@civ-clone/core-data-client/Request';
 import Transport from '@civ-clone/ui-client/Transport';
@@ -217,8 +221,10 @@ const run = async (): Promise<void> => {
         plain.rows()[2]!.querySelectorAll('.setup-personality-group').length,
         plain.dials().some(({ follows }) => follows),
         plain.rows()[2]!.querySelector('[role=group] [role=group]'),
+        // Nor is its code shown: not offered yet.
+        plain.rows()[2]!.querySelector('[name=personality-code]'),
       ],
-      [plainSeats - 1, ['AggressionScale'], 1, false, null]
+      [plainSeats - 1, ['AggressionScale'], 1, false, null, null]
     );
   }
 
@@ -477,6 +483,94 @@ const run = async (): Promise<void> => {
       false
     );
 
+    // The seat's places as a code (#2361): what the dials say, and a code put in moves them.
+    const code = (): HTMLInputElement =>
+        view.rows()[2]!.querySelector('[name=personality-code]')!,
+      problem = (): string =>
+        view.rows()[2]!.querySelector('.setup-personality-code .problem')!
+          .textContent ?? '',
+      was = view.form.seats()[1]!.personality;
+
+    move(view.dials()[0]!.input, 3);
+    await settle();
+
+    expect(
+      `${id}: the code says where the dials are, in the order the scales are offered`,
+      [
+        code().value.includes('Aggression+3'),
+        code().value,
+        code().getAttribute('aria-invalid'),
+      ],
+      [
+        true,
+        personalityCode(
+          view.form.seats()[1]!.personality ?? {},
+          ['AggressionScale', 'NerveScale', 'BoldnessScale'],
+          5
+        ),
+        null,
+      ]
+    );
+
+    choose(code(), 'boldness-2, NerveScale+9 aggression:0');
+    await settle();
+
+    expect(
+      `${id}: a code put in moves the seat and its dials, by any case, an end at most, the middle kept`,
+      [
+        view.form.seats()[1]!.personality,
+        view.dials().map(({ scale, input }) => [scale, input.value]),
+        code().value,
+        problem(),
+      ],
+      [
+        { BoldnessScale: -0.4, NerveScale: 1, AggressionScale: 0 },
+        [
+          ['AggressionScale', '0'],
+          ['BoldnessScale', '-2'],
+          ['NerveScale', '5'],
+        ],
+        'Aggression+0 Nerve+5 Boldness-2',
+        '',
+      ]
+    );
+
+    choose(code(), 'Luck+1 Nerve+1 oops');
+    await settle();
+
+    expect(
+      `${id}: a code that names no scale here changes nothing, and says which parts`,
+      [
+        view.form.seats()[1]!.personality,
+        code().getAttribute('aria-invalid'),
+        problem(),
+      ],
+      [
+        { BoldnessScale: -0.4, NerveScale: 1, AggressionScale: 0 },
+        'true',
+        'Not understood: Luck+1 oops',
+      ]
+    );
+
+    // Emptied: every dial is left to the leader again.
+    choose(code(), '');
+    await settle();
+
+    expect(
+      `${id}: an empty code leaves every dial to the leader`,
+      [
+        view.form.seats()[1]!.personality,
+        view.toggles()[0]!.hasAttribute('data-set'),
+        code().getAttribute('aria-invalid'),
+      ],
+      [undefined, false, null]
+    );
+
+    if (was !== undefined) {
+      choose(code(), personalityCode(was, SCALES, 5));
+      await settle();
+    }
+
     // Set again, then closed: it stays the seat's, and marked.
     move(view.dials()[1]!.input, -2);
     await settle();
@@ -552,6 +646,17 @@ const run = async (): Promise<void> => {
       ],
     });
 
+  expect(
+    "a code: only the scales with a place, the middle as +0; read back by any spelling, and what it can't read",
+    [
+      personalityCode({ B: -0.4, A: -0 }, ['A', 'B', 'C'], 5),
+      personalityFromCode('a+5;BScale-07  C3 D+1 A+ +2', ['A', 'B', 'C'], 5),
+    ],
+    [
+      'A+0 B-2',
+      { places: { A: 1, B: -1, C: 0.6 }, unknown: ['D+1', 'A+', '+2'] },
+    ]
+  );
   expect(
     'groups straight from the setup, and one whose leader itself follows is listed alone',
     [

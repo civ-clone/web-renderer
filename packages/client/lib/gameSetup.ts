@@ -199,6 +199,8 @@ export type SetupData = {
   cityStateTypes?: string[];
   /** The scales a computer's seat can be given a place on (civ-clone/web-renderer#2361). None, where it isn't offered. */
   leaderScales?: string[];
+  /** Whether a seat's personality is also shown as a code, to copy or put in (#2361): not offered yet. */
+  personalityCodes?: boolean;
   /** The scales each of those follows while it's left alone (#2361), for those that follow any. */
   leaderFollows?: { [scale: string]: string[] };
   difficulties: DifficultyOption[];
@@ -281,6 +283,7 @@ export const requestSetupData = async (
     // A worker that answers nothing offers none.
     leaderScales: scalesOffered(scales?.scales ?? [], leaders),
     leaderFollows: scales?.follows ?? {},
+    personalityCodes: leaders,
     difficulties,
     existing,
     ruleSets,
@@ -1423,6 +1426,29 @@ export class GameSetup {
           )
         )
       : {};
+  }
+
+  /** Whether a seat's personality is also shown as a code (#2361). */
+  personalityCodes(): boolean {
+    return this.data.personalityCodes === true;
+  }
+
+  /** Gives `seat` these places and no others: those on a scale offered here, where a place can be. */
+  setPersonality(seat: SeatState, places: { [scale: string]: number }): void {
+    const personality = Object.fromEntries(
+      Object.entries(places).filter(
+        ([scale, place]) =>
+          this.leaderScales().includes(scale) && isPlace(place)
+      )
+    );
+
+    if (Object.keys(personality).length === 0) {
+      delete seat.personality;
+
+      return;
+    }
+
+    seat.personality = personality;
   }
 
   /** Puts `seat` at `place` on `scale`, or leaves that scale alone again (null). */
