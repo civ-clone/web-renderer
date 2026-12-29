@@ -38,6 +38,7 @@ import { ObjectMap } from '@civ-clone/core-data-object/DataObject';
 import { DataPatch } from '@civ-clone/core-data-client/DataQueue';
 import Notification from './Notification';
 import { RememberedHandovers } from './lib/passedOn';
+import type { GameCopySent } from './lib/gameCopy';
 
 // civ.one's channels between the page and the worker (#825): what is sent on each and what comes back. The transport
 //  itself, and how requests are matched to their replies, is `@civ-clone/core-data-client`'s.
@@ -239,6 +240,10 @@ declare global {
     // The game's history of being passed on (#2128), as it now is, for the browser to remember: which game, how many
     //  times, and the last of them.
     handovers: TransportData<{ game: string } & RememberedHandovers, never>;
+    // To a player somewhere else (#2128): the whole game for them to keep a copy of, packed, or what changed in it since
+    //  the copy they have (`lib/gameCopy.ts`). `opensAs` is their own player, whose file their copy is. From them,
+    //  with nothing: their copy has gone wrong, and they ask for the whole game again.
+    copy: TransportData<GameCopySent, null>;
     // The game as it is, to be loaded again by the page that replaces this one (#1118): a new theme's interface art.
     handOverGame: TransportData<{ data: string }, never>;
     // A save taken as a turn started (#653), gzipped in the worker where it can be, as the page would a download.

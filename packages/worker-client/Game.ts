@@ -4,6 +4,15 @@ import { registerPeopleRules } from './lib/people';
 import RemoteSeatTransport from './RemoteSeatTransport';
 import { REMOTE_SEATS, RemoteInbound } from '@civ-clone/ui-protocol/lib/remote';
 import {
+  GameCopy,
+  GameCopySent,
+  changesBetween,
+  claimedFingerprint,
+  copyOf,
+  fileOf,
+} from '@civ-clone/ui-protocol/lib/gameCopy';
+import { canPack, pack } from '@civ-clone/ui-protocol/lib/packed';
+import {
   PLAYER_NAMES,
   PlayerNames,
   playerNames,
@@ -176,6 +185,17 @@ export class Game implements IGame {
   // Whether this game's remote players have been sent it yet: they are sent it as its first turn starts, not at their
   //  own first turn, which may be a long while after.
   #remotesGreeted: boolean = false;
+  // The copy of the whole game last sent to the players somewhere else (#2128), for the next to be sent as what
+  //  changed since, and the fingerprint of the copy each of them is taken to hold: those who aren't are sent it whole.
+  #copy: GameCopy | null = null;
+  #copyTurn: number = 0;
+  #copiesHeld: Map<string, string> = new Map();
+  // Those who have asked for the whole game again this round: once is enough, whatever their page says.
+  #copiesAsked: Set<string> = new Set();
+  // Those whose page has gone, who are sent nothing until it is back and says what it holds.
+  #copiesGone: Set<string> = new Set();
+  // What is being sent of it, each after the one before: it is packed as it goes, which takes a moment.
+  #copiesSending: Promise<void> = Promise.resolve();
   // The people in the game who are neither at this page nor connected to it (#2128), by their player's id, each with the
   //  client that minds their seat until the game is passed on to them, and holds what they are told until then.
   #away: Map<string, DataTransferClient> = new Map();
@@ -378,6 +398,12 @@ export class Game implements IGame {
       this.#remotes.forEach(({ transport }) =>
         transport.send('notification', turnProgress(turn))
       );
+
+      // And what the round changed, for the copy of the game each of them keeps (#2128): the whole game, the first
+      //  time, which is the first turn's start, since they are greeted just before it.
+      if (this.#remotesGreeted) {
+        this.#sendCopies();
+      }
     });
 
     engine.on('player:turn-start', (player: Player | null): void => {
@@ -422,6 +448,83 @@ export class Game implements IGame {
     });
   }
 
+  // The game written out as a save's file: the engine's own, and what the game doesn't keep itself.
+  #file(name: string, passOn: boolean = false) {
+    const file: SaveGame & {
+      pluginSet?: string;
+      addOns?: string[];
+      also?: string[];
+      rubble?: ReturnType<typeof rubbleInstance.toJSON>;
+      notices?: { [playerId: string]: Notification[] };
+      handovers?: Handover[];
+      opensAs?: string;
+      kits?: ReturnType<typeof kitsInstance.toJSON>;
+      game?: string;
+    } = save(defaultGame, {
+      name,
+      describeClient: (client: unknown): DescribedClient =>
+        this.#describeClient(client as Client),
+    });
+
+    // Which set of plugins the game is played with (#668), for a load to load: the file's own manifest says which
+    //  packages, but not which set they were, and a save without it is taken as made before there were sets.
+    if (this.#composition !== null) {
+      file.pluginSet = this.#composition.set.id;
+
+      // And the add-ons ticked on it, with the plugins that came with them (#1817): a load plays it with exactly
+      //  those. Left out of a game with none, whose file is as it always was.
+      if (this.#composition.addOns.length > 0) {
+        file.addOns = [...this.#composition.addOns];
+      }
+
+      if (this.#composition.also.length > 0) {
+        file.also = [...this.#composition.also];
+      }
+    }
+
+    // The turn each city destroyed went, for its rubble (`lib/rubble.ts`), which the game itself doesn't keep.
+    file.rubble = rubbleInstance.toJSON(turnInstance.value());
+
+    // Each player's away kit (`lib/wearKits.ts`), which the game doesn't keep either, so each wears the same one
+    //  after a load.
+    file.kits = kitsInstance.toJSON();
+
+    // Which game it is, the same in every save of it (`lib/gameId.ts`).
+    file.game = gameIdInstance.value();
+
+    // Whose the file is to open, in a game with more than one person in it: the next player's, where it is being
+    //  passed on to them, and otherwise the player's at this page, whoever's turn it is saved at.
+    const opener =
+      (passOn ? this.#passingTo : null) ??
+      this.#localPlayerClient?.player().id() ??
+      null;
+
+    if (this.#shared && opener !== null) {
+      file.opensAs = opener;
+    }
+
+    // What each player who is away has been told since they last played (#2128), for their own page to tell them.
+    // And each time it has been passed on, which a game played by one person never has been.
+    if (this.#handovers.length > 0) {
+      file.handovers = this.#handovers;
+    }
+
+    const notices = Object.fromEntries(
+      [...this.#away]
+        .map(([playerId, client]): [string, Notification[]] => [
+          playerId,
+          client.notices().slice(-MOST_NOTICES),
+        ])
+        .filter(([, held]) => held.length > 0)
+    );
+
+    if (Object.keys(notices).length > 0) {
+      file.notices = notices;
+    }
+
+    return file;
+  }
+
   // The page's `save`: the game written out and sent back, as a download's or an autosave's.
   #saveReceived({
     name,
@@ -445,79 +548,7 @@ export class Game implements IGame {
     let data: string;
 
     try {
-      const file: SaveGame & {
-        pluginSet?: string;
-        addOns?: string[];
-        also?: string[];
-        rubble?: ReturnType<typeof rubbleInstance.toJSON>;
-        notices?: { [playerId: string]: Notification[] };
-        handovers?: Handover[];
-        opensAs?: string;
-        kits?: ReturnType<typeof kitsInstance.toJSON>;
-        game?: string;
-      } = save(defaultGame, {
-        name,
-        describeClient: (client: unknown): DescribedClient =>
-          this.#describeClient(client as Client),
-      });
-
-      // Which set of plugins the game is played with (#668), for a load to load: the file's own manifest says which
-      //  packages, but not which set they were, and a save without it is taken as made before there were sets.
-      if (this.#composition !== null) {
-        file.pluginSet = this.#composition.set.id;
-
-        // And the add-ons ticked on it, with the plugins that came with them (#1817): a load plays it with exactly
-        //  those. Left out of a game with none, whose file is as it always was.
-        if (this.#composition.addOns.length > 0) {
-          file.addOns = [...this.#composition.addOns];
-        }
-
-        if (this.#composition.also.length > 0) {
-          file.also = [...this.#composition.also];
-        }
-      }
-
-      // The turn each city destroyed went, for its rubble (`lib/rubble.ts`), which the game itself doesn't keep.
-      file.rubble = rubbleInstance.toJSON(turnInstance.value());
-
-      // Each player's away kit (`lib/wearKits.ts`), which the game doesn't keep either, so each wears the same one
-      //  after a load.
-      file.kits = kitsInstance.toJSON();
-
-      // Which game it is, the same in every save of it (`lib/gameId.ts`).
-      file.game = gameIdInstance.value();
-
-      // Whose the file is to open, in a game with more than one person in it: the next player's, where it is being
-      //  passed on to them, and otherwise the player's at this page, whoever's turn it is saved at.
-      const opener =
-        (passOn ? this.#passingTo : null) ??
-        this.#localPlayerClient?.player().id() ??
-        null;
-
-      if (this.#shared && opener !== null) {
-        file.opensAs = opener;
-      }
-
-      // What each player who is away has been told since they last played (#2128), for their own page to tell them.
-      // And each time it has been passed on, which a game played by one person never has been.
-      if (this.#handovers.length > 0) {
-        file.handovers = this.#handovers;
-      }
-
-      const notices = Object.fromEntries(
-        [...this.#away]
-          .map(([playerId, client]): [string, Notification[]] => [
-            playerId,
-            client.notices().slice(-MOST_NOTICES),
-          ])
-          .filter(([, held]) => held.length > 0)
-      );
-
-      if (Object.keys(notices).length > 0) {
-        file.notices = notices;
-      }
-
-      data = JSON.stringify(file);
+      data = JSON.stringify(this.#file(name, passOn));
     } catch (error) {
       // Reported rather than thrown: the worker would otherwise die silently
       // mid-game, and a save that cannot be written is not a reason to lose
@@ -1200,6 +1231,8 @@ export class Game implements IGame {
 
     if ('gone' in envelope) {
       remote.client.leave();
+      this.#copiesGone.add(envelope.seat);
+      this.#copiesHeld.delete(envelope.seat);
 
       return;
     }
@@ -1208,7 +1241,167 @@ export class Game implements IGame {
     //  Before the first turn there is no game to send yet, and they are still theirs to play when it comes.
     if ('here' in envelope) {
       remote.client.arrive(this.#remotesGreeted);
+
+      // And the game for their copy, unless the one they say they have is the one they would be sent. What they say
+      //  only ever decides that.
+      this.#copiesGone.delete(envelope.seat);
+
+      if (this.#remotesGreeted) {
+        const held = claimedFingerprint(envelope.copy);
+
+        if (held === undefined || held !== this.#copy?.fingerprint) {
+          this.#copiesHeld.delete(envelope.seat);
+          this.#sendCopies(false);
+        } else {
+          this.#copiesHeld.set(envelope.seat, held);
+          // Said, as their page has just been sent the game again and can't otherwise tell that its copy is of it.
+          remote.transport.send('copy', {
+            game: gameIdInstance.value(),
+            turn: this.#copyTurn,
+            opensAs: remote.client.player().id(),
+            held,
+          });
+        }
+      }
     }
+  }
+
+  // The whole game, for the copy each player somewhere else keeps of it (#2128): as what changed since the copy they
+  //  hold, or whole where they hold none, or another. Made anew as a round starts (`fresh`), and otherwise as it last
+  //  was, for whoever has just come.
+  //
+  // Everybody is sent the same: the game as a save has it, which is all of it. What their page draws is still only
+  //  what their seat may see.
+  #sendCopies(fresh: boolean = true): void {
+    if (fresh) {
+      this.#copiesAsked.clear();
+    }
+
+    // With nobody to send it to, nothing is made: whoever comes back is sent the game whole.
+    if (
+      !canPack() ||
+      ![...this.#remotes.keys()].some((id) => !this.#copiesGone.has(id))
+    ) {
+      if (fresh) {
+        this.#copy = null;
+        this.#copiesHeld.clear();
+      }
+
+      return;
+    }
+
+    const before = this.#copy;
+
+    if (fresh || before === null) {
+      try {
+        this.#copy = copyOf(this.#file(''), before);
+        this.#copyTurn = turnInstance.value();
+      } catch (error) {
+        // A game that can't be written out is still played: nobody's copy is brought up to date, and each is sent
+        //  the whole game when it next can be.
+        console.warn(error);
+        this.#copy = null;
+        this.#copiesHeld.clear();
+
+        return;
+      }
+    }
+
+    const copy = this.#copy!,
+      changed = before !== null && before !== copy,
+      // The turn it was made in, which a later send of it is still of.
+      turn = this.#copyTurn,
+      game = gameIdInstance.value(),
+      // Whose copy is the one before, and so is sent what changed; and who is sent it whole.
+      current: string[] = [],
+      behind: string[] = [];
+
+    this.#remotes.forEach((remote, id): void => {
+      const held = this.#copiesHeld.get(id);
+
+      if (this.#copiesGone.has(id) || held === copy.fingerprint) {
+        return;
+      }
+
+      (changed && held === before.fingerprint ? current : behind).push(id);
+      this.#copiesHeld.set(id, copy.fingerprint);
+    });
+
+    if (current.length === 0 && behind.length === 0) {
+      return;
+    }
+
+    // Whose seats they are now: by the time it is packed another game may be here, with the same people in it.
+    const seats = new Map(
+        [...current, ...behind].map((id) => {
+          const { transport, client } = this.#remotes.get(id)!;
+
+          return [id, { transport, opensAs: client.player().id() }];
+        })
+      ),
+      send = (ids: string[], sent: (id: string) => GameCopySent): void =>
+        ids.forEach((id): void => {
+          const seat = seats.get(id)!;
+
+          // To the seat it was made for, if that is still the seat: one a load has replaced is sent its own game.
+          if (this.#remotes.get(id)?.transport === seat.transport) {
+            seat.transport.send('copy', sent(id));
+          }
+        }),
+      opensAs = (id: string): string => seats.get(id)!.opensAs,
+      // Read now, and packed in turn: the game goes on meanwhile.
+      changes =
+        current.length > 0
+          ? JSON.stringify(changesBetween(before!, copy))
+          : null,
+      whole = behind.length > 0 ? fileOf(copy) : null;
+
+    this.#copiesSending = this.#copiesSending
+      .then(async (): Promise<void> => {
+        if (changes !== null) {
+          const packed = await pack(changes);
+
+          send(current, (id) => ({
+            game,
+            turn,
+            opensAs: opensAs(id),
+            changes: packed,
+          }));
+        }
+
+        if (whole !== null) {
+          const packed = await pack(whole);
+
+          send(behind, (id) => ({
+            game,
+            turn,
+            opensAs: opensAs(id),
+            whole: packed,
+            fingerprint: copy.fingerprint,
+          }));
+        }
+      })
+      .catch((error: unknown): void => {
+        // Not sent: taken to hold nothing, and sent the whole game when next it can be.
+        console.warn(error);
+        [...current, ...behind].forEach((id) => {
+          if (this.#remotes.get(id)?.transport === seats.get(id)!.transport) {
+            this.#copiesHeld.delete(id);
+          }
+        });
+      });
+  }
+
+  // A player somewhere else whose copy has gone wrong asks for the whole game again (#2128): once a round, since it
+  //  is megabytes each time, and whatever their page says.
+  #copyAsked(id: string): void {
+    if (this.#copiesAsked.has(id) || !this.#remotesGreeted) {
+      return;
+    }
+
+    this.#copiesAsked.add(id);
+    this.#copiesHeld.delete(id);
+    this.#sendCopies(false);
   }
 
   // A watched game's computer players give the worker a moment before each turn they take (#607): an all-computer
@@ -1335,6 +1528,7 @@ export class Game implements IGame {
         });
 
       this.#remotes.set(id, { transport, client });
+      transport.receive('copy', (): void => this.#copyAsked(id));
 
       // What the rules say is theirs to read as it is anybody's; what is set up, saved or chosen is the host's.
       this.#answerCivilopedia(transport, () => client.player());
@@ -1663,6 +1857,7 @@ export class Game implements IGame {
 
             this.#greetLocalPlayer();
             this.#greetRemotes();
+            this.#sendCopies();
           },
           repairs
         );
@@ -1706,6 +1901,7 @@ export class Game implements IGame {
     this.#remotes.forEach(({ client, transport }, id): void => {
       if (!connected.has(id)) {
         client.leave();
+        this.#copiesGone.add(id);
 
         return;
       }
@@ -1740,6 +1936,10 @@ export class Game implements IGame {
     });
     this.#remotes.clear();
     this.#remotesGreeted = false;
+    this.#copy = null;
+    this.#copiesHeld.clear();
+    this.#copiesAsked.clear();
+    this.#copiesGone.clear();
   }
 
   // Nobody away from the game before this one, nor anything kept for them.

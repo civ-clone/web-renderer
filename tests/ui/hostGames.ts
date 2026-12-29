@@ -88,7 +88,9 @@ const transport = {
         channel === 'setOption'
           ? `seats ${data.value.join(',')}`
           : 'here' in data
-          ? `here ${data.seat}`
+          ? `here ${data.seat}${
+              'copy' in data ? ` holding ${JSON.stringify(data.copy)}` : ''
+            }`
           : 'gone' in data
           ? `gone ${data.seat}`
           : `from ${data.seat} ${JSON.stringify(data.message)}`
@@ -245,6 +247,32 @@ let arrive: (pipe: NetworkPipe) => void = () => {};
   );
   expect('and the connection that asked again is closed', last.closed, true);
 
+  await wait(GRACE * 2);
+  told();
+
+  // Which copy of the game a page says it holds (#2128) is passed on where it could be one, and is nothing otherwise.
+  const holding = pipe('wyn'),
+    lying = pipe('vic');
+
+  arrive(holding);
+  holding.say({ hello: true, copy: '1a2b3c' });
+  arrive(lying);
+  lying.say({ hello: true, copy: { fingerprint: '1a2b3c' } });
+
+  const long = pipe('una');
+
+  arrive(long);
+  long.say({ hello: true, copy: 'a'.repeat(500) });
+
+  expect(
+    'the copy a page says it holds is passed on, where it could be one',
+    told().filter((line) => line.startsWith('here')),
+    ['here wyn holding "1a2b3c"', 'here vic', 'here una']
+  );
+
+  holding.close();
+  lying.close();
+  long.close();
   await wait(GRACE * 2);
   told();
 

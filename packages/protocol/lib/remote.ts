@@ -21,7 +21,9 @@ export type RemoteOutbound = {
  */
 export type RemoteInbound =
   | { seat: string; message: unknown }
-  | { seat: string; here: true }
+  // `copy`, the fingerprint of the copy of the game that page says it holds (#2128), which only ever says whether it
+  //  is sent the game whole.
+  | { seat: string; here: true; copy?: string }
   | { seat: string; gone: true };
 
 /**
