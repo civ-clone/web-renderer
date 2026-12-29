@@ -76,11 +76,26 @@ export const registerGameEnd = (
   engine: Pick<Engine, 'on' | 'off' | 'emit'>,
   ctx: GameEndContext,
   // An observer's client (#607) is told how the game ended, but can neither retire nor keep playing.
-  { readOnly = false }: { readOnly?: boolean } = {}
+  {
+    readOnly = false,
+    destroyed = (): void => {},
+    ended = (): void => {},
+    shared = false,
+  }: {
+    readOnly?: boolean;
+    // Called when our civilization is destroyed and the game goes on without us (#2347), with what the page was
+    //  told, to be told again if it wasn't there to hear it.
+    destroyed?: (ending: GameOverDetails) => void;
+    // Called with the ending of the others' game, told to somebody destroyed before it, to be told again likewise.
+    ended?: (ending: GameOverDetails) => void;
+    // Whether the game is other people's too: only then can it go on without us.
+    shared?: boolean;
+  } = {}
 ): Disposer => {
   const { transport } = ctx,
     disposers: TransportDisposer[] = [],
     listeners: [string, (...args: any[]) => void][] = [],
+    timers: ReturnType<typeof setTimeout>[] = [],
     // Keeping playing after the ending isn't offered where it wouldn't be listened for: a watcher's, and a game that
     //  is other people's too (#2128), where it isn't one player's to say.
     over = (gameResult: GameResult): GameOverDetails => ({
@@ -132,10 +147,37 @@ export const registerGameEnd = (
     );
   }
 
-  // However the game ends, the ending window says so (#176). Our own destruction is one of the endings.
-  on('game:over', (gameResult: GameResult) =>
-    transport.send('gameOver', over(gameResult))
-  );
+  // Whether we have been told our civilization is destroyed while the game went on for the others (#2347).
+  let outOfIt = false;
+  // Whether it has been destroyed in a game that is other people's too, which may yet go on without us.
+  let defeated = false;
+
+  // However the game ends, the ending window says so (#176). Our own destruction is one of the endings. Somebody
+  //  already told theirs is told that the others' game has ended, which isn't theirs a second time.
+  on('game:over', (gameResult: GameResult) => {
+    // Destroyed before, or just now by whoever's game this then ended as something else: it isn't our ending, and
+    //  nothing of it is ours to be scored on.
+    if (outOfIt || (defeated && gameResult.reason() !== 'destroyed')) {
+      outOfIt = true;
+
+      const ending: GameOverDetails = {
+        ...over(gameResult),
+        score: null,
+        rating: null,
+        famousLeader: null,
+        title: null,
+        keepPlaying: false,
+        afterYours: true,
+      };
+
+      transport.send('gameOver', ending);
+      ended(ending);
+
+      return;
+    }
+
+    transport.send('gameOver', over(gameResult));
+  });
 
   // A game saved after it ended, and before the players chose to keep playing, ends again as it loads.
   on('game:loaded', () => {
@@ -158,12 +200,44 @@ export const registerGameEnd = (
           'gameOver',
           over(new GameResult('destroyed', null, ctx.turn.value()))
         );
+
+        return;
+      }
+
+      // With other people still in it the game doesn't end (#2347), which the rules say once the defeat has been
+      //  seen to: then it is an ending for us alone, and the game goes on.
+      if (gameResult === null && shared) {
+        const turn = ctx.turn.value();
+
+        defeated = true;
+
+        const timer = setTimeout((): void => {
+          if (ctx.gameResults.get() !== null || outOfIt) {
+            return;
+          }
+
+          outOfIt = true;
+
+          const ending: GameOverDetails = {
+            ...over(new GameResult('destroyed', null, turn)),
+            keepPlaying: false,
+            goesOn: true,
+          };
+
+          transport.send('gameOver', ending);
+
+          destroyed(ending);
+        });
+
+        timers.push(timer);
       }
     }
   });
 
   return () => {
     disposers.forEach((dispose) => dispose());
+    // Nothing is said by a client done with, of a defeat it was still to look at.
+    timers.forEach((timer) => clearTimeout(timer));
     listeners.forEach(([event, listener]) => engine.off(event, listener));
   };
 };

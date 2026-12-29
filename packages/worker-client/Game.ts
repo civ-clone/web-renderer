@@ -179,6 +179,8 @@ export class Game implements IGame {
   // The seat each client was made from (#608), for a save to record: who played it, and a person's name. Weak, so
   //  that the clients of a game before this one in the same worker aren't kept for it.
   #seats: WeakMap<Client, Seat> = new WeakMap();
+  // The people whose civilizations have been destroyed while the game went on (#2347), by their players' ids.
+  #destroyed: Set<string> = new Set();
   #transport: Transport<TransportDataMap>;
   // The players whose pages are somewhere else (#162), by the name the host's page gives each: who is connected, to
   //  be seated when a game starts, and then each one's own transport and the client that plays their seat.
@@ -245,6 +247,7 @@ export class Game implements IGame {
     this.#warnOfUnknownRuleSets();
     this.#reportTurns();
     this.#keepRubble();
+    this.#leaveDestroyed();
 
     transport.receive('save', (request): void => this.#saveReceived(request));
     transport.receive('load', (request): void => this.#loadReceived(request));
@@ -1324,7 +1327,8 @@ export class Game implements IGame {
 
       remote.client.wait(this.#turnOf(remote.client));
 
-      if (current === remote.client.player()) {
+      // Nothing is passed on to somebody whose civilization is destroyed (#2347), a last turn of theirs playing out.
+      if (current === remote.client.player() && !remote.client.destroyed()) {
         this.#passOn(current);
       } else {
         this.#recount();
@@ -1506,7 +1510,48 @@ export class Game implements IGame {
         : [this.#localPlayerClient.player().id()]),
       ...[...this.#remotes.values()].map(({ client }) => client.player().id()),
       ...this.#away.keys(),
-    ];
+      // Not one whose civilization is destroyed (#2347): the game goes on without them, and nothing in it is theirs
+      //  to say.
+    ].filter((id) => !this.#destroyed.has(id));
+  }
+
+  // A person's civilization is destroyed and the game goes on for the others (#2347): nothing they said about
+  //  anybody's being played for counts any more, nor is there anything to say about them, and how it stands for
+  //  whoever the game is waiting on is worked out again.
+  #leaveDestroyed(): void {
+    engine.on('player:defeated', (player: Player): void => {
+      const id = player.id();
+
+      // Not the person hosting: the game is still theirs to pass on, and to say of with the others, or it could
+      //  come to wait on somebody with nobody left to say that the computer plays for them.
+      if (
+        !this.#people().includes(id) ||
+        id === this.#localPlayerClient?.player().id()
+      ) {
+        return;
+      }
+
+      this.#destroyed.add(id);
+      this.#votes.delete(id);
+      this.#agreed.delete(id);
+      this.#votes.forEach((voters) => voters.delete(id));
+
+      // A question they still had open, on the computer's playing for somebody, is closed.
+      this.#remotes.forEach(({ client, transport }): void => {
+        if (client.player().id() === id) {
+          transport.send('playForAsked', null);
+        }
+      });
+
+      // It was them the game waited on: there is nobody to pass it on to.
+      if (this.#passingTo === id) {
+        this.#passOnOver();
+
+        return;
+      }
+
+      this.#recount();
+    });
   }
 
   // Who has a say on the computer's playing for `absent` (#2128): the other people who are there to give it. Not a
@@ -1587,6 +1632,13 @@ export class Game implements IGame {
       remote.client.player() === player ||
       this.#copiesGone.has(id)
     ) {
+      return;
+    }
+
+    // Somebody whose civilization is destroyed (#2347) has no say: they are asked nothing.
+    if (this.#destroyed.has(remote.client.player().id())) {
+      remote.transport.send('playForAsked', null);
+
       return;
     }
 
@@ -2312,6 +2364,7 @@ export class Game implements IGame {
   #forgetAway(): void {
     this.#away.forEach((client) => client.dispose());
     this.#away.clear();
+    this.#destroyed.clear();
     this.#notices.clear();
     this.#votes.clear();
     this.#agreed.clear();

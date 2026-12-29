@@ -340,6 +340,7 @@
     "test:host-from-file": "node tools/run-suite.js engine hostFromFile",
     "test:guest-copies": "node tools/run-suite.js engine guestCopies",
     "test:passed-on": "node tools/run-suite.js ui passedOn",
+    "test:destroyed-person": "node tools/run-suite.js engine destroyedPerson",
     "test:remote-seat": "node tools/run-suite.js engine remoteSeat",
     "test:seats": "node tools/run-suite.js engine seats",
     "test:start-handicap": "node tools/run-suite.js engine startHandicap",
