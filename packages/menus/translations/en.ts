@@ -351,16 +351,12 @@ i18next.addResources('en', 'default', {
   'NewGameWindow.customize': 'Customize…',
   'NewGameWindow.customize-meta':
     'Choose the civilizations, seats, rules and the exact world',
-  // The games a new game can be (#668), by plugin set: titles, spelled as the games are in every English. Civ2's rules
-  //  are a preview, and its saves may not load once more of them is in.
+  // The games a new game can be (#668), by plugin set: titles, spelled as the games are in every English.
   'PluginSet.civ1': 'Civilization, original rules',
   'PluginSet.civ1-enhanced': 'Civilization',
-  'PluginSet.civ2': 'Civilization II (preview)',
+  'PluginSet.civ2': 'Civilization II, original rules',
   // Civ2's rules with the fixes of the original's slips, which a game can turn off one by one (M2d).
-  'PluginSet.civ2-enhanced': 'Civilization II, enhanced (preview)',
-  // A game as the setup's cards name it (#1248), where its set's name says more than which game it is: its original
-  //  rules are chosen beneath it.
-  'PluginSetGame.civ2-enhanced': 'Civilization II (preview)',
+  'PluginSet.civ2-enhanced': 'Civilization II',
   'ReleaseWindow.behind-the-scenes': 'Behind the scenes',
   'ReleaseWindow.external-changes': 'External changes',
   'ReleaseWindow.failed': 'The release notes could not be loaded.',

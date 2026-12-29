@@ -1990,7 +1990,7 @@ const civ2Metadata: PackMetadata = {
           title: 'Which game?',
           options: [
             'Civilization: A normal world on the square grid, 7 civilizations',
-            'Civilization II (preview): A normal world on the isometric grid, 7 civilizations',
+            'Civilization II: A normal world on the isometric grid, 7 civilizations',
             'Customize…',
           ],
         },
@@ -2103,7 +2103,7 @@ const civ2Metadata: PackMetadata = {
           title: 'Which game?',
           options: [
             'Civilization: A normal world on the square grid, 7 civilizations',
-            'Civilization II (preview): A normal world on the isometric grid, 7 civilizations',
+            'Civilization II: A normal world on the isometric grid, 7 civilizations',
             'Customize…',
           ],
         },
@@ -2204,7 +2204,7 @@ const civ2Metadata: PackMetadata = {
         'civ2-enhanced',
         [
           'Civilization: A large world on the hex grid, 10 civilizations',
-          'Civilization II (preview): A small world on the isometric grid, 7 civilizations',
+          'Civilization II: A small world on the isometric grid, 7 civilizations',
         ],
       ]
     );
@@ -2254,7 +2254,7 @@ const civ2Metadata: PackMetadata = {
     expect(
       'Civilization II says it starts on the square grid, as it was last',
       shown().options[1],
-      'Civilization II (preview): A huge world on the square grid, 7 civilizations'
+      'Civilization II: A huge world on the square grid, 7 civilizations'
     );
 
     choose('civ2-enhanced');
@@ -2323,7 +2323,7 @@ const civ2Metadata: PackMetadata = {
       "last on a grid that can't be drawn now, Civilization II says, and starts at, its own grid's usual size and civilizations",
       [undrawnSaid, started()],
       [
-        'Civilization II (preview): A normal world on the isometric grid, 7 civilizations',
+        'Civilization II: A normal world on the isometric grid, 7 civilizations',
         ['staggered-iso', 50, 80, 7, 'Prince'],
       ]
     );
@@ -2348,7 +2348,7 @@ const civ2Metadata: PackMetadata = {
         ['pluginSets'],
         {
           title: 'Which game?',
-          options: ['Civilization', 'Civilization II (preview)'],
+          options: ['Civilization', 'Civilization II'],
         },
         'civ2-enhanced',
       ]
@@ -2562,7 +2562,7 @@ const civ2Metadata: PackMetadata = {
       [
         [
           ['civ1-enhanced', 'Civilization', false],
-          ['civ2-enhanced', 'Civilization II (preview)', true],
+          ['civ2-enhanced', 'Civilization II', true],
         ],
         'civ2',
         ['pluginSets', 'choosePluginSet', 'civilizations'],
@@ -2819,7 +2819,7 @@ const civ2Metadata: PackMetadata = {
       [
         [
           ['civ1-enhanced', 'Civilization', true],
-          ['civ2-enhanced', 'Civilization II (preview)', false],
+          ['civ2-enhanced', 'Civilization II', false],
         ],
         [
           ['civ1', 'Original rules', false],
