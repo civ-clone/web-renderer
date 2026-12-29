@@ -22,7 +22,6 @@ import {
 } from '@civ-clone/ui-assets/lib/spriteAnchors';
 import renderUnit from '@civ-clone/ui-assets/lib/renderUnit';
 import { spriteKey } from '@civ-clone/ui-assets/tilesets/TilesetDescriptor';
-import borrowedSprites from '@civ-clone/ui-three-kingdoms/sprites';
 import threeKingdomsPage from '@civ-clone/ui-three-kingdoms/page';
 
 const failures: string[] = [];
@@ -358,21 +357,51 @@ const run = async (): Promise<void> => {
     ]
   );
 
-  // Three Kingdoms' own page part says what it borrows.
-  const ownScope = new GameScope();
+  // Three Kingdoms' own page part borrows nothing now: its units and buildings have pictures of their own, in every
+  //  pack (#2476).
+  const ownScope = new GameScope(),
+    units = ['migrants', 'halberdier', 'crossbowman', 'lancer', 'towership'],
+    buildings = ['beacontower', 'ancestralshrine'],
+    theirs = (): [string, string[]][] =>
+      pluginArt
+        .entries()
+        .filter(([name]) => name.startsWith('three-kingdoms'))
+        .flatMap(([, { packs: into, sprites }]) =>
+          into.map((pack): [string, string[]] => [
+            pack,
+            Object.keys(sprites).sort(),
+          ])
+        );
 
   threeKingdomsPage(ownScope);
 
   expect(
-    "Three Kingdoms' page part registers what it borrows, under its own name",
+    "Three Kingdoms' page part borrows no picture",
     spriteAliases.entries(),
-    [['three-kingdoms', borrowedSprites]]
+    []
+  );
+  expect(
+    'and gives every pack a picture of each of its units and of both its buildings',
+    ids.map((id) => [
+      id,
+      theirs()
+        .filter(([pack]) => pack === id)
+        .flatMap(([, names]) => names)
+        .sort(),
+    ]),
+    ids.map((id) => [
+      id,
+      [
+        ...buildings.map((name) => `city-improvements/${name}`),
+        ...units.map((name) => `units/${name}`),
+      ].sort(),
+    ])
   );
 
   ownScope.dispose();
   await assetStore.pluginArtReady;
 
-  expect('and it goes with the game', spriteAliases.entries(), []);
+  expect('and they go with the game', theirs(), []);
 };
 
 run()
