@@ -78,6 +78,10 @@ expect(
       /[\u200C]/g,
       ''
     ),
+    // Or a mark that takes room, which some of them don't start a new letter with.
+    cleanPlayerName(`Z${`${'\u0301'.repeat(6)}\u{1D165}`.repeat(4)}o`),
+    // Six of them, and a joiner after, is as it was.
+    cleanPlayerName(`x${'\u0301'.repeat(6)}\u200Da`),
   ],
   [
     'Việt e\u0301',
@@ -85,6 +89,8 @@ expect(
     `Z${'\u0301'.repeat(6)}o`,
     `Z${'\u0301'.repeat(6)}o`,
     `Z${'\u0301'.repeat(6)}o`,
+    `Z${'\u0301'.repeat(6)}\u{1D165}o`,
+    `x${'\u0301'.repeat(6)}\u200Da`,
   ]
 );
 expect(

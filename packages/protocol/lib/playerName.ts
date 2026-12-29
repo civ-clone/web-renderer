@@ -29,9 +29,9 @@ export const cleanPlayerName = (value: unknown): string =>
           .replace(/[\u115F\u1160\u2800\u3164\uFFA0\u{1D159}]/gu, '')
           // No tall stack of accents on one letter, which draws over the rows beside it: six, more than names are
           //  written with, of the marks that take no room of their own. After what is drawn as nothing has gone, and
-          //  through the joiners, neither of which starts a new letter.
+          //  through the joiners and the marks that do take room, none of which is sure to start a new letter.
           .replace(
-            /((?:[\p{Mn}\p{Me}][\u200C\u200D]*){6})[\p{Mn}\p{Me}\u200C\u200D]+/gu,
+            /((?:[\p{Mn}\p{Me}][\p{Mc}\u200C\u200D]*){6})[\p{Mc}\u200C\u200D]*[\p{Mn}\p{Me}][\p{M}\u200C\u200D]*/gu,
             '$1'
           )
           .trim(),

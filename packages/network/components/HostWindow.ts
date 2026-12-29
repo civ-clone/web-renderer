@@ -179,6 +179,9 @@ export class HostWindow extends NotificationWindow {
           return;
         }
 
+        // As it stands, typed out: Enter doesn't leave the box.
+        hosted.setName(name.value);
+
         if (hosted.name() === '') {
           name.focus();
 
