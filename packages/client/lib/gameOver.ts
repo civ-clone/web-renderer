@@ -38,9 +38,17 @@ export type ShownEnding = {
    * people in it (#2347): `null` otherwise.
    */
   keepWatching: (() => void) | null;
+  /**
+   * The people who are away from the game (#2347), who see its ending only from a file: each by who they are, with
+   * what downloads the file that opens as them, to be sent to them. Empty where there is nobody.
+   */
+  passOn: { to: string; download: () => void }[];
   /** Leaves the game for the main menu. */
   toMainMenu: () => void;
 };
+
+/** Somebody away from a game that has ended, as the worker says them (`endedAway`). */
+export type EndedAway = TransportDataMap['endedAway']['send'][number];
 
 // The ending's text: who won, if anyone did and you know them. A spaceship landing reads differently for you, for a
 //  civilization you know and for one you don't.
@@ -117,7 +125,16 @@ export const openGameOver = (
     observer = false,
     leaving,
     playingOn = (): void => {},
-  }: { observer?: boolean; leaving: () => void; playingOn?: () => void }
+    away = [],
+    sendTo = (): void => {},
+  }: {
+    observer?: boolean;
+    leaving: () => void;
+    playingOn?: () => void;
+    // Who is away from the game, and what downloads the file of its ending for one of them (#2347).
+    away?: EndedAway[];
+    sendTo?: (player: string, name: string) => void;
+  }
 ): Opened => {
   const entry = observer ? null : hallOfFameEntry(details, Date.now()),
     opened: Opened = closesWithGame(
@@ -164,6 +181,21 @@ export const openGameOver = (
             : null,
         keepWatching:
           details.goesOn === true ? (): void => opened.close() : null,
+        // Not from a game that goes on, which has no ending to send.
+        passOn:
+          details.goesOn === true
+            ? []
+            : away.map(({ player, name, civilization }, index) => {
+                const to =
+                  name ??
+                  (civilization !== null
+                    ? civilizationPlural(civilization)
+                    : plainText('GameOver.pass-on.unknown', {
+                        number: index + 1,
+                      }));
+
+                return { to, download: (): void => sendTo(player, to) };
+              }),
         toMainMenu: (): void => {
           leaving();
           // On this page, where the game can be taken down and the menu opened again (#673).
@@ -212,6 +244,7 @@ export const openScenarioRefused = (
         hallOfFame: { entries: [], current: null },
         keepPlaying: null,
         keepWatching: null,
+        passOn: [],
         toMainMenu,
       })
     );

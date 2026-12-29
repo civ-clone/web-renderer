@@ -203,6 +203,14 @@ export class GameSession {
     this.#screen?.nextTurn()?.meeting(meeting);
   }
 
+  /**
+   * The game has ended, and `player`, who is away from it, is sent a file of it that opens as them (#2347), named
+   * for them: it comes back as a save that says whose it is, which the page downloads.
+   */
+  sendEnded(player: string, name: string): void {
+    this.#saves.ended(player, name);
+  }
+
   /** Forgets the keys kept for a unit: the choice windows' receiver, registered before the game, calls this. */
   clearKeys(): void {
     this.#unitController?.clearKeys();

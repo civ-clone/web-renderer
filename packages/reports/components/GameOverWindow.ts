@@ -19,6 +19,7 @@ export class GameOverWindow extends Window {
     hallOfFame: { entries, current },
     keepPlaying,
     keepWatching,
+    passOn,
     toMainMenu,
   }: ShownEnding) {
     // Going on with the game, or, destroyed while the others play on (#2347), staying to watch it.
@@ -54,6 +55,26 @@ export class GameOverWindow extends Window {
         ...(rating === null
           ? []
           : [s(`<p class="rating">${escape(rating)}</p>`)]),
+        // The people away from the game, who see this only from a file (#2347): one for each, to send to them.
+        ...(passOn.length === 0
+          ? []
+          : [
+              s(
+                '<section class="pass-on"></section>',
+                s(`<p>${t('GameOver.pass-on.why')}</p>`),
+                ...passOn.map(({ to, download }) =>
+                  // A button's label is markup, and who they are is as a file or a person gave it: escaped.
+                  h(
+                    button(
+                      t('GameOver.pass-on.download', { name: escape(to) })
+                    ),
+                    {
+                      click: download,
+                    }
+                  )
+                )
+              ),
+            ]),
         ...(scoringComplete
           ? [
               s(

@@ -2,6 +2,7 @@ import { t } from 'i18next';
 import { ObjectMap } from '@civ-clone/core-data-object/DataObject';
 import GameSession from './GameSession';
 import openGameOver, {
+  EndedAway,
   openScenarioRefused,
 } from '@civ-clone/ui-client/lib/gameOver';
 import refusedScenario from './lib/refusedScenario';
@@ -479,6 +480,8 @@ export class Renderer {
       // Whether it has ended, so its saves aren't Continue's to offer (#1180). Not a watched one's, whose ending is
       //  nobody's own.
       const ending = followEnding();
+      // Who is away from a game that has ended (#2347), said just before its ending is.
+      let endedAway: EndedAway[] = [];
       let endingWindow: Opened | null = null;
       // Which game a save being loaded is of, where it says.
       let loadedGame: unknown;
@@ -525,6 +528,10 @@ export class Renderer {
             observer: observerState !== null,
             leaving: allowLeaving,
             playingOn: (): void => ending.playedOn(details.game),
+            away: endedAway,
+            // The file comes back as a save that says whose it is (`saveGameReceived`), and is downloaded.
+            sendTo: (player, name): void =>
+              this.#session?.sendEnded(player, name),
           });
 
           endingWindow = opened;
@@ -560,6 +567,10 @@ export class Renderer {
         transport.receive('passOn', (to): void => {
           passingOnTo = to;
           passOnOver = false;
+        }),
+        // The game has ended with people away from it (#2347): its ending, said next, offers each of them a file.
+        transport.receive('endedAway', (away): void => {
+          endedAway = away;
         }),
         // This player, at a page of their own, is asked whether the computer should play for whoever the game waits
         //  on, to agree or to be the first to ask; or there is nothing to say any more.
@@ -610,15 +621,25 @@ export class Renderer {
       const saveGameReceived = (
         saved: TransportDataMap['saveGame']['send']
       ): void => {
-        const { name, data, details, passOn } = saved,
+        const { name, data, details, passOn, endedFor } = saved,
           // The latest of the saves made to be passed on is the one offered: one made before it that takes longer to
           //  pack doesn't take its place, with fewer of the others' says in it than the offer shows.
-          revision = passOn === true ? ++passOnSaves : passOnSaves;
+          revision =
+            passOn === true && endedFor === undefined
+              ? ++passOnSaves
+              : passOnSaves;
 
         saveFile(data)
           .then(async (file: Blob): Promise<void> => {
             // The game as it is passed on (#2128) is the next player's to open, not this one's to go on with: it is
             //  downloaded to be sent to them, and kept here only where they take their turn at this page (#161).
+            // The ending of a game, for somebody away from it (#2347): only ever theirs to be sent.
+            if (endedFor !== undefined) {
+              await downloadFile(name, file);
+
+              return;
+            }
+
             if (passOn === true) {
               // They are back already: the game has gone on. Or a later save is on its way.
               if (passOnOver || revision !== passOnSaves) {
@@ -684,7 +705,11 @@ export class Renderer {
           .catch((error: Error): void => {
             // A later save to pass on has taken this one's place, or the game has gone on or been left: the file
             //  isn't wanted, whatever became of it.
-            if (passOn === true && (passOnOver || revision !== passOnSaves)) {
+            if (
+              passOn === true &&
+              endedFor === undefined &&
+              (passOnOver || revision !== passOnSaves)
+            ) {
               return;
             }
 

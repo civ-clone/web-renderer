@@ -571,6 +571,38 @@ const gameOver = (): void => {
     true
   );
 
+  // A game that has ended with people away (#2347): each is offered a file of it, by who they are.
+  const sentTo: [string, string][] = [],
+    offered = (given: Partial<GameOverDetails>): string[] => {
+      const opened = openGameOver(
+        { ...details, rating: null, ...given },
+        transport,
+        {
+          leaving: () => {},
+          away: [
+            { player: 'Player-2', name: 'Bob', civilization: 'Roman' },
+            { player: 'Player-3', name: null, civilization: 'Roman' },
+            { player: 'Player-4', name: null, civilization: null },
+          ],
+          sendTo: (player, name) => void sentTo.push([player, name]),
+        }
+      );
+
+      const to = ending.passOn.map(({ to }) => to);
+
+      ending.passOn.at(-1)?.download();
+      opened.close();
+
+      return to;
+    };
+
+  expect(
+    'an ending offers a file of it for each person away, by name, else by civilization, else by number; not while the game goes on',
+    [offered({}), offered({ goesOn: true }), sentTo],
+    [['Bob', 'Roman', 'Player 3'], [], [['Player-4', 'Player 3']]]
+  );
+  expect('and for nobody where nobody is away', (said({}), ending.passOn), []);
+
   const watching: (boolean | null)[] = [];
 
   [{ goesOn: true as const }, {}].forEach((given) => {
