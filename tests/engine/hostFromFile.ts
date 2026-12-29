@@ -688,7 +688,12 @@ const play = (name: string, from: string, to?: string): void => {
     }
 
     // Asked live: Ann hosts, Bob and Cat play from pages of their own, and Bob's goes at his turn.
-    if (how === 'live' || how === 'counted' || how === 'asks') {
+    if (
+      how === 'live' ||
+      how === 'counted' ||
+      how === 'asks' ||
+      how === 'leftOpen'
+    ) {
       say(['bob', 'cat']);
       receivers.get('load')!({
         data,
@@ -725,6 +730,23 @@ const play = (name: string, from: string, to?: string): void => {
       await until(() => has('passOn'));
 
       const before = [asks('bob').length, asks('cat').length];
+
+      // Cat's connection goes with the question open at her page; Bob comes back, so nothing is waited for; then
+      //  Cat does, and is told there is nothing to answer.
+      if (how === 'leftOpen') {
+        receivers.get('remote')!({ seat: 'cat', gone: true });
+        receivers.get('remote')!({ seat: 'bob', here: true });
+        await until(() => has('passOnOver'));
+
+        const whileGone = told('cat').length;
+
+        receivers.get('remote')!({ seat: 'cat', here: true });
+
+        report.votes = [asks('cat').length, told('cat').slice(whileGone)];
+        report.over = has('passOnOver');
+
+        finish();
+      }
 
       // Cat asks, from her own page, before the host has: the host's offer is to agree, and agreeing settles it.
       if (how === 'asks') {
@@ -1297,6 +1319,14 @@ if (scenario !== null) {
       ],
       true,
     ]
+  );
+
+  const leftOpen = run('host', first, '', 'leftOpen');
+
+  expect(
+    'a guest whose own connection went with the question open, back once nothing is waited for, is told there is nothing to answer',
+    [leftOpen.refused, leftOpen.failed, leftOpen.votes, leftOpen.over],
+    [null, null, [1, [null]], true]
   );
 
   const counted = run('host', first, '', 'counted');
