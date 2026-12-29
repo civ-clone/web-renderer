@@ -64,6 +64,11 @@
     min-width: min(40em, calc(100vw - 1rem));
   }
 
+  // A notice, a tip or a question is prose (#2474): no wider than is easy to read, however long its paragraphs.
+  &.size-auto.prose-window:not(.maximised) {
+    max-width: min(40em, calc(100vw - 1rem));
+  }
+
   > header {
     // Dragged to move the window, by a finger too (#858): the page mustn't scroll or zoom under it.
     touch-action: none;
