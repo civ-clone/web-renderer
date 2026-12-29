@@ -96,8 +96,8 @@ export const civ1Rules: WorkerRules = {
     citizenSummary(
       calculateCitizenState(cityGrowth, cityGrowth.city().yields(), specialists)
     ),
-  conquestBonus: (player, gameResults, playerWorlds) =>
-    conquestBonusFor(player, gameResults, playerWorlds),
+  conquestBonus: (player, gameResults, playerWorlds, rules) =>
+    conquestBonusFor(player, gameResults, playerWorlds, rules),
   difficultyLevel: (difficulties) => levelOf(difficulties),
   rating: (score, level) => {
     const value = rating(score, level),
