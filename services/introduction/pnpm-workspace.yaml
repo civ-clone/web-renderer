@@ -1,0 +1,7 @@
+# On its own, and no part of the game's own install: what tests it is large, and nothing of it is in the page.
+packages: ['.']
+minimumReleaseAge: 1440
+minimumReleaseAgeStrict: true
+allowBuilds:
+  # Not needed: the binary comes from its own optional package.
+  workerd: false

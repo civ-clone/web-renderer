@@ -1,0 +1,12 @@
+{
+  "name": "introduction-prototype",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node test/run.mjs quick && node test/run.mjs slept && node test/run.mjs seconds && node test/run.mjs CPU"
+  },
+  "devDependencies": {
+    "miniflare": "^5.20261217.1",
+    "ws": "^8.23.4"
+  }
+}
