@@ -32,8 +32,10 @@ that is said here.
 - **Talks between two people are built in part** ([below](#talks-between-two-people)): one sends an offer and the other
   answers it on their own turn. Without a plugin, the offer is peace. With the Deals add-on, it can be a
   whole deal ([diplomacy-deals.md](diplomacy-deals.md)).
-- **One game, live and by file, behind the same flag** ([below](#passing-a-game-on-as-a-file)): the whole plan of
-  [#2128](https://github.com/civ-clone/web-renderer/issues/2128) is built. What that covers:
+- **One game, live and by file, behind the same flag** ([below](#passing-a-game-on-as-a-file)): the steps of
+  [#2128](https://github.com/civ-clone/web-renderer/issues/2128) are built, but for one thing it asks for: a page
+  that joins a game live isn't yet warned of an older or a split copy, as a page opening a file is
+  ([What is next](#what-is-next)). What is built:
   - a game passed between people as a file, each playing their turn at a page of their own with nothing connected,
     or taking turns at one page;
   - a game hosted from a file, with each person's seat played from this page, from a link, or away;
@@ -94,8 +96,8 @@ Nothing is being built at the moment. In the order I'd take them:
   [#164](https://github.com/civ-clone/web-renderer/issues/164)). And the computer answering for a seat it is
   minding ([#1855](https://github.com/civ-clone/web-renderer/issues/1855)).
 - **A guest asking for the computer to play for somebody who plays by file,** which only the page the game stops
-  at can do ([#2469](https://github.com/civ-clone/web-renderer/issues/2469)), and a guest comparing the game's
-  history as their copy arrives.
+  at can do ([#2469](https://github.com/civ-clone/web-renderer/issues/2469)), and a guest's page comparing the
+  game's history as it joins and as its copy arrives, to warn of an older or a split copy as opening a file does.
 - **Small points from the reviews,** none of which stops a game:
   [#1830](https://github.com/civ-clone/web-renderer/issues/1830),
   [#2424](https://github.com/civ-clone/web-renderer/issues/2424),
@@ -718,9 +720,9 @@ page (#161) as they are. Nothing here depends on the players being on different 
 A room needs the host's page open for anybody to move, and some pairs of networks never connect
 ([Limits](#limits)). Neither is true of a save. So the same game is to be played both ways
 ([#2128](https://github.com/civ-clone/web-renderer/issues/2128)): live, from a link, while everyone is there, and passed
-on as a file, at the pace of correspondence chess, when they aren't. The save is what moves between the two. All of
-it is built, behind `?p2p=1`; what is left is under [What is next](#what-is-next), and in more detail at the end of
-this section.
+on as a file, at the pace of correspondence chess, when they aren't. The save is what moves between the two. Its
+steps are built, behind `?p2p=1`, except that a page joining live isn't yet warned of an older or a split copy; what
+is left is under [What is next](#what-is-next), and in more detail at the end of this section.
 
 ### What is built
 
