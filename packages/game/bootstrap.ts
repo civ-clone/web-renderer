@@ -578,7 +578,15 @@ export class Renderer {
         // What this browser has now seen of the game's being passed on, for a file opened later to be compared with.
         transport.receive('handovers', ({ game, ...history }): void =>
           seeHandovers(game, history)
-        )
+        ),
+        // The game is left: what offers it goes with it, and a file still being made for it is offered to nobody.
+        (): void => {
+          passOnOver = true;
+          passOnOffer?.close();
+          passOnOffer = null;
+          playForAsk?.close();
+          playForAsk = null;
+        }
       );
 
       const saveGameReceived = (
@@ -656,8 +664,9 @@ export class Renderer {
             );
           })
           .catch((error: Error): void => {
-            // A later save to pass on has taken this one's place, whatever became of it.
-            if (passOn === true && revision !== passOnSaves) {
+            // A later save to pass on has taken this one's place, or the game has gone on or been left: the file
+            //  isn't wanted, whatever became of it.
+            if (passOn === true && (passOnOver || revision !== passOnSaves)) {
               return;
             }
 
@@ -666,7 +675,7 @@ export class Renderer {
             );
 
             // The game waits on the file that passes it on, so making it is offered again.
-            if (passOn === true && !passOnOver) {
+            if (passOn === true) {
               tell({
                 title: plainText('PassOn.title'),
                 text: plainText('PassOn.not-saved'),
