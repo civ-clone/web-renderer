@@ -1530,6 +1530,13 @@ export class Game implements IGame {
       this.#agreed.delete(id);
       this.#votes.forEach((voters) => voters.delete(id));
 
+      // A question they still had open, on the computer's playing for somebody, is closed.
+      this.#remotes.forEach(({ client, transport }): void => {
+        if (client.player().id() === id) {
+          transport.send('playForAsked', null);
+        }
+      });
+
       // It was them the game waited on: there is nobody to pass it on to.
       if (this.#passingTo === id) {
         this.#passOnOver();

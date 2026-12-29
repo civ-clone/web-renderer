@@ -92,6 +92,7 @@ export const registerGameEnd = (
   const { transport } = ctx,
     disposers: TransportDisposer[] = [],
     listeners: [string, (...args: any[]) => void][] = [],
+    timers: ReturnType<typeof setTimeout>[] = [],
     // Keeping playing after the ending isn't offered where it wouldn't be listened for: a watcher's, and a game that
     //  is other people's too (#2128), where it isn't one player's to say.
     over = (gameResult: GameResult): GameOverDetails => ({
@@ -184,7 +185,7 @@ export const registerGameEnd = (
       if (gameResult === null && shared) {
         const turn = ctx.turn.value();
 
-        setTimeout((): void => {
+        const timer = setTimeout((): void => {
           if (ctx.gameResults.get() !== null || outOfIt) {
             return;
           }
@@ -201,12 +202,16 @@ export const registerGameEnd = (
 
           destroyed(ending);
         });
+
+        timers.push(timer);
       }
     }
   });
 
   return () => {
     disposers.forEach((dispose) => dispose());
+    // Nothing is said by a client done with, of a defeat it was still to look at.
+    timers.forEach((timer) => clearTimeout(timer));
     listeners.forEach(([event, listener]) => engine.off(event, listener));
   };
 };
