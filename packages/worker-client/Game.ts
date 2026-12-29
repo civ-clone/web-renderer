@@ -2528,6 +2528,15 @@ export class Game implements IGame {
 
     this.#transport.send('passOn', {
       ...(gone === undefined ? {} : { gone: true }),
+      ...(reader === null
+        ? {}
+        : {
+            between: {
+              game: gameIdInstance.value(),
+              from: reader.id(),
+              to: player.id(),
+            },
+          }),
       votes: {
         ...agreement,
         for: player.id(),

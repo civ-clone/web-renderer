@@ -828,6 +828,10 @@ The same file serves people who share a screen
 - **The game is covered while they change places.** What asks the next player to say they are ready stands over a
   blank page, and so does what follows it until the game that was open has been taken down. The next player's game
   isn't opened until they say so.
+- **It is asked once.** Whoever has taken their turn at a page is taken to be there at each of their turns after that, as
+  is whoever handed it to them, so the game goes straight to its cover. Back, from there, is how to pass it on as a
+  file after all. The page remembers for as long as its tab is open, and asks again of somebody whose own page has lost
+  its connection.
 - **Nothing else is different.** It is the game passed on as a file: each handover is in its history, what a player
   was told while away waits for their turn, and any turn can still go by file or to a game hosted from one.
 - **People playing from pages of their own stay in the game.** The worker says who they are with the pass-on, and
