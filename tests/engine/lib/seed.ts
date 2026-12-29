@@ -64,6 +64,10 @@ export type Options = {
   untilGameOver: boolean;
   // Rule sets to switch off before the game starts, by id (#1133).
   without: string[];
+  // One player given places of its own (civ-clone/web-renderer#2361), as a seat is in the setup: which player, counted
+  //  from 1 in the order they're made, and where it stands by scale, from -1 to 1. `null` for a game whose players
+  //  all stand where their leaders do.
+  personality: { player: number; places: { [scale: string]: number } } | null;
 };
 
 const CLIENTS: Clients[] = ['end-turn', 'simple-ai'],
@@ -79,6 +83,7 @@ const CLIENTS: Clients[] = ['end-turn', 'simple-ai'],
     'people',
     'personLevel',
     'researchReference',
+    'personality',
     'report',
     'saveAt',
     'set',
@@ -103,6 +108,7 @@ export const options: Options = {
   set: supplied.set ?? null,
   untilGameOver: supplied.untilGameOver === true,
   without: supplied.without ?? [],
+  personality: supplied.personality ?? null,
 };
 
 if (!CLIENTS.includes(options.clients)) {

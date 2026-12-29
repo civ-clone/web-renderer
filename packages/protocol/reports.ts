@@ -100,6 +100,9 @@ export type IntelligenceRow = {
   // The year of the first dealings between the two, or `null` for none: met only by seeing a city. Units meeting
   //  register a `Contact` as they meet, before any talks, so a first meeting has its year.
   firstMet: number | null;
+  // How many years a turn was then, where it was part of a year (a scenario's two turns to the year, 0.5), for the
+  //  page to say which part of the year it was. Left out in a game of whole years.
+  yearsPerTurn?: number;
   // Only for a civilization the player holds an embassy with.
   details: IntelligenceDetails | null;
   // Whether the player may open talks with them from the report, under rules where a person can (Civ2's, M2d).
@@ -198,6 +201,8 @@ export type GameOverDetails = {
   winner: (GameOverCivilization & { you: boolean; known: boolean }) | null;
   turn: number;
   year: number;
+  // How many years a turn is, where it is part of a year: left out in a game of whole years.
+  yearsPerTurn?: number;
   difficulty: string | null;
   // None when your civilization was destroyed: there is no score, rating or Hall of Fame then.
   score: CivilizationScore | null;

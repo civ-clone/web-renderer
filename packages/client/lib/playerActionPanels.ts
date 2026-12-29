@@ -1,6 +1,6 @@
 import { PlayerAction } from '@civ-clone/ui-protocol/types';
 
-import playerActions from './playerActions';
+import playerActions, { offeredInThisGame } from './playerActions';
 
 // Which of the player's actions go to the primary panel (the end-turn area) and which to the secondary one, as the
 //  player-action registry places them (#166), for `ScreenModel`.
@@ -23,7 +23,11 @@ export const partitionActions = (
   // listening for them: End Turn would come back, clickable.
   const players = waiting
       ? []
-      : actions.filter((action): action is PlayerAction => !!action),
+      : actions.filter(
+          (action): action is PlayerAction =>
+            // Not one about what this game has none of (#2353): a revolution, with one government to rule by.
+            !!action && offeredInThisGame(action)
+        ),
     primaryActionCandidates = [...players, ...(notices as PlayerAction[])]
       .sort(
         (a, b) =>

@@ -9,6 +9,11 @@ import GameSetup, {
 } from '@civ-clone/ui-client/lib/gameSetup';
 import { civilizationName } from '@civ-clone/ui-client/lib/names';
 import { glyph } from '@civ-clone/ui-platform/lib/glyphs';
+import {
+  personalityCode,
+  personalityFromCode,
+} from '@civ-clone/ui-client/lib/personalityCode';
+import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { s } from '@dom111/element';
 import { t } from 'i18next';
 
@@ -257,12 +262,29 @@ export const personalityControls = (
         'GameSetup.personality'
       )} ${number}" aria-expanded="${open}">${glyph('dials')}</button>`
     ),
+    // The seat's places as a code (#2361), where that's shown: kept to what the dials say.
+    code = setup.personalityCodes()
+      ? s<HTMLInputElement>(
+          '<input type="text" name="personality-code" spellcheck="false" autocomplete="off">'
+        )
+      : null,
+    codeProblem = s('<span class="problem" role="status"></span>'),
     // Marked while the seat stands anywhere of its own.
     mark = (): void => {
       toggle.toggleAttribute(
         'data-set',
         Object.keys(setup.personality(seat)).length > 0
       );
+
+      if (code !== null) {
+        code.value = personalityCode(
+          setup.personality(seat),
+          setup.leaderScales(),
+          STEPS
+        );
+        code.removeAttribute('aria-invalid');
+        codeProblem.textContent = '';
+      }
     };
 
   mark();
@@ -281,7 +303,8 @@ export const personalityControls = (
     return { toggle, row: null };
   }
 
-  const dials = setup.leaderScales().map((scale) => {
+  const groups = setup.leaderScaleGroups(),
+    dials = groups.flat().map((scale) => {
       const { name, low, high } = scaleLabels(scale),
         input = s<HTMLInputElement>(
           `<input type="range" name="place-${scale}" min="${-STEPS}" max="${STEPS}" step="1">`
@@ -344,12 +367,17 @@ export const personalityControls = (
         `${t('GameSetup.personality-leave')}: ${name} ${number}`
       );
 
-      const own = setup.personality(seat)[scale];
+      // Shown as the seat stands now: at its own place, or where it would be left alone.
+      const refresh = (): void => {
+        const own = setup.personality(seat)[scale];
 
-      show(
-        own === undefined ? left() : Math.round(own * STEPS),
-        own !== undefined
-      );
+        show(
+          own === undefined ? left() : Math.round(own * STEPS),
+          own !== undefined
+        );
+      };
+
+      refresh();
 
       input.addEventListener('input', () => {
         const steps = Math.round(Number(input.value));
@@ -368,7 +396,12 @@ export const personalityControls = (
         input.focus();
       });
 
-      return { scale, show, element };
+      // One listed under the scale it follows while it's left alone.
+      if (groups.some(([first]) => first === scale) === false) {
+        element.setAttribute('data-follows', '');
+      }
+
+      return { scale, show, refresh, element };
     }),
     cellElement = document.createElement('td'),
     row = document.createElement('tr');
@@ -403,6 +436,46 @@ export const personalityControls = (
 
   follow();
 
+  // A code put in: the seat stands as it says, unless part of it names no scale here.
+  const applyCode = (): void => {
+    if (code === null) {
+      return;
+    }
+
+    const { places, unknown } = personalityFromCode(
+      code.value,
+      setup.leaderScales(),
+      STEPS
+    );
+
+    if (unknown.length > 0) {
+      code.setAttribute('aria-invalid', 'true');
+      codeProblem.textContent = plainText(
+        'GameSetup.personality-code-unknown',
+        { parts: unknown.join(' ') }
+      );
+
+      return;
+    }
+
+    setup.setPersonality(seat, places);
+    dials.forEach(({ refresh }) => refresh());
+    mark();
+    follow();
+  };
+
+  code?.addEventListener('change', () => applyCode());
+  // Enter puts the code in, and goes no further: in a setup it would otherwise start the game, the code unread.
+  code?.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter' || event.isComposing) {
+      return;
+    }
+
+    event.preventDefault();
+    event.stopPropagation();
+    applyCode();
+  });
+
   cellElement.colSpan = columns;
   cellElement.setAttribute('colspan', String(columns));
   cellElement.append(
@@ -410,9 +483,47 @@ export const personalityControls = (
       `<div class="setup-personality" role="group" aria-label="${t(
         'GameSetup.personality'
       )} ${number}"></div>`,
-      ...dials.map(({ element }) => element)
+      // A group for each scale that leads one, with those that follow it under it.
+      ...groups.map((group) => {
+        const members = group.map(
+            (scale) => dials.find((dial) => dial.scale === scale)!.element
+          ),
+          element = s(
+            '<div class="setup-personality-group"></div>',
+            ...members
+          );
+
+        // Told as a group under the name of the scale that leads it, where any follow it.
+        if (members.length > 1) {
+          element.setAttribute('role', 'group');
+          element.setAttribute(
+            'aria-labelledby',
+            elementId(members[0]!.querySelector('label')!)
+          );
+        }
+
+        return element;
+      })
     )
   );
+
+  if (code !== null) {
+    const label = s<HTMLLabelElement>(
+      `<label for="${elementId(code)}"></label>`
+    );
+
+    label.textContent = plainText('GameSetup.personality-code');
+    code.title = plainText('GameSetup.personality-code-hint');
+    // Which seat's, as its other controls say.
+    code.setAttribute(
+      'aria-label',
+      `${plainText('GameSetup.personality-code')} ${number}`
+    );
+    code.setAttribute('aria-describedby', elementId(codeProblem));
+    cellElement.append(
+      s('<div class="setup-personality-code"></div>', label, code, codeProblem)
+    );
+  }
   row.className = 'setup-personality-row';
   row.append(cellElement);
 

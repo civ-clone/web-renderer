@@ -1,9 +1,12 @@
+import { loadGameLacks } from '@civ-clone/ui-client/lib/gameLacks';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { closeWindowsToTheMap } from '@civ-clone/ui-component-window/Window';
 import { City as CityData } from '@civ-clone/ui-protocol/types';
 import { assetStore } from '@civ-clone/ui-assets/AssetStore';
-import pluginArt from '@civ-clone/ui-assets/lib/pluginArt';
+import pluginArt, { spriteAliases } from '@civ-clone/ui-assets/lib/pluginArt';
 import { startUiPackages } from './lib/uiPackages';
+import followLandmarks from '@civ-clone/ui-client/game/LandmarksFollow';
+import followObjectives from '@civ-clone/ui-client/game/ObjectivesFollow';
 import { s } from '@dom111/element';
 import { t } from 'i18next';
 import { ObjectMap } from '@civ-clone/core-data-object/DataObject';
@@ -38,6 +41,7 @@ import Notifications, {
 import {
   closeViewWindows,
   openIntelligenceReport,
+  openReport,
 } from '@civ-clone/ui-client/lib/reports';
 import HaltedUnits from '@civ-clone/ui-client/lib/haltedUnits';
 import Transport from '@civ-clone/ui-client/Transport';
@@ -268,8 +272,51 @@ export class GameSession {
     try {
       this.#makeCore(objectMap);
 
+      // What the game has none of (#2353), for the menu and the keys to leave out what is only about it.
+      //  Asked as the game is drawn: what was drawn before the answer, if it lacks anything, is drawn again without
+      //  it (a revolution's button).
+      void loadGameLacks(this.#deps.transport).then((lacking): void => {
+        if (lacking && !this.#disposed && this.#screenModel !== null) {
+          this.#core.render.schedule();
+        }
+      });
+
       // What the game's UI packages bring to the page (#1823), before anything is drawn or built from it.
       startUiPackages(this.#gameState.data().uiPackages, this.#scope);
+
+      // What the player has been set to do (#2124), where a plugin sets anything: after the UI packages, whose reports
+      //  have their keys first.
+      const objectives = followObjectives(this.#scope, {
+        player: () => this.#gameState.data().player,
+        onUpdated: (listener) => this.#gameState.onUpdated(listener),
+        notify: (notification) => this.#gameNotification(notification),
+        open: (id) =>
+          openReport(id, {
+            player: this.#gameState.data().player,
+            portal: this.#mapView.portal,
+            transport: this.#deps.transport,
+          }),
+        // A new game in its first turn. Not a save loaded here, nor a game joined from another page (#162), which
+        //  has no save of its own to load and may be joined, or come back to, at any turn: its objectives were said
+        //  when they were set.
+        fresh: () =>
+          this.#deps.pendingSave === null &&
+          Number(this.#gameState.data()?.turn?.value ?? 1) <= 1,
+        observing: this.#observing,
+      });
+
+      transportDisposers.push(objectives.dispose);
+
+      // The named parts of the map (#2124), where a plugin defines any: which a tile is part of, and a notice as
+      //  each is found. What the player knows already is taken note of here, and never said.
+      const landmarks = followLandmarks(this.#scope, {
+        player: () => this.#gameState.data().player,
+        onUpdated: (listener) => this.#gameState.onUpdated(listener),
+        notify: (notification) => this.#gameNotification(notification),
+        observing: this.#observing,
+      });
+
+      transportDisposers.push(landmarks.dispose);
 
       if (!this.#canBeDrawn()) {
         return;
@@ -291,6 +338,10 @@ export class GameSession {
       this.#receiveDiplomatReports();
       this.#followArt();
       this.#bindKeyboard();
+      // A new game's first objectives are said now that a notice can be shown.
+      objectives.begin();
+      // And a landmark found from now on is said.
+      landmarks.begin();
 
       // The game is here, whenever it's first drawn: a watched one waits for its first turn to end, with a pause
       //  that has to be within reach until then (#1715).
@@ -582,10 +633,12 @@ export class GameSession {
     this.#deps.transportDisposers.push(
       pluginArt.onChange(redrawPluginArt),
       // And a sprite that came long after the rest (#1929).
-      assetStore.onPluginArtLate(redrawPluginArt)
+      assetStore.onPluginArtLate(redrawPluginArt),
+      // And what they borrow from the pack drawing (#2353).
+      spriteAliases.onChange(redrawPluginArt)
     );
 
-    if (pluginArt.entries().length > 0) {
+    if (pluginArt.entries().length > 0 || spriteAliases.entries().length > 0) {
       redrawPluginArt();
     }
 
@@ -659,6 +712,7 @@ export class GameSession {
           player: () => gameState.data().player,
           turn: () => this.#core.turn(),
           year: () => Number(gameState.data()?.year?.value ?? 0),
+          yearsPerTurn: () => gameState.data()?.yearsPerTurn ?? null,
         },
         transport
       ),

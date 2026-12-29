@@ -13,6 +13,8 @@ export type HallOfFameEntry = {
   difficulty: string | null;
   reason: string;
   year: number;
+  // Where the game's turns were parts of a year (`GameOverDetails.yearsPerTurn`).
+  yearsPerTurn?: number;
   score: number;
   rating: number;
   // When the game ended, in milliseconds since the epoch.
@@ -81,6 +83,9 @@ export const hallOfFameEntry = (
         difficulty: details.difficulty,
         reason: details.reason,
         year: details.year,
+        ...(details.yearsPerTurn === undefined
+          ? {}
+          : { yearsPerTurn: details.yearsPerTurn }),
         score: details.score.total,
         rating: details.rating,
         date,

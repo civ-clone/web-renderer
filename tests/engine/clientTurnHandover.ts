@@ -286,7 +286,8 @@ const handoverContext = {
     return handled;
   },
   difficulties: { entries: () => [] },
-  turn: { id: () => 'turn' } as any,
+  // The hand-over reads the turn to say how long a turn is (#2124).
+  turn: { id: () => 'turn', value: () => 1 } as any,
   year: { id: () => 'year' } as any,
 };
 

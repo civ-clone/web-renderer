@@ -69,6 +69,55 @@ const check = async (): Promise<void> => {
     baseClasses = ['CityImprovement', 'Naval', 'Part'];
 
   expect('every entry has a key of its own', entries.length, byKey.size);
+
+  // The leaders (#2361): each with who they lead and where their traits put them.
+  const leaders = entries.filter(({ kind }) => kind === 'leader');
+
+  expect(
+    'a leader only a city state has is left out',
+    [
+      (defaultGame.leaders.entries() as Function[]).some(
+        ({ name }) => name === 'RainierIII'
+      ),
+      entry('Leader-RainierIII'),
+    ],
+    [true, undefined]
+  );
+  expect(
+    'every leader has an entry under a key of its own, with a civilization and a place on each of the three scales',
+    [
+      // Civilization's fourteen, and the add-ons' beside them.
+      leaders.length > 100,
+      leaders.every(
+        ({ key, name, leader }) =>
+          key === `Leader-${name}` &&
+          typeof leader?.civilization === 'string' &&
+          Object.keys(leader.places).join() ===
+            'AggressionScale,MilitarismScale,DevelopmentScale' &&
+          Object.values(leader.places).every((place) =>
+            [-1, 0, 1].includes(place)
+          )
+      ),
+    ],
+    [true, true]
+  );
+
+  expect(
+    'Genghis Khan leads the Mongols, and stands where his traits put him',
+    entry('Leader-GenghisKhan')?.leader,
+    {
+      civilization: 'Mongol',
+      places: { AggressionScale: 1, MilitarismScale: 1, DevelopmentScale: 1 },
+    }
+  );
+  expect(
+    'Gandhi leads the Indians, and stands where his put him',
+    entry('Leader-MahatmaGandhi')?.leader,
+    {
+      civilization: 'Indian',
+      places: { AggressionScale: -1, MilitarismScale: 0, DevelopmentScale: -1 },
+    }
+  );
   expect(
     'every class the requirements name has an entry, bar the base classes they apply through',
     Array.from(
@@ -88,11 +137,13 @@ const check = async (): Promise<void> => {
   //  to it (#621). Ocean says what it gives and costs (#620), and Pollution what it does, what causes it and what
   //  cleans it up. An age (#1076, on to start with since #1597) lists its advances.
   expect(
-    'and every entry says something: a requirement, something it leads to, numbers, a cost, what it does, the advances of an age, or tile improvements that go on it; a yield, what changes it, on the page (#1276)',
+    'and every entry says something: a requirement, something it leads to, numbers, a cost, what it does, the advances of an age, or tile improvements that go on it; a yield, what changes it, on the page (#1276); a leader, who they lead',
     entries
       .filter(
         (entry) =>
           entry.kind !== 'yield' &&
+          // A leader says who they lead and where they stand.
+          entry.leader === undefined &&
           entry.requires.length === 0 &&
           entry.leadsTo.length === 0 &&
           entry.stats === null &&

@@ -31,6 +31,12 @@ import { Map as MapLayer } from '@civ-clone/ui-map/components/Map';
 import Transport from '@civ-clone/ui-client/Transport';
 import TileMarks from '@civ-clone/ui-map/components/Map/TileMarks';
 import { onTileIconsChanged } from '@civ-clone/ui-client/lib/tileIcons';
+import {
+  landmarkNamesShown,
+  onLandmarkNamesChanged,
+} from '@civ-clone/ui-client/lib/landmarkNames';
+import LandmarkNames from '@civ-clone/ui-map/components/Map/LandmarkNames';
+import { onLandmarksChanged } from '@civ-clone/ui-client/lib/landmarks';
 import { tileMarksFor } from '@civ-clone/ui-client/lib/tileMarks';
 import UnitMarker from '@civ-clone/ui-map/components/Map/UnitMarker';
 import {
@@ -151,6 +157,7 @@ export class MapView2D implements MapRenderer {
   #citiesUnderUnits: boolean;
   #options: MapView2DDeps['options'];
   #stopTileIcons: () => void;
+  #stopLandmarks: (() => void)[];
 
   #tileQueue = new TileQueue();
 
@@ -208,6 +215,9 @@ export class MapView2D implements MapRenderer {
           ['yields', Yields],
           // What a game's plugins mark the tiles with (`tileMarks`): under the units and cities.
           [null, TileMarks],
+          // The landmarks' names (#2124), in a game whose map has any: written over the land and what marks it,
+          //  and under the units, the cities and their names.
+          [null, LandmarkNames],
           // A pack whose cities are taller than their tile (Civ2's 64 × 48, #97) has its units drawn over them, so a
           //  unit in a city stands in front of it, as in Civ2; Civ1's box cities are drawn over their units.
           ...((tileset.cities.mode === 'styles'
@@ -240,6 +250,22 @@ export class MapView2D implements MapRenderer {
         .update(world.tiles().filter((tile) => tileMarksFor(tile).length > 0));
       portal.render();
     });
+    // The landmarks' names: written again as one is found or more of one is seen, and shown or hidden as `n` or
+    //  Options says. The layer shows itself only while there is a name to write and they're wanted, so a game with
+    //  no landmarks has no more put on its screen than it had.
+    const landmarkNames = portal.getLayer(LandmarkNames)!;
+
+    landmarkNames.setWanted(landmarkNamesShown());
+    this.#stopLandmarks = [
+      onLandmarksChanged((): void => {
+        landmarkNames.refresh();
+        portal.render();
+      }),
+      onLandmarkNamesChanged((): void => {
+        landmarkNames.setWanted(landmarkNamesShown());
+        portal.render();
+      }),
+    ];
     this.portal = portal;
     this.overviewLayer = overviewMap;
     this.yieldsLayer = portal.getLayer(Yields) as Yields;
@@ -381,6 +407,7 @@ export class MapView2D implements MapRenderer {
 
   dispose(): void {
     this.#stopTileIcons();
+    this.#stopLandmarks.forEach((stop) => stop());
     this.#endAttempt();
     off(window, 'resize', this.#resizeHandler);
     this.#resizeObserver?.disconnect();

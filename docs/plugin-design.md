@@ -79,6 +79,16 @@ Each package declares its part:
 "civ-clone": {
   "when": ["@civ-clone/religion", "@civ-clone/civ1-city-improvement"]
 }
+
+// @civ-clone/three-kingdoms/package.json: a set of its own (#2352), which New Game doesn't list
+"civ-clone": {
+  "set": {
+    "id": "three-kingdoms",
+    "extends": "civ1",
+    "plugins": ["@civ-clone/three-kingdoms"],
+    "offered": false
+  }
+}
 ```
 
 - **An add-on's plugins** are the package itself and every installed plugin it depends on that the set doesn't already
@@ -93,6 +103,22 @@ Each package declares its part:
   of installed ones.
 - **`conflicts`** works as it does now. An add-on isn't offered for a set it conflicts with, nor for a set that already
   has its packages. The host leaves an installed add-on out with `civ-clone.excludes`, as it does a package today.
+- **A set a plugin declares** (`civ-clone.set`, #2352) has what an entry of the root's `civ-clone.sets` has
+  (`plugins`, `extends`, `rules`, `hidden`, `offered`, `tileset`, `original`, `addOns`, `defaultAddOns`,
+  `fromPlugins`), with its `id` inside. It is for rules that live in a repository of their own and replace a game's
+  content rather than add to it, such as a scenario's: its saves name it, and it has its own art and add-ons. The
+  generator takes it after the root's sets, and it is a set like any other: it may extend one of theirs, or another
+  plugin's. The package that declares it must be one of its plugins, named there or depended on, so the host leaves
+  the set out by leaving that package out (`civ-clone.excludes`), with the set's other packages. One id declared twice,
+  by two plugins or by a plugin and the root, stops the build, as does a declaration in a package that can't be a
+  plugin: a library with no entry point, or a UI package. A set's id, here or in the root, is lower-case letters,
+  digits and hyphens, starting with a letter.
+- **`offered: false`** on a set, the root's or a plugin's, means New Game never lists it: it is started from
+  somewhere else, by its id (a scenario, from the Scenarios menu of #2353). That isn't `hidden`, which is "not offered
+  yet, unless its art is imported". It is the set's own setting, as `hidden` is, so a set built on one is offered
+  unless it says otherwise. Neither `defaultSet` nor `setForSavesWithoutOne` may be one, nor the `original` of a set
+  New Game offers, though it may name a game New Game offers as its own `original`. A set can't be both `hidden` and
+  `offered: false`: a hidden set is offered once its art is imported.
 - **Class names are unique.** What reaches the page as an object's type is its class's name
   (`core-data-object/DataObject.ts`), and the worker and the page match actions, sprites and translations on it. A
   class's `static type`, which `MonarchyAdvance` uses to keep saves apart, doesn't travel. So a plugin's classes must
@@ -226,6 +252,34 @@ Civ2's Leonardo's Workshop is the Upgrades plugin's `@civ-clone/leonardos-worksh
 `civ-clone.sets.<id>.fromPlugins` (with those of the set it extends), as well as in its `plugins`, and the `pluginSets`
 suite checks the list. Any other package from a plugin's repository in a set, and an add-on's own package, glue or UI
 worker in any set, still fails it.
+
+A set a plugin declares (#2352) is made of its own repository's packages, so it loads those without naming them
+twice: any package installed from the repository its declaring package is installed from. A package from another
+plugin's repository is taken as the root's sets take one, by name in the declaration's `fromPlugins`. A set built on a
+plugin's set has the same right to that plugin's packages. An add-on's own package, glue or UI worker stays out of
+every set, a plugin's included.
+
+### Sets New Game doesn't offer
+
+A set with `offered: false` (#2352, section 3) is a set like any other to the generator and the worker:
+
+- `src/js/pluginSets.ts` records it with `offered: false`, and `src/js/addOns.ts` lists it (`unofferedSets`), so the
+  page asks the worker which game it has whenever one is installed (`mayOfferOtherGames()`), as it does for an add-on;
+- the worker's `pluginSets` answer has it among the sets, saying `offered: false`, by the rule every set goes by
+  (`isOffered`): one with no `tileset` always, as it can't be hidden; one with a `tileset` only when the page says it
+  has one of those art packs. So one whose art isn't imported isn't in the answer to a page asking with the art it
+  has. Whatever lists these sets (the Scenarios menu of #2353) asks again with every art pack that can be imported
+  (`importableTilesets`), as a save's load does, to learn of those and of the art each needs. `choosePluginSet` with
+  its id loads it whatever art the page has, a save records it as `pluginSet`, and a load needs it. Add-ons are
+  offered for it by the usual rules, and its own core and default add-ons are those of any set. A refusal that names
+  "the rules here" names those New Game offers;
+- the page leaves it out of everything New Game makes its lists from (`gameChoices` in
+  `packages/menus/lib/pluginSets.ts`): the games, the setup's sets in both interfaces, and the game preselected. So a
+  worker that has played one, or loaded a save of one, is replaced for quick start, Earth and the setup, which play
+  the default unless another game is picked. What it was last started with is kept under its own id, which nothing
+  of New Game reads;
+- a save of it loads as any save does: the page follows its art from the worker's answer, where it still is
+  (`followSavedRuleSet`), and one whose art isn't imported is refused, saying which to import, as Civ2's is.
 
 ### Tests and tools
 
@@ -579,6 +633,82 @@ size})` straight after the unit and its letter, in a square at the tile's top ri
   `openReport` logs one that fails to open. A key is checked against every other kind (`keyTaken` in `gameKeys.ts`,
   which each key registry lists its keys to), so a report's key and a unit order's can't clash either way. Not yet: How
   to play lists only the built-in reports' keys, a plugin's window has no eyebrow key.
+- **Objectives (#2124).** What a plugin sets a player to do with `@civ-clone/core-objective` (a scenario's storyline, a
+  tutorial's steps) the page shows itself, whoever set it: the worker keeps the player's `objectives` up to date in any
+  game that has them, with no UI package naming the key (`hostPlayerKeys` in `ui-worker-client`), and
+  `followObjectives` (`@civ-clone/ui-client/game/ObjectivesFollow`) adds an Objectives report (F10 unless a plugin's
+  report has it), a line in the top bar and Objectives beside a notice's OK, through `registerReport`, `playerStats` and
+  `noticeLinks`, the first time the player has any. It says each objective as it's done, as it fails and as it becomes
+  the one to do, once, to each player apart where a game is passed from hand to hand, and nothing of what a game
+  already had: a save's as it loads, or a game joined after its first turn. A plugin that has taken the id `objectives`
+  for a report, line or link of its own keeps it, and that part is left out. The plugin's UI package brings only the
+  words, by id: `Objectives.<id>.title`, `.story`, `.completed` and, optionally, `.failed`, in the `default`
+  namespace. What is shown is worked out in `@civ-clone/ui-client/lib/objectives`, with no page needed. Steps still
+  locked are counted, not named. A condition that asks for a city is sent with what the city is called now
+  (`condition.name`), which the report lists under the story.
+- **Part years.** A game whose turn is part of a year (a scenario's two turns to the year) is told to the page as
+  `GameData.yearsPerTurn`, read from the game's own calendar (`partYearsPerTurn` in `ui-worker-client`), and with an
+  ending, a save's details and a first meeting's year. `yearLabel` takes it: with 0.5 the two turns are "Early 200 CE"
+  and "Late 200 CE". A game of whole years is told nothing and says its years as it always has.
+- **Landmarks (#2124).** The named parts of a map a plugin defines with `@civ-clone/core-landmark` (a river, a
+  mountain range, a plain, a sea) the page shows itself, whoever defined them, and only as far as the player's own
+  `landmarks` data holds them: those they have seen any of, and of each the tiles they have seen. The worker keeps that
+  key up to date with no UI package naming it (`hostPlayerKeys`), working it out again only when the player sees
+  another tile or goes whole (`SEEN_PLAYER_KEYS`), as it can be thousands of tiles. `followLandmarks`
+  (`@civ-clone/ui-client/game/LandmarksFollow`) adds a "Part of" line under the active unit's tile, in both interfaces,
+  and a row to a tile's tooltip, through `unitDetailRows` and `squareTooltipRows`, in a game whose player's data has
+  the `landmarks` key at all (an empty list, for a player who has seen none yet, is a game whose map has landmarks),
+  and says each landmark as it is found, once: one notice each for up to three found together, and one for them all
+  beyond that, with Show on map for a tile of it. What the player knows as the game starts, loads or is joined is
+  never said; in a game whose map had no landmarks, the first to be named during play is. The plugin's UI package
+  brings only the words, by id, in the `default` namespace: `Landmarks.<id>.name`, and where the page's patterns don't
+  suit it `Landmarks.<id>.named` and `Landmarks.<id>.found` (the notice's whole sentence, with `{{name}}` and
+  `{{named}}`). `named` is the name as it stands in a sentence: the page's pattern is "the {{name}}", which is right
+  for a river, a range or a sea and wrong for much else ("Lake Tai", "Mount Tai"), and wrong in a language whose
+  article agrees with the name, so a plugin gives `Landmarks.<id>.named` wherever "the X" is not how it is said. One
+  with no words is its id as words, and one that carries a `name` of its own (named during play) is that, read as a
+  translation's key first, and stands in a sentence as it is, with no article and before any `named` its id has, as
+  nothing says how a name given in play reads. Which
+  landmarks a tile is part of, and the seen tiles of each, are `LandmarkModel` in
+  `@civ-clone/ui-client/lib/landmarks`, with no page needed. Each name is also written along its landmark on the map,
+  as a map's are (`LandmarkNames`, a layer of the 2D map's own, over the land and under the units and cities): a
+  river's along its course, an area's the way it is longest through its middle, in capitals spread along it, only
+  along the tiles seen, and not at all until those can hold it. The letters are small beside a tile and set wide
+  apart, as an atlas's are: `SIZE` and `SPREAD` at the top of `LandmarkNames.ts` for the 2D map, and `NAMES.size` and
+  `NAMES.spread` in `landmarkNames.ts` for the 3D map, say how small and how wide, each map's own to tune (an area's
+  letters are at most 0.59 of a tile tall and a river's 0.37, and a name is spread to at most four times its
+  letters' own widths). Where the line goes and where each letter sits are
+  sums in `@civ-clone/ui-client/lib/landmarkLabels` (`spineOf`, `placeName`, `nameAlong`), which know no grid, so the
+  square, isometric and hexagonal maps share them, and the 3D map too: there each letter lies on the ground, turned as
+  the line runs and draped over the land as a border's band is, on the sea's surface over the sea
+  (`landmarkNames.ts` in `ui-map-3d`, given the landmarks and whose they are as `MapView3DDeps.landmarkNames`, as its
+  script shares no state with the page's). A name keeps clear of every city the map knows of and of the names written
+  already where it can, on both maps, and is written on a straight reach rather than round a tight bend. It is only
+  written where it can be read and only on its landmark: no letter is more than about eighty degrees from the way
+  the name as a whole reads, so a name too long for one reach of a hairpin or an S is written smaller along one
+  reach, or not at all, rather than round the turn with letters on their sides; and every letter is on a tile seen
+  of the landmark, so a sea seen all round an island has its name along one side of it, not across the island, and
+  no name crosses a gap not seen (two tiles are beside each other within one and a half times the distance between
+  neighbours, on the isometric grid with the screen stretched back to the grid's shape). What is laid out is kept for
+  the player looked at and the very tiles seen (`tilesKey`), so a watcher who changes player, or a game passed from
+  hand to hand, never has a name left along another player's tiles. On the 3D map a name is read from the camera's
+  left to its right: once the camera comes to rest somewhere from which a name would read upside down, it is laid
+  again the other way along (not while the camera moves); and a name whose letters would be under nine of the
+  screen's pixels tall from where the camera is isn't drawn, as the 2D map leaves it out below the same size. The
+  player hides the names with `n` or in Options (Map), which is kept (`landmarkNames`) and governs both maps, and both
+  are there, with their row in How to play, throughout a game whose map has landmarks and in no other. A game with
+  none, or with the names hidden, gains nothing: the 2D layer is then not shown, so not drawn, scrolled or put on the
+  screen, and reads nothing of the world. The 3D map's debug page names its world's ranges, rivers and seas with
+  `landmarks=1`. A plugin needs to do nothing for any of it. Known limits, as it stands:
+  - A watcher of several civilisations sees the landmarks of the one player the page is looking at, as that player
+    has seen them, not all that any of them has.
+  - The worker works the `landmarks` key out again when the player sees another tile or goes whole, and at no other
+    time, so a landmark named or made longer during play, on tiles the player has already seen, reaches the page
+    when they next see a new tile or at the next turn, not at once. It is worked out on every newly seen tile, over
+    every landmark; nothing has needed it cheaper yet.
+  - On the 3D map a name shows through whatever is nearer the camera than the ground it lies on, at half strength:
+    a forest's trees and a hill, which is what it is for, and units and cities too, which stand on it.
+  - A page that can't make the sheet of letters (no 2D canvas) draws no names on the 3D map.
 - **HUD player stats.** The top bar's stats take their order from `playerStats` in
   `@civ-clone/ui-client/lib/playerStats`: research is 10, age 20, warming 30, treasury 40, government 50 and
   trade rates 60. A plugin's stat says what it is (`figure({player, transport})`: a label, a value, a detail and its

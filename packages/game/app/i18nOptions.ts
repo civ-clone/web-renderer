@@ -5,6 +5,8 @@ import { InitOptions } from 'i18next';
 export const i18nOptions: InitOptions = {
   defaultNS: 'default',
   fallbackLng: 'en',
+  // What the help calls the unit that founds cities, until a game names its own (`setCityFounder`, #2353).
+  interpolation: { defaultVariables: { settlers: 'Settlers' } },
   ns: ['default'],
 };
 

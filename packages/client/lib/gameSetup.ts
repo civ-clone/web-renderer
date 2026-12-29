@@ -56,7 +56,7 @@ import {
   rememberNewGame,
 } from './lastNewGame';
 import { preselectedDifficulty, rememberDifficulty } from './difficulty';
-import { leadersAsked } from './leadersAsked';
+import { leadersAsked, scalesOffered } from './leadersAsked';
 import { t } from 'i18next';
 import { unlessRequestFailed } from './unlessRequestFailed';
 
@@ -199,6 +199,10 @@ export type SetupData = {
   cityStateTypes?: string[];
   /** The scales a computer's seat can be given a place on (civ-clone/web-renderer#2361). None, where it isn't offered. */
   leaderScales?: string[];
+  /** Whether a seat's personality is also shown as a code, to copy or put in (#2361): not offered yet. */
+  personalityCodes?: boolean;
+  /** The scales each of those follows while it's left alone (#2361), for those that follow any. */
+  leaderFollows?: { [scale: string]: string[] };
   difficulties: DifficultyOption[];
   existing: { [key: string]: any };
   /** The rule sets a new game can switch (#158), as they start. None, from a worker that offers none. */
@@ -237,10 +241,11 @@ export const requestSetupData = async (
   transport: Transport,
   // The rule sets switched in a setup before this one (#1248): those the rules know are made.
   ruleSetChoices: RuleSetChoice[] = [],
-  // Whether a computer's seat is offered a personality: not yet, unless the page's address asks.
+  // Whether a computer's seat is offered every scale of a personality, not only the three shown to change a game:
+  //  not yet, unless the page's address asks.
   leaders: boolean = leadersAsked()
 ): Promise<SetupData> => {
-  const [playable, aiClients, difficulties, ruleSets, existing] =
+  const [playable, aiClients, difficulties, ruleSets, existing, scales] =
     await Promise.all([
       transport.request(new Civilizations()),
       transport.request(new AIClients()),
@@ -259,6 +264,9 @@ export const requestSetupData = async (
           'maxIterations',
         ])
       ),
+      // A personality is an extra: a worker that can't say what scales there are offers none, and the setup still
+      //  opens.
+      transport.request(new LeaderScales()).catch((): null => null),
     ]);
 
   const cityStates = playable.filter(({ cityStateOnly }) => cityStateOnly);
@@ -273,9 +281,9 @@ export const requestSetupData = async (
         ? []
         : await transport.request(new CityStateTypes()),
     // A worker that answers nothing offers none.
-    leaderScales: leaders
-      ? (await transport.request(new LeaderScales()))?.scales ?? []
-      : [],
+    leaderScales: scalesOffered(scales?.scales ?? [], leaders),
+    leaderFollows: scales?.follows ?? {},
+    personalityCodes: leaders,
     difficulties,
     existing,
     ruleSets,
@@ -1373,6 +1381,32 @@ export class GameSetup {
     return this.data.leaderScales ?? [];
   }
 
+  /**
+   * The scales offered, in groups (#2361): each scale that follows no other offered here, with after it those that
+   *  follow it first, in the order they're offered. A scale whose leaders aren't offered leads a group of its own.
+   */
+  leaderScaleGroups(): string[][] {
+    const offered = this.leaderScales(),
+      leaderOf = (scale: string): string | null =>
+        (this.data.leaderFollows?.[scale] ?? []).find(
+          (followed) => followed !== scale && offered.includes(followed)
+        ) ?? null;
+
+    const groups = offered
+        .filter((scale) => leaderOf(scale) === null)
+        .map((scale) => [
+          scale,
+          ...offered.filter((other) => leaderOf(other) === scale),
+        ]),
+      grouped = new Set(groups.flat());
+
+    // One that follows a scale which itself follows another is under neither: it's listed alone, not lost.
+    return [
+      ...groups,
+      ...offered.filter((scale) => !grouped.has(scale)).map((scale) => [scale]),
+    ];
+  }
+
   /** Whether `seat` can be given places of its own: a computer's, and not a city state's, where there are scales. */
   hasPersonality(seat: SeatState): boolean {
     return (
@@ -1392,6 +1426,29 @@ export class GameSetup {
           )
         )
       : {};
+  }
+
+  /** Whether a seat's personality is also shown as a code (#2361). */
+  personalityCodes(): boolean {
+    return this.data.personalityCodes === true;
+  }
+
+  /** Gives `seat` these places and no others: those on a scale offered here, where a place can be. */
+  setPersonality(seat: SeatState, places: { [scale: string]: number }): void {
+    const personality = Object.fromEntries(
+      Object.entries(places).filter(
+        ([scale, place]) =>
+          this.leaderScales().includes(scale) && isPlace(place)
+      )
+    );
+
+    if (Object.keys(personality).length === 0) {
+      delete seat.personality;
+
+      return;
+    }
+
+    seat.personality = personality;
   }
 
   /** Puts `seat` at `place` on `scale`, or leaves that scale alone again (null). */

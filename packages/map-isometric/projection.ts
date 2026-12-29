@@ -10,7 +10,8 @@ export const isoProjection = (
   tileset: TilesetDescriptor,
   world: WorldDimensions,
   tileSize: Size,
-  wrapVertical: boolean
+  wrapVertical: boolean,
+  wrapHorizontal: boolean = true
 ): IsoProjection => {
   const {
     tile: { width, height },
@@ -69,7 +70,13 @@ export const isoProjection = (
     };
 
   // `columnStep` is the tile's width, so the steps are `tileSize` itself, scaled exactly.
-  return new IsoProjection(tileSize, world, wrapVertical, reach);
+  return new IsoProjection(
+    tileSize,
+    world,
+    wrapVertical,
+    reach,
+    wrapHorizontal
+  );
 };
 
 registerGrid('staggered-iso', isoProjection);

@@ -23,6 +23,7 @@ import { MapEvent, MapEventUnit } from '@civ-clone/ui-protocol/mapEvents';
 import {
   CityBannerImage,
   MapView3DDeps,
+  NamedLandmark,
   YieldDrawing,
 } from '@civ-clone/ui-map/MapView3DFactory';
 import MapPortal3D from './MapPortal3D';
@@ -54,6 +55,7 @@ import {
 } from './shots';
 import Land from './Land';
 import {
+  FIELD_OF_VIEW,
   Orbit,
   TURN_STEP,
   between,
@@ -125,6 +127,20 @@ import { WheelTurn } from '@civ-clone/ui-widgets/lib/mapGestures';
 import highlightOf, { HighlightMesh } from './highlight';
 import { mergedBands, workedSquares } from './workedSquares';
 import { BorderBand, borderOf, mergedBorders } from './borders';
+import {
+  LaidName,
+  NAMES,
+  lettersTall,
+  nameKey,
+  nameMesh,
+  nameOn,
+  readsBackwards,
+  tileSpan,
+} from './landmarkNames';
+import {
+  landmarkFont,
+  lettersOf,
+} from '@civ-clone/ui-client/lib/landmarkLabels';
 import { Territories } from '@civ-clone/ui-map/lib/territory';
 import { BattleLight, battleLight, lightAt, litAgain } from './battleLights';
 import Minimap3D from './minimap/Minimap3D';
@@ -208,6 +224,10 @@ export const keptCity = (city: Tile['city']): Tile['city'] =>
 
 // How long the camera's distance stays the same before it's kept, in ms: a pinch or a zoom changes it every frame.
 const KEEP_DISTANCE_AFTER = 500;
+
+// How long after a frame drawn with the camera moving the landmarks' names are looked at again, ms: a gesture ends
+//  with no frame of its own, and the names are laid for where the camera rests (`#settleNames`).
+const NAMES_SETTLE_AFTER = 200;
 
 // How much of the way to the land's height under the focus the camera rises or falls each frame, so it doesn't jolt
 //  over every hill as it moves.
@@ -399,6 +419,27 @@ export class MapView3D implements MapRenderer {
   //  on each square that has one (`borders.ts`), by its key: none in a game without territory.
   #territories: Territories | null = null;
   #borderBands = new Map<string, BorderBand>();
+  // The names of the map's landmarks, written along them on the ground (`landmarkNames.ts`, #2124): what says which
+  //  (`MapView3DDeps.landmarkNames`); each landmark's name as it's laid, by its id, or nothing laid where the tiles
+  //  seen of it can't hold it yet, with what it was laid for; the landmarks each tile is part of, by its key; the
+  //  tiles cities stand on, once a name's been laid (`#cityKeys`); those to lay again whatever they were laid for;
+  //  and how wide each letter is, for one a unit tall. None in a game whose map has no landmarks.
+  #landmarkNames: () => readonly NamedLandmark[] = () => [];
+  #stopLandmarkNames: () => void = (): void => {};
+  #names = new Map<string, { key: string; laid: LaidName | null }>();
+  #namedTiles = new Map<string, string[]>();
+  #nameCities: Set<string> | null = null;
+  #namesStale = new Set<string>();
+  #namesLaid = false;
+  // Whose landmarks they are, as the page says; the camera as the names were last checked against it, once it had
+  //  come to rest (`#namesSettled`); and which names the stage was last given, those that can be read from there.
+  #landmarksWhose: () => string = () => '';
+  #namesWhose = '';
+  #namesDue: ReturnType<typeof setTimeout> | null = null;
+  #namesViewed = '';
+  #namesDrawn = '';
+  #letterWidths = new Map<string, number>();
+  #letterMeasure: CanvasRenderingContext2D | null | undefined = undefined;
   #workedStale = false;
   // The views of cities their open screens have (`CityView`, #2273), the last opened last; those whose lit squares and
   //  yields are laid as they are now (`#layAsides`); and the number the next is known by.
@@ -963,6 +1004,17 @@ export class MapView3D implements MapRenderer {
           this.#draw();
         }
       }) ?? ((): void => {});
+    // And the names of the map's landmarks, as one is found, more of one is seen, or the player hides or shows them.
+    this.#landmarkNames = (): readonly NamedLandmark[] =>
+      deps.landmarkNames?.get() ?? [];
+    this.#landmarksWhose = (): string => deps.landmarkNames?.whose?.() ?? '';
+    this.#stopLandmarkNames =
+      deps.landmarkNames?.onChange((): void => {
+        if (!this.#disposed) {
+          this.#layNames();
+          this.#draw();
+        }
+      }) ?? ((): void => {});
     // And the grid's lines shown or hidden, as Options changes them, or `g` does through it.
     this.#toggleGrid = (): void => deps.grid?.toggle?.();
     this.#stopGrid =
@@ -1368,6 +1420,11 @@ export class MapView3D implements MapRenderer {
 
   dispose(): void {
     this.#keepDistance(true);
+
+    if (this.#namesDue !== null) {
+      clearTimeout(this.#namesDue);
+      this.#namesDue = null;
+    }
     this.#disposed = true;
     this.#stopBlink();
     this.#walks.endAll(0);
@@ -1395,6 +1452,7 @@ export class MapView3D implements MapRenderer {
     this.#stopUnitBases();
     this.#stopGrid();
     this.#stopTileIcons();
+    this.#stopLandmarkNames();
     this.#stopQuality();
     this.#stopColours();
     this.#stopWalksChanged();
@@ -2928,6 +2986,318 @@ export class MapView3D implements MapRenderer {
     );
   }
 
+  // How wide `letter` is, for one a unit tall, in the hand a name's written in (a water's slanted): measured once,
+  //  on a canvas of its own. A page that can't measure (a test's) takes every letter for the same width.
+  #letterWidth(letter: string, water: boolean): number {
+    const key = `${water ? '~' : ''}${letter}`,
+      known = this.#letterWidths.get(key);
+
+    if (known !== undefined) {
+      return known;
+    }
+
+    if (this.#letterMeasure === undefined) {
+      try {
+        this.#letterMeasure =
+          document.createElement('canvas').getContext?.('2d') ?? null;
+      } catch {
+        this.#letterMeasure = null;
+      }
+    }
+
+    let width = NaN;
+
+    if (this.#letterMeasure) {
+      this.#letterMeasure.font = landmarkFont(100, water);
+      width = this.#letterMeasure.measureText(letter)?.width / 100;
+    }
+
+    const measured = Number.isFinite(width) && width > 0 ? width : 0.7;
+
+    this.#letterWidths.set(key, measured);
+
+    return measured;
+  }
+
+  // Where the cities stand, by their tiles' keys, for the names to keep clear of: read from the whole world the
+  //  first time a name's laid, and from then on from the tiles released (`#namesChanged`). Never read in a game
+  //  whose map has no landmarks.
+  #cityKeys(): Set<string> {
+    this.#nameCities ??= new Set(
+      this.world
+        .tiles()
+        .filter((tile) => (tile.city ?? null) !== null)
+        .map(({ x, y }) => `${x},${y}`)
+    );
+
+    return this.#nameCities;
+  }
+
+  // The names of the map's landmarks (`landmarkNames.ts`, #2124) laid where they've changed: a landmark's again only
+  //  when other tiles of it are seen or its name changes (`nameKey`), or it's among those to lay again
+  //  (`#namesStale`), one no longer shown taken away, and all of them let go when they're another player's. Then
+  //  drawn, all as one (`#drawNames`); nothing's asked of the stage while none changes, nor ever in a game whose map
+  //  has no landmarks.
+  #layNames(): void {
+    const landmarks = this.#landmarkNames(),
+      whose = this.#landmarksWhose(),
+      stale = this.#namesStale;
+
+    this.#namesStale = new Set();
+    this.#namesLaid = true;
+
+    let touched = false;
+
+    // Another player's: none of what was laid for the last one's tiles is theirs, nor are the cities they know of.
+    if (whose !== this.#namesWhose) {
+      this.#namesWhose = whose;
+      this.#nameCities = null;
+      touched = this.#names.size > 0;
+      this.#names.clear();
+    }
+
+    if (landmarks.length === 0 && this.#names.size === 0 && !touched) {
+      return;
+    }
+
+    const wanted = new Set(landmarks.map(({ id }) => id)),
+      world = {
+        width: this.world.width(),
+        height: this.world.height(),
+        wrapsX: this.world.wrapsX(),
+        wrapsY: this.#period().v !== null,
+      },
+      // The way the camera looks once it's where it's going.
+      yaw = (this.#glide?.to ?? this.#orbit).yaw;
+    let ground: ReturnType<Land['surface']> | null = null,
+      cities: { x: number; y: number }[] | null = null;
+
+    [...this.#names.keys()].forEach((id) => {
+      if (!wanted.has(id)) {
+        this.#names.delete(id);
+        touched = true;
+      }
+    });
+
+    landmarks.forEach((landmark) => {
+      const key = nameKey(landmark),
+        had = this.#names.get(landmark.id);
+
+      if (had !== undefined && had.key === key && !stale.has(landmark.id)) {
+        return;
+      }
+
+      ground ??= this.#land.surface();
+      cities ??= [...this.#cityKeys()].map((place) => {
+        const [x, y] = place.split(',').map(Number) as [number, number];
+
+        return { x, y };
+      });
+      this.#names.set(landmark.id, {
+        key,
+        laid: nameOn(
+          this.#land.layout,
+          ground,
+          world,
+          landmark,
+          (letter, water) => this.#letterWidth(letter, water),
+          {
+            // Every city the map knows of: a name keeps clear of one beside its landmark as of one on it, as the
+            //  2D map's does.
+            cities,
+            // Clear of the other names as they lie now, where it can be.
+            others: [...this.#names].flatMap(([id, { laid }]) =>
+              id === landmark.id || laid === null ? [] : lettersOf(laid.placed)
+            ),
+            yaw,
+          }
+        ),
+      });
+      touched = true;
+    });
+
+    if (!touched) {
+      return;
+    }
+
+    // Which landmarks each tile is part of, to tell what's to be laid again as the tiles change (`#namesChanged`).
+    this.#namedTiles = new Map();
+    landmarks.forEach(({ id, tiles }) =>
+      tiles.forEach(({ x, y }) => {
+        const key = `${x},${y}`,
+          ids = this.#namedTiles.get(key);
+
+        if (ids === undefined) {
+          this.#namedTiles.set(key, [id]);
+        } else {
+          ids.push(id);
+        }
+      })
+    );
+
+    this.#drawNames(true);
+  }
+
+  // The names as they're laid given to the stage, all as one: those whose letters can be read from where the camera
+  //  is (`NAMES.smallest`), as the 2D map leaves out a name too small to read. Only when they've been laid again
+  //  (`laidAgain`) or which can be read has changed.
+  #drawNames(laidAgain: boolean): void {
+    const { distance } = this.#glide?.to ?? this.#orbit,
+      height = this.#canvas.clientHeight,
+      read = [...this.#names].flatMap(([id, { laid }]) =>
+        laid !== null &&
+        // A canvas with no size yet says nothing of how small they'd be.
+        (!(height > 0) ||
+          lettersTall(laid.placed.size, distance, height, FIELD_OF_VIEW) >=
+            NAMES.smallest)
+          ? [{ id, laid }]
+          : []
+      ),
+      drawn = read.map(({ id }) => id).join('\n');
+
+    // As they were, or none before and none now: nothing to say.
+    if (
+      (!laidAgain && drawn === this.#namesDrawn) ||
+      (drawn === '' && this.#namesDrawn === '')
+    ) {
+      return;
+    }
+
+    this.#namesDrawn = drawn;
+    this.#stage.setNames?.(
+      read.length === 0 ? null : nameMesh(read.map(({ laid }) => laid))
+    );
+  }
+
+  // The names read again once the camera's still (`#namesSettled`): now, if it is; otherwise a frame's asked for a
+  //  little later, and again until it is, as a drag, a pinch or a flick ends with no frame of its own. Nothing in a
+  //  game with no names laid.
+  #settleNames(): void {
+    if (this.#names.size === 0) {
+      return;
+    }
+
+    if (!this.moving()) {
+      if (this.#namesDue !== null) {
+        clearTimeout(this.#namesDue);
+        this.#namesDue = null;
+      }
+
+      this.#namesSettled();
+
+      return;
+    }
+
+    this.#namesDue ??= setTimeout(() => {
+      this.#namesDue = null;
+      this.#draw();
+    }, NAMES_SETTLE_AFTER);
+  }
+
+  // The camera's come to rest somewhere new: a name that reads upside down from where it looks now is laid again
+  //  the other way along (`readsBackwards`), and those too small to read from this far off are left out, or put
+  //  back (`#drawNames`). Asked each frame the camera's still, and nothing done unless it has turned or zoomed
+  //  since; never while it moves.
+  #namesSettled(): void {
+    if (this.#names.size === 0) {
+      return;
+    }
+
+    const { yaw, distance } = this.#orbit,
+      viewed = `${yaw.toFixed(3)}|${distance.toFixed(3)}|${
+        this.#canvas.clientHeight
+      }`;
+
+    if (viewed === this.#namesViewed) {
+      return;
+    }
+
+    this.#namesViewed = viewed;
+    this.#names.forEach(({ laid }, id) => {
+      if (laid !== null && readsBackwards(laid.placed, yaw)) {
+        this.#namesStale.add(id);
+      }
+    });
+
+    if (this.#namesStale.size > 0) {
+      this.#layNames();
+    } else {
+      this.#drawNames(false);
+    }
+  }
+
+  // The names laid again (`#layNames`) where the tiles under them have changed: a landmark with a tile whose land has
+  //  moved (`reshaped`), as its letters lie on the land, or one near whose name a city has been founded or lost
+  //  (`squares`), as a name keeps clear of a city. And all of them, the first time. A game whose map has no landmarks
+  //  goes no further than here.
+  #namesChanged(
+    squares: readonly (readonly [number, number])[],
+    reshaped: readonly (readonly [number, number])[]
+  ): void {
+    if (this.#namedTiles.size > 0) {
+      reshaped.forEach(([x, y]) => {
+        const tile = this.world.get(x, y);
+
+        this.#namedTiles
+          .get(`${tile.x},${tile.y}`)
+          ?.forEach((id) => this.#namesStale.add(id));
+      });
+    }
+
+    const cities = this.#nameCities;
+
+    if (cities !== null) {
+      const span = tileSpan(this.#land.layout),
+        periodU = this.#period().u;
+
+      squares.forEach(([x, y]) => {
+        const tile = this.world.get(x, y),
+          key = `${tile.x},${tile.y}`,
+          has = (tile.city ?? null) !== null;
+
+        if (has === cities.has(key)) {
+          return;
+        }
+
+        if (has) {
+          cities.add(key);
+        } else {
+          cities.delete(key);
+        }
+
+        // The names it's among: those of the landmarks its tile is part of, and those whose letters are near it.
+        const [u, v] = this.#land.layout.centre(tile.x, tile.y);
+
+        this.#namedTiles.get(key)?.forEach((id) => this.#namesStale.add(id));
+        this.#names.forEach(({ laid }, id) => {
+          if (laid === null) {
+            return;
+          }
+
+          const { box, size } = laid.placed,
+            reach = size + span * 1.5;
+
+          // Where it is, or a world further on, as a name across the seam is laid past the edge.
+          if (
+            [u, u + periodU].some(
+              (at) =>
+                at >= box.x - reach &&
+                at <= box.x + box.width + reach &&
+                v >= box.y - reach &&
+                v <= box.y + box.height + reach
+            )
+          ) {
+            this.#namesStale.add(id);
+          }
+        });
+      });
+    }
+
+    if (this.#namesStale.size > 0 || !this.#namesLaid) {
+      this.#layNames();
+    }
+  }
+
   // The fades under way at `now`: those fading out drawn where they stood, as solid as they are; those fading in, as
   //  solid as they are, while they're still the unit on top of their square; those over, solid or taken away. With
   //  less motion asked for, units to move at once, or units hidden, all are over at once.
@@ -4255,6 +4625,7 @@ export class MapView3D implements MapRenderer {
     });
     this.#yieldsChanged(squares, reshaped);
     this.#bordersChanged(squares, reshaped);
+    this.#namesChanged(squares, reshaped);
 
     // Where the cities stand, worked out again where the land under them may have changed: a world sent again with a
     //  square newly seen says which, as for the yields.
@@ -4670,6 +5041,7 @@ export class MapView3D implements MapRenderer {
     this.#yieldsChanged([], reshaped);
     this.#bannersReshaped(reshaped);
     this.#bordersChanged([], reshaped);
+    this.#namesChanged([], reshaped);
   }
 
   // Where the cities' banners stand, and the land they're hidden behind (`#bannerGround`), read again where the land's
@@ -5011,6 +5383,9 @@ export class MapView3D implements MapRenderer {
     const idling = this.#idle(started, true);
 
     this.#drawAsides(views, started);
+
+    // The landmarks' names, read again from where the camera's come to rest.
+    this.#settleNames();
 
     this.#stage.render();
     this.#drawBanners();

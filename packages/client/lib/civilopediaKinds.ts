@@ -1,5 +1,6 @@
 import { Registry } from '@civ-clone/ui-platform/lib/registry';
 import { advanceName } from './advances';
+import { leaderName } from './names';
 import { t } from 'i18next';
 
 /**
@@ -86,6 +87,8 @@ export const civilopediaKinds = new Registry<CivilopediaKindEntry>(
       95,
       (name) => t(`Civilopedia.class.${name}`, { defaultValue: name }),
     ],
+    // The leaders (#2361), as the setup names them.
+    ['leader', 97, (name) => leaderName(name)],
     ['concept', 100, undefined],
   ] as [string, number, ((name: string) => string) | undefined][]
 ).forEach(([id, order, name]) =>

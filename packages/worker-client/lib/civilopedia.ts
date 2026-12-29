@@ -19,7 +19,15 @@ import BuildItem from '@civ-clone/core-city-build/BuildItem';
 import CityBuild from '@civ-clone/core-city-build/CityBuild';
 import { orderedBuildItems } from '@civ-clone/core-city-build/Rules/BuildItemOrder';
 import CityImprovement from '@civ-clone/core-city-improvement/CityImprovement';
+import Civilization from '@civ-clone/core-civilization/Civilization';
 import Game from '@civ-clone/core-game/Game';
+import Leader from '@civ-clone/core-civilization/Leader';
+import {
+  AggressionScale,
+  DevelopmentScale,
+  MilitarismScale,
+} from '@civ-clone/core-civilization/LeaderScale';
+import { leaderPlace } from '@civ-clone/core-civilization/leaderPlace';
 import Government from '@civ-clone/core-government/Government';
 import Part from '@civ-clone/core-spaceship/Part';
 import Player from '@civ-clone/core-player/Player';
@@ -34,7 +42,7 @@ import Wonder from '@civ-clone/core-wonder/Wonder';
 import Yield from '@civ-clone/core-yield/Yield';
 import { defaultGame } from '@civ-clone/core-game/defaultGame';
 import { ageOf } from '@civ-clone/base-science-age/lib/ageOf';
-import { entriesInForce } from './requirements';
+import { inThisGame } from './requirements';
 import { contributedCivilopedia } from '../contributions';
 import { typeNameOf } from '@civ-clone/core-data-object/DataObject';
 import {
@@ -45,6 +53,7 @@ import {
   CivilopediaEntry,
   UnitStats,
   UnavailableBuildItem,
+  leaderEntryKey,
   yieldEntryKey,
 } from '@civ-clone/ui-protocol/civilopedia';
 
@@ -486,7 +495,10 @@ export const civilopediaData = (
   game: Game = defaultGame,
   situation: Situation | null = null
 ): CivilopediaEntry[] => {
-  const kept = new Set(entriesInForce(game.requirements, game.rules)),
+  // What is in this game, and the entries about it: a thing a rule set has that the game has taken out, or that needs
+  //  what it has taken out, has no entry (a government whose advance a scenario hasn't, #2353).
+  const here = inThisGame(game),
+    kept = new Set(here.entries.map(({ entry }) => entry)),
     advances = (game.advances.entries() as Class[]).filter(
       (Item) => Item.prototype instanceof Advance
     ) as (typeof Advance)[],
@@ -548,10 +560,10 @@ export const civilopediaData = (
     ).flatMap((Item) => {
       const kind = kindOf(Item);
 
-      return kind === null ? [] : [entry(Item, kind, true)];
+      return kind === null || !here.has(Item) ? [] : [entry(Item, kind, true)];
     }),
     ...(game.availableGovernments.entries() as Class[])
-      .filter((Item) => Item.prototype instanceof Government)
+      .filter((Item) => Item.prototype instanceof Government && here.has(Item))
       .map((Item) => entry(Item, 'government')),
     ...(game.availableTileImprovements.entries() as Class[])
       .filter((Item) => Item.prototype instanceof TileImprovement)
@@ -735,6 +747,47 @@ export const civilopediaData = (
       ),
     ];
   });
+
+  // Each leader of a civilization the game has (#2361): who they lead, and where their traits put them on the scales
+  //  a trait has a place on. Not the scales split out of those, which follow them until a player is given a place of
+  //  their own; nor a leader only a city state has, which no empire is led by.
+  //  It is the leader's own standing: a seat given places of its own in the setup plays otherwise.
+  (game.civilizations.entries() as (typeof Civilization)[]).forEach(
+    (CivilizationType) =>
+      (
+        game.leaders.getByCivilization(CivilizationType) as (typeof Leader)[]
+      ).forEach((LeaderType) => {
+        const name = typeNameOf(LeaderType),
+          key = leaderEntryKey(name);
+
+        // Two leaders of one name would share a key: the first is listed.
+        if (all.some((made) => made.key === key)) {
+          return;
+        }
+
+        all.push({
+          key,
+          name,
+          kind: 'leader',
+          requires: [],
+          leadsTo: [],
+          cost: null,
+          stats: null,
+          effects: [],
+          leader: {
+            civilization: typeNameOf(CivilizationType),
+            places: Object.fromEntries(
+              [AggressionScale, MilitarismScale, DevelopmentScale].map(
+                (ScaleType): [string, number] => [
+                  typeNameOf(ScaleType),
+                  leaderPlace(LeaderType, ScaleType, game.traits),
+                ]
+              )
+            ),
+          },
+        });
+      })
+  );
 
   return all;
 };

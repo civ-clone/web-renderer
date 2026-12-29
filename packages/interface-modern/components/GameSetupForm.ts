@@ -589,7 +589,8 @@ export class GameSetupForm extends Window {
         row =
           found?.classList.contains('setup-personality-row') &&
           !focused.control.startsWith('[name="place-') &&
-          !focused.control.startsWith('[name="reset-')
+          !focused.control.startsWith('[name="reset-') &&
+          !focused.control.startsWith('[name="personality-code')
             ? found.previousElementSibling
             : found;
 

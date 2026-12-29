@@ -147,7 +147,7 @@ i18next.addResources('en', 'notification', {
     '{{- city, cityName}} is ours, given by $t({{previousPlayer.civilization._}}.nation, { "defaultValue": "{{previousPlayer.civilization._}}", "ns": "civilization" }).',
   'City.given-to-us.title': 'A new city',
   'City.abandoned.body':
-    '{{- city, cityName}} has been abandoned as its Settlers set out.',
+    '{{- city, cityName}} has been abandoned as its {{- settlers}} set out.',
   'City.abandoned.title': 'City abandoned!',
   'City.destroyed.body': `{{- city, cityName}} has been destroyed!`,
   'City.destroyed.title': 'City destroyed!',
@@ -321,6 +321,16 @@ i18next.addResources('en', 'notification', {
   'Talks.refused.body':
     'Our emissary cannot reach $t(Generic.civilization-name.nation, { "civilization": "{{player.civilization._}}", "ns": "default" }) now.',
   'Talks.refused.title': 'No talks',
+  // A named part of the map found (#2124): the words are the page's, from the landmark's name.
+  'Landmark.found.body': '{{text}}',
+  'Landmark.found.title': '{{title}}',
+  // An objective done, one failed and one now to do (#2124): the words are the objective's own, from its plugin.
+  'Objective.active.body': '{{text}}',
+  'Objective.active.title': 'New objective: {{title}}',
+  'Objective.completed.body': '{{text}}',
+  'Objective.completed.title': 'Objective completed: {{title}}',
+  'Objective.failed.body': '{{text}}',
+  'Objective.failed.title': 'Objective failed: {{title}}',
   // What became of an offer to another person (#1835), and of one to us.
   'Offers.accepted.body':
     '$t(Generic.civilization-name.nation-start, { "civilization": "{{player.civilization._}}", "ns": "default" }) accepted our offer of {{offered}}.',

@@ -36,6 +36,7 @@ import {
   MAP3D_GLOBAL,
   Map3DScript,
   MapView3DDeps,
+  NamedLandmark,
 } from '@civ-clone/ui-map/MapView3DFactory';
 import cityLabels from '@civ-clone/ui-map/components/Map/cityLabels';
 import { CityNames } from '@civ-clone/ui-map/components/Map/CityNames';
@@ -87,6 +88,14 @@ import map3dChosen, {
   map3dHere,
 } from '@civ-clone/ui-client/lib/map3dChoice';
 import { instance as options } from '@civ-clone/ui-platform/GameOptionsRegistry';
+import {
+  onLandmarksChanged,
+  shownLandmarks,
+} from '@civ-clone/ui-client/lib/landmarks';
+import {
+  landmarkNamesShown,
+  onLandmarkNamesChanged,
+} from '@civ-clone/ui-client/lib/landmarkNames';
 import {
   onTileIconsChanged,
   tileIconsShown,
@@ -577,6 +586,22 @@ export const makeMapView = (
         hasTileMarks() ? tileMarksFor : null,
       // Whether all of them have their badges, changed in Options or with `v` as the game goes on.
       tileIcons: { get: tileIconsShown, onChange: onTileIconsChanged },
+      // The names of the map's landmarks, written along them unless the player has them hidden (Options, or `n`):
+      //  told as a landmark is found, more of one is seen, or the player's choice changes.
+      landmarkNames: {
+        get: (): readonly NamedLandmark[] =>
+          landmarkNamesShown() ? shownLandmarks()?.all() ?? [] : [],
+        whose: (): string => shownLandmarks()?.whose ?? '',
+        onChange: (changed: () => void): (() => void) => {
+          const stopLandmarks = onLandmarksChanged(changed),
+            stopShown = onLandmarkNamesChanged(changed);
+
+          return (): void => {
+            stopLandmarks();
+            stopShown();
+          };
+        },
+      },
       artChanged: (changed: () => void): (() => void) => {
         const stopImages = onPreloadedImagesChanged(changed),
           stopYields = yieldKinds.onChange(changed),

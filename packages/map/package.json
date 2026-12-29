@@ -19,6 +19,7 @@
     "./components/Map/CityMapShade": "./components/Map/CityMapShade.ts",
     "./components/Map/CityNames": "./components/Map/CityNames.ts",
     "./components/Map/Fog": "./components/Map/Fog.ts",
+    "./components/Map/LandmarkNames": "./components/Map/LandmarkNames.ts",
     "./components/Map/Landscape": "./components/Map/Landscape.ts",
     "./components/Map/UnitMarker": "./components/Map/UnitMarker.ts",
     "./components/Map/Units": "./components/Map/Units.ts",

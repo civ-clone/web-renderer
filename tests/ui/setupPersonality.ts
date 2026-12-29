@@ -1,5 +1,5 @@
 // A computer seat's personality in the game setup (civ-clone/web-renderer#2361), in both interfaces, built under
-//  linkedom and answered by a fake worker: not offered unless the page's address asks, the button and its dials for a
+//  linkedom and answered by a fake worker: the scales shown to change a game for everyone and the rest only where the page's address asks, the button and its dials for a
 //  computer's seat only, a dial left alone shown where the worker says the seat would stand, what Start sends for a
 //  dial moved and for one left alone again, and what a setup made from another keeps.
 
@@ -15,6 +15,11 @@ import GameSetup, {
 } from '@civ-clone/ui-client/lib/gameSetup';
 import GameSetupForm from '@civ-clone/ui-interface-modern/components/GameSetupForm';
 import GameSetupWindow from '@civ-clone/ui-interface-classic/components/GameSetupWindow';
+import {
+  personalityCode,
+  personalityFromCode,
+} from '@civ-clone/ui-client/lib/personalityCode';
+import { scalesOffered } from '@civ-clone/ui-client/lib/leadersAsked';
 import Request from '@civ-clone/core-data-client/Request';
 import Transport from '@civ-clone/ui-client/Transport';
 import i18next from 'i18next';
@@ -46,7 +51,8 @@ const expect = (description: string, actual: unknown, expected: unknown) => {
   }
 };
 
-const SCALES = ['AggressionScale', 'BoldnessScale', 'NerveScale'],
+// Boldness is offered last and drawn second, under the scale it follows: what is drawn is not the order offered.
+const SCALES = ['AggressionScale', 'NerveScale', 'BoldnessScale'],
   // Caesar is aggressive, and boldness follows aggression: the seat's own, where it has one.
   LEADERS: { [leader: string]: number } = { JuliusCaesar: 1, Hammurabi: -1 },
   civilizations = [
@@ -87,7 +93,16 @@ const fakeWorker = () => {
             ];
 
             if (query === null) {
-              return { scales: SCALES, unset: {} };
+              return {
+                scales: SCALES,
+                unset: {},
+                // Boldness, offered last, follows Aggression first of two, so it's drawn second; and one that names
+                //  itself and a scale nobody offers, which leads its own.
+                follows: {
+                  BoldnessScale: ['AggressionScale', 'NerveScale'],
+                  NerveScale: ['NerveScale', 'MilitarismScale'],
+                },
+              };
             }
 
             const leader = LEADERS[query.leader ?? ''] ?? 0;
@@ -155,6 +170,7 @@ const open = async (Setup: Asked) => {
             dial.querySelector('.high')!.textContent,
           ],
           input: dial.querySelector('input') as HTMLInputElement,
+          follows: dial.hasAttribute('data-follows'),
           reset: dial.querySelector('button') as HTMLButtonElement,
           unset: dial.hasAttribute('data-unset'),
         })
@@ -187,16 +203,72 @@ const run = async (): Promise<void> => {
   });
   await import('@civ-clone/ui-menus/translations/en');
 
-  // Not offered, unless the page's address asks.
-  const plain = await open(GameSetupForm);
+  // The three shown to change a game, for everyone; every scale only where the page's address asks.
+  for (const Setup of [GameSetupForm, GameSetupWindow] as Asked[]) {
+    const id = Setup === GameSetupForm ? 'form' : 'window',
+      plain = await open(Setup),
+      plainSeats = plain.rows().length;
+
+    click(plain.toggles()[0]!);
+    await settle();
+
+    expect(
+      `${id}: a page that doesn’t ask offers each computer’s seat the scales shown to change a game, of those the rules have`,
+      [
+        plain.toggles().length,
+        plain.dials().map(({ scale }) => scale),
+        // The one dial is a group of its own, following nothing.
+        plain.rows()[2]!.querySelectorAll('.setup-personality-group').length,
+        plain.dials().some(({ follows }) => follows),
+        plain.rows()[2]!.querySelector('[role=group] [role=group]'),
+        // Nor is its code shown: not offered yet.
+        plain.rows()[2]!.querySelector('[name=personality-code]'),
+      ],
+      [plainSeats - 1, ['AggressionScale'], 1, false, null, null]
+    );
+  }
+
+  // A worker that can't say what scales there are: the setup still opens, with none to offer.
+  const silent = fakeWorker(),
+    asked = silent.transport.request.bind(silent.transport);
+
+  (silent.transport as { request: unknown }).request = async (
+    request: Request
+  ): Promise<unknown> => {
+    if (request.channel() === 'leaderScales') {
+      throw new Error('no such request');
+    }
+
+    return asked(request);
+  };
 
   expect(
-    'a page that doesn’t ask offers no personality, and asks the worker for no scales',
+    'a worker that fails to say what scales there are leaves the setup with none',
+    (await requestSetupData(silent.transport as unknown as Transport))
+      .leaderScales,
+    []
+  );
+  expect(
+    'which scales those are: the three a leader’s traits stand on, and all of them where asked',
     [
-      plain.toggles().length,
-      plain.log.some(({ channel }) => channel === 'leaderScales'),
+      scalesOffered(
+        [
+          'AggressionScale',
+          'MilitarismScale',
+          'DevelopmentScale',
+          'LearningScale',
+          'NerveScale',
+        ],
+        false
+      ),
+      scalesOffered(['AggressionScale', 'LearningScale'], true),
+      scalesOffered(['LearningScale'], false),
     ],
-    [0, false]
+    [
+      ['AggressionScale', 'MilitarismScale', 'DevelopmentScale'],
+      ['AggressionScale', 'LearningScale'],
+      [],
+    ]
   );
 
   (globalThis as any).location = { search: '?leaders=1' };
@@ -227,6 +299,33 @@ const run = async (): Promise<void> => {
     click(view.toggles()[0]!);
     await settle();
 
+    expect(
+      `${id}: the dials are in groups, each scale with those that follow it under it, marked`,
+      [
+        Array.from(
+          view.rows()[2]!.querySelectorAll('.setup-personality-group')
+        ).map((group) =>
+          Array.from(group.querySelectorAll('.setup-personality-dial')).map(
+            (dial) => dial.getAttribute('data-scale')
+          )
+        ),
+        view.dials().map(({ follows }) => follows),
+        // A group with followers is named by the scale that leads it; one alone isn't a group to a reader.
+        Array.from(
+          view.rows()[2]!.querySelectorAll('.setup-personality-group')
+        ).map((group) =>
+          group.getAttribute('role') === 'group'
+            ? document.getElementById(group.getAttribute('aria-labelledby')!)
+                ?.textContent
+            : null
+        ),
+      ],
+      [
+        [['AggressionScale', 'BoldnessScale'], ['NerveScale']],
+        [false, true, false],
+        ['Aggression', null],
+      ]
+    );
     expect(
       `${id}: opened, a row of dials follows the seat's, one for each scale, named, with its ends`,
       [
@@ -384,6 +483,116 @@ const run = async (): Promise<void> => {
       false
     );
 
+    // The seat's places as a code (#2361): what the dials say, and a code put in moves them.
+    const code = (): HTMLInputElement =>
+        view.rows()[2]!.querySelector('[name=personality-code]')!,
+      problem = (): string =>
+        view.rows()[2]!.querySelector('.setup-personality-code .problem')!
+          .textContent ?? '',
+      was = view.form.seats()[1]!.personality;
+
+    move(view.dials()[0]!.input, 3);
+    await settle();
+
+    expect(
+      `${id}: the code says where the dials are, in the order the scales are offered`,
+      [
+        code().value.includes('Aggression+3'),
+        code().value,
+        code().getAttribute('aria-invalid'),
+      ],
+      [
+        true,
+        personalityCode(
+          view.form.seats()[1]!.personality ?? {},
+          ['AggressionScale', 'NerveScale', 'BoldnessScale'],
+          5
+        ),
+        null,
+      ]
+    );
+
+    choose(code(), 'boldness-2, NerveScale+9 aggression:0');
+    await settle();
+
+    expect(
+      `${id}: a code put in moves the seat and its dials, by any case, an end at most, the middle kept`,
+      [
+        view.form.seats()[1]!.personality,
+        view.dials().map(({ scale, input }) => [scale, input.value]),
+        code().value,
+        problem(),
+      ],
+      [
+        { BoldnessScale: -0.4, NerveScale: 1, AggressionScale: 0 },
+        [
+          ['AggressionScale', '0'],
+          ['BoldnessScale', '-2'],
+          ['NerveScale', '5'],
+        ],
+        'Aggression+0 Nerve+5 Boldness-2',
+        '',
+      ]
+    );
+
+    choose(code(), 'Luck+1 Nerve+1 oops');
+    await settle();
+
+    expect(
+      `${id}: a code that names no scale here changes nothing, and says which parts`,
+      [
+        view.form.seats()[1]!.personality,
+        code().getAttribute('aria-invalid'),
+        problem(),
+      ],
+      [
+        { BoldnessScale: -0.4, NerveScale: 1, AggressionScale: 0 },
+        'true',
+        'Not understood: Luck+1 oops',
+      ]
+    );
+
+    // Enter in the field puts the code in and starts nothing; any case of a name's ending is read.
+    const enter = new Event('keydown', { bubbles: true, cancelable: true });
+    const sent = (): number =>
+        view.log.filter(({ channel }) => channel === 'setOptions').length,
+      before = sent();
+
+    (enter as unknown as { key: string }).key = 'Enter';
+    code().value = 'NERVESCALE-1';
+    code().dispatchEvent(enter);
+    await settle();
+
+    expect(
+      `${id}: Enter in the code puts it in, and goes no further`,
+      [
+        view.form.seats()[1]!.personality,
+        enter.defaultPrevented,
+        sent() - before,
+        code().getAttribute('aria-label'),
+      ],
+      [{ NerveScale: -0.2 }, true, 0, 'Code 2']
+    );
+
+    // Emptied: every dial is left to the leader again.
+    choose(code(), '');
+    await settle();
+
+    expect(
+      `${id}: an empty code leaves every dial to the leader`,
+      [
+        view.form.seats()[1]!.personality,
+        view.toggles()[0]!.hasAttribute('data-set'),
+        code().getAttribute('aria-invalid'),
+      ],
+      [undefined, false, null]
+    );
+
+    if (was !== undefined) {
+      choose(code(), personalityCode(was, SCALES, 5));
+      await settle();
+    }
+
     // Set again, then closed: it stays the seat's, and marked.
     move(view.dials()[1]!.input, -2);
     await settle();
@@ -458,6 +667,33 @@ const run = async (): Promise<void> => {
         { kind: 'computer', name: '' },
       ],
     });
+
+  expect(
+    "a code: only the scales with a place, the middle as +0; read back by any spelling, and what it can't read",
+    [
+      personalityCode({ B: -0.4, A: -0 }, ['A', 'B', 'C'], 5),
+      personalityFromCode('a+5;BScale-07  C3 D+1 A+ +2', ['A', 'B', 'C'], 5),
+    ],
+    [
+      'A+0 B-2',
+      { places: { A: 1, B: -1, C: 0.6 }, unknown: ['D+1', 'A+', '+2'] },
+    ]
+  );
+  expect(
+    'groups straight from the setup, and one whose leader itself follows is listed alone',
+    [
+      setup.leaderScaleGroups(),
+      new GameSetup({
+        ...data,
+        leaderScales: ['A', 'B', 'C'],
+        leaderFollows: { B: ['A'], C: ['B'] },
+      }).leaderScaleGroups(),
+    ],
+    [
+      [['AggressionScale', 'BoldnessScale'], ['NerveScale']],
+      [['A', 'B'], ['C']],
+    ]
+  );
 
   setup.setPlace(setup.seats[0]!, 'AggressionScale', 0.2);
   setup.setPlace(setup.seats[0]!, 'BoldnessScale', 7);

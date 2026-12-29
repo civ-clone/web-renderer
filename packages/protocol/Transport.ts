@@ -55,6 +55,9 @@ export type SaveDetails = {
   turn: number;
   // Negative for BCE.
   year: number;
+  // How many years a turn is, where it is part of a year (a scenario's two turns to the year, 0.5), for Continue to
+  //  say which part of the year it is: left out in a game of whole years, and in older saves.
+  yearsPerTurn?: number;
   // Which game it's of, the same in every save of it (#1180), which the worker says: missing from older saves.
   game?: string;
 };
@@ -152,6 +155,10 @@ declare global {
     mapEvent: TransportData<MapEvent, never>;
     // The difficulty levels the rules offer, for the new game menu (#173).
     difficulties: TransportData<DifficultyOption[], null>;
+    // What the game has none of, by name (#2353): `wonders`.
+    gameLacks: TransportData<string[], null>;
+    // The units that found cities in this game, by class name (#2353).
+    cityFounders: TransportData<string[], null>;
     // The world sizes the rules offer a new game, and what a size typed in may be (#1175).
     worldSizes: TransportData<WorldSizesAnswer, null>;
     // The rule sets a new game can switch (#158): as they start, or as they are with some choices and a change made.

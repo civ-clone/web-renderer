@@ -18,6 +18,11 @@ export type ReportEntry = {
    *  offered while the whole map is watched, which is nobody's game.
    */
   everyones?: boolean;
+  /**
+   * What a game must have for it to be offered, by the name the worker says a game lacks it by (`gameLacks`): the
+   *  Wonders of the World needs `wonders` (#2353). Offered in any game where this isn't given.
+   */
+  needs?: string;
 };
 
 const groups = ['reports', 'reference'],
@@ -127,6 +132,7 @@ export const reportEntries = new Registry<ReportEntry>(
     group: 'reports',
     key: gameKeys[id],
     everyones: id === 'wondersReport' || id === 'topCities',
+    ...(id === 'wondersReport' ? { needs: 'wonders' } : {}),
   })
 );
 

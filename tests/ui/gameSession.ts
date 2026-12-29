@@ -442,9 +442,9 @@ const run = async (): Promise<void> => {
     ]
   );
   expect(
-    "the page's disposers stay first, then the screen's (#2184), the help's (#1295), the render frame's, the state's, one per receiver, the plugins' art's and their late sprites' (#1822, #1929), what shows a window's place on the map, what opens the player's actions for a unit order's window and what draws once it lets go of the map (#2343), and the map's art's and the hand-over's, and the trade rates window's close (#1058)",
+    "the page's disposers stay first, then the screen's (#2184), the help's (#1295), the render frame's, the state's, one per receiver, the plugins' art's and their late sprites' (#1822, #1929) and what they borrow's (#2353), what shows a window's place on the map, what opens the player's actions for a unit order's window and what draws once it lets go of the map (#2343), and the map's art's and the hand-over's, and the trade rates window's close (#1058), and what follows the player's objectives and their landmarks (#2124)",
     transportDisposers.length,
-    1 + 1 + 3 + 16 + 1 + 2 + 1 + 1 + 1 + 2 + 1
+    1 + 1 + 3 + 16 + 1 + 3 + 1 + 1 + 1 + 2 + 1 + 1 + 1
   );
   expect('nothing went wrong starting', errors, []);
 
@@ -1224,6 +1224,100 @@ const run = async (): Promise<void> => {
 
   MapView2D.prototype.centre = mapViewCentre;
   document.querySelectorAll('.welcome').forEach((welcome) => welcome.remove());
+
+  // A game's objectives (#2124), as the session follows them: what is said of them, to whom and when.
+  const objective = (id: string, status: string) => ({
+      id,
+      group: 'fixture',
+      status,
+      condition: { type: 'cities-owned', count: 1 },
+      progress: { current: 0, target: status === 'locked' ? 0 : 1 },
+      requires: [],
+      reward: null,
+      endsGame: null,
+      completedTurn: null,
+      failedTurn: null,
+    }),
+    storyWith = (turn: number, first: string, second: string): ObjectMap => {
+      const map = makeMap(turn);
+
+      Object.assign(map.objects['Player-1']!, {
+        objectives: [objective('one', first), objective('two', second)],
+      });
+
+      return map;
+    },
+    objectivesSaid = (
+      pendingSave: string | null,
+      turn: number,
+      observer?: () => ObserverState
+    ): string[][] => {
+      const said: string[] = [],
+        notices = new Notices(),
+        steps: string[][] = [];
+
+      notices.add = (notification): void =>
+        void said.push(`${notification.key} ${notification.data?.objective}`);
+      receivers.splice(0);
+
+      const followed = new GameSession({
+        elements,
+        transport,
+        notifications: new Notifications(),
+        notices,
+        haltedUnits: new HaltedUnits(),
+        debugFlags: new DebugFlags(false),
+        notificationBar: new NotificationBar(elements.notificationArea),
+        pendingSave,
+        cheatsEnabled: false,
+        setGameStarted: (): void => {},
+        transportDisposers: [],
+        ...(observer === undefined ? {} : { observer }),
+      });
+
+      followed.start(storyWith(turn, 'active', 'locked'));
+      // What starting said, with the page ready for a notice.
+      steps.push(said.splice(0));
+      // The same again, as each turn sends it, then the first done.
+      deliver('gameData', storyWith(turn + 1, 'active', 'locked'));
+      steps.push(said.splice(0));
+      deliver('gameData', storyWith(turn + 1, 'complete', 'active'));
+      steps.push(said.splice(0));
+      followed.dispose();
+      document
+        .querySelectorAll('.welcome')
+        .forEach((welcome) => welcome.remove());
+
+      return steps;
+    },
+    changed = ['Objective.completed one', 'Objective.active two'];
+
+  expect(
+    'a new game says the objective it starts with once it is drawn, nothing while it stays the same, and each change once',
+    objectivesSaid(null, 1),
+    [['Objective.active one'], [], changed]
+  );
+  expect(
+    'a loaded game says nothing of what it was left with, and then each change',
+    objectivesSaid('a save', 7),
+    [[], [], changed]
+  );
+  expect(
+    'nor does a game with no save that is met part of the way through, as one joined from another page is',
+    objectivesSaid(null, 7),
+    [[], [], changed]
+  );
+  expect(
+    'and a watcher is told nothing at all',
+    objectivesSaid(null, 1, () => ({
+      players: [
+        { id: 'Player-1', civilization: 'Egyptian', leader: 'RamessesII' },
+      ],
+      view: { kind: 'players', playerIds: ['Player-1'] },
+      paused: false,
+    })),
+    [[], [], []]
+  );
 
   // A world on a grid that can't be drawn here (#89): said, and back to the menu, with no game started.
   const alerts: string[] = [];
