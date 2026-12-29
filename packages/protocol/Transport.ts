@@ -223,6 +223,8 @@ declare global {
     // `details` (#749), what the save is of for the main menu to show, comes back with the file as it was sent.
     // `handOver` (#1118), the game carried over a reload: the file comes back on `handOverGame`, and is kept nowhere.
     // `passOn` (#2128), the game to be sent to the person whose turn it is: the file comes back on `saveGame`, saying so.
+    // `endedFor` (#2347), with `passOn`, a game that has ended, to be sent to a person who is away so that they see
+    //  its ending: the file opens as them, and comes back saying whose it is.
     save: TransportData<
       null,
       {
@@ -230,11 +232,25 @@ declare global {
         autosave?: 'start' | 'autosave';
         handOver?: boolean;
         passOn?: boolean;
+        endedFor?: string;
         details?: SaveDetails;
       }
     >;
     saveGame: TransportData<
-      { name: string; data: string; details?: SaveDetails; passOn?: boolean },
+      {
+        name: string;
+        data: string;
+        details?: SaveDetails;
+        passOn?: boolean;
+        endedFor?: string;
+      },
+      never
+    >;
+    // The game has ended with people in it who are away (#2347), who see its ending only from a file: who they
+    //  are, for the page to offer each of them theirs (`save`'s `endedFor`). Their civilization is said only where
+    //  the player here has met them. Sent before the ending itself (`gameOver`).
+    endedAway: TransportData<
+      { player: string; name: string | null; civilization: string | null }[],
       never
     >;
     // The turn has come of a person who isn't at this page (#2128), and the game waits for them: it is theirs to be

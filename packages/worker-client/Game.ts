@@ -248,6 +248,7 @@ export class Game implements IGame {
     this.#reportTurns();
     this.#keepRubble();
     this.#leaveDestroyed();
+    this.#offerEnded();
 
     transport.receive('save', (request): void => this.#saveReceived(request));
     transport.receive('load', (request): void => this.#loadReceived(request));
@@ -491,7 +492,7 @@ export class Game implements IGame {
   }
 
   // The game written out as a save's file: the engine's own, and what the game doesn't keep itself.
-  #file(name: string, passOn: boolean = false) {
+  #file(name: string, passOn: boolean = false, endedFor?: string) {
     const file: SaveGame & {
       pluginSet?: string;
       addOns?: string[];
@@ -539,6 +540,7 @@ export class Game implements IGame {
     // Whose the file is to open, in a game with more than one person in it: the next player's, where it is being
     //  passed on to them, and otherwise the player's at this page, whoever's turn it is saved at.
     const opener =
+      endedFor ??
       (passOn ? this.#passingTo : null) ??
       this.#localPlayerClient?.player().id() ??
       null;
@@ -596,14 +598,25 @@ export class Game implements IGame {
     autosave,
     handOver = false,
     passOn = false,
+    endedFor: askedFor,
     details,
   }: {
     name: string;
     autosave?: 'start' | 'autosave';
     handOver?: boolean;
     passOn?: boolean;
+    endedFor?: string;
     details?: SaveDetails;
   }): void {
+    // A file that opens as somebody else is only made of a game that has ended, for one of those who are away from
+    //  it (#2347): asked for at any other time, it is the page's own save.
+    const endedFor =
+      passOn &&
+      askedFor !== undefined &&
+      this.#endedAway().some((player) => player.id() === askedFor)
+        ? askedFor
+        : undefined;
+
     // What it's of says which game it is too, for the page to tell without reading the file (#1180).
     const kept: SaveDetails | undefined =
       details === undefined
@@ -613,7 +626,7 @@ export class Game implements IGame {
     let data: string;
 
     try {
-      data = JSON.stringify(this.#file(name, passOn));
+      data = JSON.stringify(this.#file(name, passOn, endedFor));
     } catch (error) {
       // Reported rather than thrown: the worker would otherwise die silently
       // mid-game, and a save that cannot be written is not a reason to lose
@@ -653,6 +666,7 @@ export class Game implements IGame {
         data,
         details: kept,
         ...(passOn ? { passOn: true } : {}),
+        ...(endedFor === undefined ? {} : { endedFor }),
       });
 
       return;
@@ -1513,6 +1527,51 @@ export class Game implements IGame {
       // Not one whose civilization is destroyed (#2347): the game goes on without them, and nothing in it is theirs
       //  to say.
     ].filter((id) => !this.#destroyed.has(id));
+  }
+
+  // Who is away from a game that has ended, and still in it (#2347): each sees its ending only from a file that opens
+  //  as them. Nobody while the game goes on. Not somebody whose civilization was destroyed, who has no seat left
+  //  for a file to open.
+  #endedAway(): Player[] {
+    if (registries.gameResults.get() === null) {
+      return [];
+    }
+
+    const players = playerRegistryInstance.entries();
+
+    return [...this.#away.keys()]
+      .filter((id) => !this.#destroyed.has(id))
+      .map((id) => players.find((player) => player.id() === id))
+      .filter((player): player is Player => player !== undefined);
+  }
+
+  // The game has ended with people away from it (#2347): the page is told who, before it is told the ending, to
+  //  offer each of them a file of it. Only the page of somebody playing: a game being watched isn't theirs to send.
+  #offerEnded(): void {
+    engine.on('game:over', (): void => {
+      const reader = this.#localPlayerClient?.player() ?? null,
+        away = this.#endedAway();
+
+      if (reader === null || away.length === 0) {
+        return;
+      }
+
+      this.#transport.send(
+        'endedAway',
+        away.map((player) => {
+          const client = this.#away.get(player.id()),
+            seat = client === undefined ? undefined : this.#seats.get(client);
+
+          return {
+            player: player.id(),
+            name: seat?.name ?? null,
+            civilization: hasMet(reader, player, registries)
+              ? player.civilization().sourceClass().name
+              : null,
+          };
+        })
+      );
+    });
   }
 
   // A person's civilization is destroyed and the game goes on for the others (#2347): nothing they said about
@@ -2377,6 +2436,12 @@ export class Game implements IGame {
   // The same for somebody who was playing from a page of their own, whose connection has gone: the game waits for them
   //  to be back, and is theirs to be sent meanwhile.
   #passOn(player: Player): void {
+    // A game that has ended waits for nobody (#2347): opened from a file of its ending at a turn that was somebody
+    //  else's, there is no turn to pass on.
+    if (registries.gameResults.get() !== null) {
+      return;
+    }
+
     const gone = [...this.#remotes.values()].find(
         ({ client }) => client.player() === player
       )?.client,

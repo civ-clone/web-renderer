@@ -496,6 +496,10 @@ i18next.addResources('en', 'default', {
   'CivilizationScoreReport.title': 'Civilization Score',
   'CivilizationScoreReport.total': 'Total',
   'GameOver.keep-playing': 'Keep playing',
+  // The game has ended with people in it who are away: each is sent a file of it.
+  'GameOver.pass-on.body':
+    'The other players see how the game ended from a file. Download each of theirs and send it to them: they open it with Load Game.',
+  'GameOver.pass-on.download': 'Download the game for {{- name}}',
   // Your civilization is destroyed, and the others play on.
   'GameOver.keep-watching': 'Keep watching',
   'GameOver.main-menu': 'Main menu',

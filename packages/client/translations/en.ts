@@ -364,6 +364,8 @@ i18next.addResources('en', 'default', {
   // Or it ended some other way.
   'GameOver.after-yours.ended':
     'Your civilization was destroyed, and the game has now ended for the other players too.',
+  // Somebody away from the game whose name and civilization aren't known here.
+  'GameOver.pass-on.unknown': 'Player {{number}}',
   // And where they are joined to this page's game.
   'GameOver.goes-on.hosting':
     'The game goes on for the other players, who are joined to it at this page: leaving for the main menu takes it from them.',

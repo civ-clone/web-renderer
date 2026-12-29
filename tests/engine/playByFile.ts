@@ -35,6 +35,9 @@ import { instance as playerRegistryInstance } from '@civ-clone/core-player/Playe
 import { instance as turnInstance } from '@civ-clone/core-turn-based-game/Turn';
 import Game from '@civ-clone/ui-worker-client/Game';
 import GameResult from '@civ-clone/core-turn-based-game/GameResult';
+import endGame from '@civ-clone/core-turn-based-game/lib/endGame';
+import { instance as gameResultRegistryInstance } from '@civ-clone/core-turn-based-game/GameResultRegistry';
+import { instance as ruleRegistryInstance } from '@civ-clone/core-rule/RuleRegistry';
 import { instance as engineInstance } from '@civ-clone/core-engine/Engine';
 import civOnePlugins from './lib/plugins';
 import reconstituteData from '@civ-clone/core-data-client/reconstituteData';
@@ -303,6 +306,95 @@ const play = (name: string, from: string, to?: string): void => {
       finish();
     }
 
+    // The game ends at the page it is open at (#2347), with the other person away: what the page is told, and the
+    //  file made for them. Or the file made for them is opened.
+    if (name === 'ended' || name === 'openEnded') {
+      if (
+        !(await until(
+          () => has('turnStarted') || has('loadFailed') || has('gameOver')
+        ))
+      ) {
+        finish('the game was never opened');
+      }
+
+      const [here] = currentPlayerRegistryInstance.entries(),
+        ended: any = { here: here?.id() };
+
+      // A save asked for as an ending's, for `player`: whose the file says it is, and whose the page is told.
+      const savedFor = async (
+        player: string
+      ): Promise<[string | null, string | null]> => {
+        const before = sent.length;
+
+        receivers.get('save')!({
+          name: 'ended',
+          passOn: true,
+          endedFor: player,
+        });
+
+        await until(() =>
+          sent.slice(before).some(({ channel }) => channel === 'saveGame')
+        );
+
+        const saved = sent
+          .slice(before)
+          .find(({ channel }) => channel === 'saveGame');
+
+        if (saved !== undefined && to !== undefined && player === whose) {
+          writeFileSync(to, saved.data.data);
+          ended.handovers = JSON.parse(saved.data.data).handovers ?? [];
+        }
+
+        return [
+          JSON.parse(saved?.data.data ?? '{}').opensAs ?? null,
+          saved?.data.endedFor ?? null,
+        ];
+      };
+
+      if (name === 'ended') {
+        // While the game goes on, nobody's file is made but the page's own.
+        ended.early = await savedFor(whose!);
+
+        endGame(
+          'date',
+          null,
+          gameResultRegistryInstance,
+          ruleRegistryInstance,
+          turnInstance
+        );
+
+        await new Promise((resolve) => setTimeout(resolve, 200));
+
+        ended.theirs = await savedFor(whose!);
+        ended.own = await savedFor(here!.id());
+        ended.nobody = await savedFor('Player-999');
+      } else {
+        await new Promise((resolve) => setTimeout(resolve, 500));
+      }
+
+      ended.order = sent
+        .map(({ channel }) => channel)
+        .filter((channel) => /^(endedAway|gameOver|passOn)$/.test(channel));
+      ended.away = sent
+        .filter(({ channel }) => channel === 'endedAway')
+        .map(({ data }) => data);
+      ended.over = sent
+        .filter(({ channel }) => channel === 'gameOver')
+        .map(({ data }) => [data.reason, data.you.civilization]);
+      ended.loadFailed = has('loadFailed');
+      ended.civilizations = Object.fromEntries(
+        playerRegistryInstance
+          .entries()
+          .map((player) => [
+            player.id(),
+            player.civilization().sourceClass().name,
+          ])
+      );
+      (report as any).ended = ended;
+
+      finish();
+    }
+
     // By hand: the turn is handed over, with what the file kept, and then what isn't one player's to do is tried.
     if (
       !(await until(
@@ -348,7 +440,12 @@ const play = (name: string, from: string, to?: string): void => {
 };
 
 if (scenario !== null) {
-  if (!['start', 'pass', 'open', 'take'].includes(scenario) || !input) {
+  if (
+    !['start', 'pass', 'open', 'take', 'ended', 'openEnded'].includes(
+      scenario
+    ) ||
+    !input
+  ) {
     process.stderr.write(`FAIL playByFile: bad scenario '${scenario}'\n`);
     process.exit(1);
   }
@@ -593,6 +690,63 @@ if (scenario !== null) {
   expect(
     'somebody was told of something that happened while they were away',
     toldOfKept > 0,
+    true
+  );
+
+  // The game ends while one of them is away (#2347): they see its ending only from a file made for them.
+  const [endsAt, endsAway] = ROUNDS % 2 === 1 ? [ann, bob] : [bob, ann],
+    endedPath = join(directory, 'ended.json'),
+    ended = (run('ended', path(ROUNDS), endedPath, endsAway) as any).ended,
+    openEndedRun = run('openEnded', endedPath),
+    openEnded = (openEndedRun as any).ended;
+
+  expect(
+    'a game that ends with somebody away says who, before it says the ending, at the page it is open at',
+    [ended.here, ended.order, ended.away, ended.over],
+    [
+      endsAt,
+      ['endedAway', 'gameOver'],
+      [
+        [
+          {
+            player: endsAway,
+            name: endsAway === ann ? 'Ann' : 'Bob',
+            civilization: ended.away?.[0]?.[0]?.civilization ?? null,
+          },
+        ],
+      ],
+      [['date', ended.civilizations[endsAt]]],
+    ]
+  );
+  expect(
+    'a file of the ending is made to open as them; not as anybody while the game goes on, as the player here, or as nobody in it',
+    [ended.early, ended.theirs, ended.own, ended.nobody],
+    [
+      [endsAt, null],
+      [endsAway, endsAway],
+      [endsAt, null],
+      [endsAt, null],
+    ]
+  );
+  expect(
+    'opened, it shows them the ending as their own, and offers nothing to pass on',
+    [
+      openEndedRun.sentWhole,
+      openEnded.order,
+      openEnded.over,
+      openEnded.loadFailed,
+    ],
+    [[endsAway], ['gameOver'], [['date', ended.civilizations[endsAway]]], false]
+  );
+
+  expect(
+    'and to a browser that has seen the game as far as their last turn, it is that game gone on, not another',
+    ['same', 'newer'].includes(
+      compareHandovers(
+        rememberHandovers(histories[ROUNDS]!),
+        ended.handovers ?? []
+      ).is
+    ),
     true
   );
 

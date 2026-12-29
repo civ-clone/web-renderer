@@ -28,10 +28,23 @@ export class GameSaves {
 
   /** For the person whose turn has come, who isn't at this page (#2128): theirs to be sent, named for them. */
   passOn(name: string | null): void {
+    this.#passOn(name);
+  }
+
+  /**
+   * For the person `player`, who is away from a game that has ended (#2347): a file of it that opens as them, to be
+   * sent to them, named for them.
+   */
+  ended(player: string, name: string | null): void {
+    this.#passOn(name, player);
+  }
+
+  #passOn(name: string | null, endedFor?: string): void {
     const save = this.#save();
 
     this.#transport.send('save', {
       ...save,
+      ...(endedFor === undefined ? {} : { endedFor }),
       ...(name === null
         ? {}
         : {
