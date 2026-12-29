@@ -55,7 +55,7 @@ export const interactionContext = (
     );
   },
   // `answer`: a resolution the other player made of one of our own proposals (in talks we lead, Civ2's, M2d), worded as
-  //  their answer to us where there are words for it (`Answer.<proposal>.<resolution>`), and otherwise as it always is.
+  //  their answer to us where there are words for it (`Answer.<proposal>.<resolution>`, or `Answer.<proposal>.Sold`), and otherwise as it always is.
   interactionLabel = (
     interaction: Interactions,
     own = false,
@@ -87,9 +87,18 @@ export const interactionContext = (
 
     if (instanceOf(interaction, 'Resolution')) {
       const { proposal } = interaction as Resolution,
-        key = `Resolution.${proposal._}.${interaction._}`;
+        key = `Resolution.${proposal._}.${interaction._}`,
+        // Agreed with nothing left to hand over: they sold us an advance instead (Civ2's, #2206).
+        sold =
+          interaction._ === 'Accept' &&
+          (proposal as { settled?: { terms?: unknown[] } | null }).settled
+            ?.terms?.length === 0,
+        answers = [
+          ...(sold ? [`Answer.${proposal._}.Sold`] : []),
+          `Answer.${proposal._}.${interaction._}`,
+        ];
 
-      return t(answer ? [`Answer.${proposal._}.${interaction._}`, key] : key, {
+      return t(answer ? [...answers, key] : key, {
         context,
         interaction,
         defaultValue: interaction._,
