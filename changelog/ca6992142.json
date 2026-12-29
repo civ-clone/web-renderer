@@ -1,0 +1,1 @@
+{"version":"0.1.0@ca6992142","date":"2026-12-29T14:51:54.000Z","localChanges":["In a late game with many cities, the map stutters less while turns pass: a city's banner is drawn again only when what it says has changed, and the yields only while they're shown (#1236)."],"externalChanges":{}}

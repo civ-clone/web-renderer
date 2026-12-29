@@ -2,7 +2,7 @@ import NotificationQueue, {
   Notification as GameNotification,
 } from '@civ-clone/ui-client/game/NotificationQueue';
 import { Opened } from '@civ-clone/ui-platform/lib/opened';
-import { noticeText } from '@civ-clone/ui-client/lib/noticeText';
+import { noticeBody, noticeText } from '@civ-clone/ui-client/lib/noticeText';
 import { noticePlace } from '@civ-clone/ui-client/lib/builtInActions/cityAnswers';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { tell } from '@civ-clone/ui-client/lib/messages';
@@ -50,7 +50,7 @@ const openWindow = (
 
   return tell({
     title: noticeText(notification, 'title', true),
-    text: noticeText(notification, 'body', true),
+    text: noticeBody(notification),
     modal: true,
     ...(place === null
       ? {}

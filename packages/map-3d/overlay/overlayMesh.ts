@@ -262,6 +262,9 @@ export type OverlayPlace = {
   // The model a set of models draws a game's plugin's natural wonder with (a `WonderModel`, laid by its box), by the
   //  engine's name for its feature, or nothing, where it's drawn as the look the plugin gives it.
   naturalWonderModel?(naturalWonder: string): WonderModel | null;
+  // The model a set of models draws a game's plugin's city building with (a `WonderModel`, laid by its box), by the
+  //  engine's name for it, or nothing, where it's drawn as the landmark the plugin has it drawn as.
+  buildingModel?(building: string): WonderModel | null;
   // How far the model a set draws a kind of plant with reaches round its origin, for each of its height, where it's
   //  known: the room a plant of that kind takes, in place of the built-in set's shape's (`ROOM`).
   plantReach?(kind: PlantKind): number | null;
@@ -3703,7 +3706,9 @@ const city = (layer: Layer, plan: CityPlan): void => {
   // Its landmarks (`landmarks.ts`), those it has where there's room for them: its palace, if it's the capital, its
   //  temple, its marketplace, its factory, its library, its colosseum, its cathedral, its granary and its university;
   //  and what stands there, for its smoke and flags to keep clear of.
-  //  And a game's plugin's, each built as the landmark it's like, its storeys scaled as its site is (`footingOf`).
+  //  And a game's plugin's, each built as the landmark it's like, its storeys scaled as its site is (`footingOf`), or
+  //  drawn by a set's model of it where one has one, fitted to the same site (`layBoxModel`): the same in every era,
+  //  with none of the smoke the one it's like would have, and what's round it kept clear of it up to its top.
   const landmarks = [
     ...LANDMARKS.flatMap((landmark) => {
       const site = sites[landmark];
@@ -3716,9 +3721,20 @@ const city = (layer: Layer, plan: CityPlan): void => {
         ? pluginSites[name]
         : undefined;
 
-      return site === undefined
-        ? []
-        : BUILT[like](layer, site, scaledLook(look, scale), plan);
+      if (site === undefined) {
+        return [];
+      }
+
+      const model = layer.place.buildingModel?.(name) ?? null;
+
+      if (model === null) {
+        return BUILT[like](layer, site, scaledLook(look, scale), plan);
+      }
+
+      // All of its box, up to its top, as a roof for the rest to keep clear of.
+      const top = layBoxModel(layer, site, model);
+
+      return [siteRoof(site, top, top)];
     }),
   ];
 
@@ -6059,18 +6075,19 @@ const pluginImprovements = (layer: Layer, overlay: SquareOverlay): void => {
 };
 
 /**
- * A set's model laid by its box on `site` (a Wonder's, or a game's plugin's tile improvement's): as big as fits the
+ * A set's model laid by its box on `site` (a Wonder's, or a game's plugin's tile improvement's or city building's): as
+ *  big as fits the
  *  site across and deep, and no taller than `WONDER_TALL` of its width, its box's middle on the site's, turned with
  *  it; standing on the land from halfway between the lowest of it and the highest, so on a slope it's sunk no more into
  *  the high side than it stands over the low; or `afloat`, its origin at the water's surface, its waterline. Drawn as
- *  a set's specials are, never thinned.
+ *  a set's specials are, never thinned. Says how high its box's top is laid.
  */
 const layBoxModel = (
   layer: Layer,
   site: Site,
   model: WonderModel,
   afloat = false
-): void => {
+): number => {
   const {
       at: [wu, wv],
       facing,
@@ -6090,11 +6107,13 @@ const layBoxModel = (
     // Its box's middle, from its origin, turned with it.
     mx = ((ax + bx) / 2) * grown,
     mz = ((az + bz) / 2) * grown,
+    // Where its origin is laid, up.
+    origin = afloat ? 0 : (low + base) / 2 - ay * grown,
     laid = layer.soup.plants.get(model.id) ?? [];
 
   laid.push(
     wu - (mx * cos + mz * sin),
-    afloat ? 0 : (low + base) / 2 - ay * grown,
+    origin,
     wv - (mz * cos - mx * sin),
     grown,
     facing,
@@ -6102,6 +6121,8 @@ const layBoxModel = (
     0
   );
   layer.soup.plants.set(model.id, laid);
+
+  return origin + by * grown;
 };
 
 /** A beam of `css`, `thick` across, from `from` to `to`, each `[u, y, v]`. */

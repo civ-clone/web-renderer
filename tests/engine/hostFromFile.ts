@@ -299,7 +299,7 @@ const play = (name: string, from: string, to?: string): void => {
     });
 
     // Something the file kept for Bob, as one made after he had been away a while would have.
-    if (how === 'guest') {
+    if (how === 'guest' || how === 'kept' || how === 'waited') {
       file.notices = {
         ...file.notices,
         [report.people.Bob]: [
@@ -455,6 +455,71 @@ const play = (name: string, from: string, to?: string): void => {
     // Bob goes while the game is being put back: he is waited for, as anybody who goes is. The page says both that
     //  nobody is connected and that he has gone, as the host's page does: heard once his seat is there and before
     //  the game moves, which is when it was taken as the computer's to play.
+    // What a file kept for Bob is still his when his page goes as the game is put back: in the file made while he is
+    //  gone, and sent to his page when it is back.
+    //  `waited`, where the page says nobody is connected, so he is waited for and it is his own turn the game stops at.
+    if (how === 'kept' || how === 'waited') {
+      say(['bob']);
+      engine.once('game:loaded', (): void => {
+        if (how === 'waited') {
+          receivers.get('setOption')!({ name: 'remoteSeats', value: [] });
+        }
+
+        receivers.get('remote')!({ seat: 'bob', gone: true });
+      });
+      receivers.get('load')!({
+        data: JSON.stringify(file),
+        seats: { [Bob]: seat('Bob', 'bob'), [Ann]: mine },
+      });
+
+      await passOn();
+
+      const told = (): unknown[] =>
+          remote
+            .filter(
+              (message) =>
+                message.seat === 'bob' && message.channel === 'gameNotification'
+            )
+            .map(({ data }) => (data as any)?.hierarchy?.key ?? null),
+        before = told();
+
+      const sofar = remote.length;
+
+      receivers.get('remote')!({ seat: 'bob', here: true });
+      await until(() => told().length > 0);
+      receivers.get('save')!({ name: 'back' });
+
+      // What his page was sent on coming back, in order, of the game, his turn and what was kept.
+      const order = remote
+        .slice(sofar)
+        .filter(
+          (message) =>
+            message.seat === 'bob' &&
+            ['gameData', 'turnStarted', 'gameNotification'].includes(
+              message.channel
+            )
+        )
+        .map(({ channel }) => channel);
+      report.stoppedAt =
+        currentPlayerRegistryInstance.entries()[0]?.id() ?? null;
+
+      const back = JSON.parse(
+        sent.filter(({ channel }) => channel === 'saveGame').at(-1)!.data.data
+      );
+
+      report.votes = [
+        before,
+        (report.notices[Bob] ?? []).map(
+          (notice: any) => notice?.hierarchy?.key ?? null
+        ),
+        told(),
+        back.notices?.[Bob] ?? null,
+        order,
+      ];
+
+      finish();
+    }
+
     if (how === 'left') {
       say(['bob']);
       engine.once('game:loaded', (): void => {
@@ -570,14 +635,16 @@ const play = (name: string, from: string, to?: string): void => {
         of('dan', 'notification')
           .slice(notices)
           .map((notice) => (notice as { key: string }).key),
-        // Told once more that there is nothing to answer.
+        // Offered it once more, to ask for himself.
         of('dan', 'playForAsked').slice(answers),
       ];
 
       // Ann asks: Cat and Dan are asked.
       receivers.get('playFor')!({ for: Bob });
       await until(() =>
-        of('dan', 'playForAsked').some((data) => data !== null)
+        of('dan', 'playForAsked').some(
+          (data) => ((data as any)?.agreed ?? 0) > 0
+        )
       );
 
       const asked = ['cat', 'dan'].map(
@@ -621,7 +688,12 @@ const play = (name: string, from: string, to?: string): void => {
     }
 
     // Asked live: Ann hosts, Bob and Cat play from pages of their own, and Bob's goes at his turn.
-    if (how === 'live' || how === 'counted') {
+    if (
+      how === 'live' ||
+      how === 'counted' ||
+      how === 'asks' ||
+      how === 'leftOpen'
+    ) {
       say(['bob', 'cat']);
       receivers.get('load')!({
         data,
@@ -658,6 +730,50 @@ const play = (name: string, from: string, to?: string): void => {
       await until(() => has('passOn'));
 
       const before = [asks('bob').length, asks('cat').length];
+
+      // Cat's connection goes with the question open at her page; Bob comes back, so nothing is waited for; then
+      //  Cat does, and is told there is nothing to answer.
+      if (how === 'leftOpen') {
+        receivers.get('remote')!({ seat: 'cat', gone: true });
+        receivers.get('remote')!({ seat: 'bob', here: true });
+        await until(() => has('passOnOver'));
+
+        const whileGone = told('cat').length;
+
+        receivers.get('remote')!({ seat: 'cat', here: true });
+
+        report.votes = [asks('cat').length, told('cat').slice(whileGone)];
+        report.over = has('passOnOver');
+
+        finish();
+      }
+
+      // Cat asks, from her own page, before the host has: the host's offer is to agree, and agreeing settles it.
+      if (how === 'asks') {
+        const offered = sent.filter(
+          ({ channel }) => channel === 'passOn'
+        ).length;
+
+        receivers.get('remote')!({
+          seat: 'cat',
+          message: { channel: 'playFor', data: { for: Bob } },
+        });
+        await until(
+          () =>
+            sent.filter(({ channel }) => channel === 'passOn').length > offered
+        );
+
+        report.votes = [
+          asks('cat'),
+          told('cat').at(-1),
+          sent.filter(({ channel }) => channel === 'passOn').at(-1)!.data.votes,
+        ];
+        receivers.get('playFor')!({ for: Bob });
+        await until(() => has('passOnOver'));
+        report.over = has('passOnOver');
+
+        finish();
+      }
 
       // Before anybody has asked, Cat's connection goes and comes back: what it takes follows who is there to say.
       if (how === 'counted') {
@@ -701,7 +817,9 @@ const play = (name: string, from: string, to?: string): void => {
 
       // Ann asks for the computer to play for him: Cat is asked, and Bob, who isn't there, is not.
       receivers.get('playFor')!(null);
-      await until(() => asks('cat').length > 0);
+      await until(() =>
+        asks('cat').some((ask) => ((ask as any)?.agreed ?? 0) > 0)
+      );
 
       const asked = [asks('bob').length, asks('cat')];
 
@@ -1164,7 +1282,7 @@ if (scenario !== null) {
   const live = run('host', first, '', 'live');
 
   expect(
-    'asked for while others are connected, each of them who is there is asked, and the game goes on once enough agree',
+    'when a guest’s connection goes, each of the others who is there can ask for the computer to play; asked for, each who hasn’t said is asked to agree, and the game goes on once enough do',
     [live.refused, live.failed, live.stale, live.over, live.votes, live.filed],
     [
       null,
@@ -1172,15 +1290,43 @@ if (scenario !== null) {
       false,
       true,
       [
-        [0, 0],
+        [0, 1],
         [
           0,
-          [{ for: Bob, name: 'Bob', civilization: null, agreed: 1, needed: 2 }],
+          [
+            { for: Bob, name: 'Bob', civilization: null, agreed: 0, needed: 2 },
+            { for: Bob, name: 'Bob', civilization: null, agreed: 1, needed: 2 },
+          ],
         ],
         null,
       ],
       null,
     ]
+  );
+
+  const asks = run('host', first, '', 'asks');
+
+  expect(
+    'a guest can ask for it before the host has: they aren’t asked again, and the host’s offer is then to agree, which settles it',
+    [asks.refused, asks.failed, asks.votes, asks.over],
+    [
+      null,
+      null,
+      [
+        [{ for: Bob, name: 'Bob', civilization: null, agreed: 0, needed: 2 }],
+        null,
+        { agreed: 1, needed: 2, for: Bob, mine: false },
+      ],
+      true,
+    ]
+  );
+
+  const leftOpen = run('host', first, '', 'leftOpen');
+
+  expect(
+    'a guest whose own connection went with the question open, back once nothing is waited for, is told there is nothing to answer',
+    [leftOpen.refused, leftOpen.failed, leftOpen.votes, leftOpen.over],
+    [null, null, [1, [null]], true]
   );
 
   const counted = run('host', first, '', 'counted');
@@ -1223,6 +1369,33 @@ if (scenario !== null) {
     [1, 1]
   );
 
+  const kept = run('host', first, '', 'kept');
+
+  expect(
+    'what a file kept for somebody whose page goes as the game is put back is still theirs: none of it sent to a page that isn’t there, all of it in the file made meanwhile, and sent when their page is back, after which nothing is kept',
+    [kept.refused, kept.failed, (kept.votes as unknown[]).slice(0, 4)],
+    [null, null, [[], ['Kept.for-bob'], ['Kept.for-bob'], null]]
+  );
+
+  const waited = run('host', first, '', 'waited');
+
+  expect(
+    'and the same of somebody waited for at their own turn: kept while they are gone, and sent with the hand-over of the turn that waited, after the game and the turn, once each',
+    [waited.refused, waited.failed, waited.stoppedAt, waited.votes],
+    [
+      null,
+      null,
+      Bob,
+      [
+        [],
+        ['Kept.for-bob'],
+        ['Kept.for-bob'],
+        null,
+        ['gameData', 'turnStarted', 'gameNotification'],
+      ],
+    ]
+  );
+
   const four = run('host', first, '', 'four');
 
   expect(
@@ -1233,7 +1406,11 @@ if (scenario !== null) {
       null,
       [
         { agreed: 0, needed: 2, for: Bob, mine: false },
-        [[0, 0], ['Game.progress.waiting'], [null]],
+        [
+          [0, 0],
+          ['Game.progress.waiting'],
+          [{ for: Bob, name: 'Bob', civilization: null, agreed: 0, needed: 2 }],
+        ],
         [1, 1],
         [[0, 0], 1, Bob],
       ],

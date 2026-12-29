@@ -1062,3 +1062,10 @@ longer have upkeep among the yields sent, so turn 10's and turn 50's `dto` are s
 by turn 50 the only improvements they have are Palaces, which cost nothing to keep, so this game doesn't exercise the
 gold it leaves them. The client transcript moves for the same reason: an investigated city has one upkeep yield fewer,
 and ids after it move.
+
+## Accepted change: fewer yields worked out in computer players' turns (#2493)
+
+- **The game is played as before:** no checksum, state hash or count moved.
+- **Ids move:** computer players work out fewer yields to reach the same decisions, and each `Yield` takes an id, so
+  those made later have lower ones. Turn 50's `dto` hash and `client-transcript.json` move for that alone: with ids
+  numbered in the order they appear, both are the same before and after, line for line.

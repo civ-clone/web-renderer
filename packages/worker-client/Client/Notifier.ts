@@ -6,10 +6,15 @@ import Transport from '@civ-clone/core-data-client/Transport';
 import { DataFilter } from './visibilityFilter';
 import { standalone } from './refs';
 
+/** The most kept for a player who isn't there, in memory and in a save: the latest of them. */
+export const MOST_KEPT = 500;
+
 export class Notifier {
   #dataFilter: DataFilter;
   #held: Notification[] = [];
   #kept: boolean = false;
+  // Whether what was kept still waits to be sent, their page being back (`resume`).
+  #late: boolean = false;
   #holds: () => boolean = () => false;
   #noticesOnly: boolean;
   #transport: Transport<TransportDataMap>;
@@ -58,7 +63,18 @@ export class Notifier {
     if (this.#kept || this.#holds()) {
       this.#held.push(payload);
 
+      // However long they are away, only the latest are theirs to read.
+      if (this.#kept && this.#held.length > MOST_KEPT) {
+        this.#held.splice(0, this.#held.length - MOST_KEPT);
+      }
+
       return;
+    }
+
+    // What was kept for somebody who came back while a turn of theirs was being played out for them goes first: no
+    //  hand-over followed to send it.
+    if (this.#late) {
+      this.release();
     }
 
     this.#transport.send('gameNotification', payload);
@@ -76,10 +92,29 @@ export class Notifier {
 
   /**
    * Everything is held from here on, and nothing sent: for a player who is away (#2128), whose page is somewhere
-   * else, even while the computer plays their turns for them.
+   * else, even while the computer plays their turns for them. And for one whose page has gone, until it is back
+   * (`resume`).
    */
   keep(): void {
     this.#kept = true;
+  }
+
+  /** Their page is back: what was kept for them is sent, now or when the turn is handed over, and nothing more kept. */
+  resume(): void {
+    if (!this.#kept) {
+      return;
+    }
+
+    this.#kept = false;
+
+    if (!this.#holds()) {
+      this.release();
+
+      return;
+    }
+
+    // With the next hand-over, or ahead of whatever is next sent straight away.
+    this.#late = true;
   }
 
   // Sends what was held, in the order it was given.
@@ -88,6 +123,7 @@ export class Notifier {
       return;
     }
 
+    this.#late = false;
     this.#held
       .splice(0)
       .forEach((notification) =>

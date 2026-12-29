@@ -116,6 +116,7 @@ import overlayMesh, {
   rowAround,
   soup,
   NATURAL_WONDER_MODEL_SCALE,
+  WONDER_TALL,
   VOLCANO_MODEL_CRATER,
   GEYSER_MODEL_VENT,
 } from '@civ-clone/ui-map-3d/overlay/overlayMesh';
@@ -145,6 +146,8 @@ import {
   pondsOf,
   improvementsOf,
   naturalWondersOf,
+  buildingsOf,
+  drawnByTwo,
   readModelManifest,
 } from '@civ-clone/ui-map-3d/models/modelSet';
 import { RiverPath } from '@civ-clone/ui-map-3d/terrain/relief';
@@ -2461,6 +2464,130 @@ if (share(1)) {
       ].map((said) => said !== 'ok'),
     ],
     ['ok', 'ok', 'ok', [['b', ['MountFuji', 'Uluru']]], Array(14).fill(true)]
+  );
+}
+
+// `names.building` as a set of models' manifest names it (`modelSet.ts`): a game's plugin's city building by the
+//  engine's name for it, never one the map draws as a landmark itself, drawn by a model the set has, and by none that
+//  draws anything else.
+if (share(1)) {
+  const manifestOf = (
+      building: unknown,
+      extra: Record<string, unknown> = {}
+    ) => ({
+      schema: 1,
+      kind: 'models',
+      id: 'example',
+      name: 'Example',
+      source: 'hosted',
+      licence: { name: 'CC0', url: 'https://example.com' },
+      credits: [
+        {
+          work: 'A work',
+          author: 'Someone',
+          url: 'https://example.com',
+          licence: { name: 'CC0', url: 'https://example.com' },
+        },
+      ],
+      scale: 0.1,
+      models: {
+        a: { file: 'a.glb' },
+        b: { file: 'b.glb' },
+        c: { file: 'c.glb' },
+      },
+      names: { unit: { Warrior: 'a' }, building, ...extra },
+    }),
+    read = (building: unknown, extra?: Record<string, unknown>) => {
+      const manifest = readModelManifest(manifestOf(building, extra));
+
+      return typeof manifest === 'string' ? manifest : 'ok';
+    };
+
+  expect(
+    'a set’s plugins’ city buildings read by name, each model with those it draws; one the map draws itself, a name that’s no class’s, a model it hasn’t, one drawing anything else, or not a list: refused',
+    [
+      read({ BeaconTower: 'b' }),
+      read(undefined),
+      read(
+        { BeaconTower: 'b', AncestralShrine: 'b' },
+        { special: { Horse: 'c' } }
+      ),
+      [
+        ...buildingsOf(
+          readModelManifest(
+            manifestOf({ BeaconTower: 'b', AncestralShrine: 'b' })
+          ) as ModelManifest
+        ),
+      ],
+      [
+        read({ Temple: 'b' }),
+        read({ Palace: 'b' }),
+        read({ 'Beacon Tower': 'b' }),
+        read({ toString: 'b' }),
+        read({ BeaconTower: 'z' }),
+        read({ BeaconTower: '' }),
+        read({ BeaconTower: 'toString' }),
+        read({ BeaconTower: 'a' }),
+        read({ BeaconTower: 'b' }, { plant: { conifer: 'b' } }),
+        read({ BeaconTower: 'b' }, { wonder: { Pyramids: 'b' } }),
+        read({ BeaconTower: 'b' }, { pond: { duck: 'b' } }),
+        read({ BeaconTower: 'b' }, { special: { Horse: ['c', 'b'] } }),
+        read({ BeaconTower: 'b' }, { improvement: { HolySite: 'b' } }),
+        read({ BeaconTower: 'b' }, { naturalWonder: { MountFuji: 'b' } }),
+        read(['b']),
+        read('b'),
+      ],
+    ],
+    [
+      'ok',
+      'ok',
+      'ok',
+      [['b', ['BeaconTower', 'AncestralShrine']]],
+      [
+        ...[
+          'Temple',
+          'Palace',
+          'Beacon Tower',
+          'toString',
+          ...Array(10).fill('BeaconTower'),
+        ].map(
+          (building) =>
+            `building ${building}: not a plugin's city building, or drawn by a model the set hasn't, or that draws anything else`
+        ),
+        'building names not a list of city buildings',
+        'building names not a list of city buildings',
+      ],
+    ]
+  );
+
+  // What two sets both draw, of a kind (`drawnByTwo`): as the sets that ship are checked (the hosted models' suite).
+  const first = {
+      names: { unit: { Warrior: 'a' }, building: { BeaconTower: 'b' } },
+    },
+    second = {
+      names: {
+        unit: { Archer: 'a' },
+        building: { BeaconTower: 'c', AncestralShrine: 'c' },
+      },
+    },
+    third = { names: { unit: { Warrior: 'a', Archer: 'a' } } };
+
+  expect(
+    'a city building, or a unit type, two sets both draw is found, once; none where each is drawn by one, or a set names none',
+    [
+      drawnByTwo([first, second, third], 'building'),
+      drawnByTwo([first, second, third, second], 'building'),
+      drawnByTwo([first, third], 'building'),
+      drawnByTwo([first, second], 'unit'),
+      drawnByTwo([first, second, third], 'unit'),
+    ],
+    [
+      ['BeaconTower'],
+      ['BeaconTower', 'AncestralShrine'],
+      [],
+      [],
+      ['Warrior', 'Archer'],
+    ]
   );
 }
 
@@ -7451,6 +7578,101 @@ if (share(2)) {
           true,
           true,
         ]
+      );
+
+      // A set's model of it (`names.building`), in place of the landmark it's drawn as, on the same site, facing as
+      //  the site does, fitted to it as a Wonder's is to its own; the landmark where the set has none, or no set's
+      //  loaded; and a building with a model and no look isn't drawn.
+      // Its origin off its box's middle and under its foot, as a model's may be.
+      const towerModel = {
+          id: 'tower',
+          min: [-1, 0.5, -3] as const,
+          max: [3, 3.5, -1] as const,
+        },
+        both = overlayFor(withBuildings(undefined, ['Temple', 'Shrine']), [])!,
+        site = sprawl(at, both.city!, units).pluginSites!.Shrine!,
+        modelled = soup(),
+        nulled = soup(),
+        unasked = soup(),
+        unlooked = soup(),
+        takenModelled = layOverlay(
+          both,
+          {
+            ...at,
+            buildingModel: (name) => (name === 'Shrine' ? towerModel : null),
+          },
+          modelled
+        ).taken,
+        takenUnasked = layOverlay(both, at, unasked).taken;
+
+      layOverlay(both, { ...at, buildingModel: () => null }, nulled);
+      // A building the set has a model for that no plugin's given a look: the plan hasn't it, so it's not drawn.
+      layOverlay(
+        overlayFor(
+          withBuildings(undefined, ['Temple', 'Shrine', 'Pagoda']),
+          []
+        )!,
+        { ...at, buildingModel: () => towerModel },
+        unlooked
+      );
+
+      const [tu, ty, tv, grown, facing] = (modelled.plants.get('tower') ??
+          []) as number[],
+        // The middle of its box as it's laid, turned its way and scaled from its origin; its foot, and its top.
+        boxMiddle = [
+          tu! + (1 * Math.cos(facing!) + -2 * Math.sin(facing!)) * grown!,
+          tv! + (-2 * Math.cos(facing!) - 1 * Math.sin(facing!)) * grown!,
+        ],
+        foot = ty! + 0.5 * grown!,
+        groundUnder = [site.at, ...siteFootprint(site)].map(([gu, gv]) =>
+          at.heightAt(gu, gv)
+        ),
+        // What's laid on its site by code, but for the ground's own: the landmark's, with no model.
+        builtOn = (laid: ReturnType<typeof soup>) => {
+          let points = 0;
+
+          for (let point = 0; point < laid.positions.length; point += 3) {
+            if (
+              fromSite(
+                [laid.positions[point]!, laid.positions[point + 2]!],
+                site
+              ) < 1e-6
+            ) {
+              points++;
+            }
+          }
+
+          return points;
+        };
+
+      expect(
+        "a set's model of a plugin's building drawn in place of its landmark, on the same site, facing as it does, as wide as fits; its landmark where the set has none or none's loaded; none for a building with no look",
+        [
+          modelled.plants.get('tower')?.length,
+          Math.hypot(boxMiddle[0]! - site.at[0], boxMiddle[1]! - site.at[1]) <
+            1e-9,
+          Math.abs(facing! - site.facing) < 1e-9,
+          // As big as fits its site: its box 4 across, 2 deep and 3 tall, so by the least of the three.
+          Math.abs(
+            grown! -
+              Math.min(
+                site.width / 4,
+                site.depth / 2,
+                (site.width * WONDER_TALL) / 3
+              )
+          ) < 1e-9,
+          foot >= Math.min(...groundUnder) - 0.01 &&
+            foot <= Math.max(...groundUnder),
+          // Less laid on its site than its landmark is, and the rest of the city's room taken as it was.
+          builtOn(modelled) < builtOn(unasked),
+          JSON.stringify(takenModelled) === JSON.stringify(takenUnasked),
+          nulled.plants.has('tower'),
+          unasked.plants.has('tower'),
+          JSON.stringify(nulled.positions) ===
+            JSON.stringify(unasked.positions),
+          unlooked.plants.get('tower')?.length,
+        ],
+        [7, true, true, true, true, true, true, false, false, true, 7]
       );
     } finally {
       lookUpPluginLandmarks(() => undefined);

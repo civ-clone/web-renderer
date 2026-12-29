@@ -38,15 +38,32 @@ export type Options = {
   clients: Clients;
   // Rule ids with any of these prefixes must not be registered once the set has loaded.
   forbidPrefixes: string[];
+  // The turn at which every player learns every advance and Apollo is built (`lib/staged`, #1133), or `null`.
+  grantAdvancesAt: number | null;
   // A topology id (core-world's `TopologyId`), or `null` for the engine's default, the square grid.
   grid: string | null;
+  // The pace of research measured (`lib/pace`, #1133): a sample every so many turns, added to a file as it's taken.
+  //  `null` measures nothing.
+  pace: { every: number; file: string | null } | null;
+  // How many of `config.players`, the first ones, the rules take for people, though computer players play them all
+  //  (`lib/personSeats`, #1133).
+  people: number;
+  // Give those people advances, or price research as if they had them, to keep up with the computer players
+  //  (`lib/personLevel`, #1133), or `null`.
+  personLevel: 'median' | 'leader' | null;
+  researchReference: 'median' | 'leader' | null;
   // Whether the result document carries a `run` report: how the game ended, how long it took, what went wrong. On
   //  whenever any option here is given, so that the default run's document is the fixture's.
   report: boolean;
+  // Save the game to `file` as turn `turn` starts, and play from a file saved so (`lib/saves`, #1133), or `null`.
+  saveAt: { turn: number; file: string } | null;
+  from: string | null;
   // A plugin set's id from `src/js/pluginSets.ts`, or `null` for its default.
   set: string | null;
   // Play until the game has a result, with `config.turns` as a limit, rather than to `config.turns`.
   untilGameOver: boolean;
+  // Rule sets to switch off before the game starts, by id (#1133).
+  without: string[];
   // One player given places of its own (civ-clone/web-renderer#2361), as a seat is in the setup: which player, counted
   //  from 1 in the order they're made, and where it stands by scale, from -1 to 1. `null` for a game whose players
   //  all stand where their leaders do.
@@ -59,11 +76,19 @@ const CLIENTS: Clients[] = ['end-turn', 'simple-ai'],
     'cityStates',
     'clients',
     'forbidPrefixes',
+    'from',
+    'grantAdvancesAt',
     'grid',
+    'pace',
+    'people',
+    'personLevel',
+    'researchReference',
     'personality',
     'report',
+    'saveAt',
     'set',
     'untilGameOver',
+    'without',
   ];
 
 export const options: Options = {
@@ -71,10 +96,18 @@ export const options: Options = {
   cityStates: supplied.cityStates ?? 0,
   clients: supplied.clients ?? 'simple-ai',
   forbidPrefixes: supplied.forbidPrefixes ?? [],
+  from: supplied.from ?? null,
+  grantAdvancesAt: supplied.grantAdvancesAt ?? null,
   grid: supplied.grid ?? null,
+  pace: supplied.pace ?? null,
+  people: supplied.people ?? 0,
+  personLevel: supplied.personLevel ?? null,
+  researchReference: supplied.researchReference ?? null,
   report: OPTIONS.some((option) => option in supplied),
+  saveAt: supplied.saveAt ?? null,
   set: supplied.set ?? null,
   untilGameOver: supplied.untilGameOver === true,
+  without: supplied.without ?? [],
   personality: supplied.personality ?? null,
 };
 

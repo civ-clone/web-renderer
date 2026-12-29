@@ -227,6 +227,12 @@ const EXTRA_CIVILIZATIONS = [
     'war',
     'withdrawal',
   ].map((term) => `@civ-clone/base-deal-term-${term}`),
+  // What civ2-city asks whether a player is a city state, whose taxes aren't its business. They only define things: no
+  //  rule is added until the City states add-on asks for it, which brings both to the other sets too.
+  CIV2_CITY_STATES = [
+    '@civ-clone/base-city-limit',
+    '@civ-clone/base-city-state',
+  ],
   scenarioIndex = process.argv.indexOf('--scenario'),
   scenario = scenarioIndex === -1 ? null : process.argv[scenarioIndex + 1],
   file = scenarioIndex === -1 ? null : process.argv[scenarioIndex + 2];
@@ -350,7 +356,8 @@ const civ2Endgame = (): string | null => {
     [1, 2, 3].forEach(() => countStep(defaultGame, ship));
   }
 
-  // A second city for the loser, a few squares from its first, which the rebels take.
+  // Another city for the loser, a few tiles from its first, which the rebels take, with any of its others the rules
+  //  give them.
   const [capital] = cityRegistryInstance.getByPlayer(loser!),
     site = capital!
       .tile()
@@ -2016,6 +2023,7 @@ if (scenario !== null) {
       ...civ2Packages,
       ...CIV2_ONLY_TRAITS,
       ...CIV2_ONLY_TERMS,
+      ...CIV2_CITY_STATES,
       ...fromPluginsOf('civ2'),
     ].sort(byPackageName),
     // What only the installed add-ons bring (#1817): their own packages, the glue their `when` names, and their UI
@@ -2035,8 +2043,9 @@ if (scenario !== null) {
           .filter((name) => !civ1.plugins.includes(name))
       ),
     ],
-    // What a set has of its own and an add-on brings to the others: Leonardo's Workshop, Civ2's and Upgrades'.
-    sharedWithAddOns = ['@civ-clone/leonardos-workshop'],
+    // What a set has of its own and an add-on brings to the others: Leonardo's Workshop, Civ2's and Upgrades', and
+    //  what knows a city state.
+    sharedWithAddOns = [...CIV2_CITY_STATES, '@civ-clone/leonardos-workshop'],
     // civ2-enhanced is the civ2-enhanced set's own, as civ1-enhanced is civ1-enhanced's.
     civ2SetOnly = [
       ...civ2Only.filter((name) => name !== '@civ-clone/civ2-enhanced'),
@@ -2715,7 +2724,7 @@ if (scenario !== null) {
       endgame?.activity !== null,
       endgame?.warming,
       endgame?.comebacks !== null,
-      endgame?.rebels,
+      endgame?.rebels?.includes('Breakaway'),
       endgame?.shipsAtSea?.map(
         (record: any) => record && { ...record, id: typeof record.id }
       ),
@@ -2727,7 +2736,7 @@ if (scenario !== null) {
       true,
       { level: 9, warmings: 1, turn: endgame?.warming?.turn },
       true,
-      ['Breakaway'],
+      true,
       [
         {
           id: 'string',

@@ -28,8 +28,11 @@ export type HostedGuests = {
   guests(): { id: string; state: PipeState; name: string }[];
   /** The host's own name, as last given. */
   name(): string;
-  /** What the host types as their own name. */
-  setName(name: string): void;
+  /**
+   * What the host types as their own name. `typing` while it is still being typed: their seat keeps the last one that
+   * wasn't, so a name cleared letter by letter doesn't leave its first letter as theirs.
+   */
+  setName(name: string, typing?: boolean): void;
   /** Calls `listener` whenever who is here changes. Returns what stops it. */
   onChange(listener: () => void): () => void;
   /** Whether anybody new can find the game just now. */
@@ -121,7 +124,9 @@ export const hostGames = async (
       transport.send('setOption', {
         name: PLAYER_NAMES,
         value: {
-          host: own,
+          // A name once given isn't taken back by clearing the box: a game started from the menu after that still has
+          //  it for the host's seat.
+          host: own || given,
           guests: Object.fromEntries(
             [...seated].flatMap((id): [string, string][] => {
               const name = names.get(id);
@@ -133,7 +138,9 @@ export const hostGames = async (
       });
 
   // The host's own name.
-  let own = '';
+  let own = '',
+    // The last one that was a name, and not one part-way through being typed.
+    given = '';
 
   // Something of the host page's own, to every page that is here.
   const say = (what: string): void =>
@@ -305,11 +312,17 @@ export const hostGames = async (
         name: names.get(id) ?? '',
       })),
     name: () => own,
-    setName: (name) => {
-      const cleaned = cleanPlayerName(name);
+    setName: (name, typing = false) => {
+      const cleaned = cleanPlayerName(name),
+        before = own || given;
 
-      if (cleaned !== own) {
-        own = cleaned;
+      own = cleaned;
+
+      if (!typing) {
+        given = cleaned || given;
+      }
+
+      if ((own || given) !== before) {
         named();
       }
     },

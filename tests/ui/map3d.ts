@@ -14476,6 +14476,126 @@ chooseMapTileset('square', '');
       );
     }
 
+    // A game's plugin's city buildings: as its tile improvements are, by the engine's name for each.
+    {
+      const builders = new Map<
+          string,
+          {
+            built: (
+              id: string,
+              buildings: readonly string[],
+              box: {
+                min: readonly [number, number, number];
+                max: readonly [number, number, number];
+              }
+            ) => void;
+            done: () => void;
+          }
+        >(),
+        building = new MapView3D(
+          {
+            ...given!,
+            models: [
+              { url: '/sets/first.json' },
+              { url: '/sets/second.json' },
+              { url: '/sets/third.json' },
+            ],
+          },
+          () => ({
+            ...fakeStage(),
+            loadModels: (
+              url,
+              _loaded,
+              _grown,
+              _specialised,
+              _wondered,
+              _ponded,
+              _improved,
+              _naturalised,
+              built
+            ) =>
+              new Promise<void>((done) =>
+                builders.set(url, { built: built!, done })
+              ),
+          })
+        ),
+        builtWith: [string, string, number][][] = [],
+        landBuilding = building.land(),
+        growBuildings = landBuilding.growWith.bind(landBuilding),
+        box = (high: number) => ({
+          min: [-1, 0, -1] as const,
+          max: [1, high, 1] as const,
+        });
+
+      landBuilding.growWith = (
+        models,
+        u,
+        v,
+        reaches,
+        specials,
+        wonders,
+        ponds,
+        improvements,
+        naturalWonders,
+        buildings
+      ) => {
+        builtWith.push(
+          [...(buildings ?? new Map())]
+            .map(([name, { id, max }]): [string, string, number] => [
+              name,
+              id,
+              max[1],
+            ])
+            .sort()
+        );
+        growBuildings(
+          models,
+          u,
+          v,
+          reaches,
+          specials,
+          wonders,
+          ponds,
+          improvements,
+          naturalWonders,
+          buildings
+        );
+      };
+
+      builders
+        .get('/sets/second.json')!
+        .built('tower-b', ['BeaconTower', 'AncestralShrine'], box(3));
+      builders.get('/sets/second.json')!.done();
+      await settled();
+      builders
+        .get('/sets/first.json')!
+        .built('tower-a', ['BeaconTower'], box(5));
+      builders.get('/sets/first.json')!.done();
+      await settled();
+      // A later set's, arriving after: the earlier set's left as it is, and the land not laid again for it.
+      builders
+        .get('/sets/third.json')!
+        .built('tower-c', ['BeaconTower'], box(7));
+      builders.get('/sets/third.json')!.done();
+      await settled();
+      building.dispose();
+
+      expect(
+        'a set’s models of a plugin’s city buildings laid once it’s loaded, with their boxes; an earlier set’s drawn over a later’s',
+        builtWith,
+        [
+          [
+            ['AncestralShrine', 'tower-b', 3],
+            ['BeaconTower', 'tower-b', 3],
+          ],
+          [
+            ['AncestralShrine', 'tower-b', 3],
+            ['BeaconTower', 'tower-a', 5],
+          ],
+        ]
+      );
+    }
+
     // A set the page asks to try out: drawn with instead of the ones that ship, not beside them.
     fresh();
     await prepareMap3D({

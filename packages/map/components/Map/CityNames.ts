@@ -16,25 +16,48 @@ import { cityPlateSummary } from '../../lib/cityPlate';
 const disorderIconPath = 'city/people_unhappy_m';
 
 export class CityNames extends Map {
-  // The tiles a label was last drawn for, as `x,y`: an update has to clear the label of a city that has gone, and
-  //  needn't touch a tile that has no city and had none.
-  #labelled: Set<string> = new Set();
+  // The tiles a label was last drawn for, as `x,y`, each with what it says (`bannerKey`): an update has to clear the
+  //  label of a city that has gone, and needn't touch a tile that has no city and had none, or whose banner says what it
+  //  did (#1236). `null` where that isn't known of the whole of it: a layer that can't say, or a scroll or a neighbour's
+  //  redraw that drew only a part of it.
+  #labelled: globalThis.Map<string, string | null> = new globalThis.Map();
+  // While every label is drawn whole, rather than a region of the canvas; and the tiles an update draws whole.
+  #whole: boolean = false;
+  #updating: Set<string> = new Set();
 
   override render(tiles: Tile[] = this.visibleTiles()): void {
     this.#labelled.clear();
+    this.#whole = true;
 
-    super.render(tiles);
+    try {
+      super.render(tiles);
+    } finally {
+      this.#whole = false;
+    }
   }
 
   // A label is wider than its tile and overlaps its neighbours' labels, so it is redrawn as a region (`reach()`): the
   //  labels it overlaps are cleared and drawn again with it, rather than drawn over themselves (#486).
   override update(tilesToUpdate: Tile[]): void {
-    const changed = tilesToUpdate.filter(
-      ({ x, y }: Tile) =>
-        this.#labelled.has(`${x},${y}`) || Boolean(this.world().get(x, y).city)
-    );
+    const changed = tilesToUpdate.filter(({ x, y }: Tile) => {
+      const tile = this.world().get(x, y);
 
-    super.update(changed);
+      if (!tile.city) {
+        return this.#labelled.has(`${x},${y}`);
+      }
+
+      const key = this.#keyOf(tile);
+
+      return key === null || this.#labelled.get(`${x},${y}`) !== key;
+    });
+
+    this.#updating = new Set(changed.map(({ x, y }: Tile) => `${x},${y}`));
+
+    try {
+      super.update(changed);
+    } finally {
+      this.#updating.clear();
+    }
 
     // Only once its label has been cleared. A redraw that comes first, a scroll before the update reaches the map,
     //  finds the city gone and draws nothing there, but clears only its own part of the label.
@@ -51,12 +74,17 @@ export class CityNames extends Map {
     offsetY: number
   ): void {
     if (!tile.city) {
+      const at = `${tile.x},${tile.y}`;
+
+      // Its city has gone, and a part of its label may have been cleared: the same city back is drawn whole again.
+      if (this.#labelled.has(at)) {
+        this.#labelled.set(at, null);
+      }
+
       return;
     }
 
-    this.markLabelled(tile);
-
-    this.#drawLabel(tile, offsetX, offsetY);
+    this.labelling(tile, () => this.#drawLabel(tile, offsetX, offsetY));
   }
 
   /**
@@ -81,9 +109,29 @@ export class CityNames extends Map {
     return null;
   }
 
-  // A city has something drawn for it, which an update has to clear if the city goes.
-  protected markLabelled(tile: Tile): void {
-    this.#labelled.add(`${tile.x},${tile.y}`);
+  // `draw`s a city's label or banner, noting that the tile has one, which an update has to clear if the city goes, and
+  //  what it says. Drawn as a part of a region, it's only known to say the same all over if it said this before; and one
+  //  that couldn't be drawn isn't known at all, so its next update tries again.
+  protected labelling(tile: Tile, draw: () => void): void {
+    const at = `${tile.x},${tile.y}`,
+      key = this.#keyOf(tile),
+      whole =
+        this.#whole || this.#updating.has(at) || this.#labelled.get(at) === key;
+
+    this.#labelled.set(at, null);
+
+    draw();
+
+    this.#labelled.set(at, whole ? key : null);
+  }
+
+  // `bannerKey`, or unknown where it can't be worked out: one city mustn't stop the rest (#32), and drawing it says why.
+  #keyOf(tile: Tile): string | null {
+    try {
+      return this.bannerKey(tile);
+    } catch {
+      return null;
+    }
   }
 
   // A label is centred on its tile and much wider than it, so a city several tiles off the canvas can still have its
