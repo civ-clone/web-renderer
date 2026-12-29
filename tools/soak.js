@@ -287,6 +287,10 @@ const parseArguments = (args) => {
     throw new Error('--saves goes with --save-at or --from-saves');
   }
 
+  if (options.saveAt !== null && options.fromSaves) {
+    throw new Error("--save-at doesn't go with --from-saves");
+  }
+
   // A scale's two ends would share a save or a sample's seed, and a game played on has its places from the save.
   if (
     options.scales !== null &&

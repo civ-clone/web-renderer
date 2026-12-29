@@ -356,6 +356,9 @@ const clientFor = (player: Player): EndTurnClient | SimpleAIClient =>
     ? new EndTurnClient(player)
     : new SimpleAIClient(player);
 
+// The players' ids, in the order they were seated.
+const seated: string[] = [];
+
 let seatCityStates: (() => void) | null = null,
   // `lib/saves`, once it's imported for a game that asks to be saved.
   saveGame: (() => void) | null = null,
@@ -407,6 +410,8 @@ engine.on('engine:start', (): void => {
 
   new Array(config.players).fill(0).forEach((_, index): void => {
     const player = new Player();
+
+    seated.push(player.id());
 
     // The player given places of its own (`options.personality`), before it plays anything.
     if (options.personality?.player === index + 1) {
@@ -720,21 +725,19 @@ composed
         { file } = options.saveAt;
 
       prepareToSave(composed.manifest);
-      saveGame = () => saveTo(file);
+      saveGame = () => saveTo(file, seated);
     }
 
     if (options.from !== null) {
       const { restoreFrom, resumeGame } = await import('./lib/saves');
 
-      // The players come back in the order they were seated.
-      let seat = 0;
-
       world = restoreFrom(
         options.from,
-        (player: Player) => {
+        (player: Player, seat: number) => {
           const client = clientFor(player);
 
-          return seat++ < options.people && seatAsPerson
+          // One who came in since, as a civil war's rebels do, had no seat.
+          return seat !== -1 && seat < options.people && seatAsPerson
             ? seatAsPerson(client)
             : client;
         },

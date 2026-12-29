@@ -32,25 +32,34 @@ export const prepareToSave = (manifest: PluginManifest): void => {
   engine.registerPlugins(manifest);
 };
 
-/** Saves the game to `file`: as a turn starts, before any player has it, so that a load starts that turn. */
-export const saveTo = (file: string): void => {
+/**
+ * Saves the game to `file`: as a turn starts, before any player has it, so that a load starts that turn. `seats` are the
+ *  players' ids in the order they were seated, kept as one defeated since is no longer in the game to be counted.
+ */
+export const saveTo = (file: string, seats: string[]): void => {
   writeFileSync(
     file,
-    gzipSync(JSON.stringify(save(defaultGame, { name: 'soak' })))
+    gzipSync(JSON.stringify({ ...save(defaultGame, { name: 'soak' }), seats }))
   );
 };
 
-/** Puts the game in `file` back, each player's client made by `createClient`. Returns its world; `resumeGame` plays on. */
+/** Puts the game in `file` back, each player's client made by `createClient`, given the seat they had. Returns its world; `resumeGame` plays on. */
 export const restoreFrom = (
   file: string,
-  createClient: (player: Player) => Client,
+  createClient: (player: Player, seat: number) => Client,
   manifest: PluginManifest
 ): World => {
+  const { seats, ...saved } = JSON.parse(
+    gunzipSync(readFileSync(file)).toString('utf8')
+  );
+
   restoreGame(
-    JSON.parse(gunzipSync(readFileSync(file)).toString('utf8')),
+    saved,
     // The barbarians' own client plays them, as it does in the worker.
     (player) =>
-      isBarbarian(player) ? new BarbarianClient(player) : createClient(player),
+      isBarbarian(player)
+        ? new BarbarianClient(player)
+        : createClient(player, seats.indexOf(player.id())),
     manifest
   );
 

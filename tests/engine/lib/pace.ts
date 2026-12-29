@@ -177,6 +177,7 @@ export const startPace = ({ every, file, seed }: PaceOptions): Pace => {
     periods = new Map<Player, Period>(),
     // Each city's yields on its last turn.
     lastYields = new Map<City, { [name: string]: number }>(),
+    yieldsOn = new Map<City, number>(),
     events: { [event: string]: number } = {},
     milestones: { turn: number; what: string; player: string }[] = [],
     // How often the units of two computer players came side by side on one turn, and how many swaps they made, by pair:
@@ -237,23 +238,16 @@ export const startPace = ({ every, file, seed }: PaceOptions): Pace => {
 
   // The yield a city's turn hands to the rules now, so its bulbs are told from a Caravan's or a Wonder's.
   let processing = false,
-    // Set while a Wonder's gift is added, which completes an advance as research does.
+    // Who is adding bulbs, while they're added: none for a city's own. A gift that completes an advance without adding
+    //  any (Darwin's Voyage) leaves it `null`.
     adding: string[] | null = null;
 
   research.add = function (this: PlayerResearch, researchYield) {
-    const period = periodOf(this.player());
+    const { bulbs } = periodOf(this.player()),
+      before = adding;
 
-    if (processing) {
-      period.bulbs.city += researchYield.value();
-
-      return add.call(this, researchYield);
-    }
-
-    period.bulbs.other += researchYield.value();
-
-    const before = adding;
-
-    adding = calledFrom();
+    bulbs[processing ? 'city' : 'other'] += researchYield.value();
+    adding = processing ? [] : calledFrom();
 
     try {
       return add.call(this, researchYield);
@@ -291,7 +285,7 @@ export const startPace = ({ every, file, seed }: PaceOptions): Pace => {
     };
 
   research.addAdvance = noted(addAdvance, calledFrom, 'other');
-  research.check = noted(check, () => adding ?? [], 'researched');
+  research.check = noted(check, () => adding ?? calledFrom(), 'researched');
 
   // A city's yields for its turn, as the rules are given them.
   const { process: processRules } = ruleRegistryInstance;
@@ -311,7 +305,9 @@ export const startPace = ({ every, file, seed }: PaceOptions): Pace => {
 
     yields[name] = (yields[name] ?? 0) + cityYield.value();
 
-    if (!lastYields.has(city)) {
+    // A city's yields come a kind at a time as its player's turn starts, and are kept until the next one's.
+    if (yieldsOn.get(city) !== turn()) {
+      yieldsOn.set(city, turn());
       lastYields.set(city, {});
     }
 
@@ -566,15 +562,15 @@ export const startPace = ({ every, file, seed }: PaceOptions): Pace => {
       write(line);
     };
 
-  // Before the city's turn is processed, as its yields come a kind at a time.
-  engine.on('player:turn-end', (player: Player): void => {
-    cityRegistryInstance
-      .getByPlayer(player)
-      .forEach((city) => lastYields.delete(city));
-  });
+  // Counts the turn that ended as this one started, once: a game stopped as a turn starts asks before it's told of it.
+  let counted: number | null = null;
 
-  engine.on('turn:start', (): void => {
-    settleMeetings();
+  const countTurn = (): void => {
+    if (counted === turn()) {
+      return;
+    }
+
+    counted = turn();
 
     playerRegistryInstance.entries().forEach((player) => {
       const period = periodOf(player),
@@ -590,8 +586,14 @@ export const startPace = ({ every, file, seed }: PaceOptions): Pace => {
       period.governments[government] =
         (period.governments[government] ?? 0) + 1;
     });
+  };
 
-    if (turn() === 1 || turn() % every === 0) {
+  engine.on('turn:start', (): void => {
+    settleMeetings();
+    countTurn();
+
+    // The first is where it starts from, on turn 1 or as a save is played on.
+    if (samples.length === 0 || turn() % every === 0) {
       sample();
     }
   });
@@ -599,6 +601,7 @@ export const startPace = ({ every, file, seed }: PaceOptions): Pace => {
   return {
     finish: () => {
       if ((samples[samples.length - 1] as any)?.turn !== turn()) {
+        countTurn();
         sample();
       }
 
