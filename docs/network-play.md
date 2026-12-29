@@ -759,6 +759,28 @@ A game that is passed on can be played live from any of its files, by whoever ha
 - **A file's history says whom it was passed on for** (`Handover.to`), as a host can now pass a game on twice in one
   turn, to different people, where the turns between were played live.
 
+### Taking turns at one page
+
+The same file serves people who share a screen
+([#161](https://github.com/civ-clone/web-renderer/issues/161)).
+
+- **Where the game stops to be passed on, "They’re here" opens it at the same page,** in place of downloading it: the
+  file that would have been sent is loaded there and then, and opens as the player whose turn it is.
+- **The game is covered while they change places.** What asks the next player to say they are ready stands over a
+  blank page, and so does what follows it until the game that was open has been taken down. The next player's game
+  isn't opened until they say so.
+- **Nothing else is different.** It is the game passed on as a file: each handover is in its history, what a player
+  was told while away waits for their turn, and any turn can still go by file or to a game hosted from one.
+- **People playing from pages of their own stay in the game.** The worker says who they are with the pass-on, and
+  the file is opened with their seats still theirs: their pages are sent the game again, as when the host loads one.
+  Where opening it takes a new page (an interface or a theme with other art was chosen during the game), their
+  connections go with the old one, and their seats wait for them as anybody's who is away.
+- **The file is kept before it is opened.** The game that was open is taken down before the next player's is known
+  to open, so a file that hasn't been downloaded is first kept with the browser's saves, as the latest of the saves
+  it makes by itself, or downloaded where the browser won't keep it. If it can be neither, it isn't opened.
+- The worker still plays one person at a time. Several at once, each with a transport of their own, is what a game
+  hosted for others has.
+
 ### Names
 
 Everybody in a game played from more than one page says what they are called.

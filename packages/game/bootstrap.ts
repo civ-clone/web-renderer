@@ -38,6 +38,7 @@ import { closeAllWindows } from '@civ-clone/ui-component-window/Window';
 import { closeOpened } from '@civ-clone/ui-platform/lib/opened';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { tell } from '@civ-clone/ui-client/lib/messages';
+import offerPassOn from './lib/passOn';
 import { stopGuarding } from '@civ-clone/ui-component-window/leaveGuard';
 import Notices from '@civ-clone/ui-client/game/Notices';
 import Notifications from '@civ-clone/ui-hud/components/Notifications';
@@ -224,8 +225,8 @@ export class Renderer {
     //  game's ending, a game that can't be drawn. And a save chosen to load, from the menu or from a game, loaded the
     //  same way. Anywhere else each stays a reload.
     if (isReplaceable(transport)) {
-      provideMainMenuReturn((): void => this.#reopen(null));
-      provideSaveLoader((load): void => this.#reopen(load));
+      provideMainMenuReturn((): void => this.#reopenQuietly(null));
+      provideSaveLoader((load): Promise<void> => this.#reopen(load));
       // And what an import wrote is put to use the same way: read again as it was when the page started, then the
       //  menu drawn again with it. Imports are only made from the menu, so there's no game to leave.
       provideImportFinisher(async (): Promise<void> => {
@@ -234,19 +235,29 @@ export class Renderer {
         //  with this one.
         await music.init();
 
-        this.#reopen(null);
+        this.#reopenQuietly(null);
       });
     }
 
     await this.#open(await readPendingSave(), true);
   }
 
+  // `#reopen`, for whoever has nothing to do where it can't: it has said so itself.
+  #reopenQuietly(load: PendingLoad | null, handedOver: boolean = false): void {
+    this.#reopen(load, handedOver).catch((): void => {});
+  }
+
   // Leaves the game, or a start that stopped, for the main menu, or for the save given, on this page (#673). After
   //  whatever asked has returned: a game that can't be drawn asks from inside the worker's own message, which the
   //  transport is still handing out.
-  #reopen(load: PendingLoad | null, handedOver: boolean = false): void {
+  //  Settles once it is under way, or rejects where it isn't and won't be, which has been said where there is anything
+  //  to say.
+  async #reopen(
+    load: PendingLoad | null,
+    handedOver: boolean = false
+  ): Promise<void> {
     if (this.#returning) {
-      return;
+      throw new Error('The game is already being left.');
     }
 
     this.#returning = true;
@@ -265,11 +276,11 @@ export class Renderer {
     // `hand-over` is only for a save (`reopening`).
     if (how === 'hand-over' && load !== null) {
       // Said, and the page left as it is, still asking before it's left, when the save can't be handed over.
-      handOverLoad(load).catch((): void => {
+      return handOverLoad(load).catch((error: unknown): never => {
         this.#returning = false;
-      });
 
-      return;
+        throw error;
+      });
     }
 
     queueMicrotask((): void => {
@@ -497,7 +508,7 @@ export class Renderer {
       // Saves are kept in the browser (#653), and downloaded from Load Game. One the browser won't keep is downloaded
       //  now instead, so it isn't lost.
       // Whose turn the game is waiting on, who isn't at this page (#2128), until it is passed on to them.
-      let passingOnTo: { name: string | null; civilization: string | null } = {
+      let passingOnTo: TransportDataMap['passOn']['send'] = {
         name: null,
         civilization: null,
       };
@@ -522,60 +533,27 @@ export class Renderer {
             // The game as it is passed on (#2128) is the next player's to open, not this one's to go on with: it is
             //  downloaded to be sent to them, and not kept here, where Continue would open it as them.
             if (passOn === true) {
-              // Offered until the player says they have it: a download can't say whether it was kept, and nothing
-              //  else has their turn in it.
-              const offer = (downloaded: boolean): void => {
-                tell({
-                  title: plainText('PassOn.title'),
-                  text: [
-                    passingOnTo.name !== null
-                      ? plainText('PassOn.turn.named', {
-                          name: passingOnTo.name,
-                        })
-                      : passingOnTo.civilization !== null
-                      ? plainText('PassOn.turn.civilization', {
-                          civilization: passingOnTo.civilization,
-                        })
-                      : plainText('PassOn.turn.unknown'),
-                    plainText('PassOn.body'),
-                    plainText('PassOn.only-copy'),
-                  ],
-                  answers: [
-                    {
-                      label: plainText(
-                        downloaded ? 'PassOn.download-again' : 'PassOn.download'
-                      ),
-                      does: (): void => {
-                        // Only a download that was made lets the player say they have it.
-                        downloadFile(name, file).then(
-                          (): void => offer(true),
-                          (error: Error): void => {
-                            window.alert(
-                              t('SavedGame.could-not-write', {
-                                error: describe(error),
-                              })
-                            );
-
-                            offer(downloaded);
-                          }
-                        );
-                      },
-                    },
-                    ...(downloaded
-                      ? [
-                          {
-                            label: plainText('PassOn.done'),
-                            does: (): void => returnToMainMenu(),
-                          },
-                        ]
-                      : []),
-                  ],
-                  mustAnswer: true,
-                  modal: true,
-                });
-              };
-
-              offer(false);
+              offerPassOn(passingOnTo, {
+                download: (): Promise<void> => downloadFile(name, file),
+                // As the latest of the saves made by themselves: it is the game as it stands.
+                keep: (): Promise<boolean> =>
+                  keepSave(
+                    name,
+                    file,
+                    'autosave',
+                    (): void => {},
+                    undefined,
+                    details ?? null
+                  ),
+                // With whoever plays from a page of their own still in it.
+                open: (): Promise<void> =>
+                  loadSave({ data, seats: passingOnTo.seats ?? {} }),
+                toMenu: (): void => returnToMainMenu(),
+                notWritten: (error): void =>
+                  window.alert(
+                    t('SavedGame.could-not-write', { error: describe(error) })
+                  ),
+              });
 
               return;
             }
@@ -804,7 +782,7 @@ export class Renderer {
         // A save that was being loaded is tried again as it is, on this page where that can be (#673): the one that
         //  waited as the page started is still waiting for a reload (#1114).
         loadWaiting && pendingLoad !== null && isReplaceable(transport)
-          ? (): void => this.#reopen(pendingLoad, handedOver)
+          ? (): void => this.#reopenQuietly(pendingLoad, handedOver)
           : undefined,
         loadWaiting
           ? (): void =>
