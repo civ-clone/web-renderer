@@ -204,8 +204,8 @@ export class Game implements IGame {
   // Whom the computer plays for as the others agreed, by player id, until they are back: kept as what was agreed,
   //  and not worked out again from who said so, as who has a say changes with who is there.
   #agreed: Set<string> = new Set();
-  // How many it took when the game was last offered to be passed on, to tell whether that has changed.
-  #needed: number = 0;
+  // How it stood when the game was last offered to be passed on, to tell whether that has changed.
+  #stood: { agreed: number; needed: number } = { agreed: 0, needed: 0 };
   // What is being sent of it, each after the one before: it is packed as it goes, which takes a moment.
   #copiesSending: Promise<void> = Promise.resolve();
   // The people in the game who are neither at this page nor connected to it (#2128), by their player's id, each with the
@@ -1509,7 +1509,11 @@ export class Game implements IGame {
     //  game isn't made to save and offer it again for a guest's connection coming or going.
     const { agreed, needed } = this.#agreement(player.id());
 
-    if (agreed === 0 && needed === this.#needed) {
+    if (
+      agreed === 0 &&
+      this.#stood.agreed === 0 &&
+      needed === this.#stood.needed
+    ) {
       return;
     }
 
@@ -2208,7 +2212,7 @@ export class Game implements IGame {
     // The others have agreed that the computer plays for them: the game doesn't stop.
     const agreement = this.#agreement(player.id());
 
-    this.#needed = agreement.needed;
+    this.#stood = agreement;
 
     if (this.#agreed.has(player.id())) {
       this.#playAbsent(player);
