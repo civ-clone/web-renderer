@@ -15,8 +15,7 @@
   }
 
   @media (prefers-reduced-motion: no-preference) {
-    transition:
-      opacity var(--ui-window-motion-in) var(--ui-ease),
+    transition: opacity var(--ui-window-motion-in) var(--ui-ease),
       translate var(--ui-window-motion-in) var(--ui-ease);
 
     @starting-style {

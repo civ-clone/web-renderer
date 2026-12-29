@@ -22,7 +22,7 @@ const bodyOf = (text: string | string[]): string | Node => {
 // A tip, with a box to tick for no more of them.
 const tipWindow = (
   { title, text, modal }: Notice,
-  { name, stopLabel, stop }: NonNullable<Notice['tip']>,
+  { name, stopLabel, stop }: NonNullable<Notice['tip']>
 ): NotificationWindow => {
   const box = s<HTMLInputElement>('<input type="checkbox">'),
     label = s('<label class="game-tip-stop"></label>', box);
@@ -43,9 +43,9 @@ const tipWindow = (
     s(
       `<div class="game-tip" data-tip="${escape(name)}"></div>`,
       ...paragraphs,
-      label,
+      label
     ),
-    { modal: modal === true, classes: ['notificationWindow', 'prose-window'] },
+    { modal: modal === true, classes: ['notificationWindow', 'prose-window'] }
   );
 
   window.on('close', () => {
@@ -77,7 +77,7 @@ export const messageWindows: Messages = {
           'prose-window',
           ...(name === undefined ? [] : [`${name}-window`]),
         ],
-      },
+      }
     );
 
     return asked;
@@ -119,7 +119,7 @@ export const messageWindows: Messages = {
               does?.();
             },
           },
-        ]),
+        ])
       ) as ActionWindowActions,
     });
   },
