@@ -25,6 +25,7 @@ import { instance as playerGovernmentRegistryInstance } from '@civ-clone/core-go
 import { instance as playerRegistryInstance } from '@civ-clone/core-player/PlayerRegistry';
 import { instance as playerResearchRegistryInstance } from '@civ-clone/core-science/PlayerResearchRegistry';
 import { instance as spaceshipRegistryInstance } from '@civ-clone/core-spaceship/SpaceshipRegistry';
+import { instance as tileImprovementRegistryInstance } from '@civ-clone/core-tile-improvement/TileImprovementRegistry';
 import { instance as traitRegistryInstance } from '@civ-clone/core-civilization/TraitRegistry';
 
 /** By the name of a class in the prototype chain, as the arena tells unit types apart. */
@@ -162,6 +163,9 @@ export type PlayerCounts = {
   citiesLost: number;
   cities: number;
   population: number;
+  // At the end, the tiles around its cities that are still polluted: `pollutions` counts pollution appearing, which
+  //  a player that cleans up well and one that never does show alike.
+  pollutedTiles: number;
   // And `PLAYER_EVENTS`' counters.
   [counter: string]: unknown;
 };
@@ -217,6 +221,7 @@ export const startCounting = (): Counting => {
           citiesLost: 0,
           cities: 0,
           population: 0,
+          pollutedTiles: 0,
           ...Object.fromEntries(PLAYER_EVENTS.map(([counter]) => [counter, 0])),
         });
       }
@@ -471,6 +476,24 @@ export const startCounting = (): Counting => {
         (total, city) =>
           total +
           attempt(() => cityGrowthRegistryInstance.getByCity(city).size(), 0),
+        0
+      ),
+      // Each tile once, however many of the player's cities reach it. Pollution is known by its class's name, as the
+      //  rule sets each bring their own package for it.
+      pollutedTiles: attempt(
+        () =>
+          new Set(
+            cities
+              .flatMap((city) => city.tiles().entries())
+              .filter((tile) =>
+                tileImprovementRegistryInstance
+                  .getByTile(tile)
+                  .some(
+                    (improvement) =>
+                      improvement.constructor.name === 'Pollution'
+                  )
+              )
+          ).size,
         0
       ),
       spaceshipsLaunched: ships.filter((ship) => ship.launched() !== false)
