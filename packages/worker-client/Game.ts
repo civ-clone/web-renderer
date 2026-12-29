@@ -609,7 +609,7 @@ export class Game implements IGame {
     details?: SaveDetails;
   }): void {
     // A file that opens as somebody else is only made of a game that has ended, for one of those who are away from
-    //  it (#2347): asked for at any other time, it is the page's own save.
+    //  it (#2347): asked for at any other time, or for anybody else, none is made (below).
     const endedFor =
       passOn &&
       askedFor !== undefined &&
