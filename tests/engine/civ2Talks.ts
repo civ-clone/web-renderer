@@ -55,6 +55,7 @@ import FillGenerator from '@civ-clone/simple-world-generator/tests/lib/FillGener
 import { Gold } from '@civ-clone/library-city/Yields';
 import { Grassland } from '@civ-clone/civ2-world/Terrains';
 import { MapMaking } from '@civ-clone/civ2-science/Advances';
+import JoinWar from '@civ-clone/library-diplomacy/Proposals/JoinWar';
 import Negotiation from '@civ-clone/core-diplomacy/Negotiation';
 import Player from '@civ-clone/core-player/Player';
 import PlayerWorld from '@civ-clone/core-player-world/PlayerWorld';
@@ -73,8 +74,11 @@ import { currentWorkerRules } from '@civ-clone/ui-worker-client/workerRules';
 import { defaultGame } from '@civ-clone/core-game/defaultGame';
 import handleOpenTalks from '@civ-clone/ui-worker-client/Client/actions/talks';
 import { instance as engine } from '@civ-clone/core-engine/Engine';
+import { makeCityState } from '@civ-clone/base-city-state/cityStateOf';
 import makeContact from '@civ-clone/base-diplomacy-interaction-contact/makeContact';
 import { patience } from '@civ-clone/base-diplomacy/lib/patience';
+import { registerCityStates } from '@civ-clone/base-city-state/registerCityStates';
+import { registerRelations } from '@civ-clone/city-states-civ2/registerRelations';
 import pluginSets from '../../src/js/pluginSets';
 import { pluginsFrom } from '@civ-clone/ui-worker-client/Plugins';
 import { stubView } from './lib/view';
@@ -929,6 +933,40 @@ const run = async (): Promise<void> => {
     ];
 
   expect('every step of the talks is worded', words, []);
+
+  // A city state, by the add-on's own rules (#2427): last, as they stay.
+  const peaceful = computerAt.peace!,
+    askable = async (): Promise<boolean[]> => {
+      const against: Player[] = [];
+
+      freshTurn(peaceful, feeling);
+      // Takes none of them, and leaves.
+      target = (step: any): boolean => {
+        if (step instanceof JoinWar) {
+          against.push(step.against());
+        }
+
+        return false;
+      };
+      await openTalks(peaceful);
+
+      return [against.length > 0, against.includes(third)];
+    };
+
+  expect(
+    'a computer player can be asked to fight another player',
+    await askable(),
+    [true, true]
+  );
+
+  registerCityStates(defaultGame);
+  registerRelations(defaultGame);
+  makeCityState(defaultGame, third);
+
+  expect('but not a city state, though others still', await askable(), [
+    true,
+    false,
+  ]);
 
   finished = true;
 };
