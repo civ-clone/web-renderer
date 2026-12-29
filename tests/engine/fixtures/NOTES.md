@@ -1054,3 +1054,9 @@ The checksums (`3fa76a42 / 64f1d95e / 6b7fc403`), state, DTO and random-call cou
 
 `civ1-enhanced`'s "Settlers work together" set registers one `SharedJob` and one `SharedWork` rule, so `rules.total`
 goes from 1383 to 1385 at each checkpoint. No checksum and no `dto` moved.
+
+## Accepted change: computer players pay no upkeep by default (#1670)
+
+`civ1-enhanced`'s `computer-players-pay-upkeep` set starts off, and this game has only computer players. Their cities no
+longer have upkeep among the yields sent, so turn 10's and turn 50's `dto` are smaller. No checksum moved: fifty turns
+are too few for the gold it leaves them to change what they do.

@@ -811,7 +811,7 @@
     "@civ-clone/civ1-difficulty": "github:civ-clone/civ1-difficulty",
     "@civ-clone/civ1-diplomacy": "github:civ-clone/civ1-diplomacy",
     "@civ-clone/civ1-earth-generator": "github:civ-clone/civ1-earth-generator#d1f170866274a2650cc7b35d57804679464e4173",
-    "@civ-clone/civ1-enhanced": "github:civ-clone/civ1-enhanced#81cdebf53cfd0655fc668fee11dd95d4eb513016",
+    "@civ-clone/civ1-enhanced": "github:civ-clone/civ1-enhanced#a7aabb534b45167cde7c0182e64205f61f484e84",
     "@civ-clone/civ1-game": "github:civ-clone/civ1-game",
     "@civ-clone/civ1-game-end": "github:civ-clone/civ1-game-end",
     "@civ-clone/civ1-game-year": "github:civ-clone/civ1-game-year",
