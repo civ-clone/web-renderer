@@ -383,11 +383,26 @@ const DEEP = new Color('#173a52'),
   FOAM = new Color('#e8eeee');
 
 /**
- * How far past a pole of a world that doesn't wrap over it the sea runs on, in world units: under the cloud there
- *  (`Clouds`), which is whole within its edge's reach (`CLOUD_EDGE`) and half as much again of the pole, wherever
- *  it's seen from: the cloud reads the ground where the line of sight comes down to it, as the sea's drawn.
+ * The cloud at a pole of a world that doesn't wrap over it (`Clouds`), past which it's all cloud: its bank comes on
+ *  from as far short of the pole as `from` to `to` (world units, less than none being on the world's side of it), in
+ *  and out as it billows, and is whole `feather` further on. So it hangs over the edge of the world as a bank of cloud
+ *  does, not along it like a ruled line; it's whole by the pole itself, where the land ends, with its edge's reach
+ *  (`CLOUD_EDGE`) to come; and it's clear of where a unit stands on the pole's own row, half a tile from it.
+ */
+export const CLOUD_PAST = { from: -0.45, to: -0.15, feather: 0.15 } as const;
+
+/**
+ * How far past a pole of a world that doesn't wrap over it the sea runs on, in world units: under the cloud there,
+ *  which is whole by the pole wherever it's seen from, as the cloud reads the ground where the line of sight comes
+ *  down to it, as the sea's drawn; so this is to spare, for a cloud that's thin over the pole as it billows.
  */
 export const PAST_EDGE = 0.75;
+
+/**
+ * The sea past a pole, where there's no land to read: `depth` deep, shelving to that from the pole's own row within
+ *  `shelf` (world units).
+ */
+export const OPEN_SEA = { depth: 0.3, shelf: 0.12 } as const;
 
 const vertexShader = /* glsl */ `
 #include <common>
@@ -469,15 +484,28 @@ float surfNoise(vec2 point, float finer) {
   );
 }
 
-// The land's points at \`uv\`: past a pole the world isn't drawn past, the pole's own row, not the far pole's, which the
-//  texture of a world that wraps over them gives there.
+// The land's points at \`uv\`. Past a pole the world isn't drawn past, there are none: it's open sea there
+//  (\`OPEN_SEA\`), shelving to it from the pole's own row (not the far pole's, which the texture of a world that wraps
+//  over them gives there) within \`OPEN_SEA.shelf\`, so a pole's land has a shore, not sky under the cloud's edge.
 vec4 groundAt(vec2 uv) {
-  return texture2D(ground, wrapsV ? uv : vec2(uv.x, clamp(uv.y, 0.5 / size.y, 1.0 - 0.5 / size.y)));
+  if (wrapsV) {
+    return texture2D(ground, uv);
+  }
+
+  // How far down the ground the point is, a texel's middle being a point of the land's.
+  float down = (uv.y * size.y - 0.5) * cell.y,
+    past = max(-down, down - extentV);
+
+  return mix(
+    texture2D(ground, vec2(uv.x, clamp(uv.y, 0.5 / size.y, 1.0 - 0.5 / size.y))),
+    vec4(-${glslNumber(OPEN_SEA.depth)}, 0.0, 1.0, 0.0),
+    smoothstep(0.0, ${glslNumber(OPEN_SEA.shelf)}, past)
+  );
 }
 
 void main() {
-  // Past the poles of a world that doesn't wrap over them, there's no land under the sea to read: it runs on only as
-  //  far as the cloud there is thin (\`PAST_EDGE\`), as it is at the pole's own row, so the cloud's edge has the sea
+  // Past the poles of a world that doesn't wrap over them, there's no land under the sea to read: it runs on, as open
+  //  sea (\`groundAt\`), only as far as the cloud there can be thin (\`PAST_EDGE\`), so the cloud's edge has the sea
   //  under it and not the sky.
   if (!wrapsV && (vWorld.z < -${glslNumber(
     PAST_EDGE
@@ -1011,15 +1039,26 @@ float noise(vec2 point, vec2 cells) {
   );
 }
 
-// How much cloud's over the ground at a point, as it clears: all of it past the poles of a world that doesn't wrap
-//  over them, where there's nothing to see, so the cloud carries on past the edge of the map as it does over country
-//  never seen, and thins out over the tiles seen beside it the same way (#2483).
-float unseenAt(vec2 point) {
-  if (!wrapsV && (point.y < 0.0 || point.y > extent.y)) {
-    return 1.0;
+// How much cloud's over the ground at a point, as it clears. Past the poles of a world that doesn't wrap over them
+//  there's nothing to see, so the cloud carries on past the edge of the map as it does over country never seen
+//  (#2483): all of it from \`begins\` past the pole, which is short of it and which the cloud's billows take in and out
+//  (\`CLOUD_PAST\`), coming on over its feather from what's over the pole's own row. So there's no line along the pole,
+//  and its edge is a bank of cloud's, as it is anywhere it thins out over the tiles seen beside it.
+float unseenAt(vec2 point, float begins) {
+  if (wrapsV) {
+    return texture2D(ground, (point / cell + 0.5) / size).b;
   }
 
-  return texture2D(ground, (point / cell + 0.5) / size).b;
+  // The pole's own row, not the far pole's, past it: as the texture of a world that wraps over them would give there.
+  vec2 uv = (point / cell + 0.5) / size;
+
+  return mix(
+    texture2D(ground, vec2(uv.x, clamp(uv.y, 0.5 / size.y, 1.0 - 0.5 / size.y))).b,
+    1.0,
+    smoothstep(0.0, ${glslNumber(
+      CLOUD_PAST.feather
+    )}, max(-point.y, point.y - extent.y) - begins)
+  );
 }
 
 void main() {
@@ -1044,13 +1083,17 @@ void main() {
 
   // How much of the ground round there has never been seen: there, and on two rings round it, so it thins out smoothly
   //  over the tiles seen beside it.
-  float unseen = unseenAt(point) * 0.12;
+  float begins = mix(${glslNumber(CLOUD_PAST.from)}, ${glslNumber(
+  CLOUD_PAST.to
+)}, clamp(billow * 1.8 - 0.4, 0.0, 1.0)),
+    unseen = unseenAt(point, begins) * 0.12;
 
   for (int i = 0; i < 8; i++) {
     float angle = (float(i) + 0.25) * 0.7853982;
     vec2 way = vec2(cos(angle), sin(angle)) * ${glslNumber(CLOUD_EDGE.reach)};
 
-    unseen += (unseenAt(point + way) + unseenAt(point + vec2(way.x - way.y, way.x + way.y) * 0.36)) * 0.055;
+    unseen += (unseenAt(point + way, begins) +
+      unseenAt(point + vec2(way.x - way.y, way.x + way.y) * 0.36, begins)) * 0.055;
   }
 
   // All of it well short of where the land under it ends (\`UNDER_CLOUD.flatFrom\`), so nothing's given away; and

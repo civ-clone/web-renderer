@@ -320,6 +320,63 @@ expect(
   [0, 0, 0]
 );
 
+// Looking at land, its focus over the sea's level, which the edge and the cloud past it are drawn at: the same of the
+//  screen past the edge, measured where the screen's points are over that level.
+const raised = [0.3, 0.8].flatMap((look) =>
+  orbits.flatMap((orbit) =>
+    [2, 4, 20].flatMap((distance) =>
+      [-500, 500].map((v) => ({
+        look,
+        past: v,
+        orbit: settled(
+          { ...orbit, distance, focus: [12.5, v] },
+          stops,
+          extent,
+          aspect,
+          look
+        ),
+      }))
+    )
+  )
+);
+
+expect(
+  'looking at land over the sea’s level, the camera stops with the same third of the screen past the edge, where that’s drawn, not more of it for looking from higher',
+  [
+    raised.filter(({ orbit, look }) =>
+      marks.some((mark) => {
+        const v = groundAt(orbit, look, mark, aspect, 0)?.[1] ?? NaN;
+
+        return !(v >= -1e-6 && v <= extent + 1e-6);
+      })
+    ).length,
+    raised.filter(
+      ({ orbit, look, past }) =>
+        // One of them over the edge, or the focus held at the edge itself, with less of the screen past it.
+        !near(orbit.focus[1], past < 0 ? 0 : extent) &&
+        !marks.some((mark) =>
+          near(
+            groundAt(orbit, look, mark, aspect, 0)?.[1] ?? NaN,
+            past < 0 ? 0 : extent,
+            1e-6
+          )
+        )
+    ).length,
+    // Its focus never past the edge itself, as the edge behind the camera would have it, looking from high close in.
+    raised.filter(
+      ({ orbit }) => !(orbit.focus[1] >= 0 && orbit.focus[1] <= extent)
+    ).length,
+    edgeInset({ yaw: 0, pitch: degrees(25), distance: 2 }, aspect, 1, 0.9) < 0,
+    // Further from the edge than a camera looking at the sea's level keeps.
+    edgeInset(orbits[0]!, aspect, -1, 0.3) > edgeInset(orbits[0]!, aspect, -1),
+    near(
+      edgeInset(downward, aspect, -1, 0.3),
+      ((downward.distance + 0.3) / downward.distance) * third
+    ),
+  ],
+  [0, 0, 0, true, true, true]
+);
+
 expect(
   'the limit follows the camera: further from the edge ahead of it than from the one behind, further drawn back, the same turned about, and by the screen’s width turned side on',
   [

@@ -12,8 +12,10 @@ import { Color, DataUtils, Vector3 } from 'three';
 import Water, {
   CLOUD_EDGE,
   CLOUD_HEIGHT,
+  CLOUD_PAST,
   Clouds,
   LAKE,
+  OPEN_SEA,
   PAST_EDGE,
   SEA_WAVES,
   SHORE,
@@ -254,7 +256,80 @@ const wrapping = new Water({ ...ground, wrapsV: true }, new Color('#9fb3c4')),
     new RegExp(
       `if \\(!wrapsV && \\(vWorld\\.z < -${PAST_EDGE} \\|\\| vWorld\\.z > extentV \\+ ${PAST_EDGE}\\)\\) \\{\\s*discard;`
     ).test(shader),
-  cloudShader = clouds.mesh.material.fragmentShader;
+  cloudShader = clouds.mesh.material.fragmentShader,
+  seaShader = water.mesh.material.fragmentShader,
+  // The cloud over country all seen, `inside` a pole of a world that doesn't wrap over it (less than none is past
+  //  it), as the cloud's shader works it out: its bank beginning at `begins` and its billows at `puff`.
+  smooth = (from: number, to: number, value: number): number => {
+    const share = Math.min(1, Math.max(0, (value - from) / (to - from)));
+
+    return share * share * (3 - 2 * share);
+  },
+  cloudInside = (inside: number, begins: number, puff: number): number => {
+    const unseenAt = (at: number): number =>
+      smooth(0, CLOUD_PAST.feather, -at - begins);
+    let unseen = unseenAt(inside) * 0.12;
+
+    for (let i = 0; i < 8; i++) {
+      const angle = (i + 0.25) * 0.7853982,
+        [across, down] = [
+          Math.cos(angle) * CLOUD_EDGE.reach,
+          Math.sin(angle) * CLOUD_EDGE.reach,
+        ];
+
+      unseen +=
+        (unseenAt(inside + down) + unseenAt(inside + (across + down) * 0.36)) *
+        0.055;
+    }
+
+    return smooth(
+      CLOUD_EDGE.none,
+      CLOUD_EDGE.whole,
+      unseen +
+        (puff - 0.5) *
+          CLOUD_EDGE.billows *
+          smooth(0, 0.2, unseen) *
+          (1 - smooth(0.75, 0.95, unseen))
+    );
+  },
+  banks = [
+    CLOUD_PAST.from,
+    (CLOUD_PAST.from + CLOUD_PAST.to) / 2,
+    CLOUD_PAST.to,
+  ],
+  puffs = [0.3, 0.5, 0.7],
+  everyCloud = (inside: number): number[] =>
+    banks.flatMap((begins) =>
+      puffs.map((puff) => cloudInside(inside, begins, puff))
+    ),
+  // How far past the pole the cloud is whole, however it billows.
+  wholeBy = 0.15,
+  steps = Array.from({ length: 141 }, (_, index) => -0.4 + index * 0.01);
+
+expect(
+  'at a pole the cloud is a bank that hangs over the edge of the world: most of it over the pole itself, where the land ends, and whole a little past it; gone by where a unit stands on the pole’s own row; and thickening smoothly between, with no line along the pole, however it billows',
+  [
+    Math.min(...everyCloud(0)) > 0.6,
+    Math.min(...everyCloud(-wholeBy)),
+    Math.max(...everyCloud(0.5)) < 0.1,
+    Math.max(...everyCloud(0.65)),
+    // No more than a tenth more cloud from one hundredth of a tile to the next, the pole's own among them; and never
+    //  less of it nearer the pole.
+    banks.every((begins) =>
+      puffs.every((puff) =>
+        steps.every((inside) => {
+          const nearer = cloudInside(inside - 0.01, begins, puff),
+            further = cloudInside(inside, begins, puff);
+
+          return nearer >= further && nearer - further < 0.1;
+        })
+      )
+    ),
+    // Its bank begins short of the pole, and nearer the pole's own row's middle at the most than at the least.
+    CLOUD_PAST.from < CLOUD_PAST.to && CLOUD_PAST.to + CLOUD_PAST.feather <= 0,
+  ],
+  [true, 1, true, 0, true, true]
+);
 
 expect(
   'the sea and the cloud know how far the ground runs down and whether it wraps there; where it doesn’t, the sea runs on past it only under the cloud’s edge, and the cloud carries on, whole',
@@ -264,26 +339,40 @@ expect(
     uniformsOf(clouds.mesh.material),
     uniformsOf(wrappingClouds.mesh.material),
     seaStopsPastThePoles(water.mesh.material.fragmentShader),
-    /float unseenAt\(vec2 point\) \{\s*if \(!wrapsV && \(point\.y < 0\.0 \|\| point\.y > extent\.y\)\) \{\s*return 1\.0;\s*\}\s*return texture2D/.test(
-      cloudShader
-    ),
+    // All cloud past a pole, coming on from the pole's own row's over a feather that begins short of the pole, in and
+    //  out as the cloud billows, so there's no line along it.
+    cloudShader.includes(
+      `smoothstep(0.0, ${CLOUD_PAST.feather}, max(-point.y, point.y - extent.y) - begins)`
+    ) &&
+      /float begins = mix\(-0\.45, -0\.15, clamp\(billow \* 1\.8 - 0\.4, 0\.0, 1\.0\)\)/.test(
+        cloudShader
+      ) &&
+      /texture2D\(ground, vec2\(uv\.x, clamp\(uv\.y, 0\.5 \/ size\.y, 1\.0 - 0\.5 \/ size\.y\)\)\)\.b,\s*1\.0,/.test(
+        cloudShader
+      ),
     // Read where the line of sight comes down, at the point and on the rings round it, so it thins out over the tiles
     //  seen inside the edge as it does over those beside country never seen.
-    cloudShader.includes('float unseen = unseenAt(point) * 0.12;') &&
-      cloudShader.includes('unseenAt(point + way)'),
+    cloudShader.includes('unseen = unseenAt(point, begins) * 0.12;') &&
+      cloudShader.includes('unseenAt(point + way, begins)'),
     // Nothing left out but where there's no cloud at all.
     cloudShader.match(/discard;/g)?.length,
     /if \(alpha <= 0\.0\) \{\s*discard;/.test(cloudShader),
-    // Past a pole the world isn't drawn past, the sea reads the pole's own row, not the far pole's, which the texture
-    //  of a world that wraps over them would give there: at its own point and those beside it.
-    /vec4 groundAt\(vec2 uv\) \{\s*return texture2D\(ground, wrapsV \? uv : vec2\(uv\.x, clamp\(uv\.y, 0\.5 \/ size\.y, 1\.0 - 0\.5 \/ size\.y\)\)\);/.test(
-      water.mesh.material.fragmentShader
+    // Past a pole the world isn't drawn past, the sea reads open sea, shelving to it from the pole's own row (not the
+    //  far pole's, which the texture of a world that wraps over them would give there), so there's sea under the
+    //  cloud's edge past a pole's land too: at its own point and those beside it.
+    /vec4 groundAt\(vec2 uv\) \{\s*if \(wrapsV\) \{\s*return texture2D\(ground, uv\);\s*\}/.test(
+      seaShader
     ) &&
-      water.mesh.material.fragmentShader.match(/texture2D\(ground/g)?.length ===
-        1 &&
-      water.mesh.material.fragmentShader.match(/groundAt\(uv/g)?.length === 5,
-    // The sea's strip is wider than the cloud's edge, so the sea never ends where the cloud's thin.
-    PAST_EDGE > CLOUD_EDGE.reach * 2,
+      seaShader.includes(
+        `vec4(-${OPEN_SEA.depth}, 0.0, 1.0, 0.0),\n    smoothstep(0.0, ${OPEN_SEA.shelf}, past)`
+      ) &&
+      /texture2D\(ground, vec2\(uv\.x, clamp\(uv\.y, 0\.5 \/ size\.y, 1\.0 - 0\.5 \/ size\.y\)\)\),/.test(
+        seaShader
+      ) &&
+      seaShader.match(/texture2D\(ground/g)?.length === 2 &&
+      seaShader.match(/groundAt\(uv/g)?.length === 5,
+    // The sea's strip runs on past where the cloud's whole, so the sea never ends where the cloud's thin.
+    PAST_EDGE > wholeBy + CLOUD_EDGE.reach,
   ],
   [
     [4, false],

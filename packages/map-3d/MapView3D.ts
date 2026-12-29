@@ -4478,7 +4478,8 @@ export class MapView3D implements MapRenderer {
       period,
       this.#land.extentV(),
       // As wide as the canvas is for its height, or as wide as it's tall before it's laid out.
-      width > 0 && height > 0 ? width / height : 1
+      width > 0 && height > 0 ? width / height : 1,
+      look
     );
   }
 
@@ -6054,6 +6055,8 @@ export class MapView3D implements MapRenderer {
 
     this.#size = size;
     this.#stage.resize(width, height, ratio);
+    // Kept as far from an edge of the world as the page's new shape asks (`edgeInset`), with no frame to do it.
+    this.#orbit = this.#settle(this.#orbit);
     // The camera aimed afresh for the page's new shape: the sun's shadows are drawn over what it sees, which changes.
     this.#viewStage(this.#viewsShown());
 

@@ -3665,23 +3665,32 @@ chooseMapTileset('square', '');
       [...glider.land().layout.centre(tile.x, tile.y)] as [number, number],
     // Where the camera comes to, sent to a tile, looking as it does now: the tile's middle across, and as near it down
     //  the world as the camera goes, as the views here stop at the poles (`BEYOND_EDGE`): drawn back as it starts,
-    //  midway down a world of only four rows.
-    comesTo = (tile: Tile, of: MapView3D = glider): [number, number] =>
+    //  midway down a world of only four rows. Measured from the height of the land it looks at, which is that under
+    //  `over`: where it is now, having come there, or where it was when it was sent.
+    comesTo = (
+      tile: Tile,
+      of: MapView3D = glider,
+      over: readonly [number, number] = of.orbit().focus
+    ): [number, number] =>
       [
         ...settled(
           { ...of.orbit(), focus: middleOf(tile) },
           { u: 4, v: null },
           of.land().extentV(),
-          box.width / box.height
+          box.width / box.height,
+          Math.max(0, of.land().heightAt(over[0], over[1]))
         ).focus,
       ] as [number, number];
 
   runFrames();
+
+  const sentFrom = [...glider.orbit().focus] as [number, number];
+
   glider.centre(tiles[5] as Tile);
 
   // Where it comes to for the tile at the distance it's at now, before it's zoomed.
   const first = [...glider.orbit().focus],
-    firstTo = comesTo(tiles[5] as Tile);
+    firstTo = comesTo(tiles[5] as Tile, glider, sentFrom);
 
   glider.centre(tiles[10] as Tile);
 
@@ -3705,9 +3714,17 @@ chooseMapTileset('square', '');
       Math.abs(zoomedStill - zoomedTo) < 1e-9,
       framesToEnd < 300,
       frames.size,
-      glider.orbit().focus,
+      // To within what the height it looks from is still easing by, over land.
+      glider.orbit().focus.map((value) => Math.round(value * 1e4) / 1e4),
     ],
-    [firstTo, firstTo, true, true, 0, comesTo(tiles[10] as Tile)]
+    [
+      firstTo,
+      firstTo,
+      true,
+      true,
+      0,
+      comesTo(tiles[10] as Tile).map((value) => Math.round(value * 1e4) / 1e4),
+    ]
   );
 
   // The grid's lines (§4.6): hidden as the option comes; ticked in Options, shown, and drawn without the camera moving;
@@ -12368,11 +12385,13 @@ chooseMapTileset('square', '');
 
   const shape = mapCanvas.clientWidth / mapCanvas.clientHeight,
     lockedAt = beyond(locked),
-    lockedShort = edgeInset(locked.orbit(), shape, 1),
+    lockedLook = (): number =>
+      Math.max(0, locked.land().heightAt(...locked.orbit().focus)),
+    lockedShort = edgeInset(locked.orbit(), shape, 1, lockedLook()),
     // The square it looks at, past the pole: the last row's, not the first's.
     lockedCentre = locked.portal.center(),
     lockedAbove = beyond(locked, -1000),
-    lockedShortAbove = edgeInset(locked.orbit(), shape, -1);
+    lockedShortAbove = edgeInset(locked.orbit(), shape, -1, lockedLook());
 
   // A glide from the top row to the bottom goes down the world, not over the pole it's stopped at: on the clock run by
   //  hand again.
@@ -12408,10 +12427,11 @@ chooseMapTileset('square', '');
     'stopped at the poles, the camera stays in the world’s last row, a third of the screen past the pole and no more, looking at a tile in it, and so at the first; drawn back from so small a world, midway down it; it glides down the world to a tile, and nothing is drawn past them; otherwise it goes round, and so is the world drawn',
     [
       [
-        Math.abs(lockedAt - (locked.land().extentV() - lockedShort)) < 1e-9,
+        // To within what the height it looks from is still easing by, over land.
+        Math.abs(lockedAt - (locked.land().extentV() - lockedShort)) < 0.01,
         lockedShort > 0 && lockedShort < 0.5,
-        Math.abs(lockedAbove - lockedShortAbove) < 1e-9,
-        lockedShortAbove > lockedShort && lockedShortAbove < 0.5,
+        Math.abs(lockedAbove - lockedShortAbove) < 0.01,
+        lockedShortAbove > lockedShort && lockedShortAbove < 0.6,
         // The same from either side, a little past midway: further from the pole ahead of it than the one behind.
         lockedBack[0] === lockedBack[1] &&
           lockedBack[0]! / locked.land().extentV() > 0.5 &&

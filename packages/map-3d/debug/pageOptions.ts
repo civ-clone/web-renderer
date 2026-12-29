@@ -58,6 +58,8 @@ export const pageOptions = (search: string) => {
     landmarks: query.get('landmarks') === '1',
     // A world with edges all round (#2354), rather than one that goes round.
     edges: query.get('edges') === '1',
+    // No ice at the poles, so what's at an edge of the world can be seen over ordinary country.
+    temperate: query.get('temperate') === '1',
     // The camera's distance, if one was kept: the 3D map keeps it within its own range.
     distance: given('distance'),
     x: number('x', Math.floor(width / 2), 0, width - 1),

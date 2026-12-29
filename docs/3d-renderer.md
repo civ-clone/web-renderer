@@ -929,9 +929,18 @@ blended across squares.
     mesh of its own: the cloud's plane already lies under the camera as far as it sees (`Clouds#follow`), and its
     shader used to leave out what was past a pole; now a point past one counts as never seen (`unseenAt`), there and
     on the rings round it, so the cloud thins out over the tiles seen in the pole's own row just as it does over those
-    beside country never seen, by the same billows. The sea, which has no land to read past a pole, runs on for
-    `PAST_EDGE` (0.75) past it, as it is in the pole's row, so the cloud's thin edge has the sea under it; further
-    out, where the cloud's whole, it's left out as before.
+    beside country never seen, by the same billows.
+    - **A bank of cloud, not a line along the pole.** Counting a point as never seen from the pole itself left a
+      straight seam there, and the land's own straight end showing through the thin cloud over it. So what's read
+      comes on to all cloud over a feather (`CLOUD_PAST.feather`, 0.15) from what's over the pole's own row, beginning
+      short of the pole, on the world's side: between 0.45 and 0.15 short (`CLOUD_PAST.from`, `.to`), in and out by
+      the cloud's own largest billows. The cloud is then most of itself over the pole, where the land ends, and whole
+      0.15 past it, however it billows; it's gone by where a unit stands on the pole's own row, half a tile in; and it
+      thickens smoothly between. The cloud's own height does the rest: trees and hills in the pole's row stand up
+      into it.
+    - The sea has no land to read past a pole: there it's open sea (`OPEN_SEA`), shelving to that from the pole's own
+      row, so a pole's land has a shore under the cloud and not the sky. It runs on for `PAST_EDGE` (0.75) past the
+      pole, well past where the cloud's whole; further out it's left out as before.
   - The map draws frames while any is clearing. It clears at once under reduced motion, or with no frames to clear over.
   - A chunk laid sends the whole texture again, as before. Between those, each frame sends only the points clearing,
     unless more than `WHOLE_FROM` (4,096, about 64 squares) are, or what was last asked was never sent (the context
@@ -3372,8 +3381,12 @@ mapEvent:
   - It's measured where the ground lies under four points of the screen, each a third of the way from its middle to
     its top, its bottom and either side, so it holds however the camera's turned, tilted and drawn back: further from
     the pole ahead of the camera than from the one behind it, and further the further back it's drawn.
-  - Drawn so far back that it can't keep that far from both poles, the camera's kept midway between where each would hold it, as the 2D
-    map centres a world smaller than its view.
+  - The ground it's measured on is the sea's level, which the edge and the cloud past it are drawn at, with the
+    camera's focus as high over it as the land it looks at (`#lookHeight`): looking at hills close in and tilted low,
+    more of the screen was past the pole than a third.
+  - The page resized, the camera's settled again at once, as the limit goes by the screen's shape.
+  - Drawn so far back that it can't keep that far from both poles, the camera's kept midway between where each would
+    hold it, as the 2D map centres a world smaller than its view.
   - Across, the world goes round on the 3D map whatever the world says (#2451), so there's no limit there yet.
 
 - **As built (slice 1.2):** `packages/map-3d/camera/orbit.ts`, and `CameraInput.ts` for the mouse, the wheel and touch. The distance runs from 2 to 90 world units (5 at the nearest until #1573's buildings had detail to show close up),

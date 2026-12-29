@@ -296,12 +296,14 @@ export const BEYOND_EDGE = 1 / 3;
  *  wide as `aspect` times its height) to lie past it: the edge to the north (`towards` -1) or to the south (1). It's as
  *  far towards the edge as the ground reaches under four points of the screen, each `1 - 2 × BEYOND_EDGE` of the way
  *  from its middle to its top, its bottom and either side, so it follows the camera as it turns, tilts and zooms. As
- *  far as can be where one of them is over the horizon.
+ *  far as can be where one of them is over the horizon. The ground is the sea's level, which the edge and the cloud
+ *  past it are drawn at, and the focus `height` over it, as it is over land.
  */
 export const edgeInset = (
   { yaw, pitch, distance }: Pick<Orbit, 'yaw' | 'pitch' | 'distance'>,
   aspect: number,
-  towards: -1 | 1
+  towards: -1 | 1,
+  height = 0
 ): number => {
   const share = 1 - 2 * BEYOND_EDGE,
     lean = share * Math.tan(FIELD_OF_VIEW / 2),
@@ -315,7 +317,8 @@ export const edgeInset = (
       // The largest number rather than infinity, of which none, turned side on to the edge, isn't a number.
       return falls <= 1e-6
         ? Number.MAX_VALUE
-        : (distance * sinPitch * (cosPitch + up * lean * sinPitch)) / falls -
+        : ((distance * sinPitch + height) * (cosPitch + up * lean * sinPitch)) /
+            falls -
             distance * cosPitch;
     },
     // Ahead is north, where `v` falls, unturned: so towards the edge by this much of each unit ahead.
@@ -324,7 +327,13 @@ export const edgeInset = (
   return Math.max(
     reach(1) * ahead,
     reach(-1) * ahead,
-    distance * lean * aspect * Math.abs(Math.sin(yaw))
+    // The ground under the screen's middle is further from the eye than the focus is, and ahead of it, where the
+    //  focus is over it; the points beside it are as far ahead.
+    (height / Math.max(sinPitch, 1e-6)) * cosPitch * ahead +
+      (distance + height / Math.max(sinPitch, 1e-6)) *
+        lean *
+        aspect *
+        Math.abs(Math.sin(yaw))
   );
 };
 
@@ -332,14 +341,15 @@ export const edgeInset = (
  * `orbit` with its yaw within a turn, and its focus kept on the world: taken round its period where it wraps (`u`
  *  across, and `v` down where that's a number), and where it doesn't, kept between 0 and `extentV` down and as far
  *  from each as leaves no more than `BEYOND_EDGE` of the screen (as wide as `aspect` times its height) past the edge
- *  (`edgeInset`). Drawn so far back that it can't keep that far from both, it's kept midway between where each would
- *  hold it.
+ *  (`edgeInset`), its focus `height` over the sea's level. Drawn so far back that it can't keep that far from both,
+ *  it's kept midway between where each would hold it.
  */
 export const settled = (
   orbit: Orbit,
   period: { u: number; v: number | null },
   extentV: number,
-  aspect = 1
+  aspect = 1,
+  height = 0
 ): Orbit => {
   const wrap = (value: number, span: number): number =>
       ((value % span) + span) % span,
@@ -349,8 +359,10 @@ export const settled = (
   if (period.v !== null) {
     down = wrap(v, period.v);
   } else {
-    const north = edgeInset(orbit, aspect, -1),
-      south = extentV - edgeInset(orbit, aspect, 1);
+    // Never past the edge itself: looking at high land close in, the edge behind the camera could be under a point
+    //  of the screen with the focus past it.
+    const north = Math.max(0, edgeInset(orbit, aspect, -1, height)),
+      south = extentV - Math.max(0, edgeInset(orbit, aspect, 1, height));
 
     // Midway between the two limits where they've crossed, which is where they met, so nothing jumps as they cross;
     //  on the world all the same, however far past each other they are.
