@@ -628,7 +628,20 @@ composed
     if (options.from !== null) {
       const { restoreFrom, resumeGame } = await import('./lib/saves');
 
-      world = restoreFrom(options.from, clientFor, composed.manifest);
+      // The players come back in the order they were seated.
+      let seat = 0;
+
+      world = restoreFrom(
+        options.from,
+        (player: Player) => {
+          const client = clientFor(player);
+
+          return seat++ < options.people && seatAsPerson
+            ? seatAsPerson(client)
+            : client;
+        },
+        composed.manifest
+      );
 
       resumeGame();
 
