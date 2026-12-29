@@ -560,8 +560,18 @@ export class Game implements IGame {
       file.playedFor = [...this.#agreed];
     }
 
+    // What each player who isn't there has been told meanwhile: those away, and those whose page has gone, who may
+    //  be sent this file, or be seated again from it.
     const notices = Object.fromEntries(
-      [...this.#away]
+      [
+        ...[...this.#away],
+        ...[...this.#remotes]
+          .filter(([id]) => this.#copiesGone.has(id))
+          .map(([, { client }]): [string, DataTransferClient] => [
+            client.player().id(),
+            client,
+          ]),
+      ]
         .map(([playerId, client]): [string, Notification[]] => [
           playerId,
           client.notices().slice(-MOST_NOTICES),

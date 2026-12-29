@@ -19,7 +19,9 @@ import { ActiveUnit } from '@civ-clone/civ1-unit/PlayerActions';
 import Automation from '@civ-clone/ui-worker-client/Client/Automation';
 import DataTransferClient from '@civ-clone/ui-worker-client/DataTransferClient';
 import { EndTurn } from '@civ-clone/civ1-player/PlayerActions';
-import Notifier from '@civ-clone/ui-worker-client/Client/Notifier';
+import Notifier, {
+  MOST_KEPT,
+} from '@civ-clone/ui-worker-client/Client/Notifier';
 import { stubView } from './lib/view';
 import PlayerPatches from '@civ-clone/ui-worker-client/Client/PlayerPatches';
 import SimpleAIClient from '@civ-clone/simple-ai-client/SimpleAIClient';
@@ -655,6 +657,56 @@ const run = async (): Promise<void> => {
       'what a player who is away is told is all kept for them, and none of it sent',
       [told, kept.held().map(({ key }: any) => key)],
       [[], ['earlier', 'since', 'later']]
+    );
+
+    // Their page is back: what was kept is sent, in order, and what follows is sent as it comes.
+    kept.resume();
+    kept.notify(note('back'));
+
+    expect(
+      'once their page is back it is sent, in the order it was given, and nothing more is kept',
+      [told, kept.held().length],
+      [
+        [
+          'gameNotification:earlier',
+          'gameNotification:since',
+          'gameNotification:later',
+          'gameNotification:back',
+        ],
+        0,
+      ]
+    );
+
+    // Back while a turn's notices are being held for its hand-over: they go with that, and not before.
+    let holding = true;
+
+    kept.holdWhile((): boolean => holding);
+    kept.keep();
+    kept.notify(note('gone'));
+    kept.resume();
+
+    const waiting = told.length;
+
+    holding = false;
+    kept.release();
+
+    expect(
+      'or with the hand-over of a turn that is holding them',
+      [waiting, told.slice(waiting)],
+      [4, ['gameNotification:gone']]
+    );
+
+    // However long they are gone, only the latest are kept.
+    kept.keep();
+
+    for (let index = 0; index < MOST_KEPT + 5; index++) {
+      kept.notify(note(`n${index}`));
+    }
+
+    expect(
+      'only the latest are kept, however long they are gone',
+      [kept.held().length, (kept.held()[0] as any).key],
+      [MOST_KEPT, 'n5']
     );
   }
 

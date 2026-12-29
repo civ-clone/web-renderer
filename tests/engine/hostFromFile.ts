@@ -299,7 +299,7 @@ const play = (name: string, from: string, to?: string): void => {
     });
 
     // Something the file kept for Bob, as one made after he had been away a while would have.
-    if (how === 'guest') {
+    if (how === 'guest' || how === 'kept') {
       file.notices = {
         ...file.notices,
         [report.people.Bob]: [
@@ -455,6 +455,49 @@ const play = (name: string, from: string, to?: string): void => {
     // Bob goes while the game is being put back: he is waited for, as anybody who goes is. The page says both that
     //  nobody is connected and that he has gone, as the host's page does: heard once his seat is there and before
     //  the game moves, which is when it was taken as the computer's to play.
+    // What a file kept for Bob is still his when his page goes as the game is put back: in the file made while he is
+    //  gone, and sent to his page when it is back.
+    if (how === 'kept') {
+      say(['bob']);
+      engine.once('game:loaded', (): void => {
+        receivers.get('remote')!({ seat: 'bob', gone: true });
+      });
+      receivers.get('load')!({
+        data: JSON.stringify(file),
+        seats: { [Bob]: seat('Bob', 'bob'), [Ann]: mine },
+      });
+
+      await passOn();
+
+      const told = (): unknown[] =>
+          remote
+            .filter(
+              (message) =>
+                message.seat === 'bob' && message.channel === 'gameNotification'
+            )
+            .map(({ data }) => (data as any)?.hierarchy?.key ?? null),
+        before = told();
+
+      receivers.get('remote')!({ seat: 'bob', here: true });
+      await until(() => told().length > 0);
+      receivers.get('save')!({ name: 'back' });
+
+      const back = JSON.parse(
+        sent.filter(({ channel }) => channel === 'saveGame').at(-1)!.data.data
+      );
+
+      report.votes = [
+        before,
+        (report.notices[Bob] ?? []).map(
+          (notice: any) => notice?.hierarchy?.key ?? null
+        ),
+        told(),
+        back.notices?.[Bob] ?? null,
+      ];
+
+      finish();
+    }
+
     if (how === 'left') {
       say(['bob']);
       engine.once('game:loaded', (): void => {
@@ -1221,6 +1264,14 @@ if (scenario !== null) {
         ).length
     ),
     [1, 1]
+  );
+
+  const kept = run('host', first, '', 'kept');
+
+  expect(
+    'what a file kept for somebody whose page goes as the game is put back is still theirs: none of it sent to a page that isn’t there, all of it in the file made meanwhile, and sent when their page is back, after which nothing is kept',
+    [kept.refused, kept.failed, kept.votes],
+    [null, null, [[], ['Kept.for-bob'], ['Kept.for-bob'], null]]
   );
 
   const four = run('host', first, '', 'four');
