@@ -560,6 +560,22 @@ const main = async () => {
     process.exit(2);
   }
 
+  if (options.saveAt !== null) {
+    // Before the games are played, not after hours of them.
+    fs.mkdirSync(options.saves, { recursive: true });
+  }
+
+  if (options.fromSaves) {
+    const missing = options.seeds
+      .map((seed) => path.join(options.saves, `seed-${seed}.json.gz`))
+      .filter((file) => !fs.existsSync(file));
+
+    if (missing.length > 0) {
+      console.error(`no such save: ${missing.join(', ')}`);
+      process.exit(2);
+    }
+  }
+
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'soak-')),
     started = Date.now();
 

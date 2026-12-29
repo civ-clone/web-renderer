@@ -240,8 +240,6 @@ expect(
 const saves = path.join(directory, 'saves'),
   playedOn = [...civ2, ...measured, '--from-saves', '--saves', saves];
 
-fs.mkdirSync(saves);
-
 const savedGame = run('saved', [
     ...civ2,
     ...measured,
