@@ -77,6 +77,9 @@ export type Ground = {
  *  in front of it still veils it (`plume.ts`).
  */
 export const SEA_ORDER = 1,
+  // Units' models (`markers/drawMarker.ts`), solid: after the land and what's laid on it, so each marks only what's seen of it
+  //  (`overNames`), not what the land or a tree drawn after it then hides.
+  MODEL_ORDER = 0.5,
   // What swims in the sea (`afloat.ts`), after it, so it isn't hidden under it, and before the grid's lines, which are
   //  drawn over it as over the sea.
   AFLOAT_ORDER = 1.1,

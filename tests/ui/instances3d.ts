@@ -9,25 +9,36 @@
 //  - batches are kept from frame to frame, sent again and bounded round where their instances are now, for three.js to
 //    cull them by, grown as more are drawn, hidden while none are and let go of after a few seconds, however many
 //    frames come, and with the whole;
-//  - two owners' models of a type, the same shape, are batches of their own, in their own colours.
+//  - two owners' models of a type, the same shape, are batches of their own, in their own colours;
+//  - every solid part of a marker marks where it's seen, and a city about where its buildings stand, so a landmark's
+//    raised name is never drawn over what stands on the map.
 
 import {
+  AlwaysStencilFunc,
   BoxGeometry,
   Group,
+  Material,
   SkinnedMesh,
   Mesh,
+  MeshBasicMaterial,
   MeshStandardMaterial,
+  NotEqualStencilFunc,
   Object3D,
   OrthographicCamera,
   PerspectiveCamera,
+  ReplaceStencilOp,
   Texture,
   Vector3,
 } from 'three';
 import {
+  CITY_ROOM,
   MarkerKit,
+  OVER_NAMES,
   drawMarker,
   fade,
 } from '@civ-clone/ui-map-3d/markers/drawMarker';
+import { MODEL_ORDER } from '@civ-clone/ui-map-3d/water';
+import { notOverMarkers } from '@civ-clone/ui-map-3d/stage';
 import MarkerInstances, {
   MARKER_LAYER,
   batchKey,
@@ -445,8 +456,115 @@ expect(
       )
       .sort(),
   ],
-  [4, ['false false 0 1', 'true false 0 1', 'true false 1 1', 'true true 0 1']]
+  [
+    4,
+    [
+      `false false ${MODEL_ORDER} 1`,
+      `true false ${MODEL_ORDER} 1`,
+      'true false 1 1',
+      `true true ${MODEL_ORDER} 1`,
+    ],
+  ]
 );
+
+// What stands on the map is never hidden by a landmark's raised name: every solid part of a marker marks where it's
+//  seen, drawn after the land, and a city, whose buildings are the land's, marks about where they stand.
+{
+  const marks = (material: Material): unknown[] => [
+      material.stencilWrite,
+      material.stencilRef,
+      material.stencilFunc,
+      material.stencilZPass,
+    ],
+    marking = [true, OVER_NAMES, AlwaysStencilFunc, ReplaceStencilOp],
+    meshesOf = (marker: Object3D): Mesh[] => {
+      const meshes: Mesh[] = [];
+
+      marker.traverse((part) => {
+        if (part instanceof Mesh) {
+          meshes.push(part);
+        }
+      });
+
+      return meshes;
+    },
+    soldier = drawMarker(kit, {
+      city: null,
+      unit: unit('Settlers', { active: true }),
+    }),
+    town = drawMarker(kit, {
+      city: { name: 'Roma', size: 3, colours, disorder: false },
+      unit: null,
+    }),
+    [room] = meshesOf(town),
+    faded = new Map<Material, Material>(),
+    under = notOverMarkers(new MeshBasicMaterial());
+
+  fade([soldier], 0.5, faded);
+
+  expect(
+    'every solid part of a unit, its ring too, marks where it’s seen and is drawn after the land; faded, its own materials mark as the kit’s do',
+    [
+      meshesOf(soldier).length > 1,
+      meshesOf(soldier).every(
+        ({ renderOrder, material }) =>
+          renderOrder === MODEL_ORDER &&
+          JSON.stringify(marks(material as Material)) ===
+            JSON.stringify(marking)
+      ),
+      // Its figures', not its flag's and labels', which are drawn over everything as they are.
+      [...faded.values()].filter(({ alphaHash }) => alphaHash).length > 0,
+      [...faded.values()]
+        .filter(({ alphaHash }) => alphaHash)
+        .every((own) => JSON.stringify(marks(own)) === JSON.stringify(marking)),
+    ],
+    [true, true, true, true]
+  );
+  expect(
+    'a city marks about where its buildings stand, from the ground up, with a part of which nothing is drawn, which hides nothing, casts no shadow and is drawn with the units as an instance',
+    [
+      meshesOf(town).length,
+      room!.geometry === kit.geometries.city,
+      marks(room!.material as Material),
+      [kit.cityRoom.colorWrite, kit.cityRoom.depthWrite],
+      room!.castShadow,
+      room!.renderOrder,
+      batchable(room!),
+      room!.layers.isEnabled(MARKER_LAYER),
+      (() => {
+        kit.geometries.city.computeBoundingBox();
+
+        const { min, max } = kit.geometries.city.boundingBox!;
+
+        return [min.y, max.y, max.x - min.x].map(
+          (each) => Math.round(each * 1000) / 1000
+        );
+      })(),
+    ],
+    [
+      1,
+      true,
+      marking,
+      [false, false],
+      false,
+      MODEL_ORDER,
+      true,
+      true,
+      [0, CITY_ROOM.tall, CITY_ROOM.across],
+    ]
+  );
+  expect(
+    'a raised name is drawn only where nothing has marked that it’s seen, and marks nothing itself',
+    [
+      under.stencilWrite,
+      under.stencilWriteMask,
+      under.stencilRef,
+      under.stencilFunc,
+    ],
+    [true, 0, OVER_NAMES, NotEqualStencilFunc]
+  );
+  under.dispose();
+}
 
 // Many the same: room made for them all.
 const crowd = new Group();

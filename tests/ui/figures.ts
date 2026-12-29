@@ -682,7 +682,8 @@ expect(
   [true, true, true, true, true]
 );
 
-// A city: its name a label, its buildings and walls laid with the land.
+// A city: its name a label, its buildings and walls laid with the land, and the room they take, of which nothing is
+//  drawn (`MarkerKit#cityRoom`).
 const cityParts = (unnamed?: true): Object3D[] => {
   const found: Object3D[] = [];
 
@@ -699,14 +700,23 @@ const cityParts = (unnamed?: true): Object3D[] => {
 };
 
 expect(
-  'a city’s marker is its name: its buildings and walls are laid with the land',
-  cityParts().map((object) => object.type),
-  ['Sprite']
+  'a city’s marker is its name, and the room its buildings take, of which nothing is drawn: its buildings and walls are laid with the land',
+  [
+    cityParts().map((object) => object.type),
+    cityParts()
+      .filter((object): object is Mesh => object instanceof Mesh)
+      .map(({ geometry, material }) => [
+        geometry === kit.geometries.city,
+        material === kit.cityRoom,
+        kit.cityRoom.colorWrite,
+      ]),
+  ],
+  [['Sprite', 'Mesh'], [[true, true, false]]]
 );
 expect(
-  'with its banner hung below it instead (the 3D map’s, from the page), nothing',
+  'with its banner hung below it instead (the 3D map’s, from the page), only that room',
   cityParts(true).map((object) => object.type),
-  []
+  ['Mesh']
 );
 
 // A city's label is made for each size it reaches, so the kit lets go of those no marker uses, once it holds enough of
@@ -722,7 +732,11 @@ const sweeping = new MarkerKit(),
     const found: object[] = [];
 
     city.traverse((object) => {
-      if (object instanceof Mesh) {
+      // Not the room its buildings take, whose shape is the kit's own, kept as long as the kit.
+      if (
+        object instanceof Mesh &&
+        object.geometry !== sweeping.geometries.city
+      ) {
         found.push(object.geometry);
       }
 

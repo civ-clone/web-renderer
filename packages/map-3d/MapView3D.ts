@@ -130,6 +130,7 @@ import { BorderBand, borderOf, mergedBorders } from './borders';
 import {
   LaidName,
   NAMES,
+  keptClearOf,
   lettersTall,
   nameKey,
   nameMesh,
@@ -137,10 +138,7 @@ import {
   readsBackwards,
   tileSpan,
 } from './landmarkNames';
-import {
-  landmarkFont,
-  lettersOf,
-} from '@civ-clone/ui-client/lib/landmarkLabels';
+import { landmarkFont } from '@civ-clone/ui-client/lib/landmarkLabels';
 import { Territories } from '@civ-clone/ui-map/lib/territory';
 import { BattleLight, battleLight, lightAt, litAgain } from './battleLights';
 import Minimap3D from './minimap/Minimap3D';
@@ -430,6 +428,10 @@ export class MapView3D implements MapRenderer {
   #namedTiles = new Map<string, string[]>();
   #nameCities: Set<string> | null = null;
   #namesStale = new Set<string>();
+  // Those of them the land has moved under (`#namesChanged`): how high it is under each is read again. Another laid
+  //  again, as the camera's turned or a city's been founded by it, keeps what it found (`LaidName.relief`), so it
+  //  stays raised over its range or lying on the land as it was, as high as it was.
+  #namesReshaped = new Set<string>();
   #namesLaid = false;
   // Whose landmarks they are, as the page says; the camera as the names were last checked against it, once it had
   //  come to rest (`#namesSettled`); and which names the stage was last given, those that can be read from there.
@@ -3077,9 +3079,11 @@ export class MapView3D implements MapRenderer {
   #layNames(): void {
     const landmarks = this.#landmarkNames(),
       whose = this.#landmarksWhose(),
-      stale = this.#namesStale;
+      stale = this.#namesStale,
+      reshaped = this.#namesReshaped;
 
     this.#namesStale = new Set();
+    this.#namesReshaped = new Set();
     this.#namesLaid = true;
 
     let touched = false;
@@ -3143,9 +3147,17 @@ export class MapView3D implements MapRenderer {
             cities,
             // Clear of the other names as they lie now, where it can be.
             others: [...this.#names].flatMap(([id, { laid }]) =>
-              id === landmark.id || laid === null ? [] : lettersOf(laid.placed)
+              id === landmark.id || laid === null ? [] : keptClearOf(laid)
             ),
             yaw,
+            // The land under it as it was last read, unless it's moved since or other tiles of it are seen.
+            //  And as far clear as it was placed then, so it's placed by the rule it was.
+            ...(had !== undefined &&
+            had.key === key &&
+            !reshaped.has(landmark.id) &&
+            had.laid !== null
+              ? { relief: had.laid.relief, apart: had.laid.apart }
+              : {}),
           }
         ),
       });
@@ -3274,9 +3286,10 @@ export class MapView3D implements MapRenderer {
       reshaped.forEach(([x, y]) => {
         const tile = this.world.get(x, y);
 
-        this.#namedTiles
-          .get(`${tile.x},${tile.y}`)
-          ?.forEach((id) => this.#namesStale.add(id));
+        this.#namedTiles.get(`${tile.x},${tile.y}`)?.forEach((id) => {
+          this.#namesStale.add(id);
+          this.#namesReshaped.add(id);
+        });
       });
     }
 

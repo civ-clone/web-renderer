@@ -4,7 +4,9 @@
 //  sits are the 2D map's own sums (`@civ-clone/ui-client/lib/landmarkLabels`), over the middles of the tiles seen as
 //  the ground's layout has them, so both maps put a name in the same place. Each letter is a piece of the ground,
 //  turned the way the line runs under it and laid on the land as a border's band is (`lay`), cut along the land's
-//  cells, so it lies on a slope as the land does, and on the sea's surface over the sea. Pure: the view says which
+//  cells, so it lies on a slope as the land does, and on the sea's surface over the sea. Over rough ground (a range of
+//  mountains) letters laid so are stretched down every slope and can't be read, so there the name is raised: laid
+//  flat, at one height over the range, still along its line (`NAMES.rough`, `reliefUnder`). Pure: the view says which
 //  landmarks, and the stage draws their letters from a sheet of them (`NameSheet`).
 
 import {
@@ -14,6 +16,7 @@ import {
   PlacedName,
   isCourseKind,
   isWaterKind,
+  lettersOf,
   nameLetters,
   nearTo,
   nameAlong,
@@ -50,6 +53,18 @@ export const NAMES = {
   // Letters fewer of the screen's pixels tall than this can't be read: the name isn't drawn from so far off, as
   //  the 2D map leaves it out below the same.
   smallest: 9,
+  // How much the land rises and falls under a name, as a part of a tile's span, before the name is raised off it
+  //  (`reliefUnder`): a range of mountains is rougher than this, hills and a plain's own rolling aren't.
+  rough: 0.45,
+  // How far round each letter the land's height is read for that, as a part of its piece's half width.
+  around: 1.25,
+  // How high a raised name is, between the lowest land under it (0) and the highest (1): about where the range's
+  //  ridges are, so it lies among the peaks, the tallest standing through it, and not over them all, where from a
+  //  low camera it floats beside the range it names.
+  ridge: 0.6,
+  // How much further a raised name keeps clear of cities and other names, as a part of how high over the lowest
+  //  land under it it is: from the side it's seen that far from where it is on the ground.
+  clear: 1,
 } as const;
 
 /**
@@ -64,16 +79,35 @@ export type LaidLetter = {
   locals: number[];
 };
 
-/** A name laid on the land: what it was laid for (`nameKey`), where its letters were placed, and each one laid. */
+/**
+ * How high the land under a name is (`reliefUnder`): at its lowest and its highest, never under the sea's surface. And
+ *  the highest under the middle one of its letters, counted by how high the land under each is (`most`): half its
+ *  letters are over land as high, so a name with a letter or two by a mountain's flank isn't taken to be over rough
+ *  land for them.
+ */
+export type NameRelief = { lowest: number; highest: number; most: number };
+
+/**
+ * A name laid on the land: what it was laid for (`nameKey`), where its letters were placed, and each one laid. How
+ *  high the land under it is, unless it's a water's, which is never raised. And, for a name raised off rough ground,
+ *  how high it's laid, all of it (`raised`), and how much further other names and cities are kept from it (`clear`).
+ */
 export type LaidName = {
   key: string;
   placed: PlacedName;
   letters: LaidLetter[];
+  relief: NameRelief | null;
+  raised: number | null;
+  clear: number;
+  /** How much further from the cities and the other names it was placed than a name lying on the land is. */
+  apart: number;
 };
 
 /**
  * Every name's letters as one, as the stage takes them: their points, three numbers each; their triangles; where each
- *  point is in its letter's piece, two each; and which of `glyphs` its letter is, one each.
+ *  point is in its letter's piece, two each; and which of `glyphs` its letter is, one each. The names lying on the
+ *  land come first, and `raisedFrom` is where in `indices` those raised off it start: the stage draws them another
+ *  way, as what stands on the map is never hidden by them.
  */
 export type NameMesh = {
   positions: Float32Array;
@@ -81,6 +115,7 @@ export type NameMesh = {
   locals: Float32Array;
   cells: Float32Array;
   glyphs: string[];
+  raisedFrom: number;
 };
 
 /** What a letter is called on the sheet: itself, or for a water's name, which is slanted, itself after a `~`. */
@@ -122,7 +157,88 @@ export type NameSetting = {
    *  camera sees the ground. North, unless said.
    */
   yaw?: number;
+  /**
+   * How high the land under it was when it was last laid (`LaidName.relief`), while that land hasn't changed: used
+   *  rather than read again, so a name laid again only to be read the other way along, or to keep clear of a new
+   *  city, stays raised or on the ground as it was, as high as it was.
+   */
+  relief?: NameRelief | null;
+  /** How much further clear it was placed then (`LaidName.apart`), with `relief`: it's placed as far clear again. */
+  apart?: number;
 };
+
+/**
+ * How high the land is under letters placed at `places`, each read `reach` round its middle, on the land's own
+ *  points or finer: the lowest and the highest of it, the sea's surface where it's under the sea.
+ */
+export const reliefUnder = (
+  ground: Ground,
+  places: readonly { x: number; y: number }[],
+  reach: number
+): NameRelief => {
+  const step = Math.min(ground.spacingU, ground.spacingV) / 2,
+    steps = Math.max(1, Math.ceil(reach / step));
+  let lowest = Infinity,
+    highest = -Infinity;
+  const tops = places.map(({ x, y }) => {
+    let top = -Infinity;
+
+    for (let a = -steps; a <= steps; a++) {
+      for (let b = -steps; b <= steps; b++) {
+        const height = Math.max(
+          0,
+          ground.at(x + (a / steps) * reach, y + (b / steps) * reach)
+        );
+
+        lowest = Math.min(lowest, height);
+        highest = Math.max(highest, height);
+        top = Math.max(top, height);
+      }
+    }
+
+    return top;
+  });
+
+  if (places.length === 0) {
+    return { lowest: 0, highest: 0, most: 0 };
+  }
+
+  tops.sort((a, b) => a - b);
+
+  // The lower of the two in the middle, of an even number of letters.
+  return { lowest, highest, most: tops[(tops.length - 1) >> 1]! };
+};
+
+/**
+ * How high a name over land of `relief` is raised to, where tiles are `span` apart: `NAMES.ridge` of the way from
+ *  the lowest land under it to the highest. Or `null`, where the land isn't rough enough to raise it off: where the
+ *  land under half its letters doesn't stand `NAMES.rough` over the lowest under it.
+ */
+export const raisedTo = (
+  { lowest, highest, most }: NameRelief,
+  span: number
+): number | null =>
+  most - lowest > NAMES.rough * span
+    ? lowest + (highest - lowest) * NAMES.ridge
+    : null;
+
+// `box`, `by` bigger on every side.
+const grown = ({ x, y, width, height }: LabelBox, by: number): LabelBox => ({
+  x: x - by,
+  y: y - by,
+  width: width + by * 2,
+  height: height + by * 2,
+});
+
+/**
+ * What another name keeps clear of for `laid` (`NameSetting.others`): its letters (`lettersOf`), and for a raised
+ *  name as far round each as it's kept clear (`LaidName.clear`).
+ */
+export const keptClearOf = ({
+  placed,
+  clear,
+}: Pick<LaidName, 'placed' | 'clear'>): LabelBox[] =>
+  lettersOf(placed).map((box) => grown(box, clear));
 
 /**
  * Whether a name laid on the ground reads upside down from a camera looking towards `yaw`: its letters run from
@@ -170,7 +286,13 @@ export const nameOn = (
   world: { width: number; height: number; wrapsX: boolean; wrapsY: boolean },
   landmark: NamedLandmark,
   widthOf: (letter: string, water: boolean) => number,
-  { cities = [], others = [], yaw = 0 }: NameSetting = {}
+  {
+    cities = [],
+    others = [],
+    yaw = 0,
+    relief: known,
+    apart: knownApart,
+  }: NameSetting = {}
 ): LaidName | null => {
   const { kind, name, tiles } = landmark,
     letters = nameLetters(name);
@@ -210,42 +332,99 @@ export const nameOn = (
       )
     ),
     middles = unwrapTiles(tiles, world).map(middleOf),
-    placed = nameAlong(
-      middles,
-      { reach: span * 1.5, course },
-      {
-        letters,
-        widths: letters.map((letter) => widthOf(letter, water)),
-        sizes: (course ? LANDMARK_COURSE_SIZES : LANDMARK_AREA_SIZES).map(
-          (part) => part * NAMES.size * span
-        ),
-        spread: NAMES.spread,
-        avoid: [...avoid, ...others],
-        ...(course ? {} : { aside: span * 1.25 }),
-        // Every letter on a tile seen of it, or all but.
-        on: nearTo(middles, span * NAMES.onTile),
-        // Across the screen is a quarter turn clockwise of the way the camera looks, which north is up the ground's
-        //  `v`: so at `yaw` from the ground's `u`.
-        heading: yaw,
-      }
-    );
-
-  if (placed === null) {
-    return null;
-  }
-
-  const half = (placed.size * NAMES.piece) / 2,
+    // Placed keeping `clear` further from the cities and the other names than it does lying on the land.
+    place = (clear: number): PlacedName | null =>
+      nameAlong(
+        middles,
+        { reach: span * 1.5, course },
+        {
+          letters,
+          widths: letters.map((letter) => widthOf(letter, water)),
+          sizes: (course ? LANDMARK_COURSE_SIZES : LANDMARK_AREA_SIZES).map(
+            (part) => part * NAMES.size * span
+          ),
+          spread: NAMES.spread,
+          avoid: [...avoid, ...others].map((box) => grown(box, clear)),
+          ...(course ? {} : { aside: span * 1.25 }),
+          // Every letter on a tile seen of it, or all but.
+          on: nearTo(middles, span * NAMES.onTile),
+          // Across the screen is a quarter turn clockwise of the way the camera looks, which north is up the
+          //  ground's `v`: so at `yaw` from the ground's `u`.
+          heading: yaw,
+        }
+      ),
     // A name across the seam is laid past the edge, where no copy of the world is drawn unless the camera is near
     //  it: each letter out there is brought back a world, onto the ground of the copy it is over.
     [startU, startV] = layout.centre(0, 0),
     periodU = world.wrapsX ? layout.centre(world.width, 0)[0] - startU : null,
     periodV = world.wrapsY ? layout.centre(0, world.height)[1] - startV : null,
     home = (at: number, period: number | null): number =>
-      period !== null && period > 0 && at >= period ? at - period : at;
+      period !== null && period > 0 && at >= period ? at - period : at,
+    // How high the land is under a name placed so, each letter's piece and a little round it.
+    under = ({ letters: places, size }: PlacedName): NameRelief =>
+      reliefUnder(
+        ground,
+        places
+          .filter(({ letter }) => letter.trim() !== '')
+          .map(({ x, y }) => ({ x: home(x, periodU), y: home(y, periodV) })),
+        ((size * NAMES.piece) / 2) * NAMES.around
+      ),
+    // How much further a name over land of `relief` keeps clear, raised: none, lying on it.
+    clearOver = (relief: NameRelief | null): number => {
+      const height = relief === null ? null : raisedTo(relief, span);
+
+      return height === null ? 0 : (height - relief!.lowest) * NAMES.clear;
+    };
+
+  // A water's name is never raised. Another's is, over rough land: as the land under it was when it was last laid,
+  //  where that's said, so it's placed once, as far clear as a raised name is; or else as the land is under where it
+  //  would lie, and then placed again further clear, where it can be, and the land read under where that puts it.
+  let placed: PlacedName | null,
+    relief: NameRelief | null = null,
+    apart = 0;
+
+  if (water) {
+    placed = place(0);
+  } else if (known !== null && known !== undefined) {
+    relief = known;
+    apart = knownApart ?? clearOver(relief);
+    placed = place(apart);
+  } else {
+    placed = place(0);
+
+    if (placed !== null) {
+      relief = under(placed);
+
+      const clear = clearOver(relief);
+
+      if (clear > 0) {
+        const clearer = place(clear),
+          over = clearer === null ? null : under(clearer);
+
+        // Only where it's still over rough land there: a name isn't moved off its range to be laid flat on a plain.
+        if (over !== null && raisedTo(over, span) !== null) {
+          placed = clearer;
+          relief = over;
+          apart = clear;
+        }
+      }
+    }
+  }
+
+  if (placed === null) {
+    return null;
+  }
+
+  const half = (placed.size * NAMES.piece) / 2,
+    raised = relief === null ? null : raisedTo(relief, span);
 
   return {
     key: nameKey(landmark),
     placed,
+    relief,
+    raised,
+    clear: clearOver(relief),
+    apart,
     letters: placed.letters
       .filter(({ letter }) => letter.trim() !== '')
       .map(({ letter, x: laidX, y: laidY, angle }): LaidLetter => {
@@ -257,23 +436,39 @@ export const nameOn = (
             x + (along[0] * a + down[0] * d) * half,
             y + (along[1] * a + down[1] * d) * half,
           ],
-          into: RibbonMesh = {
-            positions: [],
-            indices: [],
-            foam: [],
-            deep: [],
-            toSea: [],
-            land: [],
-            flow: [],
-          };
+          // Its corners clockwise as seen from above, as a tile's outline goes.
+          corners = [
+            corner(-1, -1),
+            corner(1, -1),
+            corner(1, 1),
+            corner(-1, 1),
+          ];
 
-        // Its corners clockwise as seen from above, as a tile's outline goes.
-        lay(
-          into,
-          [[corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)]],
-          ground,
-          { lift: NAMES.lift, sea: NAMES.lift, shade: () => 1 }
-        );
+        // Raised: its piece flat, at the name's one height, as far over it as a name lies over the land.
+        if (raised !== null) {
+          return {
+            glyph: glyphOf(letter, water),
+            positions: corners.flatMap(([u, v]) => [u, raised + NAMES.lift, v]),
+            indices: [0, 2, 1, 0, 3, 2],
+            locals: [0, 0, 1, 0, 1, 1, 0, 1],
+          };
+        }
+
+        const into: RibbonMesh = {
+          positions: [],
+          indices: [],
+          foam: [],
+          deep: [],
+          toSea: [],
+          land: [],
+          flow: [],
+        };
+
+        lay(into, [corners], ground, {
+          lift: NAMES.lift,
+          sea: NAMES.lift,
+          shade: () => 1,
+        });
 
         const locals: number[] = [];
 
@@ -299,7 +494,12 @@ export const nameOn = (
 
 /** `names` as one, for the stage: every letter's points and triangles, and each letter of the sheet named once. */
 export const nameMesh = (names: Iterable<LaidName>): NameMesh => {
-  const letters = [...names].flatMap(({ letters }) => letters),
+  const all = [...names],
+    lying = all.filter(({ raised }) => raised === null),
+    letters = [
+      ...lying,
+      ...all.filter(({ raised }) => raised !== null),
+    ].flatMap(({ letters }) => letters),
     points = letters.reduce(
       (sum, { positions }) => sum + positions.length / 3,
       0
@@ -314,6 +514,12 @@ export const nameMesh = (names: Iterable<LaidName>): NameMesh => {
       locals: new Float32Array(points * 2),
       cells: new Float32Array(points),
       glyphs,
+      raisedFrom: lying.reduce(
+        (sum, { letters }) =>
+          sum +
+          letters.reduce((count, { indices }) => count + indices.length, 0),
+        0
+      ),
     };
   let point = 0,
     index = 0;

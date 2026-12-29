@@ -8405,6 +8405,77 @@ chooseMapTileset('square', '');
         1,
       ]
     );
+
+    // A range of mountains: its name lies on the land until its mountains are there, then is raised off them, flat, at
+    //  one height, and stays as high laid again the other way along for a camera turned round; with its mountains
+    //  levelled, it lies on the land again.
+    const peaks = row(13, 2, 13),
+      // How high a mesh's raised letters are, each different height once; and how many of its triangles' points are
+      //  raised ones.
+      raisedAt = (mesh: NameMesh | null): number[] => [
+        ...new Set(
+          Array.from(mesh?.indices.slice(mesh.raisedFrom) ?? [], (point) =>
+            Math.round(mesh!.positions[point * 3 + 1]! * 1e4)
+          )
+        ),
+      ],
+      ranged = viewWith(true);
+
+    const reshape = (terrain: string): void => {
+      peaks.forEach(({ x, y }) => {
+        Object.assign(at(x, y), { terrain: { _: terrain, features: [] } });
+        ranged.queueTile(at(x, y));
+      });
+      ranged.releaseTiles();
+      runFrames();
+    };
+
+    take(ranged, at(0, 0));
+    namesSet.splice(0);
+    named.whose = 'Player-1';
+    named.list = [
+      { id: 'range', kind: 'range', name: 'Qinling', tiles: peaks },
+      { id: 'han', kind: 'river', name: 'Han', tiles: row(4, 2, 13) },
+    ];
+    named.changed!();
+
+    // On the land as it is, not yet raised into mountains: lying on it. Then on its mountains.
+    const [onPlain] = namesSet.splice(0);
+
+    reshape('Mountains');
+
+    const range = namesSet.splice(0).pop() ?? null;
+
+    ranged.turnBy(4);
+    runFrames();
+
+    const [rangeRound] = namesSet.splice(0);
+
+    reshape('Grassland');
+
+    const levelled = namesSet.splice(0).pop() ?? null;
+
+    ranged.dispose();
+
+    expect(
+      'a range’s name lies on land that isn’t rough, and over its mountains is raised off them, all at one height, after the names lying on the land; turned right round it’s laid the other way along at the same height; and with its mountains levelled it lies on the land again',
+      [
+        onPlain !== undefined &&
+          onPlain !== null &&
+          onPlain.raisedFrom === onPlain.indices.length,
+        range !== null,
+        raisedAt(range).length,
+        range!.raisedFrom > 0 && range!.raisedFrom < range!.indices.length,
+        raisedAt(range)[0]! / 1e4 > 0.2,
+        rangeRound !== undefined &&
+          JSON.stringify(rangeRound?.positions) !==
+            JSON.stringify(range?.positions),
+        raisedAt(rangeRound ?? null),
+        levelled !== null && levelled.raisedFrom === levelled.indices.length,
+        raisedAt(levelled),
+      ],
+      [true, true, 1, true, true, true, raisedAt(range), true, []]
+    );
   }
 
   // With less motion, a battle on a square the player hasn't seen, and one whose defender the page doesn't have there:

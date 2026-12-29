@@ -694,7 +694,9 @@ size})` straight after the unit and its letter, in a square at the tile's top ri
   hand to hand, never has a name left along another player's tiles. On the 3D map a name is read from the camera's
   left to its right: once the camera comes to rest somewhere from which a name would read upside down, it is laid
   again the other way along (not while the camera moves); and a name whose letters would be under nine of the
-  screen's pixels tall from where the camera is isn't drawn, as the 2D map leaves it out below the same size. The
+  screen's pixels tall from where the camera is isn't drawn, as the 2D map leaves it out below the same size. Over
+  rough land, a range of mountains, a name draped so is stretched down every slope and can't be read, so there it is
+  raised off the land and laid flat at one height (docs/3d-renderer.md §5.5). The
   player hides the names with `n` or in Options (Map), which is kept (`landmarkNames`) and governs both maps, and both
   are there, with their row in How to play, throughout a game whose map has landmarks and in no other. A game with
   none, or with the names hidden, gains nothing: the 2D layer is then not shown, so not drawn, scrolled or put on the
