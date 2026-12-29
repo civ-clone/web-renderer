@@ -17,6 +17,7 @@ import type { PlayerWorldRegistry } from '@civ-clone/core-player-world/PlayerWor
 import type RuleRegistry from '@civ-clone/core-rule/RuleRegistry';
 import type { SaveableClass } from '@civ-clone/core-data-object/ClassRegistry';
 import type { SpecialistRegistry } from '@civ-clone/core-city/SpecialistRegistry';
+import type TradeRoute from '@civ-clone/core-city/TradeRoute';
 import type Unit from '@civ-clone/core-unit/Unit';
 import type Wonder from '@civ-clone/core-wonder/Wonder';
 import type { WonderRegistry } from '@civ-clone/core-wonder/WonderRegistry';
@@ -138,6 +139,10 @@ export type WorkerRules = {
   citySquareYields?: boolean;
   /** Whether a city's yields can depend on what it's building (Civ2's Palace, with no capital), so a city goes again when its build changes. Not by default. */
   cityBuildYields?: boolean;
+  /** Whether what's sent of a city can depend on its owner's advances (Civ2's supply and demand, with Trade), so a player's cities go again when they learn one. Not by default. */
+  cityDataByAdvance?: boolean;
+  /** Whether a trade route can move food (Civ2's), so a delivery sends every city of ours again: a full city's new route takes the place of one, whose far end, any player's, gets that food no more. Not by default. */
+  tradeRoutesMoveFood?: boolean;
   /** A city taken off Auto, for rules that keep more than the flag (Civ2's Auto mode, M2c). Nothing by default. */
   autoBuildStopped?: (cityBuild: CityBuild) => void;
   /** Whether a city that grows while it celebrates is told so (Civ2's rapture growth). Not by default. */
@@ -236,8 +241,10 @@ export type WorkerRules = {
     accept: (perpetrator: Player, victim: Player) => void;
     decline: (perpetrator: Player, victim: Player) => void;
   };
-  /** The goods `holder`'s trade route to `partner` carries, by its key, or `null`. None by default. */
-  tradeRouteGoods?: (holder: City, partner: City) => string | null;
+  /** The goods a trade route carries, by its key, or `null`. None by default. */
+  tradeRouteGoods?: (route: TradeRoute) => string | null;
+  /** The food a trade route adds to the city that holds it each turn, or `null` for one of trade. None by default. */
+  tradeRouteFood?: (route: TradeRoute) => number | null;
   /**
    * Whether `player` may open talks with `other` (from the Foreign Advisor), under rules where a person can (Civ2's).
    *  Not by default: in Civ1 only the computer players open talks (#1071). A `MayOpenTalks` rule may allow it too, such

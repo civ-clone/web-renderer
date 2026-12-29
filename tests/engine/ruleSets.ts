@@ -71,9 +71,11 @@ import {
   UNITS_DONT_REPEAT,
   SDI_DEFENSE_SPARES_CITIES,
   SETTLERS_WAIT_FOR_SIZE_TWO,
+  SETTLERS_WORK_TOGETHER,
   STARTING_ADVANCES_COUNT,
   UNITED_NATIONS_STOPS_COMPUTER_WARS,
 } from '@civ-clone/civ1-enhanced/RuleSets';
+import { ruleSetStarts } from '@civ-clone/civ1-enhanced/ruleSetStarts';
 import {
   HYDRO_PLANT_SITE_RULE as CIV1_HYDRO_PLANT_SITE_RULE,
   POLLUTION_RULE as CIV1_POLLUTION_RULE,
@@ -98,6 +100,8 @@ import {
   RANSOM_RULE,
   REVALIDATE_BUILDS_RULE,
   SETTLERS_WAIT_RULE,
+  SHARED_JOBS_RULE,
+  SHARED_WORK_RULE,
   STEAL_RULE,
   TIERED_COST_RULE,
   UNITED_NATIONS_PACIFIED_RULE,
@@ -322,9 +326,9 @@ const problems = (): void => {
   expect(
     'nor is a save loaded that chose the two, while one that chose one is, with the orphan to say',
     [
-      throws(() => checkSavedRuleSets([], ruleSets)),
-      throws(() => checkSavedRuleSets(undefined, ruleSets)),
-      checkSavedRuleSets(one.choices, ruleSets).map(({ kind }) => kind),
+      throws(() => checkSavedRuleSets([], {}, ruleSets)),
+      throws(() => checkSavedRuleSets(undefined, {}, ruleSets)),
+      checkSavedRuleSets(one.choices, {}, ruleSets).map(({ kind }) => kind),
     ],
     ['Error', 'Error', ['unknown-member']]
   );
@@ -349,7 +353,7 @@ const problems = (): void => {
       kinds(mistake),
       mistake.sets.map(({ id }) => id),
       throws(() => applyRuleSets([], mistakes)),
-      throws(() => checkSavedRuleSets([], mistakes)),
+      throws(() => checkSavedRuleSets([], {}, mistakes)),
     ],
     [['option-conflict true'], ['test:mistake'], 'Error', 'Error']
   );
@@ -495,6 +499,8 @@ const check = async (): Promise<void> => {
         RAILROAD_FOR_EVERYONE_RULE,
         CIV1_RAILROAD_BY_HAND_RULE,
       ],
+      // #1059: rules added to Civ1's, so nothing to replace; on to start with.
+      [SETTLERS_WORK_TOGETHER, [SHARED_JOBS_RULE, SHARED_WORK_RULE], null],
       // #847: rules added to Civ1's, one for each Wonder of the sea, so nothing to replace; on to start with.
       [COASTAL_WONDERS, Object.values(COASTAL_WONDER_RULES), null],
       // #1307: today's special resources and Grassland and River shields, rolled for as each terrain is made, on to
@@ -716,8 +722,8 @@ const check = async (): Promise<void> => {
     allOff.seen,
     [
       ['set', 'off', true, drawn([])],
-      // The shortest list that says so: the new city that builds nothing starts off.
-      asPlayed.map((id) => ({ id, value: false })),
+      // As a whole, so a rule added later is off too (#2432).
+      [{ id: ENHANCED, value: false }],
       [],
       inForce([]),
     ]
@@ -872,6 +878,7 @@ const check = async (): Promise<void> => {
       { id: BARBARIAN_ACTIVITY, value: false },
       { id: RAILROADS_IN_CITIES, value: false },
       { id: RAILROADS_FOR_EVERYONE, value: false },
+      { id: SETTLERS_WORK_TOGETHER, value: false },
       { id: COASTAL_WONDERS, value: false },
       { id: RANDOM_SPECIAL_RESOURCES, value: false },
       { id: RANDOM_HUTS, value: false },
@@ -1148,7 +1155,8 @@ const check = async (): Promise<void> => {
   // #1670: a save from before a set was added records nothing for it, and is played with it as it starts: on, so the
   //  computer players go on paying their upkeep.
   checkSavedRuleSets(
-    enhancedChoices.filter(({ id }) => id !== COMPUTER_PLAYERS_PAY_UPKEEP)
+    enhancedChoices.filter(({ id }) => id !== COMPUTER_PLAYERS_PAY_UPKEEP),
+    {}
   );
 
   expect(
@@ -1159,6 +1167,28 @@ const check = async (): Promise<void> => {
       ruleSets.state(CIVIL_WAR_BY_CAPTOR),
     ],
     ['on', true, 'off']
+  );
+
+  // #2432: made with a version that had every set off, the sets added since are off too. One left on, and the rest are
+  //  as it says.
+  const madeWith = { '@civ-clone/civ1-enhanced': '0.1.22' },
+    allOffThen = ruleSetStarts['0.1.22']!.map((id) => ({ id, value: false }));
+
+  expect(
+    'a save with every enhanced rule off keeps those added since off; with one left on, they start as they do',
+    [allOffThen, allOffThen.slice(1)].map((choices) => {
+      checkSavedRuleSets(choices, madeWith);
+
+      return [
+        ruleSets.state(ENHANCED),
+        ruleSets.state(CONTACT_BY_ANY_UNIT),
+        ruleSets.choices().length,
+      ];
+    }),
+    [
+      ['off', 'off', 1],
+      ['mixed', 'on', allOffThen.length - 1],
+    ]
   );
 
   ruleSets.reset();

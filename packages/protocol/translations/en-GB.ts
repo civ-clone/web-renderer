@@ -14,6 +14,8 @@ i18next.addResources('en-GB', 'notification', {
     'Our $t({{wonder._}}.name, { "defaultValue": "{{wonder._}}", "ns": "wonder" }) in {{- city, cityName}} has revealed the whole world to every civilisation.',
   'Wonder.apollo-revealed.unmet.body':
     'A far away civilisation’s $t({{wonder._}}.name, { "defaultValue": "{{wonder._}}", "ns": "wonder" }) has revealed the whole world to every civilisation.',
+  'Wonder.almost-built.unmet.body':
+    'A far away civilisation has nearly finished work on $t({{wonder}}.name, { "defaultValue": "{{wonder}}", "ns": "wonder" })!',
   'City.leader-celebration-ended.body': `Leader celebration cancelled in {{- city, cityName}}!`,
   'City.sdi-protected.title': 'SDI Defence',
   'Unit.nuclear-stopped.body':

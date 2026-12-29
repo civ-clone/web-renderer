@@ -549,6 +549,7 @@ const run = async (): Promise<void> => {
                 : `update ${id}`
             ),
           cities: () => patched.push('cities'),
+          everyonesCities: () => patched.push("everyone's cities"),
           playerKey: () => {},
           flush: () => {},
         },
@@ -584,6 +585,28 @@ const run = async (): Promise<void> => {
         [`tile ${oceanSquare.id()}`, 'city Coastal'],
         [`tile ${world.get(45, 5).id()}`],
       ]
+    );
+
+    expect(
+      'a delivery sends all our cities again, as any may have had the food of a route it replaced, and to a rival the one it reached (#1087)',
+      [
+        emit('unit:trade-route-established', us, inland, theirs),
+        emit('unit:trade-route-established', them, theirs, inland),
+        emit('unit:trade-route-established', them, theirs, theirs),
+      ],
+      [
+        ["everyone's cities", `city ${inland.name()}`, `city ${theirs.name()}`],
+        ["everyone's cities", `city ${inland.name()}`],
+        ["everyone's cities"],
+      ]
+    );
+
+    const research = defaultGame.playerResearch.getByPlayer(us);
+
+    expect(
+      'an advance of ours sends our cities again, as the goods they list are shown with Trade (#1087)',
+      emit('player:research-complete', research),
+      [`update ${research.id()}`, 'cities']
     );
 
     const rivalUnit = new Warrior(

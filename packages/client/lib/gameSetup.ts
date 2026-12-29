@@ -38,8 +38,15 @@ import RuleSets, {
 import Request from '@civ-clone/core-data-client/Request';
 import {
   CustomWorldSizeOption,
+  WorldChoiceOption,
   WorldSizesAnswer,
 } from '@civ-clone/ui-protocol/Requests/WorldSizes';
+import {
+  WorldChoicesPicked,
+  offeredWorldChoices,
+  usableWorldChoices,
+  worldChoiceOptions,
+} from './worldChoices';
 import { TopologyId } from './topologyFor';
 import Transport from '../Transport';
 import {
@@ -114,6 +121,8 @@ export type GameSetupPreset = {
   difficulty?: string;
   /** The Advanced section's land. */
   land?: LandOptions;
+  /** What was picked of the choices a game's rules offer about its world, with those of a game before that this isn't. */
+  worldChoices?: WorldChoicesPicked;
   /**
    * The rule sets it had switched (#1248), sent with the first question about this game's: those it knows are made,
    *  and the rest are kept for a setup after this one, so a change switched off under Enhanced is still off after a
@@ -203,7 +212,7 @@ export type SetupData = {
   worldSizes?: WorldSizesAnswer;
 };
 
-/** The world's land, as the Advanced section sets it. */
+/** The world's land, as the Advanced section sets it for a game whose rules offer no choices of their own about it. */
 export type LandOptions = {
   landCoverage: string;
   landSize: string;
@@ -300,6 +309,8 @@ export class GameSetup {
   difficulty: string;
   /** The Advanced section's land, as typed. */
   land: LandOptions;
+  /** What is picked of the choices the rules offer about the world (`worldChoices`), those left out being random. */
+  worldChoicesPicked: WorldChoicesPicked;
 
   // The rule sets (#158) as the worker last described them, and the choices that make them so, which `start` sends.
   //  What is drawn comes from the worker each time: what switching a set does to what is beneath it is the rules' to
@@ -371,6 +382,11 @@ export class GameSetup {
         preset.land?.maxIterations ?? data.existing.maxIterations ?? 20
       ),
     };
+
+    this.worldChoicesPicked = usableWorldChoices(
+      this.worldChoices(),
+      preset.worldChoices
+    );
 
     this.ruleSets = data.ruleSets?.sets ?? [];
     this.ruleSetChoices = data.ruleSets?.choices ?? [];
@@ -606,7 +622,7 @@ export class GameSetup {
 
   /**
    * What a setup for another game, or the same game's other rules, keeps of this one (#1248), beside `preset`, the
-   *  preset this one was opened with: the level, the land, Earth, the grid, the map, the seats as they are, and the
+   *  preset this one was opened with: the level, the land, what's picked about the world, Earth, the grid, the map, the seats as they are, and the
    *  rule sets switched, with those switched in a setup before this one that this game doesn't know.
    */
   carried(
@@ -615,6 +631,7 @@ export class GameSetup {
     GameSetupPreset,
     | 'difficulty'
     | 'land'
+    | 'worldChoices'
     | 'earth'
     | 'seats'
     | 'setAside'
@@ -640,6 +657,15 @@ export class GameSetup {
     return {
       difficulty: this.difficulty,
       land: { ...this.land },
+      // With what a setup before this one had of choices these rules don't offer.
+      worldChoices: {
+        ...Object.fromEntries(
+          Object.entries(preset.worldChoices ?? {}).filter(
+            ([choice]) => !this.worldChoices().some(({ key }) => key === choice)
+          )
+        ),
+        ...this.worldChoicesPicked,
+      },
       earth: this.earth,
       setAside: this.#setAside.map((seat) => ({ ...seat })),
       seats: this.seats.map(
@@ -1660,6 +1686,22 @@ export class GameSetup {
   }
 
   /**
+   * What the rules' own generator lets the game choose about a random world, in their order: shown in place of the land
+   *  (`land`), which such a generator doesn't read. None from rules that leave the land to the page (Civ1's).
+   */
+  worldChoices(): WorldChoiceOption[] {
+    return offeredWorldChoices(this.data.worldSizes);
+  }
+
+  /** Picks `value` for the choice `key`, or leaves it to chance (`RANDOM`). */
+  pickWorldChoice(key: string, value: string): void {
+    this.worldChoicesPicked = usableWorldChoices(this.worldChoices(), {
+      ...this.worldChoicesPicked,
+      [key]: value,
+    });
+  }
+
+  /**
    * Whether Start can be pressed: not while the rule sets have a problem that blocks, which the Rules section says
    *  (#954), nor while a start, or a switch to another game, is on its way already.
    */
@@ -1730,7 +1772,13 @@ export class GameSetup {
           earth: this.earth,
           width: this.width,
           height: this.height,
-          ...this.land,
+          // Earth's land is its map's, so nothing is chosen about it.
+          ...(this.worldChoices().length > 0
+            ? worldChoiceOptions(
+                this.worldChoices(),
+                this.earth ? {} : this.worldChoicesPicked
+              )
+            : this.land),
           difficulty: this.difficulty,
           ruleSets: this.ruleSetChoices,
           seats: this.seatsPayload(),

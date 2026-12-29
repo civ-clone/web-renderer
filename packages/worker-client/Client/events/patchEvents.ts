@@ -618,18 +618,36 @@ export const registerPatchEvents = (
     handedOver([player, previousPlayer], [city])
   );
 
-  // Both cities' trade changes (#411). The player is told of it in `Client/notifications/unit.ts`.
+  // Both cities' trade changes (#411), so another player's delivery changes the city of ours it reaches. The player is
+  //  told of it in `Client/notifications/unit.ts`.
   on(
     'unit:trade-route-established',
     (player: Player, home: City, city: City) => {
-      if (!ctx.view.owns(player)) {
+      // Any of ours may have had the food of the route this one replaced (Civ2), even a rival's.
+      if (currentWorkerRules()?.tradeRoutesMoveFood === true) {
+        ctx.patches.everyonesCities();
+      }
+
+      if (ctx.view.owns(player)) {
+        ctx.patches.city(home);
+      } else if (!ctx.view.owns(city.player())) {
         return;
       }
 
-      ctx.patches.city(home);
       ctx.patches.city(city);
     }
   );
+
+  // What a unit just built carries, once the player has answered (Civ2's Caravans, #1087): the unit and the city that
+  //  supplies it.
+  on('unit:trade-goods-chosen', (unit: Unit, city: City) => {
+    if (!ctx.view.owns(unit.player())) {
+      return;
+    }
+
+    ctx.patches.unit(unit);
+    ctx.patches.city(city);
+  });
 
   // A bribed or defecting unit stays where it is but changes colour, and moves between the two players' lists.
   on(
@@ -898,6 +916,10 @@ export const registerPatchEvents = (
     ctx.patches.update(playerResearch.id(), () =>
       playerResearch.toPlainObject(ctx.dataFilter(filterToReference(Player)))
     );
+
+    if (workerRules().cityDataByAdvance === true) {
+      ctx.patches.cities(player);
+    }
 
     // Our own age goes as an update of that key alone, any other owner's in an observer's view too, with our cities'
     //  squares in the same patch, which the page takes in whole before it draws again.

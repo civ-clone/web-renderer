@@ -4,12 +4,14 @@ import ChoiceWindow, {
 import { GameData, Unit as UnitData } from '@civ-clone/ui-protocol/types';
 import Transport from '@civ-clone/ui-client/Transport';
 import Unit from '@civ-clone/ui-hud/components/Unit';
-import { cityName } from '@civ-clone/ui-client/components/lib/city';
 import { instance as dataChanges } from '@civ-clone/ui-client/lib/DataChanges';
 import { instance as localeProvider } from '@civ-clone/ui-platform/LocaleProvider';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { t } from 'i18next';
-import unitLabel, { unitName } from '@civ-clone/ui-client/lib/unitLabel';
+import unitLabel, {
+  unitHomeText,
+  unitName,
+} from '@civ-clone/ui-client/lib/unitLabel';
 
 type OnComplete = (unit: UnitData) => void;
 
@@ -18,8 +20,8 @@ export const unitRow = (unit: UnitData): ChoiceRow => ({
   value: unit.id,
   label: unitLabel(unit),
   sprite: () => new Unit(unit).element(),
-  // A free unit, such as a barbarian's, has no city.
-  meta: unit.city ? cityName(unit.city) : null,
+  // Its home city, and what it carries to trade (Civ2's Caravan). A free unit, such as a barbarian's, has no city.
+  meta: unitHomeText(unit),
   facts: [
     {
       glyph: 'stat-attack',

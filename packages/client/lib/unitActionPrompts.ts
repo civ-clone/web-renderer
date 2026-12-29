@@ -8,6 +8,7 @@ import { NoticeAnswer, ask, tell } from './messages';
 import { cityNameText } from '../components/lib/city';
 import { ChoiceList, openChoice } from './choiceList';
 import { Opened } from '@civ-clone/ui-platform/lib/opened';
+import goodsName from './goodsName';
 import { actionLabel, nameOf, neighbourOrders } from './unitActions';
 import { Registry } from '@civ-clone/ui-platform/lib/registry';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
@@ -415,14 +416,7 @@ const civilization = (
     ns: 'civilization',
   });
 
-const cityName = (action: UnitAction): string => {
-  const city = action.to.city!;
-
-  return t('Generic.city-name', {
-    civilization: city.originalPlayer.civilization._,
-    name: city.name,
-  });
-};
+const cityName = (action: UnitAction): string => cityNameText(action.to.city!);
 
 // The action `action` stands for: what was asked for, if a Senate overrules it (#133), and otherwise itself.
 const asked = (action: UnitAction): UnitAction =>
@@ -515,6 +509,8 @@ const confirmSneak = (action: UnitAction, perform: Perform): void => {
           nation: civilization(enemy, 'plural'),
         })
       : plainText('SneakAttack.body', {
+          // The treaty it breaks, where the rules say (Civ2's `treaty`, #2439): a peace unless there are words for it.
+          context: asked(action).treaty ?? '',
           nation: t(`${enemy.civilization._}.nation`, {
             defaultValue: enemy.civilization._,
             ns: 'civilization',
@@ -661,6 +657,35 @@ const bribeWindow = (
 unitActionPrompts.register('BribeUnit', {
   prompt: ({ unit, action, perform }): void =>
     bribeWindow(action as CostedAction, goldOf(unit.player), perform),
+});
+
+/** A disbanding that adds to what the city there builds, as the rules say (Civ2's, #2438): how many shields. */
+type ProductiveDisband = UnitAction & { production?: number };
+
+// Disbanding a unit asks first only where the rules say the city it's in gets something for it: the unit goes for good,
+//  and what it's worth to the city is what the player weighs. Anywhere else, and under Civ1's rules, it's sent at once.
+unitActionPrompts.register('Disband', {
+  prompt: ({ unit, action, perform }): void => {
+    const { production } = action as ProductiveDisband,
+      city = action.to.city;
+
+    if (production === undefined || !city) {
+      perform(action);
+
+      return;
+    }
+
+    ask({
+      title: plainText('Disband.title'),
+      text: t('Disband.body', {
+        city: cityNameText(city),
+        count: production,
+        unit: t(`${unit._}.name`, { defaultValue: unit._, ns: 'unit' }),
+      }),
+      yes: plainText('Disband.disband'),
+      onYes: () => perform(action),
+    });
+  },
 });
 
 // Sends an attack with less than a full move left only once the player says so, as Civ1 and Civ2 ask: the engine
@@ -857,6 +882,28 @@ export const performWithPrompts = (
   perform(action);
 };
 
+// Under rules with supply and demand (Civ2's, #1087), what the player is asked says first whether the city wants what
+//  the unit carries: nothing of food, which no city lists.
+const caravanQuestion = (unit: UnitData, move: UnitAction): string => {
+  const { city } = move.to,
+    listed =
+      city?.tradeGoods && unit.goods && unit.goods !== 'Food'
+        ? city.tradeGoods.demands
+        : null;
+
+  return listed === null
+    ? t('TradeRoute.will-you')
+    : t('TradeRoute.will-you', {
+        city: cityName(move),
+        context: listed.some(
+          ({ goods, taken }) => !taken && goods === unit.goods
+        )
+          ? 'wanted'
+          : 'unwanted',
+        goods: goodsName(unit.goods!),
+      });
+};
+
 /**
  * The window a unit arriving at a tile chooses from, if it gets one: a Diplomat arriving at a rival city chooses what
  * to do there (#58), a Caravan entering one of your cities chooses whether to stop (#57), a unit next to a treaty
@@ -949,7 +996,7 @@ export const openArrivalWindow = (
 
   if (caravan.length > 0 && move) {
     return openChoice(
-      t('TradeRoute.will-you'),
+      caravanQuestion(unit, move),
       [move, ...caravan].map((action) => {
         const label =
           action === move

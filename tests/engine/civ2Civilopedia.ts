@@ -83,6 +83,19 @@ const check = (): void => {
     ['Ocean 1 water']
   );
   expect(
+    "Philosophy's page says what the first to discover it gets (#2437), and Nuclear Power's what its ships gain (#2440)",
+    [
+      ['Philosophy', 'first_discovery_advances'],
+      ['NuclearPower', 'unit_movement'],
+    ].map(([key, type]) =>
+      entries
+        .find((entry) => entry.key === key)
+        ?.effects.filter((effect) => effect.type === type)
+        .map(({ value }) => value)
+    ),
+    [[1], [1]]
+  );
+  expect(
     'every city improvement says something it does',
     silent('improvement'),
     []

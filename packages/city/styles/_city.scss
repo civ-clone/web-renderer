@@ -411,6 +411,25 @@
   }
 }
 
+// What the city supplies and demands (#1087): each a line of goods that wraps under its own start.
+.trade-goods {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.5em;
+  margin: 0;
+
+  // Under its name where there isn't room for it beside.
+  .goods-list {
+    flex: 1 1 7em;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .goods.taken {
+    color: var(--ui-fg-muted);
+  }
+}
+
 // A trade route: the city, then one Trade icon a point (#683).
 .trade-route {
   .name {

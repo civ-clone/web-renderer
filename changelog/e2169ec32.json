@@ -1,0 +1,1 @@
+{"version":"0.1.0@e2169ec32","date":"2026-12-29T03:00:43.000Z","localChanges":["chore: work towards playing a game with other people, not offered yet: the game waits for a guest whose connection goes, and a guest keeps the game if the host goes (#2465)"],"externalChanges":{}}

@@ -198,6 +198,11 @@ i18next.addResources('en', 'default', {
     'Gives you any advance that {{count}} other civilizations know',
   'Civilopedia.effect.free_advances_one': 'Gives you {{count}} free advance',
   'Civilopedia.effect.free_advances_other': 'Gives you {{count}} free advances',
+  // Civ2's Philosophy (#2437).
+  'Civilopedia.effect.first_discovery_advances_one':
+    'The first civilization to discover it gets {{count}} free advance',
+  'Civilopedia.effect.first_discovery_advances_other':
+    'The first civilization to discover it gets {{count}} free advances',
   // The Civilization II effects #1196 left out (#1291).
   'Civilopedia.effect.barbarian_attack':
     'Barbarians attack the city with their strength ×{{value}}',

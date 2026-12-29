@@ -542,6 +542,8 @@ const run = async (): Promise<void> => {
     'City.plundered-in-revolt',
     'Unit.upgraded',
     'Unit.upgraded.wonder',
+    'Wonder.almost-built',
+    'Wonder.almost-built.unmet',
     'Wonder.apollo-revealed',
     'Wonder.apollo-revealed.ours',
     'Wonder.apollo-revealed.unmet',

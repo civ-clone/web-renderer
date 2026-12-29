@@ -68,6 +68,10 @@ i18next.addResources('en', 'default', {
   'ChooseFromList.diplomacy.incident-offer-alliance.choice.true':
     'End the alliance',
   'ChooseFromList.diplomacy.incident-offer-alliance.title': 'Incident',
+  // What a Caravan or Freight just built carries (Civ2, #1087): what its city supplies, or food.
+  'ChooseFromList.city.trade-goods.body':
+    'What should the new {{data.unit, unitName}} from {{- data.city, cityName}} carry?',
+  'ChooseFromList.city.trade-goods.title': 'Goods to trade',
   'ChooseFromList.choose-civilization.body': '',
   'ChooseFromList.choose-civilization.choice':
     '$t(Generic.civilization-name.name, { "civilization": "{{value._}}", "ns": "default" })',
@@ -212,6 +216,7 @@ i18next.addResources('en', 'default', {
     '{{- choice}}',
   'ChoiceWindow.ChooseFromList.capture-city.steal-advance.primary':
     'Acquire {{- choice}}',
+  'ChoiceWindow.ChooseFromList.city.trade-goods.primary': 'Carry {{- choice}}',
   'ChoiceWindow.ChooseFromList.choose-civilization.primary':
     'Play as the {{- choice}}',
   'ChoiceWindow.ChooseFromList.choose-civilization.random':
@@ -363,7 +368,20 @@ i18next.addResources('en', 'default', {
   'Actions.CivilDisorder.title': 'Civil disorder in {{- city, cityName}}!',
   'Actions.EndTurn.title': 'End turn',
   'Actions.Revolution.body':
-    'Overthrow your government? Your civilization will fall into Anarchy for a few turns before you can choose a new one, unless you have the Pyramids.',
+    'Overthrow your government? Your civilization will fall into Anarchy for a few turns before you can choose a new one.',
+  // Then what the Wonder that shortens Anarchy would do, under rules with one (#2439), or, for a player it works for, one
+  //  of the two questions after these in its place.
+  'Actions.Revolution.wonder-none': 'With the {{wonder}} there would be none.',
+  'Actions.Revolution.wonder-turns_one':
+    'With the {{wonder}} it would last only {{count}} turn.',
+  'Actions.Revolution.wonder-turns_other':
+    'With the {{wonder}} it would last only {{count}} turns.',
+  'Actions.Revolution.active-none':
+    'Overthrow your government? As you have the {{wonder}}, you can choose a new one at once, with no Anarchy.',
+  'Actions.Revolution.active-turns_one':
+    'Overthrow your government? As you have the {{wonder}}, your civilization will be in Anarchy for only {{count}} turn before you can choose a new one.',
+  'Actions.Revolution.active-turns_other':
+    'Overthrow your government? As you have the {{wonder}}, your civilization will be in Anarchy for only {{count}} turns before you can choose a new one.',
   'Actions.Revolution.confirm': 'Revolution!',
   'Actions.Revolution.rechoose-confirm': 'Choose again',
   'Actions.Revolution.rechoose':
@@ -425,6 +443,15 @@ i18next.addResources('en', 'default', {
   'Diplomat.plant-device.may-be-found':
     'If the world finds out who planted it, every civilization in contact with us will declare war on us.',
   'Diplomat.plant-device.go-ahead': 'Set it off',
+  // Disbanding in a city that gets something for it (Civ2, #2438).
+  'Disband.title': 'Disband this unit?',
+  'Disband.body_one': `{{unit}} will be gone for good, and {{- city}} will get {{count, number}} ${yieldMark(
+    'Production'
+  )}shield towards what it builds.`,
+  'Disband.body_other': `{{unit}} will be gone for good, and {{- city}} will get {{count, number}} ${yieldMark(
+    'Production'
+  )}shields towards what it builds.`,
+  'Disband.disband': 'Disband',
   'Diplomat.bribe.title': 'Bribe',
   'Diplomat.bribe.body': `{{nation}} {{unit}} will desert for {{cost, number}} ${yieldMark(
     'Gold'
@@ -467,6 +494,8 @@ i18next.addResources('en', 'default', {
   'Senate.title': 'The Senate',
   'SneakAttack.title': 'Sneak attack?',
   'SneakAttack.body': `Are you sure you want to attack {{nation}}? (This will terminate your current peace treaty)`,
+  // The same under a ceasefire (Civ2's rules, #2439).
+  'SneakAttack.body_ceasefire': `Are you sure you want to attack {{nation}}? (This will break your ceasefire)`,
   // Attacking a player you've met and aren't at war with, but have no treaty with (Civ2, #1007).
   'UndeclaredAttack.title': 'Attack without war?',
   'UndeclaredAttack.body': `You are not at war with {{nation}}. Attacking them will start one. Attack anyway?`,
@@ -474,6 +503,13 @@ i18next.addResources('en', 'default', {
   'Treaty.title': 'Peace treaty',
   'TradeRoute.keep-moving': 'Keep moving',
   'TradeRoute.will-you': 'Will you?',
+  // Where cities supply and demand goods (Civ2, #1087): whether this one wants what the unit carries.
+  'TradeRoute.will-you_wanted': '{{city}} wants our {{goods}}. Will you?',
+  'TradeRoute.will-you_unwanted':
+    '{{city}} has no demand for our {{goods}}. Will you?',
+  // What a Caravan carries, on its card and in a list of units (Civ2, #1087).
+  'UnitGoods.carrying': 'Carrying {{goods}}',
+  'UnitGoods.city-and-goods': '{{city}}, carrying {{goods}}',
   // A unit's name, then its state, in the stack window and the active unit's card (#694).
   'UnitLabel.label': '{{unit}}',
   'UnitLabel.label_state': '{{unit}} ({{states, list(type: unit)}})',
