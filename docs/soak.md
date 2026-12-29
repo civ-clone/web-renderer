@@ -138,11 +138,8 @@ Aim for a ship arriving in at least two of the eight games. Compare bulbs and
 cities too: which game is won turns on chance, and they show a change sooner.
 
 `--people` makes the rules treat a seat as a person's while a computer player
-plays it. In Civ1 and Civ2 without their Enhanced sets, a person's city that
-finishes a unit builds another by itself, and the computer player, asked only
-when a city has nothing to build, never changes it. So that seat keeps one or
-two cities, full of its first defender. A seat of yours with Automate on does
-the same.
+plays it, as Automate does. Some of their rules differ, so compare such a game
+only with another.
 
 It prints a player's mean at each sample (advances, cities, citizens, trade and
 bulbs a turn, science rate, Settlers, Libraries and Universities), then for each
