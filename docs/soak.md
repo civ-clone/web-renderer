@@ -126,12 +126,12 @@ npm run soak -- --set civ2 --grid staggered-iso --add-ons none --allow-errors \
 `npm run test:civ2-pace` (part of `npm test`) is the cheap check: one Civ2 game
 to turn 200, which fails if the players make fewer than 25 bulbs a turn each
 (`--min-bulbs`). It doesn't show the race can be won. After a change to how
-computer players settle, build or research, play the whole of it, half an hour
-or so with three jobs:
+computer players settle, build or research, play the whole of it, which takes
+half an hour to an hour and a half with three jobs:
 
 ```sh
 npm run soak -- --set civ2 --grid staggered-iso --add-ons none --difficulty King \
-  --seeds 1,2,3,4,5,6,7,8 --until-game-over --jobs 3 --pace /tmp/race.jsonl
+  --seeds 1,2,3,4,5,6,7,8 --until-game-over --timeout 7200 --jobs 3 --pace /tmp/race.jsonl
 ```
 
 Aim for a ship arriving in at least two of the eight games. Compare bulbs and
