@@ -1,4 +1,5 @@
 import { plainText } from '@civ-clone/ui-platform/lib/plainText';
+import { Opened } from '@civ-clone/ui-platform/lib/opened';
 import { tell } from '@civ-clone/ui-client/lib/messages';
 
 /** Whose turn the game waits on, as the worker says it (`passOn`). */
@@ -16,6 +17,8 @@ export type PassOnUses = {
   toMenu: () => void;
   /** Says that the file couldn't be written. */
   notWritten: (error: unknown) => void;
+  /** Has the computer play for whoever the game waits on, until they are back. */
+  playFor: () => void;
 };
 
 /**
@@ -24,9 +27,21 @@ export type PassOnUses = {
  * turn at this page (#161): whoever was playing has nothing of theirs left to see while they change places, and the
  * next player's game isn't opened until they say they are there.
  */
-export const offerPassOn = (to: PassingOnTo, uses: PassOnUses): void => {
+export const offerPassOn = (
+  to: PassingOnTo,
+  uses: PassOnUses
+): { close: () => void } => {
+  // Whichever of these is open.
+  let shown: Opened | null = null,
+    // Whether whoever the game waited on is back: nothing more is offered, whatever was under way.
+    over = false;
+
   const offer = (downloaded: boolean): void => {
-    tell({
+    if (over) {
+      return;
+    }
+
+    shown = tell({
       title: plainText('PassOn.title'),
       text: [
         to.name !== null
@@ -36,6 +51,8 @@ export const offerPassOn = (to: PassingOnTo, uses: PassOnUses): void => {
               civilization: to.civilization,
             })
           : plainText('PassOn.turn.unknown'),
+        // Somebody whose connection has gone may yet be back, and the game then goes on by itself.
+        ...(to.gone === true ? [plainText('PassOn.gone')] : []),
         plainText('PassOn.body'),
         plainText('PassOn.only-copy'),
       ],
@@ -68,6 +85,15 @@ export const offerPassOn = (to: PassingOnTo, uses: PassOnUses): void => {
           label: plainText('PassOn.here'),
           does: (): void => handOver(downloaded),
         },
+        // Or, where it is this player's to say, the computer plays for them until they are back.
+        ...(to.gone === true && to.computer === true
+          ? [
+              {
+                label: plainText('PassOn.computer'),
+                does: (): void => uses.playFor(),
+              },
+            ]
+          : []),
       ],
       mustAnswer: true,
       modal: true,
@@ -75,7 +101,11 @@ export const offerPassOn = (to: PassingOnTo, uses: PassOnUses): void => {
   };
 
   const handOver = (downloaded: boolean): void => {
-    tell({
+    if (over) {
+      return;
+    }
+
+    shown = tell({
       title:
         to.name !== null
           ? plainText('PassOn.here.title.named', { name: to.name })
@@ -86,15 +116,16 @@ export const offerPassOn = (to: PassingOnTo, uses: PassOnUses): void => {
           label: plainText('PassOn.here.start'),
           does: (): void => {
             // Still covered until the game that was open is taken down, which closes this with it.
-            const cover = tell({
+            // Whether the player has been handed the file, now or before: what lets them say they have it.
+            let have = downloaded;
+
+            const cover = (shown = tell({
                 title: plainText('PassOn.here.opening'),
                 text: [],
                 mustAnswer: true,
                 modal: true,
                 name: 'hand-over',
-              }),
-              // The game here is taken down before theirs is known to open, and nothing else has their turn in it:
-              //  the file is kept first, with the browser's saves, or handed to them where the browser won't keep it.
+              })),
               // Offered again where it can't be kept or opened: the game waits on it. Still covered, as it may be
               //  the next player who is looking by now.
               again = (have: boolean): void => {
@@ -103,23 +134,25 @@ export const offerPassOn = (to: PassingOnTo, uses: PassOnUses): void => {
               },
               // The game here is taken down before theirs is known to open, and nothing else has their turn in it:
               //  the file is kept first, with the browser's saves, or handed to them where the browser won't keep it.
-              kept = downloaded
-                ? Promise.resolve(true)
-                : uses
-                    .keep()
-                    .catch((): boolean => false)
-                    .then(
-                      (inBrowser): Promise<boolean> | boolean =>
-                        inBrowser || uses.download().then((): boolean => true)
-                    );
+              //  One downloaded already may not have been kept, as a download can't say, so it is kept here too, and
+              //  counts only where the browser won't.
+              kept = uses
+                .keep()
+                .catch((): boolean => false)
+                .then(
+                  (inBrowser): Promise<boolean> | boolean =>
+                    inBrowser ||
+                    have ||
+                    uses.download().then((): boolean => (have = true))
+                );
 
             kept.then(
               (): void =>
                 // Whatever couldn't open it has said so.
-                void uses.open().catch((): void => again(true)),
+                void uses.open().catch((): void => again(have)),
               (error: unknown): void => {
                 uses.notWritten(error);
-                again(false);
+                again(have);
               }
             );
           },
@@ -138,6 +171,14 @@ export const offerPassOn = (to: PassingOnTo, uses: PassOnUses): void => {
   };
 
   offer(false);
+
+  return {
+    close: (): void => {
+      over = true;
+      shown?.close();
+      shown = null;
+    },
+  };
 };
 
 export default offerPassOn;

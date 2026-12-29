@@ -409,17 +409,62 @@ const playGuestTurn = async (move: boolean): Promise<string[]> => {
     ['gameData', 'turnStarted']
   );
 
-  // The guest goes part-way through the turn: the computer plays it out, and the next ones.
+  // The guest goes part-way through the turn (#2128): the turn waits for them, and the host is told, to pass the game
+  //  on to them as a file, or, there being two people in it, to have the computer play for them.
+  const waited = host.length,
+    turnsBefore = turnStarts;
+
   receivers.get('remote')!({ seat: 'guest', gone: true });
 
-  const turnsBefore = turnStarts;
+  await new Promise((resolve) => setTimeout(resolve, 400));
+
+  expect(
+    'the turn of a guest who has gone waits for them, and the host is told it is theirs to be sent',
+    [
+      turnStarts - turnsBefore,
+      host
+        .slice(waited)
+        .filter(({ channel }) => channel === 'passOn')
+        .map(({ data }) => [data.gone, data.computer, data.name]),
+    ],
+    [0, [[true, true, 'Gus']]]
+  );
+
+  // Back while it waits: the game goes on from where they were, and there is nothing to pass on.
+  const returned = guest.length;
+
+  receivers.get('remote')!({ seat: 'guest', here: true });
+
+  expect(
+    'back, they are sent the game and that the turn is still theirs, and the host that the wait is over',
+    [
+      guest
+        .slice(returned)
+        .map(({ channel }) => channel)
+        .filter((channel) => /^(gameData|turn(Started|Ended))$/.test(channel)),
+      count(host.slice(waited), 'passOnOver'),
+    ],
+    [['gameData', 'turnStarted'], 1]
+  );
+
+  // Gone again, and the host has the computer play for them: it plays out the turn, and the next ones.
+  const left = guest.length;
+
+  receivers.get('remote')!({ seat: 'guest', gone: true });
+  receivers.get('playFor')!(null);
 
   await until(() => turnStarts >= turnsBefore + 2, 'the game to go on');
 
   expect(
+    'played for, their later turns don’t wait',
+    count(host.slice(waited), 'passOn'),
+    2
+  );
+
+  expect(
     'no turn is handed to a guest who has gone',
-    count(guest, 'turnStarted'),
-    3
+    count(guest.slice(left), 'turnStarted'),
+    0
   );
 
   // And comes back: the game again, as it stands, and their turns by hand.
@@ -437,7 +482,10 @@ const playGuestTurn = async (move: boolean): Promise<string[]> => {
     ['gameData', 'turnEnded']
   );
 
-  await until(() => count(guest, 'turnStarted') === 4, 'a turn by hand again');
+  await until(
+    () => count(guest.slice(back), 'turnStarted') === 1,
+    'a turn by hand again'
+  );
 
   const again = await playGuestTurn(false);
 

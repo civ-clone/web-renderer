@@ -69,6 +69,9 @@ export class GuestWorker extends EventTarget {
     name: string;
     kind: 'start' | 'autosave';
     turn: number | null;
+    // The game the copy was of when it was asked for, where it was known to be the page's: another game's copy is
+    //  not what was asked for.
+    game: string | null;
     details?: object;
   } | null = null;
 
@@ -201,6 +204,7 @@ export class GuestWorker extends EventTarget {
           name,
           kind: autosave,
           turn: typeof turn === 'number' ? turn : null,
+          game: this.#stale ? null : this.copy.game,
           ...(data.details === undefined ? {} : { details: data.details }),
         };
         this.#autosaved();
@@ -247,8 +251,11 @@ export class GuestWorker extends EventTarget {
 
     this.#autosave = null;
 
-    // Of a later turn than was asked for: that turn's is not this, and the later turn asks for its own.
-    if (waiting.turn !== null && turn > waiting.turn) {
+    // Of a later turn than was asked for, or of another game: what was asked for is not this, and is not kept.
+    if (
+      (waiting.turn !== null && turn > waiting.turn) ||
+      (waiting.game !== null && waiting.game !== this.copy.game)
+    ) {
       return;
     }
 

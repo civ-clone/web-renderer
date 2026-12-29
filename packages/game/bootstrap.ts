@@ -38,7 +38,7 @@ import { closeAllWindows } from '@civ-clone/ui-component-window/Window';
 import { closeOpened } from '@civ-clone/ui-platform/lib/opened';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { tell } from '@civ-clone/ui-client/lib/messages';
-import offerPassOn from './lib/passOn';
+import offerPassOn, { PassingOnTo } from './lib/passOn';
 import { stopGuarding } from '@civ-clone/ui-component-window/leaveGuard';
 import Notices from '@civ-clone/ui-client/game/Notices';
 import Notifications from '@civ-clone/ui-hud/components/Notifications';
@@ -508,14 +508,26 @@ export class Renderer {
       // Saves are kept in the browser (#653), and downloaded from Load Game. One the browser won't keep is downloaded
       //  now instead, so it isn't lost.
       // Whose turn the game is waiting on, who isn't at this page (#2128), until it is passed on to them.
-      let passingOnTo: TransportDataMap['passOn']['send'] = {
-        name: null,
-        civilization: null,
-      };
+      let passingOnTo: PassingOnTo = {
+          name: null,
+          civilization: null,
+        },
+        // What offers it, while it does.
+        passOnOffer: { close: () => void } | null = null,
+        // Whether the game has gone on since it was last to be passed on: the file is made in a moment, and whoever
+        //  it is for may be back by then.
+        passOnOver = false;
 
       transportDisposers.push(
         transport.receive('passOn', (to): void => {
           passingOnTo = to;
+          passOnOver = false;
+        }),
+        // Whoever the game was waiting for is back, and it goes on: there is nothing to pass on.
+        transport.receive('passOnOver', (): void => {
+          passOnOver = true;
+          passOnOffer?.close();
+          passOnOffer = null;
         }),
         // What this browser has now seen of the game's being passed on, for a file opened later to be compared with.
         transport.receive('handovers', ({ game, ...history }): void =>
@@ -531,9 +543,17 @@ export class Renderer {
         saveFile(data)
           .then(async (file: Blob): Promise<void> => {
             // The game as it is passed on (#2128) is the next player's to open, not this one's to go on with: it is
-            //  downloaded to be sent to them, and not kept here, where Continue would open it as them.
+            //  downloaded to be sent to them, and kept here only where they take their turn at this page (#161).
             if (passOn === true) {
-              offerPassOn(passingOnTo, {
+              // They are back already: the game has gone on.
+              if (passOnOver) {
+                return;
+              }
+
+              passOnOffer?.close();
+              passOnOffer = offerPassOn(passingOnTo, {
+                // Where it is this player's to say, the computer plays for them until they are back.
+                playFor: (): void => transport.send('playFor', null),
                 download: (): Promise<void> => downloadFile(name, file),
                 // As the latest of the saves made by themselves: it is the game as it stands.
                 keep: (): Promise<boolean> =>
@@ -591,7 +611,7 @@ export class Renderer {
             );
 
             // The game waits on the file that passes it on, so making it is offered again.
-            if (passOn === true) {
+            if (passOn === true && !passOnOver) {
               tell({
                 title: plainText('PassOn.title'),
                 text: plainText('PassOn.not-saved'),

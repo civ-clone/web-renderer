@@ -16,6 +16,7 @@
     "./components/HostWindow": "./components/HostWindow.ts",
     "./components/NameWindow": "./components/NameWindow.ts",
     "./hostGames": "./hostGames.ts",
+    "./hostLost": "./hostLost.ts",
     "./joinGame": "./joinGame.ts",
     "./lib/networkAsked": "./lib/networkAsked.ts"
   },

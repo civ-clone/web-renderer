@@ -77,6 +77,8 @@ export class DataTransferClient extends Client implements IClient {
   #offers: Offers;
   // Called as the turn comes of a player who is away (#2128), in place of playing it: `null` for one who is here.
   #away: (() => void) | null;
+  // While whoever played this seat is waited for (`wait`): whether it is their turn.
+  #waiting: (() => boolean) | null = null;
   // Set by `dispose`: a choice or the initial data asked for from then on is never sent.
   #disposed: boolean = false;
   // What undoes each registration below: the engine listeners and the transport receivers (`dispose`).
@@ -362,6 +364,21 @@ export class DataTransferClient extends Client implements IClient {
   }
 
   /**
+   * Whoever played this seat has gone, and is waited for (#2128): nobody plays it, so a turn of theirs waits until
+   * they are back, or the game is passed on to them as a file. No meeting is opened with them meanwhile, and they
+   * answer no offers. The others may still have the computer play for them (`leave`).
+   */
+  wait(theirTurn: () => boolean): void {
+    setMinded(this.player(), true);
+    this.#waiting = theirTurn;
+
+    // What they were asked outside a turn of their own keeps somebody else waiting: answered as the computer would.
+    if (!theirTurn()) {
+      this.#choicePrompt.abandon();
+    }
+  }
+
+  /**
    * The player somewhere else is here, or here again at a page that knows nothing of the game (#162): theirs to play,
    * with the game as it stands when there is one (`game`), and whatever they were being asked.
    */
@@ -372,6 +389,7 @@ export class DataTransferClient extends Client implements IClient {
 
     setMinded(this.player(), false);
     this.#context.automation.setEnabled(false);
+    this.#waiting = null;
 
     if (game) {
       this.#turnHandover.sendInitialData();
@@ -398,7 +416,12 @@ export class DataTransferClient extends Client implements IClient {
       return new Promise(() => {});
     }
 
-    if (this.#context.automation.enabled) {
+    // Asked of the computer where it plays for them, and where they are waited for (`wait`) and it isn't their own
+    //  turn: what is asked in somebody else's would keep that player waiting, with nothing to say why.
+    if (
+      this.#context.automation.enabled ||
+      (this.#waiting !== null && !this.#waiting())
+    ) {
       return this.#context.automation.client.chooseFromList(meta) as Promise<
         DataForChoiceMeta<ChoiceMeta<Name>>
       >;

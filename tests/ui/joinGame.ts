@@ -94,7 +94,12 @@ const settled = (): Promise<void> =>
 
   tries.push(first);
 
-  await joinGame(worker, 'the link', { lost: () => void lost++ });
+  const looked: boolean[] = [];
+
+  await joinGame(worker, 'the link', {
+    lost: () => void lost++,
+    looking: (still) => void looked.push(still),
+  });
 
   expect('the host is told the page is here', first.got, [{ hello: true }]);
   expect(
@@ -132,6 +137,11 @@ const settled = (): Promise<void> =>
     [joins, second.got, lost],
     [3, [{ hello: true }], 0]
   );
+  expect(
+    'the page is told the host is being looked for once a try has failed, and that they were found',
+    looked.splice(0),
+    [true, false]
+  );
 
   second.say({ host: 'setup' });
   await settled();
@@ -153,6 +163,11 @@ const settled = (): Promise<void> =>
     'after five tries that fail, the page is told it has gone, once',
     [joins, lost, stage()],
     [8, 1, null]
+  );
+  expect(
+    'having been told, once, that they were being looked for',
+    looked.splice(0),
+    [true]
   );
 
   // A game the page can't draw: the connection is let go, and not looked for again.
