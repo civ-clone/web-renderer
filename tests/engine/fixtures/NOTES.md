@@ -1058,5 +1058,7 @@ goes from 1383 to 1385 at each checkpoint. No checksum and no `dto` moved.
 ## Accepted change: computer players pay no upkeep by default (#1670)
 
 `civ1-enhanced`'s `computer-players-pay-upkeep` set starts off, and this game has only computer players. Their cities no
-longer have upkeep among the yields sent, so turn 10's and turn 50's `dto` are smaller. No checksum moved: fifty turns
-are too few for the gold it leaves them to change what they do.
+longer have upkeep among the yields sent, so turn 10's and turn 50's `dto` are smaller. No checksum moved, and none could:
+by turn 50 the only improvements they have are Palaces, which cost nothing to keep, so this game doesn't exercise the
+gold it leaves them. The client transcript moves for the same reason: an investigated city has one upkeep yield fewer,
+and ids after it move.

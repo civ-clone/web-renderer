@@ -858,8 +858,8 @@ const check = async (): Promise<void> => {
   );
 
   // --- the enhanced rules started, saved and loaded (#954) ------------------------------------------------------
-  // Every set unticked but SDI Defense's and the obsolete build, which start on (#1814); the new city that builds
-  //  nothing, which starts off, left off.
+  // Every set unticked but SDI Defense's and the obsolete build, which start on (#1814); the computer players' upkeep
+  //  and the new city that builds nothing, which start off, left off.
   const enhancedChoices = [
       { id: HYDRO_PLANT_SITE, value: false },
       { id: BARBARIAN_LEADER_RANSOM, value: false },
