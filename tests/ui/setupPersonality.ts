@@ -552,6 +552,28 @@ const run = async (): Promise<void> => {
       ]
     );
 
+    // Enter in the field puts the code in and starts nothing; any case of a name's ending is read.
+    const enter = new Event('keydown', { bubbles: true, cancelable: true });
+    const sent = (): number =>
+        view.log.filter(({ channel }) => channel === 'setOptions').length,
+      before = sent();
+
+    (enter as unknown as { key: string }).key = 'Enter';
+    code().value = 'NERVESCALE-1';
+    code().dispatchEvent(enter);
+    await settle();
+
+    expect(
+      `${id}: Enter in the code puts it in, and goes no further`,
+      [
+        view.form.seats()[1]!.personality,
+        enter.defaultPrevented,
+        sent() - before,
+        code().getAttribute('aria-label'),
+      ],
+      [{ NerveScale: -0.2 }, true, 0, 'Code 2']
+    );
+
     // Emptied: every dial is left to the leader again.
     choose(code(), '');
     await settle();

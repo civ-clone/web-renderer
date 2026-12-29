@@ -4,7 +4,7 @@
  *  `Aggression+3 Militarism-2`. A scale left to its leader isn't written, and one set to the middle is, as `+0`.
  */
 
-const SUFFIX = /Scale$/;
+const SUFFIX = /Scale$/i;
 
 /** `places` (from -1 to 1) as a code, for the `scales` offered in their order, at `steps` steps to each end. */
 export const personalityCode = (
@@ -43,8 +43,8 @@ export const personalityFromCode = (
     .filter((part) => part !== '')
     .forEach((part) => {
       const [, name, sign, count] =
-          part.match(/^([A-Za-z]+?)(?:Scale)?:?([+-]?)(\d{1,3})$/) ?? [],
-        scale = byName.get((name ?? '').toLowerCase());
+          part.match(/^([A-Za-z]+?)(?:Scale)?:?([+-]?)(\d{1,3})$/i) ?? [],
+        scale = name === undefined ? undefined : byName.get(name.toLowerCase());
 
       if (scale === undefined) {
         unknown.push(part);

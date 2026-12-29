@@ -311,8 +311,9 @@
   align-items: center;
   column-gap: 0.5em;
   display: grid;
-  grid-template-columns: max-content minmax(10rem, 40rem) 1fr;
+  grid-template-columns: max-content minmax(10rem, 40rem);
   padding: 0 0 0.5rem;
+  white-space: normal;
 
   input {
     font-family: ui-monospace, monospace;
@@ -322,8 +323,11 @@
     width: 100%;
   }
 
+  // What's wrong, on a line of its own under the code, whatever was put in.
   .problem {
     color: var(--ui-warn);
+    grid-column: 2;
+    overflow-wrap: anywhere;
   }
 }
 

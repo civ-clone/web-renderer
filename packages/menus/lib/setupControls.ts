@@ -437,7 +437,11 @@ export const personalityControls = (
   follow();
 
   // A code put in: the seat stands as it says, unless part of it names no scale here.
-  code?.addEventListener('change', () => {
+  const applyCode = (): void => {
+    if (code === null) {
+      return;
+    }
+
     const { places, unknown } = personalityFromCode(
       code.value,
       setup.leaderScales(),
@@ -458,6 +462,18 @@ export const personalityControls = (
     dials.forEach(({ refresh }) => refresh());
     mark();
     follow();
+  };
+
+  code?.addEventListener('change', () => applyCode());
+  // Enter puts the code in, and goes no further: in a setup it would otherwise start the game, the code unread.
+  code?.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter' || event.isComposing) {
+      return;
+    }
+
+    event.preventDefault();
+    event.stopPropagation();
+    applyCode();
   });
 
   cellElement.colSpan = columns;
@@ -498,6 +514,11 @@ export const personalityControls = (
 
     label.textContent = plainText('GameSetup.personality-code');
     code.title = plainText('GameSetup.personality-code-hint');
+    // Which seat's, as its other controls say.
+    code.setAttribute(
+      'aria-label',
+      `${plainText('GameSetup.personality-code')} ${number}`
+    );
     code.setAttribute('aria-describedby', elementId(codeProblem));
     cellElement.append(
       s('<div class="setup-personality-code"></div>', label, code, codeProblem)
