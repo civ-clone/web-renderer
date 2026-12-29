@@ -83,6 +83,8 @@ export class DataTransferClient extends Client implements IClient {
   // A turn of theirs that started while they were waited for, and is still all to do: taken once they are back, or
   //  once the computer is to play it.
   #turnWaiting: (() => void) | null = null;
+  // The turn of a player who is away that waits, for the computer to play if the others agree to it.
+  #awayTurn: (() => void) | null = null;
   // Set by `dispose`: a choice or the initial data asked for from then on is never sent.
   #disposed: boolean = false;
   // What undoes each registration below: the engine listeners and the transport receivers (`dispose`).
@@ -210,6 +212,8 @@ export class DataTransferClient extends Client implements IClient {
     // No meeting is opened with a player who is away, and they answer no offers, as for a guest who has gone.
     if (away !== null) {
       setMinded(player, true);
+      // What they are told is kept for them, for the file, whoever plays their turns meanwhile (`playFor`).
+      notifier.keep();
     }
 
     // In this order, which is the order of the receivers and the engine listeners: the cheats and the lists the cheat
@@ -397,6 +401,18 @@ export class DataTransferClient extends Client implements IClient {
     if (!theirTurn()) {
       this.#choicePrompt.abandon();
     }
+  }
+
+  /**
+   * The others have agreed that the computer plays for this player, who is away (#2128): the turn that waits for them
+   * and those after it, until the game is opened as them again. What they are told is still kept for them.
+   */
+  playFor(): void {
+    const turn = this.#awayTurn;
+
+    this.#away = null;
+    this.#awayTurn = null;
+    turn?.();
   }
 
   /**
@@ -629,11 +645,19 @@ export class DataTransferClient extends Client implements IClient {
     // The turn of a player who is away isn't played here (#2128): the game is passed on to them, and waits. Nothing is
     //  done for the turn first, so that it is all still to do when their own page takes it.
     if (this.#away !== null) {
-      if (!this.#disposed) {
-        this.#away();
+      if (this.#disposed) {
+        return new Promise(() => {});
       }
 
-      return new Promise(() => {});
+      const away = this.#away;
+
+      // It waits, unless the others have the computer play for them (`playFor`), which may be said at once.
+      return new Promise((resolve): void => {
+        this.#awayTurn = (): void =>
+          resolve(this.#offers.aroundTurn(() => this.#turnHandover.takeTurn()));
+
+        away();
+      });
     }
 
     // Nor is the turn of a player who has gone from their page and is waited for (`wait`): begun for nobody, it would

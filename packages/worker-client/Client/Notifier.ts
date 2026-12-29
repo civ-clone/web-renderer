@@ -9,6 +9,7 @@ import { standalone } from './refs';
 export class Notifier {
   #dataFilter: DataFilter;
   #held: Notification[] = [];
+  #kept: boolean = false;
   #holds: () => boolean = () => false;
   #noticesOnly: boolean;
   #transport: Transport<TransportDataMap>;
@@ -54,7 +55,7 @@ export class Notifier {
     // The TurnStart rules, which say what happened in our cities, run before `takeTurn`, and so before the patch with
     //  the new turn in it. Sent straight away, they arrived under the previous turn and year (#130), so they wait for
     //  the handover. Serialised now all the same: they describe the game as it was when they happened.
-    if (this.#holds()) {
+    if (this.#kept || this.#holds()) {
       this.#held.push(payload);
 
       return;
@@ -73,8 +74,20 @@ export class Notifier {
     this.#held.unshift(...notifications);
   }
 
+  /**
+   * Everything is held from here on, and nothing sent: for a player who is away (#2128), whose page is somewhere
+   * else, even while the computer plays their turns for them.
+   */
+  keep(): void {
+    this.#kept = true;
+  }
+
   // Sends what was held, in the order it was given.
   release(): void {
+    if (this.#kept) {
+      return;
+    }
+
     this.#held
       .splice(0)
       .forEach((notification) =>

@@ -29,6 +29,8 @@ import {
   opensAs,
   rememberHandovers,
   sentNotice,
+  playedFor,
+  votes,
 } from '@civ-clone/ui-protocol/lib/passedOn';
 import Player from '@civ-clone/core-player/Player';
 import { SaveGame } from '@civ-clone/core-save-game/SaveGame';
@@ -200,6 +202,14 @@ export class Game implements IGame {
   #copiesGone: Set<string> = new Set();
   // Those of them the computer plays for until they are back, as the player here asked (#2128).
   #playedFor: Set<string> = new Set();
+  // Who has agreed that the computer should play for somebody who isn't there (#2128), by the player ids of each: kept
+  //  in the game's file, as the people of a game passed round by file can only say so one at a time.
+  #votes: Map<string, Set<string>> = new Map();
+  // Whom the computer plays for as the others agreed, by player id, until they are back: kept as what was agreed,
+  //  and not worked out again from who said so, as who has a say changes with who is there.
+  #agreed: Set<string> = new Set();
+  // How it stood when the game was last offered to be passed on, to tell whether that has changed.
+  #stood: { agreed: number; needed: number } = { agreed: 0, needed: 0 };
   // What is being sent of it, each after the one before: it is packed as it goes, which takes a moment.
   #copiesSending: Promise<void> = Promise.resolve();
   // The people in the game who are neither at this page nor connected to it (#2128), by their player's id, each with the
@@ -245,7 +255,11 @@ export class Game implements IGame {
     transport.receive('remote', (envelope): void =>
       this.#remoteReceived(envelope)
     );
-    transport.receive('playFor', (): void => this.#playFor());
+    transport.receive('playFor', (asked): void => {
+      if (this.#localPlayerClient !== null) {
+        this.#vote(this.#localPlayerClient.player().id(), asked?.for);
+      }
+    });
 
     this.#answerCivilopedia();
     this.#answerOptions();
@@ -481,6 +495,8 @@ export class Game implements IGame {
       rubble?: ReturnType<typeof rubbleInstance.toJSON>;
       notices?: { [playerId: string]: Notification[] };
       handovers?: Handover[];
+      votes?: { [playerId: string]: string[] };
+      playedFor?: string[];
       opensAs?: string;
       kits?: ReturnType<typeof kitsInstance.toJSON>;
       game?: string;
@@ -531,6 +547,17 @@ export class Game implements IGame {
     // And each time it has been passed on, which a game played by one person never has been.
     if (this.#handovers.length > 0) {
       file.handovers = this.#handovers;
+    }
+
+    // And who has agreed that the computer should play for whom, of those it hasn't brought back.
+    if (this.#votes.size > 0) {
+      file.votes = Object.fromEntries(
+        [...this.#votes].map(([absent, voters]) => [absent, [...voters]])
+      );
+    }
+
+    if (this.#agreed.size > 0) {
+      file.playedFor = [...this.#agreed];
     }
 
     const notices = Object.fromEntries(
@@ -1288,6 +1315,8 @@ export class Game implements IGame {
 
       if (current === remote.client.player()) {
         this.#passOn(current);
+      } else {
+        this.#recount();
       }
 
       return;
@@ -1298,17 +1327,20 @@ export class Game implements IGame {
     if ('here' in envelope) {
       remote.client.arrive(this.#remotesGreeted);
       this.#playedFor.delete(envelope.seat);
+      this.#votes.delete(remote.client.player().id());
+      this.#agreed.delete(remote.client.player().id());
+      // Before anything is counted: they are there again, with a say on whoever else the game waits for.
+      this.#copiesGone.delete(envelope.seat);
 
       // The game was waiting for them: it goes on, and there is nothing to pass on.
       if (this.#passingTo === remote.client.player().id()) {
-        this.#passingTo = null;
-        this.#transport.send('passOnOver', null);
+        this.#passOnOver();
+      } else {
+        this.#recount();
       }
 
       // And the game for their copy, unless the one they say they have is the one they would be sent. What they say
       //  only ever decides that.
-      this.#copiesGone.delete(envelope.seat);
-
       if (this.#remotesGreeted) {
         const held = claimedFingerprint(envelope.copy);
 
@@ -1455,23 +1487,139 @@ export class Game implements IGame {
       });
   }
 
-  // The player here would have the computer play for whoever the game is waiting for, whose connection has gone
-  //  (#2128), until they are back. Theirs to say alone only with two people in the game.
-  #playFor(): void {
-    const awaited = [...this.#remotes].find(
-      ([id, { client }]) =>
-        client.player().id() === this.#passingTo && this.#copiesGone.has(id)
+  // Everybody who plays the game, by player id: here, somewhere else, or away.
+  #people(): string[] {
+    return [
+      ...(this.#localPlayerClient === null
+        ? []
+        : [this.#localPlayerClient.player().id()]),
+      ...[...this.#remotes.values()].map(({ client }) => client.player().id()),
+      ...this.#away.keys(),
+    ];
+  }
+
+  // Who has a say on the computer's playing for `absent` (#2128): the other people who are there to give it. Not a
+  //  guest whose connection has gone, while it is gone, nor somebody away whom the computer already plays for by
+  //  agreement: counted, they could make what it takes more than those left could ever give.
+  #voters(absent: string): string[] {
+    const gone = new Set<string>(
+      [...this.#remotes]
+        .filter(([id]) => this.#copiesGone.has(id))
+        .map(([, { client }]) => client.player().id())
     );
 
-    if (awaited === undefined || !this.#mayPlayFor()) {
+    return this.#people().filter(
+      (id) => id !== absent && !gone.has(id) && !this.#agreed.has(id)
+    );
+  }
+
+  // Who has a say has changed while the game waits for somebody, one of the others going or coming back: how it
+  //  stands is worked out and said again, as what had been agreed may now be enough, and whoever is back is asked.
+  #recount(): void {
+    const player = playerRegistryInstance
+      .entries()
+      .find((candidate) => candidate.id() === this.#passingTo);
+
+    if (player === undefined) {
       return;
     }
 
-    const [id, { client }] = awaited;
+    // With nobody having asked and the same number needed, there is nothing new to say, and the page that offers the
+    //  game isn't made to save and offer it again for a guest's connection coming or going.
+    const { agreed, needed } = this.#agreement(player.id());
 
+    if (
+      agreed === 0 &&
+      this.#stood.agreed === 0 &&
+      needed === this.#stood.needed
+    ) {
+      return;
+    }
+
+    this.#passOn(player);
+  }
+
+  // The game no longer waits for whoever it was to be passed on to: the page that offered it is told, and so is
+  //  each guest who was asked whether the computer should play for them.
+  #passOnOver(): void {
     this.#passingTo = null;
-    this.#playedFor.add(id);
-    client.leave();
+    this.#transport.send('passOnOver', null);
+    this.#remotes.forEach(({ transport }, id): void => {
+      if (!this.#copiesGone.has(id)) {
+        transport.send('playForAsked', null);
+      }
+    });
+  }
+
+  // How the others stand on the computer's playing for `absent` (#2128): how many of them have agreed to it, and how
+  //  many it takes, which is more than half of them. With two people in the game that is the other one alone.
+  #agreement(absent: string): { agreed: number; needed: number } {
+    const others = this.#voters(absent),
+      votes = this.#votes.get(absent);
+
+    return {
+      agreed: others.filter((id) => votes?.has(id)).length,
+      needed: Math.floor(others.length / 2) + 1,
+    };
+  }
+
+  // `voter` would have the computer play for whoever the game is waiting for, until they are back. Counted once, and
+  //  only of somebody who plays the game and isn't the one waited for.
+  //  `asked`, whom their page asked it of: what was asked of somebody the game no longer waits for, a dialog left open
+  //  or an answer on its way while they came back, is not an answer about whoever it waits for now.
+  #vote(voter: string, asked?: string): void {
+    const absent = this.#passingTo;
+
+    if (
+      absent === null ||
+      (asked !== undefined && asked !== absent) ||
+      voter === absent ||
+      !this.#voters(absent).includes(voter) ||
+      this.#votes.get(absent)?.has(voter)
+    ) {
+      return;
+    }
+
+    this.#votes.set(absent, (this.#votes.get(absent) ?? new Set()).add(voter));
+
+    const player = playerRegistryInstance
+      .entries()
+      .find((candidate) => candidate.id() === absent);
+
+    if (player === undefined) {
+      return;
+    }
+
+    // Enough of them, and the computer plays; or the game still waits, and the others are asked.
+    this.#passOn(player);
+  }
+
+  // The computer plays for `player`, whom the game was waiting for, as the others have agreed: until their page is
+  //  back, or the game is opened as them.
+  //  `agreed`, where it is as they agree to it: said in the game's history then, and not each time the game comes back
+  //  to a turn the computer already plays.
+  #playAbsent(player: Player, agreed: boolean = false): void {
+    const remote = [...this.#remotes].find(
+        ([, { client }]) => client.player() === player
+      ),
+      away = this.#away.get(player.id()),
+      seat = this.#seats.get((remote?.[1].client ?? away)!);
+
+    // In the game's history, as a seat given to the computer is.
+    if (agreed && this.#handedOver(player.id(), seat?.name, true)) {
+      this.#sayHandovers();
+    }
+
+    this.#passOnOver();
+
+    if (remote !== undefined) {
+      this.#playedFor.add(remote[0]);
+      remote[1].client.leave();
+
+      return;
+    }
+
+    away?.playFor();
   }
 
   // Whether it is the turn of `client`'s player, asked whenever it matters.
@@ -1481,17 +1629,6 @@ export class Game implements IGame {
 
       return current === client.player();
     };
-  }
-
-  // Whether the player here may, alone, have the computer play for somebody who isn't there: with two people in a
-  //  game either may, and with more it takes the others' agreement, which nothing asks for yet.
-  #mayPlayFor(): boolean {
-    return (
-      (this.#localPlayerClient === null ? 0 : 1) +
-        this.#remotes.size +
-        this.#away.size <=
-      2
-    );
   }
 
   // A player somewhere else whose copy has gone wrong asks for the whole game again (#2128): once a round, since it
@@ -1631,7 +1768,15 @@ export class Game implements IGame {
         });
 
       this.#remotes.set(id, { transport, client });
+      this.#votes.delete(player.id());
+      this.#agreed.delete(player.id());
       transport.receive('copy', (): void => this.#copyAsked(id));
+      // Theirs to agree to, while they are there, that the computer plays for whoever the game waits on.
+      transport.receive('playFor', (asked): void => {
+        if (!this.#copiesGone.has(id)) {
+          this.#vote(player.id(), asked?.for);
+        }
+      });
 
       // What the rules say is theirs to read as it is anybody's; what is set up, saved or chosen is the host's.
       this.#answerCivilopedia(transport, () => client.player());
@@ -1670,6 +1815,9 @@ export class Game implements IGame {
     });
 
     this.#localPlayerClient = client;
+    // Here, they are nobody the computer plays for.
+    this.#votes.delete(player.id());
+    this.#agreed.delete(player.id());
 
     return client;
   }
@@ -1818,6 +1966,8 @@ export class Game implements IGame {
     this.#forgetAway();
     this.#shared = people.length > 1;
     this.#handovers = handovers((file as { handovers?: unknown }).handovers);
+    this.#votes = votes((file as { votes?: unknown }).votes);
+    this.#agreed = playedFor((file as { playedFor?: unknown }).playedFor);
 
     // The people the file has whose seats the page has given to the computer, in a game that had more than one: each
     //  is said in its history, once the game is back, so their own turn, if they take it after all, shows as the game
@@ -2059,6 +2209,8 @@ export class Game implements IGame {
     this.#away.forEach((client) => client.dispose());
     this.#away.clear();
     this.#notices.clear();
+    this.#votes.clear();
+    this.#agreed.clear();
     this.#passingTo = null;
   }
 
@@ -2076,6 +2228,26 @@ export class Game implements IGame {
       reader = this.#localPlayerClient?.player() ?? null;
 
     this.#passingTo = player.id();
+
+    // The others have agreed that the computer plays for them: the game doesn't stop.
+    const agreement = this.#agreement(player.id());
+
+    this.#stood = agreement;
+
+    if (this.#agreed.has(player.id())) {
+      this.#playAbsent(player);
+
+      return;
+    }
+
+    // Agreed now: by the one who has just said so, or by those who had, as somebody else who hadn't is no longer
+    //  there to be counted.
+    if (agreement.agreed >= agreement.needed) {
+      this.#agreed.add(player.id());
+      this.#playAbsent(player, true);
+
+      return;
+    }
 
     // Passed on by whoever is here, once for this stop: the game saved here again, or loaded from a save made here,
     //  is the same handover, and not another.
@@ -2107,20 +2279,44 @@ export class Game implements IGame {
     }
 
     // Everybody playing from somewhere else is told too: the game waits for a file to come back, and not for them.
-    this.#remotes.forEach(({ transport }): void =>
+    //  Once somebody has asked for the computer to play for whoever it is, each of them who hasn't agreed is asked.
+    this.#remotes.forEach(({ transport, client: theirs }, id): void => {
+      if (theirs.player() === player || this.#copiesGone.has(id)) {
+        return;
+      }
+
       transport.send('notification', {
         key:
           gone === undefined
             ? 'Game.progress.passed-on'
             : 'Game.progress.waiting',
         data: {},
-      })
-    );
+      });
+
+      if (
+        agreement.agreed > 0 &&
+        !this.#votes.get(player.id())?.has(theirs.player().id())
+      ) {
+        transport.send('playForAsked', {
+          for: player.id(),
+          name: seat?.name ?? null,
+          civilization: hasMet(theirs.player(), player, registries)
+            ? player.civilization().sourceClass().name
+            : null,
+          ...agreement,
+        });
+      }
+    });
 
     this.#transport.send('passOn', {
-      ...(gone === undefined
-        ? {}
-        : { gone: true, computer: this.#mayPlayFor() }),
+      ...(gone === undefined ? {} : { gone: true }),
+      votes: {
+        ...agreement,
+        for: player.id(),
+        mine:
+          reader !== null &&
+          this.#votes.get(player.id())?.has(reader.id()) === true,
+      },
       name: seat?.name ?? null,
       civilization:
         reader !== null && hasMet(reader, player, registries)

@@ -38,7 +38,24 @@ i18next.addResources('en', 'default', {
   // The turn has come of a person who plays at a page of their own (#2128): the game is theirs to be sent, as a file.
   'PassOn.body':
     'If they play somewhere else, download the game and send them the file. They open it with Load Game, play their turn, and pass it on in the same way. If they are here with you, they can take their turn at this page.',
+  'PassOn.agree': 'Agree that the computer plays for them',
   'PassOn.computer': 'Let the computer play for them',
+  // With more than two people in the game, it takes more than half of the others.
+  'PassOn.vote': 'Ask for the computer to play for them',
+  'PassOn.votes':
+    'It has been asked that the computer play for them until they are back. Agreed so far: {{agreed, number}} of the {{needed, number}} it takes. The others can agree from their own pages, or when they open the game at theirs.',
+  'PassOn.votes.none':
+    'If they have stopped playing, the computer can play for them until they are back, once {{needed, number}} of the other players agree.',
+  // Asked of a player at a page of their own, once somebody has asked for it.
+  'PlayFor.agree': 'Agree',
+  'PlayFor.body':
+    'Another player has asked for the computer to play for them until they are back. Agreed so far: {{agreed, number}} of the {{needed, number}} it takes.',
+  'PlayFor.not-now': 'Not now',
+  'PlayFor.title': 'Let the computer play?',
+  'PlayFor.who.civilization':
+    'The game is waiting for the $t({{civilization}}.plural, { "defaultValue": "{{civilization}}", "ns": "civilization" }), whose player isn’t there.',
+  'PlayFor.who.named': 'The game is waiting for {{- name}}, who isn’t there.',
+  'PlayFor.who.unknown': 'The game is waiting for a player who isn’t there.',
   'PassOn.done': 'I have the file',
   'PassOn.download': 'Download the game',
   'PassOn.download-again': 'Download it again',

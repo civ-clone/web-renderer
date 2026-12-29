@@ -632,6 +632,32 @@ const run = async (): Promise<void> => {
 
   await throughTheClient();
 
+  // For a player who is away (#2128), what they are told is kept, whoever plays their turns: nothing is sent to a
+  //  page that isn't there, at a hand-over or after it.
+  {
+    const told: string[] = [],
+      kept = new Notifier(
+        {
+          ...transport,
+          send: (channel: string, data: any): void =>
+            void told.push(`${channel}:${data.key}`),
+        },
+        dataFilter
+      );
+
+    kept.hold([{ key: 'earlier' } as any]);
+    kept.keep();
+    kept.notify(note('since'));
+    kept.release();
+    kept.notify(note('later'));
+
+    expect(
+      'what a player who is away is told is all kept for them, and none of it sent',
+      [told, kept.held().map(({ key }: any) => key)],
+      [[], ['earlier', 'since', 'later']]
+    );
+  }
+
   finished = true;
 
   if (failures.length > 0) {

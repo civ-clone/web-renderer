@@ -63,6 +63,13 @@ export class ResumeGameWindow extends Window {
   #done = false;
   // Who has joined a game hosted here (#162), each of whom can be given a person's seat.
   #guests: string[];
+  // Whether where each person plays from is said, whatever the seats are changed to: of a game hosted, and of one
+  //  that came with more than one person in it.
+  #placing: boolean;
+  // The heading of that column, shown while it is said.
+  #whereHeading: HTMLElement | null = null;
+  // Whether the player has said where anybody plays from.
+  #placed: boolean = false;
   // What each of them typed as their name, or nothing: a label only, and only ever shown as text.
   #guestName: (guest: string) => string;
   #resumeButton!: HTMLButtonElement;
@@ -122,6 +129,10 @@ export class ResumeGameWindow extends Window {
       .map((seat) => seat.saved.playerId);
 
     this.#savedFor = people.length > 1 ? opensAsOf(people) : undefined;
+    // Where each person plays from is said of a game hosted for others, and of any with more than one person in it
+    //  (#2128): whoever opens it says which of them they are, as the file was made for one of them and may have come
+    //  to another, to carry on from their copy or to say the computer should play for somebody who has stopped.
+    this.#placing = guests.length > 0 || people.length > 1;
 
     // Hosted, the file's own player is at this page until the host says otherwise.
     const opener = opensAsOf(people);
@@ -254,13 +265,17 @@ export class ResumeGameWindow extends Window {
         'GameSetup.leader',
         'GameSetup.kind',
         'GameSetup.name',
-        ...(this.#guests.length > 0 ? ['ResumeGame.where'] : []),
+        'ResumeGame.where',
         ...(showAI ? ['GameSetup.ai'] : []),
       ].map((key) => {
         const column = document.createElement('th');
 
         column.scope = 'col';
         column.textContent = t(key);
+
+        if (key === 'ResumeGame.where') {
+          this.#whereHeading = column;
+        }
 
         return column;
       })
@@ -329,13 +344,18 @@ export class ResumeGameWindow extends Window {
       humanSeated = people.length > 0,
       hosted = this.#guests.length > 0,
       several = severalPeopleAsked() || hosted,
-      mine = hosted ? this.#settle(people) : undefined,
+      placing = this.#places(),
+      mine = placing ? this.#settle(people) : undefined,
       // As the worker reads it, of the people as they now are (`opensAs`): hosted, whose seat the host says is theirs.
-      opener = hosted
+      opener = placing
         ? mine?.saved.playerId
         : this.#opensAsOf(people.map((seat) => seat.saved.playerId)),
       here = people.find((seat) => seat.saved.playerId === opener),
       unmet = this.#seats.filter((seat) => !seat.saved.known);
+
+    if (this.#whereHeading !== null) {
+      this.#whereHeading.hidden = !placing;
+    }
 
     // Opened as anybody but whoever it was saved for, which changing the seats can do, is a step to take knowingly.
     //  With nobody left to open it as, it is only watched.
@@ -465,6 +485,7 @@ export class ResumeGameWindow extends Window {
             }
 
             seat.where = whereSelect.value;
+            this.#placed = true;
 
             this.#renderSeats(showAI);
           },
@@ -476,7 +497,7 @@ export class ResumeGameWindow extends Window {
           leader,
           cell(kindSelect),
           cell(nameInput),
-          ...(hosted ? [cell(whereSelect)] : []),
+          ...(placing ? [cell(whereSelect)] : []),
           ...(showAI ? [cell(aiSelect)] : [])
         );
 
@@ -497,11 +518,34 @@ export class ResumeGameWindow extends Window {
       : plainText('ResumeGame.where-guest-named', { name, number });
   }
 
+  // Whether where each person plays from is said: also once a second seat is made a person's here, as each of them
+  //  then has to be able to say the seat at this page is theirs.
+  #places(): boolean {
+    return (
+      this.#placing ||
+      this.#seats.filter((seat) => seat.kind === 'human').length > 1
+    );
+  }
+
+  // Whom the file opens as, of `people`, with nothing said of it: the file's to say, as the worker asks it.
+  #opener(people: SeatState[]): string | undefined {
+    return this.#opensAsOf(people.map((seat) => seat.saved.playerId));
+  }
+
   // Hosted, one of the people plays at this page: the one the host says, or, with none said, the first who isn't
   //  playing from somewhere else, which the window then shows. Nobody, where everybody is somewhere else.
   #settle(people: SeatState[]): SeatState | undefined {
+    // With nobody joined, and nothing said yet, whose seat is here follows the file as the seats are changed.
+    if (this.#guests.length === 0 && !this.#placed) {
+      this.#seats.forEach((seat) => (seat.where = AWAY));
+    }
+
     const mine =
       people.find((seat) => seat.where === HERE) ??
+      // With nobody joined, whoever the file opens as, until the player says otherwise.
+      (this.#guests.length === 0
+        ? people.find((seat) => seat.saved.playerId === this.#opener(people))
+        : undefined) ??
       people.find((seat) => seat.where === AWAY);
 
     this.#seats.forEach((seat) => {
@@ -522,14 +566,22 @@ export class ResumeGameWindow extends Window {
   //  are called.
   #changes(): SeatChanges {
     const defaultAI = this.#aiClients[0],
-      changed = new Map<string, Seat>();
+      changed = new Map<string, Seat>(),
+      // Whom the file opens as with nothing said, of the people as they now are.
+      opener = this.#opener(
+        this.#seats.filter((seat) => seat.kind === 'human')
+      );
 
     this.#seats.forEach(({ saved, kind, name, ai, where }) => {
       const trimmed = name.trim(),
         // Hosted, where each person plays from: said of the seat at this page and of each played from somewhere else,
         //  changed or not, as the file may be for any of them to open.
         placed =
-          this.#guests.length === 0 || kind !== 'human'
+          kind !== 'human' ||
+          // With nobody joined, only a seat at this page that isn't the one the file is for needs saying.
+          !this.#places() ||
+          (this.#guests.length === 0 &&
+            (where !== HERE || saved.playerId === opener))
             ? {}
             : where === HERE
             ? { here: true }
