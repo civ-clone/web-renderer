@@ -43,7 +43,7 @@ const usage = `usage: soak.js [options]
   --person-level <level>  every 10 turns give those people advances until they know as many as the computer players'
                           median, or their leader (Civ2 only)
   --research-reference <level>
-                          only price research as if they knew as many: median or leader (Civ2 only)
+                          only price research as if they knew as many: median or leader (plain Civ2 only)
   --pace <file>           measure the pace of research (tests/engine/lib/pace.ts), adding each sample to file as JSON
                           lines and printing a table at the end
   --pace-every <n>        turns between samples, default 25
@@ -249,6 +249,11 @@ const parseArguments = (args) => {
     !options.people
   ) {
     throw new Error('--person-level and --research-reference need --people');
+  }
+
+  // civ2-enhanced prices most advances by a rule of its own, which this leaves alone.
+  if (options.researchReference !== null && options.set !== 'civ2') {
+    throw new Error('--research-reference needs --set civ2');
   }
 
   if (options.minBulbs !== null && options.pace === null) {
