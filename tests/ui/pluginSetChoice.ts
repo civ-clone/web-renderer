@@ -2077,6 +2077,25 @@ const civ2Metadata: PackMetadata = {
     setRuleSetTileset(null);
   }
 
+  // A save's rules are named where New Game never names them, such as when their art is missing.
+  expect(
+    'a save says which game it is, its original rules and none as a preview',
+    ['civ1', 'civ1-enhanced', 'civ2', 'civ2-enhanced'].map((id) =>
+      i18next
+        .t('SavedGame.rules-art-unknown', {
+          game: i18next.t(`PluginSet.${id}`),
+          error: '…',
+        })
+        .replace(/, and .*/, '')
+    ),
+    [
+      'That save is a game of Civilization, original rules',
+      'That save is a game of Civilization',
+      'That save is a game of Civilization II, original rules',
+      'That save is a game of Civilization II',
+    ]
+  );
+
   installTilesets({ civ2: { complete: true, metadata: civ2Metadata } });
 
   // With it: which game first.
