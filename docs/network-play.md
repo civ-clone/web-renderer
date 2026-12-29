@@ -92,7 +92,7 @@ Nothing is being built at the moment. In the order I'd take them:
 - **More of talks between two people** without the Deals add-on, where the offer is peace alone: exchanging
   knowledge and gifts of gold and advances under both rule sets; a ceasefire, an alliance, gifts of units, maps and
   the order that ends an alliance under Civilization II, once what its multiplayer edition offered is checked
-  ([question 10](#questions)); and chat ([#1835](https://github.com/civ-clone/web-renderer/issues/1835),
+  ([question 10](#questions), [#1835](https://github.com/civ-clone/web-renderer/issues/1835),
   [#164](https://github.com/civ-clone/web-renderer/issues/164)). And the computer answering for a seat it is
   minding ([#1855](https://github.com/civ-clone/web-renderer/issues/1855)).
 - **A guest asking for the computer to play for somebody who plays by file,** which only the page the game stops
@@ -517,8 +517,8 @@ is built without the Deals add-on, which adds gold, advances and more:
 | Share maps                   | No                      | Yes                    |
 
 Left out, under both: demanding tribute or a withdrawal, asking an ally for help, and paying for a war. Those only
-mean something said to a computer player, where the script follows a demand up. Two people can say it, and then
-offer or attack.
+mean something said to a computer player, where the script follows a demand up. Between two people there is nothing for
+the rules to follow up: they offer or attack, and settle the rest wherever they talk outside the game.
 
 Two things need no answer, so they are orders and not offers:
 
@@ -690,12 +690,6 @@ their Senate does, where it would ([below](#what-it-doesnt-change)).
 - **How often players may meet** (`mayNegotiate`) spaces out meetings, and doesn't apply to offers. One offer of a
   kind at a time is the only limit.
 
-### Chat
-
-Most of what two people negotiate would be said in plain words, with the offers making the outcome binding. Chat
-is its own piece of work, later. It would be a message of its own kind beside the game's, passed by the host's
-page between guests, not kept by the rules and not saved.
-
 ### A second person at the same page
 
 Offers are kept by the rules and answered through a player's own client, so they would serve two people at one
@@ -713,7 +707,6 @@ page (#161) as they are. Nothing here depends on the players being on different 
    minding closed off. Two people can then end a war. Done.
 2. Exchange knowledge and gifts of gold and advances under both; ceasefire, alliance, gifts of units and maps under
    Civilization II.
-3. Chat.
 
 ## Passing a game on as a file
 
@@ -1131,6 +1124,10 @@ A game that ends with people away from it is theirs to see ended too
 11. **Decided: a Senate treats a person's offer as it treats a computer player's.** It makes its player accept peace
     where it would a computer player's. Under the Civilization rules a Senate also never breaks a peace, so one made
     with a person lasts while that government does. An exception, or a rule set that changes this, can come later.
+12. **Decided: the game has no chat, or any other way to send a message.** Carrying messages between strangers brings
+    moderation and age checks with it, which a free, open-source game can't take on. People who play together already
+    have somewhere to talk, and an offer says what the rules need it to. What players may name, themselves and their
+    cities, stays a short label.
 
 ## References
 
