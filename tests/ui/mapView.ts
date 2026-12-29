@@ -349,6 +349,63 @@ expect('the queue is empty after the release', mapView.takeTiles(), []);
 
 expect('the yields start hidden', mapView.yieldsLayer.isVisible(), false);
 
+// Hidden, a changed tile isn't drawn on their layer; shown, what was missed is, once (#1236).
+{
+  const layer = mapView.yieldsLayer,
+    renderLayer = layer.render,
+    drawTile = (layer as any).drawTile;
+  let renders = 0,
+    tiles = 0;
+
+  layer.render = function (...args) {
+    renders++;
+
+    return renderLayer.apply(this, args);
+  };
+  (layer as any).drawTile = function (...args: any[]) {
+    tiles++;
+
+    return drawTile.apply(this, args);
+  };
+
+  layer.update([mapView.world.get(4, 2)]);
+
+  expect(
+    'a change while they are hidden draws nothing',
+    [renders, tiles],
+    [0, 0]
+  );
+
+  // Nor does a scroll, or a new size.
+  const before = [layer.canvas().width, layer.canvas().height];
+
+  layer.setViewport(16, 0, before[0]!, before[1]!);
+  layer.setViewport(16, 0, before[0]! + 16, before[1]!);
+
+  expect('nor does a scroll or a new size', tiles, 0);
+
+  layer.setViewport(0, 0, before[0]!, before[1]!);
+  renders = 0;
+
+  mapView.toggleYields();
+
+  expect('showing them draws what was missed', [renders, tiles > 0], [1, true]);
+
+  mapView.toggleYields();
+  mapView.toggleYields();
+
+  expect('and shown again with nothing missed, draws nothing', renders, 1);
+
+  tiles = 0;
+  layer.update([mapView.world.get(4, 2)]);
+
+  expect('a change while they are shown is drawn at once', tiles > 0, true);
+
+  mapView.toggleYields();
+  delete (layer as any).render;
+  delete (layer as any).drawTile;
+}
+
 counted();
 mapView.toggleYields();
 

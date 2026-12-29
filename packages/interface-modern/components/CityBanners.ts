@@ -199,8 +199,7 @@ export class CityBanners extends CityNames {
       return;
     }
 
-    this.markLabelled(tile);
-    this.#drawBanner(tile, offsetX, offsetY);
+    this.labelling(tile, () => this.#drawBanner(tile, offsetX, offsetY));
   }
 
   // A banner is wider than the classic label by its badge, what's being built and its flags, nearly two tiles either side
