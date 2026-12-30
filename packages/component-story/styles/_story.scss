@@ -142,6 +142,8 @@
     outline: 2px solid var(--ui-accent);
     outline-offset: 2px;
     padding: 0.3rem;
+    // A Latin letter stands up too, as a Chinese one does without being told.
+    text-orientation: upright;
     writing-mode: vertical-rl;
   }
 
@@ -177,12 +179,15 @@
 
   .story-choice {
     align-items: center;
+    background: none;
+    border: 0;
     border-radius: var(--ui-radius-control);
     color: var(--ui-fg);
     cursor: pointer;
     display: flex;
     font: inherit;
     gap: 0.75rem;
+    margin: 0;
     min-height: var(--ui-table-row-height);
     padding: 0.4rem 0.5rem;
     text-align: start;
