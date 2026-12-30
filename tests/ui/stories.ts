@@ -23,6 +23,8 @@ import { PlayerActionBehaviourContext } from '@civ-clone/ui-client/lib/builtInAc
 import { applyInterface } from '@civ-clone/ui-platform/lib/interfaceMode';
 import bundledFile from '@civ-clone/ui-platform/lib/bundledFile';
 import i18next from 'i18next';
+import { join } from 'path';
+import { readFileSync } from 'fs';
 import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
 import { objectiveStory } from '../../packages/client/lib/objectives';
 import openNotice from '../../packages/client/lib/builtInActions/notice';
@@ -487,6 +489,52 @@ const run = async (): Promise<void> => {
       [['on'], 0]
     );
     scope.dispose();
+  }
+
+  // The style's colours reach everything a window has of its own: what the modern theme works out at the root from a
+  //  colour it's given, for its buttons, keys, title bar and rings, is worked out again from the story's.
+  {
+    const read = (...path: string[]): string =>
+        readFileSync(join(process.cwd(), 'packages', ...path), 'utf8'),
+      own = read('component-story', 'styles', '_story.scss').split('\n}\n')[0]!,
+      [dressed, header] = own.split('> header {') as [string, string],
+      told = (from: string): Set<string> =>
+        new Set(
+          [...from.matchAll(/(--ui-[a-z-]+[a-z0-9]*):/g)].map(
+            ([, name]) => name!
+          )
+        ),
+      again = told(dressed);
+
+    expect(
+      'a story’s window is in its style’s colours throughout, the ring round what is chosen too, which on the title bar is the paper’s',
+      [
+        [
+          ...read('interface-modern', 'styles', '_slate.scss').matchAll(
+            /(--ui-(?:btn|title-btn|kbd|focus|footer)[a-z-]*):([^;]*);/g
+          ),
+        ]
+          .filter(([, , value]) =>
+            [...value!.matchAll(/var\((--ui-[a-z0-9-]+)\)/g)].some(([, name]) =>
+              again.has(name!)
+            )
+          )
+          .map(([, name]) => name!)
+          .filter((name) => !again.has(name)),
+        [...header.matchAll(/(--ui-[a-z-]*focus[a-z-]*):\s*([^;]*);/g)].map(
+          ([, name, value]) => [name, value!.includes('--story-paper')]
+        ),
+      ],
+      [
+        [],
+        [
+          ['--ui-focus', true],
+          ['--ui-btn-focus-outline', true],
+          ['--ui-focus-outline', true],
+          ['--ui-focus-colour', true],
+        ],
+      ]
+    );
   }
 
   finished = true;

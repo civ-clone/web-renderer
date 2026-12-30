@@ -531,7 +531,7 @@ Built so far:
   `@civ-clone/ui-client/lib/noticeStories`, says which held notices are stories, worked out on the page as each is
   opened. A story has a `topic`, a path that says what it's about (an objective's are `objective/<id>/story`,
   `/completed` and `/failed`). A plugin dresses topics with `storyStyles`, in `@civ-clone/ui-client/lib/stories`: the
-  start of the topics it's for, and any of: its `colours`, a paper, an ink and an accent (the window's buttons and title
+  start of the topics it's for, and any of: its `colours`, a light paper, and an ink and an accent dark on it (the window's buttons and title
   bar follow), a `seal` of a
   character or two, and `pictures` by topic, each used for the topics under it too. Without a style a story is in the
   interface's own colours. A picture is 5 by 2 (1280 by 512 is plenty) and a `.jpg`, which the build writes as a file

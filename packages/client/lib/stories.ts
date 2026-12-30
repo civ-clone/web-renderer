@@ -27,7 +27,10 @@ export interface Story {
 /** A picture for a story: an image's address, a file's or a data URL, and what it shows if the words don't say. */
 export type StoryPicture = { src: string; alt?: string };
 
-/** What a story is written on, what in, and the colour of its seal and rules: each a CSS colour. */
+/**
+ * What a story is written on, what in, and the colour of its seal and rules: each a CSS colour, the paper light, and
+ *  the ink and the accent dark on it.
+ */
 export type StoryColours = { paper: string; ink: string; accent: string };
 
 /**

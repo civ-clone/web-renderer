@@ -7,13 +7,13 @@ export interface StoryPanelFact {
   icon?: Node;
 }
 
-/** The colours a story is set in, each any CSS colour. */
+/** The colours a story is set in, each any CSS colour: a light paper, with an ink and an accent that are dark on it. */
 export interface StoryPanelColours {
   /** What it's written on. */
   paper: string;
   /** What it's written in. */
   ink: string;
-  /** Its seal, its rules and the smaller words that head it. */
+  /** Its seal, its rules and its main button, whose words are in the paper's colour. */
   accent: string;
 }
 

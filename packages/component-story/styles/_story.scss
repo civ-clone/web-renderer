@@ -41,10 +41,14 @@
     var(--story-ink) 26%
   );
   --ui-btn-primary-edge: var(--story-accent);
-  --ui-btn-primary-fg: white;
+  --ui-btn-primary-fg: var(--story-paper);
+  --ui-btn-quiet-bg: transparent;
+  --ui-btn-quiet-edge: transparent;
   --ui-btn-quiet-bg-hover: color-mix(in srgb, transparent, var(--story-ink) 8%);
   --ui-btn-quiet-fg: var(--ui-fg-muted);
   --ui-btn-focus-outline: 2px solid var(--story-accent);
+  // Clear of the main button, which is the ring's colour.
+  --ui-btn-focus-offset: 2px;
   --ui-focus-outline: 2px solid var(--story-accent);
   --ui-focus-colour: var(--story-accent);
   --ui-title-btn-bg: transparent;
@@ -58,6 +62,14 @@
   --ui-kbd-bg: color-mix(in srgb, var(--story-paper), var(--story-ink) 10%);
   --ui-kbd-edge: var(--ui-line);
   --ui-kbd-fg: var(--story-ink);
+
+  // On the title bar, which is the ink's colour, the ring is the paper's.
+  > header {
+    --ui-focus: var(--story-paper);
+    --ui-btn-focus-outline: 2px solid var(--story-paper);
+    --ui-focus-outline: 2px solid var(--story-paper);
+    --ui-focus-colour: var(--story-paper);
+  }
 }
 
 // More of the page than another notice, so that a picture and a few paragraphs are seen without scrolling.
