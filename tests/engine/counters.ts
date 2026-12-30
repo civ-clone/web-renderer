@@ -264,22 +264,32 @@ const spaceshipOf = (
     gone = cityOfSize(third, 4, true);
 
   // Tiles around the two standing cities, one of them reached by both. Two are polluted, the shared one among them,
-  //  and the third only has a road: the shared tile counts once, and the road not at all.
+  //  and another only has a road: the shared tile counts once, and the road not at all. The shared one is irrigated,
+  //  one is mined and one farmed; the tile the first city stands on is irrigated too, as founding it does, and isn't
+  //  counted as improved.
   class Pollution extends TileImprovement {}
   class Road extends TileImprovement {}
+  class Irrigation extends TileImprovement {}
+  class Mine extends TileImprovement {}
+  class Farmland extends TileImprovement {}
 
-  const [near, shared, far] = [{}, {}, {}] as any[];
+  const [near, shared, far, mined, farmed] = [{}, {}, {}, {}, {}] as any[];
 
   Object.assign(standing[0]![0], {
-    tiles: () => ({ entries: () => [near, shared] }),
+    tile: () => near,
+    tiles: () => ({ entries: () => [near, shared, mined] }),
   });
   Object.assign(standing[1]![0], {
-    tiles: () => ({ entries: () => [shared, far] }),
+    tiles: () => ({ entries: () => [shared, far, farmed] }),
   });
   tileImprovementRegistryInstance.register(
     new Pollution(near),
     new Pollution(shared),
-    new Road(far)
+    new Road(far),
+    new Irrigation(near),
+    new Irrigation(shared),
+    new Mine(mined),
+    new Farmland(farmed)
   );
 
   [...standing, gone].forEach(([city, growth]): void => {
@@ -332,17 +342,21 @@ const spaceshipOf = (
     Type: typeof Unit,
     player: Player,
     attack: number,
-    defence: number
+    defence: number,
+    tile: unknown = far
   ): Unit =>
     Object.assign(Object.create(Type.prototype), {
       player: () => player,
       attack: () => ({ value: () => attack }),
       defence: () => ({ value: () => defence }),
       destroyed: () => false,
+      tile: () => tile,
     });
 
   unitRegistryInstance.register(
     unitWith(Land, third, 4, 1),
+    // One in its own city.
+    unitWith(Land, third, 4, 1, near),
     unitWith(Land, third, 1, 2),
     unitWith(Naval, third, 4, 1)
   );
@@ -423,6 +437,11 @@ const spaceshipOf = (
   expect(
     "a player's attackers by land, added up over each turn's start",
     [of(third).attackerTurns, of(first).attackerTurns],
+    [8, 0]
+  );
+  expect(
+    'those of them outside its own cities',
+    [of(third).attackersOutTurns, of(first).attackersOutTurns],
     [4, 0]
   );
   expect(
@@ -512,6 +531,11 @@ const spaceshipOf = (
       of(fourth).pollutedTiles,
     ],
     [2, 0, 0]
+  );
+  expect(
+    'the tiles around its cities irrigated, mined or farmed, each once, and none a city stands on',
+    [of(third).improvedTiles, of(first).improvedTiles],
+    [3, 0]
   );
   expect(
     "a player's leader and its traits by kind, and none for a player without a leader",
