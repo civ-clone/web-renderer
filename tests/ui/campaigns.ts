@@ -64,6 +64,7 @@ import {
   takeCampaignPlace,
 } from '@civ-clone/ui-client/lib/campaigns';
 import useCampaignLooks from '@civ-clone/ui-client/lib/campaignLooks';
+import { hallOfFame } from '@civ-clone/ui-client/lib/hallOfFame';
 import openChapterEnding from '@civ-clone/ui-client/lib/chapterEnding';
 import { storyPicture, storyStyle } from '@civ-clone/ui-client/lib/stories';
 import {
@@ -999,6 +1000,15 @@ const ending = (given: Partial<GameOverDetails>): GameOverDetails => ({
         },
         ['landing'],
       ]
+    );
+
+    top().remove();
+    chapterEnd({ ...at('landing'), winner: YOU, rating: 42 });
+
+    expect(
+      what('one with a rating enters the Hall of Fame, as any game does'),
+      hallOfFame().map(({ score, rating }) => [score, rating]),
+      [[1234, 42]]
     );
 
     await press('Next chapter');

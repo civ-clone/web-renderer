@@ -9,6 +9,7 @@ import {
   keepChapterWon,
 } from './campaigns';
 import { GameOverDetails } from '@civ-clone/ui-protocol/reports';
+import { enterHallOfFame, hallOfFameEntry } from './hallOfFame';
 import { Opened } from '@civ-clone/ui-platform/lib/opened';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { returnToMainMenu } from './mainMenu';
@@ -52,6 +53,13 @@ export const openChapterEnding = (
 
   if (won) {
     keepChapterWon(campaign, chapter);
+  }
+
+  // Its score is as good as any other game's.
+  const entry = hallOfFameEntry(details, Date.now());
+
+  if (entry !== null) {
+    enterHallOfFame(entry);
   }
 
   return tell({
