@@ -738,7 +738,7 @@
     "@civ-clone/base-government-fundamentalism": "^0.1.1",
     "@civ-clone/base-great-general": "^0.1.0",
     "@civ-clone/base-great-improvement": "^0.1.0",
-    "@civ-clone/base-leader-personality": "^0.1.7",
+    "@civ-clone/base-leader-personality": "^0.1.8",
     "@civ-clone/base-leader-trait-aggression": "^0.1.2",
     "@civ-clone/base-leader-trait-development": "^0.1.2",
     "@civ-clone/base-leader-trait-militarism": "^0.1.2",
