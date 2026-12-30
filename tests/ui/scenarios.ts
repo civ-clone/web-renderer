@@ -76,7 +76,6 @@ import {
 import {
   hasScenarios,
   scenarioChoices,
-  scenariosAsked,
   setScenarios,
 } from '@civ-clone/ui-menus/lib/scenarios';
 import askScenario, {
@@ -367,15 +366,7 @@ const modernItems = (element: HTMLElement): string[] =>
   const started: string[] = [];
   let menuTransport = fakeWorker().transport;
 
-  // The page's address, as the menu reads it: asking for scenarios, until a check below takes that away.
-  let search = '?scenarios=1';
-
-  addMainMenuExtra(
-    scenariosMenuExtra(
-      () => menuTransport,
-      () => search
-    )
-  );
+  addMainMenuExtra(scenariosMenuExtra(() => menuTransport));
 
   provideStartPreparation(async (grid): Promise<boolean> => {
     started.push(grid);
@@ -431,55 +422,9 @@ const modernItems = (element: HTMLElement): string[] =>
     stored.set('civ.difficulty', 'Warlord');
     started.length = 0;
 
-    // Not offered yet (#2353): without `?scenarios=1` in the address neither menu has the item, and S does nothing.
-    for (const without of ['', '?scenarios=0', '?p2p=1']) {
-      search = without;
-
-      // A scenario's game kept in the browser is still there to go on with: Continue asks nothing of the address.
-      await keepSave(
-        'Shu, turn 3',
-        new Blob(['']),
-        'autosave',
-        () => {},
-        () => Date.now(),
-        { civilization: 'Shu', turn: 3, year: 202 }
-      );
-
-      const menus = await openMenus(transport),
-        before = log.length;
-
-      document.body.dispatchEvent(
-        new (globalThis as any).KeyboardEvent('keydown', {
-          key: 's',
-          bubbles: true,
-          cancelable: true,
-        })
-      );
-
-      await settle();
-
-      expect(
-        `${interfaceName}: with a scenario to play but '${without}' as the address, Continue still leads for a saved game, neither menu offers Scenarios, and S asks the worker nothing`,
-        [
-          scenariosAsked(without),
-          modernItems(menus.modern)[0],
-          modernItems(menus.modern).includes('scenarios'),
-          classicButtons(menus.classic).includes('Scenarios'),
-          mainMenuExtras().length,
-          log.length - before,
-        ],
-        [false, 'continue', false, false, 0, 0]
-      );
-
-      menus.remove();
-      await deleteSave((await listSaves())[0]!.savedAt);
-    }
-
-    // And a real game of the scenario, saved by the engine's own suite (`threeKingdoms`'s `play`, kept as a fixture),
-    //  goes on from Continue with no `?scenarios=1`: its seats are shown, and it is loaded as the scenario's set.
+    // A real game of the scenario, saved by the engine's own suite (`threeKingdoms`'s `play`, kept as a fixture),
+    //  goes on from Continue: its seats are shown, and it is loaded as the scenario's set.
     if (interfaceName === 'modern') {
-      search = '';
-
       const loads: { pluginSet: unknown; seats: unknown }[] = [];
 
       provideSaveLoader((load): void => {
@@ -547,13 +492,13 @@ const modernItems = (element: HTMLElement): string[] =>
       await waitFor(() => loads.length > 0);
 
       expect(
-        'with no ?scenarios=1, Continue shows the seats of a saved game of the Three Kingdoms and loads it, as the scenario it is',
+        'Continue shows the seats of a saved game of the Three Kingdoms and loads it, as the scenario it is',
         [
-          modernItems(menus.modern).includes('scenarios'),
+          modernItems(menus.modern)[0],
           civilizations.length,
           loads.map(({ pluginSet }) => pluginSet),
         ],
-        [false, 4, ['three-kingdoms']]
+        ['continue', 4, ['three-kingdoms']]
       );
 
       provideSaveLoader(null);
@@ -561,8 +506,6 @@ const modernItems = (element: HTMLElement): string[] =>
       document.querySelector('.resume-game-window')?.remove();
       await deleteSave((await listSaves())[0]!.savedAt);
     }
-
-    search = '?scenarios=1';
 
     const kept = JSON.stringify([...stored]),
       menus = await openMenus(transport);
