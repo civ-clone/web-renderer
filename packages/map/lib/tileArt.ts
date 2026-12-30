@@ -17,6 +17,7 @@ import {
   isSeen,
   routesOn,
 } from '@civ-clone/ui-client/lib/tileFacts';
+import cornerGround, { GroundCorner, landGround } from './cornerGround';
 import { TileMarksDrawn } from './tileMarksDrawn';
 import naturalWonderLooks from './naturalWonderLooks';
 import squareHash from './squareHash';
@@ -39,7 +40,18 @@ export type CoastQuarter = {
 
 export type CoastQuartersArt = { quarters: CoastQuarter[] };
 
-export type TileArt = SpriteArt | DotArt | CoastStripArt | CoastQuartersArt;
+/**
+ * The ground of a tileset that draws it by corners (Civ3's): the pictures that meet on the tile, cut to the shape of
+ *  `ground`, the tile's whole one, which is under them.
+ */
+export type GroundCornersArt = { ground: string; corners: GroundCorner[] };
+
+export type TileArt =
+  | SpriteArt
+  | DotArt
+  | CoastStripArt
+  | CoastQuartersArt
+  | GroundCornersArt;
 
 /** What a tile's pictures are chosen by, beside the tile itself. */
 export type TileArtView = {
@@ -137,7 +149,8 @@ const isTerrain = (
 
 /** The coast round a coast tile, or nothing where the player has seen no land beside it. */
 const coastArt = ({ tileset, neighbour }: TileArtView): TileArt[] => {
-  const { strip, order, sprite, corners } = tileset.families.coast,
+  // A tileset without one draws its ground by corners, the coast with it: `readDescriptor` says so.
+  const { strip, order, sprite, corners } = tileset.families.coast!,
     isLand = (direction: string): boolean =>
       neighbour(direction as NeighbourDirection).isLand;
 
@@ -182,19 +195,21 @@ const coastArt = ({ tileset, neighbour }: TileArtView): TileArt[] => {
 /** The land or the ocean under everything else, with its coast and the mouths of the rivers beside it. */
 const baseArt = (tile: Tile, view: TileArtView): TileArt[] => {
   const { tileset, neighbour } = view,
-    { base, riverMouth, terrain } = tileset.families;
+    { base, riverMouth, terrain } = tileset.families,
+    // The tile's own ground, or the pictures of it and its neighbours' that meet on it.
+    ground = (sprite: string): TileArt =>
+      base.corners === undefined
+        ? spriteAt(sprite)
+        : {
+            ground: sprite,
+            corners: cornerGround(tile, tileset, base.corners, neighbour),
+          };
 
   if (tile.isLand) {
     // A sprite per terrain (Civ2's), or one under all land (Civ1's, whose name has no `{terrain}`). A terrain drawn over
     //  another's base, as Civ1's River is over Grassland's, is drawn on that one's.
-    const name = base.under?.[tile.terrain._] ?? tile.terrain._;
-
     return [
-      spriteAt(
-        expandName(base.land, {
-          terrain: tileset.names.terrain[name] ?? name.toLowerCase(),
-        })
-      ),
+      ground(expandName(base.land, { terrain: landGround(tile, tileset) })),
     ];
   }
 
@@ -203,10 +218,10 @@ const baseArt = (tile: Tile, view: TileArtView): TileArt[] => {
   }
 
   return [
-    spriteAt(base.ocean),
+    ground(base.ocean),
     ...(tile.isCoast
       ? [
-          ...coastArt(view),
+          ...(base.corners === undefined ? coastArt(view) : []),
           // By the edges with a river beside them: Civ1's River terrain, or Civ2's River feature on any land.
           ...familyArt(
             riverMouth,

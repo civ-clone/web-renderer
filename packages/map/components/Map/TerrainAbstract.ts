@@ -2,6 +2,7 @@ import {
   CoastQuartersArt,
   CoastStripArt,
   DotArt,
+  GroundCornersArt,
   TileArt,
   TileArtView,
 } from '../../lib/tileArt';
@@ -119,6 +120,8 @@ export abstract class TerrainAbstract extends Map implements IMap {
         );
       } else if ('dot' in piece) {
         this.drawDot(piece, offsetX, offsetY);
+      } else if ('ground' in piece) {
+        this.drawGround(piece, offsetX, offsetY);
       } else {
         this.drawCoast(piece, offsetX, offsetY);
       }
@@ -128,6 +131,13 @@ export abstract class TerrainAbstract extends Map implements IMap {
   /** Draws a coast put together from pieces: only the layer with the land has any. */
   protected drawCoast(
     _art: CoastStripArt | CoastQuartersArt,
+    _offsetX: number,
+    _offsetY: number
+  ): void {}
+
+  /** Draws a ground of the pictures that meet on the tile: only the layer with the land has any. */
+  protected drawGround(
+    _art: GroundCornersArt,
     _offsetX: number,
     _offsetY: number
   ): void {}

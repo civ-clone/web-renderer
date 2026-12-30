@@ -6,6 +6,7 @@ import {
 import {
   CoastQuartersArt,
   CoastStripArt,
+  GroundCornersArt,
   TileArt,
   tileArt,
 } from '../../lib/tileArt';
@@ -22,7 +23,15 @@ import { s } from '@dom111/element';
 // picked by.
 const coastTileCache = new Map<string, HTMLCanvasElement>();
 
-onPreloadedImagesChanged(() => coastTileCache.clear());
+// A ground drawn by corners is kept put together too, by the pictures on it. There are far more ways those can meet, so
+//  only as many as fill a large screen a few times over, those drawn the longest ago dropped first.
+const groundTileCache = new Map<string, HTMLCanvasElement>(),
+  GROUND_TILES = 1024;
+
+onPreloadedImagesChanged(() => {
+  coastTileCache.clear();
+  groundTileCache.clear();
+});
 
 // We divide the tile into four quarters (8x8 in Civ1) and for each of these we
 // want a 3 bit bitmask of the surrounding tiles. We do this by looking at the 3
@@ -135,6 +144,34 @@ const buildCornersTile = (
 };
 
 /**
+ * A tile's ground, of the pictures that meet on it: each at its `at` over the tile's `whole` ground, and all of it cut to
+ *  that one's shape, which every picture has, so tiles side by side show the pictures whole. The whole ground shows
+ *  where a picture isn't loaded, and then `complete` is false.
+ */
+const buildGroundTile = (
+  whole: CanvasImageSource,
+  corners: { at: { x: number; y: number }; sprite: CanvasImageSource }[],
+  { width, height }: TilesetDescriptor['tile']
+): { image: HTMLCanvasElement; complete: boolean } => {
+  const image = s<HTMLCanvasElement>(
+      `<canvas height="${height}" width="${width}"></canvas>`
+    ),
+    imageContext = image.getContext('2d') as CanvasRenderingContext2D,
+    drawable = corners.filter(({ sprite }) => isDrawable(sprite));
+
+  imageContext.drawImage(whole, 0, 0);
+
+  drawable.forEach(({ at: { x, y }, sprite }) =>
+    imageContext.drawImage(sprite, x, y)
+  );
+
+  imageContext.globalCompositeOperation = 'destination-in';
+  imageContext.drawImage(whole, 0, 0);
+
+  return { image, complete: drawable.length === corners.length };
+};
+
+/**
  * The tile's own scenery: land/ocean, irrigation, terrain, improvements,
  * terrain features and goody huts.
  *
@@ -164,16 +201,65 @@ export class Landscape extends TerrainAbstract {
     }
   }
 
+  protected override drawGround(
+    { ground, corners }: GroundCornersArt,
+    offsetX: number,
+    offsetY: number
+  ): void {
+    const tileset = this.tileset(),
+      // The pictures' places are always the same four, in the same order.
+      key = `${tileset.id}:${ground}:${corners
+        .map(({ sprite }) => sprite)
+        .join(':')}`,
+      kept = groundTileCache.get(key);
+
+    if (kept !== undefined) {
+      groundTileCache.delete(key);
+      groundTileCache.set(key, kept);
+      this.putImage(kept, offsetX, offsetY);
+
+      return;
+    }
+
+    const whole = this.getPreloadedImage(ground);
+
+    if (!isDrawable(whole)) {
+      return;
+    }
+
+    const { image, complete } = buildGroundTile(
+      whole,
+      corners.map(({ at, sprite }) => ({
+        at,
+        sprite: this.getPreloadedImage(sprite),
+      })),
+      tileset.tile
+    );
+
+    if (complete) {
+      groundTileCache.set(key, image);
+
+      if (groundTileCache.size > GROUND_TILES) {
+        const [oldest] = groundTileCache.keys();
+
+        groundTileCache.delete(oldest!);
+      }
+    }
+
+    this.putImage(image, offsetX, offsetY);
+  }
+
   /**
    * Civ1's coast tile for `bitmask`, or null while its strip is missing, as an empty tile would be kept for the
    *  session.
    */
   protected stripCoast(bitmask: number): HTMLCanvasElement | null {
-    const { coast } = this.tileset().families,
-      sprite = this.getPreloadedImage(coast.strip!.sprite);
+    // Only a tileset whose coast is a strip has this drawn.
+    const strip = this.tileset().families.coast!.strip!,
+      sprite = this.getPreloadedImage(strip.sprite);
 
     return isDrawable(sprite)
-      ? buildCoastTile(sprite, bitmask, this.tileset().id, coast.strip!)
+      ? buildCoastTile(sprite, bitmask, this.tileset().id, strip)
       : null;
   }
 
