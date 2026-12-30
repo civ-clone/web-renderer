@@ -1,0 +1,130 @@
+# A server for games between people
+
+The design and the running of a dedicated host ([#165](https://github.com/civ-clone/web-renderer/issues/165)): the
+engine on a machine no player controls. It is a first version. It runs on my own machine and nowhere else, nothing in
+the game offers it, and a page joins one only with `?p2p=1`, which its links carry.
+
+Next to hosting in a player's browser ([network-play.md](network-play.md)):
+
+|                          | In a browser (P2P)                    | On a server                        |
+| ------------------------ | ------------------------------------- | ---------------------------------- |
+| Who can read the map     | anybody in the game: each has a copy  | nobody: each is sent what they see |
+| The game goes on without | anybody but the host                  | anybody                            |
+| Networks                 | some pairs never connect without TURN | all, as each page only calls out   |
+| Costs                    | nothing                               | a machine                          |
+
+## Trying it
+
+```sh
+npm run build
+CREATE_KEY=anything npm run server
+```
+
+```sh
+curl -H 'Authorization: Bearer anything' -d '{ "people": 2, "computers": 2 }' http://localhost:8090/rooms
+```
+
+It answers with a link. Open it in two tabs, which are two players: the game starts once everybody it is for has joined.
+The same link takes each of them back to their own seat, days later as well, in the same browser.
+
+A game is set up with `people` (1 to 6), `computers`, `width`, `height`, `difficulty`, `topology`, `set` and `addOns`.
+The sizes are even numbers. Anything else is refused. The server's address by itself says only that a link is needed.
+
+## How it fits together
+
+```
+page ── WebSocket ──┐            ┌── process: one game (dist/server/game.js)
+page ── WebSocket ──┤  server.js ├── process: one game
+page ── WebSocket ──┘            └── a room on disk: its record and its save
+```
+
+- **The engine is the worker's own `Game`,** told it is `dedicated`: nobody plays at its page, so everybody who isn't
+  connected is away, and nobody is sent a copy of the whole game.
+- **The server does what a host's page does,** with the same code (`hostGames`): who is here, who has gone, how much each
+  may send. A room adds what a page has a person for: starting the game, saying whose seat is whose, saving.
+- **A page joins as a guest does,** over a WebSocket in place of a connection between browsers (`joinServer.ts`).
+- **The server serves the page too,** so that the page and the engine are one version. A page of another version is
+  refused, and says so. `ORIGINS` lets another site's page join, whose version then has to match.
+
+## Orchestration
+
+There is no orchestrator, only one process that owns its rooms. Each game is a process of its own, as the engine holds
+one game to a process ([#17](https://github.com/civ-clone/web-renderer/issues/17)), and that also means a game that runs
+out of memory, or gets stuck, is the only one that does.
+
+| When                                                               | What happens                                                                                                                                     |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Somebody opens a link, and the game isn't being played             | a process is started and the save loaded                                                                                                         |
+| As many games as `MAX_GAMES` are being played                      | one nobody is in is put away for it, and the page tries again by itself; with none, they are told the server is busy                             |
+| It is somebody's turn, or the game ends                            | the game is saved, and again 20 seconds after anything they do                                                                                   |
+| Somebody leaves before the game has started                        | their place is anybody's after 30 seconds. Once it has started it stays theirs, even while people are choosing their civilizations               |
+| Everybody leaves while they choose their civilizations             | it is ended after five seconds, and starts over once they are back                                                                               |
+| Nobody has been connected for `EMPTY_MINUTES` (2)                  | saved, and its process ended: it costs its save from then on. One that can't be saved goes on, and is tried again                                |
+| Nobody has done anything for `IDLE_MINUTES` (45)                   | the pages left open are let go, and say so, and it is put away as above                                                                          |
+| A game's process ends, or doesn't answer for `STUCK_SECONDS` (120) | the pages connect again and it is put back from its save, or starts over if it has none yet                                                      |
+| Its turns stop, though its process still answers                   | the same, after `STUCK_SECONDS`                                                                                                                  |
+| Somebody's civilization is destroyed                               | they are told as it happens. Once the game has been put back from a save there is nothing to show them, and their page says so                   |
+| Its last save doesn't load                                         | the one before it is tried, and also where the process has ended twice while it loaded. The one that didn't is put aside as `….failed.gz`        |
+| It stops twice in five minutes, or neither save loads              | the room is marked broken and isn't tried again; its saves are kept until `FORGET_DAYS`                                                          |
+| The server is told to stop (`SIGTERM`)                             | every game that waits for somebody is saved first, and the computer's turns are given a minute to get there; pages connect again once it is back |
+| Nobody has opened a room for `FORGET_DAYS` (90)                    | it is deleted                                                                                                                                    |
+
+What can be lost is what was done since the last save: up to 20 seconds of a turn if a process dies, and the end of a turn if the server is stopped while the computer takes more than a minute over its own.
+
+**More than one machine** needs nothing more: a link says which server its room is on, so a second server is a second
+address, and rooms are made on whichever has space (`GET /status` says how many are being played).
+
+## What it costs
+
+Measured on my own saves, the engine alone, one seat's traffic, on an M2 Pro. A small server's processor is slower: I'd
+guess three times.
+
+|                                         | Turn 74    | Turns 271 to 280 (about 950 units) |
+| --------------------------------------- | ---------- | ---------------------------------- |
+| Processor, a round                      | 0.1 s      | 1 to 1.5 s                         |
+| The engine's live memory                | 57 MB      | 104 to 122 MB (turns 280 to 305)   |
+| Sent to each player a round, compressed | 7 to 17 KB | about 190 to 450 KB                |
+
+- **Memory is what runs out.** Two late games (turns 280 and 406) were played on for five turns, saved at each. With the
+  heap held to 192 MB each took about 400 MB of the machine at its most, which is as it saves or loads, and with 256 MB,
+  530 to 580 MB. At 160 MB the later one crashed. So `GAME_HEAP_MB` is 256 unless said, and `MAX_GAMES` what fits in
+  three quarters of the machine at twice that: 5 on a machine sold as 4 GB, and 2 on one sold as 2 GB, as the system
+  keeps some of it back. Games aren't all at their most
+  at once, but the machine should have some swap.
+- **The bill is the machine's.** Nothing here grows with use: past `MAX_GAMES` people are told the server is busy.
+
+## Running it on a server
+
+Not done yet. It needs Node 22 or later, something in front of it for HTTPS (`wss:` is all a page will use, but for
+`localhost`), and:
+
+- `ADDRESS=https://…`, `CREATE_KEY`, `DATA_DIR` on a disk that is backed up, and `PROXIED=1` where what is in front adds
+  `X-Forwarded-For`;
+- more than a minute to stop in (`TimeoutStopSec` in systemd), for the games to be saved;
+- a limit on memory for the whole of it from the system (`MemoryMax` in systemd), as well as its own;
+- a user of its own that can write to `DATA_DIR` and nowhere else.
+
+An update ends every connection for as long as it takes to start again. Pages open then are of the old version, and say
+to load the page again.
+
+## What it is safe against, and isn't
+
+- **Making a room takes the server's key.** With no `CREATE_KEY` nobody can.
+- **Joining takes the link.** Its key is in the fragment and is the first thing said on the connection, never in an
+  address, so it isn't in anybody's log. Rooms and players are kept by a hash of theirs.
+- **A seat is its browser's.** Each browser makes a key for a room on a server, and only that key gets the seat back: a player who
+  clears their browser's storage, or moves to another, has lost it. There is no way to give a seat to somebody else yet.
+- **What a page sends is limited** in size and number, as a host's page limits it; only a page of this server's, or of
+  `ORIGINS`, may connect; one address, or one IPv6 network, has 12 players' connections and 256 requests at most, or 64 connections of any kind with nothing in front, and the server 500 players' connections and 1,000 of all kinds. A request that stands still is ended within
+  about a minute.
+- **Saves aren't taken from players, nor given to them,** and that isn't planned. The server is the only one with the
+  whole of a game, and a copy would tell a player what the others have. A file to load is anybody's to have written, and
+  two of my largest old saves stopped the engine for more than 40 seconds when I measured them, for a reason I haven't
+  found.
+
+## What is still to come
+
+- Making a room, and choosing its options, from the page.
+- Moving a seat to another browser.
+- Leaving a page open without holding the game's memory: put away while everybody thinks, and back as somebody moves.
+- New art that needs a new page, such as the 3D map's, without loading the page again.

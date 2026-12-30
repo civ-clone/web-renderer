@@ -1,0 +1,539 @@
+// The server for games between people (#165), whole: the server itself with a room and a store on disk, a process for
+//  the game as it is built, and players' pages as `joinServer` connects one, over real sockets on this machine.
+//
+// - making a room takes the key, and only what a game may be set up with;
+// - a page of another site, of another version, with no such room, or one too many is refused, each with its reason;
+// - the game starts once everybody has joined, each is sent their own player's game, and nobody a copy of it all;
+// - with everybody gone it is saved and its process ended, and it is started again as somebody comes back, to the seat
+//   they had;
+// - its process killed, it is put back from its save, and the pages find it again;
+// - with as many games as the server plays, another is refused until one is put away.
+//
+// `GAME_JS` is the built game (`tools/dedicated-server-test.js`).
+import { config } from '../../src/js/server/config';
+import { ChildProcess, fork } from 'child_process';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  statSync,
+  writeFileSync,
+} from 'fs';
+import type { AddressInfo } from 'net';
+import { NetworkPipe } from '@civ-clone/ui-network/types';
+import Rooms from '../../src/js/server/Rooms';
+import Store, { nameOf } from '../../src/js/server/Store';
+import { WebSocket } from 'ws';
+import { join } from 'path';
+import { joinServer } from '@civ-clone/ui-network/joinServer';
+import { playerOf } from '@civ-clone/ui-network/lib/topologyOf';
+import applyDataPatches from '@civ-clone/ui-client/lib/applyDataPatches';
+import reconstituteData from '@civ-clone/core-data-client/reconstituteData';
+import { readServerLink } from '@civ-clone/ui-network/lib/serverLink';
+import { refusalIn } from '@civ-clone/ui-network/lib/refusals';
+import serve from '../../src/js/server/serve';
+import { tmpdir } from 'os';
+
+const failures: string[] = [];
+let checks = 0;
+
+const expect = (what: string, actual: unknown, expected: unknown): void => {
+    checks++;
+
+    const [a, e] = [actual, expected].map((value) => JSON.stringify(value));
+
+    if (a !== e) {
+      failures.push(`${what}\n    expected: ${e}\n    actual:   ${a}`);
+    }
+  },
+  until = async (what: string, done: () => boolean): Promise<void> => {
+    for (let i = 0; i < 1800; i++) {
+      if (done()) {
+        return;
+      }
+
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+
+    throw new Error(`never: ${what}`);
+  };
+
+const directory = mkdtempSync(join(tmpdir(), 'dedicated-server-')),
+  page = join(directory, 'page'),
+  data = join(directory, 'data'),
+  children: ChildProcess[] = [],
+  KEY = 'the key to make a room with',
+  VERSION = 'one';
+
+mkdirSync(join(page, 'dist', 'server'), { recursive: true });
+writeFileSync(join(page, 'index.html'), '<title>the page</title>');
+writeFileSync(join(page, 'package.json'), '{}');
+writeFileSync(join(page, 'dist', 'server', 'server.js'), '');
+
+const run = async (): Promise<void> => {
+  const rooms = new Rooms(new Store(data), {
+      heap: 256,
+      games: 1,
+      rooms: 3,
+      emptyFor: 1000,
+      idleFor: 60 * 60 * 1000,
+      stuckFor: 60 * 1000,
+      forgetAfter: 60 * 60 * 1000,
+      saveAfter: 200,
+      start: () => {
+        const child = fork(process.env.GAME_JS!, [], {
+          serialization: 'advanced',
+          stdio: ['ignore', 'ignore', 'inherit', 'ipc'],
+          execArgv: ['--max-old-space-size=256'],
+        });
+
+        children.push(child);
+
+        return child;
+      },
+    }),
+    settings = {
+      address: 'http://localhost',
+      createKey: KEY,
+      origins: ['https://elsewhere.example'],
+      page,
+      connections: 100,
+      perAddress: 20,
+      proxied: false,
+    },
+    server = serve(rooms, settings, VERSION);
+
+  await new Promise<void>((resolve) =>
+    server.listen(0, '127.0.0.1', () => resolve())
+  );
+
+  const address = `127.0.0.1:${(server.address() as AddressInfo).port}`,
+    ask = async (path: string, init: RequestInit = {}) => {
+      const response = await fetch(`http://${address}${path}`, init);
+
+      return { status: response.status, text: await response.text() };
+    },
+    make = (setup: unknown, key = KEY) =>
+      ask('/rooms', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${key}` },
+        body: JSON.stringify(setup),
+      }),
+    SMALL = { people: 2, computers: 1, width: 40, height: 26 };
+
+  expect(
+    'the page is served',
+    (await ask('/?p2p=1')).text,
+    '<title>the page</title>'
+  );
+  expect(
+    'and without what a link carries, that a link is needed',
+    (
+      await Promise.all(
+        ['/', '/index.html', '/?p2p=0', '/?theme=x'].map((path) => ask(path))
+      )
+    ).map(({ status, text }) => [status, text.includes('open the whole link')]),
+    Array(4).fill([200, true])
+  );
+  expect(
+    'but not for a link with more in its address, or its own way of saying yes',
+    (
+      await Promise.all(
+        ['/?theme=x&p2p=1', '/?p2p=true'].map((path) => ask(path))
+      )
+    ).map(({ text }) => text),
+    Array(2).fill('<title>the page</title>')
+  );
+  expect(
+    'the games at once are what three quarters of the machine holds at twice a game’s heap',
+    [3.8, 1.9, 0.5].map((gb) => config(gb * 1024 ** 3).games),
+    [5, 2, 1]
+  );
+
+  process.env.GAME_HEAP_MB = '0';
+
+  let noHeap = '';
+
+  try {
+    config();
+  } catch (error) {
+    noHeap = (error as Error).message;
+  } finally {
+    delete process.env.GAME_HEAP_MB;
+  }
+
+  expect(
+    'a heap of nothing, which would let any number be played, is refused',
+    noHeap,
+    "GAME_HEAP_MB must be a number, 64 or more, not '0'."
+  );
+  expect(
+    'nothing beside it is',
+    [
+      (await ask('/package.json')).status,
+      (await ask('/dist/server/server.js')).status,
+      (await ask('/dist/%2e%2e/package.json')).status,
+      (await ask('/dist//server/server.js')).status,
+    ],
+    [404, 404, 404, 404]
+  );
+  expect('a room takes the key', (await make(SMALL, 'another')).status, 401);
+  expect(
+    'and only what a game may be set up with',
+    [
+      (await make({ ...SMALL, people: 0 })).status,
+      (await make({ ...SMALL, width: 5000 })).status,
+      (await make({ ...SMALL, height: 25 })).status,
+      (await make({ ...SMALL, constructor: 1 })).status,
+      (await make({ ...SMALL, saveGame: 'x' })).status,
+      (await make('no')).status,
+    ],
+    [400, 400, 400, 400, 400, 400]
+  );
+
+  // Rules that aren't the ones a game has unless told, with none of their add-ons.
+  const made = await make({
+    ...SMALL,
+    set: 'civ2',
+    addOns: [],
+    topology: 'hex-odd-r',
+  });
+
+  expect('a room is made', made.status, 201);
+
+  const link = readServerLink(JSON.parse(made.text).link)!,
+    room = link.room,
+    here = { server: `ws://${address}/play`, room },
+    socketFrom = (origin?: string): any =>
+      class extends WebSocket {
+        constructor(address: string) {
+          super(address, origin === undefined ? {} : { origin });
+        }
+      },
+    enter = (
+      key: string,
+      to = here,
+      version = VERSION,
+      origin = 'http://localhost'
+    ) =>
+      joinServer(to, {
+        key: key.padEnd(24, '-'),
+        version,
+        WebSocket: socketFrom(origin),
+        triedFor: 0,
+        refused: new Map(),
+      }),
+    refusal = (joining: Promise<unknown>): Promise<unknown> =>
+      joining.then(
+        () => 'let in',
+        (error) => refusalIn(error) ?? 'not reached'
+      );
+
+  expect('the link is to this server', link.server, 'ws://localhost/play');
+  expect(
+    'the key to a room is not on the disk',
+    readdirSync(data).join() === `${nameOf(room)}.json`,
+    true
+  );
+  expect(
+    'who is refused, and why',
+    [
+      await refusal(enter('ann', here, VERSION, 'https://another.example')),
+      await refusal(enter('ann', here, 'two')),
+      await refusal(enter('ann', { ...here, room: 'x'.repeat(32) })),
+    ],
+    ['not reached', 'version', 'no-room']
+  );
+
+  type Page = {
+    pipe: NetworkPipe;
+    got: { channel?: string; host?: string; data?: any }[];
+    closed: boolean;
+  };
+
+  const arrive = async (key: string): Promise<Page> => {
+      const pipe = await enter(key),
+        opened: Page = { pipe, got: [], closed: false };
+
+      pipe.onMessage((message: any): void => {
+        opened.got.push(message);
+
+        // Whatever they are asked to choose (their civilization, as the game starts), they take the first.
+        if (message.channel === 'chooseFromList') {
+          pipe.send({
+            channel: 'chooseFromList',
+            data: (reconstituteData(message.data) as any).choices[0].id,
+          });
+        }
+      });
+      pipe.onClose((): void => {
+        opened.closed = true;
+      });
+      pipe.send({ hello: true, name: key });
+
+      return opened;
+    },
+    has = ({ got }: Page, channel: string): boolean =>
+      got.some((message) => message.channel === channel),
+    whose = ({ got }: Page): string | null =>
+      playerOf(got.find(({ channel }) => channel === 'gameData')?.data),
+    saves = (): string[] =>
+      readdirSync(data).filter((file) => file.endsWith('save.gz'));
+
+  let ann = await arrive('ann');
+
+  await until('Ann is told who is waited for', () =>
+    ann.got.some(({ host }) => host === 'gathering')
+  );
+  expect('nothing starts with one of two', has(ann, 'gameData'), false);
+
+  let bob = await arrive('bob');
+
+  await until(
+    'the game starts',
+    () => has(ann, 'gameData') && has(bob, 'gameData')
+  );
+  await until('somebody is given a turn', () =>
+    [ann, bob].some((opened) => has(opened, 'turnStarted'))
+  );
+
+  const [annIs, bobIs] = [ann, bob].map(whose);
+
+  expect(
+    'each is sent a game of their own',
+    [annIs !== null, annIs !== bobIs],
+    [true, true]
+  );
+  expect(
+    'nobody is sent a copy of it all',
+    [ann, bob].some((opened) => has(opened, 'copy')),
+    false
+  );
+  expect('a third is refused', await refusal(enter('cat')), 'full');
+
+  const other = readServerLink(JSON.parse((await make(SMALL)).text).link)!.room;
+
+  expect(
+    'another game waits for room',
+    await refusal(enter('ann', { ...here, room: other })),
+    'busy'
+  );
+
+  await until('it is saved', () => saves().length === 1);
+  expect(
+    'with the rules asked for',
+    /"civ2"/.test((await new Store(data).load(nameOf(room)))!.data),
+    true
+  );
+  expect(
+    'on the grid asked for',
+    /"_topologyId":"hex-odd-r"/.test(
+      (await new Store(data).load(nameOf(room)))!.data
+    ),
+    true
+  );
+
+  // Its process goes: the pages lose it, and find it again.
+  children.at(-1)!.kill('SIGKILL');
+  await until('the pages are let go', () => ann.closed && bob.closed);
+
+  [ann, bob] = [await arrive('ann'), await arrive('bob')];
+
+  await until(
+    'it is put back',
+    () => has(ann, 'gameData') && has(bob, 'gameData')
+  );
+  expect('to the same seats', [whose(ann), whose(bob)], [annIs, bobIs]);
+  expect('in a new process', children.length, 2);
+
+  // Somebody arriving in the middle of another's turn doesn't stop it being saved: what they do next is.
+  await until('it is somebody’s turn again', () =>
+    [ann, bob].some((opened) => has(opened, 'turnStarted'))
+  );
+
+  const annsTurn = has(ann, 'turnStarted'),
+    playing = annsTurn ? ann : bob,
+    at = join(data, `${nameOf(room)}.save.gz`),
+    settled = async (): Promise<number> => {
+      for (let last = 0; ; ) {
+        const now = statSync(at).mtimeMs;
+
+        if (now === last) {
+          return now;
+        }
+
+        last = now;
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+      }
+    };
+
+  // The one whose turn it isn't, back again.
+  const arrived = await arrive(annsTurn ? 'bob' : 'ann');
+
+  await until('they are sent the game', () => has(arrived, 'gameData'));
+
+  if (annsTurn) {
+    bob = arrived;
+  } else {
+    ann = arrived;
+  }
+
+  const before = await settled();
+
+  playing.pipe.send({ channel: 'nothing in particular', data: null });
+  await until(
+    'what is done after that is saved',
+    () => statSync(at).mtimeMs > before
+  );
+
+  // Opened again by the same player: theirs here, and no longer there.
+  const again = await arrive('ann');
+
+  await until('the first page is let go', () => ann.closed);
+  await until('and the second has the game', () => has(again, 'gameData'));
+  expect('as the same player', whose(again), annIs);
+
+  // Everybody goes.
+  again.pipe.close();
+  bob.pipe.close();
+  await until('its process is ended', () => {
+    rooms.tend();
+
+    return children.at(-1)!.signalCode !== null;
+  });
+
+  // Only one of them is back: the game is theirs to see, and waits for the other.
+  const back = await arrive('bob');
+
+  await until('it is started again', () => has(back, 'gameData'));
+  expect('for whoever comes back', whose(back), bobIs);
+  expect('from its save', children.length, 3);
+
+  const ann2 = await arrive('ann');
+
+  await until('the other takes their seat', () => has(ann2, 'gameData'));
+  expect(
+    'with nothing loaded again',
+    [whose(ann2), children.length],
+    [annIs, 3]
+  );
+
+  // The turn goes round: each plays theirs from what their page has been sent, the other is given one, and so it comes
+  //  back to whoever was first.
+  await until('it is still somebody’s turn', () =>
+    [back, ann2].some((opened) => has(opened, 'turnStarted'))
+  );
+
+  const count = ({ got }: Page, channel: string): number =>
+      got.filter((message) => message.channel === channel).length,
+    // The game as a page has it: what it was first sent, with every change since.
+    shown = ({ got }: Page): any => {
+      const from = got.map(({ channel }) => channel).lastIndexOf('gameData'),
+        game = structuredClone(got[from]!.data);
+
+      got
+        .slice(from)
+        .filter(({ channel }) => channel === 'gameDataPatch')
+        .forEach((message) =>
+          applyDataPatches(game, structuredClone(message.data), {
+            changed: () => {},
+          })
+        );
+
+      return reconstituteData(game);
+    },
+    playTurn = async (opened: Page): Promise<void> => {
+      for (let step = 0; step < 100; step++) {
+        const { player } = shown(opened),
+          mandatory = player.mandatoryActions.find(
+            ({ _ }: { _: string }) => _ !== 'EndTurn'
+          ),
+          handled = count(opened, 'actionHandled'),
+          act = async (action: object): Promise<void> => {
+            opened.pipe.send({ channel: 'action', data: action });
+            await until(
+              `${JSON.stringify(action)} is done`,
+              () => count(opened, 'actionHandled') > handled
+            );
+          };
+
+        if (mandatory === undefined) {
+          return act({ name: 'EndTurn' });
+        }
+
+        const { _: name, value } = mandatory;
+
+        if (name === 'ActiveUnit') {
+          await act({
+            name,
+            id: value.id,
+            unitAction: 'NoOrders',
+            target: value.tile.id,
+          });
+        } else if (name === 'ChooseResearch') {
+          await act({ name, id: value.id, chosen: value.available[0]._ });
+        } else {
+          throw new Error(`asked for ${name}`);
+        }
+      }
+
+      throw new Error('a turn that never ran out of things to do');
+    },
+    [first, second] = has(ann2, 'turnStarted') ? [ann2, back] : [back, ann2],
+    [firsts, seconds] = [first, second].map((opened) =>
+      count(opened, 'turnStarted')
+    );
+
+  await playTurn(first);
+  await until(
+    'the other has a turn',
+    () => count(second, 'turnStarted') > seconds!
+  );
+  await playTurn(second);
+  await until(
+    'and it comes round again',
+    () => count(first, 'turnStarted') > firsts!
+  );
+  expect('a whole round is played from the pages', true, true);
+
+  await rooms.close();
+  expect(
+    'the server stops with nothing left running',
+    children.every(
+      ({ exitCode, signalCode }) => exitCode !== null || signalCode !== null
+    ),
+    true
+  );
+  expect(
+    'and the game kept',
+    existsSync(join(data, `${nameOf(room)}.save.gz`)),
+    true
+  );
+  server.close();
+};
+
+run().then(
+  (): void => {
+    if (failures.length > 0) {
+      process.stderr.write(
+        `FAIL dedicatedServer: ${
+          failures.length
+        } of ${checks}\n  ${failures.join('\n  ')}\n`
+      );
+      process.exit(1);
+    }
+
+    process.stdout.write(`PASS dedicatedServer: ${checks} checks\n`);
+    process.exit(0);
+  },
+  (error: unknown): void => {
+    children.forEach((child) => child.kill('SIGKILL'));
+    process.stderr.write(
+      `FAIL dedicatedServer: ${(error as Error).stack}\n  ${failures.join(
+        '\n  '
+      )}\n`
+    );
+    process.exit(1);
+  }
+);

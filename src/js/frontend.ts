@@ -45,6 +45,7 @@ import {
   hasGameLink,
   networkAsked,
 } from '@civ-clone/ui-network/lib/networkAsked';
+import { refusalIn } from '@civ-clone/ui-network/lib/refusals';
 import prepareStart from '@civ-clone/ui-client/lib/startPreparation';
 import showStartFailure from '@civ-clone/ui-game/app/startFailure';
 import {
@@ -102,6 +103,13 @@ const local = () =>
 const network = networkAsked(window.location.search),
   joining = network && hasGameLink(window.location.hash);
 
+// What a server (#165) said when it wouldn't have this page, in words; and any other error as it is.
+const whyRefused = (error: unknown): unknown => {
+  const refusal = refusalIn(error);
+
+  return refusal === null ? error : new Error(t(`Network.Server.${refusal}`));
+};
+
 if (joining) {
   // A link to somebody's game: it is played in their page, so this one has no worker. What stands in for it passes
   //  the page's messages to the host, and holds the game as it arrives until its map's art is ready.
@@ -155,8 +163,17 @@ if (joining) {
       return joinGame(worker, window.location.href, {
         // The game is still theirs, as of the copy of it they hold: to keep, or to carry on from at this page, which
         //  is then nobody's guest, so its address no longer names the host's game.
-        lost: (): void => {
+        lost: (error): void => {
           offered?.close();
+          offered = null;
+
+          // A server (#165) has said why it let this page go.
+          if (refusalIn(error) !== null) {
+            showStartFailure(whyRefused(error));
+
+            return;
+          }
+
           offered = hostLost(worker.kept, copyUses);
 
           if (offered === null) {
@@ -171,7 +188,7 @@ if (joining) {
         },
       });
     })
-    .catch((error) => showStartFailure(error));
+    .catch((error) => showStartFailure(whyRefused(error)));
 } else {
   const transport = local(),
     // The room, and the link to it: begun at once, and shown once the menu is up.

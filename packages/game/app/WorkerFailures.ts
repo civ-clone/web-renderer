@@ -91,16 +91,19 @@ export const WorkerFailures = {
         // A save the worker could not build, said as one the page could not write is (`bootstrap`'s `saveGame`), so
         //  that it isn't missed (#581). The game goes on. One carrying the game over to a new page for new art says
         //  that the art waits for the next load instead (#1144).
-        transport.receive('saveFailed', ({ message, handOver }): void =>
+        //  A game that is somewhere else has nothing to carry over, and says so in words of its own (#2526).
+        transport.receive('saveFailed', ({ message, handOver, whole }): void =>
           alert(
-            plainText(
-              handOver === true
-                ? 'SavedGame.could-not-carry-over'
-                : 'SavedGame.could-not-write',
-              {
-                error: message,
-              }
-            )
+            whole === true
+              ? message
+              : plainText(
+                  handOver === true
+                    ? 'SavedGame.could-not-carry-over'
+                    : 'SavedGame.could-not-write',
+                  {
+                    error: message,
+                  }
+                )
           )
         ),
       ];

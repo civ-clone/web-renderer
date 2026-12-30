@@ -16,6 +16,8 @@ import {
 import type { MemberIdentity, Peer } from 'link-room';
 import { NETWORK_GLOBAL, Network, NetworkPipe } from './types';
 import codec from './lib/codec';
+import { joinSeated, seatKey } from './joinServer';
+import { readServerLink } from './lib/serverLink';
 
 const APP_ID = 'civ.one',
   ME = 'civ.one.network.me',
@@ -68,8 +70,12 @@ const me = async (): Promise<MemberIdentity> => {
   return identity;
 };
 
+// This page's key to the room it joins on a server (#165): one page is in one game.
+let key: Promise<string> | null = null;
+
 const network: Network = {
-  isLink: (address) => readRoomLink(address) !== null,
+  isLink: (address) =>
+    readServerLink(address) !== null || readRoomLink(address) !== null,
 
   host: async ({ page, onGuest, onReachable }) => {
     const room = await hostRoom({
@@ -114,7 +120,16 @@ const network: Network = {
     };
   },
 
-  join: async (link, { onProgress } = {}) => {
+  join: async (link, { onProgress, version = '' } = {}) => {
+    // A game on a server (#165) is joined there, and by nobody else's browser.
+    const onServer = readServerLink(link);
+
+    if (onServer !== null) {
+      key ??= seatKey(onServer);
+
+      return joinSeated(onServer, { key: await key, version, onProgress });
+    }
+
     const details = readRoomLink(link);
 
     if (details === null) {

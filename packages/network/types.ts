@@ -38,7 +38,11 @@ export type Network = {
   /** Connects to the host of the game `link` is for. Rejects when the host can't be found or reached. */
   join(
     link: string,
-    options?: { onProgress?: (progress: JoinProgress) => void }
+    options?: {
+      onProgress?: (progress: JoinProgress) => void;
+      /** The page's version of the game, which a server's (#165) has to be. */
+      version?: string;
+    }
   ): Promise<NetworkPipe>;
 };
 

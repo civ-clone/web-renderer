@@ -80,6 +80,9 @@ export class GuestWorker extends EventTarget {
     details?: object;
   } | null = null;
 
+  // Whether the game is on a server (#165), which keeps it, and sends nobody a copy to keep.
+  #keptThere: boolean = false;
+
   /** What the host's page says of its own: `setup` as the host starts setting a game up, `waiting` if it stops. */
   onHost: (said: string) => void = (): void => {};
 
@@ -186,7 +189,13 @@ export class GuestWorker extends EventTarget {
     if (data?.handOver === true) {
       // Not before this returns: a worker never answers while it is still being told.
       queueMicrotask((): void =>
-        say('saveFailed', { message: t('Network.noCarry'), handOver: true })
+        say('saveFailed', {
+          message: t(
+            this.#keptThere ? 'Network.Server.noCarry' : 'Network.noCarry'
+          ),
+          handOver: true,
+          whole: true,
+        })
       );
 
       return true;
@@ -223,7 +232,10 @@ export class GuestWorker extends EventTarget {
     const file = this.#stale ? null : this.copy.file(name);
 
     if (file === null) {
-      say('saveFailed', { message: t('Network.noCopy') });
+      say('saveFailed', {
+        message: t(this.#keptThere ? 'Network.Server.kept' : 'Network.noCopy'),
+        whole: true,
+      });
 
       return true;
     }
@@ -345,6 +357,12 @@ export class GuestWorker extends EventTarget {
 
         // The host's page saying something of its own, which is no message of the game's.
         if (channel === undefined && typeof host === 'string') {
+          if (host === 'kept') {
+            this.#keptThere = true;
+
+            return;
+          }
+
           this.onHost(host);
 
           return;
