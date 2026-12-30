@@ -44,9 +44,8 @@ export const gameOver = (
   ctx: GameEndContext,
   gameResult: GameResult
 ): GameOverDetails => {
-  const difficulty = ctx.difficulties.get();
-
-  const chapter = gameChapterInstance.value();
+  const difficulty = ctx.difficulties.get(),
+    chapter = gameChapterInstance.value();
 
   let discoveries: Advance[] = [];
 
