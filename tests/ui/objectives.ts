@@ -391,6 +391,9 @@ const run = async (): Promise<void> => {
           several([cities[0]!, until], [part(0), part(202, 202)])
         ),
         objectiveChecks(
+          several([cities[0]!, until], [part(1), part(202, 202)])
+        ),
+        objectiveChecks(
           several(
             [
               { type: 'cities-owned', count: 7 },
@@ -408,8 +411,13 @@ const run = async (): Promise<void> => {
         ),
       ],
       [
+        // The year has come and the city is lost, so it wasn't held.
         [
           { text: '0/1 city', done: false },
+          { text: 'Hold until 202 CE', done: false },
+        ],
+        [
+          { text: '1/1 city', done: true },
           { text: 'Hold until 202 CE', done: true },
         ],
         [
@@ -442,8 +450,10 @@ const run = async (): Promise<void> => {
         ),
         shownObjectives([{ ...keep, status: 'complete' }]).completed[0]?.checks,
         objectiveChecks({ condition: null, progress: null } as any),
+        objectiveChecks(several([null as any, until], [part(1), part(1)])),
+        objectiveChecks(several([cities[0]!, until], [part(1), null as any])),
       ],
-      [[], '2 of 2', [], '3 of 4', [], [], [], []]
+      [[], '2 of 2', [], '3 of 4', [], [], [], [], [], []]
     );
   }
 

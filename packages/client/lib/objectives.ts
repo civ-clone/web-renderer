@@ -121,13 +121,18 @@ export const objectiveChecks = ({
             progress: sent[index]!,
           }))
         : [],
-    named = parts.filter(({ condition: { type } }) => type === 'city-held'),
+    named = parts.filter(({ condition: held }) => held?.type === 'city-held'),
     cities = (current: number, count: number): string =>
       plainText('ObjectivesReport.part-cities', {
         current: Math.max(0, Math.min(current, count)),
         count,
       }),
     checks: ShownCheck[] = [];
+
+  // Something sent that's no part: nothing to go by.
+  if (!parts.every((part) => part.condition && part.progress)) {
+    return [];
+  }
 
   // A single thing to do has nothing to list, unless there's more than one of it.
   if (conditions === null && !(Number(progress?.target) > 1)) {
@@ -171,7 +176,8 @@ export const objectiveChecks = ({
             year: yearLabel(along.target),
             ...(named.length === 0 ? {} : { context: 'hold' }),
           }),
-          done,
+          // Once the year has come with a city lost, they weren't held until then.
+          done: done && named.every(isDone),
         });
 
         break;

@@ -96,6 +96,11 @@ const objective = (given: Partial<PlayerObjective> = {}): PlayerObjective => ({
   ...given,
 });
 
+const parts = [
+  { current: 1, target: 1 },
+  { current: 0, target: 1 },
+];
+
 const run = async (): Promise<void> => {
   await i18next.init({ ...i18nOptions, lng: 'en' });
   await import('./lib/strings');
@@ -442,6 +447,8 @@ const run = async (): Promise<void> => {
     close();
 
     scope.register(storyStyles, 'fixture', style);
+    // Sent with how far along each part is, as an engine sends it now.
+    player.objectives = [objective({ parts })];
 
     const dressed = await openIt();
 
@@ -461,6 +468,15 @@ const run = async (): Promise<void> => {
         'dist/siege-A1.jpg',
         ['魏'],
       ]
+    );
+    expect(
+      `and what there is to do is a list to tick, in place of the count (${look})`,
+      [
+        said(dressed, '.story-checks li'),
+        dressed.querySelector('.check-mark')?.getAttribute('aria-label'),
+        said(dressed, 'dt'),
+      ],
+      [['1/2 cities'], 'To do', ['Cities', 'Reward']]
     );
     close();
     expect(`and closed, it has gone (${look})`, open().length, 0);
