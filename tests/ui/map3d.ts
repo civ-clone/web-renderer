@@ -12613,6 +12613,7 @@ chooseMapTileset('square', '');
     // Held at the pole, turned a quarter round and back, by hand and by the keys: further from it on the way, as the
     //  screen's wider than it's tall, and back where it was. Moved while it's turned, it stays where it was moved to.
     beforeTurn = [...locked.orbit().focus],
+    beforePitch = locked.orbit().pitch,
     downBy = (): number => locked.orbit().focus[1] - beforeTurn[1]!,
     turnedBy = (yaw: number): number => {
       locked.setOrbit({ ...locked.orbit(), yaw });
@@ -12645,6 +12646,59 @@ chooseMapTileset('square', '');
       return [out, downBy()];
     },
     byFingers = twisted(),
+    // And by two fingers on a touch screen, one going round the other.
+    touchTwisted = (): number[] => {
+      const finger = (type: string, pointerId: number, degrees: number): void =>
+        void mapCanvas.dispatchEvent(
+          Object.assign(new Event(type), {
+            button: 0,
+            clientX:
+              320 +
+              (pointerId === 1 ? 0 : 100 * Math.cos((degrees * Math.PI) / 180)),
+            clientY:
+              240 +
+              (pointerId === 1 ? 0 : 100 * Math.sin((degrees * Math.PI) / 180)),
+            isPrimary: pointerId === 1,
+            pointerId,
+            pointerType: 'touch',
+            timeStamp: 0,
+          })
+        );
+
+      finger('pointerdown', 1, 0);
+      finger('pointerdown', 2, 0);
+      [30, 60, 90].forEach((degrees) => finger('pointermove', 2, degrees));
+
+      const out = downBy();
+
+      finger('pointerup', 2, 90);
+      finger('pointerup', 1, 0);
+      locked.faceNorth();
+      locked.setOrbit({ ...locked.orbit(), yaw: 0, pitch: beforePitch });
+      runFrames();
+
+      return [out, downBy()];
+    },
+    byTouch = touchTwisted(),
+    // Turned, the page is made narrower: nearer the pole at once, as less of the screen is past it.
+    narrowed = (): number => {
+      turnedBy(Math.PI / 2);
+
+      const wide = downBy(),
+        { width } = box;
+
+      box.width = 320;
+      window.dispatchEvent(new Event('resize'));
+
+      const narrow = downBy();
+
+      box.width = width;
+      window.dispatchEvent(new Event('resize'));
+      turnedBy(0);
+
+      return narrow - wide;
+    },
+    nearerNarrow = narrowed(),
     // Turned as it's still on its way there, and back.
     turnedOnTheWay = (): number => {
       locked.centre(tiles[10] as Tile);
@@ -12672,7 +12726,47 @@ chooseMapTileset('square', '');
 
       return free;
     },
-    freed = unlocked();
+    freed = unlocked(),
+    // Its glide to the top moved past the pole by the wheel: let past the pole, it's still by it, not by the other.
+    wheeledPast = (): boolean => {
+      locked.centre(tiles[2] as Tile);
+      runFrames(2);
+
+      for (let notch = 0; notch < 6; notch++) {
+        mapCanvas.dispatchEvent(
+          Object.assign(new Event('wheel'), {
+            clientX: 320,
+            clientY: 20,
+            deltaMode: 0,
+            deltaX: 0,
+            deltaY: -100,
+            timeStamp: 0,
+          })
+        );
+      }
+
+      runFrames();
+
+      const byPole = locked.orbit().focus[1];
+
+      locked.portal.setLockVerticalEdges(false);
+
+      const letPast = locked.orbit().focus[1];
+
+      locked.portal.setLockVerticalEdges(true);
+
+      return byPole < 1 && letPast < 1;
+    },
+    sentPast = wheeledPast();
+
+  // Back where it was, for what follows.
+  locked.setOrbit({
+    ...locked.orbit(),
+    distance: 3,
+    yaw: 0,
+    pitch: beforePitch,
+    focus: beforeTurn as [number, number],
+  });
 
   turnedBy(Math.PI / 2);
   locked.setOrbit({
@@ -12687,13 +12781,15 @@ chooseMapTileset('square', '');
     'at a pole, sent again to the tile it’s at, the camera doesn’t set off; turned, by hand, by the keys or by two fingers, it’s kept further from the pole, and comes back as it’s turned back, unless it was moved meanwhile',
     [
       sentAgain,
-      [byHand, byKeys, byFingers].map(([out, back]) => [
+      [byHand, byKeys, byFingers, byTouch].map(([out, back]) => [
         out! < -0.05,
         Math.abs(back!) < 0.01,
       ]),
       Math.abs(thenBack - movedWhileTurned) < 0.01,
       Math.abs(onTheWay) < 0.01,
       Math.abs(freed) < 0.01,
+      nearerNarrow > 0.05,
+      sentPast,
     ],
     [
       false,
@@ -12701,7 +12797,10 @@ chooseMapTileset('square', '');
         [true, true],
         [true, true],
         [true, true],
+        [true, true],
       ],
+      true,
+      true,
       true,
       true,
       true,
@@ -12719,6 +12818,8 @@ chooseMapTileset('square', '');
 
   locked.dispose();
   kept.lockVerticalEdges = false;
+  // As far off as it was wheeled to is kept, which isn't for the views that follow.
+  optionsRegistry.set(MAP3D_DISTANCE_OPTION, 0);
 
   const wrapping = makeMapView(deps2D) as MapView3D,
     wrappedAt = beyond(wrapping);

@@ -4661,6 +4661,19 @@ export class MapView3D implements MapRenderer {
     this.#draw();
   }
 
+  // A place on the ground kept on the world, but as near an edge as it is: a glide's end can be past one, moved there by
+  //  the wheel (`#zoomTo`), and past a pole is by the other once the world goes round there.
+  #onWorld([u, v]: readonly [number, number]): readonly [number, number] {
+    const period = this.#period(),
+      extent = this.#land.layout.extent(),
+      on = (at: number, span: number | null, reach: number): number =>
+        span === null
+          ? Math.min(reach, Math.max(0, at))
+          : ((at % span) + span) % span;
+
+    return [on(u, period.u, extent.u), on(v, period.v, extent.v)];
+  }
+
   // The camera this frame: part of the way along a glide, if there is one. Whether it's still moving.
   #moveCamera(now: number): boolean {
     const glide = this.#glide;
@@ -4681,7 +4694,7 @@ export class MapView3D implements MapRenderer {
     // A turn goes back to what it was put to look at; anything else is put where it has got to, and at its end where it
     //  was sent, though a turn on the way may have it held off that.
     if (glide.to.focus !== this.#put) {
-      this.#put = t >= 1 ? glide.to.focus : this.#orbit.focus;
+      this.#put = t >= 1 ? this.#onWorld(glide.to.focus) : this.#orbit.focus;
     }
 
     if (t >= 1) {
