@@ -874,6 +874,9 @@ importers:
       '@civ-clone/ui-component-stat-pill':
         specifier: workspace:*
         version: link:packages/component-stat-pill
+      '@civ-clone/ui-component-story':
+        specifier: workspace:*
+        version: link:packages/component-story
       '@civ-clone/ui-component-tooltip':
         specifier: workspace:*
         version: link:packages/component-tooltip
@@ -1172,6 +1175,8 @@ importers:
 
   packages/component-stat-pill: {}
 
+  packages/component-story: {}
+
   packages/component-tooltip:
     dependencies:
       '@civ-clone/ui-widgets':
@@ -1258,6 +1263,9 @@ importers:
       '@civ-clone/ui-component-stat-pill':
         specifier: workspace:*
         version: link:../component-stat-pill
+      '@civ-clone/ui-component-story':
+        specifier: workspace:*
+        version: link:../component-story
       '@civ-clone/ui-component-tooltip':
         specifier: workspace:*
         version: link:../component-tooltip

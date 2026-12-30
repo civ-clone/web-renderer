@@ -3,12 +3,14 @@ import {
   objectiveFigure,
   objectiveLines,
   objectiveNotices,
+  objectiveStory,
   objectivesOf,
 } from '../lib/objectives';
 import { GameScope } from '@civ-clone/ui-platform/lib/registry';
 import { Notification } from './NotificationQueue';
 import { Player } from '@civ-clone/ui-protocol/types';
 import noticeLinks from '../lib/noticeLinks';
+import noticeStories from '../lib/noticeStories';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { playerStats } from '../lib/playerStats';
 import { registerReport } from '../lib/pluginReports';
@@ -116,6 +118,17 @@ export const followObjectives = (
             figure: ({ player }) =>
               objectiveFigure(objectivesOf(player), opens),
           })
+      );
+
+      part(
+        'the story in a notice',
+        (): void =>
+          void scope.register(
+            noticeStories,
+            OBJECTIVES_REPORT,
+            (notification, { player }) =>
+              objectiveStory(notification, objectivesOf(player))
+          )
       );
 
       if (reported) {

@@ -11,6 +11,8 @@ import { registerInteractionWords } from '@civ-clone/ui-client/lib/interactionWo
 import { registerOfferDeals } from '@civ-clone/ui-client/lib/offerDeals';
 import { cityWindows } from '@civ-clone/ui-client/lib/cityWindows';
 import { noticeLinks } from '@civ-clone/ui-client/lib/noticeLinks';
+import { noticeStories } from '@civ-clone/ui-client/lib/noticeStories';
+import { storyStyles } from '@civ-clone/ui-client/lib/stories';
 import { registerTalksChoice } from '@civ-clone/ui-client/lib/talksChoices';
 import PluginRequest from '@civ-clone/ui-protocol/Requests/PluginRequest';
 import { yieldFigure } from '@civ-clone/ui-client/lib/playerStats';
@@ -128,6 +130,14 @@ export default (scope: GameScope): void => {
       ? { label: 'See the shrine', does: () => void done.push('seen') }
       : null
   );
+  // A notice of its own told as a story, and the style its stories have.
+  scope.register(noticeStories, 'fixtureShrine', ({ key }) =>
+    key === 'Fixture.shrine' ? { topic: 'shrine/founded' } : null
+  );
+  scope.register(storyStyles, 'fixtureShrine', {
+    topics: ['shrine/'],
+    seal: { text: 'S' },
+  });
   // What another's city opens: here, those with a shrine.
   scope.register(cityWindows, 'fixtureShrine', ({ name }) =>
     name === 'Shrine' ? () => void done.push('entered') : null

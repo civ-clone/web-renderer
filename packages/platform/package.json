@@ -8,6 +8,7 @@
     "./GameOptionsRegistry": "./GameOptionsRegistry.ts",
     "./LocaleProvider": "./LocaleProvider.ts",
     "./Store": "./Store.ts",
+    "./lib/bundledFile": "./lib/bundledFile.ts",
     "./lib/collapsedSections": "./lib/collapsedSections.ts",
     "./lib/entity": "./lib/entity.ts",
     "./lib/forgetVisitParam": "./lib/forgetVisitParam.ts",

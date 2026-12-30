@@ -3,8 +3,15 @@ import ActionWindow, {
 } from '@civ-clone/ui-component-window/ActionWindow';
 import ConfirmationWindow from '@civ-clone/ui-component-window/ConfirmationWindow';
 import { Messages, Notice } from '@civ-clone/ui-client/lib/messages';
+import {
+  dressStory,
+  storyPanel,
+} from '@civ-clone/ui-component-story/storyPanel';
+import { storyPicture, storyStyle } from '@civ-clone/ui-client/lib/stories';
 import NotificationWindow from '@civ-clone/ui-component-window/NotificationWindow';
 import TextQuestionWindow from './TextQuestionWindow';
+import bundledFile from '@civ-clone/ui-platform/lib/bundledFile';
+import { drawPicture } from '@civ-clone/ui-city/components/lib/drawnLines';
 import { escape } from '@civ-clone/ui-widgets/lib/html';
 import { keyCapNodes } from '@civ-clone/ui-widgets/lib/keyCaps';
 import { s } from '@dom111/element';
@@ -17,6 +24,30 @@ const bodyOf = (text: string | string[]): string | Node => {
   }
 
   return s('<div></div>', ...text.map((line) => s(`<p>${escape(line)}</p>`)));
+};
+
+// A story (#2475), with the picture and the seal its topic has. What kind it is is the window's title, so isn't said
+//  again over its heading.
+const storyOf = (
+  { title, text }: Notice,
+  { topic, heading, facts = [] }: NonNullable<Notice['story']>
+): HTMLElement => {
+  const picture = storyPicture(topic),
+    seal = storyStyle(topic)?.seal;
+
+  return storyPanel({
+    heading: heading ?? title,
+    text: [text].flat(),
+    ...(picture === null
+      ? {}
+      : { picture: { ...picture, src: bundledFile(picture.src) } }),
+    ...(seal === undefined ? {} : { seal }),
+    facts: facts.map(({ label, value, picture: icon }) => ({
+      label,
+      value,
+      ...(icon === undefined ? {} : { icon: drawPicture(icon) }),
+    })),
+  });
 };
 
 // A tip, with a box to tick for no more of them.
@@ -84,46 +115,74 @@ export const messageWindows: Messages = {
   },
   askText: (question) => new TextQuestionWindow(question),
   tell: (notice) => {
-    const { title, text, answers = [], mustAnswer, modal, name, tip } = notice;
+    const {
+        title,
+        text,
+        answers = [],
+        mustAnswer,
+        modal,
+        name,
+        tip,
+        story,
+      } = notice,
+      // A story has its own heading, so its window is called by what kind it is.
+      heading = story?.kicker ?? title,
+      colours =
+        story === undefined ? undefined : storyStyle(story.topic)?.colours,
+      // In its style's colours before it's seen.
+      dressed = <Shown extends NotificationWindow>(window: Shown): Shown => {
+        if (colours !== undefined) {
+          dressStory(window.element(), colours);
+        }
+
+        return window;
+      };
 
     if (tip !== undefined) {
       return tipWindow(notice, tip);
     }
 
-    const body = bodyOf(text),
-      named = name === undefined ? [] : [name],
+    const body = story === undefined ? bodyOf(text) : storyOf(notice, story),
+      named = [
+        ...(name === undefined ? [] : [name]),
+        ...(story === undefined ? [] : ['story-window']),
+      ],
       options = {
         canClose: mustAnswer !== true,
         ...(modal === undefined ? {} : { modal }),
       };
 
     if (answers.length === 0) {
-      return new NotificationWindow(escape(title), body, {
-        ...options,
-        classes: ['notificationWindow', 'prose-window', ...named],
-      });
+      return dressed(
+        new NotificationWindow(escape(heading), body, {
+          ...options,
+          classes: ['notificationWindow', 'prose-window', ...named],
+        })
+      );
     }
 
-    return new ActionWindow(escape(title), body, {
-      ...options,
-      classes: ['actionWindow', 'prose-window', ...named],
-      actions: Object.fromEntries(
-        answers.map(({ label, does, cancel, onlyChosen }, index) => [
-          index === 0 ? 'primary' : `answer-${index}`,
-          {
-            label: escape(label),
-            cancel,
-            // Enter is the primary button's.
-            ...(onlyChosen === true ? { variant: 'secondary' } : {}),
-            action: (window) => {
-              window.close();
+    return dressed(
+      new ActionWindow(escape(heading), body, {
+        ...options,
+        classes: ['actionWindow', 'prose-window', ...named],
+        actions: Object.fromEntries(
+          answers.map(({ label, does, cancel, onlyChosen }, index) => [
+            index === 0 ? 'primary' : `answer-${index}`,
+            {
+              label: escape(label),
+              cancel,
+              // Enter is the primary button's.
+              ...(onlyChosen === true ? { variant: 'secondary' } : {}),
+              action: (window) => {
+                window.close();
 
-              does?.();
+                does?.();
+              },
             },
-          },
-        ])
-      ) as ActionWindowActions,
-    });
+          ])
+        ) as ActionWindowActions,
+      })
+    );
   },
 };
 

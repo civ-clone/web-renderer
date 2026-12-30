@@ -53,7 +53,7 @@ const regeneratePlugins = () => {
 const bundleOptions = (kind) =>
   kind === 'ui'
     ? {
-        loader: { '.png': 'dataurl', '.svg': 'dataurl' },
+        loader: { '.jpg': 'dataurl', '.png': 'dataurl', '.svg': 'dataurl' },
         external: ['canvas'],
       }
     : {};

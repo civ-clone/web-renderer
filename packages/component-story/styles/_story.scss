@@ -1,0 +1,149 @@
+// A story (#2475): what a scenario's storyline, or anything else with something to tell, is read in. In the theme's own
+//  colours, unless whatever holds it is dressed in a style's (`dressStory`).
+
+// The page's tokens, taken from the style's three colours, so everything in the window follows, its title bar and its
+//  buttons too. Each is said again here as the theme works most of them out at the root. `:root` four times, as a theme's
+//  own rules for a window (the classic's in the dark, which are its light colours) are by the theme and the scheme on
+//  it, and what is told in a style's colours is in them whatever the theme.
+:root:root:root:root .story-dressed {
+  --ui-bg-1: color-mix(in srgb, var(--story-paper), white 35%);
+  --ui-bg-2: var(--story-paper);
+  --ui-fg: var(--story-ink);
+  --ui-fg-muted: color-mix(in srgb, var(--story-ink), var(--story-paper) 22%);
+  --ui-line: color-mix(in srgb, var(--story-ink), var(--story-paper) 65%);
+  --ui-accent: var(--story-accent);
+  --ui-focus: var(--story-accent);
+  --ui-window-edge: var(--story-ink);
+  --ui-title-bg: var(--story-ink);
+  --ui-title-fg: var(--story-paper);
+  --ui-title-rule: var(--story-accent);
+  --ui-text-shadow-title: none;
+  --ui-footer-bg: color-mix(in srgb, var(--story-paper), var(--story-ink) 7%);
+  --ui-footer-edge: color-mix(
+    in srgb,
+    var(--story-ink),
+    var(--story-paper) 65%
+  );
+  --ui-btn-bg: var(--ui-bg-1);
+  --ui-btn-bg-hover: color-mix(in srgb, var(--ui-bg-1), var(--story-ink) 8%);
+  --ui-btn-bg-pressed: color-mix(in srgb, var(--ui-bg-1), var(--story-ink) 14%);
+  --ui-btn-edge: var(--ui-line);
+  --ui-btn-fg: var(--story-ink);
+  --ui-btn-primary-bg: var(--story-accent);
+  --ui-btn-primary-bg-hover: color-mix(
+    in srgb,
+    var(--story-accent),
+    var(--story-ink) 14%
+  );
+  --ui-btn-primary-bg-pressed: color-mix(
+    in srgb,
+    var(--story-accent),
+    var(--story-ink) 26%
+  );
+  --ui-btn-primary-edge: var(--story-accent);
+  --ui-btn-primary-fg: white;
+}
+
+// More of the page than another notice, so that a picture and a few paragraphs are seen without scrolling.
+.window.size-auto.story-window {
+  max-height: 90vh;
+}
+
+.story {
+  display: flex;
+  flex-direction: column;
+
+  .story-picture {
+    // The place it takes, held while it loads.
+    aspect-ratio: 5 / 2;
+    border-bottom: 2px solid var(--ui-accent);
+    flex: none;
+    margin: 0;
+    overflow: hidden;
+
+    img {
+      display: block;
+      height: 100%;
+      object-fit: cover;
+      width: 100%;
+    }
+  }
+
+  .story-head {
+    align-items: center;
+    display: flex;
+    gap: 1rem;
+    justify-content: space-between;
+    padding: 1.25rem 1.5rem 0;
+  }
+
+  .story-kicker {
+    color: var(--ui-fg-muted);
+    font-size: var(--type-eyebrow-size);
+    font-weight: var(--type-eyebrow-weight);
+    letter-spacing: var(--type-eyebrow-tracking);
+    margin: 0 0 0.35rem;
+    text-transform: var(--type-eyebrow-transform);
+  }
+
+  .story-heading {
+    font-family: var(--font-display);
+    font-size: 1.6rem;
+    line-height: 1.2;
+    margin: 0;
+    text-transform: none;
+  }
+
+  // As a name seal is stamped: read down, in the paper's colour on its red.
+  .story-seal {
+    background: var(--ui-accent);
+    border-radius: 0.2rem;
+    color: var(--ui-bg-2);
+    flex: none;
+    font-family: 'Songti SC', 'Noto Serif CJK SC', 'Noto Serif SC', SimSun,
+      serif;
+    font-size: 1.7rem;
+    font-weight: 700;
+    line-height: 1.1;
+    outline: 2px solid var(--ui-accent);
+    outline-offset: 2px;
+    padding: 0.3rem;
+    writing-mode: vertical-rl;
+  }
+
+  .story-text {
+    font-size: 1rem;
+    line-height: 1.6;
+    padding: 0.75rem 1.5rem 1.25rem;
+
+    p {
+      margin: 0.75em 0 0;
+    }
+
+    p:first-child {
+      margin-top: 0;
+    }
+  }
+
+  .story-facts {
+    border-top: 1px solid var(--ui-line);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem 2.5rem;
+    margin: 0 1.5rem;
+    padding: 0.9rem 0 1.25rem;
+
+    dt {
+      color: var(--ui-fg-muted);
+      font-size: var(--type-eyebrow-size);
+      font-weight: var(--type-eyebrow-weight);
+      letter-spacing: var(--type-eyebrow-tracking);
+      text-transform: var(--type-eyebrow-transform);
+    }
+
+    dd {
+      font-weight: var(--type-strong-weight);
+      margin: 0.15rem 0 0;
+    }
+  }
+}
