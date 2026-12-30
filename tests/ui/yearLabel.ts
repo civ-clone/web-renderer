@@ -14,7 +14,7 @@ import { hallOfFameTable } from '@civ-clone/ui-reports/components/HallOfFameWind
 import GameDetails from '@civ-clone/ui-hud/components/GameDetails';
 import i18next, { t } from 'i18next';
 import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
-import yearLabel from '@civ-clone/ui-client/lib/yearLabel';
+import yearLabel, { saysDates } from '@civ-clone/ui-client/lib/yearLabel';
 
 const failures: string[] = [];
 let checks = 0,
@@ -140,6 +140,123 @@ const run = async (): Promise<void> => {
         yearLabel(200.25, 0.5),
       ],
       ['200 CE', '200 CE', '200 CE', '201 CE', '200 CE']
+    );
+    // Turns shorter than a month: the day, by the Julian calendar, and the time where they're shorter than a day.
+    const on = (day: number, year = 1066, length = 365): number =>
+      year + day / length;
+
+    expect(
+      `${language}: with turns shorter than a month the year is said as the day it is, from its first to its last`,
+      [on(0), on(30), on(31), on(58), on(59), on(262), on(286), on(364)].map(
+        (year) => yearLabel(year, 1 / 365)
+      ),
+      [
+        '1 January 1066',
+        '31 January 1066',
+        '1 February 1066',
+        '28 February 1066',
+        '1 March 1066',
+        '20 September 1066',
+        '14 October 1066',
+        '31 December 1066',
+      ]
+    );
+    expect(
+      `${language}: a leap year has its 29 February, and is divided into 366 days: every fourth, 1100 among them, and 1 BCE and each fourth before it`,
+      [
+        yearLabel(on(59, 1068, 366), 1 / 366),
+        yearLabel(on(60, 1068, 366), 1 / 366),
+        yearLabel(on(365, 1068, 366), 1 / 366),
+        yearLabel(on(59, 1100, 366), 1 / 366),
+        yearLabel(on(59, -1, 366), 1 / 366),
+        yearLabel(on(59, -5, 366), 1 / 366),
+        yearLabel(on(73, -44), 1 / 365),
+      ],
+      [
+        '29 February 1068',
+        '1 March 1068',
+        '31 December 1068',
+        '29 February 1100',
+        '29 February 1 BCE',
+        '29 February 5 BCE',
+        '15 March 44 BCE',
+      ]
+    );
+    expect(
+      `${language}: with turns shorter than a day the time is said too, to the nearest five minutes`,
+      [
+        yearLabel(on(286 + 9 / 24), 1 / 24 / 365),
+        yearLabel(on(286), 1 / 24 / 365),
+        yearLabel(on(286 + 23.5 / 24), 0.5 / 365),
+        yearLabel(on(286 + 9 / 24 + 7 / 1440), 1 / 288 / 365),
+        yearLabel(on(286 + 9 / 24 + 8 / 1440), 1 / 288 / 365),
+        // The last minutes of a day are the next day's first, and of a year the next year's.
+        yearLabel(on(286 + 1439 / 1440), 1 / 24 / 365),
+        yearLabel(on(364 + 1439 / 1440), 1 / 24 / 365),
+      ],
+      [
+        '14 October 1066, 09:00',
+        '14 October 1066, 00:00',
+        '14 October 1066, 23:30',
+        '14 October 1066, 09:05',
+        '14 October 1066, 09:10',
+        '15 October 1066, 00:00',
+        '1 January 1067, 00:00',
+      ]
+    );
+
+    // Added up a turn at a time, and the turn's length as the worker has it, one year less another.
+    const summed: string[] = [];
+
+    for (let turn = 0, year = 1066; turn < 365 * 24; turn++) {
+      const said = yearLabel(year, 1066 + 1 / 24 / 365 - 1066),
+        at = new Date(Date.UTC(2001, 0, 1, turn)),
+        // 2001 isn't a leap year either.
+        expected = `${at.getUTCDate()} ${at.toLocaleString('en', {
+          month: 'long',
+          timeZone: 'UTC',
+        })} 1066, ${String(at.getUTCHours()).padStart(2, '0')}:00`;
+
+      if (said !== expected) {
+        summed.push(`${said} for ${expected}`);
+      }
+
+      year += 1 / 24 / 365;
+    }
+
+    expect(
+      `${language}: every hour of a year, added up one at a time, is said as that hour of that day`,
+      summed,
+      []
+    );
+    expect(
+      `${language}: a day a turn has no time, worked out from years however rounded, and in a leap year either way; nor has a week`,
+      [
+        yearLabel(on(262), 1066 + 263 / 365 - (1066 + 262 / 365)),
+        yearLabel(on(262), 1 / 366),
+        yearLabel(on(263, 1068, 366), 1 / 365),
+        yearLabel(on(262), 7 / 365),
+        yearLabel(on(262), 30 / 365),
+      ],
+      [
+        '20 September 1066',
+        '20 September 1066',
+        '20 September 1068',
+        '20 September 1066',
+        '20 September 1066',
+      ]
+    );
+    expect(
+      `${language}: a month a turn or longer is no date, nor is a turn of no length`,
+      [
+        yearLabel(on(262), 1 / 12),
+        yearLabel(on(262), 1066 + 1 / 12 - 1066),
+        saysDates(null),
+        saysDates(0),
+        saysDates(0.5),
+        saysDates(1),
+      ],
+      ['1066 CE', '1066 CE', false, false, false, false]
     );
     expect(
       `${language}: a game of whole years is said as it was whatever it is told: a year a turn, twenty, or nothing`,
