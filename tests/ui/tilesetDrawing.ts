@@ -550,7 +550,7 @@ expect(
         families: {
           ...stub.families,
           coast: {
-            ...stub.families.coast,
+            ...stub.families.coast!,
             strip: { sprite: 'ground/late-shore', cell: 16, quarter: 8 },
           },
         },
