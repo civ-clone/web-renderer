@@ -473,10 +473,11 @@ const run = async (): Promise<void> => {
       `and what there is to do is a list to tick, in place of the count (${look})`,
       [
         said(dressed, '.story-checks li'),
+        dressed.querySelector('.check-list')?.getAttribute('role'),
         dressed.querySelector('.check-mark')?.getAttribute('aria-label'),
         said(dressed, 'dt'),
       ],
-      [['1/2 cities'], 'To do', ['Cities', 'Reward']]
+      [['1/2 cities'], 'list', 'To do', ['Cities', 'Reward']]
     );
     close();
     expect(`and closed, it has gone (${look})`, open().length, 0);
