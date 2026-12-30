@@ -164,13 +164,18 @@ export class HostWindow extends NotificationWindow {
           })
         );
       },
-      // Nobody is sent the link, and no game is started, by a host with no name.
+      // Nobody is sent the link, and no game is started, by a host with no name; nor started by one whose name
+      //  somebody who has joined has.
       given = (): void => {
-        const ready = hosted.name() !== '';
+        const named = hosted.name() !== '',
+          taken = hosted.nameTaken();
 
-        row.hidden = !ready;
-        needed.hidden = ready;
-        start.disabled = !ready;
+        row.hidden = !named;
+        needed.hidden = named && !taken;
+        needed.textContent = t(
+          taken ? 'Network.Host.name-taken' : 'Network.Host.name-needed'
+        );
+        start.disabled = !named || taken;
       },
       // Tells whoever has joined, and asks which game as the menu's New game does. Where there is no menu to ask
       //  (a game is on already), the window only closes.
@@ -182,7 +187,8 @@ export class HostWindow extends NotificationWindow {
         // As it stands, typed out: Enter doesn't leave the box.
         hosted.setName(name.value);
 
-        if (hosted.name() === '') {
+        if (hosted.name() === '' || hosted.nameTaken()) {
+          given();
           name.focus();
 
           return;
@@ -201,7 +207,6 @@ export class HostWindow extends NotificationWindow {
     about.textContent = t('Network.Host.about');
     limits.textContent = t('Network.Host.limits');
 
-    needed.textContent = t('Network.Host.name-needed');
     needed.id = 'network-host-name-needed';
     name.setAttribute('aria-describedby', needed.id);
     who.setAttribute('aria-label', t('Network.Host.who'));
@@ -256,7 +261,10 @@ export class HostWindow extends NotificationWindow {
     start.hidden = !offered;
 
     this.#stops.push(
-      hosted.onChange(show),
+      hosted.onChange((): void => {
+        show();
+        given();
+      }),
       onNewGameWay((): void => {
         const was = offered;
 

@@ -56,6 +56,12 @@ export class GuestWorker extends EventTarget {
 
   /** What this page's player is called, which the host is told each time this page says it is here. */
   name: string = '';
+  // Whether the host has asked for another name, and heeds nothing until it has one.
+  #unnamed: boolean = false;
+  // What this page last said its player is called.
+  #said: string = '';
+  // What has been sent since this page said it was here, until the host answers: heeded only if the name is.
+  #unheard: unknown[] | null = null;
 
   /** The copy of the whole game this player keeps (#2128). */
   readonly copy: GuestCopy = new GuestCopy();
@@ -83,7 +89,10 @@ export class GuestWorker extends EventTarget {
   // Whether the game is on a server (#165), which keeps it, and sends nobody a copy to keep.
   #keptThere: boolean = false;
 
-  /** What the host's page says of its own: `setup` as the host starts setting a game up, `waiting` if it stops. */
+  /**
+   * What the host's page says of its own: `setup` as the host starts setting a game up, `waiting` if it stops, and
+   * `taken` where somebody there has this player's name already, which `rename` answers.
+   */
   onHost: (said: string) => void = (): void => {};
 
   /** The game's map couldn't be readied here: nothing more is passed either way. */
@@ -114,6 +123,24 @@ export class GuestWorker extends EventTarget {
       }
     });
 
+    this.#hello(pipe);
+  }
+
+  /** Another name for this page's player: said at once where the host waits for it, or once connected again. */
+  rename(name: string): void {
+    this.name = name;
+
+    if (this.#unnamed && this.#pipe !== null) {
+      this.#hello(this.#pipe);
+    }
+
+    this.#unnamed = false;
+  }
+
+  #hello(pipe: NetworkPipe): void {
+    this.#unnamed = false;
+    this.#said = this.name;
+
     // Here, before anything else is said: the game as it stands, if there is one and this page has a seat in it.
     //  With what this player is called, and which copy of the game this page holds, if any.
     pipe.send({
@@ -128,10 +155,12 @@ export class GuestWorker extends EventTarget {
     // Not the orders that waited: the host answers a page that is here with the game as it stands and whose turn it
     //  is, which is what the page then plays from. An order from before would be carried out on top of that: a turn
     //  ended twice, the second ending the next one unplayed, or a unit moved after its move had been taken back.
-    this.#waiting
-      .splice(0)
-      .filter((message) => !isOrder(message))
-      .forEach((message) => pipe.send(message));
+    // After what the last connection went without answering, which may never have been heeded.
+    this.#unheard = [
+      ...(this.#unheard ?? []),
+      ...this.#waiting.splice(0),
+    ].filter((message) => !isOrder(message));
+    this.#unheard.forEach((message) => pipe.send(message));
   }
 
   /** Whether the game's map couldn't be readied here, and the connection was let go for it. */
@@ -150,7 +179,7 @@ export class GuestWorker extends EventTarget {
       return;
     }
 
-    if (this.#pipe === null) {
+    if (this.#pipe === null || this.#unnamed) {
       this.#waiting.push(message);
 
       return;
@@ -160,6 +189,7 @@ export class GuestWorker extends EventTarget {
       return;
     }
 
+    this.#unheard?.push(message);
     this.#pipe.send(message);
   }
 
@@ -327,6 +357,10 @@ export class GuestWorker extends EventTarget {
           host?: unknown;
         };
 
+        if (channel !== undefined) {
+          this.#unheard = null;
+        }
+
         // The whole game, or what changed in it, for the copy this player keeps: nothing of the page's. A copy that
         //  what came doesn't fit is asked for whole, once until it comes.
         if (channel === 'copy') {
@@ -361,6 +395,20 @@ export class GuestWorker extends EventTarget {
             this.#keptThere = true;
 
             return;
+          }
+
+          // None of what followed the name was heeded, so it waits for the next one.
+          if (host === 'taken') {
+            this.#unnamed = true;
+            this.#waiting.unshift(...(this.#unheard ?? []));
+            this.#unheard = null;
+
+            // They have given another since that one was said: it is that one's turn, with nothing to ask them.
+            if (this.name !== this.#said && this.#pipe === from) {
+              this.#hello(from);
+
+              return;
+            }
           }
 
           this.onHost(host);

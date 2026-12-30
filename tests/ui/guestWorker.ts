@@ -103,6 +103,61 @@ const settled = (): Promise<void> =>
     [{ hello: true }, { channel: 'getOptions', data: 'early' }]
   );
 
+  // Told its player's name is taken, the page says again what the host didn't heed, once it has another.
+  {
+    const twin = new GuestWorker(async () => true),
+      only = pipe();
+
+    twin.name = 'Zed';
+    twin.postMessage({ channel: 'getOptions' });
+    twin.attach(only);
+    twin.postMessage({ channel: 'later' });
+    only.say({ host: 'taken' });
+    await settled();
+    twin.postMessage({ channel: 'while asked' });
+    only.got.splice(0);
+    twin.rename('Zed 2');
+
+    expect('what followed a name that was taken is sent again', only.got, [
+      { hello: true, name: 'Zed 2' },
+      { channel: 'getOptions' },
+      { channel: 'later' },
+      { channel: 'while asked' },
+    ]);
+  }
+
+  // A connection that goes before the host has answered, and the next one refused for the name the player has just
+  //  changed: nothing asked for is lost, and they aren't asked again.
+  {
+    const twin = new GuestWorker(async () => true),
+      one = pipe(),
+      two = pipe(),
+      said: string[] = [];
+
+    twin.onHost = (host) => void said.push(host);
+    twin.name = 'Zed';
+    twin.postMessage({ channel: 'getOptions' });
+    twin.attach(one);
+    one.close();
+    twin.attach(two);
+
+    expect('what was never answered is asked again', two.got, [
+      { hello: true, name: 'Zed' },
+      { channel: 'getOptions' },
+    ]);
+
+    two.got.splice(0);
+    twin.rename('Zed 2');
+    two.say({ host: 'taken' });
+    await settled();
+
+    expect(
+      'a name given while the one before it was being refused is said then',
+      [said, two.got],
+      [[], [{ hello: true, name: 'Zed 2' }, { channel: 'getOptions' }]]
+    );
+  }
+
   // What the player typed as their name goes with the word that this page is here, each time it says so.
   {
     const called = new GuestWorker(async () => true),

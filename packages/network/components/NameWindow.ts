@@ -10,6 +10,7 @@ import {
   rememberPlayerName,
   rememberedPlayerName,
 } from '@civ-clone/ui-client/lib/playerName';
+import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { t } from 'i18next';
 
 /**
@@ -30,9 +31,17 @@ export class NameWindow extends NotificationWindow {
       : new Promise((resolve) => new NameWindow(resolve));
   }
 
+  /**
+   * Asks for another name, where somebody in the game has `taken` already. Kept for this tab, and not for the next time
+   * in this browser: it is only for this game that theirs wouldn't do.
+   */
+  static askAnother(taken: string): Promise<string> {
+    return new Promise((resolve) => new NameWindow(resolve, taken));
+  }
+
   #join: () => void;
 
-  constructor(done: (name: string) => void) {
+  constructor(done: (name: string) => void, taken: string | null = null) {
     const body = document.createElement('div'),
       about = document.createElement('p'),
       row = document.createElement('p'),
@@ -55,21 +64,28 @@ export class NameWindow extends NotificationWindow {
           return;
         }
 
-        rememberPlayerName(cleaned);
+        if (taken === null) {
+          rememberPlayerName(cleaned);
+        }
+
         givePlayerNameHere(cleaned);
         this.close();
         done(cleaned);
       };
 
     body.className = 'network-name';
-    about.textContent = t('Network.Join.about');
+    // As text, as a name is only ever that.
+    about.textContent =
+      taken === null
+        ? t('Network.Join.about')
+        : plainText('Network.Join.taken', { name: taken });
     about.id = 'network-name-about';
     name.setAttribute('aria-describedby', about.id);
     label.textContent = `${t('Network.Join.name')} `;
     name.type = 'text';
     name.maxLength = NAME_LENGTH;
     name.setAttribute('autocomplete', 'nickname');
-    name.value = rememberedPlayerName();
+    name.value = taken ?? rememberedPlayerName();
     label.append(name);
     row.append(label);
     actions.append(join);

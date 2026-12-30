@@ -690,7 +690,7 @@ const run = async (): Promise<void> => {
     closed: boolean;
   };
 
-  const arrive = async (key: string): Promise<Page> => {
+  const arrive = async (key: string, name: string = key): Promise<Page> => {
       const pipe = await enter(key),
         opened: Page = { pipe, got: [], closed: false };
 
@@ -708,7 +708,7 @@ const run = async (): Promise<void> => {
       pipe.onClose((): void => {
         opened.closed = true;
       });
-      pipe.send({ hello: true, name: key });
+      pipe.send({ hello: true, name });
 
       return opened;
     },
@@ -726,7 +726,18 @@ const run = async (): Promise<void> => {
   );
   expect('nothing starts with one of two', has(ann, 'gameData'), false);
 
-  let bob = await arrive('bob');
+  // Bob, as somebody who is there already.
+  let bob = await arrive('bob', 'ANN');
+
+  await until('Bob is asked for another name', () =>
+    bob.got.some(({ host }) => host === 'taken')
+  );
+  expect(
+    'nothing starts while one of them has the other’s name',
+    has(ann, 'gameData'),
+    false
+  );
+  bob.pipe.send({ hello: true, name: 'bob' });
 
   await until(
     'the game starts',
@@ -783,7 +794,8 @@ const run = async (): Promise<void> => {
   children.at(-1)!.kill('SIGKILL');
   await until('the pages are let go', () => ann.closed && bob.closed);
 
-  [ann, bob] = [await arrive('ann'), await arrive('bob')];
+  // With a seat in it, by whatever name.
+  [ann, bob] = [await arrive('ann'), await arrive('bob', 'ann')];
 
   await until(
     'it is put back',

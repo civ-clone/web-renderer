@@ -14,6 +14,8 @@ const TRIES = 5;
  * Resolves once first connected. Rejects when the host can't be found or reached, and calls `lost` when a connection
  * that was made has gone and couldn't be made again. That takes minutes to be sure of, so `looking` is called before
  * it: with `true` once the host hasn't been found again at the first try, and with `false` if they then are.
+ *
+ * `rename` asks the player for another name, where somebody in the game has theirs.
  */
 export const joinGame = async (
   worker: GuestWorker,
@@ -21,8 +23,16 @@ export const joinGame = async (
   {
     lost,
     looking = (): void => {},
-  }: { lost: (error: unknown) => void; looking?: (still: boolean) => void }
+    rename,
+  }: {
+    lost: (error: unknown) => void;
+    looking?: (still: boolean) => void;
+    rename: (taken: string) => Promise<string>;
+  }
 ): Promise<void> => {
+  // Settled once the player has given another name, while they are being asked for one.
+  let renaming: Promise<void> | null = null;
+
   const network = await loadNetwork(),
     stages: { [Stage in JoinProgress]: string } = {
       finding: 'Network.finding',
@@ -53,21 +63,41 @@ export const joinGame = async (
       }
 
       // Said until the host starts a game, or sends the one there is.
-      let waiting = beginProgress(stages.connected),
+      let said = stages.connected,
+        waiting = beginProgress(said),
         over = false;
 
       // The host has pressed start, and is choosing the game: said until the game sends something.
-      worker.onHost = (said): void => {
+      worker.onHost = (host): void => {
+        if (host === 'taken') {
+          // Asked once, whichever connections say so meanwhile. Before what is waited for ends, as the bar only stands
+          //  aside for a question asked while there is one, and another connection may be on its way.
+          renaming ??= rename(worker.name).then((name): void => {
+            renaming = null;
+            worker.rename(name);
+          });
+          waiting.end();
+          void renaming.then((): void => {
+            if (!over) {
+              waiting.end();
+              waiting = beginProgress(said);
+            }
+          });
+
+          return;
+        }
+
         const stage =
-          said === 'setup'
+          host === 'setup'
             ? 'Network.settingUp'
-            : said === 'waiting'
+            : host === 'waiting'
             ? stages.connected
-            : said === 'gathering'
+            : host === 'gathering'
             ? 'Network.Server.gathering'
             : null;
 
         if (stage !== null && !over) {
+          said = stage;
           waiting.end();
           waiting = beginProgress(stage);
         }
@@ -96,6 +126,9 @@ export const joinGame = async (
 
         void (async (): Promise<void> => {
           let last: unknown = null;
+
+          // Not while they are being asked for another name, or this page would be back as who it was told it isn't.
+          await renaming;
 
           for (let attempt = 0; attempt < TRIES; attempt++) {
             if (worker.failed) {

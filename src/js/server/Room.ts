@@ -367,6 +367,7 @@ export class Room {
         ready = resolve;
       }),
       hosted = await hostGames(transport as unknown as Transport, '', {
+        hasSeat: (member) => member in this.#record.players,
         connecting: {
           host: async ({ onGuest }) => {
             join = onGuest;
