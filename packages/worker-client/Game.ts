@@ -84,6 +84,8 @@ import Civilization from '@civ-clone/core-civilization/Civilization';
 import { leaderScales } from './lib/leaderScales';
 import { typeNameOf } from '@civ-clone/core-data-object/DataObject';
 import requirementsData from './lib/requirements';
+import { instance as gameChapterInstance } from './lib/gameChapter';
+import { GameChapter } from '@civ-clone/ui-protocol/lib/campaign';
 import { instance as gameIdInstance } from './lib/gameId';
 import { instance as kitsInstance } from './lib/wearKits';
 import {
@@ -514,6 +516,7 @@ export class Game implements IGame {
       opensAs?: string;
       kits?: ReturnType<typeof kitsInstance.toJSON>;
       game?: string;
+      campaign?: GameChapter;
     } = save(defaultGame, {
       name,
       describeClient: (client: unknown): DescribedClient =>
@@ -545,6 +548,13 @@ export class Game implements IGame {
 
     // Which game it is, the same in every save of it (`lib/gameId.ts`).
     file.game = gameIdInstance.value();
+
+    // And which chapter of a campaign, where it's one (`lib/gameChapter.ts`): left out of any other game's.
+    const chapter = gameChapterInstance.value();
+
+    if (chapter !== null) {
+      file.campaign = chapter;
+    }
 
     // Whose the file is to open, in a game with more than one person in it: the next player's, where it is being
     //  passed on to them, and otherwise the player's at this page, whoever's turn it is saved at.
@@ -2305,6 +2315,9 @@ export class Game implements IGame {
         //  are given theirs again.
         kitsInstance.restore((file as SaveGame & { kits?: unknown }).kits);
         gameIdInstance.restore((file as SaveGame & { game?: unknown }).game);
+        gameChapterInstance.restore(
+          (file as SaveGame & { campaign?: unknown }).campaign
+        );
 
         // Each client from the seat the save records, or the one the page reassigned it to (#608): a person's
         //  again, or the AI that served it.
@@ -2662,6 +2675,7 @@ export class Game implements IGame {
     rubbleInstance.clear();
     kitsInstance.clear();
     gameIdInstance.restore();
+    gameChapterInstance.restore(engine.option('campaign'));
 
     // A game nobody here plays is watched instead (#607): the page sees it as one of its players, and can hold the
     //  turns. Made before the engine starts, so it hears the game start.

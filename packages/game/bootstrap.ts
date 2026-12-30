@@ -5,6 +5,7 @@ import openGameOver, {
   EndedAway,
   openScenarioRefused,
 } from '@civ-clone/ui-client/lib/gameOver';
+import openChapterEnding from '@civ-clone/ui-client/lib/chapterEnding';
 import refusedScenario from './lib/refusedScenario';
 import { forgetCivilopedia } from '@civ-clone/ui-client/lib/civilopedia';
 import { forgetGameLacks } from '@civ-clone/ui-client/lib/gameLacks';
@@ -524,15 +525,24 @@ export class Renderer {
             }
           }
 
-          const opened = openGameOver(details, transport, {
-            observer: observerState !== null,
-            leaving: allowLeaving,
-            playingOn: (): void => ending.playedOn(details.game),
-            away: endedAway,
-            // The file comes back as a save that says whose it is (`saveGameReceived`), and is downloaded.
-            sendTo: (player, name): void =>
-              this.#session?.sendEnded(player, name),
-          });
+          // A campaign's chapter, played here, is ended in the campaign's words, with the way on to the next. Any other
+          //  game, and a chapter on a page that has no campaigns, has the ending every game has.
+          const chapterEnding =
+            observerState === null && !this.#guest
+              ? openChapterEnding(details, { leaving: allowLeaving })
+              : null;
+
+          const opened =
+            chapterEnding ??
+            openGameOver(details, transport, {
+              observer: observerState !== null,
+              leaving: allowLeaving,
+              playingOn: (): void => ending.playedOn(details.game),
+              away: endedAway,
+              // The file comes back as a save that says whose it is (`saveGameReceived`), and is downloaded.
+              sendTo: (player, name): void =>
+                this.#session?.sendEnded(player, name),
+            });
 
           endingWindow = opened;
           opened.on('close', (): void => {

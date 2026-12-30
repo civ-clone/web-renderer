@@ -1885,6 +1885,8 @@ export class GameSetup {
           difficulty: this.difficulty,
           ruleSets: this.ruleSetChoices,
           seats: this.seatsPayload(),
+          // Nor is it a campaign's chapter, whatever the worker was sent for a game that then didn't start.
+          campaign: undefined,
         })
       );
     } catch (error) {

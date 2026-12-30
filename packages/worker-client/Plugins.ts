@@ -237,6 +237,9 @@ export const pluginsFrom = (data: PluginSetData): Plugins => {
                 ...(scenario.topologyId === undefined
                   ? {}
                   : { topologyId: scenario.topologyId }),
+                ...(scenario.listed === undefined
+                  ? {}
+                  : { listed: scenario.listed }),
               }
             : null,
           load: (): Promise<unknown> => {

@@ -4,6 +4,7 @@ import i18next from 'i18next';
 i18next.addResources('en', 'default', {
   // What a list of things to do says of each to a screen reader, whose sight of the tick is this.
   'CheckList.done': 'Done',
+  'CheckList.locked': 'Locked',
   'CheckList.to-do': 'To do',
   'Generic.cancel': 'Cancel',
   'Generic.close': 'Close',

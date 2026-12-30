@@ -21,6 +21,22 @@ i18next.addResources('en', 'default', {
   'Scenarios.play': 'Play {{- scenario}}',
   'Scenarios.play-as-seat': 'Play as {{- civilization}}',
   'Scenarios.start': 'Start at {{- difficulty}}',
+  // Campaigns: scenarios played one after another. The menu's item and its key, the list of them, a campaign, then a
+  //  chapter's briefing. A campaign's own words are `Campaign.<id>.…`, which its package gives.
+  'Campaigns.menu': 'Campaigns',
+  'Campaigns.key': 'A',
+  'Campaigns.title': 'Which campaign?',
+  'Campaigns.line': '{{- campaign}} ({{- progress}} chapters won)',
+  'Campaigns.chapters-won': 'Chapters won',
+  'Campaigns.progress': '{{won, number}}/{{count, number}}',
+  'Campaigns.open': 'Open {{- campaign}}',
+  'Campaigns.play-chapter': 'Play {{- chapter}}',
+  'Campaigns.when': 'When and where',
+  'Campaigns.play-as': 'You play',
+  'Campaigns.play': 'Play',
+  'Campaigns.back': 'Back',
+  'Campaigns.no-scenario':
+    'This chapter’s scenario can’t be played here: its art may be missing.',
   // Multiplayer (#162, #2128, #165): the menu's item and its key, then each way to play with others: its name, what it
   //  asks of them, and what the button that chooses it says.
   'Multiplayer.menu': 'Multiplayer',

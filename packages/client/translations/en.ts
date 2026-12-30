@@ -238,6 +238,17 @@ i18next.addResources('en', 'default', {
   'Offers.put': 'The {{nation}} offer us {{offered}}',
   'Offers.title': 'An offer',
   'Offers.withdraw': 'Withdraw offer',
+  // How a campaign's chapter ended, over the campaign's own words for it, or these where it has none.
+  'Campaigns.campaign': 'Campaign',
+  'Campaigns.finished':
+    'That was the last chapter. You have finished {{campaign}}.',
+  'Campaigns.lost': 'Chapter lost',
+  'Campaigns.lost-body': 'The chapter is lost.',
+  'Campaigns.next-chapter': 'Next chapter',
+  'Campaigns.score': 'Score',
+  'Campaigns.try-again': 'Try again',
+  'Campaigns.won': 'Chapter won',
+  'Campaigns.won-body': 'The chapter is won.',
   // The year and an amount a turn, as the HUD, the reports and the meeting window all show them.
   // The two turns of a year, in a game with two turns to the year: `year` is the year as it is said above.
   'GameDetails.half-year_early': 'Early {{year}}',
