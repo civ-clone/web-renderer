@@ -1,3 +1,4 @@
+import checkList, { Check } from '@civ-clone/ui-widgets/lib/checkList';
 import { s } from '@dom111/element';
 
 /** One thing said under a story: what it is, and what it comes to, after an icon where it has one. */
@@ -23,6 +24,8 @@ export interface StoryPanelOptions {
   heading: string;
   /** Its paragraphs. */
   text: string[];
+  /** What there is to do, each ticked once it's done. */
+  checks?: Check[];
   /** An image's address, and what it shows, where that isn't said already. */
   picture?: { src: string; alt?: string };
   /** A character or two, stamped beside the heading, and the language they're in. */
@@ -32,7 +35,7 @@ export interface StoryPanelOptions {
 
 /**
  * A story (#2475): a picture across the top, the heading with what it is over it and a seal beside it, the paragraphs,
- *  and the facts of it under a rule. Each part but the heading is left out where there's nothing for it. Everything is
+ *  and under a rule what there is to do and the facts of it. Each part but the heading is left out where there's nothing for it. Everything is
  *  set as text. It is drawn by `_story.scss` in the theme's colours, or in a style's own on whatever `dressStory` has
  *  dressed. It isn't a window, so that whatever tells a story can hold one.
  */
@@ -42,6 +45,7 @@ export const storyPanel = ({
   text,
   picture,
   seal,
+  checks = [],
   facts = [],
 }: StoryPanelOptions): HTMLElement => {
   const element = s('<article class="story"></article>'),
@@ -100,6 +104,13 @@ export const storyPanel = ({
   });
 
   element.append(head, body);
+
+  if (checks.length > 0) {
+    const list = checkList(checks);
+
+    list.classList.add('story-checks');
+    element.append(list);
+  }
 
   if (facts.length > 0) {
     const list = s('<dl class="story-facts"></dl>');

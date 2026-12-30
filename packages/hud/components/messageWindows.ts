@@ -29,7 +29,7 @@ const bodyOf = (text: string | string[]): string | Node => {
 //  again over its heading.
 const storyOf = (
   { title, text }: Notice,
-  { topic, heading, facts = [] }: NonNullable<Notice['story']>
+  { topic, heading, checks = [], facts = [] }: NonNullable<Notice['story']>
 ): HTMLElement => {
   const picture = storyPicture(topic),
     seal = storyStyle(topic)?.seal;
@@ -39,6 +39,7 @@ const storyOf = (
     text: [text].flat(),
     ...(picture === null ? {} : { picture }),
     ...(seal === undefined ? {} : { seal }),
+    checks,
     facts: facts.map(({ label, value, picture: icon }) => ({
       label,
       value,

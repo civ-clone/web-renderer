@@ -289,6 +289,9 @@ export interface PlayerObjective {
   condition: ObjectiveCondition;
   // As last checked: 0 of 0 while locked.
   progress: { current: number; target: number };
+  // While active, how far along each of the `conditions` of an `all-of` is, in their order. Empty for any other, and
+  //  not sent by an engine from before there were any.
+  parts?: { current: number; target: number }[];
   // The ids of those that must be complete before this one is active.
   requires: string[];
   reward: { gold?: number } | null;

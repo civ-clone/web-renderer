@@ -2,6 +2,9 @@
 import i18next from 'i18next';
 
 i18next.addResources('en', 'default', {
+  // What a list of things to do says of each to a screen reader, whose sight of the tick is this.
+  'CheckList.done': 'Done',
+  'CheckList.to-do': 'To do',
   'Generic.cancel': 'Cancel',
   'Generic.close': 'Close',
   // The padlock by each rate (#1058): its name for a screen reader, and its tooltip.

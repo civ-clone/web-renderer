@@ -85,6 +85,9 @@ export type ShownMeter = {
   tone?: Tone | null;
 };
 
+/** One thing of several to do, and whether it's done. */
+export type ShownCheck = { text: string; done: boolean };
+
 export type ShownLine =
   | { kind: 'heading'; text: string }
   | { kind: 'text'; text: string; picture?: Picture }
@@ -98,6 +101,8 @@ export type ShownLine =
       tone?: Tone | null;
     }
   | { kind: 'list'; items: string[] }
+  /** What there is to do, each ticked once it's done. For reading: nothing in it can be pressed. */
+  | { kind: 'checks'; items: ShownCheck[] }
   | ShownProgress
   | ShownMeter
   | ShownTable

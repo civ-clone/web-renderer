@@ -892,7 +892,7 @@
     "@civ-clone/core-great-person": "^0.1.0",
     "@civ-clone/core-landmark": "^0.1.1",
     "@civ-clone/core-natural-wonder": "github:civ-clone/plugin-natural-wonders#3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0&path:/packages/core-natural-wonder",
-    "@civ-clone/core-objective": "^0.1.1",
+    "@civ-clone/core-objective": "^0.1.2",
     "@civ-clone/core-pending-effect": "^0.1.2",
     "@civ-clone/core-player": "^0.1.10",
     "@civ-clone/core-player-world": "^0.1.16",

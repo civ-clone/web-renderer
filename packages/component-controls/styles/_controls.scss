@@ -134,7 +134,7 @@ input[type='radio'] {
 }
 
 // The tick: the bottom and right edges of a box, turned.
-input[type='checkbox']:checked::before {
+@mixin tick() {
   border: solid var(--ui-check-mark);
   border-width: 0 calc(var(--ui-check-size) * 0.18)
     calc(var(--ui-check-size) * 0.18) 0;
@@ -146,6 +146,47 @@ input[type='checkbox']:checked::before {
   top: 42%;
   transform: translate(-50%, -50%) rotate(45deg);
   width: calc(var(--ui-check-size) * 0.38);
+}
+
+input[type='checkbox']:checked::before {
+  @include tick();
+}
+
+// What there is to do, each ticked once it's done (`widgets/lib/checkList.ts`): a checkbox's look, on what can't be
+//  pressed.
+.check-list {
+  display: grid;
+  gap: 0.4em;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+
+  li {
+    align-items: center;
+    display: flex;
+    gap: 0.6em;
+    margin: 0;
+  }
+
+  .check-mark {
+    background: var(--ui-check-bg);
+    border: 1px solid var(--ui-check-edge);
+    border-radius: var(--ui-check-radius);
+    box-sizing: border-box;
+    flex: none;
+    height: var(--ui-check-size);
+    position: relative;
+    width: var(--ui-check-size);
+
+    &.checked {
+      background: var(--ui-check-on);
+      border-color: var(--ui-check-on);
+
+      &::before {
+        @include tick();
+      }
+    }
+  }
 }
 
 // Neither ticked nor clear, as a rule set whose rules differ is (#954): the box filled as a ticked one, with a dash.

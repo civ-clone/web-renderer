@@ -17,6 +17,7 @@ import {
 import {
   ObjectiveWatch,
   objectiveChanges,
+  objectiveChecks,
   objectiveCities,
   objectiveFigure,
   objectiveLines,
@@ -82,7 +83,8 @@ const objective = (
   id,
   group: 'fixture',
   status,
-  condition: { type: 'cities-owned', count: 1 },
+  // A type the page has no words of its own for.
+  condition: { type: 'fixture:done', count: 1 },
   progress: { current: 0, target: status === 'locked' ? 0 : 1 },
   requires: [],
   reward: null,
@@ -174,6 +176,7 @@ const run = async (): Promise<void> => {
           title: 'Cross the river',
           story: 'Sun Quan’s fleet waits at the Red Cliffs.',
           progress: '3 of 5',
+          checks: [],
           reward: 1500,
           cities: [],
         },
@@ -184,6 +187,7 @@ const run = async (): Promise<void> => {
           title: 'Take Ye',
           story: 'Yuan Shao holds Ye.',
           progress: null,
+          checks: [],
           reward: 150,
           cities: [],
         },
@@ -194,6 +198,7 @@ const run = async (): Promise<void> => {
           title: 'Hold the pass',
           story: '',
           progress: null,
+          checks: [],
           reward: null,
           cities: [],
         },
@@ -314,6 +319,144 @@ const run = async (): Promise<void> => {
       [{ kind: 'fact', label: 'City', value: 'Yecheng' }],
     ]
   );
+  {
+    // Three cities kept until a year, as the Three Kingdoms' first step is sent.
+    const part = (current: number, target = 1) => ({ current, target }),
+      several = (
+        conditions: PlayerObjective['condition'][],
+        parts: PlayerObjective['parts']
+      ) =>
+        objective(YE, 'active', {
+          condition: { type: 'all-of', conditions },
+          progress: part(3, conditions.length),
+          parts,
+        }),
+      cities = [
+        held('City-1', 'Xuchang'),
+        held('City-2', 'Luoyang'),
+        held('City-3', 'Chenliu'),
+      ],
+      until = { type: 'year-reached', year: 202 },
+      keep = several(
+        [...cities, until],
+        [part(1), part(0), part(1), part(200.5, 202)]
+      ),
+      ready = several(
+        [...cities, until],
+        [part(1), part(1), part(1), part(200.5, 202)]
+      );
+
+    expect(
+      'one of several parts lists each, done or not: its cities counted together, and the year they are held until',
+      [objectiveChecks(keep), objectiveChecks(ready)],
+      [
+        [
+          { text: '2/3 cities', done: false },
+          { text: 'Hold until 202 CE', done: false },
+        ],
+        [
+          { text: '3/3 cities', done: true },
+          { text: 'Hold until 202 CE', done: false },
+        ],
+      ]
+    );
+    expect(
+      'the report has the list, and no count beside it; the top bar’s line, the first part still to do',
+      [
+        objectiveLines([keep]).filter(({ kind }) =>
+          ['fact', 'checks'].includes(kind)
+        ),
+        objectiveFigure([keep])?.detail,
+        objectiveFigure([ready])?.detail,
+      ],
+      [
+        [
+          { kind: 'fact', label: 'Cities', value: 'Xuchang, Luoyang, Chenliu' },
+          {
+            kind: 'checks',
+            items: [
+              { text: '2/3 cities', done: false },
+              { text: 'Hold until 202 CE', done: false },
+            ],
+          },
+        ],
+        '2/3 cities',
+        'Hold until 202 CE',
+      ]
+    );
+    expect(
+      'one city is a city; a year with no city to hold is waited for; cities and gold are counted, and never past what is asked',
+      [
+        objectiveChecks(
+          several([cities[0]!, until], [part(0), part(202, 202)])
+        ),
+        objectiveChecks(
+          several([cities[0]!, until], [part(1), part(202, 202)])
+        ),
+        objectiveChecks(
+          several(
+            [
+              { type: 'cities-owned', count: 7 },
+              { type: 'gold-held', count: 1500 },
+              until,
+            ],
+            [part(9, 7), part(1200, 1500), part(200, 202)]
+          )
+        ),
+        objectiveChecks(
+          objective(YE, 'active', {
+            condition: { type: 'cities-owned', count: 7 },
+            progress: part(5, 7),
+          })
+        ),
+      ],
+      [
+        // The year has come and the city is lost, so it wasn't held.
+        [
+          { text: '0/1 city', done: false },
+          { text: 'Hold until 202 CE', done: false },
+        ],
+        [
+          { text: '1/1 city', done: true },
+          { text: 'Hold until 202 CE', done: true },
+        ],
+        [
+          { text: '7/7 cities', done: true },
+          { text: '1,200/1,500 gold', done: false },
+          { text: 'Wait until 202 CE', done: false },
+        ],
+        [{ text: '5/7 cities', done: false }],
+      ]
+    );
+
+    const unworded = several(
+        [cities[0]!, { type: 'fixture:done' }],
+        [part(1), part(0)]
+      ),
+      older = several([...cities, until], undefined);
+
+    expect(
+      'with a part there are no words for, or none sent, it has its count as before; one city to take, any of several, and one done have no list',
+      [
+        shownObjectives([unworded]).current[0]?.checks,
+        shownObjectives([unworded]).current[0]?.progress,
+        shownObjectives([older]).current[0]?.checks,
+        shownObjectives([older]).current[0]?.progress,
+        objectiveChecks(objective(YE, 'active', { condition: cities[0]! })),
+        objectiveChecks(
+          objective(YE, 'active', {
+            condition: { type: 'any-of', conditions: cities },
+          })
+        ),
+        shownObjectives([{ ...keep, status: 'complete' }]).completed[0]?.checks,
+        objectiveChecks({ condition: null, progress: null } as any),
+        objectiveChecks(several([null as any, until], [part(1), part(1)])),
+        objectiveChecks(several([cities[0]!, until], [part(1), null as any])),
+      ],
+      [[], '2 of 2', [], '3 of 4', [], [], [], [], [], []]
+    );
+  }
+
   expect(
     'with one to come, with all done, and with none',
     [

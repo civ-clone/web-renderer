@@ -3693,6 +3693,7 @@ const run = async (): Promise<void> => {
           entry: { name: 'Temple', kinds: ['building'] },
         },
         { kind: 'list', items: ['One', '<u>Two</u>'] },
+        { kind: 'checks', items: [{ text: '<s>Three</s>', done: true }] },
         {
           kind: 'command',
           label: 'Do & be',
@@ -3796,7 +3797,7 @@ const run = async (): Promise<void> => {
             'F A & B',
             'Follows <i>Temple</i>',
             '<i>Temple</i>',
-            ['One', '<u>Two</u>'],
+            ['One', '<u>Two</u>', '<s>Three</s>'],
             ['Do & be', 'Buy', 'Not now'],
             true,
           ]
@@ -3845,7 +3846,7 @@ const run = async (): Promise<void> => {
               .element()
               .querySelectorAll('.shown-lines button:not(.entry-link)').length,
           ],
-          [2, 0]
+          [3, 0]
         );
         rival.close();
       }
