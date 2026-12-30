@@ -227,6 +227,9 @@ const KEEP_DISTANCE_AFTER = 500;
 //  with no frame of its own, and the names are laid for where the camera rests (`#settleNames`).
 const NAMES_SETTLE_AFTER = 200;
 
+// How near, in tiles, what the camera looks at is to where it's sent for it to be there already.
+const SAME_PLACE = 0.001;
+
 // How much of the way to the land's height under the focus the camera rises or falls each frame, so it doesn't jolt
 //  over every hill as it moves.
 const HEIGHT_EASE = 0.25;
@@ -351,6 +354,11 @@ export class MapView3D implements MapRenderer {
   #lockAtStart: boolean;
   // Whether the camera has been centred on anything yet: the first time, it's put there at once.
   #centred = false;
+  // What the camera was last put to look at, before a turn held it further from an edge of the world (`BEYOND_EDGE`):
+  //  gone back to as it's turned back.
+  #put: readonly [number, number] = [0, 0];
+  // How big the canvas is on the page, as `#resize` last sized it: nothing before it has.
+  #canvasSize = { width: 0, height: 0 };
   // What a square does when clicked or held, the page's; and a square being chosen for a long-range order, if one is.
   #squares: MapView3DDeps['squares'];
   // How the page words markers: cities' names, and busy units' letters.
@@ -432,6 +440,8 @@ export class MapView3D implements MapRenderer {
   //  again, as the camera's turned or a city's been founded by it, keeps what it found (`LaidName.relief`), so it
   //  stays raised over its range or lying on the land as it was, as high as it was.
   #namesReshaped = new Set<string>();
+  // And those a city has come or gone beside, which may be pushed along by it (`NameSetting.moved`).
+  #namesMoved = new Set<string>();
   #namesLaid = false;
   // Whose landmarks they are, as the page says; the camera as the names were last checked against it, once it had
   //  come to rest (`#namesSettled`); and which names the stage was last given, those that can be read from there.
@@ -834,6 +844,7 @@ export class MapView3D implements MapRenderer {
       ...defaultOrbit(this.#land.layout.centre(0, 0)),
       ...(kept === null ? {} : { distance: kept }),
     });
+    this.#put = this.#orbit.focus;
     this.#keptDistance = this.#orbit.distance;
     this.portal = new MapPortal3D(deps, {
       centre: () => this.#centreSquare(),
@@ -1352,9 +1363,18 @@ export class MapView3D implements MapRenderer {
 
   /** The camera put where it's asked, at once, for the `?debug=1` console. */
   setOrbit(orbit: Orbit): void {
+    const [u, v] = this.#orbit.focus,
+      // Only turned, tilted or brought nearer where it is.
+      stays = orbit.focus[0] === u && orbit.focus[1] === v;
+
     this.#endHover();
     this.#glide = null;
-    this.#orbit = this.#settle(orbit);
+    this.#orbit = this.#settle(stays ? { ...orbit, focus: this.#put } : orbit);
+
+    if (!stays) {
+      this.#put = this.#orbit.focus;
+    }
+
     this.#draw();
   }
 
@@ -1372,7 +1392,7 @@ export class MapView3D implements MapRenderer {
    *  again before it's done, it turns on the same way, however far: never back the short way round.
    */
   turnBy(steps: number): void {
-    const target = this.#glide?.to ?? this.#orbit;
+    const target = this.#goingTo();
 
     this.#moveTo(
       { ...target, yaw: target.yaw + steps * TURN_STEP },
@@ -1393,10 +1413,12 @@ export class MapView3D implements MapRenderer {
 
   /** Turns the view to look north, the short way round from where it faces now. */
   faceNorth(): void {
-    this.#moveTo(
-      { ...(this.#glide?.to ?? this.#orbit), yaw: 0 },
-      shortTurn(-this.#orbit.yaw)
-    );
+    this.#moveTo({ ...this.#goingTo(), yaw: 0 }, shortTurn(-this.#orbit.yaw));
+  }
+
+  // Where the camera's on its way to; or where it is, looking at what it was put to look at (`#put`), for a turn.
+  #goingTo(): Orbit {
+    return this.#glide?.to ?? { ...this.#orbit, focus: this.#put };
   }
 
   // What's still to turn of the glide under way, the way it was asked, from the camera as it was last drawn, which a
@@ -3080,10 +3102,12 @@ export class MapView3D implements MapRenderer {
     const landmarks = this.#landmarkNames(),
       whose = this.#landmarksWhose(),
       stale = this.#namesStale,
-      reshaped = this.#namesReshaped;
+      reshaped = this.#namesReshaped,
+      moved = this.#namesMoved;
 
     this.#namesStale = new Set();
     this.#namesReshaped = new Set();
+    this.#namesMoved = new Set();
     this.#namesLaid = true;
 
     let touched = false;
@@ -3156,7 +3180,11 @@ export class MapView3D implements MapRenderer {
             had.key === key &&
             !reshaped.has(landmark.id) &&
             had.laid !== null
-              ? { relief: had.laid.relief, apart: had.laid.apart }
+              ? {
+                  relief: had.laid.relief,
+                  apart: had.laid.apart,
+                  moved: moved.has(landmark.id),
+                }
               : {}),
           }
         ),
@@ -3317,14 +3345,20 @@ export class MapView3D implements MapRenderer {
         // The names it's among: those of the landmarks its tile is part of, and those whose letters are near it.
         const [u, v] = this.#land.layout.centre(tile.x, tile.y);
 
-        this.#namedTiles.get(key)?.forEach((id) => this.#namesStale.add(id));
+        const beside = (id: string): void => {
+          this.#namesStale.add(id);
+          this.#namesMoved.add(id);
+        };
+
+        this.#namedTiles.get(key)?.forEach(beside);
         this.#names.forEach(({ laid }, id) => {
           if (laid === null) {
             return;
           }
 
+          // As far off as a city can push it: a raised name keeps further clear of one.
           const { box, size } = laid.placed,
-            reach = size + span * 1.5;
+            reach = size + span * 1.5 + laid.apart;
 
           // Where it is, or a world further on, as a name across the seam is laid past the edge.
           if (
@@ -3336,7 +3370,7 @@ export class MapView3D implements MapRenderer {
                 v <= box.y + box.height + reach
             )
           ) {
-            this.#namesStale.add(id);
+            beside(id);
           }
         });
       });
@@ -3957,6 +3991,7 @@ export class MapView3D implements MapRenderer {
     glide.from = zoomedEnd(glide.from);
     glide.to = zoomedEnd(glide.to);
     this.#orbit = this.#settle(orbit);
+    this.#put = this.#orbit.focus;
     this.#draw();
   }
 
@@ -4337,8 +4372,8 @@ export class MapView3D implements MapRenderer {
 
   // Glides the camera to look at the middle of the square at (`x`, `y`), unless it's there already.
   #centreOn(x: number, y: number): void {
-    const going = this.#glide?.to ?? this.#orbit,
-      [toU, toV] = going.focus,
+    const first = !this.#centred,
+      going = this.#glide?.to ?? this.#orbit,
       // As near the tile's middle as the camera comes: a tile by an edge of the world that doesn't go round is kept
       //  off the middle of the screen (`BEYOND_EDGE`), and the glide ends where the camera will stop.
       [u, v] = this.#settle({
@@ -4346,15 +4381,20 @@ export class MapView3D implements MapRenderer {
         focus: this.#land.layout.centre(x, y),
       }).focus;
 
-    if (u === toU && v === toV) {
+    this.#centred = true;
+
+    const target: Orbit = { ...going, focus: [u, v] },
+      // Where it stops, sent there, and where it stops as it is: the land it's held clear of (`clearOf`) can differ
+      //  between a tile's own middle and as near it as the camera comes, and so where that has it.
+      [endU, endV] = this.#settle(target).focus,
+      [toU, toV] = this.#settle(going).focus;
+
+    if (Math.hypot(endU - toU, endV - toV) < SAME_PLACE) {
       return;
     }
 
-    const target: Orbit = { ...going, focus: [u, v] };
-
     // The first time, as a game starts or loads: there at once.
-    if (!this.#centred) {
-      this.#centred = true;
+    if (first) {
       this.setOrbit(target);
 
       return;
@@ -4514,8 +4554,7 @@ export class MapView3D implements MapRenderer {
 
     const kept = clampOrbit(orbit),
       period = this.#period(),
-      width = this.#canvas.clientWidth,
-      height = this.#canvas.clientHeight,
+      { width, height } = this.#canvasSize,
       lowest = {
         ...kept,
         pitch: Math.max(kept.pitch, lowestPitch(kept.distance, period)),
@@ -4581,6 +4620,10 @@ export class MapView3D implements MapRenderer {
       }
 
       this.#orbit = this.#settle(target);
+
+      if (target.focus !== this.#put) {
+        this.#put = this.#orbit.focus;
+      }
     } else {
       this.#glide = {
         from: this.#orbit,
@@ -4610,6 +4653,11 @@ export class MapView3D implements MapRenderer {
     this.#orbit = this.#settle(
       between(glide.from, glide.to, t, this.#period(), glide.turn)
     );
+
+    // A turn goes back to what it was put to look at; anything else is put where it goes.
+    if (glide.to.focus !== this.#put) {
+      this.#put = this.#orbit.focus;
+    }
 
     if (t >= 1) {
       this.#glide = null;
@@ -6128,6 +6176,7 @@ export class MapView3D implements MapRenderer {
     }
 
     this.#size = size;
+    this.#canvasSize = { width, height };
     this.#stage.resize(width, height, ratio);
     // Kept as far from an edge of the world as the page's new shape asks (`edgeInset`), with no frame to do it.
     this.#orbit = this.#settle(this.#orbit);

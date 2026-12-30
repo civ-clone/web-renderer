@@ -25,6 +25,8 @@ export type DebugWorldOptions = {
   seen: number;
   // No ice at the poles: its first and last rows are country like any other, as a scenario's map's are.
   temperate?: boolean;
+  // Edges all round (#2354), rather than a world that goes round.
+  edges?: boolean;
 };
 
 export type DebugWorld = {
@@ -76,10 +78,21 @@ export const generateWorld = ({
   seed,
   seen,
   temperate = false,
+  edges = false,
 }: DebugWorldOptions): DebugWorld => {
-  const topology = topologyFor({ width, height, topologyId }),
-    wrapsY = topology.wrapsY(),
-    layout = groundLayoutFor({ width, height, topologyId, wrapsY }),
+  const topology = topologyFor({
+      width,
+      height,
+      topologyId,
+      ...(edges ? { wrapsX: false, wrapsY: false } : {}),
+    }),
+    layout = groundLayoutFor({
+      width,
+      height,
+      topologyId,
+      wrapsX: topology.wrapsX(),
+      wrapsY: topology.wrapsY(),
+    }),
     period = layout.period(),
     noise = (cell: number, offset: number) =>
       periodicNoise({ cell, period, seed: seed * 101 + offset }),

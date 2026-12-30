@@ -49,7 +49,7 @@ import { LoadedModel, LoadedRig, rigPart } from '../models/loadModels';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import TintedMaterial, { ownerTint } from './tinted';
 import { BADGE_LAYER } from './badges';
-import { instanced } from './instances';
+import { drawnFromAfar, instanced } from './instances';
 import { MODEL_ORDER } from '../water';
 import boundClips from './rigBounds';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -206,11 +206,14 @@ export class MarkerKit {
     ).translate(0, CITY_ROOM.tall / 2, 0),
   };
   // Where a city's buildings stand (`geometries.city`): nothing's drawn of it, nor does it hide anything. It only
-  //  marks where it's seen (`overNames`), as a city's buildings are laid with the land, which doesn't.
-  readonly cityRoom = new MeshBasicMaterial({
-    colorWrite: false,
-    depthWrite: false,
-  });
+  //  marks where it's seen (`overNames`), as a city's buildings are laid with the land, which doesn't. And from however
+  //  far off, as the buildings are.
+  readonly cityRoom = drawnFromAfar(
+    new MeshBasicMaterial({
+      colorWrite: false,
+      depthWrite: false,
+    })
+  );
 
   // How thick the base under a unit is.
   get #stand(): number {

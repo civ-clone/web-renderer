@@ -139,7 +139,7 @@ import shadowSides, {
   widenedBy,
 } from './shadowFit';
 import Badges from './markers/badges';
-import MarkerInstances, { gatherCopies } from './markers/instances';
+import MarkerInstances, { gatherCopies, isFromAfar } from './markers/instances';
 import {
   fireMaterial,
   fireReach,
@@ -1401,24 +1401,26 @@ export const createStage: StageFactory = (
       polygonOffsetUnits: HIGHLIGHT_OFFSET.units,
     }),
     // A name where it's hidden (`NAME_THROUGH`), under a forest's trees or behind a hill: drawn only where something's
-    //  nearer than it is, and fainter, so a forest's name can still be read over its trees. Its offset is the name's
-    //  own, so the two are drawn exactly where the other isn't.
-    namesThroughMaterial = new MeshBasicMaterial({
-      color: 0xffffff,
-      transparent: true,
-      opacity: NAME_THROUGH,
-      depthWrite: false,
-      depthFunc: GreaterDepth,
-      side: DoubleSide,
-      polygonOffset: true,
-      polygonOffsetFactor: HIGHLIGHT_OFFSET.factor,
-      polygonOffsetUnits: HIGHLIGHT_OFFSET.units,
-    }),
-    // A name raised over a range, and where it's hidden: as a name on the ground is, but for where a unit or a city
-    //  is seen (`OVER_NAMES`), in front of it or behind it, where neither's drawn, so lettering in the air never
-    //  hides a piece. Nothing's marked by them.
+    //  nearer than it is, and fainter, so a forest's name can still be read over its trees. But not through a unit or a
+    //  city (`OVER_NAMES`), on the ground or raised. Its offset is the name's own, so the two are drawn exactly where
+    //  the other isn't.
+    namesThroughMaterial = notOverMarkers(
+      new MeshBasicMaterial({
+        color: 0xffffff,
+        transparent: true,
+        opacity: NAME_THROUGH,
+        depthWrite: false,
+        depthFunc: GreaterDepth,
+        side: DoubleSide,
+        polygonOffset: true,
+        polygonOffsetFactor: HIGHLIGHT_OFFSET.factor,
+        polygonOffsetUnits: HIGHLIGHT_OFFSET.units,
+      })
+    ),
+    // A name raised over a range: as a name on the ground is, but for where a unit or a city is seen (`OVER_NAMES`),
+    //  in front of it or behind it, where it isn't drawn, so lettering in the air never hides a piece. Nothing's marked
+    //  by it.
     raisedNamesMaterial = notOverMarkers(namesMaterial.clone()),
-    raisedNamesThroughMaterial = notOverMarkers(namesThroughMaterial.clone()),
     // A battle's band where it's hidden (`BATTLE_LIGHT_THROUGH`): drawn only where something's nearer than it is. Its
     //  offset is the band's own (`HIGHLIGHT_OFFSET`), so the two are drawn exactly where the other isn't.
     battleThroughMaterial = new MeshBasicMaterial({
@@ -2182,7 +2184,6 @@ export const createStage: StageFactory = (
     namesMaterial.clippingPlanes = overlayMaterial.clippingPlanes;
     namesThroughMaterial.clippingPlanes = overlayMaterial.clippingPlanes;
     raisedNamesMaterial.clippingPlanes = overlayMaterial.clippingPlanes;
-    raisedNamesThroughMaterial.clippingPlanes = overlayMaterial.clippingPlanes;
     battleThroughMaterial.clippingPlanes = overlayMaterial.clippingPlanes;
     lines.clippingPlanes = overlayMaterial.clippingPlanes;
     plantModels.forEach(({ parts }) =>
@@ -2544,12 +2545,14 @@ export const createStage: StageFactory = (
       shadows &&
       mesh.castShadow &&
       shadowSeen(depthOf(at.setFromMatrixPosition(mesh.matrixWorld)), focal),
-    // The markers' meshes big enough on the screen to be drawn (`modelSeen`), of those gathered.
+    // The markers' meshes big enough on the screen to be drawn (`modelSeen`), or drawn however small (`isFromAfar`), of
+    //  those gathered.
     seenNow: Mesh[] = [],
     modelsSeen = (meshes: readonly Mesh[]): Mesh[] => {
       seenNow.length = 0;
       meshes.forEach((mesh) => {
         if (
+          isFromAfar(mesh) ||
           modelSeen(depthOf(at.setFromMatrixPosition(mesh.matrixWorld)), focal)
         ) {
           seenNow.push(mesh);
@@ -3948,15 +3951,12 @@ export const createStage: StageFactory = (
         );
 
         namesMaterial.map?.dispose();
-        [
-          namesMaterial,
-          namesThroughMaterial,
-          raisedNamesMaterial,
-          raisedNamesThroughMaterial,
-        ].forEach((material) => {
-          material.map = sheet;
-          material.needsUpdate = true;
-        });
+        [namesMaterial, namesThroughMaterial, raisedNamesMaterial].forEach(
+          (material) => {
+            material.map = sheet;
+            material.needsUpdate = true;
+          }
+        );
         namesSheetFor = sheetFor;
       }
 
@@ -3992,10 +3992,7 @@ export const createStage: StageFactory = (
               raisedNamesMaterial,
             ]),
             // And fainter where anything nearer hides it.
-            through = new Mesh(geometry, [
-              namesThroughMaterial,
-              raisedNamesThroughMaterial,
-            ]);
+            through = new Mesh(geometry, namesThroughMaterial);
 
           names.renderOrder = NAME_ORDER;
           through.renderOrder = NAME_ORDER;
@@ -4406,7 +4403,6 @@ export const createStage: StageFactory = (
       namesMaterial.dispose();
       namesThroughMaterial.dispose();
       raisedNamesMaterial.dispose();
-      raisedNamesThroughMaterial.dispose();
       battleLightsPlaced.forEach(({ geometry }) => geometry.dispose());
       highlightMaterial.dispose();
       battleThroughMaterial.dispose();

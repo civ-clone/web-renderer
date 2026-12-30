@@ -3066,6 +3066,11 @@ chooseMapTileset('square', '');
 
   ownBox.append(ownCanvas);
   document.body.append(ownBox);
+  // Its size, which the camera's kept from an edge of the world by.
+  Object.defineProperties(ownBox, {
+    offsetWidth: { get: () => box.width, configurable: true },
+    offsetHeight: { get: () => box.height, configurable: true },
+  });
   Object.defineProperties(ownCanvas, {
     setPointerCapture: { value: () => {}, configurable: true },
     clientWidth: { get: () => box.width, configurable: true },
@@ -3968,11 +3973,6 @@ chooseMapTileset('square', '');
           .filter((did) => did.startsWith('resize'))
           .map((did) => did.replace(/^.*@/, ''));
 
-    // Its canvas's box given a size, as the DOM here has no layout, so there's a canvas to size.
-    Object.defineProperties(ownBox, {
-      offsetWidth: { get: () => box.width, configurable: true },
-      offsetHeight: { get: () => box.height, configurable: true },
-    });
     staged.length = 0;
     qualityNow = 'low';
     qualityListener!();
@@ -3995,8 +3995,6 @@ chooseMapTileset('square', '');
     qualityListener!();
     runFrames();
     qualitiesSet.length = 0;
-    delete (ownBox as { offsetWidth?: number }).offsetWidth;
-    delete (ownBox as { offsetHeight?: number }).offsetHeight;
 
     expect(
       'how much is drawn follows Options: everything as it comes; Low, no shadows, a quarter of the plants, still, and three quarters of the page’s pixels, drawn at once; Medium, a 1024 shadow map, six tenths of the plants and the page’s pixels',
@@ -12602,14 +12600,71 @@ chooseMapTileset('square', '');
   locked.centre(tiles[2] as Tile);
   locked.centre(tiles[14] as Tile);
   runFrames();
+
+  const lockedGlidedTo = locked.orbit().focus;
+
+  // Sent again to the tile it's as near as it comes to: no glide, though it's kept off the tile's middle.
+  locked.setOrbit({ ...locked.orbit(), distance: 3 });
+  locked.centre(tiles[14] as Tile);
+  runFrames();
+  locked.centre(tiles[14] as Tile);
+
+  const sentAgain = locked.moving(),
+    // Held at the pole, turned a quarter round and back, by hand and by the keys: further from it on the way, as the
+    //  screen's wider than it's tall, and back where it was. Moved while it's turned, it stays where it was moved to.
+    beforeTurn = [...locked.orbit().focus],
+    downBy = (): number => locked.orbit().focus[1] - beforeTurn[1]!,
+    turnedBy = (yaw: number): number => {
+      locked.setOrbit({ ...locked.orbit(), yaw });
+
+      return downBy();
+    },
+    pressedBy = (steps: number): number => {
+      locked.turnBy(steps);
+      runFrames();
+
+      return downBy();
+    },
+    byHand = [turnedBy(Math.PI / 2), turnedBy(0)],
+    byKeys = [pressedBy(2), pressedBy(-2)];
+
+  turnedBy(Math.PI / 2);
+  locked.setOrbit({
+    ...locked.orbit(),
+    focus: [locked.orbit().focus[0], locked.orbit().focus[1] - 0.1],
+  });
+
+  const movedWhileTurned = downBy(),
+    thenBack = turnedBy(0);
+
+  expect(
+    'at a pole, sent again to the tile it’s at, the camera doesn’t set off; turned, by hand or by the keys, it’s kept further from the pole, and comes back as it’s turned back, unless it was moved meanwhile',
+    [
+      sentAgain,
+      [byHand, byKeys].map(([out, back]) => [
+        out! < -0.05,
+        Math.abs(back!) < 0.01,
+      ]),
+      Math.abs(thenBack - movedWhileTurned) < 0.01,
+    ],
+    [
+      false,
+      [
+        [true, true],
+        [true, true],
+      ],
+      true,
+    ]
+  );
+
+  const glidedTo = lockedGlidedTo,
+    bottom = locked.land().layout.centre(2, 3),
+    lockedDown = seenDown[seenDown.length - 1];
+
   Object.defineProperty(performance, 'now', {
     value: realNow,
     configurable: true,
   });
-
-  const glidedTo = locked.orbit().focus,
-    bottom = locked.land().layout.centre(2, 3),
-    lockedDown = seenDown[seenDown.length - 1];
 
   locked.dispose();
   kept.lockVerticalEdges = false;

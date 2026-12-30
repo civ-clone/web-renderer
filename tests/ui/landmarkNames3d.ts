@@ -723,6 +723,19 @@ grids.forEach((grid) => {
       relief: raised.relief,
       apart: 0,
     })!,
+    // Pushed along by a city, over land that's higher that way: as high as the land is where it's gone, not where it was.
+    slopes: Ground = {
+      ...peaks(1),
+      at: (u, v) => peaks(1).at(u, v) * (1 + v / 10),
+    },
+    beforeCity = nameOn(layout, slopes, world, range, widthOf)!,
+    pushed = (moved: boolean): LaidName =>
+      nameOn(layout, slopes, world, range, widthOf, {
+        cities: [city],
+        relief: beforeCity.relief,
+        apart: beforeCity.apart,
+        moved,
+      })!,
     lyingByCity = nameOn(layout, peaks(0.25), world, range, widthOf, {
       cities: [city],
     })!,
@@ -769,6 +782,25 @@ grids.forEach((grid) => {
       true,
     ]
   );
+  expect(
+    'and pushed along by a city founded beside it, it is as high as the land is where it now lies',
+    [
+      JSON.stringify(pushed(true).placed) !== JSON.stringify(beforeCity.placed),
+      pushed(false).raised === beforeCity.raised,
+      pushed(true).raised !== beforeCity.raised,
+      pushed(true).relief!.highest ===
+        reliefUnder(
+          slopes,
+          pushed(true).placed.letters.filter(
+            ({ letter }) => letter.trim() !== ''
+          ),
+          ((pushed(true).placed.size * NAMES.piece) / 2) * NAMES.around
+        ).highest,
+      pushed(true).apart === beforeCity.apart,
+    ],
+    [true, true, true, true, true]
+  );
+
   expect(
     'a raised name keeps further clear of a city and of other names than one on the land, by as much as it’s over the lowest land under it; and another name keeps as far clear of it',
     [
