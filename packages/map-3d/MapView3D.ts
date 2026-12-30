@@ -970,6 +970,7 @@ export class MapView3D implements MapRenderer {
         orbit: () => this.#orbit,
         lookHeight: () => this.#lookHeight ?? 0,
         setOrbit: (orbit) => this.setOrbit(orbit),
+        turnTo: (orbit) => this.#turnTo(orbit),
         zoomTo: (orbit) => this.#zoomTo(orbit),
         settle: (orbit) => this.#settle(orbit),
       },
@@ -1363,18 +1364,28 @@ export class MapView3D implements MapRenderer {
 
   /** The camera put where it's asked, at once, for the `?debug=1` console. */
   setOrbit(orbit: Orbit): void {
-    const [u, v] = this.#orbit.focus,
-      // Only turned, tilted or brought nearer where it is.
-      stays = orbit.focus[0] === u && orbit.focus[1] === v;
+    const [u, v] = this.#orbit.focus;
+
+    // Brought nearer or turned where it is.
+    if (orbit.focus[0] === u && orbit.focus[1] === v) {
+      this.#turnTo(orbit);
+
+      return;
+    }
 
     this.#endHover();
     this.#glide = null;
-    this.#orbit = this.#settle(stays ? { ...orbit, focus: this.#put } : orbit);
+    this.#orbit = this.#settle(orbit);
+    this.#put = this.#orbit.focus;
+    this.#draw();
+  }
 
-    if (!stays) {
-      this.#put = this.#orbit.focus;
-    }
-
+  // The camera turned, tilted or brought nearer at once, looking at what it was put to look at (`#put`), wherever an
+  //  edge of the world has held it since.
+  #turnTo(orbit: Orbit): void {
+    this.#endHover();
+    this.#glide = null;
+    this.#orbit = this.#settle({ ...orbit, focus: this.#put });
     this.#draw();
   }
 

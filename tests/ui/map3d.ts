@@ -12626,7 +12626,25 @@ chooseMapTileset('square', '');
       return downBy();
     },
     byHand = [turnedBy(Math.PI / 2), turnedBy(0)],
-    byKeys = [pressedBy(2), pressedBy(-2)];
+    byKeys = [pressedBy(2), pressedBy(-2)],
+    // Twisted by two fingers a bit at a time, as Safari tells it: each from where it was as they touched.
+    twist = (type: string, rotation: number): void =>
+      void mapCanvas.dispatchEvent(
+        Object.assign(new Event(type), { rotation, scale: 1, timeStamp: 0 })
+      ),
+    twisted = (): number[] => {
+      twist('gesturestart', 0);
+      [-30, -60, -90].forEach((degrees) => twist('gesturechange', degrees));
+      twist('gestureend', -90);
+
+      const out = downBy();
+
+      locked.faceNorth();
+      runFrames();
+
+      return [out, downBy()];
+    },
+    byFingers = twisted();
 
   turnedBy(Math.PI / 2);
   locked.setOrbit({
@@ -12638,10 +12656,10 @@ chooseMapTileset('square', '');
     thenBack = turnedBy(0);
 
   expect(
-    'at a pole, sent again to the tile it’s at, the camera doesn’t set off; turned, by hand or by the keys, it’s kept further from the pole, and comes back as it’s turned back, unless it was moved meanwhile',
+    'at a pole, sent again to the tile it’s at, the camera doesn’t set off; turned, by hand, by the keys or by two fingers, it’s kept further from the pole, and comes back as it’s turned back, unless it was moved meanwhile',
     [
       sentAgain,
-      [byHand, byKeys].map(([out, back]) => [
+      [byHand, byKeys, byFingers].map(([out, back]) => [
         out! < -0.05,
         Math.abs(back!) < 0.01,
       ]),
@@ -12650,6 +12668,7 @@ chooseMapTileset('square', '');
     [
       false,
       [
+        [true, true],
         [true, true],
         [true, true],
       ],
