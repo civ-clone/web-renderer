@@ -277,6 +277,8 @@
   --font-ui: sans-serif;
   --font-display: sans-serif;
   --font-mono: monospace;
+  // Chinese characters cut in a seal, in whichever of the systems' printed hands is there.
+  --font-seal: 'Songti SC', 'Noto Serif CJK SC', 'Noto Serif SC', SimSun, serif;
 
   // Type by role (#737), each at the size and weight that place had before, relative to where it sits.
   --type-body-size: 1rem;
