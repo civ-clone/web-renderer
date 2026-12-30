@@ -48,6 +48,9 @@ export type CameraTarget = {
   // Put the camera here at once, and draw it: a drag, a pinch or a turn takes hold of the map, so a glide it was on
   //  stops where it is.
   setOrbit(orbit: Orbit): void;
+  // The same for a turn, a tilt or a pinch, which look at the same place throughout: its focus isn't taken, as the
+  //  camera may be held off that place at an edge of the world for as long as it's turned so.
+  turnTo(orbit: Orbit): void;
   // Put it here by a turn of the wheel, which doesn't: a glide it's on carries on, moved by as much.
   zoomTo(orbit: Orbit): void;
   // The camera as it would be put, kept within what the view allows: on the world, and looking down at least as far
@@ -335,7 +338,7 @@ export class CameraInput {
     if (turning !== null && turning.pointerId === event.pointerId) {
       const orbit = this.#target.orbit();
 
-      this.#target.setOrbit(
+      this.#target.turnTo(
         clampOrbit({
           ...orbit,
           yaw: orbit.yaw - (event.clientX - turning.x) * TURN_PER_PX,
@@ -435,7 +438,7 @@ export class CameraInput {
       return;
     }
 
-    this.#target.setOrbit(
+    this.#target.turnTo(
       clampOrbit({
         ...began.orbit,
         distance: began.orbit.distance * (began.distance / now.distance),
@@ -527,7 +530,7 @@ export class CameraInput {
 
     gesture.at = event.timeStamp;
 
-    this.#target.setOrbit(
+    this.#target.turnTo(
       clampOrbit({
         ...gesture.orbit,
         distance: gesture.orbit.distance / Math.max(0.05, event.scale),

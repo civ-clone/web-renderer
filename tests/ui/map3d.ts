@@ -3066,6 +3066,11 @@ chooseMapTileset('square', '');
 
   ownBox.append(ownCanvas);
   document.body.append(ownBox);
+  // Its size, which the camera's kept from an edge of the world by.
+  Object.defineProperties(ownBox, {
+    offsetWidth: { get: () => box.width, configurable: true },
+    offsetHeight: { get: () => box.height, configurable: true },
+  });
   Object.defineProperties(ownCanvas, {
     setPointerCapture: { value: () => {}, configurable: true },
     clientWidth: { get: () => box.width, configurable: true },
@@ -3968,11 +3973,6 @@ chooseMapTileset('square', '');
           .filter((did) => did.startsWith('resize'))
           .map((did) => did.replace(/^.*@/, ''));
 
-    // Its canvas's box given a size, as the DOM here has no layout, so there's a canvas to size.
-    Object.defineProperties(ownBox, {
-      offsetWidth: { get: () => box.width, configurable: true },
-      offsetHeight: { get: () => box.height, configurable: true },
-    });
     staged.length = 0;
     qualityNow = 'low';
     qualityListener!();
@@ -3995,8 +3995,6 @@ chooseMapTileset('square', '');
     qualityListener!();
     runFrames();
     qualitiesSet.length = 0;
-    delete (ownBox as { offsetWidth?: number }).offsetWidth;
-    delete (ownBox as { offsetHeight?: number }).offsetHeight;
 
     expect(
       'how much is drawn follows Options: everything as it comes; Low, no shadows, a quarter of the plants, still, and three quarters of the page’s pixels, drawn at once; Medium, a 1024 shadow map, six tenths of the plants and the page’s pixels',
@@ -12602,17 +12600,226 @@ chooseMapTileset('square', '');
   locked.centre(tiles[2] as Tile);
   locked.centre(tiles[14] as Tile);
   runFrames();
+
+  const lockedGlidedTo = locked.orbit().focus;
+
+  // Sent again to the tile it's as near as it comes to: no glide, though it's kept off the tile's middle.
+  locked.setOrbit({ ...locked.orbit(), distance: 3 });
+  locked.centre(tiles[14] as Tile);
+  runFrames();
+  locked.centre(tiles[14] as Tile);
+
+  const sentAgain = locked.moving(),
+    // Held at the pole, turned a quarter round and back, by hand and by the keys: further from it on the way, as the
+    //  screen's wider than it's tall, and back where it was. Moved while it's turned, it stays where it was moved to.
+    beforeTurn = [...locked.orbit().focus],
+    beforePitch = locked.orbit().pitch,
+    downBy = (): number => locked.orbit().focus[1] - beforeTurn[1]!,
+    turnedBy = (yaw: number): number => {
+      locked.setOrbit({ ...locked.orbit(), yaw });
+
+      return downBy();
+    },
+    pressedBy = (steps: number): number => {
+      locked.turnBy(steps);
+      runFrames();
+
+      return downBy();
+    },
+    byHand = [turnedBy(Math.PI / 2), turnedBy(0)],
+    byKeys = [pressedBy(2), pressedBy(-2)],
+    // Twisted by two fingers a bit at a time, as Safari tells it: each from where it was as they touched.
+    twist = (type: string, rotation: number): void =>
+      void mapCanvas.dispatchEvent(
+        Object.assign(new Event(type), { rotation, scale: 1, timeStamp: 0 })
+      ),
+    twisted = (): number[] => {
+      twist('gesturestart', 0);
+      [-30, -60, -90].forEach((degrees) => twist('gesturechange', degrees));
+      twist('gestureend', -90);
+
+      const out = downBy();
+
+      locked.faceNorth();
+      runFrames();
+
+      return [out, downBy()];
+    },
+    byFingers = twisted(),
+    // And by two fingers on a touch screen, one going round the other.
+    touchTwisted = (): number[] => {
+      const finger = (type: string, pointerId: number, degrees: number): void =>
+        void mapCanvas.dispatchEvent(
+          Object.assign(new Event(type), {
+            button: 0,
+            clientX:
+              320 +
+              (pointerId === 1 ? 0 : 100 * Math.cos((degrees * Math.PI) / 180)),
+            clientY:
+              240 +
+              (pointerId === 1 ? 0 : 100 * Math.sin((degrees * Math.PI) / 180)),
+            isPrimary: pointerId === 1,
+            pointerId,
+            pointerType: 'touch',
+            timeStamp: 0,
+          })
+        );
+
+      finger('pointerdown', 1, 0);
+      finger('pointerdown', 2, 0);
+      [30, 60, 90].forEach((degrees) => finger('pointermove', 2, degrees));
+
+      const out = downBy();
+
+      finger('pointerup', 2, 90);
+      finger('pointerup', 1, 0);
+      locked.faceNorth();
+      locked.setOrbit({ ...locked.orbit(), yaw: 0, pitch: beforePitch });
+      runFrames();
+
+      return [out, downBy()];
+    },
+    byTouch = touchTwisted(),
+    // Turned, the page is made narrower: nearer the pole at once, as less of the screen is past it.
+    narrowed = (): number => {
+      turnedBy(Math.PI / 2);
+
+      const wide = downBy(),
+        { width } = box;
+
+      box.width = 320;
+      window.dispatchEvent(new Event('resize'));
+
+      const narrow = downBy();
+
+      box.width = width;
+      window.dispatchEvent(new Event('resize'));
+      turnedBy(0);
+
+      return narrow - wide;
+    },
+    nearerNarrow = narrowed(),
+    // Turned as it's still on its way there, and back.
+    turnedOnTheWay = (): number => {
+      locked.centre(tiles[10] as Tile);
+      runFrames();
+      locked.centre(tiles[14] as Tile);
+      locked.turnBy(2);
+      runFrames();
+      locked.turnBy(-2);
+      runFrames();
+
+      return downBy();
+    },
+    onTheWay = turnedOnTheWay(),
+    // Let past the pole, and stopped at it again, turned: as near as it was, at once.
+    unlocked = (): number => {
+      turnedBy(Math.PI / 2);
+      kept.lockVerticalEdges = false;
+      locked.portal.setLockVerticalEdges(false);
+
+      const free = downBy();
+
+      locked.portal.setLockVerticalEdges(true);
+      kept.lockVerticalEdges = true;
+      turnedBy(0);
+
+      return free;
+    },
+    freed = unlocked(),
+    // Its glide to the top moved past the pole by the wheel: let past the pole, it's still by it, not by the other.
+    wheeledPast = (): boolean => {
+      locked.centre(tiles[2] as Tile);
+      runFrames(2);
+
+      for (let notch = 0; notch < 6; notch++) {
+        mapCanvas.dispatchEvent(
+          Object.assign(new Event('wheel'), {
+            clientX: 320,
+            clientY: 20,
+            deltaMode: 0,
+            deltaX: 0,
+            deltaY: -100,
+            timeStamp: 0,
+          })
+        );
+      }
+
+      runFrames();
+
+      const byPole = locked.orbit().focus[1];
+
+      locked.portal.setLockVerticalEdges(false);
+
+      const letPast = locked.orbit().focus[1];
+
+      locked.portal.setLockVerticalEdges(true);
+
+      return byPole < 1 && letPast < 1;
+    },
+    sentPast = wheeledPast();
+
+  // Back where it was, for what follows.
+  locked.setOrbit({
+    ...locked.orbit(),
+    distance: 3,
+    yaw: 0,
+    pitch: beforePitch,
+    focus: beforeTurn as [number, number],
+  });
+
+  turnedBy(Math.PI / 2);
+  locked.setOrbit({
+    ...locked.orbit(),
+    focus: [locked.orbit().focus[0], locked.orbit().focus[1] - 0.1],
+  });
+
+  const movedWhileTurned = downBy(),
+    thenBack = turnedBy(0);
+
+  expect(
+    'at a pole, sent again to the tile it’s at, the camera doesn’t set off; turned, by hand, by the keys or by two fingers, it’s kept further from the pole, and comes back as it’s turned back, unless it was moved meanwhile',
+    [
+      sentAgain,
+      [byHand, byKeys, byFingers, byTouch].map(([out, back]) => [
+        out! < -0.05,
+        Math.abs(back!) < 0.01,
+      ]),
+      Math.abs(thenBack - movedWhileTurned) < 0.01,
+      Math.abs(onTheWay) < 0.01,
+      Math.abs(freed) < 0.01,
+      nearerNarrow > 0.05,
+      sentPast,
+    ],
+    [
+      false,
+      [
+        [true, true],
+        [true, true],
+        [true, true],
+        [true, true],
+      ],
+      true,
+      true,
+      true,
+      true,
+      true,
+    ]
+  );
+
+  const glidedTo = lockedGlidedTo,
+    bottom = locked.land().layout.centre(2, 3),
+    lockedDown = seenDown[seenDown.length - 1];
+
   Object.defineProperty(performance, 'now', {
     value: realNow,
     configurable: true,
   });
 
-  const glidedTo = locked.orbit().focus,
-    bottom = locked.land().layout.centre(2, 3),
-    lockedDown = seenDown[seenDown.length - 1];
-
   locked.dispose();
   kept.lockVerticalEdges = false;
+  // As far off as it was wheeled to is kept, which isn't for the views that follow.
+  optionsRegistry.set(MAP3D_DISTANCE_OPTION, 0);
 
   const wrapping = makeMapView(deps2D) as MapView3D,
     wrappedAt = beyond(wrapping);

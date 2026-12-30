@@ -163,20 +163,25 @@ export type NameSetting = {
    *  city, stays raised or on the ground as it was, as high as it was.
    */
   relief?: NameRelief | null;
+  /**
+   * Whether a city has come or gone beside it since: a raised name pushed along by it is as high as the land is where it
+   *  now is, not where it was, while that's rough enough to raise it off too.
+   */
+  moved?: boolean;
   /** How much further clear it was placed then (`LaidName.apart`), with `relief`: it's placed as far clear again. */
   apart?: number;
 };
 
 /**
  * How high the land is under letters placed at `places`, each read `reach` round its middle, on the land's own
- *  points or finer: the lowest and the highest of it, the sea's surface where it's under the sea.
+ *  points or as close: the lowest and the highest of it, the sea's surface where it's under the sea.
  */
 export const reliefUnder = (
   ground: Ground,
   places: readonly { x: number; y: number }[],
   reach: number
 ): NameRelief => {
-  const step = Math.min(ground.spacingU, ground.spacingV) / 2,
+  const step = Math.min(ground.spacingU, ground.spacingV),
     steps = Math.max(1, Math.ceil(reach / step));
   let lowest = Infinity,
     highest = -Infinity;
@@ -292,6 +297,7 @@ export const nameOn = (
     yaw = 0,
     relief: known,
     apart: knownApart,
+    moved = false,
   }: NameSetting = {}
 ): LaidName | null => {
   const { kind, name, tiles } = landmark,
@@ -389,6 +395,14 @@ export const nameOn = (
     relief = known;
     apart = knownApart ?? clearOver(relief);
     placed = place(apart);
+
+    if (moved && placed !== null && raisedTo(known, span) !== null) {
+      const over = under(placed);
+
+      if (raisedTo(over, span) !== null) {
+        relief = over;
+      }
+    }
   } else {
     placed = place(0);
 

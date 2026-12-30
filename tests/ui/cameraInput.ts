@@ -142,6 +142,9 @@ const presses: string[] = [],
       setOrbit: (next) => {
         orbit = next;
       },
+      turnTo: (next) => {
+        orbit = next;
+      },
       zoomTo: (next) => {
         orbit = next;
       },

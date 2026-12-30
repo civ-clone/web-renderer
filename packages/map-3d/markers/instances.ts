@@ -34,6 +34,23 @@ export const instanced = <T extends Object3D>(mesh: T): T => {
   return mesh;
 };
 
+// Marks a material whose meshes are drawn however small they are on the screen (`drawnFromAfar`).
+const FROM_AFAR = 'fromAfar';
+
+/**
+ * `material`, whose meshes are gathered to draw however small a marker's models are on the screen (`gatherCopies`): for
+ *  what isn't a model, and is still needed from far off.
+ */
+export const drawnFromAfar = <T extends Material>(material: T): T => {
+  material.userData[FROM_AFAR] = true;
+
+  return material;
+};
+
+/** Whether `mesh` is drawn however small it is on the screen (`drawnFromAfar`). */
+export const isFromAfar = (mesh: Mesh): boolean =>
+  !Array.isArray(mesh.material) && mesh.material.userData[FROM_AFAR] === true;
+
 /** What a frame draws of the markers: their badges (`badges.ts`), and their meshes drawn as instances. */
 export type Drawn = { sprites: Sprite[]; meshes: Mesh[] };
 
@@ -70,7 +87,12 @@ export const gatherDrawn = (root: Object3D): Drawn => {
 // What of a copy could be gathered, each with what it's in, itself first, up to the copy: found once, as walking all of
 //  every copy each frame was a sixth of a frame's work far out on a late game.
 type Part<T> = { object: T; within: Object3D[] };
-type Parts = { sprites: Part<Sprite>[]; meshes: Part<Mesh>[] };
+type Parts = {
+  sprites: Part<Sprite>[];
+  meshes: Part<Mesh>[];
+  /** Those of the meshes drawn however small (`isFromAfar`). */
+  fromAfar: Part<Mesh>[];
+};
 
 const partsOf = new WeakMap<Object3D, Parts>(),
   partsIn = (copy: Object3D): Parts => {
@@ -80,7 +102,7 @@ const partsOf = new WeakMap<Object3D, Parts>(),
       return had;
     }
 
-    const parts: Parts = { sprites: [], meshes: [] };
+    const parts: Parts = { sprites: [], meshes: [], fromAfar: [] };
 
     copy.traverse((object) => {
       const within: Object3D[] = [];
@@ -99,7 +121,13 @@ const partsOf = new WeakMap<Object3D, Parts>(),
         (object as Mesh).isMesh &&
         !(object as InstancedMesh).isInstancedMesh
       ) {
-        parts.meshes.push({ object: object as Mesh, within });
+        const part = { object: object as Mesh, within };
+
+        parts.meshes.push(part);
+
+        if (isFromAfar(part.object)) {
+          parts.fromAfar.push(part);
+        }
       }
     });
     partsOf.set(copy, parts);
@@ -121,7 +149,8 @@ const partsOf = new WeakMap<Object3D, Parts>(),
  *  each of them every time: what a child's made of is looked for once, the first time it's gathered, so it's for
  *  children that nothing's added to or taken from after (a marker's copies are made whole, and made again to change).
  *  Whether each is shown, on its layer, in a material shown, is asked every time. A child that `models`
- *  returns false for has only its badges gathered, not its meshes.
+ *  returns false for has only its badges gathered, and what's drawn from however far off (`drawnFromAfar`), not its
+ *  other meshes.
  */
 export const gatherCopies = (
   root: Object3D,
@@ -147,11 +176,7 @@ export const gatherCopies = (
       }
     });
 
-    if (!models(copy)) {
-      return;
-    }
-
-    parts.meshes.forEach((part) => {
+    (models(copy) ? parts.meshes : parts.fromAfar).forEach((part) => {
       const mesh = part.object;
 
       if (

@@ -43,7 +43,9 @@ import MarkerInstances, {
   MARKER_LAYER,
   batchKey,
   batchable,
+  drawnFromAfar,
   gatherCopies,
+  isFromAfar,
   gatherDrawn,
   instanced,
 } from '@civ-clone/ui-map-3d/markers/instances';
@@ -315,6 +317,34 @@ expect(
     meshesIn(first).some((mesh) => badgesOnly.meshes.includes(mesh)),
   ],
   [true, 4, false]
+);
+
+// A city's room, which keeps a landmark's raised name off its buildings: as big as they are, drawn from as far off.
+const room = instanced(
+  new Mesh(new BoxGeometry(1, 1, 1), drawnFromAfar(new MeshBasicMaterial()))
+);
+
+const city = new Group();
+
+city.add(
+  room,
+  instanced(new Mesh(new BoxGeometry(1, 1, 1), new MeshBasicMaterial()))
+);
+
+const cities = new Group();
+
+cities.add(city);
+
+expect(
+  'but what is drawn from however far off is gathered all the same',
+  [
+    gatherCopies(cities, () => false).meshes.map((mesh) => mesh === room),
+    gatherCopies(cities).meshes.length,
+    [new MarkerKit().cityRoom, new MeshBasicMaterial()].map((material) =>
+      isFromAfar(new Mesh(new BoxGeometry(1, 1, 1), material))
+    ),
+  ],
+  [[true], 2, [true, false]]
 );
 
 const instances = new MarkerInstances(),

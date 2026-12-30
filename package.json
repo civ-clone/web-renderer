@@ -426,6 +426,7 @@
     "server": "node tools/server.js",
     "watch": "node esbuild.js watch",
     "test:stage-glow": "node tools/run-suite.js ui stageGlow",
+    "test:stage-names": "node tools/run-suite.js ui stageNames",
     "test:suite-part": "node tools/run-suite.js ui suitePart",
     "test:run-suite": "node tools/run-suite-self-test.js",
     "test:test-all": "node tools/test-all-self-test.js",
