@@ -521,8 +521,10 @@ export class GameSession {
     // Only for a new game: "you have risen" is an introduction, and a
     // loaded game has already had one. A watched game is nobody's to be welcomed to. Nor is one well under way, which
     //  a page that joins somebody else's game (#162) can be sent: one loaded there (#2128), or come back to.
+    //  Nor is a campaign's chapter, whose briefing has said who you are and what for.
     if (
       this.#deps.pendingSave === null &&
+      gameState.data()?.campaign === undefined &&
       !this.#observing &&
       Number(gameState.data()?.turn?.value ?? 0) <= 1
     ) {

@@ -599,6 +599,8 @@ export interface GameData extends EntityInstance {
   // Whether the game is other people's too (#162, #2128): what ends it for everyone isn't this player's to do. Left out
   //  for a game that is this player's alone.
   shared?: true;
+  // Which chapter of which campaign the game is. Left out for a game that is none.
+  campaign?: { id: string; chapter: string };
   year: Yield;
   // How many years a turn is, where it is part of a year (a scenario's two turns to the year, 0.5), as the game's
   //  own calendar has it: the page tells a year's turns apart by it. Left out in a game of whole years.

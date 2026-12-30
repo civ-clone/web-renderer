@@ -335,9 +335,14 @@ export class PlayerDetails extends Element {
             : null,
       });
 
-    const builtIn = new Map<string, HTMLElement | null>([
-      ['research', researching],
-    ]);
+    // Nothing to say of research where there is none: a game with no advance in it, as a battle is.
+    const noAdvances =
+        !research.researching &&
+        research.available?.length === 0 &&
+        research.complete?.length === 0,
+      builtIn = new Map<string, HTMLElement | null>([
+        ['research', noAdvances ? null : researching],
+      ]);
 
     // The age the civilization is in, under rules with ages (#1076).
     if (research.age) {

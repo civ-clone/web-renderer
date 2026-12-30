@@ -27,6 +27,8 @@ type Report = {
   ending: { sent: boolean; says: boolean; campaign: unknown };
   // Whether the option the page gave outlasts the start.
   option: unknown;
+  // What the page is sent of it with the game, which leaves out the welcome for one.
+  game: unknown;
 };
 
 const SEATS = [{ kind: 'human' }, { kind: 'computer' }],
@@ -134,6 +136,9 @@ const play = (name: string, path: string): void => {
 
     const saved = JSON.parse(data),
       ending = last('gameOver'),
+      // The game as the page is first sent it.
+      first = sent.find(({ channel }) => channel === 'gameData')?.data,
+      game = first?.objects?.[first?.hierarchy?.['#ref']] ?? first?.hierarchy,
       report: Report = {
         says: 'campaign' in saved,
         campaign: saved.campaign ?? null,
@@ -144,6 +149,7 @@ const play = (name: string, path: string): void => {
           campaign: ending?.campaign ?? null,
         },
         option: engine.option('campaign') ?? null,
+        game: game?.campaign ?? null,
       };
 
     process.stdout.write(`${JSON.stringify(report)}\n`);
@@ -221,14 +227,16 @@ if (scenario !== null) {
         campaign,
         ending: { sent: true, says: true, campaign },
         option: null,
+        game: campaign,
       },
       started = run(chapter, path),
       loaded = run('load', path),
-      of = ({ says, campaign, ending, option }: Report) => ({
+      of = ({ says, campaign, ending, option, game }: Report) => ({
         says,
         campaign,
         ending,
         option,
+        game,
       });
 
     sets.push(started.pluginSet, loaded.pluginSet);
@@ -252,15 +260,16 @@ if (scenario !== null) {
       says: false,
       campaign: null,
       ending: { sent: true, says: false, campaign: null },
+      game: null,
     };
 
   [run('none', path), run('load', path)].forEach(
-    ({ says, campaign, ending }, index) =>
+    ({ says, campaign, ending, game }, index) =>
       expect(
         `a game that is no chapter says nothing of one${
           index === 0 ? '' : ', loaded'
         }`,
-        { says, campaign, ending },
+        { says, campaign, ending, game },
         ordinary
       )
   );
