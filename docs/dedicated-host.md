@@ -1,8 +1,8 @@
 # A server for games between people
 
 The design and the running of a dedicated host ([#165](https://github.com/civ-clone/web-renderer/issues/165)): the
-engine on a machine no player controls. It is a first version. It runs on my own machine and nowhere else, nothing in
-the game offers it, and a page joins one only with `?p2p=1`, which its links carry.
+engine on a machine no player controls. It is a first version. Nothing in the game offers it, and a page joins one only
+with `?p2p=1`, which its links carry.
 
 Next to hosting in a player's browser ([network-play.md](network-play.md)):
 
@@ -95,14 +95,49 @@ guess three times.
 
 ## Running it on a server
 
-Not done yet. It needs Node 22 or later, something in front of it for HTTPS (`wss:` is all a page will use, but for
-`localhost`), and:
+Two scripts in `tools/play-server/` do it, for an Ubuntu or Debian machine with nginx, certbot and Node 22 or later,
+whose address is already in the DNS.
 
-- `ADDRESS=https://…`, `CREATE_KEY`, `DATA_DIR` on a disk that is backed up, and `PROXIED=1` where what is in front adds
-  `X-Forwarded-For`;
-- more than a minute to stop in (`TimeoutStopSec` in systemd), for the games to be saved;
-- a limit on memory for the whole of it from the system (`MemoryMax` in systemd), as well as its own;
-- a user of its own that can write to `DATA_DIR` and nowhere else.
+Once, on the machine, with a copy of `setup.sh`:
+
+```sh
+sudo bash setup.sh play.example.com
+```
+
+From a shell that is root's already, say who will upload: `UPLOADER=me bash setup.sh play.example.com`.
+
+Then from a checkout, for the first version and each one after it:
+
+```sh
+tools/play-server/deploy.sh me@machine play.example.com
+```
+
+And on the machine, to make a game for two people and three computer players, which answers with its link:
+
+```sh
+sudo civ-play-room 2 3
+```
+
+`setup.sh` can be run again to change `MAX_GAMES` (2), `MEMORY_MAX` (1500M) or `PORT` (8090), given after `sudo`:
+`sudo MAX_GAMES=3 MEMORY_MAX=2G bash setup.sh …`. What isn't given goes back to what is in brackets. It sets up:
+
+- **a user of its own,** `civ-play`, which can write to `/var/lib/civ-play` and nowhere else. That folder has the rooms
+  and their saves, and is what to back up;
+- **limits, as the machine has other things to do:** the memory for the whole of it, and it is what the system stops
+  first when the machine runs out. A game stopped for its memory doesn't take the server with it;
+- **no way out:** the service speaks only to its own machine, where nginx is what passes players on;
+- **the key,** in `/etc/civ-play.env`, which only root reads. Rooms are made on the machine: nginx answers 404 to
+  `/rooms`;
+- **HTTPS,** as `wss:` is all a page will use but for `localhost`, and `X-Forwarded-For` for `PROXIED=1`;
+- **2 GB of swap,** where there is none and the disk has room. It is the whole machine's, so its other services may use
+  it too.
+
+It checks first, and changes nothing where the address has an IPv6 one too, another site has its name, or something other
+than nginx is on its ports, or nginx listens on them in a way this site can't share.
+
+Each version is a folder in `/srv/civ-play/releases`, about 100 MB, and `current` leads to the one that runs. Nothing
+deletes the old ones. To go back to one, point `current` at it and restart: `sudo systemctl restart civ-play`. Its log is
+`sudo journalctl -u civ-play`.
 
 An update ends every connection for as long as it takes to start again. Pages open then are of the old version, and say
 to load the page again.
