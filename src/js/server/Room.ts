@@ -961,6 +961,8 @@ export class Room {
 
     try {
       await this.#putAway(stopping);
+      // However its process ended, the last of what it said may still be on its way to the disk, and the server goes next.
+      await this.#saving;
     } finally {
       this.#goingAway = false;
     }
@@ -970,9 +972,6 @@ export class Room {
     const live = this.#live;
 
     if (live === null) {
-      // The last of what it said may still be on its way to the disk.
-      await this.#saving;
-
       return;
     }
 

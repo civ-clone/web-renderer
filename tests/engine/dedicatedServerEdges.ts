@@ -958,8 +958,33 @@ const run = async (): Promise<void> => {
     true
   );
 
+  // Its process ends as the server stops, with its save still on its way to a slow disk.
+  const lastly = await playing(['one', 'two']),
+    keep = disk2.save.bind(disk2);
+  let writing = false,
+    written = false;
+
+  disk2.save = async (...save): Promise<void> => {
+    writing = true;
+    await wait(700);
+    await keep(...save);
+    written = true;
+  };
+  seatSays(lastly.key, 'ann', { channel: 'turnStarted' });
+  await until('its last save is asked for', () => saves() === 2);
+  savesAs(['one', 'two'], 2);
+  await until('and is being written', () => writing);
+  seatSays(lastly.key, 'ann', { channel: 'turnEnded' });
+  await wait(100);
+
+  const closing = rooms2.close();
+
+  await wait(100);
+  lastly.child.kill('SIGKILL');
+  await closing;
+  expect('the server waits for a save being written', written, true);
+
   // A file that can't be removed.
-  await rooms2.close();
 
   const forget = disk2.forget.bind(disk2);
   let tried = 0;
@@ -970,7 +995,7 @@ const run = async (): Promise<void> => {
     throw new Error('it can’t be removed, on purpose');
   };
   rooms2.tend(Date.now() + 2 * 60 * 60 * 1000);
-  expect('a room that can’t be removed stops nothing', tried, 5);
+  expect('a room that can’t be removed stops nothing', tried, 6);
   disk2.forget = forget;
 
   // Nothing of a room that is forgotten is left, nor of a write that never finished.
