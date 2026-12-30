@@ -309,6 +309,33 @@ const memoryStorage = (initial: { [key: string]: string } = {}) => {
   );
 }
 
+// A link can have a page start on the 3D map (#165), for whoever has chosen neither.
+{
+  const startsOn = (search: string, drawable = true): unknown => {
+    setOptionDefaults(search, () => drawable);
+
+    return options.get('map');
+  };
+
+  expect(
+    'a game’s link can start its player on the 3D map, where it can be drawn',
+    [
+      startsOn('?p2p=1&map=3d'),
+      startsOn('?p2p=1&map=2d'),
+      startsOn('?p2p=1'),
+      startsOn('?map=3d'),
+      startsOn('?p2p=1&map=3d', false),
+    ],
+    ['3d', '2d', '2d', '2d', '2d']
+  );
+
+  startsOn('?p2p=1&map=3d');
+  expect('which isn’t kept as their choice', options.chosen('map'), false);
+
+  options.set('map', '2d');
+  expect('and a map they have chosen stands', startsOn('?p2p=1&map=3d'), '2d');
+}
+
 if (failures.length) {
   process.stderr.write(
     `FAIL gameOptions\n${failures

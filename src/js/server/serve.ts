@@ -1,6 +1,6 @@
 import { IncomingMessage, Server, ServerResponse, createServer } from 'http';
 import { REFUSALS, Refusal } from '@civ-clone/ui-network/lib/refusals';
-import Rooms, { NoRoomLeft } from './Rooms';
+import Rooms, { NoRoomLeft, NotNow } from './Rooms';
 import { WebSocket, WebSocketServer } from 'ws';
 import { isIPv6 } from 'net';
 import { createReadStream, statSync } from 'fs';
@@ -411,28 +411,36 @@ export const serve = (
       }
 
       try {
-        const room = rooms.make(readSetup(await bodyOf(request)));
+        const asked = readSetup(await bodyOf(request)),
+          setup = await rooms.settle(asked);
+
+        // Nobody is left to be given its link.
+        if (response.destroyed) {
+          return;
+        }
+
+        const room = rooms.make(setup),
+          map = asked.map === undefined ? '' : `&map=${asked.map}`;
 
         answer(response, 201, {
-          link: serverLink(`${config.address}/?p2p=1`, {
+          link: serverLink(`${config.address}/?p2p=1${map}`, {
             server: socketAddress,
             room,
           }),
+          // What it turned out as, for whoever made it to see before they send the link.
+          game: setup,
         });
       } catch (error) {
-        const known = error instanceof TypeError || error instanceof NoRoomLeft;
+        const later = error instanceof NoRoomLeft || error instanceof NotNow,
+          known = error instanceof TypeError || later;
 
         if (!known) {
           console.error(error);
         }
 
-        answer(
-          response,
-          known ? (error instanceof NoRoomLeft ? 503 : 400) : 500,
-          {
-            error: known ? (error as Error).message : 'That didn’t work.',
-          }
-        );
+        answer(response, known ? (later ? 503 : 400) : 500, {
+          error: known ? (error as Error).message : 'That didn’t work.',
+        });
       }
     },
     server = createServer((request, response): void => {

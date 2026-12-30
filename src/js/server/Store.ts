@@ -18,11 +18,13 @@ export type Setup = {
   /** How many people it is for, and how many computer players there are beside them. */
   people: number;
   computers: number;
+  /** How many city states there are beside those: none in a room made before they could be asked for. */
+  cityStates?: number;
   /** The rules it is played with, and the add-ons on top of them: civ.one's usual ones where they aren't said. */
   set?: string;
   addOns?: string[];
   /** The engine's own options. */
-  options: { [name: string]: string | number };
+  options: { [name: string]: boolean | number | string | null };
 };
 
 export type RoomRecord = {

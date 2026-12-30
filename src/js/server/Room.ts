@@ -499,7 +499,13 @@ export class Room {
   }
 
   async #startNew({ transport, hosted }: Live): Promise<void> {
-    const { set, addOns, options, computers } = this.#record.setup,
+    const {
+        set,
+        addOns,
+        options,
+        computers,
+        cityStates = 0,
+      } = this.#record.setup,
       say = (name: string, value: unknown): void =>
         transport.send('setOption' as any, { name, value } as any);
 
@@ -515,6 +521,9 @@ export class Room {
     say('seats', [
       ...this.#record.members.map((remote) => ({ kind: 'human', remote })),
       ...new Array(computers).fill(0).map(() => ({ kind: 'computer' })),
+      ...new Array(cityStates)
+        .fill(0)
+        .map(() => ({ kind: 'computer', cityState: true })),
     ]);
     transport.send('start' as any, null as any);
   }

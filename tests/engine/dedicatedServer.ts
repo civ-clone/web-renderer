@@ -62,7 +62,9 @@ const expect = (what: string, actual: unknown, expected: unknown): void => {
 const directory = mkdtempSync(join(tmpdir(), 'dedicated-server-')),
   page = join(directory, 'page'),
   data = join(directory, 'data'),
+  // The processes of games that are played, and of those only asked what there is.
   children: ChildProcess[] = [],
+  asked: ChildProcess[] = [],
   KEY = 'the key to make a room with',
   VERSION = 'one';
 
@@ -71,11 +73,13 @@ writeFileSync(join(page, 'index.html'), '<title>the page</title>');
 writeFileSync(join(page, 'package.json'), '{}');
 writeFileSync(join(page, 'dist', 'server', 'server.js'), '');
 
+let asking = false;
+
 const run = async (): Promise<void> => {
   const rooms = new Rooms(new Store(data), {
       heap: 256,
       games: 1,
-      rooms: 3,
+      rooms: 20,
       emptyFor: 1000,
       idleFor: 60 * 60 * 1000,
       stuckFor: 60 * 1000,
@@ -88,7 +92,7 @@ const run = async (): Promise<void> => {
           execArgv: ['--max-old-space-size=256'],
         });
 
-        children.push(child);
+        (asking ? asked : children).push(child);
 
         return child;
       },
@@ -102,7 +106,19 @@ const run = async (): Promise<void> => {
       perAddress: 20,
       proxied: false,
     },
-    server = serve(rooms, settings, VERSION);
+    server = serve(rooms, settings, VERSION),
+    settle = rooms.settle.bind(rooms);
+
+  rooms.settle = (setup) => {
+    asking = true;
+
+    // Its process is started before this returns.
+    const settled = settle(setup);
+
+    asking = false;
+
+    return settled;
+  };
 
   await new Promise<void>((resolve) =>
     server.listen(0, '127.0.0.1', () => resolve())
@@ -184,7 +200,7 @@ const run = async (): Promise<void> => {
     [
       (await make({ ...SMALL, people: 0 })).status,
       (await make({ ...SMALL, width: 5000 })).status,
-      (await make({ ...SMALL, height: 25 })).status,
+      (await make({ ...SMALL, height: 0 })).status,
       (await make({ ...SMALL, constructor: 1 })).status,
       (await make({ ...SMALL, saveGame: 'x' })).status,
       (await make('no')).status,
@@ -192,11 +208,191 @@ const run = async (): Promise<void> => {
     [400, 400, 400, 400, 400, 400]
   );
 
-  // Rules that aren't the ones a game has unless told, with none of their add-ons.
+  // What there is, asked of the game: as New Game would have it, or why not.
+  const outcome = async (setup: object): Promise<unknown> => {
+    const { status, text } = await make({ people: 2, ...setup }),
+      { error, game, link } = JSON.parse(text);
+
+    return status === 400
+      ? error
+      : status === 201
+      ? { ...game, page: new URL(link).search }
+      : text;
+  };
+
+  expect('nothing said is New Game’s usual game', await outcome({}), {
+    people: 2,
+    computers: 3,
+    cityStates: 7,
+    set: 'civ1-enhanced',
+    addOns: ['city-states', 'civilizations'],
+    options: {
+      topologyId: 'square',
+      width: 80,
+      height: 50,
+      earth: false,
+      difficulty: 'Prince',
+    },
+    page: '?p2p=1',
+  });
+  expect(
+    'a size is by name, on any grid',
+    await outcome({
+      computers: 8,
+      size: 'large',
+      topology: 'hex-odd-r',
+      difficulty: 'King',
+      map: '3d',
+    }),
+    {
+      people: 2,
+      computers: 8,
+      cityStates: 9,
+      set: 'civ1-enhanced',
+      addOns: ['city-states', 'civilizations'],
+      options: {
+        topologyId: 'hex-odd-r',
+        width: 97,
+        height: 70,
+        earth: false,
+        difficulty: 'King',
+      },
+      page: '?p2p=1&map=3d',
+    }
+  );
+  expect(
+    'Civ2 has its own grid, sizes and climate',
+    await outcome({
+      set: 'civ2',
+      addOns: [],
+      size: 'large',
+      world: { climate: 'wet' },
+    }).then((game: any) => [
+      game.cityStates,
+      game.options.topologyId,
+      game.options.width,
+      game.options.height,
+      game.options.climate,
+    ]),
+    [0, 'staggered-iso', 75, 120, 1]
+  );
+  expect(
+    'Earth has its own size, on the grid asked for',
+    await outcome({ earth: true, topology: 'hex-odd-r', size: 'small' }).then(
+      (game: any) => [
+        game.options.earth,
+        game.options.width,
+        game.options.height,
+      ]
+    ),
+    [true, 66, 42]
+  );
+  expect(
+    'with nothing said of computer players, there are as many as fit',
+    [
+      ((await outcome({ size: 'tiny' })) as any).computers,
+      ((await outcome({ people: 6 })) as any).computers,
+    ],
+    [2, 1]
+  );
+  // Forty tiles of land, and eight for each: room for five.
+  const cramped = {
+    computers: 3,
+    width: 20,
+    height: 20,
+    world: { landCoverage: 0.1 },
+  };
+
+  expect(
+    'there is land enough for everybody, city states among them',
+    [
+      ((await outcome({ ...cramped, cityStates: 0 })) as any).cityStates,
+      await outcome({ ...cramped, cityStates: 1 }),
+    ],
+    [
+      0,
+      'There is too little land for 5 players and 1 city states: ask for a larger map, more land or fewer of them.',
+    ]
+  );
+  expect(
+    'the land is as it is asked to be',
+    await outcome({ set: 'civ1', world: { landCoverage: 0.6 } }).then(
+      (game: any) => game.options.landCoverage
+    ),
+    0.6
+  );
+  expect(
+    'and what there isn’t is said before there is a link',
+    [
+      await outcome({ set: 'civ3' }),
+      await outcome({ set: 'three-kingdoms' }),
+      await outcome({ addOns: ['religon'] }).then((said) =>
+        /^addOns: one of .*religion.*, not religon\.$/.test(String(said))
+      ),
+      await outcome({ difficulty: 'Easy' }),
+      await outcome({ size: 'massive' }),
+      await outcome({ computers: 6 }),
+      await outcome({ addOns: [], cityStates: 1 }),
+      await outcome({ cityStates: 15 }),
+      await outcome({ set: 'civ2', people: 1, computers: 1 }),
+      await outcome({
+        computers: 12,
+        width: 20,
+        height: 20,
+        world: { landCoverage: 0.1 },
+      }),
+      await outcome({ earth: true, topology: 'staggered-iso' }),
+      await outcome({ set: 'civ2', world: { climate: 'soggy' } }),
+      await outcome({ world: { climate: 'wet' } }),
+      await outcome({ world: { landCoverage: 1 } }),
+      await outcome({ topology: 'hex-odd-r', width: 40, height: 25 }),
+      await outcome({ width: 240, height: 80 }),
+    ],
+    [
+      'set: one of civ1, civ1-enhanced, civ2, civ2-enhanced, not civ3.',
+      'set: one of civ1, civ1-enhanced, civ2, civ2-enhanced, not three-kingdoms.',
+      true,
+      'difficulty: one of Chieftain, Warlord, Prince, King, Emperor, not Easy.',
+      'size: one of tiny, small, normal, large, huge, not massive.',
+      'computers: this map has room for 7 players, people among them, not 8.',
+      'cityStates: this game has none without the city-states add-on.',
+      'cityStates: this map has room for 14.',
+      'computers: these rules take 3 players or more, people among them, not 2.',
+      'There is too little land for 14 players and 3 city states: ask for a larger map, more land or fewer of them.',
+      'earth: there is no Earth for these rules on the staggered-iso grid.',
+      'world.climate: one of dry, normal, wet, not soggy.',
+      'world: one of landCoverage, landSize, maxIterations, not climate.',
+      'world.landCoverage: a number from 0.1 to 0.8.',
+      'height: an even number, on this grid.',
+      'width and height: 20 or more each, and no more than 10240 tiles in all.',
+    ]
+  );
+
+  // Whoever asks and goes before the answer leaves no room behind, which nobody would have the link to.
+  const roomsKept = (): number =>
+      readdirSync(data).filter((file) => file.endsWith('.json')).length,
+    kept = roomsKept(),
+    askedBefore = asked.length;
+
+  await fetch(`http://${address}/rooms`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${KEY}` },
+    body: JSON.stringify({ people: 2 }),
+    signal: AbortSignal.timeout(100),
+  }).catch(() => {});
+  await until(
+    'the game asked for them has answered',
+    () => asked.length > askedBefore && asked.at(-1)!.signalCode !== null
+  );
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  expect('no room is made for somebody who has gone', roomsKept(), kept);
+
+  // Rules that aren't the ones a game has unless told, with one add-on.
   const made = await make({
     ...SMALL,
     set: 'civ2',
-    addOns: [],
+    addOns: ['city-states'],
+    cityStates: 2,
     topology: 'hex-odd-r',
   });
 
@@ -233,8 +429,11 @@ const run = async (): Promise<void> => {
   expect('the link is to this server', link.server, 'ws://localhost/play');
   expect(
     'the key to a room is not on the disk',
-    readdirSync(data).join() === `${nameOf(room)}.json`,
-    true
+    [
+      readdirSync(data).includes(`${nameOf(room)}.json`),
+      readdirSync(data).some((file) => file.includes(room)),
+    ],
+    [true, false]
   );
   expect(
     'who is refused, and why',
@@ -325,6 +524,13 @@ const run = async (): Promise<void> => {
     'with the rules asked for',
     /"civ2"/.test((await new Store(data).load(nameOf(room)))!.data),
     true
+  );
+  expect(
+    'with the city states asked for',
+    JSON.parse((await new Store(data).load(nameOf(room)))!.data).registries[
+      'base-city-state:players'
+    ].length,
+    2
   );
   expect(
     'on the grid asked for',
@@ -500,7 +706,7 @@ const run = async (): Promise<void> => {
   await rooms.close();
   expect(
     'the server stops with nothing left running',
-    children.every(
+    [...children, ...asked].every(
       ({ exitCode, signalCode }) => exitCode !== null || signalCode !== null
     ),
     true
@@ -528,7 +734,7 @@ run().then(
     process.exit(0);
   },
   (error: unknown): void => {
-    children.forEach((child) => child.kill('SIGKILL'));
+    [...children, ...asked].forEach((child) => child.kill('SIGKILL'));
     process.stderr.write(
       `FAIL dedicatedServer: ${(error as Error).stack}\n  ${failures.join(
         '\n  '

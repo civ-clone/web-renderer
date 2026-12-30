@@ -11,7 +11,7 @@ import {
 } from 'fs';
 import serve, { countedAs } from '../../src/js/server/serve';
 import type { AddressInfo } from 'net';
-import Rooms from '../../src/js/server/Rooms';
+import Rooms, { NotNow } from '../../src/js/server/Rooms';
 import Store, { nameOf } from '../../src/js/server/Store';
 import { WebSocket } from 'ws';
 import { connect } from 'net';
@@ -24,6 +24,7 @@ import {
 import { readServerLink } from '@civ-clone/ui-network/lib/serverLink';
 import { refusalIn } from '@civ-clone/ui-network/lib/refusals';
 import { randomBytes } from 'crypto';
+import askGame, { NoAnswer } from '../../src/js/server/askGame';
 import { readSetup } from '../../src/js/server/setup';
 import { tmpdir } from 'os';
 
@@ -102,6 +103,13 @@ const run = async (): Promise<void> => {
       forgetAfter: 60 * 60 * 1000,
       placeKept: 500,
       choosingKept: 1000,
+      // The stub knows of no games: `dedicatedServer` asks the real one.
+      settle: async ({ people, computers = 0, set, addOns }) => ({
+        people,
+        computers,
+        ...(set === undefined ? {} : { set, addOns: addOns ?? [] }),
+        options: {},
+      }),
       start: () => {
         const child = fork(stub, [], { serialization: 'advanced' });
 
@@ -1025,26 +1033,125 @@ const run = async (): Promise<void> => {
   disk.forget(oldName);
   expect('and none once it is forgotten', ofOld(), []);
 
-  // The grid is asked for by the name the engine has for it.
-  expect(
-    'a game is set up on the grid asked for',
-    readSetup({ people: 2, topology: 'hex-odd-r' }).options,
-    { width: 80, height: 50, difficulty: 'Chieftain', topologyId: 'hex-odd-r' }
-  );
+  {
+    // What can't be right whatever the game is said before any game is asked.
+    expect('a game has a usual setup', readSetup({ people: 2 }), {
+      people: 2,
+      earth: false,
+      world: {},
+    });
 
-  let unknownGrid = '';
+    const wrong = (asked: object): string => {
+      try {
+        readSetup({ people: 2, ...asked });
+      } catch (error) {
+        return (error as Error).message;
+      }
 
-  try {
-    readSetup({ people: 2, topology: 'triangles' });
-  } catch (error) {
-    unknownGrid = (error as Error).message;
+      return 'let through';
+    };
+
+    expect(
+      'what is wrong with a setup is said',
+      [
+        wrong({ topology: 'triangles' }),
+        wrong({ computers: -1 }),
+        wrong({ width: 40 }),
+        wrong({ width: 40, height: 40, size: 'large' }),
+        wrong({ width: 40, height: 40, earth: true }),
+        wrong({ earth: true, world: { climate: 'wet' } }),
+        wrong({ world: { climate: ['wet'] } }),
+        wrong({ map: '4d' }),
+      ],
+      [
+        'topology: one of square, staggered-iso, hex-odd-r.',
+        'computers: a whole number from 0 to 40.',
+        'width and height: both, or neither.',
+        'size: a name, or else a width and a height.',
+        'width and height: not for Earth, which has a size instead.',
+        'world: not for Earth, whose land is its own.',
+        'world: each choice about the world and its value.',
+        'map: 2d or 3d.',
+      ]
+    );
+
+    // A game's process that is asked what there is, and never says, or ends.
+    const silent = (code: string, within: number): Promise<string> => {
+      const file = join(directory, `silent-${within}.js`);
+
+      writeFileSync(file, code);
+
+      let child: ChildProcess | null = null;
+
+      return askGame(
+        () => (child = fork(file, [], { serialization: 'advanced' })),
+        () => new Promise(() => {}),
+        within
+      )
+        .then(
+          () => 'answered',
+          (error) => `${error instanceof NoAnswer ? 'no answer' : error}`
+        )
+        .then(async (said) => {
+          await until(
+            'its process has ended',
+            () => child!.signalCode !== null || child!.exitCode !== null
+          );
+
+          return said;
+        });
+    };
+
+    expect(
+      'a game that doesn’t answer isn’t waited for, nor left running',
+      [
+        await silent(
+          "process.on('message', () => {}); process.send({ channel: 'ready' });",
+          400
+        ),
+        await silent('process.exit(3)', 5000),
+      ],
+      ['no answer', 'no answer']
+    );
+
+    // One at a time, each being a game's process.
+    let answer: () => void = () => {};
+
+    const one = new Rooms(new Store(join(directory, 'one')), {
+        heap: 64,
+        games: 1,
+        rooms: 20,
+        emptyFor: 60000,
+        idleFor: 60000,
+        stuckFor: 60000,
+        forgetAfter: 60000,
+        settle: ({ people, computers = 0 }) =>
+          new Promise((resolve) => {
+            answer = () => resolve({ people, computers, options: {} });
+          }),
+      }),
+      asked = readSetup({ people: 2 }),
+      settled = (): Promise<string> =>
+        one.settle(asked).then(
+          () => 'settled',
+          (error) => (error instanceof NotNow ? 'not now' : String(error))
+        ),
+      firstAsked = settled();
+
+    expect(
+      'a second game asked for waits its turn',
+      await settled(),
+      'not now'
+    );
+    answer();
+    expect('and the first is made', await firstAsked, 'settled');
+
+    const again = settled();
+
+    answer();
+    expect('after which there can be another', await again, 'settled');
+    await one.close();
   }
-
-  expect(
-    'and not on one there isn’t',
-    unknownGrid,
-    'topology: one of square, staggered-iso, hex-odd-r.'
-  );
 
   // Files, and connections that are refused, of whoever goes half-way or never goes.
   const held = (): number => readdirSync('/dev/fd').length,
