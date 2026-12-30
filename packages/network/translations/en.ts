@@ -70,6 +70,8 @@ i18next.addResources('en', 'default', {
     'The new art needs the page to be loaded again. The server keeps the game, so load it when you’re ready and you’re back in your seat.',
   'Network.Server.no-room':
     'There is no game at this link. It may have been put away for good after a long time.',
+  'Network.Server.out':
+    'Your civilization has been destroyed, so you have no more turns in this game.',
   'Network.Server.version':
     'This page and the server have different versions of the game. Load the page again, and if that doesn’t help, the server needs updating.',
   'Network.settingUp': 'The host is setting the game up…',

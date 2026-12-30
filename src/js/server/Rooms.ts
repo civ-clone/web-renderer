@@ -152,7 +152,13 @@ export class Rooms {
 
       if (!room.live && now - room.touched > this.#options.forgetAfter) {
         this.#rooms.delete(name);
-        this.#store.forget(name);
+
+        // A file that can't be removed is no reason for every game to stop: it is tried again once the server restarts.
+        try {
+          this.#store.forget(name);
+        } catch (error) {
+          console.error(`${name}: could not be forgotten`, error);
+        }
       }
     });
   }

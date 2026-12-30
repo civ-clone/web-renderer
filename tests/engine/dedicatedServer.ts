@@ -28,6 +28,7 @@ import { WebSocket } from 'ws';
 import { join } from 'path';
 import { joinServer } from '@civ-clone/ui-network/joinServer';
 import { playerOf } from '@civ-clone/ui-network/lib/topologyOf';
+import applyDataPatches from '@civ-clone/ui-client/lib/applyDataPatches';
 import reconstituteData from '@civ-clone/core-data-client/reconstituteData';
 import { readServerLink } from '@civ-clone/ui-network/lib/serverLink';
 import { refusalIn } from '@civ-clone/ui-network/lib/refusals';
@@ -148,6 +149,24 @@ const run = async (): Promise<void> => {
     'the games at once are what three quarters of the machine holds at twice a game’s heap',
     [3.8, 1.9, 0.5].map((gb) => config(gb * 1024 ** 3).games),
     [5, 2, 1]
+  );
+
+  process.env.GAME_HEAP_MB = '0';
+
+  let noHeap = '';
+
+  try {
+    config();
+  } catch (error) {
+    noHeap = (error as Error).message;
+  } finally {
+    delete process.env.GAME_HEAP_MB;
+  }
+
+  expect(
+    'a heap of nothing, which would let any number be played, is refused',
+    noHeap,
+    "GAME_HEAP_MB must be a number, 64 or more, not '0'."
   );
   expect(
     'nothing beside it is',
@@ -304,13 +323,13 @@ const run = async (): Promise<void> => {
   await until('it is saved', () => saves().length === 1);
   expect(
     'with the rules asked for',
-    /"civ2"/.test(new Store(data).saves(nameOf(room))[0]),
+    /"civ2"/.test((await new Store(data).load(nameOf(room)))!.data),
     true
   );
   expect(
     'on the grid asked for',
     /"_topologyId":"hex-odd-r"/.test(
-      new Store(data).saves(nameOf(room))[0] ?? ''
+      (await new Store(data).load(nameOf(room)))!.data
     ),
     true
   );
@@ -400,10 +419,83 @@ const run = async (): Promise<void> => {
     [annIs, 3]
   );
 
-  // The turn goes round, which says that the game is being played and not only shown.
+  // The turn goes round: each plays theirs from what their page has been sent, the other is given one, and so it comes
+  //  back to whoever was first.
   await until('it is still somebody’s turn', () =>
     [back, ann2].some((opened) => has(opened, 'turnStarted'))
   );
+
+  const count = ({ got }: Page, channel: string): number =>
+      got.filter((message) => message.channel === channel).length,
+    // The game as a page has it: what it was first sent, with every change since.
+    shown = ({ got }: Page): any => {
+      const from = got.map(({ channel }) => channel).lastIndexOf('gameData'),
+        game = structuredClone(got[from]!.data);
+
+      got
+        .slice(from)
+        .filter(({ channel }) => channel === 'gameDataPatch')
+        .forEach((message) =>
+          applyDataPatches(game, structuredClone(message.data), {
+            changed: () => {},
+          })
+        );
+
+      return reconstituteData(game);
+    },
+    playTurn = async (opened: Page): Promise<void> => {
+      for (let step = 0; step < 100; step++) {
+        const { player } = shown(opened),
+          mandatory = player.mandatoryActions.find(
+            ({ _ }: { _: string }) => _ !== 'EndTurn'
+          ),
+          handled = count(opened, 'actionHandled'),
+          act = async (action: object): Promise<void> => {
+            opened.pipe.send({ channel: 'action', data: action });
+            await until(
+              `${JSON.stringify(action)} is done`,
+              () => count(opened, 'actionHandled') > handled
+            );
+          };
+
+        if (mandatory === undefined) {
+          return act({ name: 'EndTurn' });
+        }
+
+        const { _: name, value } = mandatory;
+
+        if (name === 'ActiveUnit') {
+          await act({
+            name,
+            id: value.id,
+            unitAction: 'NoOrders',
+            target: value.tile.id,
+          });
+        } else if (name === 'ChooseResearch') {
+          await act({ name, id: value.id, chosen: value.available[0]._ });
+        } else {
+          throw new Error(`asked for ${name}`);
+        }
+      }
+
+      throw new Error('a turn that never ran out of things to do');
+    },
+    [first, second] = has(ann2, 'turnStarted') ? [ann2, back] : [back, ann2],
+    [firsts, seconds] = [first, second].map((opened) =>
+      count(opened, 'turnStarted')
+    );
+
+  await playTurn(first);
+  await until(
+    'the other has a turn',
+    () => count(second, 'turnStarted') > seconds!
+  );
+  await playTurn(second);
+  await until(
+    'and it comes round again',
+    () => count(first, 'turnStarted') > firsts!
+  );
+  expect('a whole round is played from the pages', true, true);
 
   await rooms.close();
   expect(

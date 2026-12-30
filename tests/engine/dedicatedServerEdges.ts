@@ -57,6 +57,7 @@ const directory = mkdtempSync(join(tmpdir(), 'dedicated-edges-')),
   stub = join(directory, 'game.js'),
   children: ChildProcess[] = [],
   told: string[] = [],
+  loads: string[] = [],
   KEY = 'the key to make a room with';
 
 writeFileSync(join(directory, 'index.html'), 'the page');
@@ -66,8 +67,15 @@ writeFileSync(
   stub,
   // Says what it is told that matters here, and does none of it: what a game would say, it is given to say, once with
   //  its last breath.
-  `process.on('message', (message) => {
+  `let asked; process.on('message', (message) => {
+    if (message.ping) {
+      process.send({ pong: message.ping });
+      return;
+    }
+    if (message.channel === 'save') asked = message.data.name;
+    if (message.channel === 'load') process.send({ load: message.data.data });
     if (message.say) {
+      if (message.say.channel === 'saveGame') message.say.data.name ??= asked;
       process.send(message.say, () => message.last && process.kill(process.pid, 'SIGKILL'));
       return;
     }
@@ -98,7 +106,10 @@ const run = async (): Promise<void> => {
         const child = fork(stub, [], { serialization: 'advanced' });
 
         children.push(child);
-        child.on('message', ({ stub }: any) => stub && told.push(stub));
+        child.on('message', ({ stub, load }: any) => {
+          stub && told.push(stub);
+          load && loads.push(load);
+        });
 
         return child;
       },
@@ -654,6 +665,16 @@ const run = async (): Promise<void> => {
 
     write(name, record);
   };
+  // The answer to one that was given up on.
+  game().send({
+    say: { channel: 'saveGame', data: { name: 'A game before', data: '{}' } },
+  });
+  await wait(200);
+  expect(
+    'a save asked for longer ago isn’t taken for this one',
+    disk.saved(nameOf(played)),
+    false
+  );
   refusing = true;
   saveIt();
   await until('whose is whose is to be written', () => refusedOnce);
@@ -687,6 +708,211 @@ const run = async (): Promise<void> => {
   plays!.close();
   await ending();
   await wait(300);
+
+  // Rooms of its own, which don't wait long, with nobody's network between: what a room does about its game.
+  const start = (): ChildProcess => {
+      const child = fork(stub, [], { serialization: 'advanced' });
+
+      children.push(child);
+      child.on('message', ({ stub, load }: any) => {
+        stub && told.push(stub);
+        load && loads.push(load);
+      });
+
+      return child;
+    },
+    disk2 = new Store(join(directory, 'more')),
+    rooms2 = new Rooms(disk2, {
+      heap: 64,
+      games: 9,
+      rooms: 20,
+      emptyFor: 60000,
+      idleFor: 60000,
+      stuckFor: 600,
+      forgetAfter: 60 * 60 * 1000,
+      start,
+    }),
+    // A page of `key`'s, and why it was let go, if it was.
+    page = (
+      room: string,
+      key: string
+    ): { why: () => string; close(): void } => {
+      const messages: ((message: unknown) => void)[] = [],
+        closes: (() => void)[] = [],
+        shut = (): void => closes.splice(0).forEach((handler) => handler());
+      let why = '';
+
+      why =
+        rooms2.enter(room, key, (id) => ({
+          id,
+          send: () => {},
+          buffered: () => 0,
+          onMessage: (handler) => {
+            messages.push(handler);
+
+            // Said once the host's part of the game listens too.
+            if (messages.length === 2) {
+              queueMicrotask(() =>
+                messages.forEach((heard) => heard({ hello: true, name: key }))
+              );
+            }
+          },
+          onClose: (handler) => void closes.push(handler),
+          onState: () => {},
+          close: shut,
+          refuse: (refusal) => {
+            why = refusal;
+            shut();
+          },
+        })) ?? '';
+
+      return { why: () => why, close: shut };
+    },
+    says = (message: object): void =>
+      void children.at(-1)!.send({ say: message }),
+    seatSays = (room: string, key: string, message: object): void =>
+      says({ channel: 'remote', data: { seat: nameOf(room, key), message } }),
+    savesAs = (players: string[], turn: number): void =>
+      says({
+        channel: 'saveGame',
+        data: {
+          data: JSON.stringify({
+            turn,
+            clients: ['one', 'two'].map((playerId) => ({
+              playerId,
+              kind: 'human',
+            })),
+            registries: { players },
+          }),
+        },
+      }),
+    // A game for Ann and Bob, both here, at Ann's turn and saved with `players` still in it.
+    playing = async (players: string[]) => {
+      told.length = 0;
+
+      const key = rooms2.make({ people: 2, computers: 1, options: {} }),
+        pages = [page(key, 'ann'), page(key, 'bob')];
+
+      await until('a game of its own starts', () => told.includes('"start"'));
+      seatSays(key, 'ann', {
+        channel: 'gameData',
+        data: { hierarchy: { player: { id: 'one' } } },
+      });
+      seatSays(key, 'ann', { channel: 'turnStarted' });
+      await until('its save is asked for', () => saves() === 1);
+      savesAs(players, 1);
+      await until('and kept', () => disk2.saved(nameOf(key)));
+      await wait(100);
+
+      return { key, pages, child: children.at(-1)! };
+    };
+
+  // Its turns stop, though its process still answers.
+  const stops = await playing(['one', 'two']);
+
+  seatSays(stops.key, 'ann', { channel: 'turnEnded' });
+  await wait(1200);
+  expect(
+    'a computer’s turn that is only long is left alone while somebody is here',
+    stops.child.signalCode,
+    null
+  );
+  says({ channel: 'workerError', data: { message: 'on purpose' } });
+  await until(
+    'one that has failed is ended',
+    () => stops.child.signalCode !== null
+  );
+  await wait(100);
+  expect(
+    'and its pages connect again by themselves, to the game as it was saved',
+    [stops.pages.map(({ why }) => why()), disk2.saved(nameOf(stops.key))],
+    [['', ''], true]
+  );
+
+  // Somebody whose civilization was destroyed, once the game has been put back.
+  const without = await playing(['one']);
+
+  without.child.kill('SIGKILL');
+  await until('that game ends', () => without.child.signalCode !== null);
+  await wait(100);
+  told.length = 0;
+
+  const [annsPage, bobsPage] = [
+    page(without.key, 'ann'),
+    page(without.key, 'bob'),
+  ];
+
+  await until('it is put back without them', () => told.includes('"load"'));
+  await until('and they are told', () => bobsPage.why() !== '');
+  expect(
+    'that they are out of it, and the other isn’t',
+    [annsPage.why(), bobsPage.why()],
+    ['', 'out']
+  );
+  annsPage.close();
+  children.at(-1)!.kill('SIGKILL');
+  await wait(200);
+
+  // A save that ends the process as it is put back, saying nothing.
+  const deadly = await playing(['one', 'two']);
+
+  seatSays(deadly.key, 'ann', { channel: 'turnStarted' });
+  await until('its second save is asked for', () => saves() === 2);
+  savesAs(['one', 'two'], 2);
+  await until('and there are two', () => disk2.saved(nameOf(deadly.key), 1));
+  await wait(100);
+  deadly.child.kill('SIGKILL');
+  await wait(200);
+  loads.length = 0;
+
+  for (let time = 1; time <= 3; time++) {
+    page(deadly.key, 'ann');
+    await until(`it is put back, time ${time}`, () => loads.length === time);
+
+    if (time < 3) {
+      children.at(-1)!.kill('SIGKILL');
+      await wait(200);
+    }
+  }
+
+  expect(
+    'after ending twice as it loads, a game is put back from the save before',
+    loads.map((data) => JSON.parse(data).turn),
+    [2, 2, 1]
+  );
+  told.length = 0;
+  says({ channel: 'notification', data: 'loaded A game' });
+  seatSays(deadly.key, 'ann', { channel: 'turnStarted' });
+  await until('it goes on, and is saved', () => saves() === 1);
+  savesAs(['one', 'two'], 3);
+  await wait(300);
+
+  const turnOf = async (from: number): Promise<number | null> => {
+    const found = await disk2.load(nameOf(deadly.key), from);
+
+    return found === null ? null : JSON.parse(found.data).turn;
+  };
+
+  expect(
+    'in place of the one that didn’t load, and not of the one that did',
+    [await turnOf(0), await turnOf(1)],
+    [3, 1]
+  );
+
+  // A file that can't be removed.
+  await rooms2.close();
+
+  const forget = disk2.forget.bind(disk2);
+  let tried = 0;
+
+  disk2.forget = (): void => {
+    tried++;
+
+    throw new Error('it can’t be removed, on purpose');
+  };
+  rooms2.tend(Date.now() + 2 * 60 * 60 * 1000);
+  expect('a room that can’t be removed stops nothing', tried, 3);
+  disk2.forget = forget;
 
   // Nothing of a room that is forgotten is left, nor of a write that never finished.
   expect(

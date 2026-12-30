@@ -60,6 +60,11 @@ type Live = {
   waitsFor: string | null;
   /** Who has been shown the game's ending. */
   over: Set<string>;
+  /** Who isn't in the save it was put back from: their civilization had been destroyed. */
+  out: Set<string>;
+  /** When its turns last went on, and whether something in it has failed since. */
+  progressed: number;
+  failed: boolean;
   /** Whether anything has been done since it was last saved. */
   changed: boolean;
   stopping: boolean;
@@ -91,6 +96,9 @@ export class Room {
   #saved: ((data: string | null) => void)[] = [];
   // Which of its saves is put back: the one before the last, once the last has turned out not to load.
   #from: number = 0;
+  // How many times in a row its process has ended as it was put back.
+  #failedReturns: number = 0;
+  #askedToSave: number = 0;
   #notBefore: number = 0;
   #noProcessUntil: number = 0;
   #closed: boolean = false;
@@ -243,7 +251,9 @@ export class Room {
         return;
       }
 
-      if (live !== null) {
+      if (live?.out.has(member)) {
+        pipe.refuse('out');
+      } else if (live !== null) {
         live.join(pipe);
       } else if (this.broken) {
         pipe.refuse('broken');
@@ -375,6 +385,9 @@ export class Room {
         returning: false,
         waitsFor: null,
         over: new Set(),
+        out: new Set(),
+        progressed: Date.now(),
+        failed: false,
         changed: false,
         stopping: false,
         gone: new Promise((resolve) => {
@@ -432,6 +445,7 @@ export class Room {
         // The server itself was stopped for a while, as a machine that sleeps is: what the game said is yet to be read.
         if (Date.now() - asked > askedEvery * 2) {
           heard = Date.now();
+          live.progressed = Date.now();
         }
 
         asked = Date.now();
@@ -447,12 +461,19 @@ export class Room {
         } else if (live.returning && Date.now() - began > STARTS_WITHIN) {
           console.error(`${this.name}: never came back`);
           child.kill('SIGKILL');
+        } else if (this.#hung(live)) {
+          console.error(`${this.name}: its turns have stopped`);
+          child.kill('SIGKILL');
         }
       }, askedEvery)
     );
 
     if (this.#settled) {
-      this.#putBack(live);
+      await this.#putBack(live);
+
+      if (this.#live !== live || ended(child)) {
+        throw new Error('its process ended as it was put back');
+      }
     } else {
       let asked = false;
 
@@ -501,14 +522,51 @@ export class Room {
   // The game as it was last saved, or as it was before that where the last can't be read. Everybody in it is said to be
   //  here as it is loaded, so that each is given their own seat, and then only those who are: the game waits for the
   //  rest at their turns, and they take their seats as they come.
-  #putBack(live: Live): void {
+  async #putBack(live: Live): Promise<void> {
+    live.returning = true;
+
+    const found = await this.#store.load(this.name, this.#from);
+
+    if (this.#live !== live || live.stopping) {
+      return;
+    }
+
+    if (found === null) {
+      console.error(`${this.name}: has no save that can be read`);
+      this.#break();
+
+      return;
+    }
+
+    this.#from = found.from;
+
+    const { data } = found;
+    let file: Saved;
+
+    try {
+      file = JSON.parse(data);
+    } catch (error) {
+      console.error(`${this.name}: its save makes no sense`, error);
+      this.#cannotLoad(live);
+
+      return;
+    }
+
     const { transport } = live,
-      data = this.#store.saves(this.name)[this.#from],
+      names = namesIn(file),
+      playing = file.registries?.players,
+      mine = Object.entries(this.#record.players);
+
+    // Whose civilization had been destroyed: nothing would ever be sent to them.
+    live.out = new Set(
+      mine.flatMap(([remote, player]) =>
+        playing === undefined || playing.includes(player) ? [] : [remote]
+      )
+    );
+
+    const inIt = mine.filter(([remote]) => !live.out.has(remote)),
       seats = Object.fromEntries(
-        Object.entries(this.#record.players).map(([remote, player]) => [
-          player,
-          { kind: 'human', remote },
-        ])
+        inIt.map(([remote, player]) => [player, { kind: 'human', remote }])
       ),
       say = (value: string[]): void =>
         transport.send(
@@ -516,17 +574,7 @@ export class Room {
           { name: REMOTE_SEATS, value } as any
         );
 
-    if (data === undefined) {
-      console.error(`${this.name}: has no save that can be read`);
-      this.#break();
-
-      return;
-    }
-
-    const names = namesIn(data);
-
-    live.returning = true;
-    say(Object.keys(this.#record.players));
+    say(inIt.map(([remote]) => remote));
     transport.send(
       'load' as any,
       {
@@ -558,6 +606,11 @@ export class Room {
 
     switch (channel) {
       case 'saveGame':
+        // One asked for so long ago that it has been given up on is older than what has been done since.
+        if (data?.name !== `A game ${this.#askedToSave}`) {
+          return;
+        }
+
         this.#saved.splice(0).forEach((done) => done(data.data));
 
         return;
@@ -576,6 +629,8 @@ export class Room {
 
       case 'workerError':
         console.error(`${this.name}: ${channel}: ${data?.message}`);
+
+        live.failed = true;
 
         // Before there is a game, there won't be one.
         if (!live.started) {
@@ -596,6 +651,12 @@ export class Room {
 
         return;
 
+      // As each player's turn starts.
+      case 'alive':
+        this.#goesOn(live);
+
+        return;
+
       case 'passOn':
         this.#waits(live, AWAY);
 
@@ -604,6 +665,7 @@ export class Room {
       case 'passOnOver':
         if (live.waitsFor === AWAY) {
           live.waitsFor = null;
+          live.progressed = Date.now();
         }
 
         return;
@@ -642,6 +704,7 @@ export class Room {
       case 'turnEnded':
         if (live.waitsFor === seat) {
           live.waitsFor = null;
+          live.progressed = Date.now();
         }
 
         return;
@@ -674,9 +737,29 @@ export class Room {
     return live.waitsFor !== null || this.#ended(live);
   }
 
+  #goesOn(live: Live): void {
+    live.progressed = Date.now();
+    live.failed = false;
+  }
+
+  // Whether its turns have stopped for good, though its process still answers: something failed between one player's
+  //  turn and the next. With nobody here to see it, nothing need have been said to fail. While somebody is, the
+  //  computer's turn may only be waiting for what they answer.
+  #hung(live: Live): boolean {
+    return (
+      live.started &&
+      !live.stopping &&
+      !this.#still(live) &&
+      Date.now() - live.progressed > this.#times.stuckFor &&
+      (live.failed || (live.changed && this.#pipes.size === 0))
+    );
+  }
+
   #started(live: Live): void {
     live.started = true;
     live.returning = false;
+    this.#failedReturns = 0;
+    this.#goesOn(live);
   }
 
   // The game waits for a person: as it stands now is worth keeping.
@@ -689,7 +772,7 @@ export class Room {
 
   // Its last save can't be loaded: the one before it is tried, in a process that hasn't half a game in it.
   #cannotLoad(live: Live): void {
-    if (this.#store.saves(this.name)[this.#from + 1] === undefined) {
+    if (!this.#store.saved(this.name, this.#from + 1)) {
       this.#break();
 
       return;
@@ -755,7 +838,12 @@ export class Room {
 
       this.#saved.push(done);
       live.child.once('exit', gone);
-      live.transport.send('save' as any, { name: 'A game' } as any);
+      live.transport.send(
+        'save' as any,
+        {
+          name: `A game ${++this.#askedToSave}`,
+        } as any
+      );
     });
 
     if (data === null) {
@@ -767,10 +855,12 @@ export class Room {
     // Somebody whose first turn hasn't come may not have been sent their game yet, which is what says whose is whose: the
     //  people are in the save in the order they were seated.
     if (this.#record.members.some((id) => !(id in this.#record.players))) {
-      const people = clientsIn(data).filter(({ kind }) => kind === 'human');
+      const people = (JSON.parse(data) as Saved).clients?.filter(
+        ({ kind }) => kind === 'human'
+      );
 
       this.#record.members.forEach((id, index): void => {
-        const player = people[index]?.playerId;
+        const player = people?.[index]?.playerId;
 
         if (
           !(id in this.#record.players) &&
@@ -789,7 +879,7 @@ export class Room {
       return false;
     }
 
-    await this.#store.save(this.name, data);
+    await this.#store.save(this.name, data, this.#from > 0);
     this.#from = 0;
 
     return true;
@@ -936,6 +1026,22 @@ export class Room {
       return;
     }
 
+    // As it was put back, with nothing said of why. Once is unlucky; twice, and it may be what the save does, so the one
+    //  before is tried.
+    if (live.returning) {
+      if (++this.#failedReturns > 1) {
+        this.#failedReturns = 0;
+
+        if (this.#store.saved(this.name, this.#from + 1)) {
+          this.#from++;
+        } else {
+          this.#break();
+        }
+      }
+
+      return;
+    }
+
     if (Date.now() - this.#stopped < STOPPED_TWICE_WITHIN) {
       this.#break();
     }
@@ -966,16 +1072,18 @@ const here = (hosted: HostedGuests): string[] =>
 const ended = ({ exitCode, signalCode }: ChildProcess): boolean =>
   exitCode !== null || signalCode !== null;
 
-const clientsIn = (
-    data: string
-  ): { playerId: string; kind?: string; name?: string }[] =>
-    JSON.parse(data).clients ?? [],
-  namesIn = (data: string): { [player: string]: string } =>
-    Object.fromEntries(
-      clientsIn(data).flatMap(({ playerId, name }) =>
-        name === undefined ? [] : [[playerId, name]]
-      )
-    );
+/** What the room reads of a save. */
+type Saved = {
+  clients?: { playerId: string; kind?: string; name?: string }[];
+  registries?: { players?: string[] };
+};
+
+const namesIn = ({ clients }: Saved): { [player: string]: string } =>
+  Object.fromEntries(
+    (clients ?? []).flatMap(({ playerId, name }) =>
+      name === undefined ? [] : [[playerId, name]]
+    )
+  );
 
 // The most a game may write to the server's log in a minute, in bytes: what a player's page sends can make it warn.
 const MOST_LOGGED = 16 * 1024;

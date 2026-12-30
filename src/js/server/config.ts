@@ -1,7 +1,7 @@
 import { join, resolve } from 'path';
 import { totalmem } from 'os';
 
-const number = (name: string, otherwise: number): number => {
+const number = (name: string, otherwise: number, least: number = 0): number => {
   const value = process.env[name];
 
   if (value === undefined || value === '') {
@@ -10,8 +10,10 @@ const number = (name: string, otherwise: number): number => {
 
   const read = Number(value);
 
-  if (!Number.isFinite(read) || read < 0) {
-    throw new TypeError(`${name} must be a number, not '${value}'.`);
+  if (!Number.isFinite(read) || read < least) {
+    throw new TypeError(
+      `${name} must be a number, ${least} or more, not '${value}'.`
+    );
   }
 
   return read;
@@ -53,7 +55,7 @@ const MINUTE = 60 * 1000,
 
 /** The settings, from the environment, on a machine with `memory` bytes. */
 export const config = (memory: number = totalmem()): Config => {
-  const heap = number('GAME_HEAP_MB', 256),
+  const heap = number('GAME_HEAP_MB', 256, 64),
     port = number('PORT', 8090);
 
   return {

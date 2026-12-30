@@ -7,10 +7,11 @@ import {
   rmSync,
   writeFileSync,
 } from 'fs';
-import { gunzipSync, gzip } from 'zlib';
+import { gunzip, gzip } from 'zlib';
 import { createHash } from 'crypto';
 import { join } from 'path';
 import { promisify } from 'util';
+import { readFile } from 'fs/promises';
 
 /** What a game is started with. */
 export type Setup = {
@@ -41,7 +42,10 @@ export type RoomRecord = {
 export const nameOf = (...keys: string[]): string =>
   createHash('sha256').update(keys.join('\n')).digest('hex').slice(0, 32);
 
-const pack = promisify(gzip);
+const pack = promisify(gzip),
+  unpack = promisify(gunzip),
+  // The latest first.
+  SAVES = ['save.gz', 'before.gz'];
 
 /**
  * Rooms on disk: for each a record and its latest save, with the one before it. Each is written beside the last and
@@ -83,36 +87,51 @@ export class Store {
     renameSync(`${at}.new`, at);
   }
 
-  /** Keeps `data` as the room's save, and the last one as the one before. */
-  async save(name: string, data: string): Promise<void> {
+  /**
+   * Keeps `data` as the room's save, and the last one as the one before: unless the last didn't load, when the one
+   * before is the only one known to, and stays (`keepBefore`).
+   */
+  async save(
+    name: string,
+    data: string,
+    keepBefore: boolean = false
+  ): Promise<void> {
     const at = this.#at(name, 'save.gz'),
       packed = await pack(data);
 
     writeFileSync(`${at}.new`, packed, { mode: 0o600 });
 
-    if (existsSync(at)) {
+    if (!keepBefore && existsSync(at)) {
       renameSync(at, this.#at(name, 'before.gz'));
     }
 
     renameSync(`${at}.new`, at);
   }
 
-  /** Whether the room has ever been saved, whether or not what was can be read. */
-  saved(name: string): boolean {
-    return ['save.gz', 'before.gz'].some((what) =>
-      existsSync(this.#at(name, what))
-    );
+  /** Whether the room has a save, the latest or from `from` on (1: the one before), whether or not it can be read. */
+  saved(name: string, from: number = 0): boolean {
+    return SAVES.slice(from).some((what) => existsSync(this.#at(name, what)));
   }
 
-  /** The room's saves, the latest first: a file that can't be read is left out. */
-  saves(name: string): string[] {
-    return ['save.gz', 'before.gz'].flatMap((what): string[] => {
+  /**
+   * The first of the room's saves from `from` on that can be read, and which it is. One at a time, and not all at once
+   * with every other game waiting: late in a game each is 15 to 30 MB.
+   */
+  async load(
+    name: string,
+    from: number = 0
+  ): Promise<{ data: string; from: number } | null> {
+    for (let index = from; index < SAVES.length; index++) {
       try {
-        return [gunzipSync(readFileSync(this.#at(name, what))).toString()];
+        const packed = await readFile(this.#at(name, SAVES[index]!));
+
+        return { data: (await unpack(packed)).toString(), from: index };
       } catch {
-        return [];
+        // Not there, or not whole.
       }
-    });
+    }
+
+    return null;
   }
 
   /** Everything of the room's, with what a write that was stopped half-way left. */

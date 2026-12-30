@@ -16,6 +16,8 @@ export const REFUSALS = {
   elsewhere: 4006,
   /** The game stopped working. */
   broken: 4007,
+  /** Their civilization was destroyed, and the game has been put back since without them. */
+  out: 4008,
 } as const;
 
 export type Refusal = keyof typeof REFUSALS;
