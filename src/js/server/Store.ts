@@ -101,8 +101,9 @@ export class Store {
 
     writeFileSync(`${at}.new`, packed, { mode: 0o600 });
 
-    if (!keepBefore && existsSync(at)) {
-      renameSync(at, this.#at(name, 'before.gz'));
+    // One that didn't load is put aside: it may not have been its own fault, and it is the later of the two.
+    if (existsSync(at)) {
+      renameSync(at, this.#at(name, keepBefore ? 'failed.gz' : 'before.gz'));
     }
 
     renameSync(`${at}.new`, at);
@@ -126,8 +127,13 @@ export class Store {
         const packed = await readFile(this.#at(name, SAVES[index]!));
 
         return { data: (await unpack(packed)).toString(), from: index };
-      } catch {
-        // Not there, or not whole.
+      } catch (error) {
+        const { code = '' } = error as { code?: string };
+
+        // Not there, or not whole. Anything else, such as too many files open, says nothing of the save.
+        if (code !== 'ENOENT' && !code.startsWith('Z_')) {
+          throw error;
+        }
       }
     }
 
@@ -136,9 +142,14 @@ export class Store {
 
   /** Everything of the room's, with what a write that was stopped half-way left. */
   forget(name: string): void {
-    ['json', 'json.new', 'save.gz', 'save.gz.new', 'before.gz'].forEach(
-      (what) => rmSync(this.#at(name, what), { force: true })
-    );
+    [
+      'json',
+      'json.new',
+      'save.gz',
+      'save.gz.new',
+      'before.gz',
+      'failed.gz',
+    ].forEach((what) => rmSync(this.#at(name, what), { force: true }));
   }
 
   /** Clears away what writes that were stopped half-way left: only before anything is being written. */

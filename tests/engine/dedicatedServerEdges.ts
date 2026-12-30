@@ -736,7 +736,7 @@ const run = async (): Promise<void> => {
     page = (
       room: string,
       key: string
-    ): { why: () => string; close(): void } => {
+    ): { why: () => string; say(message: unknown): void; close(): void } => {
       const messages: ((message: unknown) => void)[] = [],
         closes: (() => void)[] = [],
         shut = (): void => closes.splice(0).forEach((handler) => handler());
@@ -766,7 +766,11 @@ const run = async (): Promise<void> => {
           },
         })) ?? '';
 
-      return { why: () => why, close: shut };
+      return {
+        why: () => why,
+        say: (message) => messages.forEach((heard) => heard(message)),
+        close: shut,
+      };
     },
     says = (message: object): void =>
       void children.at(-1)!.send({ say: message }),
@@ -827,6 +831,56 @@ const run = async (): Promise<void> => {
     'and its pages connect again by themselves, to the game as it was saved',
     [stops.pages.map(({ why }) => why()), disk2.saved(nameOf(stops.key))],
     [['', ''], true]
+  );
+
+  // A computer's turn that has waited a long time for what somebody answers, and they load their page again.
+  const asks = await playing(['one', 'two']);
+
+  asks.pages[1]!.close();
+  asks.pages[0]!.say({ channel: 'nothing in particular', data: null });
+  seatSays(asks.key, 'ann', { channel: 'turnEnded' });
+  await wait(1000);
+  asks.pages[0]!.close();
+  await wait(400);
+  expect(
+    'a page that is loaded again after a long wait finds its game going on',
+    asks.child.signalCode,
+    null
+  );
+
+  const reloaded = page(asks.key, 'ann');
+
+  await wait(400);
+  expect(
+    'and stays in it',
+    [asks.child.signalCode, reloaded.why()],
+    [null, '']
+  );
+  reloaded.close();
+  await until(
+    'with nobody there for long, it is ended',
+    () => asks.child.signalCode !== null
+  );
+
+  // Everybody in it destroyed: there is nothing to put back.
+  const over = await playing([]);
+
+  over.child.kill('SIGKILL');
+  await wait(200);
+  told.length = 0;
+
+  for (let time = 1; time <= 3; time++) {
+    const late = page(over.key, 'ann');
+
+    await until('they are told each time', () => late.why() !== '');
+    expect(`and why, time ${time}`, late.why(), 'out');
+    await wait(200);
+  }
+
+  expect(
+    'with nothing loaded, or left running',
+    [told.includes('"load"'), children.at(-1)!.signalCode],
+    [false, 'SIGKILL']
   );
 
   // Somebody whose civilization was destroyed, once the game has been put back.
@@ -898,6 +952,11 @@ const run = async (): Promise<void> => {
     [await turnOf(0), await turnOf(1)],
     [3, 1]
   );
+  expect(
+    'which is put aside',
+    existsSync(join(directory, 'more', `${nameOf(deadly.key)}.failed.gz`)),
+    true
+  );
 
   // A file that can't be removed.
   await rooms2.close();
@@ -911,7 +970,7 @@ const run = async (): Promise<void> => {
     throw new Error('it can’t be removed, on purpose');
   };
   rooms2.tend(Date.now() + 2 * 60 * 60 * 1000);
-  expect('a room that can’t be removed stops nothing', tried, 3);
+  expect('a room that can’t be removed stops nothing', tried, 5);
   disk2.forget = forget;
 
   // Nothing of a room that is forgotten is left, nor of a write that never finished.
@@ -927,10 +986,17 @@ const run = async (): Promise<void> => {
         file.startsWith(oldName)
       );
 
-  ['json', 'json.new', 'save.gz', 'save.gz.new', 'before.gz'].forEach((what) =>
+  [
+    'json',
+    'json.new',
+    'save.gz',
+    'save.gz.new',
+    'before.gz',
+    'failed.gz',
+  ].forEach((what) =>
     writeFileSync(join(directory, 'data', `${oldName}.${what}`), 'x')
   );
-  expect('a room has all of these', ofOld().length, 5);
+  expect('a room has all of these', ofOld().length, 6);
   disk.forget(oldName);
   expect('and none once it is forgotten', ofOld(), []);
 

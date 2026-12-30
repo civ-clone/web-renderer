@@ -525,7 +525,19 @@ export class Room {
   async #putBack(live: Live): Promise<void> {
     live.returning = true;
 
-    const found = await this.#store.load(this.name, this.#from);
+    let found: { data: string; from: number } | null;
+
+    try {
+      found = await this.#store.load(this.name, this.#from);
+    } catch (error) {
+      // Nothing wrong with the save, as far as is known: tried again in a moment, as their pages come back.
+      console.error(`${this.name}: its save can't be read just now`, error);
+      this.#noProcessUntil = Date.now() + NO_PROCESS_FOR;
+      live.stopping = true;
+      live.child.kill('SIGKILL');
+
+      return;
+    }
 
     if (this.#live !== live || live.stopping) {
       return;
@@ -563,6 +575,14 @@ export class Room {
         playing === undefined || playing.includes(player) ? [] : [remote]
       )
     );
+
+    // Nobody has anything to come back to: they are told so, and there is nothing to play.
+    if (live.out.size === mine.length) {
+      live.stopping = true;
+      live.child.kill('SIGKILL');
+
+      return;
+    }
 
     const inIt = mine.filter(([remote]) => !live.out.has(remote)),
       seats = Object.fromEntries(
@@ -744,14 +764,18 @@ export class Room {
 
   // Whether its turns have stopped for good, though its process still answers: something failed between one player's
   //  turn and the next. With nobody here to see it, nothing need have been said to fail. While somebody is, the
-  //  computer's turn may only be waiting for what they answer.
+  //  computer's turn may only be waiting for what they answer, and may have been until they left.
   #hung(live: Live): boolean {
+    const long = (since: number): boolean =>
+      Date.now() - since > this.#times.stuckFor;
+
     return (
       live.started &&
       !live.stopping &&
       !this.#still(live) &&
-      Date.now() - live.progressed > this.#times.stuckFor &&
-      (live.failed || (live.changed && this.#pipes.size === 0))
+      long(live.progressed) &&
+      (live.failed ||
+        (live.changed && this.#pipes.size === 0 && long(this.#emptySince)))
     );
   }
 
