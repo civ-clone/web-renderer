@@ -14,6 +14,7 @@ import TerrainAbstract from './TerrainAbstract';
 import { Tile } from '@civ-clone/ui-protocol/types';
 import { isDrawable } from '@civ-clone/ui-assets/lib/imageSize';
 import { onPreloadedImagesChanged } from '@civ-clone/ui-assets/lib/getPreloadedImage';
+import LatestUsed from '../../lib/LatestUsed';
 import { s } from '@dom111/element';
 
 // The composed coast tile is a pure function of the tileset and the 8-neighbour
@@ -24,9 +25,10 @@ import { s } from '@dom111/element';
 const coastTileCache = new Map<string, HTMLCanvasElement>();
 
 // A ground drawn by corners is kept put together too, by the pictures on it. There are far more ways those can meet, so
-//  only as many as fill a large screen a few times over, those drawn the longest ago dropped first.
-const groundTileCache = new Map<string, HTMLCanvasElement>(),
-  GROUND_TILES = 1024;
+//  only so many are, the ones drawn the latest: enough for every tile of a 3840 × 2160 px map of tiles
+//  128 × 64 px, some 80 MB when full. A map showing more tiles than that puts some together again each time it's all
+//  drawn.
+const groundTileCache = new LatestUsed<HTMLCanvasElement>(2560);
 
 onPreloadedImagesChanged(() => {
   coastTileCache.clear();
@@ -214,8 +216,6 @@ export class Landscape extends TerrainAbstract {
       kept = groundTileCache.get(key);
 
     if (kept !== undefined) {
-      groundTileCache.delete(key);
-      groundTileCache.set(key, kept);
       this.putImage(kept, offsetX, offsetY);
 
       return;
@@ -238,12 +238,6 @@ export class Landscape extends TerrainAbstract {
 
     if (complete) {
       groundTileCache.set(key, image);
-
-      if (groundTileCache.size > GROUND_TILES) {
-        const [oldest] = groundTileCache.keys();
-
-        groundTileCache.delete(oldest!);
-      }
     }
 
     this.putImage(image, offsetX, offsetY);

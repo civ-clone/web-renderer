@@ -29,11 +29,13 @@ import {
   cornerSprites,
 } from '../../packages/map/lib/cornerGround';
 import Landscape from '@civ-clone/ui-map/components/Map/Landscape';
-import { Tile } from '@civ-clone/ui-protocol/types';
+import LatestUsed from '../../packages/map/lib/LatestUsed';
+import { PlayerTile, Tile } from '@civ-clone/ui-protocol/types';
 import World from '@civ-clone/ui-client/lib/World';
-import { createTopology } from '@civ-clone/core-world/topologies';
+import cityMapLayout from '@civ-clone/ui-map/lib/cityMapLayout';
 import { getPreloadedImage } from '@civ-clone/ui-assets/lib/getPreloadedImage';
 import isoJson from './fixtures/iso-tileset.json';
+import topologyFor from '@civ-clone/ui-client/lib/topologyFor';
 
 useSoftwareCanvases();
 
@@ -124,7 +126,6 @@ expect(
 
 const WIDTH = 6,
   HEIGHT = 8,
-  topology = createTopology('staggered-iso', WIDTH, HEIGHT),
   terrains = ['Grassland', 'Tundra', 'Desert', 'Hills', 'Ocean', 'Ocean'],
   // A small, plain generator, so each world is the same every run.
   random = (seed: number) => () => {
@@ -132,59 +133,76 @@ const WIDTH = 6,
 
     return seed / 0x80000000;
   },
-  makeWorld = (terrainAt: (x: number, y: number) => string): World => {
-    const isWater = (x: number, y: number) => terrainAt(x, y) === 'Ocean',
-      tiles: Tile[] = [];
+  // What the engine says of a world whose terrain is `rows`: 'Unknown' for a tile not seen, so not sent.
+  worldData = (rows: string[][], wraps = true) => {
+    const size = {
+        width: rows[0]!.length,
+        height: rows.length,
+        topologyId: 'staggered-iso',
+        wrapsX: wraps,
+        wrapsY: wraps,
+      },
+      topology = topologyFor(size),
+      isWater = (x: number, y: number) => rows[y]![x] === 'Ocean';
 
-    for (let y = 0; y < HEIGHT; y++) {
-      for (let x = 0; x < WIDTH; x++) {
-        const terrain = terrainAt(x, y);
+    return {
+      ...size,
+      tiles: rows.flatMap((row, y) =>
+        row.flatMap((terrain, x) =>
+          terrain === 'Unknown'
+            ? []
+            : [
+                {
+                  _: 'Tile',
+                  id: `Tile-${x}-${y}`,
+                  x,
+                  y,
+                  city: null,
+                  units: [],
+                  goodyHut: null,
+                  improvements: [],
+                  yields: [],
+                  // As the engine works it out, from tiles the player may not have seen.
+                  isCoast:
+                    isWater(x, y) &&
+                    topology.directions().some((way) => {
+                      const next = topology.neighbour(x, y, way);
 
-        if (terrain === 'Unknown') {
-          continue;
-        }
-
-        tiles.push({
-          _: 'Tile',
-          id: `Tile-${x}-${y}`,
-          x,
-          y,
-          city: null,
-          units: [],
-          goodyHut: null,
-          improvements: [],
-          // As the engine works it out, from tiles the player may not have seen.
-          isCoast:
-            isWater(x, y) &&
-            topology
-              .directions()
-              .some((way) => !isWater(...topology.neighbour(x, y, way)!)),
-          isLand: !isWater(x, y),
-          isWater: isWater(x, y),
-          terrain: { _: terrain, features: [] },
-        } as unknown as Tile);
-      }
-    }
-
-    return new World({
-      width: WIDTH,
-      height: HEIGHT,
-      tiles,
-      topologyId: 'staggered-iso',
-    } as any);
+                      return next !== null && !isWater(...next);
+                    }),
+                  isLand: !isWater(x, y),
+                  isWater: isWater(x, y),
+                  terrain: { _: terrain, features: [] },
+                } as unknown as PlayerTile,
+              ]
+        )
+      ),
+    };
   },
-  mixed = (seed: number, unseen = 0): string[][] => {
+  worldOf = (rows: string[][], wraps = true): World =>
+    new World(worldData(rows, wraps) as any),
+  makeWorld = (terrainAt: (x: number, y: number) => string): World =>
+    worldOf(
+      Array.from({ length: HEIGHT }, (_, y) =>
+        Array.from({ length: WIDTH }, (_, x) => terrainAt(x, y))
+      )
+    ),
+  mixed = (
+    seed: number,
+    unseen = 0,
+    width = WIDTH,
+    height = HEIGHT
+  ): string[][] => {
     const next = random(seed);
 
-    return Array.from({ length: HEIGHT }, () =>
-      Array.from({ length: WIDTH }, () =>
+    return Array.from({ length: height }, () =>
+      Array.from({ length: width }, () =>
         next() < unseen
           ? 'Unknown'
           : terrains[Math.floor(next() * terrains.length)]!
       )
     );
   },
-  worldOf = (rows: string[][]) => makeWorld((x, y) => rows[y]![x]!),
   each = (visit: (x: number, y: number) => void) => {
     for (let y = 0; y < HEIGHT; y++) {
       for (let x = 0; x < WIDTH; x++) {
@@ -204,17 +222,24 @@ const WIDTH = 6,
 
 // Each picture by its north tile, and which of the four on each of its tiles it is: the top one on its south tile, and
 //  so on, in the order `cornerGround` gives them.
-const sharing = (x: number, y: number): [number, number, number][] => [
-    [x, y, 2],
-    [...topology.neighbour(x, y, 'sw')!, 1],
-    [...topology.neighbour(x, y, 'se')!, 3],
-    [...topology.neighbour(x, y, 's')!, 0],
-  ],
+const sharing = (
+    world: World,
+    x: number,
+    y: number
+  ): [number, number, number][] =>
+    (
+      [
+        [[x, y], 2],
+        [world.topology().neighbour(x, y, 'sw'), 1],
+        [world.topology().neighbour(x, y, 'se'), 3],
+        [world.topology().neighbour(x, y, 's'), 0],
+      ] as const
+    ).flatMap(([at, part]) => (at === null ? [] : [[at[0]!, at[1]!, part]])),
   disagreements = (world: World): string[] => {
     const found: string[] = [];
 
     each((x, y) => {
-      const sprites = sharing(x, y)
+      const sprites = sharing(world, x, y)
         .filter(([x, y]) => isSeen(world, x, y))
         .map(([x, y, part]) => groundOf(world, x, y)[part]!.sprite);
 
@@ -227,13 +252,136 @@ const sharing = (x: number, y: number): [number, number, number][] => [
   };
 
 expect(
-  'the four tiles a picture lies across all pick the same one, seen or not, over the seam and on odd and even rows',
+  'the four tiles a picture lies across all pick the same one, seen or not, over the seam or beside an edge, on odd and even rows',
   [1, 2, 3, 4, 5].flatMap((seed) => [
+    ...disagreements(worldOf(mixed(seed), false)),
+    ...disagreements(worldOf(mixed(seed, 0.3), false)),
     ...disagreements(worldOf(mixed(seed))),
     ...disagreements(worldOf(mixed(seed, 0.3))),
   ]),
   []
 );
+
+{
+  // A desert whose neighbours are told apart: written out by hand, as everything else here compares the code's answers
+  //  with each other. An odd row, so half a tile to the right of those above and below.
+  const around: { [place: string]: string } = {
+      '2,3': 'Desert',
+      '2,1': 'Ocean', // n
+      '3,2': 'Grassland', // ne
+      '3,3': 'Tundra', // e
+      '3,4': 'Ocean', // se
+      '2,5': 'Tundra', // s
+      '2,4': 'Grassland', // sw
+      '1,3': 'Ocean', // w
+      '2,2': 'Tundra', // nw
+    },
+    world = makeWorld((x, y) => around[`${x},${y}`] ?? 'Grassland');
+
+  expect(
+    'each corner has the picture of the four tiles that meet there, each in its own place in it',
+    groundOf(world, 2, 3).map(({ at: { x, y }, sprite }) => [x, y, sprite]),
+    [
+      [0, -16, 'corners/composed/coast-tundra-grassland-desert'],
+      [32, 0, 'corners/composed/grassland-desert-tundra-coast'],
+      [0, 16, 'corners/composed/desert-grassland-coast-tundra'],
+      [-32, 0, 'corners/composed/tundra-coast-desert-grassland'],
+    ]
+  );
+}
+
+{
+  // One island, at 2,3: the water round it is coast, and past that it's open.
+  const world = makeWorld((x, y) => (x === 2 && y === 3 ? 'Tundra' : 'Ocean')),
+    names = (x: number, y: number) =>
+      groundOf(world, x, y).map(({ sprite }) => sprite);
+
+  expect(
+    'water is coast round the land, and open sea past it',
+    [names(5, 7), names(2, 5)],
+    [
+      Array(4).fill('corners/cs/1111'),
+      [
+        'corners/tgc/0222',
+        'corners/cs/0011',
+        'corners/cs/0111',
+        'corners/cs/0101',
+      ],
+    ]
+  );
+}
+
+{
+  // A city on 5,6 of a larger world, over its seams too, with the two tiles round it in each direction.
+  const wrong: string[] = [];
+  let parts = 0;
+
+  [
+    [5, 6],
+    [0, 1],
+    [11, 15],
+  ].forEach(([cityX, cityY]) =>
+    [0, 0.3].forEach((unseen) => {
+      const rows = mixed(cityX! + 20, unseen, 12, 16);
+
+      rows[cityY!]![cityX!] = 'Grassland';
+
+      const data = worldData(rows),
+        world = new World(data as any),
+        topology = world.topology(),
+        near = new Set([`${cityX},${cityY}`]);
+
+      [1, 2].forEach(() =>
+        [...near].forEach((place) => {
+          const [x, y] = place.split(',').map(Number);
+
+          topology
+            .directions()
+            .forEach((way) =>
+              near.add(topology.neighbour(x!, y!, way)!.join())
+            );
+        })
+      );
+
+      const layout = cityMapLayout({
+          player: { world: data },
+          tile: data.tiles.find(({ x, y }) => x === cityX && y === cityY),
+          tiles: data.tiles.filter(({ x, y }) => near.has(`${x},${y}`)),
+          tilesWorked: [],
+        } as any),
+        small = new World(
+          {
+            width: layout.width,
+            height: layout.height,
+            tiles: layout.tiles,
+            topologyId: 'staggered-iso',
+          } as any,
+          layout.context
+        );
+
+      layout.tiles.forEach((tile) => {
+        const { x, y } = tile.worldPosition!,
+          there = groundOf(world, x, y);
+
+        cornerGround(tile, tileset, ground, (way) =>
+          small.getNeighbour(tile, way)
+        ).forEach(({ sprite }, part) => {
+          parts++;
+
+          if (sprite !== there[part]!.sprite) {
+            wrong.push(`${x},${y} ${part}: ${sprite}, ${there[part]!.sprite}`);
+          }
+        });
+      });
+    })
+  );
+
+  expect(
+    'a city’s tiles have the same pictures on its screen as on the map',
+    [wrong, parts > 300],
+    [[], true]
+  );
+}
 
 {
   // Alone in what's been seen, a tile is all its own ground, and says nothing about what's round it.
@@ -553,6 +701,21 @@ const rowStep = tileHeight / 2,
   );
 }
 
+{
+  const kept = new LatestUsed<number>(2);
+
+  kept.set('a', 1);
+  kept.set('b', 2);
+  kept.get('a');
+  kept.set('c', 3);
+
+  expect(
+    'of what is kept put together, the one not drawn for the longest makes way',
+    ['a', 'b', 'c'].map((key) => kept.get(key) ?? null),
+    [1, null, 3]
+  );
+}
+
 // --- What a tileset can say ------------------------------------------------------------------------------------------
 
 const refused = (json: unknown): string | null => {
@@ -575,6 +738,7 @@ expect(
     json({ composed: 'corners/composed' }),
     json({ sheets: { ...corners.sheets, many: Array(11).fill('coast') } }),
     json({ sheets: { ...corners.sheets, none: [] } }),
+    json({ sheets: { ...corners.sheets, dash: ['flood-plain'] } }),
     json({ uniform: { desert: 'tgc' } }),
     json({ uniform: { desert: 'toString' } }),
     json({ water: { coast: 'coast', open: 'lake' } }),
@@ -591,6 +755,7 @@ expect(
     'families.base.corners.composed must have {grounds}, so that each of its pictures has a sprite of its own.',
     'families.base.corners.sheets.many must have 10 grounds at most.',
     "families.base.corners.sheets must list each sheet's grounds.",
+    'families.base.corners.sheets.dash has "flood-plain", but a ground must have no "-" in it.',
     'families.base.corners.uniform.desert is "tgc", which is not one of its sheets with that ground.',
     'families.base.corners.uniform.desert is "toString", which is not one of its sheets with that ground.',
     'families.base.corners.water.open is "lake", which none of its sheets has.',

@@ -126,13 +126,15 @@ export const cornerGround = (
       grounds = round.map((tile) => groundOf(tile, tileset, corners)),
       // What isn't seen is drawn as if it were the first of them that is, which is the same for each tile that draws a
       //  part of this picture, and gives nothing away. The tile itself is seen.
-      seen = grounds.find((ground) => ground !== null)!,
+      first = grounds.findIndex((ground) => ground !== null),
+      seen = grounds[first]!,
       sprites = cornerSprites(
         corners,
         grounds.map((ground) => ground ?? seen)
       ),
-      // Picked by where the picture is in the world, its north tile's place: again the same for each tile.
-      { x, y } = round[0]!.worldPosition ?? round[0]!;
+      // Picked by where that same tile is in the world, and which of the four it is: again the same for each tile, and
+      //  on the city screen's map, which knows where its tiles are in the world but not where one not seen would be.
+      { x, y } = round[first]!.worldPosition ?? round[first]!;
 
     return {
       at: {
@@ -140,7 +142,8 @@ export const cornerGround = (
         y: down * tileset.tile.height,
       },
       // A hash is under 1, so it's one of them.
-      sprite: sprites[Math.floor(squareHash(x, y, 5) * sprites.length)]!,
+      sprite:
+        sprites[Math.floor(squareHash(x, y, 5 + first) * sprites.length)]!,
     };
   });
 

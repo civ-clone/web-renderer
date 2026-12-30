@@ -178,7 +178,8 @@ export interface BaseFamily {
  *  tileset has no `coast`. `land` and `ocean` are still each terrain's whole tile, shown where a tile is on its own (an
  *  order's icon), and under a picture that isn't there.
  *
- * A ground is a word of the tileset's: a land terrain's as in `{terrain}` (`names.terrain`, `under`), or one of `water`.
+ * A ground is a word of the tileset's: a land terrain's as in `{terrain}` (`names.terrain`, `under`), or one of `water`. It has no
+ *  `-` in it.
  */
 export interface GroundCorners {
   /**
@@ -849,6 +850,17 @@ export const readDescriptor = (json: unknown): TilesetDescriptor => {
     Object.entries(sheets).forEach(([sheet, has]) => {
       if (has.length > 10) {
         refuse(`${where}.sheets.${sheet} must have 10 grounds at most.`);
+      }
+
+      // `{grounds}` has it between them, so with one in a ground two pictures could have one name.
+      const dashed = has.find((ground) => ground.includes('-'));
+
+      if (dashed !== undefined) {
+        refuse(
+          `${where}.sheets.${sheet} has ${JSON.stringify(
+            dashed
+          )}, but a ground must have no "-" in it.`
+        );
       }
     });
 

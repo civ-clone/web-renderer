@@ -228,7 +228,7 @@
                   "allOf": [{ "$ref": "#/$defs/sprite" }]
                 },
                 "sheets": {
-                  "description": "By sheet, its grounds in the order of their digits. A sheet has a picture of every way they can meet. One with a ground twice is only used as a uniform one.",
+                  "description": "By sheet, its grounds in the order of their digits. A sheet has a picture of every way they can meet. One with a ground twice is only used as a uniform one. A ground has no - in it.",
                   "type": "object",
                   "additionalProperties": {
                     "type": "array",
