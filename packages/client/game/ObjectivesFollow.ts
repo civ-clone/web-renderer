@@ -30,6 +30,8 @@ const NOTICES = ['Objective.completed', 'Objective.failed', 'Objective.active'];
 export type ObjectivesFollowed = {
   /** The page's player now. */
   player: () => Player;
+  /** How many years a turn is, where the worker says so (`GameData.yearsPerTurn`): a part of a year. */
+  yearsPerTurn?: () => number | null;
   /** Runs `listener` after each update of the game's data, and gives back what stops it. */
   onUpdated: (listener: () => void) => () => void;
   /** Shows a notice, as one the worker sends is shown. */
@@ -55,7 +57,15 @@ export type ObjectivesFollowed = {
  */
 export const followObjectives = (
   scope: GameScope,
-  { player, onUpdated, notify, open, fresh, observing }: ObjectivesFollowed
+  {
+    player,
+    yearsPerTurn = (): null => null,
+    onUpdated,
+    notify,
+    open,
+    fresh,
+    observing,
+  }: ObjectivesFollowed
 ): { begin: () => void; dispose: () => void } => {
   const watch = new ObjectiveWatch(),
     openReport = (): void => open(OBJECTIVES_REPORT);
@@ -86,7 +96,7 @@ export const followObjectives = (
           label: 'ObjectivesReport.title',
           group: 'reports' as const,
           lines: ({ player }: { player: Player }) =>
-            objectiveLines(objectivesOf(player)),
+            objectiveLines(objectivesOf(player), yearsPerTurn()),
         },
         keyFree = ((): boolean => {
           try {
@@ -116,7 +126,7 @@ export const followObjectives = (
           void scope.register(playerStats, OBJECTIVES_REPORT, {
             order: 70,
             figure: ({ player }) =>
-              objectiveFigure(objectivesOf(player), opens),
+              objectiveFigure(objectivesOf(player), opens, yearsPerTurn()),
           })
       );
 
@@ -127,7 +137,7 @@ export const followObjectives = (
             noticeStories,
             OBJECTIVES_REPORT,
             (notification, { player }) =>
-              objectiveStory(notification, objectivesOf(player))
+              objectiveStory(notification, objectivesOf(player), yearsPerTurn())
           )
       );
 

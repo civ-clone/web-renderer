@@ -242,6 +242,25 @@ i18next.addResources('en', 'default', {
   // The two turns of a year, in a game with two turns to the year: `year` is the year as it is said above.
   'GameDetails.half-year_early': 'Early {{year}}',
   'GameDetails.half-year_late': 'Late {{year}}',
+  // A day, in a game whose turns are shorter than a month, and the time of it, where they're shorter than a day.
+  'GameDetails.date_bce':
+    '{{day}} {{month}} {{year, number(useGrouping: false)}} BCE',
+  'GameDetails.date_ce':
+    '{{day}} {{month}} {{year, number(useGrouping: false)}}',
+  'GameDetails.date-time': '{{date}}, {{time}}',
+  'GameDetails.time': '{{hours}}:{{minutes}}',
+  'GameDetails.month.1': 'January',
+  'GameDetails.month.2': 'February',
+  'GameDetails.month.3': 'March',
+  'GameDetails.month.4': 'April',
+  'GameDetails.month.5': 'May',
+  'GameDetails.month.6': 'June',
+  'GameDetails.month.7': 'July',
+  'GameDetails.month.8': 'August',
+  'GameDetails.month.9': 'September',
+  'GameDetails.month.10': 'October',
+  'GameDetails.month.11': 'November',
+  'GameDetails.month.12': 'December',
   'GameDetails.year_bce': '{{year, number(useGrouping: false)}} BCE',
   'GameDetails.year_ce': '{{year, number(useGrouping: false)}} CE',
   'Progress.per-turn': '{{count, number}} / turn',

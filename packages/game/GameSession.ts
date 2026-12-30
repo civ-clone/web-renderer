@@ -296,6 +296,7 @@ export class GameSession {
       //  have their keys first.
       const objectives = followObjectives(this.#scope, {
         player: () => this.#gameState.data().player,
+        yearsPerTurn: () => this.#gameState.data()?.yearsPerTurn ?? null,
         onUpdated: (listener) => this.#gameState.onUpdated(listener),
         notify: (notification) => this.#gameNotification(notification),
         open: (id) =>
