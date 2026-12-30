@@ -9,7 +9,7 @@ import type { Config } from './config';
 import { Duplex, pipeline } from 'stream';
 import type { RoomPipe } from './Room';
 import codec from '@civ-clone/ui-network/lib/codec';
-import { networkAsked } from '@civ-clone/ui-network/lib/networkAsked';
+import { multiplayerAsked } from '@civ-clone/ui-client/lib/multiplayer';
 import { readSetup } from './setup';
 import { serverLink } from '@civ-clone/ui-network/lib/serverLink';
 import { timingSafeEqual, createHash } from 'crypto';
@@ -95,7 +95,7 @@ const bodyOf = (request: IncomingMessage): Promise<unknown> =>
     });
   });
 
-// What the server's own address shows by itself, without the `?p2p=1` its links carry: the game's menu there would offer
+// What the server's own address shows by itself, without the `?multiplayer=1` its links carry: the game's menu there would offer
 //  nothing of the server's, as if it weren't one.
 const NO_LINK = `<!doctype html>
 <html lang="en">
@@ -135,7 +135,7 @@ const servePage = (
 
   if (
     file === 'index.html' &&
-    !networkAsked((request.url ?? '').split('?')[1] ?? '')
+    !multiplayerAsked((request.url ?? '').split('?')[1] ?? '')
   ) {
     response.writeHead(200, {
       'Content-Type': TYPES['.html']!,
@@ -423,7 +423,7 @@ export const serve = (
           map = asked.map === undefined ? '' : `&map=${asked.map}`;
 
         answer(response, 201, {
-          link: serverLink(`${config.address}/?p2p=1${map}`, {
+          link: serverLink(`${config.address}/?multiplayer=1${map}`, {
             server: socketAddress,
             room,
           }),

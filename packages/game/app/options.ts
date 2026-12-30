@@ -9,7 +9,7 @@ import {
 import { MAP_OPTION } from '@civ-clone/ui-client/lib/map3dOptions';
 import { hasWebGL2 } from '@civ-clone/ui-client/lib/map3dChoice';
 import { optionDefaults } from '@civ-clone/ui-client/lib/gameOptions';
-import severalPeopleAsked from '@civ-clone/ui-client/lib/severalPeople';
+import multiplayerAsked from '@civ-clone/ui-client/lib/multiplayer';
 import { instance as options } from '@civ-clone/ui-platform/GameOptionsRegistry';
 
 /**
@@ -19,7 +19,7 @@ import { instance as options } from '@civ-clone/ui-platform/GameOptionsRegistry'
  */
 const startOnMapAsked = (search: string, drawable: () => boolean): void => {
   if (
-    severalPeopleAsked(search) &&
+    multiplayerAsked(search) &&
     new URLSearchParams(search).get('map') === '3d' &&
     drawable()
   ) {

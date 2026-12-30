@@ -117,7 +117,17 @@ export class MainMenu extends Element {
             extra.textContent = label();
 
             return h(extra, {
-              click: once(() => action(() => this.remove())),
+              click: once(() =>
+                action(
+                  () => this.remove(),
+                  (preset) =>
+                    void GameSetupWindow.ask(
+                      this.#transport,
+                      () => this.remove(),
+                      preset
+                    ).catch(unlessRequestFailed)
+                )
+              ),
             });
           }),
           h(

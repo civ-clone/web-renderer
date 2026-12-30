@@ -29,6 +29,7 @@
     "./components/ResumeGameWindow": "./components/ResumeGameWindow.ts",
     "./components/gameMenuButton": "./components/gameMenuButton.ts",
     "./components/howToPlayPrompt": "./components/howToPlayPrompt.ts",
+    "./components/multiplayer": "./components/multiplayer.ts",
     "./components/newGame": "./components/newGame.ts",
     "./components/repairSave": "./components/repairSave.ts",
     "./components/scenarios": "./components/scenarios.ts",

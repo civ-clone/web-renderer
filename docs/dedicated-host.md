@@ -2,7 +2,7 @@
 
 The design and the running of a dedicated host ([#165](https://github.com/civ-clone/web-renderer/issues/165)): the
 engine on a machine no player controls. It is a first version. Nothing in the game offers it, and a page joins one only
-with `?p2p=1`, which its links carry.
+with `?multiplayer=1`, which its links carry (`?p2p=1` in those made before 2026-12-30, which still work).
 
 Next to hosting in a player's browser ([network-play.md](network-play.md)):
 

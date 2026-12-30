@@ -156,10 +156,12 @@ const run = async (): Promise<void> => {
     'but not for a link with more in its address, or its own way of saying yes',
     (
       await Promise.all(
-        ['/?theme=x&p2p=1', '/?p2p=true'].map((path) => ask(path))
+        ['/?theme=x&p2p=1', '/?p2p=true', '/?multiplayer=1'].map((path) =>
+          ask(path)
+        )
       )
     ).map(({ text }) => text),
-    Array(2).fill('<title>the page</title>')
+    Array(3).fill('<title>the page</title>')
   );
   expect(
     'the games at once are what three quarters of the machine holds at twice a game’s heap',
@@ -233,7 +235,7 @@ const run = async (): Promise<void> => {
       earth: false,
       difficulty: 'Prince',
     },
-    page: '?p2p=1',
+    page: '?multiplayer=1',
   });
   expect(
     'a size is by name, on any grid',
@@ -257,7 +259,7 @@ const run = async (): Promise<void> => {
         earth: false,
         difficulty: 'King',
       },
-      page: '?p2p=1&map=3d',
+      page: '?multiplayer=1&map=3d',
     }
   );
   expect(

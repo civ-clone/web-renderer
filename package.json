@@ -313,6 +313,7 @@
     "test:saved-game": "node tools/saved-game.js",
     "test:browser-saves": "node tools/saved-game.js browserSaves",
     "test:title-menu": "node tools/saved-game.js titleMenu",
+    "test:multiplayer": "node tools/saved-game.js multiplayer",
     "test:scenarios": "node tools/saved-game.js scenarios",
     "test:power": "node tools/run-suite.js engine power",
     "test:specialists": "node tools/run-suite.js engine specialists",

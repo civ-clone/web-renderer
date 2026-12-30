@@ -96,7 +96,7 @@ const backedOut = (hosted: HostedGuests): void => {
  * plays in a computer player's place.
  */
 export class HostWindow extends NotificationWindow {
-  // The one open, if any: the menu's item and the page opening both ask for it.
+  // The one open, if any: the menu's item can be chosen again while it shows.
   static #open: HostWindow | null = null;
 
   /** Shows the window for `hosted`, or the one already showing. */

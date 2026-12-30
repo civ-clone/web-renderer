@@ -20,6 +20,7 @@ import {
   setUnofferedSets,
 } from '@civ-clone/ui-menus/lib/pluginSets';
 import { setScenarios } from '@civ-clone/ui-menus/lib/scenarios';
+import { multiplayerMenuExtra } from '@civ-clone/ui-menus/components/multiplayer';
 import { scenariosMenuExtra } from '@civ-clone/ui-menus/components/scenarios';
 import {
   defaultSet,
@@ -32,8 +33,10 @@ import uiPageParts from './uiPackages';
 import GuestWorker from '@civ-clone/ui-network/GuestWorker';
 import { NotificationWindow } from '@civ-clone/ui-component-window/NotificationWindow';
 import HostWindow from '@civ-clone/ui-network/components/HostWindow';
+import JoinLinkWindow from '@civ-clone/ui-network/components/JoinLinkWindow';
 import NameWindow from '@civ-clone/ui-network/components/NameWindow';
 import hostGames from '@civ-clone/ui-network/hostGames';
+import hostWhenAsked from '@civ-clone/ui-network/lib/hostWhenAsked';
 import joinGame from '@civ-clone/ui-network/joinGame';
 import hostLost, { CopyUses } from '@civ-clone/ui-network/hostLost';
 import {
@@ -41,18 +44,16 @@ import {
   handOverSave,
   saveFile,
 } from '@civ-clone/ui-menus/lib/savedGame';
-import {
-  hasGameLink,
-  networkAsked,
-} from '@civ-clone/ui-network/lib/networkAsked';
+import { hasGameLink, openGameLink } from '@civ-clone/ui-network/lib/gameLink';
+import multiplayerAsked from '@civ-clone/ui-client/lib/multiplayer';
 import { refusalIn } from '@civ-clone/ui-network/lib/refusals';
 import prepareStart from '@civ-clone/ui-client/lib/startPreparation';
 import showStartFailure from '@civ-clone/ui-game/app/startFailure';
 import {
   addMainMenuExtra,
   canOpenNewGame,
-  onNewGameWay,
 } from '@civ-clone/ui-client/lib/mainMenu';
+import { beginProgress } from '@civ-clone/ui-platform/lib/progress';
 import { t } from 'i18next';
 import { version } from '../../build.json';
 
@@ -98,9 +99,9 @@ const local = () =>
     { replay: ['setOption'] }
   );
 
-// A game played from more than one page (#162), not offered yet: only under `?p2p=1`. Without it nothing here runs,
-//  and the connecting code is never fetched.
-const network = networkAsked(window.location.search),
+// A game played from more than one page (#162), not offered yet: only under `?multiplayer=1`. Without it nothing here
+//  runs, and with it the connecting code is fetched once a game is hosted or joined.
+const network = multiplayerAsked(window.location.search),
   joining = network && hasGameLink(window.location.hash);
 
 // What a server (#165) said when it wouldn't have this page, in words; and any other error as it is.
@@ -191,32 +192,43 @@ if (joining) {
     .catch((error) => showStartFailure(whyRefused(error)));
 } else {
   const transport = local(),
-    // The room, and the link to it: begun at once, and shown once the menu is up.
-    hosting = network ? hostGames(transport, window.location.href) : null,
-    invite = (): void =>
-      void hosting
-        ?.then((hosted) => HostWindow.show(hosted))
-        .catch((error): void => {
-          // Said, where the menu's item would otherwise do nothing: no room could be opened, so there is no link.
-          console.error(error);
+    // The room, and the link to it: opened the first time it is asked for.
+    host = hostWhenAsked({
+      open: async () => {
+        const opening = beginProgress('Network.Host.opening');
 
-          new NotificationWindow(
-            t('Network.Host.title'),
-            t('Network.Host.failed')
-          );
-        });
+        try {
+          return await hostGames(transport, window.location.href);
+        } finally {
+          opening.end();
+        }
+      },
+      // The menu is still there, and nothing has been opened over it.
+      mayShow: () =>
+        canOpenNewGame() &&
+        document.querySelector('dialog[open]:not(.loading)') === null,
+      show: (hosted) => HostWindow.show(hosted),
+      // Said, where the menu's item would otherwise do nothing: no room could be opened, so there is no link.
+      failed: (error): void => {
+        console.error(error);
+
+        new NotificationWindow(
+          t('Network.Host.title'),
+          t('Network.Host.failed')
+        );
+      },
+    });
 
   // Scenarios (#2353), beside New Game in either interface's menu, while there is one to play here.
   addMainMenuExtra(scenariosMenuExtra(() => transport));
 
-  if (hosting !== null) {
-    // The way back to the link, from the menu, for as long as it offers a new game.
-    addMainMenuExtra({
-      name: 'network-host',
-      label: () => t('Network.Menu.invite'),
-      hotkey: () => t('Network.Menu.key.invite'),
-      action: invite,
-    });
+  if (network) {
+    addMainMenuExtra(
+      multiplayerMenuExtra(() => transport, {
+        host: () => void host(),
+        join: () => void new JoinLinkWindow((link) => openGameLink(link)),
+      })
+    );
   }
 
   // The game behind the menu has a worker of its own, which the page's game never hears.
@@ -232,26 +244,5 @@ if (joining) {
         end: () => worker.terminate(),
       };
     },
-  })
-    .init()
-    .then((): void => {
-      if (hosting === null) {
-        return;
-      }
-
-      // Shown over the menu that can start a game, as soon as there is one: not over a save that loaded as the
-      //  page opened.
-      if (canOpenNewGame()) {
-        invite();
-
-        return;
-      }
-
-      const stop = onNewGameWay((): void => {
-        if (canOpenNewGame()) {
-          stop();
-          invite();
-        }
-      });
-    });
+  }).init();
 }

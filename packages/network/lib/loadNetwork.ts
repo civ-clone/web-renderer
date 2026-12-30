@@ -27,6 +27,7 @@ export const loadNetwork = (): Promise<Network> =>
       const network = loaded();
 
       if (network === undefined) {
+        loading = null;
         reject(new Error('dist/network.js put nothing on the page'));
 
         return;

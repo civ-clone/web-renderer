@@ -3,6 +3,8 @@
 //  is the one that can take a game down and open the menu again; before it has, or on a page that can't, the way back
 //  is still a reload.
 
+import type { GameSetupPreset } from './gameSetup';
+
 /** Takes the game down and opens the main menu again, on the same page. */
 export type MainMenuReturn = () => void;
 
@@ -42,14 +44,20 @@ export const whileOpen = (): (() => boolean) => {
   return (): boolean => left === opened;
 };
 
+/** Opens the interface's own game setup, as Customise… does, with what `preset` says of it. */
+export type SetUpGame = (preset?: GameSetupPreset) => void;
+
 /** Something the main menu offers that isn't the menu's own to know of, each word read as the menu is built. */
 export type MainMenuExtra = {
   name: string;
   label: () => string;
   /** The key that does the same, as one letter. */
   hotkey: () => string;
-  /** Given what takes the menu away, for something that starts a game (#2353), as the menu's own New Game is. */
-  action: (finished: () => void) => void;
+  /**
+   * Given what takes the menu away, for something that starts a game (#2353), as the menu's own New Game is; and what
+   *  opens the game setup, for something that starts one there (#162).
+   */
+  action: (finished: () => void, setUp: SetUpGame) => void;
   /** Whether the menu offers it, asked as the menu is built: always, where this isn't given. */
   shown?: () => boolean;
 };
