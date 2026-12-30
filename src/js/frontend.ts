@@ -206,14 +206,8 @@ if (joining) {
           );
         });
 
-  // Scenarios (#2353), beside New Game in either interface's menu, while there is one to play here: not offered yet,
-  //  so only where the address asks for them (`?scenarios=1`).
-  addMainMenuExtra(
-    scenariosMenuExtra(
-      () => transport,
-      () => window.location.search
-    )
-  );
+  // Scenarios (#2353), beside New Game in either interface's menu, while there is one to play here.
+  addMainMenuExtra(scenariosMenuExtra(() => transport));
 
   if (hosting !== null) {
     // The way back to the link, from the menu, for as long as it offers a new game.

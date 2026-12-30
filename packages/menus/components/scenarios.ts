@@ -21,8 +21,8 @@ import { gameFailed, playGame } from '../lib/pluginSets';
 import {
   ScenarioChoice,
   askScenarios,
+  hasScenarios,
   scenarioChoices,
-  scenariosOffered,
 } from '../lib/scenarios';
 import { gameTitle } from '../lib/gameNames';
 import { FinishedHandler, startNewGame } from './newGame';
@@ -204,18 +204,14 @@ export const askScenario = (
     .catch(unlessRequestFailed);
 };
 
-/**
- * Scenarios, as the main menu's item beside New Game in either interface, with its key: there only while the page's
- *  address asks for scenarios (`search`, read as the menu is built) and there is one to play here.
- */
+/** Scenarios, as the main menu's item beside New Game in either interface, with its key, while there is one to play here. */
 export const scenariosMenuExtra = (
-  transport: () => Transport,
-  search: () => string
+  transport: () => Transport
 ): MainMenuExtra => ({
   name: 'scenarios',
   label: () => t('Scenarios.menu'),
   hotkey: () => t('Scenarios.key'),
-  shown: () => scenariosOffered(search()),
+  shown: () => hasScenarios(),
   action: (finished) => askScenario(transport(), finished),
 });
 
