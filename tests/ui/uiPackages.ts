@@ -42,6 +42,8 @@ import {
   cityWindows,
 } from '@civ-clone/ui-client/lib/cityWindows';
 import { linksFrom, noticeLinks } from '@civ-clone/ui-client/lib/noticeLinks';
+import { noticeStories, storyOf } from '@civ-clone/ui-client/lib/noticeStories';
+import { storyStyle, storyStyles } from '@civ-clone/ui-client/lib/stories';
 import { talksChoices } from '@civ-clone/ui-client/lib/talksChoices';
 import { closeOpened } from '@civ-clone/ui-platform/lib/opened';
 import { citySections } from '@civ-clone/ui-client/lib/citySections';
@@ -399,6 +401,16 @@ const run = async (): Promise<void> => {
         done.splice(0).join() === 'entered' && passedBy === null
       );
 
+      const told = storyOf(
+        { key: 'Fixture.shrine' } as never,
+        {} as never
+      )?.topic;
+
+      check(
+        `a notice of its own is told as a story, in the style it brings (game ${round})`,
+        told === 'shrine/founded' && storyStyle(told)?.seal?.text === 'S'
+      );
+
       scope.dispose();
       // As the page does as a game is left: never answered, it doesn't keep the next game's from being asked.
       forgetUnitActionAnswers();
@@ -412,6 +424,8 @@ const run = async (): Promise<void> => {
           !playerStats.has('fixtureZeal') &&
           !citySections.has('fixtureShrine') &&
           !noticeLinks.has('fixtureShrine') &&
+          !noticeStories.has('fixtureShrine') &&
+          !storyStyles.has('fixtureShrine') &&
           !cityWindows.has('fixtureShrine') &&
           !talksChoices.has('FixturePilgrimage') &&
           !interactionWords.has('FixturePilgrimage') &&

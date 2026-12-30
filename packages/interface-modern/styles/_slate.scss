@@ -288,6 +288,8 @@
   --font-ui: 'Source Sans 3', system-ui, sans-serif;
   --font-display: 'Cinzel', Georgia, serif;
   --font-mono: ui-monospace, Menlo, monospace;
+  // Chinese characters cut in a seal, in whichever of the systems' printed hands is there.
+  --font-seal: 'Songti SC', 'Noto Serif CJK SC', 'Noto Serif SC', SimSun, serif;
 
   // Type by role (#737), from one scale: 11 / 12 / 13 / 15 / 18 px at the browser's default text size, in rem so a
   //  player's larger text still applies.

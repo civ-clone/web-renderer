@@ -1,0 +1,13 @@
+{
+  "name": "@civ-clone/ui-component-story",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A story as a window's body shows it: a picture, a heading with a seal, its paragraphs and the facts under them, in a style's own colours or the interface's.",
+  "license": "MIT",
+  "exports": {
+    "./storyPanel": "./storyPanel.ts"
+  },
+  "peerDependencies": {
+    "@dom111/element": "^0.2.0"
+  }
+}

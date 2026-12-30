@@ -525,6 +525,19 @@ Built so far:
 - **Where a notice leads.** `noticeLinks`, in `@civ-clone/ui-client/lib/noticeLinks`: a button beside a held notice's OK,
   given the notice (its `key` and `data`) and the player. A notice shown at once, rather than held for the player to
   open (`bubble`), has none. The City states add-on's opens the city state's window.
+- **A story (#2475).** Any notice can be told as a story: a window with a picture across the top, a heading with a seal,
+  the paragraphs, and facts under a rule. `tell({ title, text, story })` tells one (its
+  `kicker`, "New objective", is the window's title, and its `heading`, or else the notice's title, stands over the text), and `noticeStories`, in
+  `@civ-clone/ui-client/lib/noticeStories`, says which held notices are stories, worked out on the page as each is
+  opened. A story has a `topic`, a path that says what it's about (an objective's are `objective/<id>/story`,
+  `/completed` and `/failed`). A plugin dresses topics with `storyStyles`, in `@civ-clone/ui-client/lib/stories`: the
+  start of the topics it's for, and any of: its `colours`, a light paper, and an ink and an accent dark on it (the window's buttons and title
+  bar follow), a `seal` of a
+  character or two, and `pictures` by topic, each used for the topics under it too. Without a style a story is in the
+  interface's own colours. A picture is 5 by 2 (1280 by 512 is plenty) and a `.jpg`, which the build writes as a file
+  of its own, fetched when the story is opened; a `.png` would be put in the game's script for everyone. The panel
+  itself is `storyPanel` in `@civ-clone/ui-component-story`, which knows nothing of the game or of windows, for
+  anything else with a story to tell.
 - **What another's city opens.** `cityWindows`, in `@civ-clone/ui-client/lib/cityWindows`: what choosing a city that isn't
   the player's opens, on either map or from its banner. With none, the map centres on it. A watcher opens any city they
   watch, as before. The City states add-on's opens the city state's window.

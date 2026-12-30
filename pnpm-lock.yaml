@@ -833,8 +833,8 @@ importers:
         specifier: github:civ-clone/plugin-strategic-resources#16cad09c0bb166f81d2c80b6b0d1c6eec7f6b85f&path:/packages/strategic-resources-table
         version: https://codeload.github.com/civ-clone/plugin-strategic-resources/tar.gz/16cad09c0bb166f81d2c80b6b0d1c6eec7f6b85f#path:/packages/strategic-resources-table(0efe0976a705867855dcfa75d8d44c64)
       '@civ-clone/three-kingdoms':
-        specifier: github:civ-clone/plugin-three-kingdoms#6c031caa4d1dc7fa63e4d35b7657ffee1ae15348&path:/packages/three-kingdoms
-        version: https://codeload.github.com/civ-clone/plugin-three-kingdoms/tar.gz/6c031caa4d1dc7fa63e4d35b7657ffee1ae15348#path:/packages/three-kingdoms(3b679125d6f12b89d77924f5d871c440)
+        specifier: github:civ-clone/plugin-three-kingdoms#fcfba618be588a8f6fcf630976e7853dc1828e50&path:/packages/three-kingdoms
+        version: https://codeload.github.com/civ-clone/plugin-three-kingdoms/tar.gz/fcfba618be588a8f6fcf630976e7853dc1828e50#path:/packages/three-kingdoms(3b679125d6f12b89d77924f5d871c440)
       '@civ-clone/ui-assets':
         specifier: workspace:*
         version: link:packages/assets
@@ -874,6 +874,9 @@ importers:
       '@civ-clone/ui-component-stat-pill':
         specifier: workspace:*
         version: link:packages/component-stat-pill
+      '@civ-clone/ui-component-story':
+        specifier: workspace:*
+        version: link:packages/component-story
       '@civ-clone/ui-component-tooltip':
         specifier: workspace:*
         version: link:packages/component-tooltip
@@ -956,8 +959,8 @@ importers:
         specifier: github:civ-clone/plugin-strategic-resources#16cad09c0bb166f81d2c80b6b0d1c6eec7f6b85f&path:/packages/ui-strategic-resources
         version: https://codeload.github.com/civ-clone/plugin-strategic-resources/tar.gz/16cad09c0bb166f81d2c80b6b0d1c6eec7f6b85f#path:/packages/ui-strategic-resources(@civ-clone/base-science-advance-horsebackriding@0.1.0)(@civ-clone/base-science-advance-refining@0.1.0)(@civ-clone/base-strategic-resources@0.1.0)(@civ-clone/core-game@0.1.20)(@civ-clone/core-player@0.1.10)(@civ-clone/core-resource@0.1.2)(@civ-clone/core-science@0.1.11)(@civ-clone/core-world@0.1.29)(@civ-clone/strategic-resources@https://codeload.github.com/civ-clone/plugin-strategic-resources/tar.gz/16cad09c0bb166f81d2c80b6b0d1c6eec7f6b85f#path:/packages/strategic-resources(2527befa05ec4fd0eb19a625e62aa224))(@civ-clone/ui-assets@packages+assets)(@civ-clone/ui-client@packages+client)(@civ-clone/ui-component-stat-pill@packages+component-stat-pill)(@civ-clone/ui-component-tooltip@packages+component-tooltip)(@civ-clone/ui-hud@packages+hud)(@civ-clone/ui-map@packages+map)(@civ-clone/ui-platform@packages+platform)(@civ-clone/ui-protocol@packages+protocol)(@civ-clone/ui-reports@packages+reports)(@civ-clone/ui-worker-client@packages+worker-client)(i18next@26.7.2(typescript@5.9.3))
       '@civ-clone/ui-three-kingdoms':
-        specifier: github:civ-clone/plugin-three-kingdoms#6c031caa4d1dc7fa63e4d35b7657ffee1ae15348&path:/packages/ui-three-kingdoms
-        version: https://codeload.github.com/civ-clone/plugin-three-kingdoms/tar.gz/6c031caa4d1dc7fa63e4d35b7657ffee1ae15348#path:/packages/ui-three-kingdoms(@civ-clone/core-civilization@0.1.11)(@civ-clone/three-kingdoms@https://codeload.github.com/civ-clone/plugin-three-kingdoms/tar.gz/6c031caa4d1dc7fa63e4d35b7657ffee1ae15348#path:/packages/three-kingdoms(3b679125d6f12b89d77924f5d871c440))(@civ-clone/ui-assets@packages+assets)(@civ-clone/ui-map@packages+map)(@civ-clone/ui-models-builtin@packages+models-builtin)(@civ-clone/ui-platform@packages+platform)(@civ-clone/ui-worker-client@packages+worker-client)(i18next@26.7.2(typescript@5.9.3))
+        specifier: github:civ-clone/plugin-three-kingdoms#fcfba618be588a8f6fcf630976e7853dc1828e50&path:/packages/ui-three-kingdoms
+        version: https://codeload.github.com/civ-clone/plugin-three-kingdoms/tar.gz/fcfba618be588a8f6fcf630976e7853dc1828e50#path:/packages/ui-three-kingdoms(@civ-clone/core-civilization@0.1.11)(@civ-clone/three-kingdoms@https://codeload.github.com/civ-clone/plugin-three-kingdoms/tar.gz/fcfba618be588a8f6fcf630976e7853dc1828e50#path:/packages/three-kingdoms(3b679125d6f12b89d77924f5d871c440))(@civ-clone/ui-assets@packages+assets)(@civ-clone/ui-client@packages+client)(@civ-clone/ui-map@packages+map)(@civ-clone/ui-models-builtin@packages+models-builtin)(@civ-clone/ui-platform@packages+platform)(@civ-clone/ui-worker-client@packages+worker-client)(i18next@26.7.2(typescript@5.9.3))
       '@civ-clone/ui-tileset-civ1':
         specifier: workspace:*
         version: link:packages/tileset-civ1
@@ -1172,6 +1175,8 @@ importers:
 
   packages/component-stat-pill: {}
 
+  packages/component-story: {}
+
   packages/component-tooltip:
     dependencies:
       '@civ-clone/ui-widgets':
@@ -1258,6 +1263,9 @@ importers:
       '@civ-clone/ui-component-stat-pill':
         specifier: workspace:*
         version: link:../component-stat-pill
+      '@civ-clone/ui-component-story':
+        specifier: workspace:*
+        version: link:../component-story
       '@civ-clone/ui-component-tooltip':
         specifier: workspace:*
         version: link:../component-tooltip
@@ -4675,8 +4683,8 @@ packages:
       '@civ-clone/core-world': ^0.1.27
       '@civ-clone/core-yield': ^0.1.6
 
-  '@civ-clone/three-kingdoms@https://codeload.github.com/civ-clone/plugin-three-kingdoms/tar.gz/6c031caa4d1dc7fa63e4d35b7657ffee1ae15348#path:/packages/three-kingdoms':
-    resolution: {gitHosted: true, path: /packages/three-kingdoms, tarball: https://codeload.github.com/civ-clone/plugin-three-kingdoms/tar.gz/6c031caa4d1dc7fa63e4d35b7657ffee1ae15348}
+  '@civ-clone/three-kingdoms@https://codeload.github.com/civ-clone/plugin-three-kingdoms/tar.gz/fcfba618be588a8f6fcf630976e7853dc1828e50#path:/packages/three-kingdoms':
+    resolution: {gitHosted: true, path: /packages/three-kingdoms, tarball: https://codeload.github.com/civ-clone/plugin-three-kingdoms/tar.gz/fcfba618be588a8f6fcf630976e7853dc1828e50}
     version: 0.1.0
     peerDependencies:
       '@civ-clone/base-diplomacy': ^0.1.15
@@ -4925,13 +4933,14 @@ packages:
       '@civ-clone/ui-worker-client': '*'
       i18next: '*'
 
-  '@civ-clone/ui-three-kingdoms@https://codeload.github.com/civ-clone/plugin-three-kingdoms/tar.gz/6c031caa4d1dc7fa63e4d35b7657ffee1ae15348#path:/packages/ui-three-kingdoms':
-    resolution: {gitHosted: true, path: /packages/ui-three-kingdoms, tarball: https://codeload.github.com/civ-clone/plugin-three-kingdoms/tar.gz/6c031caa4d1dc7fa63e4d35b7657ffee1ae15348}
+  '@civ-clone/ui-three-kingdoms@https://codeload.github.com/civ-clone/plugin-three-kingdoms/tar.gz/fcfba618be588a8f6fcf630976e7853dc1828e50#path:/packages/ui-three-kingdoms':
+    resolution: {gitHosted: true, path: /packages/ui-three-kingdoms, tarball: https://codeload.github.com/civ-clone/plugin-three-kingdoms/tar.gz/fcfba618be588a8f6fcf630976e7853dc1828e50}
     version: 0.1.0
     peerDependencies:
       '@civ-clone/core-civilization': '*'
       '@civ-clone/three-kingdoms': ^0.1.0
       '@civ-clone/ui-assets': '*'
+      '@civ-clone/ui-client': '*'
       '@civ-clone/ui-map': '*'
       '@civ-clone/ui-models-builtin': '*'
       '@civ-clone/ui-platform': '*'
@@ -13148,7 +13157,7 @@ snapshots:
       '@civ-clone/core-world': 0.1.29
       '@civ-clone/core-yield': 0.1.6
 
-  '@civ-clone/three-kingdoms@https://codeload.github.com/civ-clone/plugin-three-kingdoms/tar.gz/6c031caa4d1dc7fa63e4d35b7657ffee1ae15348#path:/packages/three-kingdoms(3b679125d6f12b89d77924f5d871c440)':
+  '@civ-clone/three-kingdoms@https://codeload.github.com/civ-clone/plugin-three-kingdoms/tar.gz/fcfba618be588a8f6fcf630976e7853dc1828e50#path:/packages/three-kingdoms(3b679125d6f12b89d77924f5d871c440)':
     dependencies:
       '@civ-clone/base-diplomacy': 0.1.17
       '@civ-clone/base-diplomacy-interaction-contact': 0.1.3
@@ -13378,11 +13387,12 @@ snapshots:
       '@civ-clone/ui-worker-client': link:packages/worker-client
       i18next: 26.7.2(typescript@5.9.3)
 
-  '@civ-clone/ui-three-kingdoms@https://codeload.github.com/civ-clone/plugin-three-kingdoms/tar.gz/6c031caa4d1dc7fa63e4d35b7657ffee1ae15348#path:/packages/ui-three-kingdoms(@civ-clone/core-civilization@0.1.11)(@civ-clone/three-kingdoms@https://codeload.github.com/civ-clone/plugin-three-kingdoms/tar.gz/6c031caa4d1dc7fa63e4d35b7657ffee1ae15348#path:/packages/three-kingdoms(3b679125d6f12b89d77924f5d871c440))(@civ-clone/ui-assets@packages+assets)(@civ-clone/ui-map@packages+map)(@civ-clone/ui-models-builtin@packages+models-builtin)(@civ-clone/ui-platform@packages+platform)(@civ-clone/ui-worker-client@packages+worker-client)(i18next@26.7.2(typescript@5.9.3))':
+  '@civ-clone/ui-three-kingdoms@https://codeload.github.com/civ-clone/plugin-three-kingdoms/tar.gz/fcfba618be588a8f6fcf630976e7853dc1828e50#path:/packages/ui-three-kingdoms(@civ-clone/core-civilization@0.1.11)(@civ-clone/three-kingdoms@https://codeload.github.com/civ-clone/plugin-three-kingdoms/tar.gz/fcfba618be588a8f6fcf630976e7853dc1828e50#path:/packages/three-kingdoms(3b679125d6f12b89d77924f5d871c440))(@civ-clone/ui-assets@packages+assets)(@civ-clone/ui-client@packages+client)(@civ-clone/ui-map@packages+map)(@civ-clone/ui-models-builtin@packages+models-builtin)(@civ-clone/ui-platform@packages+platform)(@civ-clone/ui-worker-client@packages+worker-client)(i18next@26.7.2(typescript@5.9.3))':
     dependencies:
       '@civ-clone/core-civilization': 0.1.11
-      '@civ-clone/three-kingdoms': https://codeload.github.com/civ-clone/plugin-three-kingdoms/tar.gz/6c031caa4d1dc7fa63e4d35b7657ffee1ae15348#path:/packages/three-kingdoms(3b679125d6f12b89d77924f5d871c440)
+      '@civ-clone/three-kingdoms': https://codeload.github.com/civ-clone/plugin-three-kingdoms/tar.gz/fcfba618be588a8f6fcf630976e7853dc1828e50#path:/packages/three-kingdoms(3b679125d6f12b89d77924f5d871c440)
       '@civ-clone/ui-assets': link:packages/assets
+      '@civ-clone/ui-client': link:packages/client
       '@civ-clone/ui-map': link:packages/map
       '@civ-clone/ui-models-builtin': link:packages/models-builtin
       '@civ-clone/ui-platform': link:packages/platform

@@ -211,6 +211,10 @@ i18next.addResources('en', 'default', {
   'ObjectivesReport.reward-label': 'Reward',
   'ObjectivesReport.stat': 'Objective',
   'ObjectivesReport.title': 'Objectives',
+  // Over an objective's own words, where its notice is told as a story.
+  'ObjectivesReport.told-completed': 'Objective completed',
+  'ObjectivesReport.told-failed': 'Objective failed',
+  'ObjectivesReport.told-story': 'New objective',
   // Offers between people (#1835), each kind by its term's name.
   'Offers.accept': 'Accept',
   'Offers.answer': 'Answer',

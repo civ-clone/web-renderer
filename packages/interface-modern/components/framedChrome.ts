@@ -266,6 +266,15 @@ export class FramedChrome implements WindowChrome {
       'ui-window-ghost',
     ].join(' ');
     shell.setAttribute('aria-hidden', 'true');
+    // In the colours it was given for itself, as a story's window is (`dressStory`).
+    Array.from(this.#host.element().style)
+      .filter((name) => name.startsWith('--'))
+      .forEach((name) =>
+        shell.style.setProperty(
+          name,
+          this.#host.element().style.getPropertyValue(name)
+        )
+      );
     shell.style.left = `${box.left}px`;
     shell.style.top = `${box.top}px`;
     shell.style.width = `${box.width}px`;

@@ -2,6 +2,7 @@ import { Player, PlayerObjective } from '@civ-clone/ui-protocol/types';
 import { Notification } from '../game/NotificationQueue';
 import { PlayerStatFigure } from './playerStats';
 import { ShownLine } from './shownLines';
+import { ToldNotice } from './noticeStories';
 import { paragraphs } from './noticeText';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
 
@@ -365,3 +366,76 @@ export const objectiveNotices = ({
     },
   })),
 ];
+
+const TOLD = {
+  'Objective.active': 'story',
+  'Objective.completed': 'completed',
+  'Objective.failed': 'failed',
+} as const;
+
+/**
+ * An objective's notice as a story (#2475), about `objective/<id>/story`, `/completed` or `/failed`: its own words, and
+ *  under them, as facts, what it's worth and, for one to do, the cities it asks for and how far along it is, all as
+ *  they are when it's opened. Null for any other notice, or an objective the player hasn't got.
+ */
+export const objectiveStory = (
+  { key, data }: Pick<Notification, 'key' | 'data'>,
+  objectives: PlayerObjective[]
+): ToldNotice | null => {
+  const part = Object.prototype.hasOwnProperty.call(TOLD, key)
+      ? TOLD[key as keyof typeof TOLD]
+      : undefined,
+    objective = objectives.find(
+      ({ id }) =>
+        id === (data as { objective?: unknown } | undefined)?.objective
+    );
+
+  if (part === undefined || objective === undefined) {
+    return null;
+  }
+
+  const heading = objectiveText(objective.id, 'title'),
+    toDo = part === 'story' && objective.status === 'active',
+    cities = toDo ? objectiveCities(objective) : [],
+    progress = toDo ? objectiveProgress(objective) : null,
+    gold =
+      part === 'failed' || objective.status === 'failed'
+        ? null
+        : objectiveReward(objective);
+
+  return {
+    topic: `objective/${objective.id}/${part}`,
+    kicker: plainText(`ObjectivesReport.told-${part}`),
+    heading,
+    text: objectiveText(objective.id, part) || heading,
+    facts: [
+      ...(cities.length === 0
+        ? []
+        : [
+            {
+              label: plainText('ObjectivesReport.cities-label', {
+                count: cities.length,
+              }),
+              value: cities.join(plainText('ObjectivesReport.cities-between')),
+            },
+          ]),
+      ...(progress === null
+        ? []
+        : [
+            {
+              label: plainText('ObjectivesReport.progress-label'),
+              value: progress,
+            },
+          ]),
+      ...(gold === null
+        ? []
+        : [
+            {
+              label: plainText('ObjectivesReport.reward-label'),
+              value: plainText('ObjectivesReport.gold', { gold }),
+              picture: { yield: 'Gold' },
+            },
+          ]),
+    ],
+  };
+};
