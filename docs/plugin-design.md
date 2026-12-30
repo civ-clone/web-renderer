@@ -526,11 +526,13 @@ Built so far:
   given the notice (its `key` and `data`) and the player. A notice shown at once, rather than held for the player to
   open (`bubble`), has none. The City states add-on's opens the city state's window.
 - **A story (#2475).** Any notice can be told as a story: a window with a picture across the top, a heading with a seal,
-  the paragraphs, and facts under a rule. `tell({ title, text, story })` tells one, and `noticeStories`, in
+  the paragraphs, and facts under a rule. `tell({ title, text, story })` tells one (its
+  `kicker`, "New objective", is the window's title, and its `heading`, or else the notice's title, stands over the text), and `noticeStories`, in
   `@civ-clone/ui-client/lib/noticeStories`, says which held notices are stories, worked out on the page as each is
   opened. A story has a `topic`, a path that says what it's about (an objective's are `objective/<id>/story`,
   `/completed` and `/failed`). A plugin dresses topics with `storyStyles`, in `@civ-clone/ui-client/lib/stories`: the
-  start of the topics it's for, and any of three `colours` (the window's buttons and title bar follow), a `seal` of a
+  start of the topics it's for, and any of: its `colours`, a paper, an ink and an accent (the window's buttons and title
+  bar follow), a `seal` of a
   character or two, and `pictures` by topic, each used for the topics under it too. Without a style a story is in the
   interface's own colours. A picture is 5 by 2 (1280 by 512 is plenty) and a `.jpg`, which the build writes as a file
   of its own, fetched when the story is opened; a `.png` would be put in the game's script for everyone. The panel

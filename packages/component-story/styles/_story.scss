@@ -42,6 +42,22 @@
   );
   --ui-btn-primary-edge: var(--story-accent);
   --ui-btn-primary-fg: white;
+  --ui-btn-quiet-bg-hover: color-mix(in srgb, transparent, var(--story-ink) 8%);
+  --ui-btn-quiet-fg: var(--ui-fg-muted);
+  --ui-btn-focus-outline: 2px solid var(--story-accent);
+  --ui-focus-outline: 2px solid var(--story-accent);
+  --ui-focus-colour: var(--story-accent);
+  --ui-title-btn-bg: transparent;
+  --ui-title-btn-bg-hover: color-mix(
+    in srgb,
+    transparent,
+    var(--story-paper) 15%
+  );
+  --ui-title-btn-edge: transparent;
+  --ui-title-btn-fg: var(--story-paper);
+  --ui-kbd-bg: color-mix(in srgb, var(--story-paper), var(--story-ink) 10%);
+  --ui-kbd-edge: var(--ui-line);
+  --ui-kbd-fg: var(--story-ink);
 }
 
 // More of the page than another notice, so that a picture and a few paragraphs are seen without scrolling.

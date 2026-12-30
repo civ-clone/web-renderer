@@ -144,7 +144,7 @@ const run = async (): Promise<void> => {
         storyPicture('constructor'),
         storyPicture(''),
       ],
-      ['./siege-A1.jpg', 'data:image/png;base64,AA', null, null, null]
+      ['dist/siege-A1.jpg', 'data:image/png;base64,AA', null, null, null]
     );
 
     scope.register(storyStyles, 'nearer', nearer);
@@ -155,7 +155,7 @@ const run = async (): Promise<void> => {
         storyStyle('objective/fixture-hold') === style,
         storyPicture('objective/fixture-take-ye/story')?.src,
       ],
-      [true, true, './siege-A1.jpg']
+      [true, true, 'dist/siege-A1.jpg']
     );
     scope.dispose();
     expect(
@@ -238,11 +238,16 @@ const run = async (): Promise<void> => {
       ]
     );
 
+    const warn = console.warn,
+      warned: unknown[] = [];
+
+    console.warn = (...what: unknown[]) => void warned.push(what[0]);
     image.dispatchEvent(new Event('error'));
+    console.warn = warn;
     expect(
-      'and a picture that can’t be had goes, with the rest as it was',
-      [full.querySelector('figure'), said(full, '.story-heading')],
-      [null, ['All']]
+      'and a picture that can’t be had goes, with the rest as it was, and is said',
+      [full.querySelector('figure'), said(full, '.story-heading'), warned],
+      [null, ['All'], ["A story's picture couldn't be shown: a.jpg"]]
     );
   }
 
@@ -281,6 +286,7 @@ const run = async (): Promise<void> => {
       told('Objective.active', { status: 'complete' })?.facts?.map(
         ({ label }) => label
       ),
+      told('Objective.active', { status: 'failed' })?.facts,
     ],
     [
       ['Reward'],
@@ -292,6 +298,7 @@ const run = async (): Promise<void> => {
         facts: [],
       },
       ['Reward'],
+      [],
     ]
   );
   expect(
@@ -441,6 +448,17 @@ const run = async (): Promise<void> => {
     );
     close();
     expect(`and closed, it has gone (${look})`, open().length, 0);
+
+    // What's left to fade out as it closes, in the modern interface.
+    const ghosts = Array.from(
+      document.querySelectorAll<HTMLElement>('.ui-window-ghost.story-dressed')
+    );
+
+    expect(
+      `and what fades as it goes keeps its colours (${look})`,
+      ghosts.map((ghost) => ghost.style.getPropertyValue('--story-paper')),
+      look === 'modern' ? [colours.paper] : []
+    );
 
     // Anything else that has a story to tell, answered.
     const answered: string[] = [];

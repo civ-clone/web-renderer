@@ -68,7 +68,7 @@ export interface Notice {
   /** A tip (#1295), and which: it can be told that no more are wanted, which is done as it closes. */
   tip?: { name: string; stopLabel: string; stop: () => void };
   /** What makes it a story (#2475), told with a heading, a picture and a style where a plugin brings them. An
-   *  interface that draws none shows the title and the text, and says the facts. */
+   *  interface that draws none shows the title and the text, and says the facts. A tip isn't told as one. */
   story?: Story;
 }
 

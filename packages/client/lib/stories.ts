@@ -1,5 +1,6 @@
 import { Picture } from './shownLines';
 import { Registry } from '@civ-clone/ui-platform/lib/registry';
+import bundledFile from '@civ-clone/ui-platform/lib/bundledFile';
 
 // How a story is told (#2475): a notice that says more than what happened, as an objective's does. What it says is a
 //  notice's (`messages`), and this is what goes with it, as data, for whichever interface draws it: what it's about, the
@@ -103,7 +104,10 @@ export const storyStyle = (topic: string): StoryStyle | null => {
   return found;
 };
 
-/** The picture for a story about `topic`: its own, or the nearest above it's, from whichever style has one, or null. */
+/**
+ * The picture for a story about `topic`: its own, or the nearest above it's, from whichever style has one, or null. Its
+ *  address is one the page can ask for (`bundledFile`).
+ */
 export const storyPicture = (topic: string): StoryPicture | null => {
   const styles = storyStyles.entries().map(([, style]) => style);
 
@@ -117,7 +121,9 @@ export const storyPicture = (topic: string): StoryPicture | null => {
         pictures !== undefined &&
         Object.prototype.hasOwnProperty.call(pictures, path)
       ) {
-        return pictures[path]!;
+        const picture = pictures[path]!;
+
+        return { ...picture, src: bundledFile(picture.src) };
       }
     }
   }

@@ -398,7 +398,10 @@ export const objectiveStory = (
     toDo = part === 'story' && objective.status === 'active',
     cities = toDo ? objectiveCities(objective) : [],
     progress = toDo ? objectiveProgress(objective) : null,
-    gold = part === 'failed' ? null : objectiveReward(objective);
+    gold =
+      part === 'failed' || objective.status === 'failed'
+        ? null
+        : objectiveReward(objective);
 
   return {
     topic: `objective/${objective.id}/${part}`,

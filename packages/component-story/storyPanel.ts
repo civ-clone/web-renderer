@@ -54,7 +54,10 @@ export const storyPanel = ({
       image = document.createElement('img');
 
     // One that can't be had leaves the story as it is without one, rather than a hole at the head of it.
-    image.addEventListener('error', () => frame.remove());
+    image.addEventListener('error', () => {
+      console.warn(`A story's picture couldn't be shown: ${picture.src}`);
+      frame.remove();
+    });
     image.alt = picture.alt ?? '';
     image.decoding = 'async';
     image.src = picture.src;
@@ -69,7 +72,8 @@ export const storyPanel = ({
     titles.append(line);
   }
 
-  const title = s('<h2 class="story-heading"></h2>');
+  // A level under a window's title, which is an `h3`.
+  const title = s('<h4 class="story-heading"></h4>');
 
   title.textContent = heading;
   titles.append(title);

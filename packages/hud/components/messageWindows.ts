@@ -10,7 +10,6 @@ import {
 import { storyPicture, storyStyle } from '@civ-clone/ui-client/lib/stories';
 import NotificationWindow from '@civ-clone/ui-component-window/NotificationWindow';
 import TextQuestionWindow from './TextQuestionWindow';
-import bundledFile from '@civ-clone/ui-platform/lib/bundledFile';
 import { drawPicture } from '@civ-clone/ui-city/components/lib/drawnLines';
 import { escape } from '@civ-clone/ui-widgets/lib/html';
 import { keyCapNodes } from '@civ-clone/ui-widgets/lib/keyCaps';
@@ -38,9 +37,7 @@ const storyOf = (
   return storyPanel({
     heading: heading ?? title,
     text: [text].flat(),
-    ...(picture === null
-      ? {}
-      : { picture: { ...picture, src: bundledFile(picture.src) } }),
+    ...(picture === null ? {} : { picture }),
     ...(seal === undefined ? {} : { seal }),
     facts: facts.map(({ label, value, picture: icon }) => ({
       label,

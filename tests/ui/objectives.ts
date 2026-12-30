@@ -32,6 +32,7 @@ import {
   registerReport,
 } from '@civ-clone/ui-client/lib/reports';
 import { linksFrom, noticeLinks } from '@civ-clone/ui-client/lib/noticeLinks';
+import { noticeStories } from '@civ-clone/ui-client/lib/noticeStories';
 import reportEntries, {
   reportForKey,
 } from '@civ-clone/ui-client/lib/reportEntries';
@@ -591,9 +592,10 @@ const run = async (): Promise<void> => {
       pluginReports.has(OBJECTIVES_REPORT),
       playerStats.has(OBJECTIVES_REPORT),
       noticeLinks.has(OBJECTIVES_REPORT),
+      noticeStories.has(OBJECTIVES_REPORT),
       reportForKey(OBJECTIVES_KEY),
     ],
-    nothing = [false, false, false, false, null],
+    nothing = [false, false, false, false, false, null],
     entriesBefore = JSON.stringify([
       reportEntries.entries(),
       playerStats.entries().map(([id]) => id),
@@ -623,7 +625,10 @@ const run = async (): Promise<void> => {
     expect(
       'until the player is set one, as a plugin may at any time: then it is all there, and the one to do is said',
       [ordinary.update(before), there()],
-      [[`Objective.active ${YE}`], [true, true, true, true, OBJECTIVES_REPORT]]
+      [
+        [`Objective.active ${YE}`],
+        [true, true, true, true, true, OBJECTIVES_REPORT],
+      ]
     );
 
     ordinary.scope.dispose();
@@ -649,7 +654,7 @@ const run = async (): Promise<void> => {
         started.update(after),
       ],
       [
-        [true, true, true, true, OBJECTIVES_REPORT],
+        [true, true, true, true, true, OBJECTIVES_REPORT],
         [`Objective.active ${YE}`],
         [],
         [],
