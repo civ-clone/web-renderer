@@ -155,7 +155,12 @@ const run = async (): Promise<void> => {
       recorder.stop();
     }
 
-    expect('and none of it says that anything went wrong', said, []);
+    // Civilization II's own shield, which it draws over a unit, is the player's to import: nobody has here.
+    expect(
+      'and none of it says that anything went wrong with them',
+      said.filter((line) => line !== 'Missing image: units/shield.'),
+      []
+    );
 
     // One that can't be read, with another registered at once after it, so that its first load is replaced.
     scope.register(pluginArt, 'fixtureUnreadable', {
