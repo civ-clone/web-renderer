@@ -100,8 +100,8 @@ const choiceList = (choices: StoryPanelChoice[]): HTMLElement =>
 /**
  * A story (#2475): a picture across the top, the heading with what it is over it and a seal beside it, the paragraphs,
  *  and under a rule what there is to do, what it leads to and the facts of it. Each part but the heading is left out
- *  where there's nothing for it. Everything is set as text. It is drawn by `_story.scss` in the theme's colours, or in a style's own on whatever `dressStory` has
- *  dressed. It isn't a window, so that whatever tells a story can hold one.
+ *  where there's nothing for it. Everything is set as text. It is drawn by `_story.scss` in the theme's colours, or in
+ *  a style's own on whatever `dressStory` has dressed. It isn't a window, so that whatever tells a story can hold one.
  */
 export const storyPanel = ({
   kicker,
