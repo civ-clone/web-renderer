@@ -40,6 +40,8 @@ i18next.addResources('en', 'default', {
   'Network.Host.name': 'Your name',
   'Network.Host.named': '{{name}} (player {{number, number}})',
   'Network.Host.name-needed': 'Type your name to get the link.',
+  'Network.Host.name-taken':
+    'Somebody who has joined is called that too. Type another name to start.',
   'Network.Host.opening': 'Opening a game for others to join…',
   'Network.Host.start': 'Start game',
   'Network.Host.title': 'A game with other players',
@@ -49,6 +51,8 @@ i18next.addResources('en', 'default', {
     'What are you called? The host sees this beside your seat.',
   'Network.Join.join': 'Join',
   'Network.Join.name': 'Your name',
+  'Network.Join.taken':
+    'Somebody in this game is already called {{name}}. What else are you called?',
   'Network.Join.title': 'Join a game',
   // A link that is pasted, rather than opened.
   'Network.Link.about':

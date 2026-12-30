@@ -10,7 +10,10 @@ import {
   NetworkPipe,
 } from '@civ-clone/ui-network/types';
 import GuestWorker from '@civ-clone/ui-network/GuestWorker';
-import { currentProgress } from '@civ-clone/ui-platform/lib/progress';
+import {
+  currentProgress,
+  holdProgress,
+} from '@civ-clone/ui-platform/lib/progress';
 import joinGame from '@civ-clone/ui-network/joinGame';
 
 const failures: string[] = [];
@@ -99,6 +102,7 @@ const settled = (): Promise<void> =>
   await joinGame(worker, 'the link', {
     lost: () => void lost++,
     looking: (still) => void looked.push(still),
+    rename: async (taken) => taken,
   });
 
   expect('the host is told the page is here', first.got, [{ hello: true }]);
@@ -170,6 +174,102 @@ const settled = (): Promise<void> =>
     [true]
   );
 
+  // Somebody there has this player's name: another is asked for once, though the connection goes meanwhile.
+  {
+    const twin = new GuestWorker(async () => true),
+      one = pipe(),
+      two = pipe(),
+      askedFor: string[] = [],
+      held: boolean[] = [];
+    let answer: (name: string) => void = () => {};
+
+    tries.splice(0);
+    tries.push(one, two);
+    twin.name = 'Zed';
+    twin.postMessage({ channel: 'getOptions' });
+
+    await joinGame(twin, 'the link', {
+      lost: () => {},
+      rename: (taken) => {
+        askedFor.push(taken);
+
+        // As the window that asks does.
+        const letGo = holdProgress();
+
+        held.push(letGo !== null);
+
+        return new Promise((resolve) => {
+          answer = (name): void => {
+            letGo?.();
+            resolve(name);
+          };
+        });
+      },
+    });
+
+    one.say({ host: 'gathering' });
+    one.say({ host: 'taken' });
+    await settled();
+
+    expect(
+      'a name that is taken is asked again, with nothing said over the question, then or later',
+      [askedFor, held, stage()],
+      [['Zed'], [true], null]
+    );
+
+    one.close();
+    await settled();
+    twin.postMessage({ channel: 'getMore' });
+
+    expect(
+      'a connection that goes meanwhile isn’t made again until they answer',
+      [two.got, stage()],
+      [[], null]
+    );
+
+    answer('Zed 2');
+    await settled();
+
+    expect(
+      'and then is, as who they are now, with what wasn’t heeded',
+      [askedFor, two.got, stage()],
+      [
+        ['Zed'],
+        [
+          { hello: true, name: 'Zed 2' },
+          { channel: 'getOptions' },
+          { channel: 'getMore' },
+        ],
+        'Network.waiting',
+      ]
+    );
+
+    // Told again on the same connection: that name is somebody's too.
+    two.say({ host: 'gathering' });
+    two.say({ host: 'taken' });
+    await settled();
+    two.got.splice(0);
+    answer('Zed 3');
+    await settled();
+
+    expect(
+      'and is asked again where that one is taken, and told what it waits for after',
+      [askedFor, two.got[0], stage()],
+      [
+        ['Zed', 'Zed 2'],
+        { hello: true, name: 'Zed 3' },
+        'Network.Server.gathering',
+      ]
+    );
+
+    two.say({ channel: 'gameData', data: {} });
+    await settled();
+    twin.terminate();
+    await settled();
+  }
+
+  joins = 0;
+
   // A game the page can't draw: the connection is let go, and not looked for again.
   let unreadyLost = 0;
 
@@ -181,7 +281,10 @@ const settled = (): Promise<void> =>
   tries.push(third, spare);
   joins = 0;
 
-  await joinGame(unready, 'the link', { lost: () => void unreadyLost++ });
+  await joinGame(unready, 'the link', {
+    lost: () => void unreadyLost++,
+    rename: async (taken) => taken,
+  });
 
   ready = false;
   third.say({ channel: 'gameData', data: {} });

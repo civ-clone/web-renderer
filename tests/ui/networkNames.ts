@@ -163,6 +163,37 @@ const settle = (): Promise<void> =>
 
   expect('so that Enter alone joins', given, 'Zed');
 
+  // Somebody in the game has that name.
+  given = null;
+  void NameWindow.askAnother('<b>Zed</b>').then((name) => (given = name));
+
+  asking = shown('networkNameWindow')!;
+  name = asking.querySelector('input') as HTMLInputElement;
+
+  expect(
+    'whoever has a name somebody there has is told so, as text, and asked for another',
+    [
+      asking.querySelector('.network-name p')?.textContent,
+      asking.querySelector('.network-name b'),
+      name.value,
+    ],
+    [
+      'Somebody in this game is already called <b>Zed</b>. What else are you called?',
+      null,
+      '<b>Zed</b>',
+    ]
+  );
+
+  type(name, 'Zed 2');
+  press(name, 'Enter');
+  await settle();
+
+  expect(
+    'which is this tab’s, and not what is offered next time',
+    [given, tab.get('civ.playerName'), kept.get('civ.playerName')],
+    ['Zed 2', 'Zed 2', 'Zed']
+  );
+
   // Hosting.
   kept.clear();
 
@@ -176,6 +207,7 @@ const settle = (): Promise<void> =>
       link: 'https://example.test/#the-link',
       guests: () => guests,
       name: () => own,
+      nameTaken: () => guests.some(({ name }) => name === own),
       setName: (name) => void (own = cleanPlayerName(name)),
       onChange: (listener) => {
         listeners.push(listener);
@@ -279,6 +311,29 @@ const settle = (): Promise<void> =>
     ]
   );
 
+  guests[1].name = 'Hattie';
+  listeners.forEach((listener) => listener());
+  press(host.name, 'Enter');
+  await settle();
+
+  expect(
+    'nothing starts while a guest has the host’s name, which is said',
+    [
+      asked,
+      host.start.disabled,
+      (host.link.closest('p') as HTMLElement).hidden,
+      host.element.querySelector('#network-host-name-needed')?.textContent,
+    ],
+    [
+      0,
+      true,
+      false,
+      'Somebody who has joined is called that too. Type another name to start.',
+    ]
+  );
+
+  guests[1].name = 'Hal';
+  listeners.forEach((listener) => listener());
   press(host.name, 'Enter');
   await settle();
 

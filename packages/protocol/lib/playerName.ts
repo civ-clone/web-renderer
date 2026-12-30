@@ -42,6 +42,27 @@ export const cleanPlayerName = (value: unknown): string =>
         // With nothing in it to read, such as joiners or accents alone, it is no name.
         .replace(/^[^\p{L}\p{N}\p{S}\p{P}]*$/u, '');
 
+/**
+ * Whether two names read as the same one: whatever their case, and however their letters are written, with the joiners
+ * nobody sees left out. No name is nobody's.
+ */
+export const sameName = (one: string, other: string): boolean => {
+  const read = (name: string): string =>
+      cleanPlayerName(name)
+        .replace(/[\u200C\u200D]/gu, '')
+        .normalize('NFKC')
+        // Up and then down, as some letters are only the same in capitals: "Groß" and "GROSS".
+        .toUpperCase()
+        .toLowerCase()
+        .normalize('NFKC')
+        // Again, as spaces with a joiner between them are now side by side.
+        .replace(/\s+/gu, ' ')
+        .trim(),
+    name = read(one);
+
+  return name !== '' && name === read(other);
+};
+
 /** The option the host's page sets to say what each person is called: not one of the engine's options. */
 export const PLAYER_NAMES = 'playerNames';
 

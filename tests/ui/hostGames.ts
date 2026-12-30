@@ -116,6 +116,7 @@ let arrive: (pipe: NetworkPipe) => void = () => {};
   const hosted = await hostGames(transport, 'https://example.test/', {
     grace: GRACE,
     helloWithin: HELLO,
+    renameWithin: HELLO * 4,
   });
 
   expect('the link is the room’s', hosted.link, 'the link');
@@ -389,6 +390,161 @@ let arrive: (pipe: NetworkPipe) => void = () => {};
     host: 'Hattie',
     guests: {},
   });
+  told();
+
+  // One name each: whoever comes second is asked for another, on the same connection, and has no seat until then.
+  const original = pipe('ora'),
+    copycat = pipe('cat'),
+    taken = (page: { got: unknown[] }): number =>
+      page.got.filter(
+        (message) => JSON.stringify(message) === '{"host":"taken"}'
+      ).length;
+
+  arrive(original);
+  original.say({ hello: true, name: 'Ora' });
+  told();
+  arrive(copycat);
+  copycat.say({ hello: true, name: ' oRA ' });
+
+  expect(
+    'a name somebody here has, in any case, is asked again, with no seat yet',
+    [taken(copycat), told(), named.at(-1)?.guests, hosted.guests().length],
+    [1, [], { ora: 'Ora' }, 1]
+  );
+
+  copycat.say({ hello: true, name: 'HATTIE' });
+
+  expect('and so is the host’s', [taken(copycat), told()], [2, []]);
+
+  await wait(HELLO * 2);
+  copycat.say({ hello: true, name: 'Cat' });
+
+  expect(
+    'as long as it takes them, they join once their name is their own',
+    [taken(copycat), told(), named.at(-1)?.guests],
+    [2, ['seats ora,cat', 'here cat'], { ora: 'Ora', cat: 'Cat' }]
+  );
+
+  // Somebody whose page is loaded again is who they were, though another took their name in that moment.
+  original.close();
+
+  const quick = pipe('qui'),
+    back = pipe('ora');
+
+  arrive(quick);
+  quick.say({ hello: true, name: 'Ora' });
+  arrive(back);
+  back.say({ hello: true, name: 'Ora' });
+
+  expect(
+    'nobody is stopped for a name whose page has gone, nor from coming back as who they were',
+    [taken(quick), taken(back), hosted.guests().length],
+    [0, 0, 3]
+  );
+
+  hosted.setName('Cat');
+
+  expect('the host is told a guest has their name', hosted.nameTaken(), true);
+
+  hosted.setName('Hattie');
+
+  expect('and that nobody does', hosted.nameTaken(), false);
+
+  // Where each has a seat already, which a server knows: a game from before is still everybody's own.
+  {
+    let enter: (pipe: NetworkPipe) => void = () => {};
+
+    await hostGames(transport, '', {
+      connecting: {
+        host: async ({ onGuest }) => {
+          enter = onGuest;
+
+          return { link: '', close: () => {} };
+        },
+      },
+      hasSeat: (id) => id !== 'new',
+    });
+
+    const twins = ['one', 'two', 'new'].map((id) => {
+      const page = pipe(id);
+
+      enter(page);
+      page.say({ hello: true, name: 'Dom' });
+
+      return taken(page);
+    });
+
+    expect('whoever has a seat comes back to it by any name', twins, [0, 0, 1]);
+  }
+
+  // Away for longer than anybody is waited for, with their name somebody else's by then.
+  back.close();
+  await wait(GRACE * 2);
+
+  const late = pipe('ora');
+
+  arrive(late);
+  late.say({ hello: true, name: 'Ora' });
+
+  expect(
+    'nobody is stopped from coming back as who they were, however late',
+    [taken(quick), taken(late), hosted.guests().map(({ id }) => id)],
+    [0, 0, ['cat', 'qui', 'ora']]
+  );
+
+  // Somebody who never answers.
+  const unanswering = pipe('sil');
+  let letGo = false;
+
+  unanswering.onClose(() => void (letGo = true));
+  arrive(unanswering);
+  unanswering.say({ hello: true, name: 'Cat' });
+  await wait(HELLO * 2);
+
+  const before = letGo;
+
+  // Another that is taken doesn't start the wait again.
+  unanswering.say({ hello: true, name: 'Cat' });
+  await wait(HELLO * 3);
+
+  expect(
+    'whoever is asked has a while to answer, and not for ever',
+    [before, letGo],
+    [false, true]
+  );
+
+  hosted.setName('Cat');
+
+  expect(
+    'the host’s seat isn’t called what a guest is, whatever they typed',
+    named.at(-1)?.host,
+    'Hattie'
+  );
+
+  // They give up their own name part-way through typing, and somebody joins as it.
+  hosted.setName('Hatti', true);
+
+  const namesake = pipe('nam');
+
+  arrive(namesake);
+  namesake.say({ hello: true, name: 'Hattie' });
+  hosted.setName('Hattie');
+
+  expect(
+    'nor what a guest has come to be, where it was theirs before',
+    [taken(namesake), hosted.nameTaken(), named.at(-1)?.host],
+    [0, true, '']
+  );
+
+  namesake.close();
+  await wait(GRACE * 2);
+
+  expect('until that guest has gone', named.at(-1)?.host, 'Hattie');
+
+  copycat.close();
+  quick.close();
+  late.close();
+  await wait(GRACE * 2);
   told();
 
   // The host pressing Start is said to the pages that are here, and to nobody else.

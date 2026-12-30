@@ -1,6 +1,7 @@
 import {
   PLAYER_NAMES,
   cleanPlayerName,
+  sameName,
 } from '@civ-clone/ui-protocol/lib/playerName';
 import { REMOTE_SEATS } from '@civ-clone/ui-protocol/lib/remote';
 import { claimedFingerprint } from '@civ-clone/ui-protocol/lib/gameCopy';
@@ -13,6 +14,11 @@ import { Network, NetworkPipe, PipeState } from './types';
 const GRACE = 8000,
   // How long a page that has connected has to say it is here, in ms.
   HELLO_WITHIN = 10000,
+  // How long somebody asked for another name has to give one before their connection is closed, in ms. On a server they
+  //  keep a place in the game meanwhile, which somebody else may be waiting for.
+  RENAME_WITHIN = 120000,
+  // How many of those who have been here are remembered by name, the oldest going first.
+  MOST_KNOWN = 200,
   // How often one player's page may arrive, and be sent the whole game, in `ARRIVALS_COUNTED_FOR` ms.
   MOST_ARRIVALS = 6,
   ARRIVALS_COUNTED_FOR = 60000,
@@ -33,6 +39,8 @@ export type HostedGuests = {
    * wasn't, so a name cleared letter by letter doesn't leave its first letter as theirs.
    */
   setName(name: string, typing?: boolean): void;
+  /** Whether somebody who is here is called what the host is. */
+  nameTaken(): boolean;
   /** Calls `listener` whenever who is here changes. Returns what stops it. */
   onChange(listener: () => void): () => void;
   /** Whether anybody new can find the game just now. */
@@ -55,7 +63,8 @@ export type HostedGuests = {
  *
  * A guest's page is named by its connection, never by anything it sends, and what it sends only ever goes to the
  * worker as that guest's own. The name its player typed is a label beside that, cleaned as it arrives, and the worker
- * is told each one (`playerNames`) for the seats' names.
+ * is told each one (`playerNames`) for the seats' names. Somebody who joins as a name that somebody here has is asked
+ * for another, over the same connection, and has no seat until they give one.
  */
 export const hostGames = async (
   transport: Transport,
@@ -65,11 +74,16 @@ export const hostGames = async (
   {
     grace = GRACE,
     helloWithin = HELLO_WITHIN,
+    renameWithin = RENAME_WITHIN,
     connecting = null,
+    hasSeat = (): boolean => false,
   }: {
     grace?: number;
     helloWithin?: number;
+    renameWithin?: number;
     connecting?: Pick<Network, 'host'> | null;
+    /** Whether somebody has a seat in the game already, whoever is here: they come back to it as they are called. */
+    hasSeat?: (id: string) => boolean;
   } = {}
 ): Promise<HostedGuests> => {
   const network = connecting ?? (await loadNetwork()),
@@ -129,13 +143,16 @@ export const hostGames = async (
       }),
     // What each of them typed as their name, where their page gave one.
     names: Map<string, string> = new Map(),
+    // And what everybody who has been here was called, for as long as the room is open: who comes back as who they were
+    //  is never asked for another name, however long they were away and whoever has it since.
+    known: Map<string, string> = new Map(),
     named = (): void =>
       transport.send('setOption', {
         name: PLAYER_NAMES,
         value: {
           // A name once given isn't taken back by clearing the box: a game started from the menu after that still has
           //  it for the host's seat.
-          host: own || given,
+          host: chosen(),
           guests: Object.fromEntries(
             [...seated].flatMap((id): [string, string][] => {
               const name = names.get(id);
@@ -150,6 +167,20 @@ export const hostGames = async (
   let own = '',
     // The last one that was a name, and not one part-way through being typed.
     given = '';
+
+  // Whether somebody else who is here has `name`. Not somebody whose connection has just gone: a page closed and opened
+  //  again may be a new player to this one, and would be told its own name is taken.
+  const isTaken = (name: string, id?: string): boolean =>
+    (id !== undefined && sameName(name, chosen())) ||
+    [...names].some(
+      ([other, theirs]) =>
+        other !== id && present(other) && sameName(name, theirs)
+    );
+
+  // What the host's seat is called: what they type, but for a name a guest has, which is said beside it (`nameTaken`).
+  //  With none that is theirs alone, it is called nothing, as where they gave none.
+  const chosen = (): string =>
+    [own, given].find((name) => name !== '' && !isTaken(name)) ?? '';
 
   // Something of the host page's own, to every page that is here.
   const say = (what: string): void =>
@@ -207,8 +238,11 @@ export const hostGames = async (
       pipes.set(id, pipe);
       states.set(id, 'connected');
 
+      // Whether they have been asked for another name.
+      let asked = false;
+
       // A page that connects and never says it is here is no player's.
-      setTimeout((): void => {
+      let silent = setTimeout((): void => {
         if (!greeted.has(pipe)) {
           pipe.close();
         }
@@ -239,6 +273,30 @@ export const hostGames = async (
             return;
           }
 
+          const name = cleanPlayerName((message as { name?: unknown }).name);
+
+          // Asked for another. Never somebody who is back as who they were, whose game it is already.
+          if (
+            isTaken(name, id) &&
+            !hasSeat(id) &&
+            !sameName(name, known.get(id) ?? '')
+          ) {
+            // From the first time they are asked, however many taken names they give.
+            if (!asked) {
+              asked = true;
+              clearTimeout(silent);
+              silent = setTimeout((): void => {
+                if (!greeted.has(pipe)) {
+                  pipe.close();
+                }
+              }, renameWithin);
+            }
+
+            pipe.send({ host: 'taken' });
+
+            return;
+          }
+
           const now = Date.now(),
             recent = (arrivals.get(id) ?? []).filter(
               (at) => now - at < ARRIVALS_COUNTED_FOR
@@ -256,10 +314,14 @@ export const hostGames = async (
           seated.add(id);
 
           // Read from the one hello that is heeded, and kept from before where this one gives none.
-          const name = cleanPlayerName((message as { name?: unknown }).name);
-
           if (name !== '') {
             names.set(id, name);
+            known.delete(id);
+            known.set(id, name);
+
+            if (known.size > MOST_KNOWN) {
+              known.delete(known.keys().next().value!);
+            }
           }
 
           seats();
@@ -325,18 +387,19 @@ export const hostGames = async (
     name: () => own,
     setName: (name, typing = false) => {
       const cleaned = cleanPlayerName(name),
-        before = own || given;
+        before = chosen();
 
       own = cleaned;
 
-      if (!typing) {
-        given = cleaned || given;
+      if (!typing && own !== '' && !isTaken(own)) {
+        given = own;
       }
 
-      if ((own || given) !== before) {
+      if (chosen() !== before) {
         named();
       }
     },
+    nameTaken: () => isTaken(own),
     onChange: (listener) => {
       listeners.push(listener);
 

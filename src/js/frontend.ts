@@ -166,6 +166,7 @@ if (joining) {
       };
 
       return joinGame(worker, window.location.href, {
+        rename: (taken) => NameWindow.askAnother(taken),
         // The game is still theirs, as of the copy of it they hold: to keep, or to carry on from at this page, which
         //  is then nobody's guest, so its address no longer names the host's game.
         lost: (error): void => {

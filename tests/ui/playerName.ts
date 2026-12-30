@@ -4,6 +4,7 @@
 import {
   NAME_LENGTH,
   cleanPlayerName,
+  sameName,
   playerNames,
 } from '@civ-clone/ui-protocol/lib/playerName';
 import {
@@ -132,6 +133,37 @@ expect(
   playerNames({ guests: JSON.parse('{"constructor":"Con","__proto__":"Pro"}') })
     .guests.constructor,
   'Con'
+);
+
+// Whether two names read as the same one.
+expect(
+  'names that look alike are the same, whatever their case, letters, spaces and joiners',
+  (
+    [
+      ['Ann', ' aNN '],
+      ['Ann \u200D Bob', 'Ann Bob'],
+      ['A\u200Cnn', 'Ann'],
+      ['Gro\u00DF', 'GROSS'],
+      ['\u039F\u03A3', '\u03BF\u03C3'],
+      ['\u01F0an', 'J\u030CAN'],
+      ['\uFF21nn', 'Ann'],
+      ['Zo\u00EB', 'Zoe\u0308'],
+    ] as const
+  ).filter(([one, other]) => !sameName(one, other)),
+  []
+);
+expect(
+  'others aren’t, and no name is nobody’s',
+  (
+    [
+      ['Ann', 'Anna'],
+      ['Zoe', 'Zo\u00EB'],
+      ['Ann Bob', 'AnnBob'],
+      ['', ''],
+      ['\u200D', ' '],
+    ] as const
+  ).filter(([one, other]) => sameName(one, other)),
+  []
 );
 
 // Kept for next time, in this browser.
