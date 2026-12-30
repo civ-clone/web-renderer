@@ -85,7 +85,12 @@ const makeMap = (
   },
 });
 
-const setup = (actions: string[], optional: string[] = [], loaded = false) => {
+const setup = (
+  actions: string[],
+  optional: string[] = [],
+  loaded = false,
+  chapter = false
+) => {
   const log: string[] = [],
     receivers = new Map<string, (value: any) => void>(),
     frames = new Map<number, () => void>();
@@ -155,7 +160,19 @@ const setup = (actions: string[], optional: string[] = [], loaded = false) => {
         cancel: (frame: number): void => void frames.delete(frame),
       },
     } as unknown as GameCorePorts,
-    core = new GameCore(makeMap(actions, optional), ports);
+    map = makeMap(actions, optional),
+    core = new GameCore(
+      chapter
+        ? {
+            ...map,
+            hierarchy: {
+              ...map.hierarchy,
+              campaign: { id: 'fixture-campaign', chapter: 'landing' },
+            },
+          }
+        : map,
+      ports
+    );
 
   return {
     core,
@@ -275,6 +292,22 @@ const setup = (actions: string[], optional: string[] = [], loaded = false) => {
     'kept for the reload, and dropped if it never comes',
     [kept, stored.size],
     [1, 0]
+  );
+}
+
+// A chapter of a campaign is the player's to end the turns of, whatever the option says.
+{
+  const { core, send, told, units } = setup(['EndTurn'], [], false, true);
+
+  core.start(units);
+  told();
+
+  expect(
+    'a chapter’s turn waits for the player with nothing left to do in it',
+    [...send('turnStarted'), ...send('gameDataPatch', [])].includes(
+      'send:action,EndTurn'
+    ),
+    false
   );
 }
 

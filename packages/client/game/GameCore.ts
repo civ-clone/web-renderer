@@ -113,6 +113,9 @@ export class GameCore {
         this.dismissals.has(actionKey(action), turn),
       raised: (action): boolean => this.#raisedActions.has(action),
       tradeRates: this.tradeRates,
+      // A chapter of a campaign is a battle as often as not: once everyone had been told to stand, its turns would run
+      //  on to the end of it with nobody asked.
+      byHand: (): boolean => this.state.data().campaign !== undefined,
       sendEndTurn: (): void => {
         page.beforeEndTurn();
         transport.send('action', { name: 'EndTurn' });

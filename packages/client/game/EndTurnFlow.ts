@@ -43,6 +43,11 @@ export type EndTurnFlowPorts = {
   raised(action: PlayerAction): boolean;
   tradeRates: EndTurnTradeRates;
   /**
+   * Whether only the player ends this game's turns, whatever the option says. A game that doesn't say leaves it to the
+   *  option.
+   */
+  byHand?(): boolean;
+  /**
    * Sends End Turn for auto end of turn. Not the player's own End Turn: a turn nobody played should not clear the
    *  notices waiting to be read. But whatever is open settles first, as it does for the player's.
    */
@@ -79,6 +84,7 @@ export class EndTurnFlow {
       this.#disposed ||
       !this.#handedOver ||
       this.#sent ||
+      ports.byHand?.() ||
       ports.tradeRates.settling() ||
       !shouldAutoEndTurn(
         ports.player(),

@@ -530,9 +530,38 @@ const strayRepositoryPackages = (
   });
 };
 
-// The sets civ.one's installed plugins declare (#2352), after the root's: the Three Kingdoms scenario, which New Game
-//  doesn't offer.
-const DECLARED_SETS = ['three-kingdoms'];
+// The chapters of the campaign civ.one has (#2545), each a scenario of its own that no list offers, and its two
+//  sides, in the order they take their turns.
+const CHAPTERS: { [id: string]: [string, string][] } = {
+  'norman-conquest-crossing': [
+    ['WilliamsNormandy', 'WilliamOfNormandy'],
+    ['HaroldsEngland', 'HaroldGodwinson'],
+  ],
+  'norman-conquest-crown': [
+    ['WilliamsNormandy', 'WilliamOfNormandy'],
+    ['HaroldsEngland', 'EdgarTheAetheling'],
+  ],
+  'norman-conquest-fulford': [
+    ['HaroldsEngland', 'MorcarOfNorthumbria'],
+    ['HardradasNorway', 'HaraldSigurdsson'],
+  ],
+  'norman-conquest-hastings': [
+    ['HaroldsEngland', 'HaroldGodwinson'],
+    ['WilliamsNormandy', 'WilliamOfNormandy'],
+  ],
+  'norman-conquest-senlac': [
+    ['HaroldsEngland', 'HaroldGodwinson'],
+    ['WilliamsNormandy', 'WilliamOfNormandy'],
+  ],
+  'norman-conquest-stamford-bridge': [
+    ['HaroldsEngland', 'HaroldGodwinson'],
+    ['HardradasNorway', 'HaraldSigurdsson'],
+  ],
+};
+
+// The sets civ.one's installed plugins declare (#2352), after the root's: the campaign's chapters and the Three Kingdoms
+//  scenario, none of which New Game offers.
+const DECLARED_SETS = [...Object.keys(CHAPTERS), 'three-kingdoms'];
 
 // A test-only set (#2352), as a plugin would declare one: Civ1's own plugins and a plugin of its own, which New Game
 //  doesn't offer. Beside civ.one's sets only here, never in the build.
@@ -1426,9 +1455,9 @@ if (scenario !== null) {
     ]
   );
   expect(
-    'civ.one’s one scenario is Three Kingdoms: its four powers in its own order, each with its leader and each a person’s to play, on the square grid',
+    'the one scenario civ.one lists is Three Kingdoms: its four powers in its own order, each with its leader and each a person’s to play, on the square grid',
     pluginSets.sets
-      .filter(({ scenario }) => scenario !== null)
+      .filter(({ scenario }) => scenario !== null && scenario.listed !== false)
       .map(({ id, offered, scenario }) => [id, offered, scenario]),
     [
       [
@@ -1449,6 +1478,26 @@ if (scenario !== null) {
         },
       ],
     ]
+  );
+  expect(
+    'and those it doesn’t are the chapters of its campaign: two sides each, one of them a person’s to play, on the square grid',
+    pluginSets.sets
+      .filter(({ scenario }) => scenario?.listed === false)
+      .map(({ id, offered, scenario }) => [id, offered, scenario]),
+    Object.entries(CHAPTERS).map(([id, seats]) => [
+      id,
+      false,
+      {
+        seats: seats.map(([civilization, leader], index) => ({
+          civilization,
+          leader,
+          // Hastings alone is played from the second seat, as the English were there first.
+          choosable: (index === 0) !== (id === 'norman-conquest-hastings'),
+        })),
+        topologyId: 'square',
+        listed: false,
+      },
+    ])
   );
   expect(
     "a set's id, the root's or a plugin's, is lower-case letters, digits and hyphens, starting with a letter, as civ.one's four are: one that reads as a number would jump the order, and `__proto__` wouldn't be kept",
@@ -2154,9 +2203,9 @@ if (scenario !== null) {
     fromPluginRepositories = [...pluginRepositories.keys()];
 
   expect(
-    'civ.one installs the 65 packages of Religion, Natural Wonders, Promotions, Culture, Upgrades, Strategic resources, Deals, Civilizations, City states, Great people and Three Kingdoms from their own repositories',
+    'civ.one installs the 73 packages of Religion, Natural Wonders, Promotions, Culture, Upgrades, Strategic resources, Deals, Civilizations, City states, Great people, Three Kingdoms and the Norman Conquest from their own repositories',
     fromPluginRepositories.length,
-    65
+    73
   );
   expect(
     "a set loads a package from a plugin's repository only where it says so, by name: Civ2's Leonardo's Workshop, which is the Upgrades plugin's",
@@ -2263,12 +2312,15 @@ if (scenario !== null) {
       .sort(byPackageName)
   );
   expect(
-    "a set a plugin declares has, beyond the set it is built on, only its own repository's packages and what they depend on: Three Kingdoms, core-scenario, core-objective for its storyline and core-landmark for its map's names",
+    "a set a plugin declares has, beyond the set it is built on, only its own repository's packages and what they depend on: Three Kingdoms and the Norman Conquest's chapters, core-scenario, core-objective for their storylines, core-landmark for their maps' names and base-battle for how they fight",
     declaredSetOnly.sort(byPackageName),
     [
+      '@civ-clone/base-battle',
       '@civ-clone/core-landmark',
       '@civ-clone/core-objective',
       '@civ-clone/core-scenario',
+      '@civ-clone/norman-conquest',
+      ...Object.keys(CHAPTERS).map((id) => `@civ-clone/${id}`),
       '@civ-clone/three-kingdoms',
     ]
   );
