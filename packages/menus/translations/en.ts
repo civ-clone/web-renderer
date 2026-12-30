@@ -21,6 +21,27 @@ i18next.addResources('en', 'default', {
   'Scenarios.play': 'Play {{- scenario}}',
   'Scenarios.play-as-seat': 'Play as {{- civilization}}',
   'Scenarios.start': 'Start at {{- difficulty}}',
+  // Multiplayer (#162, #2128, #165): the menu's item and its key, then each way to play with others: its name, what it
+  //  asks of them, and what the button that chooses it says.
+  'Multiplayer.menu': 'Multiplayer',
+  'Multiplayer.key': 'M',
+  'Multiplayer.title': 'Play with other people',
+  'Multiplayer.host.label': 'Host a game in this browser',
+  'Multiplayer.host.about':
+    'The others join from a link you send them, and play for as long as this page is open.',
+  'Multiplayer.host.primary': 'Host',
+  'Multiplayer.turns.label': 'Take turns, by file or on this computer',
+  'Multiplayer.turns.about':
+    'Each person plays their turn, then passes the game on. Nobody has to be online at once.',
+  'Multiplayer.turns.primary': 'Set up',
+  'Multiplayer.join.label': 'Join with a link',
+  'Multiplayer.join.about':
+    'A game you were invited to, in the host’s browser or on a server.',
+  'Multiplayer.join.primary': 'Enter the link',
+  'Multiplayer.file.label': 'Open a game file you were sent',
+  'Multiplayer.file.about':
+    'A game passed on to you, for you to play your turn.',
+  'Multiplayer.file.primary': 'Choose the file',
   'GameMenu.label': 'Game menu',
   'GameOptions.title': '$t(GameMenu.options)',
   'GameOptions.auto-end-turn': 'Auto End of Turn?',

@@ -30,7 +30,7 @@ i18next.addResources('en', 'default', {
     'Send this link to the players you want in your game, then start it. Whoever has joined when the game starts plays in a computer player’s place. To carry on a saved game with them, close this, then Continue or Load game: you say which seat is whose as it loads.',
   'Network.Host.copy': 'Copy',
   'Network.Host.failed':
-    'A game for other players couldn’t be opened just now, so there is no link to send. Load the page again to try once more.',
+    'A game for other players couldn’t be opened just now, so there is no link to send. Choose Multiplayer again to try once more.',
   'Network.Host.joined_zero': 'Nobody has joined yet.',
   'Network.Host.joined_one': '{{count, number}} player has joined.',
   'Network.Host.joined_other': '{{count, number}} players have joined.',
@@ -40,6 +40,7 @@ i18next.addResources('en', 'default', {
   'Network.Host.name': 'Your name',
   'Network.Host.named': '{{name}} (player {{number, number}})',
   'Network.Host.name-needed': 'Type your name to get the link.',
+  'Network.Host.opening': 'Opening a game for others to join…',
   'Network.Host.start': 'Start game',
   'Network.Host.title': 'A game with other players',
   'Network.Host.unnamed': 'Player {{number, number}}',
@@ -49,8 +50,14 @@ i18next.addResources('en', 'default', {
   'Network.Join.join': 'Join',
   'Network.Join.name': 'Your name',
   'Network.Join.title': 'Join a game',
-  'Network.Menu.invite': 'Play with others',
-  'Network.Menu.key.invite': 'W',
+  // A link that is pasted, rather than opened.
+  'Network.Link.about':
+    'Paste the whole link you were sent. This page then goes to that game, in the host’s browser or on a server.',
+  'Network.Link.join': 'Join',
+  'Network.Link.link': 'The link',
+  'Network.Link.title': 'Join with a link',
+  'Network.Link.wrong':
+    'That isn’t a link to a game. Copy the whole of it, with everything after the #.',
   // A game on a server (#165), and why the server let this page go.
   'Network.Server.broken':
     'This game has stopped working on the server, so it can’t be played for now.',

@@ -28,7 +28,7 @@ import {
 } from '../lib/setupControls';
 import { h } from '@civ-clone/ui-widgets/lib/html';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
-import severalPeopleAsked from '@civ-clone/ui-client/lib/severalPeople';
+import multiplayerAsked from '@civ-clone/ui-client/lib/multiplayer';
 import { s } from '@dom111/element';
 import { t } from 'i18next';
 
@@ -343,7 +343,7 @@ export class ResumeGameWindow extends Window {
     const people = this.#seats.filter((seat) => seat.kind === 'human'),
       humanSeated = people.length > 0,
       hosted = this.#guests.length > 0,
-      several = severalPeopleAsked() || hosted,
+      several = multiplayerAsked() || hosted,
       placing = this.#places(),
       mine = placing ? this.#settle(people) : undefined,
       // As the worker reads it, of the people as they now are (`opensAs`): hosted, whose seat the host says is theirs.

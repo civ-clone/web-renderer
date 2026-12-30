@@ -3,7 +3,7 @@
 //  `GameSetupWindow`, which differs only in how it treats a civilization's lone leader (#868).
 
 import prepareStart, { worldBuilding } from './startPreparation';
-import severalPeopleAsked from './severalPeople';
+import multiplayerAsked from './multiplayer';
 import {
   WorldSize,
   customSizeProblem,
@@ -70,6 +70,8 @@ export type GameSetupPreset = {
   advanced?: boolean;
   earth?: boolean;
   pluginSet?: string;
+  /** How many of its seats are a person's (#2128), as it opens with no seats of a setup before it: one, unless said. */
+  people?: number;
   /**
    * The add-ons ticked (#1817), by id, for each game a setup before this one had them ticked or cleared for (`gameOf`
    *  its set, as what a game was last started with is kept): used where this game's rules offer them and they can be
@@ -535,22 +537,25 @@ export class GameSetup {
     this.seats = new Array(this.defaultSeatCount())
       .fill(0)
       .map((value: 0, index: number) =>
-        this.#newSeat(index === 0 ? 'human' : 'computer')
+        this.#newSeat(index < (preset.people ?? 1) ? 'human' : 'computer')
       );
 
     // Another game's seats, kept as far as this one has room: who plays each, and the names typed. Where there's no
-    //  room for them all, the human's is kept, in place of the last that fits.
+    //  room for them all, the last computers' go first, so that people keep theirs.
     //  A city state's seat goes where this game has no city states.
     const carried = (preset.seats ?? []).filter(({ cityState }) => !cityState),
       carriedStates = this.offersCityStates()
         ? (preset.seats ?? []).filter(({ cityState }) => cityState)
         : [],
       room = this.maxSeats(),
-      human = carried.findIndex(({ kind }) => kind === 'human'),
-      kept =
-        human >= room && room > 0
-          ? [...carried.slice(0, room - 1), carried[human]!]
-          : carried.slice(0, room),
+      over = Math.max(0, carried.length - room),
+      going = new Set(
+        [
+          ...carried.filter(({ kind }) => kind === 'human'),
+          ...carried.filter(({ kind }) => kind !== 'human'),
+        ].slice(carried.length - over)
+      ),
+      kept = carried.filter((seat) => !going.has(seat)),
       keep = (from: (typeof carried)[number]): SeatState => {
         const { kind, name, civilization, leader, ai, cityState } = from,
           cityStateType = from.cityStateType ?? RANDOM,
@@ -1356,7 +1361,7 @@ export class GameSetup {
     return (
       seat.kind === 'human' ||
       (!seat.cityState &&
-        (severalPeopleAsked() ||
+        (multiplayerAsked() ||
           !this.seats.some(
             (other) => other !== seat && other.kind === 'human'
           )))

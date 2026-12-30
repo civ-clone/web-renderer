@@ -21,8 +21,8 @@ that is said here.
   `unsteady` or `closed`), **and knows a page that comes back** (a key the page keeps for the tab, so the host sees
   the same member and can give it its place again). The card game uses both: a player whose connection goes gets
   their seat back.
-- **A first cut in civ.one, behind `?p2p=1`:** civ-clone/web-renderer#1798, merged and not offered in any menu without
-  the flag. The host's page shows a link and relays between the worker and each guest; the worker gives each guest's
+- **A first cut in civ.one, behind `?multiplayer=1`** (`?p2p=1` until 2026-12-30, which still works):
+  civ-clone/web-renderer#1798, merged and not offered in any menu without the flag. The host's page shows a link and relays between the worker and each guest; the worker gives each guest's
   seat a transport and a client of its own, so the visibility filter that serves the local player serves them; a guest's
   page has no worker. In that first cut a guest whose connection went was waited for, then played by the computer until
   they were back; that has since changed (the game waits, and is offered as a file, below). What it doesn't do yet is in
@@ -63,14 +63,32 @@ that is said here.
 - **Not shown:** Safari, and two home networks. That still needs two people on two home networks
   ([Trying it](#trying-it)).
 
+## The menu
+
+With `?multiplayer=1`, either interface's main menu has **Multiplayer**, which asks how:
+
+| Way                                     | What it does                                                                                                                        |
+| --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Host a game in this browser             | Opens a room and shows its link. Nothing is connected to before this is chosen, and the same room is shown the next time            |
+| Take turns, by file or on this computer | The game setup, with two of its seats people's. As each turn ends, the game is passed on at the same page or as a file              |
+| Join with a link                        | Asks for the link and goes to it: to another page like this one, or to a server's own page, so that page and engine are one version |
+| Open a game file you were sent          | A file to choose, as Load game has it                                                                                               |
+
+A link opened from anywhere else joins its game without the menu, and a file opens from Load game without the flag.
+
+**Not there yet: making a game on a server from the menu** ([dedicated-host.md](dedicated-host.md)). Going to the server's
+own page to do it, at an address the player gives, needs neither another site's page to be let in nor the two to be of
+one version, and that page could show the game setup it already has. Who may make games on a server is its owner's to
+say, and today that is whoever has its key, on the machine itself.
+
 ## What is next
 
-Nothing is being built at the moment. In the order I'd take them:
+In the order I'd take them, after making a game on a server from the menu:
 
 **To decide, before any of it is offered without the flag**
 
 - **Whether to offer it.** Every part is merged and reaches civ.one, but starting, hosting or joining such a game takes
-  `?p2p=1` in the address (a file somebody is sent opens without it). Taking the flag away is a decision, not a piece of
+  `?multiplayer=1` in the address (a file somebody is sent opens without it). Taking the flag away is a decision, not a piece of
   work.
 - **Two people on two home networks, by hand,** which has not been done in civ.one ([Limits](#limits)): it is the
   case that can fail, and Safari and a Firefox host are untried.
@@ -715,7 +733,7 @@ A room needs the host's page open for anybody to move, and some pairs of network
 ([Limits](#limits)). Neither is true of a save. So the same game is to be played both ways
 ([#2128](https://github.com/civ-clone/web-renderer/issues/2128)): live, from a link, while everyone is there, and passed
 on as a file, at the pace of correspondence chess, when they aren't. The save is what moves between the two. Its
-steps are built, behind `?p2p=1`, except that a page joining live isn't yet warned of an older or a split copy; what
+steps are built, behind `?multiplayer=1`, except that a page joining live isn't yet warned of an older or a split copy; what
 is left is under [What is next](#what-is-next), and in more detail at the end of this section.
 
 ### What is built

@@ -320,13 +320,14 @@ const memoryStorage = (initial: { [key: string]: string } = {}) => {
   expect(
     'a game’s link can start its player on the 3D map, where it can be drawn',
     [
+      startsOn('?multiplayer=1&map=3d'),
       startsOn('?p2p=1&map=3d'),
       startsOn('?p2p=1&map=2d'),
       startsOn('?p2p=1'),
       startsOn('?map=3d'),
       startsOn('?p2p=1&map=3d', false),
     ],
-    ['3d', '2d', '2d', '2d', '2d']
+    ['3d', '3d', '2d', '2d', '2d', '2d']
   );
 
   startsOn('?p2p=1&map=3d');

@@ -195,7 +195,16 @@ export class TitleMenu extends Element {
                 name,
                 label: label(),
                 hotkey: hotkey(),
-                action: (): void => action(finished),
+                action: (): void =>
+                  action(
+                    finished,
+                    (preset) =>
+                      void GameSetupForm.ask(
+                        this.#transport,
+                        finished,
+                        preset
+                      ).catch(unlessRequestFailed)
+                  ),
               })
             ),
           ]
