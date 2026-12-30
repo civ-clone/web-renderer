@@ -706,6 +706,7 @@ expect(
           backend,
           join(root, 'src/js/server/game.ts'),
           join(root, 'src/js/server/Room.ts'),
+          join(root, 'src/js/server/askGame.ts'),
         ].includes(path)
     )
     .filter((path) =>

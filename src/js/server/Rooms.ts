@@ -1,8 +1,14 @@
 import Room, { RoomPipe, RoomTimes, gameProcess } from './Room';
 import Store, { Setup, nameOf } from './Store';
+import type { Asked } from './setup';
 import { ChildProcess } from 'child_process';
+import askGame, { NoAnswer } from './askGame';
 import type { Refusal } from '@civ-clone/ui-network/lib/refusals';
 import { randomBytes } from 'crypto';
+import settleSetup from './settleSetup';
+
+// How long a game has to say whether it can be what was asked for: less than a request may stand still.
+const SETTLES_WITHIN = 25000;
 
 export type RoomsOptions = RoomTimes & {
   heap: number;
@@ -11,10 +17,15 @@ export type RoomsOptions = RoomTimes & {
   forgetAfter: number;
   /** What starts a game's process, for the suites to put another in its place. */
   start?: () => ChildProcess;
+  /** What says how a game asked for is started, for the suites too. */
+  settle?: (asked: Asked) => Promise<Setup>;
 };
 
 /** More rooms asked for than are kept. */
 export class NoRoomLeft extends Error {}
+
+/** Something that can be asked for again in a moment. */
+export class NotNow extends Error {}
 
 /**
  * Every room on this server (#165), and how many of them are being played: the one place that says whether another
@@ -26,6 +37,7 @@ export class Rooms {
   #rooms: Map<string, Room> = new Map();
   #tending: ReturnType<typeof setInterval>;
   #closed: boolean = false;
+  #settling: boolean = false;
 
   constructor(store: Store, options: RoomsOptions) {
     this.#store = store;
@@ -39,6 +51,12 @@ export class Rooms {
     );
   }
 
+  #start = (): ChildProcess =>
+    (
+      this.#options.start ??
+      ((): ChildProcess => gameProcess(this.#options.heap))
+    )();
+
   #open(name: string): Room | null {
     const record = this.#store.read(name);
 
@@ -51,13 +69,43 @@ export class Rooms {
       record,
       this.#store,
       this.#options,
-      this.#options.start ??
-        ((): ChildProcess => gameProcess(this.#options.heap))
+      this.#start
     );
 
     this.#rooms.set(name, room);
 
     return room;
+  }
+
+  /**
+   * How the game `asked` for will be started, or an error that says why there can't be one. A process answers it, beside
+   * those of the games being played: only ever one, for the machine's memory.
+   */
+  async settle(asked: Asked): Promise<Setup> {
+    if (this.#rooms.size >= this.#options.rooms) {
+      throw new NoRoomLeft('There are as many games here as are kept.');
+    }
+
+    if (this.#settling || this.#closed) {
+      throw new NotNow(
+        'Another game is being made here. Try again in a moment.'
+      );
+    }
+
+    this.#settling = true;
+
+    try {
+      return await (this.#options.settle?.(asked) ??
+        askGame(
+          this.#start,
+          (transport) => settleSetup(asked, transport),
+          SETTLES_WITHIN
+        ));
+    } catch (error) {
+      throw error instanceof NoAnswer ? new NotNow(error.message) : error;
+    } finally {
+      this.#settling = false;
+    }
   }
 
   /** Makes a room, and gives the key to it, which is kept nowhere here. */

@@ -27,8 +27,31 @@ curl -H 'Authorization: Bearer anything' -d '{ "people": 2, "computers": 2 }' ht
 It answers with a link. Open it in two tabs, which are two players: the game starts once everybody it is for has joined.
 The same link takes each of them back to their own seat, days later as well, in the same browser.
 
-A game is set up with `people` (1 to 6), `computers`, `width`, `height`, `difficulty`, `topology`, `set` and `addOns`.
-The sizes are even numbers. Anything else is refused. The server's address by itself says only that a link is needed.
+Only `people` has to be said. The rest is as New Game would have it, by the same names and with the same limits, as the
+game itself is asked (`settleSetup.ts`):
+
+|                   |                                                                                                                                                                                            |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `people`          | 1 to 6                                                                                                                                                                                     |
+| `computers`       | 3 unless said, or fewer where they don't fit. With the people, as many as the map has room for: up to 14 on a huge one                                                                     |
+| `set`             | `civ1`, `civ1-enhanced` (the usual one), `civ2` or `civ2-enhanced`                                                                                                                         |
+| `addOns`          | A list, such as `["city-states", "religion"]`, in place of the usual ones. `[]` is none                                                                                                    |
+| `cityStates`      | How many, up to twice the size's usual number, which is what there are unless it is said                                                                                                   |
+| `size`            | `tiny`, `small`, `normal` (the usual one), `large` or `huge`. Civ2 has `small`, `normal` and `large`                                                                                       |
+| `width`, `height` | A size of your own instead: 20 to 250 each and 10,240 tiles at most, with 8 tiles of land for each player and city state, the usual ones too. The height is even except on the square grid |
+| `topology`        | The grid: `square`, `staggered-iso` or `hex-odd-r`                                                                                                                                         |
+| `earth`           | `true` for Earth, on the square or the hex grid                                                                                                                                            |
+| `world`           | What the land is like. Civ2 has choices, such as `{"climate": "wet"}`. Civ1 has numbers: `landCoverage`, `landSize` and `maxIterations`                                                    |
+| `difficulty`      | Such as `King`. `Prince` unless said                                                                                                                                                       |
+| `map`             | `3d` has the link start its players on the 3D map, unless they have chosen a map before                                                                                                    |
+
+```bash
+curl -H 'Authorization: Bearer anything' -d '{ "people": 2, "computers": 8, "size": "large", "topology": "hex-odd-r", "cityStates": 9, "map": "3d" }' http://localhost:8090/rooms
+```
+
+The answer has the link, and the `game` as it turned out. What there isn't is refused with what there is instead, before
+there is a link. One game is made at a time, as asking takes a game's process of its own for a second or so (about 190 MB, beside the games being played). The server's
+address by itself says only that a link is needed.
 
 ## How it fits together
 
