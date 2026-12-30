@@ -3,6 +3,7 @@ import {
   choosableSeats,
   scenarioOptions,
 } from '@civ-clone/ui-protocol/lib/scenario';
+import { GameChapter } from '@civ-clone/ui-protocol/lib/campaign';
 import { PluginSetsAnswer } from '@civ-clone/ui-protocol/Requests/PluginSets';
 import Difficulties from '@civ-clone/ui-protocol/Requests/Difficulties';
 import Transport from '@civ-clone/ui-client/Transport';
@@ -110,14 +111,15 @@ const askScenarioDifficulty = (
 /**
  * Starts `scenario` with the person playing `playAs`: the worker is given its rules (a new worker, where it had other
  *  rules already), asked the level, then sent the scenario's seats and started, its map's art readied for the grid the
- *  scenario says it is on.
+ *  scenario says it is on. `campaign` is which chapter of a campaign the game is, where it's one: the game keeps it.
  */
 export const playScenario = (
   transport: Transport,
   answer: PluginSetsAnswer,
   { id, scenario }: ScenarioChoice,
   playAs: string,
-  onFinished?: FinishedHandler
+  onFinished?: FinishedHandler,
+  campaign?: GameChapter
 ): void => {
   playGame(
     transport,
@@ -138,7 +140,10 @@ export const playScenario = (
         (difficulty) =>
           void startNewGame(
             transport,
-            scenarioOptions(scenario, playAs, difficulty),
+            {
+              ...scenarioOptions(scenario, playAs, difficulty),
+              ...(campaign === undefined ? {} : { campaign }),
+            },
             onFinished,
             scenario.topologyId ?? 'square'
           )

@@ -266,6 +266,8 @@ export const startNewGame = async (
           // Nor its seats or its Earth, if the worker was sent them and the game was refused.
           seats: undefined,
           earth: undefined,
+          // Nor is it the campaign's chapter such a game was.
+          campaign: undefined,
           ...options,
           // Every rule set as it starts (#158), whatever a game setup that was opened first, and not started, chose.
           ruleSets: [],

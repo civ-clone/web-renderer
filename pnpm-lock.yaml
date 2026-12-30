@@ -1177,6 +1177,9 @@ importers:
 
   packages/component-story:
     dependencies:
+      '@civ-clone/ui-platform':
+        specifier: workspace:*
+        version: link:../platform
       '@civ-clone/ui-widgets':
         specifier: workspace:*
         version: link:../widgets

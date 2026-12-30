@@ -3,6 +3,8 @@
 //  in the package, any of them left out:
 //  - `worker`, which the worker imports after the set's worker rules;
 //  - `page`, whose default export the page calls with the game's scope (`GameScope`) as a game with it starts;
+//  - `campaigns`, whose default export is how its campaigns are told (`StoryStyle`, or a list of them), which the page
+//    takes in as it starts, before there is a game;
 //  - `styles`, a stylesheet the page's own takes in (`src/css/_plugins.scss`);
 //  - `translations`, a directory whose `*.ts` the page loads with its own (`src/js/uiPackages.ts`).
 //  A UI package is no engine plugin: it is in no set, no manifest and no save.
@@ -10,12 +12,12 @@
 const fsModule = require('fs');
 const path = require('path');
 
-const PARTS = ['worker', 'page', 'styles', 'translations'];
+const PARTS = ['worker', 'page', 'campaigns', 'styles', 'translations'];
 
 /**
  * Each UI package among `directories` (package directories, as the plugin glob finds them) that brings any part, sorted
- *  by name, with the absolute path of each part it has (`entrypoint` its worker part's, or null; `page`, `styles` and
- *  `translations`, each or null), and what stops one being used: a part that isn't a path or isn't there, a `when`
+ *  by name, with the absolute path of each part it has (`entrypoint` its worker part's, or null; `page`,
+ *  `campaigns`, `styles` and `translations`, each or null), and what stops one being used: a part that isn't a path or isn't there, a `when`
  *  that names nothing, or names a package `installed` says isn't installed.
  */
 const uiPackagesIn = (directories, installed, fs = fsModule) => {
@@ -121,6 +123,7 @@ const uiPackagesIn = (directories, installed, fs = fsModule) => {
       when: [...when],
       entrypoint: parts.worker ?? null,
       page: parts.page ?? null,
+      campaigns: parts.campaigns ?? null,
       styles: parts.styles ?? null,
       translations: parts.translations ?? null,
     });
@@ -140,27 +143,40 @@ const uiPackagesIn = (directories, installed, fs = fsModule) => {
 const importPath = (file) => file;
 
 /**
- * What `buildPluginList.js` writes for `packages` (#1823): `pageParts`, the page's list of their page parts (written to
- *  `src/js/uiPackages.ts`), and `styles`, the stylesheet that takes in theirs (`src/css/_plugins.scss`), with each
- *  path relative to `cssDir`, where it's written. Each stylesheet is used under a namespace of its own, so two packages
- *  can both have a `styles.scss`.
+ * What `buildPluginList.js` writes for `packages` (#1823): `pageParts`, the page's lists of their page parts and of
+ *  their campaigns' looks (written to `src/js/uiPackages.ts`), and `styles`, the stylesheet that takes in theirs
+ *  (`src/css/_plugins.scss`), with each path relative to `cssDir`, where it's written. Each stylesheet is used under a
+ *  namespace of its own, so two packages can both have a `styles.scss`.
  */
 const uiPackageFiles = (packages, cssDir) => {
   const withPage = packages.filter(({ page }) => page !== null),
+    withCampaigns = packages.filter(({ campaigns }) => campaigns !== null),
     withStyles = packages.filter(({ styles }) => styles !== null);
 
   return {
-    pageParts: `// Written by \`buildPluginList.js\` (#1823): the UI packages' page parts, which \`frontend.ts\` hands the game.
+    pageParts: `// Written by \`buildPluginList.js\` (#1823): the UI packages' page parts, which \`frontend.ts\` hands the game,
+//  and how their campaigns are told, which it hands the menus.
 ${[
   "import { UiPagePart } from '@civ-clone/ui-game/lib/uiPackages';",
+  "import { CampaignLooks } from '@civ-clone/ui-client/lib/campaignLooks';",
   ...withPage.map(
     ({ page }, index) => `import page${index} from '${importPath(page)}';`
+  ),
+  ...withCampaigns.map(
+    ({ campaigns }, index) =>
+      `import campaigns${index} from '${importPath(campaigns)}';`
   ),
 ].join('\n')}
 
 export const uiPageParts: { [name: string]: UiPagePart } = {${withPage
       .map(({ name }, index) => `\n  ${JSON.stringify(name)}: page${index},`)
       .join('')}${withPage.length > 0 ? '\n' : ''}};
+
+export const uiCampaignLooks: { [name: string]: CampaignLooks } = {${withCampaigns
+      .map(
+        ({ name }, index) => `\n  ${JSON.stringify(name)}: campaigns${index},`
+      )
+      .join('')}${withCampaigns.length > 0 ? '\n' : ''}};
 
 export default uiPageParts;
 `,

@@ -3,6 +3,7 @@
 //  and the details the window shows. Another civilization's destruction is told in `notifications/player.ts`.
 
 import partYearsPerTurn from '../lib/yearsPerTurn';
+import { instance as gameChapterInstance } from '../lib/gameChapter';
 import { instance as gameIdInstance } from '../lib/gameId';
 import Advance from '@civ-clone/core-science/Advance';
 import Engine from '@civ-clone/core-engine/Engine';
@@ -45,6 +46,8 @@ export const gameOver = (
 ): GameOverDetails => {
   const difficulty = ctx.difficulties.get();
 
+  const chapter = gameChapterInstance.value();
+
   let discoveries: Advance[] = [];
 
   try {
@@ -67,6 +70,7 @@ export const gameOver = (
       yearsPerTurn: partYearsPerTurn(ctx.year, gameResult.turn()),
     }),
     game: gameIdInstance.value(),
+    ...(chapter === null ? {} : { campaign: chapter }),
   };
 };
 

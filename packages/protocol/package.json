@@ -41,6 +41,7 @@
     "./battles": "./battles.ts",
     "./cityBuild": "./cityBuild.ts",
     "./civilopedia": "./civilopedia.ts",
+    "./lib/campaign": "./lib/campaign.ts",
     "./lib/cityState": "./lib/cityState.ts",
     "./lib/remote": "./lib/remote.ts",
     "./lib/saveRepairs": "./lib/saveRepairs.ts",
