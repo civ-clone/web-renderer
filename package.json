@@ -598,6 +598,24 @@
           "city-states",
           "civilizations"
         ]
+      },
+      "civ3": {
+        "rules": "@civ-clone/ui-rules-civ3",
+        "offered": false,
+        "plugins": [
+          "@civ-clone/base-civilization-barbarian",
+          "@civ-clone/base-strategy-victory",
+          "@civ-clone/base-unit-action-automate",
+          "@civ-clone/base-unit-action-build-route",
+          "@civ-clone/base-unit-action-establish-embassy",
+          "@civ-clone/base-unit-action-explore",
+          "@civ-clone/base-unit-action-steal-technology",
+          "@civ-clone/civ3",
+          "@civ-clone/core-save-game",
+          "@civ-clone/simple-ai-client",
+          "@civ-clone/simple-world-generator",
+          "@civ-clone/simple-world-path"
+        ]
       }
     },
     "conflicts": {
@@ -1024,6 +1042,7 @@
     "link-room": "^0.2.0",
     "marked": "^18.1.1",
     "three": "0.187.0",
-    "ws": "^8.23.4"
+    "ws": "^8.23.4",
+    "@civ-clone/civ3": "github:civ-clone/civ3"
   }
 }
