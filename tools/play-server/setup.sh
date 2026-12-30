@@ -315,5 +315,5 @@ else
 fi
 
 if [ "$WEB_ROOMS" = 1 ]; then
-  echo "Games can be made at https://$DOMAIN/?multiplayer=1 with the key, which this shows: sudo grep CREATE_KEY /etc/civ-play.env"
+  echo "Games can be made at https://$DOMAIN/?multiplayer=1 with the key, which this shows: sudo grep CREATE_KEY /etc/civ-play.env | awk -F= '{print \$2}'"
 fi
