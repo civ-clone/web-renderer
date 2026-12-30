@@ -12,7 +12,7 @@ import codec from '@civ-clone/ui-network/lib/codec';
 import { multiplayerAsked } from '@civ-clone/ui-client/lib/multiplayer';
 import { readSetup } from './setup';
 import { serverLink } from '@civ-clone/ui-network/lib/serverLink';
-import { timingSafeEqual, createHash } from 'crypto';
+import { MayMake, Tries, withKey } from './mayMake';
 
 // What a page may send in one message, as a host's page has it, and how long one has to say who it is.
 const MOST_FROM_A_PAGE = 64 * 1024,
@@ -32,6 +32,9 @@ const MOST_FROM_A_PAGE = 64 * 1024,
   MOST_REQUESTS = 256,
   // How many connections of any kind an address may have, where it is the player's own and not what is in front.
   MOST_SOCKETS = 64,
+  // How many times one address may be wrong about the key to make games with, and in how long.
+  MOST_WRONG = 10,
+  WRONG_WITHIN = 10 * 60 * 1000,
   // How deep what a page sends may go. Nothing a page says is near it, and what is far past it can't be passed on.
   DEEPEST = 40,
   KEY = /^[\w-]{16,128}$/,
@@ -48,13 +51,6 @@ const MOST_FROM_A_PAGE = 64 * 1024,
     '.glb': 'model/gltf-binary',
     '.wasm': 'application/wasm',
   };
-
-const same = (one: string, other: string): boolean => {
-  const hash = (text: string): Buffer =>
-    createHash('sha256').update(text).digest();
-
-  return timingSafeEqual(hash(one), hash(other));
-};
 
 const answer = (
   response: ServerResponse,
@@ -346,11 +342,12 @@ export const serve = (
     | 'proxied'
   >,
   version: string,
-  // For the suites to lessen.
+  // Who may make games here, which is whoever has the key unless said otherwise; and the rest for the suites to lessen.
   {
+    mayMake = withKey(config.createKey),
     stillFor = STILL_FOR,
     mostRequests = MOST_REQUESTS,
-  }: { stillFor?: number; mostRequests?: number } = {}
+  }: { mayMake?: MayMake; stillFor?: number; mostRequests?: number } = {}
 ): Server => {
   let warned = false;
 
@@ -394,23 +391,61 @@ export const serve = (
         threshold: 1024,
       },
     }),
-    make = async (
+    tries = new Tries(MOST_WRONG, WRONG_WITHIN),
+    // Whether games may be made for `request`, which has been answered where they may not.
+    allowed = async (
       request: IncomingMessage,
       response: ServerResponse
-    ): Promise<void> => {
-      const [, key = ''] =
-        (request.headers.authorization ?? '').match(/^Bearer (.+)$/) ?? [];
+    ): Promise<boolean> => {
+      const { authorization, origin, 'sec-fetch-site': site } = request.headers,
+        address = countedAs(addressOf(request)),
+        // Nothing sent is nothing guessed: another site's page can have a browser ask, and mustn't use up its tries.
+        guess = authorization !== undefined;
 
-      // Without a key set, nobody can: a server open to anybody is something to choose, and isn't offered.
-      if (config.createKey === '' || !same(key, config.createKey)) {
+      // A browser says whose page is asking: only this server's own may, and what isn't a browser says nothing. It has
+      //  no origin to say for a picture, say, but still that it is for another site.
+      if (
+        (origin !== undefined && origin !== own) ||
+        (site !== undefined && site !== 'same-origin')
+      ) {
+        answer(response, 403, {
+          error: 'Games are made here only from this server’s own page.',
+        });
+
+        return false;
+      }
+
+      if (guess && !tries.begin(address)) {
+        answer(response, 429, {
+          error: 'The key was wrong too many times. Try again in ten minutes.',
+        });
+
+        return false;
+      }
+
+      if (!(await mayMake(request))) {
         answer(response, 401, {
           error: 'A key is needed to make a game here.',
         });
 
-        return;
+        return false;
       }
 
+      if (guess) {
+        tries.right(address);
+      }
+
+      return true;
+    },
+    make = async (
+      request: IncomingMessage,
+      response: ServerResponse
+    ): Promise<void> => {
       try {
+        if (!(await allowed(request, response))) {
+          return;
+        }
+
         const asked = readSetup(await bodyOf(request)),
           setup = await rooms.settle(asked);
 
@@ -459,6 +494,14 @@ export const serve = (
 
       if (path === '/rooms' && request.method === 'POST') {
         void make(request, response);
+      } else if (path === '/rooms' && request.method === 'GET') {
+        // For a page to know before it asks what the game is to be.
+        void allowed(request, response)
+          .then((may) => may && answer(response, 200, { make: true, at: own }))
+          .catch((error): void => {
+            console.error(error);
+            answer(response, 500, { error: 'That didn’t work.' });
+          });
       } else if (path === '/status' && request.method === 'GET') {
         answer(response, 200, { version, ...rooms.status() });
       } else if (request.method === 'GET' || request.method === 'HEAD') {

@@ -13,6 +13,8 @@ import askToRepair from './repairSave';
 export type MultiplayerWays = {
   /** Hosts a game from this page, and shows the link to it. */
   host: () => void;
+  /** Asks which server to make a game on (#165), and goes to it. */
+  server: () => void;
   /** Asks for the link to somebody's game, and goes to it. */
   join: () => void;
 };
@@ -23,11 +25,12 @@ const PEOPLE = 2;
 /** Which way to play with others. */
 export const askMultiplayer = (
   transport: Transport,
-  { host, join }: MultiplayerWays,
+  { host, server, join }: MultiplayerWays,
   setUp: SetUpGame
 ): void => {
   const ways: { [way: string]: () => void } = {
     host,
+    server,
     // The same game either way (#2128): whether it is passed on as a file is asked as each turn ends.
     turns: () => setUp({ people: PEOPLE }),
     join,

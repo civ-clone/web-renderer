@@ -21,6 +21,13 @@ import {
   writeFileSync,
 } from 'fs';
 import type { AddressInfo } from 'net';
+import ChoosePluginSet from '@civ-clone/ui-protocol/Requests/ChoosePluginSet';
+import GameSetup, {
+  requestSetupData,
+} from '@civ-clone/ui-client/lib/gameSetup';
+import WorldSizes from '@civ-clone/ui-protocol/Requests/WorldSizes';
+import askGame from '../../src/js/server/askGame';
+import { askedGame } from '@civ-clone/ui-client/lib/askedGame';
 import { NetworkPipe } from '@civ-clone/ui-network/types';
 import Rooms from '../../src/js/server/Rooms';
 import Store, { nameOf } from '../../src/js/server/Store';
@@ -198,6 +205,108 @@ const run = async (): Promise<void> => {
   );
   expect('a room takes the key', (await make(SMALL, 'another')).status, 401);
   expect(
+    'and a page can ask whether it has it',
+    [
+      await ask('/rooms', { headers: { Authorization: `Bearer ${KEY}` } }),
+      (await ask('/rooms', { headers: { Authorization: 'Bearer another' } }))
+        .status,
+      (await ask('/rooms')).status,
+    ],
+    [{ status: 200, text: '{"make":true,"at":"http://localhost"}\n' }, 401, 401]
+  );
+
+  // In front of the same rooms: who may make games is another's to say, and each address has its own tries.
+  {
+    const other = serve(rooms, { ...settings, proxied: true }, VERSION),
+      theirs = serve(rooms, settings, VERSION, {
+        mayMake: async ({ headers }) => headers['x-who'] === 'a friend',
+      });
+
+    await Promise.all(
+      [other, theirs].map(
+        (server) =>
+          new Promise<void>((resolve) =>
+            server.listen(0, '127.0.0.1', () => resolve())
+          )
+      )
+    );
+
+    const statusAt = async (
+        server: typeof other,
+        headers: { [name: string]: string }
+      ): Promise<number> =>
+        (
+          await fetch(
+            `http://127.0.0.1:${(server.address() as AddressInfo).port}/rooms`,
+            { headers }
+          )
+        ).status,
+      from = (address: string, key: string, origin?: string) =>
+        statusAt(other, {
+          'X-Forwarded-For': address,
+          Authorization: `Bearer ${key}`,
+          ...(origin === undefined ? {} : { Origin: origin }),
+        });
+
+    expect(
+      'only the server’s own page may, and not one that may join',
+      [
+        await from('192.0.2.1', KEY, 'http://localhost'),
+        await from('192.0.2.1', KEY, 'https://elsewhere.example'),
+        await from('192.0.2.1', KEY, 'null'),
+      ],
+      [200, 403, 403]
+    );
+
+    for (let i = 0; i < 20; i++) {
+      await from('192.0.2.2', KEY);
+    }
+
+    expect(
+      'being right is never too often, and ten times wrong is, all at once too, for that address alone',
+      [
+        await from('192.0.2.2', KEY),
+        (
+          await Promise.all(
+            Array.from({ length: 12 }, () => from('192.0.2.3', 'a guess'))
+          )
+        ).sort(),
+        await from('192.0.2.3', KEY),
+        await from('192.0.2.4', KEY),
+      ],
+      [200, [...Array(10).fill(401), 429, 429], 429, 200]
+    );
+    const asked = [];
+
+    for (let i = 0; i < 12; i++) {
+      asked.push(await statusAt(other, { 'X-Forwarded-For': '192.0.2.5' }));
+    }
+
+    expect(
+      'another site’s page can’t use up a visitor’s tries',
+      [
+        [...new Set(asked)],
+        await statusAt(other, {
+          'X-Forwarded-For': '192.0.2.5',
+          'Sec-Fetch-Site': 'cross-site',
+          Authorization: `Bearer ${KEY}`,
+        }),
+        await from('192.0.2.5', KEY),
+      ],
+      [[401], 403, 200]
+    );
+    expect(
+      'and something other than the key can say who may',
+      [
+        await statusAt(theirs, { 'X-Who': 'a friend' }),
+        await statusAt(theirs, { Authorization: `Bearer ${KEY}` }),
+      ],
+      [200, 401]
+    );
+    other.close();
+    theirs.close();
+  }
+  expect(
     'and only what a game may be set up with',
     [
       (await make({ ...SMALL, people: 0 })).status,
@@ -323,6 +432,134 @@ const run = async (): Promise<void> => {
     ),
     0.6
   );
+  // What the page's game setup asks for is what is made.
+  const fromPage = async (
+    set: string,
+    addOns: string[],
+    choose: (setup: GameSetup) => void
+  ): Promise<[unknown, unknown]> => {
+    const setup = await askGame(
+      () => {
+        const child = fork(process.env.GAME_JS!, [], {
+          serialization: 'advanced',
+          stdio: ['ignore', 'ignore', 'inherit', 'ipc'],
+        });
+
+        asked.push(child);
+
+        return child;
+      },
+      async (transport) => {
+        await transport.request(new ChoosePluginSet(set, addOns));
+
+        const data = await requestSetupData(transport),
+          worldSizes = await transport.request(new WorldSizes());
+
+        return new GameSetup(
+          {
+            ...data,
+            worldSizes,
+            game: {
+              id: set,
+              games: [set],
+              originals: {},
+              grid: (worldSizes.sizes[0]?.topologyId as any) ?? null,
+              grids: null,
+              addOns: addOns.map((id) => ({
+                id,
+                ticked: true,
+                conflictsWith: [],
+              })),
+            },
+          },
+          { people: 3, elsewhere: { make: async () => true } }
+        );
+      },
+      60000
+    );
+
+    choose(setup);
+
+    const { page, ...made } = (await outcome(askedGame(setup, '3d'))) as any,
+      people = setup.seats.filter(({ kind }) => kind === 'human').length;
+
+    return [
+      {
+        ...made,
+        options: {
+          topologyId: made.options?.topologyId,
+          width: made.options?.width,
+          height: made.options?.height,
+          earth: made.options?.earth,
+          difficulty: made.options?.difficulty,
+        },
+        page,
+      },
+      {
+        people,
+        computers: setup.seats.length - setup.cityStates().length - people,
+        cityStates: setup.cityStates().length,
+        set,
+        addOns,
+        options: {
+          topologyId: setup.topologyId,
+          width: setup.width,
+          height: setup.height,
+          earth: setup.earth,
+          difficulty: setup.difficulty,
+        },
+        page: '?multiplayer=1&map=3d',
+      },
+    ];
+  };
+
+  for (const [what, set, addOns, choose] of [
+    [
+      'as it opens',
+      'civ1-enhanced',
+      ['city-states', 'civilizations'],
+      () => {},
+    ],
+    [
+      'a large hex map with other numbers',
+      'civ1-enhanced',
+      ['city-states', 'civilizations'],
+      (setup) => {
+        setup.chooseGrid('hex-odd-r');
+        setup.chooseMap('size:large');
+        setup.addSeat();
+        setup.chooseCityStates(4);
+        setup.difficulty = 'King';
+        setup.land.landCoverage = '0.6';
+      },
+    ],
+    [
+      'Earth',
+      'civ1',
+      [],
+      (setup) => setup.chooseMap(`earth:${setup.earthSizes()[0]!.key}`),
+    ],
+    [
+      'a size of its own',
+      'civ1',
+      [],
+      (setup) => {
+        setup.setCustomSize(60, 44);
+        setup.settleCustomSize();
+      },
+    ],
+    [
+      'Civ2 with a climate',
+      'civ2',
+      [],
+      (setup) => setup.pickWorldChoice('climate', 'wet'),
+    ],
+  ] as [string, string, string[], (setup: GameSetup) => void][]) {
+    const [made, wanted] = await fromPage(set, addOns, choose);
+
+    expect(`the page’s setup is the game made: ${what}`, made, wanted);
+  }
+
   expect(
     'and what there isn’t is said before there is a link',
     [

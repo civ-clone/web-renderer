@@ -15,6 +15,7 @@ import { mappedKeyFromEvent } from '@civ-clone/ui-platform/lib/mappedKey';
 import build from '@civ-clone/ui-client/lib/build';
 import { t } from 'i18next';
 import {
+  SetUpGame,
   mainMenuExtras,
   provideNewGame,
 } from '@civ-clone/ui-client/lib/mainMenu';
@@ -58,10 +59,17 @@ export class MainMenu extends Element {
             GameSetupWindow.ask(this.#transport, () => this.remove()).catch(
               unlessRequestFailed
             )
-        );
+        ),
+      // For what else the menu offers that starts from the setup.
+      setUp: SetUpGame = (preset) =>
+        void GameSetupWindow.ask(
+          this.#transport,
+          () => this.remove(),
+          preset
+        ).catch(unlessRequestFailed);
 
     // For whatever starts a new game from somewhere other than this menu's own button (`openNewGame`).
-    this.#withdrawNewGame = provideNewGame(playable ? newGame : null);
+    this.#withdrawNewGame = provideNewGame(playable ? newGame : null, setUp);
 
     why.textContent = reason ?? '';
     why.hidden = playable;
@@ -117,17 +125,7 @@ export class MainMenu extends Element {
             extra.textContent = label();
 
             return h(extra, {
-              click: once(() =>
-                action(
-                  () => this.remove(),
-                  (preset) =>
-                    void GameSetupWindow.ask(
-                      this.#transport,
-                      () => this.remove(),
-                      preset
-                    ).catch(unlessRequestFailed)
-                )
-              ),
+              click: once(() => action(() => this.remove(), setUp)),
             });
           }),
           h(

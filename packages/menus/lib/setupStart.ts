@@ -6,6 +6,10 @@
 import GameSetup from '@civ-clone/ui-client/lib/gameSetup';
 import Window from '@civ-clone/ui-component-window/Window';
 
+/** What Start says: the game starts here, or is made for those who will join it (#165). */
+export const startLabel = (setup: GameSetup): string =>
+  setup.madeElsewhere() ? 'GameSetup.make' : 'GameSetup.start';
+
 /** Calls the start off if `window` closes while it waits: once it has gone ahead, closing the window is its own doing. */
 export const cancelStartOnClose = (window: Window, setup: GameSetup): void =>
   window.on('close', () => {

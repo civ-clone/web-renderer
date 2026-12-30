@@ -699,7 +699,9 @@ const radio = (
 const renderGames = (
   { choice, switchTo }: SetupGame,
   changes: HTMLDetailsElement,
-  rest: HTMLElement
+  rest: HTMLElement,
+  // Whether the rules are played as they are, with none of them switched.
+  whole: boolean
 ): HTMLElement[] => {
   const game = gameOf(choice, choice.id),
     original = choice.originals[game],
@@ -768,7 +770,11 @@ const renderGames = (
             text(
               'p',
               'rule-set-description',
-              t(`GameSetup.rules-${variant}-description`)
+              t(
+                variant === 'enhanced' && whole
+                  ? 'GameSetup.rules-enhanced-whole-description'
+                  : `GameSetup.rules-${variant}-description`
+              )
             )
           );
 
@@ -808,8 +814,8 @@ export const ruleSetsSection = (
 ): HTMLDetailsElement | null => {
   if (
     game === undefined &&
-    !hasRuleSets(setup.ruleSets) &&
-    setup.ruleSetProblems.length === 0
+    (setup.madeElsewhere() ||
+      (!hasRuleSets(setup.ruleSets) && setup.ruleSetProblems.length === 0))
   ) {
     return null;
   }
@@ -893,6 +899,8 @@ export const ruleSetsSection = (
   enhanced.className = 'rule-variant-sets';
   changes.className = 'rule-variant-changes';
   changes.append(changesSummary, enhanced);
+  // A game made elsewhere (#165) is played with its rules as they are.
+  changes.hidden = holder.hidden = setup.madeElsewhere();
 
   section.className = className;
   // The attribute, which is all a parsed `<details open>` has.
@@ -901,7 +909,9 @@ export const ruleSetsSection = (
   section.append(
     summary,
     problems,
-    ...(game === undefined ? [holder] : renderGames(game, changes, holder))
+    ...(game === undefined
+      ? [holder]
+      : renderGames(game, changes, holder, setup.madeElsewhere()))
   );
 
   render();

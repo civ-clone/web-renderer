@@ -34,9 +34,12 @@ import GuestWorker from '@civ-clone/ui-network/GuestWorker';
 import { NotificationWindow } from '@civ-clone/ui-component-window/NotificationWindow';
 import HostWindow from '@civ-clone/ui-network/components/HostWindow';
 import JoinLinkWindow from '@civ-clone/ui-network/components/JoinLinkWindow';
+import ServerWindow from '@civ-clone/ui-network/components/ServerWindow';
 import NameWindow from '@civ-clone/ui-network/components/NameWindow';
 import hostGames from '@civ-clone/ui-network/hostGames';
 import hostWhenAsked from '@civ-clone/ui-network/lib/hostWhenAsked';
+import makeOnServer from '@civ-clone/ui-network/lib/makeOnServer';
+import { makesServerGame } from '@civ-clone/ui-network/lib/serverGame';
 import joinGame from '@civ-clone/ui-network/joinGame';
 import hostLost, { CopyUses } from '@civ-clone/ui-network/hostLost';
 import {
@@ -52,6 +55,7 @@ import showStartFailure from '@civ-clone/ui-game/app/startFailure';
 import {
   addMainMenuExtra,
   canOpenNewGame,
+  onNewGameWay,
 } from '@civ-clone/ui-client/lib/mainMenu';
 import { beginProgress } from '@civ-clone/ui-platform/lib/progress';
 import { t } from 'i18next';
@@ -226,6 +230,7 @@ if (joining) {
     addMainMenuExtra(
       multiplayerMenuExtra(() => transport, {
         host: () => void host(),
+        server: () => void new ServerWindow((page) => openGameLink(page)),
         join: () => void new JoinLinkWindow((link) => openGameLink(link)),
       })
     );
@@ -245,4 +250,22 @@ if (joining) {
       };
     },
   }).init();
+
+  // Sent here to make a game on this page's server (#165): once the menu is up, whose setup it is. Said only once, so
+  //  loading the page again is only that.
+  if (makesServerGame(window.location)) {
+    window.history.replaceState(
+      null,
+      '',
+      window.location.pathname + window.location.search
+    );
+
+    const stop = onNewGameWay((): void => {
+      if (canOpenNewGame()) {
+        stop();
+        // Over the menu, which is being built.
+        setTimeout(() => makeOnServer(), 0);
+      }
+    });
+  }
 }

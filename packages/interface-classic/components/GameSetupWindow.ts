@@ -16,6 +16,7 @@ import setupSwitch from '@civ-clone/ui-menus/lib/setupSwitch';
 import mapViewSelect from '@civ-clone/ui-menus/lib/mapViewControl';
 import startFromSetup, {
   cancelStartOnClose,
+  startLabel,
 } from '@civ-clone/ui-menus/lib/setupStart';
 import {
   cell,
@@ -140,7 +141,9 @@ export class GameSetupWindow extends Window {
     // Made first, for the Rules section to hold while the rule sets have a problem that blocks (#954).
     this.#startButton = h(
       s<HTMLButtonElement>(
-        `<button class="btn-primary start">${t('GameSetup.start')}</button>`
+        `<button class="btn-primary start">${t(
+          startLabel(this.#setup)
+        )}</button>`
       ),
       {
         click: () => this.#start(),
@@ -199,10 +202,15 @@ export class GameSetupWindow extends Window {
       ...[
         'GameSetup.seat',
         'GameSetup.kind',
-        'GameSetup.name',
-        'GameSetup.civilization',
-        'GameSetup.leader',
-        ...(data.aiClients.length > 1 ? ['GameSetup.ai'] : []),
+        // Each player chooses the rest as they join a game that is made elsewhere (#165).
+        ...(setup.madeElsewhere()
+          ? []
+          : [
+              'GameSetup.name',
+              'GameSetup.civilization',
+              'GameSetup.leader',
+              ...(data.aiClients.length > 1 ? ['GameSetup.ai'] : []),
+            ]),
         '',
       ].map((key) => {
         const cell = document.createElement('th');
@@ -601,10 +609,14 @@ export class GameSetupWindow extends Window {
           row.append(
             number,
             cell(kindSelect),
-            cell(nameInput),
-            cell(civilizationSelect),
-            cell(leaderSelect),
-            ...(data.aiClients.length > 1 ? [cell(aiSelect)] : []),
+            ...(setup.madeElsewhere()
+              ? []
+              : [
+                  cell(nameInput),
+                  cell(civilizationSelect),
+                  cell(leaderSelect),
+                  ...(data.aiClients.length > 1 ? [cell(aiSelect)] : []),
+                ]),
             cell(remove)
           );
 
