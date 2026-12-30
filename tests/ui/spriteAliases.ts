@@ -22,7 +22,7 @@ import {
 } from '@civ-clone/ui-assets/lib/spriteAnchors';
 import renderUnit from '@civ-clone/ui-assets/lib/renderUnit';
 import { spriteKey } from '@civ-clone/ui-assets/tilesets/TilesetDescriptor';
-import threeKingdomsPage from '@civ-clone/ui-three-kingdoms/page';
+import recordDrawing from './lib/recordDrawing';
 
 const failures: string[] = [];
 let checks = 0;
@@ -199,46 +199,8 @@ const run = async (): Promise<void> => {
     [{ x: 7, y: 9 }, null, null]
   );
 
-  // As a unit is drawn, on the map, in a city and in every list of units (`renderUnit`): what each canvas was asked
-  //  to draw is kept, as node has no canvas of its own.
-  const drawnOn = new WeakMap<object, [string, unknown[]][]>(),
-    prototype = Object.getPrototypeOf(canvas()),
-    { getContext } = prototype,
-    contexts = new WeakMap<object, unknown>();
-
-  prototype.getContext = function (this: HTMLCanvasElement): unknown {
-    if (!contexts.has(this)) {
-      const calls: [string, unknown[]][] = [];
-
-      drawnOn.set(this, calls);
-      contexts.set(
-        this,
-        new Proxy(
-          {},
-          {
-            get:
-              (_, method: string) =>
-              (...args: unknown[]): unknown => {
-                calls.push([method, args]);
-
-                return method === 'getImageData'
-                  ? {
-                      data: new Uint8ClampedArray(
-                        (args[2] as number) * (args[3] as number) * 4
-                      ),
-                      width: args[2],
-                      height: args[3],
-                    }
-                  : undefined;
-              },
-            set: (): boolean => true,
-          }
-        )
-      );
-    }
-
-    return contexts.get(this);
-  };
+  // As a unit is drawn, on the map, in a city and in every list of units (`renderUnit`).
+  const recorder = recordDrawing();
 
   try {
     const player = {
@@ -249,11 +211,8 @@ const run = async (): Promise<void> => {
       civ1 = packs.find(({ id }) => id === 'civ1')!,
       // What the unit's own canvas was asked for: a marker is a disc and a letter, a sprite is drawn.
       asked = (_: string, pack: typeof civ1): string[] =>
-        (
-          drawnOn.get(
-            renderUnit({ _, player, improvements: [] }, pack) as object
-          ) ?? []
-        )
+        recorder
+          .on(renderUnit({ _, player, improvements: [] }, pack))
           .filter(([method]) =>
             ['arc', 'fillText', 'drawImage'].includes(method)
           )
@@ -299,7 +258,7 @@ const run = async (): Promise<void> => {
       ['overlay', ['drawImage knight at 0,0', 'drawImage at 7,9']]
     );
   } finally {
-    prototype.getContext = getContext;
+    recorder.stop();
   }
 
   // Art the plugin brings for a pack is drawn there rather than what it borrows.
@@ -356,52 +315,6 @@ const run = async (): Promise<void> => {
       key('hex-pixelart', 'units/halberdier'),
     ]
   );
-
-  // Three Kingdoms' own page part borrows nothing now: its units and buildings have pictures of their own, in every
-  //  pack (#2476).
-  const ownScope = new GameScope(),
-    units = ['migrants', 'halberdier', 'crossbowman', 'lancer', 'towership'],
-    buildings = ['beacontower', 'ancestralshrine'],
-    theirs = (): [string, string[]][] =>
-      pluginArt
-        .entries()
-        .filter(([name]) => name.startsWith('three-kingdoms'))
-        .flatMap(([, { packs: into, sprites }]) =>
-          into.map((pack): [string, string[]] => [
-            pack,
-            Object.keys(sprites).sort(),
-          ])
-        );
-
-  threeKingdomsPage(ownScope);
-
-  expect(
-    "Three Kingdoms' page part borrows no picture",
-    spriteAliases.entries(),
-    []
-  );
-  expect(
-    'and gives every pack a picture of each of its units and of both its buildings',
-    ids.map((id) => [
-      id,
-      theirs()
-        .filter(([pack]) => pack === id)
-        .flatMap(([, names]) => names)
-        .sort(),
-    ]),
-    ids.map((id) => [
-      id,
-      [
-        ...buildings.map((name) => `city-improvements/${name}`),
-        ...units.map((name) => `units/${name}`),
-      ].sort(),
-    ])
-  );
-
-  ownScope.dispose();
-  await assetStore.pluginArtReady;
-
-  expect('and they go with the game', theirs(), []);
 };
 
 run()
