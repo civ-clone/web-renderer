@@ -12644,7 +12644,35 @@ chooseMapTileset('square', '');
 
       return [out, downBy()];
     },
-    byFingers = twisted();
+    byFingers = twisted(),
+    // Turned as it's still on its way there, and back.
+    turnedOnTheWay = (): number => {
+      locked.centre(tiles[10] as Tile);
+      runFrames();
+      locked.centre(tiles[14] as Tile);
+      locked.turnBy(2);
+      runFrames();
+      locked.turnBy(-2);
+      runFrames();
+
+      return downBy();
+    },
+    onTheWay = turnedOnTheWay(),
+    // Let past the pole, and stopped at it again, turned: as near as it was, at once.
+    unlocked = (): number => {
+      turnedBy(Math.PI / 2);
+      kept.lockVerticalEdges = false;
+      locked.portal.setLockVerticalEdges(false);
+
+      const free = downBy();
+
+      locked.portal.setLockVerticalEdges(true);
+      kept.lockVerticalEdges = true;
+      turnedBy(0);
+
+      return free;
+    },
+    freed = unlocked();
 
   turnedBy(Math.PI / 2);
   locked.setOrbit({
@@ -12664,6 +12692,8 @@ chooseMapTileset('square', '');
         Math.abs(back!) < 0.01,
       ]),
       Math.abs(thenBack - movedWhileTurned) < 0.01,
+      Math.abs(onTheWay) < 0.01,
+      Math.abs(freed) < 0.01,
     ],
     [
       false,
@@ -12672,6 +12702,8 @@ chooseMapTileset('square', '');
         [true, true],
         [true, true],
       ],
+      true,
+      true,
       true,
     ]
   );

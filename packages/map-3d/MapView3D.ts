@@ -853,7 +853,7 @@ export class MapView3D implements MapRenderer {
       // Drawn again, and the camera settled again: stopping at the poles, or not, changes how far round the world
       //  repeats, and so how far down it looks drawn back (`lowestPitch`).
       changed: () => {
-        this.#orbit = this.#settle(this.#orbit);
+        this.#orbit = this.#settle(this.#stood());
         this.#draw();
       },
       visible: (x, y, margin) => this.#visible(x, y, margin),
@@ -1429,7 +1429,15 @@ export class MapView3D implements MapRenderer {
 
   // Where the camera's on its way to; or where it is, looking at what it was put to look at (`#put`), for a turn.
   #goingTo(): Orbit {
-    return this.#glide?.to ?? { ...this.#orbit, focus: this.#put };
+    return this.#glide?.to ?? this.#stood();
+  }
+
+  // The camera now, looking at what it was put to look at, where it's still: for how far it's held off that to change,
+  //  and it to go back as far as it may at once, not on the next turn.
+  #stood(): Orbit {
+    return this.#glide === null
+      ? { ...this.#orbit, focus: this.#put }
+      : this.#orbit;
   }
 
   // What's still to turn of the glide under way, the way it was asked, from the camera as it was last drawn, which a
@@ -4401,6 +4409,11 @@ export class MapView3D implements MapRenderer {
       [toU, toV] = this.#settle(going).focus;
 
     if (Math.hypot(endU - toU, endV - toV) < SAME_PLACE) {
+      // It's what the camera's put to look at all the same, to be gone nearer to as it's turned or brought nearer.
+      if (this.#glide === null) {
+        this.#put = this.#land.layout.centre(x, y);
+      }
+
       return;
     }
 
@@ -4665,9 +4678,10 @@ export class MapView3D implements MapRenderer {
       between(glide.from, glide.to, t, this.#period(), glide.turn)
     );
 
-    // A turn goes back to what it was put to look at; anything else is put where it goes.
+    // A turn goes back to what it was put to look at; anything else is put where it has got to, and at its end where it
+    //  was sent, though a turn on the way may have it held off that.
     if (glide.to.focus !== this.#put) {
-      this.#put = this.#orbit.focus;
+      this.#put = t >= 1 ? glide.to.focus : this.#orbit.focus;
     }
 
     if (t >= 1) {
@@ -6190,7 +6204,7 @@ export class MapView3D implements MapRenderer {
     this.#canvasSize = { width, height };
     this.#stage.resize(width, height, ratio);
     // Kept as far from an edge of the world as the page's new shape asks (`edgeInset`), with no frame to do it.
-    this.#orbit = this.#settle(this.#orbit);
+    this.#orbit = this.#settle(this.#stood());
     // The camera aimed afresh for the page's new shape: the sun's shadows are drawn over what it sees, which changes.
     this.#viewStage(this.#viewsShown());
 

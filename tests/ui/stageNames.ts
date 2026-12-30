@@ -1,7 +1,7 @@
 // The landmarks' names as the 3D map's stage draws them (#2523): those lying on the land and those raised over it each
 //  their own way, by what the graphics card is asked to draw.
 import './lib/dom';
-import { NotEqualStencilFunc } from 'three';
+import { AlwaysStencilFunc, NotEqualStencilFunc } from 'three';
 import { fakeWebGL } from './lib/fakeWebGL';
 import { OVER_NAMES } from '@civ-clone/ui-map-3d/markers/drawMarker';
 import { createStage } from '@civ-clone/ui-map-3d/stage';
@@ -41,6 +41,8 @@ document.createElement = ((create) => (name: string) => {
 // What's drawn from a list of points, by how many and from where in the list; and whether only where nothing has marked
 //  the stencil, and only where something's nearer.
 const drawn: string[] = [],
+  // Those drawn many at once that mark the stencil, as a unit's and a city's room are.
+  marking: number[] = [],
   now = { stencil: false, func: 0, ref: 0, depth: '' },
   canvas = document.createElement('canvas');
 
@@ -56,6 +58,14 @@ Object.assign(canvas, {
         [now.func, now.ref] = given as [number, number];
       } else if (call === 'depthFunc') {
         now.depth = named(given[0]);
+      } else if (call === 'drawElementsInstanced') {
+        if (
+          now.stencil &&
+          now.func === AlwaysStencilFunc &&
+          now.ref === OVER_NAMES
+        ) {
+          marking.push(given[1] as number);
+        }
       } else if (call === 'drawElements') {
         drawn.push(
           [
@@ -156,6 +166,33 @@ expect(
 );
 
 expect('and with no names, none are', drawnNow(), without);
+
+// A city's room marks where it's seen, for those names to keep off, from however far off: a unit's figures aren't drawn
+//  once they're too small to see.
+const marksFrom = (distance: number): number => {
+  marking.length = 0;
+  stage.view({ focus: [17.5, 3.5], yaw: 0, pitch: Math.PI / 3, distance }, 0);
+  stage.render();
+
+  return marking.length;
+};
+
+stage.setMarker('17,3', [17.5, 0, 3.5], {
+  city: {
+    name: 'Ye',
+    size: 3,
+    colours: ['#336699', '#ffffff'],
+    disorder: false,
+    unnamed: true,
+  },
+  unit: null,
+});
+
+expect(
+  'a city marks where it stands for them to keep off, near or far',
+  [marksFrom(8), marksFrom(200)],
+  [1, 1]
+);
 
 if (failures.length > 0) {
   process.stderr.write(
