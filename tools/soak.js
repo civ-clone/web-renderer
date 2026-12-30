@@ -550,7 +550,7 @@ const MEASURES = [
 
 // A measure is marked where a move its size would come about by chance less often than this, and marked twice where
 //  less often than this. With twenty-two measures, about two in three scales that do nothing would still show one past the
-//  first mark (1 - 0.95^20 is 64%), and about one in ten one past the second (10%).
+//  first mark (1 - 0.95^22 is 68%), and about one in ten one past the second (10%).
 const MARK = 0.05,
   CLEAR = 0.005,
   // With fewer seeds than this nothing is marked: two games that happen to move the same way say very little.

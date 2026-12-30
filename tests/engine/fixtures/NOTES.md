@@ -1069,3 +1069,9 @@ and ids after it move.
 - **Ids move:** computer players work out fewer yields to reach the same decisions, and each `Yield` takes an id, so
   those made later have lower ones. Turn 50's `dto` hash and `client-transcript.json` move for that alone: with ids
   numbered in the order they appear, both are the same before and after, line for line.
+
+## Accepted change: seven more rules for what a leader does (#2361)
+
+`civ1-civilization` 0.1.9 registers `HomeGuard`, `LandCare`, `MarchCaution`, `OverseasReach`, `SeaAmbition` and
+`WarStrain`, and a second `BuildWeight`, so each turn's rule count goes from 1385 to 1392. Nothing else moved: no checksum,
+state hash or `dto`. This game's four leaders play its 50 turns the same with them, so it says nothing about what they do.

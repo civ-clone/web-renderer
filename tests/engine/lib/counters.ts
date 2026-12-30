@@ -172,8 +172,10 @@ export type PlayerCounts = {
   // At the end, the tiles around its cities that are still polluted: `pollutions` counts pollution appearing, which
   //  a player that cleans up well and one that never does show alike.
   pollutedTiles: number;
-  // At the end, the tiles around its cities it has irrigated, mined or farmed: what a leader who looks after the land has
-  //  to show for it (#2361). `improvementsBuilt` is what its cities have built.
+  // At the end, the tiles around its cities that are irrigated, mined or farmed, whoever did it: what a leader who looks
+  //  after the land has to show for it (#2361). Not a tile one of its cities stands on, which founding the city irrigates
+  //  for nothing. More cities reach more tiles, so it's best read beside `cities`. `improvementsBuilt` is what its cities
+  //  have built.
   improvedTiles: number;
   // What three of a leader's finer scales change (#2361), which the counts above can't show:
   //  - the turns that started with the player at war with somebody still in the game: a war declared, with no treaty
@@ -298,7 +300,7 @@ export const startCounting = (): Counting => {
         entry.turnsAtWar += 1;
       }
 
-      entry.attackerTurns += attempt(
+      const attackers = attempt(
         () =>
           unitRegistryInstance
             .getByPlayer(player)
@@ -306,20 +308,17 @@ export const startCounting = (): Counting => {
               (unit) =>
                 isA(unit, 'Land') &&
                 unit.attack().value() > unit.defence().value()
-            ).length,
-        0
+            ),
+        []
       );
 
+      entry.attackerTurns += attackers.length;
       entry.attackersOutTurns += attempt(
         () =>
-          unitRegistryInstance
-            .getByPlayer(player)
-            .filter(
-              (unit) =>
-                isA(unit, 'Land') &&
-                unit.attack().value() > unit.defence().value() &&
-                cityRegistryInstance.getByTile(unit.tile())?.player() !== player
-            ).length,
+          attackers.filter(
+            (unit) =>
+              cityRegistryInstance.getByTile(unit.tile())?.player() !== player
+          ).length,
         0
       );
     });
@@ -541,7 +540,8 @@ export const startCounting = (): Counting => {
         []
       ),
       leader = attempt(() => player.civilization().leader(), null),
-      cities = attempt(() => cityRegistryInstance.getByPlayer(player), []);
+      cities = attempt(() => cityRegistryInstance.getByPlayer(player), []),
+      centres = new Set(cities.map((city) => attempt(() => city.tile(), null)));
 
     return {
       ...entry,
@@ -595,6 +595,7 @@ export const startCounting = (): Counting => {
           .filter((tile) =>
             attempt(
               () =>
+                !centres.has(tile) &&
                 tileImprovementRegistryInstance
                   .getByTile(tile)
                   .some((improvement) =>

@@ -264,19 +264,23 @@ const spaceshipOf = (
     gone = cityOfSize(third, 4, true);
 
   // Tiles around the two standing cities, one of them reached by both. Two are polluted, the shared one among them,
-  //  and the third only has a road: the shared tile counts once, and the road not at all. All three are irrigated.
+  //  and another only has a road: the shared tile counts once, and the road not at all. The shared one is irrigated,
+  //  one is mined and one farmed; the tile the first city stands on is irrigated too, as founding it does, and isn't
+  //  counted as improved.
   class Pollution extends TileImprovement {}
   class Road extends TileImprovement {}
   class Irrigation extends TileImprovement {}
+  class Mine extends TileImprovement {}
+  class Farmland extends TileImprovement {}
 
-  const [near, shared, far] = [{}, {}, {}] as any[];
+  const [near, shared, far, mined, farmed] = [{}, {}, {}, {}, {}] as any[];
 
   Object.assign(standing[0]![0], {
     tile: () => near,
-    tiles: () => ({ entries: () => [near, shared] }),
+    tiles: () => ({ entries: () => [near, shared, mined] }),
   });
   Object.assign(standing[1]![0], {
-    tiles: () => ({ entries: () => [shared, far] }),
+    tiles: () => ({ entries: () => [shared, far, farmed] }),
   });
   tileImprovementRegistryInstance.register(
     new Pollution(near),
@@ -284,7 +288,8 @@ const spaceshipOf = (
     new Road(far),
     new Irrigation(near),
     new Irrigation(shared),
-    new Irrigation(far)
+    new Mine(mined),
+    new Farmland(farmed)
   );
 
   [...standing, gone].forEach(([city, growth]): void => {
@@ -528,7 +533,7 @@ const spaceshipOf = (
     [2, 0, 0]
   );
   expect(
-    'the tiles around its cities it has irrigated, mined or farmed, each once',
+    'the tiles around its cities irrigated, mined or farmed, each once, and none a city stands on',
     [of(third).improvedTiles, of(first).improvedTiles],
     [3, 0]
   );
