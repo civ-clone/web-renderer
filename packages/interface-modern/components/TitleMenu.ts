@@ -1,4 +1,5 @@
 import {
+  SetUpGame,
   mainMenuExtras,
   provideNewGame,
 } from '@civ-clone/ui-client/lib/mainMenu';
@@ -114,7 +115,12 @@ export class TitleMenu extends Element {
       loadable = canLoad(),
       saves = await listSaves().catch((): BrowserSave[] => []),
       save = loadable ? newestSave(saves) : null,
-      finished = (): void => this.remove();
+      finished = (): void => this.remove(),
+      // For what else the menu offers that starts from the setup.
+      setUp: SetUpGame = (preset) =>
+        void GameSetupForm.ask(this.#transport, finished, preset).catch(
+          unlessRequestFailed
+        );
 
     // Nothing to build, and above all no keys to listen for, in the game that's loading.
     if (this.#removed) {
@@ -195,16 +201,7 @@ export class TitleMenu extends Element {
                 name,
                 label: label(),
                 hotkey: hotkey(),
-                action: (): void =>
-                  action(
-                    finished,
-                    (preset) =>
-                      void GameSetupForm.ask(
-                        this.#transport,
-                        finished,
-                        preset
-                      ).catch(unlessRequestFailed)
-                  ),
+                action: (): void => action(finished, setUp),
               })
             ),
           ]
@@ -245,7 +242,8 @@ export class TitleMenu extends Element {
     // For whatever starts a new game from somewhere other than this menu's own item (`openNewGame`).
     // Straight over the last build's, with no moment between them when there is none.
     this.#withdrawNewGame = provideNewGame(
-      this.#items.find(({ name }) => name === 'new-game')?.action ?? null
+      this.#items.find(({ name }) => name === 'new-game')?.action ?? null,
+      setUp
     );
 
     // Built again when Continue finds the saves changed.

@@ -1,3 +1,4 @@
+import { MOST_PEOPLE } from '@civ-clone/ui-client/lib/askedGame';
 import { topologyIds } from '@civ-clone/core-world/topologies';
 
 /** What a new game was asked to be, checked for its shape alone: whether there is such a game is `settleSetup`'s to say. */
@@ -24,8 +25,6 @@ export type Asked = {
 };
 
 const NAME = /^[\w-]{1,64}$/,
-  // As a host's page has it: the most guests it takes.
-  MOST_PEOPLE = 6,
   // Far more than any map has room for: which map it is says how many.
   MOST_OTHERS = 40,
   MOST_ACROSS = 250,

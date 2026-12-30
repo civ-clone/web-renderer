@@ -75,15 +75,23 @@ export const addMainMenuExtra = (extra: MainMenuExtra): void => {
 export const mainMenuExtras = (): MainMenuExtra[] =>
   extras.filter(({ shown }) => shown?.() ?? true);
 
-let newGame: (() => void) | null = null;
+let newGame: (() => void) | null = null,
+  setUpGame: SetUpGame | null = null;
 
 const newGameListeners = new Set<() => void>();
 
-/** The way to ask which new game to start, while the menu that asks is up. Returns what withdraws it, if it is still the way. */
-export const provideNewGame = (ask: (() => void) | null): (() => void) => {
+/**
+ * The way to ask which new game to start, while the menu that asks is up, and the way to its setup (`SetUpGame`). Returns
+ *  what withdraws them, if they are still the way.
+ */
+export const provideNewGame = (
+  ask: (() => void) | null,
+  setUp: SetUpGame | null = null
+): (() => void) => {
   const changed = (newGame === null) !== (ask === null);
 
   newGame = ask;
+  setUpGame = ask === null ? null : setUp;
 
   if (changed) {
     [...newGameListeners].forEach((listener) => listener());
@@ -92,6 +100,7 @@ export const provideNewGame = (ask: (() => void) | null): (() => void) => {
   return (): void => {
     if (newGame === ask && ask !== null) {
       newGame = null;
+      setUpGame = null;
 
       [...newGameListeners].forEach((listener) => listener());
     }
@@ -125,6 +134,15 @@ export const openNewGame = (): boolean => {
   ask?.();
 
   return ask !== null;
+};
+
+/** Opens the game setup with `preset`, as Customise… does. Whether there was a menu to open it over. */
+export const openGameSetup = (preset?: GameSetupPreset): boolean => {
+  const setUp = setUpGame;
+
+  setUp?.(preset);
+
+  return setUp !== null;
 };
 
 export default returnToMainMenu;

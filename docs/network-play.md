@@ -70,20 +70,19 @@ With `?multiplayer=1`, either interface's main menu has **Multiplayer**, which a
 | Way                                     | What it does                                                                                                                        |
 | --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
 | Host a game in this browser             | Opens a room and shows its link. Nothing is connected to before this is chosen, and the same room is shown the next time            |
+| Make a game on a server                 | Asks for a server's address, and goes to that server's page to set the game up                                                      |
 | Take turns, by file or on this computer | The game setup, with two of its seats people's. As each turn ends, the game is passed on at the same page or as a file              |
 | Join with a link                        | Asks for the link and goes to it: to another page like this one, or to a server's own page, so that page and engine are one version |
 | Open a game file you were sent          | A file to choose, as Load game has it                                                                                               |
 
 A link opened from anywhere else joins its game without the menu, and a file opens from Load game without the flag.
 
-**Not there yet: making a game on a server from the menu** ([dedicated-host.md](dedicated-host.md)). Going to the server's
-own page to do it, at an address the player gives, needs neither another site's page to be let in nor the two to be of
-one version, and that page could show the game setup it already has. Who may make games on a server is its owner's to
-say, and today that is whoever has its key, on the machine itself.
+Making a game on a server is done at the server's own page, with its key: [dedicated-host.md](dedicated-host.md#from-the-page)
+says how, and what whoever runs one has to allow.
 
 ## What is next
 
-In the order I'd take them, after making a game on a server from the menu:
+In the order I'd take them:
 
 **To decide, before any of it is offered without the flag**
 

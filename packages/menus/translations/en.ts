@@ -30,6 +30,10 @@ i18next.addResources('en', 'default', {
   'Multiplayer.host.about':
     'The others join from a link you send them, and play for as long as this page is open.',
   'Multiplayer.host.primary': 'Host',
+  'Multiplayer.server.label': 'Make a game on a server',
+  'Multiplayer.server.about':
+    'The server keeps the game, so nobody has to stay for the others to play. You need its address and its key.',
+  'Multiplayer.server.primary': 'Choose the server',
   'Multiplayer.turns.label': 'Take turns, by file or on this computer',
   'Multiplayer.turns.about':
     'Each person plays their turn, then passes the game on. Nobody has to be online at once.',
@@ -201,12 +205,16 @@ i18next.addResources('en', 'default', {
   'GameSetup.rules-enhanced': 'Enhanced rules',
   'GameSetup.rules-enhanced-description':
     'civ.one’s fixes and additions to the original, each of which can be switched off.',
+  // Where they can't be, one by one: a game that is made on a server (#165).
+  'GameSetup.rules-enhanced-whole-description':
+    'civ.one’s fixes and additions to the original.',
   'GameSetup.rules-original': 'Original rules',
   'GameSetup.rules-original-description':
     'The rules and civilizations as the original game has them.',
   'GameSetup.seat': '#',
   'GameSetup.seats': 'Seats',
   'GameSetup.start': 'Start',
+  'GameSetup.make': 'Make the game',
   'GameSetup.title': 'Game setup',
   'ResumeGame.intro':
     'Who plays each civilization? Take over a computer seat, or hand yours to the computer, before the game goes on.',

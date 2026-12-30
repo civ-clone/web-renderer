@@ -30,6 +30,7 @@ import setupSwitch from '@civ-clone/ui-menus/lib/setupSwitch';
 import mapViewSelect from '@civ-clone/ui-menus/lib/mapViewControl';
 import startFromSetup, {
   cancelStartOnClose,
+  startLabel,
 } from '@civ-clone/ui-menus/lib/setupStart';
 import { TopologyId } from '@civ-clone/ui-client/lib/topologyFor';
 import Transport from '@civ-clone/ui-client/Transport';
@@ -175,7 +176,7 @@ export class GameSetupForm extends Window {
   #build(preset: GameSetupPreset): void {
     // Made first, for the Rules section to hold while the rule sets have a problem that blocks (#954).
     const start = (this.#startButton = h(
-      button(t('GameSetup.start'), {
+      button(t(startLabel(this.#setup)), {
         variant: 'primary',
         className: 'start',
       }),
@@ -229,10 +230,15 @@ export class GameSetupForm extends Window {
       ...[
         'GameSetup.seat',
         'GameSetup.kind',
-        'GameSetup.name',
-        'GameSetup.civilization',
-        'GameSetup.leader',
-        ...(data.aiClients.length > 1 ? ['GameSetup.ai'] : []),
+        // Each player chooses the rest as they join a game that is made elsewhere (#165).
+        ...(setup.madeElsewhere()
+          ? []
+          : [
+              'GameSetup.name',
+              'GameSetup.civilization',
+              'GameSetup.leader',
+              ...(data.aiClients.length > 1 ? ['GameSetup.ai'] : []),
+            ]),
         '',
       ].map((key) => {
         const heading = document.createElement('th');
@@ -745,16 +751,20 @@ export class GameSetupForm extends Window {
     row.append(
       heading,
       cell(toggle),
-      cell(nameInput),
-      cell(
-        s(
-          '<div class="ui-game-setup-civilization"></div>',
-          civilizationSwatch(civilization?.colours ?? null),
-          civilizationSelect
-        )
-      ),
-      cell(leader),
-      ...(data.aiClients.length > 1 ? [cell(aiSelect)] : []),
+      ...(setup.madeElsewhere()
+        ? []
+        : [
+            cell(nameInput),
+            cell(
+              s(
+                '<div class="ui-game-setup-civilization"></div>',
+                civilizationSwatch(civilization?.colours ?? null),
+                civilizationSelect
+              )
+            ),
+            cell(leader),
+            ...(data.aiClients.length > 1 ? [cell(aiSelect)] : []),
+          ]),
       cell(remove)
     );
 

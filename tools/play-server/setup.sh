@@ -18,6 +18,8 @@ PORT="${PORT:-8090}"
 MAX_GAMES="${MAX_GAMES:-2}"
 # For every game and the server together. A late game takes up to 580 MB.
 MEMORY_MAX="${MEMORY_MAX:-1500M}"
+# Whether games can be made from the server's own page, by whoever has the key. Without it, only on this machine.
+WEB_ROOMS="${WEB_ROOMS:-0}"
 SWAP_GB=2
 # What making the swap has to leave free on the disk, for everything else that writes to it.
 LEAVE_GB=5
@@ -44,6 +46,8 @@ fi
 [[ "$MEMORY_MAX" =~ ^[1-9][0-9]*[MG]$ ]] || fail "MEMORY_MAX is a number with M or G after it, such as 1500M, not '$MEMORY_MAX'."
 [[ "$MAX_GAMES" =~ ^[1-9][0-9]*$ ]] || fail "MAX_GAMES is a whole number, not '$MAX_GAMES'."
 [[ "$PORT" =~ ^[1-9][0-9]{3,4}$ ]] && [ "$PORT" -ge 1024 ] && [ "$PORT" -le 65535 ] || fail "PORT is a number from 1024 to 65535, not '$PORT'."
+
+[[ "$WEB_ROOMS" =~ ^[01]$ ]] || fail "WEB_ROOMS is 1 or 0, not '$WEB_ROOMS'."
 
 for tool in nginx certbot node openssl curl systemctl rsync ss findmnt; do
   command -v "$tool" > /dev/null || fail "$tool isn't installed."
@@ -241,6 +245,16 @@ NGINX
   fi
 fi
 
+# SECURITY: what opens making games to the internet, only where whoever runs this asks for it. The server still wants its
+# key, takes requests from no other site's page, and lets one address be wrong ten times in ten minutes.
+if [ "$WEB_ROOMS" = 1 ]; then
+  ROOMS="# Games are made from the server's page too, with the key: WEB_ROOMS=1.
+        proxy_pass http://127.0.0.1:$PORT;"
+else
+  ROOMS="# Games are made on this machine only, with civ-play-room.
+        return 404;"
+fi
+
 say "The site"
 site << NGINX
 server {
@@ -284,9 +298,8 @@ server {
         proxy_read_timeout 90s;
     }
 
-    # Games are made on this machine only, with civ-play-room.
     location = /rooms {
-        return 404;
+        $ROOMS
     }
 }
 NGINX
@@ -299,4 +312,8 @@ if [ -e "$ROOT/current/dist/server/server.js" ]; then
   echo "If it isn't running: sudo systemctl start civ-play"
 else
   echo "Next, from a checkout of web-renderer: tools/play-server/deploy.sh <user>@<this machine> $DOMAIN"
+fi
+
+if [ "$WEB_ROOMS" = 1 ]; then
+  echo "Games can be made at https://$DOMAIN/?multiplayer=1 with the key, which this shows: sudo grep CREATE_KEY /etc/civ-play.env"
 fi

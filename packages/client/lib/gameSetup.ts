@@ -2,6 +2,7 @@
 //  starts the game. Both interfaces draw it: the new interface's form (`GameSetupForm`, #750) and the classic
 //  `GameSetupWindow`, which differs only in how it treats a civilization's lone leader (#868).
 
+import { MOST_PEOPLE, MadeElsewhere } from './askedGame';
 import prepareStart, { worldBuilding } from './startPreparation';
 import multiplayerAsked from './multiplayer';
 import {
@@ -70,6 +71,8 @@ export type GameSetupPreset = {
   advanced?: boolean;
   earth?: boolean;
   pluginSet?: string;
+  /** Where its game is made, when it isn't at this page (#165): a server's page has it. */
+  elsewhere?: MadeElsewhere;
   /** How many of its seats are a person's (#2128), as it opens with no seats of a setup before it: one, unless said. */
   people?: number;
   /**
@@ -361,6 +364,9 @@ export class GameSetup {
   #starting: boolean = false;
   // The setup closed while a start waited on a change: nothing is sent.
   #cancelled: boolean = false;
+  // Where its game is made, when it isn't here (#165), and what tells that the setup was closed as it was being made.
+  readonly #elsewhere: MadeElsewhere | null;
+  #calledOff: AbortController | null = null;
 
   /**
    * `drawable` are the grids a map can be drawn on here (#1161), which the setup keeps to: without the square one's art,
@@ -372,6 +378,7 @@ export class GameSetup {
     drawable: TopologyId[] | null = null
   ) {
     this.data = data;
+    this.#elsewhere = preset.elsewhere ?? null;
     this.#drawable = drawable?.length ? drawable : null;
     this.#addOnsBefore = preset.addOns;
     this.#clearedBefore = preset.clearedAddOns;
@@ -1358,6 +1365,14 @@ export class GameSetup {
    *  more than one person in it (#2128), each at a page of their own, which isn't offered yet. Never a city state's.
    */
   canBeHuman(seat: SeatState): boolean {
+    if (
+      this.madeElsewhere() &&
+      seat.kind !== 'human' &&
+      this.seats.filter(({ kind }) => kind === 'human').length >= MOST_PEOPLE
+    ) {
+      return false;
+    }
+
     return (
       seat.kind === 'human' ||
       (!seat.cityState &&
@@ -1383,7 +1398,7 @@ export class GameSetup {
 
   /** The scales a computer's seat can be given a place on. None, where it isn't offered. */
   leaderScales(): string[] {
-    return this.data.leaderScales ?? [];
+    return this.madeElsewhere() ? [] : this.data.leaderScales ?? [];
   }
 
   /**
@@ -1740,6 +1755,15 @@ export class GameSetup {
    */
   cancelStart(): void {
     this.#cancelled = true;
+    this.#calledOff?.abort();
+  }
+
+  /**
+   * Whether its game is made somewhere other than this page (#165), which takes less than one here: who plays each seat,
+   *  and the rules one by one, aren't asked.
+   */
+  madeElsewhere(): boolean {
+    return this.#elsewhere !== null;
   }
 
   /** Whether Start has been pressed, and the game is going ahead or waiting on a rule set switched a moment ago. */
@@ -1811,6 +1835,23 @@ export class GameSetup {
       this.#starting = false;
 
       return false;
+    }
+
+    if (this.#elsewhere !== null) {
+      this.#calledOff = new AbortController();
+
+      try {
+        const made = await this.#elsewhere.make(this, this.#calledOff.signal);
+
+        if (made && !this.#cancelled) {
+          goingAhead();
+        }
+
+        return made;
+      } finally {
+        this.#calledOff = null;
+        this.#starting = false;
+      }
     }
 
     // The art its map is drawn with, which may have to be fetched (#1063): without it, the setup stays open; closed

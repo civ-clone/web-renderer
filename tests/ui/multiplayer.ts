@@ -14,7 +14,19 @@ import MainMenu from '@civ-clone/ui-interface-classic/components/MainMenu';
 import TitleMenu from '@civ-clone/ui-interface-modern/components/TitleMenu';
 import Transport from '@civ-clone/ui-client/Transport';
 import { GameSetup, SetupData } from '@civ-clone/ui-client/lib/gameSetup';
-import { SetUpGame, addMainMenuExtra } from '@civ-clone/ui-client/lib/mainMenu';
+import {
+  SetUpGame,
+  addMainMenuExtra,
+  provideNewGame,
+} from '@civ-clone/ui-client/lib/mainMenu';
+import GameSetupForm from '@civ-clone/ui-interface-modern/components/GameSetupForm';
+import GameSetupWindow from '@civ-clone/ui-interface-classic/components/GameSetupWindow';
+import ServerWindow from '@civ-clone/ui-network/components/ServerWindow';
+import makeOnServer from '@civ-clone/ui-network/lib/makeOnServer';
+import {
+  makesServerGame,
+  serverPage,
+} from '@civ-clone/ui-network/lib/serverGame';
 import multiplayerAsked from '@civ-clone/ui-client/lib/multiplayer';
 import { applyInterface } from '@civ-clone/ui-platform/lib/interfaceMode';
 import { assetStore } from '@civ-clone/ui-assets/AssetStore';
@@ -163,6 +175,7 @@ const settle = async (): Promise<void> => {
   addMainMenuExtra(
     multiplayerMenuExtra(() => transport, {
       host: () => void done.push('host'),
+      server: () => void done.push('server'),
       join: () => void done.push('join'),
     })
   );
@@ -203,6 +216,7 @@ const settle = async (): Promise<void> => {
       ).map((row) => row.textContent?.trim()),
       [
         'Host a game in this browser',
+        'Make a game on a server',
         'Take turns, by file or on this computer',
         'Join with a link',
         'Open a game file you were sent',
@@ -222,12 +236,13 @@ const settle = async (): Promise<void> => {
   const presets: unknown[] = [],
     setUp: SetUpGame = (preset) => void presets.push(preset);
 
-  for (const index of [0, 1, 2, 3]) {
+  for (const index of [0, 1, 2, 3, 4]) {
     document.body.innerHTML = '';
     askMultiplayer(
       transport,
       {
         host: () => void done.push('host'),
+        server: () => void done.push('server'),
         join: () => void done.push('join'),
       },
       setUp
@@ -256,7 +271,7 @@ const settle = async (): Promise<void> => {
   expect(
     'hosting and joining are the page’s to do, turns open the setup for two people, and a file is chosen',
     [done, presets, clicked],
-    [['host', 'join'], [{ people: 2 }], ['file']]
+    [['host', 'server', 'join'], [{ people: 2 }], ['file']]
   );
 
   // Hosting, as the page does it.
@@ -384,6 +399,7 @@ const settle = async (): Promise<void> => {
 
   box.value = 'https://civ.one/';
   press(box, 'Enter');
+  await settle();
 
   expect(
     'what isn’t a link is said not to be one, and the window stays',
@@ -409,6 +425,7 @@ const settle = async (): Promise<void> => {
   );
 
   press(box, 'Enter');
+  await settle();
 
   expect(
     'and one that is is joined, the window going',
@@ -425,6 +442,300 @@ const settle = async (): Promise<void> => {
     [joined.length, window.isConnected],
     [1, false]
   );
+
+  // Making a game on a server: which, its key, the setup, and the link.
+  expect(
+    'a server is an https address, or this machine, and its page is the one for making games',
+    [
+      'play.example.com',
+      ' https://play.example.com:8443/?multiplayer=1#room=x ',
+      'localhost:8090',
+      'http://127.0.0.1:8090/',
+      'http://play.example.com',
+      'https://me:secret@play.example.com',
+      'ftp://play.example.com',
+      'javascript:alert(1)',
+      '',
+    ].map((typed) => serverPage(typed)),
+    [
+      'https://play.example.com/?multiplayer=1#make=1',
+      'https://play.example.com:8443/?multiplayer=1#make=1',
+      'http://localhost:8090/?multiplayer=1#make=1',
+      'http://127.0.0.1:8090/?multiplayer=1#make=1',
+      null,
+      null,
+      null,
+      null,
+      null,
+    ]
+  );
+  expect(
+    'which is known by its address, where a key can be sent from it',
+    [
+      ['https://play.example.com', '?multiplayer=1', '#make=1'],
+      ['https://play.example.com', '', '#make=1'],
+      ['https://play.example.com', '?multiplayer=1', ''],
+      ['http://play.example.com', '?multiplayer=1', '#make=1'],
+    ].map(([origin, search, hash]) =>
+      makesServerGame({ origin: origin!, search: search!, hash: hash! })
+    ),
+    [true, false, false, false]
+  );
+
+  Object.defineProperty(globalThis.window, 'location', {
+    configurable: true,
+    value: new URL('https://play.example.com/?multiplayer=1'),
+  });
+
+  const kept = new Map<string, string>(),
+    asked: [string, string, unknown][] = [],
+    type = (value: string): void => {
+      box = top().querySelector('input') as HTMLInputElement;
+      box.value = value;
+      press(box, 'Enter');
+    },
+    alert = (): string =>
+      top().querySelector('[role="alert"]')?.textContent ?? '';
+
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: {
+      getItem: (name: string) => kept.get(name) ?? null,
+      setItem: (name: string, value: string) => void kept.set(name, value),
+      removeItem: (name: string) => void kept.delete(name),
+    },
+  });
+
+  const went: string[] = [];
+
+  new ServerWindow((page) => void went.push(page));
+  type('http://play.example.com');
+  await settle();
+
+  const refused = [went.length, alert() !== ''];
+
+  type('play.example.com');
+  await settle();
+  new ServerWindow(() => {});
+
+  expect(
+    'a server is gone to, and offered the next time',
+    [refused, went, (top().querySelector('input') as HTMLInputElement).value],
+    [
+      [0, true],
+      ['https://play.example.com/?multiplayer=1#make=1'],
+      'play.example.com',
+    ]
+  );
+  press(top(), 'Escape');
+
+  let answer: () => [number, unknown] = () => [401, { error: 'no' }];
+
+  (globalThis as any).fetch = async (path: string, init: any) => {
+    asked.push([
+      `${init.method ?? 'GET'} ${path}`,
+      init.headers.Authorization,
+      init.body === undefined ? null : JSON.parse(init.body),
+    ]);
+
+    const [status, said] = answer();
+
+    return {
+      status,
+      ok: status < 400,
+      json: async () => {
+        if (said === null) {
+          throw new SyntaxError();
+        }
+
+        return said;
+      },
+    };
+  };
+
+  // Which windows are modal: one that isn't is behind one that is, and out of reach.
+  const modal = new WeakSet<object>(),
+    dialog = (document.createElement('dialog') as any).constructor.prototype,
+    showModal = dialog.showModal;
+
+  dialog.showModal = function (this: HTMLElement): void {
+    modal.add(this);
+    showModal.call(this);
+  };
+
+  const answering = {
+    ...transport,
+    request: async (): Promise<unknown> => [],
+  } as unknown as Transport;
+
+  for (const name of ['classic', 'modern'] as const) {
+    applyInterface(name, null);
+    document.body.innerHTML = '';
+    kept.clear();
+    asked.length = 0;
+
+    const joins: string[] = [];
+
+    let opened: HTMLElement | null = null;
+
+    const withdraw = provideNewGame(
+      () => {},
+      (preset) => {
+        const window = new (
+          name === 'modern' ? GameSetupForm : GameSetupWindow
+        )(answering, data, () => void joins.push('started here'), preset);
+
+        opened = window.element() as HTMLElement;
+      }
+    );
+
+    makeOnServer((link) => void joins.push(link));
+    answer = () => [401, { error: 'no' }];
+    type('wrong');
+    await settle();
+
+    const wrong = [alert(), kept.size, opened === null, modal.has(top())];
+
+    answer = () => [404, null];
+    type('right');
+    await settle();
+
+    const closed = alert();
+
+    answer = () => [200, { make: true, at: 'https://other.example.com' }];
+    type('right');
+    await settle();
+
+    const elsewhere = alert();
+
+    answer = () => [200, { make: true, at: 'https://play.example.com' }];
+    type(' right ');
+    await settle();
+
+    expect(
+      `${name}: the key is asked for until the server takes it, and is then kept for its page alone`,
+      [
+        wrong,
+        closed.startsWith('Games can’t be made'),
+        elsewhere.endsWith(': https://other.example.com'),
+        [...kept.values()],
+      ],
+      [['That isn’t this server’s key.', 0, true, true], true, true, ['right']]
+    );
+
+    const window = opened! as HTMLElement,
+      make = Array.from(window.querySelectorAll('button')).find(
+        ({ textContent }) => textContent?.includes('Make the game')
+      )! as HTMLButtonElement;
+
+    expect(
+      `${name}: the setup asks what the server takes, and not who plays each seat`,
+      [
+        window.querySelectorAll('[name="civilization"], [name="name"]').length,
+        window.querySelectorAll('[name="map"]').length,
+        make !== undefined,
+      ],
+      [0, 1, true]
+    );
+
+    // Whether the setup has been let go, its keyboard back on the button, before a window opens over it.
+    let holds: boolean | null = null;
+
+    dialog.showModal = function (this: HTMLElement): void {
+      holds = !make.disabled;
+      modal.add(this);
+      showModal.call(this);
+    };
+
+    asked.length = 0;
+    answer = () => [400, { error: 'size: not that one.' }];
+    make.click();
+    await settle();
+
+    const said = top().textContent ?? '';
+
+    expect(
+      `${name}: what the server won’t have is said in its words, and the setup stays`,
+      [
+        said.includes('size: not that one.'),
+        modal.has(top()),
+        holds,
+        window.isConnected,
+        make.disabled,
+      ],
+      [true, true, true, true, false]
+    );
+    press(top(), 'Escape');
+
+    holds = null;
+
+    // Changed since: asked for again, and the setup is still there.
+    answer = () => [401, { error: 'no' }];
+    make.click();
+    await settle();
+
+    const forgotten = [kept.size, modal.has(top()), holds];
+
+    kept.set('civ.server.key', 'the good one');
+    type('mistyped');
+    await settle();
+    forgotten.push(kept.size);
+
+    answer = () => [200, { make: true, at: 'https://play.example.com' }];
+    type('newer');
+    await settle();
+    answer = () => [201, { link: `https://play.example.com/#${ROOM}` }];
+    make.click();
+    await settle();
+
+    const last = asked[asked.length - 1]!,
+      link = top().querySelector('input') as HTMLInputElement;
+
+    expect(
+      `${name}: a key that has changed is asked for again, and the game made with it, its link shown`,
+      [
+        forgotten,
+        [...kept.values()],
+        last[0],
+        last[1],
+        (last[2] as any).people,
+        window.isConnected,
+        link.value,
+        joins,
+      ],
+      [
+        [0, true, true, 1],
+        ['newer'],
+        'POST /rooms',
+        'Bearer newer',
+        2,
+        false,
+        `https://play.example.com/#${ROOM}`,
+        [],
+      ]
+    );
+
+    const ready = top(),
+      join = Array.from(ready.querySelectorAll('button')).find(
+        ({ textContent }) => textContent?.includes('Join the game')
+      )!;
+
+    // The browser's own click is what Enter on a button is, so the window has to leave it be.
+    press(join, 'Enter');
+    press(ready, 'Enter');
+
+    expect(
+      `${name}: Enter doesn’t lose the link`,
+      [ready.isConnected, modal.has(ready)],
+      [true, true]
+    );
+    join.click();
+
+    expect(`${name}: and joined from there`, joins, [
+      `https://play.example.com/#${ROOM}`,
+    ]);
+    withdraw();
+  }
 
   finished = true;
 

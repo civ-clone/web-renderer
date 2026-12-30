@@ -58,6 +58,42 @@ i18next.addResources('en', 'default', {
   'Network.Link.title': 'Join with a link',
   'Network.Link.wrong':
     'That isn’t a link to a game. Copy the whole of it, with everything after the #.',
+  // Making a game on a server (#165): which one, its key, what it said, and the link.
+  'Network.Make.server.title': 'Make a game on a server',
+  'Network.Make.server.about':
+    'Anybody can run a server for games. Type the address of the one to use, and this page goes there to set the game up.',
+  'Network.Make.server.address': 'The server’s address',
+  'Network.Make.server.go': 'Go to the server',
+  'Network.Make.server.wrong':
+    'That isn’t the address of a server. It looks like play.example.com, and has to be https.',
+  'Network.Make.key.title': 'Make a game on this server',
+  'Network.Make.key.about':
+    'Making a game on {{server}} takes its key, which whoever runs it has. This browser remembers it for next time.',
+  'Network.Make.key.key': 'The server’s key',
+  'Network.Make.key.next': 'Set up the game',
+  'Network.Make.not.title': 'The game wasn’t made',
+  'Network.Make.not.key': 'That isn’t this server’s key.',
+  'Network.Make.not.tries':
+    'The server isn’t taking any more tries from here for now. Try again in ten minutes.',
+  'Network.Make.not.closed':
+    'Games can’t be made from this page. Either there is no server here, or whoever runs it hasn’t allowed it.',
+  'Network.Make.not.elsewhere':
+    'This server goes by another address, and makes games only there: {{address}}',
+  'Network.Make.not.busy':
+    'The server has no room for another game just now. Try again in a while.',
+  'Network.Make.not.unreachable':
+    'The server didn’t answer. Check your connection and try again.',
+  'Network.Make.not.failed': 'Something went wrong on the server. Try again.',
+  'Network.Make.not.wrong':
+    'The server can’t make that game. Change something in it and try again.',
+  'Network.Make.not.nobody':
+    'A game on a server needs at least one player who isn’t the computer.',
+  'Network.Make.made.title': 'Your game is ready',
+  'Network.Make.made.about':
+    'Send this link to everybody who is playing, and open it yourself. The game starts once everybody has joined.',
+  'Network.Make.made.keep':
+    'Keep the link: it is the way back to the game, in the same browser each time.',
+  'Network.Make.made.join': 'Join the game',
   // A game on a server (#165), and why the server let this page go.
   'Network.Server.broken':
     'This game has stopped working on the server, so it can’t be played for now.',

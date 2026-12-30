@@ -53,6 +53,20 @@ The answer has the link, and the `game` as it turned out. What there isn't is re
 there is a link. One game is made at a time, as asking takes a game's process of its own for a second or so (about 190 MB, beside the games being played). The server's
 address by itself says only that a link is needed.
 
+### From the page
+
+**Multiplayer**, then **Make a game on a server**, asks for the server's address and goes to that server's own page
+(`https://<address>/?multiplayer=1#make=1`), which asks for the key, then opens the game setup, and then shows the link.
+So any server can be used from any page, no server lets another site's page in to make games, and the page and the
+server are always one version.
+
+- **The key is kept in that browser, for that server's page alone,** once the server has taken it, and is there the next
+  time. It is sent as `Authorization: Bearer`, never in an address, and forgotten when the server no longer takes it.
+- **The setup asks what a server takes.** Who plays each seat isn't asked, as everybody chooses as they join, nor are the
+  rules one by one.
+- **Who may make games is one function,** `MayMake` in `src/js/server/mayMake.ts`, which is given the request and says
+  yes or no. The key is one of these; accounts would be another, given to `serve` in its place.
+
 ## How it fits together
 
 ```
@@ -141,7 +155,7 @@ And on the machine, to make a game for two people and three computer players, wh
 sudo civ-play-room 2 3
 ```
 
-`setup.sh` can be run again to change `MAX_GAMES` (2), `MEMORY_MAX` (1500M) or `PORT` (8090), given after `sudo`:
+`setup.sh` can be run again to change `MAX_GAMES` (2), `MEMORY_MAX` (1500M), `PORT` (8090) or `WEB_ROOMS` (0), given after `sudo`:
 `sudo MAX_GAMES=3 MEMORY_MAX=2G bash setup.sh …`. What isn't given goes back to what is in brackets. It sets up:
 
 - **a user of its own,** `civ-play`, which can write to `/var/lib/civ-play` and nowhere else. That folder has the rooms
@@ -149,8 +163,8 @@ sudo civ-play-room 2 3
 - **limits, as the machine has other things to do:** the memory for the whole of it, and it is what the system stops
   first when the machine runs out. A game stopped for its memory doesn't take the server with it;
 - **no way out:** the service speaks only to its own machine, where nginx is what passes players on;
-- **the key,** in `/etc/civ-play.env`, which only root reads. Rooms are made on the machine: nginx answers 404 to
-  `/rooms`;
+- **the key,** in `/etc/civ-play.env`, which only root reads. Rooms are made on the machine, and nginx answers 404 to
+  `/rooms`, unless it is run with `WEB_ROOMS=1`: then whoever has the key can make them from the page as well;
 - **HTTPS,** as `wss:` is all a page will use but for `localhost`, and `X-Forwarded-For` for `PROXIED=1`;
 - **2 GB of swap,** where there is none and the disk has room. It is the whole machine's, so its other services may use
   it too.
@@ -167,7 +181,10 @@ to load the page again.
 
 ## What it is safe against, and isn't
 
-- **Making a room takes the server's key.** With no `CREATE_KEY` nobody can.
+- **Making a room takes the server's key.** With no `CREATE_KEY` nobody can. An address that is wrong ten times is let
+  try no more for ten minutes, and a browser is only listened to from the server's own page. There is one key: whoever
+  is given it can make as many games as there is room for, and changing it (in `/etc/civ-play.env`, then a restart)
+  changes it for everybody.
 - **Joining takes the link.** Its key is in the fragment and is the first thing said on the connection, never in an
   address, so it isn't in anybody's log. Rooms and players are kept by a hash of theirs.
 - **A seat is its browser's.** Each browser makes a key for a room on a server, and only that key gets the seat back: a player who
@@ -182,7 +199,6 @@ to load the page again.
 
 ## What is still to come
 
-- Making a room, and choosing its options, from the page.
 - Moving a seat to another browser.
 - Leaving a page open without holding the game's memory: put away while everybody thinks, and back as somebody moves.
 - New art that needs a new page, such as the 3D map's, without loading the page again.

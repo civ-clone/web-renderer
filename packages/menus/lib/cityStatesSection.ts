@@ -227,7 +227,8 @@ export const cityStatesSection = (
         fewer.focus();
       }
 
-      details.hidden = seats.length === 0;
+      // Which they are is asked only of a game made here (#165).
+      details.hidden = seats.length === 0 || setup.madeElsewhere();
 
       // Only what's shown: there can be two dozen, each with every civilization to choose from.
       body.replaceChildren(...(details.open ? seats.map(row) : []));
