@@ -40,6 +40,11 @@ const expect = (description: string, actual: unknown, expected: unknown) => {
 // The scenario's own, by the classes its worker part declares, and how big each pack's pictures of them are.
 const UNITS = ['Migrants', 'Halberdier', 'Crossbowman', 'Lancer', 'TowerShip'],
   BUILDINGS = ['BeaconTower', 'AncestralShrine'],
+  // As a plugin names them.
+  NAMES = [
+    ...BUILDINGS.map((name) => `city-improvements/${name.toLowerCase()}`),
+    ...UNITS.map((name) => `units/${name.toLowerCase()}`),
+  ].sort(),
   SIZES: { [pack: string]: { unit: string; building: string } } = {
     civ1: { unit: '15x15', building: '18x10' },
     'civ1-pixelart': { unit: '32x32', building: '18x12' },
@@ -78,11 +83,20 @@ const run = async (): Promise<void> => {
     void said.push(what.map(String).join(' '));
 
   try {
-    // Each registration loads them all again, so all but the last of these loads are replaced as they go.
+    // Each registration starts another load, so all but the last of these are replaced as they go.
     threeKingdomsPage(scope);
     await assetStore.pluginArtReady;
 
     expect('it borrows no picture', spriteAliases.entries(), []);
+    expect(
+      'and brings no picture by any other name',
+      [
+        ...new Set(
+          pluginArt.entries().flatMap(([, { sprites }]) => Object.keys(sprites))
+        ),
+      ].sort(),
+      NAMES
+    );
 
     for (const [pack, { unit, building }] of Object.entries(SIZES)) {
       expect(
@@ -115,13 +129,18 @@ const run = async (): Promise<void> => {
           attributes: [{ name: 'colors', value: ['#ff0000', '#00ff00'] }],
         },
       } as never,
-      // A marker is a disc and a letter; a picture is drawn, or its pixels are put in its player's colours.
-      drawnAs = (_: string, pack: (typeof packs)[number]): string =>
-        recorder
+      // A marker is a disc and a letter; a picture is drawn, once its pixels are in its player's colours.
+      drawnAs = (_: string, pack: (typeof packs)[number]): string => {
+        const asked = recorder
           .on(renderUnit({ _, player, improvements: [] }, pack))
-          .some(([method]) => method === 'fillText')
+          .map(([method]) => method);
+
+        return asked.includes('fillText')
           ? 'marker'
-          : 'picture';
+          : asked.includes('drawImage')
+          ? 'picture'
+          : 'nothing';
+      };
 
     try {
       expect(
@@ -136,11 +155,7 @@ const run = async (): Promise<void> => {
       recorder.stop();
     }
 
-    expect(
-      'and none of it says that a picture could not be loaded',
-      said.filter((line) => line.includes("couldn't be loaded")),
-      []
-    );
+    expect('and none of it says that anything went wrong', said, []);
 
     // One that can't be read, with another registered at once after it, so that its first load is replaced.
     scope.register(pluginArt, 'fixtureUnreadable', {
@@ -169,14 +184,21 @@ const run = async (): Promise<void> => {
       'and with the game they all go, with nothing said',
       [
         packs.flatMap(({ id }) =>
-          UNITS.map((name) => sizeOf(id, `units/${name}`)).filter(
-            (size) => size !== null
-          )
+          NAMES.map((name) => sizeOf(id, name)).filter((size) => size !== null)
         ),
-        said.filter((line) => line.includes("couldn't be loaded")),
+        said,
       ],
       [[], []]
     );
+
+    // A game left while its pictures are still loading: they're dropped, which is nothing gone wrong (#2487).
+    const left = new GameScope();
+
+    threeKingdomsPage(left);
+    left.dispose();
+    await assetStore.pluginArtReady;
+
+    expect('and one left as they load says nothing either', said, []);
   } finally {
     console.error = error;
   }
