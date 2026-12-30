@@ -204,6 +204,15 @@ i18next.addResources('en', 'default', {
   'ObjectivesReport.gold': '{{gold, number}} gold',
   'ObjectivesReport.hidden_one': 'One more step follows.',
   'ObjectivesReport.hidden_other': '{{count, number}} more steps follow.',
+  // What an objective of several parts lists, each with a tick once it's done.
+  'ObjectivesReport.part-cities_one':
+    '{{current, number}}/{{count, number}} city',
+  'ObjectivesReport.part-cities_other':
+    '{{current, number}}/{{count, number}} cities',
+  'ObjectivesReport.part-gold': '{{current, number}}/{{target, number}} gold',
+  // `hold` for one that asks for cities to be kept until then.
+  'ObjectivesReport.part-year': 'Wait until {{year}}',
+  'ObjectivesReport.part-year_hold': 'Hold until {{year}}',
   'ObjectivesReport.none': 'There are no objectives.',
   'ObjectivesReport.progress': '{{current, number}} of {{target, number}}',
   'ObjectivesReport.progress-label': 'Progress',

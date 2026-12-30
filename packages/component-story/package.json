@@ -7,6 +7,9 @@
   "exports": {
     "./storyPanel": "./storyPanel.ts"
   },
+  "dependencies": {
+    "@civ-clone/ui-widgets": "workspace:*"
+  },
   "peerDependencies": {
     "@dom111/element": "^0.2.0"
   }

@@ -1,4 +1,4 @@
-import { Picture } from './shownLines';
+import { Picture, ShownCheck } from './shownLines';
 import { Registry } from '@civ-clone/ui-platform/lib/registry';
 import bundledFile from '@civ-clone/ui-platform/lib/bundledFile';
 
@@ -21,6 +21,8 @@ export interface Story {
   kicker?: string;
   /** What it's called, where the notice's title says more than that. By default the notice's title. */
   heading?: string;
+  /** What there is to do, each ticked once it's done, said over the facts. */
+  checks?: ShownCheck[];
   facts?: StoryFact[];
 }
 

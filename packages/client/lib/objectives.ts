@@ -1,10 +1,11 @@
 import { Player, PlayerObjective } from '@civ-clone/ui-protocol/types';
 import { Notification } from '../game/NotificationQueue';
 import { PlayerStatFigure } from './playerStats';
-import { ShownLine } from './shownLines';
+import { ShownCheck, ShownLine } from './shownLines';
 import { ToldNotice } from './noticeStories';
 import { paragraphs } from './noticeText';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
+import yearLabel from './yearLabel';
 
 // What a player has been set to do (#2124), as any game's plugin sets it with core-objective: a scenario's storyline,
 //  a tutorial's steps. The page words each by its id, from whichever package brings the text
@@ -86,6 +87,103 @@ export const objectiveCities = ({
   return names;
 };
 
+type Part = {
+  condition: PlayerObjective['condition'];
+  progress: PlayerObjective['progress'];
+};
+
+const isDone = ({ progress }: Part): boolean =>
+  Number(progress?.current) >= Number(progress?.target);
+
+/**
+ * What it asks for, each part on its own and done or not, for a list to tick: "2/3 cities", "Hold until 202 CE". The
+ *  cities it names are counted together, as they are named beside it. None where there's nothing to count (one city to
+ *  take, any one of several), or for one with a part there are no words for here, which has its count instead
+ *  (`objectiveProgress`).
+ */
+export const objectiveChecks = ({
+  condition,
+  progress,
+  parts: sent,
+}: Pick<PlayerObjective, 'condition' | 'progress' | 'parts'>): ShownCheck[] => {
+  const conditions =
+      condition?.type === 'all-of' && Array.isArray(condition.conditions)
+        ? condition.conditions
+        : null,
+    parts: Part[] =
+      conditions === null
+        ? condition?.type === 'cities-owned'
+          ? [{ condition, progress }]
+          : []
+        : Array.isArray(sent) && sent.length === conditions.length
+        ? conditions.map((held, index) => ({
+            condition: held,
+            progress: sent[index]!,
+          }))
+        : [],
+    named = parts.filter(({ condition: { type } }) => type === 'city-held'),
+    cities = (current: number, count: number): string =>
+      plainText('ObjectivesReport.part-cities', {
+        current: Math.max(0, Math.min(current, count)),
+        count,
+      }),
+    checks: ShownCheck[] = [];
+
+  // A single thing to do has nothing to list, unless there's more than one of it.
+  if (conditions === null && !(Number(progress?.target) > 1)) {
+    return [];
+  }
+
+  for (const part of parts) {
+    const { condition: held, progress: along } = part,
+      done = isDone(part);
+
+    switch (held.type) {
+      case 'city-held':
+        if (part === named[0]) {
+          checks.push({
+            text: cities(named.filter(isDone).length, named.length),
+            done: named.every(isDone),
+          });
+        }
+
+        break;
+
+      case 'cities-owned':
+        checks.push({ text: cities(along.current, along.target), done });
+
+        break;
+
+      case 'gold-held':
+        checks.push({
+          text: plainText('ObjectivesReport.part-gold', {
+            current: Math.max(0, Math.min(along.current, along.target)),
+            target: along.target,
+          }),
+          done,
+        });
+
+        break;
+
+      case 'year-reached':
+        checks.push({
+          text: plainText('ObjectivesReport.part-year', {
+            year: yearLabel(along.target),
+            ...(named.length === 0 ? {} : { context: 'hold' }),
+          }),
+          done,
+        });
+
+        break;
+
+      default:
+        return [];
+    }
+  }
+
+  return checks;
+};
+
 /** The gold it's rewarded with, or null where there's none. */
 export const objectiveReward = ({
   reward,
@@ -106,7 +204,10 @@ export type ShownObjective = {
   id: string;
   title: string;
   story: string;
+  /** Where `checks` doesn't say it. */
   progress: string | null;
+  /** Each part of it, done or not, for one still to do (`objectiveChecks`). */
+  checks: ShownCheck[];
   reward: number | null;
   /** The cities it asks for, by name (`objectiveCities`). */
   cities: string[];
@@ -123,6 +224,22 @@ export type ShownObjectives = {
   hidden: number;
 };
 
+// How far along it is, while it's to do: each part ticked or not, or else a count.
+const toDoOf = (
+  objective: PlayerObjective
+): Pick<ShownObjective, 'progress' | 'checks'> => {
+  const checks =
+    objective.status === 'active' ? objectiveChecks(objective) : [];
+
+  return {
+    progress:
+      objective.status === 'active' && checks.length === 0
+        ? objectiveProgress(objective)
+        : null,
+    checks,
+  };
+};
+
 export const shownObjectives = (
   objectives: PlayerObjective[]
 ): ShownObjectives => {
@@ -133,7 +250,7 @@ export const shownObjectives = (
         id: objective.id,
         title: objectiveText(objective.id, 'title'),
         story: objectiveText(objective.id, 'story'),
-        progress: status === 'active' ? objectiveProgress(objective) : null,
+        ...toDoOf(objective),
         reward: objectiveReward(objective),
         cities: objectiveCities(objective),
       }));
@@ -156,7 +273,7 @@ export const objectiveLines = (objectives: PlayerObjective[]): ShownLine[] => {
 
   return [
     ...current.flatMap(
-      ({ title, story, progress, reward, cities }): ShownLine[] => [
+      ({ title, story, progress, checks, reward, cities }): ShownLine[] => [
         { kind: 'heading', text: title },
         // A story told over several paragraphs, each as its own line.
         ...[paragraphs(story)]
@@ -177,6 +294,9 @@ export const objectiveLines = (objectives: PlayerObjective[]): ShownLine[] => {
                 ),
               },
             ]),
+        ...(checks.length === 0
+          ? []
+          : [{ kind: 'checks' as const, items: checks }]),
         ...(progress === null
           ? []
           : [
@@ -236,21 +356,23 @@ export const objectiveLines = (objectives: PlayerObjective[]): ShownLine[] => {
 };
 
 /**
- * The top bar's figure: the objective to do now, the first where there are several, with how far along it is. None
- *  for a player with nothing to do now.
+ * The top bar's figure: the objective to do now, the first where there are several, with how far along it is: the
+ *  first part of it still to do, for one with a list of them. None for a player with nothing to do now.
  */
 export const objectiveFigure = (
   objectives: PlayerObjective[],
   activate?: () => void
 ): PlayerStatFigure | null => {
-  const [first] = shownObjectives(objectives).current;
+  const [first] = shownObjectives(objectives).current,
+    detail =
+      first?.checks.find(({ done }) => !done)?.text ?? first?.progress ?? null;
 
   return first === undefined
     ? null
     : {
         label: plainText('ObjectivesReport.stat'),
         value: first.title,
-        ...(first.progress === null ? {} : { detail: first.progress }),
+        ...(detail === null ? {} : { detail }),
         ...(activate === undefined ? {} : { activate }),
       };
 };
@@ -375,8 +497,8 @@ const TOLD = {
 
 /**
  * An objective's notice as a story (#2475), about `objective/<id>/story`, `/completed` or `/failed`: its own words, and
- *  under them, as facts, what it's worth and, for one to do, the cities it asks for and how far along it is, all as
- *  they are when it's opened. Null for any other notice, or an objective the player hasn't got.
+ *  under them, as facts, what it's worth and, for one to do, the cities it asks for and how far along it is (each part
+ *  ticked or not, where it has several), all as they are when it's opened. Null for any other notice, or an objective the player hasn't got.
  */
 export const objectiveStory = (
   { key, data }: Pick<Notification, 'key' | 'data'>,
@@ -397,7 +519,9 @@ export const objectiveStory = (
   const heading = objectiveText(objective.id, 'title'),
     toDo = part === 'story' && objective.status === 'active',
     cities = toDo ? objectiveCities(objective) : [],
-    progress = toDo ? objectiveProgress(objective) : null,
+    { progress, checks } = toDo
+      ? toDoOf(objective)
+      : { progress: null, checks: [] },
     gold =
       part === 'failed' || objective.status === 'failed'
         ? null
@@ -408,6 +532,7 @@ export const objectiveStory = (
     kicker: plainText(`ObjectivesReport.told-${part}`),
     heading,
     text: objectiveText(objective.id, part) || heading,
+    ...(checks.length === 0 ? {} : { checks }),
     facts: [
       ...(cities.length === 0
         ? []

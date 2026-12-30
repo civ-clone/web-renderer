@@ -49,7 +49,10 @@ import {
   OBJECTIVES_REPORT,
   followObjectives,
 } from '@civ-clone/ui-client/game/ObjectivesFollow';
-import { objectiveCities } from '../../packages/client/lib/objectives';
+import {
+  objectiveChecks,
+  objectiveCities,
+} from '../../packages/client/lib/objectives';
 import { playerStats } from '@civ-clone/ui-client/lib/playerStats';
 import { pluginReports } from '@civ-clone/ui-client/lib/pluginReports';
 import reportEntries from '@civ-clone/ui-client/lib/reportEntries';
@@ -1489,7 +1492,7 @@ if (scenario !== null) {
       ),
       STEPS.map(
         () =>
-          `id:string group:string status:string condition:object progress:object requires:array reward:object endsGame:null completedTurn:null failedTurn:null`
+          `id:string group:string status:string condition:object progress:object parts:array requires:array reward:object endsGame:null completedTurn:null failedTurn:null`
       )
     );
     expect(
@@ -1506,6 +1509,9 @@ if (scenario !== null) {
               (objective) => objectiveCities(objective).length
             ),
         weiFirst?.objectives[0]?.progress,
+        weiFirst === undefined
+          ? []
+          : weiFirst.objectives.map((objective) => objectiveChecks(objective)),
         weiFirst?.objectives[0]?.reward,
         weiFirst?.objectives[1]?.requires,
         weiFirst?.objectives[1]?.progress,
@@ -1523,6 +1529,17 @@ if (scenario !== null) {
         // Ye; Nanpi; the five cities Hebei opens with; the five Wu does.
         [3, 1, 1, 5, 5],
         { current: 3, target: 4 },
+        // Each part on its own, for the one to do: a locked one is sent no parts.
+        [
+          [
+            { text: '3/3 cities', done: true },
+            { text: 'Hold until 202 CE', done: false },
+          ],
+          [],
+          [],
+          [],
+          [],
+        ],
         { gold: 50 },
         [STEPS[0]],
         { current: 0, target: 0 },

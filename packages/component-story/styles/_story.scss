@@ -59,6 +59,12 @@
   );
   --ui-title-btn-edge: transparent;
   --ui-title-btn-fg: var(--story-paper);
+  --ui-check-bg: var(--ui-bg-1);
+  --ui-check-edge: var(--ui-fg-muted);
+  --ui-check-edge-hover: var(--story-ink);
+  --ui-check-on: var(--story-accent);
+  --ui-check-on-hover: var(--ui-btn-primary-bg-hover);
+  --ui-check-mark: var(--story-paper);
   --ui-kbd-bg: color-mix(in srgb, var(--story-paper), var(--story-ink) 10%);
   --ui-kbd-edge: var(--ui-line);
   --ui-kbd-fg: var(--story-ink);
@@ -150,6 +156,12 @@
     p:first-child {
       margin-top: 0;
     }
+  }
+
+  .story-checks {
+    border-top: 1px solid var(--ui-line);
+    margin: 0 1.5rem;
+    padding: 0.9rem 0;
   }
 
   .story-facts {

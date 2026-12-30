@@ -11,6 +11,7 @@ import { ask } from '@civ-clone/ui-client/lib/messages';
 import ReportTable from '@civ-clone/ui-component-report-table/ReportTable';
 import { instance as localeProvider } from '@civ-clone/ui-platform/LocaleProvider';
 import { Opened } from '@civ-clone/ui-platform/lib/opened';
+import checkList from '@civ-clone/ui-widgets/lib/checkList';
 import { escape } from '@civ-clone/ui-widgets/lib/html';
 import { button } from '@civ-clone/ui-component-button/button';
 import { progressBar } from '@civ-clone/ui-component-progress-bar/ProgressBar';
@@ -227,6 +228,9 @@ const drawLine = (
         '<ul></ul>',
         ...line.items.map((item) => withText(s('<li></li>'), item))
       );
+
+    case 'checks':
+      return checkList(line.items);
 
     case 'progress':
       return drawProgress(line);

@@ -214,6 +214,10 @@ const run = async (): Promise<void> => {
         text: ['One <i>', 'Two'],
         picture: { src: 'a.jpg', alt: 'Ships' },
         seal: { text: '吳', lang: 'zh-Hant' },
+        checks: [
+          { text: '2/2 <b>', done: true },
+          { text: 'Wait', done: false },
+        ],
         facts: [{ label: 'Reward', value: '5 <gold>' }],
       }),
       image = full.querySelector('img')!;
@@ -222,12 +226,17 @@ const run = async (): Promise<void> => {
       'the panel has only the parts it’s given, each as text',
       [
         said(bare, '.story-heading'),
-        bare.querySelector('figure, .story-kicker, .story-seal, dl'),
+        bare.querySelector('figure, .story-kicker, .story-seal, ul, dl'),
         said(full, '.story-kicker, .story-heading, .story-text p, dt, dd'),
         image.getAttribute('src'),
         image.getAttribute('alt'),
         full.querySelector('.story-seal')?.getAttribute('lang'),
         full.querySelector('.story-seal')?.getAttribute('aria-hidden'),
+        said(full, '.story-checks li'),
+        Array.from(full.querySelectorAll('.check-mark')).map((mark) => [
+          mark.classList.contains('checked'),
+          mark.getAttribute('aria-label'),
+        ]),
       ],
       [
         ['A <b>heading</b>'],
@@ -237,6 +246,11 @@ const run = async (): Promise<void> => {
         'Ships',
         'zh-Hant',
         'true',
+        ['2/2 <b>', 'Wait'],
+        [
+          [true, 'Done'],
+          [false, 'To do'],
+        ],
       ]
     );
 
@@ -492,7 +506,7 @@ const run = async (): Promise<void> => {
   }
 
   // The style's colours reach everything a window has of its own: what the modern theme works out at the root from a
-  //  colour it's given, for its buttons, keys, title bar and rings, is worked out again from the story's.
+  //  colour it's given, for its buttons, keys, ticks, title bar and rings, is worked out again from the story's.
   {
     const read = (...path: string[]): string =>
         readFileSync(join(process.cwd(), 'packages', ...path), 'utf8'),
@@ -511,7 +525,7 @@ const run = async (): Promise<void> => {
       [
         [
           ...read('interface-modern', 'styles', '_slate.scss').matchAll(
-            /(--ui-(?:btn|title-btn|kbd|focus|footer)[a-z-]*):([^;]*);/g
+            /(--ui-(?:btn|title-btn|kbd|check|focus|footer)[a-z-]*):([^;]*);/g
           ),
         ]
           .filter(([, , value]) =>
