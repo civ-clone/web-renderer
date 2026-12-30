@@ -2,12 +2,14 @@ import {
   CampaignPlace,
   campaignText,
   chapterAfter,
+  chapterStates,
   chapterText,
   findChapter,
   goToCampaign,
   inParagraphs,
   keepChapterWon,
 } from './campaigns';
+import { EndedAway } from './gameOver';
 import { GameOverDetails } from '@civ-clone/ui-protocol/reports';
 import { enterHallOfFame, hallOfFameEntry } from './hallOfFame';
 import { Opened } from '@civ-clone/ui-platform/lib/opened';
@@ -22,17 +24,20 @@ import { tell } from './messages';
  *
  * Null, with nothing opened, for a game that is no chapter of a campaign there is here (`setCampaigns`), and for an
  *  ending that isn't the game's own: the others' game going on or ending after ours has, or a defeat in a game kept
- *  playing after it was over.
+ *  playing after it was over. Nor for a game the person here didn't play in the chapter's seat, which is neither won nor
+ *  lost as the chapter; nor where there are people `away` from the game, who are sent its ending from the window every
+ *  game has (#2347), though a chapter won is kept then too.
  */
 export const openChapterEnding = (
   details: GameOverDetails,
-  { leaving }: { leaving: () => void }
+  { away, leaving }: { away: EndedAway[]; leaving: () => void }
 ): Opened | null => {
   const found = findChapter(details.campaign?.id, details.campaign?.chapter),
     won = details.winner?.you === true;
 
   if (
     found === null ||
+    details.you.civilization !== found.chapter.seat ||
     details.goesOn === true ||
     details.afterYours === true ||
     (details.scoringComplete && !won)
@@ -40,9 +45,30 @@ export const openChapterEnding = (
     return null;
   }
 
-  const { campaign, chapter } = found,
-    next = won ? chapterAfter(campaign, chapter) : null,
-    finished = won && next === null,
+  const { campaign, chapter } = found;
+
+  // First, as what there is to go on to depends on it.
+  if (won) {
+    keepChapterWon(campaign, chapter);
+  }
+
+  if (away.length > 0) {
+    return null;
+  }
+
+  const states = chapterStates(campaign),
+    after = won ? chapterAfter(campaign, chapter) : null,
+    // Locked still, where one before this hasn't been won (a save of this from another browser, say): the campaign has
+    //  the one to play.
+    next = states.some(
+      ({ chapter, state }) => chapter === after && state !== 'locked'
+    )
+      ? after
+      : null,
+    finished =
+      won && after === null && states.every(({ state }) => state === 'done'),
+    // What there is to play from here: the next chapter, or this one again.
+    onward = won ? next : chapter,
     name = campaignText(campaign, 'name'),
     said = inParagraphs(chapterText(campaign, chapter, won ? 'won' : 'lost')),
     goTo = (place: CampaignPlace) => (): void => {
@@ -50,10 +76,6 @@ export const openChapterEnding = (
       goToCampaign(place);
       returnToMainMenu();
     };
-
-  if (won) {
-    keepChapterWon(campaign, chapter);
-  }
 
   // Its score is as good as any other game's.
   const entry = hallOfFameEntry(details, Date.now());
@@ -77,17 +99,14 @@ export const openChapterEnding = (
     modal: true,
     // Each by choosing it: a key pressed for the turn that ended the game mustn't leave this unread.
     answers: [
-      ...(finished
+      ...(onward === null
         ? []
         : [
             {
               label: plainText(
                 won ? 'Campaigns.next-chapter' : 'Campaigns.try-again'
               ),
-              does: goTo({
-                id: campaign.id,
-                chapter: (next ?? chapter).id,
-              }),
+              does: goTo({ id: campaign.id, chapter: onward.id }),
               onlyChosen: true,
             },
           ]),
@@ -106,7 +125,9 @@ export const openChapterEnding = (
             facts: [
               {
                 label: plainText('Campaigns.score'),
-                value: details.score.total.toLocaleString(),
+                value: plainText('Campaigns.score-value', {
+                  score: details.score.total,
+                }),
               },
             ],
           }),

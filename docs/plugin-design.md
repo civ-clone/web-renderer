@@ -699,9 +699,10 @@ size})` straight after the unit and its letter, in a square at the tile's top ri
   `GameData.yearsPerTurn`, read from the game's own calendar (`partYearsPerTurn` in `ui-worker-client`), and with an
   ending, a save's details and a first meeting's year. `yearLabel` takes it: with 0.5 the two turns are "Early 200 CE"
   and "Late 200 CE". A game of whole years is told nothing and says its years as it always has. A turn of thirty
-  days or less is told by its date, "14 October 1066 CE", and one shorter than a day by its time too. The year's fraction is
-  the part of its days gone, counted from 0 on 1 January: 14 October 1066 at 9:00 is 1066 + (286 + 9/24)/365. A year
-  has 366 days where it is a leap year by the Julian calendar.
+  days or less is told by its date, "14 October 1066", and one shorter than a day by its time too. The year's fraction
+  is the part of its days gone, counted from 0 on 1 January: 14 October 1066 at 9:00 is 1066 + (286 + 9/24)/365. A year
+  has 366 days where it is a leap year by the Julian calendar. A calendar of days must step 1/365 of a year (1/366 in a
+  leap year), never 1/365.25, or a date is said twice.
 - **Landmarks (#2124).** The named parts of a map a plugin defines with `@civ-clone/core-landmark` (a river, a
   mountain range, a plain, a sea) the page shows itself, whoever defined them, and only as far as the player's own
   `landmarks` data holds them: those they have seen any of, and of each the tiles they have seen. The worker keeps that

@@ -275,13 +275,15 @@ const run = async (): Promise<void> => {
         leading.querySelectorAll<HTMLButtonElement>('.story-choice')
       );
 
-    choices.filter(({ disabled }) => !disabled).forEach((one) => one.click());
+    choices.forEach((one) => one.click());
     expect(
-      'what a story leads to is buttons, each saying how it stands, and only those not locked can be chosen',
+      'what a story leads to is buttons, each saying how it stands, and only those not locked can be chosen, though each can be come to',
       [
         said(leading, '.story-choice-name, .story-choice-detail'),
         choices.map((one) => [
           one.querySelector('[role=img]')?.getAttribute('aria-label'),
+          one.getAttribute('aria-disabled'),
+          // Come to with the keyboard, locked or not.
           one.disabled,
         ]),
         chosen,
@@ -289,9 +291,9 @@ const run = async (): Promise<void> => {
       [
         ['done <b>', 'open <b>', 'A line <i>', 'locked <b>'],
         [
-          ['Done', false],
-          ['To do', false],
-          ['Locked', true],
+          ['Done', null, false],
+          ['To do', null, false],
+          ['Locked', 'true', false],
         ],
         ['done', 'open'],
       ]

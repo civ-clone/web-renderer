@@ -69,6 +69,23 @@ const choiceMark = (state: StoryPanelChoice['state']): HTMLElement => {
   return mark;
 };
 
+// Enter on a choice chooses it, once however long it's held, and goes no further: the window it's told in would close on
+//  it, with nothing chosen (`NotificationWindow`).
+const enterChooses =
+  (choose: () => void) =>
+  (event: KeyboardEvent): void => {
+    if (event.key !== 'Enter') {
+      return;
+    }
+
+    event.preventDefault();
+    event.stopPropagation();
+
+    if (!event.repeat) {
+      choose();
+    }
+  };
+
 const choiceList = (choices: StoryPanelChoice[]): HTMLElement =>
   s(
     '<ul class="check-list story-choices" role="list"></ul>',
@@ -78,7 +95,9 @@ const choiceList = (choices: StoryPanelChoice[]): HTMLElement =>
           choiceMark(state)
         ),
         words = s('<span class="story-choice-words"></span>'),
-        name = s('<span class="story-choice-name"></span>');
+        name = s('<span class="story-choice-name"></span>'),
+        locked = state === 'locked',
+        chosen = locked ? (): void => {} : choose;
 
       name.textContent = label;
       words.append(name);
@@ -91,9 +110,16 @@ const choiceList = (choices: StoryPanelChoice[]): HTMLElement =>
       }
 
       button.append(words);
-      button.disabled = state === 'locked';
 
-      return s('<li></li>', h(button, { click: choose }));
+      // Come to with the keyboard as the others are, so that it's read, though choosing it does nothing.
+      if (locked) {
+        button.setAttribute('aria-disabled', 'true');
+      }
+
+      return s(
+        '<li></li>',
+        h(button, { click: chosen, keydown: enterChooses(chosen) })
+      );
     })
   );
 

@@ -526,10 +526,14 @@ export class Renderer {
           }
 
           // A campaign's chapter, played here, is ended in the campaign's words, with the way on to the next. Any other
-          //  game, and a chapter on a page that has no campaigns, has the ending every game has.
+          //  game, a chapter on a page that has no campaigns, and one with people away from it to send the ending to,
+          //  has the ending every game has.
           const chapterEnding =
             observerState === null && !this.#guest
-              ? openChapterEnding(details, { leaving: allowLeaving })
+              ? openChapterEnding(details, {
+                  away: endedAway,
+                  leaving: allowLeaving,
+                })
               : null;
 
           const opened =

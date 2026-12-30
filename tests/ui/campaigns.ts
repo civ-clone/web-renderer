@@ -65,6 +65,7 @@ import {
 } from '@civ-clone/ui-client/lib/campaigns';
 import useCampaignLooks from '@civ-clone/ui-client/lib/campaignLooks';
 import { hallOfFame } from '@civ-clone/ui-client/lib/hallOfFame';
+import { EndedAway } from '@civ-clone/ui-client/lib/gameOver';
 import openChapterEnding from '@civ-clone/ui-client/lib/chapterEnding';
 import { storyPicture, storyStyle } from '@civ-clone/ui-client/lib/stories';
 import {
@@ -384,7 +385,32 @@ const progress = (): void => {
       setItem: () => {},
     });
 
-  keepChapterWon(CAMPAIGN, landing, refusing);
+  // Campaigns of their own, as what isn't kept is remembered for the page's life.
+  const blocked = { ...CAMPAIGN, id: 'blocked' },
+    without = { ...CAMPAIGN, id: 'without' };
+
+  keepChapterWon(blocked, defence, refusing);
+  keepChapterWon(blocked, landing, refusing);
+  keepChapterWon(without, landing, () => null);
+
+  expect(
+    'a chapter the browser won’t keep is won for as long as the page is open, and kept with the next it will',
+    [
+      chaptersWon(blocked, refusing),
+      chaptersWon(without, () => null),
+      ((): unknown => {
+        local.values.clear();
+        keepChapterWon(blocked, crown);
+
+        return [...local.values];
+      })(),
+    ],
+    [
+      ['landing', 'defence'],
+      ['landing'],
+      [['civ.campaigns', '{"blocked":["defence","landing","crown"]}']],
+    ]
+  );
 
   expect(
     'storage that is blocked, or holds anything else, is a campaign not begun',
@@ -507,15 +533,31 @@ const text = (element: Element | null | undefined): string =>
         text(choice.querySelector('.story-choice-name')),
         text(choice.querySelector('.story-choice-detail')),
         choice.querySelector('[role=img]')!.getAttribute('aria-label'),
-        choice.disabled,
+        choice.getAttribute('aria-disabled') === 'true',
       ]
     ),
+  chapterNamed = (name: string): HTMLButtonElement =>
+    Array.from(top().querySelectorAll<HTMLButtonElement>('.story-choice')).find(
+      (choice) => text(choice.querySelector('.story-choice-name')) === name
+    )!,
   chooseChapter = async (name: string): Promise<void> => {
-    Array.from(top().querySelectorAll<HTMLButtonElement>('.story-choice'))
-      .find(
-        (choice) => text(choice.querySelector('.story-choice-name')) === name
-      )!
-      .click();
+    chapterNamed(name).click();
+    await settle();
+  },
+  // As a browser has it: the key, which clicks the button it's pressed on unless it's been seen to.
+  enterChapter = async (name: string, repeat = false): Promise<void> => {
+    const choice = chapterNamed(name),
+      event = new (globalThis as any).Event('keydown', {
+        bubbles: true,
+        cancelable: true,
+      });
+
+    Object.assign(event, { key: 'Enter', repeat });
+
+    if (choice.dispatchEvent(event)) {
+      choice.click();
+    }
+
     await settle();
   },
   // Whichever interface's list is on top: the only one of its rows, or the first.
@@ -582,7 +624,12 @@ const ending = (given: Partial<GameOverDetails>): GameOverDetails => ({
     ...given,
   }),
   YOU = { civilization: 'Wei', leader: null, you: true, known: true },
-  THEM = { civilization: 'Wu', leader: null, you: false, known: true };
+  THEM = { civilization: 'Wu', leader: null, you: false, known: true },
+  // Won by the person here, playing the later chapters' seat.
+  WON_AS_WU = {
+    you: { civilization: 'Wu', leader: 'SunQuan' },
+    winner: { ...THEM, you: true },
+  };
 
 (async (): Promise<void> => {
   generator();
@@ -694,14 +741,17 @@ const ending = (given: Partial<GameOverDetails>): GameOverDetails => ({
   provideMainMenuReturn((): void => void returned++);
 
   const chapterEnd = (
-    given: Partial<GameOverDetails>
+    given: Partial<GameOverDetails>,
+    away: EndedAway[] = []
   ): { opened: boolean; left: () => number } => {
     let left = 0;
 
     return {
       opened:
-        openChapterEnding(ending(given), { leaving: () => void left++ }) !==
-        null,
+        openChapterEnding(ending(given), {
+          away,
+          leaving: () => void left++,
+        }) !== null,
       left: () => left,
     };
   };
@@ -808,6 +858,31 @@ const ending = (given: Partial<GameOverDetails>): GameOverDetails => ({
       ]
     );
 
+    await enterChapter('The defence');
+
+    expect(
+      what('Enter on a chapter that’s locked does nothing'),
+      [story().heading, windows().length],
+      ['The Fixture & Co', 1]
+    );
+
+    await enterChapter('The landing', true);
+
+    expect(
+      what('nor does a key held from before'),
+      [story().heading, windows().length],
+      ['The Fixture & Co', 1]
+    );
+
+    await enterChapter('The landing');
+
+    expect(
+      what('and on one to play opens it, as choosing it does'),
+      [story().heading, story().buttons, windows().length],
+      ['The landing', ['Play', 'Back'], 1]
+    );
+
+    await press('Back');
     await chooseChapter('The landing');
 
     expect(
@@ -1048,12 +1123,12 @@ const ending = (given: Partial<GameOverDetails>): GameOverDetails => ({
     top().remove();
 
     // The last two, with no words of their own.
-    chapterEnd({ ...at('defence'), winner: YOU });
+    chapterEnd({ ...at('defence'), ...WON_AS_WU });
 
     const plain = story().text;
 
     top().remove();
-    chapterEnd({ ...at('crown'), winner: YOU });
+    chapterEnd({ ...at('crown'), ...WON_AS_WU });
 
     expect(
       what(
@@ -1098,6 +1173,81 @@ const ending = (given: Partial<GameOverDetails>): GameOverDetails => ({
       [false, false, false, false, false, false]
     );
     expect(what('and open nothing'), windows().length, 0);
+
+    // Who it's won as, and who else is in it.
+    local.values.clear();
+
+    const wrongSeat = chapterEnd({ ...at('defence'), winner: YOU }).opened,
+      wonInWrongSeat = chaptersWon(CAMPAIGN),
+      absent: EndedAway[] = [
+        { player: 'Player-2', name: 'Ada', civilization: null },
+      ],
+      lostWithAbsent = chapterEnd(at('landing'), absent).opened,
+      wonByLosing = chaptersWon(CAMPAIGN),
+      wonWithAbsent = chapterEnd(
+        { ...at('landing'), winner: YOU },
+        absent
+      ).opened;
+
+    expect(
+      what(
+        'a chapter won in another’s seat isn’t won, and ends as every game does'
+      ),
+      [wrongSeat, wonInWrongSeat],
+      [false, []]
+    );
+    expect(
+      what(
+        'as does one with people away from it, who are sent its ending from there; won, it’s still kept'
+      ),
+      [
+        lostWithAbsent,
+        wonByLosing,
+        wonWithAbsent,
+        chaptersWon(CAMPAIGN),
+        windows().length,
+      ],
+      [false, [], false, ['landing'], 0]
+    );
+
+    // Won out of order, as a save from another browser can be.
+    local.values.clear();
+    chapterEnd({ ...at('crown'), ...WON_AS_WU });
+
+    const lastFirst = [story().text, story().buttons];
+
+    top().remove();
+    local.values.clear();
+    chapterEnd({ ...at('defence'), ...WON_AS_WU });
+
+    const beforeLocked = [story().text, story().buttons];
+
+    top().remove();
+
+    expect(
+      what(
+        'the last chapter won with others still to win isn’t the campaign finished, and one won with an earlier still to win leads to no locked chapter: each goes to the campaign'
+      ),
+      [lastFirst, beforeLocked],
+      [
+        [['The chapter is won.'], ['Campaign']],
+        [['The chapter is won.'], ['Campaign']],
+      ]
+    );
+
+    await i18next.changeLanguage('de');
+    chapterEnd(at('landing'));
+
+    const inGerman = story().facts[1];
+
+    top().remove();
+    await i18next.changeLanguage('en');
+
+    expect(
+      what('the score is written as the page’s language has it'),
+      inGerman,
+      '1.234'
+    );
   }
 
   // What the menu is to open is the tab's to keep, as going back to it can take a new page; it's said once.

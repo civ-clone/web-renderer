@@ -193,7 +193,7 @@
     text-align: start;
     width: 100%;
 
-    &:hover:not(:disabled) {
+    &:hover:not([aria-disabled='true']) {
       background: var(--ui-table-hover);
     }
 
@@ -202,7 +202,8 @@
       outline-offset: -2px;
     }
 
-    &:disabled {
+    // Locked, but keeping its place in the tab order.
+    &[aria-disabled='true'] {
       color: var(--ui-fg-muted);
       cursor: default;
     }

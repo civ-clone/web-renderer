@@ -94,7 +94,10 @@ const readAll = (
   }
 };
 
-const wonIds = (
+// The chapters won that the browser wouldn't keep, by campaign: this page knows of them until it's closed.
+const unkept = new Map<string, string[]>();
+
+const keptIds = (
   id: string,
   storage: () => CampaignStorage | null
 ): string[] => {
@@ -105,6 +108,13 @@ const wonIds = (
     ? won.filter((chapter): chapter is string => typeof chapter === 'string')
     : [];
 };
+
+const wonIds = (
+  id: string,
+  storage: () => CampaignStorage | null
+): string[] => [
+  ...new Set([...keptIds(id, storage), ...(unkept.get(id) ?? [])]),
+];
 
 /** Which of `campaign`'s chapters have been won in this browser, by id, in the campaign's order. */
 export const chaptersWon = (
@@ -121,25 +131,34 @@ export const chaptersWon = (
 /**
  * Keeps that a chapter has been won, in this browser and in no save. Won is won: nothing takes it back, and winning it
  *  again changes nothing. One there is no longer such a chapter for is kept too, should the campaign have it again.
+ *  Where the browser won't keep it, this page does, until it's closed.
  */
 export const keepChapterWon = (
   { id }: CampaignDescription,
   { id: chapter }: CampaignChapter,
   storage: () => CampaignStorage | null = browserStorage
 ): void => {
-  const won = wonIds(id, storage);
-
-  if (won.includes(chapter)) {
+  if (keptIds(id, storage).includes(chapter)) {
     return;
   }
 
+  const won = [...new Set([...wonIds(id, storage), chapter])];
+
   try {
-    storage()?.setItem(
+    const keeper = storage();
+
+    if (keeper === null) {
+      throw new Error('There is no storage.');
+    }
+
+    keeper.setItem(
       storageKey,
-      JSON.stringify({ ...readAll(storage), [id]: [...won, chapter] })
+      JSON.stringify({ ...readAll(storage), [id]: won })
     );
+    unkept.delete(id);
   } catch {
-    // Storage is blocked or full: the next chapter can still be gone on to from this one's ending.
+    // Storage is blocked or full.
+    unkept.set(id, won);
   }
 };
 
