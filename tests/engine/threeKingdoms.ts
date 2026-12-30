@@ -1576,32 +1576,114 @@ if (scenario !== null) {
       [true, true, 'Take Ye', true]
     );
 
-    // Shu has no storyline, and Wei's is a person's: the computer, playing Wei, is set none.
-    const shuFollowed = followed(played, false);
+    // Shu has a storyline of its own, and Wei's is for a person playing Wei: the computer, playing Wei, is set none.
+    const SHU_FIRST = 'three-kingdoms-shu-settle-the-west',
+      // Each of the other three powers' steps, in order: the first to do and the rest locked.
+      opens = (power: string, ...steps: string[]): [string, string, null][] =>
+        steps.map((step, index) => [
+          `three-kingdoms-${power}-${step}`,
+          index === 0 ? 'active' : 'locked',
+          null,
+        ]),
+      shuStands = opens(
+        'shu',
+        'settle-the-west',
+        'hold-hanzhong',
+        'raise-the-crossbows',
+        'take-wancheng',
+        'take-luoyang'
+      ),
+      hebeiStands = opens(
+        'hebei',
+        'take-chenliu',
+        'take-xuchang',
+        'take-luoyang',
+        'win-the-central-plains',
+        'take-jianye'
+      ),
+      wuStands = opens(
+        'wu',
+        'settle-the-south',
+        'hold-the-yangtze',
+        'build-the-fleet',
+        'take-baidi',
+        'take-xiapi'
+      ),
+      shuFirst = played.story.sent[0],
+      shuFollowed = followed(played, false);
 
     expect(
-      'a person as Shu is sent no objective, nothing they are sent names one of Wei’s, and with the computer playing Wei nobody has any: none is completed or paid for, and the save holds none',
+      'a person as Shu is sent Shu’s own five objectives with the game’s first data, the first asking for seven cities with their five counted, and so they stay for the twenty-two turns, as they found none',
       [
-        played.story.sent.filter(({ objectives }) => objectives.length > 0),
-        played.story.named,
-        played.story.rewards,
-        played.story.saved,
+        shuFirst?.channel,
+        [
+          ...new Set(
+            played.story.sent.map(({ objectives }) =>
+              JSON.stringify(statuses(objectives))
+            )
+          ),
+        ],
+        shuFirst?.objectives[0]?.condition,
+        [
+          ...new Set(
+            played.story.sent.map(({ objectives }) =>
+              JSON.stringify(objectives[0]?.progress)
+            )
+          ),
+        ],
+        shuFirst?.objectives[0]?.reward,
       ],
-      [[], 0, [], 0]
-    );
-    expect(
-      'so their page has no Objectives report and no line in the top bar, and is told nothing',
-      [shuFollowed.there, shuFollowed.notices],
-      [[false, false, false], []]
-    );
-    expect(
-      'nor after their save is loaded',
       [
-        loaded.story.sent.filter(({ objectives }) => objectives.length > 0),
+        'gameData',
+        [JSON.stringify(shuStands)],
+        { type: 'cities-owned', count: 7 },
+        [JSON.stringify({ current: 5, target: 7 })],
+        { gold: 40 },
+      ]
+    );
+    expect(
+      'nothing they are sent names one of Wei’s, and with the computer playing Wei nobody has any of them: nothing at all is paid for, and the save holds none of Wei’s',
+      [played.story.named, played.story.rewards, played.story.saved],
+      [0, [], 0]
+    );
+    expect(
+      'their page has the Objectives report and the line in the top bar, and says the first step once, in the plugin’s own words',
+      [shuFollowed.there, shuFollowed.notices],
+      [
+        [true, true, true],
+        [
+          {
+            turn: 0,
+            key: 'Objective.active',
+            title: 'Settle the west',
+            text: text(`Objectives.${SHU_FIRST}.story`),
+          },
+        ],
+      ]
+    );
+    expect(
+      'and after their save is loaded they have them still, and are told nothing again',
+      [
+        statuses(loaded.story.sent[0]?.objectives),
         loaded.story.named,
         followed(loaded, true),
       ],
-      [[], 0, { there: [false, false, false], notices: [] }]
+      [shuStands, 0, { there: [true, true, true], notices: [] }]
+    );
+    expect(
+      'a person as Hebei and a person as Wu are each sent their own five with the game’s first data, and every step of the three has its words',
+      [
+        statuses(seen.Hebei!.story.sent[0]?.objectives),
+        statuses(seen.Wu!.story.sent[0]?.objectives),
+        [...shuStands, ...hebeiStands, ...wuStands]
+          .flatMap(([id]) =>
+            ['title', 'story', 'completed'].map(
+              (part) => `Objectives.${id}.${part}`
+            )
+          )
+          .filter((key) => text(key) === key || text(key).length <= 3),
+      ],
+      [hebeiStands, wuStands, []]
     );
 
     // Wei again, saved in the middle of the story, and then given Ye through the rules, as a city taken is.
