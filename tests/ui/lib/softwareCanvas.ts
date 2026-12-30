@@ -6,7 +6,8 @@
 //
 // It models what the layers use: `drawImage` in all three forms (nearest neighbour, as the layers draw with smoothing
 //  off), `clearRect`, `fillRect`, `fillText` (a box the size `measureText` gives), `beginPath`/`rect`/`fill`, a polygon
-//  of `moveTo`/`lineTo`/`closePath` filled (an isometric tile's diamond), a clip of one rectangle at a time, `save`/`restore`, and the `copy` composite that `scrollTo` blits with. A pixel belongs to a
+//  of `moveTo`/`lineTo`/`closePath` filled (an isometric tile's diamond), a clip of one rectangle at a time, `save`/`restore`, the
+//  `copy` composite that `scrollTo` blits with, and `destination-in`, which cuts what's drawn to an image's shape. A pixel belongs to a
 //  shape when its centre does, as it does on a real canvas without anti-aliasing. Anything else a layer calls is not a
 //  function here, so a new kind of drawing fails loudly rather than drawing nothing.
 
@@ -273,7 +274,7 @@ export class SoftwareContext {
   }
 
   set globalCompositeOperation(value: string) {
-    if (value !== 'source-over' && value !== 'copy') {
+    if (!['source-over', 'copy', 'destination-in'].includes(value)) {
       throw new Error(`globalCompositeOperation ${value} is not modelled`);
     }
 
@@ -493,6 +494,28 @@ export class SoftwareContext {
         height: dh,
       });
 
+    if (this.#state.globalCompositeOperation === 'destination-in') {
+      if (args.length === 8 || this.#state.clip !== null) {
+        throw new Error('destination-in is modelled for whole images only');
+      }
+
+      // What's there stays where the image is, and is cleared where it isn't.
+      const kept = new SoftwareCanvas(canvas.width, canvas.height);
+
+      kept.getContext().drawImage(image, dx, dy, dw, dh);
+
+      kept.alpha.forEach((alpha, index) => {
+        if (alpha === 0) {
+          ids[index] = 0;
+          alphas[index] = 0;
+        } else if (alpha !== 255) {
+          throw new Error('destination-in is modelled for solid images only');
+        }
+      });
+
+      return;
+    }
+
     if (copy) {
       // Everything the clip lets through is replaced, so what the image doesn't cover is cleared.
       const [left, right, top, bottom] = this.#bounds({
@@ -546,8 +569,8 @@ export class SoftwareContext {
   }
 
   #paintRect(rect: Rect, id: number, alpha: number): void {
-    if (this.#state.globalCompositeOperation === 'copy') {
-      throw new Error('only drawImage is modelled with copy');
+    if (this.#state.globalCompositeOperation !== 'source-over') {
+      throw new Error('only drawImage is modelled with a composite');
     }
 
     const [firstX, lastX, firstY, lastY] = this.#bounds(rect),
@@ -568,8 +591,8 @@ export class SoftwareContext {
   // The pixels whose centres are inside `polygon` (by the even-odd rule, an edge's lower end in and its upper end out,
   //  so a centre on an edge two polygons share is in exactly one of them), within the clip and the canvas.
   #paintPolygon(polygon: [number, number][], id: number, alpha: number): void {
-    if (this.#state.globalCompositeOperation === 'copy') {
-      throw new Error('only drawImage is modelled with copy');
+    if (this.#state.globalCompositeOperation !== 'source-over') {
+      throw new Error('only drawImage is modelled with a composite');
     }
 
     const xs = polygon.map(([x]) => x),

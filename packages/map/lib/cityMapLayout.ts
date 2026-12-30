@@ -157,7 +157,12 @@ export const cityMapLayout = (
             : known.get(`${realX},${realY}`);
 
       if (tile) {
-        context.push({ ...tile, x, y });
+        context.push({
+          ...tile,
+          worldPosition: { x: tile.x, y: tile.y },
+          x,
+          y,
+        });
       }
     }
   }

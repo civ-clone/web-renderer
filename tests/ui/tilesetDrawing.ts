@@ -217,7 +217,7 @@ const civ1 = currentTileset(),
       coast: {
         ...civ1.families.coast,
         strip: { sprite: 'ground/shore', cell: 16, quarter: 8 },
-        order: [...civ1.families.coast.order!].reverse(),
+        order: [...civ1.families.coast!.order!].reverse(),
       },
       riverMouth: {
         method: 'edges',
@@ -550,7 +550,7 @@ expect(
         families: {
           ...stub.families,
           coast: {
-            ...stub.families.coast,
+            ...stub.families.coast!,
             strip: { sprite: 'ground/late-shore', cell: 16, quarter: 8 },
           },
         },
@@ -1884,22 +1884,22 @@ const cityStateMarks = (
   madeCanvases.length = 0;
 
   renderUnit(
-      {
-        _: type,
-        player: {
-          ...player,
-          civilization: {
-            _: 'Venetian',
-            attributes: [
-              { name: 'colors', value: ['#fa1234', '#12fa34'] },
-              ...(cityState ? [{ name: 'cityState', value: true }] : []),
-            ],
-          },
+    {
+      _: type,
+      player: {
+        ...player,
+        civilization: {
+          _: 'Venetian',
+          attributes: [
+            { name: 'colors', value: ['#fa1234', '#12fa34'] },
+            ...(cityState ? [{ name: 'cityState', value: true }] : []),
+          ],
         },
-        improvements: fortified ? [{ _: 'Fortified' }] : [],
-      } as any,
-      tileset
-    );
+      },
+      improvements: fortified ? [{ _: 'Fortified' }] : [],
+    } as any,
+    tileset
+  );
 
   const draws = madeCanvases.map((calls) =>
     calls.filter((call) => call.startsWith('drawImage('))

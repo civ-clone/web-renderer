@@ -129,6 +129,10 @@ const families = {
         ? `dot ${piece.dot} ${piece.size}`
         : 'strip' in piece
         ? `strip ${piece.strip}`
+        : 'ground' in piece
+        ? `${piece.ground} ${piece.corners
+            .map(({ sprite }) => sprite)
+            .join('+')}`
         : piece.quarters.map(({ sprite }) => sprite).join('+')
     );
 

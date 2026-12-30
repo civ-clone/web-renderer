@@ -283,7 +283,7 @@ const civ1With = (changes: { [key: string]: unknown }): unknown => ({
     'the neighbours each family looks at',
     [
       families.terrain.neighbours,
-      families.coast.neighbours,
+      families.coast!.neighbours,
       families.riverMouth.neighbours,
       families.fog!.neighbours,
       families.road.neighbours,
@@ -324,7 +324,7 @@ const civ1With = (changes: { [key: string]: unknown }): unknown => ({
   const fixedSprites = [
     families.base.land,
     families.base.ocean,
-    families.coast.strip!.sprite,
+    families.coast!.strip!.sprite,
     families.irrigation.sprite,
     families.mine.sprite,
     families.pollution.sprite,
@@ -508,7 +508,7 @@ const civ1With = (changes: { [key: string]: unknown }): unknown => ({
     withStrip = (changes: { [key: string]: unknown }) =>
       withCoast({
         ...civ1.families.coast,
-        strip: { ...civ1.families.coast.strip, ...changes },
+        strip: { ...civ1.families.coast!.strip, ...changes },
       });
 
   expect(
@@ -604,7 +604,7 @@ const civ1With = (changes: { [key: string]: unknown }): unknown => ({
       validateDescriptor(
         withCoast({
           ...civ1.families.coast,
-          order: [...civ1.families.coast.order!].reverse(),
+          order: [...civ1.families.coast!.order!].reverse(),
         })
       )
     ),
@@ -1057,12 +1057,12 @@ const civ1With = (changes: { [key: string]: unknown }): unknown => ({
     "a coast is a strip or named quarters, each quarter's neighbours on the descriptor's own grid, within the tile",
     [
       isoCoast({
-        strip: civ1.families.coast.strip,
-        order: civ1.families.coast.order,
+        strip: civ1.families.coast!.strip,
+        order: civ1.families.coast!.order,
       }),
       isoCoast({
-        strip: civ1.families.coast.strip,
-        order: civ1.families.coast.order,
+        strip: civ1.families.coast!.strip,
+        order: civ1.families.coast!.order,
         corners: undefined,
       }),
       isoCoast({ sprite: undefined }),
@@ -1715,10 +1715,10 @@ const civ1With = (changes: { [key: string]: unknown }): unknown => ({
               })
             ),
           ]),
-        ...Object.entries(families.coast.corners!).flatMap(
+        ...Object.entries(families.coast!.corners!).flatMap(
           ([corner, { neighbours }]) =>
             Array.from({ length: 2 ** neighbours.length }, (_, bits) =>
-              expandName(families.coast.sprite!, {
+              expandName(families.coast!.sprite!, {
                 corner,
                 bits: bits.toString(2).padStart(neighbours.length, '0'),
               })

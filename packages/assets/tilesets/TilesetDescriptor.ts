@@ -169,12 +169,46 @@ export interface BaseFamily {
   land: string;
   ocean: string;
   under?: { [terrain: string]: string };
+  corners?: GroundCorners;
+}
+
+/**
+ * A ground drawn by corners (Civ3's), on the staggered isometric grid: every picture is a tile's size and shape, but its
+ *  four corners are the middles of four tiles, and it's picked by the ground of each. The coast is part of it, so the
+ *  tileset has no `coast`. `land` and `ocean` are still each terrain's whole tile, shown where a tile is on its own (an
+ *  order's icon), and under a picture that isn't there.
+ *
+ * A ground is a word of the tileset's: a land terrain's as in `{terrain}` (`names.terrain`, `under`), or one of `water`. It has no
+ *  `-` in it.
+ */
+export interface GroundCorners {
+  /**
+   * A picture's name, with its `{sheet}`, and `{digits}` for the grounds to its north, west, east and south, each a
+   *  place in the sheet's list: `terrain/corners/{sheet}/{digits}`.
+   */
+  sprite: string;
+  /**
+   * Each sheet's grounds, by the digit that stands for them. It has a picture of every way they can meet. One with a
+   *  ground twice (Civ3's grassland, whose two kinds have their shores in different places) is only drawn from as a
+   *  `uniform` one.
+   */
+  sheets: { [sheet: string]: string[] };
+  /** The one sheet a ground is drawn from where it's at all four corners, for one that keeps to a sheet. */
+  uniform?: { [ground: string]: string };
+  /**
+   * The name of a picture put together, as the set is imported, for grounds that no sheet has together: `{grounds}` is
+   *  the four of them, in the same order, with `-` between.
+   */
+  composed: string;
+  /** The grounds of water that touches land, at a corner or an edge, and of the rest. */
+  water: { coast: string; open: string };
 }
 
 export interface TilesetFamilies {
   base: BaseFamily;
   terrain: SpriteFamily;
-  coast: CornersFamily;
+  /** Left out only where the ground is drawn by corners (`base.corners`), the coast with it. */
+  coast?: CornersFamily;
   riverMouth: SpriteFamily;
   irrigation: SpriteFamily;
   mine: SpriteFamily;
@@ -683,92 +717,179 @@ export const readDescriptor = (json: unknown): TilesetDescriptor => {
   }
 
   // A coast is cut from a strip, or named quarter sprites: one or the other.
-  const { strip, order, corners } = coast;
-
-  if (
-    strip !== undefined &&
-    (corners !== undefined || coast.sprite !== undefined)
-  ) {
-    refuse(
-      `families.coast has a strip and ${
-        corners !== undefined ? 'named corners' : 'a quarter sprite'
-      }: it must have one or the other.`
-    );
-  }
-
-  if (strip !== undefined) {
-    // A coast tile is two quarters across, and the strip's columns are tiles side by side.
-    if (strip.cell !== strip.quarter * 2) {
-      refuse(
-        `families.coast.strip.cell must be two quarters, ${
-          strip.quarter * 2
-        } px, not ${JSON.stringify(strip.cell)}.`
-      );
-    }
-
-    // The coast's bitmask has one bit per neighbour, and a strip's columns are cut for a square tile's eight (Civ1's),
-    //  so the order names each of those once.
-    if (
-      order === undefined ||
-      order.length !== squareDirections.length ||
-      !squareDirections.every((direction) => order.includes(direction))
-    ) {
-      refuse(
-        `families.coast.order must list each of a square tile's eight neighbours (${squareDirections.join(
-          ', '
-        )}) once, as a coast strip is cut for them.`
-      );
-    }
-  } else {
-    if (coast.sprite === undefined || corners === undefined) {
-      refuse(
-        'families.coast must have a strip, or a sprite and the corners it is named for.'
-      );
-    }
-
-    if (order !== undefined) {
-      refuse(
-        "families.coast.order is for a strip: named corners give each quarter's own neighbours."
-      );
-    }
-
-    const sprite = coast.sprite!;
-
-    fills('families.coast.sprite', sprite, ['corner', 'bits']);
+  const checkCoast = (coast: CornersFamily): void => {
+    const { strip, order, corners } = coast;
 
     if (
-      !['corner', 'bits'].every((placeholder) =>
-        placeholders(sprite).includes(placeholder)
-      )
+      strip !== undefined &&
+      (corners !== undefined || coast.sprite !== undefined)
     ) {
       refuse(
-        'families.coast.sprite must have {corner} and {bits}, so that each quarter and each mix of its neighbours has a sprite of its own.'
+        `families.coast has a strip and ${
+          corners !== undefined ? 'named corners' : 'a quarter sprite'
+        }: it must have one or the other.`
       );
     }
 
-    if (Object.keys(corners!).length === 0) {
-      refuse('families.coast.corners must name at least one corner.');
-    }
-
-    Object.entries(corners!).forEach(([corner, { at, neighbours }]) => {
-      const where = `families.coast.corners.${corner}`;
-
-      // The corner's neighbours are the descriptor's own grid's, not the square's.
-      if (
-        neighbours.some((direction) => !gridDirections.includes(direction)) ||
-        new Set(neighbours).size !== neighbours.length
-      ) {
+    if (strip !== undefined) {
+      // A coast tile is two quarters across, and the strip's columns are tiles side by side.
+      if (strip.cell !== strip.quarter * 2) {
         refuse(
-          `${where}.neighbours must list neighbours on the ${grid} grid (${gridDirections.join(
-            ', '
-          )}), each once.`
+          `families.coast.strip.cell must be two quarters, ${
+            strip.quarter * 2
+          } px, not ${JSON.stringify(strip.cell)}.`
         );
       }
 
-      if (at.x < 0 || at.y < 0 || at.x >= tile.width || at.y >= tile.height) {
-        refuse(`${where}.at must be within the tile.`);
+      // The coast's bitmask has one bit per neighbour, and a strip's columns are cut for a square tile's eight (Civ1's),
+      //  so the order names each of those once.
+      if (
+        order === undefined ||
+        order.length !== squareDirections.length ||
+        !squareDirections.every((direction) => order.includes(direction))
+      ) {
+        refuse(
+          `families.coast.order must list each of a square tile's eight neighbours (${squareDirections.join(
+            ', '
+          )}) once, as a coast strip is cut for them.`
+        );
+      }
+    } else {
+      if (coast.sprite === undefined || corners === undefined) {
+        refuse(
+          'families.coast must have a strip, or a sprite and the corners it is named for.'
+        );
+      }
+
+      if (order !== undefined) {
+        refuse(
+          "families.coast.order is for a strip: named corners give each quarter's own neighbours."
+        );
+      }
+
+      const sprite = coast.sprite!;
+
+      fills('families.coast.sprite', sprite, ['corner', 'bits']);
+
+      if (
+        !['corner', 'bits'].every((placeholder) =>
+          placeholders(sprite).includes(placeholder)
+        )
+      ) {
+        refuse(
+          'families.coast.sprite must have {corner} and {bits}, so that each quarter and each mix of its neighbours has a sprite of its own.'
+        );
+      }
+
+      if (Object.keys(corners!).length === 0) {
+        refuse('families.coast.corners must name at least one corner.');
+      }
+
+      Object.entries(corners!).forEach(([corner, { at, neighbours }]) => {
+        const where = `families.coast.corners.${corner}`;
+
+        // The corner's neighbours are the descriptor's own grid's, not the square's.
+        if (
+          neighbours.some((direction) => !gridDirections.includes(direction)) ||
+          new Set(neighbours).size !== neighbours.length
+        ) {
+          refuse(
+            `${where}.neighbours must list neighbours on the ${grid} grid (${gridDirections.join(
+              ', '
+            )}), each once.`
+          );
+        }
+
+        if (at.x < 0 || at.y < 0 || at.x >= tile.width || at.y >= tile.height) {
+          refuse(`${where}.at must be within the tile.`);
+        }
+      });
+    }
+  };
+
+  // The coast is a family of its own, or part of a ground drawn by corners.
+  if (base.corners !== undefined && coast !== undefined) {
+    refuse(
+      'families.coast is for a ground that has no corners: families.base.corners draws the coast with it.'
+    );
+  }
+
+  if (base.corners !== undefined) {
+    const { sprite, sheets, uniform, composed, water } = base.corners,
+      where = 'families.base.corners';
+
+    // Only there do tiles meet four to a corner, half a tile across and down from their middles.
+    if (grid !== 'staggered-iso') {
+      refuse(`${where} is for the staggered-iso grid, not ${grid}.`);
+    }
+
+    if (tile.width % 2 !== 0 || tile.height % 2 !== 0) {
+      refuse(`${where} needs a tile an even number of px across and down.`);
+    }
+
+    (
+      [
+        ['sprite', sprite, ['sheet', 'digits']],
+        ['composed', composed, ['grounds']],
+      ] as const
+    ).forEach(([field, template, given]) => {
+      fills(`${where}.${field}`, template, [...given]);
+
+      if (!given.every((name) => placeholders(template).includes(name))) {
+        refuse(
+          `${where}.${field} must have ${given
+            .map((name) => `{${name}}`)
+            .join(
+              ' and '
+            )}, so that each of its pictures has a sprite of its own.`
+        );
       }
     });
+
+    // Each ground is one digit of a picture's name.
+    Object.entries(sheets).forEach(([sheet, has]) => {
+      if (has.length > 10) {
+        refuse(`${where}.sheets.${sheet} must have 10 grounds at most.`);
+      }
+
+      // `{grounds}` has it between them, so with one in a ground two pictures could have one name.
+      const dashed = has.find((ground) => ground.includes('-'));
+
+      if (dashed !== undefined) {
+        refuse(
+          `${where}.sheets.${sheet} has ${JSON.stringify(
+            dashed
+          )}, but a ground must have no "-" in it.`
+        );
+      }
+    });
+
+    Object.entries(uniform ?? {}).forEach(([ground, sheet]) => {
+      if (
+        !Object.prototype.hasOwnProperty.call(sheets, sheet) ||
+        !sheets[sheet]!.includes(ground)
+      ) {
+        refuse(
+          `${where}.uniform.${ground} is ${JSON.stringify(
+            sheet
+          )}, which is not one of its sheets with that ground.`
+        );
+      }
+    });
+
+    Object.entries(water).forEach(([kind, ground]) => {
+      if (!Object.values(sheets).some((has) => has.includes(ground))) {
+        refuse(
+          `${where}.water.${kind} is ${JSON.stringify(
+            ground
+          )}, which none of its sheets has.`
+        );
+      }
+    });
+  } else if (coast === undefined) {
+    refuse('families.coast must be a corners family.');
+  } else {
+    checkCoast(coast);
   }
 
   (Object.entries(familyValues) as [keyof TilesetFamilies, string[]][]).forEach(
