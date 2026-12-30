@@ -42,6 +42,11 @@ export const resetStore = (): void => {
 };
 
 export class Store<Types> {
+  // As a browser that keeps this site's data does: what fails here is a call, not the opening.
+  async opens(): Promise<boolean> {
+    return true;
+  }
+
   async get(key: string) {
     if (fails('get')) {
       throw fails('get');
