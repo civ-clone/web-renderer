@@ -289,20 +289,32 @@ const play = (name: string, path: string): void => {
         tile.isLand() &&
         defaultGame.units.getByTile(tile).length === 0 &&
         defaultGame.cities.getByTile(tile) === null,
+      // As a turn starts, and not whenever a timer next looks: what is put on the map is then there for the whole of
+      //  each turn waited for, however the worker paces them.
+      asTurnStarts = async (ready: () => boolean): Promise<void> => {
+        await Promise.race([
+          new Promise<void>((resolve) =>
+            engine.on('turn:start', (): void => {
+              if (ready()) {
+                resolve();
+              }
+            })
+          ),
+          until(() => failed() !== null),
+        ]);
+      },
       after = async (count: number): Promise<void> => {
         const then = turns + count;
 
-        await until(() => turns >= then || failed() !== null);
+        await asTurnStarts(() => turns >= then);
       };
 
-    await until(
+    await asTurnStarts(
       () =>
-        failed() !== null ||
-        (turns >= 20 &&
-          cityStates.every(
-            (cityState) =>
-              defaultGame.cities.getByPlayer(cityState).length === 1
-          ))
+        turns >= 20 &&
+        cityStates.every(
+          (cityState) => defaultGame.cities.getByPlayer(cityState).length === 1
+        )
     );
     cityStates.forEach((cityState) => {
       const home = cityOf(cityState).tile();
@@ -383,6 +395,20 @@ const play = (name: string, path: string): void => {
         );
       }
     });
+
+    // Once the enemy has moved this turn, and before the city states do: its Settlers would walk away first.
+    await new Promise<void>((resolve) => {
+      let moved = false;
+
+      engine.on('player:turn-start', (player: Player): void => {
+        if (moved) {
+          resolve();
+        }
+
+        moved ||= player === enemy;
+      });
+    });
+
     sides.forEach((cityState, index) => {
       const home = cityOf(cityState).tile();
 
