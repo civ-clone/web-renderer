@@ -740,10 +740,14 @@ export class AssetStore extends Store<{
                 image,
               ],
               (error): null => {
-                console.error(
-                  `${id}'s sprite ${name} couldn't be loaded:`,
-                  error
-                );
+                // Registered again since: the load that replaced this one has dropped what's no longer wanted, which
+                //  fails here, and says for itself what it couldn't load of the rest.
+                if (load === this.#pluginLoads) {
+                  console.error(
+                    `${id}'s sprite ${name} couldn't be loaded:`,
+                    error
+                  );
+                }
 
                 return null;
               }
