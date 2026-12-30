@@ -2693,6 +2693,8 @@ export class Game implements IGame {
     kitsInstance.clear();
     gameIdInstance.restore();
     gameChapterInstance.restore(engine.option('campaign'));
+    // This game's only: the options outlast it, and the next one here may be no chapter.
+    engine.setOption('campaign', undefined);
 
     // A game nobody here plays is watched instead (#607): the page sees it as one of its players, and can hold the
     //  turns. Made before the engine starts, so it hears the game start.
