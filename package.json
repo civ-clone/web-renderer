@@ -336,6 +336,7 @@
     "test:civ3-import": "node tools/run-suite.js ui civ3Import",
     "test:civ3-page": "node tools/run-suite.js ui civ3Page",
     "test:civ3-set": "node tools/run-suite.js engine civ3Set",
+    "test:civ3-free-advance": "node tools/run-suite.js engine civ3FreeAdvance",
     "test:civ3-orders": "node tools/run-suite.js engine civ3Orders",
     "test:repeated-contacts": "node tools/run-suite.js engine repeatedContacts",
     "test:chieftain-peace-defeat": "node tools/run-suite.js engine chieftainPeaceDefeat",

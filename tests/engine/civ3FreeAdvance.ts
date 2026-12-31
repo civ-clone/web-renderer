@@ -1,0 +1,157 @@
+// What the page is sent when a person chooses an advance that comes free (#2548): the engine has them learn it once
+//  they've answered, after the patch of whatever brought it, so the page is sent it then. The page's copy is kept by its
+//  own `applyDataPatches`, from a real `DataTransferClient`.
+
+import './lib/seed';
+import '@civ-clone/ui-worker-client/Game';
+import { Alphabet, Masonry } from '@civ-clone/civ3/science/Advances';
+import DataTransferClient from '@civ-clone/ui-worker-client/DataTransferClient';
+import FillGenerator from '@civ-clone/simple-world-generator/tests/lib/FillGenerator';
+import { Grassland } from '@civ-clone/civ3/world/Terrains';
+import World from '@civ-clone/core-world/World';
+import { addPlayer } from '@civ-clone/civ3/player/lib/addPlayer';
+import applyDataPatches from '@civ-clone/ui-client/lib/applyDataPatches';
+import { defaultGame } from '@civ-clone/core-game/defaultGame';
+import { learnFree } from '@civ-clone/civ3/science/lib/freeAdvance';
+import pluginSets from '../../src/js/pluginSets';
+import { pluginsFrom } from '@civ-clone/ui-worker-client/Plugins';
+
+const failures: string[] = [];
+let checks = 0,
+  finished = false;
+
+const expect = (description: string, actual: unknown, expected: unknown) => {
+    checks++;
+
+    const [a, e] = [actual, expected].map((value) => JSON.stringify(value));
+
+    if (a !== e) {
+      failures.push(`${description}\n    expected: ${e}\n    actual:   ${a}`);
+    }
+  },
+  wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// A run that stops before it reports has checked nothing (#473).
+process.on('exit', (code: number): void => {
+  if (code === 0 && !finished) {
+    process.stderr.write(
+      'FAIL civ3FreeAdvance: stopped before the checks ran\n'
+    );
+    process.exitCode = 1;
+  }
+});
+
+const run = async (): Promise<void> => {
+  await pluginsFrom(pluginSets)
+    .sets.find(({ id }) => id === 'civ3')!
+    .load();
+  await import('@civ-clone/ui-rules-civ3');
+
+  // One player is put on this world by hand, so it seats nobody and starts no game as it's built.
+  defaultGame.rules.unregister(
+    defaultGame.rules.getById('civ3-player:world/built/choose-start-tiles')!
+  );
+
+  const world = await new World(
+      new FillGenerator(20, 20, Grassland),
+      defaultGame.rules,
+      defaultGame.landMasses
+    ).build(),
+    us = addPlayer(defaultGame, world),
+    handlers = new Map<string, Set<(data: any) => void>>(),
+    asked: any[] = [],
+    plain = (value: any) =>
+      JSON.parse(JSON.stringify(value.toPlainObject?.() ?? value));
+  let page: any = { hierarchy: {}, objects: {} };
+
+  const receive = (channel: string, handler: (data: any) => void) => {
+      const listening = handlers.get(channel) ?? new Set();
+
+      handlers.set(channel, listening.add(handler));
+
+      return () => listening.delete(handler);
+    },
+    client = new DataTransferClient(us, {
+      receive,
+      receiveOnce: (channel: string, handler: (data: any) => void) => {
+        const stop = receive(channel, (data) => {
+          stop();
+          handler(data);
+        });
+
+        return stop;
+      },
+      send: (channel: string, data: any) => {
+        if (channel === 'gameData') {
+          page = plain(data);
+        } else if (channel === 'gameDataPatch') {
+          applyDataPatches(page, plain(data), { changed: () => {} } as any);
+        } else if (channel === 'chooseFromList') {
+          asked.push(data);
+        }
+      },
+    } as any),
+    research = defaultGame.playerResearch.getByPlayer(us),
+    // What the page has us knowing, by name.
+    shown = (): string[] =>
+      (page.objects[research.id()]?.complete ?? [])
+        .map(
+          (value: any) => page.objects[value?.['#ref'] ?? value?.id] ?? value
+        )
+        .map((advance: any) => advance._)
+        .sort(),
+    answer = async (Wanted: unknown): Promise<string> => {
+      const question = asked.shift();
+
+      [...(handlers.get('chooseFromList') ?? [])].forEach((handler) =>
+        handler(
+          question
+            .choices()
+            .find((choice: any) => choice.value() === Wanted)
+            .id()
+        )
+      );
+      await wait(100);
+
+      return question.key();
+    };
+
+  defaultGame.clients.register(client);
+  defaultGame.turn.increment();
+  void client.takeTurn();
+  await wait(100);
+
+  // As the Theory of Evolution gives them.
+  learnFree(defaultGame, research, 2);
+  await wait(100);
+  expect('nothing is learned before it is chosen', shown(), []);
+
+  expect(
+    'a person is asked which advance to have for nothing',
+    await answer(Masonry),
+    'research.free-advance'
+  );
+  expect('and the page shows it once it is chosen', shown(), ['Masonry']);
+  await answer(Alphabet);
+  expect('as it does the next', shown(), ['Alphabet', 'Masonry']);
+  expect('with nothing more to ask', asked.length, 0);
+
+  finished = true;
+
+  if (failures.length) {
+    process.stderr.write(
+      `FAIL civ3FreeAdvance (${
+        failures.length
+      } of ${checks} checks)\n  ${failures.join('\n  ')}\n`
+    );
+    process.exit(1);
+  }
+
+  process.stdout.write(`PASS civ3FreeAdvance (${checks} checks)\n`);
+  process.exit(0);
+};
+
+run().catch((error) => {
+  process.stderr.write(`FAIL civ3FreeAdvance: ${error?.stack ?? error}\n`);
+  process.exit(1);
+});
