@@ -9,6 +9,18 @@ i18next.addResources('en', 'unit', {
   'Improvement.Conscript.name': 'Conscript',
   'Improvement.Elite.name': 'Elite',
   'Improvement.Victorious.name': 'Victorious',
+  // What only its units can be told to do, and what they're doing then.
+  'Action.Bombard.name': 'Bombard',
+  'Action.NuclearAttack.name': 'Nuclear attack',
+  'Action.FoundColony.name': 'Found a colony',
+  'Action.Rebase.name': 'Move to another base',
+  'Action.AirSuperiority.name': 'Air superiority',
+  'Action.FormArmy.name': 'Form an army',
+  'Action.JoinArmy.name': 'Join the army',
+  'Action.FinishBuild.name': 'Finish what the city builds',
+  'Action.StartAgeOfScience.name': 'Start an age of science',
+  'Busy.Patrolling.name': 'On air superiority',
+  'Busy.Patrolling.icon': 'A',
   'Workers.name': 'Workers',
   'Scout.name': 'Scout',
   'ModernParatrooper.name': 'Modern Paratrooper',
@@ -22,6 +34,8 @@ i18next.addResources('en', 'unit', {
   'NuclearSubmarine.name': 'Nuclear Submarine',
   'JetFighter.name': 'Jet Fighter',
   'ArmyUnit.name': 'Army',
+  'MilitaryLeader.name': 'Military Leader',
+  'ScientificLeader.name': 'Scientific Leader',
   'Privateer.name': 'Privateer',
   'MedievalInfantry.name': 'Medieval Infantry',
   'Guerrilla.name': 'Guerrilla',
@@ -165,6 +179,7 @@ i18next.addResources('en', 'world', {
   'Feature.TropicalFruit.name': 'Tropical Fruit',
   'Feature.Tobacco.name': 'Tobacco',
   'Improvement.BarbarianCamp.name': 'Barbarian Camp',
+  'Improvement.Colony.name': 'Colony',
 });
 
 // Civilizations, and their leaders.
@@ -261,6 +276,23 @@ i18next.addResources('en', 'default', {
   'CivilizationScoreReport.term.victory': 'Victory',
   'CivilizationScoreReport.term.victory.detail_civ3':
     'For winning: more the sooner it comes, and the higher the difficulty level',
+  // The Upgrades add-on has an entry by this name, for other rules.
+  'Civilopedia.text.UpgradeUnit_civ3':
+    'A unit with moves left can be upgraded in a city of yours that has the building for its kind: a Barracks for land units, a Harbor for ships, an Airport for aircraft. It becomes the best of its line that the city could build, for 3 gold for each shield between the two, or half that for whoever has Leonardo’s Workshop. An Elite unit becomes a Veteran one.',
+  // What a city's people can be ordered to do.
+  'City.people.title': 'People',
+  'City.people.hurry_one': 'Finish this build with a citizen',
+  'City.people.hurry_other':
+    'Finish this build with {{count, number}} citizens',
+  'City.people.hurry-title': 'Spend citizens',
+  'City.people.hurry-body_one':
+    'A citizen will be lost for good, and another will be unhappy about it for 20 turns. Finish the build?',
+  'City.people.hurry-body_other':
+    '{{count, number}} citizens will be lost for good, and as many of the rest will be unhappy about it, one fewer every 20 turns. Finish the build?',
+  'City.people.draft': 'Draft a citizen ({{unit}})',
+  'City.people.draft-title': 'Draft a citizen',
+  'City.people.draft-body':
+    'A citizen becomes a {{unit}}, with fewer hit points than one the city builds, and another will be unhappy about it for 20 turns. Draft one?',
   // How the game ends that no other game here does.
   'GameOver.culture.title': 'A culture without equal',
   'GameOver.culture.body_you':
@@ -288,8 +320,163 @@ i18next.addResources('en', 'default', {
 const nation = (path: string): string =>
   `$t(Generic.civilization-name.plural, { "civilization": "{{${path}.civilization._}}", "ns": "default" })`;
 
+// The name of the kind of thing at `path`, in the namespace it's named in.
+const named = (path: string, ns: string, prefix = ''): string =>
+    `$t(${prefix}{{${path}._}}.name, { "defaultValue": "{{${path}._}}", "ns": "${ns}" })`,
+  by = named('by', 'unit');
+
 // What a person is told of that only these rules have.
 i18next.addResources('en', 'notification', {
+  ...Object.fromEntries(
+    [
+      ['bombard.missed', 'Bombardment', `Our ${by} hit nothing.`],
+      [
+        'bombard.shot-down',
+        'Aircraft lost',
+        `Our ${by} was shot down before it could drop anything.`,
+      ],
+      [
+        'bombard.driven-off',
+        'Bombardment',
+        `Our ${by} had to fight off the enemy’s fighters, and dropped nothing.`,
+      ],
+      [
+        'bombard.building',
+        'Bombardment',
+        `Our ${by} destroyed a building in {{- city, cityName}}: ${named(
+          'hit',
+          'city',
+          'Improvement.'
+        )}.`,
+      ],
+      [
+        'bombard.citizen',
+        'Bombardment',
+        `Our ${by} killed citizens of {{- city, cityName}}.`,
+      ],
+      [
+        'bombard.improvement',
+        'Bombardment',
+        `Our ${by} destroyed what was built there: ${named(
+          'hit',
+          'world',
+          'Improvement.'
+        )}.`,
+      ],
+      [
+        'bombard.unit',
+        'Bombardment',
+        `Our ${by} hit the enemy’s ${named('hit', 'unit')}.`,
+      ],
+      [
+        'bombarded.building',
+        'Bombarded',
+        `The enemy’s ${by} destroyed a building in {{- city, cityName}}: ${named(
+          'hit',
+          'city',
+          'Improvement.'
+        )}.`,
+      ],
+      [
+        'bombarded.citizen',
+        'Bombarded',
+        `The enemy’s ${by} killed citizens of {{- city, cityName}}.`,
+      ],
+      [
+        'bombarded.improvement',
+        'Bombarded',
+        `The enemy’s ${by} destroyed what we had built: ${named(
+          'hit',
+          'world',
+          'Improvement.'
+        )}.`,
+      ],
+      [
+        'bombarded.unit',
+        'Bombarded',
+        `The enemy’s ${by} hit our ${named('hit', 'unit')}.`,
+      ],
+      [
+        'zone-shot',
+        'Fired upon',
+        `An enemy ${by} fired on our {{unit, unitName}} as it passed.`,
+      ],
+      [
+        'retreated',
+        'Retreat',
+        'Our {{unit, unitName}} got away from the battle.',
+      ],
+      [
+        'retreated.theirs',
+        'Retreat',
+        `The enemy’s ${named('unit', 'unit')} got away from the battle.`,
+      ],
+      [
+        'enslaved',
+        'Taken in battle',
+        `From the enemy’s ${named(
+          'loser',
+          'unit'
+        )}, we have taken a unit to serve us: {{unit, unitName}}.`,
+      ],
+      [
+        'leader.military',
+        'A great leader',
+        `Our ${by} has won a battle that people will tell of, and a Military Leader comes forward: they can form an army in one of our cities, or finish what it builds.`,
+      ],
+      [
+        'leader.scientific',
+        'A great leader',
+        'We were the first in the world to learn this, and a Scientific Leader comes forward: they can finish what one of our cities builds, or start an age of science.',
+      ],
+    ].flatMap(([key, title, body]) => [
+      [`Civ3.${key}.title`, title],
+      [`Civ3.${key}.body`, body],
+    ])
+  ),
+  'Civ3.disease.title': 'Disease',
+  'Civ3.disease.body_one':
+    'Disease from the land around it has killed a citizen of {{- city, cityName}}.',
+  'Civ3.disease.body_other':
+    'Disease from the land around it has killed {{count, number}} citizens of {{- city, cityName}}.',
+  'Civ3.ran-out.title': 'A resource runs out',
+  'Civ3.ran-out.body': `There is none left here: ${named(
+    'resource',
+    'world',
+    'Feature.'
+  )}. More has been found somewhere else in the world.`,
+  'Civ3.ran-out.gone.title': 'A resource runs out',
+  'Civ3.ran-out.gone.body': `There is none left here: ${named(
+    'resource',
+    'world',
+    'Feature.'
+  )}.`,
+  'Civ3.volcano.smoking.title': 'A volcano smokes',
+  'Civ3.volcano.smoking.body':
+    'A volcano has begun to smoke, and will soon erupt. Units next to it will be lost.',
+  'Civ3.volcano.erupted.title': 'A volcano erupts',
+  'Civ3.volcano.erupted.body':
+    'A volcano has erupted, and laid waste to land around it.',
+  'Civ3.colony.ours.title': 'A colony given up',
+  'Civ3.colony.ours.body':
+    'Our borders have reached one of our colonies, and it isn’t needed any more.',
+  'Civ3.colony.theirs.title': 'A colony lost',
+  'Civ3.colony.theirs.body': `The borders of the ${nation(
+    'player'
+  )} have reached one of our colonies, and it is lost.`,
+  'Civ3.colony.unmet.title': 'A colony lost',
+  'Civ3.colony.unmet.body':
+    'The borders of a civilization we haven’t met have reached one of our colonies, and it is lost.',
+  'Civ3.colony.spent.title': 'A colony given up',
+  'Civ3.colony.spent.body':
+    'There is nothing left to work at one of our colonies, and it isn’t needed any more.',
+  'Unit.nuclear-stopped.missile-defence.title': 'Nuclear attack stopped',
+  'Unit.nuclear-stopped.missile-defence.ours.title': 'Nuclear attack stopped',
+  'Unit.nuclear-stopped.missile-defence.body': `A nuclear attack by the ${nation(
+    'player'
+  )} was stopped by the Strategic Missile Defense.`,
+  'Unit.nuclear-stopped.missile-defence.ours.body':
+    'Our {{unit, unitName}} was stopped by the Strategic Missile Defense and lost.',
   'Civ3.camp-scattered.title': 'Barbarian camp',
   'Civ3.camp-scattered.body': `We have scattered a barbarian camp, and found {{gold, number}} ${yieldMark(
     'Gold'

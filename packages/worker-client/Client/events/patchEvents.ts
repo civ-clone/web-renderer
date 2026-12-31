@@ -228,17 +228,23 @@ export const registerPatchEvents = (
 
   // What a plugin says changes what we're sent of some tiles, an advance of ours that shows what's on them, say: those we
   //  know go again.
-  contributedTileChanges().forEach(([event, tiles]) =>
-    on(event, (...args: unknown[]) =>
-      tiles(
+  contributedTileChanges().forEach(([event, tiles, { ours = false }]) =>
+    on(event, (...args: unknown[]) => {
+      const changed = tiles(
         {
           knowsAs: (player) => player === ctx.view.primary(),
           owns: (player) => ctx.view.owns(player),
           seen: (x, y) => ctx.view.world().get(x, y) instanceof PlayerTile,
         },
         ...args
-      ).forEach((tile) => ctx.patches.tile(tile))
-    )
+      );
+
+      changed.forEach((tile) => ctx.patches.tile(tile));
+
+      if (ours) {
+        ctx.patches.onTiles(...changed);
+      }
+    })
   );
 
   // A unit upgraded in place (M2c, `unit:upgraded`): its square goes again, which a rival's unit's stand-in, as its

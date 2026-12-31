@@ -59,6 +59,8 @@ export interface CivilopediaEntry {
   links?: string[];
   /** What its text is given to interpolate, as a game's plugin gives it for its own entries, so its numbers are the rules'. */
   values?: CivilopediaValues;
+  /** The key of its text (`Civilopedia.text.<text>`), where it isn't its own. */
+  text?: string;
 }
 
 /**

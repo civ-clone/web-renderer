@@ -3,6 +3,7 @@
 //  pixel art that ships with civ.one (#1063), the square map's and the interface's where Civ1's isn't imported.
 import '@civ-clone/ui-tileset-civ1';
 import '@civ-clone/ui-tileset-civ2';
+import '@civ-clone/ui-tileset-civ3';
 import '@civ-clone/ui-tileset-pixelart';
 import './interfaces.ts';
 import '@civ-clone/ui-map-square';

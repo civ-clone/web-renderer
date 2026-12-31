@@ -8,6 +8,11 @@ import { interfaceTileset } from './tilesets';
 /** A file chosen to import, as far as which set reads it goes: its name. */
 export type ChosenFile = Pick<File, 'name'>;
 
+/** The path of `file` within the folder it was chosen in, that folder's own name first, or its name for one on its own. */
+export const pathOf = (
+  file: Pick<File, 'name'> & { webkitRelativePath?: string }
+): string => file.webkitRelativePath || file.name;
+
 /** How the import window asks a set to read its files. */
 export interface ImportOptions {
   /** The keys the store holds already: without `replaceExisting`, what they hold needn't be cut again. */
@@ -60,6 +65,11 @@ export interface PackImport {
    *  replacing what's there (`ImportOptions.replaceExisting`): the music's driver, kept whole.
    */
   replacesAll?: boolean;
+  /**
+   * Whether it reads a whole folder, the game's own (Civ3's art is in hundreds of files, in folders of their own), so
+   *  the window asks for that rather than for files.
+   */
+  folder?: boolean;
   /** Whether `file` is one of the files it reads, by its name, whatever its case. */
   accepts(file: ChosenFile): boolean;
   /** Whether `file` is one of its own that it takes and leaves alone (Civ2's RULES.TXT), rather than one none reads. */
@@ -95,6 +105,18 @@ export const unsupportedFile = (
   cause: unknown
 ): UnsupportedFile =>
   Object.assign(new Error(message, { cause }), { file }) as UnsupportedFile;
+
+/** An error whose message says all there is to say of why an import stopped, in the player's words. */
+export type ExplainedError = Error & { explained: true };
+
+export const explainedError = (
+  message: string,
+  cause?: unknown
+): ExplainedError =>
+  Object.assign(new Error(message, { cause }), { explained: true as const });
+
+export const isExplainedError = (error: unknown): error is ExplainedError =>
+  error instanceof Error && (error as ExplainedError).explained === true;
 
 export const isUnsupportedFile = (error: unknown): error is UnsupportedFile =>
   error instanceof Error && typeof (error as UnsupportedFile).file === 'string';

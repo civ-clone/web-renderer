@@ -34,6 +34,11 @@ const stoppedNuclearAttacks = new WeakSet<Unit>(),
 export const nuclearAttackStopped = (unit: Unit): boolean =>
   stoppedNuclearAttacks.has(unit);
 
+/** Notes that `unit`'s nuclear attack was stopped, for a rule set that tells of it in its own words. */
+export const noteNuclearAttackStopped = (unit: Unit): void => {
+  stoppedNuclearAttacks.add(unit);
+};
+
 // These are the module's, so every client in the worker shares them. That's sound as they stand: they record engine
 //  events, which are the same for every client, and only a client that owns the city reaches `toldShrinks`, so a
 //  second client's notice isn't lost to the first's. A client that could own a city another also owns (an observer of
@@ -138,7 +143,7 @@ export const unitNotifications: NotificationTable = [
   [
     'unit:nuclear-stopped',
     (ctx: NotificationContext, unit: Unit) => {
-      stoppedNuclearAttacks.add(unit);
+      noteNuclearAttackStopped(unit);
 
       return ctx.view.owns(unit.player())
         ? new Notification('Unit.nuclear-stopped.ours', { unit })

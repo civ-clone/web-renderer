@@ -53,7 +53,7 @@ const groundOf = (
     : isSea(tile)
     ? tile.isCoast
       ? water.coast
-      : water.open
+      : water.named?.[tile.terrain._] ?? water.open
     : tile.isLand
     ? landGround(tile, tileset)
     : null;

@@ -26,10 +26,10 @@ export interface CitizenStage {
   angry: number;
 }
 
-// How a city is drawn, under rules with eras (Civ2, M2c): its row of city sprites, its citizens' row, and whether it's
+// How a city is drawn, under rules with eras (Civ2, M2c, and Civ3): its row of city sprites, its citizens' row, and whether it's
 //  drawn a size larger (a capital, as the rules have it).
 export interface CityStyle {
-  era: 'ancient' | 'industrial' | 'modern';
+  era: 'ancient' | 'medieval' | 'industrial' | 'modern';
   people: 'ancient' | 'renaissance' | 'industrial' | 'modern';
   larger: boolean;
 }

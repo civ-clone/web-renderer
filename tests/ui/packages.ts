@@ -1198,15 +1198,31 @@ expect(
   []
 );
 
+// Two copies of an engine package are two sets of classes, so one copy's rules never answer for the other's.
+const lockfile = readFileSync(join(root, 'pnpm-lock.yaml'), 'utf8'),
+  installed = [
+    ...lockfile
+      .slice(lockfile.indexOf('\npackages:'), lockfile.indexOf('\nsnapshots:'))
+      .matchAll(/^  '(@civ-clone\/[^@']+)@/gm),
+  ].map(([, name]) => name!);
+
+expect(
+  'one copy of each engine package is installed',
+  [
+    installed.length > 0,
+    installed.filter((name, i) => installed.indexOf(name) !== i),
+  ],
+  [true, []]
+);
+
 // Several packages in one repository are one archive, and which folder of it each is has to be said, or an empty store
 //  unpacks the whole repository as every one of them: pnpm leaves it out when it writes them, and nobody whose store
 //  has the right ones already sees it.
-const lock = readFileSync(join(root, 'pnpm-lock.yaml'), 'utf8'),
-  fromFolders = [
-    ...lock.matchAll(
-      /^ {2}'(@[^@]+)@[^\n]*#path:([^'(]+)':\n {4}resolution: \{([^\n]*)\}$/gm
-    ),
-  ];
+const fromFolders = [
+  ...lockfile.matchAll(
+    /^ {2}'(@[^@]+)@[^\n]*#path:([^'(]+)':\n {4}resolution: \{([^\n]*)\}$/gm
+  ),
+];
 
 expect(
   'the lockfile says which folder of its repository each package that is one of several is',

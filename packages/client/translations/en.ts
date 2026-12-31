@@ -571,10 +571,10 @@ i18next.addResources('en', 'default', {
   'Spy.target.production': 'What the city is building',
   // An order that offers a choice, such as what to pillage (M2b).
   'ChooseTarget.title': '{{action}}: which one?',
-  // Where a long-range order goes (M2b): a city for an airlift, a square on the map for a paradrop.
+  // Where a long-range order goes (M2b): a city for an airlift, a tile on the map for a paradrop.
   'DistantOrder.city.title': '{{action}} to which city?',
   'DistantOrder.square.prompt':
-    '{{action}}: click the square to go to. Squares out of reach are ignored.',
+    '{{action}}: click a tile on the map. Tiles out of reach are ignored.',
   // Beside Go to in the unit menu, for a far tile there's no way to (#2290). Where there is, the turns it would take
   //  (`Progress.turns`).
   'DistantOrder.no-route': 'No route',

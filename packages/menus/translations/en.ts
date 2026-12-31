@@ -273,6 +273,8 @@ i18next.addResources('en', 'default', {
   'ImportAssetsWindow.brave':
     '<p>It looks like you\'re using Brave and due to the use of <code>HTMLCanvasElement</code>\'s <code>getImageData</code> and <code>toDataURL</code> functions, please put Shields down while importing, and playing, otherwise any color-replaced icons won\'t look correct. <strong>Remember to put them back up after!</strong></p><p><a href="https://brave.com/privacy-updates/4-fingerprinting-defenses-2.0/#2-fingerprinting-protections-20-farbling-for-great-good" target="_blank">Read more about "farbling".</a></p>',
   'ImportAssetsWindow.choose': 'Choose files',
+  // For a set that reads the game's whole folder.
+  'ImportAssetsWindow.choose-folder': 'Choose folder',
   'ImportAssetsWindow.chosen': '{{files, list}}',
   'ImportAssetsWindow.done':
     'Done! Please reload the page to utilize the fresh assets.',
@@ -283,6 +285,9 @@ i18next.addResources('en', 'default', {
   // None of the files chosen is one the set reads (#1063).
   'ImportAssetsWindow.none-of-its-files':
     'None of those files is for {{name}}: choose {{files, list(type: disjunction)}}.',
+  'ImportAssetsWindow.not-its-folder':
+    'That folder doesn’t have {{name}} in it: choose the one it is installed in.',
+  'ImportAssetsWindow.no-folder-chosen': 'No folder chosen',
   'ImportAssetsWindow.none-chosen': 'No files chosen',
   'ImportAssetsWindow.missing-data':
     'Not all expected data was written. Might need to try again... Missing: {{files, list}}.',

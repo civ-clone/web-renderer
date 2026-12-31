@@ -213,6 +213,19 @@ const playGuestTurn = async (move: boolean): Promise<string[]> => {
       continue;
     }
 
+    // A city the computer founded for them while they were gone.
+    if (mandatory.constructor.name === 'CityBuild') {
+      const cityBuild: any = mandatory.value();
+
+      await act({
+        name: 'CityBuild',
+        id: cityBuild.id(),
+        chosen: cityBuild.available()[0].item().name,
+      });
+
+      continue;
+    }
+
     if (mandatory.constructor.name !== 'ActiveUnit') {
       failures.push(`the guest was asked for ${mandatory.constructor.name}`);
 
@@ -566,8 +579,9 @@ loading === -1 &&
 
     expect(
       'back with a copy from before, they are sent the game whole',
-      kinds(had),
-      ['whole']
+      // The round they came back in may end before this looks, and what that changed is sent as well.
+      kinds(had)[0],
+      'whole'
     );
 
     await until(() => {
@@ -589,11 +603,14 @@ loading === -1 &&
 
     expect(
       'and then what changes, as before',
-      [kinds(had), fits],
       [
-        ['whole', 'changes', 'changes'],
-        [true, true, true],
-      ]
+        kinds(had).slice(0, 3),
+        kinds(had)
+          .slice(1)
+          .every((kind) => kind === 'changes'),
+        fits.length === kinds(had).length && fits.every(Boolean),
+      ],
+      [['whole', 'changes', 'changes'], true, true]
     );
     expect(
       'their copy is the host’s save again',

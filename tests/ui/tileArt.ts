@@ -136,6 +136,39 @@ const families = {
         : piece.quarters.map(({ sprite }) => sprite).join('+')
     );
 
+const scattered = {
+    terrain: {
+      ...families.terrain,
+      anchors: { Forest: { x: 0, y: -24 } },
+      scattered: {
+        sprite: '{terrain}-{variant}',
+        counts: { Forest: 4 },
+      },
+    },
+  } as Partial<Families>,
+  woods = named(
+    tileArt(
+      tile('Forest'),
+      view({}, { changes: scattered, elsewhere: tile('Forest') })
+    )
+  ).filter((name) => name.startsWith('forest'));
+
+expect(
+  'a terrain that doesn’t join its neighbours is one of its own pictures, where the pack puts it',
+  woods.map((name) => /^forest-[1-4]@0,-24$/.test(name)),
+  [true]
+);
+expect(
+  'and the same one whatever is beside it',
+  named(
+    tileArt(
+      tile('Forest'),
+      view({}, { changes: scattered, elsewhere: tile('Ocean') })
+    )
+  ).filter((name) => name.startsWith('forest')),
+  woods
+);
+
 expect(
   'everything on a tile, in the order it’s drawn',
   named(

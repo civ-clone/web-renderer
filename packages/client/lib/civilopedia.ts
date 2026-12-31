@@ -52,7 +52,7 @@ export const loadCivilopedia = (
               (entry) =>
                 entry.kind !== 'yield' ||
                 entry.name === entry.yield ||
-                i18next.exists(`Civilopedia.text.${entry.key}`)
+                i18next.exists(`Civilopedia.text.${entry.text ?? entry.key}`)
             )
             .map((entry) => [entry.key, entry])
         ),

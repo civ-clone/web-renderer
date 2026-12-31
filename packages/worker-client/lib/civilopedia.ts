@@ -578,54 +578,61 @@ export const civilopediaData = (
 
   // A game's plugins' own entries (#1821): a class with an entry already keeps it, with the plugin's links added.
   //  One that can't be made (a plain class listed as a unit, say) is logged and left out, so the rest are sent.
-  contributedCivilopedia(game).forEach(({ Item, kind, links = [], values }) => {
-    try {
-      const key = keyOf(Item as Class, kind),
-        linked = links.map((Link) => {
-          const to = typeNameOf(Link as Class);
+  contributedCivilopedia(game).forEach(
+    ({ Item, kind, links = [], text, values }) => {
+      try {
+        const key = keyOf(Item as Class, kind),
+          linked = links.map((Link) => {
+            const to = typeNameOf(Link as Class);
 
-          if (yieldGroupClassOf(Link as Class) !== null) {
-            yieldLinks.set(to, yieldEntryKey((Link as Class).name));
+            if (yieldGroupClassOf(Link as Class) !== null) {
+              yieldLinks.set(to, yieldEntryKey((Link as Class).name));
+            }
+
+            return to;
+          }),
+          found = all.find((made) => made.key === key);
+
+        if (found !== undefined) {
+          if (found.kind !== kind) {
+            console.error(
+              `${Item.name} has a Civilopedia entry as a ${found.kind} already: it isn't listed as a ${kind} as well.`
+            );
           }
 
-          return to;
-        }),
-        found = all.find((made) => made.key === key);
+          found.links = [...new Set([...(found.links ?? []), ...linked])];
 
-      if (found !== undefined) {
-        if (found.kind !== kind) {
-          console.error(
-            `${Item.name} has a Civilopedia entry as a ${found.kind} already: it isn't listed as a ${kind} as well.`
-          );
+          if (values !== undefined) {
+            found.values = { ...(found.values ?? {}), ...values };
+          }
+
+          if (text !== undefined) {
+            found.text = text;
+          }
+
+          return;
         }
 
-        found.links = [...new Set([...(found.links ?? []), ...linked])];
-
-        if (values !== undefined) {
-          found.values = { ...(found.values ?? {}), ...values };
+        // A built-in kind is read as that kind is: only a class of it can be listed as one. An advance or an age is
+        //  only ever the game's own, which has its place in the tree: one a plugin brings is one the game has.
+        if (!isPluginKindOf(Item as Class, kind)) {
+          throw new TypeError(`${Item.name} can't be listed under ${kind}.`);
         }
 
-        return;
+        all.push({
+          ...entry(Item as Class, kind),
+          links: linked,
+          ...(text === undefined ? {} : { text }),
+          ...(values === undefined ? {} : { values: { ...values } }),
+        });
+      } catch (error) {
+        console.error(
+          `${Item.name}'s Civilopedia entry couldn't be made:`,
+          error
+        );
       }
-
-      // A built-in kind is read as that kind is: only a class of it can be listed as one. An advance or an age is
-      //  only ever the game's own, which has its place in the tree: one a plugin brings is one the game has.
-      if (!isPluginKindOf(Item as Class, kind)) {
-        throw new TypeError(`${Item.name} can't be listed under ${kind}.`);
-      }
-
-      all.push({
-        ...entry(Item as Class, kind),
-        links: linked,
-        ...(values === undefined ? {} : { values: { ...values } }),
-      });
-    } catch (error) {
-      console.error(
-        `${Item.name}'s Civilopedia entry couldn't be made:`,
-        error
-      );
     }
-  });
+  );
 
   // On the entries as sent, some of which are copies with more fields (an advance's age): by key, which is unique.
   all.forEach((made: CivilopediaEntry): void => {

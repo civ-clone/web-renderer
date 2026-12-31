@@ -105,6 +105,11 @@ export interface SpriteFamily {
    */
   variants?: TerrainPictures;
   /**
+   * For the terrain family: pictures of a terrain that doesn't join its neighbours (Civ3's forests), in place of the
+   *  family's own sprite. Every tile picks one by a stable hash of its position.
+   */
+  scattered?: TerrainPictures;
+  /**
    * For the terrain family: small pictures drawn over a terrain fully joined, on about `chance` of such squares, one
    *  of them picked by a stable hash of the square's position: flavour that only turns up in larger stretches. Never on a
    *  square with a special or a hut, which are what a player looks for there.
@@ -201,7 +206,12 @@ export interface GroundCorners {
    */
   composed: string;
   /** The grounds of water that touches land, at a corner or an edge, and of the rest. */
-  water: { coast: string; open: string };
+  water: {
+    coast: string;
+    open: string;
+    /** By terrain, the ground of open water of more than one kind (Civ3's Coast, Sea and Ocean), where it isn't `open`. */
+    named?: { [terrain: string]: string };
+  };
 }
 
 export interface TilesetFamilies {
@@ -236,7 +246,16 @@ export interface TilesetFamilies {
  * (`overlay`: Civ2's shield). A unit in a stack has `stack.sprite` drawn behind that, `stack.offset` from it.
  */
 export type Colouring =
-  | { mode: 'replaceColours'; keys: string[]; colours?: number[] }
+  | {
+      mode: 'replaceColours';
+      keys: string[];
+      colours?: number[];
+      /**
+       * For a sprite shaded in its player's colours (Civ3's), how light each key is beside the colour that replaces it:
+       *  from -1, black, through 0, that colour, to 1, white.
+       */
+      shades?: number[];
+    }
   | {
       mode: 'overlay';
       sprite: string;
@@ -270,6 +289,11 @@ export interface TilesetUnits {
    * `stack` alone.
    */
   stackOffset?: Point;
+  /**
+   * For a pack whose sprites leave much of themselves empty (Civ3's), the box a window shows a unit in: what's drawn of
+   *  it, made smaller where it doesn't fit. Left out, a window shows the sprite as the map does, on a tile.
+   */
+  window?: Size;
   /** The busy unit's letter. */
   status: Label;
 }
@@ -297,6 +321,11 @@ export interface CityStyles {
    * civilization's.
    */
   eras?: { [era: string]: string };
+  /**
+   * The word `{era}` is filled with, by the era the engine sends, for a pack whose every style has a picture for each
+   *  era (Civ3's). A city sent without an era, or with one left out here, has the first of them.
+   */
+  eraWords?: { [era: string]: string };
   /** A style's own size buckets, where they differ from `sizes` (Civ2's industrial and modern rows). */
   sizesByStyle?: { [style: string]: number[] };
 }
@@ -635,7 +664,9 @@ export const readDescriptor = (json: unknown): TilesetDescriptor => {
   });
 
   // So does a tile improvement's sprite lifted above its tile (Civ2's Fortress and Airbase, #1243).
-  (['farmland', 'fortress', 'airbase'] as const).forEach((key) =>
+  (
+    ['terrain', 'mine', 'special', 'farmland', 'fortress', 'airbase'] as const
+  ).forEach((key) =>
     Object.entries(descriptor.families[key]?.anchors ?? {}).forEach(
       ([name, { x, y }]) => {
         const { top, left } = geometry.overhang;
@@ -676,9 +707,9 @@ export const readDescriptor = (json: unknown): TilesetDescriptor => {
   fills('families.base.land', base.land, ['terrain']);
   fills('families.base.ocean', base.ocean, []);
 
-  // A terrain's other pictures (`variants`, `flavour`) are named with {terrain} and {variant}, which the map fills; a
+  // A terrain's other pictures (`variants`, `scattered`, `flavour`) are named with {terrain} and {variant}, which the map fills; a
   //  name without {variant} would be the same sprite for every one of them.
-  (['variants', 'flavour'] as const).forEach((field) => {
+  (['variants', 'scattered', 'flavour'] as const).forEach((field) => {
     const pictures = families.terrain[field];
 
     if (pictures === undefined) {
@@ -877,7 +908,17 @@ export const readDescriptor = (json: unknown): TilesetDescriptor => {
       }
     });
 
-    Object.entries(water).forEach(([kind, ground]) => {
+    const { named = {}, ...kinds } = water;
+
+    Object.entries({
+      ...kinds,
+      ...Object.fromEntries(
+        Object.entries(named).map(([terrain, ground]) => [
+          `named.${terrain}`,
+          ground,
+        ])
+      ),
+    }).forEach(([kind, ground]) => {
       if (!Object.values(sheets).some((has) => has.includes(ground))) {
         refuse(
           `${where}.water.${kind} is ${JSON.stringify(
@@ -938,6 +979,14 @@ export const readDescriptor = (json: unknown): TilesetDescriptor => {
       refuse(
         `${section}.colouring.colours must give a player's colour, by whole index, for each key.`
       );
+    }
+
+    if (
+      colouring.mode === 'replaceColours' &&
+      colouring.shades !== undefined &&
+      colouring.shades.length !== keys.length
+    ) {
+      refuse(`${section}.colouring.shades must give a shade for each key.`);
     }
 
     if (colouring.mode === 'overlay') {
@@ -1028,7 +1077,16 @@ export const readDescriptor = (json: unknown): TilesetDescriptor => {
 
     const styles = cities.styles!;
 
-    fills('cities.sprite', cities.sprite, ['style', 'size', 'walls']);
+    fills('cities.sprite', cities.sprite, [
+      'style',
+      'size',
+      'walls',
+      ...(styles.eraWords === undefined ? [] : ['era']),
+    ]);
+
+    if (Object.keys(styles.eraWords ?? { era: '' }).length === 0) {
+      refuse('cities.styles.eraWords must have a word for at least one era.');
+    }
 
     // Each placeholder that tells two sprites apart is in the name, or they would all be the one sprite.
     (

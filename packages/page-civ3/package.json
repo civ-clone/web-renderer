@@ -22,6 +22,7 @@
   },
   "peerDependencies": {
     "@civ-clone/ui-culture": "*",
+    "@civ-clone/ui-upgrades": "*",
     "i18next": "^26.4.3"
   }
 }

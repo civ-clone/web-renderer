@@ -34,7 +34,16 @@ const units: [string, ...string[]][] = [
     ['spearman', 'Hoplite', 'Impi', 'NumidianMercenary'],
     ['pikeman', 'SwissMercenary'],
     ['chariot', 'WarChariot', 'ThreeManChariot'],
-    ['knight', 'Rider', 'Samurai', 'Keshik', 'AnsarWarrior', 'AncientCavalry'],
+    ['diplomat', 'ScientificLeader'],
+    [
+      'knight',
+      'MilitaryLeader',
+      'Rider',
+      'Samurai',
+      'Keshik',
+      'AnsarWarrior',
+      'AncientCavalry',
+    ],
     ['horseman', 'MountedWarrior', 'Conquistador'],
     ['musketman', 'Musketeer'],
     ['elephant', 'WarElephant'],
@@ -109,6 +118,8 @@ export const spriteAliasesOfCiv3: SpriteAliases = {
   ),
   // The barbarians' camp, as a village's hut.
   'improvements/barbariancamp': 'map/hut',
+  // So is a colony, until a pack has one.
+  'improvements/colony': 'map/hut',
 };
 
 export default spriteAliasesOfCiv3;
