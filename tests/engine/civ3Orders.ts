@@ -309,7 +309,13 @@ const run = async (): Promise<void> => {
     [
       [them, us],
       [us, them],
-    ].map(([holder, toward]) => civ3Rules.attitude!(holder, toward)),
+    ].map(([holder, toward]) =>
+      civ3Rules.attitude!(holder, toward, {
+        interactionRegistry: defaultGame.interactions,
+        ruleRegistry: rules,
+        turn: defaultGame.turn,
+      })
+    ),
     ['furious', null]
   );
 
