@@ -4033,7 +4033,7 @@ packages:
     hasBin: true
 
   '@civ-clone/civ3@https://codeload.github.com/civ-clone/civ3/tar.gz/a5f6211a28f89468021f521b8ccbd50058726dd5':
-    resolution: {gitHosted: true, tarball: https://codeload.github.com/civ-clone/civ3/tar.gz/a5f6211a28f89468021f521b8ccbd50058726dd5}
+    resolution: {gitHosted: true, integrity: sha512-GSIjwBXgtfK+XYd+ZXSYYaT6wVtcSFj3EBenGPFBQef1J8RsbuGAXrrqVgzH1Wmk5EH7q/apnj0Rat8uebIYcw==, tarball: https://codeload.github.com/civ-clone/civ3/tar.gz/a5f6211a28f89468021f521b8ccbd50058726dd5}
     version: 0.1.0
     peerDependencies:
       '@civ-clone/base-barbarians': ^0.1.1

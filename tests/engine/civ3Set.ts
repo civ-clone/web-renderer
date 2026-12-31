@@ -13,6 +13,9 @@ import { Peace } from '@civ-clone/civ3/diplomacy/Declarations';
 import { Outpost } from '@civ-clone/civ3/structures/Structures';
 import Player from '@civ-clone/core-player/Player';
 import { Revolt } from '@civ-clone/civ3/unit/lib/revolt';
+import { profiles } from '@civ-clone/civilizations-civ3/profiles';
+import { civilizationTable } from '@civ-clone/civ3/civilization/civilizationTable';
+import civ3Tileset from '@civ-clone/ui-tileset-civ3/civ3.json';
 import { civ3Rules } from '@civ-clone/ui-rules-civ3';
 import notifications from '@civ-clone/ui-rules-civ3/notifications';
 import { pluginSets } from '../../src/js/pluginSets';
@@ -104,6 +107,29 @@ if (
 
 if (set?.defaultAddOns.join() !== 'deals') {
   failures.push(`add-ons ticked to begin with: ${set?.defaultAddOns}`);
+}
+
+// Every civilization that can be played, the Civilizations add-on's too, has its cities drawn in its own culture group's pictures.
+checks++;
+
+const wrongStyle = [
+  ...civilizationTable.map(
+    ({ civilization, cultureGroup }) => [civilization, cultureGroup] as const
+  ),
+  ...profiles.map((profile) => [profile[0], profile[4]] as const),
+].filter(
+  ([{ name }, group]) =>
+    (civ3Tileset.cities.styles.civilizations as { [name: string]: string })[
+      name
+    ] !== group
+);
+
+if (wrongStyle.length > 0) {
+  failures.push(
+    `drawn in another culture's city pictures: ${wrongStyle.map(
+      ([{ name }]) => name
+    )}`
+  );
 }
 
 // A city of ours gone over to another culture is told once, as that, and one taken by force once, as a capture.
