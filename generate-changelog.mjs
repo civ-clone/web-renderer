@@ -349,6 +349,21 @@ export const CORRECTED = new Map([
         "In Civilization, a leader set to keep a large army wants more units ready to attack, and its cities favour them more; one set to keep a small army, the other way round (civ-clone/web-renderer#2361).",
         "Leaders set trait by trait, not offered yet: in Civilization, one set to keep a large army wants more units ready to attack, and its cities favour them more; one with a small army, the other way round (civ-clone/web-renderer#2361).",
     ],
+    [
+        // base-leader-personality#11: nor this, and it named the rule
+        "Adds `OverseasRoom`: how many more sites for cities a leader's home may still have when the founders it sends overseas early set off (civ-clone/web-renderer#2361). With none registered, nothing changes.",
+        "Leaders set trait by trait, not offered yet: a game's rules can say how much room for cities a leader leaves at home before it settles overseas (civ-clone/web-renderer#2361).",
+    ],
+    [
+        // simple-ai-client#140: nor this, and it named the rule
+        "A leader set to seafaring sends founders overseas while there's still room at home, once it has three cities, from the landmass most of its cities are on (civ-clone/web-renderer#2361). With no `OverseasRoom` rule, nothing changes.",
+        "Leaders set trait by trait, not offered yet: once it has three cities, one set to seafaring sends Settlers overseas from the landmass most of its cities are on, while there's still room at home (civ-clone/web-renderer#2361).",
+    ],
+    [
+        // civ1-civilization#16: nor this
+        "In Civilization, a leader set to seafaring settles overseas while there's still room at home, and one set to learning leans twice as far towards science and keeps enough Settlers (civ-clone/web-renderer#2361).",
+        "Leaders set trait by trait, not offered yet: in Civilization, one set to seafaring settles overseas while there's still room at home, and one set to learning leans twice as far towards science, with its cities favouring Settlers as much more as they do Libraries (civ-clone/web-renderer#2361).",
+    ],
 ]);
 
 // Oldest first, as the window lists them. `compare` pages past its first 250
