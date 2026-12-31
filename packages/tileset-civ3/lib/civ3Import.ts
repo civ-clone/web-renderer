@@ -12,6 +12,7 @@ import {
   ImportOptions,
   PackImport,
   PackImportResult,
+  PackImportStatus,
   pathOf,
   explainedError,
 } from '@civ-clone/ui-assets/lib/packImports';
@@ -413,6 +414,18 @@ export const civ3Import: PackImport = {
     };
   },
   ready,
+  // How many pictures it goes without: a damaged or missing file costs its own, and the map falls back for them.
+  status: async (): Promise<PackImportStatus> => {
+    const stored = await assetStore.importedCount(pack()).catch(() => 0),
+      missing = stored === 0 ? 0 : wantedNames.size - stored;
+
+    return {
+      lines:
+        missing === 0 ? [] : [t('TilesetCiv3.skipped', { count: missing })],
+      // So that the window stays open to say so.
+      incomplete: missing > 0,
+    };
+  },
   // It is all in one folder, so all of it is wanted again where some is missing.
   filesWanted: async (): Promise<FilesWanted | null> => {
     try {
