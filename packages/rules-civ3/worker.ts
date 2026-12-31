@@ -1,4 +1,6 @@
+import City from '@civ-clone/core-city/City';
 import Tile from '@civ-clone/core-world/Tile';
+import Unit from '@civ-clone/core-unit/Unit';
 import { contribute } from '@civ-clone/ui-worker-client/contributions';
 import { territoryOf } from '@civ-clone/core-territory/registerAdditionalData';
 
@@ -33,6 +35,20 @@ contribute('@civ-clone/ui-rules-civ3', {
       },
     },
   },
-  ownerOnly: { City: ['heritage'] },
-  tilesChangedBy: [['territory:changed', (_viewer, tile: Tile) => [tile]]],
+  ownerOnly: { City: ['heritage', 'peopleOrders'] },
+  tilesChangedBy: [
+    ['territory:changed', (_viewer, tile: Tile) => [tile]],
+    // Shots wear units down where they stand, and one that gets away from a battle isn't moved by any order.
+    [
+      'unit:bombarded',
+      (_viewer, _unit: Unit, from: Tile, to: Tile) => [from, to],
+    ],
+    ['unit:zone-shot', (_viewer, _by: Unit, unit: Unit) => [unit.tile()]],
+    [
+      'unit:retreated',
+      (_viewer, _unit: Unit, from: Tile, to: Tile) => [from, to],
+    ],
+    ['unit:enslaved', (_viewer, _by: Unit, unit: Unit) => [unit.tile()]],
+    ['city:drafted', (_viewer, _city: City, unit: Unit) => [unit.tile()]],
+  ],
 });

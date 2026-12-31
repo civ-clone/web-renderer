@@ -9,6 +9,12 @@ i18next.addResources('en', 'unit', {
   'Improvement.Conscript.name': 'Conscript',
   'Improvement.Elite.name': 'Elite',
   'Improvement.Victorious.name': 'Victorious',
+  // What only its units can be told to do, and what they're doing then.
+  'Action.Bombard.name': 'Bombard',
+  'Action.Rebase.name': 'Move to another base',
+  'Action.AirSuperiority.name': 'Air superiority',
+  'Busy.Patrolling.name': 'On air superiority',
+  'Busy.Patrolling.icon': 'A',
   'Workers.name': 'Workers',
   'Scout.name': 'Scout',
   'ModernParatrooper.name': 'Modern Paratrooper',
@@ -261,6 +267,20 @@ i18next.addResources('en', 'default', {
   'CivilizationScoreReport.term.victory': 'Victory',
   'CivilizationScoreReport.term.victory.detail_civ3':
     'For winning: more the sooner it comes, and the higher the difficulty level',
+  // What a city's people can be ordered to do.
+  'City.people.title': 'People',
+  'City.people.hurry_one': 'Finish this build with a citizen',
+  'City.people.hurry_other':
+    'Finish this build with {{count, number}} citizens',
+  'City.people.hurry-title': 'Spend citizens',
+  'City.people.hurry-body_one':
+    'A citizen will be lost for good, and the rest will be unhappy about it for 20 turns. Finish the build?',
+  'City.people.hurry-body_other':
+    '{{count, number}} citizens will be lost for good, and the rest will be unhappy about it for 20 turns for each of them. Finish the build?',
+  'City.people.draft': 'Draft a citizen ({{unit}})',
+  'City.people.draft-title': 'Draft a citizen',
+  'City.people.draft-body':
+    'A citizen becomes a {{unit}}, with fewer hit points than one the city builds, and the rest will be unhappy about it for 20 turns. Draft one?',
   // How the game ends that no other game here does.
   'GameOver.culture.title': 'A culture without equal',
   'GameOver.culture.body_you':
@@ -288,8 +308,110 @@ i18next.addResources('en', 'default', {
 const nation = (path: string): string =>
   `$t(Generic.civilization-name.plural, { "civilization": "{{${path}.civilization._}}", "ns": "default" })`;
 
+// The name of the kind of thing at `path`, in the namespace it's named in.
+const named = (path: string, ns: string, prefix = ''): string =>
+    `$t(${prefix}{{${path}._}}.name, { "defaultValue": "{{${path}._}}", "ns": "${ns}" })`,
+  by = named('by', 'unit');
+
 // What a person is told of that only these rules have.
 i18next.addResources('en', 'notification', {
+  ...Object.fromEntries(
+    [
+      ['bombard.missed', 'Bombardment', `Our ${by} hit nothing.`],
+      [
+        'bombard.shot-down',
+        'Aircraft lost',
+        `Our ${by} was shot down before it could drop anything.`,
+      ],
+      [
+        'bombard.driven-off',
+        'Bombardment',
+        `Our ${by} had to fight off the enemy’s fighters, and dropped nothing.`,
+      ],
+      [
+        'bombard.building',
+        'Bombardment',
+        `Our ${by} destroyed a building in {{- city, cityName}}: ${named(
+          'hit',
+          'city',
+          'Improvement.'
+        )}.`,
+      ],
+      [
+        'bombard.citizen',
+        'Bombardment',
+        `Our ${by} killed citizens of {{- city, cityName}}.`,
+      ],
+      [
+        'bombard.improvement',
+        'Bombardment',
+        `Our ${by} destroyed what was built there: ${named(
+          'hit',
+          'world',
+          'Improvement.'
+        )}.`,
+      ],
+      [
+        'bombard.unit',
+        'Bombardment',
+        `Our ${by} hit an enemy unit: ${named('hit', 'unit')}.`,
+      ],
+      [
+        'bombarded.building',
+        'Bombarded',
+        `The enemy’s ${by} destroyed a building in {{- city, cityName}}: ${named(
+          'hit',
+          'city',
+          'Improvement.'
+        )}.`,
+      ],
+      [
+        'bombarded.citizen',
+        'Bombarded',
+        `The enemy’s ${by} killed citizens of {{- city, cityName}}.`,
+      ],
+      [
+        'bombarded.improvement',
+        'Bombarded',
+        `The enemy’s ${by} destroyed what we had built: ${named(
+          'hit',
+          'world',
+          'Improvement.'
+        )}.`,
+      ],
+      [
+        'bombarded.unit',
+        'Bombarded',
+        `The enemy’s ${by} hit one of our units: ${named('hit', 'unit')}.`,
+      ],
+      [
+        'zone-shot',
+        'Fired upon',
+        `An enemy ${by} fired on our {{unit, unitName}} as it passed.`,
+      ],
+      [
+        'retreated',
+        'Retreat',
+        'Our {{unit, unitName}} got away from the battle.',
+      ],
+      [
+        'retreated.theirs',
+        'Retreat',
+        `The enemy’s ${named('unit', 'unit')} got away from the battle.`,
+      ],
+      [
+        'enslaved',
+        'Taken in battle',
+        `From the enemy’s ${named(
+          'loser',
+          'unit'
+        )}, we have taken a unit to serve us: {{unit, unitName}}.`,
+      ],
+    ].flatMap(([key, title, body]) => [
+      [`Civ3.${key}.title`, title],
+      [`Civ3.${key}.body`, body],
+    ])
+  ),
   'Civ3.camp-scattered.title': 'Barbarian camp',
   'Civ3.camp-scattered.body': `We have scattered a barbarian camp, and found {{gold, number}} ${yieldMark(
     'Gold'
