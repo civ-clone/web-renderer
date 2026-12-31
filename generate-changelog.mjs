@@ -324,6 +324,31 @@ export const CORRECTED = new Map([
         "Under Civilization II's rules, a unit disbanded in a city gives half its cost to what the city is building (civ-clone/web-renderer#2438). An attack on a computer player's first strike and other small differences from the original are gone (civ-clone/web-renderer#2440).",
         "Under Civilization II's rules, a unit disbanded in a city gives half its cost to what the city is building (civ-clone/web-renderer#2438). A nuclear blast can destroy the fortress, railroad, mine and irrigation on the tiles around it, Nuclear Power lets your ships move one tile further, and an attack on a person's unit counts double if you've met and aren't at war (civ-clone/web-renderer#2440).",
     ],
+    [
+        // civ2-diplomacy#32: nobody is offered it yet
+        "In Civilization II, a leader set to be bold is much slower to settle for peace with another computer player, and a cautious one quicker (civ-clone/web-renderer#2361).",
+        "Leaders set trait by trait, not offered yet: in Civilization II, a bold one is much slower to settle for peace with another computer player, and a cautious one quicker (civ-clone/web-renderer#2361).",
+    ],
+    [
+        // civ2-civilization#13: nor this
+        "In Civilization II, a leader set to build puts up more improvements and founds more cities, without giving up its army (civ-clone/web-renderer#2361).",
+        "Leaders set trait by trait, not offered yet: in Civilization II, one set to build puts up more improvements and founds more cities, without giving up its army (civ-clone/web-renderer#2361).",
+    ],
+    [
+        // civ1-civilization#14: nor this, and no whole games were played with it
+        "In Civilization, a leader set to build puts up more improvements and founds more cities, without giving up its army (civ-clone/web-renderer#2361).",
+        "Leaders set trait by trait, not offered yet: in Civilization, the cities of one set to build favour improvements and Settlers more (civ-clone/web-renderer#2361).",
+    ],
+    [
+        // civ2-civilization#14: nor this
+        "In Civilization II, a leader set to keep a large army builds more units and keeps far more of them ready to attack, and one set to keep a small army fewer (civ-clone/web-renderer#2361).",
+        "Leaders set trait by trait, not offered yet: in Civilization II, one set to keep a large army builds more units and keeps far more of them ready to attack, and one with a small army fewer (civ-clone/web-renderer#2361).",
+    ],
+    [
+        // civ1-civilization#15: nor this
+        "In Civilization, a leader set to keep a large army wants more units ready to attack, and its cities favour them more; one set to keep a small army, the other way round (civ-clone/web-renderer#2361).",
+        "Leaders set trait by trait, not offered yet: in Civilization, one set to keep a large army wants more units ready to attack, and its cities favour them more; one with a small army, the other way round (civ-clone/web-renderer#2361).",
+    ],
 ]);
 
 // Oldest first, as the window lists them. `compare` pages past its first 250
