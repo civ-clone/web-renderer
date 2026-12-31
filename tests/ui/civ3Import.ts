@@ -24,6 +24,7 @@ import civ3 from '../../packages/tileset-civ3/civ3.json';
 import extractData from '@civ-clone/civ3-asset-extractor/extract-data.json';
 import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
 import i18next from 'i18next';
+import { isExplainedError } from '@civ-clone/ui-assets/lib/packImports';
 import { unitBox } from '@civ-clone/ui-hud/components/Unit';
 import validateDescriptor, {
   readDescriptor,
@@ -114,6 +115,22 @@ const files: {
       ({ message }: Error) => message.includes(grounds[1]!.split('/').pop()!)
     ),
     true
+  );
+
+  // Each is all the window shows, so it is told as it is, slashes and all.
+  const told = (wrong: Parameters<typeof folder>) =>
+    cutAll(folder(...wrong), options).then(
+      () => 'imported',
+      (error: unknown) => isExplainedError(error) && error.message
+    );
+
+  expect(
+    'what is wrong with a folder, or a sheet of the ground, in the player’s words',
+    [await told([{}, grounds[1]]), await told([{ [grounds[1]!]: 'no' }])],
+    [
+      `That folder doesn’t have all of Civilization III’s ground in it. Missing: ${grounds[1]}.`,
+      `Civ3/${grounds[1]} can’t be read, so nothing was imported. Check that it is the file that came with the game, and try again.`,
+    ]
   );
   expect(
     'nothing is cut once it isn’t wanted',

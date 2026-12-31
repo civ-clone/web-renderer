@@ -3,6 +3,8 @@
 //  that game's advance among Civilization III's: one nobody needs, at the price of one it has no entry for.
 
 import { advanceTable } from '@civ-clone/civ3/science/advanceTable';
+import Attack from '@civ-clone/base-unit-action-attack/Attack';
+import { Attack as RulesAttack } from '@civ-clone/civ3/unit/Actions';
 import City from '@civ-clone/core-city/City';
 import { CityNewsCollector } from '@civ-clone/ui-worker-client/Client/cityNews';
 import Notification from '@civ-clone/ui-protocol/Notification';
@@ -141,6 +143,32 @@ const told = async (cause: unknown): Promise<string[]> => {
         `a city lost is told as ${keys.join(', ')}, not ${expected}`
       );
     }
+  }
+
+  // A colony given up, by whose borders reached it, if anybody's.
+  const us = {} as Player,
+    [, givenUp] = notifications.find(([event]) => event === 'colony:given-up')!;
+
+  [null, us, {} as Player].forEach((holder, i) => {
+    const key = (givenUp as (...args: unknown[]) => Notification | null)(
+        { view: { owns: (player: Player) => player === us } },
+        { player: () => us, tile: () => ({ x: () => 1, y: () => 1 }) },
+        holder
+      )?.key(),
+      expected = `Civ3.colony.${['spent', 'ours', 'theirs'][i]}`;
+
+    checks++;
+
+    if (key !== expected) {
+      failures.push(`a colony given up is told as ${key}, not ${expected}`);
+    }
+  });
+
+  // One copy of each engine package, or the rules of one are never asked for by the other.
+  checks++;
+
+  if (Attack !== RulesAttack) {
+    failures.push('its battles aren’t fought by the attack its rules know');
   }
 
   finished = true;

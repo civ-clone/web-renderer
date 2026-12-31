@@ -1,5 +1,4 @@
 import i18next from 'i18next';
-import '@civ-clone/ui-upgrades/translations/en';
 import yieldMark from '@civ-clone/ui-protocol/yieldMark';
 
 // What Civilization III has that no game here had before it, by class name, in our own words.
@@ -277,7 +276,8 @@ i18next.addResources('en', 'default', {
   'CivilizationScoreReport.term.victory': 'Victory',
   'CivilizationScoreReport.term.victory.detail_civ3':
     'For winning: more the sooner it comes, and the higher the difficulty level',
-  'Civilopedia.text.UpgradeUnit':
+  // The Upgrades add-on has an entry by this name, for other rules.
+  'Civilopedia.text.UpgradeUnit_civ3':
     'A unit with moves left can be upgraded in a city of yours that has the building for its kind: a Barracks for land units, a Harbor for ships, an Airport for aircraft. It becomes the best of its line that the city could build, for 3 gold for each shield between the two, or half that for whoever has Leonardo’s Workshop. An Elite unit becomes a Veteran one.',
   // What a city's people can be ordered to do.
   'City.people.title': 'People',
@@ -458,10 +458,15 @@ i18next.addResources('en', 'notification', {
   'Civ3.colony.theirs.body': `The borders of the ${nation(
     'player'
   )} have reached one of our colonies, and it is lost.`,
-  'Unit.nuclear-stopped.body': `A nuclear attack by the ${nation(
+  'Civ3.colony.spent.title': 'A colony given up',
+  'Civ3.colony.spent.body':
+    'There is nothing left to work at one of our colonies, and it isn’t needed any more.',
+  'Unit.nuclear-stopped.missile-defence.title': 'Nuclear attack stopped',
+  'Unit.nuclear-stopped.missile-defence.ours.title': 'Nuclear attack stopped',
+  'Unit.nuclear-stopped.missile-defence.body': `A nuclear attack by the ${nation(
     'player'
   )} was stopped by the Strategic Missile Defense.`,
-  'Unit.nuclear-stopped.ours.body':
+  'Unit.nuclear-stopped.missile-defence.ours.body':
     'Our {{unit, unitName}} was stopped by the Strategic Missile Defense and lost.',
   'Civ3.camp-scattered.title': 'Barbarian camp',
   'Civ3.camp-scattered.body': `We have scattered a barbarian camp, and found {{gold, number}} ${yieldMark(

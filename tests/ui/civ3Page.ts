@@ -213,6 +213,45 @@ const expect = (what: string, actual: unknown, expected: unknown): void => {
     )
   );
 
+  // Under names of its own, whatever order the words are loaded in.
+  expect(
+    'colony spent, and missile stopped',
+    [
+      ['Civ3.colony.spent', {}],
+      [
+        'Unit.nuclear-stopped.missile-defence',
+        { player: { civilization: { _: 'Korean' } } },
+      ],
+      ['Unit.nuclear-stopped.missile-defence.ours', { unit }],
+    ].map(([key, data]) => noticeText({ key, data } as never, 'body', true)),
+    [
+      'There is nothing left to work at one of our colonies, and it isn’t needed any more.',
+      'A nuclear attack by the Koreans was stopped by the Strategic Missile Defense.',
+      'Our Tank was stopped by the Strategic Missile Defense and lost.',
+    ]
+  );
+
+  // Every game's page has these words, so what an add-on or another game says of the same things is left alone.
+  expect(
+    'what is not its own to say',
+    [
+      i18next.t('Civilopedia.text.UpgradeUnit').includes('Barracks'),
+      i18next.t('Civilopedia.text.UpgradeUnit_civ3').includes('Barracks'),
+      i18next.t('LeonardosWorkshop.name', { ns: 'wonder' }),
+      noticeText(
+        { key: 'Unit.nuclear-stopped.ours', data: { unit } } as never,
+        'body',
+        true
+      ),
+    ],
+    [
+      false,
+      true,
+      'Leonardo’s Workshop',
+      'Our Tank was stopped by SDI Defense and lost.',
+    ]
+  );
+
   finished = true;
 
   if (failures.length > 0) {

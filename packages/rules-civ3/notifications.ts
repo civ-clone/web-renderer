@@ -3,13 +3,14 @@ import {
   NotificationContext,
   NotificationTable,
 } from '@civ-clone/ui-worker-client/workerRules';
-import type Colony from '@civ-clone/civ3/colonies/Colony';
+import Colony from '@civ-clone/civ3/colonies/Colony';
 import City from '@civ-clone/core-city/City';
 import Player from '@civ-clone/core-player/Player';
 import Tile from '@civ-clone/core-world/Tile';
 import { holderOf } from '@civ-clone/core-territory/TileOwner';
 import type { Target } from '@civ-clone/civ3/bombard/lib/targets';
 import Unit from '@civ-clone/core-unit/Unit';
+import { noteNuclearAttackStopped } from '@civ-clone/ui-worker-client/Client/notifications/unit';
 import { isRevolt } from '@civ-clone/civ3/unit/lib/revolt';
 
 /** What a bombardment did, by the shot that did most: a building or a citizen lost, then an improvement, then a unit hurt. */
@@ -157,7 +158,9 @@ export const notifications: NotificationTable = [
         target.kind === 'unit'
           ? target.unit.player()
           : target.kind === 'improvement'
-          ? holderOf(to)
+          ? target.improvement instanceof Colony
+            ? target.improvement.player()
+            : holderOf(to)
           : (target.kind === 'citizen'
               ? target.city
               : target.building.city()
@@ -166,6 +169,21 @@ export const notifications: NotificationTable = [
       return owner !== null && ctx.view.owns(owner)
         ? new Notification(`Civ3.bombarded.${key}`, { by, at, ...data }, true)
         : null;
+    },
+  ],
+  // As every game tells it, but for the name of what stopped it.
+  [
+    'unit:nuclear-stopped',
+    (ctx: NotificationContext, unit: Unit) => {
+      noteNuclearAttackStopped(unit);
+
+      return ctx.view.owns(unit.player())
+        ? new Notification('Unit.nuclear-stopped.missile-defence.ours', {
+            unit,
+          })
+        : new Notification('Unit.nuclear-stopped.missile-defence', {
+            player: unit.player(),
+          });
     },
   ],
   [
@@ -251,15 +269,18 @@ export const notifications: NotificationTable = [
   ),
   [
     'colony:given-up',
-    (ctx: NotificationContext, colony: Colony, holder: Player) =>
+    (ctx: NotificationContext, colony: Colony, holder: Player | null) =>
       ctx.view.owns(colony.player())
         ? new Notification(
-            holder === colony.player()
+            // With no borders there, what it was for is gone.
+            holder === null
+              ? 'Civ3.colony.spent'
+              : holder === colony.player()
               ? 'Civ3.colony.ours'
               : 'Civ3.colony.theirs',
             {
               at: { x: colony.tile().x(), y: colony.tile().y() },
-              player: holder,
+              ...(holder === null ? {} : { player: holder }),
             }
           )
         : null,

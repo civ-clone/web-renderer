@@ -241,6 +241,8 @@ export type CivilopediaItem = {
    *  plugin's rules do says their numbers as they are: `{{cost, number}}`, which must be given a number, not a word.
    */
   values?: CivilopediaValues;
+  /** The key of its text, where it isn't its own: for an entry other rules or add-ons have too, and say other things of. */
+  text?: string;
 };
 
 const contributed = new Map<string, Contribution>();

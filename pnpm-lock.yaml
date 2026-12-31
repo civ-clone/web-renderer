@@ -2942,9 +2942,6 @@ packages:
   '@civ-clone/base-unit-action-airlift@0.1.0':
     resolution: {integrity: sha512-lWCHxuXyVUO4kODBK/n2w9yhzwYxfUHKsAORt3+qgMpOv1qgdndyqpkziT+tqWF5Ii5WpCozm+0MfdlhkprMkw==}
 
-  '@civ-clone/base-unit-action-attack@0.1.11':
-    resolution: {integrity: sha512-FTJPTConJdC23HMJjkhPYxY/5gCNTXdFQ4M+ZJSsnMHgEwepmWujeMoGWPpTMY+aNabYQ72RfwsvxUthzbxdRg==}
-
   '@civ-clone/base-unit-action-attack@0.1.13':
     resolution: {integrity: sha512-97IAMXA1XngasGFkvdKXp4rx6deGv+h3PeqQbdXw6iCfmg4CWneCXxCJZwO5FTsSSJqnbB63qzip2aGgFOYvFw==}
 
@@ -8023,7 +8020,7 @@ snapshots:
 
   '@civ-clone/base-strategy-ai@0.1.8':
     dependencies:
-      '@civ-clone/base-unit-action-attack': 0.1.11
+      '@civ-clone/base-unit-action-attack': 0.1.13
       '@civ-clone/base-unit-action-build-irrigation': 0.1.5
       '@civ-clone/base-unit-action-build-mine': 0.1.5
       '@civ-clone/base-unit-action-build-road': 0.1.5
@@ -8422,14 +8419,6 @@ snapshots:
       '@civ-clone/core-player': 0.1.10
       '@civ-clone/core-rule': 0.1.15
       '@civ-clone/core-turn-based-game': 0.1.11
-      '@civ-clone/core-unit': 0.1.43
-      '@civ-clone/core-world': 0.1.29
-
-  '@civ-clone/base-unit-action-attack@0.1.11':
-    dependencies:
-      '@civ-clone/core-data-object': 0.1.20
-      '@civ-clone/core-random': 0.1.2
-      '@civ-clone/core-rule': 0.1.15
       '@civ-clone/core-unit': 0.1.43
       '@civ-clone/core-world': 0.1.29
 
@@ -9707,7 +9696,7 @@ snapshots:
       '@civ-clone/base-science-advance-automobile': 0.1.0
       '@civ-clone/base-science-advance-explosives': 0.1.0
       '@civ-clone/base-science-advance-industrialization': 0.1.0
-      '@civ-clone/base-unit-action-attack': 0.1.11
+      '@civ-clone/base-unit-action-attack': 0.1.13
       '@civ-clone/base-unit-type-naval-transport': 0.1.3
       '@civ-clone/civ1-difficulty': https://codeload.github.com/civ-clone/civ1-difficulty/tar.gz/7efdcc1e9b5e36e97ee7a5aabc545ffe829e27fb
       '@civ-clone/civ1-goody-hut': https://codeload.github.com/civ-clone/civ1-goody-hut/tar.gz/1514d0e566dde6ffa0a96f6b76da422b42669ce7
@@ -10396,7 +10385,7 @@ snapshots:
       '@civ-clone/base-science-advance-trade': 0.1.0
       '@civ-clone/base-science-advance-writing': 0.1.0
       '@civ-clone/base-terrain-properties': 0.1.0
-      '@civ-clone/base-unit-action-attack': 0.1.11
+      '@civ-clone/base-unit-action-attack': 0.1.13
       '@civ-clone/base-unit-action-automate': 0.1.1
       '@civ-clone/base-unit-action-bribe-unit': 0.1.1(@civ-clone/core-unit@0.1.43)
       '@civ-clone/base-unit-action-build-fortress': 0.1.1
@@ -11807,7 +11796,7 @@ snapshots:
       '@civ-clone/base-tile-improvement-fortress': 0.1.0
       '@civ-clone/base-unit-action-activate': 0.1.0
       '@civ-clone/base-unit-action-airlift': 0.1.0
-      '@civ-clone/base-unit-action-attack': 0.1.11
+      '@civ-clone/base-unit-action-attack': 0.1.13
       '@civ-clone/base-unit-action-automate': 0.1.1
       '@civ-clone/base-unit-action-bribe-unit': 0.1.1(@civ-clone/core-unit@0.1.43)
       '@civ-clone/base-unit-action-build-airbase': 0.1.1
@@ -13530,7 +13519,7 @@ snapshots:
       '@civ-clone/base-player-action-active-unit': 0.1.1
       '@civ-clone/base-player-action-inactive-unit': 0.1.1
       '@civ-clone/base-unit-action-activate': 0.1.0
-      '@civ-clone/base-unit-action-attack': 0.1.11
+      '@civ-clone/base-unit-action-attack': 0.1.13
       '@civ-clone/base-unit-action-automate': 0.1.1
       '@civ-clone/base-unit-action-bribe-unit': 0.1.1(@civ-clone/core-unit@0.1.43)
       '@civ-clone/base-unit-action-build-irrigation': 0.1.5

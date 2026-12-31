@@ -83,7 +83,7 @@ export const civ3Rules: WorkerRules = {
   },
   notifications: [...notifications, ...globalWarmingNotices],
   // Told here, as a city can go over to another civilization of its own accord too.
-  replacesNotices: ['city:captured'],
+  replacesNotices: ['city:captured', 'unit:nuclear-stopped'],
   civilDisorder: (city) => civilDisorder(city) !== null,
   // Whether a rival's city is drawn walled, as last seen, as one's own is (`walled`, #688).
   walled: (city) => walled(city),

@@ -176,11 +176,12 @@ export const entryHtml = (
   // What a concept, or any entry, says of itself (#1821), from the translations: `Civilopedia.text.<key>`, with the
   //  values a plugin gives its own entries to say (their numbers, from its rules), as `replace`, so none can be taken
   //  for one of i18next's own options (`ns`, `context`, `count`…).
-  const text = i18next.exists(`Civilopedia.text.${entry.key}`)
-    ? `<p class="entry-text">${t(`Civilopedia.text.${entry.key}`, {
-        replace: entry.values ?? {},
-      })}</p>`
-    : '';
+  const textKey = `Civilopedia.text.${entry.text ?? entry.key}`,
+    text = i18next.exists(textKey)
+      ? `<p class="entry-text">${t(textKey, {
+          replace: entry.values ?? {},
+        })}</p>`
+      : '';
 
   const lines = [
     text,

@@ -1198,6 +1198,23 @@ expect(
   []
 );
 
+// Two copies of an engine package are two sets of classes, so one copy's rules never answer for the other's.
+const lockfile = readFileSync(join(root, 'pnpm-lock.yaml'), 'utf8'),
+  installed = [
+    ...lockfile
+      .slice(lockfile.indexOf('\npackages:'), lockfile.indexOf('\nsnapshots:'))
+      .matchAll(/^  '(@civ-clone\/[^@']+)@/gm),
+  ].map(([, name]) => name!);
+
+expect(
+  'one copy of each engine package is installed',
+  [
+    installed.length > 0,
+    installed.filter((name, i) => installed.indexOf(name) !== i),
+  ],
+  [true, []]
+);
+
 if (failures.length > 0) {
   console.error(
     `FAIL packages (${failures.length} of ${checks})\n\n${failures.join(

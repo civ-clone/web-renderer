@@ -13,7 +13,7 @@ import {
   PackImport,
   PackImportResult,
   pathOf,
-  unsupportedFile,
+  explainedError,
 } from '@civ-clone/ui-assets/lib/packImports';
 import {
   Kept,
@@ -220,7 +220,7 @@ export const cutAll = async (
     missing = found.missing.filter((file) => groundSheets.includes(file));
 
   if (missing.length > 0) {
-    throw new Error(plainText('TilesetCiv3.missing', { files: missing }));
+    throw explainedError(plainText('TilesetCiv3.missing', { files: missing }));
   }
 
   const sprites = new Map<string, Sprite>(),
@@ -271,7 +271,10 @@ export const cutAll = async (
     try {
       await cut();
     } catch (cause) {
-      throw unsupportedFile(path, `Could not extract from ${path}`, cause);
+      throw explainedError(
+        plainText('TilesetCiv3.unreadable', { file: path }),
+        cause
+      );
     }
   }
 

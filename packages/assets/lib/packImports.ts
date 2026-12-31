@@ -106,6 +106,18 @@ export const unsupportedFile = (
 ): UnsupportedFile =>
   Object.assign(new Error(message, { cause }), { file }) as UnsupportedFile;
 
+/** An error whose message says all there is to say of why an import stopped, in the player's words. */
+export type ExplainedError = Error & { explained: true };
+
+export const explainedError = (
+  message: string,
+  cause?: unknown
+): ExplainedError =>
+  Object.assign(new Error(message, { cause }), { explained: true as const });
+
+export const isExplainedError = (error: unknown): error is ExplainedError =>
+  error instanceof Error && (error as ExplainedError).explained === true;
+
 export const isUnsupportedFile = (error: unknown): error is UnsupportedFile =>
   error instanceof Error && typeof (error as UnsupportedFile).file === 'string';
 

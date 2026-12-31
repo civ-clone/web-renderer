@@ -3,6 +3,7 @@ import {
   PackImport,
   filesNeeded,
   importedFirst,
+  isExplainedError,
   isUnsupportedFile,
   pathOf,
 } from '@civ-clone/ui-assets/lib/packImports';
@@ -270,9 +271,13 @@ export class ImportAssetsWindow extends Window {
       console.error(error);
 
       this.#fail(
-        isUnsupportedFile(error)
-          ? t('ImportAssetsWindow.unsupported-file', { file: error.file })
-          : t('ImportAssetsWindow.failed', {
+        isExplainedError(error)
+          ? error.message
+          : isUnsupportedFile(error)
+          ? plainText('ImportAssetsWindow.unsupported-file', {
+              file: error.file,
+            })
+          : plainText('ImportAssetsWindow.failed', {
               error: error instanceof Error ? error.message : String(error),
             })
       );

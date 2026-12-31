@@ -12,7 +12,12 @@ import { territoryOf } from '@civ-clone/core-territory/registerAdditionalData';
 //  and what a city's culture and people are is its own player's to know.
 contribute('@civ-clone/ui-rules-civ3', {
   civilopedia: () => [
-    { Item: UpgradeUnit, kind: 'concept', links: [LeonardosWorkshop] },
+    {
+      Item: UpgradeUnit,
+      kind: 'concept',
+      links: [LeonardosWorkshop],
+      text: 'UpgradeUnit_civ3',
+    },
   ],
   foreign: {
     City: {
