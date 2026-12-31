@@ -198,10 +198,11 @@ export const notifications: NotificationTable = [
   ],
   [
     'unit:retreated',
-    (ctx: NotificationContext, unit: Unit, _opponent: Unit, to: Tile) =>
+    (ctx: NotificationContext, unit: Unit, opponent: Unit, to: Tile) =>
       ctx.view.owns(unit.player())
         ? new Notification('Civ3.retreated', { unit })
-        : ctx.hasSeen(to)
+        : // Not two others' battle, which is no enemy of ours getting away.
+        ctx.view.owns(opponent.player()) && ctx.hasSeen(to)
         ? new Notification('Civ3.retreated.theirs', {
             unit: { _: unit.sourceClass().name },
             at: { x: to.x(), y: to.y() },

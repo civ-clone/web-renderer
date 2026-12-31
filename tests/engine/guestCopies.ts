@@ -213,6 +213,19 @@ const playGuestTurn = async (move: boolean): Promise<string[]> => {
       continue;
     }
 
+    // A city the computer founded for them while they were gone.
+    if (mandatory.constructor.name === 'CityBuild') {
+      const cityBuild: any = mandatory.value();
+
+      await act({
+        name: 'CityBuild',
+        id: cityBuild.id(),
+        chosen: cityBuild.available()[0].item().name,
+      });
+
+      continue;
+    }
+
     if (mandatory.constructor.name !== 'ActiveUnit') {
       failures.push(`the guest was asked for ${mandatory.constructor.name}`);
 

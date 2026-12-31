@@ -179,26 +179,31 @@ const told = async (cause: unknown): Promise<string[]> => {
     )!,
     went = { x: () => 3, y: () => 4 },
     rival = { player: () => met, sourceClass: () => ({ name: 'Cavalry' }) },
-    away = (retreated as (...args: unknown[]) => Notification | null)(
-      {
-        hasSeen: (tile: unknown) => tile === went,
-        view: { owns: (player: Player) => player === us },
-      },
-      rival,
-      {},
-      went
-    );
+    awayFrom = (opponent: Player) =>
+      (retreated as (...args: unknown[]) => Notification | null)(
+        {
+          hasSeen: (tile: unknown) => tile === went,
+          view: { owns: (player: Player) => player === us },
+        },
+        rival,
+        { player: () => opponent },
+        went
+      ),
+    away = awayFrom(us);
 
   checks++;
 
   if (
-    JSON.stringify([away?.key(), away?.data()]) !==
+    JSON.stringify([away?.key(), away?.data(), awayFrom({} as Player)]) !==
     JSON.stringify([
       'Civ3.retreated.theirs',
       { unit: { _: 'Cavalry' }, at: { x: 3, y: 4 } },
+      null,
     ])
   ) {
-    failures.push('a rival’s unit that got away isn’t told of where it went');
+    failures.push(
+      'a rival’s unit that got away isn’t told of where it went, or two others’ battle is'
+    );
   }
 
   checks++;
