@@ -108,6 +108,7 @@ const categories: [NoticeCategory, string[]][] = [
       'City.given-by-us',
       'City.given-to-us',
       // Civilization III's pacts, alliances and embargoes (#2548).
+      'Civ3.agent',
       'Civ3.aid',
       'Civ3.alliance',
       'Civ3.embargo',

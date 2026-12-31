@@ -9,6 +9,7 @@ import { Peace } from '@civ-clone/civ3/diplomacy/Declarations';
 import Player from '@civ-clone/core-player/Player';
 import { Structure } from '@civ-clone/civ3/structures/Structure';
 import Tile from '@civ-clone/core-world/Tile';
+import { agentNotSentNotice, agentNotice } from './espionage';
 import { holderOf } from '@civ-clone/core-territory/TileOwner';
 import type { Target } from '@civ-clone/civ3/bombard/lib/targets';
 import Unit from '@civ-clone/core-unit/Unit';
@@ -524,6 +525,8 @@ export const notifications: NotificationTable = [
         : null;
     },
   ],
+  ['player:agent-not-sent', agentNotSentNotice],
+  ['player:agent-sent', agentNotice],
   ['player:allied-against', agreedAgainst('alliance')],
   ['player:embargoed', agreedAgainst('embargo')],
   [

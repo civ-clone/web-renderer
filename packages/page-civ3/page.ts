@@ -30,6 +30,7 @@ import cityHeritageSection from './CityHeritage';
 import { cityNameText } from '@civ-clone/ui-client/components/lib/city';
 import { citySections } from '@civ-clone/ui-city/components/lib/citySections';
 import culture from '@civ-clone/ui-culture/art/culture.png';
+import espionage from './espionage';
 import heldByRows from '@civ-clone/ui-culture/heldBy';
 import { pluginArt, spriteAliases } from '@civ-clone/ui-assets/lib/pluginArt';
 import { playerName } from '@civ-clone/ui-client/lib/interactionLabels';
@@ -71,6 +72,7 @@ export default (scope: GameScope): void => {
   });
   scope.register(spriteAliases, 'civ3', spriteAliasesOfCiv3);
   upgradeOrder(scope);
+  espionage(scope);
   // The orders of its guns, ships, aircraft, missiles, leaders and Workers. Those for a tile further off ask where (`distantOrders`).
   (
     [

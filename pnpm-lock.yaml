@@ -444,7 +444,7 @@ importers:
         version: https://codeload.github.com/civ-clone/plugin-city-states/tar.gz/69483019686cb68a526c2b9873a95a1bc0b084d6#path:/packages/city-states-civ2(648d512904c95539c6cde9a7d501a817)
       '@civ-clone/city-states-civ3':
         specifier: github:civ-clone/plugin-city-states#69483019686cb68a526c2b9873a95a1bc0b084d6&path:/packages/city-states-civ3
-        version: https://codeload.github.com/civ-clone/plugin-city-states/tar.gz/69483019686cb68a526c2b9873a95a1bc0b084d6#path:/packages/city-states-civ3(f00247be1b962f5e13ebf5fdfbca08d8)
+        version: https://codeload.github.com/civ-clone/plugin-city-states/tar.gz/69483019686cb68a526c2b9873a95a1bc0b084d6#path:/packages/city-states-civ3(00d9cccc9f4ab64ed3918bb21ee7a105)
       '@civ-clone/city-states-religion':
         specifier: github:civ-clone/plugin-city-states#69483019686cb68a526c2b9873a95a1bc0b084d6&path:/packages/city-states-religion
         version: https://codeload.github.com/civ-clone/plugin-city-states/tar.gz/69483019686cb68a526c2b9873a95a1bc0b084d6#path:/packages/city-states-religion(5c550a70406bbceb6a208521ed64a695)
@@ -606,7 +606,7 @@ importers:
         version: https://codeload.github.com/civ-clone/civ2-world/tar.gz/68b36ebea1ee0dc11376909cdf0853df6f1231db
       '@civ-clone/civ3':
         specifier: github:civ-clone/civ3
-        version: https://codeload.github.com/civ-clone/civ3/tar.gz/80e0e1dd2782a6199e56764942a17985866a3c59(ab332a0925fa54bdc37838da3800cb20)
+        version: https://codeload.github.com/civ-clone/civ3/tar.gz/66deb90b35864e9fb9c2da983f8f8aaaa0765f2f(178b35cd9b5bf757c9047d6d9595221e)
       '@civ-clone/civ3-asset-extractor':
         specifier: github:civ-clone/civ3-asset-extractor
         version: https://codeload.github.com/civ-clone/civ3-asset-extractor/tar.gz/e9e596d32392c8c6c02c00f4beaa6f05f5d53a66
@@ -621,7 +621,7 @@ importers:
         version: https://codeload.github.com/civ-clone/plugin-civilizations/tar.gz/a5befedc1d7b20f45c364f5a33ade7ba8eafe8fe#path:/packages/civilizations-civ2(6445667a85b5cae3c5f9aab8d023f69e)
       '@civ-clone/civilizations-civ3':
         specifier: github:civ-clone/plugin-civilizations#a5befedc1d7b20f45c364f5a33ade7ba8eafe8fe&path:/packages/civilizations-civ3
-        version: https://codeload.github.com/civ-clone/plugin-civilizations/tar.gz/a5befedc1d7b20f45c364f5a33ade7ba8eafe8fe#path:/packages/civilizations-civ3(bc1d49d02303d113e6b0d292c3e65895)
+        version: https://codeload.github.com/civ-clone/plugin-civilizations/tar.gz/a5befedc1d7b20f45c364f5a33ade7ba8eafe8fe#path:/packages/civilizations-civ3(df0a0a84080388fbe1890a1d13b4d922)
       '@civ-clone/core-agreement':
         specifier: ^0.1.0
         version: 0.1.0
@@ -798,7 +798,7 @@ importers:
         version: https://codeload.github.com/civ-clone/plugin-deals/tar.gz/8d49ac8afdb6b93b41caa5e29270f565736e2f4f#path:/packages/deals-civ2(4ea0497c0e25fc2e880b9eacdab31a2f)
       '@civ-clone/deals-civ3':
         specifier: github:civ-clone/plugin-deals#8d49ac8afdb6b93b41caa5e29270f565736e2f4f&path:/packages/deals-civ3
-        version: https://codeload.github.com/civ-clone/plugin-deals/tar.gz/8d49ac8afdb6b93b41caa5e29270f565736e2f4f#path:/packages/deals-civ3(2abc7f9efa31a02616f5ef5f7b3f0b04)
+        version: https://codeload.github.com/civ-clone/plugin-deals/tar.gz/8d49ac8afdb6b93b41caa5e29270f565736e2f4f#path:/packages/deals-civ3(73e2e1819789ad242f899c45cf91ae9e)
       '@civ-clone/great-people':
         specifier: github:civ-clone/plugin-great-people#4b6ff50016ee007a9b04812404d522e7bb1e2eae&path:/packages/great-people
         version: https://codeload.github.com/civ-clone/plugin-great-people/tar.gz/4b6ff50016ee007a9b04812404d522e7bb1e2eae#path:/packages/great-people(33ea59e0c7ec7c7191abe15f1e3f2a90)
@@ -897,7 +897,7 @@ importers:
         version: https://codeload.github.com/civ-clone/plugin-religion/tar.gz/e619f7d3a67ed18b6a4ccf07a1aefc1a5830ea14#path:/packages/religion-civ2(@civ-clone/civ2-civilization@https://codeload.github.com/civ-clone/civ2-civilization/tar.gz/32c0ccf764e04c8b195bcb07cb2353b50dd4011c)(@civ-clone/civ2-difficulty@https://codeload.github.com/civ-clone/civ2-difficulty/tar.gz/7754458b06cf1d2bcbcb224a7dfba5c8af0365c4)(@civ-clone/core-game@0.1.20)(@civ-clone/core-player@0.1.10)(@civ-clone/core-rule@0.1.15)(@civ-clone/religion@https://codeload.github.com/civ-clone/plugin-religion/tar.gz/e619f7d3a67ed18b6a4ccf07a1aefc1a5830ea14#path:/packages/religion(2ea5a3af8d2202939103cc8e32d56d45))
       '@civ-clone/religion-civ3':
         specifier: github:civ-clone/plugin-religion#e619f7d3a67ed18b6a4ccf07a1aefc1a5830ea14&path:/packages/religion-civ3
-        version: https://codeload.github.com/civ-clone/plugin-religion/tar.gz/e619f7d3a67ed18b6a4ccf07a1aefc1a5830ea14#path:/packages/religion-civ3(@civ-clone/civ3@https://codeload.github.com/civ-clone/civ3/tar.gz/80e0e1dd2782a6199e56764942a17985866a3c59(ab332a0925fa54bdc37838da3800cb20))(@civ-clone/core-game@0.1.20)(@civ-clone/core-player@0.1.10)(@civ-clone/core-rule@0.1.15)(@civ-clone/religion@https://codeload.github.com/civ-clone/plugin-religion/tar.gz/e619f7d3a67ed18b6a4ccf07a1aefc1a5830ea14#path:/packages/religion(2ea5a3af8d2202939103cc8e32d56d45))
+        version: https://codeload.github.com/civ-clone/plugin-religion/tar.gz/e619f7d3a67ed18b6a4ccf07a1aefc1a5830ea14#path:/packages/religion-civ3(@civ-clone/civ3@https://codeload.github.com/civ-clone/civ3/tar.gz/66deb90b35864e9fb9c2da983f8f8aaaa0765f2f(178b35cd9b5bf757c9047d6d9595221e))(@civ-clone/core-game@0.1.20)(@civ-clone/core-player@0.1.10)(@civ-clone/core-rule@0.1.15)(@civ-clone/religion@https://codeload.github.com/civ-clone/plugin-religion/tar.gz/e619f7d3a67ed18b6a4ccf07a1aefc1a5830ea14#path:/packages/religion(2ea5a3af8d2202939103cc8e32d56d45))
       '@civ-clone/simple-ai-client':
         specifier: github:civ-clone/simple-ai-client
         version: https://codeload.github.com/civ-clone/simple-ai-client/tar.gz/4f0e19d6acea031c0793105f91b75b252f2ba327(@civ-clone/core-unit-promotion@0.1.3(@civ-clone/core-rule@0.1.15)(@civ-clone/core-unit-improvement@0.1.4)(@civ-clone/core-unit@0.1.43)(@civ-clone/core-yield@0.1.6))
@@ -4035,8 +4035,8 @@ packages:
     version: 0.1.0
     hasBin: true
 
-  '@civ-clone/civ3@https://codeload.github.com/civ-clone/civ3/tar.gz/80e0e1dd2782a6199e56764942a17985866a3c59':
-    resolution: {gitHosted: true, integrity: sha512-oEiyFCd/h7/HMUA+qaew32ONOwof6e8g8Ke69qIXEiJ6r+4nfgQBC1O20Yvv+JoefGHIeUpKhkh52LSzPUv3Hg==, tarball: https://codeload.github.com/civ-clone/civ3/tar.gz/80e0e1dd2782a6199e56764942a17985866a3c59}
+  '@civ-clone/civ3@https://codeload.github.com/civ-clone/civ3/tar.gz/66deb90b35864e9fb9c2da983f8f8aaaa0765f2f':
+    resolution: {gitHosted: true, integrity: sha512-jGnT1fbnpIJzlLCWC+m7qnzYkk/fk8HK4Jadr4E2TC7c9pCR+GPe1u5F7J9lLLvE53VNq7CVmuPnsubaO6UsOA==, tarball: https://codeload.github.com/civ-clone/civ3/tar.gz/66deb90b35864e9fb9c2da983f8f8aaaa0765f2f}
     version: 0.1.0
     peerDependencies:
       '@civ-clone/base-barbarians': ^0.1.1
@@ -4272,6 +4272,7 @@ packages:
       '@civ-clone/base-unit-action-clear-jungle': ^0.1.10
       '@civ-clone/base-unit-action-clear-swamp': ^0.1.10
       '@civ-clone/base-unit-action-embark': ^0.1.6
+      '@civ-clone/base-unit-action-establish-embassy': ^0.1.1
       '@civ-clone/base-unit-action-fortify': ^0.1.9
       '@civ-clone/base-unit-action-goto': ^0.1.11
       '@civ-clone/base-unit-action-join-city': ^0.1.1
@@ -10063,7 +10064,7 @@ snapshots:
       '@civ-clone/core-world-generator': 0.1.14
       '@civ-clone/simple-ai-client': https://codeload.github.com/civ-clone/simple-ai-client/tar.gz/4f0e19d6acea031c0793105f91b75b252f2ba327(@civ-clone/core-unit-promotion@0.1.3(@civ-clone/core-rule@0.1.15)(@civ-clone/core-unit-improvement@0.1.4)(@civ-clone/core-unit@0.1.43)(@civ-clone/core-yield@0.1.6))
 
-  '@civ-clone/city-states-civ3@https://codeload.github.com/civ-clone/plugin-city-states/tar.gz/69483019686cb68a526c2b9873a95a1bc0b084d6#path:/packages/city-states-civ3(f00247be1b962f5e13ebf5fdfbca08d8)':
+  '@civ-clone/city-states-civ3@https://codeload.github.com/civ-clone/plugin-city-states/tar.gz/69483019686cb68a526c2b9873a95a1bc0b084d6#path:/packages/city-states-civ3(00d9cccc9f4ab64ed3918bb21ee7a105)':
     dependencies:
       '@civ-clone/base-city-state': 0.1.0(@civ-clone/base-city-limit@0.1.0(@civ-clone/core-city@0.1.31)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-world@0.1.29))(@civ-clone/base-game-end@0.1.3)(@civ-clone/base-unit-action-found-city@0.1.4)(@civ-clone/base-unit-trait-founds-cities@0.1.0)(@civ-clone/core-civilization@0.1.11)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-unit@0.1.43)(@civ-clone/core-world@0.1.29)
       '@civ-clone/base-city-state-influence': 0.1.4(d7622edf7c3e9a7f1204fa3ec9c0c8f4)
@@ -10072,7 +10073,7 @@ snapshots:
       '@civ-clone/base-deal-term-end-treaty': 0.1.0
       '@civ-clone/base-deal-term-mutual-protection': 0.1.0
       '@civ-clone/city-states': https://codeload.github.com/civ-clone/plugin-city-states/tar.gz/69483019686cb68a526c2b9873a95a1bc0b084d6#path:/packages/city-states(3292713db77a40e681897d9664eb2313)
-      '@civ-clone/civ3': https://codeload.github.com/civ-clone/civ3/tar.gz/80e0e1dd2782a6199e56764942a17985866a3c59(ab332a0925fa54bdc37838da3800cb20)
+      '@civ-clone/civ3': https://codeload.github.com/civ-clone/civ3/tar.gz/66deb90b35864e9fb9c2da983f8f8aaaa0765f2f(178b35cd9b5bf757c9047d6d9595221e)
       '@civ-clone/core-city': 0.1.31
       '@civ-clone/core-city-build': 0.1.29
       '@civ-clone/core-deal': 0.1.2
@@ -12602,7 +12603,7 @@ snapshots:
 
   '@civ-clone/civ3-asset-extractor@https://codeload.github.com/civ-clone/civ3-asset-extractor/tar.gz/e9e596d32392c8c6c02c00f4beaa6f05f5d53a66': {}
 
-  '@civ-clone/civ3@https://codeload.github.com/civ-clone/civ3/tar.gz/80e0e1dd2782a6199e56764942a17985866a3c59(ab332a0925fa54bdc37838da3800cb20)':
+  '@civ-clone/civ3@https://codeload.github.com/civ-clone/civ3/tar.gz/66deb90b35864e9fb9c2da983f8f8aaaa0765f2f(178b35cd9b5bf757c9047d6d9595221e)':
     dependencies:
       '@civ-clone/base-barbarians': 0.1.1
       '@civ-clone/base-city-auto-build': 0.1.0
@@ -12837,6 +12838,7 @@ snapshots:
       '@civ-clone/base-unit-action-clear-jungle': 0.1.10
       '@civ-clone/base-unit-action-clear-swamp': 0.1.10
       '@civ-clone/base-unit-action-embark': 0.1.6
+      '@civ-clone/base-unit-action-establish-embassy': 0.1.1
       '@civ-clone/base-unit-action-fortify': 0.1.9
       '@civ-clone/base-unit-action-goto': 0.1.11
       '@civ-clone/base-unit-action-join-city': 0.1.1
@@ -13010,10 +13012,10 @@ snapshots:
       '@civ-clone/core-rule': 0.1.15
       '@civ-clone/core-world-generator': 0.1.14
 
-  '@civ-clone/civilizations-civ3@https://codeload.github.com/civ-clone/plugin-civilizations/tar.gz/a5befedc1d7b20f45c364f5a33ade7ba8eafe8fe#path:/packages/civilizations-civ3(bc1d49d02303d113e6b0d292c3e65895)':
+  '@civ-clone/civilizations-civ3@https://codeload.github.com/civ-clone/plugin-civilizations/tar.gz/a5befedc1d7b20f45c364f5a33ade7ba8eafe8fe#path:/packages/civilizations-civ3(df0a0a84080388fbe1890a1d13b4d922)':
     dependencies:
       '@civ-clone/base-civilizations': 0.1.1(@civ-clone/base-civilization-american@0.1.3)(@civ-clone/base-civilization-australian@0.1.1)(@civ-clone/base-civilization-babylonian@0.1.2)(@civ-clone/base-civilization-brazilian@0.1.1)(@civ-clone/base-civilization-carthaginian@0.1.0)(@civ-clone/base-civilization-celtic@0.1.0)(@civ-clone/base-civilization-egyptian@0.1.2)(@civ-clone/base-civilization-french@0.1.3)(@civ-clone/base-civilization-persian@0.1.0)(@civ-clone/base-civilization-russian@0.1.2)(@civ-clone/base-civilization-sioux@0.1.1)(@civ-clone/core-civilization@0.1.11)
-      '@civ-clone/civ3': https://codeload.github.com/civ-clone/civ3/tar.gz/80e0e1dd2782a6199e56764942a17985866a3c59(ab332a0925fa54bdc37838da3800cb20)
+      '@civ-clone/civ3': https://codeload.github.com/civ-clone/civ3/tar.gz/66deb90b35864e9fb9c2da983f8f8aaaa0765f2f(178b35cd9b5bf757c9047d6d9595221e)
       '@civ-clone/civilizations': https://codeload.github.com/civ-clone/plugin-civilizations/tar.gz/a5befedc1d7b20f45c364f5a33ade7ba8eafe8fe#path:/packages/civilizations(d8d573a28165416bb6e497a1d1ab64e4)
       '@civ-clone/core-civilization': 0.1.11
       '@civ-clone/core-government': 0.1.7
@@ -13667,7 +13669,7 @@ snapshots:
       '@civ-clone/deals': https://codeload.github.com/civ-clone/plugin-deals/tar.gz/8d49ac8afdb6b93b41caa5e29270f565736e2f4f#path:/packages/deals(1b7ce4284a1dfd76cfed7509a3e52cd0)
       '@civ-clone/library-diplomacy': 0.1.11
 
-  '@civ-clone/deals-civ3@https://codeload.github.com/civ-clone/plugin-deals/tar.gz/8d49ac8afdb6b93b41caa5e29270f565736e2f4f#path:/packages/deals-civ3(2abc7f9efa31a02616f5ef5f7b3f0b04)':
+  '@civ-clone/deals-civ3@https://codeload.github.com/civ-clone/plugin-deals/tar.gz/8d49ac8afdb6b93b41caa5e29270f565736e2f4f#path:/packages/deals-civ3(73e2e1819789ad242f899c45cf91ae9e)':
     dependencies:
       '@civ-clone/base-civilization-barbarian': 0.1.1
       '@civ-clone/base-deal-term-against': 0.1.0
@@ -13683,7 +13685,7 @@ snapshots:
       '@civ-clone/base-deal-term-right-of-passage': 0.1.0
       '@civ-clone/base-diplomacy': 0.1.17
       '@civ-clone/base-diplomacy-declaration-peace': 0.1.0
-      '@civ-clone/civ3': https://codeload.github.com/civ-clone/civ3/tar.gz/80e0e1dd2782a6199e56764942a17985866a3c59(ab332a0925fa54bdc37838da3800cb20)
+      '@civ-clone/civ3': https://codeload.github.com/civ-clone/civ3/tar.gz/66deb90b35864e9fb9c2da983f8f8aaaa0765f2f(178b35cd9b5bf757c9047d6d9595221e)
       '@civ-clone/core-agreement': 0.1.0
       '@civ-clone/core-deal': 0.1.2
       '@civ-clone/core-diplomacy': 0.1.10
@@ -14345,9 +14347,9 @@ snapshots:
       '@civ-clone/core-rule': 0.1.15
       '@civ-clone/religion': https://codeload.github.com/civ-clone/plugin-religion/tar.gz/e619f7d3a67ed18b6a4ccf07a1aefc1a5830ea14#path:/packages/religion(2ea5a3af8d2202939103cc8e32d56d45)
 
-  '@civ-clone/religion-civ3@https://codeload.github.com/civ-clone/plugin-religion/tar.gz/e619f7d3a67ed18b6a4ccf07a1aefc1a5830ea14#path:/packages/religion-civ3(@civ-clone/civ3@https://codeload.github.com/civ-clone/civ3/tar.gz/80e0e1dd2782a6199e56764942a17985866a3c59(ab332a0925fa54bdc37838da3800cb20))(@civ-clone/core-game@0.1.20)(@civ-clone/core-player@0.1.10)(@civ-clone/core-rule@0.1.15)(@civ-clone/religion@https://codeload.github.com/civ-clone/plugin-religion/tar.gz/e619f7d3a67ed18b6a4ccf07a1aefc1a5830ea14#path:/packages/religion(2ea5a3af8d2202939103cc8e32d56d45))':
+  '@civ-clone/religion-civ3@https://codeload.github.com/civ-clone/plugin-religion/tar.gz/e619f7d3a67ed18b6a4ccf07a1aefc1a5830ea14#path:/packages/religion-civ3(@civ-clone/civ3@https://codeload.github.com/civ-clone/civ3/tar.gz/66deb90b35864e9fb9c2da983f8f8aaaa0765f2f(178b35cd9b5bf757c9047d6d9595221e))(@civ-clone/core-game@0.1.20)(@civ-clone/core-player@0.1.10)(@civ-clone/core-rule@0.1.15)(@civ-clone/religion@https://codeload.github.com/civ-clone/plugin-religion/tar.gz/e619f7d3a67ed18b6a4ccf07a1aefc1a5830ea14#path:/packages/religion(2ea5a3af8d2202939103cc8e32d56d45))':
     dependencies:
-      '@civ-clone/civ3': https://codeload.github.com/civ-clone/civ3/tar.gz/80e0e1dd2782a6199e56764942a17985866a3c59(ab332a0925fa54bdc37838da3800cb20)
+      '@civ-clone/civ3': https://codeload.github.com/civ-clone/civ3/tar.gz/66deb90b35864e9fb9c2da983f8f8aaaa0765f2f(178b35cd9b5bf757c9047d6d9595221e)
       '@civ-clone/core-game': 0.1.20
       '@civ-clone/core-player': 0.1.10
       '@civ-clone/core-rule': 0.1.15
