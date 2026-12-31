@@ -415,6 +415,7 @@ The aim is that a plugin ships as little worker code as possible, and that no ne
   contribute('@civ-clone/ui-religion', {
     actionHandlers: [[AdoptReligion, adopt], [ChooseBelief, choose]],
     notifications: [['religion:founded', (ctx, religion) => …]], // as the set's worker rules give theirs
+    // the notices a scenario's game does without, as ui-norman-conquest has a battle's: `untold: ['Unit.defeated']`
     foreign: { City: { religion: (city) => … } }, // what another player's city shows, by key
     // a unit's order for its own tile, given whether or not the unit is active or has moves left, while the player is
     //  offered the action for it: `unitOrders: [[PromotionAvailable, PromoteUnit]]`, as ui-promotions does

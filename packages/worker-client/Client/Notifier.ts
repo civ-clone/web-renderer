@@ -4,6 +4,7 @@
 import Notification from '@civ-clone/ui-protocol/Notification';
 import Transport from '@civ-clone/core-data-client/Transport';
 import { DataFilter } from './visibilityFilter';
+import { isUntold } from '../contributions';
 import { standalone } from './refs';
 
 /** The most kept for a player who isn't there, in memory and in a save: the latest of them. */
@@ -39,6 +40,10 @@ export class Notifier {
   }
 
   notify(given: Notification): void {
+    if (isUntold(given.key())) {
+      return;
+    }
+
     const notification =
       this.#noticesOnly && !given.bubble()
         ? new Notification(given.key(), given.data(), true)
