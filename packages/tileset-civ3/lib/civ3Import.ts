@@ -192,8 +192,11 @@ export const flagAnchor = ({
   };
 };
 
-/** What the map is told of the pictures beside them: where each city's flag goes, and the flag's own two colours. */
-const metadataOf = (
+/**
+ * What the map is told of the pictures beside them: where the flag goes on each city there is a new picture of, and the
+ *  flag's own two colours. A picture that is kept keeps its flag's place.
+ */
+export const metadataOf = (
   existing: PackMetadata | null,
   sprites: Sprite[]
 ): PackMetadata => ({
@@ -372,6 +375,7 @@ export const civ3Import: PackImport = {
       fresh = sprites.filter(
         ({ name }) => !existing.has(spriteKey(storage, name))
       ),
+      stored = await storedMetadata(),
       assets: Asset[] = [];
 
     for (let at = 0; at < fresh.length && wanted(); at += AT_ONCE) {
@@ -397,7 +401,11 @@ export const civ3Import: PackImport = {
         {
           name: metadataKey(storage),
           blob: new Blob(
-            [JSON.stringify(metadataOf(await storedMetadata(), sprites))],
+            [
+              JSON.stringify(
+                metadataOf(stored, stored === null ? sprites : fresh)
+              ),
+            ],
             { type: 'application/json' }
           ),
         },

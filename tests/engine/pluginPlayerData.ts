@@ -197,6 +197,7 @@ const clientOf = (
         (viewer, player: Player) =>
           viewer.knowsAs(player) && viewer.seen(1, 2) ? [tile] : [],
       ],
+      ['fixture:worn', () => [tile], { ours: true }],
       // Nothing that isn't a tile is sent, or stops the game.
       ['fixture:shown', () => [{}, null] as any],
       [
@@ -279,6 +280,27 @@ const clientOf = (
       [ours.sent(), theirs.sent(), blind.sent(), watcher.sent()],
       [[['deposit', 'iron']], [], [], [['deposit', 'iron']]]
     );
+
+    // What is on a tile goes again in full only where the event says it changed.
+    const { onTiles } = ours.patches,
+      whole: unknown[][] = [];
+
+    ours.patches.onTiles = (...tiles) => {
+      whole.push(tiles);
+    };
+    ours.raise('fixture:shown', us);
+
+    const forShown = whole.splice(0).length;
+
+    ours.raise('fixture:worn');
+    expect(
+      'what is ours on a tile goes with it where an event wears it down',
+      [forShown, whole.length, whole[0]?.[0] === tile],
+      [0, 1, true]
+    );
+    ours.patches.onTiles = onTiles;
+    ours.sent();
+
     theirs.patches.tile(tile);
     expect(
       'and the same tile sent to another says only what they may know',

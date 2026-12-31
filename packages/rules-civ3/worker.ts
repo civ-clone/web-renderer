@@ -53,11 +53,21 @@ contribute('@civ-clone/ui-rules-civ3', {
     [
       'unit:bombarded',
       (_viewer, _unit: Unit, from: Tile, to: Tile) => [from, to],
+      { ours: true },
     ],
-    ['unit:zone-shot', (_viewer, _by: Unit, unit: Unit) => [unit.tile()]],
+    [
+      'unit:zone-shot',
+      (_viewer, _by: Unit, unit: Unit) => [unit.tile()],
+      { ours: true },
+    ],
     [
       'unit:retreated',
-      (_viewer, _unit: Unit, from: Tile, to: Tile) => [from, to],
+      // Where it was is next to where it went.
+      (_viewer, _unit: Unit, _opponent: Unit, to: Tile) => [
+        to,
+        ...to.getNeighbours(),
+      ],
+      { ours: true },
     ],
     ['unit:enslaved', (_viewer, _by: Unit, unit: Unit) => [unit.tile()]],
     [

@@ -11,6 +11,7 @@ import {
   civ3Import,
   flag,
   flagAnchor,
+  metadataOf,
   oneWay,
   placed,
   withFixedColours,
@@ -315,6 +316,21 @@ const files: {
   });
   city.data.fill(255);
   expect('and never off the picture', flagAnchor(city).y, 0);
+
+  // One imported again beside those that are kept says where its own flag goes, and leaves theirs.
+  const held = { flag: { x: 1, y: 2 } };
+
+  expect(
+    'a picture that is kept keeps its flag’s place',
+    metadataOf(
+      { anchors: { 'city/roman/ancient/1': held }, colours: {} } as never,
+      [city]
+    ).anchors,
+    {
+      'city/roman/ancient/1': held,
+      'city/roman/ancient/0': { flag: { x: 13, y: 0 } },
+    }
+  );
 
   // The window asks for a folder, and a unit has a box of its own there.
   expect(

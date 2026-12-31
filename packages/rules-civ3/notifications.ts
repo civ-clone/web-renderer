@@ -198,13 +198,13 @@ export const notifications: NotificationTable = [
   ],
   [
     'unit:retreated',
-    (ctx: NotificationContext, unit: Unit, from: Tile) =>
+    (ctx: NotificationContext, unit: Unit, _opponent: Unit, to: Tile) =>
       ctx.view.owns(unit.player())
         ? new Notification('Civ3.retreated', { unit })
-        : ctx.hasSeen(from)
+        : ctx.hasSeen(to)
         ? new Notification('Civ3.retreated.theirs', {
             unit: { _: unit.sourceClass().name },
-            at: { x: from.x(), y: from.y() },
+            at: { x: to.x(), y: to.y() },
           })
         : null,
   ],
@@ -277,10 +277,15 @@ export const notifications: NotificationTable = [
               ? 'Civ3.colony.spent'
               : holder === colony.player()
               ? 'Civ3.colony.ours'
-              : 'Civ3.colony.theirs',
+              : ctx.hasMet(holder)
+              ? 'Civ3.colony.theirs'
+              : 'Civ3.colony.unmet',
             {
               at: { x: colony.tile().x(), y: colony.tile().y() },
-              ...(holder === null ? {} : { player: holder }),
+              ...(holder !== null &&
+              (holder === colony.player() || ctx.hasMet(holder))
+                ? { player: holder }
+                : {}),
             }
           )
         : null,

@@ -25,6 +25,8 @@ i18next.addResources('en-GB', 'world', {
 });
 
 i18next.addResources('en-GB', 'default', {
+  'Civ3.colony.unmet.body':
+    'The borders of a civilisation we haven’t met have reached one of our colonies, and it is lost.',
   'GameOver.culture.body_unknown':
     'A civilisation you never met has won by culture, in {{year}}.',
   'GameOver.domination.body_unknown':

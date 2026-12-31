@@ -51,7 +51,7 @@ import autoBuild from '@civ-clone/civ3/city/lib/autoBuild';
 import { civilDisorder } from '@civ-clone/civ3/city-happiness/lib/cityStatus';
 import civilDisorderDeclared from './AdditionalData/civilDisorderDeclared';
 import addsNoResearch from './AdditionalData/addsNoResearch';
-import eraData, { cityStyleData, era } from './AdditionalData/era';
+import eraData, { cityStyle, cityStyleData, era } from './AdditionalData/era';
 import { levelOf } from '@civ-clone/civ3/difficulty/level';
 import { wonderHistory } from '@civ-clone/civ3/wonder/lib/wonderHistory';
 import turnLimitsData from './AdditionalData/turnLimits';
@@ -85,6 +85,8 @@ export const civ3Rules: WorkerRules = {
   // Told here, as a city can go over to another civilization of its own accord too.
   replacesNotices: ['city:captured', 'unit:nuclear-stopped'],
   civilDisorder: (city) => civilDisorder(city) !== null,
+  // How a rival's city is drawn, from its owner's era, as one's own is (`style`).
+  cityStyle: (city) => cityStyle(city),
   // Whether a rival's city is drawn walled, as last seen, as one's own is (`walled`, #688).
   walled: (city) => walled(city),
   // The age a rival's cities are drawn in, read as its stand-in is sent, as one's own player's is (`era`, D9).

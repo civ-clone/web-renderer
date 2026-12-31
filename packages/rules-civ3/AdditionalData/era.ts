@@ -35,16 +35,19 @@ type CityStyle = {
 };
 
 /** The era a city's picture is of, its owner's: for a set of art with one for each (Civ3's). */
-export const cityStyleData = (): AdditionalData =>
-  new AdditionalData(City, 'style', (city: City): CityStyle => {
-    const now = era(city.player());
+export const cityStyle = (city: City): CityStyle => {
+  const now = era(city.player());
 
-    return {
-      era: now,
-      // The citizens of the set that has them for each era, Civ2's, have no Middle Ages.
-      people: now === 'medieval' ? 'renaissance' : now,
-      larger: false,
-    };
-  });
+  return {
+    era: now,
+    // The citizens of the set that has them for each era, Civ2's, have no Middle Ages.
+    people: now === 'medieval' ? 'renaissance' : now,
+    larger: false,
+  };
+};
+
+/** `cityStyle` for one's own city: a rival's goes on its stand-in (`WorkerRules.cityStyle`). */
+export const cityStyleData = (): AdditionalData =>
+  new AdditionalData(City, 'style', cityStyle);
 
 export default eraData;

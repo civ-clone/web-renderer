@@ -11,6 +11,7 @@ import Notification from '@civ-clone/ui-protocol/Notification';
 import { NotificationContext } from '@civ-clone/ui-worker-client/workerRules';
 import Player from '@civ-clone/core-player/Player';
 import { Revolt } from '@civ-clone/civ3/unit/lib/revolt';
+import { civ3Rules } from '@civ-clone/ui-rules-civ3';
 import notifications from '@civ-clone/ui-rules-civ3/notifications';
 import { pluginSets } from '../../src/js/pluginSets';
 import { turnsAt } from '@civ-clone/ui-client/lib/cityTurns';
@@ -145,17 +146,25 @@ const told = async (cause: unknown): Promise<string[]> => {
     }
   }
 
-  // A colony given up, by whose borders reached it, if anybody's.
+  // A colony given up, by whose borders reached it, if anybody's: one we haven't met is not named.
   const us = {} as Player,
+    met = {} as Player,
     [, givenUp] = notifications.find(([event]) => event === 'colony:given-up')!;
 
-  [null, us, {} as Player].forEach((holder, i) => {
-    const key = (givenUp as (...args: unknown[]) => Notification | null)(
-        { view: { owns: (player: Player) => player === us } },
+  [null, us, met, {} as Player].forEach((holder, i) => {
+    const notice = (givenUp as (...args: unknown[]) => Notification | null)(
+        {
+          hasMet: (player: Player) => player === met,
+          view: { owns: (player: Player) => player === us },
+        },
         { player: () => us, tile: () => ({ x: () => 1, y: () => 1 }) },
         holder
-      )?.key(),
-      expected = `Civ3.colony.${['spent', 'ours', 'theirs'][i]}`;
+      ),
+      named = (notice?.data() as { player?: Player } | undefined)?.player,
+      key = `${notice?.key()} ${named === undefined ? 'unnamed' : 'named'}`,
+      expected = `Civ3.colony.${
+        ['spent unnamed', 'ours named', 'theirs named', 'unmet unnamed'][i]
+      }`;
 
     checks++;
 
@@ -163,6 +172,40 @@ const told = async (cause: unknown): Promise<string[]> => {
       failures.push(`a colony given up is told as ${key}, not ${expected}`);
     }
   });
+
+  // One that got away is told of where it went, by what the rules say of it: the unit, who it fought, and the tile.
+  const [, retreated] = notifications.find(
+      ([event]) => event === 'unit:retreated'
+    )!,
+    went = { x: () => 3, y: () => 4 },
+    rival = { player: () => met, sourceClass: () => ({ name: 'Cavalry' }) },
+    away = (retreated as (...args: unknown[]) => Notification | null)(
+      {
+        hasSeen: (tile: unknown) => tile === went,
+        view: { owns: (player: Player) => player === us },
+      },
+      rival,
+      {},
+      went
+    );
+
+  checks++;
+
+  if (
+    JSON.stringify([away?.key(), away?.data()]) !==
+    JSON.stringify([
+      'Civ3.retreated.theirs',
+      { unit: { _: 'Cavalry' }, at: { x: 3, y: 4 } },
+    ])
+  ) {
+    failures.push('a rival’s unit that got away isn’t told of where it went');
+  }
+
+  checks++;
+
+  if (civ3Rules.cityStyle === undefined) {
+    failures.push('a rival’s city is drawn without its era');
+  }
 
   // One copy of each engine package, or the rules of one are never asked for by the other.
   checks++;

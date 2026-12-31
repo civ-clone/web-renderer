@@ -458,6 +458,9 @@ i18next.addResources('en', 'notification', {
   'Civ3.colony.theirs.body': `The borders of the ${nation(
     'player'
   )} have reached one of our colonies, and it is lost.`,
+  'Civ3.colony.unmet.title': 'A colony lost',
+  'Civ3.colony.unmet.body':
+    'The borders of a civilization we haven’t met have reached one of our colonies, and it is lost.',
   'Civ3.colony.spent.title': 'A colony given up',
   'Civ3.colony.spent.body':
     'There is nothing left to work at one of our colonies, and it isn’t needed any more.',
