@@ -18,7 +18,9 @@ import type RuleRegistry from '@civ-clone/core-rule/RuleRegistry';
 import type { SaveableClass } from '@civ-clone/core-data-object/ClassRegistry';
 import type { SpecialistRegistry } from '@civ-clone/core-city/SpecialistRegistry';
 import type TradeRoute from '@civ-clone/core-city/TradeRoute';
+import type Terrain from '@civ-clone/core-terrain/Terrain';
 import type Unit from '@civ-clone/core-unit/Unit';
+import type UnitAction from '@civ-clone/core-unit/Action';
 import type Wonder from '@civ-clone/core-wonder/Wonder';
 import type { WonderRegistry } from '@civ-clone/core-wonder/WonderRegistry';
 import type { CityImprovementRegistry } from '@civ-clone/core-city-improvement/CityImprovementRegistry';
@@ -166,6 +168,11 @@ export type WorkerRules = {
    *  stand-in. Under rules without it, a player's cities are all in their age.
    */
   eraShares?: (player: Player) => EraShares;
+  /**
+   * The terrain `action` leaves behind, where it depends on the tile, as what is under a forest does in Civ3. By default,
+   *  and where this gives `undefined`, what the action's class says (`result`).
+   */
+  actionResult?: (action: UnitAction) => typeof Terrain | undefined;
   /**
    * Whether having seen a city a player holds or founded counts as meeting them, for naming them (`hasMet`). Yes by
    *  default, as the client has always had it (Civ1); Civ2's rules say no, as the Apollo Program shows every city
