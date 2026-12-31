@@ -9,6 +9,6 @@ import validateDescriptor from '@civ-clone/ui-assets/tilesets/TilesetDescriptor'
 //  sprites from their own copy, and that import. Not offered yet, so both are there only where the page's address asks
 //  for Civilization III (`?civ3=1`). The page loads this after Civ1's, the interface's pack.
 if (civ3Asked()) {
-  registerTileset(validateDescriptor(civ3));
+  registerTileset(validateDescriptor(civ3), { metadata: true });
   registerPackImport(civ3Import);
 }

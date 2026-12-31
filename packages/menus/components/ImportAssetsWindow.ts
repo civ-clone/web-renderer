@@ -4,6 +4,7 @@ import {
   filesNeeded,
   importedFirst,
   isUnsupportedFile,
+  pathOf,
 } from '@civ-clone/ui-assets/lib/packImports';
 import Window, { WindowOptions } from '@civ-clone/ui-component-window/Window';
 import { allowLeaving } from '@civ-clone/ui-component-window/leaveGuard';
@@ -64,12 +65,23 @@ export class ImportAssetsWindow extends Window {
     const fileInput = s<HTMLInputElement>(
         '<input type="file" multiple class="visually-hidden" tabindex="-1" aria-hidden="true">'
       ),
-      chooseButton = h(button(t('ImportAssetsWindow.choose')), {
-        click: () => fileInput.click(),
-      }),
+      chooseButton = h(
+        button(
+          t(
+            pack.folder === true
+              ? 'ImportAssetsWindow.choose-folder'
+              : 'ImportAssetsWindow.choose'
+          )
+        ),
+        {
+          click: () => fileInput.click(),
+        }
+      ),
       chosen = s<HTMLSpanElement>(
         `<span class="chosen" aria-live="polite">${t(
-          'ImportAssetsWindow.none-chosen'
+          pack.folder === true
+            ? 'ImportAssetsWindow.no-folder-chosen'
+            : 'ImportAssetsWindow.none-chosen'
         )}</span>`
       ),
       replaceExistingInput = s<HTMLInputElement>(
@@ -87,7 +99,11 @@ export class ImportAssetsWindow extends Window {
       );
 
     // Only the set's own files are offered, by their extensions: the picker can still be told to show any file.
-    fileInput.accept = extensionsOf(pack);
+    if (pack.folder === true) {
+      fileInput.setAttribute('webkitdirectory', '');
+    } else {
+      fileInput.accept = extensionsOf(pack);
+    }
 
     super(
       // The title is markup: the set's name is escaped.
@@ -115,10 +131,16 @@ export class ImportAssetsWindow extends Window {
           chosen,
           h(fileInput, {
             change: (event) => {
-              const names = Array.from(
-                fileInput.files ?? [],
-                ({ name }) => name
-              );
+              // A folder is named once, not by each of its thousands of files.
+              const names = [
+                ...new Set(
+                  Array.from(fileInput.files ?? [], (file) =>
+                    pack.folder === true
+                      ? pathOf(file).split('/')[0]!
+                      : file.name
+                  )
+                ),
+              ];
 
               this.#showChosen(names);
 
@@ -211,7 +233,8 @@ export class ImportAssetsWindow extends Window {
     // Only the set's own files are read: another's, or one no set reads, is left out.
     const own = files.filter((file) => pack.accepts(file));
 
-    files
+    // A folder has plenty that isn't its art.
+    (pack.folder === true ? [] : files)
       .filter((file) => !this.takes(file))
       .forEach((file) =>
         console.warn(`No definitions found for ${file.name}, skipping.`)
@@ -219,10 +242,12 @@ export class ImportAssetsWindow extends Window {
 
     if (own.length === 0) {
       this.#fail(
-        plainText('ImportAssetsWindow.none-of-its-files', {
-          name: pack.name,
-          files: [...pack.requiredFiles, ...pack.optionalFiles],
-        })
+        pack.folder === true
+          ? plainText('ImportAssetsWindow.not-its-folder', { name: pack.name })
+          : plainText('ImportAssetsWindow.none-of-its-files', {
+              name: pack.name,
+              files: [...pack.requiredFiles, ...pack.optionalFiles],
+            })
       );
 
       return;
@@ -369,7 +394,11 @@ export class ImportAssetsWindow extends Window {
       ? plainText('ImportAssetsWindow.chosen', {
           files: names,
         })
-      : t('ImportAssetsWindow.none-chosen');
+      : t(
+          this.#pack.folder === true
+            ? 'ImportAssetsWindow.no-folder-chosen'
+            : 'ImportAssetsWindow.none-chosen'
+        );
   }
 
   /** Shows `message` as the reason the import stopped, and lets the player choose files again. */

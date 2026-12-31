@@ -449,6 +449,16 @@
           "description": "Where the copy that shows a stack is drawn, from the unit. Left out, a stack is shown by its colouring's stack alone.",
           "allOf": [{ "$ref": "#/$defs/point" }]
         },
+        "window": {
+          "description": "The box a window shows a unit in, for sprites that leave much of themselves empty: what's drawn of it, made smaller where it doesn't fit. Left out, a window shows the sprite as the map does.",
+          "type": "object",
+          "properties": {
+            "width": { "$ref": "#/$defs/px" },
+            "height": { "$ref": "#/$defs/px" }
+          },
+          "required": ["width", "height"],
+          "additionalProperties": false
+        },
         "status": {
           "description": "The busy unit's letter: across at x of the tile, on a baseline at baseline of it, fontSize native px.",
           "type": "object",

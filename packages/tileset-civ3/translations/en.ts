@@ -5,6 +5,10 @@ i18next.addResources('en', 'default', {
   // The game its files come from, as the library says the set comes from the player's copy of it (#1063).
   'TilesetCiv3.game': 'Civilization III',
   'TilesetCiv3.import':
-    'Choose the folder Civilization III is installed in, to draw the isometric map with its art. Its pictures are stored in this browser and go nowhere else.',
+    'Choose the folder Civilization III is installed in, to draw the isometric map with its art. Your browser may call that uploading, but its pictures are only stored in this browser and go nowhere else.',
+  'TilesetCiv3.missing':
+    'That folder doesn’t have all of Civilization III’s ground in it: {{files, list}}',
+  'TilesetCiv3.drawing':
+    'Drawing pictures: {{done, number}} of {{total, number}}…',
   'TilesetCiv3.reading': 'Reading {{file}}…',
 });

@@ -382,7 +382,9 @@ const improvementsArt = (tile: Tile, view: TileArtView): TileArt[] => {
     );
 
   return [
-    ...(hasImprovement(tile, 'Mine') ? familyArt(mine, [], {}, { anchor: 'Mine' }) : []),
+    ...(hasImprovement(tile, 'Mine')
+      ? familyArt(mine, [], {}, { anchor: 'Mine' })
+      : []),
     ...(hasImprovement(tile, 'Pollution') ? familyArt(pollution) : []),
     ...(routes.road === null
       ? []

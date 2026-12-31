@@ -556,6 +556,9 @@ importers:
       '@civ-clone/civ3':
         specifier: github:civ-clone/civ3#0fb0ee7d6d8e8b35072d262e4bbfd18afe3d8382
         version: https://codeload.github.com/civ-clone/civ3/tar.gz/0fb0ee7d6d8e8b35072d262e4bbfd18afe3d8382(0a3a7e39857815a443ba37a808528d8b)
+      '@civ-clone/civ3-asset-extractor':
+        specifier: github:civ-clone/civ3-asset-extractor
+        version: https://codeload.github.com/civ-clone/civ3-asset-extractor/tar.gz/3455e19f5e35d99cbd98fa61cb084390a4f41dd6
       '@civ-clone/civilizations':
         specifier: github:civ-clone/plugin-civilizations#e68b233f169f23bedc9ac2ebc9d7965603bcf29d&path:/packages/civilizations
         version: https://codeload.github.com/civ-clone/plugin-civilizations/tar.gz/e68b233f169f23bedc9ac2ebc9d7965603bcf29d#path:/packages/civilizations(d8d573a28165416bb6e497a1d1ab64e4)
@@ -979,6 +982,9 @@ importers:
       '@civ-clone/ui-tileset-civ2':
         specifier: workspace:*
         version: link:packages/tileset-civ2
+      '@civ-clone/ui-tileset-civ3':
+        specifier: workspace:*
+        version: link:packages/tileset-civ3
       '@civ-clone/ui-tileset-pixelart':
         specifier: workspace:*
         version: link:packages/tileset-pixelart
@@ -1611,6 +1617,15 @@ importers:
       '@civ-clone/ui-assets':
         specifier: workspace:*
         version: link:../assets
+
+  packages/tileset-civ3:
+    dependencies:
+      '@civ-clone/ui-assets':
+        specifier: workspace:*
+        version: link:../assets
+      '@civ-clone/ui-client':
+        specifier: workspace:*
+        version: link:../client
 
   packages/tileset-pixelart:
     dependencies:
@@ -3872,6 +3887,11 @@ packages:
   '@civ-clone/civ2-world@https://codeload.github.com/civ-clone/civ2-world/tar.gz/68b36ebea1ee0dc11376909cdf0853df6f1231db':
     resolution: {gitHosted: true, integrity: sha512-+i3yGw7zKFCYfSd7rPTh3wPG0WyroCnpcrsZwzglyBBfNHL3r6DEIZH1DDviIQfiHIbEKUtMx22s7ehb0HRmdw==, tarball: https://codeload.github.com/civ-clone/civ2-world/tar.gz/68b36ebea1ee0dc11376909cdf0853df6f1231db}
     version: 0.1.13
+
+  '@civ-clone/civ3-asset-extractor@https://codeload.github.com/civ-clone/civ3-asset-extractor/tar.gz/3455e19f5e35d99cbd98fa61cb084390a4f41dd6':
+    resolution: {gitHosted: true, integrity: sha512-9MRva0uAN+8JtCvptZU9EFgpP9BaSGQnHhPAmBkC0qJH+1e9hlyeHLezK9lf8Cw7zGH2cLDMvOeyqcMDOqq2Sw==, tarball: https://codeload.github.com/civ-clone/civ3-asset-extractor/tar.gz/3455e19f5e35d99cbd98fa61cb084390a4f41dd6}
+    version: 0.1.0
+    hasBin: true
 
   '@civ-clone/civ3@https://codeload.github.com/civ-clone/civ3/tar.gz/0fb0ee7d6d8e8b35072d262e4bbfd18afe3d8382':
     resolution: {gitHosted: true, integrity: sha512-mUnuGj+AIglPbXfqcoXcUsBYGNVgjGrMN0A8taHWYxg7iItGfhgjzTIOJsBYP/5ghEXGEbjMscosMvTd4Hr3RA==, tarball: https://codeload.github.com/civ-clone/civ3/tar.gz/0fb0ee7d6d8e8b35072d262e4bbfd18afe3d8382}
@@ -12139,6 +12159,8 @@ snapshots:
       '@civ-clone/core-world': 0.1.29
       '@civ-clone/core-world-generator': 0.1.14
       '@civ-clone/core-yield': 0.1.6
+
+  '@civ-clone/civ3-asset-extractor@https://codeload.github.com/civ-clone/civ3-asset-extractor/tar.gz/3455e19f5e35d99cbd98fa61cb084390a4f41dd6': {}
 
   '@civ-clone/civ3@https://codeload.github.com/civ-clone/civ3/tar.gz/0fb0ee7d6d8e8b35072d262e4bbfd18afe3d8382(0a3a7e39857815a443ba37a808528d8b)':
     dependencies:

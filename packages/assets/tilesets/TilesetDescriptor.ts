@@ -289,6 +289,11 @@ export interface TilesetUnits {
    * `stack` alone.
    */
   stackOffset?: Point;
+  /**
+   * For a pack whose sprites leave much of themselves empty (Civ3's), the box a window shows a unit in: what's drawn of
+   *  it, made smaller where it doesn't fit. Left out, a window shows the sprite as the map does, on a tile.
+   */
+  window?: Size;
   /** The busy unit's letter. */
   status: Label;
 }

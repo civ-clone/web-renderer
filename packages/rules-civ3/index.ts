@@ -51,7 +51,7 @@ import autoBuild from '@civ-clone/civ3/city/lib/autoBuild';
 import { civilDisorder } from '@civ-clone/civ3/city-happiness/lib/cityStatus';
 import civilDisorderDeclared from './AdditionalData/civilDisorderDeclared';
 import addsNoResearch from './AdditionalData/addsNoResearch';
-import eraData, { era } from './AdditionalData/era';
+import eraData, { cityStyleData, era } from './AdditionalData/era';
 import { levelOf } from '@civ-clone/civ3/difficulty/level';
 import { wonderHistory } from '@civ-clone/civ3/wonder/lib/wonderHistory';
 import turnLimitsData from './AdditionalData/turnLimits';
@@ -147,6 +147,7 @@ export const register = (): void => {
 
   additionalDataRegistryInstance.register(
     anarchyTurns(),
+    cityStyleData(),
     civilDisorderDeclared(),
     terrainDefenceBonus(),
     terrainMoveCost(),

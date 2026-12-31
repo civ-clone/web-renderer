@@ -12,6 +12,10 @@ export type Kept = {
   y?: number;
 };
 
+/** How many ways most units face, as their pictures have a row for each, and the row that's kept: south-east. */
+export const NUMBER_OF_DIRECTIONS = 8,
+  facing = 2;
+
 export const TILE = { width: 128, height: 64 };
 
 // Terrain that stands up is kept on one size of canvas, its foot at the foot of the tile.
@@ -32,7 +36,11 @@ const standing = (name: string, height: number): Kept => ({
       'forest',
       { large: 1, small: 9, pines: 19 },
     ],
-    [/^terrain\/jungle\/(large|small)-(\d+)$/, 'jungle', { large: 1, small: 9 }],
+    [
+      /^terrain\/jungle\/(large|small)-(\d+)$/,
+      'jungle',
+      { large: 1, small: 9 },
+    ],
     [/^terrain\/marsh\/(large|small)-(\d+)$/, 'marsh', { large: 1, small: 9 }],
   ],
   // One of several pictures that the map draws only one of.

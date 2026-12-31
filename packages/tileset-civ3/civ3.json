@@ -2008,7 +2008,8 @@
       "city/asian/modern/2",
       "city/asian/modern/walled-0",
       "city/asian/modern/walled-1",
-      "city/asian/modern/walled-2"
+      "city/asian/modern/walled-2",
+      "city/flag"
     ],
     "ui": []
   },
@@ -2515,6 +2516,10 @@
       "x": 0.5,
       "baseline": 0.75,
       "fontSize": 14
+    },
+    "window": {
+      "width": 64,
+      "height": 64
     }
   },
   "cities": {
@@ -2586,7 +2591,8 @@
       "mode": "overlay",
       "sprite": "city/flag",
       "keys": [
-        "#ff0000"
+        "#ff0000",
+        "#ffff00"
       ],
       "anchor": "flag"
     },
