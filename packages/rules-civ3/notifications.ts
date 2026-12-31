@@ -56,6 +56,32 @@ const structureNotice = (
   });
 };
 
+// Two have signed something against a third: `Civ3.<what>`. Whoever signed it knows already.
+const agreedAgainst =
+  (what: 'alliance' | 'embargo') =>
+  (
+    ctx: NotificationContext,
+    one: Player,
+    two: Player,
+    enemy: Player
+  ): Notification | null => {
+    const isOurs = ctx.view.owns(enemy);
+
+    if ([one, two].some((player) => ctx.view.owns(player))) {
+      return null;
+    }
+
+    return [one, two, ...(isOurs ? [] : [enemy])].every((player) =>
+      ctx.hasMet(player)
+    )
+      ? new Notification(
+          `Civ3.${what}.${isOurs ? 'against-us' : 'theirs'}`,
+          { one, two, enemy },
+          isOurs
+        )
+      : null;
+  };
+
 // What Civilization III's rules tell a person of that no other game's have: a golden age, a city that goes over to another
 //  culture or resists its new owner, a war its people are weary of, and the barbarians' camps. A civilization the person
 //  hasn't met isn't told of.
@@ -384,6 +410,43 @@ export const notifications: NotificationTable = [
           })
         : null,
   ],
+  [
+    // A mutual protection pact has brought somebody into a war. Only those the person has met are named, so where they
+    //  don't know one of the others it's told without, or not at all where it's no war of theirs.
+    'player:came-to-aid',
+    (
+      ctx: NotificationContext,
+      protector: Player,
+      victim: Player,
+      attacker: Player
+    ) => {
+      const data = { protector, victim, attacker };
+
+      if (ctx.view.owns(protector)) {
+        return new Notification('Civ3.aid.ours', data, true);
+      }
+
+      if (ctx.view.owns(attacker)) {
+        return ctx.hasMet(victim)
+          ? new Notification('Civ3.aid.against-us', data, true)
+          : new Notification(
+              'Civ3.aid.against-us.unmet',
+              { protector, attacker },
+              true
+            );
+      }
+
+      if (ctx.view.owns(victim)) {
+        return new Notification('Civ3.aid.for-us', data, true);
+      }
+
+      return [protector, victim, attacker].every((player) => ctx.hasMet(player))
+        ? new Notification('Civ3.aid.theirs', data)
+        : null;
+    },
+  ],
+  ['player:allied-against', agreedAgainst('alliance')],
+  ['player:embargoed', agreedAgainst('embargo')],
   ['barbarians:era-uprising', () => new Notification('Civ3.uprising', {})],
 ];
 
