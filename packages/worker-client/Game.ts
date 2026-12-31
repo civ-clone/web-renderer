@@ -2,6 +2,7 @@ import { setScenarioGame } from './lib/scenarioGame';
 import gameLacks, { listOrNone } from './lib/gameLacks';
 import cityFounders from './lib/cityFounders';
 import { holdUnbegun, watchForUnbegunGame } from './lib/unbegunGame';
+import hearFirst from './lib/hearFirst';
 import Client from '@civ-clone/core-client/Client';
 import DataTransferClient from './DataTransferClient';
 import { registerPeopleRules } from './lib/people';
@@ -1940,11 +1941,27 @@ export class Game implements IGame {
   #createClient(player: Player, given: Seat, paced: boolean = false): Client {
     const seat = this.#named(given),
       // None of them takes a turn in a game that ended before it began (#2370).
-      client = holdUnbegun(this.#makeClient(player, seat, paced));
+      client = hearFirst(
+        holdUnbegun(this.#makeClient(player, seat, paced)),
+        (): boolean => this.#personNext(player)
+      );
 
     this.#seats.set(client, seat);
 
     return client;
+  }
+
+  // Whether the turn after `player`'s may be a person's: theirs, or the first of the next round. `player` is still among
+  //  those to move as their turn ends, unless they were defeated in it.
+  #personNext(player: Player): boolean {
+    const next = defaultGame.currentPlayers
+      .entries()
+      .find((other: Player): boolean => other !== player);
+
+    return (
+      next === undefined ||
+      this.#seats.get(defaultGame.clients.getByPlayer(next))?.kind === 'human'
+    );
   }
 
   // A person's seat that nobody named, in a game hosted for others (#162), takes the name its player typed: whoever is

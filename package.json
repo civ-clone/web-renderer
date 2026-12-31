@@ -416,6 +416,7 @@
     "test:worker-failures": "node tools/run-suite.js ui workerFailures",
     "test:unanswered-requests": "node tools/run-suite.js ui unansweredRequests",
     "test:turn-handover": "node tools/run-suite.js engine turnHandover",
+    "test:production-between-turns": "node tools/run-suite.js engine productionBetweenTurns",
     "test:one-flush-per-action": "node tools/run-suite.js engine oneFlushPerAction",
     "test:world-sizes": "node tools/run-suite.js ui worldSizes",
     "test:worked-tiles": "node tools/run-suite.js engine workedTiles",

@@ -892,7 +892,21 @@ const play = (name: string, path: string | null): void => {
 
     if (name === 'story') {
       // Past the turn the first step is done in, with the second to do: saved there, in the middle of the story.
-      await endTurnsUntil(() => turns >= 6);
+      //  As the person's turn starts, before their page is handed it, so that what it is told that turn is told after:
+      //  not whenever a timer next looks, which depends on how the worker paces the turns.
+      let reached = false;
+
+      const theirs = new Promise<void>((resolve) =>
+        engine.on('player:turn-start', (player: unknown): void => {
+          if (!reached && turns >= 6 && player === human()) {
+            reached = true;
+            resolve();
+          }
+        })
+      );
+
+      void endTurnsUntil(() => reached);
+      await theirs;
 
       const written = saved();
 

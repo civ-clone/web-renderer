@@ -892,6 +892,15 @@ Everybody in a game played from more than one page says what they are called.
 Guests aren't told each other's names, or the host's, apart from what the game itself says of a seat, and that a name
 they asked for is taken.
 
+### Production changed outside the player's turn
+
+A player can open their cities while the others take their turns, and what they change in one's production is done at once
+(`TurnHandover`), between two steps of whoever's turn it is: it is theirs alone, and the city is only built in as their
+own turn starts. Kept for their next turn instead, it would come after the city had finished what it was building and gone
+on to something else. So that it doesn't come then anyway, after computer players who take their turns without a pause, the
+worker hears everything that has been sent before a person's turn starts (`hearFirst`). It is the same in a game with only
+computer players. Any other order sent outside the turn, buying among them, is dropped.
+
 ### A copy for everybody
 
 Everybody in a game played live holds the whole of it, and not the host alone.

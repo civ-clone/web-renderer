@@ -92,8 +92,37 @@ export class TurnHandover {
 
     this.#actionDisposer = context.transport.receive(
       'action',
-      (...args): void => this.#eventEmitter.emit('action', ...args)
+      (...args): void => {
+        if (this.#listener === null) {
+          this.#betweenTurns(args[0]);
+
+          return;
+        }
+
+        this.#eventEmitter.emit('action', ...args);
+      }
     );
+  }
+
+  // What the page sends while it isn't the player's turn. Nobody listens for it then, and it is dropped, but for what a
+  //  city of theirs is to build: that is theirs alone, and is done at once, between two steps of whoever's turn it is,
+  //  and before their own turn starts (`hearFirst`), as their cities are built in then.
+  //  It could otherwise be lost for good, with their next turn ended for them as soon as it starts.
+  #betweenTurns(action: unknown): void {
+    const { patches } = this.#context,
+      { name } = (action ?? {}) as { name?: unknown };
+
+    if (
+      !this.#sentInitialData ||
+      (name !== 'CityBuild' && name !== 'ChangeProduction')
+    ) {
+      return;
+    }
+
+    patches
+      .hold(() => this.#context.handleAction(action))
+      .catch((error: unknown): void => console.error(error))
+      .then(() => patches.flush());
   }
 
   // Stops listening for the UI's `action`s, and a turn under way played by hand stops acting on them, so it never ends.
