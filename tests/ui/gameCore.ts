@@ -4,6 +4,7 @@
 //  the game is carried over and handed back; what `start` returns stops it all; and once disposed nothing is drawn or
 //  sent.
 
+import { setCampaigns } from '@civ-clone/ui-client/lib/campaigns';
 import GameCore, {
   GameCorePage,
   GameCorePorts,
@@ -66,12 +67,14 @@ const makeMap = (
     'Player-1': {
       _: 'Player',
       id: 'Player-1',
+      civilization: ref('Civilization-1'),
       actions: [...actions, ...optional].map(ref),
       mandatoryActions: actions.map(ref),
       cities: [],
       units: [ref('Unit-1')],
       world: ref('World-1'),
     },
+    'Civilization-1': { _: 'Norman', id: 'Civilization-1' },
     'World-1': { _: 'PlayerWorld', id: 'World-1', tiles: [ref('Tile-1')] },
     'Tile-1': { _: 'PlayerTile', id: 'Tile-1', x: 0, y: 0 },
     'Unit-1': { _: 'Unit', id: 'Unit-1', tile: ref('Tile-1') },
@@ -297,17 +300,32 @@ const setup = (
 
 // A chapter of a campaign is the player's to end the turns of, whatever the option says.
 {
-  const { core, send, told, units } = setup(['EndTurn'], [], false, true);
+  const endsItself = (seat: string | null): boolean => {
+    setCampaigns(
+      seat === null
+        ? []
+        : [
+            {
+              id: 'fixture-campaign',
+              chapters: [{ id: 'landing', set: 'fixture', seat }],
+            },
+          ]
+    );
 
-  core.start(units);
-  told();
+    const { core, send, told, units } = setup(['EndTurn'], [], false, true);
+
+    core.start(units);
+    told();
+
+    return [...send('turnStarted'), ...send('gameDataPatch', [])].includes(
+      'send:action,EndTurn'
+    );
+  };
 
   expect(
-    'a chapter’s turn waits for the player with nothing left to do in it',
-    [...send('turnStarted'), ...send('gameDataPatch', [])].includes(
-      'send:action,EndTurn'
-    ),
-    false
+    'a chapter’s turn waits for the player with nothing left to do in it, where the page has campaigns and it’s played as its own side, and no other’s does',
+    [endsItself('Norman'), endsItself('English'), endsItself(null)],
+    [false, true, true]
   );
 }
 

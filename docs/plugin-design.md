@@ -153,7 +153,7 @@ Each package declares its part:
     `campaign/<id>/<chapter>` does for all three.
   - **Which chapter a game is** is said as it starts (the `campaign` option), and kept in its saves and its ending as
     `campaign: { id, chapter }`, so a save loaded later still counts. Which are won is the browser's (`civ.campaigns`).
-  - **How a chapter's game differs:** its briefing stands in for the welcome window, each turn waits for the player to
+  - **How a chapter's game differs,** where the page has campaigns and it's played as its own `seat`: its briefing stands in for the welcome window, each turn waits for the player to
     end it, whatever they have chosen in Options, and it ends on the chapter's `won` or `lost` words, with no score and
     no entry in the Hall of Fame. Where people are away from the game, who are sent its ending from the window every game
     has, it ends as any game does, though a chapter won is kept.

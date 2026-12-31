@@ -1,4 +1,4 @@
-import { findChapter } from '@civ-clone/ui-client/lib/campaigns';
+import { chapterPlayed } from '@civ-clone/ui-client/lib/campaigns';
 import { loadGameLacks } from '@civ-clone/ui-client/lib/gameLacks';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { closeWindowsToTheMap } from '@civ-clone/ui-component-window/Window';
@@ -514,6 +514,15 @@ export class GameSession {
     this.#deps.transportDisposers.push((): void => tips.dispose());
   }
 
+  // Whether the game is a campaign's chapter, as this page has them, for whoever plays it here.
+  #isChapter(): boolean {
+    const data = this.#gameState.data();
+
+    return (
+      chapterPlayed(data?.campaign, data?.player?.civilization?._) !== null
+    );
+  }
+
   // The welcome window, for a new game.
   #welcome(): void {
     const gameState = this.#gameState,
@@ -525,7 +534,7 @@ export class GameSession {
     //  Nor is a campaign's chapter, whose briefing has said who you are and what for.
     if (
       this.#deps.pendingSave === null &&
-      gameState.data()?.campaign === undefined &&
+      !this.#isChapter() &&
       !this.#observing &&
       Number(gameState.data()?.turn?.value ?? 0) <= 1
     ) {
@@ -742,11 +751,7 @@ export class GameSession {
         (): GameMenuItem[] => cheatRows(portal, transport),
         this.#nobodys,
         (): boolean => gameState.data()?.shared === true,
-        (): boolean => {
-          const played = gameState.data()?.campaign;
-
-          return findChapter(played?.id, played?.chapter) !== null;
-        }
+        (): boolean => this.#isChapter()
       );
 
     this.#saves = saves;

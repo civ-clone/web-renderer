@@ -66,6 +66,7 @@ import {
   unitActionPrompts,
 } from '@civ-clone/ui-client/lib/unitActionPrompts';
 import { ObjectMap, PlainObject } from '@civ-clone/core-data-object/DataObject';
+import { setCampaigns } from '@civ-clone/ui-client/lib/campaigns';
 import { instance as options } from '@civ-clone/ui-platform/GameOptionsRegistry';
 
 // What is looked at is the window both interfaces draw them as.
@@ -1352,6 +1353,12 @@ const run = async (): Promise<void> => {
     id: 'fixture-campaign',
     chapter: 'landing',
   };
+  setCampaigns([
+    {
+      id: 'fixture-campaign',
+      chapters: [{ id: 'landing', set: 'fixture', seat: 'Egyptian' }],
+    },
+  ]);
   start(chapterMap);
 
   expect(
@@ -1361,6 +1368,7 @@ const run = async (): Promise<void> => {
   );
 
   start(makeMap(1));
+  setCampaigns([]);
 
   expect(
     'and any other new game is',

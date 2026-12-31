@@ -43,6 +43,20 @@ export const findChapter = (
 };
 
 /**
+ * The chapter a game is, for whoever plays it as `civilization`: null where this page has no such chapter, and where
+ *  they play another side than the chapter's own, having taken it over as a save was loaded. The game is then as any
+ *  other for them.
+ */
+export const chapterPlayed = (
+  played: { id: string; chapter: string } | null | undefined,
+  civilization: string | undefined
+): { campaign: CampaignDescription; chapter: CampaignChapter } | null => {
+  const found = findChapter(played?.id, played?.chapter);
+
+  return found?.chapter.seat === civilization ? found : null;
+};
+
+/**
  * What a campaign's package says of it (`Campaign.<id>.name`, `.description`, `.introduction`): its id for want of a
  *  name, and nothing for want of the others.
  */

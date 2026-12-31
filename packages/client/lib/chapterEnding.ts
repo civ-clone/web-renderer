@@ -2,9 +2,9 @@ import {
   CampaignPlace,
   campaignText,
   chapterAfter,
+  chapterPlayed,
   chapterStates,
   chapterText,
-  findChapter,
   goToCampaign,
   inParagraphs,
   keepChapterWon,
@@ -32,12 +32,11 @@ export const openChapterEnding = (
   details: GameOverDetails,
   { away, leaving }: { away: EndedAway[]; leaving: () => void }
 ): Opened | null => {
-  const found = findChapter(details.campaign?.id, details.campaign?.chapter),
+  const found = chapterPlayed(details.campaign, details.you.civilization),
     won = details.winner?.you === true;
 
   if (
     found === null ||
-    details.you.civilization !== found.chapter.seat ||
     details.goesOn === true ||
     details.afterYours === true ||
     (details.scoringComplete && !won)

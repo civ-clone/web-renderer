@@ -15,6 +15,7 @@ import RenderPump from './RenderPump';
 import TradeRatesGate from './TradeRatesGate';
 import Transport from '../Transport';
 import { actionKey } from '../lib/nextTurnQueue';
+import { chapterPlayed } from '../lib/campaigns';
 import { onMapLetGo } from '../lib/carriedOrder';
 
 // One game as a UI plays it (#2176), drawing nothing: the data, the redraws, the end of the turn, waiting, what follows
@@ -115,7 +116,11 @@ export class GameCore {
       tradeRates: this.tradeRates,
       // A chapter of a campaign is a battle as often as not: once everyone had been told to stand, its turns would run
       //  on to the end of it with nobody asked.
-      byHand: (): boolean => this.state.data().campaign !== undefined,
+      byHand: (): boolean => {
+        const { campaign, player } = this.state.data();
+
+        return chapterPlayed(campaign, player.civilization?._) !== null;
+      },
       sendEndTurn: (): void => {
         page.beforeEndTurn();
         transport.send('action', { name: 'EndTurn' });

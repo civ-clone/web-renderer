@@ -1,28 +1,4 @@
 [
-{"version":"0.1.0@71a68e678","date":"2026-12-31T00:21:39.000Z","localChanges":["chore: campaigns, not offered yet: the Norman Conquest, told as Harold and as William"],"externalChanges":{"base-battle":{"status":"added","log":["chore: licence","feat: battles fought unit by unit, for scenarios","A chase no longer starts another, leaves a city or a ship, or goes where a rule keeps the soldier out of. Orders take empty cities, land, go into port and to crowded tiles, and never go round for ever.","fix: volleys that come out even, ships that go round another's port","fix: firepower that comes out even"]},"core-objective":{"status":"updated","log":["An army beaten, a leader lost, units on a stretch of ground, a turn reached and an improvement built can each be a condition. An objective can end the game when it fails, with nobody the winner.","fix: warn of a units-left condition that names nobody in the game"]},"core-scenario":{"status":"updated","log":["A scenario can list arrivals: a reserve or a fleet that comes in a turn it names, on the nearest tile nobody else holds. Dates of the Julian calendar can be given as the years a calendar takes.","fix: arrivals come once and only once, and a calendar of days ends on its last day"]},"plugin-norman-conquest":{"status":"added","log":["chore: licence","1066: The Norman Conquest, a campaign of six chapters (#1)"]}}}
-,
-{"version":"0.1.0@56ae5b9da","date":"2026-12-31T00:08:28.000Z","localChanges":["chore: campaigns, not offered yet: a chapter ends without a Civilization score, which says nothing of a battle"],"externalChanges":{}}
-,
-{"version":"0.1.0@ee38e3b66","date":"2026-12-31T00:02:58.000Z","localChanges":["chore: campaigns, not offered yet: a scenario can do without a notice for every soldier lost in a battle"],"externalChanges":{}}
-,
-{"version":"0.1.0@767ac8df0","date":"2026-12-30T23:58:09.000Z","localChanges":["chore: campaigns, not offered yet: Enter opens a chapter, and one counts as won only when it's played from its own side"],"externalChanges":{}}
-,
-{"version":"0.1.0@a98f3cf12","date":"2026-12-30T23:57:34.000Z","localChanges":["chore: campaigns, not offered yet: a chapter's turns wait for you to end them, so a battle doesn't run on once everyone has been told to stand"],"externalChanges":{}}
-,
-{"version":"0.1.0@fd0c4d802","date":"2026-12-30T23:50:41.000Z","localChanges":["chore: campaigns, not offered yet: a chapter starts without the welcome its briefing has already given, and a game with no advances in it says nothing of research"],"externalChanges":{}}
-,
-{"version":"0.1.0@51208846f","date":"2026-12-30T23:23:35.000Z","localChanges":["chore: campaigns, not offered yet: a campaign's chapters read as a list, and a Latin seal on a story stands upright"],"externalChanges":{}}
-,
-{"version":"0.1.0@cbc791963","date":"2026-12-30T23:17:31.000Z","localChanges":["test: the title menu's checks can open Art and sound"],"externalChanges":{}}
-,
-{"version":"0.1.0@b0e622c56","date":"2026-12-30T23:10:32.000Z","localChanges":["chore: campaigns, not offered yet: how a plugin declares one, and a chapter’s score enters the Hall of Fame"],"externalChanges":{}}
-,
-{"version":"0.1.0@61496c144","date":"2026-12-30T23:01:35.000Z","localChanges":["chore: campaigns, not offered yet: a saved chapter still counts when it is loaded and won later"],"externalChanges":{}}
-,
-{"version":"0.1.0@4b7b81be1","date":"2026-12-30T22:58:28.000Z","localChanges":["chore: campaigns, not offered yet: scenarios played one after another, each opening the next once it is won"],"externalChanges":{}}
-,
-{"version":"0.1.0@5b052a21e","date":"2026-12-30T22:55:32.000Z","localChanges":["chore: a scenario whose turns are days or hours can say the date and the time"],"externalChanges":{}}
-,
 {"version":"0.1.0@397366cbb","date":"2026-12-31T00:02:15.000Z","localChanges":["You can now change what your cities build while the others are taking their turns. It used to be ignored, and your next turn could end on its own before you had the chance to ask again."],"externalChanges":{}}
 ,
 {"version":"0.1.0@cbcdeaf54","date":"2026-12-30T23:30:24.000Z","localChanges":["chore: play with others, not offered yet: two people in a game can't have the same name (#2551)"],"externalChanges":{}}

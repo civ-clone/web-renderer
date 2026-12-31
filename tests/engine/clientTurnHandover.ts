@@ -213,7 +213,10 @@ Object.assign(patches, {
 });
 
 const notifier = new Notifier(transport, dataFilter),
-  note = (key: string): any => ({ toPlainObject: () => ({ key }) });
+  note = (key: string): any => ({
+    key: () => key,
+    toPlainObject: () => ({ key }),
+  });
 
 const metOnTheWay = new Set<any>(),
   talks: any = {

@@ -113,8 +113,24 @@ const roots = [
 
 let files = 0;
 
+// The JavaScript of a package written in it, as the Norman Conquest's chapters are, a few lines each: checked as it is.
+//  What TypeScript compiles to always starts `"use strict"`, and isn't read: the check knows a rule by how it's written.
+const writtenInJavaScript = (root) => {
+  const scripts = fs
+    .readdirSync(root)
+    .filter((name) => name.endsWith('.js'))
+    .map((name) => path.join(root, name));
+
+  return scripts.some((file) =>
+    fs.readFileSync(file, 'utf8').startsWith('"use strict"')
+  )
+    ? []
+    : scripts;
+};
+
 roots.forEach(([label, root]) => {
-  const sources = sourcesIn(root);
+  const typed = sourcesIn(root),
+    sources = typed.length > 0 ? typed : writtenInJavaScript(root);
 
   // A package published without its TypeScript would otherwise go unchecked, and the suite still pass.
   if (sources.length === 0 && !excluded.has(label)) {
