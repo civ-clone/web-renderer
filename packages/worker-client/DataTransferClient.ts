@@ -586,7 +586,7 @@ export class DataTransferClient extends Client implements IClient {
   //  - for one who is only waited for, an offer after an incident is let pass and a revolution not started, as they
   //    are coming back (`incidentOffers`, `revolutionOffers`, which also hold where the computer plays);
   //  - the Palace is moved from a capital that falls, where that is offered;
-  //  - nobody is voted for, and an advance that comes free is the first in the list;
+  //  - no election is called and nobody is voted for, and an advance that comes free is the first in the list;
   //  - anything else is chosen as a computer player's client chooses it: which advance to take.
   #answerFor<Name extends keyof ChoiceMetaDataMap>(
     meta: ChoiceMeta<Name>
@@ -621,6 +621,12 @@ export class DataTransferClient extends Client implements IClient {
     //  somebody who can, and what goes with the Palace otherwise, a spaceship with it, isn't to be had back for gold.
     if (key === 'capture-city.palace-escape') {
       return Promise.resolve(true as Answer);
+    }
+
+    // Whether to hold an election in the United Nations (Civilization III): not said, so it's asked again when they're back.
+    //  Held, another could win the game by it, and refused, it would be 20 turns before they were asked.
+    if (key === 'united-nations.hold-election') {
+      return Promise.resolve(null as Answer);
     }
 
     // Whom to vote for in the United Nations (Civilization III): nobody, as their vote could lose them the game.

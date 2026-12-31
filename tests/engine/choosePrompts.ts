@@ -832,6 +832,7 @@ const captureWithTalks = async (): Promise<void> => {
           asks([false, true], 'capture-city.palace-escape'),
           // What they were learning comes first.
           asks(['Writing', 'Pottery', 'Alphabet'], 'research.free-advance'),
+          asks([false, true], 'united-nations.hold-election'),
           asks(['Rome', 'Greece', null], 'united-nations.vote'),
         ];
 
@@ -849,14 +850,14 @@ const captureWithTalks = async (): Promise<void> => {
       };
 
     expect(
-      'waited for outside their own turn, talks are left as theirs to leave or no step taken, an offer is let pass, the Palace is moved, the first advance taken and nobody voted for',
+      'waited for outside their own turn, talks are left as theirs to leave or no step taken, an offer is let pass, the Palace is moved, the first advance taken, no election called and nobody voted for',
       await gone(() => humanClient!.wait(() => false)),
-      ['Terminate', undefined, false, false, true, 'Writing', null]
+      ['Terminate', undefined, false, false, true, 'Writing', null, null]
     );
     expect(
       'waited for in their own turn, what they are asked waits for them',
       await gone(() => humanClient!.wait(() => true)),
-      Array(7).fill('unsettled')
+      Array(8).fill('unsettled')
     );
 
     humanClient!.wait(() => false);
@@ -884,6 +885,11 @@ const captureWithTalks = async (): Promise<void> => {
       'played by the computer, talks under way are left too',
       played.slice(0, 2),
       ['Terminate', undefined]
+    );
+    expect(
+      'and no election is called, nor anybody voted for',
+      played.slice(-2),
+      [null, null]
     );
   }
 
