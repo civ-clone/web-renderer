@@ -91,8 +91,8 @@ const inSightOfAny = (
 
 /**
  * Whether the player sees something `unit` does between `tiles`: always, for the player's own units, and for a watcher
- *  of the whole map (a view with no players of its own); otherwise, only between squares the player knows, one of them
- *  in sight. Squares known is the cheap test, so it comes first.
+ *  of the whole map (a view with no players of its own); otherwise, only a unit that isn't hidden from them (a submarine),
+ *  between squares the player knows, one of them in sight. Squares known is the cheap test, so it comes first.
  */
 const seen = (
   unit: Unit,
@@ -101,7 +101,8 @@ const seen = (
 ): boolean =>
   ctx.view.owns(unit.player()) ||
   ctx.view.owners().length === 0 ||
-  (tiles.every((tile) => ctx.view.tile(tile) !== null) &&
+  (ctx.view.sees(unit) &&
+    tiles.every((tile) => ctx.view.tile(tile) !== null) &&
     inSightOfAny(tiles, ctx));
 
 /** Whether `action` took `unit` a step, to where it is now. */
@@ -172,7 +173,12 @@ export const registerMapEvents = (
 
       if (
         !ctx.view.owns(defender.player()) &&
-        !seen(attacker, [attacker.tile(), defender.tile()], ctx)
+        // Somebody attacking what the player can't see would show them it was there.
+        !(
+          ctx.view.owns(attacker.player()) ||
+          (ctx.view.sees(defender) &&
+            seen(attacker, [attacker.tile(), defender.tile()], ctx))
+        )
       ) {
         return;
       }

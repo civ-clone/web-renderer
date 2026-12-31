@@ -7,8 +7,14 @@ import Player from '@civ-clone/core-player/Player';
 import PlayerTile from '@civ-clone/core-player-world/PlayerTile';
 import PlayerWorld from '@civ-clone/core-player-world/PlayerWorld';
 import Tile from '@civ-clone/core-world/Tile';
+import Unit from '@civ-clone/core-unit/Unit';
 import hasMet, { HasMetDependencies } from '../lib/hasMet';
 import { hasEmbassy } from '@civ-clone/base-diplomacy/lib/embassy';
+import {
+  hidesUnits,
+  isSeenBy,
+  mayGoUnseen,
+} from '@civ-clone/base-unit-seen/lib/seen';
 import playerWithoutActions from '../lib/playerWithoutActions';
 
 export type View = {
@@ -32,9 +38,31 @@ export type View = {
   hasMet(other: Player): boolean;
   // Whether an embassy with them, held by whoever the view is of, brings news from inside their civilization (#1840).
   hasEmbassy(other: Player): boolean;
+  // Whether `unit`, on a tile the view knows, is seen there now: always, but where the rules hide some units from
+  //  others (`Seen`: Civilization III's submarines).
+  sees(unit: Unit): boolean;
+  // Whether `unit`, as it is now, is one that can be hidden from the view, seen or not: to look at again when what the
+  //  view's own units have in sight changes.
+  mayMiss(unit: Unit): boolean;
 };
 
 export type ViewDependencies = HasMetDependencies;
+
+// What `owners` see of others' units between them: any of them seeing one is enough. The first test is all it costs
+//  where the rules hide nothing.
+export const sightOf = (
+  owners: () => Player[],
+  { rules }: ViewDependencies
+): Pick<View, 'sees' | 'mayMiss'> => ({
+  sees: (unit) =>
+    rules === undefined ||
+    !hidesUnits(rules) ||
+    owners().some((owner) => isSeenBy(unit, owner, rules)),
+  mayMiss: (unit) =>
+    rules !== undefined &&
+    hidesUnits(rules) &&
+    owners().every((owner) => mayGoUnseen(unit, owner, rules)),
+});
 
 // Whether one player has an embassy with another: one established, or one the rules give (`HasEmbassy`).
 export const embassyWith = (
@@ -73,6 +101,7 @@ export const playerView = (
     hasSeen: (seen) => Boolean(tile(seen)),
     hasMet: (other) => hasMet(player(), other, dependencies),
     hasEmbassy: (other) => embassyWith(player(), other, dependencies),
+    ...sightOf(() => [player()], dependencies),
   };
 };
 

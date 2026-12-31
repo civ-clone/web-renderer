@@ -22,6 +22,8 @@ import Tile from '@civ-clone/core-world/Tile';
 import Unit from '@civ-clone/core-unit/Unit';
 import UnitAction from '@civ-clone/core-unit/Action';
 import Yield from '@civ-clone/core-yield/Yield';
+import { FURTHEST_SIGHT } from '@civ-clone/base-unit-seen/lib/submerged';
+import { hidesUnits } from '@civ-clone/base-unit-seen/lib/seen';
 import { defaultGame } from '@civ-clone/core-game/defaultGame';
 import isBarbarian from '@civ-clone/base-civilization-barbarian/isBarbarian';
 import Automation from '../Automation';
@@ -60,6 +62,8 @@ export type PatchEventsContext = Pick<
     // Every player, whose ages are worked out as the client starts (D9).
     players: 'entries';
     units: 'getByTile';
+    // Whether they hide any units from others.
+    rules: 'get';
   }> & {
     // Whether this is our turn, automated, read as each event happens: automation is turned on and off mid-game.
     automation: Pick<Automation, 'automatedTurn'>;
@@ -81,6 +85,21 @@ export const registerPatchEvents = (
 
       listeners.push([event, listener]);
     };
+
+  // What our units see of others' that can be hidden (submarines) has changed about `tiles`: those they may have come
+  //  into sight on, or gone out of it, go again. None where the rules hide nothing.
+  const lookAgain = (...tiles: Tile[]): void => {
+    if (!hidesUnits(ctx.rules)) {
+      return;
+    }
+
+    tiles
+      .flatMap((tile) => tile.getSurroundingArea(FURTHEST_SIGHT).entries())
+      .filter((tile: Tile) =>
+        ctx.units.getByTile(tile).some((unit: Unit) => ctx.view.mayMiss(unit))
+      )
+      .forEach((tile: Tile) => ctx.patches.tile(tile));
+  };
 
   // The squares whose rubble breaks down a little more, or goes, as a turn starts, sent again: the map draws it from
   //  the square (`AdditionalData/rubble.ts`). Those the player has seen.
@@ -167,6 +186,8 @@ export const registerPatchEvents = (
       if (!ctx.view.owns(unit.player())) {
         return;
       }
+
+      lookAgain(unit.tile());
 
       // The unit, the player's list of units, and its home city, which supports it (#411). Each is built when the
       //  patch is sent, so a unit gone by then, a Settlers that founded a city, isn't put back (#138).
@@ -258,6 +279,7 @@ export const registerPatchEvents = (
     }
 
     if (ctx.view.owns(unit.player())) {
+      lookAgain(unit.tile());
       ctx.patches.unit(unit);
     }
   });
@@ -273,6 +295,7 @@ export const registerPatchEvents = (
       ctx.patches.city(unit.city());
 
       if (ctx.view.owns(unit.player())) {
+        lookAgain(unit.tile());
         ctx.patches.playerKey('units', unit.player());
       }
     });
@@ -289,6 +312,10 @@ export const registerPatchEvents = (
 
       ctx.patches.tile(fromTile);
       ctx.patches.tile(toTile);
+
+      if (ctx.view.owns(unit.player())) {
+        lookAgain(action.from(), action.to());
+      }
 
       // A Settlers joining a city makes it grow, so the city goes out in full, as `city:grow` sends it. In the tile
       //  patch alone the city is a ref, and would keep the size the UI already has (#243).
@@ -665,6 +692,7 @@ export const registerPatchEvents = (
         return;
       }
 
+      lookAgain(unit.tile());
       ctx.patches.wholePlayer(
         filterToReference(PlayerWorld, PlayerTile, Tile, City)
       );

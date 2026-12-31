@@ -37,6 +37,7 @@
     "@civ-clone/base-unit-action-incite-revolt": "^0.1.1",
     "@civ-clone/base-unit-action-move": "^0.1.2",
     "@civ-clone/base-unit-action-steal-technology": "^0.1.0",
+    "@civ-clone/base-unit-seen": "^0.1.0",
     "@civ-clone/base-unit-trait-founds-cities": "^0.1.0",
     "@civ-clone/base-unit-trait-non-combatant": "^0.1.0",
     "@civ-clone/base-wonder": "^0.1.4",

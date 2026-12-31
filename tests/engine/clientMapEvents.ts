@@ -132,6 +132,7 @@ const player = (id: string, pageId: string = id) => ({
           view: {
             owners: () => (wholeMap ? [] : [ours]),
             owns: (owner: object) => !wholeMap && owner === ours,
+            sees: (unit: any) => !unit.unseen,
             tile: (square: object) => (square === unknown ? null : {}),
           },
           units: {
@@ -248,6 +249,33 @@ const player = (id: string, pageId: string = id) => ({
     },
     moved('Musketeers-1', 'Musketeers', 'Player-1', nearToo, near),
   ]);
+}
+
+// One hidden from the player (a submarine) isn't told of, in sight or not, but in a battle with them.
+{
+  const { emit, sent } = setUp(),
+    hide = (unit: any): any => Object.assign(unit, { unseen: true }),
+    submarine = hide(unitOf('Submarine', rival, near, 'UnknownUnit-20')),
+    cruiser = unitOf('Cruiser', other, near, 'UnknownUnit-21'),
+    frigate = unitOf('Frigate', ours, near, 'Frigate-1'),
+    destroyer = unitOf('Destroyer', ours, near, 'Destroyer-1');
+
+  step(emit, submarine, near, nearToo);
+  emit('unit:defeated', cruiser, submarine, attack(submarine));
+  emit('unit:defeated', submarine, cruiser, attack(cruiser));
+  expect('nothing of a hidden unit between others', sent, []);
+
+  emit('unit:defeated', frigate, submarine, attack(submarine));
+
+  // It sinks one of ours, and is sunk by another.
+  const second = hide(unitOf('Submarine', rival, near, 'UnknownUnit-22'));
+
+  emit('unit:defeated', second, destroyer, attack(destroyer));
+  expect(
+    'its battles with ours are told',
+    sent.map(({ kind }) => kind),
+    ['battle', 'battle']
+  );
 }
 
 // Not steps.

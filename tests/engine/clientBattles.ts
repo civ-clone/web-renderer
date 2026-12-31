@@ -76,6 +76,7 @@ const ours = { name: 'ours' },
           view: {
             owners: () => [ours],
             owns: (player: object) => player === ours,
+            sees: (unit: any) => !unit.unseen,
           },
           units: {
             getByPlayer: (player: object) => (player === ours ? scouts : []),
@@ -156,6 +157,21 @@ const ours = { name: 'ours' },
     { sound: ['melee'], won: false },
     { sound: ['bombing', 'gunfire'], won: true },
     { sound: ['gunfire'], won: true },
+  ]);
+}
+
+// One with a unit hidden from the player in it, either side, isn't heard, but for the player's own.
+{
+  const { defeated, sent } = battles(),
+    submarine = Object.assign(unit(rival, ['torpedo']), { unseen: true }),
+    cruiser = unit(other, ['gunfire']);
+
+  defeated(cruiser, submarine, attack(submarine));
+  defeated(submarine, cruiser, attack(cruiser));
+  expect('a hidden unit is not heard', sent, []);
+  defeated(unit(ours, ['gunfire']), submarine, attack(submarine));
+  expect('but in a battle with ours', sent, [
+    { sound: ['torpedo'], won: false },
   ]);
 }
 

@@ -83,8 +83,9 @@ export const battleSound = (
 
   if (
     neutral &&
-    !inSight(attacker.tile(), ctx) &&
-    !inSight(defender.tile(), ctx)
+    // One with a unit hidden from the player in it isn't heard, as it isn't seen.
+    (![attacker, defender].every((unit) => ctx.view.sees(unit)) ||
+      (!inSight(attacker.tile(), ctx) && !inSight(defender.tile(), ctx)))
   ) {
     return null;
   }
