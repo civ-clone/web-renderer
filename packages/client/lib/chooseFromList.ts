@@ -20,8 +20,13 @@ export const chooseFromListBody = (key: string, data: unknown): string =>
 
 // A choice with no label of its own shows its class name. A choice that is a plain value, such as the yes or no of
 //  Civ2's Palace escape (M2c, `capture-city.palace-escape`), has a label for each value, and shows the value without.
+//  None of the others (`null`, as a vote for nobody) has a label of its own beside theirs, which `choice.null` couldn't be.
 export const chooseFromListChoice = (key: string, value: unknown): string =>
-  typeof value === 'object' && value !== null
+  value === null
+    ? t(`ChooseFromList.${key}.none`, {
+        defaultValue: t('ChooseFromList.default.none'),
+      })
+    : typeof value === 'object'
     ? t(`ChooseFromList.${key}.choice`, {
         value,
         defaultValue: (value as { _?: string })._,

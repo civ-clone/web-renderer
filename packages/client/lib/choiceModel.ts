@@ -61,7 +61,11 @@ const TALKS = 'negotiation.next-step',
   // Picked on the page, among the choices offered (#15). Not a valid choice id, so it can't collide with one.
   RANDOM = '@random',
   // The lists whose choices are advances.
-  ADVANCES = ['capture-city.steal-advance', 'diplomacy.exchange-knowledge'],
+  ADVANCES = [
+    'capture-city.steal-advance',
+    'diplomacy.exchange-knowledge',
+    'research.free-advance',
+  ],
   nameOf = (value: unknown): string => (value as { _: string })._;
 
 /** Whether the list `key` is part of the talks: a step, or a choice made along the way (an advance to exchange). */
