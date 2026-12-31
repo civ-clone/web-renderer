@@ -484,6 +484,10 @@ i18next.addResources('en', 'default', {
   'Diplomat.arrives': '{{nation}} {{unit}} arrives in {{- city}}',
   'Diplomat.peace-treaty': 'We have signed a peace treaty with the {{nation}}!',
   'Diplomat.break-treaty': 'Break treaty',
+  // The same where two are at peace from the day they meet, so that it may break nothing they signed (Civ3).
+  'Diplomat.peace-treaty_standing-peace':
+    'We are at peace with the {{nation}}. This will start a war with them.',
+  'Diplomat.break-treaty_standing-peace': 'Go to war',
   'Diplomat.cancel-action': 'Cancel action',
   'Diplomat.incite.title': 'Incite a Revolt',
   'Diplomat.incite.body': `Dissidents in {{- city}} will revolt for {{cost, number}} ${yieldMark(
@@ -568,11 +572,15 @@ i18next.addResources('en', 'default', {
   'SneakAttack.body': `Are you sure you want to attack {{nation}}? (This will terminate your current peace treaty)`,
   // The same under a ceasefire (Civ2's rules, #2439).
   'SneakAttack.body_ceasefire': `Are you sure you want to attack {{nation}}? (This will break your ceasefire)`,
+  // The same under a peace nobody need have signed (Civ3's rules).
+  'SneakAttack.body_standing-peace':
+    'We are at peace with {{nation}}. Attacking them will start a war. Attack anyway?',
   // Attacking a player you've met and aren't at war with, but have no treaty with (Civ2, #1007).
   'UndeclaredAttack.title': 'Attack without war?',
   'UndeclaredAttack.body': `You are not at war with {{nation}}. Attacking them will start one. Attack anyway?`,
   // Moving onto, or pillaging, a treaty partner's land (#287).
   'Treaty.title': 'Peace treaty',
+  'Treaty.title_standing-peace': 'At peace',
   'TradeRoute.keep-moving': 'Keep moving',
   'TradeRoute.will-you': 'Will you?',
   // Where cities supply and demand goods (Civ2, #1087): whether this one wants what the unit carries.

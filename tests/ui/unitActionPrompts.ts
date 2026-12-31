@@ -1528,13 +1528,34 @@ const latest = () => {
 
   expect(
     'a sneak attack says whether it breaks a ceasefire or a peace treaty',
-    [undefined, 'peace', 'ceasefire'].map(attackedUnder),
+    [undefined, 'peace', 'ceasefire', 'standing-peace'].map(attackedUnder),
     [
       'Are you sure you want to attack Babylon? (This will terminate your current peace treaty)',
       'Are you sure you want to attack Babylon? (This will terminate your current peace treaty)',
       'Are you sure you want to attack Babylon? (This will break your ceasefire)',
+      'We are at peace with Babylon. Attacking them will start a war. Attack anyway?',
     ]
   );
+
+  // Civ3's peace may be one nobody signed, so its words speak of no treaty.
+  performWithPrompts(
+    attacker(1),
+    action(
+      'SneakMove',
+      { enemy: babylonian, treaty: 'standing-peace' },
+      enemyTile
+    ),
+    [],
+    perform
+  );
+  expect('a peace nobody signed is not called a treaty', shown(), {
+    title: 'At peace',
+    body: 'We are at peace with the Babylonians. This will start a war with them.',
+    options: [],
+    buttons: ['Cancel action', 'Go to war'],
+  });
+  press('Go to war');
+  expect('Go to war sends SneakMove', sent.slice(-1), ['SneakMove']);
 
   // The treaty window closes before the part-of-a-move question opens. Closed after it, it took the focus back from the
   //  question, so a second Enter dismissed the question without attacking. linkedom can't move focus, so this checks

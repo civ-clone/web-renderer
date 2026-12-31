@@ -506,10 +506,11 @@ const confirmSneak = (action: UnitAction, perform: Perform): void => {
         })
       : missionSneakActions.includes(name)
       ? plainText('Diplomat.peace-treaty', {
+          context: asked(action).treaty ?? '',
           nation: civilization(enemy, 'plural'),
         })
       : plainText('SneakAttack.body', {
-          // The treaty it breaks, where the rules say (Civ2's `treaty`, #2439): a peace unless there are words for it.
+          // What it breaks, where the rules say (Civ2's `treaty`, #2439): a peace treaty unless there are words for it.
           context: asked(action).treaty ?? '',
           nation: t(`${enemy.civilization._}.nation`, {
             defaultValue: enemy.civilization._,
@@ -518,7 +519,9 @@ const confirmSneak = (action: UnitAction, perform: Perform): void => {
         }),
     ...(missionSneakActions.includes(name)
       ? {
-          yes: plainText('Diplomat.break-treaty'),
+          yes: plainText('Diplomat.break-treaty', {
+            context: asked(action).treaty ?? '',
+          }),
           no: plainText('Diplomat.cancel-action'),
         }
       : {}),
@@ -537,9 +540,13 @@ const treatyWindow = (
   const { enemy } = asked(action) as EnemyAction,
     abort = actionsOnTile.find((tileAction) => tileAction._ === 'AbortMove');
 
+  // What it breaks, where the rules say: a peace treaty unless there are words for it, as for one nobody signed (Civ3).
+  const context = asked(action).treaty ?? '';
+
   return tell({
-    title: plainText('Treaty.title'),
+    title: plainText('Treaty.title', { context }),
     text: plainText('Diplomat.peace-treaty', {
+      context,
       nation: civilization(enemy, 'plural'),
     }),
     mustAnswer: true,
@@ -554,7 +561,7 @@ const treatyWindow = (
         },
       },
       {
-        label: plainText('Diplomat.break-treaty'),
+        label: plainText('Diplomat.break-treaty', { context }),
         does: () => breakTreaty(action, perform),
       },
     ],

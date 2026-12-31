@@ -111,6 +111,7 @@ const categories: [NoticeCategory, string[]][] = [
       'Civ3.aid',
       'Civ3.alliance',
       'Civ3.embargo',
+      'Civ3.peace-ended',
       // An agreement with another player that's over (#2133).
       'Deals',
       // Civ2's treaties, wars and Senate (M2d).

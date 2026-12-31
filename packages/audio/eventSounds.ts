@@ -109,6 +109,12 @@ export const notificationTune = (
     case 'Diplomacy.treaty-broken.unmet':
     case 'Diplomacy.treaty-broken-by-war':
     case 'Diplomacy.treaty-broken-by-war.unmet':
+    // Civ3's own: a peace ended, and a pact that takes us to war or brings another into one against us.
+    case 'Civ3.peace-ended.ours':
+    case 'Civ3.peace-ended.theirs':
+    case 'Civ3.aid.ours':
+    case 'Civ3.aid.against-us':
+    case 'Civ3.aid.against-us.unmet':
       return tunes.prepareForWar;
 
     case 'City.leader-celebration':
