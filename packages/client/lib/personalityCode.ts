@@ -60,4 +60,20 @@ export const personalityFromCode = (
   return { places, unknown };
 };
 
+/** Whether two codes put a seat at the same places, however each is written: in another order, or past the last step. */
+export const sameCode = (
+  a: string,
+  b: string,
+  scales: string[],
+  steps: number
+): boolean => {
+  const [first, second] = [a, b].map((code) => {
+    const { places, unknown } = personalityFromCode(code, scales, steps);
+
+    return unknown.length > 0 ? null : personalityCode(places, scales, steps);
+  });
+
+  return first !== null && first === second;
+};
+
 export default personalityCode;

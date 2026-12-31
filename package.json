@@ -445,6 +445,7 @@
     "test:game-setup-window": "node tools/run-suite.js ui gameSetupWindow",
     "test:game-setup-form": "node tools/run-suite.js ui gameSetupForm",
     "test:setup-personality": "node tools/run-suite.js ui setupPersonality",
+    "test:shared-personality": "node tools/run-suite.js ui sharedPersonality",
     "test:rule-set-controls": "node tools/run-suite.js ui ruleSets",
     "test:resume-game-window": "node tools/run-suite.js ui resumeGameWindow",
     "test:notification-bar": "node tools/run-suite.js ui notificationBar",

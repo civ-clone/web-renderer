@@ -187,7 +187,7 @@
   }
 
   // A seat's name; the personality's code (#2361) is as wide as its own column.
-  input[type='text']:not([name='personality-code']) {
+  input[type='text']:not([name^='personality-']) {
     width: 9em;
   }
 }
