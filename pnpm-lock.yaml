@@ -554,11 +554,11 @@ importers:
         specifier: github:civ-clone/civ2-world
         version: https://codeload.github.com/civ-clone/civ2-world/tar.gz/68b36ebea1ee0dc11376909cdf0853df6f1231db
       '@civ-clone/civ3':
-        specifier: github:civ-clone/civ3#0fb0ee7d6d8e8b35072d262e4bbfd18afe3d8382
-        version: https://codeload.github.com/civ-clone/civ3/tar.gz/0fb0ee7d6d8e8b35072d262e4bbfd18afe3d8382(0a3a7e39857815a443ba37a808528d8b)
+        specifier: github:civ-clone/civ3
+        version: https://codeload.github.com/civ-clone/civ3/tar.gz/0c9a615c40958d0c4cd9a662e2ef6a8679340547(1daa0c8c333e9e2476dd3a1634581def)
       '@civ-clone/civ3-asset-extractor':
         specifier: github:civ-clone/civ3-asset-extractor
-        version: https://codeload.github.com/civ-clone/civ3-asset-extractor/tar.gz/3455e19f5e35d99cbd98fa61cb084390a4f41dd6
+        version: https://codeload.github.com/civ-clone/civ3-asset-extractor/tar.gz/e9e596d32392c8c6c02c00f4beaa6f05f5d53a66
       '@civ-clone/civilizations':
         specifier: github:civ-clone/plugin-civilizations#e68b233f169f23bedc9ac2ebc9d7965603bcf29d&path:/packages/civilizations
         version: https://codeload.github.com/civ-clone/plugin-civilizations/tar.gz/e68b233f169f23bedc9ac2ebc9d7965603bcf29d#path:/packages/civilizations(d8d573a28165416bb6e497a1d1ab64e4)
@@ -3891,13 +3891,13 @@ packages:
     resolution: {gitHosted: true, integrity: sha512-+i3yGw7zKFCYfSd7rPTh3wPG0WyroCnpcrsZwzglyBBfNHL3r6DEIZH1DDviIQfiHIbEKUtMx22s7ehb0HRmdw==, tarball: https://codeload.github.com/civ-clone/civ2-world/tar.gz/68b36ebea1ee0dc11376909cdf0853df6f1231db}
     version: 0.1.13
 
-  '@civ-clone/civ3-asset-extractor@https://codeload.github.com/civ-clone/civ3-asset-extractor/tar.gz/3455e19f5e35d99cbd98fa61cb084390a4f41dd6':
-    resolution: {gitHosted: true, integrity: sha512-9MRva0uAN+8JtCvptZU9EFgpP9BaSGQnHhPAmBkC0qJH+1e9hlyeHLezK9lf8Cw7zGH2cLDMvOeyqcMDOqq2Sw==, tarball: https://codeload.github.com/civ-clone/civ3-asset-extractor/tar.gz/3455e19f5e35d99cbd98fa61cb084390a4f41dd6}
+  '@civ-clone/civ3-asset-extractor@https://codeload.github.com/civ-clone/civ3-asset-extractor/tar.gz/e9e596d32392c8c6c02c00f4beaa6f05f5d53a66':
+    resolution: {gitHosted: true, integrity: sha512-qU5rwAIwEzxV8I16Mfg7rVMVppshV5Lc8CPLfQ9Sgh83+OAnsdMkDfW4QuWARwZ7yvqLcmKwq1IaM41qrxK6+A==, tarball: https://codeload.github.com/civ-clone/civ3-asset-extractor/tar.gz/e9e596d32392c8c6c02c00f4beaa6f05f5d53a66}
     version: 0.1.0
     hasBin: true
 
-  '@civ-clone/civ3@https://codeload.github.com/civ-clone/civ3/tar.gz/0fb0ee7d6d8e8b35072d262e4bbfd18afe3d8382':
-    resolution: {gitHosted: true, integrity: sha512-mUnuGj+AIglPbXfqcoXcUsBYGNVgjGrMN0A8taHWYxg7iItGfhgjzTIOJsBYP/5ghEXGEbjMscosMvTd4Hr3RA==, tarball: https://codeload.github.com/civ-clone/civ3/tar.gz/0fb0ee7d6d8e8b35072d262e4bbfd18afe3d8382}
+  '@civ-clone/civ3@https://codeload.github.com/civ-clone/civ3/tar.gz/0c9a615c40958d0c4cd9a662e2ef6a8679340547':
+    resolution: {gitHosted: true, integrity: sha512-tH/8G2bNx1ajOeKDgJz2xcoDSScd+NOUHMKjY0zAebq0aGKryM4hWi9O9spl4LPzfM3c5h54FjO84ckESVgF6A==, tarball: https://codeload.github.com/civ-clone/civ3/tar.gz/0c9a615c40958d0c4cd9a662e2ef6a8679340547}
     version: 0.1.0
     peerDependencies:
       '@civ-clone/base-barbarians': ^0.1.1
@@ -4244,6 +4244,7 @@ packages:
       '@civ-clone/core-score': ^0.1.0
       '@civ-clone/core-spaceship': ^0.1.11
       '@civ-clone/core-strategy': ^0.1.6
+      '@civ-clone/core-strategy-ai-client': ^0.1.3
       '@civ-clone/core-terrain': ^0.1.4
       '@civ-clone/core-terrain-feature': ^0.1.5
       '@civ-clone/core-territory': ^0.1.3
@@ -12163,9 +12164,9 @@ snapshots:
       '@civ-clone/core-world-generator': 0.1.14
       '@civ-clone/core-yield': 0.1.6
 
-  '@civ-clone/civ3-asset-extractor@https://codeload.github.com/civ-clone/civ3-asset-extractor/tar.gz/3455e19f5e35d99cbd98fa61cb084390a4f41dd6': {}
+  '@civ-clone/civ3-asset-extractor@https://codeload.github.com/civ-clone/civ3-asset-extractor/tar.gz/e9e596d32392c8c6c02c00f4beaa6f05f5d53a66': {}
 
-  '@civ-clone/civ3@https://codeload.github.com/civ-clone/civ3/tar.gz/0fb0ee7d6d8e8b35072d262e4bbfd18afe3d8382(0a3a7e39857815a443ba37a808528d8b)':
+  '@civ-clone/civ3@https://codeload.github.com/civ-clone/civ3/tar.gz/0c9a615c40958d0c4cd9a662e2ef6a8679340547(1daa0c8c333e9e2476dd3a1634581def)':
     dependencies:
       '@civ-clone/base-barbarians': 0.1.1
       '@civ-clone/base-city-auto-build': 0.1.0
@@ -12511,6 +12512,7 @@ snapshots:
       '@civ-clone/core-score': 0.1.0
       '@civ-clone/core-spaceship': 0.1.11
       '@civ-clone/core-strategy': 0.1.6
+      '@civ-clone/core-strategy-ai-client': 0.1.3
       '@civ-clone/core-terrain': 0.1.4
       '@civ-clone/core-terrain-feature': 0.1.5
       '@civ-clone/core-territory': 0.1.3

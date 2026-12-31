@@ -913,7 +913,7 @@
     "@civ-clone/civ2-unit": "github:civ-clone/civ2-unit",
     "@civ-clone/civ2-wonder": "github:civ-clone/civ2-wonder",
     "@civ-clone/civ2-world": "github:civ-clone/civ2-world",
-    "@civ-clone/civ3": "github:civ-clone/civ3#0fb0ee7d6d8e8b35072d262e4bbfd18afe3d8382",
+    "@civ-clone/civ3": "github:civ-clone/civ3",
     "@civ-clone/civ3-asset-extractor": "github:civ-clone/civ3-asset-extractor",
     "@civ-clone/civilizations": "github:civ-clone/plugin-civilizations#e68b233f169f23bedc9ac2ebc9d7965603bcf29d&path:/packages/civilizations",
     "@civ-clone/civilizations-civ1": "github:civ-clone/plugin-civilizations#e68b233f169f23bedc9ac2ebc9d7965603bcf29d&path:/packages/civilizations-civ1",
