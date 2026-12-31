@@ -3683,6 +3683,67 @@ finished = true;
         ['Missing image: spec/fixtureunlooked.'],
       ]
     );
+
+    // Civ3's mountains stand taller than their tile, and would show behind a wonder that fills one and no more.
+    const { terrain: family } = stub.families,
+      tall = {
+        ...stub,
+        families: {
+          ...stub.families,
+          terrain: { ...family, anchors: { Hills: { x: 0, y: -8 } } },
+        },
+      },
+      onHills = (tileset: TilesetDescriptor, features: string[]) =>
+        drawn(
+          Landscape,
+          tileset,
+          makeWorld(5, 5, { '2,2': { terrain: 'Hills', features } }),
+          2,
+          2
+        ).some((call) => call.startsWith('land/hl/'));
+
+    expect(
+      'and it takes the place of its terrain’s own picture where that rises above the tile, but not where that fits it, nor where the pack has no picture of the wonder',
+      [
+        onHills(tall, ['FixturePeak']),
+        onHills(tall, []),
+        onHills(tall, ['FixtureReef']),
+        onHills(stub, ['FixturePeak']),
+      ],
+      [false, true, true, true]
+    );
+
+    // The hills beside it aren't drawn as running on into it (the stub joins `land/hl/…` by the sides that match).
+    const beside = (features: string[]) =>
+      drawn(
+        Landscape,
+        tall,
+        makeWorld(5, 5, {
+          '2,2': { terrain: 'Hills' },
+          '3,2': { terrain: 'Hills', features },
+        }),
+        2,
+        2
+      ).filter((call) => call.startsWith('land/hl/'));
+
+    expect(
+      'the same terrain beside it doesn’t join up with it, and does with one that has its picture',
+      [beside(['FixturePeak']), beside([])],
+      [['land/hl/alone@0,-16'], ['land/hl/e@0,-16']]
+    );
+    expect(
+      'and the ground is still drawn beneath it',
+      drawn(
+        Landscape,
+        tall,
+        makeWorld(5, 5, {
+          '2,2': { terrain: 'Hills', features: ['FixturePeak'] },
+        }),
+        2,
+        2
+      ).filter((call) => call.includes('@')),
+      ['ground/land@0,0', 'spec/fixturepeak@0,0']
+    );
   } finally {
     console.error = quiet;
     scope.dispose();

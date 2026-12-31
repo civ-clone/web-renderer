@@ -289,7 +289,9 @@ const terrainNamedArt = (
       return matches.some((match) =>
         match === '@water'
           ? isSea(beside)
-          : isTerrain(beside, match, terrain.features)
+          : isTerrain(beside, match, terrain.features) &&
+            // There's nothing to join up with where a wonder is drawn in its place.
+            !wonderHides(beside, match, view)
       );
     }),
     values = { terrain: names.terrain[name] ?? name.toLowerCase() },
@@ -353,6 +355,38 @@ const terrainNamedArt = (
   ];
 };
 
+/**
+ * Civ1 gives Forest and Tundra the same special, Game, but draws it as a doe on Forest and an antlered beast on Tundra
+ *  (#69): the tileset names the ones not named after the feature, by `Terrain:Feature`.
+ */
+const specialValues = (
+  tile: Tile,
+  feature: string,
+  names: TileArtView['tileset']['names']
+): { special: string } => ({
+  special:
+    names.special[`${tile.terrain._}:${feature}`] ?? feature.toLowerCase(),
+});
+
+/** The sprite a tileset names a special on `tile` by. */
+const specialSprite = (
+  tile: Tile,
+  feature: string,
+  { names, families: { special } }: TileArtView['tileset']
+): string => expandName(special.sprite, specialValues(tile, feature, names));
+
+/**
+ * Whether a game's plugin's natural wonder is drawn on `tile` in place of its terrain's own picture: where that rises above
+ *  the tile (Civ3's Mountains), it would stand out behind the wonder, which fills the tile and no more.
+ */
+const wonderHides = (tile: Tile, name: string, view: TileArtView): boolean =>
+  (view.tileset.families.terrain.anchors?.[name]?.y ?? 0) < 0 &&
+  tile.terrain.features.some(
+    ({ _: feature }) =>
+      naturalWonderLooks.has(feature) &&
+      view.hasSprite(specialSprite(tile, feature, view.tileset))
+  );
+
 const terrainArt = (tile: Tile, view: TileArtView): TileArt[] => {
   const { terrain } = view.tileset.families,
     { skip = [] } = terrain,
@@ -362,7 +396,11 @@ const terrainArt = (tile: Tile, view: TileArtView): TileArt[] => {
   return [
     // The terrains the base and the coast already draw (Civ1's Ocean): drawn again here, they would hide the coastline.
     //  Where that's the sea, it's all of it, whatever the rules call it (Civ3's Coast and Sea).
-    ...(skipped(name) || (isSea(tile) && skipped('Ocean')) ? [] : [name]),
+    ...(skipped(name) ||
+    (isSea(tile) && skipped('Ocean')) ||
+    wonderHides(tile, name, view)
+      ? []
+      : [name]),
     // Then the features the tileset draws as terrain of their own, over the tile's (Civ2's River, a feature on any land:
     //  over its forest, hills or mountains, as Civ2 draws it).
     ...(terrain.features ?? []).filter((feature) =>
@@ -424,19 +462,13 @@ const featuresArt = (tile: Tile, view: TileArtView): TileArt[] => {
         return [];
       }
 
-      // Civ1 gives Forest and Tundra the same special, Game, but draws it as a doe on Forest and an antlered beast on
-      //  Tundra (#69): the tileset names the ones not named after the feature, by `Terrain:Feature`.
-      const values = {
-        special:
-          names.special[`${tile.terrain._}:${feature}`] ??
-          feature.toLowerCase(),
-      };
+      const values = specialValues(tile, feature, names);
 
       // A game's plugin's natural wonder (`naturalWonderLooks`) is drawn as a special is, from its pack's sprite by the
       //  same name (`terrain/mountfuji` on Civ1's and Civ2's), which the plugin brings for the packs it suits
       //  (`pluginArt`): nothing, and nothing said, on a pack without one.
       return naturalWonderLooks.has(feature) &&
-        !view.hasSprite(expandName(special.sprite, values))
+        !view.hasSprite(specialSprite(tile, feature, view.tileset))
         ? []
         : familyArt(special, [], values, { anchor: feature });
     }),
