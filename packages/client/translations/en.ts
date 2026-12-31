@@ -245,8 +245,6 @@ i18next.addResources('en', 'default', {
   'Campaigns.lost': 'Chapter lost',
   'Campaigns.lost-body': 'The chapter is lost.',
   'Campaigns.next-chapter': 'Next chapter',
-  'Campaigns.score': 'Score',
-  'Campaigns.score-value': '{{score, number}}',
   'Campaigns.try-again': 'Try again',
   'Campaigns.won': 'Chapter won',
   'Campaigns.won-body': 'The chapter is won.',

@@ -11,7 +11,6 @@ import {
 } from './campaigns';
 import { EndedAway } from './gameOver';
 import { GameOverDetails } from '@civ-clone/ui-protocol/reports';
-import { enterHallOfFame, hallOfFameEntry } from './hallOfFame';
 import { Opened } from '@civ-clone/ui-platform/lib/opened';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { returnToMainMenu } from './mainMenu';
@@ -20,7 +19,8 @@ import { tell } from './messages';
 /**
  * Says how a campaign's chapter ended, in the campaign's own words, in place of how a game ended: won, where the person
  *  here won the game, which is kept, with the way on to the next; or lost, with the way to try again. Either way there
- *  is the campaign to go back to. `leaving` is called before the page leaves the game.
+ *  is the campaign to go back to. Its score is neither said nor entered in the Hall of Fame: it counts cities, wonders
+ *  and years, and a chapter is an afternoon's battle as often as not. `leaving` is called before the page leaves the game.
  *
  * Null, with nothing opened, for a game that is no chapter of a campaign there is here (`setCampaigns`), and for an
  *  ending that isn't the game's own: the others' game going on or ending after ours has, or a defeat in a game kept
@@ -77,13 +77,6 @@ export const openChapterEnding = (
       returnToMainMenu();
     };
 
-  // Its score is as good as any other game's.
-  const entry = hallOfFameEntry(details, Date.now());
-
-  if (entry !== null) {
-    enterHallOfFame(entry);
-  }
-
   return tell({
     title: chapterText(campaign, chapter, 'title'),
     text: [
@@ -119,18 +112,6 @@ export const openChapterEnding = (
     story: {
       topic: `campaign/${campaign.id}/${chapter.id}/${won ? 'won' : 'lost'}`,
       kicker: plainText(won ? 'Campaigns.won' : 'Campaigns.lost'),
-      ...(details.score === null
-        ? {}
-        : {
-            facts: [
-              {
-                label: plainText('Campaigns.score'),
-                value: plainText('Campaigns.score-value', {
-                  score: details.score.total,
-                }),
-              },
-            ],
-          }),
     },
   });
 };

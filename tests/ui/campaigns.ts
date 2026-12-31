@@ -987,7 +987,7 @@ const ending = (given: Partial<GameOverDetails>): GameOverDetails => ({
 
     expect(
       what(
-        'lost to another: its own words, the score, and the way to try again or to the campaign; nothing is won'
+        'lost to another: its own words, no score, and the way to try again or to the campaign; nothing is won'
       ),
       [lost.opened, story(), chaptersWon(CAMPAIGN)],
       [
@@ -996,7 +996,7 @@ const ending = (given: Partial<GameOverDetails>): GameOverDetails => ({
           kicker: 'Chapter lost',
           heading: 'The landing',
           text: ['You drowned.'],
-          facts: ['Score', '1,234'],
+          facts: [],
           picture: 'dist/landing.jpg',
           buttons: ['Try again', 'Campaign'],
         },
@@ -1054,7 +1054,7 @@ const ending = (given: Partial<GameOverDetails>): GameOverDetails => ({
         return [kicker, facts];
       }),
       [
-        ['Chapter lost', ['Score', '1,234']],
+        ['Chapter lost', []],
         ['Chapter lost', []],
       ]
     );
@@ -1069,7 +1069,7 @@ const ending = (given: Partial<GameOverDetails>): GameOverDetails => ({
           kicker: 'Chapter won',
           heading: 'The landing',
           text: ['You landed.'],
-          facts: ['Score', '1,234'],
+          facts: [],
           picture: 'dist/landed.jpg',
           buttons: ['Next chapter', 'Campaign'],
         },
@@ -1081,9 +1081,9 @@ const ending = (given: Partial<GameOverDetails>): GameOverDetails => ({
     chapterEnd({ ...at('landing'), winner: YOU, rating: 42 });
 
     expect(
-      what('one with a rating enters the Hall of Fame, as any game does'),
+      what('and none enters the Hall of Fame, whose scores are of whole games'),
       hallOfFame().map(({ score, rating }) => [score, rating]),
-      [[1234, 42]]
+      []
     );
 
     await press('Next chapter');
@@ -1233,20 +1233,6 @@ const ending = (given: Partial<GameOverDetails>): GameOverDetails => ({
         [['The chapter is won.'], ['Campaign']],
         [['The chapter is won.'], ['Campaign']],
       ]
-    );
-
-    await i18next.changeLanguage('de');
-    chapterEnd(at('landing'));
-
-    const inGerman = story().facts[1];
-
-    top().remove();
-    await i18next.changeLanguage('en');
-
-    expect(
-      what('the score is written as the page’s language has it'),
-      inGerman,
-      '1.234'
     );
   }
 
