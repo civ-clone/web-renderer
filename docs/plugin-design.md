@@ -119,6 +119,45 @@ Each package declares its part:
   unless it says otherwise. Neither `defaultSet` nor `setForSavesWithoutOne` may be one, nor the `original` of a set
   New Game offers, though it may name a game New Game offers as its own `original`. A set can't be both `hidden` and
   `offered: false`: a hidden set is offered once its art is imported.
+- **`listed: false`** in a set's `scenario` leaves it out of the Scenarios menu, for one that is only a campaign's
+  chapter. It is still a scenario, told to the page and started as any other.
+- **A campaign** is scenarios played one after another. Each chapter is a new game: nothing is carried over but that it
+  was won. Any package installed may declare one, a set's plugin, a library or a UI package:
+
+  ```json
+  "civ-clone": {
+    "campaign": {
+      "id": "the-long-war",
+      "chapters": [
+        { "id": "landing", "set": "long-war-landing", "seat": "Greek" },
+        { "id": "siege", "set": "long-war-siege", "seat": "Greek" }
+      ]
+    }
+  }
+  ```
+
+  A chapter's `set` is an installed set that is a scenario, and its `seat` the civilization it's played as, a seat of
+  that scenario's a person may play (`choosable`). Chapters may share a set. Ids are written as a set's are, a
+  chapter's unique in its campaign. Anything else stops the build, saying why (`tools/lib/campaigns.js`). A package
+  declares one set, so a campaign of several needs a package for each, one of them declaring the campaign.
+
+  - **Not offered yet:** a page has campaigns only under `?campaigns=1`. Without it there is no menu item, nothing is
+    kept, and a chapter's game that is loaded ends as any scenario does.
+  - **Its words** are translations: `Campaign.<id>.name`, `.description` (a line for the list) and `.introduction`
+    (optional: the description stands in for it), and for each chapter `Campaign.<id>.chapters.<chapter>.title`,
+    `.when` (optional), `.briefing`, `.won` and `.lost`. A blank line starts a paragraph. The page needs them before
+    any game, so they go in the UI package's `translations` part.
+  - **Its look** is the UI package's `campaigns` part (`civ-clone.ui.campaigns`), loaded with the menu: a module whose
+    default export is a `StoryStyle`, or a list of them, as `storyStyles` takes. Its topics are `campaign/<id>`,
+    `campaign/<id>/<chapter>/briefing`, `/won` and `/lost`, and a picture is used for those under it too, so one for
+    `campaign/<id>/<chapter>` does for all three.
+  - **Which chapter a game is** is said as it starts (the `campaign` option), and kept in its saves and its ending as
+    `campaign: { id, chapter }`, so a save loaded later still counts. Which are won is the browser's (`civ.campaigns`).
+  - **How a chapter's game differs,** where the page has campaigns and it's played as its own `seat`: its briefing stands in for the welcome window, each turn waits for the player to
+    end it, whatever they have chosen in Options, and it ends on the chapter's `won` or `lost` words, with no score and
+    no entry in the Hall of Fame. Where people are away from the game, who are sent its ending from the window every game
+    has, it ends as any game does, though a chapter won is kept.
+
 - **Class names are unique.** What reaches the page as an object's type is its class's name
   (`core-data-object/DataObject.ts`), and the worker and the page match actions, sprites and translations on it. A
   class's `static type`, which `MonarchyAdvance` uses to keep saves apart, doesn't travel. So a plugin's classes must
@@ -380,6 +419,7 @@ The aim is that a plugin ships as little worker code as possible, and that no ne
   contribute('@civ-clone/ui-religion', {
     actionHandlers: [[AdoptReligion, adopt], [ChooseBelief, choose]],
     notifications: [['religion:founded', (ctx, religion) => …]], // as the set's worker rules give theirs
+    // the notices a scenario's game does without, as ui-norman-conquest has a battle's: `untold: ['Unit.defeated']`
     foreign: { City: { religion: (city) => … } }, // what another player's city shows, by key
     // a unit's order for its own tile, given whether or not the unit is active or has moves left, while the player is
     //  offered the action for it: `unitOrders: [[PromotionAvailable, PromoteUnit]]`, as ui-promotions does
@@ -537,7 +577,8 @@ Built so far:
   bar follow), a `seal` of a
   character or two, and `pictures` by topic, each used for the topics under it too. Without a style a story is in the
   interface's own colours. A picture is 5 by 2 (1280 by 512 is plenty) and a `.jpg`, which the build writes as a file
-  of its own, fetched when the story is opened; a `.png` would be put in the game's script for everyone. The panel
+  of its own, fetched when the story is opened; a `.png` would be put in the game's script for everyone. A story's
+  `choices` are what it leads to, each a button that closes it, ticked where it's done and dead where it's locked. The panel
   itself is `storyPanel` in `@civ-clone/ui-component-story`, which knows nothing of the game or of windows, for
   anything else with a story to tell.
 - **What another's city opens.** `cityWindows`, in `@civ-clone/ui-client/lib/cityWindows`: what choosing a city that isn't
@@ -664,7 +705,11 @@ size})` straight after the unit and its letter, in a square at the tile's top ri
 - **Part years.** A game whose turn is part of a year (a scenario's two turns to the year) is told to the page as
   `GameData.yearsPerTurn`, read from the game's own calendar (`partYearsPerTurn` in `ui-worker-client`), and with an
   ending, a save's details and a first meeting's year. `yearLabel` takes it: with 0.5 the two turns are "Early 200 CE"
-  and "Late 200 CE". A game of whole years is told nothing and says its years as it always has.
+  and "Late 200 CE". A game of whole years is told nothing and says its years as it always has. A turn of thirty
+  days or less is told by its date, "14 October 1066", and one shorter than a day by its time too. The year's fraction
+  is the part of its days gone, counted from 0 on 1 January: 14 October 1066 at 9:00 is 1066 + (286 + 9/24)/365. A year
+  has 366 days where it is a leap year by the Julian calendar. A calendar of days must step 1/365 of a year (1/366 in a
+  leap year), never 1/365.25, or a date is said twice.
 - **Landmarks (#2124).** The named parts of a map a plugin defines with `@civ-clone/core-landmark` (a river, a
   mountain range, a plain, a sea) the page shows itself, whoever defined them, and only as far as the player's own
   `landmarks` data holds them: those they have seen any of, and of each the tiles they have seen. The worker keeps that

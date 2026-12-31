@@ -76,22 +76,26 @@ export const mainMenuExtras = (): MainMenuExtra[] =>
   extras.filter(({ shown }) => shown?.() ?? true);
 
 let newGame: (() => void) | null = null,
-  setUpGame: SetUpGame | null = null;
+  setUpGame: SetUpGame | null = null,
+  takeMenuAway: (() => void) | null = null;
 
 const newGameListeners = new Set<() => void>();
 
 /**
  * The way to ask which new game to start, while the menu that asks is up, and the way to its setup (`SetUpGame`). Returns
- *  what withdraws them, if they are still the way.
+ *  what withdraws them, if they are still the way. `finished` takes the menu away, for a game started from elsewhere over
+ *  it (`mainMenuFinished`), as the menu's own is.
  */
 export const provideNewGame = (
   ask: (() => void) | null,
-  setUp: SetUpGame | null = null
+  setUp: SetUpGame | null = null,
+  finished: (() => void) | null = null
 ): (() => void) => {
   const changed = (newGame === null) !== (ask === null);
 
   newGame = ask;
   setUpGame = ask === null ? null : setUp;
+  takeMenuAway = ask === null ? null : finished;
 
   if (changed) {
     [...newGameListeners].forEach((listener) => listener());
@@ -101,6 +105,7 @@ export const provideNewGame = (
     if (newGame === ask && ask !== null) {
       newGame = null;
       setUpGame = null;
+      takeMenuAway = null;
 
       [...newGameListeners].forEach((listener) => listener());
     }
@@ -116,6 +121,9 @@ export const onNewGameWay = (listener: () => void): (() => void) => {
 
   return (): void => void newGameListeners.delete(listener);
 };
+
+/** Takes away the menu that is up, if one is: for what starts a game over it from somewhere other than its items. */
+export const mainMenuFinished = (): void => takeMenuAway?.();
 
 let startingNewGame = false;
 

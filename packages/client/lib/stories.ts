@@ -10,6 +10,17 @@ import bundledFile from '@civ-clone/ui-platform/lib/bundledFile';
 /** Something said under a story, "Reward", "50 gold", with its picture. */
 export type StoryFact = { label: string; value: string; picture?: Picture };
 
+/**
+ * Something a story leads to, chosen from a list under it, as a campaign's chapters are: what it's called, a line about
+ *  it, and how it stands. One that is `locked` can't be chosen yet, and says so.
+ */
+export type StoryChoice = {
+  label: string;
+  detail?: string;
+  state: 'done' | 'open' | 'locked';
+  does: () => void;
+};
+
 /** What makes a notice a story. */
 export interface Story {
   /**
@@ -24,6 +35,8 @@ export interface Story {
   /** What there is to do, each ticked once it's done, said over the facts. */
   checks?: ShownCheck[];
   facts?: StoryFact[];
+  /** What it leads to, over the facts. Choosing one closes the story, and then does it. */
+  choices?: StoryChoice[];
 }
 
 /** A picture for a story: an image's address, a file's or a data URL, and what it shows if the words don't say. */

@@ -7,6 +7,7 @@ const {
   followedDependencies,
   resolvePluginSets,
 } = require('./tools/lib/pluginSets');
+const { campaignsIn } = require('./tools/lib/campaigns');
 const { pluginEntrypoints } = require('./tools/lib/pluginEntrypoints');
 const {
   uiPackageFiles,
@@ -87,8 +88,7 @@ const config = require('./package.json')['civ-clone'] ?? {},
 
 // The UI packages installed with a worker part (#1819), each part of any game that has what it waits for. Found where
 //  the plugins are, the frontend's own `ui-` packages among them, which have none.
-const { packages: uiPackages, problems: uiProblems } = uiPackagesIn(
-  [
+const directories = [
     ...new Set(
       (config.paths ?? ['node_modules/@civ-clone/*']).flatMap(
         (pattern) =>
@@ -98,13 +98,21 @@ const { packages: uiPackages, problems: uiProblems } = uiPackagesIn(
   ]
     .filter((pathName) => !excluded.has(path.basename(pathName)))
     .sort(),
-  (name) =>
-    fsModule.existsSync(
-      path.join(__dirname, 'node_modules', name, 'package.json')
-    )
+  { packages: uiPackages, problems: uiProblems } = uiPackagesIn(
+    directories,
+    (name) =>
+      fsModule.existsSync(
+        path.join(__dirname, 'node_modules', name, 'package.json')
+      )
+  );
+
+// And the campaigns, each played on scenarios among those sets, whichever package declares it.
+const { campaigns, problems: campaignProblems } = campaignsIn(
+  directories,
+  sets
 );
 
-problems.push(...uiProblems);
+problems.push(...uiProblems, ...campaignProblems);
 
 // The libraries a game reaches are only asked about by a plugin or UI package that waits for one (`when`), so only
 //  those are written: all of them would be a quarter of the file.
@@ -241,10 +249,17 @@ write(
     defaultSet.id
   )};\n\n// And the sets New Game doesn't offer (#2352), by id.\nexport const unofferedSets: string[] = ${JSON.stringify(
     sets.filter(({ offered }) => !offered).map(({ id }) => id)
-  )};\n\n// Those of them that are scenarios (#2353), each with the art packs it needs one of: the main menu offers\n//  Scenarios while there is one this page can draw, without asking the worker.\nexport const scenarios: { id: string; tilesets: string[] }[] = ${JSON.stringify(
+  )};\n\n// Those of them that are scenarios (#2353), each with the art packs it needs one of: the main menu offers\n//  Scenarios while there is one this page can draw, without asking the worker.\nexport const scenarios: { id: string; tilesets: string[]; listed?: boolean }[] = ${JSON.stringify(
     sets
       .filter(({ scenario }) => scenario !== null)
-      .map(({ id, tilesets }) => ({ id, tilesets }))
+      .map(({ id, tilesets, scenario }) => ({
+        id,
+        tilesets,
+        // Only played as a chapter of a campaign, and not in the Scenarios menu.
+        ...(scenario.listed === false ? { listed: false } : {}),
+      }))
+  )};\n\n// The campaigns: each its chapters, in order, a scenario of those each and who it is played as.\nexport const campaigns: { id: string; chapters: { id: string; set: string; seat: string }[] }[] = ${JSON.stringify(
+    campaigns
   )};\n`
 );
 
@@ -291,6 +306,7 @@ const sets: {
   scenario: {
     seats: { civilization: string; leader?: string; choosable: boolean }[];
     topologyId?: string;
+    listed?: boolean;
   } | null;
   manifest: { [name: string]: string };
 }[] = ${JSON.stringify(

@@ -1,3 +1,4 @@
+import { chapterPlayed } from '@civ-clone/ui-client/lib/campaigns';
 import { loadGameLacks } from '@civ-clone/ui-client/lib/gameLacks';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { closeWindowsToTheMap } from '@civ-clone/ui-component-window/Window';
@@ -296,6 +297,7 @@ export class GameSession {
       //  have their keys first.
       const objectives = followObjectives(this.#scope, {
         player: () => this.#gameState.data().player,
+        yearsPerTurn: () => this.#gameState.data()?.yearsPerTurn ?? null,
         onUpdated: (listener) => this.#gameState.onUpdated(listener),
         notify: (notification) => this.#gameNotification(notification),
         open: (id) =>
@@ -512,6 +514,15 @@ export class GameSession {
     this.#deps.transportDisposers.push((): void => tips.dispose());
   }
 
+  // Whether the game is a campaign's chapter, as this page has them, for whoever plays it here.
+  #isChapter(): boolean {
+    const data = this.#gameState.data();
+
+    return (
+      chapterPlayed(data?.campaign, data?.player?.civilization?._) !== null
+    );
+  }
+
   // The welcome window, for a new game.
   #welcome(): void {
     const gameState = this.#gameState,
@@ -520,8 +531,10 @@ export class GameSession {
     // Only for a new game: "you have risen" is an introduction, and a
     // loaded game has already had one. A watched game is nobody's to be welcomed to. Nor is one well under way, which
     //  a page that joins somebody else's game (#162) can be sent: one loaded there (#2128), or come back to.
+    //  Nor is a campaign's chapter, whose briefing has said who you are and what for.
     if (
       this.#deps.pendingSave === null &&
+      !this.#isChapter() &&
       !this.#observing &&
       Number(gameState.data()?.turn?.value ?? 0) <= 1
     ) {
@@ -737,7 +750,8 @@ export class GameSession {
         // The cheat items (#863): the debug code's, as the menu can't reach the game's.
         (): GameMenuItem[] => cheatRows(portal, transport),
         this.#nobodys,
-        (): boolean => gameState.data()?.shared === true
+        (): boolean => gameState.data()?.shared === true,
+        (): boolean => this.#isChapter()
       );
 
     this.#saves = saves;

@@ -70,7 +70,11 @@ export class MainMenu extends Element {
         ).catch(unlessRequestFailed);
 
     // For whatever starts a new game from somewhere other than this menu's own button (`openNewGame`).
-    this.#withdrawNewGame = provideNewGame(playable ? newGame : null, setUp);
+    this.#withdrawNewGame = provideNewGame(
+      playable ? newGame : null,
+      setUp,
+      () => this.remove()
+    );
 
     why.textContent = reason ?? '';
     why.hidden = playable;

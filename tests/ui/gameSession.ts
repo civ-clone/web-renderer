@@ -66,6 +66,7 @@ import {
   unitActionPrompts,
 } from '@civ-clone/ui-client/lib/unitActionPrompts';
 import { ObjectMap, PlainObject } from '@civ-clone/core-data-object/DataObject';
+import { setCampaigns } from '@civ-clone/ui-client/lib/campaigns';
 import { instance as options } from '@civ-clone/ui-platform/GameOptionsRegistry';
 
 // What is looked at is the window both interfaces draw them as.
@@ -1328,6 +1329,54 @@ const run = async (): Promise<void> => {
     alert: (message: string) => alerts.push(message),
     location: { reload: () => reloads++ },
   });
+
+  // A campaign's chapter is a new game, but its briefing has already said who you are.
+  document.querySelectorAll('.welcome').forEach((welcome) => welcome.remove());
+
+  const chapterMap = makeMap(1),
+    start = (map: ReturnType<typeof makeMap>): void =>
+      new GameSession({
+        elements,
+        transport,
+        notifications: new Notifications(),
+        notices: new Notices(),
+        haltedUnits: new HaltedUnits(),
+        debugFlags: new DebugFlags(false),
+        notificationBar: new NotificationBar(elements.notificationArea),
+        pendingSave: null,
+        cheatsEnabled: false,
+        setGameStarted: (): void => {},
+        transportDisposers: [],
+      }).start(map);
+
+  (chapterMap.hierarchy as PlainObject).campaign = {
+    id: 'fixture-campaign',
+    chapter: 'landing',
+  };
+  setCampaigns([
+    {
+      id: 'fixture-campaign',
+      chapters: [{ id: 'landing', set: 'fixture', seat: 'Egyptian' }],
+    },
+  ]);
+  start(chapterMap);
+
+  expect(
+    'a chapter of a campaign is not welcomed',
+    document.querySelectorAll('.welcome').length,
+    0
+  );
+
+  start(makeMap(1));
+  setCampaigns([]);
+
+  expect(
+    'and any other new game is',
+    document.querySelectorAll('.welcome').length,
+    1
+  );
+
+  document.querySelectorAll('.welcome').forEach((welcome) => welcome.remove());
 
   const hexMap = makeMap(1),
     receiversBefore = receivers.length;

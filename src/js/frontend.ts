@@ -23,15 +23,25 @@ import {
 } from '@civ-clone/ui-menus/lib/pluginSets';
 import { setScenarios } from '@civ-clone/ui-menus/lib/scenarios';
 import { multiplayerMenuExtra } from '@civ-clone/ui-menus/components/multiplayer';
+import {
+  campaignsMenuExtra,
+  followCampaigns,
+} from '@civ-clone/ui-menus/components/campaigns';
 import { scenariosMenuExtra } from '@civ-clone/ui-menus/components/scenarios';
 import {
+  campaignsAsked,
+  setCampaigns,
+} from '@civ-clone/ui-client/lib/campaigns';
+import useCampaignLooks from '@civ-clone/ui-client/lib/campaignLooks';
+import {
+  campaigns,
   defaultSet,
   installedAddOns,
   scenarios,
   unofferedSets,
 } from './addOns';
 import { setUiPageParts } from '@civ-clone/ui-game/lib/uiPackages';
-import uiPageParts from './uiPackages';
+import uiPageParts, { uiCampaignLooks } from './uiPackages';
 import GuestWorker from '@civ-clone/ui-network/GuestWorker';
 import { NotificationWindow } from '@civ-clone/ui-component-window/NotificationWindow';
 import HostWindow from '@civ-clone/ui-network/components/HostWindow';
@@ -90,6 +100,15 @@ if (civ3Asked(window.location.search)) {
 setScenarios(scenarios);
 // What the UI packages bring to the page (#1823), started in each game that has them.
 setUiPageParts(uiPageParts);
+
+// Campaigns, scenarios played one after another, not offered yet: only under `?campaigns=1`. Without it the page has none,
+//  so nothing shows one, and a chapter's game that is loaded ends as any scenario does.
+const campaigning = campaignsAsked(window.location.search);
+
+if (campaigning) {
+  setCampaigns(campaigns);
+  useCampaignLooks(uiCampaignLooks);
+}
 
 // One worker plays one set of plugins (#668): a new game with another set gets a new worker, in this one's place, and
 //  is told again what the page told this one (`setOption`: the debug panel's automation).
@@ -233,6 +252,12 @@ if (joining) {
 
   // Scenarios (#2353), beside New Game in either interface's menu, while there is one to play here.
   addMainMenuExtra(scenariosMenuExtra(() => transport));
+
+  if (campaigning) {
+    addMainMenuExtra(campaignsMenuExtra(() => transport));
+    // And what a chapter's ending leads to, once the menu is back.
+    followCampaigns(() => transport);
+  }
 
   if (network) {
     addMainMenuExtra(

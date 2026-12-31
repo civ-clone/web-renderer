@@ -131,6 +131,25 @@ const setup = (
   check('and is once it has been', sent() === 1);
 }
 
+// A game whose turns only the player ends, as a campaign's chapter: nothing left to do or not.
+{
+  let byHand = true;
+
+  const { flow, sent } = setup({ byHand: () => byHand });
+
+  flow.check();
+
+  check(
+    'a turn that only the player ends is not ended for them',
+    sent() === 0 && !flow.pending()
+  );
+
+  byHand = false;
+  flow.check();
+
+  check('and is where the game leaves it to the option', sent() === 1);
+}
+
 // Sent once, until answered.
 {
   const { endingTurn, flow, order, sent } = setup();

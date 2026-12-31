@@ -1,4 +1,5 @@
 // The reports' rows as the worker sends them (#825): the worker works them out, the page only draws them.
+import { GameChapter } from './lib/campaign';
 import { UnitStats } from './civilopedia';
 
 // One row as the UI gets it. Nothing in it identifies an unmet civilization: no id, and no name or colours, only its
@@ -219,6 +220,8 @@ export type GameOverDetails = {
   keepPlaying: boolean;
   // Which game ended, as its saves say it (`SaveDetails`).
   game?: string;
+  // Which chapter of a campaign the game was, where it was one, as it was started or its save says.
+  campaign?: GameChapter;
   // Your civilization is destroyed and the game goes on for the other people in it (#2347): it has not ended.
   goesOn?: true;
   // The game has ended for the people who went on with it after your civilization was destroyed (#2347).

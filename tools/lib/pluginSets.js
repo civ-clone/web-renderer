@@ -4,7 +4,8 @@
 //
 //   sets: { [id]: { plugins: string[], extends?: string, rules?: string, hidden?: boolean, offered?: boolean,
 //    tileset?: string | string[], original?: string, addOns?: string[], defaultAddOns?: string[],
-//    scenario?: { seats: { civilization: string, leader?: string, choosable: boolean }[], topologyId?: string } } }
+//    scenario?: { seats: { civilization: string, leader?: string, choosable: boolean }[], topologyId?: string,
+//     listed?: boolean } } }
 //   plugins: [{ name, dependencies: string[], conflicts: string[], importsOnly?: string[], addOn?: { id: string },
 //    when?: string[], set?: { id: string, …what a set has } }], every plugin installed
 //   dependenciesOf: (name) => string[] | null, any other installed package's, or null for one that isn't installed
@@ -65,7 +66,8 @@
 //
 // A set that is a **scenario** (`scenario`, #2353) says what the page needs of it before a game exists, to offer it in
 //  the Scenarios menu and to start it: its seats, in the order the game seats them, each a civilization and its
-//  leader by class name, and whether a person may play it; and the grid its map is on, when that isn't square. The
+//  leader by class name, and whether a person may play it; and the grid its map is on, when that isn't square. One that
+//  is only played as a chapter of a campaign (`tools/lib/campaigns.js`) says `listed: false`, and isn't in that menu. The
 //  page sends exactly those seats, one of them a person's. It is the set's own setting, as `offered` is, and a
 //  scenario is a set New Game doesn't offer (`offered: false`). A set whose plugin doesn't say it yet may have it
 //  said for it by the host, in `scenarios` (the root's `civ-clone.scenarios`, by set id): only for a set a plugin
@@ -115,7 +117,7 @@ const scenarioProblem = (scenario) => {
     return 'which isn\'t `{ "seats": [ … ] }`';
   }
 
-  const { seats, topologyId } = scenario;
+  const { seats, topologyId, listed } = scenario;
 
   if (!Array.isArray(seats) || seats.length === 0) {
     return 'which has no `seats`';
@@ -149,17 +151,23 @@ const scenarioProblem = (scenario) => {
     return "whose `topologyId` isn't a grid's id";
   }
 
+  if (listed !== undefined && typeof listed !== 'boolean') {
+    return "whose `listed` isn't true or false";
+  }
+
   return null;
 };
 
 // A scenario as the build records it: what the page reads, and nothing else a declaration happens to hold.
-const scenarioOf = ({ seats, topologyId }) => ({
+const scenarioOf = ({ seats, topologyId, listed }) => ({
   seats: seats.map(({ civilization, leader, choosable }) => ({
     civilization,
     ...(leader === undefined ? {} : { leader }),
     choosable,
   })),
   ...(topologyId === undefined ? {} : { topologyId }),
+  // Said only where it is left out of the Scenarios menu.
+  ...(listed === false ? { listed } : {}),
 });
 
 const resolvePluginSets = (
@@ -1008,6 +1016,8 @@ const defaultSetProblems = (config, sets) =>
   });
 
 module.exports = {
+  SET_ID,
+  SET_ID_RULE,
   byName,
   defaultSetProblems,
   followedDependencies,

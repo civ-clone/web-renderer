@@ -4,6 +4,7 @@
 //  the game is carried over and handed back; what `start` returns stops it all; and once disposed nothing is drawn or
 //  sent.
 
+import { setCampaigns } from '@civ-clone/ui-client/lib/campaigns';
 import GameCore, {
   GameCorePage,
   GameCorePorts,
@@ -66,12 +67,14 @@ const makeMap = (
     'Player-1': {
       _: 'Player',
       id: 'Player-1',
+      civilization: ref('Civilization-1'),
       actions: [...actions, ...optional].map(ref),
       mandatoryActions: actions.map(ref),
       cities: [],
       units: [ref('Unit-1')],
       world: ref('World-1'),
     },
+    'Civilization-1': { _: 'Norman', id: 'Civilization-1' },
     'World-1': { _: 'PlayerWorld', id: 'World-1', tiles: [ref('Tile-1')] },
     'Tile-1': { _: 'PlayerTile', id: 'Tile-1', x: 0, y: 0 },
     'Unit-1': { _: 'Unit', id: 'Unit-1', tile: ref('Tile-1') },
@@ -85,7 +88,12 @@ const makeMap = (
   },
 });
 
-const setup = (actions: string[], optional: string[] = [], loaded = false) => {
+const setup = (
+  actions: string[],
+  optional: string[] = [],
+  loaded = false,
+  chapter = false
+) => {
   const log: string[] = [],
     receivers = new Map<string, (value: any) => void>(),
     frames = new Map<number, () => void>();
@@ -155,7 +163,19 @@ const setup = (actions: string[], optional: string[] = [], loaded = false) => {
         cancel: (frame: number): void => void frames.delete(frame),
       },
     } as unknown as GameCorePorts,
-    core = new GameCore(makeMap(actions, optional), ports);
+    map = makeMap(actions, optional),
+    core = new GameCore(
+      chapter
+        ? {
+            ...map,
+            hierarchy: {
+              ...map.hierarchy,
+              campaign: { id: 'fixture-campaign', chapter: 'landing' },
+            },
+          }
+        : map,
+      ports
+    );
 
   return {
     core,
@@ -275,6 +295,37 @@ const setup = (actions: string[], optional: string[] = [], loaded = false) => {
     'kept for the reload, and dropped if it never comes',
     [kept, stored.size],
     [1, 0]
+  );
+}
+
+// A chapter of a campaign is the player's to end the turns of, whatever the option says.
+{
+  const endsItself = (seat: string | null): boolean => {
+    setCampaigns(
+      seat === null
+        ? []
+        : [
+            {
+              id: 'fixture-campaign',
+              chapters: [{ id: 'landing', set: 'fixture', seat }],
+            },
+          ]
+    );
+
+    const { core, send, told, units } = setup(['EndTurn'], [], false, true);
+
+    core.start(units);
+    told();
+
+    return [...send('turnStarted'), ...send('gameDataPatch', [])].includes(
+      'send:action,EndTurn'
+    );
+  };
+
+  expect(
+    'a chapter’s turn waits for the player with nothing left to do in it, where the page has campaigns and it’s played as its own side, and no other’s does',
+    [endsItself('Norman'), endsItself('English'), endsItself(null)],
+    [false, true, true]
   );
 }
 

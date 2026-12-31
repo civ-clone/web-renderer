@@ -1,11 +1,22 @@
 import checkList, { Check } from '@civ-clone/ui-widgets/lib/checkList';
+import { glyph } from '@civ-clone/ui-platform/lib/glyphs';
+import { h } from '@civ-clone/ui-widgets/lib/html';
 import { s } from '@dom111/element';
+import { t } from 'i18next';
 
 /** One thing said under a story: what it is, and what it comes to, after an icon where it has one. */
 export interface StoryPanelFact {
   label: string;
   value: string;
   icon?: Node;
+}
+
+/** Something to choose under a story: what it's called, a line about it, and whether it's done or can't be yet. */
+export interface StoryPanelChoice {
+  label: string;
+  detail?: string;
+  state: 'done' | 'open' | 'locked';
+  choose: () => void;
 }
 
 /** The colours a story is set in, each any CSS colour: a light paper, with an ink and an accent that are dark on it. */
@@ -31,13 +42,92 @@ export interface StoryPanelOptions {
   /** A character or two, stamped beside the heading, and the language they're in. */
   seal?: { text: string; lang?: string };
   facts?: StoryPanelFact[];
+  /** What it leads to, each a button. */
+  choices?: StoryPanelChoice[];
 }
+
+// How a choice stands, as a mark before it: ticked, open or locked. The mark says so to a screen reader.
+const choiceMark = (state: StoryPanelChoice['state']): HTMLElement => {
+  const mark = s(
+    state === 'locked'
+      ? `<span class="story-choice-lock" role="img">${glyph('lock')}</span>`
+      : '<span class="check-mark" role="img"></span>'
+  );
+
+  mark.classList.toggle('checked', state === 'done');
+  mark.setAttribute(
+    'aria-label',
+    t(
+      state === 'done'
+        ? 'CheckList.done'
+        : state === 'locked'
+        ? 'CheckList.locked'
+        : 'CheckList.to-do'
+    )
+  );
+
+  return mark;
+};
+
+// Enter on a choice chooses it, once however long it's held, and goes no further: the window it's told in would close on
+//  it, with nothing chosen (`NotificationWindow`).
+const enterChooses =
+  (choose: () => void) =>
+  (event: KeyboardEvent): void => {
+    if (event.key !== 'Enter') {
+      return;
+    }
+
+    event.preventDefault();
+    event.stopPropagation();
+
+    if (!event.repeat) {
+      choose();
+    }
+  };
+
+const choiceList = (choices: StoryPanelChoice[]): HTMLElement =>
+  s(
+    '<ul class="check-list story-choices" role="list"></ul>',
+    ...choices.map(({ label, detail, state, choose }) => {
+      const button = s<HTMLButtonElement>(
+          '<button type="button" class="btn-bare story-choice"></button>',
+          choiceMark(state)
+        ),
+        words = s('<span class="story-choice-words"></span>'),
+        name = s('<span class="story-choice-name"></span>'),
+        locked = state === 'locked',
+        chosen = locked ? (): void => {} : choose;
+
+      name.textContent = label;
+      words.append(name);
+
+      if (detail !== undefined && detail !== '') {
+        const line = s('<span class="story-choice-detail"></span>');
+
+        line.textContent = detail;
+        words.append(line);
+      }
+
+      button.append(words);
+
+      // Come to with the keyboard as the others are, so that it's read, though choosing it does nothing.
+      if (locked) {
+        button.setAttribute('aria-disabled', 'true');
+      }
+
+      return s(
+        '<li></li>',
+        h(button, { click: chosen, keydown: enterChooses(chosen) })
+      );
+    })
+  );
 
 /**
  * A story (#2475): a picture across the top, the heading with what it is over it and a seal beside it, the paragraphs,
- *  and under a rule what there is to do and the facts of it. Each part but the heading is left out where there's nothing for it. Everything is
- *  set as text. It is drawn by `_story.scss` in the theme's colours, or in a style's own on whatever `dressStory` has
- *  dressed. It isn't a window, so that whatever tells a story can hold one.
+ *  and under a rule what there is to do, what it leads to and the facts of it. Each part but the heading is left out
+ *  where there's nothing for it. Everything is set as text. It is drawn by `_story.scss` in the theme's colours, or in
+ *  a style's own on whatever `dressStory` has dressed. It isn't a window, so that whatever tells a story can hold one.
  */
 export const storyPanel = ({
   kicker,
@@ -47,6 +137,7 @@ export const storyPanel = ({
   seal,
   checks = [],
   facts = [],
+  choices = [],
 }: StoryPanelOptions): HTMLElement => {
   const element = s('<article class="story"></article>'),
     head = s('<header class="story-head"></header>'),
@@ -110,6 +201,10 @@ export const storyPanel = ({
 
     list.classList.add('story-checks');
     element.append(list);
+  }
+
+  if (choices.length > 0) {
+    element.append(choiceList(choices));
   }
 
   if (facts.length > 0) {

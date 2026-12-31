@@ -189,6 +189,29 @@ expect(
   ]
 );
 
+const conquest = [
+  ['Huscarl', 'huscarl'],
+  ['Fyrdman', 'fyrdman'],
+  ['NormanKnight', 'norman-knight'],
+  ['NormanFoot', 'norman-foot'],
+  ['NormanArcher', 'norman-archer'],
+  ['NormanShip', 'norman-ship'],
+  ['NorseWarrior', 'norse-warrior'],
+  ['BridgeAxeman', 'bridge-axeman'],
+  ['KingHarold', 'king-harold'],
+  ['DukeWilliam', 'duke-william'],
+  ['KingHardrada', 'king-hardrada'],
+  ['EarlTostig', 'earl-tostig'],
+  ['EarlEdwin', 'earl-edwin'],
+  ['EarlMorcar', 'earl-morcar'],
+];
+
+expect(
+  "and all fourteen of the Norman Conquest's units",
+  conquest.map(([unit]) => [unit, names.unit?.[unit!] ?? null]),
+  conquest
+);
+
 expect(
   'each model copied as it is, as its SHA-256 says, a glTF binary whole in itself',
   Object.entries(source.models).map(([name, model]) => {

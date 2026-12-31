@@ -1,4 +1,5 @@
 import DataObject from '@civ-clone/core-data-object/DataObject';
+import { GameChapter } from '@civ-clone/ui-protocol/lib/campaign';
 import GameDifficulty from '@civ-clone/core-difficulty/GameDifficulty';
 import Player from '@civ-clone/core-player/Player';
 import Turn from '@civ-clone/core-turn-based-game/Turn';
@@ -16,6 +17,7 @@ export class TransferObject extends DataObject {
   #startHelp: StartHelp | null;
   #shared: boolean;
   #yearsPerTurn: number | null;
+  #campaign: GameChapter | null;
 
   constructor(
     player: Player,
@@ -30,7 +32,9 @@ export class TransferObject extends DataObject {
     shared: boolean = false,
     // How many years a turn is, where it is part of a year (`partYearsPerTurn`), for the page to tell a year's turns
     //  apart by.
-    yearsPerTurn: number | null = null
+    yearsPerTurn: number | null = null,
+    // Which chapter of a campaign it is, if it is one, which was introduced before it was started.
+    campaign: GameChapter | null = null
   ) {
     super();
 
@@ -42,6 +46,7 @@ export class TransferObject extends DataObject {
     this.#startHelp = startHelp;
     this.#shared = shared;
     this.#yearsPerTurn = yearsPerTurn;
+    this.#campaign = campaign;
 
     this.addKey('difficulty', 'player', 'turn', 'year');
 
@@ -64,6 +69,15 @@ export class TransferObject extends DataObject {
     if (this.#yearsPerTurn !== null) {
       this.addKey('yearsPerTurn');
     }
+
+    // Likewise, only for a campaign's chapter.
+    if (this.#campaign !== null) {
+      this.addKey('campaign');
+    }
+  }
+
+  campaign(): GameChapter | null {
+    return this.#campaign === null ? null : { ...this.#campaign };
   }
 
   shared(): boolean {

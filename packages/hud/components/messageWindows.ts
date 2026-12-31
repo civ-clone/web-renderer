@@ -29,7 +29,15 @@ const bodyOf = (text: string | string[]): string | Node => {
 //  again over its heading.
 const storyOf = (
   { title, text }: Notice,
-  { topic, heading, checks = [], facts = [] }: NonNullable<Notice['story']>
+  {
+    topic,
+    heading,
+    checks = [],
+    facts = [],
+    choices = [],
+  }: NonNullable<Notice['story']>,
+  // Closes the window it's told in, before what is chosen is done.
+  close: () => void
 ): HTMLElement => {
   const picture = storyPicture(topic),
     seal = storyStyle(topic)?.seal;
@@ -44,6 +52,15 @@ const storyOf = (
       label,
       value,
       ...(icon === undefined ? {} : { icon: drawPicture(icon) }),
+    })),
+    choices: choices.map(({ label, detail, state, does }) => ({
+      label,
+      ...(detail === undefined ? {} : { detail }),
+      state,
+      choose: (): void => {
+        close();
+        does();
+      },
     })),
   });
 };
@@ -140,7 +157,13 @@ export const messageWindows: Messages = {
       return tipWindow(notice, tip);
     }
 
-    const body = story === undefined ? bodyOf(text) : storyOf(notice, story),
+    // The window it's told in: made once its body is, and there before anything in it can be chosen.
+    let shown: NotificationWindow | null = null;
+
+    const body =
+        story === undefined
+          ? bodyOf(text)
+          : storyOf(notice, story, () => shown?.close()),
       named = [
         ...(name === undefined ? [] : [name]),
         ...(story === undefined ? [] : ['story-window']),
@@ -151,15 +174,15 @@ export const messageWindows: Messages = {
       };
 
     if (answers.length === 0) {
-      return dressed(
+      return (shown = dressed(
         new NotificationWindow(escape(heading), body, {
           ...options,
           classes: ['notificationWindow', 'prose-window', ...named],
         })
-      );
+      ));
     }
 
-    return dressed(
+    return (shown = dressed(
       new ActionWindow(escape(heading), body, {
         ...options,
         classes: ['actionWindow', 'prose-window', ...named],
@@ -180,7 +203,7 @@ export const messageWindows: Messages = {
           ])
         ) as ActionWindowActions,
       })
-    );
+    ));
   },
 };
 

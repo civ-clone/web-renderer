@@ -65,6 +65,7 @@
   --ui-check-on: var(--story-accent);
   --ui-check-on-hover: var(--ui-btn-primary-bg-hover);
   --ui-check-mark: var(--story-paper);
+  --ui-table-hover: color-mix(in srgb, transparent, var(--story-ink) 8%);
   --ui-kbd-bg: color-mix(in srgb, var(--story-paper), var(--story-ink) 10%);
   --ui-kbd-edge: var(--ui-line);
   --ui-kbd-fg: var(--story-ink);
@@ -141,6 +142,8 @@
     outline: 2px solid var(--ui-accent);
     outline-offset: 2px;
     padding: 0.3rem;
+    // A Latin letter stands up too, as a Chinese one does without being told.
+    text-orientation: upright;
     writing-mode: vertical-rl;
   }
 
@@ -162,6 +165,74 @@
     border-top: 1px solid var(--ui-line);
     margin: 0 1.5rem;
     padding: 0.9rem 0;
+  }
+
+  .story-choices {
+    border-top: 1px solid var(--ui-line);
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    list-style: none;
+    margin: 0 1.5rem;
+    padding: 0.9rem 0;
+  }
+
+  .story-choice {
+    align-items: center;
+    background: none;
+    border: 0;
+    border-radius: var(--ui-radius-control);
+    color: var(--ui-fg);
+    cursor: pointer;
+    display: flex;
+    font: inherit;
+    gap: 0.75rem;
+    margin: 0;
+    min-height: var(--ui-table-row-height);
+    padding: 0.4rem 0.5rem;
+    text-align: start;
+    width: 100%;
+
+    &:hover:not([aria-disabled='true']) {
+      background: var(--ui-table-hover);
+    }
+
+    &:focus-visible {
+      outline: var(--ui-focus-outline);
+      outline-offset: -2px;
+    }
+
+    // Locked, but keeping its place in the tab order.
+    &[aria-disabled='true'] {
+      color: var(--ui-fg-muted);
+      cursor: default;
+    }
+
+    .check-mark,
+    .story-choice-lock {
+      flex: none;
+    }
+  }
+
+  // As wide as the boxes the others have.
+  .story-choice-lock {
+    display: inline-flex;
+    justify-content: center;
+    width: var(--ui-check-size);
+  }
+
+  .story-choice-words {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .story-choice-name {
+    font-weight: var(--type-strong-weight);
+  }
+
+  .story-choice-detail {
+    color: var(--ui-fg-muted);
+    font-size: var(--type-detail-size);
   }
 
   .story-facts {

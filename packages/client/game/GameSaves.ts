@@ -1,5 +1,6 @@
 import { Player } from '@civ-clone/ui-protocol/types';
 import Transport from '../Transport';
+import { civilizationPlural } from '../lib/names';
 import { t } from 'i18next';
 
 /** The game as a save is taken of it, read each time, as the player is replaced when everything is rebuilt. */
@@ -74,7 +75,7 @@ export class GameSaves {
         // Plain parts: i18next escapes interpolated values for HTML, so a localised date came through as
         //  `16&#x2F;09&#x2F;2026` and left `16x2F09x2F2026` in the file name once the punctuation was stripped.
         date: new Date().toISOString().slice(0, 10),
-        player: civilization,
+        player: civilizationPlural(civilization),
         turn,
       }),
       // What it's of, for the main menu's Continue to show (#749).

@@ -26,6 +26,11 @@ export type ScenarioDescription = {
   seats: ScenarioSeat[];
   /** The grid its map is on, for the art to be readied before the game starts: square where it isn't given. */
   topologyId?: string;
+  /**
+   * Whether the Scenarios menu has it, as it does unless this is false: one only played as a chapter of a campaign
+   *  (`campaign.ts`).
+   */
+  listed?: boolean;
 };
 
 /** The seats a person may choose from. */
@@ -91,9 +96,10 @@ export const isScenarioDescription = (
     return false;
   }
 
-  const { seats, topologyId } = value as {
+  const { seats, topologyId, listed } = value as {
     seats?: unknown;
     topologyId?: unknown;
+    listed?: unknown;
   };
 
   return (
@@ -112,6 +118,7 @@ export const isScenarioDescription = (
     new Set(seats.map(({ civilization }) => civilization)).size ===
       seats.length &&
     (topologyId === undefined ||
-      (typeof topologyId === 'string' && topologyId !== ''))
+      (typeof topologyId === 'string' && topologyId !== '')) &&
+    (listed === undefined || typeof listed === 'boolean')
   );
 };

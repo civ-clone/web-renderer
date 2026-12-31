@@ -156,6 +156,12 @@ export type Contribution = {
   /** The plugin's own notices, after the shared ones and the set's, in its own order. */
   notifications?: NotificationTable;
   /**
+   * The notices its game does without, by their keys (`Unit.defeated`), whoever would have given them: what the map
+   *  already shows as it happens, say, in a battle that would otherwise have a notice for every soldier lost. For a
+   *  plugin whose game is all its own, as a scenario's is: an add-on beside others leaves them be.
+   */
+  untold?: readonly string[];
+  /**
    * Its own Civilopedia entries (#1821), asked for each time the Civilopedia is: each class, the kind it's listed under
    *  (a built-in kind, `concept`, or its own), and the classes its page links to. A class that already has an entry
    *  (a unit the plugin's rules make available, say) keeps that one, with these links added.
@@ -417,6 +423,17 @@ export const contribute = (name: string, given: Contribution): void => {
         return [event, handler];
       }
     ),
+    untoldKeys = Array.from((given.untold ?? []) as Iterable<unknown>).map(
+      (key): string => {
+        if (typeof key !== 'string' || key === '') {
+          throw new TypeError(
+            `${name}'s untold notices must each be a notice's key.`
+          );
+        }
+
+        return key;
+      }
+    ),
     fields = Object.entries({ ...(given.foreign?.City ?? {}) }),
     foreignUnit: unknown =
       given.foreign?.Unit === undefined ? {} : given.foreign.Unit,
@@ -474,6 +491,7 @@ export const contribute = (name: string, given: Contribution): void => {
       actionHandlers,
       unitOrders,
       notifications,
+      untold: Object.freeze(untoldKeys),
       ...(civilopedia === undefined ? {} : { civilopedia }),
       foreign: {
         City: Object.fromEntries(fields),
@@ -747,6 +765,10 @@ export const contributedActionHandlers = (): [
 /** The plugins' player actions about a unit, and the order each carries (`Contribution.unitOrders`). */
 export const contributedUnitOrders = (): [PlayerActionType, UnitActionType][] =>
   contributions().flatMap(({ unitOrders }) => unitOrders ?? []);
+
+/** Whether a plugin's game does without the notice of this key (`Contribution.untold`). */
+export const isUntold = (key: string): boolean =>
+  contributions().some(({ untold }) => untold?.includes(key));
 
 /**
  * The plugins' own notices. A plugin's failure to tell one is its own: nothing is told, and the engine goes on as if

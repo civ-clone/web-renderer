@@ -36,7 +36,10 @@ const ts = require(path.join(webRenderer, 'node_modules', 'typescript'));
 // `core-rule/Rule`, which is how every rule in the estate is declared.
 const RULE_RECEIVER = /\brules?\b|ruleRegistry/i;
 
-const sourcesIn = (dir) => {
+const sourcesIn = (
+  dir,
+  isSource = (name) => name.endsWith('.ts') && !name.endsWith('.d.ts')
+) => {
   const found = [];
   const walk = (current) => {
     let entries;
@@ -58,7 +61,7 @@ const sourcesIn = (dir) => {
         return;
       }
 
-      if (entry.name.endsWith('.ts') && !entry.name.endsWith('.d.ts')) {
+      if (isSource(entry.name)) {
         found.push(full);
       }
     });

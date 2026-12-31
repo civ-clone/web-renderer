@@ -27,6 +27,7 @@
     "./components/LoadGameWindow": "./components/LoadGameWindow.ts",
     "./components/ReleaseWindow": "./components/ReleaseWindow.ts",
     "./components/ResumeGameWindow": "./components/ResumeGameWindow.ts",
+    "./components/campaigns": "./components/campaigns.ts",
     "./components/gameMenuButton": "./components/gameMenuButton.ts",
     "./components/howToPlayPrompt": "./components/howToPlayPrompt.ts",
     "./components/multiplayer": "./components/multiplayer.ts",

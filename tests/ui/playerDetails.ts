@@ -581,6 +581,27 @@ const run = async (): Promise<void> => {
   }
 
   {
+    // A battle has no advances in it: none to choose, none known.
+    const battle = player({ researching: null });
+
+    battle.research.available = [];
+    expect(
+      'where there is no advance at all, research is left out',
+      build(battle).querySelector('.research'),
+      null
+    );
+
+    battle.research.complete = [
+      { _: 'Writing' },
+    ] as unknown as Player['research']['complete'];
+    expect(
+      'but not where everything has been discovered',
+      build(battle).querySelector('.research') === null,
+      false
+    );
+  }
+
+  {
     const element = build(player({ researching: null }));
 
     expect(

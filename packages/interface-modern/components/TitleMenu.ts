@@ -244,7 +244,8 @@ export class TitleMenu extends Element {
     // Straight over the last build's, with no moment between them when there is none.
     this.#withdrawNewGame = provideNewGame(
       this.#items.find(({ name }) => name === 'new-game')?.action ?? null,
-      setUp
+      setUp,
+      finished
     );
 
     // Built again when Continue finds the saves changed.

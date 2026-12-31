@@ -1215,6 +1215,26 @@ expect(
   [true, []]
 );
 
+// Several packages in one repository are one archive, and which folder of it each is has to be said, or an empty store
+//  unpacks the whole repository as every one of them: pnpm leaves it out when it writes them, and nobody whose store
+//  has the right ones already sees it.
+const fromFolders = [
+  ...lockfile.matchAll(
+    /^ {2}'(@[^@]+)@[^\n]*#path:([^'(]+)':\n {4}resolution: \{([^\n]*)\}$/gm
+  ),
+];
+
+expect(
+  'the lockfile says which folder of its repository each package that is one of several is',
+  [
+    fromFolders.length > 0,
+    fromFolders
+      .filter(([, , path, says]) => !says.includes(`path: ${path},`))
+      .map(([, name]) => name),
+  ],
+  [true, []]
+);
+
 if (failures.length > 0) {
   console.error(
     `FAIL packages (${failures.length} of ${checks})\n\n${failures.join(

@@ -239,10 +239,41 @@ i18next.addResources('en', 'default', {
   'Offers.put': 'The {{nation}} offer us {{offered}}',
   'Offers.title': 'An offer',
   'Offers.withdraw': 'Withdraw offer',
+  // How a campaign's chapter ended, over the campaign's own words for it, or these where it has none.
+  'Campaigns.campaign': 'Campaign',
+  'Campaigns.finished':
+    'That was the last chapter. You have finished {{campaign}}.',
+  'Campaigns.lost': 'Chapter lost',
+  'Campaigns.lost-body': 'The chapter is lost.',
+  'Campaigns.next-chapter': 'Next chapter',
+  'Campaigns.retire-confirm':
+    'Retiring ends the game now, and loses this chapter. You can try it again from the start.',
+  'Campaigns.try-again': 'Try again',
+  'Campaigns.won': 'Chapter won',
+  'Campaigns.won-body': 'The chapter is won.',
   // The year and an amount a turn, as the HUD, the reports and the meeting window all show them.
   // The two turns of a year, in a game with two turns to the year: `year` is the year as it is said above.
   'GameDetails.half-year_early': 'Early {{year}}',
   'GameDetails.half-year_late': 'Late {{year}}',
+  // A day, in a game whose turns are shorter than a month, and the time of it, where they're shorter than a day.
+  'GameDetails.date_bce':
+    '{{day}} {{month}} {{year, number(useGrouping: false)}} BCE',
+  'GameDetails.date_ce':
+    '{{day}} {{month}} {{year, number(useGrouping: false)}}',
+  'GameDetails.date-time': '{{date}}, {{time}}',
+  'GameDetails.time': '{{hours}}:{{minutes}}',
+  'GameDetails.month.1': 'January',
+  'GameDetails.month.2': 'February',
+  'GameDetails.month.3': 'March',
+  'GameDetails.month.4': 'April',
+  'GameDetails.month.5': 'May',
+  'GameDetails.month.6': 'June',
+  'GameDetails.month.7': 'July',
+  'GameDetails.month.8': 'August',
+  'GameDetails.month.9': 'September',
+  'GameDetails.month.10': 'October',
+  'GameDetails.month.11': 'November',
+  'GameDetails.month.12': 'December',
   'GameDetails.year_bce': '{{year, number(useGrouping: false)}} BCE',
   'GameDetails.year_ce': '{{year, number(useGrouping: false)}} CE',
   'Progress.per-turn': '{{count, number}} / turn',
@@ -292,7 +323,7 @@ i18next.addResources('en', 'default', {
   'GameMenu.save-game': 'Save Game',
   // A game passed on to the person whose turn it is (#2128), named for them. `{{- name}}`: a file's name, not markup.
   'GameMenu.pass-on-name': 'For {{- name}}, turn {{turn}}, {{date}}',
-  'GameMenu.save-name': 'The {{player}}, turn {{turn}}, {{date}}',
+  'GameMenu.save-name': 'The {{- player}}, turn {{turn}}, {{date}}',
   'GameMenu.science-report': 'Science Report',
   'GameMenu.top-cities': 'Top Cities in the World',
   'GameMenu.civilization-score': 'Civilization Score',

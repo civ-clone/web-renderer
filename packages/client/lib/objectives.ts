@@ -5,7 +5,7 @@ import { ShownCheck, ShownLine } from './shownLines';
 import { ToldNotice } from './noticeStories';
 import { paragraphs } from './noticeText';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
-import yearLabel from './yearLabel';
+import yearLabel, { saysDates } from './yearLabel';
 
 // What a player has been set to do (#2124), as any game's plugin sets it with core-objective: a scenario's storyline,
 //  a tutorial's steps. The page words each by its id, from whichever package brings the text
@@ -99,13 +99,17 @@ const isDone = ({ progress }: Part): boolean =>
  * What it asks for, each part on its own and done or not, for a list to tick: "2/3 cities", "Hold until 202 CE". The
  *  cities it names are counted together, as they are named beside it. None where there's nothing to count (one city to
  *  take, any one of several), or for one with a part there are no words for here, which has its count instead
- *  (`objectiveProgress`).
+ *  (`objectiveProgress`). `yearsPerTurn` is how long the game's turns are, where they are parts of a year: with turns
+ *  short enough, a year to wait for is said as the day it is.
  */
-export const objectiveChecks = ({
-  condition,
-  progress,
-  parts: sent,
-}: Pick<PlayerObjective, 'condition' | 'progress' | 'parts'>): ShownCheck[] => {
+export const objectiveChecks = (
+  {
+    condition,
+    progress,
+    parts: sent,
+  }: Pick<PlayerObjective, 'condition' | 'progress' | 'parts'>,
+  yearsPerTurn: number | null = null
+): ShownCheck[] => {
   const conditions =
       condition?.type === 'all-of' && Array.isArray(condition.conditions)
         ? condition.conditions
@@ -173,7 +177,11 @@ export const objectiveChecks = ({
       case 'year-reached':
         checks.push({
           text: plainText('ObjectivesReport.part-year', {
-            year: yearLabel(along.target),
+            // The year alone, and not Early in it, with two turns to the year.
+            year: yearLabel(
+              along.target,
+              saysDates(yearsPerTurn) ? yearsPerTurn : null
+            ),
             ...(named.length === 0 ? {} : { context: 'hold' }),
           }),
           // Once the year has come with a city lost, they weren't held until then.
@@ -232,10 +240,13 @@ export type ShownObjectives = {
 
 // How far along it is, while it's to do: each part ticked or not, or else a count.
 const toDoOf = (
-  objective: PlayerObjective
+  objective: PlayerObjective,
+  yearsPerTurn: number | null
 ): Pick<ShownObjective, 'progress' | 'checks'> => {
   const checks =
-    objective.status === 'active' ? objectiveChecks(objective) : [];
+    objective.status === 'active'
+      ? objectiveChecks(objective, yearsPerTurn)
+      : [];
 
   return {
     progress:
@@ -247,7 +258,8 @@ const toDoOf = (
 };
 
 export const shownObjectives = (
-  objectives: PlayerObjective[]
+  objectives: PlayerObjective[],
+  yearsPerTurn: number | null = null
 ): ShownObjectives => {
   const shown = (status: PlayerObjective['status']): ShownObjective[] =>
     objectives
@@ -256,7 +268,7 @@ export const shownObjectives = (
         id: objective.id,
         title: objectiveText(objective.id, 'title'),
         story: objectiveText(objective.id, 'story'),
-        ...toDoOf(objective),
+        ...toDoOf(objective, yearsPerTurn),
         reward: objectiveReward(objective),
         cities: objectiveCities(objective),
       }));
@@ -270,8 +282,14 @@ export const shownObjectives = (
 };
 
 /** The Objectives report's lines. */
-export const objectiveLines = (objectives: PlayerObjective[]): ShownLine[] => {
-  const { current, completed, failed, hidden } = shownObjectives(objectives);
+export const objectiveLines = (
+  objectives: PlayerObjective[],
+  yearsPerTurn: number | null = null
+): ShownLine[] => {
+  const { current, completed, failed, hidden } = shownObjectives(
+    objectives,
+    yearsPerTurn
+  );
 
   if (objectives.length === 0) {
     return [{ kind: 'text', text: plainText('ObjectivesReport.none') }];
@@ -367,9 +385,10 @@ export const objectiveLines = (objectives: PlayerObjective[]): ShownLine[] => {
  */
 export const objectiveFigure = (
   objectives: PlayerObjective[],
-  activate?: () => void
+  activate?: () => void,
+  yearsPerTurn: number | null = null
 ): PlayerStatFigure | null => {
-  const [first] = shownObjectives(objectives).current,
+  const [first] = shownObjectives(objectives, yearsPerTurn).current,
     detail =
       first?.checks.find(({ done }) => !done)?.text ?? first?.progress ?? null;
 
@@ -508,7 +527,8 @@ const TOLD = {
  */
 export const objectiveStory = (
   { key, data }: Pick<Notification, 'key' | 'data'>,
-  objectives: PlayerObjective[]
+  objectives: PlayerObjective[],
+  yearsPerTurn: number | null = null
 ): ToldNotice | null => {
   const part = Object.prototype.hasOwnProperty.call(TOLD, key)
       ? TOLD[key as keyof typeof TOLD]
@@ -526,7 +546,7 @@ export const objectiveStory = (
     toDo = part === 'story' && objective.status === 'active',
     cities = toDo ? objectiveCities(objective) : [],
     { progress, checks } = toDo
-      ? toDoOf(objective)
+      ? toDoOf(objective, yearsPerTurn)
       : { progress: null, checks: [] },
     gold =
       part === 'failed' || objective.status === 'failed'

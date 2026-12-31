@@ -59,6 +59,8 @@ export type GameMenuState = {
   nobodys: boolean;
   /** Whether the game is other people's too (#162, #2128): Retire, which ends it for everyone, isn't offered. */
   shared?: boolean;
+  /** Whether it is a campaign's chapter, which retiring loses, with no score to see and no playing on. */
+  chapter?: boolean;
   /** Whether the player has a spaceship. */
   spaceship: boolean;
 };
@@ -87,6 +89,7 @@ const reportsIn = (
 export const gameMenuEntries = ({
   nobodys,
   shared = false,
+  chapter = false,
   spaceship,
 }: GameMenuState): Record<GameMenuGroup, GameMenuEntry[]> => ({
   game: [
@@ -141,7 +144,9 @@ export const gameMenuEntries = ({
           {
             label: 'GameMenu.retire',
             key: null,
-            confirm: 'GameMenu.retire-confirm',
+            confirm: chapter
+              ? 'Campaigns.retire-confirm'
+              : 'GameMenu.retire-confirm',
             danger: true,
             command: { do: 'retire' } as const,
           },

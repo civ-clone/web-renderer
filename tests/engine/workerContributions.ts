@@ -68,6 +68,7 @@ import PlayerWorld from '@civ-clone/core-player-world/PlayerWorld';
 import UnknownCity from '@civ-clone/ui-worker-client/UnknownObjects/City';
 import UnknownUnit from '@civ-clone/ui-worker-client/UnknownObjects/Unit';
 import ActionsState from '@civ-clone/ui-worker-client/Client/ActionsState';
+import Notifier from '@civ-clone/ui-worker-client/Client/Notifier';
 import PlayerPatches from '@civ-clone/ui-worker-client/Client/PlayerPatches';
 import { makeDataFilter } from '@civ-clone/ui-worker-client/Client/visibilityFilter';
 import { stubView } from './lib/view';
@@ -148,6 +149,7 @@ const run = async (): Promise<void> => {
           when: ['@civ-clone/core-city'],
           entrypoint: join(FIXTURE, 'worker.ts'),
           page: join(FIXTURE, 'page.ts'),
+          campaigns: null,
           styles: join(FIXTURE, 'styles.scss'),
           translations: join(FIXTURE, 'translations'),
         },
@@ -1696,6 +1698,46 @@ const run = async (): Promise<void> => {
       "and the plugin is told whether it's the player's turn",
       given.slice(-2).map((one) => (one as unknown[])[3]),
       [false, true]
+    );
+  }
+
+  clearContributions();
+
+  // The notices a plugin's game does without: not sent, whoever gives them, and any other still is.
+  {
+    const sent: string[] = [],
+      notifier = new Notifier(
+        {
+          send: (_channel: string, sentAs: any) => void sent.push(sentAs.is),
+        } as any,
+        (() => (value: unknown) => value) as any
+      ),
+      tell = (): string[] => {
+        ['Fixture.lost', 'Fixture.won'].forEach((is) =>
+          notifier.notify(
+            Object.assign(new Notification(is, {}, true), {
+              toPlainObject: () => ({ is }),
+            }) as any
+          )
+        );
+
+        return sent.splice(0);
+      },
+      before = tell();
+
+    contribute('@civ-clone/ui-untold', { untold: ['Fixture.lost'] });
+
+    expect(
+      'a notice a plugin’s game does without isn’t given, and the rest are',
+      [before, tell()],
+      [['Fixture.lost', 'Fixture.won'], ['Fixture.won']]
+    );
+    expect(
+      'and each is named by its key',
+      refusal(() =>
+        contribute('@civ-clone/ui-x', { untold: [Notification as any] })
+      ),
+      "@civ-clone/ui-x's untold notices must each be a notice's key."
     );
   }
 

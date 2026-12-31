@@ -429,6 +429,36 @@ const run = async (): Promise<void> => {
       ]
     );
 
+    const day = several(
+        [cities[0]!, { type: 'year-reached', year: 1066 + 286 / 365 }],
+        [part(1), part(1066 + 262 / 365, 1066 + 286 / 365)]
+      ),
+      daily = 1 / 365;
+
+    expect(
+      'the year to hold until is the day it is where the game’s turns are that short, wherever it’s said; with two turns to the year it is the year alone, as ever',
+      [
+        objectiveChecks(day, daily)[1]?.text,
+        objectiveChecks(day, daily / 24)[1]?.text,
+        shownObjectives([day], daily).current[0]?.checks[1]?.text,
+        objectiveLines([day], daily)
+          .flatMap((line) => (line.kind === 'checks' ? line.items : []))
+          .map(({ text }) => text),
+        objectiveFigure([day], undefined, daily)?.detail,
+        objectiveChecks(ready, 0.5)[1]?.text,
+        objectiveChecks(day)[1]?.text,
+      ],
+      [
+        'Hold until 14 October 1066',
+        'Hold until 14 October 1066, 00:00',
+        'Hold until 14 October 1066',
+        ['1/1 city', 'Hold until 14 October 1066'],
+        'Hold until 14 October 1066',
+        'Hold until 202 CE',
+        'Hold until 1066 CE',
+      ]
+    );
+
     const unworded = several(
         [cities[0]!, { type: 'fixture:done' }],
         [part(1), part(0)]

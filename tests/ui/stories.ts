@@ -259,6 +259,46 @@ const run = async (): Promise<void> => {
       ]
     );
 
+    // What it leads to, each a button: one that's locked can't be chosen.
+    const chosen: string[] = [],
+      leading = storyPanel({
+        heading: 'All',
+        text: [],
+        choices: (['done', 'open', 'locked'] as const).map((state) => ({
+          label: `${state} <b>`,
+          ...(state === 'open' ? { detail: 'A line <i>' } : {}),
+          state,
+          choose: () => void chosen.push(state),
+        })),
+      }),
+      choices = Array.from(
+        leading.querySelectorAll<HTMLButtonElement>('.story-choice')
+      );
+
+    choices.forEach((one) => one.click());
+    expect(
+      'what a story leads to is buttons, each saying how it stands, and only those not locked can be chosen, though each can be come to',
+      [
+        said(leading, '.story-choice-name, .story-choice-detail'),
+        choices.map((one) => [
+          one.querySelector('[role=img]')?.getAttribute('aria-label'),
+          one.getAttribute('aria-disabled'),
+          // Come to with the keyboard, locked or not.
+          one.disabled,
+        ]),
+        chosen,
+      ],
+      [
+        ['done <b>', 'open <b>', 'A line <i>', 'locked <b>'],
+        [
+          ['Done', null, false],
+          ['To do', null, false],
+          ['Locked', 'true', false],
+        ],
+        ['done', 'open'],
+      ]
+    );
+
     const warn = console.warn,
       warned: unknown[] = [];
 

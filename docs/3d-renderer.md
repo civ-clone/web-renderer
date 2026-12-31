@@ -3907,12 +3907,14 @@ mix(owner, white, alpha)`. An owner's colour darker than `TINT_FLOOR` (a luminan
 - **0 A.D.'s ancient units** ([civ-clone/models-0ad](https://github.com/civ-clone/models-0ad), CC BY-SA 3.0, adapted
   from Wildfire Games' art):
 
-  - 15 models, each drawing a unit type: Spearman, Archer, Swordman, Pikeman, Horseman, Chariot, Elephant, Catapult,
+  - 29 models, each drawing a unit type: Spearman, Archer, Swordman, Pikeman, Horseman, Chariot, Elephant, Catapult,
     Caravan and Trireme, and the Three Kingdoms scenario's Migrants, Halberdier, Crossbowman, Lancer and Tower Ship
-    from 0 A.D.'s Han, each posed as it stands still, from one atlas (and a second for what's see-through);
+    from 0 A.D.'s Han, each posed as it stands still, from one atlas (and a second for what's see-through); and the
+    Norman Conquest campaign's fourteen, 0 A.D.'s bodies and horses in helms, mail, shields and banners made for them
+    there (`tools/norman.py`);
   - 18 drawing trees and plants (§5.2), 6 drawing Wonders (§7.6) and 2 drawing that scenario's buildings (§7.3),
     the Beacon Tower and the Ancestral Shrine;
-  - about 12.6 MB in all.
+  - about 18 MB in all.
 
 - **Realistic units made for civ.one**
   ([civ-clone/models-realistic-cc0](https://github.com/civ-clone/models-realistic-cc0), CC0 1.0: generated with Meshy
