@@ -1192,7 +1192,7 @@ if (scenario === 'classes') {
     // --- civ.one's own build -----------------------------------------------------------------------------------------
 
     expect(
-      'civ.one has City states, Civilizations, Culture, Deals, Great people, Natural Wonders, Promotions, Religion, Strategic resources and Upgrades, each offered for every set but Civilization III, which has City states, Deals, Natural Wonders and Religion alone so far, with the glue that waits on each',
+      'civ.one has City states, Civilizations, Culture, Deals, Great people, Natural Wonders, Promotions, Religion, Strategic resources and Upgrades, each offered for every set but Civilization III, which has City states, Civilizations, Deals, Natural Wonders and Religion alone so far, with the glue that waits on each',
       [
         pluginSets.addOns.map(({ id, sets }) => [id, sets]),
         pluginSets.also.map(({ name, when }) => [name, when]),
@@ -1219,6 +1219,7 @@ if (scenario === 'classes') {
               'civ2-enhanced',
               ...([
                 'city-states',
+                'civilizations',
                 'deals',
                 'natural-wonders',
                 'religion',
@@ -1276,6 +1277,10 @@ if (scenario === 'classes') {
               '@civ-clone/civ2-civilization',
               '@civ-clone/civ2-earth-generator',
             ],
+          ],
+          [
+            '@civ-clone/civilizations-civ3',
+            ['@civ-clone/civilizations', '@civ-clone/civ3'],
           ],
           [
             '@civ-clone/culture-religion',
