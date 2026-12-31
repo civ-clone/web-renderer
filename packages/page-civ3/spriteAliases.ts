@@ -1,7 +1,8 @@
 import { SpriteAliases } from '@civ-clone/ui-assets/lib/pluginArt';
 
-// What stands in for the units and resources of Civilization III that no pack has a picture of, until its own art is
-//  imported: the nearest there is, by class name, each `[theirs, ...ours]`.
+// What stands in for the units and resources of Civilization III that a pack has no picture of, until its own art is
+//  imported: the nearest there is, by class name, each `[theirs, ...ours]`. The packs drawn for the game (`pixelart`)
+//  have most of the resources; a pack from another game may have none.
 const units: [string, ...string[]][] = [
     ['engineer', 'Workers'],
     ['explorer', 'Scout', 'ChasquiScout'],

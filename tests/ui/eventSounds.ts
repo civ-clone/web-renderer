@@ -227,6 +227,18 @@ expect(
   [33, 33]
 );
 expect(
+  "Civ3's wars, begun or by a pact: Prepare for war, but not for one between others",
+  [
+    tune('Civ3.peace-ended.ours'),
+    tune('Civ3.peace-ended.theirs'),
+    tune('Civ3.aid.ours'),
+    tune('Civ3.aid.against-us'),
+    tune('Civ3.aid.against-us.unmet'),
+    tune('Civ3.aid.theirs'),
+  ],
+  [33, 33, 33, 33, 33, null]
+);
+expect(
   "Civ2's wars and broken treaties, whether or not we've met them: Prepare for war",
   [
     ...['', '.unmet'].flatMap((met) => [

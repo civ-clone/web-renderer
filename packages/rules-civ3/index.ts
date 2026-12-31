@@ -91,8 +91,12 @@ export const civ3Rules: WorkerRules = {
       .filter((computer: Player) => callDue(dependencies, computer, person));
   },
   notifications: [...notifications, ...globalWarmingNotices],
-  // Told here, as a city can go over to another civilization of its own accord too.
-  replacesNotices: ['city:captured', 'unit:nuclear-stopped'],
+  // Told here, as a city can go over to another civilization of its own accord too, and a peace may be one nobody signed.
+  replacesNotices: [
+    'city:captured',
+    'player:declaration-expired',
+    'unit:nuclear-stopped',
+  ],
   civilDisorder: (city) => civilDisorder(city) !== null,
   // How a rival's city is drawn, from its owner's era, as one's own is (`style`).
   cityStyle: (city) => cityStyle(city),

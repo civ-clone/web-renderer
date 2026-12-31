@@ -9,6 +9,7 @@ import City from '@civ-clone/core-city/City';
 import { CityNewsCollector } from '@civ-clone/ui-worker-client/Client/cityNews';
 import Notification from '@civ-clone/ui-protocol/Notification';
 import { NotificationContext } from '@civ-clone/ui-worker-client/workerRules';
+import { Peace } from '@civ-clone/civ3/diplomacy/Declarations';
 import { Outpost } from '@civ-clone/civ3/structures/Structures';
 import Player from '@civ-clone/core-player/Player';
 import { Revolt } from '@civ-clone/civ3/unit/lib/revolt';
@@ -252,8 +253,38 @@ const told = async (cause: unknown): Promise<string[]> => {
       { kind: 'improvement', improvement: outpostOf(player) },
     ];
 
+  const between = (type: { prototype: object }, ...players: Player[]) =>
+    Object.assign(Object.create(type.prototype), { players: () => players });
+
   (
     [
+      [
+        'player:declaration-expired',
+        [us, between(Peace, met, us), us],
+        'Civ3.peace-ended.ours',
+      ],
+      [
+        'player:declaration-expired',
+        [us, between(Peace, met, us), met],
+        'Civ3.peace-ended.theirs',
+      ],
+      [
+        'player:declaration-expired',
+        [met, between(Peace, met, us), us],
+        'nothing',
+      ],
+      // Ended by a pact kept, which is told of for itself.
+      [
+        'player:declaration-expired',
+        [us, between(Peace, met, us), null],
+        'nothing',
+      ],
+      // Any other, as an add-on may have, is told as every game tells it.
+      [
+        'player:declaration-expired',
+        [us, between(Object, met, us), met],
+        'Player.declaration-expired named',
+      ],
       ['structure:lost', [outpostOf(us), null], 'Civ3.structure.lost.unmet'],
       ['structure:lost', [outpostOf(us), met], 'Civ3.structure.lost named'],
       ['structure:lost', [outpostOf(us), unmet], 'Civ3.structure.lost.unmet'],
