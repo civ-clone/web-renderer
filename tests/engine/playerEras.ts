@@ -24,6 +24,7 @@ import {
   Banking,
   BronzeWorking,
   CodeOfLaws,
+  Currency,
   Electricity,
   Feudalism,
   FutureTechnology,
@@ -53,6 +54,7 @@ import { Grassland } from '@civ-clone/civ1-world/Terrains';
 import Player from '@civ-clone/core-player/Player';
 import PlayerWorld from '@civ-clone/core-player-world/PlayerWorld';
 import Tile from '@civ-clone/core-world/Tile';
+import TileImprovement from '@civ-clone/core-tile-improvement/TileImprovement';
 import PlayerPatches from '@civ-clone/ui-worker-client/Client/PlayerPatches';
 import DataTransferClient from '@civ-clone/ui-worker-client/DataTransferClient';
 import {
@@ -431,6 +433,34 @@ const run = async (): Promise<void> => {
     [[squareOf(theirs)], 'classical', 'classical']
   );
 
+  // What a player has built that is its own (Civ3's colonies), drawn in its age too.
+  class Outstation extends TileImprovement {
+    constructor(tile: Tile) {
+      super(tile, defaultGame.rules);
+
+      this.addKey('player');
+    }
+
+    player(): Player {
+      return them;
+    }
+  }
+
+  const outstation = new Outstation(world.get(33, 33)),
+    outstationSquare = `tile ${view.tile(outstation.tile())!.id()}`;
+
+  if (!defaultGame.tileImprovements.includes(outstation)) {
+    defaultGame.tileImprovements.register(outstation);
+  }
+
+  expect(
+    "a rival's advance into a new age: what it built that is its own goes again too, and not one of ours",
+    [gain(them, Currency), gain(us, Writing)],
+    [[squareOf(theirs), outstationSquare], ourAge]
+  );
+
+  defaultGame.tileImprovements.unregister(outstation);
+
   expect(
     'the city never sent got no stand-in from it',
     [
@@ -556,6 +586,10 @@ const run = async (): Promise<void> => {
   // Another owner's, as an observer's view sends it.
   patches.playerKey('era', them);
   patches.tile(view.tile(theirs.tile()));
+  // Something of their own built where we see it.
+  defaultGame.tileImprovements.register(outstation);
+  view.tile(outstation.tile())!.update();
+  patches.tile(view.tile(outstation.tile()));
   patches.flush();
 
   const patchOf = (id: string) =>
@@ -565,7 +599,20 @@ const run = async (): Promise<void> => {
       (patch: object) => us.id() in patch
     )[1]?.[us.id()],
     otherEra = patchOf(them.id()),
-    theirSquare = patchOf(view.tile(theirs.tile())!.id());
+    theirSquare = patchOf(view.tile(theirs.tile())!.id()),
+    outstationSent = patchOf(view.tile(outstation.tile())!.id())?.value;
+
+  expect(
+    'and what a rival has built of its own goes with its stand-in, in its age',
+    Object.values<any>(outstationSent?.objects ?? {}).flatMap((sent) =>
+      sent._ === 'Outstation'
+        ? [outstationSent.objects[sent.player?.['#ref']]?.era]
+        : []
+    ),
+    [theirStandIn.era()]
+  );
+
+  defaultGame.tileImprovements.unregister(outstation);
 
   expect(
     "as sent: our age and another owner's, each an update of that key, and a rival's square with its stand-in inline, in its age",

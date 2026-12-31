@@ -464,12 +464,19 @@ const structuresArt = (
     ),
     // An improvement the map doesn't draw itself, a game's plugin's (#1822) such as Religion's Holy Site: the pack's
     //  sprite `improvements/<name>`, which the plugin brings for the packs it suits (`pluginArt`), over the tile as a
-    //  mine is. Nothing on a pack without one.
+    //  mine is, or its own for the age of the player it's of (`improvements/colony-modern`), where the pack has one.
+    //  Nothing on a pack without either.
     ...tile.improvements
       .filter(({ _ }) => !MAP_IMPROVEMENTS.has(_))
-      .map(({ _ }) => `improvements/${_.toLowerCase()}`)
-      .filter((name) => hasSprite(name))
-      .map((name) => spriteAt(name)),
+      .flatMap(({ _, player }) => {
+        const sprite = `improvements/${_.toLowerCase()}`,
+          name = [
+            ...(player?.era ? [`${sprite}-${player.era}`] : []),
+            sprite,
+          ].find((each) => hasSprite(each));
+
+        return name === undefined ? [] : [spriteAt(name)];
+      }),
   ];
 };
 

@@ -3580,6 +3580,14 @@ finished = true;
           1
         ) as unknown as CanvasImageSource,
       ],
+      [
+        spriteKey(stub, 'improvements/fixtureholysite-modern'),
+        new FakeImage(
+          'improvements/fixtureholysite-modern',
+          1,
+          1
+        ) as unknown as CanvasImageSource,
+      ],
     ])
   );
 
@@ -3589,6 +3597,31 @@ finished = true;
       improvements: ['FixtureHolySite', 'FixtureUndrawn', 'Mine'],
     },
   });
+
+  // One of a player's own, in the age they are in: the pack has a picture for the modern age's alone.
+  const inAge = (era?: string): string[] => {
+    const owned = makeWorld(5, 5, {
+      '2,2': { terrain: 'Grassland', improvements: ['FixtureHolySite'] },
+    });
+
+    Object.assign(owned.get(2, 2).improvements[0]!, {
+      player: era === undefined ? null : { era },
+    });
+
+    return drawn(Landscape, stub, owned, 2, 2).filter((call) =>
+      call.startsWith('improvements/')
+    );
+  };
+
+  expect(
+    'a plugin’s improvement of a player’s own is drawn in their age where the pack has a picture of it, and else as any',
+    [inAge('modern'), inAge('medieval'), inAge()],
+    [
+      ['improvements/fixtureholysite-modern@0,0'],
+      ['improvements/fixtureholysite@0,0'],
+      ['improvements/fixtureholysite@0,0'],
+    ]
+  );
 
   expect(
     'a plugin’s improvement is drawn from its pack’s sprite where it has one, after what the map draws itself, and not at all where it hasn’t, nor again for one the map draws itself',

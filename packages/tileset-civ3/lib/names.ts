@@ -51,8 +51,11 @@ const standing = (name: string, height: number): Kept => ({
     'improvements/pollution/0': 'improvements/pollution',
     'improvements/irrigation/grassland/isolated': 'improvements/irrigation',
     'improvements/fortress/0': 'improvements/fortress',
-    // Its first age's: it looks different in each.
+    // It looks different in each age of the player it's of, the first of them the one any other age has.
     'improvements/colony/0': 'improvements/colony',
+    'improvements/colony/1': 'improvements/colony-medieval',
+    'improvements/colony/2': 'improvements/colony-industrial',
+    'improvements/colony/3': 'improvements/colony-modern',
     'improvements/barbarian-camp': 'improvements/barbariancamp',
     'map/hut/0': 'map/hut',
     // The stone that marks grassland which gives a shield.
