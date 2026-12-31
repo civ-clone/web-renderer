@@ -7,6 +7,8 @@ i18next.addResources('en-GB', 'unit', {
 
 i18next.addResources('en-GB', 'science', {
   'IntegratedDefense.name': 'Integrated Defence',
+  'MotorizedTransportation.name': 'Motorised Transportation',
+  'SyntheticFibers.name': 'Synthetic Fibres',
 });
 
 i18next.addResources('en-GB', 'city', {

@@ -62,7 +62,6 @@ export const civ3Rules: WorkerRules = {
   // What a computer player took in an exchange of knowledge (#453), which meetings were a Diplomat's audience, which
   //  the meeting clock reads (#1797), and who has fought whom and a leader's calls to war (#1788).
   saveableClasses: [AdvanceTaken, DiplomatAudience, FoughtRecord, WarCall],
-  // A leader asking for an audience to call the person to its war (#1788).
   // A computer player waits for an audience to make a call to war (#1788), as long as the call can still be made: read
   //  from the calls the game holds, so a save keeps them, and one that has lapsed isn't heard as an ordinary meeting,
   //  off the clock.

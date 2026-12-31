@@ -7,8 +7,7 @@ import City from '@civ-clone/core-city/City';
 import { CityWalls } from '@civ-clone/civ3/city-improvement/CityImprovements';
 
 /**
- * Whether the map draws `city` walled (#688): it has City Walls, as v474.05 draws them on any city it draws (`MAP.C`,
- *  `buildings & 0x80`). Civ1's Great Wall is no walls (a parley's peace offer), so it doesn't count.
+ * Whether the map draws `city` walled (#688): it has City Walls. The Great Wall is a Wonder, and doesn't count.
  */
 export const walled = (
   city: City,

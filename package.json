@@ -603,6 +603,9 @@
       "civ3": {
         "rules": "@civ-clone/ui-rules-civ3",
         "offered": false,
+        "fromPlugins": [
+          "@civ-clone/base-yield-culture"
+        ],
         "tileset": [
           "iso-pixelart",
           "civ1-pixelart",
@@ -693,6 +696,18 @@
       ],
       "@civ-clone/civ2-world": [
         "@civ-clone/civ1-world"
+      ],
+      "@civ-clone/civ3": [
+        "@civ-clone/city-states",
+        "@civ-clone/civilizations",
+        "@civ-clone/culture",
+        "@civ-clone/deals",
+        "@civ-clone/great-people",
+        "@civ-clone/natural-wonders",
+        "@civ-clone/promotions",
+        "@civ-clone/religion",
+        "@civ-clone/strategic-resources",
+        "@civ-clone/upgrades"
       ]
     },
     "defaultSet": "civ1-enhanced",

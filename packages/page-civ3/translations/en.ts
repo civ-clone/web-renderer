@@ -199,7 +199,7 @@ i18next.addResources('en', 'civilization', {
   'Byzantine.plural': 'Byzantines',
   'Inca.name': 'Inca',
   'Inca.nation': 'the Inca Empire',
-  'Inca.plural': 'Inca',
+  'Inca.plural': 'Incas',
   'Mayan.name': 'Mayan',
   'Mayan.nation': 'the Maya cities',
   'Mayan.plural': 'Maya',
@@ -228,6 +228,7 @@ i18next.addResources('en', 'yield', {
 
 i18next.addResources('en', 'default', {
   // The city screen's Culture section.
+  'City.heritage.title': 'Culture',
   'City.heritage.gathered': `{{gathered, number}} ${yieldMark(
     'Culture'
   )}culture gathered`,

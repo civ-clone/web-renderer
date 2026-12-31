@@ -23,7 +23,7 @@ const heritageOf = (city: object): Heritage | null => {
 export const cityHeritageSection: CitySection = {
   column: 'yields',
   order: 72,
-  title: () => t('City.culture.title'),
+  title: () => t('City.heritage.title'),
   render: (city) => {
     const heritage = heritageOf(city);
 

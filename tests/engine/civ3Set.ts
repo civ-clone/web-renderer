@@ -72,6 +72,22 @@ brings(
   }
 });
 
+// Only `?civ3=1` lists it (`civ3Asked`), and no add-on has been fitted to these rules yet: Culture's own rules are
+//  theirs too, and can't be loaded beside them.
+checks += 2;
+
+if (set?.offered !== false) {
+  failures.push('New Game offers the set to everybody');
+}
+
+const tickable = pluginSets.addOns
+  .filter(({ sets }) => sets.includes('civ3'))
+  .map(({ id }) => id);
+
+if (tickable.length > 0) {
+  failures.push(`add-ons can be ticked with it: ${tickable.join(', ')}`);
+}
+
 finished = true;
 
 if (failures.length > 0) {

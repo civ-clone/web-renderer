@@ -1,4 +1,4 @@
-// Civ1's revolution (#865), moved out of the worker client's player actions: a revolution starts Anarchy, and the new
+// A revolution, as the person asks for one: it starts Anarchy, and the new
 //  government is chosen once it is over.
 
 import ChooseGovernment from '@civ-clone/base-player-action-choose-government/ChooseGovernment';

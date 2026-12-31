@@ -13,7 +13,9 @@ export const era = (
   playerResearchRegistry: PlayerResearchRegistry = playerResearchRegistryInstance
 ): Era => {
   try {
-    return eras[eraIndex(playerResearchRegistry.getByPlayer(player))];
+    return (
+      eras[eraIndex(playerResearchRegistry.getByPlayer(player))] ?? 'ancient'
+    );
   } catch {
     // A player with no research yet, as one is while it's added.
     return 'ancient';
