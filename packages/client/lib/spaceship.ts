@@ -1,5 +1,6 @@
 import { Opened, closesWithGame } from '@civ-clone/ui-platform/lib/opened';
 import { Spaceship } from '@civ-clone/ui-protocol/types';
+import { Registry } from '@civ-clone/ui-platform/lib/registry';
 import Transport from '../Transport';
 import { gameWindows } from './gameWindows';
 import { instance as localeProviderInstance } from '@civ-clone/ui-platform/LocaleProvider';
@@ -30,7 +31,25 @@ export type ShownSpaceship = {
   };
 };
 
-const partNames = [
+/** What a game's ship is shown as, where it isn't built of the six kinds of part Civilization's is. */
+export type SpaceshipLook = {
+  /** Its parts' class names, in the order they're listed. */
+  parts: string[];
+  /** Which of the figures say anything of it (`Actions.Spaceship.<name>`), of those there are. */
+  facts: string[];
+};
+
+/** A game's own ship, brought by its page part: the last registered is shown. */
+export const spaceshipLooks = new Registry<SpaceshipLook>(
+  'spaceship looks',
+  (look, id): void => {
+    if (!Array.isArray(look?.parts) || !Array.isArray(look?.facts)) {
+      throw new TypeError(`${id} must list the ship's parts and its facts.`);
+    }
+  }
+);
+
+const defaultParts = [
     'Structural',
     'Fuel',
     'Propulsion',
@@ -38,6 +57,8 @@ const partNames = [
     'LifeSupport',
     'Power',
   ],
+  ownLook = (): SpaceshipLook | null =>
+    spaceshipLooks.entries().slice(-1)[0]?.[1] ?? null,
   countOf = (parts: Spaceship['activeParts'], name: string): number =>
     parts.filter((part) => part._ === name).length;
 
@@ -55,9 +76,11 @@ const factsOf = (spaceship: Spaceship): ShownSpaceship['facts'] => {
   const { supply } = spaceship,
     percent = (value: number): string => localeProviderInstance.percent(value),
     fact = (name: string, value: string) => ({
+      name,
       label: plainText(`Actions.Spaceship.${name}`),
       value,
     }),
+    shown = ownLook()?.facts,
     share = (name: string): number => {
       const [gives, needs] = made(spaceship, name);
 
@@ -95,7 +118,9 @@ const factsOf = (spaceship: Spaceship): ShownSpaceship['facts'] => {
     fact('energy', percent(supply?.energy ?? share('Energy'))),
     fact('life-support', percent(supply?.lifeSupport ?? share('LifeSupport'))),
     ...(supply === undefined ? [] : [fact('fuel', percent(supply.fuel))]),
-  ];
+  ]
+    .filter(({ name }) => shown === undefined || shown.includes(name))
+    .map(({ label, value }) => ({ label, value }));
 };
 
 /**
@@ -118,7 +143,7 @@ export const openSpaceship = (
       title: plainText('Actions.Spaceship.spaceship-name', {
         player: spaceship.player,
       }),
-      parts: partNames.map((name) => {
+      parts: (ownLook()?.parts ?? defaultParts).map((name) => {
         const inactive = countOf(spaceship.inactiveParts, name);
 
         return {

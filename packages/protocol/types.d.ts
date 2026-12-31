@@ -369,6 +369,9 @@ export interface PlayerResearch extends EntityInstance {
   extraResearchFor?: string[];
   progress: Yield;
   researching: Entity | null;
+  // The fewest and most turns the advance being researched, or the next one chosen, can take from now, whatever is spent
+  //  on it: under rules that say (Civ3's).
+  turnLimits?: { least: number; most: number };
   // The age the player is in, by name, under rules with ages (#1076); `null` or missing under rules without.
   age?: string | null;
   // Why it's researching nothing (#726): the player discovered `advance`, or acquired it some other way. `null` while

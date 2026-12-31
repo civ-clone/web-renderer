@@ -1342,7 +1342,7 @@ if (scenario === 'classes') {
     );
     // Who holds each tile is saved and sent only where this is loaded, and listing the add-on doesn't show that it is.
     expect(
-      'Culture brings core-territory into a game, and no set has it without an add-on',
+      'Culture brings core-territory into a game, and only Civilization III, which has borders of its own, has it without an add-on',
       [
         pluginSets.addOns
           .find(({ id }) => id === 'culture')
@@ -1353,7 +1353,7 @@ if (scenario === 'classes') {
           )
           .map(({ id }) => id),
       ],
-      [true, []]
+      [true, ['civ3']]
     );
     expect(
       'so each of its sets is played as itself, but the enhanced ones: each ticks City states and Civilizations for a new game (#2298, #2299)',

@@ -58,6 +58,11 @@ const root = process.cwd(),
       ) as Manifest,
     ])
   ),
+  // A UI package an add-on brings from its own repository (`@civ-clone/ui-culture`) is named as ours are, and is as much
+  //  from outside as an engine package.
+  isOurs = (specifier: string): boolean =>
+    specifier.startsWith(scope) &&
+    names.includes(specifier.slice(scope.length).split('/')[0]),
   isInterface = (name: string) => name.startsWith('interface-'),
   dependsOn = (name: string): string[] =>
     Object.keys(manifests[name].dependencies ?? {})
@@ -275,8 +280,7 @@ expect(
           specifiersOf(readFileSync(path, 'utf8'))
             .filter(
               (specifier) =>
-                specifier.startsWith('@civ-clone/') &&
-                !specifier.startsWith(scope)
+                specifier.startsWith('@civ-clone/') && !isOurs(specifier)
             )
             .map((specifier) => specifier.split('/').slice(0, 2).join('/'))
         )
@@ -295,8 +299,7 @@ const outsidePackagesOf = (name: string): string[] =>
       sourcesUnder(join(packagesRoot, name)).flatMap((path) =>
         specifiersOf(readFileSync(path, 'utf8'))
           .filter(
-            (specifier) =>
-              !specifier.startsWith('.') && !specifier.startsWith(scope)
+            (specifier) => !specifier.startsWith('.') && !isOurs(specifier)
           )
           .map((specifier) =>
             specifier
@@ -881,14 +884,18 @@ stringFiles.forEach(({ name, text }) =>
 
 // The keys a nested `$t(…)` names: itself, its plural and context forms (`_one`, `_other`, …), or for an interpolated
 //  one (`TradeRoute.goods.{{goods}}`) every key with its literal prefix.
-const namedBy = (reference: string): string[] => {
+//  The words for what a game's own rules bring (`page-civ3`) are named by such a prefix alone, as an add-on's are, and
+//  only where that game is played, so they're left out of those.
+const isOneGames = (key: string): boolean =>
+    stringOwner.get(key)!.startsWith('page-'),
+  namedBy = (reference: string): string[] => {
     const at = reference.indexOf('{{'),
       prefix = at === -1 ? null : reference.slice(0, at);
 
     return [...stringOwner.keys()].filter((key) =>
       prefix === null
         ? key === reference || key.startsWith(`${reference}_`)
-        : prefix !== '' && key.startsWith(prefix)
+        : prefix !== '' && key.startsWith(prefix) && !isOneGames(key)
     );
   },
   nested = stringFiles.flatMap(({ name, text }) =>
@@ -929,7 +936,9 @@ const keysNamedIn = (source: string): string[] => {
           );
 
           found.push(
-            ...[...stringOwner.keys()].filter((key) => matching.test(key))
+            ...[...stringOwner.keys()].filter(
+              (key) => matching.test(key) && !isOneGames(key)
+            )
           );
         }
 

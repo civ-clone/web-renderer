@@ -336,6 +336,13 @@ const icons = (element: Element): number =>
   // Every mark in the interface's own translations names a yield the page knows.
   await import('./lib/strings');
 
+  // Those of Civilization III's page part name culture too, which it adds in a game of it (#2548).
+  (await import('@civ-clone/ui-page-civ3/page')).default({
+    // Its icon alone: the art beside it is loaded with the browser's own calls.
+    register: (registry: any, key: string, value: unknown) =>
+      registry === yieldKinds && registry.register(key, value),
+  } as any);
+
   const unknownMarks: string[] = [];
   const visit = (value: unknown, key: string): void => {
     if (typeof value === 'string') {

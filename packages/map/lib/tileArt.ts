@@ -340,11 +340,14 @@ const terrainNamedArt = (
 
 const terrainArt = (tile: Tile, view: TileArtView): TileArt[] => {
   const { terrain } = view.tileset.families,
-    name = tile.terrain._;
+    { skip = [] } = terrain,
+    name = tile.terrain._,
+    skipped = (kind: string): boolean => skip.includes(kind);
 
   return [
     // The terrains the base and the coast already draw (Civ1's Ocean): drawn again here, they would hide the coastline.
-    ...(terrain.skip?.includes(name) ? [] : [name]),
+    //  Where that's the sea, it's all of it, whatever the rules call it (Civ3's Coast and Sea).
+    ...(skipped(name) || (isSea(tile) && skipped('Ocean')) ? [] : [name]),
     // Then the features the tileset draws as terrain of their own, over the tile's (Civ2's River, a feature on any land:
     //  over its forest, hills or mountains, as Civ2 draws it).
     ...(terrain.features ?? []).filter((feature) =>

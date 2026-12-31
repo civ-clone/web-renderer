@@ -1,0 +1,27 @@
+{
+  "name": "@civ-clone/ui-page-civ3",
+  "version": "0.1.0",
+  "private": true,
+  "description": "What the page shows only in a game of Civilization III: the city's culture, who holds a tile, the spaceship's ten parts, the names of its units, buildings and advances, and the pictures that stand in for those no pack has.",
+  "license": "MIT",
+  "civ-clone": {
+    "when": [
+      "@civ-clone/civ3"
+    ],
+    "ui": {
+      "page": "./page.ts"
+    }
+  },
+  "dependencies": {
+    "@civ-clone/ui-assets": "workspace:*",
+    "@civ-clone/ui-city": "workspace:*",
+    "@civ-clone/ui-client": "workspace:*",
+    "@civ-clone/ui-hud": "workspace:*",
+    "@civ-clone/ui-platform": "workspace:*",
+    "@civ-clone/ui-protocol": "workspace:*"
+  },
+  "peerDependencies": {
+    "@civ-clone/ui-culture": "*",
+    "i18next": "^26.4.3"
+  }
+}

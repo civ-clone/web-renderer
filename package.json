@@ -334,6 +334,7 @@
     "test:has-met": "node tools/run-suite.js engine hasMet",
     "test:civ1-loaded": "node tools/run-suite.js engine civ1Loaded",
     "test:civ2-loaded": "node tools/run-suite.js engine civ2Loaded",
+    "test:civ3-set": "node tools/run-suite.js engine civ3Set",
     "test:repeated-contacts": "node tools/run-suite.js engine repeatedContacts",
     "test:chieftain-peace-defeat": "node tools/run-suite.js engine chieftainPeaceDefeat",
     "test:talks-before-an-empty-city": "node tools/run-suite.js engine talksBeforeAnEmptyCity",
@@ -600,6 +601,32 @@
           "city-states",
           "civilizations"
         ]
+      },
+      "civ3": {
+        "rules": "@civ-clone/ui-rules-civ3",
+        "offered": false,
+        "fromPlugins": [
+          "@civ-clone/base-yield-culture"
+        ],
+        "tileset": [
+          "iso-pixelart",
+          "civ1-pixelart",
+          "hex-pixelart"
+        ],
+        "plugins": [
+          "@civ-clone/base-civilization-barbarian",
+          "@civ-clone/base-strategy-victory",
+          "@civ-clone/base-unit-action-automate",
+          "@civ-clone/base-unit-action-build-route",
+          "@civ-clone/base-unit-action-establish-embassy",
+          "@civ-clone/base-unit-action-explore",
+          "@civ-clone/base-unit-action-steal-technology",
+          "@civ-clone/civ3",
+          "@civ-clone/core-save-game",
+          "@civ-clone/simple-ai-client",
+          "@civ-clone/simple-world-generator",
+          "@civ-clone/simple-world-path"
+        ]
       }
     },
     "conflicts": {
@@ -671,6 +698,18 @@
       ],
       "@civ-clone/civ2-world": [
         "@civ-clone/civ1-world"
+      ],
+      "@civ-clone/civ3": [
+        "@civ-clone/city-states",
+        "@civ-clone/civilizations",
+        "@civ-clone/culture",
+        "@civ-clone/deals",
+        "@civ-clone/great-people",
+        "@civ-clone/natural-wonders",
+        "@civ-clone/promotions",
+        "@civ-clone/religion",
+        "@civ-clone/strategic-resources",
+        "@civ-clone/upgrades"
       ]
     },
     "defaultSet": "civ1-enhanced",
@@ -723,7 +762,7 @@
     "@civ-clone/base-civilization-sioux": "^0.1.1",
     "@civ-clone/base-civilization-spanish": "^0.2.0",
     "@civ-clone/base-civilization-viking": "^0.1.1",
-    "@civ-clone/base-civilizations": "^0.1.0",
+    "@civ-clone/base-civilizations": "^0.1.1",
     "@civ-clone/base-combat-rounds": "^0.1.1",
     "@civ-clone/base-deal-term-advance": "^0.1.0",
     "@civ-clone/base-deal-term-alliance": "^0.1.0",
@@ -807,7 +846,7 @@
     "@civ-clone/base-unit-agent": "^0.1.2",
     "@civ-clone/base-unit-experience": "^0.1.0",
     "@civ-clone/base-unit-fuel": "^0.1.1",
-    "@civ-clone/base-unit-healing": "^0.1.2",
+    "@civ-clone/base-unit-healing": "^0.1.4",
     "@civ-clone/base-unit-improvement-veteran": "^0.2.1",
     "@civ-clone/base-unit-trait-founds-cities": "^0.1.0",
     "@civ-clone/base-unit-trait-non-combatant": "^0.1.0",
@@ -873,6 +912,7 @@
     "@civ-clone/civ2-unit": "github:civ-clone/civ2-unit",
     "@civ-clone/civ2-wonder": "github:civ-clone/civ2-wonder",
     "@civ-clone/civ2-world": "github:civ-clone/civ2-world",
+    "@civ-clone/civ3": "github:civ-clone/civ3",
     "@civ-clone/civilizations": "github:civ-clone/plugin-civilizations#e68b233f169f23bedc9ac2ebc9d7965603bcf29d&path:/packages/civilizations",
     "@civ-clone/civilizations-civ1": "github:civ-clone/plugin-civilizations#e68b233f169f23bedc9ac2ebc9d7965603bcf29d&path:/packages/civilizations-civ1",
     "@civ-clone/civilizations-civ2": "github:civ-clone/plugin-civilizations#e68b233f169f23bedc9ac2ebc9d7965603bcf29d&path:/packages/civilizations-civ2",
@@ -916,6 +956,7 @@
     "@civ-clone/core-strategy": "^0.1.6",
     "@civ-clone/core-strategy-ai-client": "^0.1.3",
     "@civ-clone/core-terrain": "^0.1.4",
+    "@civ-clone/core-territory": "^0.1.3",
     "@civ-clone/core-tile-improvement": "^0.1.6",
     "@civ-clone/core-trade-rate": "^0.1.7",
     "@civ-clone/core-treasury": "^0.1.11",
@@ -1008,6 +1049,7 @@
     "@civ-clone/ui-natural-wonders": "github:civ-clone/plugin-natural-wonders#3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0&path:/packages/ui-natural-wonders",
     "@civ-clone/ui-network": "workspace:*",
     "@civ-clone/ui-norman-conquest": "github:civ-clone/plugin-norman-conquest#916b9a971d61ece263292f7dde12c3842c561051&path:/packages/ui-norman-conquest",
+    "@civ-clone/ui-page-civ3": "workspace:*",
     "@civ-clone/ui-platform": "workspace:*",
     "@civ-clone/ui-promotions": "github:civ-clone/plugin-promotions#b2f5d1aa2811781640be2d1bc2e93c147b29d4cc&path:/packages/ui-promotions",
     "@civ-clone/ui-protocol": "workspace:*",
@@ -1015,6 +1057,7 @@
     "@civ-clone/ui-reports": "workspace:*",
     "@civ-clone/ui-rules-civ1": "workspace:*",
     "@civ-clone/ui-rules-civ2": "workspace:*",
+    "@civ-clone/ui-rules-civ3": "workspace:*",
     "@civ-clone/ui-strategic-resources": "github:civ-clone/plugin-strategic-resources#16cad09c0bb166f81d2c80b6b0d1c6eec7f6b85f&path:/packages/ui-strategic-resources",
     "@civ-clone/ui-three-kingdoms": "github:civ-clone/plugin-three-kingdoms#fcfba618be588a8f6fcf630976e7853dc1828e50&path:/packages/ui-three-kingdoms",
     "@civ-clone/ui-tileset-civ1": "workspace:*",

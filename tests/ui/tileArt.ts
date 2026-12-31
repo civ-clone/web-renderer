@@ -301,6 +301,18 @@ expect(
   [['a/n-e'], []]
 );
 
+// Civ3 has a Coast and a Sea besides its Ocean.
+expect(
+  "water of any name is drawn as the pack's sea, where the pack leaves its sea to the base",
+  named(
+    tileArt(
+      { ...tile('Ocean'), terrain: { ...tile('Coast').terrain } } as Tile,
+      view({})
+    )
+  ),
+  named(tileArt(tile('Ocean'), view({})))
+);
+
 finished = true;
 
 if (failures.length > 0) {

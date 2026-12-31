@@ -1,0 +1,38 @@
+import Tile from '@civ-clone/core-world/Tile';
+import { contribute } from '@civ-clone/ui-worker-client/contributions';
+import { territoryOf } from '@civ-clone/core-territory/registerAdditionalData';
+
+// Borders, which are part of Civilization III's own rules, shown as the Culture add-on shows them: another player's city
+//  brings its land as last seen, and only on the tiles the player has seen; a tile goes again as who holds it changes;
+//  and what a city's culture and people are is its own player's to know.
+contribute('@civ-clone/ui-rules-civ3', {
+  foreign: {
+    City: {
+      territory: {
+        read: (city) => territoryOf(city),
+        forViewer: (territory, viewer) =>
+          Array.isArray(territory)
+            ? territory.filter(
+                (tile) =>
+                  tile !== null &&
+                  typeof tile === 'object' &&
+                  !Array.isArray(tile) &&
+                  viewer.seen(tile.x as number, tile.y as number)
+              )
+            : null,
+        onTile: (territory, x, y) =>
+          Array.isArray(territory) &&
+          territory.some(
+            (tile) =>
+              tile !== null &&
+              typeof tile === 'object' &&
+              !Array.isArray(tile) &&
+              tile.x === x &&
+              tile.y === y
+          ),
+      },
+    },
+  },
+  ownerOnly: { City: ['heritage'] },
+  tilesChangedBy: [['territory:changed', (_viewer, tile: Tile) => [tile]]],
+});
