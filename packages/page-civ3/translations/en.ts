@@ -274,13 +274,13 @@ i18next.addResources('en', 'default', {
     'Finish this build with {{count, number}} citizens',
   'City.people.hurry-title': 'Spend citizens',
   'City.people.hurry-body_one':
-    'A citizen will be lost for good, and the rest will be unhappy about it for 20 turns. Finish the build?',
+    'A citizen will be lost for good, and another will be unhappy about it for 20 turns. Finish the build?',
   'City.people.hurry-body_other':
-    '{{count, number}} citizens will be lost for good, and the rest will be unhappy about it for 20 turns for each of them. Finish the build?',
+    '{{count, number}} citizens will be lost for good, and as many of the rest will be unhappy about it, one fewer every 20 turns. Finish the build?',
   'City.people.draft': 'Draft a citizen ({{unit}})',
   'City.people.draft-title': 'Draft a citizen',
   'City.people.draft-body':
-    'A citizen becomes a {{unit}}, with fewer hit points than one the city builds, and the rest will be unhappy about it for 20 turns. Draft one?',
+    'A citizen becomes a {{unit}}, with fewer hit points than one the city builds, and another will be unhappy about it for 20 turns. Draft one?',
   // How the game ends that no other game here does.
   'GameOver.culture.title': 'A culture without equal',
   'GameOver.culture.body_you':
@@ -354,7 +354,7 @@ i18next.addResources('en', 'notification', {
       [
         'bombard.unit',
         'Bombardment',
-        `Our ${by} hit an enemy unit: ${named('hit', 'unit')}.`,
+        `Our ${by} hit the enemy’s ${named('hit', 'unit')}.`,
       ],
       [
         'bombarded.building',
@@ -382,7 +382,7 @@ i18next.addResources('en', 'notification', {
       [
         'bombarded.unit',
         'Bombarded',
-        `The enemy’s ${by} hit one of our units: ${named('hit', 'unit')}.`,
+        `The enemy’s ${by} hit our ${named('hit', 'unit')}.`,
       ],
       [
         'zone-shot',

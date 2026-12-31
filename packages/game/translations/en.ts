@@ -3,8 +3,8 @@ import i18next from 'i18next';
 import yieldMark from '@civ-clone/ui-protocol/yieldMark';
 
 i18next.addResources('en', 'default', {
-  // Choosing a square on the map for a long-range order, such as a paradrop (M2b).
-  'DistantOrder.square.title': 'Choose a square',
+  // Choosing a tile on the map for a long-range order, such as a paradrop (M2b).
+  'DistantOrder.square.title': 'Choose a tile',
   'GameMenu.cheat.enabled': 'Cheat mode enabled',
   'JoinCity.too-large.body':
     '{{- city}} is too large for {{- settlers}} to join. Only cities smaller than size {{size}} can be joined.',

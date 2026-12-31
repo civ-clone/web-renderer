@@ -333,6 +333,7 @@
     "test:has-met": "node tools/run-suite.js engine hasMet",
     "test:civ1-loaded": "node tools/run-suite.js engine civ1Loaded",
     "test:civ2-loaded": "node tools/run-suite.js engine civ2Loaded",
+    "test:civ3-page": "node tools/run-suite.js ui civ3Page",
     "test:civ3-set": "node tools/run-suite.js engine civ3Set",
     "test:repeated-contacts": "node tools/run-suite.js engine repeatedContacts",
     "test:chieftain-peace-defeat": "node tools/run-suite.js engine chieftainPeaceDefeat",

@@ -5,6 +5,7 @@ import {
   unitActionIcons,
 } from '@civ-clone/ui-assets/lib/unitActionIcon';
 import peopleOrdersSection from './peopleOrders';
+import { playerActions } from '@civ-clone/ui-client/lib/playerActions';
 import { unitActionKeys } from '@civ-clone/ui-client/lib/unitActionKeys';
 import drawCulture, {
   CULTURE_DRAWING_VERSION,
@@ -36,6 +37,10 @@ export default (scope: GameScope): void => {
   });
   scope.register(citySections, 'culture', cityHeritageSection);
   scope.register(citySections, 'people', peopleOrdersSection);
+  // Given there, rather than among the player's own actions.
+  ['DraftCitizen', 'HurryWithCitizens'].forEach((name) =>
+    scope.register(playerActions, name, { panel: 'elsewhere' })
+  );
   scope.register(squareTooltipRows, 'culture', {
     order: 10,
     rows: heldByRows<City, Player>({ player: playerName, city: cityNameText }),

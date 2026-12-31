@@ -282,7 +282,7 @@ const run = async (): Promise<void> => {
   portal.pickTile(
     (tile) => ['3,3', '5,4'].includes(`${tile.x},${tile.y}`),
     (tile) => picked.push(`${tile.x},${tile.y}`),
-    'Paradrop: click the square to go to.'
+    'Paradrop: click a tile on the map.'
   );
 
   expect(
@@ -312,7 +312,7 @@ const run = async (): Promise<void> => {
   portal.pickTile(
     () => true,
     (tile) => picked.push(`${tile.x},${tile.y}`),
-    'Paradrop: click the square to go to.'
+    'Paradrop: click a tile on the map.'
   );
   (
     document.querySelector('dialog.pick-tile footer button') as HTMLElement
@@ -331,7 +331,7 @@ const run = async (): Promise<void> => {
   portal.pickTile(
     () => true,
     (tile) => picked.push(`${tile.x},${tile.y}`),
-    'Paradrop: click the square to go to.'
+    'Paradrop: click a tile on the map.'
   );
 
   {
