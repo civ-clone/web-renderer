@@ -1192,7 +1192,7 @@ if (scenario === 'classes') {
     // --- civ.one's own build -----------------------------------------------------------------------------------------
 
     expect(
-      'civ.one has City states, Civilizations, Culture, Deals, Great people, Natural Wonders, Promotions, Religion, Strategic resources and Upgrades, each offered for every set but Civilization III, which has Deals and Natural Wonders alone so far, with the glue that waits on each',
+      'civ.one has City states, Civilizations, Culture, Deals, Great people, Natural Wonders, Promotions, Religion, Strategic resources and Upgrades, each offered for every set but Civilization III, which has City states, Deals, Natural Wonders and Religion alone so far, with the glue that waits on each',
       [
         pluginSets.addOns.map(({ id, sets }) => [id, sets]),
         pluginSets.also.map(({ name, when }) => [name, when]),
@@ -1217,7 +1217,14 @@ if (scenario === 'classes') {
               'civ1-enhanced',
               'civ2',
               'civ2-enhanced',
-              ...(['deals', 'natural-wonders'].includes(id) ? ['civ3'] : []),
+              ...([
+                'city-states',
+                'deals',
+                'natural-wonders',
+                'religion',
+              ].includes(id)
+                ? ['civ3']
+                : []),
             ],
           ]),
         ],
@@ -1239,6 +1246,14 @@ if (scenario === 'classes') {
               '@civ-clone/civ2-civilization',
               '@civ-clone/civ2-diplomacy',
               '@civ-clone/civ2-earth-generator',
+              '@civ-clone/simple-ai-client',
+            ],
+          ],
+          [
+            '@civ-clone/city-states-civ3',
+            [
+              '@civ-clone/city-states',
+              '@civ-clone/civ3',
               '@civ-clone/simple-ai-client',
             ],
           ],
@@ -1334,6 +1349,10 @@ if (scenario === 'classes') {
               '@civ-clone/civ2-civilization',
               '@civ-clone/civ2-difficulty',
             ],
+          ],
+          [
+            '@civ-clone/religion-civ3',
+            ['@civ-clone/religion', '@civ-clone/civ3'],
           ],
           [
             '@civ-clone/strategic-resources-civ1',
