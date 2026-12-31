@@ -4,7 +4,6 @@ import {
 } from '@civ-clone/core-science/PlayerResearchRegistry';
 import { eraIndex, eras } from '@civ-clone/civ3/science/lib/era';
 import AdditionalData from '@civ-clone/core-data-object/AdditionalData';
-import type { CityStyle } from '@civ-clone/ui-protocol/types';
 import type { Era } from '@civ-clone/ui-worker-client/workerRules';
 import City from '@civ-clone/core-city/City';
 import Player from '@civ-clone/core-player/Player';
@@ -28,11 +27,17 @@ export const era = (
 export const eraData = (): AdditionalData =>
   new AdditionalData(Player, 'era', (player: Player): Era => era(player));
 
+/** What the map draws a city from: its owner's era, and which era's citizens it has. */
+type CityStyle = {
+  era: Era;
+  people: Exclude<Era, 'medieval'>;
+  larger: boolean;
+};
+
 /** The era a city's picture is of, its owner's: for a set of art with one for each (Civ3's). */
 export const cityStyleData = (): AdditionalData =>
   new AdditionalData(City, 'style', (city: City): CityStyle => {
-    // One of Civ3's four, as `era` says.
-    const now = era(city.player()) as CityStyle['era'];
+    const now = era(city.player());
 
     return {
       era: now,

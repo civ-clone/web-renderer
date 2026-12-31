@@ -1626,6 +1626,9 @@ importers:
       '@civ-clone/ui-client':
         specifier: workspace:*
         version: link:../client
+      '@civ-clone/ui-platform':
+        specifier: workspace:*
+        version: link:../platform
 
   packages/tileset-pixelart:
     dependencies:

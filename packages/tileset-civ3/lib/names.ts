@@ -170,7 +170,7 @@ export const unitKeptAs = (
   offset: { x: number; y: number }
 ): Kept => {
   const within = (at: number, size: number, room: number): number =>
-    Math.max(Math.min(at, room - size), Math.min(0, room - size));
+    Math.min(Math.max(at, Math.min(0, room - size)), Math.max(0, room - size));
 
   return {
     name: `units/${unit}`,

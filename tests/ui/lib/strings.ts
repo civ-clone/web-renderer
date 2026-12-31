@@ -14,4 +14,5 @@ import '@civ-clone/ui-protocol/translations/en';
 import '@civ-clone/ui-reports/translations/en';
 import '@civ-clone/ui-tileset-civ1/translations/en';
 import '@civ-clone/ui-tileset-civ2/translations/en';
+import '@civ-clone/ui-tileset-civ3/translations/en';
 import '@civ-clone/ui-widgets/translations/en';

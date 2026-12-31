@@ -37,6 +37,7 @@ import { findFiles } from '@civ-clone/civ3-asset-extractor/findFiles';
 import { packFor } from '@civ-clone/ui-assets/lib/installPacks';
 import { readPlayerPalette } from '@civ-clone/civ3-asset-extractor/playerColours';
 import { spriteKey } from '@civ-clone/ui-assets/tilesets/TilesetDescriptor';
+import plainText from '@civ-clone/ui-platform/lib/plainText';
 import spritePng from '@civ-clone/ui-assets/lib/spritePng';
 import { t } from 'i18next';
 
@@ -219,7 +220,7 @@ export const cutAll = async (
     missing = found.missing.filter((file) => groundSheets.includes(file));
 
   if (missing.length > 0) {
-    throw new Error(t('TilesetCiv3.missing', { files: missing }));
+    throw new Error(plainText('TilesetCiv3.missing', { files: missing }));
   }
 
   const sprites = new Map<string, Sprite>(),
@@ -230,7 +231,9 @@ export const cutAll = async (
       }
     },
     read = async (path: string): Promise<Uint8Array> => {
-      progress(t('TilesetCiv3.reading', { file: path.split('/').pop() }));
+      progress(
+        plainText('TilesetCiv3.reading', { file: path.split('/').pop() })
+      );
 
       return new Uint8Array(await byPath.get(path)!.arrayBuffer());
     },
@@ -369,7 +372,9 @@ export const civ3Import: PackImport = {
       assets: Asset[] = [];
 
     for (let at = 0; at < fresh.length && wanted(); at += AT_ONCE) {
-      progress(t('TilesetCiv3.drawing', { done: at, total: fresh.length }));
+      progress(
+        plainText('TilesetCiv3.drawing', { done: at, total: fresh.length })
+      );
 
       assets.push(
         ...(await Promise.all(

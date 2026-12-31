@@ -6,7 +6,8 @@
   "license": "MIT",
   "dependencies": {
     "@civ-clone/ui-assets": "workspace:*",
-    "@civ-clone/ui-client": "workspace:*"
+    "@civ-clone/ui-client": "workspace:*",
+    "@civ-clone/ui-platform": "workspace:*"
   },
   "exports": {
     ".": "./index.ts"
