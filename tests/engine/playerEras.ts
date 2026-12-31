@@ -435,18 +435,21 @@ const run = async (): Promise<void> => {
 
   // What a player has built that is its own (Civ3's colonies), drawn in its age too.
   class Outstation extends TileImprovement {
-    constructor(tile: Tile) {
+    readonly #owner: Player;
+
+    constructor(tile: Tile, owner: Player) {
       super(tile, defaultGame.rules);
 
+      this.#owner = owner;
       this.addKey('player');
     }
 
     player(): Player {
-      return them;
+      return this.#owner;
     }
   }
 
-  const outstation = new Outstation(world.get(33, 33)),
+  const outstation = new Outstation(world.get(33, 33), them),
     outstationSquare = `tile ${view.tile(outstation.tile())!.id()}`;
 
   if (!defaultGame.tileImprovements.includes(outstation)) {
@@ -460,6 +463,20 @@ const run = async (): Promise<void> => {
   );
 
   defaultGame.tileImprovements.unregister(outstation);
+
+  const ourOutstation = new Outstation(outstation.tile(), us);
+
+  if (!defaultGame.tileImprovements.includes(ourOutstation)) {
+    defaultGame.tileImprovements.register(ourOutstation);
+  }
+
+  expect(
+    'our own advance: what we built that is ours goes again, with our age and our city',
+    gain(us, Currency),
+    [...ourAge, outstationSquare]
+  );
+
+  defaultGame.tileImprovements.unregister(ourOutstation);
 
   expect(
     'the city never sent got no stand-in from it',

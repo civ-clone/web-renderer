@@ -109,6 +109,8 @@ export type IntelligenceRow = {
   details: IntelligenceDetails | null;
   // Whether the player may open talks with them from the report, under rules where a person can (Civ2's, M2d).
   talks: boolean;
+  /** Whether they won't talk only because our war with them has just begun, which the report says. */
+  tooSoonToTalk?: boolean;
   // Offers between the two, where a person plays them too, or `null`.
   offers?: OfferKinds | null;
 };

@@ -414,7 +414,8 @@ export const civ3Import: PackImport = {
     };
   },
   ready,
-  // How many pictures it goes without: a damaged or missing file costs its own, and the map falls back for them.
+  // How many pictures it goes without, as the map falls back for them: those only the expansions have, where the player
+  //  has the first game alone, and a damaged or missing file's own.
   status: async (): Promise<PackImportStatus> => {
     const stored = await assetStore.importedCount(pack()).catch(() => 0),
       missing = stored === 0 ? 0 : wantedNames.size - stored;
@@ -422,8 +423,10 @@ export const civ3Import: PackImport = {
     return {
       lines:
         missing === 0 ? [] : [t('TilesetCiv3.skipped', { count: missing })],
-      // So that the window stays open to say so.
-      incomplete: missing > 0,
+      // The map can be drawn without those: the art goes into use, and Options goes on saying so.
+      incomplete:
+        missing > 0 &&
+        !(await assetStore.hasAllAssets(pack()).catch(() => false)),
     };
   },
   // It is all in one folder, so all of it is wanted again where some is missing.

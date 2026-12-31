@@ -532,6 +532,9 @@ i18next.addResources('en', 'default', {
   'IntelligenceReport.reputation': 'Reputation: {{- reputation}}',
   // Opens talks with them, where the rules let you (Civ2's).
   'IntelligenceReport.talks': 'Send an emissary',
+  // A war that has only just begun (Civilization III).
+  'IntelligenceReport.too-soon':
+    'They will not talk so soon after the war began. Try again in a few turns.',
   // Already escaped by `Generic.city-name`.
   'IntelligenceReport.capital': 'Capital: {{- city}}',
   'IntelligenceReport.empty': 'We have not met any other civilizations yet.',

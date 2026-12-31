@@ -135,6 +135,10 @@ export const renderIntelligenceDetails = (
     section.append(s('<p></p>', talks));
   }
 
+  if (row.tooSoonToTalk) {
+    section.append(line(t('IntelligenceReport.too-soon')));
+  }
+
   offers.forEach(({ text, label, does }) => {
     const offer = button(label, {
       className: 'ui-report-offer',

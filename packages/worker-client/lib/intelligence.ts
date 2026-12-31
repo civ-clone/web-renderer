@@ -365,6 +365,9 @@ export const intelligenceRows = (
           ? details(reader, player, hasMet, dependencies)
           : null,
         talks: mayOpenTalks(reader, player, relationRegistries(dependencies)),
+        ...(currentWorkerRules()?.tooSoonToTalk?.(reader, player)
+          ? { tooSoonToTalk: true }
+          : {}),
         offers: offersTo(
           reader,
           player,

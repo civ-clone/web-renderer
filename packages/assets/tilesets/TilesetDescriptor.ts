@@ -932,7 +932,8 @@ export const readDescriptor = (json: unknown): TilesetDescriptor => {
     Object.entries(descriptor.names.terrain).forEach(([terrain, ground]) => {
       if (
         ground.includes('-') &&
-        !Object.prototype.hasOwnProperty.call(base.under ?? {}, terrain)
+        (!Object.prototype.hasOwnProperty.call(base.under ?? {}, terrain) ||
+          Object.values(base.under ?? {}).includes(terrain))
       ) {
         refuse(
           `names.terrain.${terrain} is ${JSON.stringify(

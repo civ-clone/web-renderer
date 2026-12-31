@@ -428,9 +428,11 @@ const files: {
   // What the import says of itself, with so many of its pictures stored: it's asked only where its tileset is there.
   registerTileset(validateDescriptor(civ3), { metadata: true });
 
-  const { importedCount } = assetStore,
+  const { importedCount, hasAllAssets } = assetStore,
     all = civ3.assets.required.length + civ3.assets.optional.length,
     said = async (stored: number | null) => {
+      assetStore.hasAllAssets = async (): Promise<boolean> =>
+        (stored ?? 0) >= civ3.assets.required.length;
       assetStore.importedCount = async (): Promise<number> => {
         if (stored === null) {
           throw new Error('The store can’t be read.');
@@ -444,21 +446,24 @@ const files: {
     statuses = [
       await said(all),
       await said(all - 1),
+      await said(all - 200),
       await said(all - 1200),
       await said(0),
       await said(null),
     ];
 
   assetStore.importedCount = importedCount;
+  assetStore.hasAllAssets = hasAllAssets;
   expect(
-    'an import that skipped some pictures says how many, and stays open to; one with them all, or none, says nothing',
+    'an import that skipped some pictures says how many, and is only incomplete where the map can’t be drawn without them; one with them all, or none, says nothing',
     statuses.map(({ lines, incomplete }) => [
       lines.map((line) => line.split(' missing')[0]),
       incomplete,
     ]),
     [
       [[], false],
-      [['One of Civilization III’s pictures is'], true],
+      [['One of Civilization III’s pictures is'], false],
+      [['200 of Civilization III’s pictures are'], false],
       [['1,200 of Civilization III’s pictures are'], true],
       [[], false],
       [[], false],
