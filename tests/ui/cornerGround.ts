@@ -29,6 +29,7 @@ import {
   cornerSprites,
 } from '../../packages/map/lib/cornerGround';
 import Landscape from '@civ-clone/ui-map/components/Map/Landscape';
+import tileArt from '../../packages/map/lib/tileArt';
 import LatestUsed from '../../packages/map/lib/LatestUsed';
 import { PlayerTile, Tile } from '@civ-clone/ui-protocol/types';
 import World from '@civ-clone/ui-client/lib/World';
@@ -287,6 +288,59 @@ expect(
       [0, 16, 'corners/composed/desert-grassland-coast-tundra'],
       [-32, 0, 'corners/composed/tundra-coast-desert-grassland'],
     ]
+  );
+}
+
+{
+  // All one ground: which of its sheet's pictures lies where is up to the place.
+  const world = makeWorld(() => 'Grassland'),
+    sprites = new Set<string>();
+
+  each((x, y) =>
+    groundOf(world, x, y).forEach(({ sprite }) => sprites.add(sprite))
+  );
+  expect(
+    'one ground all over is not one picture all over',
+    [sprites.size > 4, [...sprites].every((name) => /ggc/.test(name))],
+    [true, true]
+  );
+}
+
+{
+  // The coast beside a river has its mouth over the ground, in the way it lies.
+  const world = makeWorld((x, y) =>
+      x === 2 && y === 3 ? 'Ocean' : x === 3 && y === 2 ? 'River' : 'Grassland'
+    ),
+    tile = world.get(2, 3),
+    rivers = readDescriptor(
+      json({ sheets: { ...corners.sheets, r: ['river'] } })
+    ),
+    art = tileArt(tile, {
+      tileset: {
+        ...rivers,
+        families: {
+          ...rivers.families,
+          riverMouth: {
+            method: 'edges',
+            neighbours: 'edges',
+            sprite: 'mouth/{dir}',
+          },
+          terrain: { ...rivers.families.terrain, features: [] },
+        },
+      } as TilesetDescriptor,
+      directions: world.topology().directions(),
+      edgeDirections: world.topology().edgeDirections(),
+      neighbour: (way) => world.getNeighbour(tile, way),
+      hasSprite: () => true,
+      mark: () => null,
+    });
+
+  expect(
+    'a river’s mouth is drawn over a ground of corners',
+    art.flatMap((each) =>
+      'corners' in each ? ['ground'] : 'sprite' in each ? [each.sprite] : []
+    ),
+    ['ground', 'mouth/ne']
   );
 }
 
@@ -702,6 +756,50 @@ const rowStep = tileHeight / 2,
 }
 
 {
+  // Each kept picture is drawn with no look at the sprites it's made of, until there is a new set of those.
+  const world = worldOf(flat(mixed(11))),
+    asked: string[] = [];
+
+  class Asking extends CornerLandscape {
+    protected override getPreloadedImage(sprite: string) {
+      if (sprite.startsWith('corners/')) {
+        asked.push(sprite);
+      }
+
+      return super.getPreloadedImage(sprite);
+    }
+  }
+
+  const askedFor = (): boolean => {
+    asked.length = 0;
+
+    const layer = new Asking(
+      world,
+      1,
+      tileset.tile,
+      softwareCanvas(1, 1) as unknown as HTMLCanvasElement
+    );
+
+    layer.setViewport(0, 0, WIDTH * tileWidth, HEIGHT * rowStep);
+    layer.render();
+
+    return asked.length > 0;
+  };
+
+  reloadSprites();
+
+  const first = askedFor(),
+    again = askedFor();
+
+  reloadSprites();
+  expect(
+    'the ground of a tile is put together once, and again for a new set of pictures',
+    [first, again, askedFor()],
+    [true, false, true]
+  );
+}
+
+{
   const kept = new LatestUsed<number>(2);
 
   kept.set('a', 1);
@@ -739,6 +837,7 @@ expect(
     json({ sheets: { ...corners.sheets, many: Array(11).fill('coast') } }),
     json({ sheets: { ...corners.sheets, none: [] } }),
     json({ sheets: { ...corners.sheets, dash: ['flood-plain'] } }),
+    { ...json(), names: { ...isoJson.names, terrain: { Swamp: 'wet-land' } } },
     json({ uniform: { desert: 'tgc' } }),
     json({ uniform: { desert: 'toString' } }),
     json({ water: { coast: 'coast', open: 'lake' } }),
@@ -757,6 +856,7 @@ expect(
     'families.base.corners.sheets.many must have 10 grounds at most.',
     "families.base.corners.sheets must list each sheet's grounds.",
     'families.base.corners.sheets.dash has "flood-plain", but a ground must have no "-" in it.',
+    'names.terrain.Swamp is "wet-land", but the ground of families.base.corners must have no "-" in it.',
     'families.base.corners.uniform.desert is "tgc", which is not one of its sheets with that ground.',
     'families.base.corners.uniform.desert is "toString", which is not one of its sheets with that ground.',
     'families.base.corners.water.open is "lake", which none of its sheets has.',

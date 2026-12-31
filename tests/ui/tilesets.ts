@@ -549,7 +549,7 @@ const civ1With = (changes: { [key: string]: unknown }): unknown => ({
       withStrip({ cell: undefined }),
     ].map((json) => thrown(() => validateDescriptor(json))),
     [
-      'Tileset "civ1": families.coast must be a corners family.',
+      'Tileset "civ1": families.coast must be a corners family, or the ground drawn by corners with the coast in it (families.base.corners).',
       'Tileset "civ1": families.coast must be a corners family.',
       'Tileset "civ1": families.coast.strip.sprite must name a sprite.',
       'Tileset "civ1": families.coast.strip.quarter must be a whole number of px, 1 or more.',
