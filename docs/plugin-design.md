@@ -153,6 +153,9 @@ Each package declares its part:
     `campaign/<id>/<chapter>` does for all three.
   - **Which chapter a game is** is said as it starts (the `campaign` option), and kept in its saves and its ending as
     `campaign: { id, chapter }`, so a save loaded later still counts. Which are won is the browser's (`civ.campaigns`).
+  - **How a chapter's game differs:** its briefing stands in for the welcome window, each turn waits for the player to
+    end it, whatever they have chosen in Options, and it ends on the chapter's `won` or `lost` words, with no score and
+    no entry in the Hall of Fame.
 
 - **Class names are unique.** What reaches the page as an object's type is its class's name
   (`core-data-object/DataObject.ts`), and the worker and the page match actions, sprites and translations on it. A
