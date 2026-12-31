@@ -203,8 +203,25 @@ i18next.addResources('en', 'default', {
   'GameSetup.personality': 'Personality',
   'GameSetup.personality-code': 'Code',
   'GameSetup.personality-code-hint':
-    'This personality as text: copy it, or put in another',
+    'This personality as text: copy it, or put in another, or a link to one',
   'GameSetup.personality-code-unknown': 'Not understood: {{- parts}}',
+  'GameSetup.personality-copy': 'Copy link',
+  'GameSetup.personality-copied':
+    'Link copied. Whoever opens it can keep this personality.',
+  'GameSetup.personality-copy-by-hand': 'Copy this link:',
+  'GameSetup.personality-delete': 'Delete',
+  'GameSetup.personality-delete-confirm':
+    'Delete the personality “{{name}}”? This cannot be undone.',
+  'GameSetup.personality-keep': 'Keep',
+  'GameSetup.personality-kept': 'Kept',
+  'GameSetup.personality-kept-choose': 'Choose one…',
+  'GameSetup.personality-link': 'Link',
+  'GameSetup.personality-name': 'Name',
+  'GameSetup.personality-not-deleted':
+    'It couldn’t be deleted: this browser won’t keep the change.',
+  'GameSetup.personality-not-kept':
+    'This browser won’t keep it. Copy its link instead.',
+  'GameSetup.personality-was-kept': 'Kept.',
   'GameSetup.personality-leave': 'Leave to its leader',
   'GameSetup.personality-left': 'As its leader',
   'GameSetup.personality-middle': 'In the middle',
@@ -605,6 +622,16 @@ i18next.addResources('en', 'default', {
     'A new game asks for a level of difficulty, from the easiest to the toughest. $t(NewGameWindow.customize) chooses your civilization, the world and the rules too.',
   'HowToPlay.more.options':
     'Options changes how the game looks, sounds and plays.',
+  // A personality opened from somebody's link (#2361).
+  'SharedPersonality.dismiss': 'Dismiss',
+  'SharedPersonality.keep': 'Keep',
+  'SharedPersonality.kept':
+    'Kept as “{{name}}”. To use it, customize a new game and open a computer player’s Personality.',
+  'SharedPersonality.not-kept':
+    'This browser won’t keep it. In a new game, put its link in a computer player’s Personality, under Code.',
+  'SharedPersonality.offer':
+    'A leader’s personality was shared with you: “{{name}}”.',
+  'SharedPersonality.unnamed': 'Shared leader',
   'HowToPlay.prompt.question': 'New to the game?',
   'HowToPlay.prompt.open': 'How to play',
   'HowToPlay.prompt.dismiss': 'Dismiss',

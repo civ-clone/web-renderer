@@ -461,7 +461,8 @@ export interface UnitAction<Types = string> extends EntityInstance<Types> {
   // What a mission would do to a treaty, under rules that say (Civ2, M2d part 2): `incident-if-lost`, `treaty-ends` or
   //  `treaty-kept`.
   consequence?: string | null;
-  // The treaty an attack breaks, `ceasefire` or `peace`, where the rules have more than one (Civ2's, #2439).
+  // The treaty an attack breaks, `ceasefire` or `peace`, where the rules have more than one (Civ2's, #2439), or
+  //  `standing-peace` for one that nobody signed (Civ3's). It picks the words of the question before it.
   treaty?: string | null;
   // Whether the treaty a mission may break could bring the government down with it (Civ2's Senate, M2d part 2).
   scandal?: boolean;

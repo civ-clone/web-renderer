@@ -1519,21 +1519,24 @@ const latest = () => {
       perform
     );
 
-    const { body } = shown();
+    const { title, body } = shown();
 
     press('Cancel');
 
-    return body;
+    return `${title} ${body}`;
   };
 
   expect(
     'a sneak attack says whether it breaks a ceasefire or a peace treaty',
-    [undefined, 'peace', 'ceasefire', 'standing-peace'].map(attackedUnder),
+    [undefined, null, 'peace', 'ceasefire', 'standing-peace'].map(
+      attackedUnder
+    ),
     [
-      'Are you sure you want to attack Babylon? (This will terminate your current peace treaty)',
-      'Are you sure you want to attack Babylon? (This will terminate your current peace treaty)',
-      'Are you sure you want to attack Babylon? (This will break your ceasefire)',
-      'We are at peace with Babylon. Attacking them will start a war. Attack anyway?',
+      'Sneak attack? Are you sure you want to attack Babylon? (This will terminate your current peace treaty)',
+      'Sneak attack? Are you sure you want to attack Babylon? (This will terminate your current peace treaty)',
+      'Sneak attack? Are you sure you want to attack Babylon? (This will terminate your current peace treaty)',
+      'Sneak attack? Are you sure you want to attack Babylon? (This will break your ceasefire)',
+      'At peace We are at peace with Babylon. Attacking them will start a war. Attack anyway?',
     ]
   );
 

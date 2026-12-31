@@ -14,6 +14,7 @@ import AboutWindow from '@civ-clone/ui-menus/components/AboutWindow';
 import GameOptions from '@civ-clone/ui-menus/components/GameOptions';
 import HowToPlay from '@civ-clone/ui-menus/components/HowToPlay';
 import howToPlayPrompt from '@civ-clone/ui-menus/components/howToPlayPrompt';
+import sharedPersonalityPrompt from '@civ-clone/ui-menus/components/sharedPersonalityPrompt';
 import GameSetupForm from './GameSetupForm';
 import HallOfFameWindow from '@civ-clone/ui-reports/components/HallOfFameWindow';
 import yearLabel from '@civ-clone/ui-client/lib/yearLabel';
@@ -254,8 +255,8 @@ export class TitleMenu extends Element {
       s(
         '<div class="ui-title-menu-panel"></div>',
         ...(reason === null ? [] : [this.#noArt(reason)]),
-        // Offered to a newcomer until answered (#1270).
-        ...[howToPlayPrompt()].filter(
+        // Offered to a newcomer until answered (#1270), and a personality somebody shared (#2361).
+        ...[howToPlayPrompt(), sharedPersonalityPrompt()].filter(
           (prompt): prompt is HTMLElement => prompt !== null
         ),
         s(

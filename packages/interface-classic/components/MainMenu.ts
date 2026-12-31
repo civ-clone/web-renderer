@@ -1,6 +1,7 @@
 import AboutWindow from '@civ-clone/ui-menus/components/AboutWindow';
 import HowToPlay from '@civ-clone/ui-menus/components/HowToPlay';
 import howToPlayPrompt from '@civ-clone/ui-menus/components/howToPlayPrompt';
+import sharedPersonalityPrompt from '@civ-clone/ui-menus/components/sharedPersonalityPrompt';
 import { Element, s } from '@dom111/element';
 import GameSetupWindow from './GameSetupWindow';
 import HallOfFameWindow from '@civ-clone/ui-reports/components/HallOfFameWindow';
@@ -175,8 +176,8 @@ export class MainMenu extends Element {
           h(s(`<button class="btn-bare">${t('HowToPlay.title')}</button>`), {
             click: once(() => HowToPlay.open()),
           }),
-          // Offered to a newcomer until answered (#1270).
-          ...[howToPlayPrompt()].filter(
+          // Offered to a newcomer until answered (#1270), and a personality somebody shared (#2361).
+          ...[howToPlayPrompt(), sharedPersonalityPrompt()].filter(
             (prompt): prompt is HTMLElement => prompt !== null
           )
         ),

@@ -25,11 +25,13 @@ import {
   holdSelect,
   leaderName,
   option,
-  personalityControls,
   select,
-  showsPersonality,
   worldChoiceSelects,
 } from '@civ-clone/ui-menus/lib/setupControls';
+import {
+  personalityControls,
+  showsPersonality,
+} from '@civ-clone/ui-menus/lib/personalityControls';
 import cityStatesSection, {
   CityStatesSection,
 } from '@civ-clone/ui-menus/lib/cityStatesSection';

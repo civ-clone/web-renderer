@@ -1,0 +1,1 @@
+{"version":"0.1.0@155fe586b","date":"2026-12-31T11:58:23.000Z","localChanges":["chore: the Culture add-on shares some of its code with Civilization III, which is not offered yet, and nothing plays differently (#2572)"],"externalChanges":{"plugin-culture":{"status":"updated","log":["refactor: what follows from a tile changing hands comes from base-territory (#55)"]}}}
