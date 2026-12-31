@@ -566,8 +566,9 @@ loading === -1 &&
 
     expect(
       'back with a copy from before, they are sent the game whole',
-      kinds(had),
-      ['whole']
+      // The round they came back in may end before this looks, and what that changed is sent as well.
+      kinds(had)[0],
+      'whole'
     );
 
     await until(() => {
@@ -589,11 +590,14 @@ loading === -1 &&
 
     expect(
       'and then what changes, as before',
-      [kinds(had), fits],
       [
-        ['whole', 'changes', 'changes'],
-        [true, true, true],
-      ]
+        kinds(had).slice(0, 3),
+        kinds(had)
+          .slice(1)
+          .every((kind) => kind === 'changes'),
+        fits.length === kinds(had).length && fits.every(Boolean),
+      ],
+      [['whole', 'changes', 'changes'], true, true]
     );
     expect(
       'their copy is the host’s save again',

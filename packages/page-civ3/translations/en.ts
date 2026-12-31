@@ -445,6 +445,12 @@ i18next.addResources('en', 'notification', {
     'world',
     'Feature.'
   )}. More has been found somewhere else in the world.`,
+  'Civ3.ran-out.gone.title': 'A resource runs out',
+  'Civ3.ran-out.gone.body': `There is none left here: ${named(
+    'resource',
+    'world',
+    'Feature.'
+  )}.`,
   'Civ3.volcano.smoking.title': 'A volcano smokes',
   'Civ3.volcano.smoking.body':
     'A volcano has begun to smoke, and will soon erupt. Units next to it will be lost.',

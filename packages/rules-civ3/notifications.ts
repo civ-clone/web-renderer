@@ -245,11 +245,16 @@ export const notifications: NotificationTable = [
   ],
   [
     'resource:ran-out',
-    (ctx: NotificationContext, resource: { name: string }, from: Tile) => {
+    (
+      ctx: NotificationContext,
+      resource: { name: string },
+      from: Tile,
+      to: Tile | null
+    ) => {
       const holder = holderOf(from);
 
       return holder !== null && ctx.view.owns(holder)
-        ? new Notification('Civ3.ran-out', {
+        ? new Notification(to === null ? 'Civ3.ran-out.gone' : 'Civ3.ran-out', {
             resource: { _: resource.name },
             at: { x: from.x(), y: from.y() },
           })
