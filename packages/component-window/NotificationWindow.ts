@@ -45,7 +45,10 @@ export class NotificationWindow extends Window implements INotificationWindow {
       if (['Enter', 'Escape'].includes(event.key) && this.#options.canClose) {
         event.preventDefault();
 
-        this.close();
+        // An Enter still held from what opened this isn't one for it.
+        if (event.key !== 'Enter' || !event.repeat) {
+          this.close();
+        }
 
         event.stopPropagation();
       }

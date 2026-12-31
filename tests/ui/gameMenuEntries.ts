@@ -75,6 +75,16 @@ const run = async (): Promise<void> => {
   );
 
   expect(
+    'Retire asks first, and of a campaign’s chapter says that it loses it, with nothing of a score or playing on',
+    [false, true].map(
+      (chapter) =>
+        gameMenuEntries({ nobodys: false, spaceship: false, chapter }).end[0]!
+          .confirm
+    ),
+    ['GameMenu.retire-confirm', 'Campaigns.retire-confirm']
+  );
+
+  expect(
     'with a spaceship, it comes after the reports',
     shown({ spaceship: true }).reports,
     [...ours, 'openSpaceship']

@@ -29,6 +29,7 @@ export class GameMenu {
   #cheats: () => GameMenuItem[];
   #nobodys: () => boolean;
   #shared: () => boolean;
+  #chapter: () => boolean;
 
   constructor(
     // A getter (rather than a captured `Player`) so reports opened from the
@@ -46,7 +47,9 @@ export class GameMenu {
     // Whether the whole map is being watched, which is nobody's game: no civilization's own reports then.
     nobodys: () => boolean = (): boolean => false,
     // Whether the game is other people's too (#162, #2128): nothing that ends it or changes it for everyone is offered.
-    shared: () => boolean = (): boolean => false
+    shared: () => boolean = (): boolean => false,
+    // Whether the game is a campaign's chapter, as this page has them.
+    chapter: () => boolean = (): boolean => false
   ) {
     this.#findCity = findCity;
     this.#getPlayer = getPlayer;
@@ -57,6 +60,7 @@ export class GameMenu {
     this.#cheats = cheats;
     this.#nobodys = nobodys;
     this.#shared = shared;
+    this.#chapter = chapter;
   }
 
   // For the rest of this session: the menu is rebuilt each time it opens, so
@@ -71,6 +75,7 @@ export class GameMenu {
     const { game, reports, reference, end } = gameMenuEntries({
         nobodys: this.#nobodys(),
         shared: this.#shared(),
+        chapter: this.#chapter(),
         spaceship: Boolean(this.#getPlayer().spaceship),
       }),
       items = (entries: GameMenuEntry[]): GameMenuItem[] =>

@@ -1,3 +1,4 @@
+import { findChapter } from '@civ-clone/ui-client/lib/campaigns';
 import { loadGameLacks } from '@civ-clone/ui-client/lib/gameLacks';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { closeWindowsToTheMap } from '@civ-clone/ui-component-window/Window';
@@ -740,7 +741,12 @@ export class GameSession {
         // The cheat items (#863): the debug code's, as the menu can't reach the game's.
         (): GameMenuItem[] => cheatRows(portal, transport),
         this.#nobodys,
-        (): boolean => gameState.data()?.shared === true
+        (): boolean => gameState.data()?.shared === true,
+        (): boolean => {
+          const played = gameState.data()?.campaign;
+
+          return findChapter(played?.id, played?.chapter) !== null;
+        }
       );
 
     this.#saves = saves;

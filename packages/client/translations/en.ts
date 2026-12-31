@@ -245,6 +245,8 @@ i18next.addResources('en', 'default', {
   'Campaigns.lost': 'Chapter lost',
   'Campaigns.lost-body': 'The chapter is lost.',
   'Campaigns.next-chapter': 'Next chapter',
+  'Campaigns.retire-confirm':
+    'Retiring ends the game now, and loses this chapter. You can try it again from the start.',
   'Campaigns.try-again': 'Try again',
   'Campaigns.won': 'Chapter won',
   'Campaigns.won-body': 'The chapter is won.',

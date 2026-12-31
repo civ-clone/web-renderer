@@ -2,7 +2,7 @@
 //  writes of them; which chapters have been won, kept in the browser; the way through one in either interface's menu,
 //  its chapters done, next and locked, a chapter's briefing, the level, and the game started as that chapter; how a
 //  chapter ends, won or lost, and what that leads to once the menu is back; and none of it where the page has no
-//  campaigns, which is unless its address asks. No campaign is installed, so each here is a fixture.
+//  campaigns, which is unless its address asks. Each here is a fixture, whatever is installed.
 //
 // Run over the fake store (`tools/saved-game.js`), for the saves the menu reads.
 
@@ -880,6 +880,22 @@ const ending = (given: Partial<GameOverDetails>): GameOverDetails => ({
       what('and on one to play opens it, as choosing it does'),
       [story().heading, story().buttons, windows().length],
       ['The landing', ['Play', 'Back'], 1]
+    );
+
+    // Still held, it comes to the briefing now.
+    const held = new (globalThis as any).Event('keydown', {
+      bubbles: true,
+      cancelable: true,
+    });
+
+    Object.assign(held, { key: 'Enter', repeat: true });
+    top().dispatchEvent(held);
+    await settle();
+
+    expect(
+      what('and the briefing stays while that Enter is held'),
+      [windows().length, held.defaultPrevented],
+      [1, true]
     );
 
     await press('Back');
