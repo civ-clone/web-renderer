@@ -1,13 +1,8 @@
-// Civ1's worker rules (#865): what the worker client acts on, shows and scores that only Civ1's rules have. Imported by
-//  the plugin list once the plugins are in (`package.json`'s `civ-clone.rules`), which hands them to the client and
-//  registers Civ1's AdditionalData, as a plugin registers its own when it is imported.
+// Civilization III's worker rules: what the worker client acts on, shows and scores that only its rules have. Imported by
+//  the plugin list once the plugins are in (`package.json`'s `civ-clone.rules`), as Civ1's and Civ2's are.
 
 import registerBuildingStyles from './buildingStyles';
-import {
-  FAMOUS_LEADERS,
-  famousLeader,
-  rating,
-} from '@civ-clone/civ3/game-end/lib/scoring';
+import { rating } from '@civ-clone/civ3/game-end/lib/scoring';
 import {
   calculateCitizenState,
   citizenSummary,
@@ -18,7 +13,6 @@ import {
   handleSellImprovement,
 } from '@civ-clone/ui-worker-client/Client/actions/city';
 import {
-  civilWarNotices,
   globalWarmingNotices,
   setWorkerRules,
   WorkerRules,
@@ -51,8 +45,7 @@ import warming from './AdditionalData/warming';
 import autoBuild from '@civ-clone/civ3/city/lib/autoBuild';
 import { civilDisorder } from '@civ-clone/civ3/city-happiness/lib/cityStatus';
 import civilDisorderDeclared from './AdditionalData/civilDisorderDeclared';
-import conquestBonusFor from '@civ-clone/civ3/game-end/lib/conquestBonusFor';
-import extraResearchData from './AdditionalData/extraResearch';
+import addsNoResearch from './AdditionalData/addsNoResearch';
 import eraData, { era } from './AdditionalData/era';
 import { levelOf } from '@civ-clone/civ3/difficulty/level';
 import { wonderHistory } from '@civ-clone/civ3/wonder/lib/wonderHistory';
@@ -81,8 +74,7 @@ export const civ3Rules: WorkerRules = {
       .entries()
       .filter((computer: Player) => callDue(dependencies, computer, person));
   },
-  // A civil war (civ1-game-end, #125).
-  notifications: [...civilWarNotices, ...globalWarmingNotices],
+  notifications: [...globalWarmingNotices],
   civilDisorder: (city) => civilDisorder(city) !== null,
   // Whether a rival's city is drawn walled, as last seen, as one's own is (`walled`, #688).
   walled: (city) => walled(city),
@@ -93,19 +85,14 @@ export const civ3Rules: WorkerRules = {
     citizenSummary(
       calculateCitizenState(cityGrowth, cityGrowth.city().yields(), specialists)
     ),
-  conquestBonus: (player, gameResults, playerWorlds, rules) =>
-    conquestBonusFor(player, gameResults, playerWorlds, rules),
+  // Winning any way at all scores more the sooner it comes, which the score itself has a term for.
+  conquestBonus: () => null,
   difficultyLevel: (difficulties) => levelOf(difficulties),
-  rating: (score, level) => {
-    const value = rating(score, level),
-      leaderIndex = famousLeader(value);
-
-    return {
-      rating: value,
-      famousLeader: leaderIndex === null ? null : FAMOUS_LEADERS[leaderIndex]!,
-    };
-  },
-  // With at least half the step's cost left (`validateMove`): the rules' own draw, at its worst (#968).
+  rating: (score, level) => ({
+    rating: rating(score, level),
+    famousLeader: null,
+  }),
+  // With any moves left at all.
   shortStepCertain: (unit, cost) =>
     succeedsShort(unit.moves().value(), cost, shortfallFactor, () => 1),
   needsFuel: (unit) =>
@@ -136,7 +123,7 @@ export const civ3Rules: WorkerRules = {
 
 let registered = false;
 
-/** Hands Civ1's rules to the worker client and registers its AdditionalData: once, however often it is called. */
+/** Hands Civilization III's rules to the worker client and registers its AdditionalData: once, however often it is called. */
 export const register = (): void => {
   setWorkerRules(civ3Rules);
 
@@ -154,8 +141,7 @@ export const register = (): void => {
     walledData(),
     warming(),
     eraData(),
-    // What the research estimates add where research counts twice, on Chieftain (#174).
-    ...extraResearchData(),
+    addsNoResearch(),
     uncollectedGoldData()
   );
   // The tradition each civilization's buildings are built in, for the 3D map.
