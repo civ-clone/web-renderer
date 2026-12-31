@@ -550,6 +550,9 @@ i18next.addResources('en', 'notification', {
   'Civ3.ransacked.shields.body': `Barbarians have ransacked {{- city, cityName}}, and wrecked {{shields, number}} ${yieldMark(
     'Production'
   )}shields of what it was building.`,
+  'Civ3.unpaid.title': 'Unit disbanded',
+  'Civ3.unpaid.body':
+    'We could not pay for all of our units, and have lost one: {{gone, unitName}}.',
   'Civ3.camp-scattered.title': 'Barbarian camp',
   'Civ3.camp-scattered.body': `We have scattered a barbarian camp, and found {{gold, number}} ${yieldMark(
     'Gold'

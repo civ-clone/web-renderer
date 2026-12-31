@@ -555,7 +555,7 @@ importers:
         version: https://codeload.github.com/civ-clone/civ2-world/tar.gz/68b36ebea1ee0dc11376909cdf0853df6f1231db
       '@civ-clone/civ3':
         specifier: github:civ-clone/civ3
-        version: https://codeload.github.com/civ-clone/civ3/tar.gz/355ec6ca8490324ab4dd1d432aabc81e43bae905(e2e4d48e75be8e625e43a7a12320c151)
+        version: https://codeload.github.com/civ-clone/civ3/tar.gz/6f52bace1eef5fecf47b184d4fd2bf0d123474de(e2e4d48e75be8e625e43a7a12320c151)
       '@civ-clone/civ3-asset-extractor':
         specifier: github:civ-clone/civ3-asset-extractor
         version: https://codeload.github.com/civ-clone/civ3-asset-extractor/tar.gz/e9e596d32392c8c6c02c00f4beaa6f05f5d53a66
@@ -3893,8 +3893,8 @@ packages:
     version: 0.1.0
     hasBin: true
 
-  '@civ-clone/civ3@https://codeload.github.com/civ-clone/civ3/tar.gz/355ec6ca8490324ab4dd1d432aabc81e43bae905':
-    resolution: {gitHosted: true, tarball: https://codeload.github.com/civ-clone/civ3/tar.gz/355ec6ca8490324ab4dd1d432aabc81e43bae905}
+  '@civ-clone/civ3@https://codeload.github.com/civ-clone/civ3/tar.gz/6f52bace1eef5fecf47b184d4fd2bf0d123474de':
+    resolution: {gitHosted: true, integrity: sha512-KR2VQoJ8msrZrprOiLsgX8AsgXVrly9mUc3wSjbbldxq42MV59/Z1p+XlRXVr6BQcS5VE5MkkK5yQmxerXLBCA==, tarball: https://codeload.github.com/civ-clone/civ3/tar.gz/6f52bace1eef5fecf47b184d4fd2bf0d123474de}
     version: 0.1.0
     peerDependencies:
       '@civ-clone/base-barbarians': ^0.1.1
@@ -12147,7 +12147,7 @@ snapshots:
 
   '@civ-clone/civ3-asset-extractor@https://codeload.github.com/civ-clone/civ3-asset-extractor/tar.gz/e9e596d32392c8c6c02c00f4beaa6f05f5d53a66': {}
 
-  '@civ-clone/civ3@https://codeload.github.com/civ-clone/civ3/tar.gz/355ec6ca8490324ab4dd1d432aabc81e43bae905(e2e4d48e75be8e625e43a7a12320c151)':
+  '@civ-clone/civ3@https://codeload.github.com/civ-clone/civ3/tar.gz/6f52bace1eef5fecf47b184d4fd2bf0d123474de(e2e4d48e75be8e625e43a7a12320c151)':
     dependencies:
       '@civ-clone/base-barbarians': 0.1.1
       '@civ-clone/base-city-auto-build': 0.1.0

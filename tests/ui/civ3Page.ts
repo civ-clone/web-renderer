@@ -2,6 +2,7 @@
 //  with a city's people, the keys and pictures of its guns' and aircraft's orders, and the words of its notices.
 
 // Must stay first: modules read `document` as they load.
+import noticeCategory from '@civ-clone/ui-interface-modern/components/lib/noticeCategory';
 import './lib/dom';
 import './lib/interfaces';
 
@@ -246,6 +247,11 @@ const expect = (what: string, actual: unknown, expected: unknown): void => {
         'Barbarians have ransacked Seoul, and found nothing worth taking.',
       ],
       [
+        'unpaid',
+        { gone: { _: 'Archer' } },
+        'We could not pay for all of our units, and have lost one: Archer.',
+      ],
+      [
         'unit-disease',
         { by },
         'Our Bomber has been lost to disease from the land it was dug in on.',
@@ -287,6 +293,14 @@ const expect = (what: string, actual: unknown, expected: unknown): void => {
     'attitudes',
     ['gracious', 'cautious', 'furious', 8].map(attitudeName),
     ['Gracious', 'Cautious', 'Furious', 'Furious']
+  );
+
+  expect(
+    'what its notices are about',
+    ['ransacked.gold', 'unpaid', 'resistance', 'colony.ours'].map((key) =>
+      noticeCategory(`Civ3.${key}`)
+    ),
+    ['military', 'gold', 'civics', null]
   );
 
   // Under names of its own, whatever order the words are loaded in.

@@ -153,6 +153,14 @@ export const notifications: NotificationTable = [
     },
   ],
   [
+    // The treasury keeps units here, so no city says it.
+    'unit:unpaid',
+    (ctx: NotificationContext, unit: Unit) =>
+      ctx.view.owns(unit.player())
+        ? new Notification('Civ3.unpaid', { gone: unit }, true)
+        : null,
+  ],
+  [
     'barbarians:camp-scattered',
     (ctx: NotificationContext, player: Player, tile: Tile, gold: number) =>
       ctx.view.owns(player)
