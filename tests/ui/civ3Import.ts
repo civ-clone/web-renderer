@@ -25,7 +25,14 @@ import extractData from '@civ-clone/civ3-asset-extractor/extract-data.json';
 import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
 import i18next from 'i18next';
 import { unitBox } from '@civ-clone/ui-hud/components/Unit';
-import validateDescriptor from '@civ-clone/ui-assets/tilesets/TilesetDescriptor';
+import validateDescriptor, {
+  readDescriptor,
+} from '@civ-clone/ui-assets/tilesets/TilesetDescriptor';
+import citySprite from '@civ-clone/ui-assets/lib/citySprite';
+import {
+  replacementColours,
+  shaded,
+} from '@civ-clone/ui-assets/lib/renderUnit';
 
 const failures: string[] = [];
 let checks = 0,
@@ -307,6 +314,79 @@ const files: {
     tileX: 0,
     tileY: 0,
   });
+
+  // What its descriptor has that no other pack's does: a city's picture for each era, and a player's colour in shades.
+  const tileset = validateDescriptor(civ3),
+    cityOf = (more: object): string =>
+      citySprite(tileset, {
+        player: { civilization: { _: 'Roman' } },
+        growth: { size: 8 },
+        ...more,
+      } as never),
+    refused = (change: (json: any) => void): string | null => {
+      const json = structuredClone(civ3);
+
+      change(json);
+
+      try {
+        readDescriptor(json);
+
+        return null;
+      } catch (error) {
+        return (error as Error).message;
+      }
+    };
+
+  expect(
+    'a city is drawn in its era, or in the first where none is sent',
+    [
+      cityOf({ style: { era: 'medieval' } }),
+      cityOf({ style: { era: 'modern' }, walled: true }),
+      cityOf({}),
+      cityOf({ style: { era: 'renaissance' } }),
+    ],
+    [
+      'city/mediterranean/middle-ages/1',
+      'city/mediterranean/modern/walled-1',
+      'city/mediterranean/ancient/1',
+      'city/mediterranean/ancient/1',
+    ]
+  );
+  expect(
+    'a colour made lighter or darker',
+    [shaded('#204060', 0), shaded('#204060', 0.5), shaded('#246', -1)],
+    ['#204060', '#90a0b0', '#000000']
+  );
+  expect(
+    'each of a sprite’s keys has its own shade of its player’s colour',
+    replacementColours(
+      {
+        mode: 'replaceColours',
+        keys: ['#ff0000', '#ff0004', '#ff0008'],
+        colours: [0, 1, 0],
+        shades: [0, 1, -1],
+      },
+      ['#123456', '#654321']
+    ),
+    ['#123456', '#ffffff', '#000000']
+  );
+  expect(
+    'a descriptor that couldn’t be drawn from is refused',
+    [
+      refused(() => {}),
+      refused(({ units }) => units.colouring.shades.pop()),
+      refused(({ cities }) => (cities.styles.eraWords = {})),
+      refused(
+        ({ families }) => (families.base.corners.water.named.Ocean = 'lake')
+      ),
+    ].map((message) => message?.match(/[\w.]*[a-z]\.[\w.]+/)?.[0] ?? null),
+    [
+      null,
+      'units.colouring.shades',
+      'cities.styles.eraWords',
+      'families.base.corners.water.named.Ocean',
+    ]
+  );
 
   finished = true;
 
