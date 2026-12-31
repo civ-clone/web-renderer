@@ -52,7 +52,8 @@ const stopsShort = (unit: Unit, last: Tile, from: Tile): boolean => {
  * The turns `unit` would move on to reach `to` on a GoTo, counting this one when it has moves left: 1 when it gets there
  *  this turn, or next turn when it has none left now. `null` when there's no route; `undefined` when there's a route but no way to price its steps.
  *
- * Where it would stop a tile short of `to` (`stopsShort`), the turns are those to that tile.
+ * Where it would stop a tile short of `to` (`stopsShort`), the turns are those to that tile. Not for what the player can't
+ *  see there (`unseenOn`, a submarine): turns that came out shorter would say that it's there.
  *
  * A step costing no more than the moves left spends them. A step it's short of moves for is tried with what's left,
  *  which ends its turn: it gets there with the chance the `ShortStepChance` rules give (certain with no rule, as the
@@ -63,7 +64,8 @@ export const goToTurns = (
   unit: Unit,
   to: Tile,
   pathFinders: Pick<PathFinderRegistry, 'entries'>,
-  rules: Pick<RuleRegistry, 'process'>
+  rules: Pick<RuleRegistry, 'process'>,
+  unseenOn: (tile: Tile) => boolean = () => false
 ): number | null | undefined => {
   const [PathFinder] = pathFinders.entries();
 
@@ -106,6 +108,7 @@ export const goToTurns = (
 
   if (
     tiles.length > 1 &&
+    !unseenOn(tiles[tiles.length - 1]!) &&
     stopsShort(unit, tiles[tiles.length - 1]!, tiles[tiles.length - 2]!)
   ) {
     tiles.pop();

@@ -11,6 +11,7 @@ import {
   TacticalNuclear,
 } from '@civ-clone/civ3/unit/Units';
 import { Contact } from '@civ-clone/civ3/diplomacy/Interactions';
+import City from '@civ-clone/core-city/City';
 import DataTransferClient from '@civ-clone/ui-worker-client/DataTransferClient';
 import FillGenerator from '@civ-clone/simple-world-generator/tests/lib/FillGenerator';
 import { Grassland, Ocean } from '@civ-clone/civ3/world/Terrains';
@@ -24,6 +25,11 @@ import applyDataPatches from '@civ-clone/ui-client/lib/applyDataPatches';
 import { defaultGame } from '@civ-clone/core-game/defaultGame';
 import pluginSets from '../../src/js/pluginSets';
 import { pluginsFrom } from '@civ-clone/ui-worker-client/Plugins';
+import {
+  unionView,
+  worldView,
+} from '@civ-clone/ui-worker-client/ObserverViews';
+import { playerView, View } from '@civ-clone/ui-worker-client/Client/View';
 import { unknownUnitOf } from '@civ-clone/ui-worker-client/Client/standIns';
 
 const failures: string[] = [];
@@ -92,7 +98,12 @@ const run = async (): Promise<void> => {
   ours.register(
     ...world.tiles().filter((tile) => ours.getByTile(tile) === null)
   );
-  put(Warrior, us, 2, 0);
+  // Losing a unit with no city would put us out of the game.
+  new City(us, at(6, 0), 'Home', rules);
+
+  // Far from all of it: its moves only have what's waiting sent.
+  const messenger = put(Warrior, us, 2, 0);
+
   put(Warrior, them, 10, 0);
 
   const submarine = put(NuclearSubmarine, them, 10, 10),
@@ -106,59 +117,86 @@ const run = async (): Promise<void> => {
 
   (submarine as any).stow(missile);
 
-  const sent: string[] = [],
-    handlers = new Map<string, Set<(data: any) => void>>(),
-    plain = (value: any) =>
-      JSON.parse(JSON.stringify(value?.toPlainObject?.() ?? value ?? null));
-  let page: any = { hierarchy: {}, objects: {} };
+  /** A page for a client of `player`'s, or of a `view`'s, and what it has been sent. */
+  const pageOf = (player: any, view?: View) => {
+    const sent: string[] = [],
+      handlers = new Map<string, Set<(data: any) => void>>(),
+      plain = (value: any) =>
+        JSON.parse(JSON.stringify(value?.toPlainObject?.() ?? value ?? null)),
+      known = view ?? playerView(() => player, defaultGame as any);
+    const last: { [channel: string]: any } = {};
+    let page: any = { hierarchy: {}, objects: {} };
 
-  const receive = (channel: string, handler: (data: any) => void) => {
-      const listening = handlers.get(channel) ?? new Set();
+    const receive = (channel: string, handler: (data: any) => void) => {
+        const listening = handlers.get(channel) ?? new Set();
 
-      handlers.set(channel, listening.add(handler));
+        handlers.set(channel, listening.add(handler));
 
-      return () => listening.delete(handler);
-    },
-    client = new DataTransferClient(us, {
-      receive,
-      receiveOnce: (channel: string, handler: (data: any) => void) => {
-        const stop = receive(channel, (data) => {
-          stop();
-          handler(data);
-        });
-
-        return stop;
+        return () => listening.delete(handler);
       },
-      send: (channel: string, data: any) => {
-        const payload = plain(data);
+      client = new DataTransferClient(
+        player,
+        {
+          receive,
+          receiveOnce: (channel: string, handler: (data: any) => void) => {
+            const stop = receive(channel, (data) => {
+              stop();
+              handler(data);
+            });
 
-        sent.push(JSON.stringify(payload) ?? '');
+            return stop;
+          },
+          send: (channel: string, data: any) => {
+            const payload = plain(data);
 
-        if (channel === 'gameData') {
-          page = payload;
-        } else if (channel === 'gameDataPatch') {
-          applyDataPatches(page, payload, { changed: () => {} } as any);
-        }
+            sent.push(JSON.stringify(payload) ?? '');
+            last[channel] = payload;
+
+            if (channel === 'gameData') {
+              page = payload;
+            } else if (channel === 'gameDataPatch') {
+              applyDataPatches(page, payload, { changed: () => {} } as any);
+            }
+          },
+        } as any,
+        // As an observer has one.
+        view === undefined
+          ? {}
+          : { automationEnabled: true, readOnly: true, view }
+      );
+
+    return {
+      client,
+      sent: () => sent,
+      // What of the submarine and its missile is in what has been sent since last asked, by id, and whether any was.
+      told: (): [boolean, string[]] => {
+        const all = sent.splice(0);
+
+        return [
+          all.length > 0,
+          hidden.filter((id) => all.some((data) => data.includes(`"${id}"`))),
+        ];
       },
-    } as any),
-    // What of the submarine and its missile is in what has been sent since last asked, by id, and how much was sent.
-    told = (): [boolean, string[]] => {
-      const all = sent.splice(0);
+      // The turns a Go to there is said to take.
+      turnsTo: (unit: Unit, tile: Tile): number | null => {
+        handlers
+          .get('goToTurns')!
+          .forEach((handler) =>
+            handler({ unit: unit.id(), tile: known.tile(tile)!.id() })
+          );
 
-      return [
-        all.length > 0,
-        hidden.filter((id) => all.some((data) => data.includes(`"${id}"`))),
-      ];
-    },
-    // What the page has on a tile, by type.
-    shown = (tile: Tile): string[] => {
-      const known = page.objects[ours.getByTile(tile)!.id()];
+        return last.goToTurns.turns;
+      },
+      // What the page has on a tile, by type.
+      shown: (tile: Tile): string[] =>
+        page.objects[known.tile(tile)!.id()].units
+          .map((unit: any) => page.objects[unit?.['#ref'] ?? unit?.id] ?? unit)
+          .map((unit: any) => unit._)
+          .sort(),
+    };
+  };
 
-      return known.units
-        .map((unit: any) => page.objects[unit?.['#ref'] ?? unit?.id] ?? unit)
-        .map((unit: any) => unit._)
-        .sort();
-    },
+  const { client, sent, told, shown, turnsTo } = pageOf(us),
     go = async (unit: Unit, x: number, y: number): Promise<void> => {
       unit.moves().set(unit.movement().value());
 
@@ -188,6 +226,16 @@ const run = async (): Promise<void> => {
   expect('nor all of it sent again', told(), [true, []]);
   expect('its tile is empty on the page', shown(at(10, 11)), []);
 
+  // Six tiles from it, and five moves.
+  const distant = put(Battleship, us, 4, 11);
+
+  expect(
+    'nor by how long it takes to get there, against the tiles about it',
+    [at(10, 10), at(10, 11), at(10, 12)].map((tile) => turnsTo(distant, tile)),
+    [2, 2, 2]
+  );
+  told();
+
   // One tile is as far as a Destroyer sees.
   await go(destroyer, 5, 11);
   await go(destroyer, 6, 11);
@@ -199,6 +247,12 @@ const run = async (): Promise<void> => {
     'NuclearSubmarine',
     'TacticalNuclear',
   ]);
+  expect(
+    'and a Go to there stops short of it',
+    turnsTo(distant, at(10, 11)),
+    1
+  );
+  distant.destroy();
 
   await go(destroyer, 8, 11);
   expect('and not once the Destroyer has gone', shown(at(10, 11)), []);
@@ -214,14 +268,76 @@ const run = async (): Promise<void> => {
 
   await go(submarine, 10, 11);
   expect('and comes back into sight', shown(at(10, 11)).length, 2);
+  // What the submarine's own move has waiting goes first.
+  await go(messenger, 3, 0);
   destroyer.destroy();
-  // Whatever moves next sends it.
-  await go(battleship, 9, 9);
+  await go(messenger, 2, 0);
   expect('lost with the Destroyer', shown(at(10, 11)), []);
 
-  put(Destroyer, us, 9, 12);
-  await go(battleship, 9, 10);
+  const second = put(Destroyer, us, 9, 12);
+
+  await go(messenger, 3, 0);
   expect('and found by a new one', shown(at(10, 11)).length, 2);
+
+  // An upgrade can change what a unit sees, though this one doesn't: the tile goes again.
+  const goesAgain = async (x: number): Promise<boolean> => {
+    sent().splice(0);
+    await go(messenger, x, 0);
+
+    return sent().some((data) =>
+      data.includes(`"${ours.getByTile(at(10, 11))!.id()}"`)
+    );
+  };
+
+  expect('nothing sends its tile of itself', await goesAgain(2), false);
+  defaultGame.engine.emit('unit:upgraded', second, Destroyer, Destroyer);
+  expect('it goes again as a ship is upgraded', await goesAgain(3), true);
+
+  second.transfer(them);
+  await go(messenger, 2, 0);
+  expect('lost as the ship changes hands', shown(at(10, 11)), []);
+  second.transfer(us);
+  await go(messenger, 3, 0);
+  expect('and found as it comes back', shown(at(10, 11)).length, 2);
+
+  // Two players watched as one, only the second of them ever with a ship that finds it; and the whole map.
+  defaultGame.units
+    .getByPlayer(us)
+    .filter((unit) => unit instanceof Destroyer)
+    .forEach((unit) => unit.destroy());
+
+  const friend = addPlayer(defaultGame, world);
+
+  put(Warrior, friend, 15, 0);
+  defaultGame.interactions.register(new Contact(friend, them, rules));
+
+  const scout = put(Destroyer, friend, 12, 13),
+    both = unionView([us, friend], defaultGame as any),
+    whole = worldView(us, defaultGame as any),
+    pair = pageOf(us, both.view),
+    all = pageOf(us, whole.view);
+
+  [pair, all].forEach(({ client }) => client.initialData());
+  await wait(50);
+  expect('two watched as one, with nothing to find it', pair.told(), [
+    true,
+    [],
+  ]);
+  expect('a watcher of the whole map sees it', all.shown(at(10, 11)).length, 2);
+
+  await go(scout, 11, 12);
+  expect('found by the second of them', pair.shown(at(10, 11)).length, 2);
+  await go(scout, 12, 13);
+  pair.told();
+  await go(battleship, 9, 9);
+  pair.client.refresh();
+  await wait(50);
+  expect(
+    'and gone with that ship, with nothing more said of it',
+    [pair.shown(at(10, 11)), pair.told()],
+    [[], [true, []]]
+  );
+  expect('though not from the whole map', all.shown(at(10, 11)).length, 2);
 
   finished = true;
 

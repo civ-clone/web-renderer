@@ -101,8 +101,8 @@ const seen = (
 ): boolean =>
   ctx.view.owns(unit.player()) ||
   ctx.view.owners().length === 0 ||
-  (ctx.view.sees(unit) &&
-    tiles.every((tile) => ctx.view.tile(tile) !== null) &&
+  (tiles.every((tile) => ctx.view.tile(tile) !== null) &&
+    ctx.view.sees(unit) &&
     inSightOfAny(tiles, ctx));
 
 /** Whether `action` took `unit` a step, to where it is now. */
