@@ -58,6 +58,10 @@ import warming from './AdditionalData/warming';
 import { ClearForest } from '@civ-clone/civ3/unit/Actions';
 import { beneathForest } from '@civ-clone/civ3/world/lib/beneath';
 import { tooSoonToTalk } from '@civ-clone/civ3/diplomacy/lib/war';
+import SendAgent from '@civ-clone/civ3/espionage/PlayerActions/SendAgent';
+import PlantedSpy from '@civ-clone/civ3/espionage/Records/PlantedSpy';
+import SpiesWatchedFor from '@civ-clone/civ3/espionage/Records/SpiesWatchedFor';
+import { handleSendAgent } from './espionage';
 import autoBuild from '@civ-clone/civ3/city/lib/autoBuild';
 import { civilDisorder } from '@civ-clone/civ3/city-happiness/lib/cityStatus';
 import civilDisorderDeclared from './AdditionalData/civilDisorderDeclared';
@@ -79,10 +83,19 @@ export const civ3Rules: WorkerRules = {
     [ChooseGovernment, handleChooseGovernment],
     [HurryWithCitizens, handleHurryWithCitizens],
     [DraftCitizen, handleDraftCitizen],
+    [SendAgent, handleSendAgent],
   ],
   // What a computer player took in an exchange of knowledge (#453), which meetings were a Diplomat's audience, which
-  //  the meeting clock reads (#1797), and who has fought whom and a leader's calls to war (#1788).
-  saveableClasses: [AdvanceTaken, DiplomatAudience, FoughtRecord, WarCall],
+  //  the meeting clock reads (#1797), who has fought whom and a leader's calls to war (#1788), and the spies planted and
+  //  looked out for.
+  saveableClasses: [
+    AdvanceTaken,
+    DiplomatAudience,
+    FoughtRecord,
+    PlantedSpy,
+    SpiesWatchedFor,
+    WarCall,
+  ],
   // A computer player waits for an audience to make a call to war (#1788), as long as the call can still be made: read
   //  from the calls the game holds, so a save keeps them, and one that has lapsed isn't heard as an ordinary meeting,
   //  off the clock.

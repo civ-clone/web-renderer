@@ -10,11 +10,24 @@ import '@civ-clone/ui-tileset-civ1';
 import { City } from '@civ-clone/ui-protocol/types';
 import { GameScope } from '@civ-clone/ui-platform/lib/registry';
 import { citySections } from '@civ-clone/ui-city/components/lib/citySections';
+import { applyInterface } from '@civ-clone/ui-platform/lib/interfaceMode';
 import i18next from 'i18next';
 import addFormatters from '@civ-clone/ui-game/app/i18nFormatters';
 import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
 import { orderMarks } from '@civ-clone/ui-assets/lib/unitActionIcon';
 import page from '@civ-clone/ui-page-civ3/page';
+import {
+  AgentOrder,
+  ToldAgents,
+  ToldRival,
+  cityLines,
+  openEspionage,
+  rivalLines,
+  rivalTable,
+  stillStands,
+} from '@civ-clone/ui-page-civ3/espionage';
+import type Transport from '@civ-clone/ui-client/Transport';
+import type { ShownLine } from '@civ-clone/ui-client/lib/shownLines';
 import { peopleOrderLines } from '@civ-clone/ui-page-civ3/peopleOrders';
 import { playerActions } from '@civ-clone/ui-client/lib/playerActions';
 import { attitudeName } from '@civ-clone/ui-client/lib/relations';
@@ -421,6 +434,278 @@ const expect = (what: string, actual: unknown, expected: unknown): void => {
       'Leonardo’s Workshop',
       'Our Tank was stopped by SDI Defense and lost.',
     ]
+  );
+
+  // Embassies and spies.
+  const seoul = { id: 'City-9', name: 'Seoul', civilization: 'Korean' },
+    busan = { id: 'City-10', name: 'Busan', civilization: 'Korean' },
+    spiedOn: ToldRival = {
+      id: 'Player-2',
+      civilization: 'Korean',
+      agent: 'spy',
+      isWatching: true,
+      missions: [
+        {
+          name: 'steal-map',
+          city: null,
+          options: [
+            { caution: 'immediately', gold: 60, chance: 48 },
+            { caution: 'safely', gold: 120, chance: 68 },
+          ],
+        },
+        {
+          name: 'plant-spy',
+          city: null,
+          options: [{ caution: 'immediately', gold: 70, chance: 50 }],
+        },
+        {
+          name: 'investigate',
+          city: seoul,
+          options: [{ caution: 'immediately', gold: 50, chance: 100 }],
+        },
+        {
+          name: 'propaganda',
+          city: seoul,
+          options: [{ caution: 'immediately', gold: 2400, chance: null }],
+        },
+        {
+          name: 'investigate',
+          city: busan,
+          options: [{ caution: 'immediately', gold: 30, chance: 100 }],
+        },
+      ],
+    },
+    agents: ToldAgents = { rivals: [spiedOn], gold: 100, isOnTurn: true },
+    orders: AgentOrder[] = [],
+    order = (order: AgentOrder): void => void orders.push(order),
+    commands = (lines: ShownLine[]) =>
+      lines.flatMap((line) =>
+        line.kind === 'command' ? [[line.label, line.disabled]] : []
+      ),
+    tables = (lines: ShownLine[]) =>
+      lines.flatMap((line) => (line.kind === 'table' ? [line] : [])),
+    chosen: string[] = [],
+    ofRival = rivalLines(spiedOn, agents, order, (city, name) =>
+      chosen.push(city, name)
+    );
+
+  expect('orders for a capital', commands(ofRival), [
+    ['At once: 60 gold, 48% chance', false],
+    // More than there is.
+    ['With great care: 120 gold, 68% chance', true],
+    ['Plant one for 70 gold (50% chance)', false],
+  ]);
+  expect(
+    'cities to pick',
+    tables(ofRival).flatMap(({ rows }) => rows.map(({ cells }) => cells)),
+    [
+      ['Seoul', 'Investigate the city, Spread propaganda'],
+      ['Busan', 'Investigate the city'],
+    ]
+  );
+  tables(ofRival)[0].rows[1].open!();
+  expect('a city picked', chosen, ['City-10', 'Busan']);
+  expect(
+    'a lookout, and what a spy is',
+    ofRival
+      .slice(0, 3)
+      .map((line) =>
+        line.kind === 'fact'
+          ? [line.label, line.value]
+          : line.kind === 'text'
+          ? line.text
+          : line.kind
+      ),
+    [
+      ['Treasury', '100 gold'],
+      ['Our agent there', 'Spy'],
+      'They caught our last spy, and are still on the lookout for another.',
+    ]
+  );
+  expect(
+    'orders for a city',
+    commands(cityLines(spiedOn, 'City-9', agents, order)),
+    [
+      ['Investigate for 50 gold', false],
+      ['Spread it for 2,400 gold', true],
+    ]
+  );
+  cityLines(spiedOn, 'City-10', agents, order).forEach(
+    (line) => line.kind === 'command' && line.run()
+  );
+  expect('an order', orders, [
+    {
+      name: 'SendAgent',
+      id: 'Player-2',
+      mission: 'investigate',
+      city: 'City-10',
+      caution: 'immediately',
+      gold: 30,
+      chance: 100,
+    },
+  ]);
+  expect(
+    'none out of turn',
+    commands(
+      cityLines(spiedOn, 'City-10', { ...agents, isOnTurn: false }, order)
+    ),
+    [['Investigate for 30 gold', true]]
+  );
+  expect(
+    'everybody',
+    [
+      rivalTable(agents, () => {}),
+      rivalTable({ ...agents, rivals: [] }, () => {}),
+    ].map((lines) =>
+      lines.map((line) =>
+        line.kind === 'table' ? line.rows.map(({ cells }) => cells) : line.kind
+      )
+    ),
+    [[[['Koreans', 'Spy']]], ['text']]
+  );
+  // An order is asked about again before it's given, as the windows stay open over a turn.
+  const [standing] = orders,
+    given: unknown[] = [];
+  let answer: ToldAgents = agents;
+  const dearer: ToldAgents = JSON.parse(
+      JSON.stringify(agents).replace('"gold":30', '"gold":31')
+    ),
+    asking = {
+      request: async () => answer,
+      send: (_: string, data: unknown): void => void given.push(data),
+    } as unknown as Transport,
+    settle = (): Promise<void> =>
+      new Promise((resolve) => setTimeout(resolve, 0)),
+    windows = (): HTMLElement[] =>
+      Array.from(
+        document.querySelectorAll<HTMLElement>(
+          'dialog.window:not(.ui-window-ghost)'
+        )
+      ),
+    press = (text: string): void => {
+      const top = windows().pop()!,
+        row = Array.from(top.querySelectorAll<HTMLElement>('tbody tr')).find(
+          (row) => row.textContent!.includes(text)
+        );
+
+      (
+        row?.querySelector<HTMLElement>('button') ??
+        row ??
+        Array.from(top.querySelectorAll<HTMLElement>('button')).find((button) =>
+          button.textContent!.includes(text)
+        )!
+      ).click();
+    };
+
+  expect(
+    'whether an order stands',
+    [
+      agents,
+      dearer,
+      { ...agents, isOnTurn: false },
+      { ...agents, rivals: [] },
+      { ...agents, gold: 29 },
+      JSON.parse(
+        JSON.stringify(agents).replace(
+          '"gold":30,"chance":100',
+          '"gold":30,"chance":99'
+        )
+      ),
+    ].map((told) => stillStands(told, standing)),
+    [true, false, false, false, false, false]
+  );
+
+  for (const look of ['classic', 'modern']) {
+    applyInterface(look, null);
+
+    for (const [now, says] of [
+      [agents, null],
+      [dearer, /Things have changed/],
+      [{ ...agents, isOnTurn: false }, /only be sent on our own turn/],
+    ] as [ToldAgents, RegExp | null][]) {
+      answer = agents;
+      await openEspionage(asking);
+      // Opened twice, it's still there once.
+      await openEspionage(asking);
+      press('Koreans');
+      press('Busan');
+
+      const open = windows().length;
+
+      answer = now;
+      press('Investigate for');
+      await settle();
+      expect(
+        `an order given, or the report opened afresh (${look}, ${says})`,
+        [
+          open,
+          given.splice(0),
+          windows().map(({ textContent }) => says?.test(textContent!)),
+        ],
+        [3, says === null ? [standing] : [], says === null ? [] : [true]]
+      );
+      windows().forEach((window) => window.remove());
+    }
+  }
+
+  // Each mission has its words, and each way it can go.
+  expect(
+    'words for all of them',
+    [
+      ...[
+        'embassy',
+        'investigate',
+        'steal-technology',
+        'steal-map',
+        'plant-spy',
+        'steal-plans',
+        'propaganda',
+        'sabotage',
+        'expose-spy',
+      ].flatMap((name) =>
+        ['title', 'does', 'about'].map(
+          (part) => `Agents.mission.${name}.${part}`
+        )
+      ),
+      'Agents.caution.carefully',
+      'Agents.agent-none',
+      'Agents.agent-diplomat',
+    ].filter((key) => !i18next.exists(key)),
+    []
+  );
+  expect(
+    'how it went',
+    [
+      ['ours.steal-technology', { advance: { _: 'Writing' } }],
+      ['ours.sabotage', {}],
+      ['theirs.caught', {}],
+    ].map(([key, data]) =>
+      noticeText(
+        {
+          key: `Civ3.agent.${key}`,
+          data: {
+            city: {
+              name: 'Seoul',
+              originalPlayer: { civilization: { _: 'Korean' } },
+            },
+            rival: { civilization: { _: 'Korean' } },
+            ...(data as object),
+          },
+        } as never,
+        'body',
+        true
+      )
+    ),
+    [
+      'Our agent has stolen the secret of Writing from the Koreans.',
+      'Half of the work done on what Seoul builds is lost.',
+      'We have caught an agent of the Koreans.',
+    ]
+  );
+  expect(
+    'told with the rest of diplomacy',
+    noticeCategory('Civ3.agent.ours.embassy'),
+    'diplomacy'
   );
 
   finished = true;

@@ -318,6 +318,68 @@ i18next.addResources('en', 'default', {
   'City.people.draft-title': 'Draft a citizen',
   'City.people.draft-body':
     'A citizen becomes a {{unit}}, with fewer hit points than one the city builds, and another will be unhappy about it for 20 turns. Draft one?',
+  // The Embassies and spies report.
+  'Agents.title': 'Embassies and spies',
+  'Agents.not-now': 'Agents can only be sent on our own turn.',
+  'Agents.changed':
+    'Things have changed since, so our agent has waited for another word from us.',
+  'Agents.treasury': 'Treasury',
+  'Agents.gold': '{{gold, number}} gold',
+  'Agents.civilization': 'Civilization',
+  'Agents.agent': 'Our agent there',
+  'Agents.agent-none': 'None',
+  'Agents.agent-diplomat': 'Diplomat',
+  'Agents.agent-spy': 'Spy',
+  'Agents.watching':
+    'They caught our last spy, and are still on the lookout for another.',
+  'Agents.cities': 'In their cities',
+  'Agents.city': 'City',
+  'Agents.city-missions': 'What can be done there',
+  'Agents.nobody':
+    'There is nobody we can send an agent to now. Establishing an embassy takes Writing, gold, and somebody we have met and are at peace with.',
+  'Agents.option-sure': '{{- does}} for {{gold, number}} gold',
+  'Agents.option-chance':
+    '{{- does}} for {{gold, number}} gold ({{chance, number}}% chance)',
+  'Agents.option-careful':
+    '{{- caution}}: {{gold, number}} gold, {{chance, number}}% chance',
+  'Agents.caution.immediately': 'At once',
+  'Agents.caution.carefully': 'With care',
+  'Agents.caution.safely': 'With great care',
+  'Agents.mission.embassy.title': 'Establish an embassy',
+  'Agents.mission.embassy.does': 'Establish it',
+  'Agents.mission.embassy.about':
+    'We see who leads them, what they know and whom they’re at peace with, and a diplomat can be sent on missions.',
+  'Agents.mission.investigate.title': 'Investigate the city',
+  'Agents.mission.investigate.does': 'Investigate',
+  'Agents.mission.investigate.about': 'We see all of the city, as they do.',
+  'Agents.mission.steal-technology.title': 'Steal an advance',
+  'Agents.mission.steal-technology.does': 'Steal',
+  'Agents.mission.steal-technology.about':
+    'We learn something they know and we don’t. An agent who is caught may bring war.',
+  'Agents.mission.steal-map.title': 'Steal their map',
+  'Agents.mission.steal-map.does': 'Steal',
+  'Agents.mission.steal-map.about':
+    'We see all of the world that they have. An agent who is caught may bring war.',
+  'Agents.mission.plant-spy.title': 'Plant a spy',
+  'Agents.mission.plant-spy.does': 'Plant one',
+  'Agents.mission.plant-spy.about':
+    'A spy can do more than a diplomat, and stays there in a war. One who is caught may bring war.',
+  'Agents.mission.steal-plans.title': 'Steal their plans',
+  'Agents.mission.steal-plans.does': 'Steal',
+  'Agents.mission.steal-plans.about':
+    'We know where all of their units are, until this turn ends. An agent who is caught may bring war.',
+  'Agents.mission.propaganda.title': 'Spread propaganda',
+  'Agents.mission.propaganda.does': 'Spread it',
+  'Agents.mission.propaganda.about':
+    'The city may leave them and join us. It’s likelier the more its people think of our culture, and the less they do of their own government.',
+  'Agents.mission.sabotage.title': 'Sabotage what it builds',
+  'Agents.mission.sabotage.does': 'Sabotage',
+  'Agents.mission.sabotage.about':
+    'Half of the work done on what the city builds is lost. An agent who is caught may bring war.',
+  'Agents.mission.expose-spy.title': 'Look for a spy of theirs',
+  'Agents.mission.expose-spy.does': 'Look',
+  'Agents.mission.expose-spy.about':
+    'If they have a spy with us, we find out and send them home. An agent who is caught may bring war.',
   // How the game ends that no other game here does.
   'GameOver.culture.title': 'A culture without equal',
   'GameOver.culture.body_you':
@@ -522,6 +584,68 @@ i18next.addResources('en', 'notification', {
       [`Civ3.${key}.body`, body],
     ])
   ),
+  // How a mission of a diplomat's or a spy's went.
+  'Civ3.agent.ours.not-sent.title': 'No agent was sent',
+  'Civ3.agent.ours.not-sent.body': `Things have changed since we asked for one to go to the ${nation(
+    'rival'
+  )}. Nothing was spent.`,
+  'Civ3.agent.ours.embassy.title': 'An embassy established',
+  'Civ3.agent.ours.embassy.body': `We now have an embassy with the ${nation(
+    'rival'
+  )}.`,
+  'Civ3.agent.ours.steal-technology.title': 'An advance stolen',
+  'Civ3.agent.ours.steal-technology.body': `Our agent has stolen the secret of ${named(
+    'advance',
+    'science'
+  )} from the ${nation('rival')}.`,
+  'Civ3.agent.ours.steal-map.title': 'A map stolen',
+  'Civ3.agent.ours.steal-map.body': `Our spy has sent us the map of the ${nation(
+    'rival'
+  )}.`,
+  'Civ3.agent.ours.plant-spy.title': 'A spy planted',
+  'Civ3.agent.ours.plant-spy.body': `We now have a spy with the ${nation(
+    'rival'
+  )}.`,
+  'Civ3.agent.ours.steal-plans.title': 'Plans stolen',
+  'Civ3.agent.ours.steal-plans.body': `Our spy has sent us the plans of the ${nation(
+    'rival'
+  )}: we know where all of their units are, until this turn ends.`,
+  'Civ3.agent.ours.sabotage.title': 'Work sabotaged',
+  'Civ3.agent.ours.sabotage.body': `Half of the work done on what {{- city, cityName}} builds is lost.`,
+  'Civ3.agent.ours.expose-spy.title': 'A spy found',
+  'Civ3.agent.ours.expose-spy.body': `The ${nation(
+    'rival'
+  )} had a spy with us. No longer.`,
+  'Civ3.agent.ours.failed.title': 'Nothing came of it',
+  'Civ3.agent.ours.failed.body': `Our agent with the ${nation(
+    'rival'
+  )} wasn’t caught, but came away with nothing.`,
+  'Civ3.agent.ours.propaganda-failed.title': 'Nothing came of it',
+  'Civ3.agent.ours.propaganda-failed.body': `The people of {{- city, cityName}} weren’t won over.`,
+  'Civ3.agent.ours.expose-spy-failed.title': 'No spy found',
+  'Civ3.agent.ours.expose-spy-failed.body': `We have found no spy of the ${nation(
+    'rival'
+  )}.`,
+  'Civ3.agent.ours.caught.title': 'Our agent was caught',
+  'Civ3.agent.ours.caught.body': `The ${nation(
+    'rival'
+  )} have caught our agent, and will remember it.`,
+  'Civ3.agent.ours.plant-spy-caught.title': 'Our spy was caught',
+  'Civ3.agent.ours.plant-spy-caught.body': `The ${nation(
+    'rival'
+  )} caught our spy on the way in, and are on the lookout for another.`,
+  'Civ3.agent.theirs.caught.title': 'An agent caught',
+  'Civ3.agent.theirs.caught.body': `We have caught an agent of the ${nation(
+    'rival'
+  )}.`,
+  'Civ3.agent.theirs.embassy.title': 'A new embassy',
+  'Civ3.agent.theirs.embassy.body': `The ${nation(
+    'rival'
+  )} have established an embassy with us.`,
+  'Civ3.agent.theirs.expose-spy.title': 'Our spy was found',
+  'Civ3.agent.theirs.expose-spy.body': `The ${nation(
+    'rival'
+  )} have found our spy, and sent them home.`,
   'Civ3.colony.ours.title': 'A colony given up',
   'Civ3.colony.ours.body':
     'Our borders have reached one of our colonies, and it isn’t needed any more.',
