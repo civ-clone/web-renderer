@@ -574,6 +574,34 @@ if (scenario === 'classes') {
       '@c/orphan is installed, but no set loads it: add it to a set, or to `excludes`',
     ]
   );
+  const fitting = (when: string[], conflicts: object): string[] =>
+    resolvePluginSets(
+      { one: sets.one, two: sets.two },
+      [
+        plugin('@c/one-city', ['@c/library']),
+        plugin('@c/one-unit'),
+        plugin('@c/two-city'),
+        plugin('@c/a', [], { addOn: { id: 'a' } }),
+        plugin('@c/glue', [], { when }),
+      ],
+      libraries,
+      conflicts
+    ).problems;
+
+  expect(
+    'a plugin that fits an add-on to a set the list keeps it from is no problem, as it waits until it doesn’t, whichever of the two is listed',
+    [{ '@c/one-city': ['@c/a'] }, { '@c/a': ['@c/one-city'] }].map(
+      (conflicts) => fitting(['@c/a', '@c/one-city'], conflicts)
+    ),
+    [[], []]
+  );
+  expect(
+    'one that waits for two sets’ twins is a problem, though the list keeps them apart',
+    fitting(['@c/one-city', '@c/two-city'], { '@c/one-city': ['@c/two-city'] }),
+    [
+      'nothing ever has all @c/glue waits for (`civ-clone.when`): no set has them, alone or with its add-ons',
+    ]
+  );
   // Three add-ons on one set, for what only shows with more than two ticked.
   const three = (...more: unknown[]): any =>
     resolvePluginSets(
