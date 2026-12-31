@@ -2,6 +2,7 @@
 //  loads it: what is offered, and that what isn't gives nothing hidden away.
 
 import './lib/seed';
+import '@civ-clone/ui-worker-client/Client/registerAdditionalData';
 import '@civ-clone/ui-worker-client/Game';
 import {
   Airport,
@@ -13,8 +14,11 @@ import {
   Infantry,
   StealthBomber,
   Warrior,
+  Workers,
 } from '@civ-clone/civ3/unit/Units';
-import { Grassland, Sea } from '@civ-clone/civ3/world/Terrains';
+import { plantedForests } from '@civ-clone/civ3/world/PlantedForest';
+import Terrain from '@civ-clone/core-terrain/Terrain';
+import { Forest, Grassland, Sea, Tundra } from '@civ-clone/civ3/world/Terrains';
 import { Mine, Road } from '@civ-clone/civ3/world/TileImprovements';
 import type { ActionContext } from '@civ-clone/ui-worker-client/Client/actions/ActionContext';
 import { Airfield } from '@civ-clone/civ3/structures/Structures';
@@ -24,7 +28,7 @@ import Client from '@civ-clone/core-client/Client';
 import CityGrowth from '@civ-clone/core-city-growth/CityGrowth';
 import { Contact } from '@civ-clone/civ3/diplomacy/Interactions';
 import FillGenerator from '@civ-clone/simple-world-generator/tests/lib/FillGenerator';
-import { Pillage } from '@civ-clone/civ3/unit/Actions';
+import { ClearForest, Pillage } from '@civ-clone/civ3/unit/Actions';
 import Player from '@civ-clone/core-player/Player';
 import PlayerWorld from '@civ-clone/core-player-world/PlayerWorld';
 import { declareWar } from '@civ-clone/civ3/diplomacy/lib/declareWar';
@@ -317,6 +321,45 @@ const run = async (): Promise<void> => {
       })
     ),
     ['furious', null]
+  );
+
+  // What clearing a forest leaves: what it was planted on, or Plains for one that was always there.
+  const cleared = (planted: boolean, Ground: typeof Terrain): unknown => {
+    const tile = at(22, 26);
+
+    tile.setTerrain(new Ground());
+
+    const workers = ready(new Workers(null, us, tile, rules));
+
+    // Which the rules remember as it's planted.
+    tile.setTerrain(new Forest());
+
+    const forests = defaultGame.extension(plantedForests);
+
+    if (!planted) {
+      forests.unregister(...forests.entries());
+    }
+
+    const order = workers
+        .actions(tile)
+        .find((action) => action instanceof ClearForest),
+      left = order === undefined ? 'no order' : additional(order, 'result');
+
+    forests.unregister(...forests.entries());
+    workers.destroy();
+    tile.setTerrain(new Grassland());
+
+    return left;
+  };
+
+  expect(
+    'clearing a forest says it leaves what it was planted on, or Plains',
+    [
+      cleared(true, Grassland),
+      cleared(true, Tundra),
+      cleared(false, Grassland),
+    ],
+    ['Grassland', 'Tundra', 'Plains']
   );
 
   // What there is to pillage, for the player to choose from.
