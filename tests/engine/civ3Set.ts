@@ -84,8 +84,8 @@ brings(
   }
 });
 
-// Only `?civ3=1` lists it (`civ3Asked`). Deals is the one add-on fitted to these rules yet, and on unless it's unticked:
-//  it is where the treaties are made. Culture's own rules are theirs too, and can't be loaded beside them.
+// Only `?civ3=1` lists it (`civ3Asked`). Deals and Natural Wonders are the add-ons fitted to these rules yet, and Deals is
+//  on unless it's unticked: it is where the treaties are made. Culture's own rules are theirs too, and can't be loaded beside them.
 checks += 3;
 
 if (set?.offered !== false) {
@@ -96,7 +96,7 @@ const tickable = pluginSets.addOns
   .filter(({ sets }) => sets.includes('civ3'))
   .map(({ id }) => id);
 
-if (tickable.join() !== 'deals') {
+if (tickable.join() !== 'deals,natural-wonders') {
   failures.push(`add-ons can be ticked with it: ${tickable.join(', ')}`);
 }
 
