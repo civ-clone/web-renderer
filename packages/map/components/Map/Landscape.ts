@@ -26,9 +26,9 @@ const coastTileCache = new Map<string, HTMLCanvasElement>();
 
 // A ground drawn by corners is kept put together too, by the pictures on it. There are far more ways those can meet, so
 //  only so many are, the ones drawn the latest: enough for every tile of a 3840 × 2160 px map of tiles
-//  128 × 64 px, some 80 MB when full. A map showing more tiles than that puts some together again each time it's all
+//  128 × 64 px with plenty to spare round its edges, some 100 MB when full. A map showing more tiles than that puts some together again each time it's all
 //  drawn.
-const groundTileCache = new LatestUsed<HTMLCanvasElement>(2560);
+const groundTileCache = new LatestUsed<HTMLCanvasElement>(3200);
 
 onPreloadedImagesChanged(() => {
   coastTileCache.clear();

@@ -18,9 +18,13 @@ import {
 } from '../../packages/tileset-civ3/lib/civ3Import';
 import { flc, pcx } from './lib/civ3Files';
 import { keptAs, unitKeptAs } from '../../packages/tileset-civ3/lib/names';
+import { assetStore } from '@civ-clone/ui-assets/AssetStore';
 import ImportAssetsWindow from '@civ-clone/ui-menus/components/ImportAssetsWindow';
 import addFormatters from '@civ-clone/ui-game/app/i18nFormatters';
-import { bundledTilesets } from '@civ-clone/ui-assets/lib/tilesets';
+import {
+  bundledTilesets,
+  registerTileset,
+} from '@civ-clone/ui-assets/lib/tilesets';
 import civ3 from '../../packages/tileset-civ3/civ3.json';
 import extractData from '@civ-clone/civ3-asset-extractor/extract-data.json';
 import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
@@ -418,6 +422,51 @@ const files: {
       'units.colouring.shades',
       'cities.styles.eraWords',
       'families.base.corners.water.named.Ocean',
+    ]
+  );
+
+  // What the import says of itself, with so many of its pictures stored: it's asked only where its tileset is there.
+  registerTileset(validateDescriptor(civ3), { metadata: true });
+
+  const { importedCount, hasAllAssets } = assetStore,
+    all = civ3.assets.required.length + civ3.assets.optional.length,
+    said = async (stored: number | null) => {
+      assetStore.hasAllAssets = async (): Promise<boolean> =>
+        (stored ?? 0) >= civ3.assets.required.length;
+      assetStore.importedCount = async (): Promise<number> => {
+        if (stored === null) {
+          throw new Error('The store can’t be read.');
+        }
+
+        return stored;
+      };
+
+      return civ3Import.status!();
+    },
+    statuses = [
+      await said(all),
+      await said(all - 1),
+      await said(all - 200),
+      await said(all - 1200),
+      await said(0),
+      await said(null),
+    ];
+
+  assetStore.importedCount = importedCount;
+  assetStore.hasAllAssets = hasAllAssets;
+  expect(
+    'an import that skipped some pictures says how many, and is only incomplete where the map can’t be drawn without them; one with them all, or none, says nothing',
+    statuses.map(({ lines, incomplete }) => [
+      lines.map((line) => line.split(' missing')[0]),
+      incomplete,
+    ]),
+    [
+      [[], false],
+      [['One of Civilization III’s pictures is'], false],
+      [['200 of Civilization III’s pictures are'], false],
+      [['1,200 of Civilization III’s pictures are'], true],
+      [[], false],
+      [[], false],
     ]
   );
 

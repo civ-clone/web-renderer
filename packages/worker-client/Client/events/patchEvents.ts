@@ -73,6 +73,8 @@ export type PatchEventsContext = Pick<
     rubble?: Pick<Rubble, 'changing'>;
     // Whether a unit that moved was aboard something: the game's own, unless given.
     transports?: Pick<typeof defaultGame.transports, 'getByUnit' | 'hasUnit'>;
+    // What is built on the map, some of it a player's own: the game's own, unless given.
+    tileImprovements?: Pick<typeof defaultGame.tileImprovements, 'filter'>;
   };
 
 export const registerPatchEvents = (
@@ -918,6 +920,22 @@ export const registerPatchEvents = (
       ctx.patches.tile(playerTile);
     });
 
+  // The squares with something of `player`'s own built on them that is drawn in its age (Civ3's colonies), as the view
+  //  knows them.
+  const ownWorksAgain = (player: Player): void =>
+    (ctx.tileImprovements ?? defaultGame.tileImprovements)
+      .filter(
+        (work) =>
+          'player' in work && (work as { player(): Player }).player() === player
+      )
+      .forEach((work) => {
+        const playerTile = ctx.view.tile(work.tile());
+
+        if (playerTile) {
+          ctx.patches.tile(playerTile);
+        }
+      });
+
   // A player's age, and how far through it they are where the rules say, as updates of those keys alone.
   const sendAge = (player: Player): void => {
     ctx.patches.playerKey('era', player);
@@ -942,6 +960,7 @@ export const registerPatchEvents = (
         }
 
         citySquaresAgain(player);
+        ownWorksAgain(player);
       }
 
       return;
@@ -960,6 +979,7 @@ export const registerPatchEvents = (
     if (newEra) {
       sendAge(player);
       citySquaresAgain(player);
+      ownWorksAgain(player);
     }
   });
 

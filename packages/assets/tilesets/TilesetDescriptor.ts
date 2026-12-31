@@ -927,8 +927,25 @@ export const readDescriptor = (json: unknown): TilesetDescriptor => {
         );
       }
     });
+
+    // Nor is one a land terrain's own (`landGround`): one drawn over another's has that one's.
+    Object.entries(descriptor.names.terrain).forEach(([terrain, ground]) => {
+      if (
+        ground.includes('-') &&
+        (!Object.prototype.hasOwnProperty.call(base.under ?? {}, terrain) ||
+          Object.values(base.under ?? {}).includes(terrain))
+      ) {
+        refuse(
+          `names.terrain.${terrain} is ${JSON.stringify(
+            ground
+          )}, but the ground of ${where} must have no "-" in it.`
+        );
+      }
+    });
   } else if (coast === undefined) {
-    refuse('families.coast must be a corners family.');
+    refuse(
+      'families.coast must be a corners family, or the ground drawn by corners with the coast in it (families.base.corners).'
+    );
   } else {
     checkCoast(coast);
   }

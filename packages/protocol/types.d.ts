@@ -491,6 +491,11 @@ export interface Coordinate {
   y: number;
 }
 
+// What is built on a tile, and by whom where it's a player's own (Civ3's Colony), which can be drawn in their age.
+export interface TileImprovement extends EntityInstance {
+  player?: Pick<Player, 'era'> | null;
+}
+
 export interface Tile extends EntityInstance, Coordinate {
   // Only on the city map's copies of a city's squares (M2c): their `yields` are already the city's figures, and their x
   //  and y are the small map's, not the world's.
@@ -505,7 +510,7 @@ export interface Tile extends EntityInstance, Coordinate {
   //  on any tile you know, whether or not you know the city holding it, so its borders are drawn before it's found.
   //  Absent under rules without, and where it isn't sent.
   holder?: Player | null;
-  improvements: EntityInstance[];
+  improvements: TileImprovement[];
   isCoast: boolean;
   isLand: boolean;
   isWater: boolean;
@@ -526,7 +531,7 @@ export interface Rubble {
 export interface PlayerTile extends Tile {
   city: City | null;
   goodyHut: EntityInstance | null;
-  improvements: EntityInstance[];
+  improvements: TileImprovement[];
   isCoast: boolean;
   isLand: boolean;
   isWater: boolean;

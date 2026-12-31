@@ -1436,6 +1436,24 @@ const run = async (): Promise<void> => {
     } as unknown as Transport,
     talksIntelligence = new IntelligenceTable(talksTransport);
 
+  // Not just after a war with them begins (Civ3's rules), which is said instead.
+  talksIntelligence.show([
+    { ...intelligenceRows[1]!, talks: false, tooSoonToTalk: true },
+  ]);
+  (
+    talksIntelligence.table().element().querySelector('tbody tr') as HTMLElement
+  ).click();
+  expect(
+    'Intelligence: no emissary so soon after a war began, and why',
+    [
+      talksIntelligence.element().querySelector('.ui-report-talks'),
+      talksIntelligence
+        .element()
+        .textContent!.includes('will not talk so soon after the war began'),
+    ],
+    [null, true]
+  );
+
   talksIntelligence.show([{ ...intelligenceRows[1]!, talks: true }]);
   (
     talksIntelligence.table().element().querySelector('tbody tr') as HTMLElement

@@ -161,7 +161,12 @@ export class Talks {
 
         // Said, rather than nothing happening: the rules no longer let them talk (contact lost, say).
         this.#context.notifier.notify(
-          new Notification('Talks.refused', { player: other })
+          new Notification(
+            currentWorkerRules()?.tooSoonToTalk?.(this.player(), other)
+              ? 'Talks.too-soon'
+              : 'Talks.refused',
+            { player: other }
+          )
         );
 
         return undefined;

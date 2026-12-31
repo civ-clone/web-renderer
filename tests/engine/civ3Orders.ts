@@ -362,6 +362,16 @@ const run = async (): Promise<void> => {
     ['Grassland', 'Tundra', 'Plains']
   );
 
+  // A war that has only just begun, in which nobody talks yet. `them` and `us` are at one, from above.
+  expect(
+    'it is too soon to talk just after a war begins, and not to somebody we have no war with',
+    [
+      civ3Rules.tooSoonToTalk!(us, them),
+      civ3Rules.tooSoonToTalk!(us, addPlayer(defaultGame, world)),
+    ],
+    [true, false]
+  );
+
   // What there is to pillage, for the player to choose from.
   new Mine(at(22, 22), rules);
   new Road(at(22, 22), rules);
