@@ -57,6 +57,7 @@ import anarchyTurns from './AdditionalData/anarchyTurns';
 import warming from './AdditionalData/warming';
 import { ClearForest } from '@civ-clone/civ3/unit/Actions';
 import { beneathForest } from '@civ-clone/civ3/world/lib/beneath';
+import { tooSoonToTalk } from '@civ-clone/civ3/diplomacy/lib/war';
 import autoBuild from '@civ-clone/civ3/city/lib/autoBuild';
 import { civilDisorder } from '@civ-clone/civ3/city-happiness/lib/cityStatus';
 import civilDisorderDeclared from './AdditionalData/civilDisorderDeclared';
@@ -106,6 +107,8 @@ export const civ3Rules: WorkerRules = {
   walled: (city) => walled(city),
   // The age a rival's cities are drawn in, read as its stand-in is sent, as one's own player's is (`era`, D9).
   era: (player) => era(player),
+  tooSoonToTalk: (player, other) =>
+    tooSoonToTalk(dependenciesOf(defaultGame), player, other),
   // What a forest stands on is what it was planted on.
   actionResult: (action) =>
     action instanceof ClearForest

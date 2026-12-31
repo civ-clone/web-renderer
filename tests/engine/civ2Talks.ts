@@ -391,6 +391,18 @@ const run = async (): Promise<void> => {
     [false, false, 0, ['Talks.refused']]
   );
 
+  // Rules under which nobody talks just after a war begins (Civ3's) have that said instead.
+  const rulesNow = currentWorkerRules()!;
+
+  rulesNow.tooSoonToTalk = (player, other) => player === us && other === them;
+  await handleOpenTalks(actionContext, { civilization: 'Greek' });
+  delete rulesNow.tooSoonToTalk;
+  expect(
+    'and is told if it is only too soon',
+    [negotiations.length, notices.splice(0)],
+    [0, ['Talks.too-soon']]
+  );
+
   makeContact(
     defaultGame.interactions,
     us,

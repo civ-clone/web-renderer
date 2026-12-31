@@ -174,6 +174,11 @@ export type WorkerRules = {
    */
   actionResult?: (action: UnitAction) => typeof Terrain | undefined;
   /**
+   * Whether the war `player` and `other` are at has only just begun, so that neither will talk yet, which the player is
+   *  told when they ask to. Never, by default.
+   */
+  tooSoonToTalk?: (player: Player, other: Player) => boolean;
+  /**
    * Whether having seen a city a player holds or founded counts as meeting them, for naming them (`hasMet`). Yes by
    *  default, as the client has always had it (Civ1); Civ2's rules say no, as the Apollo Program shows every city
    *  without making contact (#1067).

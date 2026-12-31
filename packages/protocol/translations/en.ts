@@ -325,6 +325,10 @@ i18next.addResources('en', 'notification', {
   'Talks.refused.body':
     'Our emissary cannot reach $t(Generic.civilization-name.nation, { "civilization": "{{player.civilization._}}", "ns": "default" }) now.',
   'Talks.refused.title': 'No talks',
+  // A war that has only just begun (Civilization III).
+  'Talks.too-soon.body':
+    '$t(Generic.civilization-name.nation, { "civilization": "{{player.civilization._}}", "ns": "default" }) will not talk so soon after the war began. Try again in a few turns.',
+  'Talks.too-soon.title': 'No talks',
   // A named part of the map found (#2124): the words are the page's, from the landmark's name.
   'Landmark.found.body': '{{text}}',
   'Landmark.found.title': '{{title}}',

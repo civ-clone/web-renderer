@@ -323,7 +323,7 @@ importers:
         specifier: ^0.1.2
         version: 0.1.2
       '@civ-clone/base-unit-action-clean-pollution':
-        specifier: ^0.1.0
+        specifier: ^0.1.1
         version: 0.1.1
       '@civ-clone/base-unit-action-clear-forest':
         specifier: ^0.1.9

@@ -844,7 +844,7 @@
     "@civ-clone/base-unit-action-bribe-unit": "^0.1.1",
     "@civ-clone/base-unit-action-build-route": "^0.1.2",
     "@civ-clone/base-unit-action-capture-city": "^0.1.2",
-    "@civ-clone/base-unit-action-clean-pollution": "^0.1.0",
+    "@civ-clone/base-unit-action-clean-pollution": "^0.1.1",
     "@civ-clone/base-unit-action-clear-forest": "^0.1.9",
     "@civ-clone/base-unit-action-clear-jungle": "^0.1.9",
     "@civ-clone/base-unit-action-clear-swamp": "^0.1.9",
