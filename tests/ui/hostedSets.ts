@@ -443,7 +443,7 @@ const ids = (tilesets: TilesetDescriptor[]): string[] =>
     );
   }
 
-  // The hexagonal pixel art as it is built (slice 4 of docs/asset-library.md): all 1,015 of its sprites, as its PNGs
+  // The hexagonal pixel art as it is built (slice 4 of docs/asset-library.md): all 1,149 of its sprites, as its PNGs
   //  have them.
   {
     const { sheet, index } = sheets['hex-pixelart']!,
@@ -476,7 +476,7 @@ const ids = (tilesets: TilesetDescriptor[]): string[] =>
         ),
         listed.length,
       ],
-      [[...listed].sort(), [], 1015]
+      [[...listed].sort(), [], 1149]
     );
     expect(
       'and each is in the sheet as its own PNG has it, a hex tile 32 × 36',

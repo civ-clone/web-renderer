@@ -134,7 +134,7 @@ export type OfferedDeals = {
   deal: (put: unknown, player: Player, other: Player) => Deal | null;
   /**
    * What `player`, who sent it or was sent it, is told is on `offer`: plain data, for the page part to word. Null for one
-   *  the page has its own words for, a treaty alone.
+   *  the page has its own words for, peace alone. It's asked again as the game goes on, and may say more.
    */
   told: (offer: Offer, player: Player) => ForeignValue;
 };

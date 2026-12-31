@@ -6,13 +6,28 @@ import Player from '@civ-clone/core-player/Player';
 import PlayerAction from '@civ-clone/core-player/PlayerAction';
 import PlayerTile from '@civ-clone/core-player-world/PlayerTile';
 
+/**
+ * What an action acts on that is told as more than it is, so is known by both: an offer (`PutOffer`), which can come to
+ *  more while it waits, such as a peace that would now break an alliance, and is then sent again.
+ */
+export interface Keyed {
+  actionKey(): string;
+}
+
+const isKeyed = (value: unknown): value is Keyed =>
+  typeof (value as Partial<Keyed> | null)?.actionKey === 'function';
+
 // What a player's action is, which stays the same though `actions()` makes it afresh, with a new id, every time
 //  (#411): what kind it is and what it acts on.
 export const actionKey = (action: PlayerAction): string => {
   const value = action.value();
 
   return `${action.constructor.name} ${
-    value instanceof DataObject ? value.id() : JSON.stringify(value ?? null)
+    isKeyed(value)
+      ? value.actionKey()
+      : value instanceof DataObject
+      ? value.id()
+      : JSON.stringify(value ?? null)
   }`;
 };
 
