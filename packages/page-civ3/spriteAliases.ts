@@ -118,6 +118,8 @@ export const spriteAliasesOfCiv3: SpriteAliases = {
   ),
   // The barbarians' camp, as a village's hut.
   'improvements/barbariancamp': 'map/hut',
+  // So is a colony, until a pack has one.
+  'improvements/colony': 'map/hut',
 };
 
 export default spriteAliasesOfCiv3;

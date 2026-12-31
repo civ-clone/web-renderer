@@ -1,11 +1,13 @@
 import Action from '@civ-clone/core-unit/Action';
 import AdditionalData from '@civ-clone/core-data-object/AdditionalData';
 import Bombard from '@civ-clone/civ3/bombard/Bombard';
+import NuclearAttack from '@civ-clone/base-unit-action-nuclear-attack/NuclearAttack';
 import Rebase from '@civ-clone/civ3/bombard/Rebase';
 import Tile from '@civ-clone/core-world/Tile';
 import Unit from '@civ-clone/core-unit/Unit';
 import { basesFor } from '@civ-clone/civ3/bombard/lib/bases';
 import { bombardTargets } from '@civ-clone/civ3/bombard/lib/targets';
+import { nuclearTargets } from '@civ-clone/civ3/bombard/lib/nuclear';
 import { defaultGame } from '@civ-clone/core-game/defaultGame';
 
 /** The tiles among `candidates` the engine offers `unit` an `ActionType` for. */
@@ -35,6 +37,10 @@ export const actionTargets = (): AdditionalData =>
         (
           [
             ['Bombard', bombardable(unit)],
+            [
+              'NuclearAttack',
+              offered(unit, nuclearTargets(unit, defaultGame), NuclearAttack),
+            ],
             ['Rebase', offered(unit, basesFor(unit, defaultGame), Rebase)],
           ] as [string, Tile[]][]
         ).filter(([, tiles]) => tiles.length > 0)

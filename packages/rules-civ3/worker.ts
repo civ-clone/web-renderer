@@ -1,6 +1,9 @@
 import City from '@civ-clone/core-city/City';
 import Tile from '@civ-clone/core-world/Tile';
 import Unit from '@civ-clone/core-unit/Unit';
+import { LeonardosWorkshop } from '@civ-clone/civ3/wonder/Wonders';
+import type TileImprovement from '@civ-clone/core-tile-improvement/TileImprovement';
+import UpgradeUnit from '@civ-clone/base-unit-action-upgrade/UpgradeUnit';
 import { contribute } from '@civ-clone/ui-worker-client/contributions';
 import { territoryOf } from '@civ-clone/core-territory/registerAdditionalData';
 
@@ -8,6 +11,9 @@ import { territoryOf } from '@civ-clone/core-territory/registerAdditionalData';
 //  brings its land as last seen, and only on the tiles the player has seen; a tile goes again as who holds it changes;
 //  and what a city's culture and people are is its own player's to know.
 contribute('@civ-clone/ui-rules-civ3', {
+  civilopedia: () => [
+    { Item: UpgradeUnit, kind: 'concept', links: [LeonardosWorkshop] },
+  ],
   foreign: {
     City: {
       territory: {
@@ -49,6 +55,16 @@ contribute('@civ-clone/ui-rules-civ3', {
       (_viewer, _unit: Unit, from: Tile, to: Tile) => [from, to],
     ],
     ['unit:enslaved', (_viewer, _by: Unit, unit: Unit) => [unit.tile()]],
+    [
+      'resource:ran-out',
+      (_viewer, _resource: unknown, from: Tile, to: Tile | null) =>
+        to === null ? [from] : [from, to],
+    ],
+    [
+      'volcano:erupted',
+      (_viewer, tile: Tile) => [tile, ...tile.getNeighbours()],
+    ],
+    ['colony:given-up', (_viewer, colony: TileImprovement) => [colony.tile()]],
     ['city:drafted', (_viewer, _city: City, unit: Unit) => [unit.tile()]],
   ],
 });

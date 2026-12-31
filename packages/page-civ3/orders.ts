@@ -23,6 +23,42 @@ export const bombardMark: OrderMark = {
   ],
 };
 
+/** A nuclear attack: a cloud on its stem. */
+export const nuclearMark: OrderMark = {
+  colours,
+  small: ['.KKKK.', 'KRYYRK', '.KKKK.', '..KK..', '.KYYK.', '.KKKK.'],
+  large: [
+    '...KKKKK...',
+    '.KKRRRRRKK.',
+    'KRRYYYYYRRK',
+    'KRYYYYYYYRK',
+    '.KKKRYRKKK.',
+    '...KRYRK...',
+    '...KRYRK...',
+    '..KRRYRRK..',
+    '.KRRYYYRRK.',
+    '.KKKKKKKKK.',
+  ],
+};
+
+/** Found a colony: a tent. */
+export const colonyMark: OrderMark = {
+  colours,
+  small: ['..KK..', '.KYYK.', '.KYYK.', 'KYKKYK', 'KYKKYK', 'KKKKKK'],
+  large: [
+    '.....K.....',
+    '....KYK....',
+    '...KYYYK...',
+    '...KYYYK...',
+    '..KYYYYYK..',
+    '..KYYKYYK..',
+    '.KYYKKKYYK.',
+    '.KYYKKKYYK.',
+    'KYYYKKKYYYK',
+    'KKKKKKKKKKK',
+  ],
+};
+
 /** Rebase: an arrow to somewhere else. */
 export const rebaseMark: OrderMark = {
   colours,

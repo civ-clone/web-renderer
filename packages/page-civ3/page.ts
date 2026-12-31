@@ -3,7 +3,9 @@ import {
   airSuperiorityMark,
   armyMark,
   bombardMark,
+  colonyMark,
   finishMark,
+  nuclearMark,
   rebaseMark,
   scienceMark,
 } from './orders';
@@ -28,6 +30,7 @@ import { playerName } from '@civ-clone/ui-client/lib/interactionLabels';
 import { spaceshipLooks } from '@civ-clone/ui-client/lib/spaceship';
 import { squareTooltipRows } from '@civ-clone/ui-hud/components/Map/squareTooltipRows';
 import spriteAliasesOfCiv3 from './spriteAliases';
+import upgradeOrder from '@civ-clone/ui-upgrades/order';
 import { yieldKinds } from '@civ-clone/ui-assets/lib/yieldKinds';
 
 /**
@@ -57,10 +60,13 @@ export default (scope: GameScope): void => {
     sprites: { 'city/culture': culture },
   });
   scope.register(spriteAliases, 'civ3', spriteAliasesOfCiv3);
-  // The orders of its guns, ships, aircraft and leaders. Bombard and Rebase then ask where (`distantOrders`).
+  upgradeOrder(scope);
+  // The orders of its guns, ships, aircraft, missiles, leaders and Workers. Bombard, NuclearAttack and Rebase ask where (`distantOrders`).
   (
     [
       ['Bombard', 'b', bombardMark],
+      ['NuclearAttack', 'N', nuclearMark],
+      ['FoundColony', 'C', colonyMark],
       ['Rebase', 'R', rebaseMark],
       ['AirSuperiority', 'A', airSuperiorityMark],
       ['FormArmy', 'A', armyMark],

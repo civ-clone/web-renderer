@@ -3,6 +3,7 @@ import {
   NotificationContext,
   NotificationTable,
 } from '@civ-clone/ui-worker-client/workerRules';
+import type Colony from '@civ-clone/civ3/colonies/Colony';
 import City from '@civ-clone/core-city/City';
 import Player from '@civ-clone/core-player/Player';
 import Tile from '@civ-clone/core-world/Tile';
@@ -213,6 +214,53 @@ export const notifications: NotificationTable = [
                 : { by: { _: winner.sourceClass().name } }),
             },
             true
+          )
+        : null,
+  ],
+  // What the world does of itself, to somebody it touches.
+  [
+    'city:disease',
+    (ctx: NotificationContext, city: City, count: number) =>
+      ctx.view.owns(city.player())
+        ? new Notification('Civ3.disease', { city, count })
+        : null,
+  ],
+  [
+    'resource:ran-out',
+    (ctx: NotificationContext, resource: { name: string }, from: Tile) => {
+      const holder = holderOf(from);
+
+      return holder !== null && ctx.view.owns(holder)
+        ? new Notification('Civ3.ran-out', {
+            resource: { _: resource.name },
+            at: { x: from.x(), y: from.y() },
+          })
+        : null;
+    },
+  ],
+  ...(['smoking', 'erupted'] as const).map(
+    (what): NotificationTable[number] => [
+      `volcano:${what}`,
+      (ctx: NotificationContext, tile: Tile) =>
+        ctx.hasSeen(tile)
+          ? new Notification(`Civ3.volcano.${what}`, {
+              at: { x: tile.x(), y: tile.y() },
+            })
+          : null,
+    ]
+  ),
+  [
+    'colony:given-up',
+    (ctx: NotificationContext, colony: Colony, holder: Player) =>
+      ctx.view.owns(colony.player())
+        ? new Notification(
+            holder === colony.player()
+              ? 'Civ3.colony.ours'
+              : 'Civ3.colony.theirs',
+            {
+              at: { x: colony.tile().x(), y: colony.tile().y() },
+              player: holder,
+            }
           )
         : null,
   ],

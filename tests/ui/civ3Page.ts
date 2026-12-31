@@ -1,6 +1,10 @@
 // What Civilization III's page part (#2548) adds for the orders only its game has: what the city screen offers to do
 //  with a city's people, the keys and pictures of its guns' and aircraft's orders, and the words of its notices.
 
+// Must stay first: modules read `document` as they load.
+import './lib/dom';
+import './lib/interfaces';
+
 import '@civ-clone/ui-tileset-civ1';
 import { City } from '@civ-clone/ui-protocol/types';
 import { GameScope } from '@civ-clone/ui-platform/lib/registry';
@@ -93,6 +97,8 @@ const expect = (what: string, actual: unknown, expected: unknown): void => {
       'JoinArmy',
       'FinishBuild',
       'StartAgeOfScience',
+      'NuclearAttack',
+      'FoundColony',
     ].map((name) => [
       unitActionKeys.get(name)?.key ?? null,
       orderMarks.get(`civ3-${name}`) !== undefined,
@@ -101,6 +107,7 @@ const expect = (what: string, actual: unknown, expected: unknown): void => {
       (name) => playerActions.get(name)?.panel ?? null
     ),
     citySections.get('people') !== undefined,
+    unitActionKeys.get('UpgradeUnit')?.key ?? null,
   ];
   const scope = new GameScope();
 
@@ -114,9 +121,12 @@ const expect = (what: string, actual: unknown, expected: unknown): void => {
       ['J', true],
       ['H', true],
       ['A', true],
+      ['N', true],
+      ['C', true],
     ],
     ['elsewhere', 'elsewhere'],
     true,
+    'U',
   ]);
   scope.dispose();
   expect('left with the game', registered(), [
@@ -128,9 +138,12 @@ const expect = (what: string, actual: unknown, expected: unknown): void => {
       [null, false],
       [null, false],
       [null, false],
+      [null, false],
+      [null, false],
     ],
     [null, null],
     false,
+    null,
   ]);
 
   // Its notices, as they read.
@@ -170,6 +183,21 @@ const expect = (what: string, actual: unknown, expected: unknown): void => {
         'leader.military',
         { by: { _: 'Tank' } },
         'Our Tank has won a battle that people will tell of, and a Military Leader comes forward: they can form an army in one of our cities, or finish what it builds.',
+      ],
+      [
+        'disease',
+        { city, count: 2 },
+        'Disease from the land around it has killed 2 citizens of Seoul.',
+      ],
+      [
+        'ran-out',
+        { resource: { _: 'Rubber' } },
+        'There is none left here: Rubber. More has been found somewhere else in the world.',
+      ],
+      [
+        'colony.theirs',
+        { player: { civilization: { _: 'Korean' } } },
+        'The borders of the Koreans have reached one of our colonies, and it is lost.',
       ],
       [
         'enslaved',

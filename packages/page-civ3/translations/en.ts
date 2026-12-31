@@ -1,4 +1,5 @@
 import i18next from 'i18next';
+import '@civ-clone/ui-upgrades/translations/en';
 import yieldMark from '@civ-clone/ui-protocol/yieldMark';
 
 // What Civilization III has that no game here had before it, by class name, in our own words.
@@ -11,6 +12,8 @@ i18next.addResources('en', 'unit', {
   'Improvement.Victorious.name': 'Victorious',
   // What only its units can be told to do, and what they're doing then.
   'Action.Bombard.name': 'Bombard',
+  'Action.NuclearAttack.name': 'Nuclear attack',
+  'Action.FoundColony.name': 'Found a colony',
   'Action.Rebase.name': 'Move to another base',
   'Action.AirSuperiority.name': 'Air superiority',
   'Action.FormArmy.name': 'Form an army',
@@ -177,6 +180,7 @@ i18next.addResources('en', 'world', {
   'Feature.TropicalFruit.name': 'Tropical Fruit',
   'Feature.Tobacco.name': 'Tobacco',
   'Improvement.BarbarianCamp.name': 'Barbarian Camp',
+  'Improvement.Colony.name': 'Colony',
 });
 
 // Civilizations, and their leaders.
@@ -273,6 +277,8 @@ i18next.addResources('en', 'default', {
   'CivilizationScoreReport.term.victory': 'Victory',
   'CivilizationScoreReport.term.victory.detail_civ3':
     'For winning: more the sooner it comes, and the higher the difficulty level',
+  'Civilopedia.text.UpgradeUnit':
+    'A unit with moves left can be upgraded in a city of yours that has the building for its kind: a Barracks for land units, a Harbor for ships, an Airport for aircraft. It becomes the best of its line that the city could build, for 3 gold for each shield between the two, or half that for whoever has Leonardo’s Workshop. An Elite unit becomes a Veteran one.',
   // What a city's people can be ordered to do.
   'City.people.title': 'People',
   'City.people.hurry_one': 'Finish this build with a citizen',
@@ -428,6 +434,35 @@ i18next.addResources('en', 'notification', {
       [`Civ3.${key}.body`, body],
     ])
   ),
+  'Civ3.disease.title': 'Disease',
+  'Civ3.disease.body_one':
+    'Disease from the land around it has killed a citizen of {{- city, cityName}}.',
+  'Civ3.disease.body_other':
+    'Disease from the land around it has killed {{count, number}} citizens of {{- city, cityName}}.',
+  'Civ3.ran-out.title': 'A resource runs out',
+  'Civ3.ran-out.body': `There is none left here: ${named(
+    'resource',
+    'world',
+    'Feature.'
+  )}. More has been found somewhere else in the world.`,
+  'Civ3.volcano.smoking.title': 'A volcano smokes',
+  'Civ3.volcano.smoking.body':
+    'A volcano has begun to smoke, and will soon erupt. Units next to it will be lost.',
+  'Civ3.volcano.erupted.title': 'A volcano erupts',
+  'Civ3.volcano.erupted.body':
+    'A volcano has erupted, and laid waste to land around it.',
+  'Civ3.colony.ours.title': 'A colony given up',
+  'Civ3.colony.ours.body':
+    'Our borders have reached one of our colonies, and it isn’t needed any more.',
+  'Civ3.colony.theirs.title': 'A colony lost',
+  'Civ3.colony.theirs.body': `The borders of the ${nation(
+    'player'
+  )} have reached one of our colonies, and it is lost.`,
+  'Unit.nuclear-stopped.body': `A nuclear attack by the ${nation(
+    'player'
+  )} was stopped by the Strategic Missile Defense.`,
+  'Unit.nuclear-stopped.ours.body':
+    'Our {{unit, unitName}} was stopped by the Strategic Missile Defense and lost.',
   'Civ3.camp-scattered.title': 'Barbarian camp',
   'Civ3.camp-scattered.body': `We have scattered a barbarian camp, and found {{gold, number}} ${yieldMark(
     'Gold'
