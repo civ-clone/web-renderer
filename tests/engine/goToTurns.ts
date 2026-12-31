@@ -224,9 +224,11 @@ const run = async (): Promise<void> => {
         units: {
           getBy: (_key: string, id: unknown) =>
             units.filter((unit) => unit.id() === id),
+          getByTile: (tile: Tile) => defaultGame.units.getByTile(tile),
         },
         view: {
           owns: (player: Player) => player === us,
+          sees: () => true,
           world: () =>
             playerWorld
               .entries()

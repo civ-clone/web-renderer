@@ -82,7 +82,7 @@ export type RequestsContext = Pick<
     cities: 'getByPlayer';
     cityBuilds: 'getBy';
     unitLosses: 'getByPlayer';
-    units: 'getBy' | 'getByPlayer';
+    units: 'getBy' | 'getByPlayer' | 'getByTile';
   }>;
 
 export const topCities = (
@@ -292,7 +292,16 @@ export const registerRequests = (
           unit,
           playerTile.tile(),
           ctx.pathFinders,
-          ctx.rules
+          ctx.rules,
+          (tile) => {
+            const others = ctx.units
+              .getByTile(tile)
+              .filter((other) => !ctx.view.owns(other.player()));
+
+            return (
+              others.length > 0 && !others.some((other) => ctx.view.sees(other))
+            );
+          }
         );
 
         return { route: turns !== null, turns: turns ?? null };

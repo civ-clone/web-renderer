@@ -92,6 +92,12 @@ export const makeDataFilter =
       actions.forget();
     }
 
+    // A list of units (a tile's, say) goes without those the player doesn't see. `toPlainObject` asks of a list before
+    //  what's in it, and nothing can be left out of it after.
+    if (Array.isArray(object) && object[0] instanceof Unit) {
+      return localFilter(object.filter((unit: Unit) => view().sees(unit)));
+    }
+
     if (object instanceof Player) {
       if (!view().owns(object)) {
         return unknownPlayerOf(object);

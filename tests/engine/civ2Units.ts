@@ -413,6 +413,7 @@ const run = async (): Promise<void> => {
         {
           view,
           players: defaultGame.players,
+          rules: defaultGame.rules,
           transports: {
             hasUnit: (unit: Unit) => carried.has(unit),
             getByUnit: () => ({ transport: () => winner }),
@@ -659,6 +660,7 @@ const run = async (): Promise<void> => {
         players: defaultGame.players,
         cities: defaultGame.cities,
         units: defaultGame.units,
+        rules: defaultGame.rules,
         automation: { automatedTurn: () => false },
         patches: {
           // Sent with the road there, so the client draws it.

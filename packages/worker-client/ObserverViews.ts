@@ -4,7 +4,7 @@ import PlayerWorld from '@civ-clone/core-player-world/PlayerWorld';
 import RuleRegistry from '@civ-clone/core-rule/RuleRegistry';
 import Tile from '@civ-clone/core-world/Tile';
 import World from '@civ-clone/core-world/World';
-import { View, ViewDependencies, embassyWith } from './Client/View';
+import { View, ViewDependencies, embassyWith, sightOf } from './Client/View';
 import { instance as engine } from '@civ-clone/core-engine/Engine';
 import hasMet from './lib/hasMet';
 import playerStandIn from './lib/playerStandIn';
@@ -114,6 +114,7 @@ export const unionView = (
       // Any of theirs.
       hasEmbassy: (other) =>
         members.some((member) => embassyWith(member, other, dependencies)),
+      ...sightOf(() => members, dependencies),
     },
     dispose: () => engine.off('player:visibility-changed', seen),
   };
@@ -152,6 +153,8 @@ export const worldView = (
       hasSeen: () => true,
       hasMet: () => true,
       hasEmbassy: () => true,
+      sees: () => true,
+      mayMiss: () => false,
     },
     dispose: () => {},
   };
