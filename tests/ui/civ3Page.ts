@@ -17,6 +17,7 @@ import page from '@civ-clone/ui-page-civ3/page';
 import { peopleOrderLines } from '@civ-clone/ui-page-civ3/peopleOrders';
 import { playerActions } from '@civ-clone/ui-client/lib/playerActions';
 import { noticeText } from '@civ-clone/ui-client/lib/noticeText';
+import { specialistKinds } from '@civ-clone/ui-client/lib/specialists';
 import { unitActionKeys } from '@civ-clone/ui-client/lib/unitActionKeys';
 
 const failures: string[] = [];
@@ -99,6 +100,13 @@ const expect = (what: string, actual: unknown, expected: unknown): void => {
       'StartAgeOfScience',
       'NuclearAttack',
       'FoundColony',
+      'Reconnaissance',
+      'PrecisionStrike',
+      'ArmyPillage',
+      'BuildOutpost',
+      'BuildRadarTower',
+      'BuildAirfield',
+      'BuildBarricade',
     ].map((name) => [
       unitActionKeys.get(name)?.key ?? null,
       orderMarks.get(`civ3-${name}`) !== undefined,
@@ -108,6 +116,9 @@ const expect = (what: string, actual: unknown, expected: unknown): void => {
     ),
     citySections.get('people') !== undefined,
     unitActionKeys.get('UpgradeUnit')?.key ?? null,
+    ['CivilEngineer', 'Policeman'].map(
+      (name) => specialistKinds.get(name)?.order ?? null
+    ),
   ];
   const scope = new GameScope();
 
@@ -123,10 +134,18 @@ const expect = (what: string, actual: unknown, expected: unknown): void => {
       ['A', true],
       ['N', true],
       ['C', true],
+      ['V', true],
+      ['X', true],
+      ['P', true],
+      ['O', true],
+      ['T', true],
+      ['E', true],
+      ['F', true],
     ],
     ['elsewhere', 'elsewhere'],
     true,
     'U',
+    [40, 50],
   ]);
   scope.dispose();
   expect('left with the game', registered(), [
@@ -140,10 +159,18 @@ const expect = (what: string, actual: unknown, expected: unknown): void => {
       [null, false],
       [null, false],
       [null, false],
+      [null, false],
+      [null, false],
+      [null, false],
+      [null, false],
+      [null, false],
+      [null, false],
+      [null, false],
     ],
     [null, null],
     false,
     null,
+    [null, null],
   ]);
 
   // Its notices, as they read.
@@ -198,6 +225,24 @@ const expect = (what: string, actual: unknown, expected: unknown): void => {
         'colony.theirs',
         { player: { civilization: { _: 'Korean' } } },
         'The borders of the Koreans have reached one of our colonies, and it is lost.',
+      ],
+      [
+        'structure.lost',
+        {
+          hit: { _: 'RadarTower' },
+          player: { civilization: { _: 'Korean' } },
+        },
+        'The borders of the Koreans have reached this Radar Tower of ours, and we have lost it.',
+      ],
+      [
+        'structure.gained.unmet',
+        { hit: { _: 'Airfield' } },
+        'Our borders have reached this Airfield, and it is ours.',
+      ],
+      [
+        'unit-disease',
+        { by },
+        'Our Bomber has been lost to disease from the land it was dug in on.',
       ],
       [
         'enslaved',

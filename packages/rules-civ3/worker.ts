@@ -4,7 +4,10 @@ import Unit from '@civ-clone/core-unit/Unit';
 import { LeonardosWorkshop } from '@civ-clone/civ3/wonder/Wonders';
 import type TileImprovement from '@civ-clone/core-tile-improvement/TileImprovement';
 import UpgradeUnit from '@civ-clone/base-unit-action-upgrade/UpgradeUnit';
-import { contribute } from '@civ-clone/ui-worker-client/contributions';
+import {
+  TileChanges,
+  contribute,
+} from '@civ-clone/ui-worker-client/contributions';
 import { territoryOf } from '@civ-clone/core-territory/registerAdditionalData';
 
 // Borders, which are part of Civilization III's own rules, shown as the Culture add-on shows them: another player's city
@@ -80,6 +83,13 @@ contribute('@civ-clone/ui-rules-civ3', {
       (_viewer, tile: Tile) => [tile, ...tile.getNeighbours()],
     ],
     ['colony:given-up', (_viewer, colony: TileImprovement) => [colony.tile()]],
+    // A structure, and any aircraft with it.
+    ...['structure:lost', 'structure:taken'].map(
+      (event): TileChanges => [
+        event,
+        (_viewer, structure: TileImprovement) => [structure.tile()],
+      ]
+    ),
     ['city:drafted', (_viewer, _city: City, unit: Unit) => [unit.tile()]],
   ],
 });

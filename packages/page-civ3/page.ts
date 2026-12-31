@@ -1,11 +1,17 @@
 import { City, Player } from '@civ-clone/ui-protocol/types';
 import {
   airSuperiorityMark,
+  airfieldMark,
   armyMark,
+  barricadeMark,
   bombardMark,
   colonyMark,
   finishMark,
+  lookMark,
   nuclearMark,
+  outpostMark,
+  preciseMark,
+  radarTowerMark,
   rebaseMark,
   scienceMark,
 } from './orders';
@@ -27,6 +33,10 @@ import culture from '@civ-clone/ui-culture/art/culture.png';
 import heldByRows from '@civ-clone/ui-culture/heldBy';
 import { pluginArt, spriteAliases } from '@civ-clone/ui-assets/lib/pluginArt';
 import { playerName } from '@civ-clone/ui-client/lib/interactionLabels';
+import { drawStructure, structureTiles, structures } from './structures';
+import { civilEngineer, drawPerson, policeman } from './people';
+import { specialistKinds } from '@civ-clone/ui-client/lib/specialists';
+import { unitActionGroups } from '@civ-clone/ui-client/lib/unitCard';
 import { spaceshipLooks } from '@civ-clone/ui-client/lib/spaceship';
 import { squareTooltipRows } from '@civ-clone/ui-hud/components/Map/squareTooltipRows';
 import spriteAliasesOfCiv3 from './spriteAliases';
@@ -61,7 +71,7 @@ export default (scope: GameScope): void => {
   });
   scope.register(spriteAliases, 'civ3', spriteAliasesOfCiv3);
   upgradeOrder(scope);
-  // The orders of its guns, ships, aircraft, missiles, leaders and Workers. Bombard, NuclearAttack and Rebase ask where (`distantOrders`).
+  // The orders of its guns, ships, aircraft, missiles, leaders and Workers. Those for a tile further off ask where (`distantOrders`).
   (
     [
       ['Bombard', 'b', bombardMark],
@@ -73,6 +83,13 @@ export default (scope: GameScope): void => {
       ['JoinArmy', 'J', armyMark],
       ['FinishBuild', 'H', finishMark],
       ['StartAgeOfScience', 'A', scienceMark],
+      ['Reconnaissance', 'V', lookMark],
+      ['PrecisionStrike', 'X', preciseMark],
+      ['ArmyPillage', 'P', bombardMark],
+      ['BuildOutpost', 'O', outpostMark],
+      ['BuildRadarTower', 'T', radarTowerMark],
+      ['BuildAirfield', 'E', airfieldMark],
+      ['BuildBarricade', 'F', barricadeMark],
     ] as const
   ).forEach(([name, key, mark]) => {
     scope.register(unitActionKeys, name, { key });
@@ -82,6 +99,52 @@ export default (scope: GameScope): void => {
       { type: 'mark', mark: `civ3-${name}` },
     ]);
   });
+  // What Workers do to the land is listed with the rest of that.
+  (
+    [
+      'ArmyPillage',
+      'BuildAirfield',
+      'BuildBarricade',
+      'BuildOutpost',
+      'BuildRadarTower',
+      'FoundColony',
+    ] as const
+  ).forEach((name) =>
+    scope.register(unitActionGroups, name, { group: 'terrain' })
+  );
+  (['Rebase', 'Reconnaissance', 'AirSuperiority'] as const).forEach((name) =>
+    scope.register(unitActionGroups, name, { group: 'orders' })
+  );
+  // Its citizens who work at something no other game's do.
+  (
+    [
+      ['CivilEngineer', 40, 'civil_engineer'],
+      ['Policeman', 50, 'policeman'],
+    ] as const
+  ).forEach(([name, order, sprite]) =>
+    scope.register(specialistKinds, name, {
+      order,
+      icon: `city/people_${sprite}`,
+    })
+  );
+  scope.register(pluginArt, 'civ3-people', {
+    packs: ['civ1-pixelart', 'hex-pixelart', 'iso-pixelart', 'civ1', 'civ2'],
+    sprites: {
+      'city/people_civil_engineer': () => drawPerson(civilEngineer),
+      'city/people_policeman': () => drawPerson(policeman),
+    },
+  });
+  structureTiles.forEach(([packs, width, height, dot]) =>
+    scope.register(pluginArt, `civ3-structures-${packs[0]}`, {
+      packs,
+      sprites: Object.fromEntries(
+        Object.entries(structures).map(([sprite, drawing]) => [
+          sprite,
+          () => drawStructure(drawing, width, height, dot),
+        ])
+      ),
+    })
+  );
   scope.register(spaceshipLooks, 'civ3', {
     parts: [
       'SpaceshipThrusters',

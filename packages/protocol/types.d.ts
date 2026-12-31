@@ -406,6 +406,9 @@ export interface Unit extends EntityInstance {
   actionTargets?: {
     [action: string]: Tile[];
   } | null;
+  // Where the tiles each reaches are that the player hasn't discovered, as [x, y]: sent with `actionTargets`, by rules
+  //  with orders that go there.
+  undiscoveredTargets?: { [action: string]: [number, number][] } | null;
   active: boolean;
   attack: Yield;
   busy: Entity | null;
