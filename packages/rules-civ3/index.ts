@@ -7,6 +7,13 @@ import { rating } from '@civ-clone/civ3/game-end/lib/scoring';
 import { citizenSummary } from '@civ-clone/civ3/city-happiness/lib/calculateCitizenState';
 import { moodsOf } from '@civ-clone/civ3/city-happiness/lib/moods';
 import { handleChooseGovernment, handleRevolution } from './actions/government';
+import { handleDraftCitizen, handleHurryWithCitizens } from './actions/people';
+import {
+  DraftCitizen,
+  HurryWithCitizens,
+} from '@civ-clone/civ3/city-orders/PlayerActions';
+import actionTargets from './AdditionalData/actionTargets';
+import peopleOrders from './AdditionalData/peopleOrders';
 import {
   handleCompleteProduction,
   handleSellImprovement,
@@ -44,7 +51,7 @@ import autoBuild from '@civ-clone/civ3/city/lib/autoBuild';
 import { civilDisorder } from '@civ-clone/civ3/city-happiness/lib/cityStatus';
 import civilDisorderDeclared from './AdditionalData/civilDisorderDeclared';
 import addsNoResearch from './AdditionalData/addsNoResearch';
-import eraData, { era } from './AdditionalData/era';
+import eraData, { cityStyle, cityStyleData, era } from './AdditionalData/era';
 import { levelOf } from '@civ-clone/civ3/difficulty/level';
 import { wonderHistory } from '@civ-clone/civ3/wonder/lib/wonderHistory';
 import turnLimitsData from './AdditionalData/turnLimits';
@@ -58,6 +65,8 @@ export const civ3Rules: WorkerRules = {
     [SellImprovement, handleSellImprovement],
     [Revolution, handleRevolution],
     [ChooseGovernment, handleChooseGovernment],
+    [HurryWithCitizens, handleHurryWithCitizens],
+    [DraftCitizen, handleDraftCitizen],
   ],
   // What a computer player took in an exchange of knowledge (#453), which meetings were a Diplomat's audience, which
   //  the meeting clock reads (#1797), and who has fought whom and a leader's calls to war (#1788).
@@ -74,8 +83,10 @@ export const civ3Rules: WorkerRules = {
   },
   notifications: [...notifications, ...globalWarmingNotices],
   // Told here, as a city can go over to another civilization of its own accord too.
-  replacesNotices: ['city:captured'],
+  replacesNotices: ['city:captured', 'unit:nuclear-stopped'],
   civilDisorder: (city) => civilDisorder(city) !== null,
+  // How a rival's city is drawn, from its owner's era, as one's own is (`style`).
+  cityStyle: (city) => cityStyle(city),
   // Whether a rival's city is drawn walled, as last seen, as one's own is (`walled`, #688).
   walled: (city) => walled(city),
   // The age a rival's cities are drawn in, read as its stand-in is sent, as one's own player's is (`era`, D9).
@@ -138,6 +149,7 @@ export const register = (): void => {
 
   additionalDataRegistryInstance.register(
     anarchyTurns(),
+    cityStyleData(),
     civilDisorderDeclared(),
     terrainDefenceBonus(),
     terrainMoveCost(),
@@ -146,7 +158,9 @@ export const register = (): void => {
     eraData(),
     addsNoResearch(),
     uncollectedGoldData(),
-    turnLimitsData()
+    turnLimitsData(),
+    actionTargets(),
+    peopleOrders()
   );
   // The tradition each civilization's buildings are built in, for the 3D map.
   registerBuildingStyles();

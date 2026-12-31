@@ -12,6 +12,7 @@ import {
 import renderUnit, {
   drawUnitStatus,
 } from '@civ-clone/ui-assets/lib/renderUnit';
+import drawnArea from '@civ-clone/ui-assets/lib/drawnArea';
 import imageSize from '@civ-clone/ui-assets/lib/imageSize';
 
 /**
@@ -22,6 +23,11 @@ import imageSize from '@civ-clone/ui-assets/lib/imageSize';
 export const unitBox = (
   tileset: TilesetDescriptor
 ): Size & { tileX: number; tileY: number } => {
+  // A box of the tileset's own, which a unit is fitted in: its letter goes on that as on a tile.
+  if (tileset.units.window !== undefined) {
+    return { ...tileset.units.window, tileX: 0, tileY: 0 };
+  }
+
   const { width, height } = nativeTileSize(tileset),
     { x, y } = tileset.units.anchor ?? { x: 0, y: 0 },
     tileX = Math.max(0, -x),
@@ -124,6 +130,27 @@ export class Unit extends Element {
       sizeY = this.size(height),
       offsetX = Math.floor((this.size(box.width) - sizeX) / 2),
       offsetY = Math.floor((this.size(box.height) - sizeY) / 2);
+
+    if (tileset.units.window !== undefined && width > 0 && height > 0) {
+      const [left, top, across, down] = drawnArea(unitCanvas),
+        fit = Math.min(1, box.width / across, box.height / down);
+
+      context.imageSmoothingEnabled = fit < 1;
+      context.drawImage(
+        unitCanvas,
+        left,
+        top,
+        across,
+        down,
+        Math.floor(this.size((box.width - across * fit) / 2)),
+        Math.floor(this.size((box.height - down * fit) / 2)),
+        this.size(across * fit),
+        this.size(down * fit)
+      );
+      drawUnitStatus(context, unit, 0, 0, this.#scale, box, tileset);
+
+      return;
+    }
 
     context.imageSmoothingEnabled = false;
 

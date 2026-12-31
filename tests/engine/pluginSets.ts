@@ -2134,7 +2134,7 @@ if (scenario !== null) {
           'civ2-enhanced',
           ['civ2', 'iso-pixelart', 'civ1-pixelart', 'hex-pixelart'],
         ],
-        ['civ3', ['iso-pixelart', 'civ1-pixelart', 'hex-pixelart']],
+        ['civ3', ['civ3', 'iso-pixelart', 'civ1-pixelart', 'hex-pixelart']],
         ...DECLARED_SETS.map((id) => [id, []]),
       ],
       [

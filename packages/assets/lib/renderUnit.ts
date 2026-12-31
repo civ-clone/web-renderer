@@ -47,20 +47,45 @@ export const unitStatus = (unit: Pick<UnitData, 'busy'>): string | null =>
       )
     : null;
 
+/** `colour`, a `#rrggbb` or `#rgb`, `shade` of the way to white, or to black where it's less than 0. */
+export const shaded = (colour: string, shade: number): string => {
+  const digits = colour.slice(1),
+    size = digits.length === 3 ? 1 : 2;
+
+  return `#${[0, 1, 2]
+    .map((channel) => {
+      const from = parseInt(
+        digits.slice(channel * size, (channel + 1) * size).repeat(3 - size),
+        16
+      );
+
+      return Math.round(from + ((shade < 0 ? 0 : 255) - from) * Math.abs(shade))
+        .toString(16)
+        .padStart(2, '0');
+    })
+    .join('')}`;
+};
+
 /**
  * The player's colours that replace `colouring`'s keys, one for each: the ones its `colours` names, or the player's
  * first, second, … in order (#56). A colour the player has none of is their first: a civilization with fewer colours
- * than the tileset asks for is drawn in the one it has rather than not at all.
+ * than the tileset asks for is drawn in the one it has rather than not at all. Each is as light as its key's `shades`.
  */
 export const replacementColours = (
-  { keys, colours }: Pick<Colouring, 'keys' | 'colours'>,
+  colouring: Colouring,
   playerColours: string[]
 ): string[] =>
-  keys.map(
-    (key, index) =>
-      // Every civilization has at least one colour.
-      playerColours[colours?.[index] ?? index] ?? playerColours[0]!
-  );
+  colouring.keys.map((key, index) => {
+    // Every civilization has at least one colour.
+    const colour =
+        playerColours[colouring.colours?.[index] ?? index] ?? playerColours[0]!,
+      shade =
+        colouring.mode === 'replaceColours'
+          ? colouring.shades?.[index]
+          : undefined;
+
+    return shade === undefined ? colour : shaded(colour, shade);
+  });
 
 /** A player's colours, as their civilization's `colors` attribute lists them. */
 export const playerColours = (player: UnitData['player']): string[] =>

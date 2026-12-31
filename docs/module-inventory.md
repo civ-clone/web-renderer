@@ -88,6 +88,7 @@ Each path below is inside one of the workspace packages under `packages/` (see `
 - `lib/tilesets.ts`, `lib/packImports.ts` (in `assets`): the tilesets and their imports, as each art pack's package registers them (#97).
 - `index.ts`, `civ1.json`, `lib/civ1Import.ts` (in `tileset-civ1`): Civ1's art pack, its descriptor and its import from Civilization's own files.
 - `index.ts`, `civ2.json`, `lib/civ2Import.ts` (in `tileset-civ2`): Civ2's art pack, its descriptor and its import from Civilization II's sheets.
+- `index.ts`, `civ3.json`, `lib/civ3Import.ts`, `lib/names.ts` (in `tileset-civ3`): Civ3's art pack, its descriptor and its import from Civilization III's folder.
 - `index.ts`, `sheets.d.ts` (in `tileset-pixelart`): the pixel art that ships with civ.one (#1063), registered hosted, and the names of its sheet and index, which `tools/lib/hostedSets.js` writes beside them (`sheets.js`).
 - `Store.ts`: generic IndexedDB wrapper.
 - `GameOptionsRegistry.ts`: the client's options, kept in browser storage. `lib/gameOptions.ts` (in `client`, #2183) declares those a player can choose.

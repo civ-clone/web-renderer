@@ -430,7 +430,9 @@ The aim is that a plugin ships as little worker code as possible, and that no ne
   tiles they're sent say what `player` knows: theirs, or the player's a watcher watches through, who may own nobody;
   watching several, the first's alone, as with `playerKeys`. What differs from player to player goes in an
   `AdditionalData` on `PlayerTile`, given that player's own copy of the tile, never one on `Tile`, which would tell
-  everyone the same: a deposit of something they haven't the advance to see isn't sent to them at all. One that fails
+  everyone the same: a deposit of something they haven't the advance to see isn't sent to them at all. A tile only names
+  what stands on it, so where the event wears down units or a city, a third part, `{ ours: true }`, sends the player's
+  own there again in full. One that fails
   is logged, and the rest goes on.
   A unit's order is otherwise given only under `ActiveUnit`, so only to an active unit with moves left. `unitOrders`
   (#2088) names a player action about a unit and the order it carries: while the engine offers the player the one for a

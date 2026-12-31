@@ -42,6 +42,11 @@ import is an upgrade.
     (`lib/civ2Import.ts`), which loading the package registers (`registerTileset`, with `metadata: true`, and
     `registerPackImport`). `src/js/frontend.ts` loads it after `tileset-civ1`. Its text is its own
     (`translations/en.ts`, `TilesetCiv2.*`).
+- `packages/tileset-civ3` (`@civ-clone/ui-tileset-civ3`, #2548)
+  - Civ3's art pack: its descriptor (`civ3.json`), on the staggered isometric grid with its ground drawn by corners, and
+    its import (`lib/civ3Import.ts`), which reads the folder the game is installed in. Loading the package registers
+    both, only where the page's address asks for Civ3 (`?civ3=1`) while it isn't offered yet. Its text is its own
+    (`translations/en.ts`, `TilesetCiv3.*`).
 - `packages/tileset-pixelart` (`@civ-clone/ui-tileset-pixelart`, #1063)
   - The pixel art that ships with civ.one (`civ-clone/civ1-tileset-pixelart`, MIT, a GitHub dependency excluded from
     the plugins like the extractors): its square descriptor and its hexagonal one (`hex-pixelart`), each registered

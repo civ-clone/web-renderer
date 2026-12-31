@@ -3,10 +3,40 @@ import {
   NotificationContext,
   NotificationTable,
 } from '@civ-clone/ui-worker-client/workerRules';
+import Colony from '@civ-clone/civ3/colonies/Colony';
 import City from '@civ-clone/core-city/City';
 import Player from '@civ-clone/core-player/Player';
 import Tile from '@civ-clone/core-world/Tile';
+import { holderOf } from '@civ-clone/core-territory/TileOwner';
+import type { Target } from '@civ-clone/civ3/bombard/lib/targets';
+import Unit from '@civ-clone/core-unit/Unit';
+import { noteNuclearAttackStopped } from '@civ-clone/ui-worker-client/Client/notifications/unit';
 import { isRevolt } from '@civ-clone/civ3/unit/lib/revolt';
+
+/** What a bombardment did, by the shot that did most: a building or a citizen lost, then an improvement, then a unit hurt. */
+const worst = (struck: Target[]): Target | null =>
+  (['building', 'citizen', 'improvement', 'unit'] as const)
+    .map((kind) => struck.find((target) => target.kind === kind))
+    .find((target) => target !== undefined) ?? null;
+
+/** The words for `target`, and whose it was. */
+const hitOf = (target: Target): { key: string; data: object } =>
+  target.kind === 'building'
+    ? {
+        key: 'building',
+        data: {
+          city: target.building.city(),
+          hit: { _: target.building.sourceClass().name },
+        },
+      }
+    : target.kind === 'citizen'
+    ? { key: 'citizen', data: { city: target.city } }
+    : target.kind === 'improvement'
+    ? {
+        key: 'improvement',
+        data: { hit: { _: target.improvement.sourceClass().name } },
+      }
+    : { key: 'unit', data: { hit: { _: target.unit.sourceClass().name } } };
 
 // What Civilization III's rules tell a person of that no other game's have: a golden age, a city that goes over to another
 //  culture or resists its new owner, a war its people are weary of, and the barbarians' camps. A civilization the person
@@ -87,6 +117,183 @@ export const notifications: NotificationTable = [
     (ctx: NotificationContext, player: Player, tile: Tile, gold: number) =>
       ctx.view.owns(player)
         ? new Notification('Civ3.camp-scattered', { tile, gold })
+        : null,
+  ],
+  // What our guns, ships and aircraft did, and what was done to us.
+  [
+    'unit:bombarded',
+    (
+      ctx: NotificationContext,
+      unit: Unit,
+      _from: Tile,
+      to: Tile,
+      struck: Target[] | null
+    ) => {
+      const by = { _: unit.sourceClass().name },
+        at = { x: to.x(), y: to.y() },
+        ours = ctx.view.owns(unit.player());
+
+      if (struck === null || struck.length === 0) {
+        return ours
+          ? new Notification(
+              struck === null
+                ? unit.destroyed()
+                  ? 'Civ3.bombard.shot-down'
+                  : 'Civ3.bombard.driven-off'
+                : 'Civ3.bombard.missed',
+              { by, at }
+            )
+          : null;
+      }
+
+      const target = worst(struck)!,
+        { key, data } = hitOf(target);
+
+      if (ours) {
+        return new Notification(`Civ3.bombard.${key}`, { by, at, ...data });
+      }
+
+      // Theirs to tell where it was one of ours: a city, a unit, or what we had built on our land.
+      const owner =
+        target.kind === 'unit'
+          ? target.unit.player()
+          : target.kind === 'improvement'
+          ? target.improvement instanceof Colony
+            ? target.improvement.player()
+            : holderOf(to)
+          : (target.kind === 'citizen'
+              ? target.city
+              : target.building.city()
+            ).player();
+
+      return owner !== null && ctx.view.owns(owner)
+        ? new Notification(`Civ3.bombarded.${key}`, { by, at, ...data }, true)
+        : null;
+    },
+  ],
+  // As every game tells it, but for the name of what stopped it.
+  [
+    'unit:nuclear-stopped',
+    (ctx: NotificationContext, unit: Unit) => {
+      noteNuclearAttackStopped(unit);
+
+      return ctx.view.owns(unit.player())
+        ? new Notification('Unit.nuclear-stopped.missile-defence.ours', {
+            unit,
+          })
+        : new Notification('Unit.nuclear-stopped.missile-defence', {
+            player: unit.player(),
+          });
+    },
+  ],
+  [
+    'unit:zone-shot',
+    (ctx: NotificationContext, by: Unit, unit: Unit) =>
+      ctx.view.owns(unit.player())
+        ? new Notification('Civ3.zone-shot', {
+            by: { _: by.sourceClass().name },
+            unit,
+          })
+        : null,
+  ],
+  [
+    'unit:retreated',
+    (ctx: NotificationContext, unit: Unit, opponent: Unit, to: Tile) =>
+      ctx.view.owns(unit.player())
+        ? new Notification('Civ3.retreated', { unit })
+        : // Not two others' battle, which is no enemy of ours getting away.
+        ctx.view.owns(opponent.player()) && ctx.hasSeen(to)
+        ? new Notification('Civ3.retreated.theirs', {
+            unit: { _: unit.sourceClass().name },
+            at: { x: to.x(), y: to.y() },
+          })
+        : null,
+  ],
+  [
+    'unit:enslaved',
+    (ctx: NotificationContext, by: Unit, unit: Unit, loser: Unit) =>
+      ctx.view.owns(by.player())
+        ? new Notification('Civ3.enslaved', {
+            unit,
+            loser: { _: loser.sourceClass().name },
+          })
+        : null,
+  ],
+  // A great leader of ours, by the win that made one, or by an advance.
+  [
+    'unit:leader',
+    (ctx: NotificationContext, leader: Unit, winner: Unit | null) =>
+      ctx.view.owns(leader.player())
+        ? new Notification(
+            winner === null ? 'Civ3.leader.scientific' : 'Civ3.leader.military',
+            {
+              unit: leader,
+              ...(winner === null
+                ? {}
+                : { by: { _: winner.sourceClass().name } }),
+            },
+            true
+          )
+        : null,
+  ],
+  // What the world does of itself, to somebody it touches.
+  [
+    'city:disease',
+    (ctx: NotificationContext, city: City, count: number) =>
+      ctx.view.owns(city.player())
+        ? new Notification('Civ3.disease', { city, count })
+        : null,
+  ],
+  [
+    'resource:ran-out',
+    (
+      ctx: NotificationContext,
+      resource: { name: string },
+      from: Tile,
+      to: Tile | null
+    ) => {
+      const holder = holderOf(from);
+
+      return holder !== null && ctx.view.owns(holder)
+        ? new Notification(to === null ? 'Civ3.ran-out.gone' : 'Civ3.ran-out', {
+            resource: { _: resource.name },
+            at: { x: from.x(), y: from.y() },
+          })
+        : null;
+    },
+  ],
+  ...(['smoking', 'erupted'] as const).map(
+    (what): NotificationTable[number] => [
+      `volcano:${what}`,
+      (ctx: NotificationContext, tile: Tile) =>
+        ctx.hasSeen(tile)
+          ? new Notification(`Civ3.volcano.${what}`, {
+              at: { x: tile.x(), y: tile.y() },
+            })
+          : null,
+    ]
+  ),
+  [
+    'colony:given-up',
+    (ctx: NotificationContext, colony: Colony, holder: Player | null) =>
+      ctx.view.owns(colony.player())
+        ? new Notification(
+            // With no borders there, what it was for is gone.
+            holder === null
+              ? 'Civ3.colony.spent'
+              : holder === colony.player()
+              ? 'Civ3.colony.ours'
+              : ctx.hasMet(holder)
+              ? 'Civ3.colony.theirs'
+              : 'Civ3.colony.unmet',
+            {
+              at: { x: colony.tile().x(), y: colony.tile().y() },
+              ...(holder !== null &&
+              (holder === colony.player() || ctx.hasMet(holder))
+                ? { player: holder }
+                : {}),
+            }
+          )
         : null,
   ],
   ['barbarians:era-uprising', () => new Notification('Civ3.uprising', {})],

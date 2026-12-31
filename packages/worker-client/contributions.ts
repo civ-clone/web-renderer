@@ -200,7 +200,7 @@ export type Contribution = {
    *  from player to player goes in an `AdditionalData` on `PlayerTile`, which is given the player's own copy of the
    *  tile: one on `Tile` is given the tile alone, and sends everyone the same.
    */
-  tilesChangedBy?: [event: string, tiles: ChangedTiles][];
+  tilesChangedBy?: TileChanges[];
   /**
    * What the plugin's page part can ask (`PluginRequest`), by a name of the plugin's own (`deals:table`), and what
    *  answers it with plain data, now or as a promise. Only the player's own page is answered, never a watcher's. The
@@ -228,6 +228,16 @@ export type PluginRequestHandler = (
   context: PluginRequestContext
 ) => ForeignValue | Promise<ForeignValue>;
 
+/**
+ * An event, the tiles it changes, and whether what the player has there changes too (`ours`): a tile only says which
+ *  units and city are on it, so theirs, worn down where they stand, are then sent again in full.
+ */
+export type TileChanges = [
+  event: string,
+  tiles: ChangedTiles,
+  options?: { ours?: boolean }
+];
+
 /** Which tiles have changed for `viewer`, given what the event was raised with. */
 export type ChangedTiles = (viewer: TileViewer, ...args: any[]) => Tile[];
 
@@ -241,6 +251,8 @@ export type CivilopediaItem = {
    *  plugin's rules do says their numbers as they are: `{{cost, number}}`, which must be given a number, not a word.
    */
   values?: CivilopediaValues;
+  /** The key of its text, where it isn't its own: for an entry other rules or add-ons have too, and say other things of. */
+  text?: string;
 };
 
 const contributed = new Map<string, Contribution>();
@@ -434,8 +446,8 @@ export const contribute = (name: string, given: Contribution): void => {
     playerKeys: unknown = given.playerKeys ?? [],
     ownPlayerKeys = Array.isArray(playerKeys) ? Array.from(playerKeys) : [],
     tilesChangedBy = [...(given.tilesChangedBy ?? [])].map(
-      (entry): [string, ChangedTiles] => {
-        const [event, tiles] = Array.isArray(entry) ? entry : [];
+      (entry): TileChanges => {
+        const [event, tiles, options] = Array.isArray(entry) ? entry : [];
 
         if (
           typeof event !== 'string' ||
@@ -447,7 +459,7 @@ export const contribute = (name: string, given: Contribution): void => {
           );
         }
 
-        return [event, tiles];
+        return [event, tiles, { ours: options?.ours === true }];
       }
     ),
     civilopedia = given.civilopedia,
@@ -905,25 +917,28 @@ export const contributedPlayerKeys = (): string[] => [
  * The plugins' events that change what a player is sent of some tiles (`Contribution.tilesChangedBy`). A plugin's failure
  *  to say which is its own: none go again, and it's logged.
  */
-export const contributedTileChanges = (): [string, ChangedTiles][] =>
+export const contributedTileChanges = (): Required<TileChanges>[] =>
   [...contributed.entries()].flatMap(([name, { tilesChangedBy }]) =>
-    (tilesChangedBy ?? []).map(([event, tiles]): [string, ChangedTiles] => [
-      event,
-      (viewer, ...args) => {
-        try {
-          return [...tiles(viewer, ...args)].filter(
-            (tile) => tile instanceof Tile
-          );
-        } catch (error) {
-          console.error(
-            `${name} couldn't say which tiles '${event}' changes:`,
-            error
-          );
+    (tilesChangedBy ?? []).map(
+      ([event, tiles, options = {}]): Required<TileChanges> => [
+        event,
+        (viewer, ...args) => {
+          try {
+            return [...tiles(viewer, ...args)].filter(
+              (tile) => tile instanceof Tile
+            );
+          } catch (error) {
+            console.error(
+              `${name} couldn't say which tiles '${event}' changes:`,
+              error
+            );
 
-          return [];
-        }
-      },
-    ])
+            return [];
+          }
+        },
+        options,
+      ]
+    )
   );
 
 const offeredDeals = (): OfferedDeals | undefined =>
