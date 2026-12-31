@@ -288,6 +288,81 @@ const expect = (what: string, actual: unknown, expected: unknown): void => {
       'Barbarians have ransacked Seoul, and wrecked 12 shields of what it was building.',
     ]
   );
+  // Who's in which war with whom, and who has agreed to what against whom.
+  const [koreans, mongols, vikings] = ['Korean', 'Mongol', 'Viking'].map(
+    (_) => ({ civilization: { _ } })
+  );
+
+  (
+    [
+      [
+        'aid.ours',
+        { victim: koreans, attacker: mongols },
+        'The Mongols have attacked the Koreans. By our mutual protection pact, we are now at war with them.',
+      ],
+      [
+        'aid.for-us',
+        { protector: koreans, attacker: mongols },
+        'By our mutual protection pact, the Koreans are now at war with the Mongols, who attacked us.',
+      ],
+      [
+        'aid.for-us.unmet',
+        { protector: koreans },
+        'By our mutual protection pact, the Koreans are now at war with those who attacked us.',
+      ],
+      [
+        'aid.against-us',
+        { protector: koreans, victim: mongols },
+        'The Koreans have a mutual protection pact with the Mongols, and are now at war with us.',
+      ],
+      [
+        'aid.against-us.unmet',
+        { protector: koreans },
+        'The Koreans have a mutual protection pact with those we attacked, and are now at war with us.',
+      ],
+      [
+        'aid.theirs',
+        { protector: koreans, victim: mongols, attacker: vikings },
+        'The Vikings have attacked the Mongols. By a mutual protection pact, the Koreans are now at war with the Vikings.',
+      ],
+      [
+        'alliance.against-us',
+        { one: koreans, two: mongols },
+        'The Koreans and the Mongols have made a military alliance against us, and are both at war with us.',
+      ],
+      [
+        'alliance.theirs',
+        { one: koreans, two: mongols, enemy: vikings },
+        'The Koreans and the Mongols have made a military alliance against the Vikings, and are both at war with them.',
+      ],
+      [
+        'embargo.against-us',
+        { one: koreans, two: mongols },
+        'The Koreans and the Mongols have agreed to make no new trades in luxuries or strategic resources with us.',
+      ],
+      [
+        'embargo.theirs',
+        { one: koreans, two: mongols, enemy: vikings },
+        'The Koreans and the Mongols have agreed to make no new trades in luxuries or strategic resources with the Vikings.',
+      ],
+    ] as [string, object, string][]
+  ).forEach(([key, data, expected]) =>
+    expect(
+      key,
+      noticeText({ key: `Civ3.${key}`, data } as never, 'body', true),
+      expected
+    )
+  );
+
+  // A government goes by one name in a report as anywhere else, though it saves under another.
+  expect(
+    'governments in a report',
+    ['FascismGovernment', 'FeudalismGovernment'].map((name) =>
+      i18next.t(`${name}.name`, { ns: 'government' })
+    ),
+    ['Fascism', 'Feudalism']
+  );
+
   // How a leader feels, in Civilization III's words, and in Civilization II's still.
   expect(
     'attitudes',
@@ -297,10 +372,16 @@ const expect = (what: string, actual: unknown, expected: unknown): void => {
 
   expect(
     'what its notices are about',
-    ['ransacked.gold', 'unpaid', 'resistance', 'colony.ours'].map((key) =>
-      noticeCategory(`Civ3.${key}`)
-    ),
-    ['military', 'gold', 'civics', null]
+    [
+      'ransacked.gold',
+      'unpaid',
+      'resistance',
+      'aid.ours',
+      'alliance.theirs',
+      'embargo.against-us',
+      'colony.ours',
+    ].map((key) => noticeCategory(`Civ3.${key}`)),
+    ['military', 'gold', 'civics', 'diplomacy', 'diplomacy', 'diplomacy', null]
   );
 
   // Under names of its own, whatever order the words are loaded in.

@@ -107,6 +107,10 @@ const categories: [NoticeCategory, string[]][] = [
       // A city given on a deal (#2133).
       'City.given-by-us',
       'City.given-to-us',
+      // Civilization III's pacts, alliances and embargoes (#2548).
+      'Civ3.aid',
+      'Civ3.alliance',
+      'Civ3.embargo',
       // An agreement with another player that's over (#2133).
       'Deals',
       // Civ2's treaties, wars and Senate (M2d).
