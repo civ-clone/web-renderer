@@ -1,9 +1,16 @@
 import Action from '@civ-clone/core-unit/Action';
+import ActionRule from '@civ-clone/core-unit/Rules/Action';
 import AdditionalData from '@civ-clone/core-data-object/AdditionalData';
 import Airlift from '@civ-clone/base-unit-action-airlift/Airlift';
 import Bombard from '@civ-clone/civ3/bombard/Bombard';
 import NuclearAttack from '@civ-clone/base-unit-action-nuclear-attack/NuclearAttack';
 import Paradrop from '@civ-clone/base-unit-action-paradrop/Paradrop';
+import Player from '@civ-clone/core-player/Player';
+import { canEnter } from '@civ-clone/core-unit/Rules/CanEnter';
+import { holderOf } from '@civ-clone/core-territory/TileOwner';
+import { inSight } from '@civ-clone/civ3/bombard/lib/sight';
+import { isEnemy } from '@civ-clone/civ3/bombard/lib/enemies';
+import { paradropped } from '@civ-clone/base-unit-action-paradrop/lib/paradropped';
 import Pillage from '@civ-clone/base-unit-action-pillage/Pillage';
 import PrecisionStrike from '@civ-clone/civ3/bombard/PrecisionStrike';
 import Rebase from '@civ-clone/civ3/bombard/Rebase';
@@ -14,7 +21,11 @@ import { basesFor } from '@civ-clone/civ3/bombard/lib/bases';
 import { bombardTargets } from '@civ-clone/civ3/bombard/lib/targets';
 import { canReconnoitre } from '@civ-clone/civ3/bombard/lib/reconnaissance';
 import { defaultGame } from '@civ-clone/core-game/defaultGame';
-import { helicopterFor, ownRange } from '@civ-clone/civ3/airborne/lib/drops';
+import {
+  canJump,
+  helicopterFor,
+  ownRange,
+} from '@civ-clone/civ3/airborne/lib/drops';
 import { isAircraft } from '@civ-clone/civ3/bombard/lib/aircraft';
 import { isPrecise } from '@civ-clone/civ3/bombard/lib/precision';
 import { mayBePillaged } from '@civ-clone/base-unit-action-pillage/lib/mayBePillaged';
@@ -23,17 +34,28 @@ import { pillageable } from '@civ-clone/civ3/unit/Rules/Unit/action';
 import { typeNameOf } from '@civ-clone/core-data-object/DataObject';
 import { unitEntry } from '@civ-clone/civ3/unit/unitTable';
 
-/** The tiles among `candidates` the engine offers `unit` an `ActionType` for, and not one that extends it. */
+/**
+ * The tiles among `candidates` the engine offers `unit` an `ActionType` for, and not one that extends it. Only the rule
+ *  named `id` is asked, as asking every order's about hundreds of tiles is slow; all of them are if it isn't there.
+ */
 const offered = (
   unit: Unit,
   candidates: Tile[],
-  ActionType: typeof Action
-): Tile[] =>
-  candidates.filter((tile) =>
-    unit
-      .actions(tile)
-      .some((action: Action) => action.sourceClass() === ActionType)
+  ActionType: typeof Action,
+  id: string
+): Tile[] => {
+  const rule = defaultGame.rules.getById(id),
+    from = unit.tile();
+
+  return candidates.filter(
+    rule instanceof ActionRule
+      ? (tile) => rule.validate(unit, tile, from)
+      : (tile) =>
+          unit
+            .actions(tile)
+            .some((action: Action) => action.sourceClass() === ActionType)
   );
+};
 
 const within = (unit: Unit, range: number): Tile[] =>
   range > 0 ? unit.tile().getSurroundingArea(range).entries() : [];
@@ -43,7 +65,7 @@ const dropRange = (unit: Unit): number => {
   const helicopter = helicopterFor(unit, unit.tile(), 0, defaultGame);
 
   return Math.max(
-    ownRange(unit),
+    canJump(unit, unit.tile(), 0, defaultGame) ? ownRange(unit) : 0,
     helicopter === null ? 0 : unitEntry(helicopter)?.operationalRange ?? 0
   );
 };
@@ -52,13 +74,20 @@ const dropRange = (unit: Unit): number => {
 const orders: [
   name: string,
   ActionType: typeof Action,
+  id: string,
   candidates: (unit: Unit) => Tile[]
 ][] = [
   // As far as its player can see.
-  ['Bombard', Bombard, (unit) => bombardTargets(unit, defaultGame)],
+  [
+    'Bombard',
+    Bombard,
+    'civ3-bombard:unit/action/bombard',
+    (unit) => bombardTargets(unit, defaultGame),
+  ],
   [
     'PrecisionStrike',
     PrecisionStrike,
+    'civ3-bombard:unit/action/precision-strike',
     (unit) =>
       isPrecise(unit, defaultGame)
         ? defaultGame.cities
@@ -67,12 +96,22 @@ const orders: [
             .map((city) => city.tile())
         : [],
   ],
-  ['NuclearAttack', NuclearAttack, (unit) => nuclearTargets(unit, defaultGame)],
-  ['Rebase', Rebase, (unit) => basesFor(unit, defaultGame)],
-  ['Paradrop', Paradrop, (unit) => within(unit, dropRange(unit))],
+  [
+    'NuclearAttack',
+    NuclearAttack,
+    'civ3-bombard:unit/action/nuclear-attack',
+    (unit) => nuclearTargets(unit, defaultGame),
+  ],
+  [
+    'Rebase',
+    Rebase,
+    'civ3-bombard:unit/action/rebase',
+    (unit) => basesFor(unit, defaultGame),
+  ],
   [
     'Airlift',
     Airlift,
+    'civ3-airborne:unit/action/airlift',
     (unit) =>
       defaultGame.cities.getByTile(unit.tile()) === null
         ? []
@@ -82,6 +121,64 @@ const orders: [
             .map((city) => city.tile()),
   ],
 ];
+
+/** Whether `player` has discovered `tile`. */
+const known = (player: Player): ((tile: Tile) => boolean) => {
+  try {
+    const playerWorld = defaultGame.playerWorlds.getByPlayer(player);
+
+    return (tile: Tile): boolean => playerWorld.getByTile(tile) !== null;
+  } catch (error) {
+    return (): boolean => false;
+  }
+};
+
+/**
+ * Where `unit` can be dropped. The rules refuse another's unit's tile, so to ask them of one out of sight would tell the
+ *  player what is hidden there: that is offered by what they know of the tile, and refused when it's made. Land they
+ *  haven't discovered isn't offered.
+ */
+const dropTargets = (unit: Unit): Tile[] => {
+  const player = unit.player(),
+    range =
+      unit.moves().value() >= unit.movement().value() &&
+      !paradropped(unit, defaultGame.unitImprovements)
+        ? dropRange(unit)
+        : 0;
+
+  if (range === 0) {
+    return [];
+  }
+
+  const isKnown = known(player),
+    seen = inSight(player, defaultGame),
+    candidates = within(unit, range).filter(
+      (tile) => tile !== unit.tile() && tile.isLand() && isKnown(tile)
+    ),
+    asked = new Set(
+      offered(
+        unit,
+        candidates.filter((tile) => seen.has(tile)),
+        Paradrop,
+        'civ3-airborne:unit/action/paradrop'
+      )
+    ),
+    mayJump = (tile: Tile): boolean => {
+      const holder = holderOf(tile);
+
+      return (
+        defaultGame.cities.getByTile(tile) === null &&
+        (holder === null ||
+          holder === player ||
+          isEnemy(player, holder, defaultGame)) &&
+        canEnter(unit, tile, unit.tile(), defaultGame.rules)
+      );
+    };
+
+  return candidates.filter((tile) =>
+    seen.has(tile) ? asked.has(tile) : mayJump(tile)
+  );
+};
 
 /** Where `unit` can be sent to look: its range is wide, and there is nothing more to ask of each tile in it. */
 const lookedAt = (unit: Unit): Tile[] =>
@@ -102,10 +199,13 @@ export const actionTargets = (): AdditionalData =>
     (unit: Unit): { [action: string]: Tile[] } | null => {
       const targets = Object.fromEntries(
         [
-          ...orders.map(([name, ActionType, candidates]): [string, Tile[]] => [
-            name,
-            offered(unit, candidates(unit), ActionType),
-          ]),
+          ...orders.map(
+            ([name, ActionType, id, candidates]): [string, Tile[]] => [
+              name,
+              offered(unit, candidates(unit), ActionType, id),
+            ]
+          ),
+          ['Paradrop', dropTargets(unit)] as [string, Tile[]],
           ['Reconnaissance', lookedAt(unit)] as [string, Tile[]],
         ].filter(([, tiles]) => tiles.length > 0)
       );

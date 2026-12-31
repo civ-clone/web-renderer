@@ -1,0 +1,287 @@
+// Where Civilization III's orders can be sent (#2548), as the page is told (`actionTargets`), with its set loaded as a game
+//  loads it: what is offered, and that what isn't gives nothing hidden away.
+
+import './lib/seed';
+import '@civ-clone/ui-worker-client/Game';
+import {
+  Airport,
+  Library,
+} from '@civ-clone/civ3/city-improvement/CityImprovements';
+import {
+  Bomber,
+  Helicopter,
+  Infantry,
+  StealthBomber,
+  Warrior,
+} from '@civ-clone/civ3/unit/Units';
+import { Grassland, Sea } from '@civ-clone/civ3/world/Terrains';
+import { Mine, Road } from '@civ-clone/civ3/world/TileImprovements';
+import { Airfield } from '@civ-clone/civ3/structures/Structures';
+import City from '@civ-clone/core-city/City';
+import CityBuild from '@civ-clone/core-city-build/CityBuild';
+import CityGrowth from '@civ-clone/core-city-growth/CityGrowth';
+import { Contact } from '@civ-clone/civ3/diplomacy/Interactions';
+import FillGenerator from '@civ-clone/simple-world-generator/tests/lib/FillGenerator';
+import { Pillage } from '@civ-clone/civ3/unit/Actions';
+import Player from '@civ-clone/core-player/Player';
+import PlayerWorld from '@civ-clone/core-player-world/PlayerWorld';
+import { SmartWeapons } from '@civ-clone/civ3/science/Advances';
+import Tile from '@civ-clone/core-world/Tile';
+import Unit from '@civ-clone/core-unit/Unit';
+import { War } from '@civ-clone/civ3/diplomacy/Declarations';
+import World from '@civ-clone/core-world/World';
+import { addPlayer } from '@civ-clone/civ3/player/lib/addPlayer';
+import { instance as additionalDataRegistryInstance } from '@civ-clone/core-data-object/AdditionalDataRegistry';
+import { defaultGame } from '@civ-clone/core-game/defaultGame';
+import pluginSets from '../../src/js/pluginSets';
+import { pluginsFrom } from '@civ-clone/ui-worker-client/Plugins';
+
+const failures: string[] = [];
+let checks = 0,
+  finished = false;
+
+const expect = (description: string, actual: unknown, expected: unknown) => {
+  checks++;
+
+  const [a, e] = [actual, expected].map((value) => JSON.stringify(value));
+
+  if (a !== e) {
+    failures.push(`${description}\n    expected: ${e}\n    actual:   ${a}`);
+  }
+};
+
+// A run that stops before it reports has checked nothing (#473).
+process.on('exit', (code: number): void => {
+  if (code === 0 && !finished) {
+    process.stderr.write('FAIL civ3Orders: stopped before the checks ran\n');
+    process.exitCode = 1;
+  }
+});
+
+// The key's value for `object`, as the client's payload would carry it.
+const additional = (object: any, key: string): unknown =>
+  additionalDataRegistryInstance
+    .getByType(object.sourceClass())
+    .find((additionalData) => additionalData.key() === key)
+    ?.data(object);
+
+const size = 40;
+
+class Map extends FillGenerator {
+  generate() {
+    return Promise.resolve(
+      Array.from({ length: size * size }, (_, index) =>
+        index % size === 30 ? new Sea() : new Grassland()
+      )
+    );
+  }
+}
+
+const run = async (): Promise<void> => {
+  await pluginsFrom(pluginSets)
+    .sets.find(({ id }) => id === 'civ3')!
+    .load();
+  await import('@civ-clone/ui-rules-civ3');
+
+  const { rules } = defaultGame,
+    world = await new World(
+      new Map(size, size, Grassland),
+      rules,
+      defaultGame.landMasses
+    ).build(),
+    us = addPlayer(defaultGame, world),
+    them = addPlayer(defaultGame, world),
+    at = (x: number, y: number): Tile => world.get(x, y),
+    addCity = (player: Player, x: number, y: number): City => {
+      const city = new City(player, at(x, y), `${x}-${y}`, rules);
+
+      if (!defaultGame.cities.entries().includes(city)) {
+        defaultGame.cities.register(city);
+      }
+
+      if (!defaultGame.cityGrowth.filter((g) => g.city() === city).length) {
+        defaultGame.cityGrowth.register(new CityGrowth(city, rules));
+      }
+
+      if (!defaultGame.cityBuilds.filter((b) => b.city() === city).length) {
+        defaultGame.cityBuilds.register(
+          new CityBuild(city, defaultGame.availableCityBuildItems, rules)
+        );
+      }
+
+      return city;
+    },
+    discover = (player: Player, tiles: Tile[]): void => {
+      const playerWorld: PlayerWorld =
+        defaultGame.playerWorlds.getByPlayer(player);
+
+      playerWorld.register(
+        ...tiles.filter((tile) => playerWorld.getByTile(tile) === null)
+      );
+    },
+    ready = <T extends Unit>(unit: T): T => {
+      unit.moves().set(unit.movement().value());
+
+      return unit;
+    },
+    targets = (unit: Unit): { [action: string]: Tile[] } =>
+      (additional(unit, 'actionTargets') as {
+        [action: string]: Tile[];
+      } | null) ?? {},
+    goes = (unit: Unit, action: string, tile: Tile): boolean =>
+      targets(unit)[action]?.includes(tile) ?? false;
+
+  defaultGame.interactions.register(
+    new Contact(us, them, rules),
+    new War(us, them, rules)
+  );
+
+  const home = addCity(us, 10, 10),
+    other = addCity(us, 20, 20),
+    theirs = addCity(them, 16, 10),
+    undiscovered = at(10, 14),
+    // One next to our city, and one nobody of ours can see.
+    seen = new Warrior(null, them, at(11, 11), rules),
+    unseen = new Warrior(null, them, at(10, 15), rules);
+
+  discover(
+    us,
+    world.tiles().filter((tile) => tile !== undiscovered)
+  );
+
+  const infantry = ready(new Infantry(null, us, home.tile(), rules));
+
+  expect(
+    'Infantry with no Helicopter and no Airport can be sent nowhere',
+    targets(infantry),
+    {}
+  );
+
+  const helicopter = ready(new Helicopter(null, us, home.tile(), rules));
+
+  expect(
+    'a Helicopter drops it on land it can see or remembers, but not on a unit in sight, a city, or land undiscovered; and somebody out of sight isn’t given away',
+    [
+      at(10, 12),
+      at(11, 11),
+      at(16, 10),
+      undiscovered,
+      unseen.tile(),
+      at(10, 10),
+      at(10, 30),
+    ].map((tile) => goes(infantry, 'Paradrop', tile)),
+    [true, false, false, false, true, false, false]
+  );
+
+  infantry.moves().set(0);
+  expect('one that has moved isn’t dropped', targets(infantry), {});
+  ready(infantry);
+  helicopter.destroy();
+  expect('nor one whose Helicopter is lost', targets(infantry), {});
+
+  defaultGame.cityImprovements.register(
+    new Airport(home, rules) as any,
+    new Airport(other, rules) as any
+  );
+  expect(
+    'between Airports it is flown to the other city, and nowhere else',
+    [Object.keys(targets(infantry)), targets(infantry).Airlift?.length],
+    [['Airlift'], 1]
+  );
+  expect(
+    'that city is the other',
+    goes(infantry, 'Airlift', other.tile()),
+    true
+  );
+
+  const bomber = ready(new Bomber(null, us, home.tile(), rules));
+
+  new Airfield(at(12, 12), us, rules);
+  expect(
+    'a Bomber fires on whom it sees, moves to a city or an airfield of ours, and looks over anywhere it reaches',
+    [
+      goes(bomber, 'Bombard', seen.tile()),
+      goes(bomber, 'Bombard', unseen.tile()),
+      goes(bomber, 'Rebase', other.tile()),
+      goes(bomber, 'Rebase', at(12, 12)),
+      goes(bomber, 'Rebase', theirs.tile()),
+      goes(bomber, 'Reconnaissance', at(10, 15)),
+      goes(bomber, 'PrecisionStrike', theirs.tile()),
+    ],
+    [true, false, true, true, false, true, false]
+  );
+
+  const stealth = ready(new StealthBomber(null, us, home.tile(), rules));
+
+  defaultGame.cityImprovements.register(new Library(theirs, rules) as any);
+  defaultGame.playerResearch.getByPlayer(us).addAdvance(SmartWeapons);
+  expect(
+    'a city out of sight isn’t offered for a precision strike',
+    goes(stealth, 'PrecisionStrike', theirs.tile()),
+    false
+  );
+  new Warrior(null, us, at(15, 10), rules);
+  expect(
+    'and is once somebody sees it',
+    goes(stealth, 'PrecisionStrike', theirs.tile()),
+    true
+  );
+
+  // What there is to pillage, for the player to choose from.
+  new Mine(at(22, 22), rules);
+  new Road(at(22, 22), rules);
+
+  const raider = ready(new Warrior(null, us, at(22, 22), rules)),
+    pillage = raider
+      .actions(at(22, 22))
+      .find((action) => action instanceof Pillage);
+
+  expect(
+    'a Pillage says what there is to take',
+    pillage === undefined
+      ? 'no pillage'
+      : [...(additional(pillage, 'targets') as string[])].sort(),
+    ['Mine', 'Road']
+  );
+
+  {
+    // What working the targets out costs, each time the unit is sent: printed, not checked.
+    ready(new Helicopter(null, us, home.tile(), rules));
+    ready(infantry);
+
+    const time = (unit: Unit): string => {
+      const started = process.hrtime.bigint();
+
+      for (let i = 0; i < 10; i++) {
+        additional(unit, 'actionTargets');
+      }
+
+      return (Number(process.hrtime.bigint() - started) / 1e7).toFixed(1);
+    };
+
+    process.stdout.write(
+      `targets: Infantry ${time(infantry)}ms, Bomber ${time(
+        bomber
+      )}ms, Stealth Bomber ${time(stealth)}ms\n`
+    );
+  }
+
+  finished = true;
+
+  if (failures.length > 0) {
+    process.stderr.write(
+      `FAIL civ3Orders (${failures.length} of ${checks})\n  ${failures.join(
+        '\n  '
+      )}\n`
+    );
+    process.exit(1);
+  }
+
+  process.stdout.write(`PASS civ3Orders (${checks} checks)\n`);
+  process.exit(0);
+};
+
+run().catch((error) => {
+  process.stderr.write(`FAIL civ3Orders: ${error?.stack ?? error}\n`);
+  process.exit(1);
+});
