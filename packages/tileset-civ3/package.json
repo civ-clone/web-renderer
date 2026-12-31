@@ -1,0 +1,18 @@
+{
+  "name": "@civ-clone/ui-tileset-civ3",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Civilization III's art pack: its tileset, a staggered isometric map whose ground is drawn by corners, and importing its sprites from the player's own copy of Civilization III. Loading it registers both, where the page's address asks for Civilization III.",
+  "license": "MIT",
+  "dependencies": {
+    "@civ-clone/ui-assets": "workspace:*",
+    "@civ-clone/ui-client": "workspace:*"
+  },
+  "exports": {
+    ".": "./index.ts"
+  },
+  "peerDependencies": {
+    "@civ-clone/civ3-asset-extractor": "*",
+    "i18next": "^26.4.3"
+  }
+}
