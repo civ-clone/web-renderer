@@ -5,15 +5,17 @@ import DataObject from '@civ-clone/core-data-object/DataObject';
 import Player from '@civ-clone/core-player/Player';
 import PlayerAction from '@civ-clone/core-player/PlayerAction';
 import PlayerTile from '@civ-clone/core-player-world/PlayerTile';
+import { PutOffer } from '../lib/AnswerOffer';
 
 // What a player's action is, which stays the same though `actions()` makes it afresh, with a new id, every time
-//  (#411): what kind it is and what it acts on.
+//  (#411): what kind it is and what it acts on. What an offer is told as is a part of
+//  that: it can come to more while it waits, such as a peace that would now break an alliance, and goes again then.
 export const actionKey = (action: PlayerAction): string => {
   const value = action.value();
 
   return `${action.constructor.name} ${
     value instanceof DataObject ? value.id() : JSON.stringify(value ?? null)
-  }`;
+  }${value instanceof PutOffer ? ` ${JSON.stringify(value.deal())}` : ''}`;
 };
 
 export const awaitTimeout = (delay: number, reason?: unknown) =>

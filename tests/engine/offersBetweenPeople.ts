@@ -782,6 +782,9 @@ const answerInLoadedGame = async (
   await offerDeal(host, guest, { gold: 40 });
   expect('no plugin, no deal', kept(), 0);
 
+  // What it comes to, which can change while it waits.
+  let comesTo: string | undefined;
+
   contribute('fixture-offers', {
     offers: {
       deal: (put: any, player, other) =>
@@ -794,7 +797,11 @@ const answerInLoadedGame = async (
         const [term] = offer.deal().terms();
 
         return term instanceof GoldTerm
-          ? { gold: term.amount(), ours: offer.by() === player }
+          ? {
+              gold: term.amount(),
+              ours: offer.by() === player,
+              ...(comesTo === undefined ? {} : { comesTo }),
+            }
           : null;
       },
     },
@@ -845,6 +852,15 @@ const answerInLoadedGame = async (
       { gold: 40, ours: false },
     ]
   );
+
+  comesTo = 'war';
+  await guest.act({ name: 'WithdrawOffer', id: 'none' });
+  expect(
+    'what it comes to by the time they look is what their page has',
+    guest.shownDeal(),
+    { gold: 40, ours: false, comesTo: 'war' }
+  );
+  comesTo = undefined;
 
   const purses = (): number[] =>
       [host, guest].map((page) => purse(page).value()),
