@@ -1,4 +1,5 @@
 import DataObject from '@civ-clone/core-data-object/DataObject';
+import type { Keyed } from '../Client/refs';
 import Offer from '@civ-clone/base-diplomacy/Offer';
 import PlayerAction from '@civ-clone/core-player/PlayerAction';
 import Term from '@civ-clone/core-deal/Term';
@@ -19,7 +20,7 @@ export const kindsOf = (offer: Offer): string[] => [
  * An offer as the player it's put to is sent it: who it's from and what it names, and nothing else of either. It has the
  *  offer's own id, for the answer to name.
  */
-export class PutOffer extends DataObject {
+export class PutOffer extends DataObject implements Keyed {
   #offer: Offer;
 
   constructor(offer: Offer) {
@@ -31,6 +32,10 @@ export class PutOffer extends DataObject {
 
   override id(): string {
     return this.#offer.id();
+  }
+
+  actionKey(): string {
+    return `${this.id()} ${JSON.stringify(this.deal())}`;
   }
 
   civilization(): string {
