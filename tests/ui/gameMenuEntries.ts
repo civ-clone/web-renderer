@@ -60,6 +60,7 @@ const expect = (description: string, actual: unknown, expected: unknown) => {
 const run = async (): Promise<void> => {
   await i18next.init({ ...i18nOptions, lng: 'en' });
   await import('./lib/strings');
+  i18next.addResources('en', 'civilization', { 'Roman.plural': 'Romans' });
 
   expect('a game of our own', shown(), {
     game: ['saveGame Shift+S', 'loadGame?', 'openOptions'],
@@ -132,7 +133,7 @@ const run = async (): Promise<void> => {
         sent[0]![1].name.replace(/\d{4}-\d\d-\d\d$/, 'DATE'),
         sent[0]![1].name.slice(-10) >= today,
       ],
-      ['The Roman, turn 3, DATE', true]
+      ['The Romans, turn 3, DATE', true]
     );
     expect(
       'an autosave says which kind it is, and is of the game as it is by then',

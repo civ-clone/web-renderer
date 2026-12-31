@@ -116,10 +116,7 @@ let files = 0;
 // The JavaScript of a package written in it, as the Norman Conquest's chapters are, a few lines each: checked as it is.
 //  What TypeScript compiles to always starts `"use strict"`, and isn't read: the check knows a rule by how it's written.
 const writtenInJavaScript = (root) => {
-  const scripts = fs
-    .readdirSync(root)
-    .filter((name) => name.endsWith('.js'))
-    .map((name) => path.join(root, name));
+  const scripts = sourcesIn(root, (name) => name.endsWith('.js'));
 
   return scripts.some((file) =>
     fs.readFileSync(file, 'utf8').startsWith('"use strict"')
