@@ -88,6 +88,8 @@ export const civ3Rules: WorkerRules = {
     ),
   // Winning any way at all scores more the sooner it comes, which the score itself has a term for.
   conquestBonus: () => null,
+  // Its own numbers for each part of the score.
+  scoreContext: () => 'civ3',
   difficultyLevel: (difficulties) => levelOf(difficulties),
   rating: (score, level) => ({
     rating: rating(score, level),

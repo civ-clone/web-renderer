@@ -5,6 +5,10 @@ import yieldMark from '@civ-clone/ui-protocol/yieldMark';
 
 // Units.
 i18next.addResources('en', 'unit', {
+  // How seasoned a unit is, besides Veteran.
+  'Improvement.Conscript.name': 'Conscript',
+  'Improvement.Elite.name': 'Elite',
+  'Improvement.Victorious.name': 'Victorious',
   'Workers.name': 'Workers',
   'Scout.name': 'Scout',
   'ModernParatrooper.name': 'Modern Paratrooper',
@@ -160,6 +164,7 @@ i18next.addResources('en', 'world', {
   'Feature.Sugar.name': 'Sugar',
   'Feature.TropicalFruit.name': 'Tropical Fruit',
   'Feature.Tobacco.name': 'Tobacco',
+  'Improvement.BarbarianCamp.name': 'Barbarian Camp',
 });
 
 // Civilizations, and their leaders.
@@ -242,6 +247,20 @@ i18next.addResources('en', 'default', {
     '{{count, number}} citizen of the {{nation}}, resisting',
   'City.heritage.foreigners_resisting_other':
     '{{count, number}} citizens of the {{nation}}, {{resisting, number}} resisting',
+  // What each part of the score counts, under its rules (`scoreContext`). Each is named before that, those every game
+  //  has too: the reports' own text comes after this, and naming a part then would replace what's kept below its name.
+  'CivilizationScoreReport.term.land': 'Land',
+  'CivilizationScoreReport.term.land.detail_civ3':
+    '1 for each tile of land within your borders, times the difficulty level, averaged over the turns so far',
+  'CivilizationScoreReport.term.citizens': 'Citizens',
+  'CivilizationScoreReport.term.citizens.detail_civ3':
+    '2 for each happy citizen, 1 for each content one or specialist, times the difficulty level, averaged over the turns so far',
+  'CivilizationScoreReport.term.future-technology': 'Future Technology',
+  'CivilizationScoreReport.term.future-technology.detail_civ3':
+    '1 for each Future Technology, times the difficulty level, averaged over the turns so far',
+  'CivilizationScoreReport.term.victory': 'Victory',
+  'CivilizationScoreReport.term.victory.detail_civ3':
+    'For winning: more the sooner it comes, and the higher the difficulty level',
   // How the game ends that no other game here does.
   'GameOver.culture.title': 'A culture without equal',
   'GameOver.culture.body_you':

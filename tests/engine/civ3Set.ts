@@ -3,6 +3,13 @@
 //  that game's advance among Civilization III's: one nobody needs, at the price of one it has no entry for.
 
 import { advanceTable } from '@civ-clone/civ3/science/advanceTable';
+import City from '@civ-clone/core-city/City';
+import { CityNewsCollector } from '@civ-clone/ui-worker-client/Client/cityNews';
+import Notification from '@civ-clone/ui-protocol/Notification';
+import { NotificationContext } from '@civ-clone/ui-worker-client/workerRules';
+import Player from '@civ-clone/core-player/Player';
+import { Revolt } from '@civ-clone/civ3/unit/lib/revolt';
+import notifications from '@civ-clone/ui-rules-civ3/notifications';
 import { pluginSets } from '../../src/js/pluginSets';
 import { turnsAt } from '@civ-clone/ui-client/lib/cityTurns';
 
@@ -88,13 +95,62 @@ if (tickable.length > 0) {
   failures.push(`add-ons can be ticked with it: ${tickable.join(', ')}`);
 }
 
-finished = true;
+// A city of ours gone over to another culture is told once, as that, and one taken by force once, as a capture.
+const told = async (cause: unknown): Promise<string[]> => {
+  const [us, rival] = [{}, {}] as unknown as Player[],
+    city = { player: () => rival } as unknown as City,
+    keys: string[] = [],
+    notify = (notification: Notification): void => {
+      keys.push(notification.key());
+    },
+    cityNews = new CityNewsCollector(() => us, notify),
+    [, captured] = notifications.find(([event]) => event === 'city:captured')!,
+    notice = (captured as (...args: unknown[]) => Notification | null)(
+      {
+        cityNews,
+        view: { owns: (player: Player) => player === us },
+      } as unknown as NotificationContext,
+      city,
+      rival,
+      us,
+      cause
+    );
 
-if (failures.length > 0) {
-  process.stderr.write(
-    `FAIL civ3Set (${failures.length} of ${checks})\n${failures.join('\n')}\n`
-  );
-  process.exit(1);
-}
+  if (notice !== null) {
+    notify(notice);
+  }
 
-process.stdout.write(`PASS civ3Set (${checks} checks)\n`);
+  // As `city:lost` is heard, after the capture's own event and in the same call.
+  cityNews.of(city).lost = { from: us, by: rival, destroyed: false };
+  await Promise.resolve();
+
+  return keys;
+};
+
+(async () => {
+  for (const [cause, expected] of [
+    [new Revolt(), 'Civ3.left-us'],
+    [undefined, 'City.captured-from-us'],
+  ] as const) {
+    const keys = await told(cause);
+
+    checks++;
+
+    if (keys.join() !== expected) {
+      failures.push(
+        `a city lost is told as ${keys.join(', ')}, not ${expected}`
+      );
+    }
+  }
+
+  finished = true;
+
+  if (failures.length > 0) {
+    process.stderr.write(
+      `FAIL civ3Set (${failures.length} of ${checks})\n${failures.join('\n')}\n`
+    );
+    process.exit(1);
+  }
+
+  process.stdout.write(`PASS civ3Set (${checks} checks)\n`);
+})();

@@ -2337,6 +2337,19 @@ if (scenario !== null) {
     [[], []]
   );
   expect(
+    'and no other game has what only Civilization III does',
+    pluginSets.sets
+      .filter(({ id }) => id !== 'civ3')
+      .flatMap(({ id, plugins }) =>
+        plugins
+          .filter((name) =>
+            ['@civ-clone/civ3', '@civ-clone/base-golden-age'].includes(name)
+          )
+          .map((name) => `${id}: ${name}`)
+      ),
+    []
+  );
+  expect(
     'each civ2 plugin conflicts with its Civ1 twin (`civ-clone.conflicts`), so a set with both is refused',
     resolvePluginSets(
       {

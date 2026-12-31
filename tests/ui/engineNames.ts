@@ -43,7 +43,9 @@ import * as Civ3Leaders from '@civ-clone/civ3/civilization/Leaders';
 import * as Civ3SpaceshipParts from '@civ-clone/civ3/spaceship/Parts';
 import * as Civ3TerrainFeatures from '@civ-clone/civ3/world/TerrainFeatures';
 import * as Civ3Terrains from '@civ-clone/civ3/world/Terrains';
+import * as Civ3Camps from '@civ-clone/civ3/barbarians/BarbarianCamp';
 import * as Civ3TileImprovements from '@civ-clone/civ3/world/TileImprovements';
+import * as Civ3UnitImprovements from '@civ-clone/civ3/unit/UnitImprovements';
 import * as Civ3UnitActions from '@civ-clone/civ3/unit/Actions';
 import * as Civ3Units from '@civ-clone/civ3/unit/Units';
 import * as Civ3Wonders from '@civ-clone/civ3/wonder/Wonders';
@@ -161,7 +163,18 @@ const kinds: [string, string, (name: string) => string[], Classes[]][] = [
     'tile improvement',
     'world',
     (name) => [`Improvement.${name}.name`],
-    [Civ1TileImprovements, Civ2TileImprovements, Civ3TileImprovements],
+    [
+      Civ1TileImprovements,
+      Civ2TileImprovements,
+      Civ3TileImprovements,
+      Civ3Camps,
+    ],
+  ],
+  [
+    'unit improvement',
+    'unit',
+    (name) => [`Improvement.${name}.name`],
+    [Civ3UnitImprovements],
   ],
 ];
 
@@ -200,6 +213,19 @@ const kinds: [string, string, (name: string) => string[], Classes[]][] = [
       })
     );
   });
+
+  // Each part of Civilization III's score has a name, and its own account of what it counts.
+  ['land', 'citizens', 'future-technology', 'victory'].forEach((term) =>
+    ['', '.detail_civ3'].forEach((ending) => {
+      const key = `CivilizationScoreReport.term.${term}${ending}`;
+
+      checks++;
+
+      if (!i18next.exists(key, { ns: 'default', lng: 'en' })) {
+        failures.push(`score's ${term}: no default:${key} in en`);
+      }
+    })
+  );
 
   finished = true;
 

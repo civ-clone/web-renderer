@@ -61,6 +61,11 @@ export const notifications: NotificationTable = [
       }
 
       if (isRevolt(cause)) {
+        // Rather than as a capture, which the city's news would tell the loser of.
+        if (wasOurs) {
+          ctx.cityNews.told(city);
+        }
+
         return new Notification(
           ours ? 'Civ3.joined-us' : 'Civ3.left-us',
           { city, capturingPlayer, originalPlayer },

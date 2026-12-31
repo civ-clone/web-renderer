@@ -47,6 +47,38 @@ const units: [string, ...string[]][] = [
     ['spice', 'Dyes', 'Incense', 'Sugar', 'Tobacco'],
     ['fruit', 'TropicalFruit'],
     ['buffalo', 'Cattle'],
+  ],
+  // What joins to more of itself on any of its edges, so has a picture for each way of joining, by the edges each grid's
+  //  packs name, in their order.
+  ground: [string, ...string[]][] = [
+    ['desert', 'FloodPlain'],
+    ['mountains', 'Volcano'],
+  ],
+  // Each grid's edges, and what its packs put between two of them.
+  grids: [string[], string][] = [
+    [['n', 'e', 's', 'w'], ''],
+    [['ne', 'se', 'sw', 'nw'], '-'],
+    [['ne', 'e', 'se', 'sw', 'w', 'nw'], '-'],
+  ],
+  // Every choice of `edges`, in order.
+  choices = (edges: string[]): string[][] =>
+    edges.reduce<string[][]>(
+      (chosen, edge) => [...chosen, ...chosen.map((some) => [...some, edge])],
+      [[]]
+    ),
+  // The end of the name of each picture of a terrain.
+  endings = [
+    ...new Set([
+      ...grids.flatMap(([edges, join]) =>
+        choices(edges).map((some) =>
+          some.length === 0 ? '' : `_${some.join(join)}`
+        )
+      ),
+      '_v1',
+      '_v2',
+      '_flavour_1',
+      '_flavour_2',
+    ]),
   ];
 
 const aliasesFor = (
@@ -65,6 +97,18 @@ const aliasesFor = (
 export const spriteAliasesOfCiv3: SpriteAliases = {
   ...aliasesFor('units', units),
   ...aliasesFor('terrain', terrain),
+  ...Object.fromEntries(
+    ground.flatMap(([target, ...names]) =>
+      names.flatMap((name) =>
+        endings.map((ending) => [
+          `terrain/${name.toLowerCase()}${ending}`,
+          `terrain/${target}${ending}`,
+        ])
+      )
+    )
+  ),
+  // The barbarians' camp, as a village's hut.
+  'improvements/barbariancamp': 'map/hut',
 };
 
 export default spriteAliasesOfCiv3;
