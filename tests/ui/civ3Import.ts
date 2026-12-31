@@ -260,6 +260,11 @@ const files: {
     ]
   );
   expect(
+    'grassland that gives a shield has its mark',
+    kept('terrain/details/3'),
+    ['resources/shield']
+  );
+  expect(
     'walls show on a town alone',
     ['walled', 'town', 'metropolis'].map((size) =>
       kept(`cities/roman/ancient/${size}`)

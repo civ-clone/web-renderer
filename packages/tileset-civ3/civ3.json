@@ -25,10 +25,7 @@
       "left": 20
     }
   },
-  "scales": [
-    1,
-    2
-  ],
+  "scales": [1, 2],
   "defaultScale": 1,
   "storage": {
     "prefix": "./assets/civ3/",
@@ -1789,6 +1786,7 @@
       "resources/oil",
       "resources/rubber",
       "resources/saltpeter",
+      "resources/shield",
       "resources/silks",
       "resources/spices",
       "resources/sugar",
@@ -2214,51 +2212,15 @@
       "corners": {
         "sprite": "terrain/corners/{sheet}/{digits}",
         "sheets": {
-          "tundra-grassland-coast": [
-            "tundra",
-            "grassland",
-            "coast"
-          ],
-          "plains-grassland-coast": [
-            "plains",
-            "grassland",
-            "coast"
-          ],
-          "desert-grassland-coast": [
-            "desert",
-            "grassland",
-            "coast"
-          ],
-          "desert-plains-coast": [
-            "desert",
-            "plains",
-            "coast"
-          ],
-          "desert-grassland-plains": [
-            "desert",
-            "grassland",
-            "plains"
-          ],
-          "grassland-grassland-coast": [
-            "grassland",
-            "grassland",
-            "coast"
-          ],
-          "coast-sea-ocean": [
-            "coast",
-            "sea",
-            "ocean"
-          ],
-          "sea-sea-sea": [
-            "sea",
-            "sea",
-            "sea"
-          ],
-          "ocean-ocean-ocean": [
-            "ocean",
-            "ocean",
-            "ocean"
-          ]
+          "tundra-grassland-coast": ["tundra", "grassland", "coast"],
+          "plains-grassland-coast": ["plains", "grassland", "coast"],
+          "desert-grassland-coast": ["desert", "grassland", "coast"],
+          "desert-plains-coast": ["desert", "plains", "coast"],
+          "desert-grassland-plains": ["desert", "grassland", "plains"],
+          "grassland-grassland-coast": ["grassland", "grassland", "coast"],
+          "coast-sea-ocean": ["coast", "sea", "ocean"],
+          "sea-sea-sea": ["sea", "sea", "sea"],
+          "ocean-ocean-ocean": ["ocean", "ocean", "ocean"]
         },
         "uniform": {
           "coast": "coast-sea-ocean",
@@ -2283,22 +2245,11 @@
       "sprite": "terrain/{terrain}/{dirs}",
       "isolated": "terrain/{terrain}/isolated",
       "join": "-",
-      "skip": [
-        "Desert",
-        "Grassland",
-        "Ocean",
-        "Plains",
-        "Tundra"
-      ],
+      "skip": ["Desert", "Grassland", "Ocean", "Plains", "Tundra"],
       "matches": {
-        "River": [
-          "River",
-          "@water"
-        ]
+        "River": ["River", "@water"]
       },
-      "features": [
-        "River"
-      ],
+      "features": ["River"],
       "scattered": {
         "sprite": "terrain/{terrain}/{variant}",
         "counts": {
@@ -2423,88 +2374,14 @@
         "#ff00f8"
       ],
       "colours": [
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
       ],
       "shades": [
-        0.5,
-        0.41,
-        0.33,
-        0.24,
-        0.16,
-        0.08,
-        0.0,
-        -0.01,
-        -0.07,
-        -0.13,
-        -0.2,
-        -0.26,
-        -0.33,
-        -0.39,
-        -0.45,
-        -0.46,
-        0.58,
-        0.17,
-        -0.24,
-        0.32,
-        -0.09,
-        -0.49,
-        0.15,
-        -0.23,
-        -0.57,
-        0.46,
-        0.04,
-        -0.38,
-        0.32,
-        -0.1,
-        -0.44,
-        0.13,
-        -0.23,
-        -0.55,
-        0.34,
-        -0.06,
-        -0.44,
-        0.29,
-        -0.16,
-        -0.54
+        0.5, 0.41, 0.33, 0.24, 0.16, 0.08, 0.0, -0.01, -0.07, -0.13, -0.2,
+        -0.26, -0.33, -0.39, -0.45, -0.46, 0.58, 0.17, -0.24, 0.32, -0.09,
+        -0.49, 0.15, -0.23, -0.57, 0.46, 0.04, -0.38, 0.32, -0.1, -0.44, 0.13,
+        -0.23, -0.55, 0.34, -0.06, -0.44, 0.29, -0.16, -0.54
       ]
     },
     "stackOffset": {
@@ -2571,11 +2448,7 @@
         "Inca": "american",
         "Mayan": "american"
       },
-      "sizes": [
-        1,
-        7,
-        13
-      ],
+      "sizes": [1, 7, 13],
       "walls": {
         "plain": "",
         "walled": "walled-"
@@ -2590,10 +2463,7 @@
     "colouring": {
       "mode": "overlay",
       "sprite": "city/flag",
-      "keys": [
-        "#ff0000",
-        "#ffff00"
-      ],
+      "keys": ["#ff0000", "#ffff00"],
       "anchor": "flag"
     },
     "labels": {

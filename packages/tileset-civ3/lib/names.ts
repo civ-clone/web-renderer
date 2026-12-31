@@ -51,6 +51,8 @@ const standing = (name: string, height: number): Kept => ({
     'improvements/fortress/0': 'improvements/fortress',
     'improvements/barbarian-camp': 'improvements/barbariancamp',
     'map/hut/0': 'map/hut',
+    // The stone that marks grassland which gives a shield.
+    'terrain/details/3': 'resources/shield',
     // Behind which a fortified unit stands.
     'improvements/barricade/0': 'map/fortify',
   },
