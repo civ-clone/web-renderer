@@ -4,10 +4,8 @@
 import notifications from './notifications';
 import registerBuildingStyles from './buildingStyles';
 import { rating } from '@civ-clone/civ3/game-end/lib/scoring';
-import {
-  calculateCitizenState,
-  citizenSummary,
-} from '@civ-clone/civ3/city-happiness/lib/calculateCitizenState';
+import { citizenSummary } from '@civ-clone/civ3/city-happiness/lib/calculateCitizenState';
+import { moodsOf } from '@civ-clone/civ3/city-happiness/lib/moods';
 import { handleChooseGovernment, handleRevolution } from './actions/government';
 import {
   handleCompleteProduction,
@@ -84,9 +82,10 @@ export const civ3Rules: WorkerRules = {
   // The age a rival's cities are drawn in, read as its stand-in is sent, as one's own player's is (`era`, D9).
   era: (player) => era(player),
   autoBuild: (cityBuild, rules) => autoBuild(cityBuild, rules),
-  citizenMoods: (cityGrowth, specialists) =>
+  // Those who resist have no mood that counts.
+  citizenMoods: (cityGrowth) =>
     citizenSummary(
-      calculateCitizenState(cityGrowth, cityGrowth.city().yields(), specialists)
+      moodsOf(cityGrowth.city(), cityGrowth.city().yields(), defaultGame)
     ),
   // Winning any way at all scores more the sooner it comes, which the score itself has a term for.
   conquestBonus: () => null,
