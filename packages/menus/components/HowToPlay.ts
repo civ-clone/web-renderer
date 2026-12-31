@@ -337,10 +337,11 @@ export class HowToPlay extends Window {
 
   /** Opens How to play, or brings the one open to the front. */
   static open(): HowToPlay {
-    // Opened by any way, the title screen's first-visit line has been answered.
+    // Opened by any way, the title screen's first-visit line has been answered. The offer of a shared personality, drawn
+    //  like it, hasn't.
     markHowToPlaySeen();
     document
-      .querySelectorAll('.how-to-play-prompt')
+      .querySelectorAll('.how-to-play-prompt:not(.shared-personality-prompt)')
       .forEach((prompt) => prompt.remove());
 
     if (open !== null && open.element().isConnected) {

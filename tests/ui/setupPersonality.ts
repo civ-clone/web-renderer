@@ -19,6 +19,10 @@ import {
   personalityCode,
   personalityFromCode,
 } from '@civ-clone/ui-client/lib/personalityCode';
+import {
+  personalityFromLink,
+  personalityLink,
+} from '@civ-clone/ui-client/lib/keptPersonalities';
 import { scalesOffered } from '@civ-clone/ui-client/lib/leadersAsked';
 import Request from '@civ-clone/core-data-client/Request';
 import Transport from '@civ-clone/ui-client/Transport';
@@ -587,6 +591,332 @@ const run = async (): Promise<void> => {
       ],
       [undefined, false, null]
     );
+
+    // Kept in this browser (#2361): named and kept, chosen again, put in from a link, and passed on as one.
+    let full = false;
+
+    const row = (): HTMLElement =>
+        view.rows()[2]!.querySelector<HTMLElement>('.setup-personality-kept')!,
+      part = <T extends HTMLElement = HTMLButtonElement>(name: string): T =>
+        row().querySelector<T>(`[name=personality-${name}]`)!,
+      named = (name: string): void => {
+        part<HTMLInputElement>('name').value = name;
+        part('name').dispatchEvent(new Event('input', { bubbles: true }));
+      },
+      listed = (): (string | null)[] =>
+        Array.from(row().querySelectorAll('option')).map(
+          ({ textContent }) => textContent
+        ),
+      items: { [key: string]: string } = {};
+
+    (globalThis as { localStorage?: unknown }).localStorage = {
+      getItem: (key: string) => items[key] ?? null,
+      setItem: (key: string, value: string) => {
+        if (full) {
+          throw new Error('full, on purpose');
+        }
+
+        items[key] = value;
+      },
+    };
+    // linkedom has no address.
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      value: { href: 'https://civ.one/?leaders=1', search: '?leaders=1' },
+    });
+    named('Hawk');
+
+    expect(
+      `${id}: with every dial left alone, there is nothing to keep or pass on`,
+      [part('keep').disabled, part('copy').disabled, part('delete').disabled],
+      [true, true, true]
+    );
+
+    choose(code(), 'Aggression+4 Nerve-1');
+    await settle();
+
+    const unnamed = part('keep').disabled;
+
+    named('Hawk');
+    click(part('keep'));
+    await settle();
+
+    expect(
+      `${id}: kept under its name, it's in the list and chosen there`,
+      [
+        unnamed,
+        listed(),
+        part<HTMLSelectElement>('kept').value,
+        part<HTMLInputElement>('name').value,
+        JSON.parse(items['civ.personalities'] ?? 'null'),
+        part('delete').disabled,
+        row().querySelector('[role=status]')!.textContent,
+      ],
+      [
+        false,
+        ['Choose one…', 'Hawk'],
+        'Hawk',
+        'Hawk',
+        [{ name: 'Hawk', code: 'Aggression+4 Nerve-1' }],
+        false,
+        'Kept.',
+      ]
+    );
+
+    move(view.dials()[0]!.input, -5);
+    await settle();
+
+    const moved = part<HTMLSelectElement>('kept').value;
+
+    choose(part('kept'), 'Hawk');
+    await settle();
+
+    expect(
+      `${id}: a dial moved, it's no longer that one; chosen again, every dial goes back to it`,
+      [
+        moved,
+        view.form.seats()[1]!.personality,
+        view.dials().map(({ input }) => input.value),
+        code().value,
+        part<HTMLSelectElement>('kept').value,
+      ],
+      [
+        '',
+        { AggressionScale: 0.8, NerveScale: -0.2 },
+        // Boldness, left alone, follows Aggression.
+        ['4', '4', '-1'],
+        'Aggression+4 Nerve-1',
+        'Hawk',
+      ]
+    );
+
+    // Kept elsewhere, with its scales in another order and another spelling: it's still that one.
+    items['civ.personalities'] = JSON.stringify([
+      { name: 'Hawk', code: 'nerve-1 AggressionScale4' },
+    ]);
+    choose(part('kept'), 'Hawk');
+    await settle();
+
+    expect(
+      `${id}: one whose code has its scales in another order is still the one chosen`,
+      [part<HTMLSelectElement>('kept').value, part('delete').disabled],
+      ['Hawk', false]
+    );
+
+    items['civ.personalities'] = JSON.stringify([
+      { name: 'Hawk', code: 'Aggression+4 Nerve-1' },
+    ]);
+
+    const copied: string[] = [],
+      clipboard = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+
+    Object.defineProperty(globalThis, 'navigator', {
+      configurable: true,
+      value: {
+        clipboard: {
+          writeText: async (text: string) => void copied.push(text),
+        },
+      },
+    });
+    click(part('copy'));
+    await settle();
+
+    const told = row().querySelector('[role=status]')!.textContent;
+
+    Object.defineProperty(globalThis, 'navigator', {
+      configurable: true,
+      value: {},
+    });
+    click(part('copy'));
+    await settle();
+
+    const link = part<HTMLInputElement>('link'),
+      byHand = row().querySelector('[role=status]')!.textContent ?? '';
+
+    if (clipboard !== undefined) {
+      Object.defineProperty(globalThis, 'navigator', clipboard);
+    }
+
+    expect(
+      `${id}: its link is copied with its name, and shown where it can't be`,
+      [
+        copied.map(personalityFromLink),
+        told,
+        [byHand, link.hidden, link.value === copied[0]],
+      ],
+      [
+        [{ name: 'Hawk', code: 'Aggression+4 Nerve-1' }],
+        'Link copied. Whoever opens it can keep this personality.',
+        ['Copy this link:', false, true],
+      ]
+    );
+
+    choose(
+      code(),
+      personalityLink('https://civ.one/', {
+        name: 'Dove',
+        code: 'Aggression-5',
+      })
+    );
+    await settle();
+
+    expect(
+      `${id}: a link put in as a code is read, and its name with it`,
+      [
+        view.form.seats()[1]!.personality,
+        code().value,
+        part<HTMLInputElement>('name').value,
+        part('keep').disabled,
+      ],
+      [{ AggressionScale: -1 }, 'Aggression-5', 'Dove', false]
+    );
+
+    choose(
+      code(),
+      personalityLink('https://civ.one/', {
+        name: 'Hawk',
+        code: 'Aggression-4',
+      })
+    );
+    await settle();
+
+    const another = part<HTMLInputElement>('name').value;
+
+    // One of a scale these rules don't have: the seat, the list and the name stay as they were.
+    items['civ.personalities'] = JSON.stringify([
+      { name: 'Hawk', code: 'Aggression+4 Nerve-1' },
+      { name: 'Seer', code: 'Aggression+5 Foresight+3' },
+    ]);
+    // Listed once the seats are drawn again.
+    click(view.toggles()[1]!);
+    await settle();
+    click(view.toggles()[1]!);
+    await settle();
+    choose(part('kept'), 'Seer');
+    await settle();
+
+    expect(
+      `${id}: a link's name that's one of yours already is numbered; one kept that can't be read changes nothing, and says why`,
+      [
+        another,
+        part<HTMLSelectElement>('kept').value,
+        part<HTMLInputElement>('name').value,
+        view.form.seats()[1]!.personality,
+        code().value,
+        problem(),
+      ],
+      [
+        'Hawk 2',
+        '',
+        'Hawk 2',
+        { AggressionScale: -0.8 },
+        'Aggression-4',
+        'Not understood: Foresight+3',
+      ]
+    );
+    items['civ.personalities'] = JSON.stringify([
+      { name: 'Hawk', code: 'Aggression+4 Nerve-1' },
+    ]);
+
+    // A name typed stays while another seat's dials are opened and shut.
+    named('Falcon');
+    click(view.toggles()[1]!);
+    await settle();
+    click(view.toggles()[1]!);
+    await settle();
+
+    expect(
+      `${id}: a name typed stays while the seats are drawn again`,
+      part<HTMLInputElement>('name').value,
+      'Falcon'
+    );
+
+    // Deleted, once asked.
+    choose(part('kept'), 'Hawk');
+    await settle();
+
+    // Two alike: each is told from the other by its name.
+    named('Zebra');
+    click(part('keep'));
+    await settle();
+
+    expect(
+      `${id}: one kept that's like another is the one chosen`,
+      [listed(), part<HTMLSelectElement>('kept').value],
+      [['Choose one…', 'Hawk', 'Zebra'], 'Zebra']
+    );
+
+    const deleteIt = async (): Promise<void> => {
+      click(part('delete'));
+      await settle();
+
+      const asking = Array.from(document.querySelectorAll('dialog, .window'))
+        // The latest: the other interface's stays in the page, shut.
+        .reverse()
+        .find((element) =>
+          (element.textContent ?? '').includes('Delete the personality')
+        )!;
+
+      click(
+        Array.from(asking.querySelectorAll('footer button')).find(
+          (button) => !(button.textContent ?? '').includes('ancel')
+        )!
+      );
+      await settle();
+    };
+
+    // A link to one of two alike is the one of its name.
+    choose(
+      code(),
+      personalityLink('https://civ.one/', {
+        name: 'Hawk',
+        code: 'Aggression+4 Nerve-1',
+      })
+    );
+    await settle();
+
+    const linkedTo = part<HTMLSelectElement>('kept').value;
+
+    choose(part('kept'), 'Zebra');
+    await settle();
+    named('Quagga');
+    await deleteIt();
+
+    expect(
+      `${id}: a link to one of two alike chooses it by name; deleting one leaves a name being typed`,
+      [linkedTo, listed(), part<HTMLInputElement>('name').value],
+      ['Hawk', ['Choose one…', 'Hawk'], 'Quagga']
+    );
+    choose(part('kept'), 'Hawk');
+    await settle();
+    full = true;
+    await deleteIt();
+
+    expect(
+      `${id}: one the browser won't let go of is still there, and it says so`,
+      [
+        listed(),
+        part<HTMLSelectElement>('kept').value,
+        row().querySelector('[role=status]')!.textContent,
+      ],
+      [
+        ['Choose one…', 'Hawk'],
+        'Hawk',
+        'It couldn’t be deleted: this browser won’t keep the change.',
+      ]
+    );
+    full = false;
+    await deleteIt();
+
+    expect(
+      `${id}: one deleted, once asked, is gone from the list, and the seat stands where it did`,
+      [listed(), items['civ.personalities'], view.form.seats()[1]!.personality],
+      [['Choose one…'], '[]', { AggressionScale: 0.8, NerveScale: -0.2 }]
+    );
+
+    delete (globalThis as { localStorage?: unknown }).localStorage;
+    choose(code(), '');
+    await settle();
 
     if (was !== undefined) {
       choose(code(), personalityCode(was, SCALES, 5));

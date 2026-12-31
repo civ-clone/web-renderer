@@ -477,6 +477,7 @@ const run = async (): Promise<void> => {
       'hud/components/TextQuestionWindow.ts',
       'hud/components/messageWindows.ts',
       'menus/components/LoadGameWindow.ts',
+      'menus/lib/personalityControls.ts',
       'network/components/AskWindow.ts',
       'network/components/HostWindow.ts',
       'network/components/NameWindow.ts',

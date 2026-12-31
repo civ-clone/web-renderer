@@ -334,13 +334,20 @@ const run = async (): Promise<void> => {
   stored.clear();
   prompt = howToPlayPrompt();
   document.body.append(prompt!);
+
+  // Drawn like it, a personality somebody shared is still to be answered (civ-clone/web-renderer#2361).
+  const offer = document.createElement('p');
+
+  offer.className = 'how-to-play-prompt shared-personality-prompt';
+  document.body.append(offer);
   HowToPlay.open().close();
 
   expect(
-    'opened from a menu, the line is answered, and goes',
-    [howToPlaySeen(), prompt!.isConnected],
-    [true, false]
+    'opened from a menu, the line is answered, and goes, but not the offer of a personality',
+    [howToPlaySeen(), prompt!.isConnected, offer.isConnected],
+    [true, false, true]
   );
+  offer.remove();
 
   blocked = true;
   prompt = howToPlayPrompt();

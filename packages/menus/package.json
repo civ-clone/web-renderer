@@ -33,6 +33,7 @@
     "./components/newGame": "./components/newGame.ts",
     "./components/repairSave": "./components/repairSave.ts",
     "./components/scenarios": "./components/scenarios.ts",
+    "./components/sharedPersonalityPrompt": "./components/sharedPersonalityPrompt.ts",
     "./components/titleScreen": "./components/titleScreen.ts",
     "./lib/cityStatesSection": "./lib/cityStatesSection.ts",
     "./lib/mapArt": "./lib/mapArt.ts",
@@ -43,6 +44,7 @@
     "./lib/ruleSetControls": "./lib/ruleSetControls.ts",
     "./lib/savedGame": "./lib/savedGame.ts",
     "./lib/scenarios": "./lib/scenarios.ts",
+    "./lib/personalityControls": "./lib/personalityControls.ts",
     "./lib/setupControls": "./lib/setupControls.ts",
     "./lib/setupStart": "./lib/setupStart.ts",
     "./lib/setupSwitch": "./lib/setupSwitch.ts"

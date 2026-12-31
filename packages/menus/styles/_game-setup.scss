@@ -44,7 +44,7 @@
     }
 
     // A seat's name; the personality's code (#2361) is as wide as its own column.
-    input[type='text']:not([name='personality-code']) {
+    input[type='text']:not([name^='personality-']) {
       width: 8em;
     }
 
@@ -316,7 +316,8 @@
 //  table when the window is as wide as a window gets, so each interface says how much room its box has then
 //  (`--setup-personality-room`). They are in a row of their own, so staying put draws them over nothing.
 .setup-personality,
-.setup-personality-code {
+.setup-personality-code,
+.setup-personality-kept {
   box-sizing: border-box;
   left: 0.5rem;
   min-width: min(100%, var(--setup-personality-room, 100%));
@@ -353,6 +354,36 @@
     color: var(--ui-warn);
     grid-column: 2;
     overflow-wrap: anywhere;
+  }
+}
+
+// The personalities kept in this browser, to choose from, and what keeps this one or passes it on: as many on a line as
+//  fit, each name beside its field.
+.setup-personality-kept {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.5em;
+  padding: 0 0 0.5rem;
+  white-space: normal;
+
+  // A field and its name, never on two lines.
+  .setup-personality-field {
+    align-items: center;
+    display: flex;
+    gap: 0.5em;
+    max-width: 100%;
+  }
+
+  select,
+  input[type='text'] {
+    margin: 0;
+    min-width: 0;
+    width: 14em;
+  }
+
+  button[class] {
+    margin: 0;
   }
 }
 
