@@ -49,6 +49,8 @@ const standing = (name: string, height: number): Kept => ({
     'improvements/pollution/0': 'improvements/pollution',
     'improvements/irrigation/grassland/isolated': 'improvements/irrigation',
     'improvements/fortress/0': 'improvements/fortress',
+    // Its first age's: it looks different in each.
+    'improvements/colony/0': 'improvements/colony',
     'improvements/barbarian-camp': 'improvements/barbariancamp',
     'map/hut/0': 'map/hut',
     // The stone that marks grassland which gives a shield.
