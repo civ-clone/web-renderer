@@ -43,6 +43,8 @@ export type AgentOrder = {
   caution: string;
   /** What it was said to cost: it isn't done for more. */
   gold: number;
+  /** The chance it was said to have, where that's known. */
+  chance: number | null;
 };
 
 /** What the worker part answers: whom there is somebody to send against, what gold there is, and whether they'd go now. */
@@ -101,6 +103,7 @@ const optionLabel = (
             city: mission.city?.id ?? null,
             caution: option.caution,
             gold: option.gold,
+            chance: option.chance,
           }),
       })
     ),
@@ -203,9 +206,13 @@ export const rivalTable = (
 const asked = (transport: Transport): Promise<ToldAgents | null> =>
   transport
     .request(new PluginRequest<ToldAgents>('civ3:agents', null))
-    .catch(() => null);
+    .catch((error) => {
+      console.error(error);
 
-/** Whether what `order` asks for can still be done, for no more than it was said to cost. */
+      return null;
+    });
+
+/** Whether what `order` asks for can still be done and paid for, for no more than it was said to cost and with no less of a chance. */
 export const stillStands = (told: ToldAgents, order: AgentOrder): boolean =>
   told.isOnTurn &&
   told.rivals
@@ -217,7 +224,10 @@ export const stillStands = (told: ToldAgents, order: AgentOrder): boolean =>
     )
     .flatMap(({ options }) => options)
     .some(
-      ({ caution, gold }) => caution === order.caution && gold <= order.gold
+      ({ caution, chance, gold }) =>
+        caution === order.caution &&
+        gold <= Math.min(order.gold, told.gold) &&
+        (chance ?? 0) >= (order.chance ?? 0)
     );
 
 // The report's windows, which make way for it opened again, as what they say may be old by then.

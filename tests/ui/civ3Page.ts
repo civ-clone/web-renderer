@@ -541,6 +541,7 @@ const expect = (what: string, actual: unknown, expected: unknown): void => {
       city: 'City-10',
       caution: 'immediately',
       gold: 30,
+      chance: 100,
     },
   ]);
   expect(
@@ -603,8 +604,15 @@ const expect = (what: string, actual: unknown, expected: unknown): void => {
       dearer,
       { ...agents, isOnTurn: false },
       { ...agents, rivals: [] },
+      { ...agents, gold: 29 },
+      JSON.parse(
+        JSON.stringify(agents).replace(
+          '"gold":30,"chance":100',
+          '"gold":30,"chance":99'
+        )
+      ),
     ].map((told) => stillStands(told, standing)),
-    [true, false, false, false]
+    [true, false, false, false, false, false]
   );
 
   for (const look of ['classic', 'modern']) {
