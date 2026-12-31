@@ -586,7 +586,7 @@ export class DataTransferClient extends Client implements IClient {
   //  - for one who is only waited for, an offer after an incident is let pass and a revolution not started, as they
   //    are coming back (`incidentOffers`, `revolutionOffers`, which also hold where the computer plays);
   //  - the Palace is moved from a capital that falls, where that is offered;
-  //  - nobody is voted for;
+  //  - nobody is voted for, and an advance that comes free is the first in the list;
   //  - anything else is chosen as a computer player's client chooses it: which advance to take.
   #answerFor<Name extends keyof ChoiceMetaDataMap>(
     meta: ChoiceMeta<Name>
@@ -626,6 +626,11 @@ export class DataTransferClient extends Client implements IClient {
     // Whom to vote for in the United Nations (Civilization III): nobody, as their vote could lose them the game.
     if (key === 'united-nations.vote') {
       return Promise.resolve(null as Answer);
+    }
+
+    // Which advance to take for nothing (Civilization III): the rules put what they are learning first, then the dearest.
+    if (key === 'research.free-advance') {
+      return Promise.resolve(meta.choices()[0]!.value() as Answer);
     }
 
     return this.#context.automation.client.chooseFromList(
