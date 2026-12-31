@@ -12,7 +12,11 @@ import {
   DraftCitizen,
   HurryWithCitizens,
 } from '@civ-clone/civ3/city-orders/PlayerActions';
-import actionTargets from './AdditionalData/actionTargets';
+import {
+  actionTargets,
+  pillageTargets,
+  undiscoveredTargets,
+} from './AdditionalData/actionTargets';
 import peopleOrders from './AdditionalData/peopleOrders';
 import {
   handleCompleteProduction,
@@ -31,6 +35,10 @@ import AdvanceTaken from '@civ-clone/base-diplomacy/Dialogues/AdvanceTaken';
 import Player from '@civ-clone/core-player/Player';
 import { callDue } from '@civ-clone/civ3/diplomacy/lib/warCall';
 import { defaultGame } from '@civ-clone/core-game/defaultGame';
+import {
+  attitudeLevel,
+  attitudeOf,
+} from '@civ-clone/civ3/diplomacy/lib/attitude';
 import { dependenciesOf } from '@civ-clone/civ3/diplomacy/registerRules';
 import sightings from '@civ-clone/civ3/diplomacy/lib/sightings';
 import {
@@ -52,6 +60,7 @@ import { civilDisorder } from '@civ-clone/civ3/city-happiness/lib/cityStatus';
 import civilDisorderDeclared from './AdditionalData/civilDisorderDeclared';
 import addsNoResearch from './AdditionalData/addsNoResearch';
 import eraData, { cityStyle, cityStyleData, era } from './AdditionalData/era';
+import isHuman from '@civ-clone/civ3/difficulty/isHuman';
 import { levelOf } from '@civ-clone/civ3/difficulty/level';
 import { wonderHistory } from '@civ-clone/civ3/wonder/lib/wonderHistory';
 import turnLimitsData from './AdditionalData/turnLimits';
@@ -102,6 +111,11 @@ export const civ3Rules: WorkerRules = {
   // Its own numbers for each part of the score.
   scoreContext: () => 'civ3',
   difficultyLevel: (difficulties) => levelOf(difficulties),
+  // What another person feels isn't the game's to say.
+  attitude: (holder, toward) =>
+    isHuman(holder, defaultGame.clients)
+      ? null
+      : attitudeLevel(attitudeOf(defaultGame, holder, toward)),
   rating: (score, level) => ({
     rating: rating(score, level),
     famousLeader: null,
@@ -160,6 +174,8 @@ export const register = (): void => {
     uncollectedGoldData(),
     turnLimitsData(),
     actionTargets(),
+    undiscoveredTargets(),
+    pillageTargets(),
     peopleOrders()
   );
   // The tradition each civilization's buildings are built in, for the 3D map.

@@ -19,6 +19,15 @@ i18next.addResources('en', 'unit', {
   'Action.JoinArmy.name': 'Join the army',
   'Action.FinishBuild.name': 'Finish what the city builds',
   'Action.StartAgeOfScience.name': 'Start an age of science',
+  'Action.BuildOutpost.name': 'Build an outpost',
+  'Action.BuildRadarTower.name': 'Build a radar tower',
+  'Action.BuildAirfield.name': 'Build an airfield',
+  'Action.BuildBarricade.name': 'Build a barricade',
+  'Action.Reconnaissance.name': 'Fly over and look',
+  'Action.PrecisionStrike.name': 'Precision strike',
+  'Action.ArmyPillage.name': 'Pillage',
+  'Busy.BuildingBarricade.name': 'Building a barricade',
+  'Busy.BuildingBarricade.icon': 'F',
   'Busy.Patrolling.name': 'On air superiority',
   'Busy.Patrolling.icon': 'A',
   'Workers.name': 'Workers',
@@ -180,6 +189,10 @@ i18next.addResources('en', 'world', {
   'Feature.Tobacco.name': 'Tobacco',
   'Improvement.BarbarianCamp.name': 'Barbarian Camp',
   'Improvement.Colony.name': 'Colony',
+  'Improvement.Barricade.name': 'Barricade',
+  'Improvement.Outpost.name': 'Outpost',
+  'Improvement.RadarTower.name': 'Radar Tower',
+  'Improvement.Airfield.name': 'Airfield',
 });
 
 // Civilizations, and their leaders.
@@ -247,6 +260,15 @@ i18next.addResources('en', 'yield', {
 });
 
 i18next.addResources('en', 'default', {
+  // How a leader feels toward us, the warmest first.
+  'Attitude.gracious': 'Gracious',
+  'Attitude.polite': 'Polite',
+  'Attitude.cautious': 'Cautious',
+  'Attitude.annoyed': 'Annoyed',
+  'Attitude.furious': 'Furious',
+  // Its citizens who work at something no other game's do.
+  'City.Specialist.Policeman': 'Policeman',
+  'City.Specialist.CivilEngineer': 'Civil engineer',
   // The city screen's Culture section.
   'City.heritage.title': 'Culture',
   'City.heritage.gathered': `{{gathered, number}} ${yieldMark(
@@ -323,7 +345,8 @@ const nation = (path: string): string =>
 // The name of the kind of thing at `path`, in the namespace it's named in.
 const named = (path: string, ns: string, prefix = ''): string =>
     `$t(${prefix}{{${path}._}}.name, { "defaultValue": "{{${path}._}}", "ns": "${ns}" })`,
-  by = named('by', 'unit');
+  by = named('by', 'unit'),
+  structure = named('hit', 'world', 'Improvement.');
 
 // What a person is told of that only these rules have.
 i18next.addResources('en', 'notification', {
@@ -334,6 +357,16 @@ i18next.addResources('en', 'notification', {
         'bombard.shot-down',
         'Aircraft lost',
         `Our ${by} was shot down before it could drop anything.`,
+      ],
+      [
+        'scout.lost',
+        'Aircraft lost',
+        `Our ${by} was shot down before it could look.`,
+      ],
+      [
+        'scout.back',
+        'Reconnaissance',
+        `Our ${by} was met on its way to look, and turned back.`,
       ],
       [
         'bombard.driven-off',
@@ -457,6 +490,35 @@ i18next.addResources('en', 'notification', {
   'Civ3.volcano.erupted.title': 'A volcano erupts',
   'Civ3.volcano.erupted.body':
     'A volcano has erupted, and laid waste to land around it.',
+  'Civ3.unit-disease.title': 'Disease',
+  'Civ3.unit-disease.body': `Our ${by} has been lost to disease from the land it was dug in on.`,
+  ...Object.fromEntries(
+    [
+      [
+        'structure.lost',
+        'Lost to another’s borders',
+        `The borders of the ${nation(
+          'player'
+        )} have reached this ${structure} of ours, and we have lost it.`,
+      ],
+      ['structure.lost.unmet', 'Lost', `We hold this ${structure} no longer.`],
+      [
+        'structure.gained',
+        'Ours now',
+        `Our borders have reached this ${structure}, which the ${nation(
+          'player'
+        )} held, and it is ours.`,
+      ],
+      [
+        'structure.gained.unmet',
+        'Ours now',
+        `Our borders have reached this ${structure}, and it is ours.`,
+      ],
+    ].flatMap(([key, title, body]) => [
+      [`Civ3.${key}.title`, title],
+      [`Civ3.${key}.body`, body],
+    ])
+  ),
   'Civ3.colony.ours.title': 'A colony given up',
   'Civ3.colony.ours.body':
     'Our borders have reached one of our colonies, and it isn’t needed any more.',
@@ -477,6 +539,20 @@ i18next.addResources('en', 'notification', {
   )} was stopped by the Strategic Missile Defense.`,
   'Unit.nuclear-stopped.missile-defence.ours.body':
     'Our {{unit, unitName}} was stopped by the Strategic Missile Defense and lost.',
+  'Civ3.ransacked.title': 'City ransacked',
+  'Civ3.ransacked.body':
+    'Barbarians have ransacked {{- city, cityName}}, and found nothing worth taking.',
+  'Civ3.ransacked.gold.title': 'City ransacked',
+  'Civ3.ransacked.gold.body': `Barbarians have ransacked {{- city, cityName}}, and carried off {{gold, number}} ${yieldMark(
+    'Gold'
+  )}gold.`,
+  'Civ3.ransacked.shields.title': 'City ransacked',
+  'Civ3.ransacked.shields.body': `Barbarians have ransacked {{- city, cityName}}, and wrecked {{shields, number}} ${yieldMark(
+    'Production'
+  )}shields of what it was building.`,
+  'Civ3.unpaid.title': 'Unit disbanded',
+  'Civ3.unpaid.body':
+    'We could not pay for all of our units, and have lost one: {{gone, unitName}}.',
   'Civ3.camp-scattered.title': 'Barbarian camp',
   'Civ3.camp-scattered.body': `We have scattered a barbarian camp, and found {{gold, number}} ${yieldMark(
     'Gold'
@@ -517,4 +593,22 @@ i18next.addResources('en', 'notification', {
   'GoodyHut.action-performed.RegionMap.title': 'Exploration',
   'GoodyHut.action-performed.RegionMap.body':
     'The villagers have shown us a map of the land around.',
+});
+
+// What a person is asked.
+i18next.addResources('en', 'default', {
+  'ChooseFromList.research.free-advance.title': 'A free advance',
+  'ChooseFromList.research.free-advance.body':
+    'Our wise ones can teach us one advance at once. Which shall it be?',
+  'ChooseFromList.research.free-advance.choice':
+    '$t({{value._}}.name, { "defaultValue": "{{value._}}", "ns": "science" })',
+  'ChoiceWindow.ChooseFromList.research.free-advance.primary':
+    'Learn {{- choice}}',
+  'ChooseFromList.united-nations.vote.title': 'The United Nations vote',
+  'ChooseFromList.united-nations.vote.body':
+    'Whoever more than half of the world’s leaders vote for wins the game. Whom do we vote for?',
+  'ChooseFromList.united-nations.vote.choice':
+    'The $t(Generic.civilization-name.plural, { "civilization": "{{value.civilization._}}", "ns": "default" })',
+  'ChooseFromList.united-nations.vote.none': 'Nobody',
+  'ChoiceWindow.ChooseFromList.united-nations.vote.primary': 'Cast our vote',
 });

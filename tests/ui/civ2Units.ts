@@ -382,6 +382,66 @@ const run = async (): Promise<void> => {
     ),
     [[['Paradrop', far.id]], []]
   );
+  {
+    // Undiscovered land is known by its place: the page's tile for it has an id the unit's list couldn't.
+    const beyond = { ...far, id: 'made-up', x: 90, y: 91 } as typeof far,
+      scout = unit({
+        actions: [action('Fortify')],
+        actionsForNeighbours: {},
+        undiscoveredTargets: { Reconnaissance: [[90, 91]] },
+      });
+
+    expect(
+      'an order that reaches land undiscovered is offered there, and nowhere else',
+      [beyond, far].map((tile) =>
+        targetedActions(scout, tile).map(({ _, to }) => [_, to.id])
+      ),
+      [[['Reconnaissance', 'made-up']], []]
+    );
+    expect('and is a long-range order', distantOrders(scout), [
+      'Reconnaissance',
+    ]);
+
+    const unknown = { ...beyond, terrain: { _: 'Unknown' } } as typeof far,
+      ordered = {
+        name: 'ActiveUnit',
+        id: 'Unit-1',
+        unitAction: 'Reconnaissance',
+        target: 'made-up',
+        at: { x: 90, y: 91 },
+      },
+      sent: unknown[] = [];
+
+    unitMenuActions(unknown, scout, {
+      send: (...args: unknown[]) => sent.push(args),
+    } as unknown as Transport).actions[0]!.run();
+
+    expect('the unit’s menu sends it for the place', sent, [
+      ['action', ordered],
+    ]);
+
+    // With nothing discovered in reach, the map is still asked for a tile.
+    const accepts: ((tile: Tile) => boolean)[] = [],
+      performed: string[] = [];
+
+    chooseDistantTarget(
+      scout,
+      'Reconnaissance',
+      [far],
+      (accept, onPick) => {
+        accepts.push(accept);
+        onPick(unknown);
+      },
+      (chosen) => performed.push(chosen.to.id)
+    );
+
+    expect(
+      'its button asks for a tile on the map, by its place too',
+      [accepts.map((accept) => [accept(unknown), accept(far)]), performed],
+      [[[true, false]], ['made-up']]
+    );
+  }
+
   expect(
     "the unit's menu: a distant square in reach, the paradrop first",
     unitMenuActions(far, paratrooper, {} as Transport).actions.map(
@@ -681,6 +741,28 @@ const run = async (): Promise<void> => {
     );
 
     paratrooper.actionTargets = { Paradrop: [near, far] };
+
+    // Land the player hasn't discovered is sent for its place, as its id means nothing to the worker.
+    paratrooper.undiscoveredTargets = { Reconnaissance: [[90, 91]] };
+    controller.act('Unit-1', 'Reconnaissance');
+    picked[picked.length - 1]!({
+      ...far,
+      id: 'made-up',
+      terrain: { _: 'Unknown' },
+      x: 90,
+      y: 91,
+    } as unknown as Tile);
+    delete paratrooper.undiscoveredTargets;
+
+    expect('a tile undiscovered is sent with its place', sent, [
+      {
+        name: 'ActiveUnit',
+        id: 'Unit-1',
+        unitAction: 'Reconnaissance',
+        target: 'made-up',
+        at: { x: 90, y: 91 },
+      },
+    ]);
   }
 
   // Pillage, with a choice.

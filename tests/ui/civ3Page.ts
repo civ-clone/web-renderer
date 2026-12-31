@@ -2,6 +2,7 @@
 //  with a city's people, the keys and pictures of its guns' and aircraft's orders, and the words of its notices.
 
 // Must stay first: modules read `document` as they load.
+import noticeCategory from '@civ-clone/ui-interface-modern/components/lib/noticeCategory';
 import './lib/dom';
 import './lib/interfaces';
 
@@ -16,7 +17,9 @@ import { orderMarks } from '@civ-clone/ui-assets/lib/unitActionIcon';
 import page from '@civ-clone/ui-page-civ3/page';
 import { peopleOrderLines } from '@civ-clone/ui-page-civ3/peopleOrders';
 import { playerActions } from '@civ-clone/ui-client/lib/playerActions';
+import { attitudeName } from '@civ-clone/ui-client/lib/relations';
 import { noticeText } from '@civ-clone/ui-client/lib/noticeText';
+import { specialistKinds } from '@civ-clone/ui-client/lib/specialists';
 import { unitActionKeys } from '@civ-clone/ui-client/lib/unitActionKeys';
 
 const failures: string[] = [];
@@ -99,6 +102,13 @@ const expect = (what: string, actual: unknown, expected: unknown): void => {
       'StartAgeOfScience',
       'NuclearAttack',
       'FoundColony',
+      'Reconnaissance',
+      'PrecisionStrike',
+      'ArmyPillage',
+      'BuildOutpost',
+      'BuildRadarTower',
+      'BuildAirfield',
+      'BuildBarricade',
     ].map((name) => [
       unitActionKeys.get(name)?.key ?? null,
       orderMarks.get(`civ3-${name}`) !== undefined,
@@ -108,6 +118,9 @@ const expect = (what: string, actual: unknown, expected: unknown): void => {
     ),
     citySections.get('people') !== undefined,
     unitActionKeys.get('UpgradeUnit')?.key ?? null,
+    ['CivilEngineer', 'Policeman'].map(
+      (name) => specialistKinds.get(name)?.order ?? null
+    ),
   ];
   const scope = new GameScope();
 
@@ -123,10 +136,18 @@ const expect = (what: string, actual: unknown, expected: unknown): void => {
       ['A', true],
       ['N', true],
       ['C', true],
+      ['V', true],
+      ['X', true],
+      ['P', true],
+      ['O', true],
+      ['T', true],
+      ['E', true],
+      ['F', true],
     ],
     ['elsewhere', 'elsewhere'],
     true,
     'U',
+    [40, 50],
   ]);
   scope.dispose();
   expect('left with the game', registered(), [
@@ -140,10 +161,18 @@ const expect = (what: string, actual: unknown, expected: unknown): void => {
       [null, false],
       [null, false],
       [null, false],
+      [null, false],
+      [null, false],
+      [null, false],
+      [null, false],
+      [null, false],
+      [null, false],
+      [null, false],
     ],
     [null, null],
     false,
     null,
+    [null, null],
   ]);
 
   // Its notices, as they read.
@@ -200,6 +229,34 @@ const expect = (what: string, actual: unknown, expected: unknown): void => {
         'The borders of the Koreans have reached one of our colonies, and it is lost.',
       ],
       [
+        'structure.lost',
+        {
+          hit: { _: 'RadarTower' },
+          player: { civilization: { _: 'Korean' } },
+        },
+        'The borders of the Koreans have reached this Radar Tower of ours, and we have lost it.',
+      ],
+      [
+        'structure.gained.unmet',
+        { hit: { _: 'Airfield' } },
+        'Our borders have reached this Airfield, and it is ours.',
+      ],
+      [
+        'ransacked',
+        { city: { name: 'Seoul' } },
+        'Barbarians have ransacked Seoul, and found nothing worth taking.',
+      ],
+      [
+        'unpaid',
+        { gone: { _: 'Archer' } },
+        'We could not pay for all of our units, and have lost one: Archer.',
+      ],
+      [
+        'unit-disease',
+        { by },
+        'Our Bomber has been lost to disease from the land it was dug in on.',
+      ],
+      [
         'enslaved',
         { loser: { _: 'Archer' }, unit: { _: 'Workers' } },
         'From the enemy’s Archer, we have taken a unit to serve us: Workers.',
@@ -211,6 +268,39 @@ const expect = (what: string, actual: unknown, expected: unknown): void => {
       noticeText({ key: `Civ3.${key}`, data } as never, 'body', true),
       expected
     )
+  );
+
+  // The amount has its mark, in characters that don't show.
+  expect(
+    'ransacked',
+    ['gold', 'shields'].map((what) =>
+      noticeText(
+        {
+          key: `Civ3.ransacked.${what}`,
+          data: { city: { name: 'Seoul' }, [what]: 12 },
+        } as never,
+        'body',
+        true
+      ).replace(/[\u{E0000}-\u{E007F}]/gu, '')
+    ),
+    [
+      'Barbarians have ransacked Seoul, and carried off 12 gold.',
+      'Barbarians have ransacked Seoul, and wrecked 12 shields of what it was building.',
+    ]
+  );
+  // How a leader feels, in Civilization III's words, and in Civilization II's still.
+  expect(
+    'attitudes',
+    ['gracious', 'cautious', 'furious', 8].map(attitudeName),
+    ['Gracious', 'Cautious', 'Furious', 'Furious']
+  );
+
+  expect(
+    'what its notices are about',
+    ['ransacked.gold', 'unpaid', 'resistance', 'colony.ours'].map((key) =>
+      noticeCategory(`Civ3.${key}`)
+    ),
+    ['military', 'gold', 'civics', null]
   );
 
   // Under names of its own, whatever order the words are loaded in.

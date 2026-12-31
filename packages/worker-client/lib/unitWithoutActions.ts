@@ -10,8 +10,14 @@ import generateInheritance from '@civ-clone/core-data-object/lib/generateInherit
 class UnitWithoutActions {}
 
 // `actionTargets` too, an AdditionalData key (the distant squares a rule set's long-range orders reach, M2b): the same
-//  kind of answer as `actions`, asked of every square in range.
-const omitted = ['actions', 'actionsForNeighbours', 'actionTargets'],
+//  kind of answer as `actions`, asked of every square in range. And `undiscoveredTargets`, where those are that the
+//  player hasn't discovered.
+const omitted = [
+    'actions',
+    'actionsForNeighbours',
+    'actionTargets',
+    'undiscoveredTargets',
+  ],
   // Each unit's stand-in, with how many keys the unit had when it was made.
   standIns: WeakMap<Unit, [Unit, number]> = new WeakMap(),
   isStandIn: WeakSet<Unit> = new WeakSet();

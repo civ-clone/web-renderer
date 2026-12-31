@@ -93,9 +93,10 @@ export type IntelligenceRow = {
   leaderTitle: string | null;
   // The player's own dealings with them, embassy or not.
   treaty: Treaty;
-  // How they feel toward the player, one of nine bands from 0, the warmest, to 8, the coldest, under rules that keep
-  //  it (Civ2's), or `null`. Shown without an embassy, as Civ2's foreign minister does.
-  attitude: number | null;
+  // How they feel toward the player, under rules that keep it, or `null`: one of nine bands from 0, the warmest, to 8,
+  //  the coldest (Civ2's), or the name of a band of the rules' own. Shown without an embassy, as Civ2's foreign minister
+  //  does.
+  attitude: number | string | null;
   // Whether they hold an embassy with the player.
   theirEmbassy: boolean;
   // The year of the first dealings between the two, or `null` for none: met only by seeing a city. Units meeting

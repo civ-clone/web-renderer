@@ -380,6 +380,8 @@ declare global {
       id: string;
       unitAction: string;
       target: string;
+      // Where the target is, for one the player hasn't discovered (`Unit.undiscoveredTargets`): it has no id that lasts.
+      at?: { x: number; y: number };
       // What the player chose for an action that offers a choice (M2b): the improvement to pillage, by type name.
       choice?: string;
     };

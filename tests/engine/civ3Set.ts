@@ -9,6 +9,7 @@ import City from '@civ-clone/core-city/City';
 import { CityNewsCollector } from '@civ-clone/ui-worker-client/Client/cityNews';
 import Notification from '@civ-clone/ui-protocol/Notification';
 import { NotificationContext } from '@civ-clone/ui-worker-client/workerRules';
+import { Outpost } from '@civ-clone/civ3/structures/Structures';
 import Player from '@civ-clone/core-player/Player';
 import { Revolt } from '@civ-clone/civ3/unit/lib/revolt';
 import { civ3Rules } from '@civ-clone/ui-rules-civ3';
@@ -82,9 +83,9 @@ brings(
   }
 });
 
-// Only `?civ3=1` lists it (`civ3Asked`), and no add-on has been fitted to these rules yet: Culture's own rules are
-//  theirs too, and can't be loaded beside them.
-checks += 2;
+// Only `?civ3=1` lists it (`civ3Asked`). Deals is the one add-on fitted to these rules yet, and on unless it's unticked:
+//  it is where the treaties are made. Culture's own rules are theirs too, and can't be loaded beside them.
+checks += 3;
 
 if (set?.offered !== false) {
   failures.push('New Game offers the set to everybody');
@@ -94,8 +95,12 @@ const tickable = pluginSets.addOns
   .filter(({ sets }) => sets.includes('civ3'))
   .map(({ id }) => id);
 
-if (tickable.length > 0) {
+if (tickable.join() !== 'deals') {
   failures.push(`add-ons can be ticked with it: ${tickable.join(', ')}`);
+}
+
+if (set?.defaultAddOns.join() !== 'deals') {
+  failures.push(`add-ons ticked to begin with: ${set?.defaultAddOns}`);
 }
 
 // A city of ours gone over to another culture is told once, as that, and one taken by force once, as a capture.
@@ -205,6 +210,83 @@ const told = async (cause: unknown): Promise<string[]> => {
       'a rival’s unit that got away isn’t told of where it went, or two others’ battle is'
     );
   }
+
+  // What Workers put up belongs to whoever put it up, on whosever land it stands, and is told of as theirs.
+  const hear = (event: string, ...args: unknown[]): string => {
+      const [, tell] = notifications.find(([name]) => name === event)!,
+        notice = (tell as (...args: unknown[]) => Notification | null)(
+          {
+            hasMet: (player: Player) => player === met,
+            hasSeen: () => true,
+            view: { owns: (player: Player) => player === us },
+          },
+          ...args
+        );
+
+      return notice === null
+        ? 'nothing'
+        : [
+            notice.key(),
+            ...('player' in (notice.data() as object) ? ['named'] : []),
+          ].join(' ');
+    },
+    unmet = {} as Player,
+    tile = { x: () => 5, y: () => 5 },
+    outpostOf = (player: Player): Outpost =>
+      Object.assign(Object.create(Outpost.prototype), {
+        player: () => player,
+        tile: () => tile,
+        sourceClass: () => Outpost,
+      }),
+    unitOf = (player: Player, destroyed = false) => ({
+      destroyed: () => destroyed,
+      player: () => player,
+      sourceClass: () => ({ name: 'Bomber' }),
+    }),
+    ransack = (player: Player, gold: number, shields: number) => [
+      { player: () => player },
+      unmet,
+      { gold, shields },
+    ],
+    hits = (player: Player) => [
+      { kind: 'improvement', improvement: outpostOf(player) },
+    ];
+
+  (
+    [
+      ['structure:lost', [outpostOf(us), null], 'Civ3.structure.lost.unmet'],
+      ['structure:lost', [outpostOf(us), met], 'Civ3.structure.lost named'],
+      ['structure:lost', [outpostOf(us), unmet], 'Civ3.structure.lost.unmet'],
+      ['structure:lost', [outpostOf(met), us], 'nothing'],
+      ['structure:taken', [outpostOf(met), us], 'Civ3.structure.lost named'],
+      ['structure:taken', [outpostOf(us), met], 'Civ3.structure.gained named'],
+      ['structure:taken', [outpostOf(met), unmet], 'nothing'],
+      ['unit:reconnoitred', [unitOf(us), tile, true], 'nothing'],
+      ['unit:reconnoitred', [unitOf(us), tile, false], 'Civ3.scout.back'],
+      ['unit:reconnoitred', [unitOf(us, true), tile, false], 'Civ3.scout.lost'],
+      ['unit:reconnoitred', [unitOf(met, true), tile, false], 'nothing'],
+      ['unit:disease', [unitOf(us), tile], 'Civ3.unit-disease'],
+      ['city:ransacked', ransack(us, 12, 0), 'Civ3.ransacked.gold'],
+      ['city:ransacked', ransack(us, 0, 12), 'Civ3.ransacked.shields'],
+      ['city:ransacked', ransack(us, 0, 0), 'Civ3.ransacked'],
+      ['city:ransacked', ransack(met, 12, 0), 'nothing'],
+      ['unit:disease', [unitOf(met), tile], 'nothing'],
+      [
+        'unit:bombarded',
+        [unitOf(met), tile, tile, hits(us)],
+        'Civ3.bombarded.improvement',
+      ],
+      ['unit:bombarded', [unitOf(met), tile, tile, hits(unmet)], 'nothing'],
+    ] as [string, unknown[], string][]
+  ).forEach(([event, args, expected]) => {
+    const heard = hear(event, ...args);
+
+    checks++;
+
+    if (heard !== expected) {
+      failures.push(`${event} is told as ${heard}, not ${expected}`);
+    }
+  });
 
   checks++;
 

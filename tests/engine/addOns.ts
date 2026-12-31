@@ -1164,7 +1164,7 @@ if (scenario === 'classes') {
     // --- civ.one's own build -----------------------------------------------------------------------------------------
 
     expect(
-      'civ.one has City states, Civilizations, Culture, Deals, Great people, Natural Wonders, Promotions, Religion, Strategic resources and Upgrades, each offered for every set, with the glue that waits on each',
+      'civ.one has City states, Civilizations, Culture, Deals, Great people, Natural Wonders, Promotions, Religion, Strategic resources and Upgrades, each offered for every set but Civilization III, which has Deals alone so far, with the glue that waits on each',
       [
         pluginSets.addOns.map(({ id, sets }) => [id, sets]),
         pluginSets.also.map(({ name, when }) => [name, when]),
@@ -1184,7 +1184,13 @@ if (scenario === 'classes') {
             'upgrades',
           ].map((id) => [
             id,
-            ['civ1', 'civ1-enhanced', 'civ2', 'civ2-enhanced'],
+            [
+              'civ1',
+              'civ1-enhanced',
+              'civ2',
+              'civ2-enhanced',
+              ...(id === 'deals' ? ['civ3'] : []),
+            ],
           ]),
         ],
         [
@@ -1240,6 +1246,7 @@ if (scenario === 'classes') {
             '@civ-clone/deals-civ2',
             ['@civ-clone/deals', '@civ-clone/civ2-diplomacy'],
           ],
+          ['@civ-clone/deals-civ3', ['@civ-clone/deals', '@civ-clone/civ3']],
           [
             '@civ-clone/great-people-civ1',
             [
@@ -1356,7 +1363,7 @@ if (scenario === 'classes') {
       [true, ['civ3']]
     );
     expect(
-      'so each of its sets is played as itself, but the enhanced ones: each ticks City states and Civilizations for a new game (#2298, #2299)',
+      'so each of its sets is played as itself, but the enhanced ones: each ticks City states and Civilizations for a new game (#2298, #2299), and Civilization III, which ticks Deals',
       pluginSets.sets.map(({ id }) =>
         (({ addOns, also, manifest }) => [
           addOns,
@@ -1380,6 +1387,8 @@ if (scenario === 'classes') {
               ['@civ-clone/city-states-civ2', '@civ-clone/civilizations-civ2'],
               false,
             ]
+          : id === 'civ3'
+          ? [['deals'], ['@civ-clone/deals-civ3'], false]
           : [[], [], true]
       )
     );

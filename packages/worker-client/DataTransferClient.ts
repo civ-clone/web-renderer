@@ -514,8 +514,10 @@ export class DataTransferClient extends Client implements IClient {
     // However it's answered: asked, the only one there is, or by the computer.
     if (meta.key() === 'capture-city.steal-advance') {
       void answer.then(() =>
-        this.#sendCaptured(meta.data() as unknown as City | undefined)
+        this.#sendLearned(meta.data() as unknown as City | undefined)
       );
+    } else if ((meta.key() as string) === 'research.free-advance') {
+      void answer.then(() => this.#sendLearned());
     }
 
     return answer;
@@ -558,7 +560,8 @@ export class DataTransferClient extends Client implements IClient {
   //  what the city goes on building (Civ2's, #2422). So what it changed is sent once the engine has settled it, which it
   //  does as the answer reaches it: a task later. What learning the advance queued goes too. A choice can come without
   //  its city, as `data` is optional.
-  #sendCaptured(city: City | undefined): void {
+  //  An advance that comes free (Civ3's) is chosen as late, and has no city.
+  #sendLearned(city?: City): void {
     setTimeout((): void => {
       if (this.#disposed) {
         return;
@@ -583,6 +586,7 @@ export class DataTransferClient extends Client implements IClient {
   //  - for one who is only waited for, an offer after an incident is let pass and a revolution not started, as they
   //    are coming back (`incidentOffers`, `revolutionOffers`, which also hold where the computer plays);
   //  - the Palace is moved from a capital that falls, where that is offered;
+  //  - nobody is voted for, and an advance that comes free is the first in the list;
   //  - anything else is chosen as a computer player's client chooses it: which advance to take.
   #answerFor<Name extends keyof ChoiceMetaDataMap>(
     meta: ChoiceMeta<Name>
@@ -617,6 +621,16 @@ export class DataTransferClient extends Client implements IClient {
     //  somebody who can, and what goes with the Palace otherwise, a spaceship with it, isn't to be had back for gold.
     if (key === 'capture-city.palace-escape') {
       return Promise.resolve(true as Answer);
+    }
+
+    // Whom to vote for in the United Nations (Civilization III): nobody, as their vote could lose them the game.
+    if (key === 'united-nations.vote') {
+      return Promise.resolve(null as Answer);
+    }
+
+    // Which advance to take for nothing (Civilization III): the rules put what they are learning first, then the dearest.
+    if (key === 'research.free-advance') {
+      return Promise.resolve(meta.choices()[0]!.value() as Answer);
     }
 
     return this.#context.automation.client.chooseFromList(

@@ -830,6 +830,9 @@ const captureWithTalks = async (): Promise<void> => {
           asks([false, true], 'diplomacy.incident-offer'),
           asks([false, true], 'government.revolution-offer'),
           asks([false, true], 'capture-city.palace-escape'),
+          // What they were learning comes first.
+          asks(['Writing', 'Pottery', 'Alphabet'], 'research.free-advance'),
+          asks(['Rome', 'Greece', null], 'united-nations.vote'),
         ];
 
         goes();
@@ -846,14 +849,14 @@ const captureWithTalks = async (): Promise<void> => {
       };
 
     expect(
-      'waited for outside their own turn, talks are left as theirs to leave or no step taken, an offer is let pass, and the Palace is moved',
+      'waited for outside their own turn, talks are left as theirs to leave or no step taken, an offer is let pass, the Palace is moved, the first advance taken and nobody voted for',
       await gone(() => humanClient!.wait(() => false)),
-      ['Terminate', undefined, false, false, true]
+      ['Terminate', undefined, false, false, true, 'Writing', null]
     );
     expect(
       'waited for in their own turn, what they are asked waits for them',
       await gone(() => humanClient!.wait(() => true)),
-      ['unsettled', 'unsettled', 'unsettled', 'unsettled', 'unsettled']
+      Array(7).fill('unsettled')
     );
 
     humanClient!.wait(() => false);

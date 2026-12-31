@@ -22,6 +22,8 @@ const categories: [NoticeCategory, string[]][] = [
       'City.plundered-by-us-in-revolt',
       'City.plundered-in-revolt',
       'City.improvement-unsupported',
+      // Civilization III's treasury keeps its units (#2548).
+      'Civ3.unpaid',
       'GoodyHut.action-performed.Gold',
       'Unit.trade-route-delivered',
       'Unit.trade-route-established',
@@ -54,6 +56,10 @@ const categories: [NoticeCategory, string[]][] = [
       'City.partisans-against-us',
       'City.sdi-protected',
       'City.shrink-defender-lost',
+      // Civilization III's raids and risings (#2548).
+      'Civ3.camp-scattered',
+      'Civ3.ransacked',
+      'Civ3.uprising',
       'Diplomat',
       // Civ2's Diplomats and Spies (M2d part 2).
       'Espionage',
@@ -83,6 +89,11 @@ const categories: [NoticeCategory, string[]][] = [
       'City.leader-celebration',
       'City.leader-celebration-ended',
       'City.order-restored',
+      // Civilization III's Golden Ages, captured citizens and weariness of war (#2548).
+      'Civ3.golden-age',
+      'Civ3.resistance',
+      'Civ3.resistance-ended',
+      'Civ3.war-weary',
       'CityImprovement.obsolete',
       'Player.government-collapsed',
       'Wonder',

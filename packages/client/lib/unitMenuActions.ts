@@ -4,6 +4,7 @@ import {
   hasUnitActions,
   targetedActions,
   unitActions,
+  unitOrder,
   withoutDistantOrders,
 } from './unitActions';
 import distantActions from './distantActions';
@@ -109,14 +110,7 @@ export const unitMenuActions = (
         //  and bribe windows (#58).
         run: () =>
           performWithPrompts(unit, action, actions, (chosen) =>
-            transport.send('action', {
-              name: 'ActiveUnit',
-              id: unit.id,
-              unitAction: chosen._,
-              target: chosen.to.id,
-              // What the player chose for it, if it offered a choice (M2b).
-              ...(chosen.choice === undefined ? {} : { choice: chosen.choice }),
-            })
+            transport.send('action', unitOrder(unit.id, chosen))
           ),
       })),
   };

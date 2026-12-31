@@ -85,6 +85,7 @@ i18next.addResources('en', 'default', {
     '$t(Generic.leader-name, { "leader": "{{value._}}", "ns": "default" })',
   'ChooseFromList.choose-leader.title': 'Choose your leader',
   'ChooseFromList.default.body': 'Please choose from the following options:',
+  'ChooseFromList.default.none': 'None of these',
   'ChooseFromList.default.title': 'Choose an option',
   'ChooseFromList.diplomacy.exchange-knowledge.body':
     'Please choose from the advances that $t({{data.proposal.by.civilization._}}.nation, { "defaultValue": "{{data.proposal.by.civilization._}}", "ns": "civilization" }) has discovered:',

@@ -46,7 +46,7 @@ export const actionLabel = (action: UnitAction): string => {
  *  neighbours' actions (an arrow key moves, it doesn't paradrop one square) and offered for the squares they reach.
  */
 export const distantOrders = (unit: Unit): string[] =>
-  Object.keys(unit.actionTargets ?? {});
+  Object.keys({ ...unit.actionTargets, ...unit.undiscoveredTargets });
 
 /** `actions` towards a neighbouring square, less the long-range orders (`distantOrders`). */
 export const withoutDistantOrders = (
@@ -131,12 +131,19 @@ export const buttonActions = (unit: Unit): UnitAction[] => {
   ];
 };
 
+/** Whether `unit`'s long-range order `name` reaches `tile`, discovered or not. */
+export const orderReaches = (unit: Unit, name: string, tile: Tile): boolean =>
+  (unit.actionTargets?.[name] ?? []).some(({ id }) => id === tile.id) ||
+  (unit.undiscoveredTargets?.[name] ?? []).some(
+    ([x, y]) => x === tile.x && y === tile.y
+  );
+
 /** The long-range orders that reach `tile`, as actions aimed at it, as the engine would offer them. */
 export const targetedActions = (unit: Unit, tile: Tile): UnitAction[] =>
-  Object.entries(unit.actionTargets ?? {})
-    .filter(([, tiles]) => tiles.some((target) => target.id === tile.id))
+  distantOrders(unit)
+    .filter((name) => orderReaches(unit, name, tile))
     .map(
-      ([name]): UnitAction => ({
+      (name): UnitAction => ({
         _: name,
         __: [],
         id: '',
@@ -144,6 +151,22 @@ export const targetedActions = (unit: Unit, tile: Tile): UnitAction[] =>
         to: tile,
       })
     );
+
+/**
+ * What's sent to give the unit `id` the order `action`, whatever it was chosen from. A tile the player hasn't discovered
+ *  is told by its place as well, as its id means nothing to the worker (`undiscoveredTargets`).
+ */
+export const unitOrder = (id: string, action: UnitAction) => ({
+  name: 'ActiveUnit' as const,
+  id,
+  unitAction: action._,
+  target: action.to.id,
+  ...(action.to.terrain?._ === 'Unknown'
+    ? { at: { x: action.to.x, y: action.to.y } }
+    : {}),
+  // What the player chose for it, if it offered a choice (M2b).
+  ...(action.choice === undefined ? {} : { choice: action.choice }),
+});
 
 export const hasUnitActions = (unit: Unit): boolean =>
   unit.actionsForNeighbours !== undefined;

@@ -3,10 +3,10 @@ import { ChoiceList, openChoice } from './choiceList';
 import { cityNameText } from '../components/lib/city';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { t } from 'i18next';
-import { targetedActions } from './unitActions';
+import { orderReaches, targetedActions } from './unitActions';
 
 // Where a long-range order goes (M2b): Civ2's Paradrop to any square in range, Airlift to another city. The engine
-//  sends the squares each reaches (`actionTargets`), and the order is sent for the one chosen, as a move towards a
+//  sends the tiles each reaches (`actionTargets`, and `undiscoveredTargets` for those the player hasn't discovered), and the order is sent for the one chosen, as a move towards a
 //  neighbour is.
 
 /**
@@ -28,7 +28,8 @@ const actionName = (name: string): string =>
 /**
  * Asks where `unit`'s long-range order `name` goes, then `perform`s it aimed there. When every square it reaches is a
  *  city's (an airlift), the cities are a list to choose from; otherwise the next square clicked on the map that it
- *  reaches (a paradrop), through `pickTile`. `tiles` are the world's squares, which the ids are looked up among.
+ *  reaches (a paradrop), through `pickTile`. `tiles` are the world's tiles the page has, which the ids are looked up among: it may have none for undiscovered
+ *  land, which is only ever picked on the map.
  *  Returns the list, if it opened one, or `null`.
  */
 export const chooseDistantTarget = (
@@ -38,16 +39,18 @@ export const chooseDistantTarget = (
   pickTile: PickTile | null,
   perform: (action: UnitAction) => void
 ): ChoiceList | null => {
-  const ids = new Set((unit.actionTargets?.[name] ?? []).map(({ id }) => id)),
-    reached = tiles.filter((tile) => ids.has(tile.id)),
+  const reaches = (tile: Tile): boolean => orderReaches(unit, name, tile),
+    reached = tiles.filter(reaches),
     aimedAt = (tile: Tile): UnitAction | null =>
       targetedActions(unit, tile).find((action) => action._ === name) ?? null;
 
-  if (reached.length === 0) {
+  const undiscovered = Boolean(unit.undiscoveredTargets?.[name]?.length);
+
+  if (reached.length === 0 && !undiscovered) {
     return null;
   }
 
-  if (reached.every((tile) => tile.city !== null)) {
+  if (!undiscovered && reached.every((tile) => Boolean(tile.city))) {
     const rows = reached
       .map((tile) => ({ label: cityNameText(tile.city!), value: tile.id }))
       .sort((a, b) => a.label.localeCompare(b.label));
@@ -69,7 +72,7 @@ export const chooseDistantTarget = (
 
   if (pickTile !== null) {
     pickTile(
-      (tile) => ids.has(tile.id),
+      reaches,
       (tile) => {
         const action = aimedAt(tile);
 
