@@ -9,7 +9,7 @@ export const sizeBucket = (sizes: number[], size: number): number =>
  * The name of `tileset`'s sprite for `city`: its one sprite for `box` cities (Civ1's); for `styles` cities (Civ2's),
  * the one for its civilization's style, or its era's where the rules send one the tileset has a style for (M2c: Civ2's
  * industrial and modern rows), its size's bucket in that style (a bucket larger for a city the rules say is drawn
- * larger, a capital), and whether it has walls.
+ * larger, a capital), whether it has walls, and, for a pack whose styles have them (Civ3's), its era's word.
  */
 export const citySprite = (
   { cities }: TilesetDescriptor,
@@ -41,6 +41,14 @@ export const citySprite = (
     style,
     size: String(bucket),
     walls: walled ? styles.walls.walled : styles.walls.plain,
+    ...(styles.eraWords === undefined
+      ? {}
+      : {
+          era:
+            (city.style && styles.eraWords[city.style.era]) ??
+            // `validateDescriptor` holds it to having one.
+            Object.values(styles.eraWords)[0]!,
+        }),
   });
 };
 

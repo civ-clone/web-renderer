@@ -308,6 +308,10 @@ const terrainNamedArt = (
             variant: String(variant),
           })
         : null,
+    // One that doesn't join is one of its own pictures, wherever it is.
+    scattered = pictureOf(at, name, terrain.scattered, 5, false),
+    // Where its picture goes, for one that isn't the tile's size.
+    { x: across, y: down } = terrain.anchors?.[name] ?? { x: 0, y: 0 },
     // Flavour is left off a tile with a special, a hut or a plugin's mark, which are what a player looks for there.
     flavour =
       joined &&
@@ -322,9 +326,20 @@ const terrainNamedArt = (
         : 0;
 
   return [
-    ...(variantSprite !== null && view.hasSprite(variantSprite)
-      ? [spriteAt(variantSprite)]
-      : familyArt(terrain, matched, values)),
+    ...(scattered > 0
+      ? [
+          spriteAt(
+            expandName(terrain.scattered!.sprite, {
+              ...values,
+              variant: String(scattered),
+            }),
+            across,
+            down
+          ),
+        ]
+      : variantSprite !== null && view.hasSprite(variantSprite)
+      ? [spriteAt(variantSprite, across, down)]
+      : familyArt(terrain, matched, values, { anchor: name })),
     ...(flavour > 0
       ? [
           spriteAt(
@@ -367,7 +382,7 @@ const improvementsArt = (tile: Tile, view: TileArtView): TileArt[] => {
     );
 
   return [
-    ...(hasImprovement(tile, 'Mine') ? familyArt(mine) : []),
+    ...(hasImprovement(tile, 'Mine') ? familyArt(mine, [], {}, { anchor: 'Mine' }) : []),
     ...(hasImprovement(tile, 'Pollution') ? familyArt(pollution) : []),
     ...(routes.road === null
       ? []
