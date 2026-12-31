@@ -38,7 +38,6 @@ import CompleteProduction from '@civ-clone/base-treasury/PlayerActions/CompleteP
 import { Revolution } from '@civ-clone/library-government/PlayerActions';
 import SellImprovement from '@civ-clone/base-treasury/PlayerActions/SellImprovement';
 import { instance as additionalDataRegistryInstance } from '@civ-clone/core-data-object/AdditionalDataRegistry';
-import { aircraftRange } from '@civ-clone/civ3/unit/Rules/Player/turnEnd';
 import { shortfallFactor } from '@civ-clone/civ3/unit/Rules/Unit/validateMove';
 import { succeedsShort } from '@civ-clone/base-unit-action-rules/lib/moveShortfall';
 import anarchyTurns from './AdditionalData/anarchyTurns';
@@ -99,8 +98,8 @@ export const civ3Rules: WorkerRules = {
   // With any moves left at all.
   shortStepCertain: (unit, cost) =>
     succeedsShort(unit.moves().value(), cost, shortfallFactor, () => 1),
-  needsFuel: (unit) =>
-    aircraftRange.some(([UnitType]) => unit instanceof UnitType),
+  // Its aircraft fly missions from where they are based.
+  needsFuel: () => false,
   // Standing or lost, in Civ1's order (#971), for the Wonders of the World report (#992).
   wonderHistory: (wonders, cityImprovements) =>
     wonderHistory(wonders, cityImprovements),
