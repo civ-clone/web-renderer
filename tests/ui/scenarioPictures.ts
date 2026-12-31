@@ -9,6 +9,7 @@ import './lib/artPacks';
 import { DecodedPng } from './lib/pngDecoder';
 import './lib/pngDecoder';
 
+import normanConquestPage from '@civ-clone/ui-norman-conquest/page';
 import pluginArt, {
   packSpriteName,
   spriteAliases,
@@ -37,14 +38,43 @@ const expect = (description: string, actual: unknown, expected: unknown) => {
   }
 };
 
-// The scenario's own, by the classes its worker part declares, and how big each pack's pictures of them are.
-const UNITS = ['Migrants', 'Halberdier', 'Crossbowman', 'Lancer', 'TowerShip'],
-  BUILDINGS = ['BeaconTower', 'AncestralShrine'],
-  // As a plugin names them.
-  NAMES = [
-    ...BUILDINGS.map((name) => `city-improvements/${name.toLowerCase()}`),
-    ...UNITS.map((name) => `units/${name.toLowerCase()}`),
-  ].sort(),
+type Scenario = {
+  title: string;
+  page: (scope: GameScope) => void;
+  units: string[];
+  buildings: string[];
+};
+
+// Each scenario's own, by the classes its worker part declares, and how big each pack's pictures of them are.
+const SCENARIOS: Scenario[] = [
+    {
+      title: 'the Three Kingdoms',
+      page: threeKingdomsPage,
+      units: ['Migrants', 'Halberdier', 'Crossbowman', 'Lancer', 'TowerShip'],
+      buildings: ['BeaconTower', 'AncestralShrine'],
+    },
+    {
+      title: 'the Norman Conquest',
+      page: normanConquestPage,
+      units: [
+        'Huscarl',
+        'Fyrdman',
+        'NormanKnight',
+        'NormanFoot',
+        'NormanArcher',
+        'NormanShip',
+        'NorseWarrior',
+        'BridgeAxeman',
+        'KingHarold',
+        'DukeWilliam',
+        'KingHardrada',
+        'EarlTostig',
+        'EarlEdwin',
+        'EarlMorcar',
+      ],
+      buildings: ['NormanCastle'],
+    },
+  ],
   SIZES: { [pack: string]: { unit: string; building: string } } = {
     civ1: { unit: '15x15', building: '18x10' },
     'civ1-pixelart': { unit: '32x32', building: '18x12' },
@@ -53,8 +83,18 @@ const UNITS = ['Migrants', 'Halberdier', 'Crossbowman', 'Lancer', 'TowerShip'],
     'iso-pixelart': { unit: '64x48', building: '18x12' },
   };
 
-const run = async (): Promise<void> => {
+const run = async ({
+  title,
+  page,
+  units: UNITS,
+  buildings: BUILDINGS,
+}: Scenario): Promise<void> => {
   const scope = new GameScope(),
+    // As a plugin names them.
+    NAMES = [
+      ...BUILDINGS.map((name) => `city-improvements/${name.toLowerCase()}`),
+      ...UNITS.map((name) => `units/${name.toLowerCase()}`),
+    ].sort(),
     packs = bundledTilesets(),
     said: string[] = [],
     error = console.error,
@@ -84,10 +124,10 @@ const run = async (): Promise<void> => {
 
   try {
     // Each registration starts another load, so all but the last of these are replaced as they go.
-    threeKingdomsPage(scope);
+    page(scope);
     await assetStore.pluginArtReady;
 
-    expect('it borrows no picture', spriteAliases.entries(), []);
+    expect(`${title}: it borrows no picture`, spriteAliases.entries(), []);
     expect(
       'and brings no picture by any other name',
       [
@@ -199,7 +239,7 @@ const run = async (): Promise<void> => {
     // A game left while its pictures are still loading: they're dropped, which is nothing gone wrong (#2487).
     const left = new GameScope();
 
-    threeKingdomsPage(left);
+    page(left);
     left.dispose();
     await assetStore.pluginArtReady;
 
@@ -209,7 +249,10 @@ const run = async (): Promise<void> => {
   }
 };
 
-run()
+SCENARIOS.reduce(
+  (before, scenario) => before.then(() => run(scenario)),
+  Promise.resolve()
+)
   .then(() => {
     if (failures.length > 0) {
       process.stderr.write(
