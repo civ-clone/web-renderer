@@ -1,0 +1,313 @@
+import i18next from 'i18next';
+import yieldMark from '@civ-clone/ui-protocol/yieldMark';
+
+// What Civilization III has that no game here had before it, by class name, in our own words.
+
+// Units.
+i18next.addResources('en', 'unit', {
+  'Workers.name': 'Workers',
+  'Scout.name': 'Scout',
+  'ModernParatrooper.name': 'Modern Paratrooper',
+  'Longbowman.name': 'Longbowman',
+  'Infantry.name': 'Infantry',
+  'ModernArmor.name': 'Modern Armor',
+  'RadarArtillery.name': 'Radar Artillery',
+  'TacticalNuclear.name': 'Tactical Nuke',
+  'Galley.name': 'Galley',
+  'Caravel.name': 'Caravel',
+  'NuclearSubmarine.name': 'Nuclear Submarine',
+  'JetFighter.name': 'Jet Fighter',
+  'ArmyUnit.name': 'Army',
+  'Privateer.name': 'Privateer',
+  'MedievalInfantry.name': 'Medieval Infantry',
+  'Guerrilla.name': 'Guerrilla',
+  'Trebuchet.name': 'Trebuchet',
+  'Curragh.name': 'Curragh',
+  'TowInfantry.name': 'TOW Infantry',
+  'Flak.name': 'Flak',
+  'MobileSam.name': 'Mobile SAM',
+  'JaguarWarrior.name': 'Jaguar Warrior',
+  'Bowman.name': 'Bowman',
+  'Hoplite.name': 'Hoplite',
+  'Impi.name': 'Impi',
+  'Legionary.name': 'Legionary',
+  'Immortals.name': 'Immortals',
+  'WarChariot.name': 'War Chariot',
+  'Rider.name': 'Rider',
+  'MountedWarrior.name': 'Mounted Warrior',
+  'Musketeer.name': 'Musketeer',
+  'Samurai.name': 'Samurai',
+  'WarElephant.name': 'War Elephant',
+  'Cossack.name': 'Cossack',
+  'Panzer.name': 'Panzer',
+  'ManOWar.name': 'Man-O-War',
+  'F15.name': 'F-15',
+  'Keshik.name': 'Keshik',
+  'Conquistador.name': 'Conquistador',
+  'Berserk.name': 'Berserk',
+  'Sipahi.name': 'Sipahi',
+  'GallicSwordsman.name': 'Gallic Swordsman',
+  'AnsarWarrior.name': 'Ansar Warrior',
+  'NumidianMercenary.name': 'Numidian Mercenary',
+  'Hwacha.name': 'Hwacha',
+  'EnkiduWarrior.name': 'Enkidu Warrior',
+  'ThreeManChariot.name': 'Three-Man Chariot',
+  'Carrack.name': 'Carrack',
+  'SwissMercenary.name': 'Swiss Mercenary',
+  'ChasquiScout.name': 'Chasqui Scout',
+  'JavelinThrower.name': 'Javelin Thrower',
+  'Dromon.name': 'Dromon',
+  'AncientCavalry.name': 'Ancient Cavalry',
+});
+
+// Advances.
+i18next.addResources('en', 'science', {
+  'Literature.name': 'Literature',
+  'PrintingPress.name': 'Printing Press',
+  'MusicTheory.name': 'Music Theory',
+  'Education.name': 'Education',
+  'FreeArtistry.name': 'Free Artistry',
+  'MilitaryTradition.name': 'Military Tradition',
+  'Nationalism.name': 'Nationalism',
+  'SteamPower.name': 'Steam Power',
+  'ScientificMethod.name': 'Scientific Method',
+  'ReplaceableParts.name': 'Replaceable Parts',
+  'MotorizedTransportation.name': 'Motorized Transportation',
+  'Fission.name': 'Fission',
+  'Ecology.name': 'Ecology',
+  'SyntheticFibers.name': 'Synthetic Fibers',
+  'Satellites.name': 'Satellites',
+  'Genetics.name': 'Genetics',
+  'SmartWeapons.name': 'Smart Weapons',
+  'IntegratedDefense.name': 'Integrated Defense',
+  'Ironclads.name': 'Ironclads',
+  'Fascism.name': 'Fascism',
+});
+
+// Buildings.
+i18next.addResources('en', 'city', {
+  'Improvement.CoalPlant.name': 'Coal Plant',
+  'Improvement.Hospital.name': 'Hospital',
+  'Improvement.CivilDefence.name': 'Civil Defense',
+  'Improvement.CommercialDock.name': 'Commercial Dock',
+});
+
+// Great Wonders, and the small ones each civilization can build.
+i18next.addResources('en', 'wonder', {
+  'SistineChapel.name': 'Sistine Chapel',
+  'UniversalSuffrage.name': 'Universal Suffrage',
+  'TheoryOfEvolution.name': 'Theory of Evolution',
+  'Longevity.name': 'Longevity',
+  'Internet.name': 'The Internet',
+  'TempleOfArtemis.name': 'Temple of Artemis',
+  'StatueOfZeus.name': 'Statue of Zeus',
+  'MausoleumOfMausollos.name': 'Mausoleum of Mausollos',
+  'KnightsTemplar.name': 'Knights Templar',
+  'HeroicEpic.name': 'Heroic Epic',
+  'IronWorks.name': 'Iron Works',
+  'ForbiddenPalace.name': 'Forbidden Palace',
+  'MilitaryAcademy.name': 'Military Academy',
+  'Pentagon.name': 'Pentagon',
+  'WallStreet.name': 'Wall Street',
+  'ApolloProgramme.name': 'Apollo Program',
+  'StrategicMissileDefence.name': 'Strategic Missile Defense',
+  'IntelligenceAgency.name': 'Intelligence Agency',
+  'BattlefieldMedicine.name': 'Battlefield Medicine',
+  'SecretPoliceHq.name': 'Secret Police HQ',
+});
+
+// Governments.
+i18next.addResources('en', 'government', {
+  'Fascism.name': 'Fascism',
+  'Feudalism.name': 'Feudalism',
+});
+
+// Levels.
+i18next.addResources('en', 'difficulty', {
+  'Regent.name': 'Regent',
+  'Monarch.name': 'Monarch',
+  'Demigod.name': 'Demigod',
+  'Sid.name': 'Sid',
+});
+
+// Parts of the spaceship.
+i18next.addResources('en', 'spaceship', {
+  'SpaceshipThrusters.name': 'SS Thrusters',
+  'SpaceshipEngine.name': 'SS Engine',
+  'SpaceshipDockingBay.name': 'SS Docking Bay',
+  'SpaceshipCockpit.name': 'SS Cockpit',
+  'SpaceshipFuelCells.name': 'SS Fuel Cells',
+  'SpaceshipLifeSupport.name': 'SS Life Support',
+  'SpaceshipStasisChamber.name': 'SS Stasis Chamber',
+  'SpaceshipStorage.name': 'SS Storage',
+  'SpaceshipPartyLounge.name': 'SS Party Lounge',
+  'SpaceshipCasing.name': 'SS Casing',
+});
+
+// Terrain and resources.
+i18next.addResources('en', 'world', {
+  'FloodPlain.name': 'Flood Plain',
+  'Volcano.name': 'Volcano',
+  'Coast.name': 'Coast',
+  'Sea.name': 'Sea',
+  'Feature.Saltpeter.name': 'Saltpeter',
+  'Feature.Rubber.name': 'Rubber',
+  'Feature.Aluminium.name': 'Aluminum',
+  'Feature.Uranium.name': 'Uranium',
+  'Feature.Dyes.name': 'Dyes',
+  'Feature.Incense.name': 'Incense',
+  'Feature.Cattle.name': 'Cattle',
+  'Feature.Sugar.name': 'Sugar',
+  'Feature.TropicalFruit.name': 'Tropical Fruit',
+  'Feature.Tobacco.name': 'Tobacco',
+});
+
+// Civilizations, and their leaders.
+i18next.addResources('en', 'civilization', {
+  'Japanese.name': 'Japanese',
+  'Japanese.nation': 'Japan',
+  'Japanese.plural': 'Japanese',
+  'Iroquois.name': 'Iroquois',
+  'Iroquois.nation': 'the Iroquois',
+  'Iroquois.plural': 'Iroquois',
+  'Viking.name': 'Viking',
+  'Viking.nation': 'Scandinavia',
+  'Viking.plural': 'Vikings',
+  'Ottoman.name': 'Ottoman',
+  'Ottoman.nation': 'the Ottoman Empire',
+  'Ottoman.plural': 'Ottomans',
+  'Arabian.name': 'Arabian',
+  'Arabian.nation': 'Arabia',
+  'Arabian.plural': 'Arabs',
+  'Korean.name': 'Korean',
+  'Korean.nation': 'Korea',
+  'Korean.plural': 'Koreans',
+  'Sumerian.name': 'Sumerian',
+  'Sumerian.nation': 'Sumer',
+  'Sumerian.plural': 'Sumerians',
+  'Hittite.name': 'Hittite',
+  'Hittite.nation': 'Hatti',
+  'Hittite.plural': 'Hittites',
+  'Dutch.name': 'Dutch',
+  'Dutch.nation': 'the Netherlands',
+  'Dutch.plural': 'Dutch',
+  'Portuguese.name': 'Portuguese',
+  'Portuguese.nation': 'Portugal',
+  'Portuguese.plural': 'Portuguese',
+  'Byzantine.name': 'Byzantine',
+  'Byzantine.nation': 'the Byzantine Empire',
+  'Byzantine.plural': 'Byzantines',
+  'Inca.name': 'Inca',
+  'Inca.nation': 'the Inca Empire',
+  'Inca.plural': 'Inca',
+  'Mayan.name': 'Mayan',
+  'Mayan.nation': 'the Maya cities',
+  'Mayan.plural': 'Maya',
+  'Leader.Cleopatra.name': 'Cleopatra',
+  'Leader.OttoVonBismarck.name': 'Otto von Bismarck',
+  'Leader.TokugawaIeyasu.name': 'Tokugawa Ieyasu',
+  'Leader.JoanOfArc.name': 'Joan of Arc',
+  'Leader.Hiawatha.name': 'Hiawatha',
+  'Leader.RagnarLodbrok.name': 'Ragnar Lodbrok',
+  'Leader.OsmanI.name': 'Osman I',
+  'Leader.HarunAlRashid.name': 'Harun al-Rashid',
+  'Leader.TaejoWangGeon.name': 'Taejo Wang Geon',
+  'Leader.Gilgamesh.name': 'Gilgamesh',
+  'Leader.MursiliI.name': 'Mursili I',
+  'Leader.WilliamOfOrange.name': 'William of Orange',
+  'Leader.HenryTheNavigator.name': 'Henry the Navigator',
+  'Leader.Theodora.name': 'Theodora',
+  'Leader.Pachacuti.name': 'Pachacuti',
+  'Leader.SmokeJaguar.name': 'Smoke Jaguar',
+});
+
+i18next.addResources('en', 'yield', {
+  'WarHappiness.name': 'Rallied to the war',
+  'WarUnhappiness.name': 'War weariness',
+});
+
+i18next.addResources('en', 'default', {
+  // The city screen's Culture section.
+  'City.heritage.gathered': `{{gathered, number}} ${yieldMark(
+    'Culture'
+  )}culture gathered`,
+  'City.heritage.next': `{{gathered, number}} ${yieldMark(
+    'Culture'
+  )}culture gathered: borders grow at {{next, number}}`,
+  'City.heritage.foreigners_one': '{{count, number}} citizen of the {{nation}}',
+  'City.heritage.foreigners_other':
+    '{{count, number}} citizens of the {{nation}}',
+  'City.heritage.foreigners_resisting_one':
+    '{{count, number}} citizen of the {{nation}}, resisting',
+  'City.heritage.foreigners_resisting_other':
+    '{{count, number}} citizens of the {{nation}}, {{resisting, number}} resisting',
+  // How the game ends that no other game here does.
+  'GameOver.culture.title': 'A culture without equal',
+  'GameOver.culture.body_you':
+    'The whole world looks to the {{nation}}. {{leader}} wins by culture, in {{year}}.',
+  'GameOver.culture.body_known':
+    'The whole world looks to the {{winner}}, who win by culture in {{year}}.',
+  'GameOver.culture.body_unknown':
+    'A civilization you never met has won by culture, in {{year}}.',
+  'GameOver.domination.title': 'Domination',
+  'GameOver.domination.body_you':
+    'Two thirds of the world’s land and of its people are yours. {{leader}} of the {{nation}} wins by domination, in {{year}}.',
+  'GameOver.domination.body_known':
+    'Two thirds of the world’s land and of its people belong to the {{winner}}, who win by domination in {{year}}.',
+  'GameOver.domination.body_unknown':
+    'A civilization you never met holds two thirds of the world, and wins by domination in {{year}}.',
+  'GameOver.diplomacy.title': 'The United Nations vote',
+  'GameOver.diplomacy.body_you':
+    'The nations of the world elect {{leader}} of the {{nation}} to lead them, in {{year}}.',
+  'GameOver.diplomacy.body_known':
+    'The nations of the world elect the leader of the {{winner}}, in {{year}}.',
+  'GameOver.diplomacy.body_unknown':
+    'The nations of the world elect a leader you never met, in {{year}}.',
+});
+
+const nation = (path: string): string =>
+  `$t(Generic.civilization-name.plural, { "civilization": "{{${path}.civilization._}}", "ns": "default" })`;
+
+// What a person is told of that only these rules have.
+i18next.addResources('en', 'notification', {
+  'Civ3.camp-scattered.title': 'Barbarian camp',
+  'Civ3.camp-scattered.body': `We have scattered a barbarian camp, and found {{gold, number}} ${yieldMark(
+    'Gold'
+  )}gold there.`,
+  'Civ3.golden-age.title': 'A golden age',
+  'Civ3.golden-age.body': `Our golden age begins. For 20 turns, every tile we work that makes ${yieldMark(
+    'Production'
+  )}shields or ${yieldMark('Trade')}trade makes one more.`,
+  'Civ3.golden-age.theirs.title': 'A golden age',
+  'Civ3.golden-age.theirs.body': `A golden age begins for the ${nation(
+    'player'
+  )}.`,
+  'Civ3.resistance.title': 'Resistance',
+  'Civ3.resistance.body_one':
+    'One citizen of {{- city, cityName}} resists our rule. More units there will calm the city sooner.',
+  'Civ3.resistance.body_other':
+    '{{count, number}} citizens of {{- city, cityName}} resist our rule. More units there will calm the city sooner.',
+  'Civ3.resistance-ended.title': 'Resistance ends',
+  'Civ3.resistance-ended.body':
+    'Nobody in {{- city, cityName}} resists our rule any more.',
+  'Civ3.joined-us.title': 'A city joins us',
+  'Civ3.joined-us.body': `The people of {{- city, cityName}} admire our culture, and leave the ${nation(
+    'originalPlayer'
+  )} to join us.`,
+  'Civ3.left-us.title': 'A city leaves us',
+  'Civ3.left-us.body': `The people of {{- city, cityName}} admire the culture of the ${nation(
+    'capturingPlayer'
+  )}, and leave us to join them.`,
+  'Civ3.uprising.title': 'Barbarian uprising',
+  'Civ3.uprising.body':
+    'Barbarians on horseback are riding out of every camp in the world.',
+  'Civ3.war-weary.title': 'The government falls',
+  'Civ3.war-weary.body':
+    'Our people are weary of war, and have brought the government down.',
+  'GoodyHut.action-performed.AbandonedVillage.title': 'Exploration',
+  'GoodyHut.action-performed.AbandonedVillage.body':
+    'The village has been empty for a long time.',
+  'GoodyHut.action-performed.RegionMap.title': 'Exploration',
+  'GoodyHut.action-performed.RegionMap.body':
+    'The villagers have shown us a map of the land around.',
+});

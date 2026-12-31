@@ -1,6 +1,7 @@
 // Civilization III's worker rules: what the worker client acts on, shows and scores that only its rules have. Imported by
 //  the plugin list once the plugins are in (`package.json`'s `civ-clone.rules`), as Civ1's and Civ2's are.
 
+import notifications from './notifications';
 import registerBuildingStyles from './buildingStyles';
 import { rating } from '@civ-clone/civ3/game-end/lib/scoring';
 import {
@@ -49,6 +50,7 @@ import addsNoResearch from './AdditionalData/addsNoResearch';
 import eraData, { era } from './AdditionalData/era';
 import { levelOf } from '@civ-clone/civ3/difficulty/level';
 import { wonderHistory } from '@civ-clone/civ3/wonder/lib/wonderHistory';
+import turnLimitsData from './AdditionalData/turnLimits';
 import uncollectedGoldData from './AdditionalData/uncollectedGold';
 import walledData, { walled } from './AdditionalData/walled';
 
@@ -74,7 +76,9 @@ export const civ3Rules: WorkerRules = {
       .entries()
       .filter((computer: Player) => callDue(dependencies, computer, person));
   },
-  notifications: [...globalWarmingNotices],
+  notifications: [...notifications, ...globalWarmingNotices],
+  // Told here, as a city can go over to another civilization of its own accord too.
+  replacesNotices: ['city:captured'],
   civilDisorder: (city) => civilDisorder(city) !== null,
   // Whether a rival's city is drawn walled, as last seen, as one's own is (`walled`, #688).
   walled: (city) => walled(city),
@@ -142,7 +146,8 @@ export const register = (): void => {
     warming(),
     eraData(),
     addsNoResearch(),
-    uncollectedGoldData()
+    uncollectedGoldData(),
+    turnLimitsData()
   );
   // The tradition each civilization's buildings are built in, for the 3D map.
   registerBuildingStyles();

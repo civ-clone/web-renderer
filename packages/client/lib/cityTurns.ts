@@ -17,15 +17,21 @@ export const turnsLeft = (
 ) => turnsAt(data, reduceKnownYield(yields, yieldName));
 
 // `turnsLeft`, at `net` a turn: for research, which can count for more than the cities' yields say (`researchPerTurn`).
+//  `turnLimits` are the fewest and most turns it can take from now, under rules that say (`PlayerResearch.turnLimits`).
 export const turnsAt = (
-  data: { cost: { value: number }; progress: { value: number } },
+  data: {
+    cost: { value: number };
+    progress: { value: number };
+    turnLimits?: { least: number; most: number };
+  },
   net: number
 ) => {
-  const remaining = data.cost.value - data.progress.value;
+  const remaining = data.cost.value - data.progress.value,
+    { least = 1, most = Infinity } = data.turnLimits ?? {};
 
   // Done at the end of the turn, whatever comes in: progress already covers the cost.
   if (remaining <= 0) {
-    return 1;
+    return Math.max(1, least);
   }
 
   // 0, which the translations say as `Never`, with nothing to spare or a shortfall: a starving city counted its
@@ -34,7 +40,7 @@ export const turnsAt = (
     return 0;
   }
 
-  return Math.max(1, Math.ceil(remaining / net));
+  return Math.max(1, least, Math.min(most, Math.ceil(remaining / net)));
 };
 
 export const buildTurns = (city: City) =>

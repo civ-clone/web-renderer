@@ -386,6 +386,8 @@ i18next.addResources('en', 'default', {
   'PluginSet.civ2': 'Civilization II, original rules',
   // Civ2's rules with the fixes of the original's slips, which a game can turn off one by one (M2d).
   'PluginSet.civ2-enhanced': 'Civilization II',
+  // Offered only where the page's address asks for it (`civ3Asked`).
+  'PluginSet.civ3': 'Civilization III (preview)',
   'ReleaseWindow.behind-the-scenes': 'Behind the scenes',
   'ReleaseWindow.external-changes': 'External changes',
   'ReleaseWindow.failed': 'The release notes could not be loaded.',

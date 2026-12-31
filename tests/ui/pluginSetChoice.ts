@@ -46,6 +46,7 @@ import ReplaceableTransport from '@civ-clone/ui-client/ReplaceableTransport';
 import Request from '@civ-clone/core-data-client/Request';
 import Transport from '@civ-clone/ui-client/Transport';
 import setupSwitch from '@civ-clone/ui-menus/lib/setupSwitch';
+import civ3Asked from '@civ-clone/ui-client/lib/civ3';
 import i18next from 'i18next';
 import {
   installTilesets,
@@ -62,6 +63,7 @@ import {
   requestGameSetupData,
   preselectedGame,
   setInstalledAddOns,
+  setAskedForSets,
   setUnofferedSets,
   setupGames,
   usableAddOns,
@@ -763,6 +765,32 @@ const civ2Metadata: PackMetadata = {
         'civ1-enhanced',
         'civ1-enhanced',
       ]
+    );
+
+    // One the page's address asks for (`?civ3=1`) is offered as any other game is.
+    setAskedForSets(['scenario']);
+
+    expect(
+      "a set New Game doesn't offer is offered where the page's address asks for it, and only that one",
+      gameChoices({
+        sets: [
+          { id: 'civ1-enhanced', tileset: null, original: null },
+          { id: 'scenario', tileset: 'civ2', original: null, offered: false },
+          { id: 'another', tileset: 'civ2', original: null, offered: false },
+        ],
+        default: 'civ1-enhanced',
+        chosen: null,
+      }).games.map(({ id }) => id),
+      ['civ1-enhanced', 'scenario']
+    );
+    setAskedForSets([]);
+
+    expect(
+      'the address asks for Civilization III with `civ3=1`, and nothing else does',
+      ['?civ3=1', '?a=b&civ3=1', '?civ3=0', '?civ3', '', '?civ31=1'].map(
+        civ3Asked
+      ),
+      [true, true, false, false, false, false]
     );
 
     // One that is an offered game's rules played another way names that game as its original, which stays a game.

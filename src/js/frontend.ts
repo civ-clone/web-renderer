@@ -17,6 +17,7 @@ import { setBuild } from '@civ-clone/ui-client/lib/build';
 import {
   setDefaultPluginSet,
   setInstalledAddOns,
+  setAskedForSets,
   setUnofferedSets,
 } from '@civ-clone/ui-menus/lib/pluginSets';
 import { setScenarios } from '@civ-clone/ui-menus/lib/scenarios';
@@ -48,6 +49,7 @@ import {
   saveFile,
 } from '@civ-clone/ui-menus/lib/savedGame';
 import { hasGameLink, openGameLink } from '@civ-clone/ui-network/lib/gameLink';
+import civ3Asked from '@civ-clone/ui-client/lib/civ3';
 import multiplayerAsked from '@civ-clone/ui-client/lib/multiplayer';
 import { refusalIn } from '@civ-clone/ui-network/lib/refusals';
 import prepareStart from '@civ-clone/ui-client/lib/startPreparation';
@@ -79,6 +81,10 @@ setInstalledAddOns(installedAddOns);
 // And which game a save is of when it needs no art of its own (#1193).
 setDefaultPluginSet(defaultSet);
 setUnofferedSets(unofferedSets);
+
+if (civ3Asked(window.location.search)) {
+  setAskedForSets(['civ3']);
+}
 // And the scenarios among those (#2353): the main menu offers Scenarios while there is one this page can draw.
 setScenarios(scenarios);
 // What the UI packages bring to the page (#1823), started in each game that has them.

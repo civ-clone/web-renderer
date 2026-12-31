@@ -1,0 +1,84 @@
+// What Civilization III's set (#2548) brings into a game besides its own rules. The packages of the
+//  advances it shares with the other games register their advance as they're loaded, so one it doesn't use would put
+//  that game's advance among Civilization III's: one nobody needs, at the price of one it has no entry for.
+
+import { advanceTable } from '@civ-clone/civ3/science/advanceTable';
+import { pluginSets } from '../../src/js/pluginSets';
+import { turnsAt } from '@civ-clone/ui-client/lib/cityTurns';
+
+const failures: string[] = [];
+let checks = 0,
+  finished = false;
+
+// A run that stops before it reports has checked nothing (#473).
+process.on('exit', (code: number): void => {
+  if (code === 0 && !finished) {
+    process.stderr.write('FAIL civ3Set: stopped before the checks ran\n');
+    process.exitCode = 1;
+  }
+});
+
+const set = pluginSets.sets.find(({ id }) => id === 'civ3'),
+  names = (classes: { name: string }[]): string[] =>
+    classes.map(({ name }) => name.replace(/Advance$/, '').toLowerCase()),
+  brings = (prefix: string, known: string[], others: string[] = []): void => {
+    const packages = (set?.plugins ?? [])
+      .filter((name) => name.startsWith(prefix))
+      .map((name) => name.slice(prefix.length));
+
+    checks++;
+
+    if (packages.length === 0) {
+      failures.push(`${prefix}*: none found in the set`);
+    }
+
+    packages
+      .filter((name) => !known.includes(name) && !others.includes(name))
+      .forEach((name) =>
+        failures.push(`${prefix}${name} is in the set, and Civ3 has no such`)
+      );
+  };
+
+brings(
+  '@civ-clone/base-science-advance-',
+  names(advanceTable.map(({ advance }) => advance)),
+  ['future-technology']
+);
+// An advance takes from 4 to 50 turns, which the turns shown for it keep to.
+(
+  [
+    [120, 0, 1, 50],
+    [120, 0, 40, 4],
+    [120, 0, 10, 12],
+    [120, 0, 0, 0],
+    [120, 120, 5, 4],
+  ] as const
+).forEach(([cost, progress, perTurn, expected]) => {
+  const turns = turnsAt(
+    {
+      cost: { value: cost },
+      progress: { value: progress },
+      turnLimits: { least: 4, most: 50 },
+    },
+    perTurn
+  );
+
+  checks++;
+
+  if (turns !== expected) {
+    failures.push(
+      `${progress} of ${cost} at ${perTurn} a turn: ${turns} turns, not ${expected}`
+    );
+  }
+});
+
+finished = true;
+
+if (failures.length > 0) {
+  process.stderr.write(
+    `FAIL civ3Set (${failures.length} of ${checks})\n${failures.join('\n')}\n`
+  );
+  process.exit(1);
+}
+
+process.stdout.write(`PASS civ3Set (${checks} checks)\n`);

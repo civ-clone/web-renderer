@@ -1,5 +1,5 @@
 // Every class a game can send the page by name has that name in the page's own words, in `en`, under the key and in
-//  the namespace the interface looks it up by: Civilization's and Civilization II's (M2a E2, #1008) units, advances,
+//  the namespace the interface looks it up by: those of Civilization, Civilization II (M2a E2, #1008) and Civilization III (#2548): units, advances,
 //  improvements, Wonders, governments, civilizations and their leaders, difficulty levels, terrains, terrain features
 //  (River among Civ2's) and tile improvements, and the units' actions. A name with no string is shown as its class name
 //  ("AlpineTrooper"), which is what this stops. The page loads every package's text whatever the game, as here.
@@ -34,8 +34,22 @@ import * as Civ2TileImprovements from '@civ-clone/civ2-world/TileImprovements';
 import * as Civ2UnitActions from '@civ-clone/civ2-unit/Actions';
 import * as Civ2Units from '@civ-clone/civ2-unit/Units';
 import * as Civ2Wonders from '@civ-clone/civ2-wonder/Wonders';
+import * as Civ3Advances from '@civ-clone/civ3/science/Advances';
+import * as Civ3Civilizations from '@civ-clone/civ3/civilization/Civilizations';
+import * as Civ3Difficulties from '@civ-clone/civ3/difficulty/Difficulties';
+import * as Civ3Governments from '@civ-clone/civ3/government/Governments';
+import * as Civ3Improvements from '@civ-clone/civ3/city-improvement/CityImprovements';
+import * as Civ3Leaders from '@civ-clone/civ3/civilization/Leaders';
+import * as Civ3SpaceshipParts from '@civ-clone/civ3/spaceship/Parts';
+import * as Civ3TerrainFeatures from '@civ-clone/civ3/world/TerrainFeatures';
+import * as Civ3Terrains from '@civ-clone/civ3/world/Terrains';
+import * as Civ3TileImprovements from '@civ-clone/civ3/world/TileImprovements';
+import * as Civ3UnitActions from '@civ-clone/civ3/unit/Actions';
+import * as Civ3Units from '@civ-clone/civ3/unit/Units';
+import * as Civ3Wonders from '@civ-clone/civ3/wonder/Wonders';
 import * as WorldCivilizations from '@civ-clone/civilizations/Civilizations';
 import * as WorldLeaders from '@civ-clone/civilizations/Leaders';
+import { smallWonderTable } from '@civ-clone/civ3/wonder/smallWonderTable';
 import { catalogue } from '@civ-clone/civilizations/catalogue';
 
 let finished = false;
@@ -54,6 +68,9 @@ type Classes = { [name: string]: unknown };
 const addOnCivilizations: Classes = Object.fromEntries(
     catalogue.map(([Civilization]) => [Civilization.name, Civilization])
   ),
+  civ3SmallWonders: Classes = Object.fromEntries(
+    smallWonderTable.map(({ building }) => [building.name, building])
+  ),
   addOnLeaders: Classes = Object.fromEntries(
     catalogue.flatMap(([, leaders]) =>
       leaders.map((Leader) => [Leader.name, Leader])
@@ -62,31 +79,47 @@ const addOnCivilizations: Classes = Object.fromEntries(
 
 // What the interface looks each kind of class up by: a key made from the class's name, in a namespace.
 const kinds: [string, string, (name: string) => string[], Classes[]][] = [
-  ['unit', 'unit', (name) => [`${name}.name`], [Civ1Units, Civ2Units]],
+  [
+    'spaceship part',
+    'spaceship',
+    (name) => [`${name}.name`],
+    [Civ3SpaceshipParts],
+  ],
+  [
+    'unit',
+    'unit',
+    (name) => [`${name}.name`],
+    [Civ1Units, Civ2Units, Civ3Units],
+  ],
   [
     'unit action',
     'unit',
     (name) => [`Action.${name}.name`],
-    [Civ1UnitActions, Civ2UnitActions],
+    [Civ1UnitActions, Civ2UnitActions, Civ3UnitActions],
   ],
   [
     'advance',
     'science',
     (name) => [`${name}.name`],
-    [Civ1Advances, Civ2Advances],
+    [Civ1Advances, Civ2Advances, Civ3Advances],
   ],
   [
     'improvement',
     'city',
     (name) => [`Improvement.${name}.name`],
-    [Civ1Improvements, Civ2Improvements],
+    [Civ1Improvements, Civ2Improvements, Civ3Improvements],
   ],
-  ['Wonder', 'wonder', (name) => [`${name}.name`], [Civ1Wonders, Civ2Wonders]],
+  [
+    'Wonder',
+    'wonder',
+    (name) => [`${name}.name`],
+    [Civ1Wonders, Civ2Wonders, Civ3Wonders, civ3SmallWonders],
+  ],
   [
     'government',
     'government',
     (name) => [`${name}.name`],
-    [Civ1Governments, Civ2Governments],
+    [Civ1Governments, Civ2Governments, Civ3Governments],
   ],
   [
     'civilization',
@@ -97,37 +130,38 @@ const kinds: [string, string, (name: string) => string[], Classes[]][] = [
       WorldCivilizations,
       addOnCivilizations,
       Civ2Civilizations,
+      Civ3Civilizations,
     ],
   ],
   [
     'leader',
     'civilization',
     (name) => [`Leader.${name}.name`],
-    [Civ1Leaders, WorldLeaders, addOnLeaders, Civ2Leaders],
+    [Civ1Leaders, WorldLeaders, addOnLeaders, Civ2Leaders, Civ3Leaders],
   ],
   [
     'difficulty level',
     'difficulty',
     (name) => [`${name}.name`],
-    [Civ1Difficulties, Civ2Difficulties],
+    [Civ1Difficulties, Civ2Difficulties, Civ3Difficulties],
   ],
   [
     'terrain',
     'world',
     (name) => [`${name}.name`],
-    [Civ1Terrains, Civ2Terrains],
+    [Civ1Terrains, Civ2Terrains, Civ3Terrains],
   ],
   [
     'terrain feature',
     'world',
     (name) => [`Feature.${name}.name`],
-    [Civ1TerrainFeatures, Civ2TerrainFeatures],
+    [Civ1TerrainFeatures, Civ2TerrainFeatures, Civ3TerrainFeatures],
   ],
   [
     'tile improvement',
     'world',
     (name) => [`Improvement.${name}.name`],
-    [Civ1TileImprovements, Civ2TileImprovements],
+    [Civ1TileImprovements, Civ2TileImprovements, Civ3TileImprovements],
   ],
 ];
 
