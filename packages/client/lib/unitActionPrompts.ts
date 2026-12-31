@@ -495,7 +495,8 @@ const confirmSneak = (action: UnitAction, perform: Perform): void => {
     title: plainText(
       undeclaredActions.includes(name)
         ? 'UndeclaredAttack.title'
-        : 'SneakAttack.title'
+        : 'SneakAttack.title',
+      { context: asked(action).treaty ?? '' }
     ),
     text: undeclaredActions.includes(name)
       ? plainText('UndeclaredAttack.body', {

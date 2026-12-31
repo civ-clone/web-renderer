@@ -827,6 +827,7 @@
     "@civ-clone/base-terrain-properties": "^0.1.0",
     "@civ-clone/base-terrain-yield-production": "^0.1.0",
     "@civ-clone/base-terrain-yield-trade": "^0.1.0",
+    "@civ-clone/base-territory": "^0.1.0",
     "@civ-clone/base-tile-improvement-farmland": "^0.1.0",
     "@civ-clone/base-tile-improvement-irrigation": "^0.1.0",
     "@civ-clone/base-tile-improvement-mine": "^0.1.0",

@@ -569,6 +569,7 @@ i18next.addResources('en', 'default', {
   'Senate.overruled': 'Overruled by the Senate. Action canceled.',
   'Senate.title': 'The Senate',
   'SneakAttack.title': 'Sneak attack?',
+  'SneakAttack.title_standing-peace': 'At peace',
   'SneakAttack.body': `Are you sure you want to attack {{nation}}? (This will terminate your current peace treaty)`,
   // The same under a ceasefire (Civ2's rules, #2439).
   'SneakAttack.body_ceasefire': `Are you sure you want to attack {{nation}}? (This will break your ceasefire)`,
