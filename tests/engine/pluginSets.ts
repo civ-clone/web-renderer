@@ -2167,9 +2167,9 @@ if (scenario !== null) {
     fromPluginRepositories = [...pluginRepositories.keys()];
 
   expect(
-    'civ.one installs the 65 packages of Religion, Natural Wonders, Promotions, Culture, Upgrades, Strategic resources, Deals, Civilizations, City states, Great people and Three Kingdoms from their own repositories',
+    'civ.one installs the 66 packages of Religion, Natural Wonders, Promotions, Culture, Upgrades, Strategic resources, Deals, Civilizations, City states, Great people and Three Kingdoms from their own repositories',
     fromPluginRepositories.length,
-    65
+    66
   );
   expect(
     "a set loads a package from a plugin's repository only where it says so, by name: Civ2's Leonardo's Workshop, which is the Upgrades plugin's, and Civilization III's culture yield, which is the Culture plugin's",

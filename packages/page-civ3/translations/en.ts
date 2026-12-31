@@ -594,3 +594,21 @@ i18next.addResources('en', 'notification', {
   'GoodyHut.action-performed.RegionMap.body':
     'The villagers have shown us a map of the land around.',
 });
+
+// What a person is asked.
+i18next.addResources('en', 'default', {
+  'ChooseFromList.research.free-advance.title': 'A free advance',
+  'ChooseFromList.research.free-advance.body':
+    'Our wise ones can teach us one advance at once. Which shall it be?',
+  'ChooseFromList.research.free-advance.choice':
+    '$t({{value._}}.name, { "defaultValue": "{{value._}}", "ns": "science" })',
+  'ChoiceWindow.ChooseFromList.research.free-advance.primary':
+    'Learn {{- choice}}',
+  'ChooseFromList.united-nations.vote.title': 'The United Nations vote',
+  'ChooseFromList.united-nations.vote.body':
+    'Whoever more than half of the world’s leaders vote for wins the game. Whom do we vote for?',
+  'ChooseFromList.united-nations.vote.choice':
+    'The $t(Generic.civilization-name.plural, { "civilization": "{{value.civilization._}}", "ns": "default" })',
+  'ChooseFromList.united-nations.vote.none': 'Nobody',
+  'ChoiceWindow.ChooseFromList.united-nations.vote.primary': 'Cast our vote',
+});

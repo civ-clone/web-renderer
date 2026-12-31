@@ -50,6 +50,8 @@ const choicesOf = (...names: string[]) =>
 const run = async (): Promise<void> => {
   await i18next.init({ ...i18nOptions, lng: 'en' });
   await import('./lib/strings');
+  // The names of civilizations are the page's.
+  i18next.addResource('en', 'civilization', 'Roman.plural', 'Romans');
 
   const civilizations = { key: 'choose-civilization', data: null },
     peoples = listOf(
@@ -152,6 +154,38 @@ const run = async (): Promise<void> => {
     'and the question over it',
     levels.body,
     'This game was saved before there were difficulty levels. Which level should it be played at?'
+  );
+
+  const vote = listOf(
+    choiceModel({
+      key: 'united-nations.vote',
+      choices: [
+        {
+          id: 'them',
+          value: { _: 'Player', civilization: { _: 'Roman' } },
+        },
+        { id: 'none', value: null },
+      ],
+    })
+  );
+
+  expect(
+    'none of the others can be a choice, and says so',
+    vote.rows.map(({ label, value }) => [value, label]),
+    [
+      ['them', 'The Romans'],
+      ['none', 'Nobody'],
+    ]
+  );
+  expect(
+    'and an advance that comes free is one of a list of advances',
+    listOf(
+      choiceModel({
+        key: 'research.free-advance',
+        choices: choicesOf('Alphabet', 'Pottery'),
+      })
+    ).advanceOf('id-Pottery'),
+    'Pottery'
   );
 
   const talk = (...choices: ReturnType<typeof answerBy>[]) => {

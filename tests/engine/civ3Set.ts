@@ -83,9 +83,9 @@ brings(
   }
 });
 
-// Only `?civ3=1` lists it (`civ3Asked`), and no add-on has been fitted to these rules yet: Culture's own rules are
-//  theirs too, and can't be loaded beside them.
-checks += 2;
+// Only `?civ3=1` lists it (`civ3Asked`). Deals is the one add-on fitted to these rules yet, and on unless it's unticked:
+//  it is where the treaties are made. Culture's own rules are theirs too, and can't be loaded beside them.
+checks += 3;
 
 if (set?.offered !== false) {
   failures.push('New Game offers the set to everybody');
@@ -95,8 +95,12 @@ const tickable = pluginSets.addOns
   .filter(({ sets }) => sets.includes('civ3'))
   .map(({ id }) => id);
 
-if (tickable.length > 0) {
+if (tickable.join() !== 'deals') {
   failures.push(`add-ons can be ticked with it: ${tickable.join(', ')}`);
+}
+
+if (set?.defaultAddOns.join() !== 'deals') {
+  failures.push(`add-ons ticked to begin with: ${set?.defaultAddOns}`);
 }
 
 // A city of ours gone over to another culture is told once, as that, and one taken by force once, as a capture.
