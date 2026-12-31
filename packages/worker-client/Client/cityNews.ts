@@ -41,9 +41,9 @@ export type CityNews = {
   abandoned: boolean;
   // Plundered in its capture, if it was (#1612).
   plundered: CityPlunder | null;
-  // It left us for the barbarians, incited or of its own accord, and is told as declaring independence (#1712): no
-  //  capture.
-  independent: boolean;
+  // Its loss has a notice of its own, so it isn't told as a capture too: it left us for the barbarians, incited or of
+  //  its own accord, and is told as declaring independence (#1712), or a rule set's notice says how it went (`told`).
+  told: boolean;
 };
 
 // A defender of ours lost to `attack`, and the city that shrank for it, if one has. `tell` words the one notice.
@@ -63,10 +63,7 @@ export const cityNewsNotifications = (
   const notifications: Notification[] = [];
 
   entries.forEach(
-    ([
-      city,
-      { ours, lost, famine, famineUnitLost, abandoned, independent },
-    ]) => {
+    ([city, { ours, lost, famine, famineUnitLost, abandoned, told }]) => {
       // A loss, which outweighs a famine in the same call.
       if (lost !== null) {
         if (!owns(lost.from)) {
@@ -97,7 +94,7 @@ export const cityNewsNotifications = (
         }
 
         // Told already, as `city:incited` is (`Client/notifications/diplomat.ts`).
-        if (independent) {
+        if (told) {
           return;
         }
 
@@ -188,7 +185,7 @@ export class CityNewsCollector {
         famineUnitLost: null,
         abandoned: false,
         plundered: null,
-        independent: false,
+        told: false,
       });
     }
 
@@ -218,6 +215,11 @@ export class CityNewsCollector {
     defender.city = city;
 
     return true;
+  }
+
+  // The loss of `city` in the engine call under way is told by the caller, in words of its own.
+  told(city: City): void {
+    this.of(city).told = true;
   }
 
   // Whether `city` was abandoned in the engine call under way (#969), without making news of it.

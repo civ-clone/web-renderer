@@ -1,0 +1,156 @@
+// What Civilization III's set (#2548) brings into a game besides its own rules. The packages of the
+//  advances it shares with the other games register their advance as they're loaded, so one it doesn't use would put
+//  that game's advance among Civilization III's: one nobody needs, at the price of one it has no entry for.
+
+import { advanceTable } from '@civ-clone/civ3/science/advanceTable';
+import City from '@civ-clone/core-city/City';
+import { CityNewsCollector } from '@civ-clone/ui-worker-client/Client/cityNews';
+import Notification from '@civ-clone/ui-protocol/Notification';
+import { NotificationContext } from '@civ-clone/ui-worker-client/workerRules';
+import Player from '@civ-clone/core-player/Player';
+import { Revolt } from '@civ-clone/civ3/unit/lib/revolt';
+import notifications from '@civ-clone/ui-rules-civ3/notifications';
+import { pluginSets } from '../../src/js/pluginSets';
+import { turnsAt } from '@civ-clone/ui-client/lib/cityTurns';
+
+const failures: string[] = [];
+let checks = 0,
+  finished = false;
+
+// A run that stops before it reports has checked nothing (#473).
+process.on('exit', (code: number): void => {
+  if (code === 0 && !finished) {
+    process.stderr.write('FAIL civ3Set: stopped before the checks ran\n');
+    process.exitCode = 1;
+  }
+});
+
+const set = pluginSets.sets.find(({ id }) => id === 'civ3'),
+  names = (classes: { name: string }[]): string[] =>
+    classes.map(({ name }) => name.replace(/Advance$/, '').toLowerCase()),
+  brings = (prefix: string, known: string[], others: string[] = []): void => {
+    const packages = (set?.plugins ?? [])
+      .filter((name) => name.startsWith(prefix))
+      .map((name) => name.slice(prefix.length));
+
+    checks++;
+
+    if (packages.length === 0) {
+      failures.push(`${prefix}*: none found in the set`);
+    }
+
+    packages
+      .filter((name) => !known.includes(name) && !others.includes(name))
+      .forEach((name) =>
+        failures.push(`${prefix}${name} is in the set, and Civ3 has no such`)
+      );
+  };
+
+brings(
+  '@civ-clone/base-science-advance-',
+  names(advanceTable.map(({ advance }) => advance)),
+  ['future-technology']
+);
+// An advance takes from 4 to 50 turns, which the turns shown for it keep to.
+(
+  [
+    [120, 0, 1, 50],
+    [120, 0, 40, 4],
+    [120, 0, 10, 12],
+    [120, 0, 0, 0],
+    [120, 120, 5, 4],
+  ] as const
+).forEach(([cost, progress, perTurn, expected]) => {
+  const turns = turnsAt(
+    {
+      cost: { value: cost },
+      progress: { value: progress },
+      turnLimits: { least: 4, most: 50 },
+    },
+    perTurn
+  );
+
+  checks++;
+
+  if (turns !== expected) {
+    failures.push(
+      `${progress} of ${cost} at ${perTurn} a turn: ${turns} turns, not ${expected}`
+    );
+  }
+});
+
+// Only `?civ3=1` lists it (`civ3Asked`), and no add-on has been fitted to these rules yet: Culture's own rules are
+//  theirs too, and can't be loaded beside them.
+checks += 2;
+
+if (set?.offered !== false) {
+  failures.push('New Game offers the set to everybody');
+}
+
+const tickable = pluginSets.addOns
+  .filter(({ sets }) => sets.includes('civ3'))
+  .map(({ id }) => id);
+
+if (tickable.length > 0) {
+  failures.push(`add-ons can be ticked with it: ${tickable.join(', ')}`);
+}
+
+// A city of ours gone over to another culture is told once, as that, and one taken by force once, as a capture.
+const told = async (cause: unknown): Promise<string[]> => {
+  const [us, rival] = [{}, {}] as unknown as Player[],
+    city = { player: () => rival } as unknown as City,
+    keys: string[] = [],
+    notify = (notification: Notification): void => {
+      keys.push(notification.key());
+    },
+    cityNews = new CityNewsCollector(() => us, notify),
+    [, captured] = notifications.find(([event]) => event === 'city:captured')!,
+    notice = (captured as (...args: unknown[]) => Notification | null)(
+      {
+        cityNews,
+        view: { owns: (player: Player) => player === us },
+      } as unknown as NotificationContext,
+      city,
+      rival,
+      us,
+      cause
+    );
+
+  if (notice !== null) {
+    notify(notice);
+  }
+
+  // As `city:lost` is heard, after the capture's own event and in the same call.
+  cityNews.of(city).lost = { from: us, by: rival, destroyed: false };
+  await Promise.resolve();
+
+  return keys;
+};
+
+(async () => {
+  for (const [cause, expected] of [
+    [new Revolt(), 'Civ3.left-us'],
+    [undefined, 'City.captured-from-us'],
+  ] as const) {
+    const keys = await told(cause);
+
+    checks++;
+
+    if (keys.join() !== expected) {
+      failures.push(
+        `a city lost is told as ${keys.join(', ')}, not ${expected}`
+      );
+    }
+  }
+
+  finished = true;
+
+  if (failures.length > 0) {
+    process.stderr.write(
+      `FAIL civ3Set (${failures.length} of ${checks})\n${failures.join('\n')}\n`
+    );
+    process.exit(1);
+  }
+
+  process.stdout.write(`PASS civ3Set (${checks} checks)\n`);
+})();

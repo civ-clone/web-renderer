@@ -464,7 +464,7 @@ export const registerPatchEvents = (
   //  isn't told as a capture too. The engine says this after `city:lost`, in the same call, which the news waits for.
   on('city:incited', (city: City, inciter: Player, originalPlayer: Player) => {
     if (ctx.view.owns(originalPlayer) && isBarbarian(inciter)) {
-      ctx.cityNews.of(city).independent = true;
+      ctx.cityNews.of(city).told = true;
     }
   });
 

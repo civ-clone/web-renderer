@@ -87,6 +87,14 @@ export const setUnofferedSets = (ids: string[]): void => {
   unofferedSets = [...ids];
 };
 
+// Those of them this page offers all the same, as its address asks for them (`?civ3=1`).
+let askedForSets: string[] = [];
+
+/** Says which of the sets New Game doesn't offer this page does. None, unless it says so. */
+export const setAskedForSets = (ids: string[]): void => {
+  askedForSets = [...ids];
+};
+
 /**
  * The ids of every art pack that is installed: those imported, and those that ship with civ.one, which are installed
  *  until their sheet fails to load (`installPacks`), whether or not it has been fetched yet.
@@ -123,7 +131,9 @@ export const gameChoices = ({
   chosenAddOns,
   chosenAlso,
 }: PluginSetsAnswer): GameChoices => {
-  const sets = every.filter(({ offered }) => offered !== false),
+  const sets = every.filter(
+      ({ id, offered }) => offered !== false || askedForSets.includes(id)
+    ),
     originals = new Set(
       sets.flatMap(({ original }) =>
         typeof original === 'string' ? [original] : []

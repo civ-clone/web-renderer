@@ -34,7 +34,10 @@ export type NotificationContext = Pick<
 > & {
   // Whether a city was abandoned in the engine call under way, whose Settlers aren't told as a build complete (#969);
   //  and a defender lost, told once that call is over, with the city that shrank for it (#2288).
-  cityNews: Pick<CityNewsCollector, 'abandoned' | 'lostDefender' | 'shrankFor'>;
+  cityNews: Pick<
+    CityNewsCollector,
+    'abandoned' | 'lostDefender' | 'shrankFor' | 'told'
+  >;
 };
 
 // An engine event's arguments as the notice it is told as, or `null` for none. A build complete can be two: the

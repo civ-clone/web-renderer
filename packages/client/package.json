@@ -151,7 +151,8 @@
     "./lib/worldChoices": "./lib/worldChoices.ts",
     "./lib/worldSizes": "./lib/worldSizes.ts",
     "./lib/yearLabel": "./lib/yearLabel.ts",
-    "./lib/yieldMap": "./lib/yieldMap.ts"
+    "./lib/yieldMap": "./lib/yieldMap.ts",
+    "./lib/civ3": "./lib/civ3.ts"
   },
   "peerDependencies": {
     "@civ-clone/core-data-client": "^0.1.2",

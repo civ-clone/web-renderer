@@ -50,7 +50,15 @@ export const specifiersOf = (source: string): string[] =>
 export const importsOf = (path: string): string[] => [
   ...new Set(
     specifiersOf(readFileSync(path, 'utf8'))
-      .filter((spec) => spec.startsWith('.') || spec.startsWith(scope))
+      .filter(
+        (spec) =>
+          spec.startsWith('.') ||
+          // Not a UI package from outside, which an add-on brings (`@civ-clone/ui-culture`).
+          (spec.startsWith(scope) &&
+            existsSync(
+              join(packagesRoot, spec.slice(scope.length).split('/')[0])
+            ))
+      )
       .map((spec) => {
         const base = spec.startsWith(scope)
           ? join(packagesRoot, spec.slice(scope.length))
