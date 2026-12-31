@@ -150,3 +150,115 @@ export const scienceMark: OrderMark = {
     '....KKK....',
   ],
 };
+
+/** Build an outpost: a lookout on its legs. */
+export const outpostMark: OrderMark = {
+  colours,
+  small: ['KKKKKK', 'KYYYYK', 'KKKKKK', '.K..K.', '.KKKK.', 'K....K'],
+  large: [
+    '..KKKKKKK..',
+    '.KRRRRRRRK.',
+    'KKKKKKKKKKK',
+    '.KYYKYKYYK.',
+    '.KYYYYYYYK.',
+    '.KKKKKKKKK.',
+    '..KY...YK..',
+    '..KKYYYKK..',
+    '.KY.KKK.YK.',
+    '.KYKY.YKYK.',
+    'KYK.....KYK',
+  ],
+};
+
+/** Build a radar tower: a dish on a mast. */
+export const radarTowerMark: OrderMark = {
+  colours,
+  small: ['KK..K.', 'KBKK.K', 'KBBK..', '.KKBK.', '..KYK.', '.KYYYK'],
+  large: [
+    'KKK....K...',
+    'KBBK..K.K..',
+    'KBBBKK...K.',
+    '.KBBBK.K..K',
+    '.KBBBBK.K.K',
+    '..KBBBBK...',
+    '...KKBBK...',
+    '.....KYK...',
+    '....KYYYK..',
+    '....KYKYK..',
+    '...KKKKKKK.',
+  ],
+};
+
+/** Build an airfield: an aircraft on a runway. */
+export const airfieldMark: OrderMark = {
+  colours,
+  small: ['..KK..', '.KBBK.', 'KBBBBK', '.KBBK.', '.KBBK.', 'KKKKKK'],
+  large: [
+    '.....K.....',
+    '....KBK....',
+    '....KBK....',
+    '.KKKKBKKKK.',
+    'KBBBBBBBBBK',
+    '.KKKKBKKKK.',
+    '....KBK....',
+    '...KBBBK...',
+    '...KKKKK...',
+    'KYYKYYYKYYK',
+    'KKKKKKKKKKK',
+  ],
+};
+
+/** Build a barricade: crossed stakes. */
+export const barricadeMark: OrderMark = {
+  colours,
+  small: ['K....K', 'YK..KY', '.YKKY.', '.KYYK.', 'KYKKYK', 'YK..KY'],
+  large: [
+    'KK.......KK',
+    'KYK.....KYK',
+    '.KYK...KYK.',
+    '..KYK.KYK..',
+    'KKKKYKYKKKK',
+    'KYYYYYYYYYK',
+    'KKKKYKYKKKK',
+    '..KYK.KYK..',
+    '.KYK...KYK.',
+    'KYK.....KYK',
+    'KK.......KK',
+  ],
+};
+
+/** Fly over and look: an eye. */
+export const lookMark: OrderMark = {
+  colours,
+  small: ['.KKKK.', 'KBBBBK', 'KBKKBK', 'KBKKBK', 'KBBBBK', '.KKKK.'],
+  large: [
+    '...KKKKK...',
+    '.KKBBBBBKK.',
+    'KBBBKKKBBBK',
+    'KBBKYYYKBBK',
+    'KBBKYKYKBBK',
+    'KBBKYYYKBBK',
+    'KBBBKKKBBBK',
+    '.KKBBBBBKK.',
+    '...KKKKK...',
+  ],
+};
+
+/** A precision strike: a cross on its target. */
+export const preciseMark: OrderMark = {
+  colours,
+  small: ['..KK..', '.KRRK.', 'KRKKRK', 'KRKKRK', '.KRRK.', '..KK..'],
+  large: [
+    '....KKK....',
+    '....KRK....',
+    '..KKKRKKK..',
+    '.KRRKRKRRK.',
+    'KKRKKKKKRKK',
+    'KRRRK.KRRRK',
+    'KKRKKKKKRKK',
+    '.KRRKRKRRK.',
+    '..KKKRKKK..',
+    '....KRK....',
+    '....KKK....',
+  ],
+};

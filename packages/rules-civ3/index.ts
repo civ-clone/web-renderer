@@ -12,7 +12,7 @@ import {
   DraftCitizen,
   HurryWithCitizens,
 } from '@civ-clone/civ3/city-orders/PlayerActions';
-import actionTargets from './AdditionalData/actionTargets';
+import { actionTargets, pillageTargets } from './AdditionalData/actionTargets';
 import peopleOrders from './AdditionalData/peopleOrders';
 import {
   handleCompleteProduction,
@@ -160,6 +160,7 @@ export const register = (): void => {
     uncollectedGoldData(),
     turnLimitsData(),
     actionTargets(),
+    pillageTargets(),
     peopleOrders()
   );
   // The tradition each civilization's buildings are built in, for the 3D map.

@@ -6,6 +6,7 @@ import {
 import Colony from '@civ-clone/civ3/colonies/Colony';
 import City from '@civ-clone/core-city/City';
 import Player from '@civ-clone/core-player/Player';
+import { Structure } from '@civ-clone/civ3/structures/Structure';
 import Tile from '@civ-clone/core-world/Tile';
 import { holderOf } from '@civ-clone/core-territory/TileOwner';
 import type { Target } from '@civ-clone/civ3/bombard/lib/targets';
@@ -37,6 +38,23 @@ const hitOf = (target: Target): { key: string; data: object } =>
         data: { hit: { _: target.improvement.sourceClass().name } },
       }
     : { key: 'unit', data: { hit: { _: target.unit.sourceClass().name } } };
+
+/** That a structure was lost to `other`'s borders, or gained from them: named only where the person has met them. */
+const structureNotice = (
+  ctx: NotificationContext,
+  what: 'lost' | 'gained',
+  structure: Structure,
+  other: Player | null
+): Notification => {
+  const known = other !== null && ctx.hasMet(other),
+    tile = structure.tile();
+
+  return new Notification(`Civ3.structure.${what}${known ? '' : '.unmet'}`, {
+    hit: { _: structure.sourceClass().name },
+    at: { x: tile.x(), y: tile.y() },
+    ...(known ? { player: other } : {}),
+  });
+};
 
 // What Civilization III's rules tell a person of that no other game's have: a golden age, a city that goes over to another
 //  culture or resists its new owner, a war its people are weary of, and the barbarians' camps. A civilization the person
@@ -158,7 +176,8 @@ export const notifications: NotificationTable = [
         target.kind === 'unit'
           ? target.unit.player()
           : target.kind === 'improvement'
-          ? target.improvement instanceof Colony
+          ? target.improvement instanceof Colony ||
+            target.improvement instanceof Structure
             ? target.improvement.player()
             : holderOf(to)
           : (target.kind === 'citizen'
@@ -294,6 +313,45 @@ export const notifications: NotificationTable = [
                 : {}),
             }
           )
+        : null,
+  ],
+  // An outpost, a radar tower or an airfield of ours that another civilization's borders reached, or that nobody is left to
+  //  hold; and an airfield that came to us with the land.
+  [
+    'structure:lost',
+    (ctx: NotificationContext, structure: Structure, holder: Player | null) =>
+      ctx.view.owns(structure.player())
+        ? structureNotice(ctx, 'lost', structure, holder)
+        : null,
+  ],
+  [
+    'structure:taken',
+    (ctx: NotificationContext, structure: Structure, loser: Player) =>
+      ctx.view.owns(loser)
+        ? structureNotice(ctx, 'lost', structure, structure.player())
+        : ctx.view.owns(structure.player())
+        ? structureNotice(ctx, 'gained', structure, loser)
+        : null,
+  ],
+  // The one that flew it sees what it saw.
+  [
+    'unit:reconnoitred',
+    (ctx: NotificationContext, unit: Unit, tile: Tile) =>
+      ctx.view.owns(unit.player()) && unit.destroyed()
+        ? new Notification('Civ3.bombard.shot-down', {
+            by: { _: unit.sourceClass().name },
+            at: { x: tile.x(), y: tile.y() },
+          })
+        : null,
+  ],
+  [
+    'unit:disease',
+    (ctx: NotificationContext, unit: Unit, tile: Tile) =>
+      ctx.view.owns(unit.player())
+        ? new Notification('Civ3.unit-disease', {
+            by: { _: unit.sourceClass().name },
+            at: { x: tile.x(), y: tile.y() },
+          })
         : null,
   ],
   ['barbarians:era-uprising', () => new Notification('Civ3.uprising', {})],

@@ -29,6 +29,8 @@ const standing = (name: string, height: number): Kept => ({
     height: TALL,
     y: TALL - height,
   }),
+  // One on a canvas a tile high and half as much again above and below, for the tile's part of it.
+  tower = (name: string): Kept => ({ name, ...TILE, y: -TILE.height / 2 }),
   // The pictures of a terrain that doesn't join, large, small and pines, in one list from 1.
   scattered: [RegExp, string, { [kind: string]: number }][] = [
     [
@@ -44,7 +46,7 @@ const standing = (name: string, height: number): Kept => ({
     [/^terrain\/marsh\/(large|small)-(\d+)$/, 'marsh', { large: 1, small: 9 }],
   ],
   // One of several pictures that the map draws only one of.
-  single: { [name: string]: string } = {
+  single: { [name: string]: string | Kept[] } = {
     'improvements/mine': 'improvements/mine',
     'improvements/pollution/0': 'improvements/pollution',
     'improvements/irrigation/grassland/isolated': 'improvements/irrigation',
@@ -56,7 +58,14 @@ const standing = (name: string, height: number): Kept => ({
     // The stone that marks grassland which gives a shield.
     'terrain/details/3': 'resources/shield',
     // Behind which a fortified unit stands.
-    'improvements/barricade/0': 'map/fortify',
+    'improvements/barricade/0': [
+      { name: 'map/fortify' },
+      { name: 'improvements/barricade' },
+    ],
+    'improvements/airfield/modern': 'improvements/airfield',
+    // On twice a tile's height, which neither fills.
+    'improvements/outpost/0': [tower('improvements/outpost')],
+    'improvements/radar-tower': [tower('improvements/radartower')],
   },
   sizes = ['town', 'city', 'metropolis'],
   // Each kind of ground's whole tile, for one that's drawn on its own: a picture with it at every corner.
@@ -161,7 +170,9 @@ export const keptAs = ({
         ];
   }
 
-  return single[name] === undefined ? [] : [{ name: single[name]! }];
+  const kept = single[name] ?? [];
+
+  return typeof kept === 'string' ? [{ name: kept }] : kept;
 };
 
 /**
