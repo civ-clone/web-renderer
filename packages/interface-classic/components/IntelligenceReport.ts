@@ -170,7 +170,7 @@ export const renderIntelligenceRow = (
             status: status.text,
           })
         ),
-    // How they feel toward us, where the rules keep it (Civ2's).
+    // How they feel toward us, where the rules keep it (Civ2's, Civ3's).
     ...(row.attitude === null
       ? []
       : [

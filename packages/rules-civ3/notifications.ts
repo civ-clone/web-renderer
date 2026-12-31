@@ -131,6 +131,36 @@ export const notifications: NotificationTable = [
     },
   ],
   [
+    'city:ransacked',
+    (
+      ctx: NotificationContext,
+      city: City,
+      _barbarians: Player,
+      { gold, shields }: { gold: number; shields: number }
+    ) => {
+      if (!ctx.view.owns(city.player())) {
+        return null;
+      }
+
+      // Either is told only where there was something to take.
+      const what = gold > 0 ? '.gold' : shields > 0 ? '.shields' : '';
+
+      return new Notification(
+        `Civ3.ransacked${what}`,
+        { city, gold, shields },
+        true
+      );
+    },
+  ],
+  [
+    // The treasury keeps units here, so no city says it.
+    'unit:unpaid',
+    (ctx: NotificationContext, unit: Unit) =>
+      ctx.view.owns(unit.player())
+        ? new Notification('Civ3.unpaid', { gone: unit }, true)
+        : null,
+  ],
+  [
     'barbarians:camp-scattered',
     (ctx: NotificationContext, player: Player, tile: Tile, gold: number) =>
       ctx.view.owns(player)

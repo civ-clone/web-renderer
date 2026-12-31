@@ -42,7 +42,7 @@ const leaderLabel = (
     : titledLeader(leaderName(leader), title);
 
 // How we stand: the treaty between us, or what a plugin says in its place, and how they feel toward us where the rules
-//  keep it (Civ2's).
+//  keep it (Civ2's, Civ3's).
 const relations = (
   { treaty, attitude }: IntelligenceRow,
   standing: string = t(`ReportTable.Intelligence.${treaty}`)

@@ -20,21 +20,25 @@ import type { ActionContext } from '@civ-clone/ui-worker-client/Client/actions/A
 import { Airfield } from '@civ-clone/civ3/structures/Structures';
 import City from '@civ-clone/core-city/City';
 import CityBuild from '@civ-clone/core-city-build/CityBuild';
+import Client from '@civ-clone/core-client/Client';
 import CityGrowth from '@civ-clone/core-city-growth/CityGrowth';
 import { Contact } from '@civ-clone/civ3/diplomacy/Interactions';
 import FillGenerator from '@civ-clone/simple-world-generator/tests/lib/FillGenerator';
 import { Pillage } from '@civ-clone/civ3/unit/Actions';
 import Player from '@civ-clone/core-player/Player';
 import PlayerWorld from '@civ-clone/core-player-world/PlayerWorld';
+import { declareWar } from '@civ-clone/civ3/diplomacy/lib/declareWar';
+import { dependenciesOf } from '@civ-clone/civ3/diplomacy/registerRules';
 import { SmartWeapons } from '@civ-clone/civ3/science/Advances';
 import Tile from '@civ-clone/core-world/Tile';
 import Unit from '@civ-clone/core-unit/Unit';
-import { War } from '@civ-clone/civ3/diplomacy/Declarations';
 import World from '@civ-clone/core-world/World';
 import { addPlayer } from '@civ-clone/civ3/player/lib/addPlayer';
 import { handleActiveUnit } from '@civ-clone/ui-worker-client/Client/actions/unit';
 import { instance as additionalDataRegistryInstance } from '@civ-clone/core-data-object/AdditionalDataRegistry';
 import { defaultGame } from '@civ-clone/core-game/defaultGame';
+import { civ3Rules } from '@civ-clone/ui-rules-civ3';
+import { remember } from '@civ-clone/civ3/diplomacy/lib/attitude';
 import pluginSets from '../../src/js/pluginSets';
 import { pluginsFrom } from '@civ-clone/ui-worker-client/Plugins';
 import unitWithoutActions from '@civ-clone/ui-worker-client/lib/unitWithoutActions';
@@ -84,10 +88,14 @@ const run = async (): Promise<void> => {
   await pluginsFrom(pluginSets)
     .sets.find(({ id }) => id === 'civ3')!
     .load();
-  await import('@civ-clone/ui-rules-civ3');
+  const { rules } = defaultGame;
 
-  const { rules } = defaultGame,
-    world = await new World(
+  // Two players are put on this world by hand, below, so it seats nobody and starts no game as it's built.
+  rules.unregister(
+    rules.getById('civ3-player:world/built/choose-start-tiles')!
+  );
+
+  const world = await new World(
       new Map(size, size, Grassland),
       rules,
       defaultGame.landMasses
@@ -134,10 +142,9 @@ const run = async (): Promise<void> => {
     goes = (unit: Unit, action: string, tile: Tile): boolean =>
       targets(unit)[action]?.includes(tile) ?? false;
 
-  defaultGame.interactions.register(
-    new Contact(us, them, rules),
-    new War(us, them, rules)
-  );
+  // They meet in peace, and go to war.
+  defaultGame.interactions.register(new Contact(us, them, rules));
+  declareWar(dependenciesOf(defaultGame), us, them);
 
   const home = addCity(us, 10, 10),
     other = addCity(us, 20, 20),
@@ -292,6 +299,24 @@ const run = async (): Promise<void> => {
     'and is once somebody sees it',
     goes(stealth, 'PrecisionStrike', theirs.tile()),
     true
+  );
+
+  // How a computer player feels, as a report is told. It's never said of a person.
+  remember(defaultGame, them, us, 'razed-our-city', 20);
+  defaultGame.clients.register(new Client(us));
+  expect(
+    'a computer player’s feelings are told, and a person’s never are',
+    [
+      [them, us],
+      [us, them],
+    ].map(([holder, toward]) =>
+      civ3Rules.attitude!(holder, toward, {
+        interactionRegistry: defaultGame.interactions,
+        ruleRegistry: rules,
+        turn: defaultGame.turn,
+      })
+    ),
+    ['furious', null]
   );
 
   // What there is to pillage, for the player to choose from.
