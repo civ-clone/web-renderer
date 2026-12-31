@@ -35,7 +35,8 @@
 //  `civ-clone.when: [names]` is one a game has without being asked, whenever it has every package named: glue between
 //  an add-on and a set, or between two add-ons. Which of those a game has depends on what is ticked, so that is worked
 //  out where the game is (`packages/worker-client/Plugins.ts`), from what is recorded here: what each waits for, and
-//  what each set and add-on brings, libraries included. Neither kind is "installed, but no set loads it".
+//  what each set and add-on brings, libraries included. Neither kind is "installed, but no set loads it", nor is glue for
+//  an add-on and a set that `conflicts` keeps it from: it waits until they aren't kept apart.
 //
 // A set's **core add-ons** (`civ-clone.sets.<id>.addOns`, with those of the set it extends) are add-ons its rules are
 //  played with: a new game of the set has them ticked, and they can't be cleared, so a save records them as it does
@@ -861,11 +862,24 @@ const resolvePluginSets = (
     }
   });
 
-  // One that comes with no game the build can make is never loaded, as a plugin in no set isn't.
-  also.forEach(({ name }) => {
+  // One that comes with no game the build can make is never loaded, as a plugin in no set isn't. But for one that fits an
+  //  add-on to a set that `conflicts` keeps it from, on purpose: it waits for the day it doesn't, so that whoever writes
+  //  it can release it before then. Two of the sets' own plugins kept apart are twins, and one that names both is wrong.
+  const keptApart = (when) =>
+    addOns.some(({ package: own }) =>
+      when.some(
+        (name) =>
+          when.includes(own) &&
+          ((conflicts[own] ?? []).includes(name) ||
+            (conflicts[name] ?? []).includes(own))
+      )
+    );
+
+  also.forEach(({ name, when }) => {
     if (
       !arrives.has(name) &&
       !loaded.has(name) &&
+      !keptApart(when) &&
       // Said already, where what it waits for isn't installed at all.
       !problems.some((problem) => problem.startsWith(`${name} waits for `))
     ) {
