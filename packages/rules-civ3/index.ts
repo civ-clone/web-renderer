@@ -12,7 +12,11 @@ import {
   DraftCitizen,
   HurryWithCitizens,
 } from '@civ-clone/civ3/city-orders/PlayerActions';
-import { actionTargets, pillageTargets } from './AdditionalData/actionTargets';
+import {
+  actionTargets,
+  pillageTargets,
+  undiscoveredTargets,
+} from './AdditionalData/actionTargets';
 import peopleOrders from './AdditionalData/peopleOrders';
 import {
   handleCompleteProduction,
@@ -160,6 +164,7 @@ export const register = (): void => {
     uncollectedGoldData(),
     turnLimitsData(),
     actionTargets(),
+    undiscoveredTargets(),
     pillageTargets(),
     peopleOrders()
   );

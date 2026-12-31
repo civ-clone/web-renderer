@@ -252,9 +252,10 @@ const told = async (cause: unknown): Promise<string[]> => {
       ['structure:taken', [outpostOf(met), us], 'Civ3.structure.lost named'],
       ['structure:taken', [outpostOf(us), met], 'Civ3.structure.gained named'],
       ['structure:taken', [outpostOf(met), unmet], 'nothing'],
-      ['unit:reconnoitred', [unitOf(us), tile], 'nothing'],
-      ['unit:reconnoitred', [unitOf(us, true), tile], 'Civ3.bombard.shot-down'],
-      ['unit:reconnoitred', [unitOf(met, true), tile], 'nothing'],
+      ['unit:reconnoitred', [unitOf(us), tile, true], 'nothing'],
+      ['unit:reconnoitred', [unitOf(us), tile, false], 'Civ3.scout.back'],
+      ['unit:reconnoitred', [unitOf(us, true), tile, false], 'Civ3.scout.lost'],
+      ['unit:reconnoitred', [unitOf(met, true), tile, false], 'nothing'],
       ['unit:disease', [unitOf(us), tile], 'Civ3.unit-disease'],
       ['unit:disease', [unitOf(met), tile], 'nothing'],
       [

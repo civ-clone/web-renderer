@@ -382,6 +382,26 @@ const run = async (): Promise<void> => {
     ),
     [[['Paradrop', far.id]], []]
   );
+  {
+    // Undiscovered land is known by its place: the page's tile for it has an id the unit's list couldn't.
+    const beyond = { ...far, id: 'made-up', x: 90, y: 91 } as typeof far,
+      scout = unit({
+        actions: [action('Fortify')],
+        undiscoveredTargets: { Reconnaissance: [[90, 91]] },
+      });
+
+    expect(
+      'an order that reaches land undiscovered is offered there, and nowhere else',
+      [beyond, far].map((tile) =>
+        targetedActions(scout, tile).map(({ _, to }) => [_, to.id])
+      ),
+      [[['Reconnaissance', 'made-up']], []]
+    );
+    expect('and is a long-range order', distantOrders(scout), [
+      'Reconnaissance',
+    ]);
+  }
+
   expect(
     "the unit's menu: a distant square in reach, the paradrop first",
     unitMenuActions(far, paratrooper, {} as Transport).actions.map(

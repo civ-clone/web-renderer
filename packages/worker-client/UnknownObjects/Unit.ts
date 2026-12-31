@@ -158,6 +158,7 @@ export const reservedUnitKey = (key: string): boolean =>
     'actions',
     'actionsForNeighbours',
     'actionTargets',
+    'undiscoveredTargets',
     ...Object.getOwnPropertyNames(Unit.prototype),
     ...Object.getOwnPropertyNames(CoreUnit.prototype),
     ...Object.getOwnPropertyNames(DataObject.prototype),

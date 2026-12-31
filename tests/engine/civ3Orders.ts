@@ -16,6 +16,7 @@ import {
 } from '@civ-clone/civ3/unit/Units';
 import { Grassland, Sea } from '@civ-clone/civ3/world/Terrains';
 import { Mine, Road } from '@civ-clone/civ3/world/TileImprovements';
+import type { ActionContext } from '@civ-clone/ui-worker-client/Client/actions/ActionContext';
 import { Airfield } from '@civ-clone/civ3/structures/Structures';
 import City from '@civ-clone/core-city/City';
 import CityBuild from '@civ-clone/core-city-build/CityBuild';
@@ -31,6 +32,7 @@ import Unit from '@civ-clone/core-unit/Unit';
 import { War } from '@civ-clone/civ3/diplomacy/Declarations';
 import World from '@civ-clone/core-world/World';
 import { addPlayer } from '@civ-clone/civ3/player/lib/addPlayer';
+import { handleActiveUnit } from '@civ-clone/ui-worker-client/Client/actions/unit';
 import { instance as additionalDataRegistryInstance } from '@civ-clone/core-data-object/AdditionalDataRegistry';
 import { defaultGame } from '@civ-clone/core-game/defaultGame';
 import pluginSets from '../../src/js/pluginSets';
@@ -210,6 +212,63 @@ const run = async (): Promise<void> => {
     ],
     [true, false, true, true, false, true, false]
   );
+
+  expect(
+    'land it has yet to discover is told apart, by its place',
+    [
+      goes(bomber, 'Reconnaissance', undiscovered),
+      additional(bomber, 'undiscoveredTargets'),
+    ],
+    [false, { Reconnaissance: [[undiscovered.x(), undiscovered.y()]] }]
+  );
+
+  {
+    // Sent for its place, as the page has no id for it that the worker would know.
+    const flown: string[] = [],
+      ctx = {
+        actions: { setUnitWithActions: (): void => {} },
+        notifier: { notify: (): void => {} },
+        patches: {
+          city: (): void => {},
+          onTiles: (_from: Tile, to: Tile): void => {
+            flown.push(`${to.x()},${to.y()}`);
+          },
+          unit: (): void => {},
+        },
+        talks: { talkAfterAction: async (): Promise<void> => {} },
+        view: { world: () => defaultGame.playerWorlds.getByPlayer(us) },
+      } as unknown as ActionContext,
+      send = (unitAction: string, at: unknown): Promise<boolean> =>
+        handleActiveUnit(
+          ctx,
+          { at, name: 'ActiveUnit', target: 'made-up', unitAction } as any,
+          { value: () => ready(bomber) } as any
+        ) as Promise<boolean>,
+      place = { x: undiscovered.x(), y: undiscovered.y() },
+      log = console.log;
+
+    // Each refusal is logged.
+    console.log = (): void => {};
+    await send('Rebase', place);
+    await send('Reconnaissance', { x: 10, y: 15 });
+    await send('Reconnaissance', { x: 'constructor' });
+    await send('Reconnaissance', null);
+    await send('constructor', place);
+    expect('no other order goes there, nor that one anywhere else', flown, []);
+    await send('Reconnaissance', place);
+    console.log = log;
+
+    expect('but it flies there', flown, [`${place.x},${place.y}`]);
+    expect(
+      'and finds the land',
+      [
+        defaultGame.playerWorlds.getByPlayer(us).getByTile(undiscovered) !==
+          null,
+        additional(ready(bomber), 'undiscoveredTargets'),
+      ],
+      [true, null]
+    );
+  }
 
   const stealth = ready(new StealthBomber(null, us, home.tile(), rules));
 

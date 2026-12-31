@@ -336,9 +336,9 @@ export const notifications: NotificationTable = [
   // The one that flew it sees what it saw.
   [
     'unit:reconnoitred',
-    (ctx: NotificationContext, unit: Unit, tile: Tile) =>
-      ctx.view.owns(unit.player()) && unit.destroyed()
-        ? new Notification('Civ3.bombard.shot-down', {
+    (ctx: NotificationContext, unit: Unit, tile: Tile, looked: boolean) =>
+      ctx.view.owns(unit.player()) && !looked
+        ? new Notification(`Civ3.scout.${unit.destroyed() ? 'lost' : 'back'}`, {
             by: { _: unit.sourceClass().name },
             at: { x: tile.x(), y: tile.y() },
           })

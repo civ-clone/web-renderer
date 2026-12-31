@@ -180,7 +180,7 @@ const dropTargets = (unit: Unit): Tile[] => {
   );
 };
 
-/** Where `unit` can be sent to look: its range is wide, and there is nothing more to ask of each tile in it. */
+/** Where `unit` can be sent to look, seen before or not: there is nothing more to ask of each tile in its wide range. */
 const lookedAt = (unit: Unit): Tile[] =>
   isAircraft(unit) && unit.moves().value() > 0
     ? within(unit, unitEntry(unit)?.operationalRange ?? 0).filter((tile) =>
@@ -197,6 +197,10 @@ export const actionTargets = (): AdditionalData =>
     Unit,
     'actionTargets',
     (unit: Unit): { [action: string]: Tile[] } | null => {
+      if (unit.destroyed()) {
+        return null;
+      }
+
       const targets = Object.fromEntries(
         [
           ...orders.map(
@@ -206,11 +210,34 @@ export const actionTargets = (): AdditionalData =>
             ]
           ),
           ['Paradrop', dropTargets(unit)] as [string, Tile[]],
-          ['Reconnaissance', lookedAt(unit)] as [string, Tile[]],
+          ['Reconnaissance', lookedAt(unit).filter(known(unit.player()))] as [
+            string,
+            Tile[]
+          ],
         ].filter(([, tiles]) => tiles.length > 0)
       );
 
       return Object.keys(targets).length > 0 ? targets : null;
+    }
+  );
+
+/**
+ * Where `unit` can be sent that its player hasn't discovered, as places, by the action's name, or `null` for nowhere. A
+ *  tile sent whole would be hundreds of times the size, and has no id that lasts.
+ */
+export const undiscoveredTargets = (): AdditionalData =>
+  new AdditionalData(
+    Unit,
+    'undiscoveredTargets',
+    (unit: Unit): { [action: string]: [number, number][] } | null => {
+      const isKnown = known(unit.player()),
+        Reconnaissance = unit.destroyed()
+          ? []
+          : lookedAt(unit)
+              .filter((tile) => !isKnown(tile))
+              .map((tile): [number, number] => [tile.x(), tile.y()]);
+
+      return Reconnaissance.length > 0 ? { Reconnaissance } : null;
     }
   );
 

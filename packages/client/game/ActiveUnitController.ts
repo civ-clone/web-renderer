@@ -757,6 +757,10 @@ export class ActiveUnitController {
     this.#deps.transport.send('action', {
       name: 'ActiveUnit',
       ...order,
+      // Which tile an undiscovered one is, only its place says.
+      ...(action.to.terrain?._ === 'Unknown'
+        ? { at: { x: action.to.x, y: action.to.y } }
+        : {}),
       // What the player chose for it, if it offered a choice (M2b).
       ...(action.choice === undefined ? {} : { choice: action.choice }),
     });

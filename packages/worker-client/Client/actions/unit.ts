@@ -6,6 +6,7 @@ import {
   InactiveUnit,
 } from '@civ-clone/library-unit/PlayerActions';
 import { Activate } from '@civ-clone/library-unit/Actions';
+import Tile from '@civ-clone/core-world/Tile';
 import Unit from '@civ-clone/core-unit/Unit';
 import UnitAction from '@civ-clone/core-unit/Action';
 import { ActionContext, ActionHandler } from './ActionContext';
@@ -22,6 +23,26 @@ export const offeredChoices = (action: UnitAction): unknown[] => {
     targets = data?.data(action);
 
   return Array.isArray(targets) ? targets : [];
+};
+
+// The tile at `at`, where it's one the page was told `unit`'s order `name` reaches (`undiscoveredTargets`,
+//  AdditionalData): no other is looked at, so an order sent for one says nothing of what is there.
+const undiscoveredAt = (unit: Unit, name: string, at: unknown): Tile | null => {
+  const { x, y } = (at ?? {}) as { x?: unknown; y?: unknown },
+    targets = additionalDataRegistryInstance
+      .getByType(unit.sourceClass())
+      .find((additionalData) => additionalData.key() === 'undiscoveredTargets')
+      ?.data(unit) as { [action: string]: [number, number][] } | null,
+    reached =
+      targets && Object.prototype.hasOwnProperty.call(targets, name)
+        ? targets[name]!
+        : [];
+
+  return typeof x === 'number' &&
+    typeof y === 'number' &&
+    reached.some(([tx, ty]) => tx === x && ty === y)
+    ? unit.tile().map().get(x, y)
+    : null;
 };
 
 // The orders the page offers for any tile past the unit's neighbours without knowing whether there's a way there
@@ -71,7 +92,7 @@ export const handleActiveUnit: ActionHandler<ActiveUnit> = async (
     await ctx.talks.pending;
   }
 
-  const { unitAction, target, choice } = action,
+  const { at, unitAction, target, choice } = action,
     unit: Unit = playerAction.value(),
     [playerTile] = ctx.view.world().filter((tile) => tile.id() === target);
 
@@ -81,7 +102,11 @@ export const handleActiveUnit: ActionHandler<ActiveUnit> = async (
     return refuse(ctx, unit, 'an order', 'not a name');
   }
 
-  if (!playerTile) {
+  const to =
+    playerTile?.tile() ??
+    (at === undefined ? null : undiscoveredAt(unit, unitAction, at));
+
+  if (to === null) {
     return refuse(
       ctx,
       unit,
@@ -90,7 +115,7 @@ export const handleActiveUnit: ActionHandler<ActiveUnit> = async (
     );
   }
 
-  const actions = unit.actions(playerTile.tile()),
+  const actions = unit.actions(to),
     filteredActions = actions.filter(
       (action: UnitAction): boolean => action.sourceClass().name === unitAction
     );
@@ -100,9 +125,7 @@ export const handleActiveUnit: ActionHandler<ActiveUnit> = async (
       ctx,
       unit,
       unitAction,
-      `not on offer at ${playerTile.tile().x()},${playerTile
-        .tile()
-        .y()}, only ${
+      `not on offer at ${to.x()},${to.y()}, only ${
         actions.map((action) => action.sourceClass().name).join(', ') ||
         'nothing'
       }`
@@ -141,7 +164,7 @@ export const handleActiveUnit: ActionHandler<ActiveUnit> = async (
   ctx.patches.unit(unit);
   ctx.patches.city(homeCity);
   ctx.patches.city(unit.city());
-  ctx.patches.onTiles(fromTile, playerTile.tile(), unit.tile());
+  ctx.patches.onTiles(fromTile, to, unit.tile());
 
   return false;
 };

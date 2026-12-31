@@ -555,7 +555,7 @@ importers:
         version: https://codeload.github.com/civ-clone/civ2-world/tar.gz/68b36ebea1ee0dc11376909cdf0853df6f1231db
       '@civ-clone/civ3':
         specifier: github:civ-clone/civ3
-        version: https://codeload.github.com/civ-clone/civ3/tar.gz/93ab790aa633e2d0a232c0d325464503e8de26f0(7e715b25ba192f49ecc5a8315c04d781)
+        version: https://codeload.github.com/civ-clone/civ3/tar.gz/c54e62a0d12802bffe48cfbdfc2240dd56059cb3(7e715b25ba192f49ecc5a8315c04d781)
       '@civ-clone/civ3-asset-extractor':
         specifier: github:civ-clone/civ3-asset-extractor
         version: https://codeload.github.com/civ-clone/civ3-asset-extractor/tar.gz/e9e596d32392c8c6c02c00f4beaa6f05f5d53a66
@@ -3893,8 +3893,8 @@ packages:
     version: 0.1.0
     hasBin: true
 
-  '@civ-clone/civ3@https://codeload.github.com/civ-clone/civ3/tar.gz/93ab790aa633e2d0a232c0d325464503e8de26f0':
-    resolution: {gitHosted: true, integrity: sha512-PMIMVdxK5BhqS4ngCJx0mRNgjH67N/9mYNm+4ZE9hDFzUiq8JxNWoyLITbyeSyqGBDcH5uir9ix/nGB6fKDOHA==, tarball: https://codeload.github.com/civ-clone/civ3/tar.gz/93ab790aa633e2d0a232c0d325464503e8de26f0}
+  '@civ-clone/civ3@https://codeload.github.com/civ-clone/civ3/tar.gz/c54e62a0d12802bffe48cfbdfc2240dd56059cb3':
+    resolution: {gitHosted: true, integrity: sha512-NZvr1L0Hje4M8JYPZNZ1iBI3kGYRmQXdBY8ykKW34gqpiiQHUqj+4KzKhdxwZZO1Im+E3TFxzPkccHtpv/xm1Q==, tarball: https://codeload.github.com/civ-clone/civ3/tar.gz/c54e62a0d12802bffe48cfbdfc2240dd56059cb3}
     version: 0.1.0
     peerDependencies:
       '@civ-clone/base-barbarians': ^0.1.1
@@ -12157,7 +12157,7 @@ snapshots:
 
   '@civ-clone/civ3-asset-extractor@https://codeload.github.com/civ-clone/civ3-asset-extractor/tar.gz/e9e596d32392c8c6c02c00f4beaa6f05f5d53a66': {}
 
-  '@civ-clone/civ3@https://codeload.github.com/civ-clone/civ3/tar.gz/93ab790aa633e2d0a232c0d325464503e8de26f0(7e715b25ba192f49ecc5a8315c04d781)':
+  '@civ-clone/civ3@https://codeload.github.com/civ-clone/civ3/tar.gz/c54e62a0d12802bffe48cfbdfc2240dd56059cb3(7e715b25ba192f49ecc5a8315c04d781)':
     dependencies:
       '@civ-clone/base-barbarians': 0.1.1
       '@civ-clone/base-city-auto-build': 0.1.0

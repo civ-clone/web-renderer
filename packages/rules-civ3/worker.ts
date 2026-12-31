@@ -83,7 +83,7 @@ contribute('@civ-clone/ui-rules-civ3', {
       (_viewer, tile: Tile) => [tile, ...tile.getNeighbours()],
     ],
     ['colony:given-up', (_viewer, colony: TileImprovement) => [colony.tile()]],
-    // A structure or an aircraft with it, and a unit lost to the land it was dug in on.
+    // A structure, and any aircraft with it.
     ...['structure:lost', 'structure:taken'].map(
       (event): TileChanges => [
         event,

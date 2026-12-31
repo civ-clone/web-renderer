@@ -353,6 +353,16 @@ i18next.addResources('en', 'notification', {
         `Our ${by} was shot down before it could drop anything.`,
       ],
       [
+        'scout.lost',
+        'Aircraft lost',
+        `Our ${by} was shot down before it could look.`,
+      ],
+      [
+        'scout.back',
+        'Reconnaissance',
+        `Our ${by} was met on its way to look, and turned back.`,
+      ],
+      [
         'bombard.driven-off',
         'Bombardment',
         `Our ${by} had to fight off the enemy’s fighters, and dropped nothing.`,
