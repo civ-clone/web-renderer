@@ -114,7 +114,7 @@
       "randomCalls": 8600,
       "mathRandomCalls": 0,
       "rules": {
-        "total": 1392,
+        "total": 1394,
         "byType": {
           "Action": 15,
           "Action #2": 8,
@@ -150,7 +150,7 @@
           "BuildOnCitySquare": 2,
           "BuildOverflow": 1,
           "BuildPriority": 18,
-          "BuildWeight": 2,
+          "BuildWeight": 3,
           "Built": 6,
           "Built #2": 8,
           "Built #3": 1,
@@ -240,6 +240,7 @@
           "Offered": 1,
           "OnLand": 1,
           "OverseasReach": 1,
+          "OverseasRoom": 1,
           "OverseasSettlers": 1,
           "Pacified": 3,
           "PaysUpkeep": 2,
@@ -471,7 +472,7 @@
       "randomCalls": 8630,
       "mathRandomCalls": 0,
       "rules": {
-        "total": 1392,
+        "total": 1394,
         "byType": {
           "Action": 15,
           "Action #2": 8,
@@ -507,7 +508,7 @@
           "BuildOnCitySquare": 2,
           "BuildOverflow": 1,
           "BuildPriority": 18,
-          "BuildWeight": 2,
+          "BuildWeight": 3,
           "Built": 6,
           "Built #2": 8,
           "Built #3": 1,
@@ -597,6 +598,7 @@
           "Offered": 1,
           "OnLand": 1,
           "OverseasReach": 1,
+          "OverseasRoom": 1,
           "OverseasSettlers": 1,
           "Pacified": 3,
           "PaysUpkeep": 2,
@@ -1040,7 +1042,7 @@
       "randomCalls": 8760,
       "mathRandomCalls": 0,
       "rules": {
-        "total": 1392,
+        "total": 1394,
         "byType": {
           "Action": 15,
           "Action #2": 8,
@@ -1076,7 +1078,7 @@
           "BuildOnCitySquare": 2,
           "BuildOverflow": 1,
           "BuildPriority": 18,
-          "BuildWeight": 2,
+          "BuildWeight": 3,
           "Built": 6,
           "Built #2": 8,
           "Built #3": 1,
@@ -1166,6 +1168,7 @@
           "Offered": 1,
           "OnLand": 1,
           "OverseasReach": 1,
+          "OverseasRoom": 1,
           "OverseasSettlers": 1,
           "Pacified": 3,
           "PaysUpkeep": 2,
