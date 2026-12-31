@@ -5,6 +5,7 @@ import {
 } from '@civ-clone/ui-worker-client/workerRules';
 import Colony from '@civ-clone/civ3/colonies/Colony';
 import City from '@civ-clone/core-city/City';
+import { Peace } from '@civ-clone/civ3/diplomacy/Declarations';
 import Player from '@civ-clone/core-player/Player';
 import { Structure } from '@civ-clone/civ3/structures/Structure';
 import Tile from '@civ-clone/core-world/Tile';
@@ -100,6 +101,40 @@ export const notifications: NotificationTable = [
         : ctx.hasMet(player)
         ? new Notification('Civ3.golden-age.theirs', { player }, true)
         : null,
+  ],
+  // Whoever ended it knows; it's news to the other. A peace that nobody ended went with a pact kept, which is told of
+  //  for itself (`player:came-to-aid`).
+  [
+    'player:declaration-expired',
+    (
+      ctx: NotificationContext,
+      player: Player,
+      declaration: Pick<Peace, 'players'>,
+      by: Player | null = null
+    ) => {
+      if (!ctx.view.owns(player)) {
+        return null;
+      }
+
+      const isOurs = by !== null && ctx.view.owns(by),
+        [enemy] = declaration.players().filter((other) => other !== player);
+
+      if (declaration instanceof Peace && by === null) {
+        return null;
+      }
+
+      return declaration instanceof Peace
+        ? new Notification(
+            `Civ3.peace-ended.${isOurs ? 'ours' : 'theirs'}`,
+            { enemy },
+            isOurs
+          )
+        : // As every game tells it.
+          new Notification(
+            `Player.declaration-${isOurs ? 'broken' : 'expired'}`,
+            { player, declaration, enemy }
+          );
+    },
   ],
   [
     'player:government:war-weary',

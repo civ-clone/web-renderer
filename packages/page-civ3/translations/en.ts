@@ -626,6 +626,14 @@ i18next.addResources('en', 'notification', {
   )} have made a military alliance against the ${nation(
     'enemy'
   )}, and are both at war with them.`,
+  'Civ3.peace-ended.ours.title': 'War',
+  'Civ3.peace-ended.ours.body': `We have ended our peace with the ${nation(
+    'enemy'
+  )}.`,
+  'Civ3.peace-ended.theirs.title': 'War',
+  'Civ3.peace-ended.theirs.body': `The ${nation(
+    'enemy'
+  )} have ended our peace, and are at war with us!`,
   'Civ3.embargo.against-us.title': 'An embargo on us',
   'Civ3.embargo.against-us.body': `The ${nation('one')} and the ${nation(
     'two'
