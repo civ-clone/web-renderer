@@ -85,7 +85,15 @@ const expect = (what: string, actual: unknown, expected: unknown): void => {
 
   // What it registers, for its game alone.
   const registered = () => [
-    ['Bombard', 'Rebase', 'AirSuperiority'].map((name) => [
+    [
+      'Bombard',
+      'Rebase',
+      'AirSuperiority',
+      'FormArmy',
+      'JoinArmy',
+      'FinishBuild',
+      'StartAgeOfScience',
+    ].map((name) => [
       unitActionKeys.get(name)?.key ?? null,
       orderMarks.get(`civ3-${name}`) !== undefined,
     ]),
@@ -102,6 +110,10 @@ const expect = (what: string, actual: unknown, expected: unknown): void => {
       ['b', true],
       ['R', true],
       ['A', true],
+      ['A', true],
+      ['J', true],
+      ['H', true],
+      ['A', true],
     ],
     ['elsewhere', 'elsewhere'],
     true,
@@ -109,6 +121,10 @@ const expect = (what: string, actual: unknown, expected: unknown): void => {
   scope.dispose();
   expect('left with the game', registered(), [
     [
+      [null, false],
+      [null, false],
+      [null, false],
+      [null, false],
       [null, false],
       [null, false],
       [null, false],
@@ -149,6 +165,11 @@ const expect = (what: string, actual: unknown, expected: unknown): void => {
         'retreated.theirs',
         { unit },
         'The enemy’s Tank got away from the battle.',
+      ],
+      [
+        'leader.military',
+        { by: { _: 'Tank' } },
+        'Our Tank has won a battle that people will tell of, and a Military Leader comes forward: they can form an army in one of our cities, or finish what it builds.',
       ],
       [
         'enslaved',

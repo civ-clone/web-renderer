@@ -7,7 +7,6 @@ import Unit from '@civ-clone/core-unit/Unit';
 import { basesFor } from '@civ-clone/civ3/bombard/lib/bases';
 import { bombardTargets } from '@civ-clone/civ3/bombard/lib/targets';
 import { defaultGame } from '@civ-clone/core-game/defaultGame';
-import inSight from '@civ-clone/civ3/bombard/lib/sight';
 
 /** The tiles among `candidates` the engine offers `unit` an `ActionType` for. */
 const offered = (
@@ -19,19 +18,9 @@ const offered = (
     unit.actions(tile).some((action: Action) => action instanceof ActionType)
   );
 
-/**
- * What `unit` can bombard: only on tiles its player sees now, as asking about any other would tell them whether there's
- *  something there to hit.
- */
-const bombardable = (unit: Unit): Tile[] => {
-  const seen = inSight(unit.player(), defaultGame);
-
-  return offered(
-    unit,
-    bombardTargets(unit, defaultGame, (tile) => seen.has(tile)),
-    Bombard
-  );
-};
+/** What `unit` can bombard, as far as its player can see. */
+const bombardable = (unit: Unit): Tile[] =>
+  offered(unit, bombardTargets(unit, defaultGame), Bombard);
 
 /**
  * Where `unit` can be told to fire, and where it can be based (Civ2's paradrop is sent the same way), by the action's

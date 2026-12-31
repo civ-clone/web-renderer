@@ -13,6 +13,10 @@ i18next.addResources('en', 'unit', {
   'Action.Bombard.name': 'Bombard',
   'Action.Rebase.name': 'Move to another base',
   'Action.AirSuperiority.name': 'Air superiority',
+  'Action.FormArmy.name': 'Form an army',
+  'Action.JoinArmy.name': 'Join the army',
+  'Action.FinishBuild.name': 'Finish what the city builds',
+  'Action.StartAgeOfScience.name': 'Start an age of science',
   'Busy.Patrolling.name': 'On air superiority',
   'Busy.Patrolling.icon': 'A',
   'Workers.name': 'Workers',
@@ -28,6 +32,8 @@ i18next.addResources('en', 'unit', {
   'NuclearSubmarine.name': 'Nuclear Submarine',
   'JetFighter.name': 'Jet Fighter',
   'ArmyUnit.name': 'Army',
+  'MilitaryLeader.name': 'Military Leader',
+  'ScientificLeader.name': 'Scientific Leader',
   'Privateer.name': 'Privateer',
   'MedievalInfantry.name': 'Medieval Infantry',
   'Guerrilla.name': 'Guerrilla',
@@ -406,6 +412,16 @@ i18next.addResources('en', 'notification', {
           'loser',
           'unit'
         )}, we have taken a unit to serve us: {{unit, unitName}}.`,
+      ],
+      [
+        'leader.military',
+        'A great leader',
+        `Our ${by} has won a battle that people will tell of, and a Military Leader comes forward: they can form an army in one of our cities, or finish what it builds.`,
+      ],
+      [
+        'leader.scientific',
+        'A great leader',
+        'We were the first in the world to learn this, and a Scientific Leader comes forward: they can finish what one of our cities builds, or start an age of science.',
       ],
     ].flatMap(([key, title, body]) => [
       [`Civ3.${key}.title`, title],

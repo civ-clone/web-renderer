@@ -58,3 +58,59 @@ export const airSuperiorityMark: OrderMark = {
     '...KKKKK...',
   ],
 };
+
+/** Form an army, and join one: a banner. */
+export const armyMark: OrderMark = {
+  colours,
+  small: ['KKKKK.', 'KRRRRK', 'KRRRK.', 'KRRRRK', 'KKKKK.', 'K.....'],
+  large: [
+    'KK.........',
+    'KRKKKKKKK..',
+    'KRRRRRRRRK.',
+    'KRRYYRRRK..',
+    'KRYYYYRK...',
+    'KRRYYRRRK..',
+    'KRRRRRRRRK.',
+    'KRKKKKKKK..',
+    'KK.........',
+    'KK.........',
+    'KK.........',
+  ],
+};
+
+/** Finish what a city builds: a hammer. */
+export const finishMark: OrderMark = {
+  colours,
+  small: ['KKKKK.', 'KBBBBK', 'KKKKK.', '..KYK.', '..KYK.', '..KKK.'],
+  large: [
+    '.KKKKKKK...',
+    'KBBBBBBBKK.',
+    'KBBBBBBBBBK',
+    'KBBBBBBBKK.',
+    '.KKKYKKK...',
+    '...KYK.....',
+    '...KYK.....',
+    '...KYK.....',
+    '...KYK.....',
+    '...KYK.....',
+    '...KKK.....',
+  ],
+};
+
+/** Start an age of science: a lamp. */
+export const scienceMark: OrderMark = {
+  colours,
+  small: ['.KKKK.', 'KYYYYK', 'KYYYYK', '.KYYK.', '.KBBK.', '..KK..'],
+  large: [
+    '...KKKKK...',
+    '..KYYYYYK..',
+    '.KYYYYYYYK.',
+    '.KYYYYYYYK.',
+    '.KYYYYYYYK.',
+    '..KYYYYYK..',
+    '...KYYYK...',
+    '...KBBBK...',
+    '...KBBBK...',
+    '....KKK....',
+  ],
+};

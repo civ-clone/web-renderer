@@ -1,5 +1,12 @@
 import { City, Player } from '@civ-clone/ui-protocol/types';
-import { airSuperiorityMark, bombardMark, rebaseMark } from './orders';
+import {
+  airSuperiorityMark,
+  armyMark,
+  bombardMark,
+  finishMark,
+  rebaseMark,
+  scienceMark,
+} from './orders';
 import {
   orderMarks,
   unitActionIcons,
@@ -50,12 +57,16 @@ export default (scope: GameScope): void => {
     sprites: { 'city/culture': culture },
   });
   scope.register(spriteAliases, 'civ3', spriteAliasesOfCiv3);
-  // The orders of its guns, ships and aircraft. Bombard and Rebase then ask where (`distantOrders`).
+  // The orders of its guns, ships, aircraft and leaders. Bombard and Rebase then ask where (`distantOrders`).
   (
     [
       ['Bombard', 'b', bombardMark],
       ['Rebase', 'R', rebaseMark],
       ['AirSuperiority', 'A', airSuperiorityMark],
+      ['FormArmy', 'A', armyMark],
+      ['JoinArmy', 'J', armyMark],
+      ['FinishBuild', 'H', finishMark],
+      ['StartAgeOfScience', 'A', scienceMark],
     ] as const
   ).forEach(([name, key, mark]) => {
     scope.register(unitActionKeys, name, { key });

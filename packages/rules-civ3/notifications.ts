@@ -199,6 +199,23 @@ export const notifications: NotificationTable = [
           })
         : null,
   ],
+  // A great leader of ours, by the win that made one, or by an advance.
+  [
+    'unit:leader',
+    (ctx: NotificationContext, leader: Unit, winner: Unit | null) =>
+      ctx.view.owns(leader.player())
+        ? new Notification(
+            winner === null ? 'Civ3.leader.scientific' : 'Civ3.leader.military',
+            {
+              unit: leader,
+              ...(winner === null
+                ? {}
+                : { by: { _: winner.sourceClass().name } }),
+            },
+            true
+          )
+        : null,
+  ],
   ['barbarians:era-uprising', () => new Notification('Civ3.uprising', {})],
 ];
 
