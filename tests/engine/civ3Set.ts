@@ -272,7 +272,8 @@ const told = async (cause: unknown): Promise<string[]> => {
       ['city:ransacked', ransack(met, 12, 0), 'nothing'],
       ['unit:disease', [unitOf(met), tile], 'nothing'],
       ['player:came-to-aid', [us, met, unmet], 'Civ3.aid.ours'],
-      ['player:came-to-aid', [met, us, unmet], 'Civ3.aid.for-us'],
+      ['player:came-to-aid', [met, us, met], 'Civ3.aid.for-us'],
+      ['player:came-to-aid', [met, us, unmet], 'Civ3.aid.for-us.unmet'],
       ['player:came-to-aid', [unmet, met, us], 'Civ3.aid.against-us'],
       ['player:came-to-aid', [met, unmet, us], 'Civ3.aid.against-us.unmet'],
       ['player:came-to-aid', [met, met, met], 'Civ3.aid.theirs'],
@@ -302,6 +303,47 @@ const told = async (cause: unknown): Promise<string[]> => {
     }
   });
 
+  // Who each notice names in which part, and whether it stops play: only a war that's ours does.
+  const [one, two, three] = ['one', 'two', 'three'].map(
+      (name) => ({ name } as unknown as Player)
+    ),
+    partsIn = (owner: Player, event: string, ...players: Player[]): string => {
+      const [, tell] = notifications.find(([name]) => name === event)!,
+        notice = (tell as (...args: unknown[]) => Notification)(
+          { hasMet: () => true, view: { owns: (it: Player) => it === owner } },
+          ...players
+        );
+
+      return [
+        ...Object.entries(
+          notice.data() as { [part: string]: { name: string } }
+        ).map(([part, { name }]) => `${part} ${name}`),
+        notice.bubble() ? 'quietly' : 'in a window',
+      ].join(', ');
+    },
+    pact = 'protector one, victim two, attacker three',
+    signed = 'one one, two two, enemy three';
+
+  (
+    [
+      ['player:came-to-aid', one, `${pact}, in a window`],
+      ['player:came-to-aid', two, `${pact}, quietly`],
+      ['player:came-to-aid', three, `${pact}, in a window`],
+      ['player:came-to-aid', us, `${pact}, quietly`],
+      ['player:allied-against', three, `${signed}, in a window`],
+      ['player:allied-against', us, `${signed}, quietly`],
+      ['player:embargoed', three, `${signed}, quietly`],
+      ['player:embargoed', us, `${signed}, quietly`],
+    ] as [string, Player, string][]
+  ).forEach(([event, owner, expected]) => {
+    const heard = partsIn(owner, event, one, two, three);
+
+    checks++;
+
+    if (heard !== expected) {
+      failures.push(`${event} is told of ${heard}, not ${expected}`);
+    }
+  });
   checks++;
 
   if (civ3Rules.cityStyle === undefined) {

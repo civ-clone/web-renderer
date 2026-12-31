@@ -147,6 +147,9 @@ i18next.addResources('en', 'wonder', {
 i18next.addResources('en', 'government', {
   'Fascism.name': 'Fascism',
   'Feudalism.name': 'Feudalism',
+  // As a report has them, by the name each saves under: an advance has the plain one.
+  'FascismGovernment.name': 'Fascism',
+  'FeudalismGovernment.name': 'Feudalism',
 });
 
 // Levels.
@@ -234,7 +237,7 @@ i18next.addResources('en', 'civilization', {
   'Inca.nation': 'the Inca Empire',
   'Inca.plural': 'Incas',
   'Mayan.name': 'Mayan',
-  'Mayan.nation': 'the Maya cities',
+  'Mayan.nation': 'the Maya',
   'Mayan.plural': 'Maya',
   'Leader.Cleopatra.name': 'Cleopatra',
   'Leader.OttoVonBismarck.name': 'Otto von Bismarck',
@@ -602,6 +605,11 @@ i18next.addResources('en', 'notification', {
   'Civ3.aid.for-us.body': `By our mutual protection pact, the ${nation(
     'protector'
   )} are now at war with the ${nation('attacker')}, who attacked us.`,
+  // By somebody unmet: a Privateer, say, that shows no flag.
+  'Civ3.aid.for-us.unmet.title': 'Help in our war',
+  'Civ3.aid.for-us.unmet.body': `By our mutual protection pact, the ${nation(
+    'protector'
+  )} are now at war with those who attacked us.`,
   'Civ3.aid.theirs.title': 'War',
   'Civ3.aid.theirs.body': `The ${nation('attacker')} have attacked the ${nation(
     'victim'
@@ -611,19 +619,21 @@ i18next.addResources('en', 'notification', {
   'Civ3.alliance.against-us.title': 'An alliance against us',
   'Civ3.alliance.against-us.body': `The ${nation('one')} and the ${nation(
     'two'
-  )} have made a military alliance against us.`,
+  )} have made a military alliance against us, and are both at war with us.`,
   'Civ3.alliance.theirs.title': 'A military alliance',
   'Civ3.alliance.theirs.body': `The ${nation('one')} and the ${nation(
     'two'
-  )} have made a military alliance against the ${nation('enemy')}.`,
+  )} have made a military alliance against the ${nation(
+    'enemy'
+  )}, and are both at war with them.`,
   'Civ3.embargo.against-us.title': 'An embargo on us',
   'Civ3.embargo.against-us.body': `The ${nation('one')} and the ${nation(
     'two'
-  )} have agreed to trade no luxuries or strategic resources with us.`,
+  )} have agreed to make no new trades in luxuries or strategic resources with us.`,
   'Civ3.embargo.theirs.title': 'A trade embargo',
   'Civ3.embargo.theirs.body': `The ${nation('one')} and the ${nation(
     'two'
-  )} have agreed to trade no luxuries or strategic resources with the ${nation(
+  )} have agreed to make no new trades in luxuries or strategic resources with the ${nation(
     'enemy'
   )}.`,
   'Civ3.war-weary.title': 'The government falls',

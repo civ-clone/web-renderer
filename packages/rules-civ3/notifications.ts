@@ -49,11 +49,15 @@ const structureNotice = (
   const known = other !== null && ctx.hasMet(other),
     tile = structure.tile();
 
-  return new Notification(`Civ3.structure.${what}${known ? '' : '.unmet'}`, {
-    hit: { _: structure.sourceClass().name },
-    at: { x: tile.x(), y: tile.y() },
-    ...(known ? { player: other } : {}),
-  });
+  return new Notification(
+    `Civ3.structure.${what}${known ? '' : '.unmet'}`,
+    {
+      hit: { _: structure.sourceClass().name },
+      at: { x: tile.x(), y: tile.y() },
+      ...(known ? { player: other } : {}),
+    },
+    true
+  );
 };
 
 // Two have signed something against a third: `Civ3.<what>`. Whoever signed it knows already.
@@ -77,11 +81,13 @@ const agreedAgainst =
       ? new Notification(
           `Civ3.${what}.${isOurs ? 'against-us' : 'theirs'}`,
           { one, two, enemy },
-          isOurs
+          !(isOurs && what === 'alliance')
         )
       : null;
   };
 
+// Told quietly, beside the actions, but for what stops play as it does in every game (a city taken, a nuclear attack
+//  stopped) and a war somebody joins against us or by our pact.
 // What Civilization III's rules tell a person of that no other game's have: a golden age, a city that goes over to another
 //  culture or resists its new owner, a war its people are weary of, and the barbarians' camps. A civilization the person
 //  hasn't met isn't told of.
@@ -92,7 +98,7 @@ export const notifications: NotificationTable = [
       ctx.view.owns(player)
         ? new Notification('Civ3.golden-age', { player }, true)
         : ctx.hasMet(player)
-        ? new Notification('Civ3.golden-age.theirs', { player })
+        ? new Notification('Civ3.golden-age.theirs', { player }, true)
         : null,
   ],
   [
@@ -106,14 +112,14 @@ export const notifications: NotificationTable = [
     'city:resistance',
     (ctx: NotificationContext, city: City, count: number) =>
       ctx.view.owns(city.player())
-        ? new Notification('Civ3.resistance', { city, count })
+        ? new Notification('Civ3.resistance', { city, count }, true)
         : null,
   ],
   [
     'city:resistance-ended',
     (ctx: NotificationContext, city: City) =>
       ctx.view.owns(city.player())
-        ? new Notification('Civ3.resistance-ended', { city })
+        ? new Notification('Civ3.resistance-ended', { city }, true)
         : null,
   ],
   [
@@ -190,7 +196,7 @@ export const notifications: NotificationTable = [
     'barbarians:camp-scattered',
     (ctx: NotificationContext, player: Player, tile: Tile, gold: number) =>
       ctx.view.owns(player)
-        ? new Notification('Civ3.camp-scattered', { tile, gold })
+        ? new Notification('Civ3.camp-scattered', { tile, gold }, true)
         : null,
   ],
   // What our guns, ships and aircraft did, and what was done to us.
@@ -215,7 +221,8 @@ export const notifications: NotificationTable = [
                   ? 'Civ3.bombard.shot-down'
                   : 'Civ3.bombard.driven-off'
                 : 'Civ3.bombard.missed',
-              { by, at }
+              { by, at },
+              true
             )
           : null;
       }
@@ -224,7 +231,11 @@ export const notifications: NotificationTable = [
         { key, data } = hitOf(target);
 
       if (ours) {
-        return new Notification(`Civ3.bombard.${key}`, { by, at, ...data });
+        return new Notification(
+          `Civ3.bombard.${key}`,
+          { by, at, ...data },
+          true
+        );
       }
 
       // Theirs to tell where it was one of ours: a city, a unit, or what we had built on our land.
@@ -265,33 +276,45 @@ export const notifications: NotificationTable = [
     'unit:zone-shot',
     (ctx: NotificationContext, by: Unit, unit: Unit) =>
       ctx.view.owns(unit.player())
-        ? new Notification('Civ3.zone-shot', {
-            by: { _: by.sourceClass().name },
-            unit,
-          })
+        ? new Notification(
+            'Civ3.zone-shot',
+            {
+              by: { _: by.sourceClass().name },
+              unit,
+            },
+            true
+          )
         : null,
   ],
   [
     'unit:retreated',
     (ctx: NotificationContext, unit: Unit, opponent: Unit, to: Tile) =>
       ctx.view.owns(unit.player())
-        ? new Notification('Civ3.retreated', { unit })
+        ? new Notification('Civ3.retreated', { unit }, true)
         : // Not two others' battle, which is no enemy of ours getting away.
         ctx.view.owns(opponent.player()) && ctx.hasSeen(to)
-        ? new Notification('Civ3.retreated.theirs', {
-            unit: { _: unit.sourceClass().name },
-            at: { x: to.x(), y: to.y() },
-          })
+        ? new Notification(
+            'Civ3.retreated.theirs',
+            {
+              unit: { _: unit.sourceClass().name },
+              at: { x: to.x(), y: to.y() },
+            },
+            true
+          )
         : null,
   ],
   [
     'unit:enslaved',
     (ctx: NotificationContext, by: Unit, unit: Unit, loser: Unit) =>
       ctx.view.owns(by.player())
-        ? new Notification('Civ3.enslaved', {
-            unit,
-            loser: { _: loser.sourceClass().name },
-          })
+        ? new Notification(
+            'Civ3.enslaved',
+            {
+              unit,
+              loser: { _: loser.sourceClass().name },
+            },
+            true
+          )
         : null,
   ],
   // A great leader of ours, by the win that made one, or by an advance.
@@ -316,7 +339,7 @@ export const notifications: NotificationTable = [
     'city:disease',
     (ctx: NotificationContext, city: City, count: number) =>
       ctx.view.owns(city.player())
-        ? new Notification('Civ3.disease', { city, count })
+        ? new Notification('Civ3.disease', { city, count }, true)
         : null,
   ],
   [
@@ -330,10 +353,14 @@ export const notifications: NotificationTable = [
       const holder = holderOf(from);
 
       return holder !== null && ctx.view.owns(holder)
-        ? new Notification(to === null ? 'Civ3.ran-out.gone' : 'Civ3.ran-out', {
-            resource: { _: resource.name },
-            at: { x: from.x(), y: from.y() },
-          })
+        ? new Notification(
+            to === null ? 'Civ3.ran-out.gone' : 'Civ3.ran-out',
+            {
+              resource: { _: resource.name },
+              at: { x: from.x(), y: from.y() },
+            },
+            true
+          )
         : null;
     },
   ],
@@ -342,9 +369,13 @@ export const notifications: NotificationTable = [
       `volcano:${what}`,
       (ctx: NotificationContext, tile: Tile) =>
         ctx.hasSeen(tile)
-          ? new Notification(`Civ3.volcano.${what}`, {
-              at: { x: tile.x(), y: tile.y() },
-            })
+          ? new Notification(
+              `Civ3.volcano.${what}`,
+              {
+                at: { x: tile.x(), y: tile.y() },
+              },
+              true
+            )
           : null,
     ]
   ),
@@ -394,20 +425,28 @@ export const notifications: NotificationTable = [
     'unit:reconnoitred',
     (ctx: NotificationContext, unit: Unit, tile: Tile, looked: boolean) =>
       ctx.view.owns(unit.player()) && !looked
-        ? new Notification(`Civ3.scout.${unit.destroyed() ? 'lost' : 'back'}`, {
-            by: { _: unit.sourceClass().name },
-            at: { x: tile.x(), y: tile.y() },
-          })
+        ? new Notification(
+            `Civ3.scout.${unit.destroyed() ? 'lost' : 'back'}`,
+            {
+              by: { _: unit.sourceClass().name },
+              at: { x: tile.x(), y: tile.y() },
+            },
+            true
+          )
         : null,
   ],
   [
     'unit:disease',
     (ctx: NotificationContext, unit: Unit, tile: Tile) =>
       ctx.view.owns(unit.player())
-        ? new Notification('Civ3.unit-disease', {
-            by: { _: unit.sourceClass().name },
-            at: { x: tile.x(), y: tile.y() },
-          })
+        ? new Notification(
+            'Civ3.unit-disease',
+            {
+              by: { _: unit.sourceClass().name },
+              at: { x: tile.x(), y: tile.y() },
+            },
+            true
+          )
         : null,
   ],
   [
@@ -423,31 +462,39 @@ export const notifications: NotificationTable = [
       const data = { protector, victim, attacker };
 
       if (ctx.view.owns(protector)) {
-        return new Notification('Civ3.aid.ours', data, true);
+        return new Notification('Civ3.aid.ours', data);
       }
 
       if (ctx.view.owns(attacker)) {
         return ctx.hasMet(victim)
-          ? new Notification('Civ3.aid.against-us', data, true)
+          ? new Notification('Civ3.aid.against-us', data)
+          : new Notification('Civ3.aid.against-us.unmet', {
+              protector,
+              attacker,
+            });
+      }
+
+      if (ctx.view.owns(victim)) {
+        return ctx.hasMet(attacker)
+          ? new Notification('Civ3.aid.for-us', data, true)
           : new Notification(
-              'Civ3.aid.against-us.unmet',
-              { protector, attacker },
+              'Civ3.aid.for-us.unmet',
+              { protector, victim },
               true
             );
       }
 
-      if (ctx.view.owns(victim)) {
-        return new Notification('Civ3.aid.for-us', data, true);
-      }
-
       return [protector, victim, attacker].every((player) => ctx.hasMet(player))
-        ? new Notification('Civ3.aid.theirs', data)
+        ? new Notification('Civ3.aid.theirs', data, true)
         : null;
     },
   ],
   ['player:allied-against', agreedAgainst('alliance')],
   ['player:embargoed', agreedAgainst('embargo')],
-  ['barbarians:era-uprising', () => new Notification('Civ3.uprising', {})],
+  [
+    'barbarians:era-uprising',
+    () => new Notification('Civ3.uprising', {}, true),
+  ],
 ];
 
 export default notifications;
