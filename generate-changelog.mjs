@@ -362,7 +362,7 @@ export const CORRECTED = new Map([
     [
         // civ1-civilization#16: nor this
         "In Civilization, a leader set to seafaring settles overseas while there's still room at home, and one set to learning leans twice as far towards science and keeps enough Settlers (civ-clone/web-renderer#2361).",
-        "Leaders set trait by trait, not offered yet: in Civilization, one set to seafaring settles overseas while there's still room at home, and one set to learning leans twice as far towards science and keeps enough Settlers (civ-clone/web-renderer#2361).",
+        "Leaders set trait by trait, not offered yet: in Civilization, one set to seafaring settles overseas while there's still room at home, and one set to learning leans twice as far towards science, with its cities favouring Settlers as much more as they do Libraries (civ-clone/web-renderer#2361).",
     ],
 ]);
 
