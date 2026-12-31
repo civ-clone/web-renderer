@@ -664,6 +664,14 @@ i18next.addResources('en', 'default', {
     '$t({{value._}}.name, { "defaultValue": "{{value._}}", "ns": "science" })',
   'ChoiceWindow.ChooseFromList.research.free-advance.primary':
     'Learn {{- choice}}',
+  'ChooseFromList.united-nations.hold-election.title':
+    'Call a United Nations vote?',
+  'ChooseFromList.united-nations.hold-election.body':
+    'It’s for us to call a vote in the United Nations. The world’s leaders vote next turn, and whoever more than half of them choose wins the game, which may not be us. If we don’t call it now, we can in 20 turns.',
+  'ChooseFromList.united-nations.hold-election.choice.true': 'Call the vote',
+  'ChooseFromList.united-nations.hold-election.choice.false': 'Not now',
+  'ChoiceWindow.ChooseFromList.united-nations.hold-election.primary':
+    '{{- choice}}',
   'ChooseFromList.united-nations.vote.title': 'The United Nations vote',
   'ChooseFromList.united-nations.vote.body':
     'Whoever more than half of the world’s leaders vote for wins the game. Whom do we vote for?',

@@ -177,6 +177,22 @@ const run = async (): Promise<void> => {
       ['none', 'Nobody'],
     ]
   );
+
+  const election = listOf(
+    choiceModel({
+      key: 'united-nations.hold-election',
+      choices: [
+        { id: 'no', value: false },
+        { id: 'yes', value: true },
+      ],
+    })
+  );
+
+  expect(
+    'whether to call a vote at all is asked in words, not now first',
+    [election.title, ...election.rows.map(({ primary }) => primary)],
+    ['Call a United Nations vote?', 'Not now', 'Call the vote']
+  );
   expect(
     'and an advance that comes free is one of a list of advances',
     listOf(
