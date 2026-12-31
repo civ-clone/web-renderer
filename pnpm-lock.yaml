@@ -2250,7 +2250,7 @@ packages:
     resolution: {integrity: sha512-BeCR1Y1kVnrCaJPII05cRLSBC6wSNGH0T3jTiygqQGb0llxlUJLW0Vg5VNfR0GJrEqLOjt/QqPpogdBbGK6hPA==}
 
   '@civ-clone/base-leonardos-workshop@https://codeload.github.com/civ-clone/plugin-upgrades/tar.gz/517ff0bab8f1dfffdd91f6c01a2c404c7c39c9c0#path:/packages/base-leonardos-workshop':
-    resolution: {gitHosted: true, integrity: sha512-prP77/pslF9Nl1VeNFHJCQnMHPjghtOmhDpKmVmoPh+PmBvni9aLKa7+1u70OQdVY2R6Fb1QGaVqdCxslgYK+g==, tarball: https://codeload.github.com/civ-clone/plugin-upgrades/tar.gz/517ff0bab8f1dfffdd91f6c01a2c404c7c39c9c0}
+    resolution: {gitHosted: true, integrity: sha512-prP77/pslF9Nl1VeNFHJCQnMHPjghtOmhDpKmVmoPh+PmBvni9aLKa7+1u70OQdVY2R6Fb1QGaVqdCxslgYK+g==, path: /packages/base-leonardos-workshop, tarball: https://codeload.github.com/civ-clone/plugin-upgrades/tar.gz/517ff0bab8f1dfffdd91f6c01a2c404c7c39c9c0}
     version: 0.2.0
     peerDependencies:
       '@civ-clone/base-science-advance-automobile': ^0.1.0
@@ -3143,7 +3143,7 @@ packages:
     resolution: {integrity: sha512-8WCQXlVf+1Xo7AzzxJcsIebi86n9PCZKFkx4Iq1ab5Og6rxbYSH690izImlfc9WKxVzhhQd02EXXjuX7wZtuuA==}
 
   '@civ-clone/base-unit-action-upgrade@https://codeload.github.com/civ-clone/plugin-upgrades/tar.gz/517ff0bab8f1dfffdd91f6c01a2c404c7c39c9c0#path:/packages/base-unit-action-upgrade':
-    resolution: {gitHosted: true, integrity: sha512-prP77/pslF9Nl1VeNFHJCQnMHPjghtOmhDpKmVmoPh+PmBvni9aLKa7+1u70OQdVY2R6Fb1QGaVqdCxslgYK+g==, tarball: https://codeload.github.com/civ-clone/plugin-upgrades/tar.gz/517ff0bab8f1dfffdd91f6c01a2c404c7c39c9c0}
+    resolution: {gitHosted: true, integrity: sha512-prP77/pslF9Nl1VeNFHJCQnMHPjghtOmhDpKmVmoPh+PmBvni9aLKa7+1u70OQdVY2R6Fb1QGaVqdCxslgYK+g==, path: /packages/base-unit-action-upgrade, tarball: https://codeload.github.com/civ-clone/plugin-upgrades/tar.gz/517ff0bab8f1dfffdd91f6c01a2c404c7c39c9c0}
     version: 0.1.1
     peerDependencies:
       '@civ-clone/base-city-yield-gold': ^0.1.1
@@ -4796,7 +4796,7 @@ packages:
       '@civ-clone/core-yield': ^0.1.6
 
   '@civ-clone/leonardos-workshop@https://codeload.github.com/civ-clone/plugin-upgrades/tar.gz/517ff0bab8f1dfffdd91f6c01a2c404c7c39c9c0#path:/packages/leonardos-workshop':
-    resolution: {gitHosted: true, integrity: sha512-prP77/pslF9Nl1VeNFHJCQnMHPjghtOmhDpKmVmoPh+PmBvni9aLKa7+1u70OQdVY2R6Fb1QGaVqdCxslgYK+g==, tarball: https://codeload.github.com/civ-clone/plugin-upgrades/tar.gz/517ff0bab8f1dfffdd91f6c01a2c404c7c39c9c0}
+    resolution: {gitHosted: true, integrity: sha512-prP77/pslF9Nl1VeNFHJCQnMHPjghtOmhDpKmVmoPh+PmBvni9aLKa7+1u70OQdVY2R6Fb1QGaVqdCxslgYK+g==, path: /packages/leonardos-workshop, tarball: https://codeload.github.com/civ-clone/plugin-upgrades/tar.gz/517ff0bab8f1dfffdd91f6c01a2c404c7c39c9c0}
     version: 0.1.0
     peerDependencies:
       '@civ-clone/base-leonardos-workshop': ^0.2.0
@@ -5399,7 +5399,7 @@ packages:
       i18next: '*'
 
   '@civ-clone/ui-upgrades@https://codeload.github.com/civ-clone/plugin-upgrades/tar.gz/517ff0bab8f1dfffdd91f6c01a2c404c7c39c9c0#path:/packages/ui-upgrades':
-    resolution: {gitHosted: true, integrity: sha512-prP77/pslF9Nl1VeNFHJCQnMHPjghtOmhDpKmVmoPh+PmBvni9aLKa7+1u70OQdVY2R6Fb1QGaVqdCxslgYK+g==, tarball: https://codeload.github.com/civ-clone/plugin-upgrades/tar.gz/517ff0bab8f1dfffdd91f6c01a2c404c7c39c9c0}
+    resolution: {gitHosted: true, integrity: sha512-prP77/pslF9Nl1VeNFHJCQnMHPjghtOmhDpKmVmoPh+PmBvni9aLKa7+1u70OQdVY2R6Fb1QGaVqdCxslgYK+g==, path: /packages/ui-upgrades, tarball: https://codeload.github.com/civ-clone/plugin-upgrades/tar.gz/517ff0bab8f1dfffdd91f6c01a2c404c7c39c9c0}
     version: 0.1.1
     peerDependencies:
       '@civ-clone/base-unit-action-upgrade': ^0.1.0
@@ -5415,7 +5415,7 @@ packages:
       i18next: '*'
 
   '@civ-clone/upgrades-civ1@https://codeload.github.com/civ-clone/plugin-upgrades/tar.gz/517ff0bab8f1dfffdd91f6c01a2c404c7c39c9c0#path:/packages/upgrades-civ1':
-    resolution: {gitHosted: true, integrity: sha512-prP77/pslF9Nl1VeNFHJCQnMHPjghtOmhDpKmVmoPh+PmBvni9aLKa7+1u70OQdVY2R6Fb1QGaVqdCxslgYK+g==, tarball: https://codeload.github.com/civ-clone/plugin-upgrades/tar.gz/517ff0bab8f1dfffdd91f6c01a2c404c7c39c9c0}
+    resolution: {gitHosted: true, integrity: sha512-prP77/pslF9Nl1VeNFHJCQnMHPjghtOmhDpKmVmoPh+PmBvni9aLKa7+1u70OQdVY2R6Fb1QGaVqdCxslgYK+g==, path: /packages/upgrades-civ1, tarball: https://codeload.github.com/civ-clone/plugin-upgrades/tar.gz/517ff0bab8f1dfffdd91f6c01a2c404c7c39c9c0}
     version: 0.1.0
     peerDependencies:
       '@civ-clone/base-leonardos-workshop': ^0.2.0
@@ -5426,7 +5426,7 @@ packages:
       '@civ-clone/upgrades': ^0.1.0
 
   '@civ-clone/upgrades-civ2@https://codeload.github.com/civ-clone/plugin-upgrades/tar.gz/517ff0bab8f1dfffdd91f6c01a2c404c7c39c9c0#path:/packages/upgrades-civ2':
-    resolution: {gitHosted: true, integrity: sha512-prP77/pslF9Nl1VeNFHJCQnMHPjghtOmhDpKmVmoPh+PmBvni9aLKa7+1u70OQdVY2R6Fb1QGaVqdCxslgYK+g==, tarball: https://codeload.github.com/civ-clone/plugin-upgrades/tar.gz/517ff0bab8f1dfffdd91f6c01a2c404c7c39c9c0}
+    resolution: {gitHosted: true, integrity: sha512-prP77/pslF9Nl1VeNFHJCQnMHPjghtOmhDpKmVmoPh+PmBvni9aLKa7+1u70OQdVY2R6Fb1QGaVqdCxslgYK+g==, path: /packages/upgrades-civ2, tarball: https://codeload.github.com/civ-clone/plugin-upgrades/tar.gz/517ff0bab8f1dfffdd91f6c01a2c404c7c39c9c0}
     version: 0.1.0
     peerDependencies:
       '@civ-clone/base-unit-upgrade': ^0.2.2
@@ -5439,7 +5439,7 @@ packages:
       '@civ-clone/upgrades': ^0.1.0
 
   '@civ-clone/upgrades@https://codeload.github.com/civ-clone/plugin-upgrades/tar.gz/517ff0bab8f1dfffdd91f6c01a2c404c7c39c9c0#path:/packages/upgrades':
-    resolution: {gitHosted: true, integrity: sha512-prP77/pslF9Nl1VeNFHJCQnMHPjghtOmhDpKmVmoPh+PmBvni9aLKa7+1u70OQdVY2R6Fb1QGaVqdCxslgYK+g==, tarball: https://codeload.github.com/civ-clone/plugin-upgrades/tar.gz/517ff0bab8f1dfffdd91f6c01a2c404c7c39c9c0}
+    resolution: {gitHosted: true, integrity: sha512-prP77/pslF9Nl1VeNFHJCQnMHPjghtOmhDpKmVmoPh+PmBvni9aLKa7+1u70OQdVY2R6Fb1QGaVqdCxslgYK+g==, path: /packages/upgrades, tarball: https://codeload.github.com/civ-clone/plugin-upgrades/tar.gz/517ff0bab8f1dfffdd91f6c01a2c404c7c39c9c0}
     version: 0.1.1
     peerDependencies:
       '@civ-clone/base-city-yield-gold': ^0.1.1
