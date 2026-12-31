@@ -513,7 +513,7 @@ importers:
         version: https://codeload.github.com/civ-clone/civ1-spaceship/tar.gz/5a96fbe9895dc886786fcb964b3b3a079bc8031c
       '@civ-clone/civ1-tileset-pixelart':
         specifier: github:civ-clone/civ1-tileset-pixelart
-        version: https://codeload.github.com/civ-clone/civ1-tileset-pixelart/tar.gz/b4ef4a2e737b040ed1ce4d14259e7fff37723662
+        version: https://codeload.github.com/civ-clone/civ1-tileset-pixelart/tar.gz/0e97d0b0f994d490ad59417cbb9df6e08b99fab7
       '@civ-clone/civ1-trade-rate':
         specifier: github:civ-clone/civ1-trade-rate
         version: https://codeload.github.com/civ-clone/civ1-trade-rate/tar.gz/dc2d966e5cfe3f8ab97cbd93b5f38e2153cbfc39
@@ -788,17 +788,17 @@ importers:
         specifier: github:civ-clone/plugin-culture#c37c82616526d797e142a5fe735540dc86f3f4ac&path:/packages/culture-religion
         version: https://codeload.github.com/civ-clone/plugin-culture/tar.gz/c37c82616526d797e142a5fe735540dc86f3f4ac#path:/packages/culture-religion(8303e5e8813204565ce2443d47898cc2)
       '@civ-clone/deals':
-        specifier: github:civ-clone/plugin-deals#206c3a6e16010b5c16d68be7000692d5a8e4145f&path:/packages/deals
-        version: https://codeload.github.com/civ-clone/plugin-deals/tar.gz/206c3a6e16010b5c16d68be7000692d5a8e4145f#path:/packages/deals(1b7ce4284a1dfd76cfed7509a3e52cd0)
+        specifier: github:civ-clone/plugin-deals#8d49ac8afdb6b93b41caa5e29270f565736e2f4f&path:/packages/deals
+        version: https://codeload.github.com/civ-clone/plugin-deals/tar.gz/8d49ac8afdb6b93b41caa5e29270f565736e2f4f#path:/packages/deals(1b7ce4284a1dfd76cfed7509a3e52cd0)
       '@civ-clone/deals-civ1':
-        specifier: github:civ-clone/plugin-deals#206c3a6e16010b5c16d68be7000692d5a8e4145f&path:/packages/deals-civ1
-        version: https://codeload.github.com/civ-clone/plugin-deals/tar.gz/206c3a6e16010b5c16d68be7000692d5a8e4145f#path:/packages/deals-civ1(@civ-clone/base-diplomacy@0.1.17)(@civ-clone/civ1-difficulty@https://codeload.github.com/civ-clone/civ1-difficulty/tar.gz/7efdcc1e9b5e36e97ee7a5aabc545ffe829e27fb)(@civ-clone/civ1-diplomacy@https://codeload.github.com/civ-clone/civ1-diplomacy/tar.gz/f913e92afa04baf4455b23c27f8eb9622237f960(@civ-clone/core-unit-promotion@0.1.3(@civ-clone/core-rule@0.1.15)(@civ-clone/core-unit-improvement@0.1.4)(@civ-clone/core-unit@0.1.43)(@civ-clone/core-yield@0.1.6)))(@civ-clone/core-game@0.1.20)(@civ-clone/deals@https://codeload.github.com/civ-clone/plugin-deals/tar.gz/206c3a6e16010b5c16d68be7000692d5a8e4145f#path:/packages/deals(1b7ce4284a1dfd76cfed7509a3e52cd0))
+        specifier: github:civ-clone/plugin-deals#8d49ac8afdb6b93b41caa5e29270f565736e2f4f&path:/packages/deals-civ1
+        version: https://codeload.github.com/civ-clone/plugin-deals/tar.gz/8d49ac8afdb6b93b41caa5e29270f565736e2f4f#path:/packages/deals-civ1(@civ-clone/base-diplomacy@0.1.17)(@civ-clone/civ1-difficulty@https://codeload.github.com/civ-clone/civ1-difficulty/tar.gz/7efdcc1e9b5e36e97ee7a5aabc545ffe829e27fb)(@civ-clone/civ1-diplomacy@https://codeload.github.com/civ-clone/civ1-diplomacy/tar.gz/f913e92afa04baf4455b23c27f8eb9622237f960(@civ-clone/core-unit-promotion@0.1.3(@civ-clone/core-rule@0.1.15)(@civ-clone/core-unit-improvement@0.1.4)(@civ-clone/core-unit@0.1.43)(@civ-clone/core-yield@0.1.6)))(@civ-clone/core-game@0.1.20)(@civ-clone/deals@https://codeload.github.com/civ-clone/plugin-deals/tar.gz/8d49ac8afdb6b93b41caa5e29270f565736e2f4f#path:/packages/deals(1b7ce4284a1dfd76cfed7509a3e52cd0))
       '@civ-clone/deals-civ2':
-        specifier: github:civ-clone/plugin-deals#206c3a6e16010b5c16d68be7000692d5a8e4145f&path:/packages/deals-civ2
-        version: https://codeload.github.com/civ-clone/plugin-deals/tar.gz/206c3a6e16010b5c16d68be7000692d5a8e4145f#path:/packages/deals-civ2(3182585315270809c81bffe39fed0aa4)
+        specifier: github:civ-clone/plugin-deals#8d49ac8afdb6b93b41caa5e29270f565736e2f4f&path:/packages/deals-civ2
+        version: https://codeload.github.com/civ-clone/plugin-deals/tar.gz/8d49ac8afdb6b93b41caa5e29270f565736e2f4f#path:/packages/deals-civ2(4ea0497c0e25fc2e880b9eacdab31a2f)
       '@civ-clone/deals-civ3':
-        specifier: github:civ-clone/plugin-deals#206c3a6e16010b5c16d68be7000692d5a8e4145f&path:/packages/deals-civ3
-        version: https://codeload.github.com/civ-clone/plugin-deals/tar.gz/206c3a6e16010b5c16d68be7000692d5a8e4145f#path:/packages/deals-civ3(a5180b59e641f78a9bd30761d0dabdf9)
+        specifier: github:civ-clone/plugin-deals#8d49ac8afdb6b93b41caa5e29270f565736e2f4f&path:/packages/deals-civ3
+        version: https://codeload.github.com/civ-clone/plugin-deals/tar.gz/8d49ac8afdb6b93b41caa5e29270f565736e2f4f#path:/packages/deals-civ3(2abc7f9efa31a02616f5ef5f7b3f0b04)
       '@civ-clone/great-people':
         specifier: github:civ-clone/plugin-great-people#4b6ff50016ee007a9b04812404d522e7bb1e2eae&path:/packages/great-people
         version: https://codeload.github.com/civ-clone/plugin-great-people/tar.gz/4b6ff50016ee007a9b04812404d522e7bb1e2eae#path:/packages/great-people(33ea59e0c7ec7c7191abe15f1e3f2a90)
@@ -921,7 +921,7 @@ importers:
         version: https://codeload.github.com/civ-clone/plugin-strategic-resources/tar.gz/7736821ac74f9472bdfbad629c396011c4c49a39#path:/packages/strategic-resources-deals(@civ-clone/base-deal-term-resource@0.1.0)(@civ-clone/base-strategic-resources@0.1.0)(@civ-clone/core-agreement@0.1.0)(@civ-clone/core-deal@0.1.2)(@civ-clone/core-game@0.1.20)(@civ-clone/core-player@0.1.10)(@civ-clone/core-resource@0.1.2)(@civ-clone/core-rule@0.1.15)(@civ-clone/strategic-resources@https://codeload.github.com/civ-clone/plugin-strategic-resources/tar.gz/7736821ac74f9472bdfbad629c396011c4c49a39#path:/packages/strategic-resources(f4bfaaebec47458c2b9341d43bf269d0))
       '@civ-clone/strategic-resources-table':
         specifier: github:civ-clone/plugin-strategic-resources#7736821ac74f9472bdfbad629c396011c4c49a39&path:/packages/strategic-resources-table
-        version: https://codeload.github.com/civ-clone/plugin-strategic-resources/tar.gz/7736821ac74f9472bdfbad629c396011c4c49a39#path:/packages/strategic-resources-table(d232e7703386cd306629b43d41ff9cfd)
+        version: https://codeload.github.com/civ-clone/plugin-strategic-resources/tar.gz/7736821ac74f9472bdfbad629c396011c4c49a39#path:/packages/strategic-resources-table(f124902aaf7f7a70e47cc2f13c6f63e2)
       '@civ-clone/three-kingdoms':
         specifier: github:civ-clone/plugin-three-kingdoms#fcfba618be588a8f6fcf630976e7853dc1828e50&path:/packages/three-kingdoms
         version: https://codeload.github.com/civ-clone/plugin-three-kingdoms/tar.gz/fcfba618be588a8f6fcf630976e7853dc1828e50#path:/packages/three-kingdoms(4714e0f61894091a34ee345fa310fff0)
@@ -977,8 +977,8 @@ importers:
         specifier: github:civ-clone/plugin-culture#c37c82616526d797e142a5fe735540dc86f3f4ac&path:/packages/ui-culture
         version: https://codeload.github.com/civ-clone/plugin-culture/tar.gz/c37c82616526d797e142a5fe735540dc86f3f4ac#path:/packages/ui-culture(acc75bff95745e8ff623e725f2dc21ec)
       '@civ-clone/ui-deals':
-        specifier: github:civ-clone/plugin-deals#206c3a6e16010b5c16d68be7000692d5a8e4145f&path:/packages/ui-deals
-        version: https://codeload.github.com/civ-clone/plugin-deals/tar.gz/206c3a6e16010b5c16d68be7000692d5a8e4145f#path:/packages/ui-deals(@civ-clone/core-agreement@0.1.0)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-player@0.1.10)(@civ-clone/deals@https://codeload.github.com/civ-clone/plugin-deals/tar.gz/206c3a6e16010b5c16d68be7000692d5a8e4145f#path:/packages/deals(1b7ce4284a1dfd76cfed7509a3e52cd0))(@civ-clone/ui-city@packages+city)(@civ-clone/ui-client@packages+client)(@civ-clone/ui-component-button@packages+component-button)(@civ-clone/ui-component-window@packages+component-window)(@civ-clone/ui-platform@packages+platform)(@civ-clone/ui-protocol@packages+protocol)(@civ-clone/ui-widgets@packages+widgets)(@civ-clone/ui-worker-client@packages+worker-client)(@dom111/element@0.2.1)(i18next@26.7.2(typescript@5.9.3))
+        specifier: github:civ-clone/plugin-deals#8d49ac8afdb6b93b41caa5e29270f565736e2f4f&path:/packages/ui-deals
+        version: https://codeload.github.com/civ-clone/plugin-deals/tar.gz/8d49ac8afdb6b93b41caa5e29270f565736e2f4f#path:/packages/ui-deals(@civ-clone/core-agreement@0.1.0)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-player@0.1.10)(@civ-clone/deals@https://codeload.github.com/civ-clone/plugin-deals/tar.gz/8d49ac8afdb6b93b41caa5e29270f565736e2f4f#path:/packages/deals(1b7ce4284a1dfd76cfed7509a3e52cd0))(@civ-clone/ui-city@packages+city)(@civ-clone/ui-client@packages+client)(@civ-clone/ui-component-button@packages+component-button)(@civ-clone/ui-component-window@packages+component-window)(@civ-clone/ui-platform@packages+platform)(@civ-clone/ui-protocol@packages+protocol)(@civ-clone/ui-widgets@packages+widgets)(@civ-clone/ui-worker-client@packages+worker-client)(@dom111/element@0.2.1)(i18next@26.7.2(typescript@5.9.3))
       '@civ-clone/ui-game':
         specifier: workspace:*
         version: link:packages/game
@@ -3905,8 +3905,8 @@ packages:
     resolution: {gitHosted: true, integrity: sha512-Mh1LqUlXeZM4K1cpEj49ymDjw+TSSGtPcq07MNmkh8NQEHFEq+gc9rtEsVoXxKxDvhOrJ7Ly2dWGw1NHK3s9Og==, tarball: https://codeload.github.com/civ-clone/civ1-spaceship/tar.gz/5a96fbe9895dc886786fcb964b3b3a079bc8031c}
     version: 0.1.8
 
-  '@civ-clone/civ1-tileset-pixelart@https://codeload.github.com/civ-clone/civ1-tileset-pixelart/tar.gz/b4ef4a2e737b040ed1ce4d14259e7fff37723662':
-    resolution: {gitHosted: true, integrity: sha512-HvnUdJF+F7I/GRAvwjCnRGtnMeGpVdW6ojmyZchTvsX/vq1CGuihuurSXbEk3bAk5RLtB2pt3DfZpa9nJFncIA==, tarball: https://codeload.github.com/civ-clone/civ1-tileset-pixelart/tar.gz/b4ef4a2e737b040ed1ce4d14259e7fff37723662}
+  '@civ-clone/civ1-tileset-pixelart@https://codeload.github.com/civ-clone/civ1-tileset-pixelart/tar.gz/0e97d0b0f994d490ad59417cbb9df6e08b99fab7':
+    resolution: {gitHosted: true, integrity: sha512-RSzI0o8/+RgQ09nIUtuPODb8cDnb3MzkkIEeJo02+YitJMTDlZYZqDDMsn4RXLWT4EFWsfeRpZx3wIDVLhyzGQ==, tarball: https://codeload.github.com/civ-clone/civ1-tileset-pixelart/tar.gz/0e97d0b0f994d490ad59417cbb9df6e08b99fab7}
     version: 0.8.0
 
   '@civ-clone/civ1-trade-rate@https://codeload.github.com/civ-clone/civ1-trade-rate/tar.gz/dc2d966e5cfe3f8ab97cbd93b5f38e2153cbfc39':
@@ -4770,8 +4770,8 @@ packages:
       '@civ-clone/core-yield': ^0.1.6
       '@civ-clone/library-diplomacy': ^0.1.9
 
-  '@civ-clone/deals-civ1@https://codeload.github.com/civ-clone/plugin-deals/tar.gz/206c3a6e16010b5c16d68be7000692d5a8e4145f#path:/packages/deals-civ1':
-    resolution: {gitHosted: true, integrity: sha512-deCSrCSOsz6n/BbO8HoGNL3guvp88pNRHZpA1XS/OBaXqnCGXMxgj4gxAvyIeds6XG2r6J591jDl/goImDSSLw==, path: /packages/deals-civ1, tarball: https://codeload.github.com/civ-clone/plugin-deals/tar.gz/206c3a6e16010b5c16d68be7000692d5a8e4145f}
+  '@civ-clone/deals-civ1@https://codeload.github.com/civ-clone/plugin-deals/tar.gz/8d49ac8afdb6b93b41caa5e29270f565736e2f4f#path:/packages/deals-civ1':
+    resolution: {gitHosted: true, integrity: sha512-BxQS7TZJseMe3jjxCtNfaK5eSGOmXa6HvTqah/equZx5+4q1l8RV4pdIAe4o8K4VLnoWaZ898gfZCrYusqMYHQ==, path: /packages/deals-civ1, tarball: https://codeload.github.com/civ-clone/plugin-deals/tar.gz/8d49ac8afdb6b93b41caa5e29270f565736e2f4f}
     version: 0.1.18
     peerDependencies:
       '@civ-clone/base-diplomacy': ^0.1.12
@@ -4780,8 +4780,8 @@ packages:
       '@civ-clone/core-game': ^0.1.20
       '@civ-clone/deals': ^0.1.18
 
-  '@civ-clone/deals-civ2@https://codeload.github.com/civ-clone/plugin-deals/tar.gz/206c3a6e16010b5c16d68be7000692d5a8e4145f#path:/packages/deals-civ2':
-    resolution: {gitHosted: true, integrity: sha512-deCSrCSOsz6n/BbO8HoGNL3guvp88pNRHZpA1XS/OBaXqnCGXMxgj4gxAvyIeds6XG2r6J591jDl/goImDSSLw==, path: /packages/deals-civ2, tarball: https://codeload.github.com/civ-clone/plugin-deals/tar.gz/206c3a6e16010b5c16d68be7000692d5a8e4145f}
+  '@civ-clone/deals-civ2@https://codeload.github.com/civ-clone/plugin-deals/tar.gz/8d49ac8afdb6b93b41caa5e29270f565736e2f4f#path:/packages/deals-civ2':
+    resolution: {gitHosted: true, integrity: sha512-BxQS7TZJseMe3jjxCtNfaK5eSGOmXa6HvTqah/equZx5+4q1l8RV4pdIAe4o8K4VLnoWaZ898gfZCrYusqMYHQ==, path: /packages/deals-civ2, tarball: https://codeload.github.com/civ-clone/plugin-deals/tar.gz/8d49ac8afdb6b93b41caa5e29270f565736e2f4f}
     version: 0.1.18
     peerDependencies:
       '@civ-clone/base-civilization-barbarian': ^0.1.1
@@ -4807,8 +4807,8 @@ packages:
       '@civ-clone/deals': ^0.1.0
       '@civ-clone/library-diplomacy': ^0.1.11
 
-  '@civ-clone/deals-civ3@https://codeload.github.com/civ-clone/plugin-deals/tar.gz/206c3a6e16010b5c16d68be7000692d5a8e4145f#path:/packages/deals-civ3':
-    resolution: {gitHosted: true, integrity: sha512-deCSrCSOsz6n/BbO8HoGNL3guvp88pNRHZpA1XS/OBaXqnCGXMxgj4gxAvyIeds6XG2r6J591jDl/goImDSSLw==, path: /packages/deals-civ3, tarball: https://codeload.github.com/civ-clone/plugin-deals/tar.gz/206c3a6e16010b5c16d68be7000692d5a8e4145f}
+  '@civ-clone/deals-civ3@https://codeload.github.com/civ-clone/plugin-deals/tar.gz/8d49ac8afdb6b93b41caa5e29270f565736e2f4f#path:/packages/deals-civ3':
+    resolution: {gitHosted: true, integrity: sha512-BxQS7TZJseMe3jjxCtNfaK5eSGOmXa6HvTqah/equZx5+4q1l8RV4pdIAe4o8K4VLnoWaZ898gfZCrYusqMYHQ==, path: /packages/deals-civ3, tarball: https://codeload.github.com/civ-clone/plugin-deals/tar.gz/8d49ac8afdb6b93b41caa5e29270f565736e2f4f}
     version: 0.1.18
     peerDependencies:
       '@civ-clone/base-civilization-barbarian': ^0.1.1
@@ -4835,8 +4835,8 @@ packages:
       '@civ-clone/deals': ^0.1.18
       '@civ-clone/library-diplomacy': ^0.1.11
 
-  '@civ-clone/deals@https://codeload.github.com/civ-clone/plugin-deals/tar.gz/206c3a6e16010b5c16d68be7000692d5a8e4145f#path:/packages/deals':
-    resolution: {gitHosted: true, integrity: sha512-deCSrCSOsz6n/BbO8HoGNL3guvp88pNRHZpA1XS/OBaXqnCGXMxgj4gxAvyIeds6XG2r6J591jDl/goImDSSLw==, path: /packages/deals, tarball: https://codeload.github.com/civ-clone/plugin-deals/tar.gz/206c3a6e16010b5c16d68be7000692d5a8e4145f}
+  '@civ-clone/deals@https://codeload.github.com/civ-clone/plugin-deals/tar.gz/8d49ac8afdb6b93b41caa5e29270f565736e2f4f#path:/packages/deals':
+    resolution: {gitHosted: true, integrity: sha512-BxQS7TZJseMe3jjxCtNfaK5eSGOmXa6HvTqah/equZx5+4q1l8RV4pdIAe4o8K4VLnoWaZ898gfZCrYusqMYHQ==, path: /packages/deals, tarball: https://codeload.github.com/civ-clone/plugin-deals/tar.gz/8d49ac8afdb6b93b41caa5e29270f565736e2f4f}
     version: 0.1.18
     peerDependencies:
       '@civ-clone/base-agreement-ends-at-war': ^0.1.0
@@ -5548,8 +5548,8 @@ packages:
       '@civ-clone/ui-worker-client': '*'
       i18next: '*'
 
-  '@civ-clone/ui-deals@https://codeload.github.com/civ-clone/plugin-deals/tar.gz/206c3a6e16010b5c16d68be7000692d5a8e4145f#path:/packages/ui-deals':
-    resolution: {gitHosted: true, integrity: sha512-deCSrCSOsz6n/BbO8HoGNL3guvp88pNRHZpA1XS/OBaXqnCGXMxgj4gxAvyIeds6XG2r6J591jDl/goImDSSLw==, path: /packages/ui-deals, tarball: https://codeload.github.com/civ-clone/plugin-deals/tar.gz/206c3a6e16010b5c16d68be7000692d5a8e4145f}
+  '@civ-clone/ui-deals@https://codeload.github.com/civ-clone/plugin-deals/tar.gz/8d49ac8afdb6b93b41caa5e29270f565736e2f4f#path:/packages/ui-deals':
+    resolution: {gitHosted: true, integrity: sha512-BxQS7TZJseMe3jjxCtNfaK5eSGOmXa6HvTqah/equZx5+4q1l8RV4pdIAe4o8K4VLnoWaZ898gfZCrYusqMYHQ==, path: /packages/ui-deals, tarball: https://codeload.github.com/civ-clone/plugin-deals/tar.gz/8d49ac8afdb6b93b41caa5e29270f565736e2f4f}
     version: 0.1.18
     peerDependencies:
       '@civ-clone/core-agreement': ^0.1.0
@@ -10757,7 +10757,7 @@ snapshots:
       - encoding
       - supports-color
 
-  '@civ-clone/civ1-tileset-pixelart@https://codeload.github.com/civ-clone/civ1-tileset-pixelart/tar.gz/b4ef4a2e737b040ed1ce4d14259e7fff37723662': {}
+  '@civ-clone/civ1-tileset-pixelart@https://codeload.github.com/civ-clone/civ1-tileset-pixelart/tar.gz/0e97d0b0f994d490ad59417cbb9df6e08b99fab7': {}
 
   '@civ-clone/civ1-trade-rate@https://codeload.github.com/civ-clone/civ1-trade-rate/tar.gz/dc2d966e5cfe3f8ab97cbd93b5f38e2153cbfc39':
     dependencies:
@@ -13634,15 +13634,15 @@ snapshots:
       '@civ-clone/core-yield': 0.1.6
       '@civ-clone/library-diplomacy': 0.1.11
 
-  '@civ-clone/deals-civ1@https://codeload.github.com/civ-clone/plugin-deals/tar.gz/206c3a6e16010b5c16d68be7000692d5a8e4145f#path:/packages/deals-civ1(@civ-clone/base-diplomacy@0.1.17)(@civ-clone/civ1-difficulty@https://codeload.github.com/civ-clone/civ1-difficulty/tar.gz/7efdcc1e9b5e36e97ee7a5aabc545ffe829e27fb)(@civ-clone/civ1-diplomacy@https://codeload.github.com/civ-clone/civ1-diplomacy/tar.gz/f913e92afa04baf4455b23c27f8eb9622237f960(@civ-clone/core-unit-promotion@0.1.3(@civ-clone/core-rule@0.1.15)(@civ-clone/core-unit-improvement@0.1.4)(@civ-clone/core-unit@0.1.43)(@civ-clone/core-yield@0.1.6)))(@civ-clone/core-game@0.1.20)(@civ-clone/deals@https://codeload.github.com/civ-clone/plugin-deals/tar.gz/206c3a6e16010b5c16d68be7000692d5a8e4145f#path:/packages/deals(1b7ce4284a1dfd76cfed7509a3e52cd0))':
+  '@civ-clone/deals-civ1@https://codeload.github.com/civ-clone/plugin-deals/tar.gz/8d49ac8afdb6b93b41caa5e29270f565736e2f4f#path:/packages/deals-civ1(@civ-clone/base-diplomacy@0.1.17)(@civ-clone/civ1-difficulty@https://codeload.github.com/civ-clone/civ1-difficulty/tar.gz/7efdcc1e9b5e36e97ee7a5aabc545ffe829e27fb)(@civ-clone/civ1-diplomacy@https://codeload.github.com/civ-clone/civ1-diplomacy/tar.gz/f913e92afa04baf4455b23c27f8eb9622237f960(@civ-clone/core-unit-promotion@0.1.3(@civ-clone/core-rule@0.1.15)(@civ-clone/core-unit-improvement@0.1.4)(@civ-clone/core-unit@0.1.43)(@civ-clone/core-yield@0.1.6)))(@civ-clone/core-game@0.1.20)(@civ-clone/deals@https://codeload.github.com/civ-clone/plugin-deals/tar.gz/8d49ac8afdb6b93b41caa5e29270f565736e2f4f#path:/packages/deals(1b7ce4284a1dfd76cfed7509a3e52cd0))':
     dependencies:
       '@civ-clone/base-diplomacy': 0.1.17
       '@civ-clone/civ1-difficulty': https://codeload.github.com/civ-clone/civ1-difficulty/tar.gz/7efdcc1e9b5e36e97ee7a5aabc545ffe829e27fb
       '@civ-clone/civ1-diplomacy': https://codeload.github.com/civ-clone/civ1-diplomacy/tar.gz/f913e92afa04baf4455b23c27f8eb9622237f960(@civ-clone/core-unit-promotion@0.1.3(@civ-clone/core-rule@0.1.15)(@civ-clone/core-unit-improvement@0.1.4)(@civ-clone/core-unit@0.1.43)(@civ-clone/core-yield@0.1.6))
       '@civ-clone/core-game': 0.1.20
-      '@civ-clone/deals': https://codeload.github.com/civ-clone/plugin-deals/tar.gz/206c3a6e16010b5c16d68be7000692d5a8e4145f#path:/packages/deals(1b7ce4284a1dfd76cfed7509a3e52cd0)
+      '@civ-clone/deals': https://codeload.github.com/civ-clone/plugin-deals/tar.gz/8d49ac8afdb6b93b41caa5e29270f565736e2f4f#path:/packages/deals(1b7ce4284a1dfd76cfed7509a3e52cd0)
 
-  '@civ-clone/deals-civ2@https://codeload.github.com/civ-clone/plugin-deals/tar.gz/206c3a6e16010b5c16d68be7000692d5a8e4145f#path:/packages/deals-civ2(3182585315270809c81bffe39fed0aa4)':
+  '@civ-clone/deals-civ2@https://codeload.github.com/civ-clone/plugin-deals/tar.gz/8d49ac8afdb6b93b41caa5e29270f565736e2f4f#path:/packages/deals-civ2(4ea0497c0e25fc2e880b9eacdab31a2f)':
     dependencies:
       '@civ-clone/base-civilization-barbarian': 0.1.1
       '@civ-clone/base-deal-term-advance': 0.1.0
@@ -13664,10 +13664,10 @@ snapshots:
       '@civ-clone/core-player': 0.1.10
       '@civ-clone/core-rule': 0.1.15
       '@civ-clone/core-unit': 0.1.43
-      '@civ-clone/deals': https://codeload.github.com/civ-clone/plugin-deals/tar.gz/206c3a6e16010b5c16d68be7000692d5a8e4145f#path:/packages/deals(1b7ce4284a1dfd76cfed7509a3e52cd0)
+      '@civ-clone/deals': https://codeload.github.com/civ-clone/plugin-deals/tar.gz/8d49ac8afdb6b93b41caa5e29270f565736e2f4f#path:/packages/deals(1b7ce4284a1dfd76cfed7509a3e52cd0)
       '@civ-clone/library-diplomacy': 0.1.11
 
-  '@civ-clone/deals-civ3@https://codeload.github.com/civ-clone/plugin-deals/tar.gz/206c3a6e16010b5c16d68be7000692d5a8e4145f#path:/packages/deals-civ3(a5180b59e641f78a9bd30761d0dabdf9)':
+  '@civ-clone/deals-civ3@https://codeload.github.com/civ-clone/plugin-deals/tar.gz/8d49ac8afdb6b93b41caa5e29270f565736e2f4f#path:/packages/deals-civ3(2abc7f9efa31a02616f5ef5f7b3f0b04)':
     dependencies:
       '@civ-clone/base-civilization-barbarian': 0.1.1
       '@civ-clone/base-deal-term-against': 0.1.0
@@ -13690,10 +13690,10 @@ snapshots:
       '@civ-clone/core-game': 0.1.20
       '@civ-clone/core-player': 0.1.10
       '@civ-clone/core-rule': 0.1.15
-      '@civ-clone/deals': https://codeload.github.com/civ-clone/plugin-deals/tar.gz/206c3a6e16010b5c16d68be7000692d5a8e4145f#path:/packages/deals(1b7ce4284a1dfd76cfed7509a3e52cd0)
+      '@civ-clone/deals': https://codeload.github.com/civ-clone/plugin-deals/tar.gz/8d49ac8afdb6b93b41caa5e29270f565736e2f4f#path:/packages/deals(1b7ce4284a1dfd76cfed7509a3e52cd0)
       '@civ-clone/library-diplomacy': 0.1.11
 
-  '@civ-clone/deals@https://codeload.github.com/civ-clone/plugin-deals/tar.gz/206c3a6e16010b5c16d68be7000692d5a8e4145f#path:/packages/deals(1b7ce4284a1dfd76cfed7509a3e52cd0)':
+  '@civ-clone/deals@https://codeload.github.com/civ-clone/plugin-deals/tar.gz/8d49ac8afdb6b93b41caa5e29270f565736e2f4f#path:/packages/deals(1b7ce4284a1dfd76cfed7509a3e52cd0)':
     dependencies:
       '@civ-clone/base-agreement-ends-at-war': 0.1.0
       '@civ-clone/base-city-yield-gold': 0.1.1
@@ -14581,7 +14581,7 @@ snapshots:
       '@civ-clone/core-rule': 0.1.15
       '@civ-clone/strategic-resources': https://codeload.github.com/civ-clone/plugin-strategic-resources/tar.gz/7736821ac74f9472bdfbad629c396011c4c49a39#path:/packages/strategic-resources(f4bfaaebec47458c2b9341d43bf269d0)
 
-  '@civ-clone/strategic-resources-table@https://codeload.github.com/civ-clone/plugin-strategic-resources/tar.gz/7736821ac74f9472bdfbad629c396011c4c49a39#path:/packages/strategic-resources-table(d232e7703386cd306629b43d41ff9cfd)':
+  '@civ-clone/strategic-resources-table@https://codeload.github.com/civ-clone/plugin-strategic-resources/tar.gz/7736821ac74f9472bdfbad629c396011c4c49a39#path:/packages/strategic-resources-table(f124902aaf7f7a70e47cc2f13c6f63e2)':
     dependencies:
       '@civ-clone/base-diplomacy': 0.1.17
       '@civ-clone/base-strategic-resources': 0.1.0
@@ -14590,7 +14590,7 @@ snapshots:
       '@civ-clone/core-player': 0.1.10
       '@civ-clone/core-resource': 0.1.2
       '@civ-clone/core-rule': 0.1.15
-      '@civ-clone/deals': https://codeload.github.com/civ-clone/plugin-deals/tar.gz/206c3a6e16010b5c16d68be7000692d5a8e4145f#path:/packages/deals(1b7ce4284a1dfd76cfed7509a3e52cd0)
+      '@civ-clone/deals': https://codeload.github.com/civ-clone/plugin-deals/tar.gz/8d49ac8afdb6b93b41caa5e29270f565736e2f4f#path:/packages/deals(1b7ce4284a1dfd76cfed7509a3e52cd0)
       '@civ-clone/strategic-resources-deals': https://codeload.github.com/civ-clone/plugin-strategic-resources/tar.gz/7736821ac74f9472bdfbad629c396011c4c49a39#path:/packages/strategic-resources-deals(@civ-clone/base-deal-term-resource@0.1.0)(@civ-clone/base-strategic-resources@0.1.0)(@civ-clone/core-agreement@0.1.0)(@civ-clone/core-deal@0.1.2)(@civ-clone/core-game@0.1.20)(@civ-clone/core-player@0.1.10)(@civ-clone/core-resource@0.1.2)(@civ-clone/core-rule@0.1.15)(@civ-clone/strategic-resources@https://codeload.github.com/civ-clone/plugin-strategic-resources/tar.gz/7736821ac74f9472bdfbad629c396011c4c49a39#path:/packages/strategic-resources(f4bfaaebec47458c2b9341d43bf269d0))
 
   '@civ-clone/strategic-resources@https://codeload.github.com/civ-clone/plugin-strategic-resources/tar.gz/7736821ac74f9472bdfbad629c396011c4c49a39#path:/packages/strategic-resources(f4bfaaebec47458c2b9341d43bf269d0)':
@@ -14735,13 +14735,13 @@ snapshots:
       '@civ-clone/ui-worker-client': link:packages/worker-client
       i18next: 26.7.2(typescript@5.9.3)
 
-  '@civ-clone/ui-deals@https://codeload.github.com/civ-clone/plugin-deals/tar.gz/206c3a6e16010b5c16d68be7000692d5a8e4145f#path:/packages/ui-deals(@civ-clone/core-agreement@0.1.0)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-player@0.1.10)(@civ-clone/deals@https://codeload.github.com/civ-clone/plugin-deals/tar.gz/206c3a6e16010b5c16d68be7000692d5a8e4145f#path:/packages/deals(1b7ce4284a1dfd76cfed7509a3e52cd0))(@civ-clone/ui-city@packages+city)(@civ-clone/ui-client@packages+client)(@civ-clone/ui-component-button@packages+component-button)(@civ-clone/ui-component-window@packages+component-window)(@civ-clone/ui-platform@packages+platform)(@civ-clone/ui-protocol@packages+protocol)(@civ-clone/ui-widgets@packages+widgets)(@civ-clone/ui-worker-client@packages+worker-client)(@dom111/element@0.2.1)(i18next@26.7.2(typescript@5.9.3))':
+  '@civ-clone/ui-deals@https://codeload.github.com/civ-clone/plugin-deals/tar.gz/8d49ac8afdb6b93b41caa5e29270f565736e2f4f#path:/packages/ui-deals(@civ-clone/core-agreement@0.1.0)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-player@0.1.10)(@civ-clone/deals@https://codeload.github.com/civ-clone/plugin-deals/tar.gz/8d49ac8afdb6b93b41caa5e29270f565736e2f4f#path:/packages/deals(1b7ce4284a1dfd76cfed7509a3e52cd0))(@civ-clone/ui-city@packages+city)(@civ-clone/ui-client@packages+client)(@civ-clone/ui-component-button@packages+component-button)(@civ-clone/ui-component-window@packages+component-window)(@civ-clone/ui-platform@packages+platform)(@civ-clone/ui-protocol@packages+protocol)(@civ-clone/ui-widgets@packages+widgets)(@civ-clone/ui-worker-client@packages+worker-client)(@dom111/element@0.2.1)(i18next@26.7.2(typescript@5.9.3))':
     dependencies:
       '@civ-clone/core-agreement': 0.1.0
       '@civ-clone/core-data-object': 0.1.20
       '@civ-clone/core-game': 0.1.20
       '@civ-clone/core-player': 0.1.10
-      '@civ-clone/deals': https://codeload.github.com/civ-clone/plugin-deals/tar.gz/206c3a6e16010b5c16d68be7000692d5a8e4145f#path:/packages/deals(1b7ce4284a1dfd76cfed7509a3e52cd0)
+      '@civ-clone/deals': https://codeload.github.com/civ-clone/plugin-deals/tar.gz/8d49ac8afdb6b93b41caa5e29270f565736e2f4f#path:/packages/deals(1b7ce4284a1dfd76cfed7509a3e52cd0)
       '@civ-clone/ui-city': link:packages/city
       '@civ-clone/ui-client': link:packages/client
       '@civ-clone/ui-component-button': link:packages/component-button

@@ -364,6 +364,21 @@ export const CORRECTED = new Map([
         "In Civilization, a leader set to seafaring settles overseas while there's still room at home, and one set to learning leans twice as far towards science and keeps enough Settlers (civ-clone/web-renderer#2361).",
         "Leaders set trait by trait, not offered yet: in Civilization, one set to seafaring settles overseas while there's still room at home, and one set to learning leans twice as far towards science, with its cities favouring Settlers as much more as they do Libraries (civ-clone/web-renderer#2361).",
     ],
+    [
+        // plugin-deals#36: only Civilization III's rules have it, and nobody is offered them yet
+        "Two people can offer each other all that a leader's table has, and a peace that breaks an alliance says so",
+        "Civilization III, not offered yet: two people can offer each other all that they could a leader, and a peace that breaks an alliance says so",
+    ],
+    [
+        // plugin-deals#36: nor this
+        "What is offered between two people says what it is and what it breaks, before it's accepted",
+        "Civilization III, not offered yet: an offer from another person says what it breaks, before it's accepted",
+    ],
+    [
+        // plugin-deals#36: nor this
+        "What a deal breaks is read out with the button that agrees to it",
+        "Civilization III, not offered yet: screen readers say what a deal breaks with the button that agrees to it",
+    ],
 ]);
 
 // Oldest first, as the window lists them. `compare` pages past its first 250
