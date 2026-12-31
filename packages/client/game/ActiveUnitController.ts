@@ -23,6 +23,7 @@ import {
   nameOf,
   neighbourOrderActions,
   targetedActions,
+  unitOrder,
   unitActions,
 } from '../lib/unitActions';
 import ActiveUnitTiles from '../lib/ActiveUnitTiles';
@@ -754,16 +755,7 @@ export class ActiveUnitController {
   #send(unitId: string, action: UnitAction, towardsTile = false): void {
     const order = { id: unitId, unitAction: action._, target: action.to.id };
 
-    this.#deps.transport.send('action', {
-      name: 'ActiveUnit',
-      ...order,
-      // Which tile an undiscovered one is, only its place says.
-      ...(action.to.terrain?._ === 'Unknown'
-        ? { at: { x: action.to.x, y: action.to.y } }
-        : {}),
-      // What the player chose for it, if it offered a choice (M2b).
-      ...(action.choice === undefined ? {} : { choice: action.choice }),
-    });
+    this.#deps.transport.send('action', unitOrder(unitId, action));
 
     if (action._ === 'Unload') {
       const { x, y } = action.from;

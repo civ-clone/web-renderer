@@ -37,6 +37,7 @@ import { instance as additionalDataRegistryInstance } from '@civ-clone/core-data
 import { defaultGame } from '@civ-clone/core-game/defaultGame';
 import pluginSets from '../../src/js/pluginSets';
 import { pluginsFrom } from '@civ-clone/ui-worker-client/Plugins';
+import unitWithoutActions from '@civ-clone/ui-worker-client/lib/unitWithoutActions';
 
 const failures: string[] = [];
 let checks = 0,
@@ -220,6 +221,13 @@ const run = async (): Promise<void> => {
       additional(bomber, 'undiscoveredTargets'),
     ],
     [false, { Reconnaissance: [[undiscovered.x(), undiscovered.y()]] }]
+  );
+  expect(
+    'which goes only with the unit the page asked about',
+    (unitWithoutActions(bomber).keys() as string[]).filter((key) =>
+      /targets/i.test(key)
+    ),
+    []
   );
 
   {

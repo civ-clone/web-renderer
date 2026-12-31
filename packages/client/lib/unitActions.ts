@@ -152,6 +152,22 @@ export const targetedActions = (unit: Unit, tile: Tile): UnitAction[] =>
       })
     );
 
+/**
+ * What's sent to give the unit `id` the order `action`, whatever it was chosen from. A tile the player hasn't discovered
+ *  is told by its place as well, as its id means nothing to the worker (`undiscoveredTargets`).
+ */
+export const unitOrder = (id: string, action: UnitAction) => ({
+  name: 'ActiveUnit' as const,
+  id,
+  unitAction: action._,
+  target: action.to.id,
+  ...(action.to.terrain?._ === 'Unknown'
+    ? { at: { x: action.to.x, y: action.to.y } }
+    : {}),
+  // What the player chose for it, if it offered a choice (M2b).
+  ...(action.choice === undefined ? {} : { choice: action.choice }),
+});
+
 export const hasUnitActions = (unit: Unit): boolean =>
   unit.actionsForNeighbours !== undefined;
 
