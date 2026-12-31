@@ -16,6 +16,7 @@ import { orderMarks } from '@civ-clone/ui-assets/lib/unitActionIcon';
 import page from '@civ-clone/ui-page-civ3/page';
 import { peopleOrderLines } from '@civ-clone/ui-page-civ3/peopleOrders';
 import { playerActions } from '@civ-clone/ui-client/lib/playerActions';
+import { attitudeName } from '@civ-clone/ui-client/lib/relations';
 import { noticeText } from '@civ-clone/ui-client/lib/noticeText';
 import { specialistKinds } from '@civ-clone/ui-client/lib/specialists';
 import { unitActionKeys } from '@civ-clone/ui-client/lib/unitActionKeys';
@@ -240,6 +241,11 @@ const expect = (what: string, actual: unknown, expected: unknown): void => {
         'Our borders have reached this Airfield, and it is ours.',
       ],
       [
+        'ransacked',
+        { city: { name: 'Seoul' } },
+        'Barbarians have ransacked Seoul, and found nothing worth taking.',
+      ],
+      [
         'unit-disease',
         { by },
         'Our Bomber has been lost to disease from the land it was dug in on.',
@@ -256,6 +262,31 @@ const expect = (what: string, actual: unknown, expected: unknown): void => {
       noticeText({ key: `Civ3.${key}`, data } as never, 'body', true),
       expected
     )
+  );
+
+  // The amount has its mark, in characters that don't show.
+  expect(
+    'ransacked',
+    ['gold', 'shields'].map((what) =>
+      noticeText(
+        {
+          key: `Civ3.ransacked.${what}`,
+          data: { city: { name: 'Seoul' }, [what]: 12 },
+        } as never,
+        'body',
+        true
+      ).replace(/[\u{E0000}-\u{E007F}]/gu, '')
+    ),
+    [
+      'Barbarians have ransacked Seoul, and carried off 12 gold.',
+      'Barbarians have ransacked Seoul, and wrecked 12 shields of what it was building.',
+    ]
+  );
+  // How a leader feels, in Civilization III's words, and in Civilization II's still.
+  expect(
+    'attitudes',
+    ['gracious', 'cautious', 'furious', 8].map(attitudeName),
+    ['Gracious', 'Cautious', 'Furious', 'Furious']
   );
 
   // Under names of its own, whatever order the words are loaded in.

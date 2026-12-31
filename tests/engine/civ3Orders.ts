@@ -26,10 +26,11 @@ import FillGenerator from '@civ-clone/simple-world-generator/tests/lib/FillGener
 import { Pillage } from '@civ-clone/civ3/unit/Actions';
 import Player from '@civ-clone/core-player/Player';
 import PlayerWorld from '@civ-clone/core-player-world/PlayerWorld';
+import { declareWar } from '@civ-clone/civ3/diplomacy/lib/declareWar';
+import { dependenciesOf } from '@civ-clone/civ3/diplomacy/registerRules';
 import { SmartWeapons } from '@civ-clone/civ3/science/Advances';
 import Tile from '@civ-clone/core-world/Tile';
 import Unit from '@civ-clone/core-unit/Unit';
-import { War } from '@civ-clone/civ3/diplomacy/Declarations';
 import World from '@civ-clone/core-world/World';
 import { addPlayer } from '@civ-clone/civ3/player/lib/addPlayer';
 import { handleActiveUnit } from '@civ-clone/ui-worker-client/Client/actions/unit';
@@ -134,10 +135,9 @@ const run = async (): Promise<void> => {
     goes = (unit: Unit, action: string, tile: Tile): boolean =>
       targets(unit)[action]?.includes(tile) ?? false;
 
-  defaultGame.interactions.register(
-    new Contact(us, them, rules),
-    new War(us, them, rules)
-  );
+  // They meet in peace, and go to war.
+  defaultGame.interactions.register(new Contact(us, them, rules));
+  declareWar(dependenciesOf(defaultGame), us, them);
 
   const home = addCity(us, 10, 10),
     other = addCity(us, 20, 20),

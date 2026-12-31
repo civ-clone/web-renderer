@@ -239,6 +239,11 @@ const told = async (cause: unknown): Promise<string[]> => {
       player: () => player,
       sourceClass: () => ({ name: 'Bomber' }),
     }),
+    ransack = (player: Player, gold: number, shields: number) => [
+      { player: () => player },
+      unmet,
+      { gold, shields },
+    ],
     hits = (player: Player) => [
       { kind: 'improvement', improvement: outpostOf(player) },
     ];
@@ -257,6 +262,10 @@ const told = async (cause: unknown): Promise<string[]> => {
       ['unit:reconnoitred', [unitOf(us, true), tile, false], 'Civ3.scout.lost'],
       ['unit:reconnoitred', [unitOf(met, true), tile, false], 'nothing'],
       ['unit:disease', [unitOf(us), tile], 'Civ3.unit-disease'],
+      ['city:ransacked', ransack(us, 12, 0), 'Civ3.ransacked.gold'],
+      ['city:ransacked', ransack(us, 0, 12), 'Civ3.ransacked.shields'],
+      ['city:ransacked', ransack(us, 0, 0), 'Civ3.ransacked'],
+      ['city:ransacked', ransack(met, 12, 0), 'nothing'],
       ['unit:disease', [unitOf(met), tile], 'nothing'],
       [
         'unit:bombarded',

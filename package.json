@@ -800,7 +800,7 @@
     "@civ-clone/base-natural-wonder-oldfaithful": "github:civ-clone/plugin-natural-wonders#3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0&path:/packages/base-natural-wonder-oldfaithful",
     "@civ-clone/base-natural-wonder-uluru": "github:civ-clone/plugin-natural-wonders#3fd9e430ce83f2ac738400d0c1b9cae4c2677dd0&path:/packages/base-natural-wonder-uluru",
     "@civ-clone/base-pantheon-beliefs": "github:civ-clone/plugin-religion#d33777aa9e64fd5fe025c23ce5dae46984f14de7&path:/packages/base-pantheon-beliefs",
-    "@civ-clone/base-player": "^0.1.3",
+    "@civ-clone/base-player": "^0.1.5",
     "@civ-clone/base-player-action-adjust-trade-rates": "^0.1.1",
     "@civ-clone/base-player-action-choose-government": "^0.1.0",
     "@civ-clone/base-player-action-end-turn": "^0.1.0",

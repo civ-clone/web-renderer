@@ -19,8 +19,8 @@ export const treaties: Treaty[] = [
 /** How far `treaty` goes: 0 at war to 4 allied. */
 export const treatyRank = (treaty: Treaty): number => treaties.indexOf(treaty);
 
-/** An attitude band, 0 the warmest to 8 the coldest. */
-export const attitudeName = (attitude: number): string =>
+/** An attitude band, 0 the warmest to 8 the coldest, or one of the rules' own by name. */
+export const attitudeName = (attitude: number | string): string =>
   t(`Attitude.${attitude}`, { defaultValue: String(attitude) });
 
 /** A reputation, 0 the best to 7 the worst. */

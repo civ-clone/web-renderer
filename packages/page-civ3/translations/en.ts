@@ -260,6 +260,12 @@ i18next.addResources('en', 'yield', {
 });
 
 i18next.addResources('en', 'default', {
+  // How a leader feels toward us, the warmest first.
+  'Attitude.gracious': 'Gracious',
+  'Attitude.polite': 'Polite',
+  'Attitude.cautious': 'Cautious',
+  'Attitude.annoyed': 'Annoyed',
+  'Attitude.furious': 'Furious',
   // Its citizens who work at something no other game's do.
   'City.Specialist.Policeman': 'Policeman',
   'City.Specialist.CivilEngineer': 'Civil engineer',
@@ -533,6 +539,17 @@ i18next.addResources('en', 'notification', {
   )} was stopped by the Strategic Missile Defense.`,
   'Unit.nuclear-stopped.missile-defence.ours.body':
     'Our {{unit, unitName}} was stopped by the Strategic Missile Defense and lost.',
+  'Civ3.ransacked.title': 'City ransacked',
+  'Civ3.ransacked.body':
+    'Barbarians have ransacked {{- city, cityName}}, and found nothing worth taking.',
+  'Civ3.ransacked.gold.title': 'City ransacked',
+  'Civ3.ransacked.gold.body': `Barbarians have ransacked {{- city, cityName}}, and carried off {{gold, number}} ${yieldMark(
+    'Gold'
+  )}gold.`,
+  'Civ3.ransacked.shields.title': 'City ransacked',
+  'Civ3.ransacked.shields.body': `Barbarians have ransacked {{- city, cityName}}, and wrecked {{shields, number}} ${yieldMark(
+    'Production'
+  )}shields of what it was building.`,
   'Civ3.camp-scattered.title': 'Barbarian camp',
   'Civ3.camp-scattered.body': `We have scattered a barbarian camp, and found {{gold, number}} ${yieldMark(
     'Gold'

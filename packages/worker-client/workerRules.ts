@@ -264,12 +264,15 @@ export type WorkerRules = {
     other: Player,
     registries: RelationRegistries
   ) => Treaty;
-  /** How `holder` feels toward `toward`, as one of nine bands (0 the warmest), or `null` with no feeling kept. None by default. */
+  /**
+   * How `holder` feels toward `toward`, as one of nine bands (0 the warmest) or the name of one of the rules' own
+   *  (`Attitude.<name>` has its words), or `null` with no feeling kept. None by default.
+   */
   attitude?: (
     holder: Player,
     toward: Player,
     registries: RelationRegistries
-  ) => number | null;
+  ) => number | string | null;
   /** `player`'s reputation, 0 the best to 7 the worst, or `null`. None by default. */
   reputation?: (
     player: Player,
