@@ -299,6 +299,8 @@ const told = async (cause: unknown): Promise<string[]> => {
       ['city:zone-shot', [{}, unitOf(met)], 'nothing'],
       ['player:demobilised', [us], 'Civ3.demobilised'],
       ['player:demobilised', [met], 'nothing'],
+      ['palace:moved', [us, {}, {}], 'Civ3.palace-moved'],
+      ['palace:moved', [met, {}, {}], 'nothing'],
       ['player:resettled', [us], 'Civ3.resettled'],
       ['player:resettled', [met], 'nothing'],
       ['city:razed', [{}, us, met, 2], 'Civ3.razed.workers'],

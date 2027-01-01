@@ -181,6 +181,27 @@ i18next.addResources('en', 'spaceship', {
 
 // Terrain and resources.
 i18next.addResources('en', 'world', {
+  // What a new game can choose about its world (civ3's `WorldChoices`).
+  'WorldChoice.landMass.name': 'How much is sea',
+  'WorldChoice.landMass.small': 'About 80%',
+  'WorldChoice.landMass.normal': 'About 70%',
+  'WorldChoice.landMass.large': 'About 60%',
+  'WorldChoice.landForm.name': 'Shape of the land',
+  'WorldChoice.landForm.archipelago': 'Islands',
+  'WorldChoice.landForm.varied': 'A mixture',
+  'WorldChoice.landForm.continents': 'Continents',
+  'WorldChoice.climate.name': 'Climate',
+  'WorldChoice.climate.dry': 'Dry',
+  'WorldChoice.climate.normal': 'Average',
+  'WorldChoice.climate.wet': 'Wet',
+  'WorldChoice.temperature.name': 'Temperature',
+  'WorldChoice.temperature.cool': 'Cool',
+  'WorldChoice.temperature.temperate': 'Mild',
+  'WorldChoice.temperature.warm': 'Warm',
+  'WorldChoice.worldAge.name': 'Age of the world',
+  'WorldChoice.worldAge.young': '3 billion years (rugged)',
+  'WorldChoice.worldAge.middle': '4 billion years',
+  'WorldChoice.worldAge.old': '5 billion years (level)',
   'FloodPlain.name': 'Flood Plain',
   'Volcano.name': 'Volcano',
   'Coast.name': 'Coast',
@@ -807,6 +828,9 @@ i18next.addResources('en', 'notification', {
   'Civ3.resistance-ended.title': 'Resistance ends',
   'Civ3.resistance-ended.body':
     'Nobody in {{- city, cityName}} resists our rule any more.',
+  'Civ3.palace-moved.title': 'A new capital',
+  'Civ3.palace-moved.body':
+    'We have lost {{- from, cityName}}, our capital. {{- city, cityName}} is our capital now, with a Palace of its own.',
   'Civ3.joined-us.title': 'A city joins us',
   'Civ3.joined-us.body': `The people of {{- city, cityName}} admire our culture, and leave the ${nation(
     'originalPlayer'
