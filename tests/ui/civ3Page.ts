@@ -389,6 +389,18 @@ const expect = (what: string, actual: unknown, expected: unknown): void => {
       [listed, chosen],
       [[['Warrior', 'Catapult']], [['StealthBombard', 'Catapult']]]
     );
+    chosen.splice(0);
+    performWithPrompts(
+      unit,
+      { ...order!, targets: ['Warrior'] },
+      [order!],
+      (action) => chosen.push([action._, action.choice])
+    );
+    expect(
+      'the only one there is isn’t asked about, but is named, so that nobody else is bombed in its place',
+      [listed.length, chosen],
+      [1, [['StealthBombard', 'Warrior']]]
+    );
 
     // From its button, or its key, as a player gives it: the tile is picked, and then whom to bomb there is asked.
     const orders: unknown[] = [],

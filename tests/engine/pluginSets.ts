@@ -206,13 +206,13 @@ const EXTRA_CIVILIZATIONS = [
     'Viking',
   ],
   // Shared unit traits only Civ2's units declare so far. Each package's `main` is its trait class, so they count as
-  //  plugins, and only civ2 reaches them.
+  //  plugins, and only civ2 reaches them. `detects-submerged` isn't one: what asks whether a unit is seen
+  //  (`base-unit-seen`) is shared by every game, and names it.
   CIV2_ONLY_TRAITS = [
     'amphibious',
     'covert',
     'defence-bonus-vs-air',
     'defence-bonus-vs-mounted',
-    'detects-submerged',
     'paradrop',
     'single-use',
     'support-exempt-under',

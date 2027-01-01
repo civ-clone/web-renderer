@@ -34,7 +34,7 @@ export type ActionContext = Pick<
     //  those under way too.
     talks: Pick<
       Talks,
-      'pending' | 'talkAfterAction' | 'underWay' | 'openTalks'
+      'pending' | 'questions' | 'talkAfterAction' | 'underWay' | 'openTalks'
     >;
   };
 

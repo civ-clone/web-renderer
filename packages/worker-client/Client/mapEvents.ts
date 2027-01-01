@@ -136,7 +136,9 @@ export const registerMapEvents = (
       if (
         sentSteps.has(action) ||
         !stepped(unit, action) ||
-        !seen(unit, [from, to], ctx)
+        !seen(unit, [from, to], ctx) ||
+        // Hidden where it was (a submarine coming into port): it's first seen where it is now.
+        !(ctx.view.owns(unit.player()) || ctx.view.sees(unit, from))
       ) {
         return;
       }

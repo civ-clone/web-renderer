@@ -561,6 +561,22 @@ i18next.addResources('en', 'notification', {
         `The enemy’s ${by} hit our ${named('hit', 'unit')}.`,
       ],
       [
+        'found',
+        'Something in the way',
+        `Our {{unit, unitName}} ran into a ${named(
+          'found',
+          'unit'
+        )} of the ${nation('player')}, and stopped.`,
+      ],
+      [
+        'found.unmet',
+        'Something in the way',
+        `Our {{unit, unitName}} ran into an unknown ${named(
+          'found',
+          'unit'
+        )}, and stopped.`,
+      ],
+      [
         'zone-shot',
         'Fired upon',
         `An enemy ${by} fired on our {{unit, unitName}} as it passed.`,

@@ -386,8 +386,6 @@ const run = async (): Promise<void> => {
   expect('Enter chooses the chosen row, once', chosen, ['Temple']);
   expect('and closes the window', window.element().isConnected, false);
 
-  // A window's title is markup, in which a name someone typed is escaped (a choice of where an order goes): a screen
-  //  reader is told the list's name in the same words as the heading, not its entities or its tags.
   // A question of three answers is read at a glance: only a longer list has a filter box, or one that's for typing in.
   expect(
     'which lists have a filter box',
@@ -418,6 +416,8 @@ const run = async (): Promise<void> => {
     [false, true, true]
   );
 
+  // A window's title is markup, in which a name someone typed is escaped (a choice of where an order goes): a screen
+  //  reader is told the list's name in the same words as the heading, not its entities or its tags.
   const escaped = new ChoiceWindow(
     'Preach Shi&#39;a Islam &amp; <i>more</i>: where?',
     rows,

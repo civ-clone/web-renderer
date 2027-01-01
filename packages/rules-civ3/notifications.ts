@@ -415,6 +415,27 @@ export const notifications: NotificationTable = [
         ? new Notification('Civ3.zone-shot.city', { city, unit }, true)
         : null,
   ],
+  // A submarine we ran into, which its own player isn't told of.
+  [
+    'unit:found',
+    (ctx: NotificationContext, vessel: Unit, unit: Unit) => {
+      if (!ctx.view.owns(unit.player())) {
+        return null;
+      }
+
+      const met = ctx.hasMet(vessel.player());
+
+      return new Notification(
+        `Civ3.found${met ? '' : '.unmet'}`,
+        {
+          unit,
+          found: { _: vessel.sourceClass().name },
+          ...(met ? { player: vessel.player() } : {}),
+        },
+        true
+      );
+    },
+  ],
   // Ordered, and not asked, they are to answer as their turn starts.
   [
     'player:told-to-leave',

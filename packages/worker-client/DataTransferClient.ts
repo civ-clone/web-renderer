@@ -68,6 +68,7 @@ import { handleAction as handleActionFor } from './Client/handleAction';
 import { ClientContext, Disposer } from './Client/ClientContext';
 // Last, as registering these used to follow every import here.
 import './Client/registerAdditionalData';
+import { currentWorkerRules } from './workerRules';
 
 export class DataTransferClient extends Client implements IClient {
   // Asks the player to choose, each prompt open answered in turn (see `Client/ChoicePrompt.ts`).
@@ -268,7 +269,11 @@ export class DataTransferClient extends Client implements IClient {
           ...this.#context,
           choose: (meta) => this.chooseFromList(meta),
         }),
-        registerTurnHandoverEvents(engineInstance, this.#turnHandover)
+        registerTurnHandoverEvents(engineInstance, this.#turnHandover),
+        // What else the rules ask as a turn starts (Civ3's).
+        this.#context.talks.onHandOver((player) =>
+          currentWorkerRules()?.turnQuestions?.(player)
+        )
       );
     }
 

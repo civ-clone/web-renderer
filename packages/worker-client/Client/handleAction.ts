@@ -143,6 +143,12 @@ const dispatchAction = (
       );
     }
 
+    // Nor with something the rules asked as the turn started still to be answered, for the same reasons (#2588). What the
+    //  answer changes is sent after this is (`DataTransferClient#sendDecided`), which has auto end of turn look again.
+    if (ctx.talks.questions) {
+      return ctx.talks.questions.then(() => false);
+    }
+
     return (
       mandatoryActions.length === 1 &&
       mandatoryActions.every((action) => action instanceof EndTurn)

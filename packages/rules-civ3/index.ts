@@ -1,6 +1,7 @@
 // Civilization III's worker rules: what the worker client acts on, shows and scores that only its rules have. Imported by
 //  the plugin list once the plugins are in (`package.json`'s `civ-clone.rules`), as Civ1's and Civ2's are.
 
+import { answerOrders } from '@civ-clone/civ3/trespass/lib/telling';
 import notifications from './notifications';
 import registerBuildingStyles from './buildingStyles';
 import { rating } from '@civ-clone/civ3/game-end/lib/scoring';
@@ -127,6 +128,8 @@ export const civ3Rules: WorkerRules = {
       .filter((computer: Player) => callDue(dependencies, computer, person));
   },
   notifications: [...notifications, ...globalWarmingNotices],
+  // Whoever is ordered off another's land is asked as their turn starts.
+  turnQuestions: (player: Player) => answerOrders(player, defaultGame),
   // Told here, as a city can go over to another civilization of its own accord too, and a peace may be one nobody signed.
   replacesNotices: [
     'city:captured',

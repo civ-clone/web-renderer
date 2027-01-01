@@ -284,6 +284,41 @@ const run = async (): Promise<void> => {
   expect('and it goes', holderOf(guest.tile()) === them, false);
   expect('on the page too', onTile(), place(guest.tile()));
 
+  // The turn doesn't end while they're being asked, and one saved meanwhile is asked again as the turn is handed over (#2588).
+  const late = near(theirCity, us),
+    ended: boolean[] = [],
+    endTurn = (): Promise<void> =>
+      client
+        .handleAction({ name: 'EndTurn' })
+        .then((over) => void ended.push(over));
+
+  defaultGame.turn.increment();
+  tellToLeave(them, us, defaultGame);
+  defaultGame.turn.increment();
+  tellToLeave(them, us, defaultGame);
+  asked.splice(0);
+  // As a game just loaded is: nobody has asked.
+  void client.takeTurn();
+  await wait(100);
+  expect(
+    'an order still to be answered is asked about as the turn is handed over',
+    asked.map((question) => question.key()),
+    ['trespass.leave-or-fight']
+  );
+
+  const ending = endTurn();
+
+  await wait(50);
+  expect('the turn waits for the answer', ended, []);
+  void answerOrder(us, them, defaultGame);
+  await wait(50);
+  expect('which isn’t asked for twice', asked.length, 1);
+  await answer(false);
+  await ending;
+  expect('and goes on once it’s given', ended, [false]);
+  expect('with them gone', holderOf(late.tile()) === them, false);
+  late.destroy();
+
   // Workers given in a deal go from one capital to the other, with no move made for the page to hear of.
   await pluginSets.loaders['@civ-clone/deals']!();
   await pluginSets.loaders['@civ-clone/deals-civ3']!();

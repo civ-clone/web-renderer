@@ -82,7 +82,9 @@ export class Talks {
   #opened: Set<Player> = new Set();
   // What else is asked as each of the player's turns starts (`onHandOver`), automation's too: an incident offer still
   //  open after a load (`Client/incidentOffers.ts`), which automation lets pass.
-  #handOvers: Set<(player: Player) => void> = new Set();
+  #handOvers: Set<(player: Player) => void | Promise<unknown>> = new Set();
+  // Those of them still being answered (`questions`).
+  #questions: Set<Promise<unknown>> = new Set();
 
   constructor(context: TalksContext) {
     this.#context = context;
@@ -196,19 +198,36 @@ export class Talks {
 
   // The player's turn has started, by hand (`handOver`) or played by automation (`TurnHandover.takeTurn`): what is asked
   //  at each turn's start (`onHandOver`) is, each with the player. One that throws is reported, and the rest still run.
+  //  One that says when it's answered holds the turn's end until then (`questions`).
   turnStarted(): void {
     this.#handOvers.forEach((handOver) => {
       try {
-        handOver(this.player());
+        const answered = handOver(this.player());
+
+        if (answered) {
+          this.#questions.add(answered);
+
+          void answered
+            .catch((error) => console.error(error))
+            .finally(() => this.#questions.delete(answered));
+        }
       } catch (error) {
         console.error(error);
       }
     });
   }
 
+  // What was asked as the turn started and has yet to be answered, for `EndTurn` to wait for, or null. Apart from the talks,
+  //  which orders to units wait for too.
+  get questions(): Promise<void> | null {
+    return this.#questions.size === 0
+      ? null
+      : Promise.allSettled([...this.#questions]).then(() => {});
+  }
+
   // `handOver` is called at the start of each of the player's turns (`turnStarted`), by hand or by automation, with the
-  //  player, until the disposer it returns is called.
-  onHandOver(handOver: (player: Player) => void): Disposer {
+  //  player, until the disposer it returns is called. It can return when what it asks is answered (`questions`).
+  onHandOver(handOver: (player: Player) => void | Promise<unknown>): Disposer {
     this.#handOvers.add(handOver);
 
     return (): void => {

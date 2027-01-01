@@ -296,6 +296,10 @@ const told = async (cause: unknown): Promise<string[]> => {
   (
     [
       ['city:zone-shot', [{}, unitOf(us)], 'Civ3.zone-shot.city'],
+      // By whoever ran into it: whose it is finds out nothing.
+      ['unit:found', [unitOf(met), unitOf(us)], 'Civ3.found named'],
+      ['unit:found', [unitOf(unmet), unitOf(us)], 'Civ3.found.unmet'],
+      ['unit:found', [unitOf(us), unitOf(met)], 'nothing'],
       ['city:zone-shot', [{}, unitOf(met)], 'nothing'],
       ['player:demobilised', [us], 'Civ3.demobilised'],
       ['player:demobilised', [met], 'nothing'],
