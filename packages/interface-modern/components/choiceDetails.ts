@@ -8,8 +8,8 @@ import {
   loadCivilopedia,
 } from '@civ-clone/ui-client/lib/civilopedia';
 import {
-  CivilopediaEffect,
   CivilopediaEntry,
+  CivilopediaEntryInForce,
   CivilopediaKind,
 } from '@civ-clone/ui-protocol/civilopedia';
 import CivilopediaInForce from '@civ-clone/ui-protocol/Requests/CivilopediaInForce';
@@ -18,15 +18,14 @@ import { escape, h } from '@civ-clone/ui-widgets/lib/html';
 import { s } from '@dom111/element';
 import { t } from 'i18next';
 
-// `entry` with only the effects that apply to the player now (#2335), as its own page starts out (`CivilopediaModel`):
+// `entry` with only what is so for the player now (#2335), its effects and what it leads to, as its own page starts out (`CivilopediaModel`):
 //  every one where no one is playing, or there's no answer.
 const inForce = (
   transport: Transport,
   entry: CivilopediaEntry
 ): Promise<CivilopediaEntry> =>
   transport.request(new CivilopediaInForce(entry.key)).then(
-    (effects: CivilopediaEffect[] | null) =>
-      effects === null ? entry : { ...entry, effects },
+    (inForce: CivilopediaEntryInForce | null) => ({ ...entry, ...inForce }),
     () => entry
   );
 

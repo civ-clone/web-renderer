@@ -346,6 +346,10 @@ export interface CityStyles {
 export interface TilesetPeople {
   sprite: string;
   small?: string;
+  /** A worker's face, with `{culture}` too, for a city whose rules send its citizens'. One that isn't there is `sprite`'s. */
+  culture?: string;
+  /** A specialist's face where she is a woman, for a pack with both. One that isn't there is `sprite`'s. */
+  woman?: string;
 }
 
 export interface TilesetCities {
@@ -1277,12 +1281,20 @@ export const readDescriptor = (json: unknown): TilesetDescriptor => {
 
   // The pack's own citizens: each face it can be, a sprite it lists.
   if (descriptor.people !== undefined) {
-    const { sprite, small } = descriptor.people;
+    const { culture, sprite, small, woman } = descriptor.people;
 
     fills('people.sprite', sprite, ['era', 'face']);
 
     if (small !== undefined) {
       fills('people.small', small, ['face']);
+    }
+
+    if (culture !== undefined) {
+      fills('people.culture', culture, ['era', 'culture', 'face']);
+    }
+
+    if (woman !== undefined) {
+      fills('people.woman', woman, ['era', 'face']);
     }
   }
 

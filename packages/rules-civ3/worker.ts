@@ -11,6 +11,7 @@ import {
   contribute,
 } from '@civ-clone/ui-worker-client/contributions';
 import { agentsTold } from './espionage';
+import { resourcesTold } from './resources';
 import { territoryOf } from '@civ-clone/core-territory/registerAdditionalData';
 
 // Borders, which are part of Civilization III's own rules, shown as the Culture add-on shows them: another player's city
@@ -56,6 +57,8 @@ contribute('@civ-clone/ui-rules-civ3', {
     // Whom they can send an agent to, and what for: asked as the window opens, as it's all worked out.
     'civ3:agents': (_, { isOnTurn, player }) =>
       agentsTold(player, isOnTurn()) as any,
+    // What they have of each resource, which looks over the whole map.
+    'civ3:resources': (_, { player }) => resourcesTold(player) as any,
   },
   ownerOnly: { City: ['heritage', 'peopleOrders'] },
   tilesChangedBy: [

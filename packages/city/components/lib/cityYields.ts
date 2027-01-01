@@ -37,6 +37,7 @@ import {
   citizenMoods,
   citizenSpriteChoices,
   citizenSummary,
+  isMan,
   peopleFaces,
   specialistName,
   specialistPeopleFaces,
@@ -56,6 +57,9 @@ export {
 export { happinessReasonLabel } from '@civ-clone/ui-client/lib/happinessCauses';
 export type { YieldTotals } from '@civ-clone/ui-client/lib/yieldMap';
 
+/** What a city's rules send of how its citizens look. */
+type PeopleStyle = NonNullable<CityData['style']>;
+
 // The pack with citizens of its own (Civ2's people, M2c) that the game being played names, if it's installed; or the one
 //  its map is drawn with, as a page that joined somebody else's game isn't told what that names. Not any installed one:
 //  another game's are of the same eras, but not the same people.
@@ -68,22 +72,38 @@ const peoplePack = (): TilesetDescriptor | null =>
 
 /**
  * The keys of a pack's own `face` to try first, for a city whose rules send its citizens' era (`City.style.people`,
- *  M2c): the pack's small one without an era, which fits the citizens' row, then the era's large one. None without an
- *  era or such a pack.
+ *  M2c): the pack's small one without an era, which fits the citizens' row, then the era's large one: that of their
+ *  culture, or of a specialist who is a woman, where the pack has it. None without an era or such a pack.
  */
-const peopleKeys = (face: string, era: string | undefined): string[] => {
-  const pack = era === undefined ? null : peoplePack();
+const peopleKeys = (
+  face: string,
+  style: PeopleStyle | undefined,
+  isWomanSpecialist: boolean = false
+): string[] => {
+  const pack = style === undefined ? null : peoplePack();
 
   if (pack === null) {
     return [];
   }
 
-  const { sprite, small } = pack.people!;
+  const { culture, sprite, small, woman } = pack.people!,
+    era = style!.people;
 
   // The small faces first: they fit the citizens' row, where the era's large ones are shrunk past reading.
   return [
     ...(small ? [spriteKey(pack, expandName(small, { face }))] : []),
-    spriteKey(pack, expandName(sprite, { era: era!, face })),
+    ...(culture !== undefined && style!.culture !== undefined
+      ? [
+          spriteKey(
+            pack,
+            expandName(culture, { era, culture: style!.culture, face })
+          ),
+        ]
+      : []),
+    ...(woman !== undefined && isWomanSpecialist
+      ? [spriteKey(pack, expandName(woman, { era, face }))]
+      : []),
+    spriteKey(pack, expandName(sprite, { era, face })),
   ];
 };
 
@@ -180,7 +200,7 @@ export const renderPopulation = (
     onSpecialistClick && (city.specialistsAvailable?.length ?? 2) > 1
       ? onSpecialistClick
       : undefined,
-    city.style?.people
+    city.style
   );
 
 // Draws the workers, one citizen per mood, and then the specialists.
@@ -189,7 +209,7 @@ const drawCitizens = <SpecialistType extends { _: string }>(
   specialists: SpecialistType[],
   seed: string,
   onSpecialistClick?: (specialist: SpecialistType) => void,
-  era?: string
+  style?: PeopleStyle
 ): HTMLElement => {
   const population = s('<div class="population"></div>'),
     summary = citizenSummary(
@@ -210,7 +230,7 @@ const drawCitizens = <SpecialistType extends { _: string }>(
 
   citizenSpriteChoices(moods, seed).forEach((sprites, index) =>
     population.append(
-      renderCitizen(sprites, undefined, peopleKeys(faces[index]!, era))
+      renderCitizen(sprites, undefined, peopleKeys(faces[index]!, style))
     )
   );
 
@@ -230,7 +250,9 @@ const drawCitizens = <SpecialistType extends { _: string }>(
         // One for each specialist.
         sprites[index]!,
         name,
-        face === null ? [] : peopleKeys(face, era)
+        face === null
+          ? []
+          : peopleKeys(face, style, !isMan(index, moods.length))
       );
 
     citizen.classList.add('specialist');
@@ -290,7 +312,7 @@ export const renderHappinessStages = (city: CityData): HTMLElement | null => {
       s(
         `<div class="happiness-stage" data-stage="${key}"></div>`,
         s('<span class="happiness-stage-name"></span>', label),
-        drawCitizens(moods, [], city.name, undefined, city.style?.people)
+        drawCitizens(moods, [], city.name, undefined, city.style)
       )
     )
   );

@@ -148,3 +148,9 @@ export const yieldEntryKey = (name: string): string => `Yield-${name}`;
 /** The class name of the yield whose entry's key is `key`, or `null` for another kind's. */
 export const yieldClassOf = (key: string): string | null =>
   key.startsWith('Yield-') ? key.slice('Yield-'.length) : null;
+
+/** What of an entry is so for the player asking (#1310): the effects that apply now, and what it leads to for them. */
+export type CivilopediaEntryInForce = Pick<
+  CivilopediaEntry,
+  'effects' | 'leadsTo'
+>;

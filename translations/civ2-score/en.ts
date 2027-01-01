@@ -12,9 +12,9 @@ i18next.addResources('en', 'default', {
   'CivilizationScoreReport.term.spaceship.detail_civ2':
     'Once it lands first: its colonists (in tens of thousands) × its chance of success',
   'CivilizationScoreReport.term.pollution.detail_civ2':
-    '−10 for each polluted square in the world, but 10 back for each computer player’s city whose radius it lies in',
+    '−10 for each polluted tile in the world, but 10 back for each computer player’s city whose radius it lies in',
   'CivilizationScoreReport.term.pollution.detail_civ2-own':
-    '−10 for each polluted square around your own cities',
+    '−10 for each polluted tile around your own cities',
   'CivilizationScoreReport.term.peace.detail_civ2':
     'From turn 200, 3 for each turn of world peace, up to 100',
   'CivilizationScoreReport.term.future-technology.detail_civ2':

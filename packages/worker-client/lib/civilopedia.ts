@@ -54,6 +54,7 @@ import {
   CivilopediaClass,
   CivilopediaEffect,
   CivilopediaEffectValue,
+  CivilopediaEntryInForce,
   CivilopediaKind,
   CivilopediaEntry,
   UnitStats,
@@ -853,13 +854,39 @@ export const situationOf = (
   };
 };
 
-/** The entry with save key `key`'s effects as they stand in `situation` (#1310), or `null` when there's no such entry. */
-export const entryEffectsInForce = (
+/**
+ * What of the entry with save key `key` is so for `player` (#1310): the effects that apply to them now, and what it
+ *  leads to without what they may never build, another civilization's own (`buildableBy`, #2613). `null` when there's no
+ *  such entry.
+ */
+export const entryInForce = (
   key: string,
-  situation: Situation,
+  player: Player,
   game: Game = defaultGame
-): CivilopediaEffect[] | null =>
-  civilopediaData(game, situation).find((entry) => entry.key === key)
-    ?.effects ?? null;
+): CivilopediaEntryInForce | null => {
+  const entry = civilopediaData(game, situationOf(player, game)).find(
+      (entry) => entry.key === key
+    ),
+    buildableBy = currentWorkerRules()?.buildableBy;
+
+  if (entry === undefined) {
+    return null;
+  }
+
+  const { effects, leadsTo } = entry;
+
+  if (buildableBy === undefined) {
+    return { effects, leadsTo };
+  }
+
+  const others = new Set(
+    game.requirements
+      .entries()
+      .filter(({ subject }) => !buildableBy(subject as Function, player))
+      .map(({ id }) => id)
+  );
+
+  return { effects, leadsTo: leadsTo.filter((id) => !others.has(id)) };
+};
 
 export default civilopediaData;

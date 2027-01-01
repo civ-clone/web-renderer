@@ -582,6 +582,46 @@ const run = async (): Promise<void> => {
     civ3Worker,
   ]);
 
+  // Civ3's people are of a city's own culture, and its specialists women as well as men.
+  const facesIn = async (culture: string) => {
+    const population = renderPopulation(
+      {
+        name: 'Rome',
+        player: {},
+        specialists: [{ _: 'Scientist' }, { _: 'Scientist' }],
+        style: { people: 'ancient', culture },
+      } as any,
+      ['content'],
+      () => {}
+    ) as HTMLElement;
+
+    await settle();
+
+    return Array.from(population.querySelectorAll('img')).map((img) =>
+      img.getAttribute('src')
+    );
+  };
+
+  play('civ3');
+
+  const asianWorker = civ3Key('people/ancient/asian/content-male'),
+    scientists = [
+      civ3Key('people/ancient/scientist-female'),
+      civ3Key('people/ancient/scientist'),
+    ];
+
+  imported.add(asianWorker);
+  scientists.forEach((face) => imported.add(face));
+
+  expect(
+    'a city’s people have its culture’s faces, or the set’s plain ones',
+    [await facesIn('asian'), await facesIn('european')],
+    [
+      [asianWorker, ...scientists],
+      [civ3Worker, ...scientists],
+    ]
+  );
+
   installTilesets({
     civ1: { complete: true, metadata: null },
     civ3: everything,

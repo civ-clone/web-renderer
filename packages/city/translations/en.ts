@@ -14,7 +14,7 @@ i18next.addResources('en', 'default', {
   'CitySquares.held.sibling': 'held by {{- city}}, another of your cities',
   'CitySquares.free': '{{- square}}, not worked. {{- yields}}',
   'CitySquares.label':
-    "The city's squares: arrow keys move, Enter works or frees a square",
+    "The city's tiles: arrow keys move, Enter works or frees a tile",
   // Where a plugin offers something to do with some of the city map's tiles (#1976).
   'CitySquares.label-with-actions':
     "The city's tiles: arrow keys move, Enter works or frees a tile, or does what it says it does",

@@ -236,8 +236,8 @@ const run = async (): Promise<void> => {
     ],
     [
       'The climate is changing: Our scientists warn that pollution is heating the world. Unless it is cleaned up, the seas will rise and the land will dry out.',
-      'Global warming: The world has grown warmer. Coasts have sunk into swamp and jungle and inland fields have dried out: 2 squares we know have changed.',
-      'Global warming: The world has grown warmer. Coasts have sunk into swamp and jungle and inland fields have dried out: one square we know has changed.',
+      'Global warming: The world has grown warmer. Coasts have sunk into swamp and jungle and inland fields have dried out: 2 tiles we know have changed.',
+      'Global warming: The world has grown warmer. Coasts have sunk into swamp and jungle and inland fields have dried out: one tile we know has changed.',
       'Global warming: The world has grown warmer, changing coasts and fields in lands we have yet to see.',
     ]
   );
@@ -260,7 +260,7 @@ const run = async (): Promise<void> => {
     ],
     [
       'The climate is changing: Our scientists warn that pollution is heating the world. Unless it is cleaned up, the seas will rise and the land will dry out.',
-      'Global warming: The world has grown warmer. Coasts have sunk into swamp and jungle and inland fields have dried out: one square we know has changed.',
+      'Global warming: The world has grown warmer. Coasts have sunk into swamp and jungle and inland fields have dried out: one tile we know has changed.',
       'Global warming: The world has grown warmer, changing coasts and fields in lands we have yet to see.',
     ]
   );

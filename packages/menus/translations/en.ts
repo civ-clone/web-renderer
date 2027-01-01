@@ -112,7 +112,7 @@ i18next.addResources('en', 'default', {
   'GameOptions.sound-unavailable':
     'Import {{file}} from the original Civilization files, in Options’ Art and sound tab on the main menu, to hear its music.',
   'GameOptions.sound-volume': 'Sound volume',
-  'GameOptions.square-tooltips': 'Describe the map square under the mouse',
+  'GameOptions.square-tooltips': 'Describe the map tile under the mouse',
   'GameOptions.theme': 'Theme',
   'GameOptions.theme-art-next-load':
     "The theme's icons change the next time the page loads.",
@@ -550,9 +550,9 @@ i18next.addResources('en', 'default', {
   'HowToPlay.first.turns':
     'Each turn, you give your units their orders and choose what your cities build. The unit waiting for its orders is shown in the Active Unit panel. Once every unit has had its orders, the turn ends by itself, unless you turn that off in Options.',
   'HowToPlay.first.move_desktop':
-    'Move the active unit with the arrow keys or the numeric keypad. To send it further, press and hold on the square it should go to, and choose Go to.',
+    'Move the active unit with the arrow keys or the numeric keypad. To send it further, press and hold on the tile it should go to, and choose Go to.',
   'HowToPlay.first.move_touch':
-    'Move the active unit by pressing and holding a square next to it, and choosing what to do there. Press and hold a square further away, and choose Go to, to send it there.',
+    'Move the active unit by pressing and holding a tile next to it, and choosing what to do there. Press and hold a tile further away, and choose Go to, to send it there.',
   'HowToPlay.first.city':
     '{{- settlers}} build cities: with your {{- settlers}} active, choose “$t(unit:Action.FoundCity.name)”, from the unit’s buttons or its menu, and a city is built where they stand.',
   'HowToPlay.first.production':
@@ -563,23 +563,23 @@ i18next.addResources('en', 'default', {
     'The top bar shows your treasury, your research and your government. The sidebar has the map of the world, the active unit, your cities and how you compare with the other civilizations.',
   'HowToPlay.touch.tap-city': 'Tap one of your cities to open it.',
   'HowToPlay.touch.tap-units':
-    'Tap a square with your units on it to choose which of them to give orders.',
+    'Tap a tile with your units on it to choose which of them to give orders.',
   'HowToPlay.touch.tap-elsewhere': 'Tap anywhere else to center the map there.',
   'HowToPlay.touch.hold':
-    'Press and hold a square to see what the active unit can do there: move, attack, or go further.',
+    'Press and hold a tile to see what the active unit can do there: move, attack, or go further.',
   'HowToPlay.touch.drag': 'Drag the map to move it.',
   'HowToPlay.touch.buttons':
     'The active unit’s order buttons give it its orders.',
   'HowToPlay.touch.show-keys': 'Keyboard shortcuts',
   'HowToPlay.desktop.click-city': 'Click one of your cities to open it.',
   'HowToPlay.desktop.click-units':
-    'Click a square with your units on it to choose which of them to give orders.',
+    'Click a tile with your units on it to choose which of them to give orders.',
   'HowToPlay.desktop.click-elsewhere':
     'Click anywhere else to center the map there.',
   'HowToPlay.desktop.hold':
-    'Press and hold on a square to see what the active unit can do there: move, attack, or go further.',
+    'Press and hold on a tile to see what the active unit can do there: move, attack, or go further.',
   'HowToPlay.desktop.hold_right':
-    'Right-click a square, or press and hold on it, to see what the active unit can do there: move, attack, or go further.',
+    'Right-click a tile, or press and hold on it, to see what the active unit can do there: move, attack, or go further.',
   'HowToPlay.desktop.drag': 'Drag the map to move it.',
   'HowToPlay.desktop.wheel':
     'Scroll the mouse wheel, or pinch the trackpad, to zoom in and out.',
@@ -603,7 +603,7 @@ i18next.addResources('en', 'default', {
   'HowToPlay.key.findCity': 'Find a city',
   'HowToPlay.key.zoomIn': 'Zoom in and out',
   'HowToPlay.key.toggleUnits': 'Show or hide the units',
-  'HowToPlay.key.toggleYields': 'Show or hide what each square yields',
+  'HowToPlay.key.toggleYields': 'Show or hide what each tile yields',
   'HowToPlay.key.toggleTileIcons': 'Show or hide the icons over the tiles',
   'HowToPlay.key.toggleLandmarkNames':
     'Show or hide the names of rivers, ranges and seas on the map',
@@ -657,9 +657,9 @@ i18next.addResources('en', 'default', {
   'GameTip.city-founded_touch':
     'Your first city. Tap it to choose what it builds and which tiles its people work.',
   'GameTip.unit-built_desktop':
-    'A new unit is ready. Move it with the arrow keys or the numeric keypad, or press and hold on a square further away and choose Go to.',
+    'A new unit is ready. Move it with the arrow keys or the numeric keypad, or press and hold on a tile further away and choose Go to.',
   'GameTip.unit-built_touch':
-    'A new unit is ready. Press and hold a square next to it to move there, or one further away and choose Go to.',
+    'A new unit is ready. Press and hold a tile next to it to move there, or one further away and choose Go to.',
   'GameTip.fortify_desktop':
     'A unit fortified in a city defends it better: press {{key}}, or choose “$t(unit:Action.Fortify.name)”. Keep one in each city.',
   'GameTip.fortify_touch':
@@ -675,7 +675,7 @@ i18next.addResources('en', 'default', {
     'A city in disorder builds nothing. Open it and make some of its people entertainers.',
   'GameTip.starving': `A city with no ${yieldMark(
     'Food'
-  )}food left shrinks. Open it and have its people work squares with more ${yieldMark(
+  )}food left shrinks. Open it and have its people work tiles with more ${yieldMark(
     'Food'
   )}food, or irrigate the land around it.`,
   'GameTip.barbarians':

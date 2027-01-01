@@ -13,6 +13,8 @@ import { Structure } from '@civ-clone/civ3/structures/Structure';
 import Tile from '@civ-clone/core-world/Tile';
 import { agentNotSentNotice, agentNotice } from './espionage';
 import { holderOf } from '@civ-clone/core-territory/TileOwner';
+import { keeperOf } from '@civ-clone/civ3/resources/lib/ranOut';
+import knowsOf from '@civ-clone/civ3/resources/lib/knowsOf';
 import type { Target } from '@civ-clone/civ3/bombard/lib/targets';
 import Unit from '@civ-clone/core-unit/Unit';
 import { noteNuclearAttackStopped } from '@civ-clone/ui-worker-client/Client/notifications/unit';
@@ -573,9 +575,12 @@ export const notifications: NotificationTable = [
       from: Tile,
       to: Tile | null
     ) => {
-      const holder = holderOf(from);
+      // Theirs by their land or a colony, and only of what they can make out.
+      const keeper = keeperOf(from, defaultGame);
 
-      return holder !== null && ctx.view.owns(holder)
+      return keeper !== null &&
+        ctx.view.owns(keeper) &&
+        knowsOf(keeper, resource, defaultGame)
         ? new Notification(
             to === null ? 'Civ3.ran-out.gone' : 'Civ3.ran-out',
             {

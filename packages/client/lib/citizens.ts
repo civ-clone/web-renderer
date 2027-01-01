@@ -44,6 +44,10 @@ export const citizenSpriteChoices = (
       : [sprite]
   );
 
+/** Whether the citizen `index` along is a man, as a pack's own are drawn: in turn with women from the first, a man. */
+export const isMan = (index: number, offset: number = 0): boolean =>
+  (index + offset) % 2 === 0;
+
 /**
  * A pack's own face for each mood (Civ2's people, M2c): `<mood>-<male|female>`, men and women in turn from the first
  *  citizen, a man, as Civ2 draws them, `offset` citizens along.
@@ -53,7 +57,7 @@ export const peopleFaces = (
   offset: number = 0
 ): string[] =>
   moods.map(
-    (mood, index) => `${mood}-${(index + offset) % 2 === 0 ? 'male' : 'female'}`
+    (mood, index) => `${mood}-${isMan(index, offset) ? 'male' : 'female'}`
   );
 
 /**
@@ -79,9 +83,7 @@ export const specialistPeopleFaces = (
   pack: string,
   workers: number
 ): (string | null)[] =>
-  kinds.map((kind, index) =>
-    specialistFace(kind, pack, (workers + index) % 2 === 0)
-  );
+  kinds.map((kind, index) => specialistFace(kind, pack, isMan(index, workers)));
 
 /**
  * A kind of specialist's name, `City.Specialist.<kind>`: for a plugin's with none in the player's language, its class's

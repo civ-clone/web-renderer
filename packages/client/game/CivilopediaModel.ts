@@ -1,7 +1,7 @@
 import { CivilopediaData, loadCivilopedia } from '../lib/civilopedia';
 import {
-  CivilopediaEffect,
   CivilopediaEntry,
+  CivilopediaEntryInForce,
 } from '@civ-clone/ui-protocol/civilopedia';
 import CivilopediaInForce from '@civ-clone/ui-protocol/Requests/CivilopediaInForce';
 import Transport from '../Transport';
@@ -12,7 +12,7 @@ import Transport from '../Transport';
 
 /** The entry being read. */
 export type CivilopediaPage = {
-  /** With the effects to show: those that apply to the player now, or every one. */
+  /** With the effects to show, those that apply to the player now or every one, and what it leads to for them. */
   entry: CivilopediaEntry;
   /** Whether it shows every case, where that's more than what applies now; `null` where there's nothing to switch. */
   everyCase: boolean | null;
@@ -27,7 +27,7 @@ export class CivilopediaModel {
   #everyCase: boolean = false;
   #failed: boolean = false;
   #history: string[] = [];
-  #inForce: CivilopediaEffect[] | null = null;
+  #inForce: CivilopediaEntryInForce | null = null;
   #key: string | null = null;
   #listener: (what: CivilopediaChange) => void = () => {};
   // The entry asked for before they'd come.
@@ -87,12 +87,14 @@ export class CivilopediaModel {
     const all = entry.effects ?? [],
       differs =
         this.#inForce != null &&
-        JSON.stringify(this.#inForce) !== JSON.stringify(all);
+        JSON.stringify(this.#inForce.effects) !== JSON.stringify(all);
 
     return {
       entry: {
         ...entry,
-        effects: differs && !this.#everyCase ? this.#inForce! : all,
+        effects: differs && !this.#everyCase ? this.#inForce!.effects : all,
+        // What it leads to is never another civilization's own, whichever cases are shown.
+        leadsTo: this.#inForce?.leadsTo ?? entry.leadsTo,
       },
       everyCase: differs ? this.#everyCase : null,
     };
@@ -150,9 +152,10 @@ export class CivilopediaModel {
     // What applies to the player now (#1310), asked each time as their advances change: every case until it's answered,
     //  and when there's no one playing (the title screen, an observer) or no answer.
     this.#transport.request(new CivilopediaInForce(key)).then(
-      (effects: CivilopediaEffect[] | null) => {
+      (inForce: CivilopediaEntryInForce | null) => {
         if (this.#key === key) {
-          this.#inForce = effects;
+          // One from a host of an older version hasn't this shape, and is no answer.
+          this.#inForce = Array.isArray(inForce?.effects) ? inForce : null;
           this.#listener('effects');
         }
       },

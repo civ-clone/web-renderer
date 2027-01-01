@@ -9,10 +9,11 @@ import { Kept } from './names';
 
 const ERAS = ['ancient', 'renaissance', 'industrial', 'modern'],
   MOODS = ['content', 'happy', 'angry', 'unhappy'],
-  // The European man and woman, of the ten in a row.
-  MAN = 1,
-  WOMAN = 6,
-  // The specialists' rows, which have a column for each era: the men's, then from the sixth the women's.
+  // The ten in a mood's row: a man of each culture, then a woman. Nothing in the game's files says whose each column is:
+  //  the men's are plain to see, and the women's are taken to be in the same order. Europe's keep the names of a face with
+  //  no culture, which any other falls back to.
+  CULTURES = ['american', null, 'mediterranean', 'middle-eastern', 'asian'],
+  // The specialists' rows have a column for each era: the men's, then from the sixth the women's, as the moods' have.
   SPECIALISTS = [
     'entertainer',
     'scientist',
@@ -38,10 +39,13 @@ const people = (
   names: [
     ...ERAS.flatMap((era) =>
       MOODS.flatMap((mood) =>
-        row({
-          [MAN]: `${era}/${mood}-male`,
-          [WOMAN]: `${era}/${mood}-female`,
-        })
+        ['male', 'female'].flatMap((sex) =>
+          CULTURES.map((culture) =>
+            [era, culture, `${mood}-${sex}`]
+              .filter((part) => part !== null)
+              .join('/')
+          )
+        )
       )
     ),
     ...specialists.flatMap((specialist) =>

@@ -110,7 +110,7 @@ const run = async (): Promise<void> => {
     'with taps and pressing and holding',
     [
       body(help).textContent!.includes('Tap one of your cities'),
-      body(help).textContent!.includes('Press and hold a square'),
+      body(help).textContent!.includes('Press and hold a tile'),
     ],
     [true, true]
   );
@@ -208,7 +208,7 @@ const run = async (): Promise<void> => {
   expect(
     'the modern interface tells of its right-click and square tooltips',
     [
-      body(help).textContent!.includes('Right-click a square'),
+      body(help).textContent!.includes('Right-click a tile'),
       body(help).textContent!.includes('on any tile to see what’s there'),
     ],
     [true, true]
@@ -222,7 +222,7 @@ const run = async (): Promise<void> => {
     'the classic one, which has neither, tells of neither',
     [
       body(help).textContent!.includes('Right-click'),
-      body(help).textContent!.includes('Press and hold on a square'),
+      body(help).textContent!.includes('Press and hold on a tile'),
       body(help).textContent!.includes('on any tile to see what’s there'),
     ],
     [false, true, false]

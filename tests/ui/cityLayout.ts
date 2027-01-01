@@ -1764,7 +1764,7 @@ const run = async (): Promise<void> => {
       ],
       [
         ['Plains, the city. Food: 2, Production: 1'],
-        "The city's squares: arrow keys move, Enter works or frees a square",
+        "The city's tiles: arrow keys move, Enter works or frees a tile",
       ]
     );
     // Three squares across and down, so each is a third of the canvas: the city's in the middle, the east one to
@@ -2718,7 +2718,7 @@ const run = async (): Promise<void> => {
         ],
         [
           "The city's tiles: arrow keys move, Enter works or frees a tile, or does what it says it does",
-          "The city's squares: arrow keys move, Enter works or frees a square",
+          "The city's tiles: arrow keys move, Enter works or frees a tile",
         ]
       );
 

@@ -193,7 +193,7 @@ const files: {
         .sort(),
     ],
     [
-      4 * (4 * 2 + 5 * 2),
+      4 * (4 * 2 * 5 + 5 * 2),
       7,
       buildingPictures.length,
       ['e', 'n', 'ne', 'nw', 's', 'se', 'sw', 'unseen', 'w'],
@@ -205,8 +205,10 @@ const files: {
       pixel(first('people/ancient/content-male'), 0, 0)[0],
       pixel(first('people/renaissance/unhappy-female'), 0, 0)[0],
       pixel(first('people/modern/policeman-female'), 0, 0)[0],
+      pixel(first('people/ancient/asian/content-male'), 0, 0)[0],
+      pixel(first('people/renaissance/american/unhappy-female'), 0, 0)[0],
     ],
-    [2, 1 + 70 + 6, 1 + 190 + 8]
+    [2, 1 + 70 + 6, 1 + 190 + 8, 1 + 4, 1 + 70 + 5]
   );
   const before = await cutAll(
     folder({ 'Art/SmallHeads/popHeads.pcx': cells(500, 1000, 50, 50) }),
@@ -219,7 +221,7 @@ const files: {
       before.filter(({ name }) => name.startsWith('people/')).length,
       before.some(({ name }) => name.includes('policeman')),
     ],
-    [4 * (4 * 2 + 3 * 2), false]
+    [4 * (4 * 2 * 5 + 3 * 2), false]
   );
   expect(
     'an icon is kept without the room round it',
@@ -586,7 +588,7 @@ const files: {
       await said(all),
       await said(all - 1),
       await said(all - 200),
-      await said(all - 1200),
+      await said(all - 1400),
       await said(0),
       await said(null),
     ];
@@ -603,7 +605,7 @@ const files: {
       [[], false],
       [['One of Civilization III’s pictures is'], false],
       [['200 of Civilization III’s pictures are'], false],
-      [['1,200 of Civilization III’s pictures are'], true],
+      [['1,400 of Civilization III’s pictures are'], true],
       [[], false],
       [[], false],
     ]

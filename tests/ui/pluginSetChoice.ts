@@ -3918,7 +3918,7 @@ const civ2Metadata: PackMetadata = {
         i18next.t('CustomizeWorld.width-range', { min: 20, max: 250 }),
         i18next.t('CustomizeWorld.area-range', { min: 1000, max: 10000 }),
       ],
-      ['From 20 to 250 squares across.', 'From 1,000 to 10,000 squares in all.']
+      ['From 20 to 250 tiles across.', 'From 1,000 to 10,000 tiles in all.']
     );
 
     setup.setCustomSize(100, 60);

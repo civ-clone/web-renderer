@@ -31,6 +31,8 @@ export interface CitizenStage {
 export interface CityStyle {
   era: 'ancient' | 'medieval' | 'industrial' | 'modern';
   people: 'ancient' | 'renaissance' | 'industrial' | 'modern';
+  // Whose faces its citizens have, for a set of art with each culture's (Civ3's). Missing under rules without.
+  culture?: string;
   larger: boolean;
 }
 

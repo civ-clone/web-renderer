@@ -32,6 +32,8 @@ i18next.addResources('en-GB', 'default', {
     'Turn everything to making war? While a city builds a unit that fights, each tile it works that makes shields makes one more. But our cities can start only units and military buildings, and make half the culture. It lasts until we end a war with a peace, or an enemy of ours is destroyed. Mobilise?',
   'Actions.Mobilise.confirm': 'Mobilise',
   'Agents.civilization': 'Civilisation',
+  'Resources.about':
+    'Each source our capital is joined to, by road, Harbour or Airport, supplies every city joined to it. One is enough to build with.',
   'City.people.raze-body':
     'The city will be gone for good, and any Wonders in it with it. Half its people, rounded down, become captured Workers, and every civilisation that knows us will think less of us. It can be razed only on the turn it was taken. Raze it?',
   'Civilopedia.text.UpgradeUnit_civ3':

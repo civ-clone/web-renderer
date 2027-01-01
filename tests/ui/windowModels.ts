@@ -76,7 +76,7 @@ const wait = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms)),
   }),
   civilopedia = async (): Promise<void> => {
     const asked: string[] = [],
-      now = [{ type: 'now' }],
+      now = { effects: [{ type: 'now' }], leadsTo: ['bronze/requires'] },
       transport = {
         request: async (request: { channel(): string; args(): unknown[] }) => {
           if (request.channel() === 'getCivilopedia') {
@@ -111,7 +111,10 @@ const wait = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms)),
         ['loading', null],
         'ready',
         'Pottery',
-        { entry: entry('Pottery', now), everyCase: false },
+        {
+          entry: { ...entry('Pottery', now.effects), leadsTo: now.leadsTo },
+          everyCase: false,
+        },
         ['loaded', 'effects'],
         ['Pottery'],
       ]
@@ -119,7 +122,10 @@ const wait = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms)),
 
     model.toggleEveryCase();
     expect('or every case', model.page(), {
-      entry: entry('Pottery', [{ type: 'always' }]),
+      entry: {
+        ...entry('Pottery', [{ type: 'always' }]),
+        leadsTo: now.leadsTo,
+      },
       everyCase: true,
     });
 
