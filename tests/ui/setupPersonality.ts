@@ -1,7 +1,7 @@
 // A computer seat's personality in the game setup (civ-clone/web-renderer#2361), in both interfaces, built under
-//  linkedom and answered by a fake worker: the scales shown to change a game for everyone and the rest only where the page's address asks, the button and its dials for a
-//  computer's seat only, a dial left alone shown where the worker says the seat would stand, what Start sends for a
-//  dial moved and for one left alone again, and what a setup made from another keeps.
+//  linkedom and answered by a fake worker: the button and its dials for a computer's seat only, a dial left alone shown
+//  where the worker says the seat would stand, what Start sends for a dial moved and for one left alone again, and what
+//  a setup made from another keeps.
 
 // Must stay first: `Window.ts` reads `document.body` as it loads.
 import './lib/dom';
@@ -23,7 +23,6 @@ import {
   personalityFromLink,
   personalityLink,
 } from '@civ-clone/ui-client/lib/keptPersonalities';
-import { scalesOffered } from '@civ-clone/ui-client/lib/leadersAsked';
 import Request from '@civ-clone/core-data-client/Request';
 import Transport from '@civ-clone/ui-client/Transport';
 import i18next from 'i18next';
@@ -207,31 +206,6 @@ const run = async (): Promise<void> => {
   });
   await import('@civ-clone/ui-menus/translations/en');
 
-  // The three shown to change a game, for everyone; every scale only where the page's address asks.
-  for (const Setup of [GameSetupForm, GameSetupWindow] as Asked[]) {
-    const id = Setup === GameSetupForm ? 'form' : 'window',
-      plain = await open(Setup),
-      plainSeats = plain.rows().length;
-
-    click(plain.toggles()[0]!);
-    await settle();
-
-    expect(
-      `${id}: a page that doesn’t ask offers each computer’s seat the scales shown to change a game, of those the rules have`,
-      [
-        plain.toggles().length,
-        plain.dials().map(({ scale }) => scale),
-        // The one dial is a group of its own, following nothing.
-        plain.rows()[2]!.querySelectorAll('.setup-personality-group').length,
-        plain.dials().some(({ follows }) => follows),
-        plain.rows()[2]!.querySelector('[role=group] [role=group]'),
-        // Nor is its code shown: not offered yet.
-        plain.rows()[2]!.querySelector('[name=personality-code]'),
-      ],
-      [plainSeats - 1, ['AggressionScale'], 1, false, null, null]
-    );
-  }
-
   // A worker that can't say what scales there are: the setup still opens, with none to offer.
   const silent = fakeWorker(),
     asked = silent.transport.request.bind(silent.transport);
@@ -252,31 +226,6 @@ const run = async (): Promise<void> => {
       .leaderScales,
     []
   );
-  expect(
-    'which scales those are: the three a leader’s traits stand on, and all of them where asked',
-    [
-      scalesOffered(
-        [
-          'AggressionScale',
-          'MilitarismScale',
-          'DevelopmentScale',
-          'LearningScale',
-          'NerveScale',
-        ],
-        false
-      ),
-      scalesOffered(['AggressionScale', 'LearningScale'], true),
-      scalesOffered(['LearningScale'], false),
-    ],
-    [
-      ['AggressionScale', 'MilitarismScale', 'DevelopmentScale'],
-      ['AggressionScale', 'LearningScale'],
-      [],
-    ]
-  );
-
-  (globalThis as any).location = { search: '?leaders=1' };
-
   for (const Setup of [GameSetupForm, GameSetupWindow] as Asked[]) {
     const id = Setup === GameSetupForm ? 'form' : 'window',
       view = await open(Setup),
@@ -622,7 +571,7 @@ const run = async (): Promise<void> => {
     // linkedom has no address.
     Object.defineProperty(window, 'location', {
       configurable: true,
-      value: { href: 'https://civ.one/?leaders=1', search: '?leaders=1' },
+      value: { href: 'https://civ.one/?civ2=1', search: '?civ2=1' },
     });
     named('Hawk');
 

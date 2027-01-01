@@ -145,14 +145,13 @@ export const freePersonalityName = (
 };
 
 /**
- * The link that passes a personality on: `page` with every scale offered (`leadersAsked`), and the personality after
- *  the `#`, which isn't sent to the server.
+ * The link that passes a personality on: `page`, and the personality after the `#`, which isn't sent to the server.
  */
 export const personalityLink = (
   page: string,
   { name, code }: KeptPersonality
 ): string =>
-  `${page.split(/[?#]/)[0]}?leaders=1#${new URLSearchParams({
+  `${page.split(/[?#]/)[0]}#${new URLSearchParams({
     personality: code,
     ...(name === '' ? {} : { name }),
   })}`;
