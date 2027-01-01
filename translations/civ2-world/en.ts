@@ -26,7 +26,8 @@ i18next.addResources('en', 'world', {
   'Improvement.Farmland.name': 'Farmland',
   'Improvement.Fortress.name': 'Fortress',
 
-  // What a new game can choose about its world (civ2-world's `WorldChoices`), as the game setup offers it.
+  // What a new game can choose about its world (`WorldChoices`), as the game setup offers it: Civilization III's too, as all
+  //  of these are loaded whichever rules are picked.
   'WorldChoice.landMass.name': 'Amount of land',
   'WorldChoice.landMass.small': 'Little',
   'WorldChoice.landMass.normal': 'Average',

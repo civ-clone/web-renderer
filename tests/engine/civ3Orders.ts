@@ -98,7 +98,7 @@ class Map extends FillGenerator {
 
 const run = async (): Promise<void> => {
   await i18next.init({ ...i18nOptions, lng: 'en' });
-  await import('@civ-clone/ui-page-civ3/translations/en');
+  await import('../../translations/civ2-world/en');
   await pluginsFrom(pluginSets)
     .sets.find(({ id }) => id === 'civ3')!
     .load();
@@ -202,7 +202,7 @@ const run = async (): Promise<void> => {
   const choices = worldChoices(rules);
 
   expect(
-    'a new game can choose five things about its world, each with words of its own',
+    'a new game can choose five things about its world, each with words the game setup has',
     [
       choices.map(({ key }) => key),
       choices
