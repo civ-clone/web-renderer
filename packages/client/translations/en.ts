@@ -228,6 +228,8 @@ i18next.addResources('en', 'default', {
   // Offers between people (#1835), each kind by its term's name.
   'Offers.accept': 'Accept',
   'Offers.answer': 'Answer',
+  'Offers.breaks':
+    'If the {{nation}} accept {{offered}}, it breaks our agreement with the {{nations}}. Send the offer?',
   'Offers.change-deal': 'Change this offer…',
   'Offers.decline': 'Decline',
   'Offers.lapses':
@@ -237,6 +239,7 @@ i18next.addResources('en', 'default', {
   'Offers.make': 'Offer {{offered}}',
   'Offers.make-deal': 'Offer a deal…',
   'Offers.put': 'The {{nation}} offer us {{offered}}',
+  'Offers.send': 'Send it',
   'Offers.title': 'An offer',
   'Offers.withdraw': 'Withdraw offer',
   // How a campaign's chapter ended, over the campaign's own words for it, or these where it has none.

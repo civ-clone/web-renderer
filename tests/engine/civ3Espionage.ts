@@ -9,7 +9,6 @@ import {
   agentNotSentNotice,
   agentNotice,
   agentsTold,
-  handleSendAgent,
 } from '@civ-clone/ui-rules-civ3/espionage';
 import City from '@civ-clone/core-city/City';
 import CityBuild from '@civ-clone/core-city-build/CityBuild';
@@ -17,9 +16,10 @@ import CityGrowth from '@civ-clone/core-city-growth/CityGrowth';
 import { Contact } from '@civ-clone/civ3/diplomacy/Interactions';
 import FillGenerator from '@civ-clone/simple-world-generator/tests/lib/FillGenerator';
 import { Gold } from '@civ-clone/civ3/city/Yields';
+import PlantedSpy from '@civ-clone/civ3/espionage/Records/PlantedSpy';
 import { Palace } from '@civ-clone/civ3/city-improvement/CityImprovements';
 import Player from '@civ-clone/core-player/Player';
-import SendAgent from '@civ-clone/civ3/espionage/PlayerActions/SendAgent';
+import handleAction from '@civ-clone/ui-worker-client/Client/handleAction';
 import World from '@civ-clone/core-world/World';
 import { Writing } from '@civ-clone/civ3/science/Advances';
 import { addPlayer } from '@civ-clone/civ3/player/lib/addPlayer';
@@ -118,20 +118,25 @@ const run = async (): Promise<void> => {
     },
     sent: string[] = [],
     send = async (order: object): Promise<void> => {
-      const action = us
-        .actions()
-        .find((action) => action instanceof SendAgent) as SendAgent;
-
-      await handleSendAgent(
+      // As the page's order comes, through what finds which action it is.
+      await handleAction(
         {
           player: () => us,
+          actions: { unitWithActions: 'the unit in hand' },
           patches: {
             playerState: () => 'before',
             playerStateChanged: (before: string) => sent.push(before),
+            unit: (unit: string) => sent.push(unit),
           },
         } as never,
-        { caution: 'immediately', city: capital.id(), gold: 1000, ...order },
-        action
+        {
+          name: 'SendAgent',
+          id: them.id(),
+          caution: 'immediately',
+          city: capital.id(),
+          gold: 1000,
+          ...order,
+        }
       );
     },
     told = () => agentsTold(us, true);
@@ -234,6 +239,24 @@ const run = async (): Promise<void> => {
   );
   await send({ mission: 'investigate' });
   expect('the city opens', opened, [[capital.id(), us.id()]]);
+
+  // A spy's, as nobody is caught: what the unit in hand can bombard is told again with the plans.
+  defaultGame.interactions.register(
+    new PlantedSpy(us, them, rules, defaultGame.turn)
+  );
+  treasury.set(1000);
+  sent.length = 0;
+
+  const dice = defaultGame as unknown as { rng: () => number },
+    { rng } = dice;
+
+  dice.rng = () => 0;
+  await send({ mission: 'steal-plans' });
+  dice.rng = rng;
+  expect('plans stolen tell the unit in hand again', sent, [
+    'before',
+    'the unit in hand',
+  ]);
 
   // What it's told in: the city names are the page's to say.
   expect(

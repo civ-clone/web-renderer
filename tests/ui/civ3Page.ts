@@ -14,6 +14,7 @@ import {
   applyInterface,
   currentInterface,
 } from '@civ-clone/ui-platform/lib/interfaceMode';
+import { interactionLabel } from '@civ-clone/ui-client/lib/interactionLabels';
 import i18next from 'i18next';
 import addFormatters from '@civ-clone/ui-game/app/i18nFormatters';
 import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
@@ -286,6 +287,21 @@ const expect = (what: string, actual: unknown, expected: unknown): void => {
     'Order the Koreans off our land',
     ['action', { name: 'TellToLeave', id: 'Player-2' }],
   ]);
+  expect(
+    'agreeing to a peace says whose alliance it breaks, and is as it was where it breaks none',
+    [[], ['French', 'Greek']].map((breaks) =>
+      interactionLabel(
+        {
+          _: 'Accept',
+          __: ['Resolution'],
+          proposal: { _: 'OfferPeace', __: ['Proposal'] },
+          breaks,
+        } as never,
+        true
+      )
+    ),
+    ['Accept', 'Accept, and break our agreement with the French and Greeks']
+  );
   expect(
     'whoever orders us off is named as it is put to us',
     i18next.t('ChooseFromList.trespass.leave-or-fight.body', {

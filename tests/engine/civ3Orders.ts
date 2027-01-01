@@ -31,6 +31,11 @@ import CityBuild from '@civ-clone/core-city-build/CityBuild';
 import Client from '@civ-clone/core-client/Client';
 import CityGrowth from '@civ-clone/core-city-growth/CityGrowth';
 import PickGenerator from '@civ-clone/core-world-generator/Rules/PickGenerator';
+import Accept from '@civ-clone/core-diplomacy/Proposal/Accept';
+import { Agreement, agreements } from '@civ-clone/core-agreement/Agreement';
+import AllianceAgainstTerm from '@civ-clone/base-deal-term-alliance-against/AllianceAgainstTerm';
+import Negotiation from '@civ-clone/core-diplomacy/Negotiation';
+import OfferPeace from '@civ-clone/library-diplomacy/Proposals/OfferPeace';
 import { Contact } from '@civ-clone/civ3/diplomacy/Interactions';
 import FillGenerator from '@civ-clone/simple-world-generator/tests/lib/FillGenerator';
 import { ClearForest, Pillage } from '@civ-clone/civ3/unit/Actions';
@@ -551,6 +556,39 @@ const run = async (): Promise<void> => {
     ],
     [true, false]
   );
+
+  // Agreeing to a leader's peace while allied with somebody against them, and with no such alliance.
+  {
+    const ally = addPlayer(defaultGame, world),
+      answer = (): unknown =>
+        additional(
+          new Accept(
+            us,
+            new OfferPeace(them, new Negotiation(them, us, rules), rules),
+            rules
+          ),
+          'breaks'
+        ),
+      unallied = answer(),
+      alliance = new Agreement(
+        us,
+        ally,
+        [
+          new AllianceAgainstTerm(us, ally, them),
+          new AllianceAgainstTerm(ally, us, them),
+        ],
+        20,
+        1
+      );
+
+    defaultGame.extension(agreements).register(alliance);
+    expect(
+      'agreeing to a peace says whom it breaks an agreement with',
+      [unallied, answer()],
+      [[], [ally.civilization().sourceClass().name]]
+    );
+    defaultGame.extension(agreements).unregister(alliance);
+  }
 
   // What there is to pillage, for the player to choose from.
   new Mine(at(22, 22), rules);

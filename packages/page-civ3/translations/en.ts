@@ -269,6 +269,8 @@ i18next.addResources('en', 'yield', {
 });
 
 i18next.addResources('en', 'default', {
+  // Our answer to a leader's peace, where it goes back on an alliance or a pact against them.
+  'Civ3.peace-breaks': 'Accept, and break our agreement with the {{nations}}',
   // How a leader feels toward us, the warmest first.
   'Attitude.gracious': 'Gracious',
   'Attitude.polite': 'Polite',

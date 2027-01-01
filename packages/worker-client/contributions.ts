@@ -137,6 +137,11 @@ export type OfferedDeals = {
    *  the page has its own words for, peace alone. It's asked again as the game goes on, and may say more.
    */
   told: (offer: Offer, player: Player) => ForeignValue;
+  /**
+   * Whom `player` would break an agreement with by `deal`, by civilization, which they're asked about before it's sent.
+   *  Nobody, without it.
+   */
+  breaks?: (deal: Deal, player: Player) => string[];
 };
 
 export type Contribution = {
@@ -993,6 +998,9 @@ export const contributedDeal = (
   }
 };
 
+// The offers a plugin failed to describe, each reported once: they're asked about each time the player is sent anything.
+const untold = new WeakSet<Offer>();
+
 /** What `player` is told is on `offer`, as a copy, or null for what the page words itself. */
 export const contributedDealTold = (
   offer: Offer,
@@ -1001,9 +1009,23 @@ export const contributedDealTold = (
   try {
     return plainData(offeredDeals()?.told(offer, player) ?? null);
   } catch (error) {
-    console.error("A plugin couldn't say what is on an offer:", error);
+    if (!untold.has(offer)) {
+      untold.add(offer);
+      console.error("A plugin couldn't say what is on an offer:", error);
+    }
 
     return null;
+  }
+};
+
+/** Whom `player` would break an agreement with by `deal`, by civilization. */
+export const contributedBreaks = (deal: Deal, player: Player): string[] => {
+  try {
+    return [...(offeredDeals()?.breaks?.(deal, player) ?? [])].map(String);
+  } catch (error) {
+    console.error("A plugin couldn't say what a deal breaks:", error);
+
+    return [];
   }
 };
 

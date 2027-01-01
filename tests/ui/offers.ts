@@ -135,6 +135,42 @@ const run = async (): Promise<void> => {
       [[{ name: 'MakeOffer', civilization: 'Mongol', kind: 'PeaceTerm' }], 1]
     );
 
+    // Asked first where it goes back on somebody else.
+    for (const answer of ['Cancel', 'Send it']) {
+      press(
+        'Offer peace',
+        shown({
+          may: ['PeaceTerm'],
+          breaks: { PeaceTerm: ['French'] },
+          made: null,
+          put: null,
+        })
+      );
+      await settle();
+
+      const [question] = open();
+
+      expect(
+        `an offer that breaks an agreement says so (${look})`,
+        [
+          question?.textContent?.includes(
+            'it breaks our agreement with the French'
+          ),
+          sent.length,
+        ],
+        [true, 0]
+      );
+      press(answer, question!);
+      await settle();
+      expect(
+        `and is sent only if they say so: ${answer} (${look})`,
+        sent.splice(0).map(({ name }: any) => name),
+        answer === 'Cancel' ? [] : ['MakeOffer']
+      );
+    }
+
+    changed = 1;
+
     const made = shown({
       may: ['PeaceTerm'],
       made: { id: 'Offer-1', kinds: ['PeaceTerm'] },

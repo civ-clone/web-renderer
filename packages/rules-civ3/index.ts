@@ -75,6 +75,7 @@ import { Mobilise } from '@civ-clone/civ3/mobilisation/PlayerActions';
 import { handleMobilise } from './actions/mobilise';
 import { TellToLeave } from '@civ-clone/civ3/trespass/PlayerActions';
 import { handleTellToLeave } from './actions/tellToLeave';
+import peaceBreaks from './AdditionalData/peaceBreaks';
 import telling from './AdditionalData/telling';
 import autoBuild from '@civ-clone/civ3/city/lib/autoBuild';
 import { civilDisorder } from '@civ-clone/civ3/city-happiness/lib/cityStatus';
@@ -226,6 +227,7 @@ export const register = (): void => {
     pillageTargets(),
     targetChoices(),
     ...stealthChoices(),
+    peaceBreaks(),
     telling(),
     peopleOrders(),
     nationality()
