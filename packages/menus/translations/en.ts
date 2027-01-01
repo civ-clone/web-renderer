@@ -556,7 +556,7 @@ i18next.addResources('en', 'default', {
   'HowToPlay.first.city':
     '{{- settlers}} build cities: with your {{- settlers}} active, choose “$t(unit:Action.FoundCity.name)”, from the unit’s buttons or its menu, and a city is built where they stand.',
   'HowToPlay.first.production':
-    'Each city builds one thing at a time. Open a city, on the map or from the Cities list, to choose what it builds and which squares its people work.',
+    'Each city builds one thing at a time. Open a city, on the map or from the Cities list, to choose what it builds and which tiles its people work.',
   'HowToPlay.first.end-turn':
     'To end the turn yourself, use the end-of-turn button.',
   'HowToPlay.first.screen':
@@ -653,9 +653,9 @@ i18next.addResources('en', 'default', {
   'GameTip.found-city_touch':
     'Your {{- settlers}} can build your first city where they stand: choose “$t(unit:Action.FoundCity.name)” from their buttons. How to play, in the Game menu, has the rest of the controls.',
   'GameTip.city-founded_desktop':
-    'Your first city. Click it to choose what it builds and which squares its people work.',
+    'Your first city. Click it to choose what it builds and which tiles its people work.',
   'GameTip.city-founded_touch':
-    'Your first city. Tap it to choose what it builds and which squares its people work.',
+    'Your first city. Tap it to choose what it builds and which tiles its people work.',
   'GameTip.unit-built_desktop':
     'A new unit is ready. Move it with the arrow keys or the numeric keypad, or press and hold on a square further away and choose Go to.',
   'GameTip.unit-built_touch':
