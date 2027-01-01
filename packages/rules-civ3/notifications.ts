@@ -233,6 +233,13 @@ export const notifications: NotificationTable = [
     },
   ],
   [
+    'palace:moved',
+    (ctx: NotificationContext, player: Player, city: City, from: City) =>
+      ctx.view.owns(player)
+        ? new Notification('Civ3.palace-moved', { city, from }, true)
+        : null,
+  ],
+  [
     'city:deserted',
     (ctx: NotificationContext, city: City, player: Player) => {
       if (!ctx.view.owns(player)) {

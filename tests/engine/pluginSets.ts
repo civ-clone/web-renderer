@@ -2075,6 +2075,8 @@ if (scenario !== null) {
       ...CIV2_ONLY_TRAITS,
       ...CIV2_ONLY_TERMS,
       ...CIV2_CITY_STATES,
+      // What makes its worlds, and Civilization III's. It registers nothing by itself.
+      '@civ-clone/base-random-world',
       ...fromPluginsOf('civ2'),
     ].sort(byPackageName),
     // What only the installed add-ons bring (#1817): their own packages, the glue their `when` names, and their UI

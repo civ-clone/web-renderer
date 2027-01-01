@@ -30,6 +30,7 @@ import City from '@civ-clone/core-city/City';
 import CityBuild from '@civ-clone/core-city-build/CityBuild';
 import Client from '@civ-clone/core-client/Client';
 import CityGrowth from '@civ-clone/core-city-growth/CityGrowth';
+import PickGenerator from '@civ-clone/core-world-generator/Rules/PickGenerator';
 import { Contact } from '@civ-clone/civ3/diplomacy/Interactions';
 import FillGenerator from '@civ-clone/simple-world-generator/tests/lib/FillGenerator';
 import { ClearForest, Pillage } from '@civ-clone/civ3/unit/Actions';
@@ -42,14 +43,18 @@ import Tile from '@civ-clone/core-world/Tile';
 import Unit from '@civ-clone/core-unit/Unit';
 import World from '@civ-clone/core-world/World';
 import { addPlayer } from '@civ-clone/civ3/player/lib/addPlayer';
+import { attackOdds } from '@civ-clone/simple-ai-client/lib/Unit/attackOdds';
 import { handleActiveUnit } from '@civ-clone/ui-worker-client/Client/actions/unit';
 import { instance as additionalDataRegistryInstance } from '@civ-clone/core-data-object/AdditionalDataRegistry';
 import { defaultGame } from '@civ-clone/core-game/defaultGame';
 import { civ3Rules } from '@civ-clone/ui-rules-civ3';
 import { remember } from '@civ-clone/civ3/diplomacy/lib/attitude';
+import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
+import i18next from 'i18next';
 import pluginSets from '../../src/js/pluginSets';
 import { pluginsFrom } from '@civ-clone/ui-worker-client/Plugins';
 import unitWithoutActions from '@civ-clone/ui-worker-client/lib/unitWithoutActions';
+import { worldChoices } from '@civ-clone/core-world-generator/Rules/WorldChoices';
 
 const failures: string[] = [];
 let checks = 0,
@@ -93,6 +98,8 @@ class Map extends FillGenerator {
 }
 
 const run = async (): Promise<void> => {
+  await i18next.init({ ...i18nOptions, lng: 'en' });
+  await import('../../translations/civ2-world/en');
   await pluginsFrom(pluginSets)
     .sets.find(({ id }) => id === 'civ3')!
     .load();
@@ -173,6 +180,54 @@ const run = async (): Promise<void> => {
     'Infantry with no Helicopter and no Airport can be sent nowhere',
     targets(infantry),
     {}
+  );
+
+  // Nothing here has the firepower the shared computer players go by, and they'd see every battle as hopeless.
+  expect(
+    'a computer player sees that it could beat a Warrior with Infantry, and not Infantry with a Warrior',
+    [
+      attackOdds(
+        { ruleRegistry: rules, unitRegistry: defaultGame.units } as any,
+        infantry,
+        seen.tile()
+      ) > 0.9,
+      attackOdds(
+        { ruleRegistry: rules, unitRegistry: defaultGame.units } as any,
+        seen,
+        infantry.tile()
+      ) < 0.1,
+    ],
+    [true, true]
+  );
+
+  const choices = worldChoices(rules);
+
+  expect(
+    'a new game can choose five things about its world, each with words the game setup has',
+    [
+      choices.map(({ key }) => key),
+      choices
+        .flatMap(({ key, values }) =>
+          ['name', ...values.map((value) => value.key)].map(
+            (name) => `WorldChoice.${key}.${name}`
+          )
+        )
+        .filter((name) => !i18next.exists(name, { lng: 'en', ns: 'world' })),
+    ],
+    [['landMass', 'landForm', 'climate', 'temperature', 'worldAge'], []]
+  );
+
+  // As the worker sets them from what the page sends.
+  defaultGame.engine.setOption('climate', -1);
+  defaultGame.engine.setOption('worldAge', 1);
+
+  const [Generator] = rules.process(PickGenerator) as any[],
+    { climate, age, landMass } = new Generator(40, 40).settings();
+
+  expect(
+    'those picked reach the world’s generator, and the rest are left for it to roll',
+    [climate, age, landMass ?? null],
+    [-1, 1, null]
   );
 
   const helicopter = ready(new Helicopter(null, us, home.tile(), rules));

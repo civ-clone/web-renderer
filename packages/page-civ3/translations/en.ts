@@ -807,6 +807,9 @@ i18next.addResources('en', 'notification', {
   'Civ3.resistance-ended.title': 'Resistance ends',
   'Civ3.resistance-ended.body':
     'Nobody in {{- city, cityName}} resists our rule any more.',
+  'Civ3.palace-moved.title': 'A new capital',
+  'Civ3.palace-moved.body':
+    '{{- from, cityName}} is no longer ours, so {{- city, cityName}} becomes our capital, with a Palace of its own.',
   'Civ3.joined-us.title': 'A city joins us',
   'Civ3.joined-us.body': `The people of {{- city, cityName}} admire our culture, and leave the ${nation(
     'originalPlayer'
