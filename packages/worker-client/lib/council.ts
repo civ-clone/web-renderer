@@ -93,33 +93,27 @@ const MOST_GIFTS = 3;
 
 /**
  * Whether `unit`, which isn't `player`'s, is one the map draws for them: seen where it is, the one on top of its tile, not
- *  in somebody else's city, which shows only that there's somebody in it, and not aboard a ship at sea (`unitShown`).
- *  The page is sent the others too, but never shows them, and the council mustn't either.
+ *  in somebody else's city, which shows only that there's somebody in it, and not aboard a ship at sea. The page is sent
+ *  the others too, but never shows them, and the council mustn't either.
+ *
+ * The one on top is the first on the tile: the map's `unitShown` goes by defence, but the page isn't told anybody else's.
  */
 const shownTo = ({
   game,
   sees,
 }: CouncilDependencies): ((player: Player, unit: Unit) => boolean) => {
   const tops = new Map<Tile, Unit | null>(),
-    top = (player: Player, tile: Tile): Unit | null => {
-      if (game.cities.getByTile(tile) !== null) {
-        return null;
-      }
-
-      return (
-        highest(
-          game.units
+    top = (player: Player, tile: Tile): Unit | null =>
+      game.cities.getByTile(tile) !== null
+        ? null
+        : game.units
             .getByTile(tile)
-            .filter(
+            .find(
               (unit) =>
                 unit.player() !== player &&
                 sees(unit) &&
                 !(tile.isWater() && isAboard(unit, game.transports))
-            ),
-          (unit) => unit.defence().value()
-        ) ?? null
-      );
-    };
+            ) ?? null;
 
   return (player, unit) => {
     const tile = unit.tile();

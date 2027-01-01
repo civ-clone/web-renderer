@@ -4,7 +4,12 @@
 
 import './lib/seed';
 import '@civ-clone/ui-worker-client/Game';
-import { Catapult, Warrior, Settlers } from '@civ-clone/civ1-unit/Units';
+import {
+  Catapult,
+  Settlers,
+  Spearman,
+  Warrior,
+} from '@civ-clone/civ1-unit/Units';
 import {
   CityWalls,
   Marketplace,
@@ -39,6 +44,11 @@ import PlayerWorld from '@civ-clone/core-player-world/PlayerWorld';
 import World from '@civ-clone/core-world/World';
 import { councilReport } from '@civ-clone/ui-worker-client/lib/council';
 import { defaultGame } from '@civ-clone/core-game/defaultGame';
+import {
+  makeDataFilter,
+  serialiseTile,
+} from '@civ-clone/ui-worker-client/Client/visibilityFilter';
+import { unitShown } from '@civ-clone/ui-map/lib/unitShown';
 import { playerView } from '@civ-clone/ui-worker-client/Client/View';
 import pluginSets from '../../src/js/pluginSets';
 import { pluginsFrom } from '@civ-clone/ui-worker-client/Plugins';
@@ -192,6 +202,49 @@ const run = async (): Promise<void> => {
     JSON.stringify(report()),
     before
   );
+
+  // Two of theirs on one tile, by a city with nobody in it, made in either order: what's said is of the one the map
+  //  draws, from what the page is sent.
+  const [guard] = defaultGame.units.getByTile(roma.tile()),
+    filter = makeDataFilter(() => view, {
+      unitActionsPermitted: () => false,
+    } as any),
+    drawn = (x: number, y: number): string => {
+      const { objects, hierarchy } = JSON.parse(
+          JSON.stringify(
+            serialiseTile(filter, ours.getByTile(world.get(x, y))!)
+          )
+        ),
+        full = (value: any): any => objects[value?.['#ref']] ?? value;
+
+      return unitShown(full(hierarchy).units.map(full))!._;
+    };
+
+  defaultGame.units.unregister(guard!);
+  see(8, 12);
+
+  const named = [
+    [Settlers, Spearman],
+    [Spearman, Settlers],
+    [Catapult, Spearman],
+    [Spearman, Catapult],
+  ].map((Types) => {
+    const stack = Types.map((Type) => put(Type, them, 8, 12)),
+      { say, unit } = says('war'),
+      map = drawn(8, 12);
+
+    defaultGame.units.unregister(...stack);
+
+    return [map, say, unit];
+  });
+
+  expect('the Marshal names the unit the map draws, and no other', named, [
+    ['Settlers', 'undefended', undefined],
+    ['Spearman', 'threatened', 'Spearman'],
+    ['Catapult', 'threatened', 'Catapult'],
+    ['Spearman', 'threatened', 'Spearman'],
+  ]);
+  defaultGame.units.register(guard!);
 
   see(13, 12);
   expect(
