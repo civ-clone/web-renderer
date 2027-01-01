@@ -30,6 +30,7 @@ import City from '@civ-clone/core-city/City';
 import CityBuild from '@civ-clone/core-city-build/CityBuild';
 import Client from '@civ-clone/core-client/Client';
 import CityGrowth from '@civ-clone/core-city-growth/CityGrowth';
+import PickGenerator from '@civ-clone/core-world-generator/Rules/PickGenerator';
 import { Contact } from '@civ-clone/civ3/diplomacy/Interactions';
 import FillGenerator from '@civ-clone/simple-world-generator/tests/lib/FillGenerator';
 import { ClearForest, Pillage } from '@civ-clone/civ3/unit/Actions';
@@ -214,6 +215,19 @@ const run = async (): Promise<void> => {
         .filter((name) => !i18next.exists(name, { lng: 'en', ns: 'world' })),
     ],
     [['landMass', 'landForm', 'climate', 'temperature', 'worldAge'], []]
+  );
+
+  // As the worker sets them from what the page sends.
+  defaultGame.engine.setOption('climate', -1);
+  defaultGame.engine.setOption('worldAge', 1);
+
+  const [Generator] = rules.process(PickGenerator) as any[],
+    { climate, age, landMass } = new Generator(40, 40).settings();
+
+  expect(
+    'those picked reach the world’s generator, and the rest are left for it to roll',
+    [climate, age, landMass ?? null],
+    [-1, 1, null]
   );
 
   const helicopter = ready(new Helicopter(null, us, home.tile(), rules));

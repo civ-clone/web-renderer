@@ -809,7 +809,7 @@ i18next.addResources('en', 'notification', {
     'Nobody in {{- city, cityName}} resists our rule any more.',
   'Civ3.palace-moved.title': 'A new capital',
   'Civ3.palace-moved.body':
-    'We have lost {{- from, cityName}}, our capital. {{- city, cityName}} is our capital now, with a Palace of its own.',
+    '{{- from, cityName}} is no longer ours, so {{- city, cityName}} becomes our capital, with a Palace of its own.',
   'Civ3.joined-us.title': 'A city joins us',
   'Civ3.joined-us.body': `The people of {{- city, cityName}} admire our culture, and leave the ${nation(
     'originalPlayer'
