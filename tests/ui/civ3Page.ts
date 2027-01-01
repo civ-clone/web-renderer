@@ -6,6 +6,15 @@ import {
   conditionText,
   subjectLine,
 } from '@civ-clone/ui-reports/components/lib/requirements';
+import * as CityImprovementRequirements from '@civ-clone/civ3/city-improvement/Requirements';
+import * as SmallWonders from '@civ-clone/civ3/wonder/SmallWonders';
+import * as SpaceshipRequirements from '@civ-clone/civ3/spaceship/Requirements';
+import * as UnitRequirements from '@civ-clone/civ3/unit/Requirements';
+import * as WonderRequirements from '@civ-clone/civ3/wonder/Requirements';
+import {
+  Condition,
+  Requirement,
+} from '@civ-clone/core-requirement/Requirement';
 import noticeCategory from '@civ-clone/ui-interface-modern/components/lib/noticeCategory';
 import './lib/dom';
 import './lib/interfaces';
@@ -726,6 +735,53 @@ const expect = (what: string, actual: unknown, expected: unknown): void => {
       'a city on the coast or by a River',
       'Needs StockExchange in 5 cities',
     ]
+  );
+
+  // Everything the Civilopedia lists for it has words: its conditions, and each small Wonder, which is a building there.
+  const conditions = [
+    CityImprovementRequirements,
+    SpaceshipRequirements,
+    UnitRequirements,
+    WonderRequirements,
+  ]
+    .flatMap((module) => Object.values(module).flat() as unknown[])
+    .flatMap((value) =>
+      value instanceof Condition
+        ? [value.id]
+        : value instanceof Requirement
+        ? value.targets
+            .filter(
+              (target): target is Condition => target instanceof Condition
+            )
+            .map(({ id }) => id)
+        : []
+    );
+
+  expect(
+    'the conditions are found',
+    [
+      'civ3-spaceship:missing-part',
+      'civ3-wonder:many-cities',
+      'civ3-city-improvement:river-city',
+    ].filter((id) => !conditions.includes(id)),
+    []
+  );
+  expect(
+    'conditions with no words',
+    conditions.filter((id) => conditionText(id) === id),
+    []
+  );
+  expect(
+    'small Wonders with no name as a building or as a Wonder',
+    Object.values(SmallWonders)
+      .map(({ name }) => name)
+      .filter((name) => name !== 'SmallWonder')
+      .filter(
+        (name) =>
+          !i18next.exists(`Improvement.${name}.name`, { ns: 'city' }) ||
+          !i18next.exists(`${name}.name`, { ns: 'wonder' })
+      ),
+    []
   );
 
   // A government goes by one name in a report as anywhere else, though it saves under another.

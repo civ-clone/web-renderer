@@ -124,7 +124,7 @@ i18next.addResources('en', 'city', {
   'Improvement.CommercialDock.name': 'Commercial Dock',
 });
 
-// Great Wonders, and the small ones each civilization can build.
+// Great Wonders.
 i18next.addResources('en', 'wonder', {
   'SistineChapel.name': 'Sistine Chapel',
   'UniversalSuffrage.name': 'Universal Suffrage',
@@ -135,17 +135,27 @@ i18next.addResources('en', 'wonder', {
   'StatueOfZeus.name': 'Statue of Zeus',
   'MausoleumOfMausollos.name': 'Mausoleum of Mausollos',
   'KnightsTemplar.name': 'Knights Templar',
-  'HeroicEpic.name': 'Heroic Epic',
-  'IronWorks.name': 'Iron Works',
-  'ForbiddenPalace.name': 'Forbidden Palace',
-  'MilitaryAcademy.name': 'Military Academy',
-  'Pentagon.name': 'Pentagon',
-  'WallStreet.name': 'Wall Street',
-  'ApolloProgramme.name': 'Apollo Program',
-  'StrategicMissileDefence.name': 'Strategic Missile Defense',
-  'IntelligenceAgency.name': 'Intelligence Agency',
-  'BattlefieldMedicine.name': 'Battlefield Medicine',
-  'SecretPoliceHq.name': 'Secret Police HQ',
+});
+
+// The small Wonders each civilization can build: buildings to the game, and named as those are where it lists them, but
+//  as a Wonder too, where an add-on or a notice asks for one by that.
+(
+  [
+    ['HeroicEpic', 'Heroic Epic'],
+    ['IronWorks', 'Iron Works'],
+    ['ForbiddenPalace', 'Forbidden Palace'],
+    ['MilitaryAcademy', 'Military Academy'],
+    ['Pentagon', 'Pentagon'],
+    ['WallStreet', 'Wall Street'],
+    ['ApolloProgramme', 'Apollo Program'],
+    ['StrategicMissileDefence', 'Strategic Missile Defense'],
+    ['IntelligenceAgency', 'Intelligence Agency'],
+    ['BattlefieldMedicine', 'Battlefield Medicine'],
+    ['SecretPoliceHq', 'Secret Police HQ'],
+  ] as const
+).forEach(([name, text]) => {
+  i18next.addResource('en', 'city', `Improvement.${name}.name`, text);
+  i18next.addResource('en', 'wonder', `${name}.name`, text);
 });
 
 // Governments.
@@ -327,6 +337,8 @@ i18next.addResources('en', 'default', {
   // What a building or a small Wonder needs that only these rules ask for.
   'Civilopedia.condition.river-city': 'a city by a River',
   'Civilopedia.condition.waterside-city': 'a city on the coast or by a River',
+  'Civilopedia.condition.civ3-spaceship.missing-part':
+    'a spaceship still without this part',
   'Civilopedia.condition.civ3-wonder.armies-3': '3 armies',
   'Civilopedia.condition.civ3-wonder.many-cities':
     '7 to 18 cities, by the size of the world (10 on a Standard one)',
