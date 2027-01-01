@@ -244,6 +244,25 @@ export const lookMark: OrderMark = {
   ],
 };
 
+/** A stealth attack: one of several picked out. */
+export const stealthMark: OrderMark = {
+  colours,
+  small: ['KK.KK', 'KR.RK', '.....', 'KR.RK', 'KK.KK'],
+  large: [
+    'KKKK...KKKK',
+    'KRRK...KRRK',
+    'KRKK...KKRK',
+    'KKK.....KKK',
+    '....KKK....',
+    '....KYK....',
+    '....KKK....',
+    'KKK.....KKK',
+    'KRKK...KKRK',
+    'KRRK...KRRK',
+    'KKKK...KKKK',
+  ],
+};
+
 /** A precision strike: a cross on its target. */
 export const preciseMark: OrderMark = {
   colours,

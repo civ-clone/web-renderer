@@ -363,7 +363,7 @@ const sneakActions = [
   caravanActions = ['EstablishTradeRoute', 'HelpBuildWonder'],
   // The attacks the engine makes at the strength of the moves left, at most one (`base-unit-action-attack`'s `Attack`,
   //  which `SneakAttack` extends). A nuclear attack isn't weakened, so it doesn't ask.
-  attackActions = ['Attack', 'SneakAttack'],
+  attackActions = ['Attack', 'SneakAttack', 'StealthAttack'],
   inciteActions = ['InciteRevolt', 'SneakInciteRevolt', 'SubvertCity'],
   // A Diplomat's missions that break a treaty, which ask with Civ1's words and buttons.
   missionSneakActions = [
@@ -733,6 +733,22 @@ const missionTargetLabel = (kind: 'advance' | 'building', target: string) =>
     ? t('Spy.target.production')
     : t(`Improvement.${target}.name`, { defaultValue: target, ns: 'city' });
 
+/**
+ * What each of an action's `targets` is called where the player is asked which, by the action's name: a game registers
+ *  its own (`scope.register(actionTargetNames, name, (target) => ...)`), as text. Without one they are what has been
+ *  built on a tile, as a Pillage's are.
+ */
+export const actionTargetNames = new Registry<(target: string) => string>(
+  'action target name',
+  (entry, name): void => {
+    if (typeof entry !== 'function') {
+      throw new TypeError(
+        `What ${name}'s targets are called must be a function.`
+      );
+    }
+  }
+);
+
 const chooseTarget =
   (perform: Perform): Perform =>
   (chosen: UnitAction): void => {
@@ -779,10 +795,12 @@ const chooseTarget =
         }),
       }),
       targets.map((target) => ({
-        label: t(`Improvement.${target}.name`, {
-          defaultValue: target,
-          ns: 'world',
-        }),
+        label:
+          actionTargetNames.get(chosen._)?.(target) ??
+          t(`Improvement.${target}.name`, {
+            defaultValue: target,
+            ns: 'world',
+          }),
         value: target,
       })),
       (choice) => perform({ ...chosen, choice }),

@@ -331,6 +331,13 @@ const told = async (cause: unknown): Promise<string[]> => {
         [unitOf(taker), { from, captured, destroyed }],
         key,
       ]),
+      ['player:told-to-leave', [us, met, false], 'Civ3.trespass.asked named'],
+      // They are asked about an order as their turn starts.
+      ['player:told-to-leave', [us, met, true], 'nothing'],
+      ['player:told-to-leave', [met, us, false], 'nothing'],
+      ['units:withdrawn', [met, us], 'Civ3.trespass.left named'],
+      ['units:withdrawn', [us, met], 'Civ3.trespass.we-left named'],
+      ['units:withdrawn', [met, unmet], 'nothing'],
       [
         'player:declaration-expired',
         [us, between(Peace, met, us), us],

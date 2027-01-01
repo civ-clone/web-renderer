@@ -409,6 +409,9 @@ export interface Unit extends EntityInstance {
   // Where the tiles each reaches are that the player hasn't discovered, as [x, y]: sent with `actionTargets`, by rules
   //  with orders that go there.
   undiscoveredTargets?: { [action: string]: [number, number][] } | null;
+  // What each offers a choice of at the tiles it reaches, by the tile's place (`x,y`), for an order that does: its `targets`
+  //  there. Not by its id, as the worker's tiles have other ids.
+  targetChoices?: { [action: string]: { [place: string]: string[] } } | null;
   active: boolean;
   attack: Yield;
   busy: Entity | null;

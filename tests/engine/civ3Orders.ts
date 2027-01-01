@@ -10,6 +10,7 @@ import {
 } from '@civ-clone/civ3/city-improvement/CityImprovements';
 import {
   Bomber,
+  Catapult,
   Helicopter,
   Infantry,
   StealthBomber,
@@ -22,6 +23,7 @@ import { Forest, Grassland, Sea, Tundra } from '@civ-clone/civ3/world/Terrains';
 import { Mine, Road } from '@civ-clone/civ3/world/TileImprovements';
 import type { ActionContext } from '@civ-clone/ui-worker-client/Client/actions/ActionContext';
 import { Airfield } from '@civ-clone/civ3/structures/Structures';
+import StealthAttack from '@civ-clone/civ3/bombard/StealthAttack';
 import City from '@civ-clone/core-city/City';
 import CityBuild from '@civ-clone/core-city-build/CityBuild';
 import Client from '@civ-clone/core-client/Client';
@@ -304,6 +306,42 @@ const run = async (): Promise<void> => {
     goes(stealth, 'PrecisionStrike', theirs.tile()),
     true
   );
+
+  // Whom it picks out of a stack, which takes more than one to pick from.
+  expect(
+    'a stealth bombing isn’t offered on somebody alone',
+    [
+      goes(stealth, 'StealthBombard', seen.tile()),
+      additional(stealth, 'targetChoices'),
+    ],
+    [false, null]
+  );
+
+  const gun = new Catapult(null, them, seen.tile(), rules);
+
+  expect(
+    'and is on a stack, with the types there are to pick from, by the tile',
+    [
+      goes(stealth, 'StealthBombard', seen.tile()),
+      additional(stealth, 'targetChoices'),
+      additional(bomber, 'targetChoices'),
+    ],
+    [true, { StealthBombard: { '11,11': ['Warrior', 'Catapult'] } }, null]
+  );
+  expect(
+    'which go only with the unit the page asked about',
+    (unitWithoutActions(stealth).keys() as string[]).includes('targetChoices'),
+    false
+  );
+  expect(
+    'a stealth attack says whom it can pick',
+    additional(
+      new StealthAttack(home.tile(), seen.tile(), stealth, defaultGame),
+      'targets'
+    ),
+    ['Warrior', 'Catapult']
+  );
+  gun.destroy();
 
   // How a computer player feels, as a report is told. It's never said of a person.
   remember(defaultGame, them, us, 'razed-our-city', 20);

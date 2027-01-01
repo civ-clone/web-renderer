@@ -30,7 +30,10 @@ import { isAircraft } from '@civ-clone/civ3/bombard/lib/aircraft';
 import { isPrecise } from '@civ-clone/civ3/bombard/lib/precision';
 import { mayBePillaged } from '@civ-clone/base-unit-action-pillage/lib/mayBePillaged';
 import { nuclearTargets } from '@civ-clone/civ3/bombard/lib/nuclear';
+import StealthAttack from '@civ-clone/civ3/bombard/StealthAttack';
+import StealthBombard from '@civ-clone/civ3/bombard/StealthBombard';
 import { pillageable } from '@civ-clone/civ3/unit/Rules/Unit/action';
+import { stealthTargets } from '@civ-clone/civ3/bombard/lib/stealth';
 import { typeNameOf } from '@civ-clone/core-data-object/DataObject';
 import { unitEntry } from '@civ-clone/civ3/unit/unitTable';
 
@@ -41,7 +44,7 @@ import { unitEntry } from '@civ-clone/civ3/unit/unitTable';
 const offered = (
   unit: Unit,
   candidates: Tile[],
-  ActionType: typeof Action,
+  ActionType: Function,
   id: string
 ): Tile[] => {
   const rule = defaultGame.rules.getById(id),
@@ -73,7 +76,7 @@ const dropRange = (unit: Unit): number => {
 /** Where each order goes that a unit can be given for a tile it isn't next to. */
 const orders: [
   name: string,
-  ActionType: typeof Action,
+  ActionType: Function,
   id: string,
   candidates: (unit: Unit) => Tile[]
 ][] = [
@@ -82,6 +85,12 @@ const orders: [
     'Bombard',
     Bombard,
     'civ3-bombard:unit/action/bombard',
+    (unit) => bombardTargets(unit, defaultGame),
+  ],
+  [
+    'StealthBombard',
+    StealthBombard,
+    'civ3-bombard:unit/action/stealth-bombard',
     (unit) => bombardTargets(unit, defaultGame),
   ],
   [
@@ -239,6 +248,49 @@ export const undiscoveredTargets = (): AdditionalData =>
 
       return Reconnaissance.length > 0 ? { Reconnaissance } : null;
     }
+  );
+
+const typesOf = (units: Unit[]): string[] =>
+  units.map((unit) => typeNameOf(unit.sourceClass()));
+
+/** Whom a stealth bombing can pick, by the tile's place, as what the page sends for a distant tile carries no more. */
+export const targetChoices = (): AdditionalData =>
+  new AdditionalData(
+    Unit,
+    'targetChoices',
+    (
+      unit: Unit
+    ): { [action: string]: { [place: string]: string[] } } | null => {
+      if (
+        unit.destroyed() ||
+        !unitEntry(unit)?.abilities?.includes('stealthAttack')
+      ) {
+        return null;
+      }
+
+      const choices = bombardTargets(unit, defaultGame)
+        .map((tile): [string, string[]] => [
+          `${tile.x()},${tile.y()}`,
+          typesOf(stealthTargets(unit, tile, defaultGame)),
+        ])
+        .filter(([, types]) => types.length > 0);
+
+      return choices.length > 0
+        ? { StealthBombard: Object.fromEntries(choices) }
+        : null;
+    }
+  );
+
+/** Whom a stealth attack can pick out of the stack it's made on. */
+export const stealthChoices = (): AdditionalData[] =>
+  [StealthAttack, StealthBombard].map(
+    (ActionType) =>
+      new AdditionalData(
+        ActionType,
+        'targets',
+        (action: StealthAttack | StealthBombard): string[] =>
+          typesOf(action.targets())
+      )
   );
 
 /** What a Pillage, or an army's, can take from its tile, so that the player can choose. */
