@@ -11,6 +11,7 @@ import { unitDetailsFor, unitDetailsSignature } from './unitDetailRows';
 import { keyForAction } from './unitActionKeys';
 import { Registry } from '@civ-clone/ui-platform/lib/registry';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
+import { unitStateTextsFor } from './unitLabel';
 
 // What the active unit's card says (#2181), as plain data, for an interface to draw: the classic one's sidebar section
 //  and strip of buttons, and the modern one's card, both do. Every string is text, not HTML.
@@ -107,6 +108,8 @@ export const unitCardSignature = (unit: Unit): string =>
     unit.name ?? null,
     unit.busy?._,
     unit.improvements.map(({ _ }) => _),
+    // What a rule set or an add-on says of it besides, which can change as others come and go (`unitStateTexts`).
+    unitStateTextsFor(unit),
     unit.moves.value,
     unit.movement.value,
     unit.attack.value,
@@ -127,12 +130,13 @@ export const unitCardSignature = (unit: Unit): string =>
     // A plugin's line can be a node, which `JSON.stringify` would make `{}` of.
     unitDetailsSignature(unitDetailsFor(unit)),
     // Another player's unit has no `busy` or `improvements` (#1233): it's a stand-in.
-    unit.tile.units.map(({ id, _, busy, improvements, name }) => [
-      id,
-      _,
-      name ?? null,
-      busy?._,
-      (improvements ?? []).map(({ _ }) => _),
+    unit.tile.units.map((other) => [
+      other.id,
+      other._,
+      other.name ?? null,
+      other.busy?._,
+      (other.improvements ?? []).map(({ _ }) => _),
+      unitStateTextsFor(other),
     ]),
   ]);
 

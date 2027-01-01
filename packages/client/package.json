@@ -39,6 +39,7 @@
     "./lib/landmarkLabels": "./lib/landmarkLabels.ts",
     "./lib/landmarkNames": "./lib/landmarkNames.ts",
     "./lib/landmarks": "./lib/landmarks.ts",
+    "./lib/battleStanding": "./lib/battleStanding.ts",
     "./lib/browserSaves": "./lib/browserSaves.ts",
     "./lib/build": "./lib/build.ts",
     "./lib/buildOptions": "./lib/buildOptions.ts",

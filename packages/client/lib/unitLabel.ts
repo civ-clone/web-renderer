@@ -57,6 +57,13 @@ export const unitStateTexts = new Registry<
   }
 });
 
+/** What the rule set and the add-ons say of `unit` besides, in order (`unitStateTexts`). */
+export const unitStateTextsFor = (unit: Partial<Unit>): string[] =>
+  unitStateTexts
+    .entries()
+    .map(([, text]) => text(unit))
+    .filter((text): text is string => text !== null);
+
 /**
  * What the unit is doing and what it has earned, each once (#694): its activity (`Sleeping`, `Building road`), then
  *  its improvements (`Fortified`, `Veteran`), in the order the engine sends them, less the rules' marks
@@ -95,10 +102,7 @@ export const unitStates = (
                 ns: 'unit',
               })
         ),
-      ...unitStateTexts
-        .entries()
-        .map(([, text]) => text(unit))
-        .filter((text): text is string => text !== null),
+      ...unitStateTextsFor(unit),
     ];
 
   return states.filter((state, index) => states.indexOf(state) === index);
