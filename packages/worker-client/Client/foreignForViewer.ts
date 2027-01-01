@@ -24,13 +24,16 @@ let narrowedFor: ReadonlyMap<string, ForeignNarrowing> | null = null,
 // Those made here, which are never narrowed again.
 const made: WeakSet<object> = new WeakSet();
 
+// The stand-ins each view has been sent, narrowed or not.
+const sent: WeakMap<View, WeakSet<UnknownCity>> = new WeakMap();
+
 /**
- * Whether `view` has been sent `standIn`, narrowed: by itself, as one of a payload's objects, or as what another
+ * Whether `view` has been sent `standIn`, narrowed or as it is: by itself, as one of a payload's objects, or as what another
  *  refers to, a unit's home say. The stand-ins are every client's in the worker (each seat's in a network game), so one
- *  another view was sent says nothing of this one. Forgotten when what's narrowed changes, as a plugin contributes.
+ *  another view was sent says nothing of this one.
  */
 export const wasSentTo = (standIn: UnknownCity, view: View): boolean =>
-  narrowed.get(view)?.has(standIn) ?? false;
+  sent.get(view)?.has(standIn) ?? false;
 
 /** Whether `standIn` is one already narrowed for a view. */
 export const isNarrowedForViewer = (standIn: UnknownCity): boolean =>
@@ -94,7 +97,15 @@ export const foreignForViewer = (
 ): UnknownCity => {
   const narrowing = contributedForeignCityNarrowing();
 
-  if (made.has(standIn) || narrowing.size === 0) {
+  if (made.has(standIn)) {
+    return standIn;
+  }
+
+  const sentTo = sent.get(view) ?? new WeakSet();
+
+  sent.set(view, sentTo.add(standIn));
+
+  if (narrowing.size === 0) {
     return standIn;
   }
 

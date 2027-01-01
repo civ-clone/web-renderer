@@ -419,7 +419,8 @@ The aim is that a plugin ships as little worker code as possible, and that no ne
   contribute('@civ-clone/ui-religion', {
     actionHandlers: [[AdoptReligion, adopt], [ChooseBelief, choose]],
     notifications: [['religion:founded', (ctx, religion) => …]], // as the set's worker rules give theirs
-    // the notices a scenario's game does without, as ui-norman-conquest has a battle's: `untold: ['Unit.defeated']`
+    // the notices a scenario's game does without, as ui-norman-conquest has a battle's: `untold: ['Unit.defeated']`,
+    //  or a function that says of each notice whether it is one, where only some with its key are
     foreign: { City: { religion: (city) => … } }, // what another player's city shows, by key
     // a unit's order for its own tile, given whether or not the unit is active or has moves left, while the player is
     //  offered the action for it: `unitOrders: [[PromotionAvailable, PromoteUnit]]`, as ui-promotions does
@@ -459,7 +460,8 @@ The aim is that a plugin ships as little worker code as possible, and that no ne
   every other player who knows it: what another player sees of the unit can change where it stands. It keeps a
   checked copy of what it is given. A city's foreign field is plain data
   (text, finite numbers, booleans, null, and lists and plain objects of them), read when the city's size is (when it's seen, and
-  when rules that draw style or walls redraw a rival's city) and copied, never as it is sent. A plugin's field that throws or isn't plain data, or notice handler that throws or hands back
+  when rules that draw style or walls redraw a rival's city) and copied, never as it is sent. Where something else changes it, give the field as `{ read, changedBy: [[event, (...args) => cities]] }`:
+  after the event it is read again of those cities, and they go to every other player who knows them. A plugin's field that throws or isn't plain data, or notice handler that throws or hands back
   no notice, fails alone: the field shows what it last did, the notice isn't told, and the error is logged.
   `playerKeys` (#2112) names keys of the player's own data (an `AdditionalData` on `Player`): each is worked out as a
   patch goes to them and sent with it if it isn't as it was last sent, as what changes it can be anything, done by

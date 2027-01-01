@@ -2376,10 +2376,15 @@ if (scenario !== null) {
       .sort(byPackageName)
   );
   expect(
-    "a set a plugin declares has, beyond the set it is built on, only its own repository's packages and what they depend on: Three Kingdoms and the Norman Conquest's chapters, core-scenario, core-objective for their storylines, core-landmark for their maps' names and base-battle for how they fight",
+    "a set a plugin declares has, beyond the set it is built on, only its own repository's packages and what they depend on: Three Kingdoms and the Norman Conquest's chapters, core-scenario, core-objective for their storylines, core-landmark for their maps' names, base-battle for how they fight, and the Three Kingdoms' officers, supply, alliances and Emperor",
     declaredSetOnly.sort(byPackageName),
     [
+      '@civ-clone/base-alliance',
       '@civ-clone/base-battle',
+      '@civ-clone/base-deal-term-city',
+      '@civ-clone/base-held-token',
+      '@civ-clone/base-officer',
+      '@civ-clone/base-supply',
       '@civ-clone/core-landmark',
       '@civ-clone/core-objective',
       '@civ-clone/core-scenario',

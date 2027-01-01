@@ -1361,7 +1361,7 @@ expect(
 
 mapView.toggleYields();
 
-// The tiles' icons shown or hidden (`v`, or Options): the tiles a plugin marks drawn again on their layer, and the map
+// The tiles' icons shown or hidden (`v`, or Options): the marks on every tile drawn again on their layer, and the map
 //  drawn; nothing heard once the map's gone.
 const iconsRedrawn: { x: number; y: number }[][] = [],
   marksLayer = withBanners.portal.getLayer(TileMarks)!,
@@ -1380,7 +1380,14 @@ marksLayer.update = (tiles) =>
   void iconsRedrawn.push(tiles.map(({ x, y }) => ({ x, y })));
 toggleTileIcons();
 
-const iconsShown = [tileIconsShown(), iconsRedrawn.splice(0)];
+// Every tile, and not only those with a mark now: a mark there only while the icons are shown has to go as they're hidden.
+const everyTile = withBanners.world.tiles().map(({ x, y }) => ({ x, y })),
+  iconsShown = [
+    tileIconsShown(),
+    iconsRedrawn
+      .splice(0)
+      .map((tiles) => JSON.stringify(tiles) === JSON.stringify(everyTile)),
+  ];
 
 // The landmarks' names (`n`, or Options): their layer is among the map's, shown until the player hides them; written
 //  again as the landmarks change; and nothing heard once the map's gone.
@@ -1447,9 +1454,9 @@ unmarkAll();
 seen.terrain = terrainBefore;
 
 expect(
-  'the tiles a plugin marks are drawn again as the icons are shown, and nothing once the map is gone',
+  'every tile’s marks are drawn again as the icons are shown, and nothing once the map is gone',
   [iconsShown, tileIconsShown(), iconsRedrawn],
-  [[true, [[{ x: seen.x, y: seen.y }]]], false, []]
+  [[true, [true]], false, []]
 );
 applyInterface('classic', null);
 

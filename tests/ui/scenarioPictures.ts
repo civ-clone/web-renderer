@@ -43,6 +43,8 @@ type Scenario = {
   page: (scope: GameScope) => void;
   units: string[];
   buildings: string[];
+  // What's built on a tile, drawn over it.
+  improvements?: string[];
 };
 
 // Each scenario's own, by the classes its worker part declares, and how big each pack's pictures of them are.
@@ -52,6 +54,7 @@ const SCENARIOS: Scenario[] = [
       page: threeKingdomsPage,
       units: ['Migrants', 'Halberdier', 'Crossbowman', 'Lancer', 'TowerShip'],
       buildings: ['BeaconTower', 'AncestralShrine'],
+      improvements: ['depot'],
     },
     {
       title: 'the Norman Conquest',
@@ -88,11 +91,13 @@ const run = async ({
   page,
   units: UNITS,
   buildings: BUILDINGS,
+  improvements: IMPROVEMENTS = [],
 }: Scenario): Promise<void> => {
   const scope = new GameScope(),
     // As a plugin names them.
     NAMES = [
       ...BUILDINGS.map((name) => `city-improvements/${name.toLowerCase()}`),
+      ...IMPROVEMENTS.map((name) => `improvements/${name}`),
       ...UNITS.map((name) => `units/${name.toLowerCase()}`),
     ].sort(),
     packs = bundledTilesets(),
