@@ -300,7 +300,25 @@ const expect = (what: string, actual: unknown, expected: unknown): void => {
         true
       )
     ),
-    ['Accept', 'Accept, and break our agreement with the French and Greeks']
+    ['Accept', 'Accept, and break our agreements with the French and Greeks']
+  );
+  expect(
+    'joining a war that breaks one still says what else is agreed to',
+    ['JoinWar', 'JoinWarWithGift'].map((kind) =>
+      interactionLabel(
+        {
+          _: 'Accept',
+          __: ['Resolution'],
+          proposal: { _: kind, __: ['Proposal'] },
+          breaks: ['French'],
+        } as never,
+        true
+      )
+    ),
+    [
+      'Declare war, and break our agreement with the French',
+      'Take the gold, declare war, and break our agreement with the French',
+    ]
   );
   expect(
     'whoever orders us off is named as it is put to us',

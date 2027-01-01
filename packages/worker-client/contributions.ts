@@ -1018,12 +1018,18 @@ export const contributedDealTold = (
   }
 };
 
+// Whether a plugin has failed to say so, which is reported once: it's asked of everybody's row in a report.
+let breaksFailed = false;
+
 /** Whom `player` would break an agreement with by `deal`, by civilization. */
 export const contributedBreaks = (deal: Deal, player: Player): string[] => {
   try {
     return [...(offeredDeals()?.breaks?.(deal, player) ?? [])].map(String);
   } catch (error) {
-    console.error("A plugin couldn't say what a deal breaks:", error);
+    if (!breaksFailed) {
+      breaksFailed = true;
+      console.error("A plugin couldn't say what a deal breaks:", error);
+    }
 
     return [];
   }

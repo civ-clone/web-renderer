@@ -125,12 +125,16 @@ export default (scope: GameScope): void => {
       { type: 'mark', mark: `civ3-${name}` },
     ]);
   });
-  // Agreeing to a leader's peace says so where it goes back on an alliance or a pact.
+  // Agreeing to a leader's peace, or to join its war, says so where it goes back on an alliance or a pact.
   registerInteractionWords(scope, 'Accept', (interaction, own) => {
-    const { breaks = [] } = interaction as { breaks?: string[] };
+    const { breaks = [], proposal } = interaction as {
+      breaks?: string[];
+      proposal?: { _: string };
+    };
 
     return own && breaks.length > 0
-      ? plainText('Civ3.peace-breaks', {
+      ? plainText([`Civ3.peace-breaks.${proposal?._}`, 'Civ3.peace-breaks'], {
+          count: breaks.length,
           nations: localeProvider.list(breaks.map(civilizationPlural)),
         })
       : null;

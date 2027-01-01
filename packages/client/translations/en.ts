@@ -228,8 +228,10 @@ i18next.addResources('en', 'default', {
   // Offers between people (#1835), each kind by its term's name.
   'Offers.accept': 'Accept',
   'Offers.answer': 'Answer',
-  'Offers.breaks':
+  'Offers.breaks_one':
     'If the {{nation}} accept {{offered}}, it breaks our agreement with the {{nations}}. Send the offer?',
+  'Offers.breaks_other':
+    'If the {{nation}} accept {{offered}}, it breaks our agreements with the {{nations}}. Send the offer?',
   'Offers.change-deal': 'Change this offer…',
   'Offers.decline': 'Decline',
   'Offers.lapses':

@@ -241,12 +241,14 @@ export const offerLines = (
             tell({
               title: t('Offers.title'),
               text: plainText('Offers.breaks', {
+                count: broken.length,
                 nation,
                 nations: localeProvider.list(broken.map(civilizationPlural)),
                 offered: offeredText({ kinds: [kind] }),
               }),
               answers: [
-                { label: t('Offers.send'), does: send },
+                // Not what the Enter that asked for it does, pressed again.
+                { label: t('Offers.send'), does: send, onlyChosen: true },
                 { label: t('Generic.cancel'), cancel: true },
               ],
             })
