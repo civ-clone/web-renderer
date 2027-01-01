@@ -305,6 +305,22 @@ const run = async (): Promise<void> => {
     [short, fewBar()],
     [true, false]
   );
+
+  // It may have the focus, so it stays as the list gets short again, and goes with the last row.
+  [...few.element().querySelectorAll('.row')]
+    .slice(1)
+    .forEach((row) => row.remove());
+  few.reread();
+
+  const shortened = fewBar();
+
+  few.element().querySelector('.row')!.remove();
+  few.reread();
+  expect(
+    'and keeps it until nothing is listed',
+    [shortened, fewBar()],
+    [false, true]
+  );
   few.close();
 
   // #664: no box with nothing to filter, and one once rows arrive; rows that change in place are read again. A stub

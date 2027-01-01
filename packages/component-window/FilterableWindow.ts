@@ -46,6 +46,8 @@ export class FilterableWindow extends Window {
   #filterFrom: number;
   #groupSelector: string | null;
   #input: HTMLInputElement;
+  // Whether the box has been shown.
+  #needed = false;
   #observer: MutationObserver | null = null;
   #rowSelector: string;
 
@@ -305,10 +307,13 @@ export class FilterableWindow extends Window {
     const shown = this.#filter.apply(body, this.#input.value);
 
     this.#empty.hidden = shown > 0 || this.#input.value.trim() === '';
-    // Nothing to filter: no rows yet, none at all, or too few to need it.
+    // Nothing to filter: no rows yet, none at all, or too few to need it. Once it has been needed it stays while there's
+    //  a row, as it may be what has the focus.
     this.#bar.hidden =
       this.#input.value === '' &&
-      body.querySelectorAll(this.#rowSelector).length < this.#filterFrom;
+      body.querySelectorAll(this.#rowSelector).length <
+        (this.#needed ? 1 : this.#filterFrom);
+    this.#needed ||= !this.#bar.hidden;
     this.element().dispatchEvent(new CustomEvent('filtered'));
   }
 }

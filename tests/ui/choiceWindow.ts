@@ -388,6 +388,36 @@ const run = async (): Promise<void> => {
 
   // A window's title is markup, in which a name someone typed is escaped (a choice of where an order goes): a screen
   //  reader is told the list's name in the same words as the heading, not its entities or its tags.
+  // A question of three answers is read at a glance: only a longer list has a filter box, or one that's for typing in.
+  expect(
+    'which lists have a filter box',
+    (
+      [
+        [3, false],
+        [4, false],
+        [2, true],
+      ] as const
+    ).map(([length, typeAhead]) => {
+      const asked = new ChoiceWindow(
+          'Which?',
+          Array.from({ length }, (_, index) => ({
+            value: `${index}`,
+            label: `Answer ${index}`,
+          })),
+          () => {},
+          { typeAhead }
+        ),
+        { hidden } = asked
+          .element()
+          .querySelector('.window-filter') as HTMLElement;
+
+      asked.close();
+
+      return !hidden;
+    }),
+    [false, true, true]
+  );
+
   const escaped = new ChoiceWindow(
     'Preach Shi&#39;a Islam &amp; <i>more</i>: where?',
     rows,
