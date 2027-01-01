@@ -2,6 +2,7 @@
 //  they've answered, after the patch of whatever brought it, so the page is sent it then. The page's copy is kept by its
 //  own `applyDataPatches`, from a real `DataTransferClient`. And when they raze a city as they take it, answered as late.
 
+import { unknownPlayerOf } from '@civ-clone/ui-worker-client/Client/standIns';
 import './lib/seed';
 import '@civ-clone/ui-worker-client/Game';
 import {
@@ -9,14 +10,20 @@ import {
   Masonry,
   Nationalism,
 } from '@civ-clone/civ3/science/Advances';
-import { Temple } from '@civ-clone/civ3/city-improvement/CityImprovements';
+import {
+  Palace,
+  Temple,
+} from '@civ-clone/civ3/city-improvement/CityImprovements';
 import { Contact } from '@civ-clone/civ3/diplomacy/Interactions';
-import { Warrior } from '@civ-clone/civ3/unit/Units';
+import { Warrior, Workers } from '@civ-clone/civ3/unit/Units';
 import { answerOrder, tellToLeave } from '@civ-clone/civ3/trespass/lib/telling';
 import { dependenciesOf } from '@civ-clone/civ3/diplomacy/registerRules';
 import { holderOf } from '@civ-clone/core-territory/TileOwner';
 import { makePeace } from '@civ-clone/civ3/diplomacy/lib/declareWar';
 import City from '@civ-clone/core-city/City';
+import Deal from '@civ-clone/core-deal/Deal';
+import UnitTerm from '@civ-clone/base-deal-term-unit/UnitTerm';
+import { carryOut } from '@civ-clone/core-deal/carryOut';
 import Tile from '@civ-clone/core-world/Tile';
 import { Client } from '@civ-clone/core-client/Client';
 import DataTransferClient from '@civ-clone/ui-worker-client/DataTransferClient';
@@ -276,6 +283,101 @@ const run = async (): Promise<void> => {
   );
   expect('and it goes', holderOf(guest.tile()) === them, false);
   expect('on the page too', onTile(), place(guest.tile()));
+
+  // Workers given in a deal go from one capital to the other, with no move made for the page to hear of.
+  await pluginSets.loaders['@civ-clone/deals']!();
+  await pluginSets.loaders['@civ-clone/deals-civ3']!();
+
+  const another = addPlayer(defaultGame, world);
+
+  found(another, 3, 15, 'Another');
+
+  const capitals = new Map(
+      [us, them, another].map((player) => {
+        const [city] = defaultGame.cities
+          .getByPlayer(player)
+          .filter((city) => !city.destroyed());
+
+        if (
+          !defaultGame.cityImprovements
+            .getByCity(city!)
+            .some((one) => one instanceof Palace)
+        ) {
+          new Palace(city!, defaultGame.rules);
+        }
+
+        return [player, city!.tile()] as [typeof us, Tile];
+      })
+    ),
+    workers = new Workers(null, us, capitals.get(us)!, defaultGame.rules),
+    // Where the page has them: on which tiles, and whether among our own.
+    workersOnPage = (): [string[], boolean] => [
+      Object.values<any>(page.objects)
+        .filter(
+          (value) =>
+            Array.isArray(value.units) &&
+            value.terrain !== undefined &&
+            value.units.some(
+              (unit: any) => (unit['#ref'] ?? unit.id) === workers.id()
+            )
+        )
+        .map(placeOf),
+      JSON.stringify(page.objects[us.id()].units).includes(workers.id()),
+    ],
+    // Whose Workers the page has at `player`'s capital, by the id it has for each player. Others' have ids of their own.
+    ownersAt = (player: typeof us): string[] => {
+      const [there] = Object.values<any>(page.objects).filter(
+        (value) =>
+          Array.isArray(value.units) &&
+          value.terrain !== undefined &&
+          placeOf(value) === place(capitals.get(player)!)
+      );
+
+      return (there?.units ?? [])
+        .map(resolve)
+        .filter((unit: any) => unit._ === 'Workers')
+        .map((unit: any) => resolve(unit.player).id);
+    },
+    give = async (from: typeof us, to: typeof us) => {
+      await carryOut(
+        new Deal(from, to, new UnitTerm(from, to, workers)),
+        defaultGame.rules
+      );
+      client.flush();
+      await wait(200);
+    };
+
+  // We know where both of the others' capitals are.
+  [them, another].forEach((player) =>
+    defaultGame.playerWorlds.getByPlayer(us)!.register(capitals.get(player)!)
+  );
+  client.flush();
+  await wait(100);
+  expect('our Workers are at our capital', workersOnPage(), [
+    [place(capitals.get(us)!)],
+    true,
+  ]);
+  await give(us, them);
+  expect(
+    'given away, they are gone from it',
+    [workersOnPage()[0], ownersAt(us)],
+    [[], []]
+  );
+  expect('and at theirs, as theirs', ownersAt(them), [
+    unknownPlayerOf(them).id(),
+  ]);
+  expect('and not ours', workersOnPage()[1], false);
+  await give(them, another);
+  expect(
+    'passed on to somebody else, they are at that capital alone, as their new owner’s',
+    [ownersAt(them), ownersAt(another)],
+    [[], [unknownPlayerOf(another).id()]]
+  );
+  await give(another, us);
+  expect('given back, they are there again', workersOnPage(), [
+    [place(capitals.get(us)!)],
+    true,
+  ]);
 
   finished = true;
 

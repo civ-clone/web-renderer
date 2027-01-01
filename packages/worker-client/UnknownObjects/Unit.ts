@@ -132,8 +132,9 @@ export class Unit extends DataObject {
       : hitPointsData(this.#unit)?.data(this.#unit) ?? null;
   }
 
+  // Whose it is now: one bribed, captured or given away is its new owner's, on everybody's map.
   player(): Player {
-    return this.#player;
+    return this.#unit?.player() ?? this.#player;
   }
 
   tile(): Tile {
