@@ -10,7 +10,10 @@ import { reportOpeners } from '@civ-clone/ui-client/lib/reports';
 import { s } from '@dom111/element';
 import { t } from 'i18next';
 import { unlessRequestFailed } from '@civ-clone/ui-client/lib/unlessRequestFailed';
-import watchPlayer, { cityRowIds } from '@civ-clone/ui-client/lib/watchPlayer';
+import { instance as dataChanges } from '@civ-clone/ui-client/lib/DataChanges';
+
+// Long enough to gather what one order, or a step of somebody else's turn, changes.
+const ASK_AFTER = 400;
 
 /** The council's id among the reports (`reportEntries`). */
 export const COUNCIL_REPORT = 'council';
@@ -25,12 +28,15 @@ export class CouncilWindow extends Window {
   // Whether an answer is awaited, and whether the game has changed since it was asked for.
   #asking = false;
   #stale = false;
+  // How long after a change it asks, in ms, and the wait for that.
+  #pause: number;
+  #waiting: ReturnType<typeof setTimeout> | null = null;
   #closed = false;
   // What's shown, to leave alone (and what has the focus with it) where the answer is the same.
   #shown: string | null = null;
   #unwatch: () => void;
 
-  constructor(context: CouncilContext) {
+  constructor(context: CouncilContext, pause: number = ASK_AFTER) {
     super(
       t('Council.title'),
       s(`<p class="council-wait">${t('Council.wait')}</p>`),
@@ -38,24 +44,36 @@ export class CouncilWindow extends Window {
     );
 
     this.#context = { ...context };
-    this.#unwatch = watchPlayer(
-      context.player,
-      (player) => [...cityRowIds(player), player.research.id],
-      (player) => {
-        this.#context.player = player;
-        this.#ask();
-      }
-    );
+    this.#pause = pause;
+    // Anything may change the advice: somebody else's unit coming near a city is a change to a tile.
+    this.#unwatch = dataChanges.watch(null, ({ player }) => {
+      this.#context.player = player;
+      this.#askSoon();
+    });
 
     this.on('close', () => {
       this.#closed = true;
       this.#unwatch();
+
+      if (this.#waiting !== null) {
+        clearTimeout(this.#waiting);
+      }
     });
 
     this.#ask();
   }
 
-  // One request at a time: a turn ending changes the player many times over.
+  // Once for all that changes meanwhile: a turn ending is a great many changes, and the worker has it to get on with.
+  #askSoon(): void {
+    if (this.#waiting === null && !this.#closed) {
+      this.#waiting = setTimeout(() => {
+        this.#waiting = null;
+        this.#ask();
+      }, this.#pause);
+    }
+  }
+
+  // One request at a time.
   #ask(): void {
     if (this.#asking) {
       this.#stale = true;
@@ -82,8 +100,8 @@ export class CouncilWindow extends Window {
       .finally(() => {
         this.#asking = false;
 
-        if (this.#stale && !this.#closed) {
-          this.#ask();
+        if (this.#stale) {
+          this.#askSoon();
         }
       });
   }
@@ -94,11 +112,8 @@ export class CouncilWindow extends Window {
         words: councilWords(advice, this.#context),
       })),
       said = JSON.stringify(
-        spoken.map(({ words: { advice, why, act } }) => [
-          advice,
-          why,
-          act?.label,
-        ])
+        // The advice itself too: two cities can have the same name.
+        spoken.map(({ advice, words }) => [advice, words, words.act?.label])
       );
 
     if (said === this.#shown) {
@@ -106,6 +121,13 @@ export class CouncilWindow extends Window {
     }
 
     this.#shown = said;
+
+    if (report.length === 0) {
+      this.update(s(`<p class="council-wait">${t('Council.watching')}</p>`));
+
+      return;
+    }
+
     this.update(
       s(
         '<ul class="advisers"></ul>',

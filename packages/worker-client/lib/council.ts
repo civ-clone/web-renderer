@@ -11,6 +11,7 @@
 import AdvanceGrade from '@civ-clone/base-leader-personality/Rules/Player/AdvanceGrade';
 import Advance from '@civ-clone/core-science/Advance';
 import City from '@civ-clone/core-city/City';
+import CityGrowth from '@civ-clone/core-city-growth/CityGrowth';
 import CityImprovement from '@civ-clone/core-city-improvement/CityImprovement';
 import CivilDisorder from '@civ-clone/core-city-happiness/Rules/CivilDisorder';
 import {
@@ -75,6 +76,8 @@ type Chamber = {
   player: Player;
   cities: City[];
   strategies: Strategies;
+  // A city's yields, worked out once: they aren't cheap, and more than one adviser asks.
+  yieldsOf: (city: City) => Yield[];
 } & CouncilDependencies;
 
 // A treasury that lasts longer than this isn't worth raising.
@@ -162,6 +165,17 @@ const yieldsWithOneMore = ({ game }: Chamber, city: City): Yield[] => {
   return yields;
 };
 
+// Whether `city` can't grow past its size as it is, for want of an Aqueduct or the like: what the page says in place of
+//  the turns to its growth (#781), by the rules' own data.
+const heldBack = ({ game }: Chamber, city: City): boolean =>
+  game.additionalData
+    .getByType(CityGrowth)
+    .some(
+      (additional) =>
+        additional.key() === 'limit' &&
+        Boolean(additional.data(game.cityGrowth.getByCity(city)))
+    );
+
 // Whether `city`'s next citizen would be born unhappy: where its size has made some so already, or it's at the number
 //  the rules have born content. Not where the rules don't say: no warning is better than a false one.
 const nextIsUnhappy = (
@@ -220,15 +234,17 @@ const war = (chamber: Chamber): CouncilAdvice | null => {
 
   if (threatened !== undefined) {
     const { attackers, city, defenders, wanted } = threatened,
-      strongest = highest(attackers, (unit) => unit.attack().value())!;
+      strongest = highest(attackers, (unit) => unit.attack().value())!,
+      owner = strongest.player();
 
     return {
       adviser: 'war',
       say: 'threatened',
       city: city.id(),
       unit: strongest.sourceClass().name,
-      civilization: typeNameOf(strongest.player().civilization().sourceClass()),
-      attackers: attackers.length,
+      civilization: typeNameOf(owner.civilization().sourceClass()),
+      // Theirs alone, as it's they who are named, whoever else is there.
+      attackers: attackers.filter((unit) => unit.player() === owner).length,
       defenders,
       wanted,
     };
@@ -268,10 +284,13 @@ const betterGovernment = ({
   }
 
   const available = playerGovernment.available(),
-    // Not `preferredGovernment` for those with scores, which keeps its answer for the computer player it's for.
+    // Where the rules give no scores, as Civ1's don't, a computer player goes by a fixed order, which is better than
+    //  Despotism but says nothing of which of two others is better: it never goes back to Democracy, say.
     preferred = scoresGovernments(strategies, available)
       ? bestGovernment(strategies, player, available)
-      : preferredGovernment(strategies, player, available);
+      : playerGovernment.is(Despotism)
+      ? preferredGovernment(strategies, player, available)
+      : null;
 
   return preferred === null ||
     preferred === Despotism ||
@@ -284,7 +303,7 @@ const betterGovernment = ({
 const people = (chamber: Chamber): CouncilAdvice | null => {
   const { cities, game, strategies } = chamber,
     inCities = cities.map((city) => {
-      const yields = city.yields();
+      const yields = chamber.yieldsOf(city);
 
       return { city, disorder: disorderly(chamber, city, yields), yields };
     }),
@@ -326,6 +345,7 @@ const people = (chamber: Chamber): CouncilAdvice | null => {
     inCities.filter(
       ({ city, yields }) =>
         willGrow(strategies, city, yields) &&
+        !heldBack(chamber, city) &&
         nextIsUnhappy(chamber, city, yields) &&
         disorderly(chamber, city, yieldsWithOneMore(chamber, city))
     )
@@ -346,7 +366,12 @@ const people = (chamber: Chamber): CouncilAdvice | null => {
       };
 };
 
-const trade = ({ cities, game, player }: Chamber): CouncilAdvice | null => {
+const trade = ({
+  cities,
+  game,
+  player,
+  yieldsOf,
+}: Chamber): CouncilAdvice | null => {
   const treasury = game.playerTreasuries.getByPlayerAndType(player, Gold),
     gold = Math.floor(treasury.value()),
     perTurn = treasury.perTurn();
@@ -383,7 +408,7 @@ const trade = ({ cities, game, player }: Chamber): CouncilAdvice | null => {
           .cost(city)
           .find((cost) => cost.resource() === treasury.yield())
           ?.value(),
-        shields = reduceYield(city.yields(), Production),
+        shields = reduceYield(yieldsOf(city), Production),
         turns = shields > 0 ? Math.ceil(remaining / shields) : null;
 
       return price === undefined ||
@@ -422,9 +447,11 @@ const science = ({
 }: Chamber): CouncilAdvice | null => {
   const research = game.playerResearch.getByPlayer(player),
     researching = research.researching(),
-    available = research
-      .available()
-      .filter((AdvanceType) => AdvanceType !== researching),
+    // With nothing being studied, one of those on offer, which can be fewer than could be studied (Civ1 leaves some
+    //  out). Which will be on offer once this one's known can't be told yet.
+    available = (
+      researching === null ? research.offered() : research.available()
+    ).filter((AdvanceType) => AdvanceType !== researching),
     wanted = wantedAdvances(strategies, player) ?? [],
     availableWanted = available.filter((AdvanceType) =>
       wanted.includes(AdvanceType)
@@ -445,11 +472,7 @@ const science = ({
         ? highest(graded, ({ grades }) =>
             grades.reduce((total: number, grade: number) => total + grade, 0)
           )
-        : highest(
-            judged.filter(({ gives }) => gives.length > 0),
-            ({ gives }) => gives.length
-          );
-
+        : highest(judged, ({ gives }) => gives.length);
   return best === undefined
     ? null
     : {
@@ -524,6 +547,15 @@ export const councilReport = (
   player: Player,
   dependencies: CouncilDependencies
 ): CouncilReport => {
+  const known = new Map<City, Yield[]>(),
+    yieldsOf = (city: City): Yield[] => {
+      const yields = known.get(city) ?? city.yields();
+
+      known.set(city, yields);
+
+      return yields;
+    };
+
   const chamber: Chamber = {
     ...dependencies,
     player,
@@ -531,6 +563,7 @@ export const councilReport = (
       .getByPlayer(player)
       .filter((city) => !city.destroyed()),
     strategies: strategiesOf(player, dependencies),
+    yieldsOf,
   };
 
   return councilAdvisers.map((adviser) => {

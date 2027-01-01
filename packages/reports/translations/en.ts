@@ -9,6 +9,8 @@ i18next.addResources('en', 'default', {
   // The High Council (#2122): five advisers, each with one thing to ask for, why, and a button to where it's done. They
   //  speak for themselves, to the player.
   'Council.title': 'High Council',
+  'Council.watching':
+    'The council advises only those who are playing, and you’re watching.',
   'Council.wait': 'The council is gathering…',
   'Council.act.city': 'Go to {{- city}}',
   'Council.act.rates': 'Trade rates',
@@ -36,7 +38,7 @@ i18next.addResources('en', 'default', {
     'It’s the largest of {{count, number}} cities in disorder. They do nothing for us until they’re settled.',
   'Council.people.hungry.advice': 'Find more food for {{- city}}.',
   'Council.people.hungry.why':
-    'It’s {{short, number}} food short each turn, its store is empty, and people will starve next turn.',
+    'It eats {{short, number}} more food than it makes each turn, and its store won’t cover the next. We’ll lose a citizen, or a unit it feeds.',
   'Council.people.unrest.advice': 'See to {{- city}} before it grows.',
   'Council.people.unrest.why':
     'It grows next turn, and one more citizen will be enough to bring disorder.',
@@ -69,7 +71,7 @@ i18next.addResources('en', 'default', {
   'Council.science.choose.why': 'They’re studying nothing at all.',
   'Council.science.choose.why_gives':
     'They’re studying nothing at all, and it would give us {{- gives, list}}.',
-  'Council.science.next.advice': 'After this, I’d study {{- advance}}.',
+  'Council.science.next.advice': 'I’d like us to study {{- advance}} soon.',
   'Council.science.next.why': 'It opens the way to more.',
   'Council.science.next.why_gives': 'It would give us {{- gives, list}}.',
   'Council.diplomacy.name': 'Corin Ashdale',

@@ -54,7 +54,9 @@ process.on('exit', (code: number): void => {
   }
 });
 
-const wait = (): Promise<void> => new Promise((resolve) => setTimeout(resolve));
+// Longer than the window waits after a change, as it's made here.
+const wait = (): Promise<void> =>
+  new Promise((resolve) => setTimeout(resolve, 20));
 
 const run = async (): Promise<void> => {
   await i18next.init({ ...i18nOptions, lng: 'en' });
@@ -291,16 +293,20 @@ const run = async (): Promise<void> => {
         .slice(1)
         .map((adviser): CouncilAdvice => ({ adviser, say: 'quiet' })),
     ],
-    council = new CouncilWindow({
-      ...context,
-      transport: {
-        request: () =>
-          new Promise((answer, fail) => requests.push({ answer, fail })),
-      } as any,
-    }),
+    council = new CouncilWindow(
+      {
+        ...context,
+        transport: {
+          request: () =>
+            new Promise((answer, fail) => requests.push({ answer, fail })),
+        } as any,
+      },
+      1
+    ),
     element = council.element(),
     changed = (): void => {
-      dataChanges.collect(['City-1']);
+      // A tile: somebody else's unit has come or gone.
+      dataChanges.collect(['PlayerTile-7']);
       dataChanges.notify({ player } as GameData);
     },
     said = (): (string | null)[] =>
@@ -310,6 +316,7 @@ const run = async (): Promise<void> => {
 
   changed();
   changed();
+  await wait();
   expect('and not again while it waits', requests.length, 1);
 
   requests[0]!.answer(report(threat));
@@ -339,6 +346,9 @@ const run = async (): Promise<void> => {
   expect('which opens the city', opened.splice(0), ['City-1']);
 
   changed();
+  changed();
+  await wait();
+  expect('changes together are asked about once', requests.length, 3);
   requests[2]!.answer(report({ adviser: 'war', say: 'quiet' }));
   await wait();
   expect(
@@ -350,17 +360,42 @@ const run = async (): Promise<void> => {
     })[0]
   );
 
+  // Two cities of one name.
+  player.cities.push({ ...city, id: 'City-2' } as any);
   changed();
+  await wait();
+  requests[3]!.answer(report(threat));
+  await wait();
+  changed();
+  await wait();
+  requests[4]!.answer(report({ ...threat, city: 'City-2' }));
+  await wait();
+  element.querySelector<HTMLButtonElement>('.act')!.click();
+  expect('the button goes to the one meant', opened.splice(0), ['City-2']);
+
+  changed();
+  await wait();
+  requests[5]!.answer([]);
+  await wait();
+  expect(
+    'somebody watching is told why it’s empty',
+    element.querySelector('.council-wait')?.textContent,
+    'The council advises only those who are playing, and you’re watching.'
+  );
+
+  changed();
+  await wait();
 
   let closed = false;
 
   council.on('close', () => (closed = true));
-  requests[3]!.fail(new RequestFailed('council', 'broken'));
+  requests[6]!.fail(new RequestFailed('council', 'broken'));
   await wait();
   expect('a request that fails closes it', closed, true);
 
   changed();
-  expect('and closed, it asks for nothing', requests.length, 4);
+  await wait();
+  expect('and closed, it asks for nothing', requests.length, 7);
 
   finished = true;
 

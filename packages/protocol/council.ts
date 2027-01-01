@@ -33,7 +33,7 @@ export type CouncilAdvice =
   | { adviser: 'people'; say: 'disorder'; city: string; cities: number }
   // It would be in disorder with one more citizen, which it has the food for next turn.
   | { adviser: 'people'; say: 'unrest'; city: string }
-  // It loses a citizen next turn.
+  // It eats more than it has: next turn it loses a citizen, or a unit it feeds where the rules have one go first.
   | { adviser: 'people'; say: 'hungry'; city: string; short: number }
   | { adviser: 'people'; say: 'government'; government: string }
   | {

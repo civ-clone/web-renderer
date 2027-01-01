@@ -32,6 +32,7 @@ import {
   worldView,
 } from '@civ-clone/ui-worker-client/ObserverViews';
 import { playerView, View } from '@civ-clone/ui-worker-client/Client/View';
+import { currentWorkerRules } from '@civ-clone/ui-worker-client/workerRules';
 import { councilReport } from '@civ-clone/ui-worker-client/lib/council';
 import { unknownUnitOf } from '@civ-clone/ui-worker-client/Client/standIns';
 
@@ -497,6 +498,17 @@ const run = async (): Promise<void> => {
 
   put(Battleship, them, 7, 1);
   expect('where another ship is one more', counted(), 2);
+
+  // And Civ3 says how many of a city are born content, for its warning of a first disorder.
+  expect(
+    'the council can ask how many are born content',
+    Number(
+      currentWorkerRules()?.bornContent?.(
+        defaultGame.cities.getByPlayer(us)[0]!
+      )
+    ) > 0,
+    true
+  );
 
   finished = true;
 

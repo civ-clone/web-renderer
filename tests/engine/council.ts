@@ -12,15 +12,25 @@ import {
 } from '@civ-clone/civ1-city-improvement/CityImprovements';
 import { Food, Gold } from '@civ-clone/civ1-city/Yields';
 import { Grassland, Ocean, River } from '@civ-clone/civ1-world/Terrains';
-import { Greek, Roman } from '@civ-clone/civ1-civilization/Civilizations';
-import { Anarchy, Despotism } from '@civ-clone/civ1-government/Governments';
+import {
+  Egyptian,
+  Greek,
+  Roman,
+} from '@civ-clone/civ1-civilization/Civilizations';
+import {
+  Anarchy,
+  Democracy,
+  Despotism,
+} from '@civ-clone/civ1-government/Governments';
 import {
   Alphabet,
   CeremonialBurial,
   Monarchy,
 } from '@civ-clone/civ1-science/Advances';
 import { CouncilAdvice } from '@civ-clone/ui-protocol/council';
+import AdditionalData from '@civ-clone/core-data-object/AdditionalData';
 import City from '@civ-clone/core-city/City';
+import CityGrowth from '@civ-clone/core-city-growth/CityGrowth';
 import Client from '@civ-clone/core-client/Client';
 import CivilDisorder from '@civ-clone/core-city-happiness/Rules/CivilDisorder';
 import FillGenerator from '@civ-clone/simple-world-generator/tests/lib/FillGenerator';
@@ -85,15 +95,19 @@ const run = async (): Promise<void> => {
     .load();
   await import('@civ-clone/ui-rules-civ1');
 
-  const [us, them] = [new Roman(), new Greek()].map((civilization) => {
-      const player = new Player(rules);
+  const [us, them, others] = [new Roman(), new Greek(), new Egyptian()].map(
+      (civilization) => {
+        const player = new Player(rules);
 
-      defaultGame.players.register(player);
-      defaultGame.playerWorlds.register(new PlayerWorld(player, world, rules));
-      player.setCivilization(civilization);
+        defaultGame.players.register(player);
+        defaultGame.playerWorlds.register(
+          new PlayerWorld(player, world, rules)
+        );
+        player.setCivilization(civilization);
 
-      return player;
-    }) as [Player, Player],
+        return player;
+      }
+    ) as [Player, Player, Player],
     ours = defaultGame.playerWorlds.getByPlayer(us),
     see = (x: number, y: number): void => {
       const tile = world.get(x, y);
@@ -190,6 +204,15 @@ const run = async (): Promise<void> => {
     wanted: 2,
   });
 
+  // Somebody else's with them, who the Greeks aren't to be charged with.
+  put(Warrior, others, 13, 12);
+  expect(
+    'only the units of whoever is named are counted',
+    [says('war').civilization, says('war').attackers],
+    ['Greek', 2]
+  );
+
+  put(Warrior, us, 10, 10);
   put(Warrior, us, 10, 10);
   expect('with enough at home it isn’t', says('war'), quiet);
 
@@ -262,6 +285,32 @@ const run = async (): Promise<void> => {
   research.addAdvance(CeremonialBurial);
   check('with a Temple');
 
+  // Held at its size, as for want of an Aqueduct, it doesn't grow however full its store.
+  const fullest = check('with a Temple still'),
+    limitAt = (citizens: number): unknown => {
+      grow(veii, citizens);
+
+      return defaultGame.additionalData
+        .getByType(CityGrowth)
+        .find((additional) => additional.key() === 'limit')
+        ?.data(defaultGame.cityGrowth.getByCity(veii));
+    };
+
+  expect(
+    'Civ1 says what holds a city back at 10, and not before',
+    [Boolean(limitAt(9)), Boolean(limitAt(10))],
+    [false, true]
+  );
+
+  const held = new AdditionalData(CityGrowth, 'limit', () => ({}));
+
+  grow(veii, fullest);
+  fill(veii);
+  expect('it’s warned of when it can grow', says('people').say, 'unrest');
+  defaultGame.additionalData.register(held);
+  expect('and not when it can’t', says('people').say === 'unrest', false);
+  defaultGame.additionalData.unregister(held);
+
   // A city with nothing but sea and no Harbour's worth of food, which can't feed this many.
   const ostia = new City(us, world.get(32, 32), 'Ostia', rules);
 
@@ -297,6 +346,13 @@ const run = async (): Promise<void> => {
       say: 'government',
       government: 'Monarchy',
     }
+  );
+
+  government.set(new Democracy());
+  expect(
+    'and never one for another, which can’t be told',
+    says('people'),
+    quiet
   );
 
   government.set(new Anarchy());
@@ -383,9 +439,23 @@ const run = async (): Promise<void> => {
   );
   expect(
     'that can be',
-    research.available().some(({ name }: any) => name === choose.advance),
+    research.offered().some(({ name }: any) => name === choose.advance),
     true
   );
+
+  // Civ1 leaves some of what could be studied off the list. Whatever's left, it's from the list.
+  const names = research.offered().map(({ name }: any) => name),
+    offered = research.offered.bind(research);
+
+  names.forEach((name) => {
+    research.offered = () => offered().filter((Type) => Type.name === name);
+    expect(`offered only ${name}, it’s ${name}`, says('science'), {
+      ...says('science'),
+      say: 'choose',
+      advance: name,
+    });
+  });
+  research.offered = offered;
   research.research(
     research.available().find(({ name }: any) => name === choose.advance)!
   );
@@ -435,7 +505,7 @@ const run = async (): Promise<void> => {
   // Asking is only asking.
   const state = () =>
       JSON.stringify([
-        (defaultGame.rng as any).state?.() ?? defaultGame.rng,
+        [defaultGame.rng.seed(), defaultGame.rng.calls()],
         defaultGame.cities
           .entries()
           .map((city) => [
