@@ -4,6 +4,7 @@ import { cityNameText } from '../components/lib/city';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { t } from 'i18next';
 import { orderReaches, targetedActions } from './unitActions';
+import { performWithPrompts } from './unitActionPrompts';
 
 // Where a long-range order goes (M2b): Civ2's Paradrop to any square in range, Airlift to another city. The engine
 //  sends the tiles each reaches (`actionTargets`, and `undiscoveredTargets` for those the player hasn't discovered), and the order is sent for the one chosen, as a move towards a
@@ -26,7 +27,8 @@ const actionName = (name: string): string =>
   });
 
 /**
- * Asks where `unit`'s long-range order `name` goes, then `perform`s it aimed there. When every square it reaches is a
+ * Asks where `unit`'s long-range order `name` goes, then `perform`s it aimed there, once anything it needs asked first has
+ *  been (whom to bomb, say). When every square it reaches is a
  *  city's (an airlift), the cities are a list to choose from; otherwise the next square clicked on the map that it
  *  reaches (a paradrop), through `pickTile`. `tiles` are the world's tiles the page has, which the ids are looked up among: it may have none for undiscovered
  *  land, which is only ever picked on the map.
@@ -42,7 +44,19 @@ export const chooseDistantTarget = (
   const reaches = (tile: Tile): boolean => orderReaches(unit, name, tile),
     reached = tiles.filter(reaches),
     aimedAt = (tile: Tile): UnitAction | null =>
-      targetedActions(unit, tile).find((action) => action._ === name) ?? null;
+      targetedActions(unit, tile).find((action) => action._ === name) ?? null,
+    order = (tile: Tile | undefined): void => {
+      const action = tile ? aimedAt(tile) : null;
+
+      if (action) {
+        performWithPrompts(
+          unit,
+          action,
+          targetedActions(unit, action.to),
+          perform
+        );
+      }
+    };
 
   const undiscovered = Boolean(unit.undiscoveredTargets?.[name]?.length);
 
@@ -58,14 +72,7 @@ export const chooseDistantTarget = (
     return openChoice(
       t('DistantOrder.city.title', { action: actionName(name) }),
       rows,
-      (chosen) => {
-        const tile = reached.find((tile) => tile.id === chosen),
-          action = tile ? aimedAt(tile) : null;
-
-        if (action) {
-          perform(action);
-        }
-      },
+      (chosen) => order(reached.find((tile) => tile.id === chosen)),
       { canClose: true }
     );
   }
@@ -73,13 +80,7 @@ export const chooseDistantTarget = (
   if (pickTile !== null) {
     pickTile(
       reaches,
-      (tile) => {
-        const action = aimedAt(tile);
-
-        if (action) {
-          perform(action);
-        }
-      },
+      order,
       plainText('DistantOrder.square.prompt', { action: actionName(name) })
     );
   }

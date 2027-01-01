@@ -48,6 +48,9 @@ import { attitudeName } from '@civ-clone/ui-client/lib/relations';
 import { noticeText } from '@civ-clone/ui-client/lib/noticeText';
 import { specialistKinds } from '@civ-clone/ui-client/lib/specialists';
 import { unitLabel } from '@civ-clone/ui-client/lib/unitLabel';
+import ActiveUnitController from '@civ-clone/ui-client/game/ActiveUnitController';
+import unitOrderWindows from '@civ-clone/ui-game/lib/unitOrderWindows';
+import { topologyFor } from '@civ-clone/ui-client/lib/topologyFor';
 import { unitActionKeys } from '@civ-clone/ui-client/lib/unitActionKeys';
 
 const failures: string[] = [];
@@ -339,6 +342,39 @@ const expect = (what: string, actual: unknown, expected: unknown): void => {
       [listed, chosen],
       [[['Warrior', 'Catapult']], [['StealthBombard', 'Catapult']]]
     );
+
+    // From its button, or its key, as a player gives it: the tile is picked, and then whom to bomb there is asked.
+    const orders: unknown[] = [],
+      bomber = { ...(unit as object), actions: [], actionsForNeighbours: {} },
+      controller = new ActiveUnitController({
+        arrivalClosed: () => {},
+        data: () => ({ player: { units: [bomber] } }),
+        haltedUnits: {},
+        map: { setActiveUnit: () => {}, showActiveUnit: () => {} },
+        options: { get: (_key: string, fallback: unknown) => fallback },
+        portal: { isVisible: () => true, render() {}, setCenter() {} },
+        scheduleRender: () => {},
+        showUnitDetails: () => {},
+        transport: {
+          send: (name: string, order: any) =>
+            name === 'action' &&
+            orders.push([order.unitAction, order.target, order.choice]),
+        },
+        prompts: unitOrderWindows({
+          pickTile: (_accept, onPick) => onPick(tile as never),
+        }),
+        world: {
+          get: () => tile,
+          tiles: () => [tile],
+          topology: () => topologyFor({ width: 9, height: 9 }),
+        },
+      } as never);
+
+    controller.apply(bomber as never);
+    controller.act('Unit-1', 'StealthBombard');
+    expect('and from its button', orders, [
+      ['StealthBombard', 'Tile-2', 'Catapult'],
+    ]);
     choiceList.provide(filled, list);
   }
 
@@ -480,7 +516,7 @@ const expect = (what: string, actual: unknown, expected: unknown): void => {
       [
         'trespass.left',
         { player: { civilization: { _: 'Korean' } } },
-        'The Koreans have taken their units off our land.',
+        'The Koreans have taken every unit that could leave off our land.',
       ],
       [
         'trespass.we-left',

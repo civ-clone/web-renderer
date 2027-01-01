@@ -742,10 +742,10 @@ i18next.addResources('en', 'notification', {
   'Civ3.trespass.asked.body': `The ${nation(
     'player'
   )} ask us to take our units off their land. If armed units of ours stay, they may order them off.`,
-  'Civ3.trespass.left.title': 'Our land is clear',
+  'Civ3.trespass.left.title': 'They have done as we asked',
   'Civ3.trespass.left.body': `The ${nation(
     'player'
-  )} have taken their units off our land.`,
+  )} have taken every unit that could leave off our land.`,
   'Civ3.trespass.we-left.title': 'Our units have left',
   'Civ3.trespass.we-left.body': `Our units have left the land of the ${nation(
     'player'
