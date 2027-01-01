@@ -2433,6 +2433,7 @@
         "Greek": "mediterranean",
         "Babylonian": "middle-eastern",
         "German": "european",
+        "HolyRoman": "european",
         "Russian": "european",
         "Chinese": "asian",
         "American": "american",
