@@ -24,7 +24,10 @@ import interfaceArt, {
   interfaceSprite,
   interfaceSpriteKey,
 } from '@civ-clone/ui-assets/lib/interfaceArt';
-import { ruleSetMapTileset } from '@civ-clone/ui-assets/lib/tilesets';
+import {
+  mapTileset,
+  ruleSetMapTileset,
+} from '@civ-clone/ui-assets/lib/tilesets';
 import {
   TilesetDescriptor,
   expandName,
@@ -53,12 +56,15 @@ export {
 export { happinessReasonLabel } from '@civ-clone/ui-client/lib/happinessCauses';
 export type { YieldTotals } from '@civ-clone/ui-client/lib/yieldMap';
 
-// The pack with citizens of its own (Civ2's people, M2c) that the game being played names, if it's installed. Never
-//  another game's: theirs are of the same eras, but not the same people.
+// The pack with citizens of its own (Civ2's people, M2c) that the game being played names, if it's installed; or the one
+//  its map is drawn with, as a page that joined somebody else's game isn't told what that names. Not any installed one:
+//  another game's are of the same eras, but not the same people.
 const peoplePack = (): TilesetDescriptor | null =>
-  [ruleSetMapTileset('isometric'), ruleSetMapTileset('staggered-iso')].find(
-    (tileset) => tileset?.people !== undefined
-  ) ?? null;
+  [
+    ruleSetMapTileset('isometric'),
+    ruleSetMapTileset('staggered-iso'),
+    mapTileset(),
+  ].find((tileset) => tileset?.people !== undefined) ?? null;
 
 /**
  * The keys of a pack's own `face` to try first, for a city whose rules send its citizens' era (`City.style.people`,
@@ -396,6 +402,12 @@ export const spriteIcon = (
 
     shown = key;
 
+    // At the size of the set it's from, which the styles take from here in place of the interface's art's: set before
+    //  the picture comes, so that what holds a place for it holds enough.
+    const size = (interfaceSprite(path).tileset ?? interfaceArt()).ui.icon;
+
+    icon.style.setProperty('--tileset-icon', `${size}px`);
+
     // A plugin's sprite is asked for once the plugins' art registered so far has loaded, so one still loading isn't
     //  taken for one the art hasn't.
     (initial === undefined
@@ -413,12 +425,9 @@ export const spriteIcon = (
           return;
         }
 
-        // At the size of the set it's from, which the styles take from here in place of the interface's art's.
-        const size = (interfaceSprite(path).tileset ?? interfaceArt()).ui.icon,
-          url = await assetStore.shownAtURL(key, size);
+        const url = await assetStore.shownAtURL(key, size);
 
         if (shown === key) {
-          icon.style.setProperty('--tileset-icon', `${size}px`);
           icon.classList.remove('yield-initial');
           icon.removeAttribute('aria-hidden');
           icon.replaceChildren(s(`<img src="${url}" alt="">`));

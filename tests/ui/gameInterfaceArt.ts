@@ -23,6 +23,7 @@ import { runInNewContext } from 'vm';
 import { setFlagsFromString } from 'v8';
 import {
   installTilesets,
+  registerTileset,
   setMapGrid,
   setRuleSetTileset,
   setSheetFailed,
@@ -36,6 +37,8 @@ import {
 import * as Civ2CityImprovements from '@civ-clone/civ2-city-improvement/CityImprovements';
 import * as Civ2Wonders from '@civ-clone/civ2-wonder/Wonders';
 import civ2Json from '@civ-clone/ui-tileset-civ2/civ2.json';
+import civ3Json from '@civ-clone/ui-tileset-civ3/civ3.json';
+import validateDescriptor from '@civ-clone/ui-assets/tilesets/TilesetDescriptor';
 import {
   ensureMapArt,
   setFallbackRetryDelays,
@@ -43,6 +46,7 @@ import {
 } from '@civ-clone/ui-assets/lib/installPacks';
 import {
   citizenFace,
+  renderPopulation,
   yieldIcon,
 } from '@civ-clone/ui-city/components/lib/cityYields';
 import { assetStore } from '@civ-clone/ui-assets/AssetStore';
@@ -512,6 +516,95 @@ const run = async (): Promise<void> => {
   citizenFace('happy');
 
   expect('nothing is followed in a Civ1 game', followerCount(), civ1Before);
+
+  // Registered by its own package only where the page asks for Civ3.
+  registerTileset(validateDescriptor(civ3Json), { metadata: true });
+
+  // Each game with its own art (#2611): an icon at its own set's size, and the people of its own set.
+  const everything: Parameters<typeof installTilesets>[0][string] = {
+      complete: true,
+      metadata: {
+        anchors: {},
+        colours: {
+          flag: [{ primary: [250, 1, 2], secondary: [160, 3, 4] }],
+        },
+      },
+    },
+    civ3Key = (name: string) => `./assets/civ3/${name}.png`,
+    play = (id: string | null, grid = 'staggered-iso') => {
+      setRuleSetTileset(id);
+      setMapGrid(grid);
+    },
+    iconSize = () => yieldIcon('Food').style.getPropertyValue('--tileset-icon'),
+    worker = async () => {
+      const population = renderPopulation(
+        {
+          name: 'Rome',
+          player: {},
+          specialists: [],
+          style: { people: 'ancient' },
+        } as any,
+        ['content'],
+        () => {}
+      );
+
+      await settle();
+
+      return src(population as HTMLElement);
+    },
+    civ2Worker = civ2Key('people/small/content-male'),
+    civ3Worker = civ3Key('people/ancient/content-male');
+
+  installTilesets({
+    civ1: { complete: true, metadata: null },
+    civ2: everything,
+    civ3: everything,
+  });
+  loaded(civ2Key('icons/food'), civ3Key('icons/food'));
+  imported.add(civ2Worker).add(civ3Worker);
+
+  const sizes = ['civ2', 'civ3'].map((id) => (play(id), iconSize()));
+
+  expect('an icon says its own set’s size before its picture comes', sizes, [
+    '14px',
+    '20px',
+  ]);
+
+  const workers = [];
+
+  for (const id of ['civ2', 'civ3']) {
+    play(id);
+    workers.push(await worker());
+  }
+
+  expect('a city’s people are of the game’s own set', workers, [
+    civ2Worker,
+    civ3Worker,
+  ]);
+
+  installTilesets({
+    civ1: { complete: true, metadata: null },
+    civ3: everything,
+  });
+  play('civ2', 'square');
+
+  expect(
+    'and never of another game’s, where its own isn’t imported',
+    (await worker())?.includes('/civ3/'),
+    false
+  );
+
+  installTilesets({
+    civ1: { complete: true, metadata: null },
+    civ2: everything,
+  });
+  play(null);
+
+  expect(
+    'a page that isn’t told what the game names has the people of the map’s set',
+    await worker(),
+    civ2Worker
+  );
 
   finished = true;
 };
