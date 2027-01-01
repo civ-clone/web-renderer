@@ -813,7 +813,7 @@ if (scenario !== null) {
   expect(
     'and no city state starts where another does, on any Earth map, with both add-ons’ civilizations there',
     earth.starts,
-    { cityStates: 8, others: 64, shared: [] }
+    { cityStates: 8, others: 73, shared: [] }
   );
   expect(
     'and the third, left to chance, is a city state too',

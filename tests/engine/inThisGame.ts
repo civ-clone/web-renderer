@@ -231,11 +231,11 @@ if (scenario === 'report') {
   //  and the Civilizations add-on's among those with every add-on.
   const BEFORE: { [game: string]: number } = {
       civ1: 190,
-      'civ1+all': 525,
+      'civ1+all': 577,
       'civ1-enhanced': 198,
-      'civ1-enhanced+all': 533,
+      'civ1-enhanced+all': 585,
       civ2: 266,
-      'civ2+all': 581,
+      'civ2+all': 645,
     },
     // What a game would say differently were it read as a scenario's is. Religion's Hagia Sophia and Borobudur need
     //  either of two advances, Monotheism or Religion, of which each of these games has one: only the one the game

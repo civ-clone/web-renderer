@@ -12,7 +12,8 @@
 //   whole map's. An advance of the age before theirs does too, as that age's houses follow it. The ages are worked out
 //   as the client starts, for the players registered and the client's own (a new game makes the client before
 //   registering its player), so an advance in no age (Future Technology) sends nothing more than it did before; a
-//   player who joins later counts as changed on their first advance;
+//   player who joins later counts as changed on their first advance. The squares a rival's units are on, and those of
+//   the cities taken from it, go again too, for a view that knows none of its cities;
 // - what the client's own queue and filter send for it;
 // - through the observer's own views of several players and of the whole map, the age reaching the page's map (#1433).
 
@@ -40,6 +41,7 @@ import {
   Roman,
   Zulu,
 } from '@civ-clone/civ1-civilization/Civilizations';
+import { Warrior } from '@civ-clone/civ1-unit/Units';
 import { Viking } from '@civ-clone/civilizations/Civilizations';
 import {
   knownUnknownCity,
@@ -477,6 +479,35 @@ const run = async (): Promise<void> => {
   );
 
   defaultGame.tileImprovements.unregister(ourOutstation);
+
+  // A rival known only by what it has where we can see: a unit of its, and a city that was its. What's held of it came
+  //  with those squares, so they go again for its age to reach the page.
+  const passing = addPlayer();
+
+  passing.setCivilization(new Zulu());
+
+  const unit = new Warrior(null, passing, world.get(12, 30), defaultGame.rules),
+    taken = new City(passing, world.get(16, 36), 'Taken', defaultGame.rules);
+
+  if (!defaultGame.units.includes(unit)) {
+    defaultGame.units.register(unit);
+  }
+
+  // Taken with none of a capture's other rules, which need more of a game than there is here.
+  (taken as unknown as { _player: Player })._player = us;
+
+  const unitSquare = `tile ${view.tile(unit.tile())!.id()}`;
+
+  expect(
+    "a rival's advance into a new age: the squares its units are on go again, and those of a city taken from it",
+    ((sent) => [sent.includes(unitSquare), sent.includes(squareOf(taken))])(
+      gain(passing, CodeOfLaws)
+    ),
+    [true, true]
+  );
+
+  defaultGame.units.unregister(unit);
+  defaultGame.cities.unregister(taken);
 
   expect(
     'the city never sent got no stand-in from it',

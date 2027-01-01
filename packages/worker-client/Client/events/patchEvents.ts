@@ -61,7 +61,7 @@ export type PatchEventsContext = Pick<
     cities: 'getByTile' | 'getByPlayer' | 'entries';
     // Every player, whose ages are worked out as the client starts (D9).
     players: 'entries';
-    units: 'getByTile';
+    units: 'getByPlayer' | 'getByTile';
     // Whether they hide any units from others.
     rules: 'get';
   }> & {
@@ -960,6 +960,37 @@ export const registerPatchEvents = (
         }
       });
 
+  // The squares that a rival is on, or in the history of, without a city of its own there: where its units are, and the
+  //  cities taken from it. What's held of a rival comes with whatever square it was last seen on, so its age would stay
+  //  as it was for a view that knows none of its cities.
+  const otherTracesAgain = (player: Player): void => {
+    const squares = new Set([
+      // But not one that's hidden from us, which would say where it is.
+      ...ctx.units
+        .getByPlayer(player)
+        .filter((unit: Unit) => !hidden(unit))
+        .map((unit: Unit) => unit.tile()),
+      ...ctx.cities
+        .entries()
+        .filter(
+          (city: City) =>
+            city.originalPlayer() === player && city.player() !== player
+        )
+        .flatMap((city: City) => [
+          city.tile(),
+          ...city.tilesWorked().entries(),
+        ]),
+    ]);
+
+    squares.forEach((tile) => {
+      const playerTile = ctx.view.tile(tile);
+
+      if (playerTile) {
+        ctx.patches.tile(playerTile);
+      }
+    });
+  };
+
   // A player's age, and how far through it they are where the rules say, as updates of those keys alone.
   const sendAge = (player: Player): void => {
     ctx.patches.playerKey('era', player);
@@ -985,6 +1016,7 @@ export const registerPatchEvents = (
 
         citySquaresAgain(player);
         ownWorksAgain(player);
+        otherTracesAgain(player);
       }
 
       return;

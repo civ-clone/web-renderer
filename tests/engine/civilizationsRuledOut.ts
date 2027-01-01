@@ -52,9 +52,9 @@ const civ2 = async (): Promise<void> => {
       .map((CivilizationType) => CivilizationType.name);
 
   expect(
-    "Civ2: the add-on's 43 follow the game's own 21",
+    "Civ2: the add-on's 52 follow the game's own 21",
     [names.length, names.indexOf('Inca') >= 21, names.includes('Celtic')],
-    [64, true, true]
+    [73, true, true]
   );
 
   // Somewhere in crowded Europe, one civilization keeps another out, both ways round.

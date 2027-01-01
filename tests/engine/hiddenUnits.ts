@@ -10,6 +10,8 @@ import {
   NuclearSubmarine,
   TacticalNuclear,
 } from '@civ-clone/civ3/unit/Units';
+import * as Advances from '@civ-clone/civ3/science/Advances';
+import Advance from '@civ-clone/core-science/Advance';
 import { Contact } from '@civ-clone/civ3/diplomacy/Interactions';
 import City from '@civ-clone/core-city/City';
 import DataTransferClient from '@civ-clone/ui-worker-client/DataTransferClient';
@@ -230,6 +232,35 @@ const run = async (): Promise<void> => {
   await wait(50);
   expect('nor all of it sent again', told(), [true, []]);
   expect('its tile is empty on the page', shown(at(10, 11)), []);
+
+  // Their age is sent with the squares their units are on, for one of ours that knows none of their cities.
+  const resent = async (): Promise<boolean[]> => {
+      sent().splice(0);
+      await go(messenger, messenger.tile().x() === 2 ? 3 : 2, 0);
+
+      const all = sent().slice();
+
+      return [at(10, 0), at(10, 11)].map((tile) =>
+        all.some((data) => data.includes(`"${ours.getByTile(tile)!.id()}"`))
+      );
+    },
+    theirResearch = defaultGame.playerResearch.getByPlayer(them);
+
+  await resent();
+  Object.values(Advances)
+    .filter(
+      (AdvanceType) => !theirResearch.completed(AdvanceType as typeof Advance)
+    )
+    .slice(0, 30)
+    .forEach((AdvanceType) =>
+      theirResearch.addAdvance(AdvanceType as typeof Advance)
+    );
+  expect(
+    'their new age comes with the square of a unit we see, and says nothing of the one it is on',
+    await resent(),
+    [true, false]
+  );
+  expect('nor does it put it on its tile', shown(at(10, 11)), []);
 
   // Six tiles from it, and five moves.
   const distant = put(Battleship, us, 4, 11);

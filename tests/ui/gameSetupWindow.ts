@@ -361,9 +361,9 @@ const run = async (): Promise<void> => {
     new Array(7).fill(false)
   );
   expect(
-    'a civilization select is random and then the civilizations',
+    'a civilization select is random and then the civilizations, by name',
     view.values(view.cell(view.rows()[0], 'civilization')),
-    ['random', ...civilizations.map(({ name }) => name)]
+    ['random', ...civilizations.map(({ name }) => name).sort()]
   );
 
   // One human.
@@ -481,7 +481,7 @@ const run = async (): Promise<void> => {
     view
       .rows()
       .map((row, index) =>
-        index === 0 ? ['Zulu'] : index === 1 ? ['Greek'] : ['Zulu', 'Greek']
+        index === 0 ? ['Zulu'] : index === 1 ? ['Greek'] : ['Greek', 'Zulu']
       )
   );
 
@@ -1014,7 +1014,7 @@ const run = async (): Promise<void> => {
   expect(
     "on the Earth, a civilization the rules keep off the map beside another seat's is greyed out",
     view.disabled(view.cell(view.rows()[1]!, 'civilization')),
-    ['Roman', 'Greek']
+    ['Greek', 'Roman']
   );
   expect(
     'it asks with the map and every seat',

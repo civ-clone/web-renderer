@@ -543,6 +543,10 @@ const run = async (): Promise<void> => {
           !playerWorld.includes(tile) &&
           tile.distanceFrom(home.tile()) >= 4 &&
           tile.getNeighbours().some(free)
+      )
+      // The nearest first, as how much a city is admired falls off with how far it is.
+      .sort(
+        (a, b) => a.distanceFrom(home.tile()) - b.distanceFrom(home.tile())
       ),
     apart: Tile[] = [];
 
@@ -599,6 +603,14 @@ const run = async (): Promise<void> => {
   const moods: [City, () => unknown[]][] = [
       [envious, () => [new Unhappiness(3)]],
       [home, () => [new Happiness(5)]],
+      // No other is happy, or one nearer than the player's could be admired instead, as the seed had it.
+      ...cityRegistryInstance
+        .entries()
+        .filter((city) => city !== envious && city !== home)
+        .map((city): [City, () => unknown[]] => [
+          city,
+          () => [new Unhappiness(1)],
+        ]),
     ],
     restore = moods.map(([city, yields]) => {
       const own = Object.getOwnPropertyDescriptor(city, 'yields');

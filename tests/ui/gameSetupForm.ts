@@ -687,7 +687,7 @@ const run = async (): Promise<void> => {
         ? [names(select)]
         : Array.from(select.querySelectorAll('optgroup')).map(names);
     },
-    all = civilizations.map(({ name }) => name);
+    all = civilizations.map(({ name }) => name).sort();
 
   view = await open();
 
@@ -761,7 +761,7 @@ const run = async (): Promise<void> => {
   expect(
     'it can be one of the city states, or any civilization; no seat can be a city state',
     [offered(state()), offered(view.rows()[0]!)],
-    [[['Venetian', 'Ragusan'], all], [['random', ...all]]]
+    [[['Ragusan', 'Venetian'], all], [['random', ...all]]]
   );
 
   choose(state().querySelector('select[name=civilization]')!, 'Venetian');
@@ -1055,7 +1055,7 @@ const run = async (): Promise<void> => {
       typeSelect(stateRows(classicElement)[0]!).querySelectorAll('option')
         .length,
     ],
-    [String(had - 1), had - 1, [['Venetian', 'Ragusan'], all], seats, 3]
+    [String(had - 1), had - 1, [['Ragusan', 'Venetian'], all], seats, 3]
   );
 
   applyInterface('classic', null, document.documentElement);

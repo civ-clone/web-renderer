@@ -344,6 +344,12 @@ const order = async (): Promise<void> => {
   playerTileOf(contactStart);
   playerTileOf(manualStart);
 
+  // The player has discovered what's about the way, so that the route is one a Diplomat can go: across what it hasn't,
+  //  which may be sea or have a Warrior on it, is as good a way as any, and whether it was taken depended on the seed.
+  [-2, -1, 0, 1, 2].forEach((dy) =>
+    [1, 2, 3].forEach((dx) => playerTileOf(offset(contactStart, dx, dy)))
+  );
+
   // The player has seen the stretch the GoTo crosses, the rival's Warriors included, so its route goes between them: a
   //  route goes only by what the player knows (#396), and would otherwise be as likely to step onto one.
   [-1, 0, 1].forEach((dy) =>
