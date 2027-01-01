@@ -102,6 +102,8 @@ i18next.addResources('en', 'default', {
   'MilitaryReport.lost_other': '{{count, number}} lost',
   // The active unit's card in the sidebar (#699).
   'UnitDetails.attack': 'A',
+  // How many units it can carry.
+  'UnitDetails.capacity': 'C',
   'UnitDetails.defence': 'D',
   // Civ2's firepower, fuel and hit points (M2b), shortened as attack and defense are, then the figures: the turns of
   //  fuel left of the range, and the hit points left of the most.

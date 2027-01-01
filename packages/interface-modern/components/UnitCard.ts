@@ -68,8 +68,8 @@ const movePips = (unit: UnitData): HTMLElement => {
 const yieldName = (name: string): string =>
   plainText(`Yield.${name}.name`, { defaultValue: name, ns: 'unit' });
 
-// Hit points left of the most, firepower and fuel left of the range (M2b), as pills on a line of their own, for the rules
-//  that send them: Civ1's send none, and its card has no such line.
+// What a transport can carry, then hit points left of the most, firepower and fuel left of the range (M2b), as pills on a
+//  line of their own, for a unit that has any: Civ1's rules send only what it carries.
 const combatStats = (unit: UnitData): HTMLElement | null => {
   const pills = combatFigures(unit).map(({ id, name, value, max }) =>
     statPill({

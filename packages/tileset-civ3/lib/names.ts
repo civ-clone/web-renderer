@@ -60,11 +60,7 @@ const standing = (name: string, height: number): Kept => ({
     'map/hut/0': 'map/hut',
     // The stone that marks grassland which gives a shield.
     'terrain/details/3': 'resources/shield',
-    // Behind which a fortified unit stands.
-    'improvements/barricade/0': [
-      { name: 'map/fortify' },
-      { name: 'improvements/barricade' },
-    ],
+    'improvements/barricade/0': 'improvements/barricade',
     'improvements/airfield/modern': 'improvements/airfield',
     // On twice a tile's height, which neither fills.
     'improvements/outpost/0': [tower('improvements/outpost')],

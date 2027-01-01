@@ -24,7 +24,10 @@ import interfaceArt, {
   interfaceSprite,
   interfaceSpriteKey,
 } from '@civ-clone/ui-assets/lib/interfaceArt';
-import { installedTilesets } from '@civ-clone/ui-assets/lib/tilesets';
+import {
+  installedTilesets,
+  ruleSetMapTileset,
+} from '@civ-clone/ui-assets/lib/tilesets';
 import {
   TilesetDescriptor,
   expandName,
@@ -53,9 +56,14 @@ export {
 export { happinessReasonLabel } from '@civ-clone/ui-client/lib/happinessCauses';
 export type { YieldTotals } from '@civ-clone/ui-client/lib/yieldMap';
 
-// The installed pack with citizens of its own (Civ2's people, M2c), if any.
+// The installed pack with citizens of its own (Civ2's people, M2c), if any: the one drawn for the game being played
+//  before any other game's.
 const peoplePack = (): TilesetDescriptor | null =>
-  installedTilesets().find(({ people }) => people !== undefined) ?? null;
+  [
+    ruleSetMapTileset('isometric'),
+    ruleSetMapTileset('staggered-iso'),
+    ...installedTilesets(),
+  ].find((tileset) => tileset?.people !== undefined) ?? null;
 
 /**
  * The keys of a pack's own `face` to try first, for a city whose rules send its citizens' era (`City.style.people`,
@@ -410,7 +418,11 @@ export const spriteIcon = (
           return;
         }
 
-        const url = await assetStore.shownAtURL(key, interfaceArt().ui.icon);
+        // At the size of the set it's from.
+        const url = await assetStore.shownAtURL(
+          key,
+          (interfaceSprite(path).tileset ?? interfaceArt()).ui.icon
+        );
 
         if (shown === key) {
           icon.classList.remove('yield-initial');

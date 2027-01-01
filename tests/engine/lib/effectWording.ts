@@ -12,13 +12,11 @@ import {
 import { RequirementData } from '@civ-clone/ui-protocol/requirements';
 import { clauses } from '@civ-clone/ui-reports/components/lib/effects';
 
-const translations = (): string =>
-  ['client', 'reports']
+// A rule set's own (`page-civ3/translations/effects`) after those every game has.
+const translations = (more: string[] = []): string =>
+  ['client/translations/en', 'reports/translations/en', ...more]
     .map((name) =>
-      readFileSync(
-        join(process.cwd(), 'packages', name, 'translations/en.ts'),
-        'utf8'
-      )
+      readFileSync(join(process.cwd(), 'packages', `${name}.ts`), 'utf8')
     )
     .join('\n');
 
@@ -88,7 +86,8 @@ const texts = (source: string, key: string): string[] =>
  *  its wording nor a clause says, which the page would leave out.
  */
 export const missingWording = (
-  entries: CivilopediaEntry[]
+  entries: CivilopediaEntry[],
+  more: string[] = []
 ): {
   effects: string[];
   scopes: string[];
@@ -97,7 +96,7 @@ export const missingWording = (
   placeholders: string[];
   dropped: string[];
 } => {
-  const source = translations(),
+  const source = translations(more),
     keys = new Set(entries.map(({ key }) => key)),
     effects = entries.flatMap(({ effects }) => effects),
     unique = (items: string[]): string[] => Array.from(new Set(items)).sort(),

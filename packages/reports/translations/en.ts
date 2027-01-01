@@ -469,6 +469,8 @@ i18next.addResources('en', 'default', {
   'Civilopedia.nothing-known': 'Nothing more is known about this yet.',
   'Civilopedia.stats':
     'Attack: {{attack, number}} · Defense: {{defense, number}} · Moves: {{movement, number}}',
+  'Civilopedia.stat.capacity_one': 'Can carry {{count, number}} unit',
+  'Civilopedia.stat.capacity_other': 'Can carry {{count, number}} units',
   // Civ2's: a whole unit's hit points, what it takes from the other side each round it wins, and how many turns an
   //  aircraft can end away from a city, an airbase or a carrier.
   'Civilopedia.stat.hitPoints_one': 'Hit points: {{count, number}}',

@@ -14,7 +14,12 @@ import {
 import Advance from '@civ-clone/core-science/Advance';
 import Age from '@civ-clone/base-science-age/Age';
 import Difficulty from '@civ-clone/core-difficulty/Difficulty';
-import { BaseYield } from '@civ-clone/core-unit/Rules/Yield';
+import {
+  BaseYield,
+  Yield as UnitYield,
+} from '@civ-clone/core-unit/Rules/Yield';
+import { Capacity } from '@civ-clone/core-unit-transport/Yields';
+import { isTransport } from '@civ-clone/core-unit-transport/Transport';
 import BuildItem from '@civ-clone/core-city-build/BuildItem';
 import CityBuild from '@civ-clone/core-city-build/CityBuild';
 import { orderedBuildItems } from '@civ-clone/core-city-build/Rules/BuildItemOrder';
@@ -124,6 +129,27 @@ const baseYield = (
   return unitYield.value();
 };
 
+// How many units a type carries, where it's a transport. Its rules say so of a unit, not of a type (there's no
+//  `BaseYield` for it in any rule set), and ask of it only which type it is: so they're asked of a stand-in for one.
+const capacityOf = (
+  UnitType: Class,
+  rules: RuleRegistry
+): { capacity?: number } => {
+  if (!isTransport(UnitType)) {
+    return {};
+  }
+
+  const capacity = new Capacity(),
+    standIn = Object.create(UnitType.prototype) as Unit;
+
+  rules
+    .get(UnitYield)
+    .filter((rule) => rule.validate(standIn, capacity))
+    .forEach((rule) => rule.process(standIn, capacity));
+
+  return capacity.value() > 0 ? { capacity: capacity.value() } : {};
+};
+
 /**
  * A unit's numbers before anything modifies them, from the ruleset's `BaseYield` rules, and those only some rules have
  *  (`WorkerRules.unitTypeStats`).
@@ -133,6 +159,7 @@ export const unitStats = (UnitType: Class, rules: RuleRegistry): UnitStats => ({
   defence: baseYield(UnitType, Defence, rules),
   movement: baseYield(UnitType, Movement, rules),
   visibility: baseYield(UnitType, Visibility, rules),
+  ...capacityOf(UnitType, rules),
   ...currentWorkerRules()?.unitTypeStats?.(UnitType as typeof Unit, rules),
 });
 

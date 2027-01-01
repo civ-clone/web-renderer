@@ -345,6 +345,10 @@ i18next.addResources('en', 'default', {
   'HowToPlay.title': 'How to play',
   // What each yield is (#1276), by its entry's key: no more than every rule set agrees on. Its Changed by list says the
   //  rest.
+  'Civilopedia.text.Palace':
+    'A civilization has only one Palace: building it in another city moves it there.',
+  'City.tile.held-by': 'inside the borders of the {{nation}}',
+  'City.tile.outside-borders': 'outside your borders',
   'Civilopedia.text.Yield-Food':
     'What feeds a city’s people, and lets the city grow.',
   'Civilopedia.text.Yield-Production':

@@ -51,7 +51,7 @@ const movePips = (unit: UnitData): HTMLElement => {
 };
 
 // Attack, defence and visibility, each a letter and its value, named in full for the tooltip and a screen reader. Then,
-//  for the rules that send them (M2b), hit points left of the most, firepower, and fuel left of the range.
+//  for a transport, what it can carry, and for the rules that send them (M2b), hit points left of the most, firepower, and fuel left of the range.
 const stats = (unit: UnitData): HTMLElement => {
   const row = s('<p class="stats"></p>');
 

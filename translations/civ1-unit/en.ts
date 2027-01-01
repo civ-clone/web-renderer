@@ -37,6 +37,7 @@ i18next.addResources('en', 'unit', {
 
   // Yields
   'Yield.Attack.name': 'Attack',
+  'Yield.Capacity.name': 'Capacity',
   'Yield.Defence.name': 'Defense',
   'Yield.Movement.name': 'Movement',
   'Yield.Moves.name': 'Moves',

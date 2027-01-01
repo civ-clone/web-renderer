@@ -390,7 +390,7 @@ export const renderUnit = (
     }
   }
 
-  if (fortified) {
+  if (fortified && units.fortified !== undefined) {
     const fortify = getPreloadedImage(units.fortified, tileset);
 
     if (isDrawable(fortify)) {

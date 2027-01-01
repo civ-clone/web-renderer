@@ -89,6 +89,7 @@
     "./lib/instanceOf": "./lib/instanceOf.ts",
     "./lib/interactionLabels": "./lib/interactionLabels.ts",
     "./lib/interactionWords": "./lib/interactionWords.ts",
+    "./lib/landNotHeld": "./lib/landNotHeld.ts",
     "./lib/lastNewGame": "./lib/lastNewGame.ts",
     "./lib/mainMenu": "./lib/mainMenu.ts",
     "./lib/map3dChoice": "./lib/map3dChoice.ts",

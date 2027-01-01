@@ -100,6 +100,16 @@ expect('one that can’t move has none', pips(0, 0), []);
 // Its figures beyond the first four.
 expect('Civ1’s units have none', combatFigures(unit()), []);
 expect(
+  'but a transport, which says what it can carry, with nothing in it',
+  combatFigures(unit({ capacity: 2 })),
+  [{ id: 'capacity', name: 'Capacity', value: 2 }]
+);
+expect(
+  'and one that carries nobody doesn’t',
+  combatFigures(unit({ capacity: null })),
+  []
+);
+expect(
   'hit points and fuel are of the most it can have, and no firepower is still a figure',
   combatFigures(
     unit({

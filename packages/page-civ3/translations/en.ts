@@ -1,3 +1,4 @@
+import './effects';
 import i18next from 'i18next';
 import yieldMark from '@civ-clone/ui-protocol/yieldMark';
 

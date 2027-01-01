@@ -31,6 +31,8 @@ import drawCulture, {
 import { GameScope } from '@civ-clone/ui-platform/lib/registry';
 import cityHeritageSection from './CityHeritage';
 import { cityNameText } from '@civ-clone/ui-client/components/lib/city';
+import { cityMapExtents } from '@civ-clone/ui-client/lib/cityMapTiles';
+import landNotHeld from '@civ-clone/ui-client/lib/landNotHeld';
 import { citySections } from '@civ-clone/ui-city/components/lib/citySections';
 import culture from '@civ-clone/ui-culture/art/culture.png';
 import espionage from './espionage';
@@ -68,6 +70,12 @@ export default (scope: GameScope): void => {
   });
   scope.register(citySections, 'culture', cityHeritageSection);
   scope.register(citySections, 'people', peopleOrdersSection);
+  // A city works only what its civilization's borders hold.
+  scope.register(cityMapExtents, 'borders', {
+    order: 10,
+    tiles: () => [],
+    unusable: landNotHeld,
+  });
   // Given there, rather than among the player's own actions.
   ['AbandonCity', 'DraftCitizen', 'HurryWithCitizens', 'RazeCity'].forEach(
     (name) => scope.register(playerActions, name, { panel: 'elsewhere' })
@@ -166,13 +174,14 @@ export default (scope: GameScope): void => {
   // Its citizens who work at something no other game's do.
   (
     [
-      ['CivilEngineer', 40, 'civil_engineer'],
-      ['Policeman', 50, 'policeman'],
+      ['CivilEngineer', 40, 'civil_engineer', 'civil-engineer'],
+      ['Policeman', 50, 'policeman', 'policeman'],
     ] as const
-  ).forEach(([name, order, sprite]) =>
+  ).forEach(([name, order, sprite, face]) =>
     scope.register(specialistKinds, name, {
       order,
       icon: `city/people_${sprite}`,
+      faces: { civ3: { male: face, female: `${face}-female` } },
     })
   );
   scope.register(pluginArt, 'civ3-people', {

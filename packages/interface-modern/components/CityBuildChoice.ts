@@ -29,13 +29,16 @@ import { yieldIcon } from '@civ-clone/ui-city/components/lib/cityYields';
 
 type onCompleteHandler = (hasSelected: boolean) => void;
 
-// A unit's attack, defence and movement, as the unit card shows them (#743).
+// A unit's attack, defence and movement, as the unit card shows them (#743), and how many units a transport carries.
 const unitFacts = (stats: NonNullable<BuildItem['stats']>): ChoiceFact[] =>
   (
     [
       ['attack', 'stat-attack', stats.attack],
       ['defence', 'stat-defence', stats.defence],
       ['movement', 'stat-moves', stats.movement],
+      ...(stats.capacity === undefined
+        ? []
+        : ([['capacity', 'stat-capacity', stats.capacity]] as const)),
     ] as const
   ).map(([name, glyph, value]) => ({
     glyph,

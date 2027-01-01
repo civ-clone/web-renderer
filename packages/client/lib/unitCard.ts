@@ -27,20 +27,32 @@ export const movePips = ({ moves, movement }: Unit): number[] =>
 
 /** One of a unit's figures beyond attack, defence, moves and visibility: what's left of it, of the most it can have. */
 export type CombatFigure = {
-  id: 'hit-points' | 'firepower' | 'fuel';
+  id: 'capacity' | 'hit-points' | 'firepower' | 'fuel';
   /** What it's called, as the `unit` namespace's `Yield.<name>.name` has it. */
-  name: 'HitPoints' | 'Firepower' | 'Fuel';
+  name: 'Capacity' | 'HitPoints' | 'Firepower' | 'Fuel';
   value: number;
-  /** The most it can be. Firepower has none. */
+  /** The most it can be. Capacity and firepower have none. */
   max?: number;
 };
 
-/** Hit points, firepower and fuel (M2b), for the rules that send them: Civ1's send none. */
+/**
+ * What a transport can carry, then hit points, firepower and fuel (M2b), for the rules that send them: Civ1's send none.
+ */
 export const combatFigures = ({
+  capacity,
   hitPoints,
   firepower,
   fuel,
 }: Unit): CombatFigure[] => [
+  ...(capacity
+    ? [
+        {
+          id: 'capacity' as const,
+          name: 'Capacity' as const,
+          value: capacity,
+        },
+      ]
+    : []),
   ...(hitPoints
     ? [
         {
@@ -114,6 +126,7 @@ export const unitCardSignature = (unit: Unit): string =>
     unit.movement.value,
     unit.attack.value,
     unit.defence.value,
+    unit.capacity ?? null,
     unit.hitPoints ?? null,
     unit.firepower ?? null,
     unit.fuel ?? null,

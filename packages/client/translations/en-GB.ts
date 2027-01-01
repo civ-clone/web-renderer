@@ -11,6 +11,8 @@ i18next.addResources('en-GB', 'default', {
     'Play as a random civilisation',
   'GameMenu.retire-confirm':
     'Retiring ends the game now, and you see your Civilisation Score. You can keep playing afterwards, but nothing more is scored.',
+  'Civilopedia.text.Palace':
+    'A civilisation has only one Palace: building it in another city moves it there.',
   'GameMenu.civilization-score': 'Civilisation Score',
   'GameOver.destroyed.title': 'Your civilisation is destroyed',
   'GameOver.rating':

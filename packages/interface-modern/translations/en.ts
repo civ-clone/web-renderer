@@ -8,6 +8,7 @@ i18next.addResources('en', 'default', {
   'ChoiceWindow.Build.cost': 'Cost in shields',
   // M2c: what a change to an item would lose (Civ2's change penalty), and the gold an item that never completes makes
   //  each turn in place of a cost (Capitalization).
+  'ChoiceWindow.Build.capacity': 'Can carry (units)',
   'ChoiceWindow.Build.change-loses_one': `Changing loses {{count, number}} ${yieldMark(
     'Production'
   )}shield`,
