@@ -338,6 +338,44 @@ provideInterfaceArt(() => []);
         'statueofliberty',
         'eiffeltower',
       ].map((name) => `wonders/${name}`),
+    ],
+    civ3Names = [
+      'city/people_policeman',
+      'city/people_civil_engineer',
+      'city-improvements/spaceshipthrusters',
+      'city-improvements/spaceshipengine',
+      'city-improvements/spaceshipdockingbay',
+      'city-improvements/spaceshipcockpit',
+      'city-improvements/spaceshipfuelcells',
+      'city-improvements/spaceshiplifesupport',
+      'city-improvements/spaceshipstasischamber',
+      'city-improvements/spaceshipstorage',
+      'city-improvements/spaceshippartylounge',
+      'city-improvements/spaceshipcasing',
+      'city-improvements/civildefence',
+      'city-improvements/coalplant',
+      'city-improvements/commercialdock',
+      'city-improvements/hospital',
+      'city-improvements/apolloprogramme',
+      'city-improvements/battlefieldmedicine',
+      'city-improvements/forbiddenpalace',
+      'city-improvements/heroicepic',
+      'city-improvements/intelligenceagency',
+      'city-improvements/ironworks',
+      'city-improvements/militaryacademy',
+      'city-improvements/pentagon',
+      'city-improvements/secretpolicehq',
+      'city-improvements/strategicmissiledefence',
+      'city-improvements/wallstreet',
+      'wonders/internet',
+      'wonders/knightstemplar',
+      'wonders/longevity',
+      'wonders/mausoleumofmausollos',
+      'wonders/sistinechapel',
+      'wonders/statueofzeus',
+      'wonders/templeofartemis',
+      'wonders/theoryofevolution',
+      'wonders/universalsuffrage',
     ];
 
   expect(
@@ -346,13 +384,13 @@ provideInterfaceArt(() => []);
     assets.required.filter(isUi)
   );
   expect(
-    "the optional names are Civ1's optional interface art, then the angry citizens, then Civ2's buildings",
+    "the optional names are Civ1's optional interface art, then the angry citizens, then Civ2's buildings and what Civ3 adds",
     optionalInterfaceNames,
-    [...assets.optional.filter(isUi), ...angry, ...civ2Buildings]
+    [...assets.optional.filter(isUi), ...angry, ...civ2Buildings, ...civ3Names]
   );
   expect(
     "which Civ1's descriptor doesn't list",
-    [...angry, ...civ2Buildings].filter((name) =>
+    [...angry, ...civ2Buildings, ...civ3Names].filter((name) =>
       [...assets.required, ...assets.optional].includes(name)
     ),
     []
@@ -375,9 +413,12 @@ provideInterfaceArt(() => []);
     interfaceNames.map(({ name, required }) => [name, required]),
     [
       ...assets.required.filter(isUi).map((name) => [name, true]),
-      ...[...assets.optional.filter(isUi), ...angry, ...civ2Buildings].map(
-        (name) => [name, false]
-      ),
+      ...[
+        ...assets.optional.filter(isUi),
+        ...angry,
+        ...civ2Buildings,
+        ...civ3Names,
+      ].map((name) => [name, false]),
     ]
   );
 }

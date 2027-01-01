@@ -22,6 +22,9 @@ i18next.addResources('en', 'default', {
   //  lose shields (Civ2's change penalty).
   'City.Build.build-gold_one': '{{- item}} ({{count, number}} gold per turn)',
   'City.Build.build-gold_other': '{{- item}} ({{count, number}} gold per turn)',
+  // A unit that carries others says how many.
+  'City.Build.carries_one': '{{- label}} – carries {{count, number}} unit',
+  'City.Build.carries_other': '{{- label}} – carries {{count, number}} units',
   'City.Build.change-loses_one':
     '{{- label}} – changing loses {{count, number}} shield',
   'City.Build.change-loses_other':
@@ -102,6 +105,8 @@ i18next.addResources('en', 'default', {
   'MilitaryReport.lost_other': '{{count, number}} lost',
   // The active unit's card in the sidebar (#699).
   'UnitDetails.attack': 'A',
+  // How many units it can carry.
+  'UnitDetails.capacity': 'C',
   'UnitDetails.defence': 'D',
   // Civ2's firepower, fuel and hit points (M2b), shortened as attack and defense are, then the figures: the turns of
   //  fuel left of the range, and the hit points left of the most.

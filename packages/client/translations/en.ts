@@ -343,6 +343,13 @@ i18next.addResources('en', 'default', {
   'GameMenu.trade-report': 'Trade Report',
   'GameMenu.wonders-report': 'Wonders of the World',
   'HowToPlay.title': 'How to play',
+  // Why a city can't work a tile, after "can't be worked:" (`landNotHeld`).
+  'City.tile.held-by': 'inside the borders of the {{nation}}',
+  'City.tile.held-by-unmet':
+    'inside the borders of a civilization you haven’t met',
+  'City.tile.outside-borders': 'outside the city’s borders',
+  'Civilopedia.text.Palace':
+    'A civilization has only one Palace: building it in another city moves it there.',
   // What each yield is (#1276), by its entry's key: no more than every rule set agrees on. Its Changed by list says the
   //  rest.
   'Civilopedia.text.Yield-Food':

@@ -1,3 +1,4 @@
+import './effects';
 import i18next from 'i18next';
 import yieldMark from '@civ-clone/ui-protocol/yieldMark';
 
@@ -477,7 +478,8 @@ i18next.addResources('en', 'default', {
 const named = (path: string, ns: string, prefix = ''): string =>
     `$t(${prefix}{{${path}._}}.name, { "defaultValue": "{{${path}._}}", "ns": "${ns}" })`,
   by = named('by', 'unit'),
-  structure = named('hit', 'world', 'Improvement.');
+  structure = named('hit', 'world', 'Improvement.'),
+  resource = named('resource', 'world', 'Feature.');
 
 // What a person is told of that only these rules have.
 i18next.addResources('en', 'notification', {
@@ -687,18 +689,10 @@ i18next.addResources('en', 'notification', {
     'Disease from the land around it has killed a citizen of {{- city, cityName}}.',
   'Civ3.disease.body_other':
     'Disease from the land around it has killed {{count, number}} citizens of {{- city, cityName}}.',
-  'Civ3.ran-out.title': 'A resource runs out',
-  'Civ3.ran-out.body': `There is none left here: ${named(
-    'resource',
-    'world',
-    'Feature.'
-  )}. More has been found somewhere else in the world.`,
-  'Civ3.ran-out.gone.title': 'A resource runs out',
-  'Civ3.ran-out.gone.body': `There is none left here: ${named(
-    'resource',
-    'world',
-    'Feature.'
-  )}.`,
+  'Civ3.ran-out.title': 'A resource of ours has run out',
+  'Civ3.ran-out.body': `Our deposit of ${resource} here is used up, so it no longer supplies our cities. More has been found somewhere else in the world.`,
+  'Civ3.ran-out.gone.title': 'A resource of ours has run out',
+  'Civ3.ran-out.gone.body': `Our deposit of ${resource} here is used up, so it no longer supplies our cities.`,
   'Civ3.volcano.smoking.title': 'A volcano smokes',
   'Civ3.volcano.smoking.body':
     'A volcano has begun to smoke, and will soon erupt. Units next to it will be lost.',

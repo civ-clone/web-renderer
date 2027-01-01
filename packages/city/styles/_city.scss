@@ -117,7 +117,9 @@
   .yields-detail {
     display: grid;
     gap: 2px 0.375rem;
-    grid-template-columns: var(--tileset-icon) minmax(0, 1fr) auto;
+    grid-template-columns:
+      minmax(var(--tileset-icon), max-content) minmax(0, 1fr)
+      auto;
     margin: 0.25rem 0;
   }
 

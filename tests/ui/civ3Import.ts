@@ -17,6 +17,12 @@ import {
   withFixedColours,
 } from '../../packages/tileset-civ3/lib/civ3Import';
 import { flc, pcx } from './lib/civ3Files';
+import {
+  buildingPictures,
+  interfaceKeptAs,
+  interfaceSheets,
+} from '../../packages/tileset-civ3/lib/interfaceSheets';
+import landNotHeld from '@civ-clone/ui-client/lib/landNotHeld';
 import { keptAs, unitKeptAs } from '../../packages/tileset-civ3/lib/names';
 import { assetStore } from '@civ-clone/ui-assets/AssetStore';
 import ImportAssetsWindow from '@civ-clone/ui-menus/components/ImportAssetsWindow';
@@ -141,6 +147,139 @@ const files: {
     'nothing is cut once it isn’t wanted',
     await cutAll(folder(), { ...options, wanted: () => false }),
     []
+  );
+
+  // The city screen's sheets, each cell in a colour of its own, and the fog's, from black to white.
+  const cells = (
+      width: number,
+      height: number,
+      across: number,
+      down: number,
+      left = 0
+    ) =>
+      pcx(
+        width,
+        height,
+        (x, y) =>
+          1 +
+          ((Math.floor((x - left) / across) + 10 * Math.floor(y / down)) % 250)
+      ),
+    screenArt = await cutAll(
+      folder({
+        'Art/SmallHeads/popHeads.pcx': cells(500, 1050, 50, 50),
+        'Art/city screen/CityIcons.pcx': cells(776, 32, 31, 32),
+        'Art/city screen/buildings-small.pcx': cells(448, 3000, 448, 33),
+        'Art/Terrain/FogOfWar.pcx': pcx(
+          1152,
+          576,
+          (x) => (x % 128 < 64 ? 0 : 200),
+          (index) => [index, index, index]
+        ),
+      }),
+      options
+    ),
+    keptUnder = (start: string) =>
+      screenArt.filter(({ name }) => name.startsWith(start)),
+    first = (name: string) => screenArt.find((sprite) => sprite.name === name)!;
+
+  expect(
+    'the city screen’s people, icons, buildings and the edge of what’s seen are kept',
+    [
+      keptUnder('people/').length,
+      keptUnder('icons/').length,
+      keptUnder('buildings/').length,
+      keptUnder('map/fog/')
+        .map(({ name }) => name.slice(8))
+        .sort(),
+    ],
+    [
+      4 * (4 * 2 + 5 * 2),
+      7,
+      buildingPictures.length,
+      ['e', 'n', 'ne', 'nw', 's', 'se', 'sw', 'unseen', 'w'],
+    ]
+  );
+  expect(
+    'a face is cut from its age, its mood and its column',
+    [
+      pixel(first('people/ancient/content-male'), 0, 0)[0],
+      pixel(first('people/renaissance/unhappy-female'), 0, 0)[0],
+      pixel(first('people/modern/policeman-female'), 0, 0)[0],
+    ],
+    [2, 1 + 70 + 6, 1 + 190 + 8]
+  );
+  const before = await cutAll(
+    folder({ 'Art/SmallHeads/popHeads.pcx': cells(500, 1000, 50, 50) }),
+    options
+  );
+
+  expect(
+    'the original game’s faces are kept too, which have only the first three specialists',
+    [
+      before.filter(({ name }) => name.startsWith('people/')).length,
+      before.some(({ name }) => name.includes('policeman')),
+    ],
+    [4 * (4 * 2 + 3 * 2), false]
+  );
+  expect(
+    'an icon is kept without the room round it',
+    [first('icons/shield').width, first('icons/shield').height],
+    [24, 24]
+  );
+  expect(
+    'the edge of what’s seen is black, as see-through as it was light',
+    [0, 100].map((x) => pixel(first('map/fog/n'), x, 32)),
+    [
+      [0, 0, 0, 255],
+      [0, 0, 0, 55],
+    ]
+  );
+  expect(
+    'each of them is one the set lists',
+    Object.keys(interfaceSheets).length > 0 &&
+      [...keptUnder('people/'), ...keptUnder('buildings/')].every(({ name }) =>
+        (civ3.assets.optional as string[]).includes(name)
+      ),
+    true
+  );
+  expect(
+    'the extractor’s own pictures are left to it',
+    interfaceKeptAs({ name: 'icons/units/3' }),
+    null
+  );
+
+  const rome = { id: 'rome', civilization: { _: 'Roman' } },
+    zulu = { id: 'zulu', civilization: { _: 'Zulu' } },
+    land = (id: string, x: number, holder: unknown) => ({
+      id,
+      x,
+      y: 0,
+      holder,
+    });
+
+  expect(
+    'a city can’t work land its civilization doesn’t hold, and is told who does, if they’ve met',
+    landNotHeld({
+      player: rome,
+      tile: { id: 'centre' },
+      tiles: [
+        land('centre', 0, null),
+        land('own', 1, rome),
+        land('theirs', 2, zulu),
+        land('free', 3, null),
+        { ...land('stranger’s', 4, zulu), holderMet: false },
+        { id: 'unseen', x: 5, y: 0 },
+      ],
+    } as any),
+    [
+      { x: 2, y: 0, reason: 'inside the borders of the Zulus' },
+      { x: 3, y: 0, reason: 'outside the city’s borders' },
+      {
+        x: 4,
+        y: 0,
+        reason: 'inside the borders of a civilization you haven’t met',
+      },
+    ]
   );
 
   const warned: unknown[] = [],

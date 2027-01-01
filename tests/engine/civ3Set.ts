@@ -12,7 +12,7 @@ import { NotificationContext } from '@civ-clone/ui-worker-client/workerRules';
 import { Peace } from '@civ-clone/civ3/diplomacy/Declarations';
 import { Outpost } from '@civ-clone/civ3/structures/Structures';
 import Player from '@civ-clone/core-player/Player';
-import { Revolt } from '@civ-clone/civ3/unit/lib/revolt';
+import { Revolt } from '@civ-clone/base-territory/Revolt';
 import { profiles } from '@civ-clone/civilizations-civ3/profiles';
 import { civilizationTable } from '@civ-clone/civ3/civilization/civilizationTable';
 import civ3Tileset from '@civ-clone/ui-tileset-civ3/civ3.json';

@@ -16,7 +16,7 @@ import { holderOf } from '@civ-clone/core-territory/TileOwner';
 import type { Target } from '@civ-clone/civ3/bombard/lib/targets';
 import Unit from '@civ-clone/core-unit/Unit';
 import { noteNuclearAttackStopped } from '@civ-clone/ui-worker-client/Client/notifications/unit';
-import { isRevolt } from '@civ-clone/civ3/unit/lib/revolt';
+import { isRevolt } from '@civ-clone/base-territory/Revolt';
 
 /** What a bombardment did, by the shot that did most: a building or a citizen lost, then an improvement, then a unit hurt. */
 const worst = (struck: Target[]): Target | null =>

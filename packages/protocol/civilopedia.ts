@@ -123,6 +123,8 @@ export interface UnitStats {
   defence: number;
   movement: number;
   visibility: number;
+  /** How many units it carries: only for one that carries any. */
+  capacity?: number;
   // Only from rules that have them (Civ2): the hit points a whole unit has, the damage it deals a round it wins, and
   //  the turns an aircraft can end away from where it refuels.
   hitPoints?: number;

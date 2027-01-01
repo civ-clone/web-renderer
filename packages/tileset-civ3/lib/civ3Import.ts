@@ -28,6 +28,7 @@ import {
   extractAnimation,
   readUnitAnimations,
 } from '@civ-clone/civ3-asset-extractor/units';
+import { interfaceKeptAs, interfaceSheets, shade } from './interfaceSheets';
 import { Asset, assetStore } from '@civ-clone/ui-assets/AssetStore';
 import { PackMetadata, metadataKey } from '@civ-clone/ui-assets/lib/packs';
 import PcxImage from '@civ-clone/civ3-asset-extractor/PcxImage';
@@ -46,7 +47,10 @@ import { t } from 'i18next';
 //  animations are read from there, cut up, and kept under the names the map asks for (`names.ts`). A unit is kept as one
 //  picture, facing one way.
 
-const extractData = extractDataJson as unknown as ExtractData,
+const extractor = extractDataJson as unknown as ExtractData,
+  extractData: ExtractData = {
+    files: { ...extractor.files, ...interfaceSheets },
+  },
   storage = { storage: civ3.storage },
   COMPOSED = 'terrain/corners/composed/',
   // How many pictures the browser encodes at once.
@@ -262,7 +266,9 @@ export const cutAll = async (
             corners.set(sprite.name, sprite);
           }
 
-          keptAs(sprite).forEach((kept) => keep(sprite, kept));
+          (interfaceKeptAs(sprite) ?? keptAs(sprite)).forEach((kept) =>
+            keep(sprite.name.startsWith('fog/') ? shade(sprite) : sprite, kept)
+          );
         }
       );
 

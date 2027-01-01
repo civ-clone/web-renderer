@@ -6,6 +6,7 @@ import aboard from '../AdditionalData/aboard';
 import actionResult from '../AdditionalData/actionResult';
 import age from '../AdditionalData/age';
 import { instance as additionalDataRegistryInstance } from '@civ-clone/core-data-object/AdditionalDataRegistry';
+import capacity from '../AdditionalData/capacity';
 import queueHeld from '../AdditionalData/queueHeld';
 import researchCosts from '../AdditionalData/researchCosts';
 import rubble from '../AdditionalData/rubble';
@@ -26,6 +27,7 @@ export const register = (): void => {
     aboard(),
     actionResult(),
     age(),
+    capacity(),
     queueHeld(),
     researchCosts(),
     rubble(),

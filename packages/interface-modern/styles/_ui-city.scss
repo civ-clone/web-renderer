@@ -119,7 +119,9 @@
 
 // The yields with their names, between the icon and the bar.
 .ui-city .yields-detail {
-  grid-template-columns: var(--tileset-icon) max-content minmax(0, 1fr) auto;
+  grid-template-columns:
+    minmax(var(--tileset-icon), max-content) max-content minmax(0, 1fr)
+    auto;
 
   .name {
     font-size: var(--type-detail-size);

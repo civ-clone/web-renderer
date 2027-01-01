@@ -146,6 +146,7 @@ export interface BuildItem extends EntityInstance<'BuildItem'> {
     defence: number;
     movement: number;
     visibility: number;
+    capacity?: number;
   } | null;
   // Only in a city's build list (`CityBuildAvailable`): the ids of the rules that would hold the city's build of the
   //  item (#970), for the city as it is now, `null` for a rule without one, as a build's `held` is for the item being
@@ -415,6 +416,8 @@ export interface Unit extends EntityInstance {
   active: boolean;
   attack: Yield;
   busy: Entity | null;
+  // How many units it can carry, `null` for one that carries none. Not sent of another player's unit.
+  capacity?: number | null;
   city: City | null;
   defence: Yield;
   // What the unit's defence is multiplied by where it stands, and by what: its terrain, then City Walls or being

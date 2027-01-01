@@ -88,6 +88,11 @@ export interface SpriteFamily {
   isolated?: string | { dot: string; size: number };
   /** How the directions in `{dirs}` are written together: `""` gives `nes`, `"-"` gives `ne-sw`. */
   join?: string;
+  /**
+   * For the fog family: what covers a tile the player hasn't seen beside one they have, for a set whose pictures reach
+   *  above their tiles into it (Civ3's mountains and forests).
+   */
+  unseen?: string;
   /** Terrain this family is not drawn on. */
   skip?: string[];
   /** For each terrain, what counts as a match beside it when not the same terrain; `@water` is any water. */
@@ -278,7 +283,8 @@ export interface Label {
 export interface TilesetUnits {
   sprite: string;
   colouring: Colouring;
-  fortified: string;
+  /** Drawn over a fortified unit, whose F says so alone where it's left out. */
+  fortified?: string;
   /**
    * Where a unit's sprite (and `fortified`) has its top-left corner, from the tile's: above it for a sprite taller than
    * the tile (Civ2's 64 × 48 on 64 × 32). `{ x: 0, y: 0 }` when left out.
@@ -986,7 +992,9 @@ export const readDescriptor = (json: unknown): TilesetDescriptor => {
   );
 
   fills('units.sprite', units.sprite, ['unit']);
-  fills('units.fortified', units.fortified, []);
+  if (units.fortified !== undefined) {
+    fills('units.fortified', units.fortified, []);
+  }
 
   // How player colours go on: an overlay's sprites are drawn as they are named.
   const checkColouring = (section: string, colouring: Colouring): void => {

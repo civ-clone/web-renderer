@@ -314,6 +314,29 @@ expect(
 );
 
 expect(
+  'a tile never seen is covered beside one that is, where the tileset has a picture for it',
+  [{ n: tile('Desert') }, {} as { [way: string]: Tile }].map((near) =>
+    named(
+      fogArt(
+        tile('Unknown'),
+        view(near, {
+          elsewhere: tile('Unknown'),
+          changes: {
+            fog: {
+              method: 'edges',
+              neighbours: 'all',
+              sprite: 'fog-{dir}',
+              unseen: 'dark',
+            },
+          },
+        })
+      )
+    )
+  ),
+  [['dark'], []]
+);
+
+expect(
   'a family’s ways are joined as it says, and its lone picture is left out when asked',
   [
     named(

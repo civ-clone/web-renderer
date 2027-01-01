@@ -521,7 +521,7 @@ const expect = (what: string, actual: unknown, expected: unknown): void => {
       [
         'ran-out',
         { resource: { _: 'Rubber' } },
-        'There is none left here: Rubber. More has been found somewhere else in the world.',
+        'Our deposit of Rubber here is used up, so it no longer supplies our cities. More has been found somewhere else in the world.',
       ],
       [
         'colony.theirs',

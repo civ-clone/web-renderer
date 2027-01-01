@@ -96,7 +96,13 @@ expect(
     {
       unit: 'Trireme',
       key: 'Trireme',
-      stats: { attack: 1, defence: 0, movement: 3, visibility: 1 },
+      stats: {
+        attack: 1,
+        defence: 0,
+        movement: 3,
+        visibility: 1,
+        capacity: 2,
+      },
       active: 1,
       inProduction: 0,
     },

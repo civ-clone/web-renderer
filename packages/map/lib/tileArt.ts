@@ -541,12 +541,22 @@ export const fogArt = (tile: Tile, view: TileArtView): TileArt[] => {
 
   // A tileset with no fog sprites draws the edge of what a player has seen without one: Civ2's, whose map shows a hard
   //  edge (M1's decision D7).
-  return fog === undefined || !isSeen(tile)
-    ? []
-    : familyArt(
-        fog,
-        waysOf(fog, view).filter((way) => !isSeen(view.neighbour(way)))
-      );
+  if (fog === undefined) {
+    return [];
+  }
+
+  // What reaches into an unseen tile from the land beside it is covered, for a tileset that has a picture to do it.
+  if (!isSeen(tile)) {
+    return fog.unseen !== undefined &&
+      view.directions.some((way) => isSeen(view.neighbour(way)))
+      ? [spriteAt(fog.unseen)]
+      : [];
+  }
+
+  return familyArt(
+    fog,
+    waysOf(fog, view).filter((way) => !isSeen(view.neighbour(way)))
+  );
 };
 
 export default tileArt;
