@@ -315,7 +315,7 @@ expect(
 
 expect(
   'a tile never seen is covered beside one that is, where the tileset has a picture for it',
-  [{ n: tile('Desert') }, {}].map((near) =>
+  [{ n: tile('Desert') }, {} as { [way: string]: Tile }].map((near) =>
     named(
       fogArt(
         tile('Unknown'),

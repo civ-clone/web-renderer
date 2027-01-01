@@ -302,7 +302,22 @@ const run = async (): Promise<void> => {
 
   const classic = new CityBuildSelectionWindow(
       cityBuild,
-      [temple, settlers, capitalization],
+      [
+        temple,
+        settlers,
+        {
+          ...settlers,
+          item: { _: 'Transport' },
+          stats: {
+            attack: 0,
+            defence: 3,
+            movement: 5,
+            visibility: 2,
+            capacity: 8,
+          },
+        } as unknown as BuildItem,
+        capitalization,
+      ],
       { send: () => {} } as unknown as Transport
     ),
     options = Array.from(classic.element().querySelectorAll('option')).map(
@@ -310,11 +325,12 @@ const run = async (): Promise<void> => {
     );
 
   expect(
-    'the classic interface: the loss on the line, and Capitalization by its gold',
+    'the classic interface: the loss on the line, what a unit carries, and Capitalization by its gold',
     options,
     [
       'Temple (Cost: 30 / 7 turns) – changing loses 4 shields',
       'Settlers (Cost: 30 / 6 turns)',
+      'Transport 0/3/5/2 (Cost: 30 / 6 turns) – carries 8 units',
       'Capitalization (4 gold per turn)',
     ]
   );

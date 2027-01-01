@@ -155,7 +155,7 @@ const edges = new SquareTopology(3, 3).edgeDirections() as string[],
     families.mine.sprite,
     families.pollution.sprite,
     families.hut.sprite,
-    units.fortified,
+    units.fortified!,
     cities.sprite,
     ...['Food', 'Production', 'Trade'].map((yieldName) =>
       lower(`city/${yieldName}`)

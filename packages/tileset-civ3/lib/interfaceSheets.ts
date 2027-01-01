@@ -25,6 +25,38 @@ const ERAS = ['ancient', 'renaissance', 'industrial', 'modern'],
     Array.from({ length: 10 }, (_, column) => names[column] ?? null),
   ICON = { width: 30, step: 31, kept: 24 };
 
+// The citizens' faces on a sheet of `sheet`'s size, with a row for each of `specialists` under the moods'.
+const people = (
+  sheet: [width: number, height: number],
+  specialists: string[]
+): FileDefinition['grids'][number] => ({
+  path: 'people/',
+  sheet,
+  width: 50,
+  height: 50,
+  columns: 10,
+  names: [
+    ...ERAS.flatMap((era) =>
+      MOODS.flatMap((mood) =>
+        row({
+          [MAN]: `${era}/${mood}-male`,
+          [WOMAN]: `${era}/${mood}-female`,
+        })
+      )
+    ),
+    ...specialists.flatMap((specialist) =>
+      row(
+        Object.fromEntries(
+          ERAS.flatMap((era, column) => [
+            [column, `${era}/${specialist}`],
+            [column + WOMEN, `${era}/${specialist}-female`],
+          ])
+        )
+      )
+    ),
+  ],
+});
+
 /** Each picture on the sheet of buildings, top to bottom, as the game's own list numbers them (`PediaIcons.txt`). */
 export const buildingPictures: readonly string[] = [
   'palace',
@@ -115,32 +147,9 @@ export const interfaceSheets: { [file: string]: FileDefinition } = {
   'Art/SmallHeads/popHeads.pcx': {
     optional: true,
     grids: [
-      {
-        path: 'people/',
-        width: 50,
-        height: 50,
-        columns: 10,
-        names: [
-          ...ERAS.flatMap((era) =>
-            MOODS.flatMap((mood) =>
-              row({
-                [MAN]: `${era}/${mood}-male`,
-                [WOMAN]: `${era}/${mood}-female`,
-              })
-            )
-          ),
-          ...SPECIALISTS.flatMap((specialist) =>
-            row(
-              Object.fromEntries(
-                ERAS.flatMap((era, column) => [
-                  [column, `${era}/${specialist}`],
-                  [column + WOMEN, `${era}/${specialist}-female`],
-                ])
-              )
-            )
-          ),
-        ],
-      },
+      // Conquests' sheet, and the original game's and Play the World's, whose specialists are the first three.
+      people([500, 1050], SPECIALISTS),
+      people([500, 1000], SPECIALISTS.slice(0, 3)),
     ],
   },
   'Art/city screen/CityIcons.pcx': {

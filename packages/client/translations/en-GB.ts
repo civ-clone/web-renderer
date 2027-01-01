@@ -11,6 +11,8 @@ i18next.addResources('en-GB', 'default', {
     'Play as a random civilisation',
   'GameMenu.retire-confirm':
     'Retiring ends the game now, and you see your Civilisation Score. You can keep playing afterwards, but nothing more is scored.',
+  'City.tile.held-by-unmet':
+    'inside the borders of a civilisation you haven’t met',
   'Civilopedia.text.Palace':
     'A civilisation has only one Palace: building it in another city moves it there.',
   'GameMenu.civilization-score': 'Civilisation Score',

@@ -329,7 +329,7 @@ const civ1With = (changes: { [key: string]: unknown }): unknown => ({
     families.mine.sprite,
     families.pollution.sprite,
     families.hut.sprite,
-    units.fortified,
+    units.fortified!,
     cities.sprite,
   ];
 
@@ -1749,7 +1749,7 @@ const civ1With = (changes: { [key: string]: unknown }): unknown => ({
             unit: names.unit[unit] ?? unit.toLowerCase(),
           })
         ),
-        units.fortified,
+        units.fortified!,
         (units.colouring as { sprite: string }).sprite,
         (units.colouring as { stack: { sprite: string } }).stack.sprite,
         (cities.colouring as { sprite: string }).sprite,

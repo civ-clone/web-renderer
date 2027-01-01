@@ -208,6 +208,19 @@ const files: {
     ],
     [2, 1 + 70 + 6, 1 + 190 + 8]
   );
+  const before = await cutAll(
+    folder({ 'Art/SmallHeads/popHeads.pcx': cells(500, 1000, 50, 50) }),
+    options
+  );
+
+  expect(
+    'the original game’s faces are kept too, which have only the first three specialists',
+    [
+      before.filter(({ name }) => name.startsWith('people/')).length,
+      before.some(({ name }) => name.includes('policeman')),
+    ],
+    [4 * (4 * 2 + 3 * 2), false]
+  );
   expect(
     'an icon is kept without the room round it',
     [first('icons/shield').width, first('icons/shield').height],
@@ -245,7 +258,7 @@ const files: {
     });
 
   expect(
-    'a city can’t work land its civilization doesn’t hold, and is told who does',
+    'a city can’t work land its civilization doesn’t hold, and is told who does, if they’ve met',
     landNotHeld({
       player: rome,
       tile: { id: 'centre' },
@@ -254,11 +267,18 @@ const files: {
         land('own', 1, rome),
         land('theirs', 2, zulu),
         land('free', 3, null),
+        { ...land('stranger’s', 4, zulu), holderMet: false },
+        { id: 'unseen', x: 5, y: 0 },
       ],
     } as any),
     [
       { x: 2, y: 0, reason: 'inside the borders of the Zulus' },
-      { x: 3, y: 0, reason: 'outside your borders' },
+      { x: 3, y: 0, reason: 'outside the city’s borders' },
+      {
+        x: 4,
+        y: 0,
+        reason: 'inside the borders of a civilization you haven’t met',
+      },
     ]
   );
 

@@ -35,25 +35,33 @@ export class CityBuildSelectionWindow extends SelectionWindow {
       // In the engine's order, a heading over each section (#432), and a unit's numbers on its line (#381). One a rule
       //  would hold says so on its line (#970): after its turns, or, for the build the city is already waiting on, paid for,
       //  in their place.
+      //  A unit that carries others says how many.
       //  An item that makes gold in place of completing (Capitalization, M2c) says how much, and one a change to would
       //  lose shields (Civ2's change penalty) says how many, as the engine says it.
       buildOptions(cityBuild, available).map(
         ({ key, name, group, stats, cost, turns, goldPerTurn, hold, loss }) => {
-          const label =
-            goldPerTurn !== null
-              ? t('City.Build.build-gold', { item: name, count: goldPerTurn })
-              : t(stats ? 'City.Build.build-unit' : 'City.Build.build-item', {
-                  item: name,
-                  cost,
-                  turns,
-                  ...(stats ?? {}),
-                  ...(hold
-                    ? {
-                        context: hold.now ? 'waiting' : 'held',
-                        held: hold.text,
-                      }
-                    : {}),
-                });
+          const described =
+              goldPerTurn !== null
+                ? t('City.Build.build-gold', { item: name, count: goldPerTurn })
+                : t(stats ? 'City.Build.build-unit' : 'City.Build.build-item', {
+                    item: name,
+                    cost,
+                    turns,
+                    ...(stats ?? {}),
+                    ...(hold
+                      ? {
+                          context: hold.now ? 'waiting' : 'held',
+                          held: hold.text,
+                        }
+                      : {}),
+                  }),
+            label =
+              stats?.capacity === undefined
+                ? described
+                : t('City.Build.carries', {
+                    label: described,
+                    count: stats.capacity,
+                  });
 
           return {
             ...(group

@@ -22,6 +22,9 @@ i18next.addResources('en', 'default', {
   //  lose shields (Civ2's change penalty).
   'City.Build.build-gold_one': '{{- item}} ({{count, number}} gold per turn)',
   'City.Build.build-gold_other': '{{- item}} ({{count, number}} gold per turn)',
+  // A unit that carries others says how many.
+  'City.Build.carries_one': '{{- label}} – carries {{count, number}} unit',
+  'City.Build.carries_other': '{{- label}} – carries {{count, number}} units',
   'City.Build.change-loses_one':
     '{{- label}} – changing loses {{count, number}} shield',
   'City.Build.change-loses_other':
