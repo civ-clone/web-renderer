@@ -37,6 +37,7 @@ import { citySections } from '@civ-clone/ui-city/components/lib/citySections';
 import culture from '@civ-clone/ui-culture/art/culture.png';
 import espionage from './espionage';
 import mobilise from './mobilise';
+import resources from './resources';
 import tellToLeave from './tellToLeave';
 import { actionTargetNames } from '@civ-clone/ui-client/lib/unitActionPrompts';
 import { neighbourOrders } from '@civ-clone/ui-client/lib/unitActions';
@@ -101,6 +102,7 @@ export default (scope: GameScope): void => {
   });
   upgradeOrder(scope);
   espionage(scope);
+  resources(scope);
   mobilise(scope);
   tellToLeave(scope);
   // The orders of its guns, ships, aircraft, missiles, leaders and Workers. Those for a tile further off ask where (`distantOrders`).
@@ -181,7 +183,7 @@ export default (scope: GameScope): void => {
     scope.register(specialistKinds, name, {
       order,
       icon: `city/people_${sprite}`,
-      faces: { civ3: { male: face, female: `${face}-female` } },
+      faces: { civ3: face },
     })
   );
   scope.register(pluginArt, 'civ3-people', {

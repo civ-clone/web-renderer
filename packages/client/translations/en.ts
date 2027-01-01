@@ -152,17 +152,17 @@ i18next.addResources('en', 'default', {
   'City.Specialist.Scientist': 'Scientist',
   'City.Specialist.TaxCollector': 'Tax collector',
   'CustomizeWorld.area-range':
-    'From {{min, number}} to {{max, number}} squares in all.',
+    'From {{min, number}} to {{max, number}} tiles in all.',
   'CustomizeWorld.build': 'Build',
   'CustomizeWorld.even-height': 'This map grid needs an even height.',
   'CustomizeWorld.height-range':
-    'From {{min, number}} to {{max, number}} squares down.',
+    'From {{min, number}} to {{max, number}} tiles down.',
   'CustomizeWorld.max-coverage': 'Max coverage',
   'CustomizeWorld.players': 'Players',
   'CustomizeWorld.title': 'Customize world',
   'CustomizeWorld.whole-number': 'A whole number, 1 or more.',
   'CustomizeWorld.width-range':
-    'From {{min, number}} to {{max, number}} squares across.',
+    'From {{min, number}} to {{max, number}} tiles across.',
   'DifficultyWindow.level': '{{level}}',
   'DifficultyWindow.level_easiest': '{{level}} (easiest)',
   'DifficultyWindow.level_toughest': '{{level}} (toughest)',
@@ -356,7 +356,7 @@ i18next.addResources('en', 'default', {
     'What feeds a city’s people, and lets the city grow.',
   'Civilopedia.text.Yield-Production':
     'What a city builds its units, improvements and Wonders with.',
-  'Civilopedia.text.Yield-Trade': `What a city’s squares bring in, for your rates to split into ${yieldMark(
+  'Civilopedia.text.Yield-Trade': `What a city’s tiles bring in, for your rates to split into ${yieldMark(
     'Gold'
   )}Gold, ${yieldMark('Luxuries')}Luxuries and ${yieldMark(
     'Research'
@@ -608,7 +608,7 @@ i18next.addResources('en', 'default', {
   'NeighbourOrder.nothing': 'Nothing for now',
   'NeighbourOrder.where': '{{action}}: where?',
   'NeighbourOrder.there': '{{place}}: {{action}}',
-  'NeighbourOrder.square': 'The square at {{x}}, {{y}}',
+  'NeighbourOrder.square': 'The tile at {{x}}, {{y}}',
   // Attacking with less than a full move left, which the engine makes at reduced strength, as Civ1 and Civ2 ask.
   'PartialMoveAttack.title': 'Attack with part of a move?',
   'PartialMoveAttack.body':

@@ -58,7 +58,7 @@ i18next.addResources('en', 'default', {
   'GameSetup.map-group.size': 'Generated',
   'GameSetup.unit-passes': 'passes',
   'GameSetup.unit-share': 'of the map',
-  'GameSetup.unit-squares': 'squares',
+  'GameSetup.unit-squares': 'tiles',
   'GameSetup.watched': 'No one plays: you will watch the game.',
   'ReportTable.city': 'City',
   'ReportTable.CityStatus.build': 'Building',

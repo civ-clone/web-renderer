@@ -645,7 +645,7 @@ const run = async (): Promise<void> => {
   expect(
     'Civ2’s own',
     conditionText('civ2-world:no-river'),
-    'a square without a River'
+    'a tile without a River'
   );
   expect(
     'and an unknown one is its id',
@@ -1010,7 +1010,12 @@ const run = async (): Promise<void> => {
           asked.push(request.args()[0] as string);
 
           return request.args()[0] === 'Temple'
-            ? [{ type: 'upkeep', yield: gold, value: 1 }]
+            ? {
+                effects: [{ type: 'upkeep', yield: gold, value: 1 }],
+                leadsTo: [],
+              }
+            : request.args()[0] === 'Gunpowder'
+            ? { effects: [], leadsTo: [] }
             : null;
         }
 
@@ -1067,6 +1072,25 @@ const run = async (): Promise<void> => {
     null
   );
 
+  // What an advance leads to is without other civilizations' own units (#2613), as the worker answers.
+  const leadsToMusketman = (): boolean =>
+    inGame
+      .element()
+      .querySelector('.entry')!
+      .innerHTML.includes('data-key="Musketman"');
+
+  inGameModel.show('Gunpowder');
+
+  const atFirst = leadsToMusketman();
+
+  await wait();
+
+  expect(
+    'an entry leads to only what the player could have, once that’s answered',
+    [atFirst, leadsToMusketman()],
+    [true, false]
+  );
+
   inGame.close();
   new Civilopedia(new CivilopediaModel(inForceTransport, 'Temple')).close();
 
@@ -1075,6 +1099,7 @@ const run = async (): Promise<void> => {
   expect('and what applies is asked each time an entry is shown', asked, [
     'Temple',
     'Musketman',
+    'Gunpowder',
     'Temple',
   ]);
 
@@ -1309,12 +1334,12 @@ const run = async (): Promise<void> => {
     'a tile improvement says what it does on its squares, its yields first',
     text(roadHtml).split('What it does')[1]?.split('Requirements')[0],
     '+1 Trade on Desert and Grassland' +
-      '+50% Food on any land square, rounded down' +
-      'Land units move 3 squares along it for each move' +
+      '+50% Food on any land tile, rounded down' +
+      'Land units move 3 tiles along it for each move' +
       '2 turns of Settlers work on Desert and Grassland'
   );
   expect(
-    'and its squares link to their entries',
+    'and its tiles link to their entries',
     roadHtml.includes('data-key="Desert"'),
     true
   );
@@ -1354,7 +1379,7 @@ const run = async (): Promise<void> => {
           .split('What it does')[1]
           ?.split('Requirements')[0],
       whole =
-        'Each square gives 1 Trade' +
+        'Each tile gives 1 Trade' +
         '+1 Food with Irrigation' +
         '+1 Production with Mine' +
         '+1 Trade with Road' +
@@ -1442,12 +1467,12 @@ const run = async (): Promise<void> => {
     text(entryHtml(pollution, data))
       .split('What it does')[1]
       ?.split('Requirements')[0],
-    'Halves the Food of its square, rounded up' +
+    'Halves the Food of its tile, rounded up' +
       'Cities cause it from their shields' +
       'Cities cause it from their citizens, for each of Industrialization and Automobile you know' +
       'Settlers clean it up in 4 turns' +
       '2 turns of Settlers work on River, with BridgeBuilding' +
-      'On Swamp, turns the square into Grassland instead' +
+      'On Swamp, turns the tile into Grassland instead' +
       'Land units move along it for free'
   );
 
@@ -1525,13 +1550,13 @@ const run = async (): Promise<void> => {
     text(entryHtml(anarchy, data))
       .split('What it does')[1]
       ?.split('Requirements')[0],
-    '+50% Food on any water square, rounded down' +
+    '+50% Food on any water tile, rounded down' +
       'Follows a revolution, for 1 to 4 turns' +
       'Follows civil disorder that brings down a Democracy, for 2 to 8 turns' +
       'Can be discovered once every other advance is known, and again and again after that' +
       'When a unit defending here loses, the other units here survive' +
       'A Helicopter here doesn’t wear down' +
-      'Your land units on it within 3 squares of one of your cities don’t count as away, so cause no unhappiness' +
+      'Your land units on it within 3 tiles of one of your cities don’t count as away, so cause no unhappiness' +
       'A city risks it only when its shields and people together cause more than 20 pollution: the city screen shows only what’s beyond that' +
       'In its city there’s no allowance of 20: any pollution from the city’s people risks Pollution' +
       'A stack with a bomber here loses the cover that keeps all but fighters from attacking it' +
@@ -1546,7 +1571,7 @@ const run = async (): Promise<void> => {
     text(entryHtml(fortress, data))
       .split('What it does')[1]
       ?.split('Requirements')[0],
-    '+50% Food on its square, rounded down, in cities with a Supermarket' +
+    '+50% Food on its tile, rounded down, in cities with a Supermarket' +
       'Defense ×2 for land units here, outside a city, in place of being fortified, except against aircraft and units that ignore City Walls' +
       'Damaged units resting here recover 2 tenths of their hit points a turn, rather than 1' +
       '4 turns of Settlers work' +
@@ -1871,7 +1896,7 @@ const run = async (): Promise<void> => {
       ],
       [
         'GoldYieldWhat fills your treasury.Changed byTemple',
-        'TradeYieldWhat a city’s squares bring in, for your rates to split into Gold, Luxuries and Science.Changed byColossus',
+        'TradeYieldWhat a city’s tiles bring in, for your rates to split into Gold, Luxuries and Science.Changed byColossus',
         ['Temple'],
       ]
     );

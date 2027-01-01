@@ -15,6 +15,7 @@ import { BuildItem, CityBuild } from '@civ-clone/ui-protocol/types';
 import CityBuildChoice from '@civ-clone/ui-interface-modern/components/CityBuildChoice';
 import {
   CivilopediaEffect,
+  CivilopediaEntryInForce,
   CivilopediaEntry,
 } from '@civ-clone/ui-protocol/civilopedia';
 import { RequestFailed } from '@civ-clone/core-data-client/AbstractTransport';
@@ -706,7 +707,7 @@ const run = async (): Promise<void> => {
   throwing.close();
 
   // What applies to the player now (#2335): `null` for no one playing, `undefined` for a worker that can't say.
-  let inForce: CivilopediaEffect[] | null | undefined = null;
+  let inForce: CivilopediaEntryInForce | null | undefined = null;
 
   // The build list.
   const sent: any[] = [],
@@ -940,7 +941,7 @@ const run = async (): Promise<void> => {
   const paneWith = async (
     effects: CivilopediaEffect[] | null | undefined
   ): Promise<number> => {
-    inForce = effects;
+    inForce = effects && { effects, leadsTo: [] };
     inForceOf.length = 0;
 
     const pane = new CityBuildChoice(cityBuild, available, transport);

@@ -103,10 +103,7 @@ import {
   checkSavedRuleSets,
   ruleSetsData,
 } from './lib/ruleSets';
-import civilopediaData, {
-  entryEffectsInForce,
-  situationOf,
-} from './lib/civilopedia';
+import civilopediaData, { entryInForce } from './lib/civilopedia';
 import worldSizesData from './lib/worldSizes';
 import { MapToPlay } from '@civ-clone/core-world-generator/Rules/CivilizationAllowed';
 import { instance as aiClientRegistryInstance } from '@civ-clone/core-ai-client/AIClientRegistry';
@@ -1013,13 +1010,11 @@ export class Game implements IGame {
     // Every entry the civilopedia shows, with the requirement entries about it and a unit's numbers (#183).
     answer(transport, 'getCivilopedia', () => civilopediaData());
 
-    // An entry's effects as they stand for the player asking (#1310): none for an observer or before a game.
+    // An entry's effects, and what it leads to, as they stand for the player asking (#1310): none for an observer or before a game.
     answer(transport, 'getCivilopediaInForce', (key: string) => {
       const player = asking();
 
-      return player === null
-        ? null
-        : entryEffectsInForce(key, situationOf(player));
+      return player === null ? null : entryInForce(key, player);
     });
   }
 

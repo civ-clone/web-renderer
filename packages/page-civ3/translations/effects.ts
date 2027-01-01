@@ -119,6 +119,8 @@ i18next.addResources('en', 'default', {
     'Devastates a target up to {{value}} tiles away, and is used up',
   'Civilopedia.effect.nuclear_strike_world':
     'Devastates a target anywhere in the world, and is used up',
+  'Civilopedia.effect.submerged':
+    'Hidden at sea from other players, unless they run into it or have it in sight of a unit that finds submarines',
   'Civilopedia.effect.used_up': 'Is used up when it strikes',
   'Civilopedia.effect.extra_hit_points_one': '{{count}} more hit point',
   'Civilopedia.effect.extra_hit_points_other': '{{count}} more hit points',

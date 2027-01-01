@@ -182,19 +182,19 @@ i18next.addResources('en', 'default', {
   'Civilopedia.effect.protects_from_defeat_size':
     'The city loses no people when a defender is beaten',
   'Civilopedia.effect.protects_from_nuclear_attack_area':
-    'Stops nuclear attacks within {{radius}} squares',
+    'Stops nuclear attacks within {{radius}} tiles',
   'Civilopedia.effect.pollution_source_removed_production': `The city’s ${yieldMark(
     'Production'
   )}shields no longer cause pollution`,
   'Civilopedia.effect.tile_yield_land_producing':
-    '+{{value}} {{yield}} on each worked land square that already has {{yield}}',
+    '+{{value}} {{yield}} on each worked land tile that already has {{yield}}',
   'Civilopedia.effect.tile_yield_ocean':
-    '+{{value}} {{yield}} on each worked ocean square',
-  'Civilopedia.effect.tile_yield': '+{{value}} {{yield}} on each worked square',
+    '+{{value}} {{yield}} on each worked ocean tile',
+  'Civilopedia.effect.tile_yield': '+{{value}} {{yield}} on each worked tile',
   'Civilopedia.effect.tile_yield_percent_farmland':
-    '+{{percent}}% {{yield}} on Farmland and the city’s own square',
+    '+{{percent}}% {{yield}} on Farmland and the city’s own tile',
   'Civilopedia.effect.tile_yield_percent_roads':
-    '+{{percent}}% {{yield}} on squares with a road or railroad, and the city’s own square',
+    '+{{percent}}% {{yield}} on tiles with a road or railroad, and the city’s own tile',
   'Civilopedia.effect.acts_as': 'Has the effect of {{improvement}}',
   'Civilopedia.effect.veteran_units':
     'New military {{unit}} built here are veterans',
@@ -238,7 +238,7 @@ i18next.addResources('en', 'default', {
   // The Wonders' effects (#1196).
   'Civilopedia.effect.content_all': 'Makes every unhappy citizen content',
   'Civilopedia.effect.tile_yield_producing':
-    '+{{value}} {{yield}} on each worked square that already has {{yield}}',
+    '+{{value}} {{yield}} on each worked tile that already has {{yield}}',
   'Civilopedia.effect.happy_one': 'Makes {{count}} content citizen happy',
   'Civilopedia.effect.happy_other': 'Makes {{count}} content citizens happy',
   'Civilopedia.effect.military_unhappiness_one':
@@ -338,7 +338,7 @@ i18next.addResources('en', 'default', {
   'Civilopedia.effect.protects_from_lost_at_sea_units':
     'No {{unit}} of yours is ever lost at sea',
   'Civilopedia.effect.heals_nearby':
-    'Damaged {{unit}} within {{radius}} squares, for which this is the nearest city, recover {{value}} tenths of their hit points a turn more, rather than 1',
+    'Damaged {{unit}} within {{radius}} tiles, for which this is the nearest city, recover {{value}} tenths of their hit points a turn more, rather than 1',
   'Civilopedia.effect.repairs_allies':
     'An ally’s land unit that moves against the city is repaired {{value}} tenths of its hit points, rather than 1, and stays outside',
   'Civilopedia.effect.talks_peace':
@@ -373,7 +373,7 @@ i18next.addResources('en', 'default', {
     'Every civilization’s reputation recovers halfway when it’s built, to {{value}} at worst',
   'Civilopedia.effect.scope.world_reputation_recovers': '',
   // What a terrain gives and costs (#620).
-  'Civilopedia.effect.terrain_yield': 'Each square gives {{value}} {{yield}}',
+  'Civilopedia.effect.terrain_yield': 'Each tile gives {{value}} {{yield}}',
   'Civilopedia.effect.improvement_yield':
     '+{{value}} {{yield}} with {{improvement}}',
   'Civilopedia.effect.improvement_yield_negative':
@@ -406,14 +406,14 @@ i18next.addResources('en', 'default', {
   'Civilopedia.effect.squares.improvement_turns_other':
     '{{count}} turns of {{unit}} work on {{squares}}',
   'Civilopedia.effect.squares.converts_to':
-    'On {{squares}}, turns the square into {{terrain}} instead',
-  'Civilopedia.square.Land': 'any land square',
-  'Civilopedia.square.Water': 'any water square',
+    'On {{squares}}, turns the tile into {{terrain}} instead',
+  'Civilopedia.square.Land': 'any land tile',
+  'Civilopedia.square.Water': 'any water tile',
   // What a tile improvement does beyond its squares' yields (#1272), and what Pollution does (#621).
   'Civilopedia.effect.route_squares_one':
-    'Land units move {{count}} square along it for each move',
+    'Land units move {{count}} tile along it for each move',
   'Civilopedia.effect.route_squares_other':
-    'Land units move {{count}} squares along it for each move',
+    'Land units move {{count}} tiles along it for each move',
   'Civilopedia.effect.route_free': 'Land units move along it for free',
   // Civ1 v474.05's railroad: free from it onto a road too (#1339).
   'Civilopedia.effect.route_free_road':
@@ -423,7 +423,7 @@ i18next.addResources('en', 'default', {
   'Civilopedia.effect.removal_turns_other':
     '{{unit}} clean it up in {{count}} turns',
   'Civilopedia.effect.tile_yield_halved':
-    'Halves the {{yield}} of its square, rounded up',
+    'Halves the {{yield}} of its tile, rounded up',
   // The pages still empty after #1272 (#621): what Future Technology needs, and what leads to Anarchy.
   'Civilopedia.effect.needs_every_other_advance':
     'Can be discovered once every other advance is known, and again and again after that',
@@ -446,12 +446,12 @@ i18next.addResources('en', 'default', {
   'Civilopedia.effect.paradrop_from': 'Paratroopers can drop from here',
   'Civilopedia.effect.no_wear': 'A {{unit}} here doesn’t wear down',
   'Civilopedia.effect.not_away':
-    'Your {{unit}} on it within {{radius}} squares of one of your cities don’t count as away, so cause no unhappiness',
+    'Your {{unit}} on it within {{radius}} tiles of one of your cities don’t count as away, so cause no unhappiness',
   // Civilization II's tile improvements (#1272).
   'Civilopedia.effect.square_defence_multiplier':
     'Defense ×{{value}} for {{unit}} here, outside a city, in place of being fortified',
   'Civilopedia.effect.square_yield_percent':
-    '+{{percent}}% {{yield}} on its square, rounded down',
+    '+{{percent}}% {{yield}} on its tile, rounded down',
   'Civilopedia.effect.heals_resting':
     'Damaged units resting here recover {{value}} tenths of their hit points a turn, rather than 1',
   'Civilopedia.effect.refuels': 'Refuels {{unit}} here',
@@ -540,11 +540,11 @@ i18next.addResources('en', 'default', {
     'a spaceship that hasn’t been launched',
   // Where Civilization II's tile improvements can go.
   'Civilopedia.condition.irrigation-source':
-    'water, a River or Irrigation on or next to the square',
-  'Civilopedia.condition.river': 'a River on the square',
-  'Civilopedia.condition.no-river': 'a square without a River',
-  'Civilopedia.condition.no-fortress': 'a square without a Fortress',
-  'Civilopedia.condition.no-city': 'a square without a city',
+    'water, a River or Irrigation on or next to the tile',
+  'Civilopedia.condition.river': 'a River on the tile',
+  'Civilopedia.condition.no-river': 'a tile without a River',
+  'Civilopedia.condition.no-fortress': 'a tile without a Fortress',
+  'Civilopedia.condition.no-city': 'a tile without a city',
   'ScienceReport.progress_notresearching': '',
   'ScienceReport.progress_researching':
     '$t(Progress.body, { "progress": {{progress}}, "total": {{total}}, "turns": {{turns }} })',

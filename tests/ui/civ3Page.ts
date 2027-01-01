@@ -33,6 +33,12 @@ import addFormatters from '@civ-clone/ui-game/app/i18nFormatters';
 import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
 import { orderMarks } from '@civ-clone/ui-assets/lib/unitActionIcon';
 import page from '@civ-clone/ui-page-civ3/page';
+import resources, {
+  ToldResources,
+  openResources,
+  resourceLines,
+} from '@civ-clone/ui-page-civ3/resources';
+import { linksFrom } from '@civ-clone/ui-client/lib/noticeLinks';
 import {
   AgentOrder,
   ToldAgents,
@@ -1086,6 +1092,84 @@ const expect = (what: string, actual: unknown, expected: unknown): void => {
       windows().forEach((window) => window.remove());
     }
   }
+
+  // The page's own were taken away above.
+  const inGame = new GameScope();
+
+  resources(inGame);
+
+  // What they have of each resource, from the menu or from the notice that one has run out.
+  const held = { held: 0, lent: 0, borrowed: 0, unjoined: 0, ranOut: 0 },
+    holdings: ToldResources = {
+      resources: [
+        { ...held, name: 'Wine', kind: 'luxury', held: 2, lent: 1 },
+        { ...held, name: 'Iron', kind: 'strategic', ranOut: 1, unjoined: 2 },
+      ],
+    };
+
+  expect(
+    'each resource with its sources, and what there is to say of it',
+    resourceLines(holdings).map((line) =>
+      line.kind === 'table'
+        ? line.rows.map(({ cells }) => cells)
+        : 'text' in line
+        ? line.text
+        : line.kind
+    ),
+    [
+      'Each source our capital is joined to, by road, Harbor or Airport, supplies every city joined to it. One is enough to build with.',
+      'Strategic resources',
+      [
+        [
+          'Iron',
+          0,
+          [
+            { text: '1 deposit has run out', tone: 'negative' },
+            { text: '2 not joined to our capital', tone: 'negative' },
+          ],
+        ],
+      ],
+      'Luxuries',
+      [['Wine', 2, [{ text: '1 lent', tone: null }]]],
+    ]
+  );
+  expect(
+    'and says so where they know of none',
+    resourceLines({ resources: [] }),
+    [{ kind: 'text', text: 'We know of no resources yet.' }]
+  );
+
+  for (const look of ['classic', 'modern']) {
+    applyInterface(look, null);
+
+    const telling = { request: async () => holdings } as unknown as Transport,
+      [link] = linksFrom(
+        { key: 'Civ3.ran-out.gone' } as never,
+        { transport: telling } as never
+      );
+
+    link!.does!();
+    await settle();
+    // Opened twice, it's still there once.
+    await openResources(telling);
+
+    expect(
+      `the notice’s button opens the report (${look})`,
+      windows().map(({ textContent }) =>
+        /1 deposit has run out/.test(textContent!)
+      ),
+      [true]
+    );
+    windows().forEach((window) => window.remove());
+  }
+
+  expect(
+    'and no other notice has one',
+    linksFrom({ key: 'Civ3.disease' } as never, {} as never),
+    []
+  );
+
+  inGame.dispose();
 
   // Each mission has its words, and each way it can go.
   expect(
