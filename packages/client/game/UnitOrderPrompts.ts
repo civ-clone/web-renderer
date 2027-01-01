@@ -6,7 +6,7 @@ import { City, Tile, Unit, UnitAction } from '@civ-clone/ui-protocol/types';
 //  an order too, `AbortMove`, performed as they do where it's among what's offered, as it costs the move. It's never
 //  a choice of its own.
 //
-// An action asked for in `choose`, `chooseNeighbour` or `offerArrival` may need agreeing to as well, as `confirm` has
+// An action asked for in `choose`, `chooseDistant`, `chooseNeighbour` or `offerArrival` may need agreeing to as well, as `confirm` has
 //  it: an attack can break a treaty. The UI asks that itself before it calls `perform`.
 //
 // An answer may come to nothing, and nothing says so: things may have moved on since it was asked for. What's chosen for

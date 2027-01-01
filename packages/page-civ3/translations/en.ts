@@ -3,6 +3,9 @@ import yieldMark from '@civ-clone/ui-protocol/yieldMark';
 
 // What Civilization III has that no game here had before it, by class name, in our own words.
 
+const nation = (path: string): string =>
+  `$t(Generic.civilization-name.plural, { "civilization": "{{${path}.civilization._}}", "ns": "default" })`;
+
 // Units.
 i18next.addResources('en', 'unit', {
   // How seasoned a unit is, besides Veteran.
@@ -25,6 +28,8 @@ i18next.addResources('en', 'unit', {
   'Action.BuildBarricade.name': 'Build a barricade',
   'Action.Reconnaissance.name': 'Fly over and look',
   'Action.PrecisionStrike.name': 'Precision strike',
+  'Action.StealthAttack.name': 'Stealth attack',
+  'Action.StealthBombard.name': 'Stealth bombing',
   'Action.ArmyPillage.name': 'Pillage',
   'Busy.BuildingBarricade.name': 'Building a barricade',
   'Busy.BuildingBarricade.icon': 'F',
@@ -323,6 +328,17 @@ i18next.addResources('en', 'default', {
   'Actions.Mobilise.body':
     'Turn everything to making war? While a city builds a unit that fights, each tile it works that makes shields makes one more. But our cities can start only units and military buildings, and make half the culture. It lasts until we end a war with a peace, or an enemy of ours is destroyed. Mobilize?',
   'Actions.Mobilise.confirm': 'Mobilize',
+  // Telling another civilization to get its units off our land.
+  'Actions.TellToLeave.ask': `Ask the ${nation('player')} to leave our land`,
+  'Actions.TellToLeave.ask-body': `The ${nation(
+    'player'
+  )} have units on our land. Ask them to leave? They’ll think a little less of us, and may not do it. If armed units of theirs are still here next turn, we can order them to go.`,
+  'Actions.TellToLeave.ask-confirm': 'Ask them to leave',
+  'Actions.TellToLeave.order': `Order the ${nation('player')} off our land`,
+  'Actions.TellToLeave.order-body': `We have asked the ${nation(
+    'player'
+  )} to leave, and they still have armed units on our land. Order them off? They must leave or go to war with us, and they’ll think less of us for it.`,
+  'Actions.TellToLeave.order-confirm': 'Order them off',
   'City.people.raze': 'Raze the city',
   'City.people.raze-body':
     'The city will be gone for good, and any Wonders in it with it. Half its people, rounded down, become captured Workers, and every civilization that knows us will think less of us. It can be razed only on the turn it was taken. Raze it?',
@@ -414,9 +430,6 @@ i18next.addResources('en', 'default', {
   'GameOver.diplomacy.body_unknown':
     'The nations of the world elect a leader you never met, in {{year}}.',
 });
-
-const nation = (path: string): string =>
-  `$t(Generic.civilization-name.plural, { "civilization": "{{${path}.civilization._}}", "ns": "default" })`;
 
 // The name of the kind of thing at `path`, in the namespace it's named in.
 const named = (path: string, ns: string, prefix = ''): string =>
@@ -725,6 +738,18 @@ i18next.addResources('en', 'notification', {
   'Civ3.agent.theirs.expose-spy.body': `The ${nation(
     'rival'
   )} have found our spy, and sent them home.`,
+  'Civ3.trespass.asked.title': 'Asked to leave',
+  'Civ3.trespass.asked.body': `The ${nation(
+    'player'
+  )} ask us to take our units off their land. If armed units of ours stay, they may order them off.`,
+  'Civ3.trespass.left.title': 'They have done as we asked',
+  'Civ3.trespass.left.body': `The ${nation(
+    'player'
+  )} have taken every unit that could leave off our land.`,
+  'Civ3.trespass.we-left.title': 'Our units have left',
+  'Civ3.trespass.we-left.body': `Our units have left the land of the ${nation(
+    'player'
+  )}.`,
   'Civ3.colony.ours.title': 'A colony given up',
   'Civ3.colony.ours.body':
     'Our borders have reached one of our colonies, and it isn’t needed any more.',
@@ -863,6 +888,13 @@ i18next.addResources('en', 'notification', {
 
 // What a person is asked.
 i18next.addResources('en', 'default', {
+  'ChooseFromList.trespass.leave-or-fight.title': 'Ordered to leave',
+  'ChooseFromList.trespass.leave-or-fight.body': `The ${nation(
+    'data.player'
+  )} order our units off their land. Do we take them off it, or go to war?`,
+  'ChooseFromList.trespass.leave-or-fight.choice.false': 'Leave their land',
+  'ChooseFromList.trespass.leave-or-fight.choice.true': 'Go to war',
+  'ChoiceWindow.ChooseFromList.trespass.leave-or-fight.primary': '{{- choice}}',
   'ChooseFromList.research.free-advance.title': 'A free advance',
   'ChooseFromList.research.free-advance.body':
     'Our wise ones can teach us one advance at once. Which shall it be?',

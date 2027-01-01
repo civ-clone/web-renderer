@@ -4,12 +4,14 @@
 import './lib/seed';
 import '@civ-clone/ui-worker-client/Client/registerAdditionalData';
 import '@civ-clone/ui-worker-client/Game';
+import Fortify from '@civ-clone/base-unit-action-fortify/Fortify';
 import {
   Airport,
   Library,
 } from '@civ-clone/civ3/city-improvement/CityImprovements';
 import {
   Bomber,
+  Catapult,
   Helicopter,
   Infantry,
   StealthBomber,
@@ -22,6 +24,8 @@ import { Forest, Grassland, Sea, Tundra } from '@civ-clone/civ3/world/Terrains';
 import { Mine, Road } from '@civ-clone/civ3/world/TileImprovements';
 import type { ActionContext } from '@civ-clone/ui-worker-client/Client/actions/ActionContext';
 import { Airfield } from '@civ-clone/civ3/structures/Structures';
+import StealthBombard from '@civ-clone/civ3/bombard/StealthBombard';
+import StealthAttack from '@civ-clone/civ3/bombard/StealthAttack';
 import City from '@civ-clone/core-city/City';
 import CityBuild from '@civ-clone/core-city-build/CityBuild';
 import Client from '@civ-clone/core-client/Client';
@@ -304,6 +308,127 @@ const run = async (): Promise<void> => {
     goes(stealth, 'PrecisionStrike', theirs.tile()),
     true
   );
+
+  // Whom it picks out of a stack, which takes more than one to pick from.
+  expect(
+    'a stealth bombing isn’t offered on somebody alone',
+    [
+      goes(stealth, 'StealthBombard', seen.tile()),
+      additional(stealth, 'targetChoices'),
+    ],
+    [false, null]
+  );
+
+  const gun = new Catapult(null, them, seen.tile(), rules);
+
+  expect(
+    'and is on a stack, with the types there are to pick from, by the tile',
+    [
+      goes(stealth, 'StealthBombard', seen.tile()),
+      additional(stealth, 'targetChoices'),
+      additional(bomber, 'targetChoices'),
+    ],
+    [true, { StealthBombard: { '11,11': ['Warrior', 'Catapult'] } }, null]
+  );
+  expect(
+    'which go only with the unit the page asked about',
+    (unitWithoutActions(stealth).keys() as string[]).includes('targetChoices'),
+    false
+  );
+  expect(
+    'a stealth attack says whom it can pick',
+    additional(
+      new StealthAttack(home.tile(), seen.tile(), stealth, defaultGame),
+      'targets'
+    ),
+    ['Warrior', 'Catapult']
+  );
+
+  // Ordered on one that has gone by the time it's sent, both do nothing: nobody else is hit in its place.
+  {
+    const struck: unknown[] = [],
+      resent: boolean[] = [],
+      log = console.log,
+      [there] = defaultGame.playerWorlds
+        .getByPlayer(us)
+        .filter((tile) => tile.tile() === seen.tile()),
+      performed = StealthBombard.prototype.perform,
+      attacked = StealthAttack.prototype.perform,
+      fortified = Fortify.prototype.perform,
+      noted = function (this: object, choice?: unknown): void {
+        struck.push([this.constructor.name, choice]);
+      },
+      send = async (
+        unit: Unit,
+        unitAction: string,
+        choice: string
+      ): Promise<unknown> =>
+        handleActiveUnit(
+          {
+            actions: { setUnitWithActions: () => {} },
+            notifier: { notify: () => {} },
+            patches: {
+              unit: (sent: Unit) => resent.push(sent === unit),
+              city() {},
+              onTiles() {},
+            },
+            talks: { talkAfterAction: async () => {} },
+            view: { world: () => defaultGame.playerWorlds.getByPlayer(us) },
+          } as unknown as ActionContext,
+          {
+            choice,
+            name: 'ActiveUnit',
+            target: there!.id(),
+            unitAction,
+          } as any,
+          { value: () => unit } as any
+        ),
+      offered = stealth.actions;
+
+    StealthBombard.prototype.perform = noted;
+    StealthAttack.prototype.perform = noted;
+    console.log = (): void => {};
+
+    for (const [name, choice] of [
+      ['StealthBombard', 'Bomber'],
+      ['StealthBombard', 'Catapult'],
+    ]) {
+      await send(stealth, name!, choice!);
+    }
+
+    // A submarine's, which there's no sea here for.
+    stealth.actions = ((to: Tile) => [
+      new StealthAttack(home.tile(), to, stealth, defaultGame),
+    ]) as never;
+    await send(stealth, 'StealthAttack', 'Bomber');
+    await send(stealth, 'StealthAttack', 'Catapult');
+
+    // And where there is nothing left at all to choose from.
+    stealth.actions = ((to: Tile) => [
+      new Fortify(home.tile(), to, stealth, defaultGame.rules),
+    ]) as never;
+    Fortify.prototype.perform = noted;
+    await send(stealth, 'Fortify', 'Catapult');
+    Fortify.prototype.perform = fortified;
+
+    console.log = log;
+    StealthBombard.prototype.perform = performed;
+    StealthAttack.prototype.perform = attacked;
+    stealth.actions = offered;
+    expect('only whom it offers is struck', struck, [
+      ['StealthBombard', 'Catapult'],
+      ['StealthAttack', 'Catapult'],
+    ]);
+    expect('and the unit is sent again each time', resent, [
+      true,
+      true,
+      true,
+      true,
+      true,
+    ]);
+  }
+
+  gun.destroy();
 
   // How a computer player feels, as a report is told. It's never said of a person.
   remember(defaultGame, them, us, 'razed-our-city', 20);

@@ -262,13 +262,17 @@ export class ActiveUnitController {
         const pendingMove = this.#pendingMove,
           activeUnit = this.#activeUnit;
 
-        // Only for the unit it was asked for, this turn, still able to go there as the latest data has it.
+        // Only for the unit it was asked for, this turn, still able to go there, and to do there what was chosen of it, as
+        //  the latest data has it.
         if (
           picking !== this.#picking ||
           this.#waiting ||
           activeUnit?.id !== unit.id ||
           !targetedActions(activeUnit, action.to).some(
-            ({ _ }) => _ === actionName
+            ({ _, targets }) =>
+              _ === actionName &&
+              (action.choice === undefined ||
+                targets?.includes(action.choice) === true)
           ) ||
           pendingMove.pending() ||
           pendingMove.queued()

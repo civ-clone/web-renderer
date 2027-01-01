@@ -375,6 +375,28 @@ export const notifications: NotificationTable = [
         ? new Notification('Civ3.zone-shot.city', { city, unit }, true)
         : null,
   ],
+  // Ordered, and not asked, they are to answer as their turn starts.
+  [
+    'player:told-to-leave',
+    (
+      ctx: NotificationContext,
+      player: Player,
+      holder: Player,
+      isOrder: boolean
+    ) =>
+      !isOrder && ctx.view.owns(player)
+        ? new Notification('Civ3.trespass.asked', { player: holder })
+        : null,
+  ],
+  [
+    'units:withdrawn',
+    (ctx: NotificationContext, player: Player, holder: Player) =>
+      ctx.view.owns(holder)
+        ? new Notification('Civ3.trespass.left', { player }, true)
+        : ctx.view.owns(player)
+        ? new Notification('Civ3.trespass.we-left', { player: holder }, true)
+        : null,
+  ],
   [
     'player:resettled',
     (ctx: NotificationContext, player: Player) =>

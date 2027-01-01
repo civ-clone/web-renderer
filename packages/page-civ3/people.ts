@@ -79,16 +79,39 @@ export const civilEngineer: Person = {
   ],
 };
 
-/** `person` as a picture. */
-export const drawPerson = ({
-  colours,
-  rows,
-}: Person): Promise<CanvasImageSource> => {
+/** A boundary stone, and the way out past it: somebody told to leave. */
+export const wayOut: Person = {
+  colours: { ...shared, G: '#8b93a0', L: '#b9c0ca', R: '#e2483a' },
+  rows: [
+    '................',
+    '..KKKK..........',
+    '.KLLLGK.........',
+    '.KLGGGK...KK....',
+    '.KLGGGK...KRK...',
+    '.KLGGGKKKKKRRK..',
+    '.KLGGGKRRRRRRRK.',
+    '.KLGGGKRRRRRRRRK',
+    '.KLGGGKRRRRRRRK.',
+    '.KLGGGKKKKKRRK..',
+    '.KLGGGK...KRK...',
+    '.KLGGGK...KK....',
+    '.KLGGGK.........',
+    'KKKKKKKK........',
+    'KGGGGGGK........',
+    'KKKKKKKK........',
+  ],
+};
+
+/** `person` as a picture, 16 wide and standing on the bottom edge. */
+export const drawPerson = (
+  { colours, rows }: Person,
+  height = 32
+): Promise<CanvasImageSource> => {
   const canvas = document.createElement('canvas'),
     context = canvas.getContext('2d')!;
 
   canvas.width = 16;
-  canvas.height = 32;
+  canvas.height = height;
   rows.forEach((row, y) =>
     [...row].forEach((letter, x) => {
       const colour = colours[letter];

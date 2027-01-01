@@ -10,7 +10,10 @@ import '@civ-clone/ui-tileset-civ1';
 import { City } from '@civ-clone/ui-protocol/types';
 import { GameScope } from '@civ-clone/ui-platform/lib/registry';
 import { citySections } from '@civ-clone/ui-city/components/lib/citySections';
-import { applyInterface } from '@civ-clone/ui-platform/lib/interfaceMode';
+import {
+  applyInterface,
+  currentInterface,
+} from '@civ-clone/ui-platform/lib/interfaceMode';
 import i18next from 'i18next';
 import addFormatters from '@civ-clone/ui-game/app/i18nFormatters';
 import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
@@ -31,11 +34,23 @@ import type { ShownLine } from '@civ-clone/ui-client/lib/shownLines';
 import { peopleOrderLines } from '@civ-clone/ui-page-civ3/peopleOrders';
 import { activatePlayerAction } from '@civ-clone/ui-client/lib/playerActionBehaviours';
 import { messages } from '@civ-clone/ui-client/lib/messages';
+import { choiceList } from '@civ-clone/ui-client/lib/choiceList';
+import {
+  actionTargetNames,
+  performWithPrompts,
+} from '@civ-clone/ui-client/lib/unitActionPrompts';
+import {
+  neighbourOrders,
+  targetedActions,
+} from '@civ-clone/ui-client/lib/unitActions';
 import { playerActions } from '@civ-clone/ui-client/lib/playerActions';
 import { attitudeName } from '@civ-clone/ui-client/lib/relations';
 import { noticeText } from '@civ-clone/ui-client/lib/noticeText';
 import { specialistKinds } from '@civ-clone/ui-client/lib/specialists';
 import { unitLabel } from '@civ-clone/ui-client/lib/unitLabel';
+import ActiveUnitController from '@civ-clone/ui-client/game/ActiveUnitController';
+import unitOrderWindows from '@civ-clone/ui-game/lib/unitOrderWindows';
+import { topologyFor } from '@civ-clone/ui-client/lib/topologyFor';
 import { unitActionKeys } from '@civ-clone/ui-client/lib/unitActionKeys';
 
 const failures: string[] = [];
@@ -135,6 +150,8 @@ const expect = (what: string, actual: unknown, expected: unknown): void => {
       'FoundColony',
       'Reconnaissance',
       'PrecisionStrike',
+      'StealthAttack',
+      'StealthBombard',
       'ArmyPillage',
       'BuildOutpost',
       'BuildRadarTower',
@@ -150,6 +167,7 @@ const expect = (what: string, actual: unknown, expected: unknown): void => {
       'RazeCity',
       'AbandonCity',
       'Mobilise',
+      'TellToLeave',
     ].map((name) => playerActions.get(name)?.panel ?? null),
     citySections.get('people') !== undefined,
     unitActionKeys.get('UpgradeUnit')?.key ?? null,
@@ -173,13 +191,22 @@ const expect = (what: string, actual: unknown, expected: unknown): void => {
       ['C', true],
       ['V', true],
       ['X', true],
+      ['T', true],
+      ['T', true],
       ['P', true],
       ['O', true],
       ['T', true],
       ['E', true],
       ['F', true],
     ],
-    ['elsewhere', 'elsewhere', 'elsewhere', 'elsewhere', 'secondary'],
+    [
+      'elsewhere',
+      'elsewhere',
+      'elsewhere',
+      'elsewhere',
+      'secondary',
+      'secondary',
+    ],
     true,
     'U',
     [40, 50],
@@ -231,6 +258,126 @@ const expect = (what: string, actual: unknown, expected: unknown): void => {
     'Mobilize for war',
     ['action', { name: 'Mobilise', id: 'Player-1' }],
   ]);
+
+  // Whom it's said to, and whether as an order.
+  const told = ['ask', 'order'].flatMap((how) => {
+    ordered.length = 0;
+    activatePlayerAction(
+      {
+        _: 'TellToLeave',
+        telling: { id: 'Player-2', isOrder: how === 'order' },
+        value: { id: 'Player-3', civilization: { _: 'Korean' } },
+      } as never,
+      {
+        portal: {} as never,
+        player: { id: 'Player-1' } as never,
+        transport: {
+          send: (...args: unknown[]) => ordered.push(args),
+        } as unknown as Transport,
+      }
+    );
+
+    return [...ordered];
+  });
+
+  expect('telling them to leave is asked about, and says whom', told, [
+    'Ask the Koreans to leave our land',
+    ['action', { name: 'TellToLeave', id: 'Player-2' }],
+    'Order the Koreans off our land',
+    ['action', { name: 'TellToLeave', id: 'Player-2' }],
+  ]);
+  expect(
+    'whoever orders us off is named as it is put to us',
+    i18next.t('ChooseFromList.trespass.leave-or-fight.body', {
+      data: { player: { civilization: { _: 'Korean' } } },
+    }),
+    'The Koreans order our units off their land. Do we take them off it, or go to war?'
+  );
+  expect(
+    'a stealth attack is an order for the tile beside it, on a type of unit',
+    [
+      neighbourOrders.has('StealthAttack'),
+      ...['StealthAttack', 'StealthBombard'].map((name) =>
+        actionTargetNames.get(name)?.('ModernArmor')
+      ),
+    ],
+    [true, 'Modern Armor', 'Modern Armor']
+  );
+
+  {
+    // Chosen from a list where there's more than one, for a tile further off as for one beside it.
+    const tile = { id: 'Tile-2', x: 5, y: 5 },
+      unit = {
+        _: 'StealthBomber',
+        id: 'Unit-1',
+        moves: { value: 1 },
+        tile: { id: 'Tile-1', x: 3, y: 3 },
+        actionTargets: { StealthBombard: [tile] },
+        targetChoices: {
+          StealthBombard: { '5,5': ['Warrior', 'Catapult'] },
+        },
+      } as never,
+      [order] = targetedActions(unit, tile as never),
+      listed: string[][] = [],
+      chosen: unknown[] = [],
+      list = choiceList.current(),
+      filled = currentInterface().slots.choiceList;
+
+    choiceList.provide(filled, ((
+      _title: string,
+      rows: { label: string; value: string }[],
+      onChoose: (value: string) => void
+    ) => {
+      listed.push(rows.map(({ label }) => label));
+      onChoose(rows[1]!.value);
+
+      return { close: () => {}, on: () => {} };
+    }) as never);
+
+    performWithPrompts(unit, order!, [order!], (action) =>
+      chosen.push([action._, action.choice])
+    );
+    expect(
+      'whom to bomb is asked, by name',
+      [listed, chosen],
+      [[['Warrior', 'Catapult']], [['StealthBombard', 'Catapult']]]
+    );
+
+    // From its button, or its key, as a player gives it: the tile is picked, and then whom to bomb there is asked.
+    const orders: unknown[] = [],
+      bomber = { ...(unit as object), actions: [], actionsForNeighbours: {} },
+      controller = new ActiveUnitController({
+        arrivalClosed: () => {},
+        data: () => ({ player: { units: [bomber] } }),
+        haltedUnits: {},
+        map: { setActiveUnit: () => {}, showActiveUnit: () => {} },
+        options: { get: (_key: string, fallback: unknown) => fallback },
+        portal: { isVisible: () => true, render() {}, setCenter() {} },
+        scheduleRender: () => {},
+        showUnitDetails: () => {},
+        transport: {
+          send: (name: string, order: any) =>
+            name === 'action' &&
+            orders.push([order.unitAction, order.target, order.choice]),
+        },
+        prompts: unitOrderWindows({
+          pickTile: (_accept, onPick) => onPick(tile as never),
+        }),
+        world: {
+          get: () => tile,
+          tiles: () => [tile],
+          topology: () => topologyFor({ width: 9, height: 9 }),
+        },
+      } as never);
+
+    controller.apply(bomber as never);
+    controller.act('Unit-1', 'StealthBombard');
+    expect('and from its button', orders, [
+      ['StealthBombard', 'Tile-2', 'Catapult'],
+    ]);
+    choiceList.provide(filled, list);
+  }
+
   scope.dispose();
   expect('left with the game', registered(), [
     [
@@ -250,8 +397,10 @@ const expect = (what: string, actual: unknown, expected: unknown): void => {
       [null, false],
       [null, false],
       [null, false],
+      [null, false],
+      [null, false],
     ],
-    [null, null, null, null, null],
+    [null, null, null, null, null, null],
     false,
     null,
     [null, null],
@@ -359,6 +508,21 @@ const expect = (what: string, actual: unknown, expected: unknown): void => {
         'Seoul is no more. Workers taken from its people: 2.',
       ],
       ['abandoned', { city }, 'Everybody has left Seoul.'],
+      [
+        'trespass.asked',
+        { player: { civilization: { _: 'Korean' } } },
+        'The Koreans ask us to take our units off their land. If armed units of ours stay, they may order them off.',
+      ],
+      [
+        'trespass.left',
+        { player: { civilization: { _: 'Korean' } } },
+        'The Koreans have taken every unit that could leave off our land.',
+      ],
+      [
+        'trespass.we-left',
+        { player: { civilization: { _: 'Korean' } } },
+        'Our units have left the land of the Koreans.',
+      ],
       [
         'demobilised',
         {},

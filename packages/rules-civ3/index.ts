@@ -22,6 +22,8 @@ import {
 import {
   actionTargets,
   pillageTargets,
+  stealthChoices,
+  targetChoices,
   undiscoveredTargets,
 } from './AdditionalData/actionTargets';
 import peopleOrders from './AdditionalData/peopleOrders';
@@ -71,6 +73,9 @@ import SpiesWatchedFor from '@civ-clone/civ3/espionage/Records/SpiesWatchedFor';
 import { handleSendAgent } from './espionage';
 import { Mobilise } from '@civ-clone/civ3/mobilisation/PlayerActions';
 import { handleMobilise } from './actions/mobilise';
+import { TellToLeave } from '@civ-clone/civ3/trespass/PlayerActions';
+import { handleTellToLeave } from './actions/tellToLeave';
+import telling from './AdditionalData/telling';
 import autoBuild from '@civ-clone/civ3/city/lib/autoBuild';
 import { civilDisorder } from '@civ-clone/civ3/city-happiness/lib/cityStatus';
 import civilDisorderDeclared from './AdditionalData/civilDisorderDeclared';
@@ -97,6 +102,7 @@ export const civ3Rules: WorkerRules = {
     [AbandonCity, handleAbandonCity],
     [SendAgent, handleSendAgent],
     [Mobilise, handleMobilise],
+    [TellToLeave, handleTellToLeave],
   ],
   // What a computer player took in an exchange of knowledge (#453), which meetings were a Diplomat's audience, which
   //  the meeting clock reads (#1797), who has fought whom and a leader's calls to war (#1788), and the spies planted and
@@ -218,6 +224,9 @@ export const register = (): void => {
     actionTargets(),
     undiscoveredTargets(),
     pillageTargets(),
+    targetChoices(),
+    ...stealthChoices(),
+    telling(),
     peopleOrders(),
     nationality()
   );

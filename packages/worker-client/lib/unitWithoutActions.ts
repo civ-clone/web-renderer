@@ -11,12 +11,13 @@ class UnitWithoutActions {}
 
 // `actionTargets` too, an AdditionalData key (the distant squares a rule set's long-range orders reach, M2b): the same
 //  kind of answer as `actions`, asked of every square in range. And `undiscoveredTargets`, where those are that the
-//  player hasn't discovered.
+//  player hasn't discovered, and `targetChoices`, what there is to choose from at each.
 const omitted = [
     'actions',
     'actionsForNeighbours',
     'actionTargets',
     'undiscoveredTargets',
+    'targetChoices',
   ],
   // Each unit's stand-in, with how many keys the unit had when it was made.
   standIns: WeakMap<Unit, [Unit, number]> = new WeakMap(),

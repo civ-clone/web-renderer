@@ -600,6 +600,21 @@ const mapStays = async (): Promise<void> => {
   expect('and sent with what was chosen', sent(), ['A Pillage tile-0 Road']);
 }
 
+// A long-range order with something to choose where it goes: only what's still there.
+{
+  const bomber = makeUnit('A', 0, {
+      actionTargets: { StealthBombard: [tiles[3]] },
+      targetChoices: { StealthBombard: { '3,0': ['Warrior'] } },
+    }),
+    { asked, controller, sent } = setup([bomber]);
+
+  controller.act('A', 'StealthBombard');
+  asked[0]!.answer(act('StealthBombard', 0, 3, { choice: 'Catapult' }));
+  expect('one that has gone since is not ordered', sent(), []);
+  asked[0]!.answer(act('StealthBombard', 0, 3, { choice: 'Warrior' }));
+  expect('one still there is', sent(), ['A StealthBombard tile-3 Warrior']);
+}
+
 // A long-range order.
 {
   const paratrooper = makeUnit('A', 0, {

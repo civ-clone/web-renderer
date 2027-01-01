@@ -133,7 +133,7 @@ export class UnitCardActions extends Element {
       this.element().append(section);
 
       listed.forEach(
-        ({ action, name, label, key: typed, forNeighbour, index }) => {
+        ({ action, name, label, key: typed, asksWhere, index }) => {
           const key = typed === null ? null : keyName(typed),
             actionButton = button('<canvas width="16" height="16"></canvas>', {
               variant: 'icon',
@@ -149,10 +149,10 @@ export class UnitCardActions extends Element {
           }));
 
           // Through the same windows as the keys: pillaging a treaty partner's land asks first (#287). An order for a
-          //  square beside the unit is asked for by name, and its windows are opened once its square is known
-          //  (`orderNeighbour`).
+          //  tile still to be chosen is asked for by name, and its windows are opened once its tile is known
+          //  (`orderNeighbour`, `chooseTarget`).
           actionButton.addEventListener('click', () =>
-            forNeighbour
+            asksWhere
               ? this.#act(unit.id, name)
               : performWithPrompts(unit, action, actions, (chosen) =>
                   this.#act(unit.id, chosen._, chosen.choice)

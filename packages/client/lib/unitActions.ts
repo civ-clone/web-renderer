@@ -149,6 +149,10 @@ export const targetedActions = (unit: Unit, tile: Tile): UnitAction[] =>
         id: '',
         from: unit.tile,
         to: tile,
+        // What there is to choose from there, for an order that offers a choice.
+        ...(unit.targetChoices?.[name]?.[`${tile.x},${tile.y}`]
+          ? { targets: unit.targetChoices[name]![`${tile.x},${tile.y}`] }
+          : {}),
       })
     );
 

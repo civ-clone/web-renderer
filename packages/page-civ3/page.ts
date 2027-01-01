@@ -14,6 +14,7 @@ import {
   radarTowerMark,
   rebaseMark,
   scienceMark,
+  stealthMark,
 } from './orders';
 import {
   orderMarks,
@@ -34,11 +35,14 @@ import { citySections } from '@civ-clone/ui-city/components/lib/citySections';
 import culture from '@civ-clone/ui-culture/art/culture.png';
 import espionage from './espionage';
 import mobilise from './mobilise';
+import tellToLeave from './tellToLeave';
+import { actionTargetNames } from '@civ-clone/ui-client/lib/unitActionPrompts';
+import { neighbourOrders } from '@civ-clone/ui-client/lib/unitActions';
 import heldByRows from '@civ-clone/ui-culture/heldBy';
 import { pluginArt, spriteAliases } from '@civ-clone/ui-assets/lib/pluginArt';
 import { playerName } from '@civ-clone/ui-client/lib/interactionLabels';
 import { drawStructure, structureTiles, structures } from './structures';
-import { civilEngineer, drawPerson, policeman } from './people';
+import { civilEngineer, drawPerson, policeman, wayOut } from './people';
 import { specialistKinds } from '@civ-clone/ui-client/lib/specialists';
 import { unitActionGroups } from '@civ-clone/ui-client/lib/unitCard';
 import { spaceshipLooks } from '@civ-clone/ui-client/lib/spaceship';
@@ -87,6 +91,7 @@ export default (scope: GameScope): void => {
   upgradeOrder(scope);
   espionage(scope);
   mobilise(scope);
+  tellToLeave(scope);
   // The orders of its guns, ships, aircraft, missiles, leaders and Workers. Those for a tile further off ask where (`distantOrders`).
   (
     [
@@ -101,6 +106,8 @@ export default (scope: GameScope): void => {
       ['StartAgeOfScience', 'A', scienceMark],
       ['Reconnaissance', 'V', lookMark],
       ['PrecisionStrike', 'X', preciseMark],
+      ['StealthAttack', 'T', stealthMark],
+      ['StealthBombard', 'T', stealthMark],
       ['ArmyPillage', 'P', bombardMark],
       ['BuildOutpost', 'O', outpostMark],
       ['BuildRadarTower', 'T', radarTowerMark],
@@ -115,6 +122,14 @@ export default (scope: GameScope): void => {
       { type: 'mark', mark: `civ3-${name}` },
     ]);
   });
+  // At a tile beside it, which it doesn't move into: from its button, as moving there attacks whoever defends.
+  scope.register(neighbourOrders, 'StealthAttack', true);
+  // Each of whom they pick from is a type of unit.
+  (['StealthAttack', 'StealthBombard'] as const).forEach((name) =>
+    scope.register(actionTargetNames, name, (target) =>
+      plainText(`${target}.name`, { defaultValue: target, ns: 'unit' })
+    )
+  );
   // What Workers do to the land is listed with the rest of that.
   (
     [
@@ -148,6 +163,7 @@ export default (scope: GameScope): void => {
     sprites: {
       'city/people_civil_engineer': () => drawPerson(civilEngineer),
       'city/people_policeman': () => drawPerson(policeman),
+      'actions/tell_to_leave': () => drawPerson(wayOut, 16),
     },
   });
   structureTiles.forEach(([packs, width, height, dot]) =>

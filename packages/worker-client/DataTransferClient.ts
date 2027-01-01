@@ -525,7 +525,9 @@ export class DataTransferClient extends Client implements IClient {
 
         this.#sendDecided();
       });
-    } else if ((meta.key() as string) === 'research.free-advance') {
+    } else if (
+      ['research.free-advance', 'trespass.leave-or-fight'].includes(meta.key())
+    ) {
       void answer.then(() => this.#sendDecided());
     }
 
@@ -642,6 +644,11 @@ export class DataTransferClient extends Client implements IClient {
     // Whether to raze a city just taken (Civilization III): kept, as it can still be razed that turn and never be had back.
     if (key === 'city.raze') {
       return Promise.resolve(false as Answer);
+    }
+
+    // Whether to go to war sooner than leave another's land (Civilization III): not for somebody who isn't there.
+    if (key === 'trespass.leave-or-fight') {
+      return Promise.resolve(null as Answer);
     }
 
     // Whom to vote for in the United Nations (Civilization III): nobody, as their vote could lose them the game.

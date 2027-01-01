@@ -10,7 +10,14 @@ import {
   Nationalism,
 } from '@civ-clone/civ3/science/Advances';
 import { Temple } from '@civ-clone/civ3/city-improvement/CityImprovements';
+import { Contact } from '@civ-clone/civ3/diplomacy/Interactions';
+import { Warrior } from '@civ-clone/civ3/unit/Units';
+import { answerOrder, tellToLeave } from '@civ-clone/civ3/trespass/lib/telling';
+import { dependenciesOf } from '@civ-clone/civ3/diplomacy/registerRules';
+import { holderOf } from '@civ-clone/core-territory/TileOwner';
+import { makePeace } from '@civ-clone/civ3/diplomacy/lib/declareWar';
 import City from '@civ-clone/core-city/City';
+import Tile from '@civ-clone/core-world/Tile';
 import { Client } from '@civ-clone/core-client/Client';
 import DataTransferClient from '@civ-clone/ui-worker-client/DataTransferClient';
 import FillGenerator from '@civ-clone/simple-world-generator/tests/lib/FillGenerator';
@@ -209,6 +216,66 @@ const run = async (): Promise<void> => {
   await order('Mobilise', us);
   expect('mobilising halves the culture', made() < before, true);
   expect('on the page too', culture(), made());
+
+  // Units on another's land at peace: asked to leave, then ordered, and gone once whoever they're with says so.
+  if (!defaultGame.interactions.getByPlayers(us, them).length) {
+    defaultGame.interactions.register(new Contact(us, them, defaultGame.rules));
+  }
+
+  makePeace(dependenciesOf(defaultGame), us, them);
+
+  const near = (city: City, player: typeof us): Warrior =>
+      new Warrior(
+        null,
+        player,
+        city
+          .tile()
+          .getNeighbours()
+          .find((tile) => holderOf(tile) === city.player())!,
+        defaultGame.rules
+      ),
+    theirCity = defaultGame.cities.getByPlayer(them)[0]!,
+    stray = near(ours, them),
+    resolve = (value: any): any => page.objects[value?.['#ref']] ?? value,
+    telling = (): unknown[] =>
+      (page.objects[us.id()].actions ?? [])
+        .map(resolve)
+        .filter((action: any) => action._ === 'TellToLeave')
+        .map((action: any) => resolve(action.telling));
+
+  client.flush();
+  await wait(100);
+  // What the worker refuses is answered with what there is to do.
+  await order('TellToLeave', us);
+  expect('they can be asked to leave', telling(), [
+    { id: them.id(), isOrder: false },
+  ]);
+  await order('TellToLeave', them);
+  expect('and once asked, not again that turn', telling(), []);
+  stray.destroy();
+
+  const guest = near(theirCity, us),
+    from = guest.tile(),
+    placeOf = ({ x, y }: any): string => `${x},${y}`,
+    place = (tile: Tile): string => `${tile.x()},${tile.y()}`,
+    onTile = (): string =>
+      placeOf(resolve(page.objects[guest.id()]?.tile) ?? {});
+
+  tellToLeave(them, us, defaultGame);
+  defaultGame.turn.increment();
+  tellToLeave(them, us, defaultGame);
+  client.flush();
+  await wait(100);
+  expect('it is on their land', onTile(), place(from));
+  void answerOrder(us, them, defaultGame);
+  await wait(100);
+  expect(
+    'whoever is ordered off is asked',
+    await answer(false),
+    'trespass.leave-or-fight'
+  );
+  expect('and it goes', holderOf(guest.tile()) === them, false);
+  expect('on the page too', onTile(), place(guest.tile()));
 
   finished = true;
 

@@ -2,8 +2,10 @@ import { Tile, Unit, UnitAction } from '@civ-clone/ui-protocol/types';
 import {
   actionLabel,
   buttonActions,
+  distantOrders,
   isNeighbourOrder,
   nameOf,
+  unitActions,
 } from './unitActions';
 import { unitDetailsFor, unitDetailsSignature } from './unitDetailRows';
 import { keyForAction } from './unitActionKeys';
@@ -220,10 +222,10 @@ export type UnitButton = {
   key: string | null;
   group: UnitButtonGroup;
   /**
-   * An order for a tile beside the unit: asked for by name alone, as which tile is still to be chosen, and whatever it
-   *  needs agreed is asked once it is. Others may need a tile chosen too, though aimed at the unit's own (a paradrop).
+   * An order for a tile beside the unit, or a long-range one (a paradrop): asked for by name alone, as which tile is still to
+   *  be chosen, and whatever it needs agreed is asked once it is.
    */
-  forNeighbour: boolean;
+  asksWhere: boolean;
 };
 
 /** The active unit's buttons: its own actions as the engine orders them, then those far off, then those beside it. */
@@ -239,7 +241,10 @@ export const unitButtons = (unit: Unit | null): UnitButton[] =>
           label: actionLabel(action),
           key: keyForAction(name),
           group: unitActionGroups.get(name)?.group ?? 'special',
-          forNeighbour: isNeighbourOrder(unit, action),
+          asksWhere:
+            isNeighbourOrder(unit, action) ||
+            (distantOrders(unit).includes(name) &&
+              !unitActions(unit).includes(action)),
         };
       });
 
