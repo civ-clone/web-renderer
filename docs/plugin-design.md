@@ -796,6 +796,12 @@ size})` straight after the unit and its letter, in a square at the tile's top ri
   `@civ-clone/ui-client/lib/drawnIcons` draw in the built-in tokens' style. A built-in yield keeps its own drawing.
 - **What a unit is said to be.** `unitStateTexts` in `@civ-clone/ui-client/lib/unitLabel` holds functions of a unit, each
   giving a text to show with its state on its card and in lists, or `null` where there's nothing to say of it.
+- **What a unit has from where it stands.** For a campaign or scenario whose battles are base-battle's, its page part calls
+  `showBattleStanding(scope, { <formation>: <key of its name> })` from `@civ-clone/ui-client/lib/battleStanding`: a banner on
+  each leader, a pale one on each unit beside one, and what each gains beside its state. Its rules register base-battle's
+  `standingData`, and its worker part sends the units round a move, an arrival or a death again (`tilesChangedBy` with
+  `standingTiles` and `ours`), keeps `led` and `sheltered` to their own player (`ownerOnly`), and shows `leads` to everyone
+  (`foreign.Unit.data`). `@civ-clone/ui-norman-conquest` is the example.
 - **Specialists.** How the city screen draws each kind of specialist is `specialistKinds` in
   `@civ-clone/ui-client/lib/specialists`, by the engine's class name for it: `{order, icon, womanIcon?, face?, faces?}`.
   `order` places it among the city's specialists, and so which number key picks it: the Entertainer is 10, the Tax
