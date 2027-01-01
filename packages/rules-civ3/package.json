@@ -30,6 +30,7 @@
     "@civ-clone/base-unit-action-rules": "^0.1.14",
     "@civ-clone/base-unit-action-upgrade": "*",
     "@civ-clone/civ3": "*",
+    "@civ-clone/core-agreement": "^0.1.0",
     "@civ-clone/core-city": "^0.1.31",
     "@civ-clone/core-city-improvement": "^0.1.7",
     "@civ-clone/core-civilization": "^0.1.11",

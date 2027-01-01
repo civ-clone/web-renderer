@@ -38,6 +38,9 @@ import Deal from '@civ-clone/core-deal/Deal';
 import Negotiation from '@civ-clone/core-diplomacy/Negotiation';
 import PeaceTerm from '@civ-clone/base-deal-term-peace/PeaceTerm';
 import { contributedBreaks } from '@civ-clone/ui-worker-client/contributions';
+import JoinWar from '@civ-clone/library-diplomacy/Proposals/JoinWar';
+import JoinWarWithGift from '@civ-clone/library-diplomacy/Proposals/JoinWarWithGift';
+import Gold from '@civ-clone/base-city-yield-gold/Gold';
 import OfferPeace from '@civ-clone/library-diplomacy/Proposals/OfferPeace';
 import { Contact } from '@civ-clone/civ3/diplomacy/Interactions';
 import FillGenerator from '@civ-clone/simple-world-generator/tests/lib/FillGenerator';
@@ -604,6 +607,55 @@ const run = async (): Promise<void> => {
       [[ally.civilization().sourceClass().name], []]
     );
     defaultGame.extension(agreements).unregister(alliance);
+
+    // A leader's call to war, on somebody we have something agreed with, and while allied against the caller.
+    const target = addPlayer(defaultGame, world),
+      name = (player: Player): string =>
+        player.civilization().sourceClass().name,
+      called = (gift: boolean): unknown => {
+        const negotiation = new Negotiation(them, us, rules);
+
+        return additional(
+          new Accept(
+            us,
+            gift
+              ? new JoinWarWithGift(
+                  target,
+                  new Gold(50),
+                  them,
+                  negotiation,
+                  rules
+                )
+              : new JoinWar(target, them, negotiation, rules),
+            rules
+          ),
+          'breaks'
+        );
+      },
+      unagreed = [called(false), called(true)],
+      passage = new Agreement(
+        us,
+        target,
+        [new AllianceAgainstTerm(us, target, ally)],
+        20,
+        1
+      );
+
+    defaultGame.extension(agreements).register(passage);
+
+    const agreed = [called(false), called(true)];
+
+    defaultGame.extension(agreements).register(alliance);
+    expect(
+      'answering a call to war says whom it breaks an agreement with, the one it is on among them',
+      [unagreed, agreed, called(true)],
+      [
+        [[], []],
+        [[name(target)], [name(target)]],
+        [name(ally), name(target)],
+      ]
+    );
+    defaultGame.extension(agreements).unregister(passage, alliance);
   }
 
   // What there is to pillage, for the player to choose from.
