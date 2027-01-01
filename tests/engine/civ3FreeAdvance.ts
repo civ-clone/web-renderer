@@ -2,6 +2,7 @@
 //  they've answered, after the patch of whatever brought it, so the page is sent it then. The page's copy is kept by its
 //  own `applyDataPatches`, from a real `DataTransferClient`. And when they raze a city as they take it, answered as late.
 
+import { unknownPlayerOf } from '@civ-clone/ui-worker-client/Client/standIns';
 import './lib/seed';
 import '@civ-clone/ui-worker-client/Game';
 import {
@@ -287,8 +288,12 @@ const run = async (): Promise<void> => {
   await pluginSets.loaders['@civ-clone/deals']!();
   await pluginSets.loaders['@civ-clone/deals-civ3']!();
 
+  const another = addPlayer(defaultGame, world);
+
+  found(another, 3, 15, 'Another');
+
   const capitals = new Map(
-      [us, them].map((player) => {
+      [us, them, another].map((player) => {
         const [city] = defaultGame.cities
           .getByPlayer(player)
           .filter((city) => !city.destroyed());
@@ -319,6 +324,20 @@ const run = async (): Promise<void> => {
         .map(placeOf),
       JSON.stringify(page.objects[us.id()].units).includes(workers.id()),
     ],
+    // Whose Workers the page has at `player`'s capital, by the id it has for each player. Others' have ids of their own.
+    ownersAt = (player: typeof us): string[] => {
+      const [there] = Object.values<any>(page.objects).filter(
+        (value) =>
+          Array.isArray(value.units) &&
+          value.terrain !== undefined &&
+          placeOf(value) === place(capitals.get(player)!)
+      );
+
+      return (there?.units ?? [])
+        .map(resolve)
+        .filter((unit: any) => unit._ === 'Workers')
+        .map((unit: any) => resolve(unit.player).id);
+    },
     give = async (from: typeof us, to: typeof us) => {
       await carryOut(
         new Deal(from, to, new UnitTerm(from, to, workers)),
@@ -328,6 +347,10 @@ const run = async (): Promise<void> => {
       await wait(200);
     };
 
+  // We know where both of the others' capitals are.
+  [them, another].forEach((player) =>
+    defaultGame.playerWorlds.getByPlayer(us)!.register(capitals.get(player)!)
+  );
   client.flush();
   await wait(100);
   expect('our Workers are at our capital', workersOnPage(), [
@@ -337,11 +360,20 @@ const run = async (): Promise<void> => {
   await give(us, them);
   expect(
     'given away, they are gone from it',
-    workersOnPage()[0].includes(place(capitals.get(us)!)),
-    false
+    [workersOnPage()[0], ownersAt(us)],
+    [[], []]
   );
+  expect('and at theirs, as theirs', ownersAt(them), [
+    unknownPlayerOf(them).id(),
+  ]);
   expect('and not ours', workersOnPage()[1], false);
-  await give(them, us);
+  await give(them, another);
+  expect(
+    'passed on to somebody else, they are at that capital alone, as their new owner’s',
+    [ownersAt(them), ownersAt(another)],
+    [[], [unknownPlayerOf(another).id()]]
+  );
+  await give(another, us);
   expect('given back, they are there again', workersOnPage(), [
     [place(capitals.get(us)!)],
     true,

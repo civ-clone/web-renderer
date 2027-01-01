@@ -684,13 +684,10 @@ export const registerPatchEvents = (
     ctx.patches.city(city);
   });
 
-  // A unit given in a deal is at its new owner's capital without having moved there, so the tile it left is sent too.
+  // A unit given in a deal is at its new owner's capital without having moved there, so the tile it left is sent too:
+  //  `unit:transferred` has sent the rest.
   on('deals:unit-left', (unit: Unit, from: Tile) => {
     ctx.patches.tile(from);
-
-    if (ctx.view.owns(unit.player())) {
-      ctx.patches.unit(unit);
-    }
   });
 
   // A bribed or defecting unit stays where it is but changes colour, and moves between the two players' lists.
