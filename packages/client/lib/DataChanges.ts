@@ -18,7 +18,7 @@ export type ChangeHandler = (
 ) => void;
 
 type Watcher = {
-  ids: WatchedIds;
+  ids: WatchedIds | null;
   handler: ChangeHandler;
   watching: boolean;
 };
@@ -76,7 +76,11 @@ export class DataChanges {
       // As a `document` listener's error is reported without stopping the
       //  others or the dispatch, so the render goes on.
       try {
-        if (everything || intersects(watcher.ids(), changed)) {
+        if (
+          everything ||
+          watcher.ids === null ||
+          intersects(watcher.ids(), changed)
+        ) {
           watcher.handler(data, everything ? null : changed);
         }
       } catch (error) {
@@ -85,8 +89,11 @@ export class DataChanges {
     }
   }
 
-  /** `ids` is read at notify time, after the refill, so a window follows its city's new units without re-subscribing. */
-  watch(ids: WatchedIds, handler: ChangeHandler): () => void {
+  /**
+   * `ids` is read at notify time, after the refill, so a window follows its city's new units without re-subscribing.
+   *  `null` for any change at all: for what's worked out from the whole game.
+   */
+  watch(ids: WatchedIds | null, handler: ChangeHandler): () => void {
     const watcher: Watcher = { ids, handler, watching: true };
 
     this.#watchers.push(watcher);

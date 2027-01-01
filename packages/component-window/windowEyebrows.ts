@@ -13,6 +13,7 @@ const eyebrows: { [windowClass: string]: [kind: string, key: string | null] } =
     'wonders-report': ['report', 'F7'],
     'top-cities-report': ['report', 'F8'],
     'civilization-score-report': ['report', 'F9'],
+    council: ['report', null],
     civilopedia: ['reference', null],
     'find-city': ['reference', '/'],
     'city-build': ['production', null],

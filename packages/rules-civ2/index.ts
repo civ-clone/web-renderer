@@ -16,6 +16,7 @@
 //  supplies, the ship's layout in a save, and the notices of barbarians, global warming, a civil war and a launch. It
 //  imports nothing of Civ1's (the civ2 set's isolation suite checks that none of it loads).
 
+import bornContent from '@civ-clone/base-city-happiness/lib/bornContent';
 import registerBuildingStyles from './buildingStyles';
 import { shortStep } from '@civ-clone/civ2-unit/registerRules';
 import Sighting from '@civ-clone/base-diplomacy-interaction-contact/Sighting';
@@ -153,6 +154,8 @@ export const civ2Rules: WorkerRules = {
         specialistRegistry: specialists,
       }).states
     ),
+  // The rules' own count, with the level and the size of the empire.
+  bornContent: (city) => bornContent(city, defaultGame.rules),
   // What changing to an item would leave the build with: civ2-city's change penalty, asked of its rules.
   buildItemDetails: (cityBuild, Item, rules) =>
     buildItemDetails(cityBuild, Item, rules),

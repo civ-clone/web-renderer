@@ -1,0 +1,86 @@
+// The High Council (#2122): a row for each adviser, their portrait beside what they say, and where it's done at the
+//  end. On a narrow window the button goes below what they say.
+.council {
+  .advisers {
+    list-style: none;
+    margin: 0;
+    max-width: 42rem;
+    padding: 0 0.5rem;
+  }
+
+  .adviser {
+    align-items: center;
+    border-bottom: 1px solid var(--ui-line-soft);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
+    padding: 0.75rem 0.25rem;
+
+    &:last-child {
+      border-bottom: 0;
+    }
+  }
+
+  .portrait {
+    background: var(--ui-sunken);
+    border: 2px solid currentColor;
+    border-radius: 50%;
+    color: var(--adviser-colour);
+    flex: none;
+    height: 4rem;
+    width: 4rem;
+  }
+
+  .war {
+    --adviser-colour: var(--ui-negative);
+  }
+
+  .people {
+    --adviser-colour: var(--ui-positive);
+  }
+
+  .trade {
+    --adviser-colour: var(--ui-warn);
+  }
+
+  .science {
+    --adviser-colour: var(--ui-rate-science);
+  }
+
+  .diplomacy {
+    --adviser-colour: var(--ui-rate-luxury);
+  }
+
+  .speech {
+    flex: 1 1 11rem;
+
+    h3,
+    p {
+      margin: 0;
+    }
+
+    small {
+      color: var(--ui-fg-muted);
+      font-size: var(--type-detail-size);
+      font-weight: normal;
+    }
+
+    .advice {
+      margin-top: 0.25rem;
+    }
+
+    .why {
+      color: var(--ui-fg-muted);
+      font-size: var(--type-detail-size);
+      margin-top: 0.25rem;
+    }
+  }
+
+  .quiet .advice {
+    color: var(--ui-fg-muted);
+  }
+
+  .adviser .act {
+    margin: 0 0 0 auto;
+  }
+}

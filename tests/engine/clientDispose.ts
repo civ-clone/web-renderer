@@ -272,6 +272,7 @@ const run = async (): Promise<void> => {
         'carriedOrders',
         'intelligence',
         'military',
+        'council',
         'pluginRequest',
         'retire',
         'gameContinue',

@@ -6,6 +6,84 @@ i18next.addResources('en', 'default', {
   'CityBuildUnavailable.title': 'What {{- city, cityName}} can’t build',
   'CityBuildUnavailable.none': 'There is nothing this city can’t build.',
   'CityBuildUnavailable.other': 'Not available in this city',
+  // The High Council (#2122): five advisers, each with one thing to ask for, why, and a button to where it's done. They
+  //  speak for themselves, to the player.
+  'Council.title': 'High Council',
+  'Council.watching':
+    'The council advises only those who are playing, and you’re watching.',
+  'Council.wait': 'The council is gathering…',
+  'Council.act.city': 'Go to {{- city}}',
+  'Council.act.rates': 'Trade rates',
+  'Council.act.read': 'Read about {{- name}}',
+  'Council.act.research': 'Choose research',
+  'Council.act.revolution': 'Start a revolution',
+  'Council.war.name': 'Brannoch Vale',
+  'Council.war.office': 'Marshal',
+  'Council.war.quiet': 'Our cities are well enough guarded. I ask for nothing.',
+  'Council.war.threatened.advice': 'Send more defenders to {{- city}}.',
+  'Council.war.threatened.why_one':
+    'I can see a {{- unit}} of the {{- civilization}} close by. I count {{defenders, number}} defending, and want {{wanted, number}}.',
+  'Council.war.threatened.why_other':
+    'I can see {{count, number}} units of the {{- civilization}} close by, a {{- unit}} among them. I count {{defenders, number}} defending, and want {{wanted, number}}.',
+  'Council.war.undefended.advice': 'Put a defender in {{- city}}.',
+  'Council.war.undefended.why':
+    'It stands empty. Anyone who walks up to it can take it.',
+  'Council.people.name': 'Ilse Maren',
+  'Council.people.office': 'Steward',
+  'Council.people.quiet': 'The people are fed and content.',
+  'Council.people.disorder.advice': 'Calm {{- city}}.',
+  'Council.people.disorder.why_one':
+    'It’s in disorder, and does nothing for us until it’s settled.',
+  'Council.people.disorder.why_other':
+    'It’s the largest of {{count, number}} cities in disorder. They do nothing for us until they’re settled.',
+  'Council.people.hungry.advice': 'Find more food for {{- city}}.',
+  'Council.people.hungry.why':
+    'It eats {{short, number}} more food than it makes each turn, and its store won’t cover the next. We’ll lose a citizen, or a unit it feeds.',
+  'Council.people.unrest.advice': 'See to {{- city}} before it grows.',
+  'Council.people.unrest.why':
+    'It grows next turn, and one more citizen will be enough to bring disorder.',
+  'Council.people.government.advice': 'Consider changing to {{- government}}.',
+  'Council.people.government.why':
+    'It would suit us better than how we’re ruled now, once the change is over.',
+  'Council.trade.name': 'Oswin Pell',
+  'Council.trade.office': 'Treasurer',
+  'Council.trade.quiet': 'The treasury is sound. Nothing needs buying today.',
+  'Council.trade.bankrupt.advice': 'Raise taxes, or spend less on upkeep.',
+  'Council.trade.bankrupt.why_zero':
+    'We lose {{loss, number}} gold a turn and have {{gold, number}}. It won’t last another turn.',
+  'Council.trade.bankrupt.why_one':
+    'We lose {{loss, number}} gold a turn and have {{gold, number}}. That lasts one turn.',
+  'Council.trade.bankrupt.why_other':
+    'We lose {{loss, number}} gold a turn and have {{gold, number}}. That lasts {{count, number}} turns.',
+  'Council.trade.buy.advice': 'Buy the {{- item}} in {{- city}}.',
+  'Council.trade.buy.why_one':
+    'It costs {{cost, number}} of our {{gold, number}} gold, and saves waiting {{count, number}} turn.',
+  'Council.trade.buy.why_other':
+    'It costs {{cost, number}} of our {{gold, number}} gold, and saves waiting {{count, number}} turns.',
+  'Council.trade.buy.why_never_one':
+    'It costs {{cost, number}} of our {{gold, number}} gold, and the city is making nothing toward it.',
+  'Council.trade.buy.why_never_other':
+    'It costs {{cost, number}} of our {{gold, number}} gold, and the city is making nothing toward it.',
+  'Council.science.name': 'Tamsin Vey',
+  'Council.science.office': 'Scholar',
+  'Council.science.quiet': 'Our scholars have all they need.',
+  'Council.science.choose.advice': 'Set our scholars to {{- advance}}.',
+  'Council.science.choose.why': 'They’re studying nothing at all.',
+  'Council.science.choose.why_gives':
+    'They’re studying nothing at all, and it would give us {{- gives, list}}.',
+  'Council.science.next.advice': 'I’d like us to study {{- advance}} soon.',
+  'Council.science.next.why': 'It opens the way to more.',
+  'Council.science.next.why_gives': 'It would give us {{- gives, list}}.',
+  'Council.diplomacy.name': 'Corin Ashdale',
+  'Council.diplomacy.office': 'Envoy',
+  'Council.diplomacy.quiet': 'No one stronger than us troubles me today.',
+  'Council.diplomacy.war.advice': 'Make peace with the {{- civilization}}.',
+  'Council.diplomacy.war.why':
+    'We’re at war with them, and they’re more powerful than we are.',
+  'Council.diplomacy.treaty.advice':
+    'Seek a treaty with the {{- civilization}}.',
+  'Council.diplomacy.treaty.why':
+    'They’re more powerful than we are, and nothing binds them to peace with us.',
   'Civilopedia.title': 'Civilopedia',
   'Civilopedia.back': 'Back',
   // The title of a name that opens its entry, as a city's improvement does on the city screen (#1232), naming it (#1957).

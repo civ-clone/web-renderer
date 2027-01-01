@@ -81,6 +81,16 @@ export type WorkerRules = {
     cityGrowth: CityGrowth,
     specialists: SpecialistRegistry
   ) => [number, number, number];
+  /**
+   * How many of `city`'s citizens are born content, its next one being born unhappy at that size, for the High Council's
+   *  warnings (#2122). `null`, or without it, where the rules don't say: then nobody is warned of it.
+   */
+  bornContent?: (city: City) => number | null;
+  /**
+   * Whether `player` may ever build `item`, a class of unit, improvement or Wonder: not where it's another
+   *  civilization's own. Without it, they may build anything.
+   */
+  buildableBy?: (item: Function, player: Player) => boolean;
   /** What conquering the world would score `player`, or `null` while it can't. */
   conquestBonus: (
     player: Player,
