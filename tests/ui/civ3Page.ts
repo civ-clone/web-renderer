@@ -2,6 +2,10 @@
 //  with a city's people, the keys and pictures of its guns' and aircraft's orders, and the words of its notices.
 
 // Must stay first: modules read `document` as they load.
+import {
+  conditionText,
+  subjectLine,
+} from '@civ-clone/ui-reports/components/lib/requirements';
 import noticeCategory from '@civ-clone/ui-interface-modern/components/lib/noticeCategory';
 import './lib/dom';
 import './lib/interfaces';
@@ -666,6 +670,21 @@ const expect = (what: string, actual: unknown, expected: unknown): void => {
         { one: koreans, two: mongols, enemy: vikings },
         'The Koreans and the Mongols have agreed to make no new trades in luxuries or strategic resources with the Vikings.',
       ],
+      [
+        'vote.inconclusive',
+        { all: 5 },
+        'Nobody was elected: it takes more than half of the 5 votes.',
+      ],
+      [
+        'vote.inconclusive.ours',
+        { all: 5, won: 2 },
+        'Nobody was elected: it takes more than half of the 5 votes, and we had 2.',
+      ],
+      [
+        'vote.inconclusive.most',
+        { all: 5, player: mongols, won: 2 },
+        'Nobody was elected: it takes more than half of the 5 votes. The Mongols came closest, with 2.',
+      ],
     ] as [string, object, string][]
   ).forEach(([key, data, expected]) =>
     expect(
@@ -673,6 +692,40 @@ const expect = (what: string, actual: unknown, expected: unknown): void => {
       noticeText({ key: `Civ3.${key}`, data } as never, 'body', true),
       expected
     )
+  );
+
+  // What a small Wonder needs, which the Civilopedia says.
+  expect(
+    'what small Wonders need',
+    [
+      ...[
+        'civ3-wonder:armies-3',
+        'civ3-wonder:victorious-army',
+        'civ3-wonder:many-cities',
+        'civ3-city-improvement:river-city',
+        'civ3-city-improvement:waterside-city',
+      ].map(conditionText),
+      subjectLine(
+        {
+          id: 'civ3-wonder:city/build/several/WallStreet',
+          relation: 'requires',
+          subject: 'WallStreet',
+          targets: [{ class: 'StockExchange' }],
+          mode: 'all',
+          range: 'player',
+          where: null,
+        } as never,
+        new Map()
+      ),
+    ],
+    [
+      '3 armies',
+      'an army that has won a battle',
+      '7 to 18 cities, by the size of the world (10 on a Standard one)',
+      'a city by a River',
+      'a city on the coast or by a River',
+      'Needs StockExchange in 5 cities',
+    ]
   );
 
   // A government goes by one name in a report as anywhere else, though it saves under another.
@@ -700,9 +753,19 @@ const expect = (what: string, actual: unknown, expected: unknown): void => {
       'aid.ours',
       'alliance.theirs',
       'embargo.against-us',
+      'vote.inconclusive',
       'colony.ours',
     ].map((key) => noticeCategory(`Civ3.${key}`)),
-    ['military', 'gold', 'civics', 'diplomacy', 'diplomacy', 'diplomacy', null]
+    [
+      'military',
+      'gold',
+      'civics',
+      'diplomacy',
+      'diplomacy',
+      'diplomacy',
+      'diplomacy',
+      null,
+    ]
   );
 
   // Under names of its own, whatever order the words are loaded in.

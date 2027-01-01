@@ -37,7 +37,11 @@ import AllianceAgainstTerm from '@civ-clone/base-deal-term-alliance-against/Alli
 import Deal from '@civ-clone/core-deal/Deal';
 import Negotiation from '@civ-clone/core-diplomacy/Negotiation';
 import PeaceTerm from '@civ-clone/base-deal-term-peace/PeaceTerm';
-import { contributedBreaks } from '@civ-clone/ui-worker-client/contributions';
+import {
+  contributedBreaks,
+  contributedTileChanges,
+} from '@civ-clone/ui-worker-client/contributions';
+import '@civ-clone/ui-rules-civ3/worker';
 import JoinWar from '@civ-clone/library-diplomacy/Proposals/JoinWar';
 import JoinWarWithGift from '@civ-clone/library-diplomacy/Proposals/JoinWarWithGift';
 import Gold from '@civ-clone/base-city-yield-gold/Gold';
@@ -656,6 +660,31 @@ const run = async (): Promise<void> => {
       ]
     );
     defaultGame.extension(agreements).unregister(passage, alliance);
+  }
+
+  // A first city can be abandoned once there's a second, which has it sent again; neither of more changes the others.
+  {
+    const founder = addPlayer(defaultGame, world),
+      [, sentAfter] = contributedTileChanges().find(
+        ([event]) => event === 'city:created'
+      )!,
+      founding = [
+        [3, 3],
+        [3, 8],
+        [3, 13],
+      ].map(([x, y], index) => {
+        const city = new City(founder, at(x!, y!), `Founded ${index}`);
+
+        defaultGame.cities.register(city);
+
+        return sentAfter({} as never, city).map((tile) => [tile.x(), tile.y()]);
+      });
+
+    expect('founding a second city has the first sent again', founding, [
+      [],
+      [[3, 3]],
+      [],
+    ]);
   }
 
   // What there is to pillage, for the player to choose from.

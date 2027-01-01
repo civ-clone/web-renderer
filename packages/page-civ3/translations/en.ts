@@ -324,6 +324,22 @@ i18next.addResources('en', 'default', {
   // The Upgrades add-on has an entry by this name, for other rules.
   'Civilopedia.text.UpgradeUnit_civ3':
     'A unit with moves left can be upgraded in a city of yours that has the building for its kind: a Barracks for land units, a Harbor for ships, an Airport for aircraft. It becomes the best of its line that the city could build, for 3 gold for each shield between the two, or half that for whoever has Leonardo’s Workshop. An Elite unit becomes a Veteran one.',
+  // What a building or a small Wonder needs that only these rules ask for.
+  'Civilopedia.condition.river-city': 'a city by a River',
+  'Civilopedia.condition.waterside-city': 'a city on the coast or by a River',
+  'Civilopedia.condition.civ3-wonder.armies-3': '3 armies',
+  'Civilopedia.condition.civ3-wonder.many-cities':
+    '7 to 18 cities, by the size of the world (10 on a Standard one)',
+  'Civilopedia.condition.civ3-wonder.victorious-army':
+    'an army that has won a battle',
+  ...Object.fromEntries(
+    ['WallStreet', 'StrategicMissileDefence', 'BattlefieldMedicine'].map(
+      (wonder) => [
+        `Civilopedia.rule.civ3-wonder.city.build.several.${wonder}.subject`,
+        'Needs {{targets}} in 5 cities',
+      ]
+    )
+  ),
   // What a city's people can be ordered to do.
   'City.people.title': 'People',
   'City.people.hurry_one': 'Finish this build with a citizen',
@@ -892,6 +908,16 @@ i18next.addResources('en', 'notification', {
   )} have agreed to make no new trades in luxuries or strategic resources with the ${nation(
     'enemy'
   )}.`,
+  'Civ3.vote.inconclusive.title': 'The United Nations vote',
+  'Civ3.vote.inconclusive.body':
+    'Nobody was elected: it takes more than half of the {{all, number}} votes.',
+  'Civ3.vote.inconclusive.ours.title': 'The United Nations vote',
+  'Civ3.vote.inconclusive.ours.body':
+    'Nobody was elected: it takes more than half of the {{all, number}} votes, and we had {{won, number}}.',
+  'Civ3.vote.inconclusive.most.title': 'The United Nations vote',
+  'Civ3.vote.inconclusive.most.body': `Nobody was elected: it takes more than half of the {{all, number}} votes. The ${nation(
+    'player'
+  )} came closest, with {{won, number}}.`,
   'Civ3.war-weary.title': 'The government falls',
   'Civ3.war-weary.body':
     'Our people are weary of war, and have brought the government down.',

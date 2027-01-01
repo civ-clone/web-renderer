@@ -400,6 +400,38 @@ const told = async (cause: unknown): Promise<string[]> => {
       ['player:embargoed', [met, met, us], 'Civ3.embargo.against-us'],
       ['player:embargoed', [met, met, met], 'Civ3.embargo.theirs'],
       [
+        'united-nations:inconclusive',
+        [
+          [us, met],
+          [us, met, null],
+        ],
+        'Civ3.vote.inconclusive.ours',
+      ],
+      [
+        'united-nations:inconclusive',
+        [
+          [met, unmet],
+          [met, met, unmet, null],
+        ],
+        'Civ3.vote.inconclusive.most named',
+      ],
+      [
+        'united-nations:inconclusive',
+        [
+          [met, unmet],
+          [met, unmet, null],
+        ],
+        'Civ3.vote.inconclusive',
+      ],
+      [
+        'united-nations:inconclusive',
+        [
+          [met, unmet],
+          [met, unmet, unmet, null],
+        ],
+        'Civ3.vote.inconclusive',
+      ],
+      [
         'unit:bombarded',
         [unitOf(met), tile, tile, hits(us)],
         'Civ3.bombarded.improvement',
