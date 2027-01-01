@@ -66,6 +66,12 @@ contribute('@civ-clone/ui-rules-civ3', {
       (_viewer, _unit: Unit, from: Tile, to: Tile) => [from, to],
       { ours: true },
     ],
+    // A submarine somebody ran into: theirs to see from then on, and nobody else's to hear of.
+    [
+      'unit:found',
+      (viewer, vessel: Unit, unit: Unit) =>
+        viewer.owns(unit.player()) ? [vessel.tile()] : [],
+    ],
     [
       'unit:zone-shot',
       (_viewer, _by: Unit, unit: Unit) => [unit.tile()],

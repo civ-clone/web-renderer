@@ -91,6 +91,7 @@ const run = async (): Promise<void> => {
     at = (x: number, y: number): Tile => world.get(x, y),
     put = (Type: any, owner: any, x: number, y: number): Unit =>
       new Type(null, owner, at(x, y), rules, transports),
+    place = (tile: Tile): string => `${tile.x()},${tile.y()}`,
     ours = defaultGame.playerWorlds.getByPlayer(us);
 
   // They know each other, and the whole world.
@@ -219,7 +220,11 @@ const run = async (): Promise<void> => {
   expect('nor does a ship of ours that comes next to it', told(), [true, []]);
 
   await go(submarine, 10, 11);
-  expect('nor its own move, beside our ship', told(), [true, []]);
+  expect(
+    'nor its own move, beside our ship, of which nothing at all is sent',
+    told(),
+    [false, []]
+  );
 
   client.refresh();
   await wait(50);
@@ -338,6 +343,101 @@ const run = async (): Promise<void> => {
     [[], [true, []]]
   );
   expect('though not from the whole map', all.shown(at(10, 11)).length, 2);
+
+  // Into port and out of it, past a ship of ours that finds nothing: nobody is shown the tile it was hidden on.
+  defaultGame.units
+    .getByPlayer(us)
+    .filter((unit) => unit instanceof Destroyer)
+    .forEach((unit) => unit.destroy());
+  // On the coast, next to the sea.
+  new City(them, at(10, 0), 'Port', rules);
+  put(Battleship, us, 9, 1);
+
+  // What the page is shown moving, from where and to where.
+  const moves = (): string[] =>
+      sent()
+        .splice(0)
+        .map((data) => JSON.parse(data))
+        .filter((data: any) => data?.kind === 'moved')
+        .map(
+          ({ unit, from, to, carried }: any) =>
+            `${unit.type} ${from.x},${from.y} ${to.x},${to.y}${
+              carried ? ' carried' : ''
+            }`
+        ),
+    sail = async (x: number, y: number): Promise<string[]> => {
+      moves();
+      await go(submarine, x, y);
+
+      return moves();
+    };
+
+  submarine.setTile(at(10, 2));
+  missile.setTile(at(10, 2));
+  expect('a submarine at sea isn’t shown moving', await sail(10, 1), []);
+  expect('nor coming into port', await sail(10, 0), []);
+  client.flush();
+  await wait(50);
+  expect(
+    'though there it is',
+    shown(at(10, 0)).includes('NuclearSubmarine'),
+    true
+  );
+  expect('nor putting to sea', await sail(10, 1), []);
+  expect(
+    'and it’s gone from the port',
+    shown(at(10, 0)).includes('NuclearSubmarine'),
+    false
+  );
+
+  // Changing hands between others, out of our sight, says nothing either, by its tile going again.
+  const third = addPlayer(defaultGame, world),
+    sentFor = async (unit: Unit): Promise<boolean> => {
+      client.flush();
+      await wait(50);
+      told();
+      defaultGame.engine.emit('unit:transferred', unit, third, them);
+      client.flush();
+      await wait(50);
+
+      return sent().some((data) =>
+        data.includes(`"${known(unit.tile()).id()}"`)
+      );
+    },
+    known = (tile: Tile) =>
+      playerView(() => us, defaultGame as any).tile(tile)!,
+    plainShip = put(Battleship, them, 8, 2);
+
+  expect(
+    'a submarine changing hands says nothing',
+    await sentFor(submarine),
+    false
+  );
+  expect('though any other ship doing so does', await sentFor(plainShip), true);
+
+  // Run into, by a ship that sees nothing in its way: found where it is, until it moves.
+  const blind = put(Battleship, us, 11, 2);
+
+  blind.moves().set(blind.movement().value());
+  told();
+  expect(
+    'the orders beside it are to move there',
+    blind.actions(at(10, 1)).map((action) => action.sourceClass().name),
+    blind.actions(at(12, 1)).map((action) => action.sourceClass().name)
+  );
+  await go(blind, 10, 1);
+  expect(
+    'whoever runs into it stays where they were, and sees it',
+    [place(blind.tile()), shown(at(10, 1))],
+    ['11,2', ['NuclearSubmarine', 'TacticalNuclear']]
+  );
+  expect(
+    'and is told of it',
+    sent().some((data) => data.includes('Civ3.found')),
+    true
+  );
+  await go(submarine, 9, 2);
+  expect('and not once it has moved', shown(at(10, 1)), []);
 
   finished = true;
 

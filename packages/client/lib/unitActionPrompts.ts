@@ -782,7 +782,13 @@ const chooseTarget =
     }
 
     if (targets.length < 2) {
-      perform(chosen);
+      // The only unit there is to pick is named too, where it's a unit that's picked: the order is refused, and not turned
+      //  on another, if it has gone by the time it gets there (#2588).
+      perform(
+        targets.length === 1 && actionTargetNames.has(chosen._)
+          ? { ...chosen, choice: targets[0] }
+          : chosen
+      );
 
       return;
     }

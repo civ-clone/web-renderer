@@ -253,6 +253,12 @@ export type WorkerRules = {
     accept: (perpetrator: Player, victim: Player) => void;
     decline: (perpetrator: Player, victim: Player) => void;
   };
+  /**
+   * Has `player` asked what the rules are waiting to hear from them, if they aren't being already, and settles once it's all
+   *  answered. Called as each of their turns is handed over, whose end waits for it, and so after a load, when nobody is being
+   *  asked what they were as the game was saved. None by default. Civ3's: orders to leave another's land.
+   */
+  turnQuestions?: (player: Player) => Promise<unknown>;
   /** The goods a trade route carries, by its key, or `null`. None by default. */
   tradeRouteGoods?: (route: TradeRoute) => string | null;
   /** The food a trade route adds to the city that holds it each turn, or `null` for one of trade. None by default. */

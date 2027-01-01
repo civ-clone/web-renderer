@@ -39,8 +39,8 @@ export type View = {
   // Whether an embassy with them, held by whoever the view is of, brings news from inside their civilization (#1840).
   hasEmbassy(other: Player): boolean;
   // Whether `unit`, on a tile the view knows, is seen there now: always, but where the rules hide some units from
-  //  others (`Seen`: Civilization III's submarines).
-  sees(unit: Unit): boolean;
+  //  others (`Seen`: Civilization III's submarines). Or whether it was on `from`, which it has just left.
+  sees(unit: Unit, from?: Tile): boolean;
   // Whether `unit`, as it is now, is one that can be hidden from the view, seen or not: to look at again when what the
   //  view's own units have in sight changes.
   mayMiss(unit: Unit): boolean;
@@ -54,10 +54,10 @@ export const sightOf = (
   owners: () => Player[],
   { rules }: ViewDependencies
 ): Pick<View, 'sees' | 'mayMiss'> => ({
-  sees: (unit) =>
+  sees: (unit, from) =>
     rules === undefined ||
     !hidesUnits(rules) ||
-    owners().some((owner) => isSeenBy(unit, owner, rules)),
+    owners().some((owner) => isSeenBy(unit, owner, rules, from)),
   mayMiss: (unit) =>
     rules !== undefined &&
     hidesUnits(rules) &&

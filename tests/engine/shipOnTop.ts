@@ -257,7 +257,8 @@ expect(
       off: ignored,
     } as unknown as Parameters<typeof registerPatchEvents>[0],
     {
-      view: { tile: (tile: Tile) => tile, owns: () => false },
+      view: { tile: (tile: Tile) => tile, sees: () => true,
+ owns: () => false },
       patches: {
         tile: ignored,
         flush: () => sent.push([aboard().data(armor), standIn(armor).aboard()]),

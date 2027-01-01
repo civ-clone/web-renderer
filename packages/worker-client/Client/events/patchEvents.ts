@@ -103,6 +103,11 @@ export const registerPatchEvents = (
       .forEach((tile: Tile) => ctx.patches.tile(tile));
   };
 
+  // Whether `unit` is hidden from us on `tile`, where it is or has just left: nothing we're sent of the tile has it, and
+  //  sending the tile again would say that something had come or gone.
+  const hidden = (unit: Unit, tile: Tile = unit.tile()): boolean =>
+    !ctx.view.owns(unit.player()) && !ctx.view.sees(unit, tile);
+
   // The squares whose rubble breaks down a little more, or goes, as a turn starts, sent again: the map draws it from
   //  the square (`AdditionalData/rubble.ts`). Those the player has seen.
   on('turn:start', (turn: number) =>
@@ -179,7 +184,7 @@ export const registerPatchEvents = (
     on(event, (unit) => {
       const playerTile = ctx.view.tile(unit.tile());
 
-      if (!playerTile) {
+      if (!playerTile || hidden(unit)) {
         return;
       }
 
@@ -211,7 +216,7 @@ export const registerPatchEvents = (
 
     const playerTile = ctx.view.tile(winner.tile());
 
-    if (!playerTile) {
+    if (!playerTile || hidden(winner)) {
       return;
     }
 
@@ -237,7 +242,11 @@ export const registerPatchEvents = (
   //  square goes again to the other players who know it. One of ours goes as its own events send it.
   contributedForeignUnitEvents().forEach((event) =>
     on(event, (unit: unknown) => {
-      if (!(unit instanceof Unit) || ctx.view.owns(unit.player())) {
+      if (
+        !(unit instanceof Unit) ||
+        ctx.view.owns(unit.player()) ||
+        hidden(unit)
+      ) {
         return;
       }
 
@@ -276,7 +285,7 @@ export const registerPatchEvents = (
   on('unit:upgraded', (unit: Unit) => {
     const playerTile = ctx.view.tile(unit.tile());
 
-    if (playerTile) {
+    if (playerTile && !hidden(unit)) {
       ctx.patches.tile(playerTile);
     }
 
@@ -288,6 +297,10 @@ export const registerPatchEvents = (
 
   ['unit:destroyed'].forEach((event) => {
     on(event, (unit: Unit) => {
+      if (hidden(unit)) {
+        return;
+      }
+
       // A disbanded or destroyed unit leaves its square, whoever's it was (#138).
       ctx.patches.tile(unit.tile());
 
@@ -308,12 +321,15 @@ export const registerPatchEvents = (
       const fromTile = ctx.view.tile(action.from()),
         toTile = ctx.view.tile(action.to());
 
-      if (!fromTile && !toTile) {
+      const left = hidden(unit, action.from()) ? null : fromTile,
+        reached = hidden(unit) ? null : toTile;
+
+      if (!left && !reached) {
         return;
       }
 
-      ctx.patches.tile(fromTile);
-      ctx.patches.tile(toTile);
+      ctx.patches.tile(left);
+      ctx.patches.tile(reached);
 
       if (ctx.view.owns(unit.player())) {
         lookAgain(action.from(), action.to());
@@ -346,8 +362,8 @@ export const registerPatchEvents = (
       sendMoved(unit, () => ctx.patches.flush(), ctx.transports);
 
       if (boarding) {
-        ctx.patches.tile(fromTile);
-        ctx.patches.tile(toTile);
+        ctx.patches.tile(left);
+        ctx.patches.tile(reached);
       }
     });
   });
@@ -694,7 +710,9 @@ export const registerPatchEvents = (
   on(
     'unit:transferred',
     (unit: Unit, player: Player, previousPlayer: Player) => {
-      ctx.patches.tile(unit.tile());
+      if (!hidden(unit) || ctx.view.owns(previousPlayer)) {
+        ctx.patches.tile(unit.tile());
+      }
 
       if (![player, previousPlayer].some((player) => ctx.view.owns(player))) {
         return;
