@@ -103,8 +103,10 @@ const shownTo = ({
   sees,
 }: CouncilDependencies): ((player: Player, unit: Unit) => boolean) => {
   const tops = new Map<Tile, Unit | null>(),
+    // Nor beside a unit of the player's own, which the map draws instead. No rules let that happen yet.
     top = (player: Player, tile: Tile): Unit | null =>
-      game.cities.getByTile(tile) !== null
+      game.cities.getByTile(tile) !== null ||
+      game.units.getByTile(tile).some((unit) => unit.player() === player)
         ? null
         : game.units
             .getByTile(tile)

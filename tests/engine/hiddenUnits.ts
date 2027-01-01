@@ -503,14 +503,16 @@ const run = async (): Promise<void> => {
   put(Battleship, them, 7, 1);
   expect('where another ship is one more', counted(), 2);
 
-  // Nor of what's aboard a ship at sea, which the map doesn't draw.
-  const carrier = put(Transport, them, 7, 2) as any,
-    withShip = counted(),
-    cargo = put(Tank, them, 7, 2);
+  // Nor of what's aboard a ship at sea, which the map doesn't draw. Made before its ship, it would be the first there.
+  const without = counted(),
+    cargo = put(Tank, them, 7, 2),
+    carrier = put(Transport, them, 7, 2) as any;
 
-  expect('ashore there, it would be counted', cargo.attack().value() > 0, true);
+  expect('aboard nothing, it would be counted', counted(), without + 1);
   expect('the ship takes it', carrier.stow(cargo), true);
-  expect('and a ship’s cargo isn’t counted', counted(), withShip);
+  // Civ3's own attacks a little, and would be counted in its cargo's place.
+  carrier.attack = () => ({ value: () => 0 });
+  expect('and then it isn’t', counted(), without);
 
   // And Civ3 says how many of a city are born content, for its warning of a first disorder.
   expect(
