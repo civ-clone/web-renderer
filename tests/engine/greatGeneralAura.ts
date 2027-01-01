@@ -143,7 +143,8 @@ const transport: any = {
     unit
       .actions(to)
       .find((order) => order instanceof Embark || order instanceof Disembark),
-  // `unit` goes to `to`, next to it or not, with moves to spare: every rule of a move.
+  // `unit` goes to `to`, next to it or not, with moves to spare: all that follows a move does, and only whether
+  //  it may be ordered isn't asked.
   go = (unit: Unit, to: Tile): void => {
     unit.moves().set(20);
     unit.action(
@@ -294,6 +295,8 @@ const transport: any = {
   go(general, post);
   expect('he lands, and they have it', told(warrior), [0.15]);
 
+  // The client sends its main player all their units again when one changes hands: this is what comes of it, whoever sends
+  //  them.
   general.transfer(rival, null);
   flush();
   expect(
