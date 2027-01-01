@@ -29,7 +29,6 @@ import DataQueue from '@civ-clone/core-data-client/DataQueue';
 import Transport from '@civ-clone/core-data-client/Transport';
 import ActionsState, { diffActions } from './ActionsState';
 import { View } from './View';
-import { PutOffer } from '../lib/AnswerOffer';
 import withoutIdleRevolution from '../lib/revolutionChoice';
 import type UnknownCity from '../UnknownObjects/City';
 import { contributedPlayerKeys, plainData } from '../contributions';
@@ -44,6 +43,7 @@ import {
   actionKey,
   filterToReference,
   filterToReferenceAllExcept,
+  isKeyed,
   referenceObject,
 } from './refs';
 import {
@@ -357,7 +357,7 @@ export class PlayerPatches {
               ? held !== null && held.get(actionKey(object)) === object
                 ? referenceObject(object)
                 : object
-              : object instanceof PutOffer
+              : isKeyed(object)
               ? object
               : referenceObject(object),
           serialise = (list: PlayerAction[]): ObjectMap => {

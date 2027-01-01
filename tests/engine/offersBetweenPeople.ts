@@ -13,6 +13,7 @@
 import './lib/seed';
 
 import Democracy from '@civ-clone/base-government-democracy/Democracy';
+import PeaceTerm from '@civ-clone/base-deal-term-peace/PeaceTerm';
 import Despotism from '@civ-clone/base-government-despotism/Despotism';
 import Effect from '@civ-clone/core-rule/Effect';
 import Game from '@civ-clone/ui-worker-client/Game';
@@ -783,7 +784,9 @@ const answerInLoadedGame = async (
   expect('no plugin, no deal', kept(), 0);
 
   // What it comes to, which can change while it waits.
-  let comesTo: string | undefined;
+  let comesTo: string | undefined,
+    // Whom peace would break an agreement with.
+    breaking: string[] = [];
 
   contribute('fixture-offers', {
     offers: {
@@ -804,6 +807,10 @@ const answerInLoadedGame = async (
             }
           : null;
       },
+      breaks: (deal, player) =>
+        deal.terms(player).some((term) => term instanceof PeaceTerm)
+          ? breaking
+          : [],
     },
   });
 
@@ -834,6 +841,21 @@ const answerInLoadedGame = async (
     [(await host.offers(guest)).deals, (await guest.offers(host)).deals],
     [true, undefined]
   );
+  expect(
+    'and nobody that peace would break an agreement with, where there is none',
+    (await host.offers(guest)).breaks,
+    undefined
+  );
+  breaking = ['French'];
+
+  const warned = await host.offers(guest);
+
+  expect(
+    'but whom, for each treaty they may offer now',
+    [warned.may.includes('PeaceTerm'), warned.breaks],
+    [true, { PeaceTerm: ['French'] }]
+  );
+  breaking = [];
   await offerDeal(host, guest, { gold: 40 });
 
   const sentDeal = (await host.offers(guest)).made;

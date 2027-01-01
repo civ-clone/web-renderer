@@ -154,6 +154,11 @@ export const handleSendAgent: ActionHandler<SendAgent> = async (
     defaultGame.engine.emit('player:agent-not-sent', player, rival);
   }
 
+  // What the unit they have in hand can bombard changes with the units its player now knows of.
+  if (outcome?.mission === 'steal-plans' && outcome.succeeded) {
+    ctx.patches.unit(ctx.actions.unitWithActions);
+  }
+
   // Opened for them as a Diplomat's investigation is.
   if (outcome?.mission === 'investigate' && outcome.succeeded) {
     defaultGame.engine.emit('city:investigated', city, ctx.player());

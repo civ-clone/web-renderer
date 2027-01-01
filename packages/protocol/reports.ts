@@ -75,6 +75,8 @@ export type OfferTold = { id: string; kinds: string[]; deal?: unknown };
 export type OfferKinds = {
   // What they may be offered now: nothing while it isn't the player's turn.
   may: string[];
+  // Whom the player would break an agreement with by each of those, by civilization: only where there's anybody.
+  breaks?: { [kind: string]: string[] };
   // What the player has offered them, still standing.
   made: OfferTold | null;
   // What they have offered the player, waiting on an answer.

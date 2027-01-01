@@ -269,6 +269,20 @@ i18next.addResources('en', 'yield', {
 });
 
 i18next.addResources('en', 'default', {
+  // Our answer to a leader's peace, where it goes back on an alliance or a pact against them.
+  'Civ3.peace-breaks_one':
+    'Accept, and break our agreement with the {{nations}}',
+  'Civ3.peace-breaks_other':
+    'Accept, and break our agreements with the {{nations}}',
+  // The same, where what we agree to is a leader's call for help in its war.
+  'Civ3.peace-breaks.JoinWar_one':
+    'Declare war, and break our agreement with the {{nations}}',
+  'Civ3.peace-breaks.JoinWar_other':
+    'Declare war, and break our agreements with the {{nations}}',
+  'Civ3.peace-breaks.JoinWarWithGift_one':
+    'Take the gold, declare war, and break our agreement with the {{nations}}',
+  'Civ3.peace-breaks.JoinWarWithGift_other':
+    'Take the gold, declare war, and break our agreements with the {{nations}}',
   // How a leader feels toward us, the warmest first.
   'Attitude.gracious': 'Gracious',
   'Attitude.polite': 'Polite',

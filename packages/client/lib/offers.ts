@@ -9,6 +9,7 @@ import {
 import { offerDeals } from './offerDeals';
 import Transport from '../Transport';
 import { civilizationPlural } from './names';
+import { instance as localeProvider } from '@civ-clone/ui-platform/LocaleProvider';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { t } from 'i18next';
 import { tell } from './messages';
@@ -182,7 +183,7 @@ export const offerLines = (
     return [];
   }
 
-  const { made, may, put } = offers,
+  const { breaks = {}, made, may, put } = offers,
     nation = civilizationPlural(civilization),
     act = (action: Parameters<typeof transport.send>[1]) => (): void => {
       transport.send('action', action as never);
@@ -226,7 +227,33 @@ export const offerLines = (
         label: plainText('Offers.make', {
           offered: offeredText({ kinds: [kind] }),
         }),
-        does: act({ name: 'MakeOffer', civilization, kind }),
+        does: (): void => {
+          const send = act({ name: 'MakeOffer', civilization, kind }),
+            broken = breaks[kind] ?? [];
+
+          if (broken.length === 0) {
+            send();
+
+            return;
+          }
+
+          withTurn.keep(
+            tell({
+              title: t('Offers.title'),
+              text: plainText('Offers.breaks', {
+                count: broken.length,
+                nation,
+                nations: localeProvider.list(broken.map(civilizationPlural)),
+                offered: offeredText({ kinds: [kind] }),
+              }),
+              answers: [
+                // Not what the Enter that asked for it does, pressed again.
+                { label: t('Offers.send'), does: send, onlyChosen: true },
+                { label: t('Offers.cancel'), cancel: true },
+              ],
+            })
+          );
+        },
       })),
     ...(offers.deals === true && offerDeals.entries().length > 0
       ? [

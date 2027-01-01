@@ -14,7 +14,7 @@ export interface Keyed {
   actionKey(): string;
 }
 
-const isKeyed = (value: unknown): value is Keyed =>
+export const isKeyed = (value: unknown): value is Keyed =>
   typeof (value as Partial<Keyed> | null)?.actionKey === 'function';
 
 // What a player's action is, which stays the same though `actions()` makes it afresh, with a new id, every time

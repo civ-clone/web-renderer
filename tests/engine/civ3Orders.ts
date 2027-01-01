@@ -31,6 +31,17 @@ import CityBuild from '@civ-clone/core-city-build/CityBuild';
 import Client from '@civ-clone/core-client/Client';
 import CityGrowth from '@civ-clone/core-city-growth/CityGrowth';
 import PickGenerator from '@civ-clone/core-world-generator/Rules/PickGenerator';
+import Accept from '@civ-clone/core-diplomacy/Proposal/Accept';
+import { Agreement, agreements } from '@civ-clone/core-agreement/Agreement';
+import AllianceAgainstTerm from '@civ-clone/base-deal-term-alliance-against/AllianceAgainstTerm';
+import Deal from '@civ-clone/core-deal/Deal';
+import Negotiation from '@civ-clone/core-diplomacy/Negotiation';
+import PeaceTerm from '@civ-clone/base-deal-term-peace/PeaceTerm';
+import { contributedBreaks } from '@civ-clone/ui-worker-client/contributions';
+import JoinWar from '@civ-clone/library-diplomacy/Proposals/JoinWar';
+import JoinWarWithGift from '@civ-clone/library-diplomacy/Proposals/JoinWarWithGift';
+import Gold from '@civ-clone/base-city-yield-gold/Gold';
+import OfferPeace from '@civ-clone/library-diplomacy/Proposals/OfferPeace';
 import { Contact } from '@civ-clone/civ3/diplomacy/Interactions';
 import FillGenerator from '@civ-clone/simple-world-generator/tests/lib/FillGenerator';
 import { ClearForest, Pillage } from '@civ-clone/civ3/unit/Actions';
@@ -551,6 +562,101 @@ const run = async (): Promise<void> => {
     ],
     [true, false]
   );
+
+  // Agreeing to a leader's peace while allied with somebody against them, and with no such alliance.
+  {
+    const ally = addPlayer(defaultGame, world),
+      answer = (): unknown =>
+        additional(
+          new Accept(
+            us,
+            new OfferPeace(them, new Negotiation(them, us, rules), rules),
+            rules
+          ),
+          'breaks'
+        ),
+      unallied = answer(),
+      alliance = new Agreement(
+        us,
+        ally,
+        [
+          new AllianceAgainstTerm(us, ally, them),
+          new AllianceAgainstTerm(ally, us, them),
+        ],
+        20,
+        1
+      );
+
+    defaultGame.extension(agreements).register(alliance);
+    expect(
+      'agreeing to a peace says whom it breaks an agreement with',
+      [unallied, answer()],
+      [[], [ally.civilization().sourceClass().name]]
+    );
+
+    // And so does offering another person peace, which the Deals add-on answers for.
+    for (const part of ['deals', 'deals-civ3', 'ui-deals#worker']) {
+      await pluginSets.loaders[`@civ-clone/${part}`]!();
+    }
+
+    expect(
+      'offering a peace says whom it breaks an agreement with',
+      [them, ally].map((other) =>
+        contributedBreaks(new Deal(us, other, new PeaceTerm(us, other)), us)
+      ),
+      [[ally.civilization().sourceClass().name], []]
+    );
+    defaultGame.extension(agreements).unregister(alliance);
+
+    // A leader's call to war, on somebody we have something agreed with, and while allied against the caller.
+    const target = addPlayer(defaultGame, world),
+      name = (player: Player): string =>
+        player.civilization().sourceClass().name,
+      called = (gift: boolean): unknown => {
+        const negotiation = new Negotiation(them, us, rules);
+
+        return additional(
+          new Accept(
+            us,
+            gift
+              ? new JoinWarWithGift(
+                  target,
+                  new Gold(50),
+                  them,
+                  negotiation,
+                  rules
+                )
+              : new JoinWar(target, them, negotiation, rules),
+            rules
+          ),
+          'breaks'
+        );
+      },
+      unagreed = [called(false), called(true)],
+      passage = new Agreement(
+        us,
+        target,
+        [new AllianceAgainstTerm(us, target, ally)],
+        20,
+        1
+      );
+
+    defaultGame.extension(agreements).register(passage);
+
+    const agreed = [called(false), called(true)];
+
+    defaultGame.extension(agreements).register(alliance);
+    expect(
+      'answering a call to war says whom it breaks an agreement with, the one it is on among them',
+      [unagreed, agreed, called(true)],
+      [
+        [[], []],
+        [[name(target)], [name(target)]],
+        [name(ally), name(target)],
+      ]
+    );
+    defaultGame.extension(agreements).unregister(passage, alliance);
+  }
 
   // What there is to pillage, for the player to choose from.
   new Mine(at(22, 22), rules);

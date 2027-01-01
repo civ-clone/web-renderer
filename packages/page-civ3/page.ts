@@ -41,6 +41,9 @@ import { neighbourOrders } from '@civ-clone/ui-client/lib/unitActions';
 import heldByRows from '@civ-clone/ui-culture/heldBy';
 import { pluginArt, spriteAliases } from '@civ-clone/ui-assets/lib/pluginArt';
 import { playerName } from '@civ-clone/ui-client/lib/interactionLabels';
+import { registerInteractionWords } from '@civ-clone/ui-client/lib/interactionWords';
+import { civilizationPlural } from '@civ-clone/ui-client/lib/names';
+import { instance as localeProvider } from '@civ-clone/ui-platform/LocaleProvider';
 import { drawStructure, structureTiles, structures } from './structures';
 import { civilEngineer, drawPerson, policeman, wayOut } from './people';
 import { specialistKinds } from '@civ-clone/ui-client/lib/specialists';
@@ -121,6 +124,20 @@ export default (scope: GameScope): void => {
       { type: 'unit', unit, fortified: false, status: '' },
       { type: 'mark', mark: `civ3-${name}` },
     ]);
+  });
+  // Agreeing to a leader's peace, or to join its war, says so where it goes back on an alliance or a pact.
+  registerInteractionWords(scope, 'Accept', (interaction, own) => {
+    const { breaks = [], proposal } = interaction as {
+      breaks?: string[];
+      proposal?: { _: string };
+    };
+
+    return own && breaks.length > 0
+      ? plainText([`Civ3.peace-breaks.${proposal?._}`, 'Civ3.peace-breaks'], {
+          count: breaks.length,
+          nations: localeProvider.list(breaks.map(civilizationPlural)),
+        })
+      : null;
   });
   // At a tile beside it, which it doesn't move into: from its button, as moving there attacks whoever defends.
   scope.register(neighbourOrders, 'StealthAttack', true);

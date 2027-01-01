@@ -9,7 +9,11 @@ import Player from '@civ-clone/core-player/Player';
 import { RelationRegistries } from '../workerRules';
 import { TermType } from '@civ-clone/core-deal/Term';
 import { checkSide } from '@civ-clone/core-deal/settle';
-import { contributedDealTold, offersDeals } from '../contributions';
+import {
+  contributedBreaks,
+  contributedDealTold,
+  offersDeals,
+} from '../contributions';
 import { kindsOf } from './AnswerOffer';
 import {
   mayOffer,
@@ -64,8 +68,7 @@ export const offersTo = (
     return null;
   }
 
-  return {
-    may: !canSend
+  const may = !canSend
       ? []
       : treaties
           .filter((Treaty) => {
@@ -81,6 +84,16 @@ export const offersTo = (
             );
           })
           .map(({ name }) => name),
+    breaks = may
+      .map((kind): [string, string[]] => [
+        kind,
+        contributedBreaks(treatyOffered(player, other, kind)!, player),
+      ])
+      .filter(([, broken]) => broken.length > 0);
+
+  return {
+    may,
+    ...(breaks.length === 0 ? {} : { breaks: Object.fromEntries(breaks) }),
     ...(canSend && offersDeals() ? { deals: true } : {}),
     made: described(
       standingOffer({ interactionRegistry }, player, other),
