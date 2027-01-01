@@ -19,6 +19,7 @@ import {
   TopCitiesRow,
   WondersRow,
 } from './reports';
+import type { CouncilReport } from './council';
 import { RequirementData } from './requirements';
 import {
   CivilopediaEffect,
@@ -189,6 +190,8 @@ declare global {
     intelligence: TransportData<IntelligenceRow[], null>;
     // The Military report (F2, #405).
     military: TransportData<MilitaryReport, null>;
+    // What the High Council has to say (#2122).
+    council: TransportData<CouncilReport, null>;
     // A city a Diplomat has investigated (#58), to show read-only.
     investigateCity: TransportData<ObjectMap, never>;
     // Every requirement entry (#37), for the civilopedia (#183).

@@ -54,7 +54,7 @@ import civilDisorderDeclared from './AdditionalData/civilDisorderDeclared';
 import conquestBonusFor from '@civ-clone/civ1-game-end/lib/conquestBonusFor';
 import extraResearchData from './AdditionalData/extraResearch';
 import eraData, { era, eraShares, eraSharesData } from './AdditionalData/era';
-import { levelOf } from '@civ-clone/civ1-difficulty/level';
+import { contentCitizens, levelOf } from '@civ-clone/civ1-difficulty/level';
 import { wonderHistory } from '@civ-clone/civ1-wonder/lib/wonderHistory';
 import uncollectedGoldData from './AdditionalData/uncollectedGold';
 import walledData, { walled } from './AdditionalData/walled';
@@ -96,6 +96,8 @@ export const civ1Rules: WorkerRules = {
     citizenSummary(
       calculateCitizenState(cityGrowth, cityGrowth.city().yields(), specialists)
     ),
+  // As the level has it for a person. A large empire has fewer, which isn't counted: it only leaves a warning out.
+  bornContent: () => contentCitizens(levelOf(defaultGame.difficulty), true),
   conquestBonus: (player, gameResults, playerWorlds, rules) =>
     conquestBonusFor(player, gameResults, playerWorlds, rules),
   difficultyLevel: (difficulties) => levelOf(difficulties),

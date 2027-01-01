@@ -32,6 +32,8 @@ import {
   campaignsAsked,
   setCampaigns,
 } from '@civ-clone/ui-client/lib/campaigns';
+import { councilAsked } from '@civ-clone/ui-reports/components/lib/council';
+import { offerCouncil } from '@civ-clone/ui-reports/components/CouncilReport';
 import useCampaignLooks from '@civ-clone/ui-client/lib/campaignLooks';
 import {
   campaigns,
@@ -108,6 +110,11 @@ const campaigning = campaignsAsked(window.location.search);
 if (campaigning) {
   setCampaigns(campaigns);
   useCampaignLooks(uiCampaignLooks);
+}
+
+// The High Council (#2122), not offered yet: only under `?council=1`, which puts it among the reports.
+if (councilAsked(window.location.search)) {
+  offerCouncil();
 }
 
 // One worker plays one set of plugins (#668): a new game with another set gets a new worker, in this one's place, and

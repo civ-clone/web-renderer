@@ -37,6 +37,7 @@ import {
 import { intelligenceRows } from '../lib/intelligence';
 import { goToTurns } from '../lib/goToTurns';
 import { militaryReport } from '../lib/military';
+import { councilReport } from '../lib/council';
 import { buildListDetails, inBuildListOrder } from '../lib/buildList';
 import { RuleRegistry } from '@civ-clone/core-rule/RuleRegistry';
 import { unavailableBuildItems } from '../lib/civilopedia';
@@ -341,6 +342,21 @@ export const registerRequests = (
   // The Military report (F2, #405): our own units and losses only.
   disposers.push(
     answer(transport, 'military', () => militaryReport(ctx.player(), ctx))
+  );
+
+  // The High Council (#2122): a watcher has no position to advise on.
+  disposers.push(
+    answer(transport, 'council', () =>
+      ctx.watching
+        ? []
+        : councilReport(ctx.player(), {
+            game: defaultGame,
+            sees: (unit) => ctx.hasSeen(unit.tile()) && ctx.view.sees(unit),
+            intelligence: () =>
+              intelligenceRows(ctx.player(), (player) => ctx.hasMet(player)),
+            power: () => civilizationPower(ctx),
+          })
+    )
   );
 
   // What a plugin's page part asks its worker part (#2133). A watcher isn't the player, and is told nothing as them.

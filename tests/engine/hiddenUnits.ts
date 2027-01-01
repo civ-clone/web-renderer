@@ -32,6 +32,7 @@ import {
   worldView,
 } from '@civ-clone/ui-worker-client/ObserverViews';
 import { playerView, View } from '@civ-clone/ui-worker-client/Client/View';
+import { councilReport } from '@civ-clone/ui-worker-client/lib/council';
 import { unknownUnitOf } from '@civ-clone/ui-worker-client/Client/standIns';
 
 const failures: string[] = [];
@@ -469,6 +470,33 @@ const run = async (): Promise<void> => {
   );
   await go(submarine, 9, 2);
   expect('and not once it has moved', shown(at(10, 1)), []);
+
+  // Nor does the High Council (#2122) know of one beside a city of ours with nobody to defend it. Any peace is over
+  //  first, in which it would say nothing of a unit it knew of either.
+  defaultGame.interactions
+    .getDeclarationsByPlayers(us, them)
+    .forEach((declaration) => declaration.expire());
+
+  const ownView = playerView(() => us, defaultGame as any),
+    // How many units the Marshal counts by our city.
+    counted = (): number =>
+      (
+        councilReport(us, {
+          game: defaultGame,
+          sees: (unit) => ownView.hasSeen(unit.tile()) && ownView.sees(unit),
+          intelligence: () => [],
+          power: () => [],
+        }).find(({ adviser }) => adviser === 'war') as any
+      ).attackers ?? 0;
+
+  // Their Battleship at 8,2: not the submarine at 9,2.
+  expect('the council counts a ship it can see', counted(), 1);
+
+  put(NuclearSubmarine, them, 6, 1);
+  expect('and not a submarine beside the city', counted(), 1);
+
+  put(Battleship, them, 7, 1);
+  expect('where another ship is one more', counted(), 2);
 
   finished = true;
 
