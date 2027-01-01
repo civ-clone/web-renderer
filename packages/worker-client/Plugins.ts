@@ -34,6 +34,10 @@ export type PluginSet = {
    */
   tilesets: string[];
   /**
+   * The map its games start on where the player has chosen none (`civ-clone.sets.<id>.map`): null for the page's usual.
+   */
+  map: '2d' | '3d' | null;
+  /**
    * The set that plays the same game as the original plays it, when this one is that game with its fixes (#1248): the
    *  setup offers the two as one game, with Original and Enhanced rules. Null for a set that is a game of its own.
    */
@@ -132,6 +136,8 @@ export type PluginSetData = {
     offered?: boolean;
     /** The art packs its games are drawn with, in the order it prefers them (`civ-clone.sets.<id>.tileset`). */
     tilesets?: string[];
+    /** The map its games start on where the player has chosen none (`civ-clone.sets.<id>.map`). */
+    map?: '2d' | '3d' | null;
     /** The set it is the enhanced rules of (`civ-clone.sets.<id>.original`), when it is. */
     original?: string | null;
     /** The libraries its plugins reach, which have no plugin entry of their own: a `when` may name one. */
@@ -212,6 +218,7 @@ export const pluginsFrom = (data: PluginSetData): Plugins => {
         hidden,
         offered,
         tilesets,
+        map,
         original,
         manifest,
         has,
@@ -227,6 +234,7 @@ export const pluginsFrom = (data: PluginSetData): Plugins => {
           hidden: hidden === true,
           offered: offered !== false,
           tilesets: Array.isArray(tilesets) ? [...tilesets] : [],
+          map: map ?? null,
           original: typeof original === 'string' ? original : null,
           coreAddOns: Array.isArray(coreAddOns) ? [...coreAddOns] : [],
           defaultAddOns: Array.isArray(defaultAddOns) ? [...defaultAddOns] : [],

@@ -42,6 +42,7 @@ new Game(transport, {
       hidden: false,
       offered: true,
       tilesets: [],
+      map: null,
       original: null,
       coreAddOns: [],
       defaultAddOns: [],

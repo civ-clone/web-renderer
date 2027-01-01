@@ -67,6 +67,7 @@ import {
 import { activatePlayerAction } from '@civ-clone/ui-client/lib/builtInActions';
 import MapRenderer from '@civ-clone/ui-map/MapRenderer';
 import { makeMapView, map3dReady } from './lib/map3d';
+import { map3dChoiceWaits } from '@civ-clone/ui-client/lib/map3dChoice';
 import useDrawnArt from './lib/drawnArt';
 import GameState from '@civ-clone/ui-client/game/GameState';
 import InputController from './InputController';
@@ -155,6 +156,8 @@ export class GameSession {
   // What `start`'s phases share (#869), each made by the phase named beside it and read by the ones after it.
   // Watching, not playing (#607): set as `start` begins.
   #observing: boolean = false;
+  // Whether the game is still to be carried over to a page that draws the map it starts on (`#takeUpMap`).
+  #mapOwed: boolean = false;
   // Whether the whole map is being watched (#613), which is nobody's game.
   #nobodys = (): boolean => this.#deps.observer?.()?.view.kind === 'world';
   // The view about to be sent replaces one of a civilization just destroyed (#1854), not one the watcher left.
@@ -347,6 +350,7 @@ export class GameSession {
       this.#showObserverBar(observer);
       this.#receiveDiplomatReports();
       this.#followArt();
+      this.#takeUpMap();
       this.#bindKeyboard();
       // A new game's first objectives are said now that a notice can be shown.
       objectives.begin();
@@ -409,6 +413,7 @@ export class GameSession {
         turnStarted: (): void => {
           this.#screen!.nextTurn()?.turnStarted();
           this.#screen!.nextTurn()?.waitingFor(null);
+          this.#takeUpMap();
         },
         autosave: (kind): void => this.#saves.autosave(kind),
         openMapAt: (tile): void => this.#mapView.centre(tile),
@@ -1019,6 +1024,9 @@ export class GameSession {
       return;
     }
 
+    // Started on a page that had drawn the other map: the game's rules start on this one (`setRuleSetMap`).
+    this.#mapOwed = map3dChoiceWaits();
+
     provideGameHandOver((): boolean => this.#core.waiting.carryOver());
 
     transportDisposers.push(
@@ -1093,6 +1101,14 @@ export class GameSession {
 
     if ((redrawn === 'reload' || interfaceChanges) && !handOverGame()) {
       this.#deps.notificationBar.show(t('Game.art-next-load'));
+    }
+  }
+
+  // Carries the game over to a page that can draw it on the map it starts on, where this one has drawn the other, as soon
+  //  as it can be: at once, or on the player's first turn.
+  #takeUpMap(): void {
+    if (this.#mapOwed && map3dChoiceWaits() && handOverGame()) {
+      this.#mapOwed = false;
     }
   }
 

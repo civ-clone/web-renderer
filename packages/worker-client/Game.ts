@@ -798,6 +798,8 @@ export class Game implements IGame {
           id: set.id,
           tileset: drawnWith(set, have),
           tilesets: set.tilesets.filter((id) => have.includes(id)),
+          // The map its games start on, where it has one of its own.
+          ...(set.map === null ? {} : { map: set.map }),
           // Offered only beside it: a set whose original isn't offered is a game of its own.
           original: offeredSets(this.#plugins, have).some(
             ({ id }) => id === set.original

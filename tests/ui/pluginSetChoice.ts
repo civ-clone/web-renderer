@@ -47,6 +47,7 @@ import Request from '@civ-clone/core-data-client/Request';
 import Transport from '@civ-clone/ui-client/Transport';
 import setupSwitch from '@civ-clone/ui-menus/lib/setupSwitch';
 import civ3Asked from '@civ-clone/ui-client/lib/civ3';
+import { instance as optionsRegistry } from '@civ-clone/ui-platform/GameOptionsRegistry';
 import i18next from 'i18next';
 import {
   installTilesets,
@@ -1065,6 +1066,59 @@ const civ2Metadata: PackMetadata = {
           (error) => String(error.message).startsWith('The civ1-enhanced')
         ),
         true
+      );
+    }
+
+    // The map its rules start on (Civilization IV's is 3D), told before anything of the game is asked for.
+    {
+      const sets = [
+          { id: 'flat', tileset: null },
+          { id: 'deep', tileset: null, map: '3d' as const },
+        ],
+        transport = {
+          request: async (request: Request) =>
+            request.channel() === 'pluginSets'
+              ? { sets, default: 'flat', chosen: null }
+              : null,
+        } as unknown as Transport,
+        on = (): unknown => optionsRegistry.get('map'),
+        canvas = document.createElement.bind(document),
+        played = async (id: string): Promise<unknown> => {
+          await playGame(transport, id, {
+            sets,
+            default: 'flat',
+            chosen: null,
+          });
+
+          return on();
+        },
+        loaded = async (id: unknown): Promise<unknown> => {
+          await followSavedRuleSet(transport, id, 'square');
+
+          return on();
+        };
+
+      // A browser that can draw it.
+      document.createElement = ((name: string) =>
+        name === 'canvas'
+          ? { getContext: () => ({ getExtension: () => null }) }
+          : canvas(name)) as typeof document.createElement;
+
+      const maps = [
+        await played('deep'),
+        await played('flat'),
+        await loaded('deep'),
+        await loaded('flat'),
+        await loaded('deep'),
+        await loaded(undefined),
+      ];
+
+      document.createElement = canvas;
+
+      expect(
+        "a new game, and a save, are on the map their rules start on, and the next on the page's usual",
+        maps,
+        ['3d', '2d', '3d', '2d', '3d', '2d']
       );
     }
 

@@ -22,6 +22,7 @@ import {
   SetupData,
   requestSetupData,
 } from '@civ-clone/ui-client/lib/gameSetup';
+import { setRuleSetMap } from '@civ-clone/ui-client/lib/map3dChoice';
 import { lastNewGame } from '@civ-clone/ui-client/lib/lastNewGame';
 import ChoosePluginSet from '@civ-clone/ui-protocol/Requests/ChoosePluginSet';
 import WorldSizes from '@civ-clone/ui-protocol/Requests/WorldSizes';
@@ -199,6 +200,7 @@ export const followSavedRuleSet = async (
   retry: () => Promise<MapArt['failed']> = async () => []
 ): Promise<void> => {
   setRuleSetTileset(null);
+  setRuleSetMap(null);
 
   if (typeof pluginSet !== 'string') {
     return;
@@ -265,6 +267,8 @@ export const followSavedRuleSet = async (
 
   // Every pack of its own here, for the save's grid's to be found among them (#1249).
   setRuleSetTileset(gameTilesets(here));
+  // And on the map they start on, for a player who has chosen none.
+  setRuleSetMap(here?.map ?? null);
 };
 
 // Why a save of `pluginSet` on `topologyId`'s grid is refused, when none of `wanted`, its rules' art, is here: which of
@@ -456,11 +460,11 @@ export const playGame = async (
   addOns: string[] = []
 ): Promise<void> => {
   // Its map drawn with the art its rule set names, when it names some (#1063, decision 2 of docs/asset-library.md).
-  setRuleSetTileset(
-    gameTilesets(
-      (choices.sets ?? choices.games)?.find((game) => game.id === id)
-    )
-  );
+  const set = (choices.sets ?? choices.games)?.find((game) => game.id === id);
+
+  setRuleSetTileset(gameTilesets(set));
+  // And on the map they start on, for a player who has chosen none.
+  setRuleSetMap(set?.map ?? null);
 
   // What a set is played with when it's asked for alone: its core and default add-ons (#2298).
   const unaskedFor = (set: string): string =>

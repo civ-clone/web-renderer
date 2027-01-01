@@ -1178,6 +1178,33 @@ if (scenario !== null) {
       ],
     ]
   );
+  {
+    const mapped = (map: unknown, more: object = {}) =>
+      resolvePluginSets(
+        {
+          one: { rules: '@x/rules', plugins: ['@x/a'], map },
+          two: { extends: 'one', plugins: [], ...more },
+          three: { rules: '@x/rules', plugins: ['@x/a'] },
+        },
+        [plugin('@x/a')]
+      );
+
+    expect(
+      "a set starts on the map it names, or that of the set it extends, and on the page's usual where neither says",
+      [mapped('3d'), mapped('3d', { map: '2d' })].map(({ sets, problems }) => [
+        sets.map(({ map }: { map: unknown }) => map),
+        problems,
+      ]),
+      [
+        [['3d', '3d', null], []],
+        [['3d', '2d', null], []],
+      ]
+    );
+    expect("a map there isn't is a problem", mapped('4d').problems, [
+      'set one has `map` "4d", which isn\'t "2d" or "3d"',
+    ]);
+  }
+
   expect(
     'two plugins in one set where one conflicts with the other are a problem',
     resolved.problems,

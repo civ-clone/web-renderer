@@ -104,8 +104,8 @@ Each package declares its part:
 - **`conflicts`** works as it does now. An add-on isn't offered for a set it conflicts with, nor for a set that already
   has its packages. The host leaves an installed add-on out with `civ-clone.excludes`, as it does a package today.
 - **A set a plugin declares** (`civ-clone.set`, #2352) has what an entry of the root's `civ-clone.sets` has
-  (`plugins`, `extends`, `rules`, `hidden`, `offered`, `tileset`, `original`, `addOns`, `defaultAddOns`,
-  `fromPlugins`), with its `id` inside. It is for rules that live in a repository of their own and replace a game's
+  (`plugins`, `extends`, `rules`, `hidden`, `offered`, `tileset`, `map`, `original`, `addOns`,
+  `defaultAddOns`, `fromPlugins`), with its `id` inside. It is for rules that live in a repository of their own and replace a game's
   content rather than add to it, such as a scenario's: its saves name it, and it has its own art and add-ons. The
   generator takes it after the root's sets, and it is a set like any other: it may extend one of theirs, or another
   plugin's. The package that declares it must be one of its plugins, named there or depended on, so the host leaves

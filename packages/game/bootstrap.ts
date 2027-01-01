@@ -63,7 +63,10 @@ import prepareMapArt, {
 } from '@civ-clone/ui-menus/lib/mapArt';
 import { provideStartPreparation } from '@civ-clone/ui-client/lib/startPreparation';
 import { prepareMap3D } from './lib/map3d';
-import { map3dChoiceWaits } from '@civ-clone/ui-client/lib/map3dChoice';
+import {
+  map3dChoiceWaits,
+  setRuleSetMap,
+} from '@civ-clone/ui-client/lib/map3dChoice';
 import useDrawnArt from './lib/drawnArt';
 import { showLoading } from './app/loadingIndicator';
 import {
@@ -356,6 +359,7 @@ export class Renderer {
     attempt((): void => {
       // Nor is the last game's rule set's art, or its grid, the next one's.
       setRuleSetTileset(null);
+      setRuleSetMap(null);
       setMapGrid();
       followMapArt(null);
       // Nor the icons made for a 3D map.

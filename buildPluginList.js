@@ -299,6 +299,7 @@ const sets: {
   hidden: boolean;
   offered: boolean;
   tilesets: string[];
+  map: '2d' | '3d' | null;
   original: string | null;
   has: string[];
   coreAddOns: string[];
@@ -318,6 +319,7 @@ const sets: {
         hidden,
         offered,
         tilesets,
+        map,
         original,
         has,
         coreAddOns,
@@ -330,6 +332,7 @@ const sets: {
         hidden,
         offered,
         tilesets,
+        map,
         original,
         has: askedOf(has),
         coreAddOns,

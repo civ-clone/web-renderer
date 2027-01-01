@@ -38,6 +38,10 @@ import { cityWindows } from '@civ-clone/ui-client/lib/cityWindows';
 import { MapView2D } from '@civ-clone/ui-game/MapView2D';
 import DebugFlags from '@civ-clone/ui-client/debug/DebugFlags';
 import HaltedUnits from '@civ-clone/ui-client/lib/haltedUnits';
+import {
+  forgetMap3dHere,
+  map3dHere,
+} from '@civ-clone/ui-client/lib/map3dChoice';
 import Notices from '@civ-clone/ui-client/game/Notices';
 import Notifications from '@civ-clone/ui-hud/components/Notifications';
 import NotificationBar from '@civ-clone/ui-game/app/NotificationBar';
@@ -1161,6 +1165,51 @@ const run = async (): Promise<void> => {
     );
 
     applyInterface('classic', null);
+  }
+
+  // A game whose rules start on the 3D map, started on a page that has drawn the 2D one (`setRuleSetMap`): carried over
+  //  to a page that can draw it, once. Chosen during the game, the map is Options' to carry it over for.
+  {
+    const carried = (map: string): unknown[] => {
+      const before = sent.length,
+        disposers: (() => void)[] = [];
+
+      forgetMap3dHere();
+      options.set('map', '2d');
+      map3dHere();
+      options.set('map', map);
+
+      new GameSession({
+        elements,
+        transport,
+        notifications: new Notifications(),
+        notices: new Notices(),
+        haltedUnits: new HaltedUnits(),
+        debugFlags: new DebugFlags(false),
+        notificationBar: new NotificationBar(elements.notificationArea),
+        pendingSave: 'a save',
+        cheatsEnabled: false,
+        setGameStarted: (): void => {},
+        transportDisposers: disposers,
+      }).start(makeMap(1));
+
+      options.set('map', '3d');
+      deliver('saveFailed', { message: 'full', handOver: true });
+      deliver('turnStarted', {});
+      disposers.splice(0).forEach((dispose) => dispose());
+      receivers.splice(0);
+
+      return sent.slice(before).filter(([channel]) => channel === 'save');
+    };
+
+    expect(
+      'a game on another map than the page has drawn is carried over to a new one as it starts, once',
+      [carried('3d'), carried('2d')],
+      [[['save', { name: 'hand-over', handOver: true }]], []]
+    );
+
+    forgetMap3dHere();
+    options.set('map', '2d');
   }
 
   // A new game opens on the player's start, once (#705), and a loaded one where it is.

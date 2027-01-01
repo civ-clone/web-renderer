@@ -6,8 +6,7 @@ import {
   zoomOption,
   zoomOptionFromMapScale,
 } from '@civ-clone/ui-assets/lib/tilesets';
-import { MAP_OPTION } from '@civ-clone/ui-client/lib/map3dOptions';
-import { hasWebGL2 } from '@civ-clone/ui-client/lib/map3dChoice';
+import { hasWebGL2, setUsualMap } from '@civ-clone/ui-client/lib/map3dChoice';
 import { optionDefaults } from '@civ-clone/ui-client/lib/gameOptions';
 import multiplayerAsked from '@civ-clone/ui-client/lib/multiplayer';
 import { instance as options } from '@civ-clone/ui-platform/GameOptionsRegistry';
@@ -23,7 +22,7 @@ const startOnMapAsked = (search: string, drawable: () => boolean): void => {
     new URLSearchParams(search).get('map') === '3d' &&
     drawable()
   ) {
-    options.defaults({ [MAP_OPTION]: '3d' });
+    setUsualMap('3d');
   }
 };
 

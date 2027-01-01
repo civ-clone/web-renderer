@@ -17,6 +17,7 @@ export const civOnePlugins: Plugins = {
       hidden: false,
       offered: true,
       tilesets: [],
+      map: null,
       original: null,
       coreAddOns: [],
       defaultAddOns: [],
