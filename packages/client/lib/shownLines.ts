@@ -23,6 +23,9 @@ export type PicturedText = {
   tone?: Tone | null;
 };
 
+/** An amount that is good or bad news: sorted and lined up as any other. */
+export type TonedAmount = { amount: number; tone: Tone | null };
+
 /**
  * What a table's cell says: words, an amount, or the things it names, one after another (a religion's beliefs), each
  *  with its picture or its Civilopedia entry where it has one. `null` says nothing.
@@ -30,6 +33,7 @@ export type PicturedText = {
 export type ShownCell =
   | string
   | number
+  | TonedAmount
   | (PicturedText & { entry?: ShownEntry })[]
   | null;
 

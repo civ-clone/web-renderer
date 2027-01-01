@@ -1122,7 +1122,7 @@ const expect = (what: string, actual: unknown, expected: unknown): void => {
       [
         [
           'Iron',
-          0,
+          { amount: 0, tone: 'negative' },
           [
             { text: '1 deposit has run out', tone: 'negative' },
             { text: '2 not joined to our capital', tone: 'negative' },
@@ -1130,7 +1130,7 @@ const expect = (what: string, actual: unknown, expected: unknown): void => {
         ],
       ],
       'Luxuries',
-      [['Wine', 2, [{ text: '1 lent', tone: null }]]],
+      [['Wine', { amount: 2, tone: null }, [{ text: '1 lent', tone: null }]]],
     ]
   );
   expect(
@@ -1159,6 +1159,13 @@ const expect = (what: string, actual: unknown, expected: unknown): void => {
         /1 deposit has run out/.test(textContent!)
       ),
       [true]
+    );
+    expect(
+      `none left is bad news, in a column of amounts (${look})`,
+      Array.from(
+        windows()[0].querySelectorAll<HTMLElement>('td [data-tone="negative"]')
+      ).map(({ textContent }) => textContent),
+      ['0', '1 deposit has run out', '2 not joined to our capital']
     );
     windows().forEach((window) => window.remove());
   }

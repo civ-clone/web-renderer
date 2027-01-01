@@ -8,6 +8,7 @@ import '@civ-clone/ui-worker-client/Client/registerAdditionalData';
 import '@civ-clone/ui-worker-client/Game';
 import { Aztec, Japanese } from '@civ-clone/civ3/civilization/Civilizations';
 import { Iron, Uranium } from '@civ-clone/civ3/world/TerrainFeatures';
+import Colony from '@civ-clone/civ3/colonies/Colony';
 import City from '@civ-clone/core-city/City';
 import FillGenerator from '@civ-clone/simple-world-generator/tests/lib/FillGenerator';
 import { Grassland } from '@civ-clone/civ3/world/Terrains';
@@ -16,6 +17,7 @@ import Notification from '@civ-clone/ui-protocol/Notification';
 import { NotificationContext } from '@civ-clone/ui-worker-client/workerRules';
 import { Palace } from '@civ-clone/civ3/city-improvement/CityImprovements';
 import Player from '@civ-clone/core-player/Player';
+import Tile from '@civ-clone/core-world/Tile';
 import Unit from '@civ-clone/core-unit/Unit';
 import World from '@civ-clone/core-world/World';
 import { addPlayer } from '@civ-clone/civ3/player/lib/addPlayer';
@@ -96,7 +98,11 @@ const run = async (): Promise<void> => {
   const deposit = world.get(11, 10),
     iron = (player: Player) =>
       resourcesTold(player).resources.find(({ name }) => name === 'Iron'),
-    ranOut = (resource: unknown, viewer: Player): string | null => {
+    ranOut = (
+      resource: unknown,
+      viewer: Player,
+      from: Tile = deposit
+    ): string | null => {
       const [, notice] = notifications.find(
         ([event]) => event === 'resource:ran-out'
       )!;
@@ -108,7 +114,7 @@ const run = async (): Promise<void> => {
               view: { owns: (player: Player) => player === viewer },
             } as unknown as NotificationContext,
             resource,
-            deposit,
+            from,
             null
           ) as Notification | null
         )?.key() ?? null
@@ -140,6 +146,16 @@ const run = async (): Promise<void> => {
       unjoined: 1,
       ranOut: 0,
     }
+  );
+
+  // A colony's is its owner's, in nobody's land.
+  const far = world.get(5, 20);
+
+  new Colony(far, us, rules);
+  expect(
+    'and a colony’s owner is told as its deposit runs out',
+    [ranOut(Iron, us, far), ranOut(Iron, them, far)],
+    ['Civ3.ran-out.gone', null]
   );
 
   noteRanOut(Iron, deposit, defaultGame);

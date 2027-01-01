@@ -1016,6 +1016,9 @@ const run = async (): Promise<void> => {
               }
             : request.args()[0] === 'Gunpowder'
             ? { effects: [], leadsTo: [] }
+            : request.args()[0] === 'Rifleman'
+            ? // As a host of an older version answers.
+              [{ type: 'upkeep', yield: gold, value: 1 }]
             : null;
         }
 
@@ -1091,6 +1094,21 @@ const run = async (): Promise<void> => {
     [true, false]
   );
 
+  inGameModel.show('Rifleman');
+
+  const fromTheStart = said(inGame);
+
+  await wait();
+
+  expect(
+    'an older host’s answer changes nothing',
+    [
+      said(inGame) === fromTheStart,
+      inGame.element().querySelector('.entry button.every-case'),
+    ],
+    [true, null]
+  );
+
   inGame.close();
   new Civilopedia(new CivilopediaModel(inForceTransport, 'Temple')).close();
 
@@ -1100,6 +1118,7 @@ const run = async (): Promise<void> => {
     'Temple',
     'Musketman',
     'Gunpowder',
+    'Rifleman',
     'Temple',
   ]);
 

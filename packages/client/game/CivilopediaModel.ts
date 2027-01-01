@@ -154,7 +154,8 @@ export class CivilopediaModel {
     this.#transport.request(new CivilopediaInForce(key)).then(
       (inForce: CivilopediaEntryInForce | null) => {
         if (this.#key === key) {
-          this.#inForce = inForce;
+          // One from a host of an older version hasn't this shape, and is no answer.
+          this.#inForce = Array.isArray(inForce?.effects) ? inForce : null;
           this.#listener('effects');
         }
       },

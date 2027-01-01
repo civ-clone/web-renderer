@@ -58,7 +58,15 @@ export const resourceLines = ({ resources }: ToldResources): ShownLine[] => {
             rows: ofKind.map((resource) => ({
               cells: [
                 t(`Feature.${resource.name}.name`, { ns: 'world' }),
-                resource.held,
+                // None left of what they had, or have with nothing joining it, is bad news: none of what they never had isn't.
+                {
+                  amount: resource.held,
+                  tone:
+                    resource.held === 0 &&
+                    resource.ranOut + resource.unjoined > 0
+                      ? 'negative'
+                      : null,
+                },
                 remarks(resource),
               ],
             })),

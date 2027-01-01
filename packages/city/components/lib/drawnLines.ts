@@ -79,9 +79,24 @@ const withTone = (element: HTMLElement, tone?: Tone | null): HTMLElement => {
   return element;
 };
 
+// The amount a cell says, or null where that isn't what it says.
+const amountOf = (cell: ShownCell): number | null =>
+  typeof cell === 'number'
+    ? cell
+    : cell !== null && typeof cell === 'object' && 'amount' in cell
+    ? cell.amount
+    : null;
+
 // What a cell is sorted by: an amount as one, what it names as it reads, and nothing as no words.
 const sortedBy = (cell: ShownCell): string | number =>
-  Array.isArray(cell) ? cell.map(({ text }) => text).join(', ') : cell ?? '';
+  Array.isArray(cell)
+    ? cell.map(({ text }) => text).join(', ')
+    : typeof cell === 'string'
+    ? cell
+    : amountOf(cell) ?? '';
+
+const drawAmount = (amount: number): string =>
+  localeProvider.number(amount, { maximumFractionDigits: 2 });
 
 const drawTable = (
   { columns, label, rows }: ShownTable,
@@ -104,7 +119,9 @@ const drawTable = (
             ])
           )
         : typeof cell === 'number'
-        ? localeProvider.number(cell, { maximumFractionDigits: 2 })
+        ? drawAmount(cell)
+        : cell !== null && typeof cell === 'object'
+        ? withTone(s('<span></span>', drawAmount(cell.amount)), cell.tone)
         : cell,
     table = new ReportTable<{ row: ShownTable['rows'][number]; key: string }>({
       columns: columns.map((heading, column) => ({
@@ -113,11 +130,10 @@ const drawTable = (
         header: column === 0,
         // Amounts, if that's all it says.
         kind:
-          rows.some(({ cells }) => typeof cells[column] === 'number') &&
-          rows.every(({ cells }) =>
-            [null, 'number'].includes(
-              cells[column] == null ? null : typeof cells[column]
-            )
+          rows.some(({ cells }) => amountOf(cells[column] ?? null) !== null) &&
+          rows.every(
+            ({ cells }) =>
+              cells[column] == null || amountOf(cells[column]!) !== null
           )
             ? 'number'
             : 'text',

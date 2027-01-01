@@ -10,7 +10,7 @@ i18next.addResources('en', 'ruleset', {
   'civ1-enhanced.hydro-plant-site.name':
     'A city that stands on a River or Mountains can also build a Hydro Plant',
   'civ1-enhanced.hydro-plant-site.description':
-    'In the original, only the eight squares around the city count, not the square it stands on.',
+    'In the original, only the eight tiles around the city count, not the tile it stands on.',
   'civ1-enhanced.barbarian-leader-ransom.name':
     'A Barbarian leader killed with his escort pays his ransom',
   'civ1-enhanced.barbarian-leader-ransom.description':
@@ -75,7 +75,7 @@ i18next.addResources('en', 'ruleset', {
   // #1029
   'civ1-enhanced.railroads-in-cities.name': 'Cities can have a Railroad',
   'civ1-enhanced.railroads-in-cities.description':
-    'Settlers can build a Railroad on a city’s square, and a unit moves along a railroad for free only between two squares that both have one. In the original, a city can’t have a Railroad, and a unit leaving a railroad moves for free onto any square with a road, so a train enters a city for free and leaves it for a road move.',
+    'Settlers can build a Railroad on a city’s tile, and a unit moves along a railroad for free only between two tiles that both have one. In the original, a city can’t have a Railroad, and a unit leaving a railroad moves for free onto any tile with a road, so a train enters a city for free and leaves it for a road move.',
   // #1134
   'civ1-enhanced.railroads-for-everyone.name':
     'Every unit moves along a railroad for free',
@@ -95,11 +95,11 @@ i18next.addResources('en', 'ruleset', {
   'civ1-enhanced.random-special-resources.name':
     'Special resources, and the shields on Grassland and River, are placed at random',
   'civ1-enhanced.random-special-resources.description':
-    'Each square has its own chance of a special resource, and each Grassland or River square of a shield. In the original, they follow a pattern: one special resource in every block of four by four squares, and a shield on about half of the Grassland and River squares, each worked out from where the square is. A special resource on Grassland or River shows once the land is changed, so planting a forest there can bring out Game.',
+    'Each tile has its own chance of a special resource, and each Grassland or River tile of a shield. In the original, they follow a pattern: one special resource in every block of four by four tiles, and a shield on about half of the Grassland and River tiles, each worked out from where the tile is. A special resource on Grassland or River shows once the land is changed, so planting a forest there can bring out Game.',
   // #1630
   'civ1-enhanced.random-huts.name': 'Huts are placed at random',
   'civ1-enhanced.random-huts.description':
-    'Each land square has its own chance of a hut, with no two huts within three squares of each other. In the original, huts follow a pattern: at most one in every block of four by four squares, in about half of the blocks, worked out from where the square is.',
+    'Each land tile has its own chance of a hut, with no two huts within three tiles of each other. In the original, huts follow a pattern: at most one in every block of four by four tiles, in about half of the blocks, worked out from where the tile is.',
   // #655
   'civ1-enhanced.any-hut-outcome.name':
     'A hut gives any of its outcomes, each as likely',
@@ -115,9 +115,9 @@ i18next.addResources('en', 'ruleset', {
   'civ1-enhanced.computer-players-build-wonders.description':
     'A computer player builds a Wonder in its cities, as you do. In the original, while a person plays, the computer players build none: each turn the game may give one of their cities a Wonder its player has the advance for, more often the higher the level, and on Chieftain only one you could build yourself.',
   'civ1-enhanced.crowding-keeps-city-spacing.name':
-    'Computer players settle no nearer than 4 squares to your cities',
+    'Computer players settle no nearer than 4 tiles to your cities',
   'civ1-enhanced.crowding-keeps-city-spacing.description':
-    'Above Chieftain, a computer player that knows fewer advances than you has its Settlers found cities up against yours, but no nearer than 4 squares to any city. In the original, they settle as near as 2 squares, and the nearer they are, the better the land has to be.',
+    'Above Chieftain, a computer player that knows fewer advances than you has its Settlers found cities up against yours, but no nearer than 4 tiles to any city. In the original, they settle as near as 2 tiles, and the nearer they are, the better the land has to be.',
   // #125
   'civ1-enhanced.civil-war-by-captor.name':
     'Any empire can split in civil war, yours too',

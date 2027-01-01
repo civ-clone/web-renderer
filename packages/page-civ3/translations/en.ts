@@ -388,7 +388,7 @@ i18next.addResources('en', 'default', {
   'City.people.abandon': 'Abandon the city',
   'City.people.abandon-body':
     'Everybody will leave, and the city will be gone for good, with all that is built in it. Abandon it?',
-  // The Embassies and spies report.
+  // The Resources report.
   'Resources.title': 'Resources',
   'Resources.about':
     'Each source our capital is joined to, by road, Harbor or Airport, supplies every city joined to it. One is enough to build with.',
@@ -404,6 +404,7 @@ i18next.addResources('en', 'default', {
   'Resources.unjoined_other': '{{count, number}} not joined to our capital',
   'Resources.lent': '{{count, number}} lent',
   'Resources.borrowed': '{{count, number}} borrowed',
+  // The Embassies and spies report.
   'Agents.title': 'Embassies and spies',
   'Agents.not-now': 'Agents can only be sent on our own turn.',
   'Agents.changed':
