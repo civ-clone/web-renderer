@@ -14,6 +14,11 @@ i18next.addResources('en', 'default', {
   'Attitude.6': 'Suspicious',
   'Attitude.7': 'Resentful',
   'Attitude.8': 'Furious',
+  // What a unit has from where it stands in a scenario's battle, beside what it is doing and has earned.
+  'BattleStanding.led':
+    'Leadership +{{share, number(style: percent; maximumFractionDigits: 0)}}',
+  'BattleStanding.sheltered':
+    '{{formation}} +{{share, number(style: percent; maximumFractionDigits: 0)}} defence',
   // The treasury's parts, which the top bar's tooltip and the Trade report name (#2281).
   // Civ2's cities building Capitalization, as civ2-city's `Income` names them.
   'PlayerDetails.Treasury.Breakdown.capitalization':

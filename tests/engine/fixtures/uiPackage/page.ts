@@ -12,6 +12,7 @@ import { registerOfferDeals } from '@civ-clone/ui-client/lib/offerDeals';
 import { cityWindows } from '@civ-clone/ui-client/lib/cityWindows';
 import { noticeLinks } from '@civ-clone/ui-client/lib/noticeLinks';
 import { noticeStories } from '@civ-clone/ui-client/lib/noticeStories';
+import { showBattleStanding } from '@civ-clone/ui-client/lib/battleStanding';
 import { storyStyles } from '@civ-clone/ui-client/lib/stories';
 import { registerTalksChoice } from '@civ-clone/ui-client/lib/talksChoices';
 import PluginRequest from '@civ-clone/ui-protocol/Requests/PluginRequest';
@@ -134,6 +135,9 @@ export default (scope: GameScope): void => {
   scope.register(noticeStories, 'fixtureShrine', ({ key }) =>
     key === 'Fixture.shrine' ? { topic: 'shrine/founded' } : null
   );
+  // What each unit has from where it stands, in a game whose battles are base-battle's, as a campaign shows it.
+  showBattleStanding(scope, { Circle: 'Fixture.circle' });
+
   scope.register(storyStyles, 'fixtureShrine', {
     topics: ['shrine/'],
     seal: { text: 'S' },
