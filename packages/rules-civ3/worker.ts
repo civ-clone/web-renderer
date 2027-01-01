@@ -107,13 +107,15 @@ contribute('@civ-clone/ui-rules-civ3', {
         (_viewer, structure: TileImprovement) => [structure.tile()],
       ]
     ),
-    // What a mobilized civilization's cities make of their tiles changes as it ends.
-    [
-      'player:demobilised',
-      (_viewer, player: Player) =>
-        defaultGame.cities.getByPlayer(player).map((city) => city.tile()),
-      { ours: true },
-    ],
+    // What a civilization's cities make of their tiles changes as it mobilizes, and again as that ends.
+    ...['player:mobilised', 'player:demobilised'].map(
+      (event): TileChanges => [
+        event,
+        (_viewer, player: Player) =>
+          defaultGame.cities.getByPlayer(player).map((city) => city.tile()),
+        { ours: true },
+      ]
+    ),
     ['city:drafted', (_viewer, _city: City, unit: Unit) => [unit.tile()]],
   ],
 });

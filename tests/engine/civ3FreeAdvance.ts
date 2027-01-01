@@ -4,7 +4,12 @@
 
 import './lib/seed';
 import '@civ-clone/ui-worker-client/Game';
-import { Alphabet, Masonry } from '@civ-clone/civ3/science/Advances';
+import {
+  Alphabet,
+  Masonry,
+  Nationalism,
+} from '@civ-clone/civ3/science/Advances';
+import { Temple } from '@civ-clone/civ3/city-improvement/CityImprovements';
 import City from '@civ-clone/core-city/City';
 import { Client } from '@civ-clone/core-client/Client';
 import DataTransferClient from '@civ-clone/ui-worker-client/DataTransferClient';
@@ -144,7 +149,8 @@ const run = async (): Promise<void> => {
     onPage = (city: City): boolean =>
       JSON.stringify(page.objects[us.id()].cities).includes(city.id());
 
-  found(us, 3, 3, 'Ours');
+  const ours = found(us, 3, 3, 'Ours');
+
   found(them, 15, 15, 'Theirs');
 
   const taken = found(them, 8, 3, 'Taken');
@@ -157,6 +163,52 @@ const run = async (): Promise<void> => {
   expect('whether to raze it is asked', await answer(true), 'city.raze');
   expect('it is razed', taken.destroyed(), true);
   expect('and the page has it no longer', onPage(taken), false);
+
+  // What is ordered from its own screen goes with the order.
+  const order = async (name: string, value: { id(): string }) => {
+      [...(handlers.get('action') ?? [])].forEach((handler) =>
+        handler({ name, id: value.id() })
+      );
+      await wait(200);
+    },
+    kept = found(them, 8, 8, 'Kept'),
+    left = found(us, 3, 9, 'Left');
+
+  [...Array(3)].forEach(() => defaultGame.cityGrowth.getByCity(kept).grow());
+  kept.capture(us);
+  client.flush();
+  await wait(100);
+  await answer(false);
+  expect('kept and left are ours', [kept, left].map(onPage), [true, true]);
+  await order('RazeCity', kept);
+  await order('AbandonCity', left);
+  expect(
+    'razed and left',
+    [kept, left].map((city) => city.destroyed()),
+    [true, true]
+  );
+  expect('neither is on the page', [kept, left].map(onPage), [false, false]);
+
+  research.addAdvance(Nationalism);
+  new Temple(ours, defaultGame.rules);
+  client.flush();
+  await wait(100);
+
+  const culture = (): number =>
+      page.objects[ours.id()].yields
+        .map((value: any) => page.objects[value?.['#ref']] ?? value)
+        .filter((made: any) => made._ === 'Culture')
+        .reduce((total: number, made: any) => total + made.value, 0),
+    made = (): number =>
+      ours
+        .yields()
+        .filter((each) => each.constructor.name === 'Culture')
+        .reduce((total, each) => total + each.value(), 0),
+    before = made();
+
+  await order('Mobilise', us);
+  expect('mobilising halves the culture', made() < before, true);
+  expect('on the page too', culture(), made());
 
   finished = true;
 
