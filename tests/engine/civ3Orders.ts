@@ -34,7 +34,10 @@ import PickGenerator from '@civ-clone/core-world-generator/Rules/PickGenerator';
 import Accept from '@civ-clone/core-diplomacy/Proposal/Accept';
 import { Agreement, agreements } from '@civ-clone/core-agreement/Agreement';
 import AllianceAgainstTerm from '@civ-clone/base-deal-term-alliance-against/AllianceAgainstTerm';
+import Deal from '@civ-clone/core-deal/Deal';
 import Negotiation from '@civ-clone/core-diplomacy/Negotiation';
+import PeaceTerm from '@civ-clone/base-deal-term-peace/PeaceTerm';
+import { contributedBreaks } from '@civ-clone/ui-worker-client/contributions';
 import OfferPeace from '@civ-clone/library-diplomacy/Proposals/OfferPeace';
 import { Contact } from '@civ-clone/civ3/diplomacy/Interactions';
 import FillGenerator from '@civ-clone/simple-world-generator/tests/lib/FillGenerator';
@@ -586,6 +589,19 @@ const run = async (): Promise<void> => {
       'agreeing to a peace says whom it breaks an agreement with',
       [unallied, answer()],
       [[], [ally.civilization().sourceClass().name]]
+    );
+
+    // And so does offering another person peace, which the Deals add-on answers for.
+    for (const part of ['deals', 'deals-civ3', 'ui-deals#worker']) {
+      await pluginSets.loaders[`@civ-clone/${part}`]!();
+    }
+
+    expect(
+      'offering a peace says whom it breaks an agreement with',
+      [them, ally].map((other) =>
+        contributedBreaks(new Deal(us, other, new PeaceTerm(us, other)), us)
+      ),
+      [[ally.civilization().sourceClass().name], []]
     );
     defaultGame.extension(agreements).unregister(alliance);
   }
