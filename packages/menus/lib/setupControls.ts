@@ -89,7 +89,7 @@ export const holdSelect = (
 
 /**
  * What a seat's civilization is chosen from: chance, then those it can have, one another seat has or the rules keep off
- *  the map shown but not to be picked. A city state's (#2299) are in two groups, those only ever one first.
+ *  the map shown but not to be picked, in the order of their names. A city state's (#2299) are in two groups, those only ever one first.
  */
 export const civilizationOptions = (
   setup: GameSetup,
@@ -97,13 +97,22 @@ export const civilizationOptions = (
 ): (HTMLOptionElement | HTMLOptGroupElement)[] => {
   const taken = setup.taken(seat),
     ruledOut = setup.ruledOut(seat),
-    options = setup.civilizationsFor(seat).map(({ name, cityStateOnly }) => ({
-      cityStateOnly,
-      element: option(name, civilizationName(name), {
-        selected: seat.civilization === name,
-        disabled: taken.has(name) || ruledOut.has(name),
-      }),
-    })),
+    // By name, as there can be dozens.
+    options = setup
+      .civilizationsFor(seat)
+      .map(({ name, cityStateOnly }) => ({
+        cityStateOnly,
+        name,
+        shown: civilizationName(name),
+      }))
+      .sort((a, b) => a.shown.localeCompare(b.shown))
+      .map(({ cityStateOnly, name, shown }) => ({
+        cityStateOnly,
+        element: option(name, shown, {
+          selected: seat.civilization === name,
+          disabled: taken.has(name) || ruledOut.has(name),
+        }),
+      })),
     group = (key: string, only: boolean): HTMLOptGroupElement => {
       const element = document.createElement('optgroup');
 
