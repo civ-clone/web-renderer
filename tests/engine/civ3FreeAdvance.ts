@@ -9,14 +9,20 @@ import {
   Masonry,
   Nationalism,
 } from '@civ-clone/civ3/science/Advances';
-import { Temple } from '@civ-clone/civ3/city-improvement/CityImprovements';
+import {
+  Palace,
+  Temple,
+} from '@civ-clone/civ3/city-improvement/CityImprovements';
 import { Contact } from '@civ-clone/civ3/diplomacy/Interactions';
-import { Warrior } from '@civ-clone/civ3/unit/Units';
+import { Warrior, Workers } from '@civ-clone/civ3/unit/Units';
 import { answerOrder, tellToLeave } from '@civ-clone/civ3/trespass/lib/telling';
 import { dependenciesOf } from '@civ-clone/civ3/diplomacy/registerRules';
 import { holderOf } from '@civ-clone/core-territory/TileOwner';
 import { makePeace } from '@civ-clone/civ3/diplomacy/lib/declareWar';
 import City from '@civ-clone/core-city/City';
+import Deal from '@civ-clone/core-deal/Deal';
+import UnitTerm from '@civ-clone/base-deal-term-unit/UnitTerm';
+import { carryOut } from '@civ-clone/core-deal/carryOut';
 import Tile from '@civ-clone/core-world/Tile';
 import { Client } from '@civ-clone/core-client/Client';
 import DataTransferClient from '@civ-clone/ui-worker-client/DataTransferClient';
@@ -276,6 +282,70 @@ const run = async (): Promise<void> => {
   );
   expect('and it goes', holderOf(guest.tile()) === them, false);
   expect('on the page too', onTile(), place(guest.tile()));
+
+  // Workers given in a deal go from one capital to the other, with no move made for the page to hear of.
+  await pluginSets.loaders['@civ-clone/deals']!();
+  await pluginSets.loaders['@civ-clone/deals-civ3']!();
+
+  const capitals = new Map(
+      [us, them].map((player) => {
+        const [city] = defaultGame.cities
+          .getByPlayer(player)
+          .filter((city) => !city.destroyed());
+
+        if (
+          !defaultGame.cityImprovements
+            .getByCity(city!)
+            .some((one) => one instanceof Palace)
+        ) {
+          new Palace(city!, defaultGame.rules);
+        }
+
+        return [player, city!.tile()] as [typeof us, Tile];
+      })
+    ),
+    workers = new Workers(null, us, capitals.get(us)!, defaultGame.rules),
+    // Where the page has them: on which tiles, and whether among our own.
+    workersOnPage = (): [string[], boolean] => [
+      Object.values<any>(page.objects)
+        .filter(
+          (value) =>
+            Array.isArray(value.units) &&
+            value.terrain !== undefined &&
+            value.units.some(
+              (unit: any) => (unit['#ref'] ?? unit.id) === workers.id()
+            )
+        )
+        .map(placeOf),
+      JSON.stringify(page.objects[us.id()].units).includes(workers.id()),
+    ],
+    give = async (from: typeof us, to: typeof us) => {
+      await carryOut(
+        new Deal(from, to, new UnitTerm(from, to, workers)),
+        defaultGame.rules
+      );
+      client.flush();
+      await wait(200);
+    };
+
+  client.flush();
+  await wait(100);
+  expect('our Workers are at our capital', workersOnPage(), [
+    [place(capitals.get(us)!)],
+    true,
+  ]);
+  await give(us, them);
+  expect(
+    'given away, they are gone from it',
+    workersOnPage()[0].includes(place(capitals.get(us)!)),
+    false
+  );
+  expect('and not ours', workersOnPage()[1], false);
+  await give(them, us);
+  expect('given back, they are there again', workersOnPage(), [
+    [place(capitals.get(us)!)],
+    true,
+  ]);
 
   finished = true;
 
