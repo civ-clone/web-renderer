@@ -90,7 +90,7 @@ export class UnitActions extends Element {
       return;
     }
 
-    buttons.forEach(({ action, name, label, key, forNeighbour }, index) => {
+    buttons.forEach(({ action, name, label, key, asksWhere }, index) => {
       const button = s<HTMLButtonElement>(
           `<button type="button" class="btn-bare unit-action ${action._}"><canvas width="16" height="16"></canvas></button>`
         ),
@@ -99,10 +99,11 @@ export class UnitActions extends Element {
       button.title = title;
       button.setAttribute('aria-label', title);
 
-      // Through the same windows as the keys: pillaging a treaty partner's land asks first (#287). An order for a square
-      //  beside the unit is asked for by name, and its windows are opened once its square is known (`orderNeighbour`).
+      // Through the same windows as the keys: pillaging a treaty partner's land asks first (#287). An order for a tile
+      //  still to be chosen is asked for by name, and its windows are opened once its tile is known (`orderNeighbour`,
+      //  `chooseTarget`).
       button.addEventListener('click', () =>
-        forNeighbour
+        asksWhere
           ? this.#act(unit.id, name)
           : performWithPrompts(unit, action, actions, (chosen) =>
               this.#act(unit.id, chosen._, chosen.choice)

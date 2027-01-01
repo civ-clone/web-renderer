@@ -634,9 +634,9 @@ const run = async (): Promise<void> => {
     ['Airbase']
   );
   expect(
-    'and a choice the action does not offer is left out',
+    'and one with a choice the action does not offer is refused: nothing else is pillaged for it',
     await pillagedWith('Farmland'),
-    [null]
+    []
   );
   expect('as is none', await pillagedWith(undefined), [null]);
 

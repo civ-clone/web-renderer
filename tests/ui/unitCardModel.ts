@@ -210,23 +210,25 @@ const unregister = neighbourOrders.register('FixturePreach', true),
       order('Overruled', here, { action: order('Pillage') }),
     ],
     actionsForNeighbours: { e: [order('FixturePreach', beside)] },
+    actionTargets: { FixtureDrop: [beside] },
   }),
   buttons = unitButtons(ordered);
 
 expect('no unit has no buttons', unitButtons(null), []);
 expect(
   'each button’s order, key and group, an overruled one by what was asked for',
-  buttons.map(({ name, key, group, forNeighbour }) => [
+  buttons.map(({ name, key, group, asksWhere }) => [
     name,
     key,
     group,
-    forNeighbour,
+    asksWhere,
   ]),
   [
     ['BuildRoad', 'r', 'terrain', false],
     ['NoOrders', ' ', 'orders', false],
     ['FoundCity', 'b', 'special', false],
     ['Pillage', 'P', 'terrain', false],
+    ['FixtureDrop', null, 'special', true],
     ['FixturePreach', null, 'special', true],
   ]
 );

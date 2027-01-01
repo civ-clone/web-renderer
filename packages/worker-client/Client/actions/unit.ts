@@ -133,22 +133,30 @@ export const handleActiveUnit: ActionHandler<ActiveUnit> = async (
   }
 
   const [actionToPerform] = filteredActions,
+    choices = offeredChoices(actionToPerform!),
     // Where the unit was, and the city that supported it, before it acted: a move leaves the one, and setting a new
     //  home city leaves the other (#411).
     fromTile = unit.tile(),
     homeCity = unit.city();
+
+  // What the player chose for an action that offers a choice, such as which improvement to pillage, by its type name. One
+  //  that has gone since they were asked is refused, as the action would otherwise be done to something they didn't choose.
+  if (choice !== undefined && choices.length > 0 && !choices.includes(choice)) {
+    return refuse(
+      ctx,
+      unit,
+      unitAction,
+      'what was chosen for it is not offered any more'
+    );
+  }
 
   // The patch this action sends keeps the unit's actions while it has moves left to use them (#323).
   ctx.actions.setUnitWithActions(unit, (previous) =>
     ctx.patches.unit(previous)
   );
 
-  // What the player chose for an action that offers a choice, such as which improvement to pillage, by its type name.
-  //  Only one the action offers (its `targets`) is passed on; without one it is performed as it always was.
-  if (
-    choice !== undefined &&
-    offeredChoices(actionToPerform!).includes(choice)
-  ) {
+  // Only a choice the action offers (its `targets`) is passed on; without one it is performed as it always was.
+  if (choice !== undefined && choices.length > 0) {
     actionToPerform!.perform(choice);
   } else {
     actionToPerform!.perform();

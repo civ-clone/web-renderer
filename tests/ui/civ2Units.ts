@@ -633,7 +633,7 @@ const run = async (): Promise<void> => {
       .dispatchEvent(new Event('click', { bubbles: true }));
 
     expect('which asks the controller for it', acted, [
-      ['Unit-1', 'Paradrop', undefined],
+      ['Unit-1', 'Paradrop'],
     ]);
   }
 
