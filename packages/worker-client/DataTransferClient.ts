@@ -514,10 +514,19 @@ export class DataTransferClient extends Client implements IClient {
     // However it's answered: asked, the only one there is, or by the computer.
     if (meta.key() === 'capture-city.steal-advance') {
       void answer.then(() =>
-        this.#sendLearned(meta.data() as unknown as City | undefined)
+        this.#sendDecided(meta.data() as unknown as City | undefined)
       );
+    } else if ((meta.key() as string) === 'city.raze') {
+      // Which cities are theirs, and not only what each is like.
+      void answer.then((razed) => {
+        if (razed) {
+          this.#context.patches.player();
+        }
+
+        this.#sendDecided();
+      });
     } else if ((meta.key() as string) === 'research.free-advance') {
-      void answer.then(() => this.#sendLearned());
+      void answer.then(() => this.#sendDecided());
     }
 
     return answer;
@@ -561,7 +570,8 @@ export class DataTransferClient extends Client implements IClient {
   //  does as the answer reaches it: a task later. What learning the advance queued goes too. A choice can come without
   //  its city, as `data` is optional.
   //  An advance that comes free (Civ3's) is chosen as late, and has no city.
-  #sendLearned(city?: City): void {
+  //  Whether to raze a city just taken (Civ3's) is answered as late too: the city gone is queued as it goes.
+  #sendDecided(city?: City): void {
     setTimeout((): void => {
       if (this.#disposed) {
         return;
@@ -627,6 +637,11 @@ export class DataTransferClient extends Client implements IClient {
     //  Held, another could win the game by it, and refused, it would be 20 turns before they were asked.
     if (key === 'united-nations.hold-election') {
       return Promise.resolve(null as Answer);
+    }
+
+    // Whether to raze a city just taken (Civilization III): kept, as it can still be razed that turn and never be had back.
+    if (key === 'city.raze') {
+      return Promise.resolve(false as Answer);
     }
 
     // Whom to vote for in the United Nations (Civilization III): nobody, as their vote could lose them the game.

@@ -165,7 +165,7 @@ export const gameLayout =
           player,
           turn,
         });
-        secondaryActions.build(secondary);
+        secondaryActions.build(secondary, player);
         unitPanel!.actions(unit, unitTile);
 
         new GameDetails(

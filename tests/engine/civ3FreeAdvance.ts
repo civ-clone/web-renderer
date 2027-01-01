@@ -1,10 +1,12 @@
 // What the page is sent when a person chooses an advance that comes free (#2548): the engine has them learn it once
 //  they've answered, after the patch of whatever brought it, so the page is sent it then. The page's copy is kept by its
-//  own `applyDataPatches`, from a real `DataTransferClient`.
+//  own `applyDataPatches`, from a real `DataTransferClient`. And when they raze a city as they take it, answered as late.
 
 import './lib/seed';
 import '@civ-clone/ui-worker-client/Game';
 import { Alphabet, Masonry } from '@civ-clone/civ3/science/Advances';
+import City from '@civ-clone/core-city/City';
+import { Client } from '@civ-clone/core-client/Client';
 import DataTransferClient from '@civ-clone/ui-worker-client/DataTransferClient';
 import FillGenerator from '@civ-clone/simple-world-generator/tests/lib/FillGenerator';
 import { Grassland } from '@civ-clone/civ3/world/Terrains';
@@ -58,6 +60,7 @@ const run = async (): Promise<void> => {
       defaultGame.landMasses
     ).build(),
     us = addPlayer(defaultGame, world),
+    them = addPlayer(defaultGame, world),
     handlers = new Map<string, Set<(data: any) => void>>(),
     asked: any[] = [],
     plain = (value: any) =>
@@ -116,7 +119,7 @@ const run = async (): Promise<void> => {
       return question.key();
     };
 
-  defaultGame.clients.register(client);
+  defaultGame.clients.register(client, new Client(them));
   defaultGame.turn.increment();
   void client.takeTurn();
   await wait(100);
@@ -135,6 +138,25 @@ const run = async (): Promise<void> => {
   await answer(Alphabet);
   expect('as it does the next', shown(), ['Alphabet', 'Masonry']);
   expect('with nothing more to ask', asked.length, 0);
+
+  const found = (player: typeof us, x: number, y: number, name: string): City =>
+      new City(player, world.get(x, y), name, defaultGame.rules),
+    onPage = (city: City): boolean =>
+      JSON.stringify(page.objects[us.id()].cities).includes(city.id());
+
+  found(us, 3, 3, 'Ours');
+  found(them, 15, 15, 'Theirs');
+
+  const taken = found(them, 8, 3, 'Taken');
+
+  [...Array(3)].forEach(() => defaultGame.cityGrowth.getByCity(taken).grow());
+  taken.capture(us);
+  client.flush();
+  await wait(100);
+  expect('the city is ours on the page', onPage(taken), true);
+  expect('whether to raze it is asked', await answer(true), 'city.raze');
+  expect('it is razed', taken.destroyed(), true);
+  expect('and the page has it no longer', onPage(taken), false);
 
   finished = true;
 

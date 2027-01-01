@@ -217,6 +217,7 @@ const told = async (cause: unknown): Promise<string[]> => {
       (retreated as (...args: unknown[]) => Notification | null)(
         {
           hasSeen: (tile: unknown) => tile === went,
+          cityNews: { toldGone: () => {} },
           view: { owns: (player: Player) => player === us },
         },
         rival,
@@ -247,6 +248,7 @@ const told = async (cause: unknown): Promise<string[]> => {
           {
             hasMet: (player: Player) => player === met,
             hasSeen: () => true,
+            cityNews: { toldGone: () => {} },
             view: { owns: (player: Player) => player === us },
           },
           ...args
@@ -286,6 +288,35 @@ const told = async (cause: unknown): Promise<string[]> => {
 
   (
     [
+      ['city:zone-shot', [{}, unitOf(us)], 'Civ3.zone-shot.city'],
+      ['city:zone-shot', [{}, unitOf(met)], 'nothing'],
+      ['player:demobilised', [us], 'Civ3.demobilised'],
+      ['player:demobilised', [met], 'nothing'],
+      ['player:resettled', [us], 'Civ3.resettled'],
+      ['player:resettled', [met], 'nothing'],
+      ['city:razed', [{}, us, met, 2], 'Civ3.razed.workers'],
+      ['city:razed', [{}, us, met, 0], 'Civ3.razed'],
+      // Told as destroyed by them, as it was taken.
+      ['city:razed', [{}, met, us, 2], 'nothing'],
+      ['city:deserted', [{}, us], 'Civ3.abandoned'],
+      ['city:deserted', [{}, met], 'nothing'],
+      ...(
+        [
+          [us, met, ['Workers'], [], 'Civ3.captured'],
+          [us, met, ['Workers', 'Workers'], ['Catapult'], 'Civ3.captured.many'],
+          [met, us, ['Workers'], [], 'Civ3.captured.theirs'],
+          [met, us, ['Workers', 'Scout'], [], 'Civ3.captured.theirs.many'],
+          [us, met, [], ['Catapult'], 'Civ3.overrun'],
+          [us, met, [], ['Catapult', 'Cannon'], 'Civ3.overrun.many'],
+          [met, us, [], ['Catapult'], 'Civ3.overrun.theirs'],
+          [met, us, [], ['Catapult', 'Cannon'], 'Civ3.overrun.theirs.many'],
+          [met, unmet, ['Workers'], [], 'nothing'],
+        ] as [Player, Player, string[], string[], string][]
+      ).map(([taker, from, captured, destroyed, key]): any => [
+        'units:captured',
+        [unitOf(taker), { from, captured, destroyed }],
+        key,
+      ]),
       [
         'player:declaration-expired',
         [us, between(Peace, met, us), us],

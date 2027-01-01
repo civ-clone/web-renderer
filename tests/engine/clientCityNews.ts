@@ -52,6 +52,7 @@ const us = { name: 'us' } as unknown as Player,
     famineUnitLost: null,
     abandoned: false,
     told: false,
+    toldGone: false,
     plundered: null,
     ...overrides,
   }),
@@ -192,6 +193,17 @@ const us = { name: 'us' } as unknown as Player,
       news({ famine: true, lost: { from: us, by: null, destroyed: true } })
     ),
     [['City.destroyed', true, { city: 'Rome' }]]
+  );
+
+  expect(
+    'a city gone by our own order is told by the notice that says so',
+    outcome(
+      news({
+        lost: { from: us, by: null, destroyed: true },
+        toldGone: true,
+      })
+    ),
+    []
   );
 
   expect('a city of ours with nothing to tell', outcome(news({})), []);

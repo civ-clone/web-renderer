@@ -1,3 +1,5 @@
+import { defaultGame } from '@civ-clone/core-game/defaultGame';
+import isHuman from '@civ-clone/civ3/difficulty/isHuman';
 import {
   Notification,
   NotificationContext,
@@ -103,6 +105,13 @@ export const notifications: NotificationTable = [
         ? new Notification('Civ3.golden-age.theirs', { player }, true)
         : null,
   ],
+  [
+    'player:demobilised',
+    (ctx: NotificationContext, player: Player) =>
+      ctx.view.owns(player)
+        ? new Notification('Civ3.demobilised', {}, true)
+        : null,
+  ],
   // Whoever ended it knows; it's news to the other. A peace that nobody ended went with a pact kept, which is told of
   //  for itself (`player:came-to-aid`).
   [
@@ -196,6 +205,43 @@ export const notifications: NotificationTable = [
             originalPlayer,
           })
         : null;
+    },
+  ],
+  // By whoever took it, once they had it: one razed as it was taken is told as destroyed by them.
+  [
+    'city:razed',
+    (
+      ctx: NotificationContext,
+      city: City,
+      by: Player,
+      loser: Player,
+      workers: number
+    ) => {
+      if (ctx.view.owns(by)) {
+        ctx.cityNews.toldGone(city);
+
+        return new Notification(
+          workers > 0 ? 'Civ3.razed.workers' : 'Civ3.razed',
+          { city, count: workers },
+          true
+        );
+      }
+
+      return ctx.view.owns(loser) && isHuman(by, defaultGame.clients)
+        ? new Notification('Civ3.razed.theirs', { city, player: by }, true)
+        : null;
+    },
+  ],
+  [
+    'city:deserted',
+    (ctx: NotificationContext, city: City, player: Player) => {
+      if (!ctx.view.owns(player)) {
+        return null;
+      }
+
+      ctx.cityNews.toldGone(city);
+
+      return new Notification('Civ3.abandoned', { city }, true);
     },
   ],
   [
@@ -323,6 +369,20 @@ export const notifications: NotificationTable = [
         : null,
   ],
   [
+    'city:zone-shot',
+    (ctx: NotificationContext, city: City, unit: Unit) =>
+      ctx.view.owns(unit.player())
+        ? new Notification('Civ3.zone-shot.city', { city, unit }, true)
+        : null,
+  ],
+  [
+    'player:resettled',
+    (ctx: NotificationContext, player: Player) =>
+      ctx.view.owns(player)
+        ? new Notification('Civ3.resettled', {}, true)
+        : null,
+  ],
+  [
     'unit:retreated',
     (ctx: NotificationContext, unit: Unit, opponent: Unit, to: Tile) =>
       ctx.view.owns(unit.player())
@@ -352,6 +412,42 @@ export const notifications: NotificationTable = [
             true
           )
         : null,
+  ],
+  // Those who couldn't defend themselves, taken or destroyed: both sides are told, in one notice for them all.
+  [
+    'units:captured',
+    (
+      ctx: NotificationContext,
+      by: Unit,
+      {
+        from,
+        captured,
+        destroyed,
+      }: { from: Player; captured: string[]; destroyed: string[] }
+    ) => {
+      const ours = ctx.view.owns(by.player());
+
+      if (!ours && !ctx.view.owns(from)) {
+        return null;
+      }
+
+      const units = captured.length > 0 ? captured : destroyed;
+
+      return new Notification(
+        [
+          'Civ3',
+          captured.length > 0 ? 'captured' : 'overrun',
+          ...(ours ? [] : ['theirs']),
+          ...(units.length > 1 ? ['many'] : []),
+        ].join('.'),
+        {
+          by: { _: by.sourceClass().name },
+          unit: { _: units[0]! },
+          count: units.length,
+        },
+        true
+      );
+    },
   ],
   // A great leader of ours, by the win that made one, or by an advance.
   [

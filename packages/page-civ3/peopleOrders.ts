@@ -8,17 +8,27 @@ import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { t } from 'i18next';
 
 // As `@civ-clone/ui-rules-civ3` sends it with each of the player's cities (`peopleOrders`).
-type PeopleOrders = { hurry: number | null; draft: { _: string } | null };
+type PeopleOrders = {
+  hurry: number | null;
+  draft: { _: string } | null;
+  raze?: boolean;
+  abandon?: boolean;
+};
 
 const ordersOf = (city: City): PeopleOrders | null =>
   (city as { peopleOrders?: PeopleOrders | null }).peopleOrders ?? null;
 
-/** The orders themselves, each asked about first, as no citizen spent comes back. */
+/** The orders themselves, each asked about first, as neither a citizen spent nor a city comes back. */
 export const peopleOrderLines = (
   city: City,
   { transport }: Pick<CitySectionContext, 'transport'>
 ): ShownLine[] => {
-  const { hurry = null, draft = null } = ordersOf(city) ?? {},
+  const {
+      hurry = null,
+      draft = null,
+      raze = false,
+      abandon = false,
+    } = ordersOf(city) ?? {},
     // The rules' own actions, which the page's list of actions hasn't.
     send = (name: string): void =>
       transport.send('action', { name, id: city.id } as never),
@@ -54,6 +64,22 @@ export const peopleOrderLines = (
             run: () => send('DraftCitizen'),
           },
         ]),
+    ...(
+      [
+        [raze, 'raze', 'RazeCity'],
+        [abandon, 'abandon', 'AbandonCity'],
+      ] as const
+    )
+      .filter(([offered]) => offered)
+      .map(([, key, action]) => ({
+        kind: 'command' as const,
+        label: plainText(`City.people.${key}`),
+        confirm: {
+          title: plainText(`City.people.${key}`),
+          body: plainText(`City.people.${key}-body`),
+        },
+        run: () => send(action),
+      })),
   ];
 };
 

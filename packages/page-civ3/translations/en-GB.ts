@@ -25,6 +25,13 @@ i18next.addResources('en-GB', 'world', {
 });
 
 i18next.addResources('en-GB', 'default', {
+  'Actions.Mobilise.title': 'Mobilise for war',
+  'Actions.Mobilise.body':
+    'Turn everything to making war? While a city builds a unit that fights, each tile it works that makes shields makes one more. But our cities can start only units and military buildings, and make half the culture. It lasts until we end a war with a peace, or an enemy of ours is destroyed. Mobilise?',
+  'Actions.Mobilise.confirm': 'Mobilise',
+  'Civ3.demobilised.title': 'Mobilisation over',
+  'Civ3.demobilised.body':
+    'We are mobilised for war no longer. Our cities can build anything again.',
   'Civilopedia.text.UpgradeUnit_civ3':
     'A unit with moves left can be upgraded in a city of yours that has the building for its kind: a Barracks for land units, a Harbour for ships, an Airport for aircraft. It becomes the best of its line that the city could build, for 3 gold for each shield between the two, or half that for whoever has Leonardo’s Workshop. An Elite unit becomes a Veteran one.',
   'GameOver.culture.body_unknown':
