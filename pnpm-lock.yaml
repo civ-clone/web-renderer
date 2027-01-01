@@ -860,26 +860,26 @@ importers:
         specifier: github:civ-clone/plugin-natural-wonders#9b4e4827f7882b1babff96e9ca9b7e89d823cb66&path:/packages/natural-wonders-religion
         version: https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/9b4e4827f7882b1babff96e9ca9b7e89d823cb66#path:/packages/natural-wonders-religion(c78b55964eb07bfcc6940b466fcb9a5f)
       '@civ-clone/norman-conquest':
-        specifier: github:civ-clone/plugin-norman-conquest#94e352ce6f9b9d9a77dfe2c4c17ccaeebad2d91c&path:/packages/norman-conquest
-        version: https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/94e352ce6f9b9d9a77dfe2c4c17ccaeebad2d91c#path:/packages/norman-conquest(9dac6e6d15c7c8093bf4812a7b1eb588)
+        specifier: github:civ-clone/plugin-norman-conquest#93675e0d188dea9629821a67c8447197cfb1dbeb&path:/packages/norman-conquest
+        version: https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/93675e0d188dea9629821a67c8447197cfb1dbeb#path:/packages/norman-conquest(9dac6e6d15c7c8093bf4812a7b1eb588)
       '@civ-clone/norman-conquest-crossing':
-        specifier: github:civ-clone/plugin-norman-conquest#94e352ce6f9b9d9a77dfe2c4c17ccaeebad2d91c&path:/packages/chapter-crossing
-        version: https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/94e352ce6f9b9d9a77dfe2c4c17ccaeebad2d91c#path:/packages/chapter-crossing(@civ-clone/core-game@0.1.20)(@civ-clone/norman-conquest@https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/94e352ce6f9b9d9a77dfe2c4c17ccaeebad2d91c#path:/packages/norman-conquest(9dac6e6d15c7c8093bf4812a7b1eb588))
+        specifier: github:civ-clone/plugin-norman-conquest#93675e0d188dea9629821a67c8447197cfb1dbeb&path:/packages/chapter-crossing
+        version: https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/93675e0d188dea9629821a67c8447197cfb1dbeb#path:/packages/chapter-crossing(@civ-clone/core-game@0.1.20)(@civ-clone/norman-conquest@https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/93675e0d188dea9629821a67c8447197cfb1dbeb#path:/packages/norman-conquest(9dac6e6d15c7c8093bf4812a7b1eb588))
       '@civ-clone/norman-conquest-crown':
-        specifier: github:civ-clone/plugin-norman-conquest#94e352ce6f9b9d9a77dfe2c4c17ccaeebad2d91c&path:/packages/chapter-crown
-        version: https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/94e352ce6f9b9d9a77dfe2c4c17ccaeebad2d91c#path:/packages/chapter-crown(@civ-clone/core-game@0.1.20)(@civ-clone/norman-conquest@https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/94e352ce6f9b9d9a77dfe2c4c17ccaeebad2d91c#path:/packages/norman-conquest(9dac6e6d15c7c8093bf4812a7b1eb588))
+        specifier: github:civ-clone/plugin-norman-conquest#93675e0d188dea9629821a67c8447197cfb1dbeb&path:/packages/chapter-crown
+        version: https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/93675e0d188dea9629821a67c8447197cfb1dbeb#path:/packages/chapter-crown(@civ-clone/core-game@0.1.20)(@civ-clone/norman-conquest@https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/93675e0d188dea9629821a67c8447197cfb1dbeb#path:/packages/norman-conquest(9dac6e6d15c7c8093bf4812a7b1eb588))
       '@civ-clone/norman-conquest-fulford':
-        specifier: github:civ-clone/plugin-norman-conquest#94e352ce6f9b9d9a77dfe2c4c17ccaeebad2d91c&path:/packages/chapter-fulford
-        version: https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/94e352ce6f9b9d9a77dfe2c4c17ccaeebad2d91c#path:/packages/chapter-fulford(@civ-clone/core-game@0.1.20)(@civ-clone/norman-conquest@https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/94e352ce6f9b9d9a77dfe2c4c17ccaeebad2d91c#path:/packages/norman-conquest(9dac6e6d15c7c8093bf4812a7b1eb588))
+        specifier: github:civ-clone/plugin-norman-conquest#93675e0d188dea9629821a67c8447197cfb1dbeb&path:/packages/chapter-fulford
+        version: https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/93675e0d188dea9629821a67c8447197cfb1dbeb#path:/packages/chapter-fulford(@civ-clone/core-game@0.1.20)(@civ-clone/norman-conquest@https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/93675e0d188dea9629821a67c8447197cfb1dbeb#path:/packages/norman-conquest(9dac6e6d15c7c8093bf4812a7b1eb588))
       '@civ-clone/norman-conquest-hastings':
-        specifier: github:civ-clone/plugin-norman-conquest#94e352ce6f9b9d9a77dfe2c4c17ccaeebad2d91c&path:/packages/chapter-hastings
-        version: https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/94e352ce6f9b9d9a77dfe2c4c17ccaeebad2d91c#path:/packages/chapter-hastings(@civ-clone/core-game@0.1.20)(@civ-clone/norman-conquest@https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/94e352ce6f9b9d9a77dfe2c4c17ccaeebad2d91c#path:/packages/norman-conquest(9dac6e6d15c7c8093bf4812a7b1eb588))
+        specifier: github:civ-clone/plugin-norman-conquest#93675e0d188dea9629821a67c8447197cfb1dbeb&path:/packages/chapter-hastings
+        version: https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/93675e0d188dea9629821a67c8447197cfb1dbeb#path:/packages/chapter-hastings(@civ-clone/core-game@0.1.20)(@civ-clone/norman-conquest@https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/93675e0d188dea9629821a67c8447197cfb1dbeb#path:/packages/norman-conquest(9dac6e6d15c7c8093bf4812a7b1eb588))
       '@civ-clone/norman-conquest-senlac':
-        specifier: github:civ-clone/plugin-norman-conquest#94e352ce6f9b9d9a77dfe2c4c17ccaeebad2d91c&path:/packages/chapter-senlac
-        version: https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/94e352ce6f9b9d9a77dfe2c4c17ccaeebad2d91c#path:/packages/chapter-senlac(@civ-clone/core-game@0.1.20)(@civ-clone/norman-conquest@https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/94e352ce6f9b9d9a77dfe2c4c17ccaeebad2d91c#path:/packages/norman-conquest(9dac6e6d15c7c8093bf4812a7b1eb588))
+        specifier: github:civ-clone/plugin-norman-conquest#93675e0d188dea9629821a67c8447197cfb1dbeb&path:/packages/chapter-senlac
+        version: https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/93675e0d188dea9629821a67c8447197cfb1dbeb#path:/packages/chapter-senlac(@civ-clone/core-game@0.1.20)(@civ-clone/norman-conquest@https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/93675e0d188dea9629821a67c8447197cfb1dbeb#path:/packages/norman-conquest(9dac6e6d15c7c8093bf4812a7b1eb588))
       '@civ-clone/norman-conquest-stamford-bridge':
-        specifier: github:civ-clone/plugin-norman-conquest#94e352ce6f9b9d9a77dfe2c4c17ccaeebad2d91c&path:/packages/chapter-stamford-bridge
-        version: https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/94e352ce6f9b9d9a77dfe2c4c17ccaeebad2d91c#path:/packages/chapter-stamford-bridge(@civ-clone/core-game@0.1.20)(@civ-clone/norman-conquest@https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/94e352ce6f9b9d9a77dfe2c4c17ccaeebad2d91c#path:/packages/norman-conquest(9dac6e6d15c7c8093bf4812a7b1eb588))
+        specifier: github:civ-clone/plugin-norman-conquest#93675e0d188dea9629821a67c8447197cfb1dbeb&path:/packages/chapter-stamford-bridge
+        version: https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/93675e0d188dea9629821a67c8447197cfb1dbeb#path:/packages/chapter-stamford-bridge(@civ-clone/core-game@0.1.20)(@civ-clone/norman-conquest@https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/93675e0d188dea9629821a67c8447197cfb1dbeb#path:/packages/norman-conquest(9dac6e6d15c7c8093bf4812a7b1eb588))
       '@civ-clone/promotions':
         specifier: github:civ-clone/plugin-promotions#b2f5d1aa2811781640be2d1bc2e93c147b29d4cc&path:/packages/promotions
         version: https://codeload.github.com/civ-clone/plugin-promotions/tar.gz/b2f5d1aa2811781640be2d1bc2e93c147b29d4cc#path:/packages/promotions(63cc66bbf0439020ad0bf0989ea3f751)
@@ -1028,8 +1028,8 @@ importers:
         specifier: workspace:*
         version: link:packages/network
       '@civ-clone/ui-norman-conquest':
-        specifier: github:civ-clone/plugin-norman-conquest#94e352ce6f9b9d9a77dfe2c4c17ccaeebad2d91c&path:/packages/ui-norman-conquest
-        version: https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/94e352ce6f9b9d9a77dfe2c4c17ccaeebad2d91c#path:/packages/ui-norman-conquest(@civ-clone/base-battle@0.1.1)(@civ-clone/core-player@0.1.10)(@civ-clone/core-scenario@0.1.2)(@civ-clone/core-unit@0.1.43)(@civ-clone/core-world@0.1.29)(@civ-clone/norman-conquest@https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/94e352ce6f9b9d9a77dfe2c4c17ccaeebad2d91c#path:/packages/norman-conquest(9dac6e6d15c7c8093bf4812a7b1eb588))(@civ-clone/ui-assets@packages+assets)(@civ-clone/ui-client@packages+client)(@civ-clone/ui-map@packages+map)(@civ-clone/ui-models-builtin@packages+models-builtin)(@civ-clone/ui-platform@packages+platform)(@civ-clone/ui-protocol@packages+protocol)(@civ-clone/ui-worker-client@packages+worker-client)(i18next@26.7.2(typescript@5.9.3))
+        specifier: github:civ-clone/plugin-norman-conquest#93675e0d188dea9629821a67c8447197cfb1dbeb&path:/packages/ui-norman-conquest
+        version: https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/93675e0d188dea9629821a67c8447197cfb1dbeb#path:/packages/ui-norman-conquest(@civ-clone/base-battle@0.1.1)(@civ-clone/core-player@0.1.10)(@civ-clone/core-scenario@0.1.2)(@civ-clone/core-unit@0.1.43)(@civ-clone/core-world@0.1.29)(@civ-clone/norman-conquest@https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/93675e0d188dea9629821a67c8447197cfb1dbeb#path:/packages/norman-conquest(9dac6e6d15c7c8093bf4812a7b1eb588))(@civ-clone/ui-assets@packages+assets)(@civ-clone/ui-client@packages+client)(@civ-clone/ui-map@packages+map)(@civ-clone/ui-models-builtin@packages+models-builtin)(@civ-clone/ui-platform@packages+platform)(@civ-clone/ui-protocol@packages+protocol)(@civ-clone/ui-worker-client@packages+worker-client)(i18next@26.7.2(typescript@5.9.3))
       '@civ-clone/ui-page-civ3':
         specifier: workspace:*
         version: link:packages/page-civ3
@@ -5123,50 +5123,50 @@ packages:
       '@civ-clone/core-world-generator': ^0.1.11
       '@civ-clone/core-yield': ^0.1.6
 
-  '@civ-clone/norman-conquest-crossing@https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/94e352ce6f9b9d9a77dfe2c4c17ccaeebad2d91c#path:/packages/chapter-crossing':
-    resolution: {gitHosted: true, integrity: sha512-wWpn3pGU+RLvmASysKJn7lcbwXsCF3Pt16gBX53momMcM/4ndUExOpoZSOWJZTC6H+5jayK9Duc70Xh6j6b35A==, path: /packages/chapter-crossing, tarball: https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/94e352ce6f9b9d9a77dfe2c4c17ccaeebad2d91c}
+  '@civ-clone/norman-conquest-crossing@https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/93675e0d188dea9629821a67c8447197cfb1dbeb#path:/packages/chapter-crossing':
+    resolution: {gitHosted: true, integrity: sha512-qajYOHzOQTLLpQX1/wZ6Io3x9Tx3YHwbmmrTg2OXS8mDNi00R2BGYFHKMu+tY2o7V/fci1f5cZ4n5Go5k6Dpkg==, path: /packages/chapter-crossing, tarball: https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/93675e0d188dea9629821a67c8447197cfb1dbeb}
     version: 0.1.2
     peerDependencies:
       '@civ-clone/core-game': ^0.1.20
       '@civ-clone/norman-conquest': ^0.1.2
 
-  '@civ-clone/norman-conquest-crown@https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/94e352ce6f9b9d9a77dfe2c4c17ccaeebad2d91c#path:/packages/chapter-crown':
-    resolution: {gitHosted: true, integrity: sha512-wWpn3pGU+RLvmASysKJn7lcbwXsCF3Pt16gBX53momMcM/4ndUExOpoZSOWJZTC6H+5jayK9Duc70Xh6j6b35A==, path: /packages/chapter-crown, tarball: https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/94e352ce6f9b9d9a77dfe2c4c17ccaeebad2d91c}
+  '@civ-clone/norman-conquest-crown@https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/93675e0d188dea9629821a67c8447197cfb1dbeb#path:/packages/chapter-crown':
+    resolution: {gitHosted: true, integrity: sha512-qajYOHzOQTLLpQX1/wZ6Io3x9Tx3YHwbmmrTg2OXS8mDNi00R2BGYFHKMu+tY2o7V/fci1f5cZ4n5Go5k6Dpkg==, path: /packages/chapter-crown, tarball: https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/93675e0d188dea9629821a67c8447197cfb1dbeb}
     version: 0.1.2
     peerDependencies:
       '@civ-clone/core-game': ^0.1.20
       '@civ-clone/norman-conquest': ^0.1.2
 
-  '@civ-clone/norman-conquest-fulford@https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/94e352ce6f9b9d9a77dfe2c4c17ccaeebad2d91c#path:/packages/chapter-fulford':
-    resolution: {gitHosted: true, integrity: sha512-wWpn3pGU+RLvmASysKJn7lcbwXsCF3Pt16gBX53momMcM/4ndUExOpoZSOWJZTC6H+5jayK9Duc70Xh6j6b35A==, path: /packages/chapter-fulford, tarball: https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/94e352ce6f9b9d9a77dfe2c4c17ccaeebad2d91c}
+  '@civ-clone/norman-conquest-fulford@https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/93675e0d188dea9629821a67c8447197cfb1dbeb#path:/packages/chapter-fulford':
+    resolution: {gitHosted: true, integrity: sha512-qajYOHzOQTLLpQX1/wZ6Io3x9Tx3YHwbmmrTg2OXS8mDNi00R2BGYFHKMu+tY2o7V/fci1f5cZ4n5Go5k6Dpkg==, path: /packages/chapter-fulford, tarball: https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/93675e0d188dea9629821a67c8447197cfb1dbeb}
     version: 0.1.2
     peerDependencies:
       '@civ-clone/core-game': ^0.1.20
       '@civ-clone/norman-conquest': ^0.1.2
 
-  '@civ-clone/norman-conquest-hastings@https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/94e352ce6f9b9d9a77dfe2c4c17ccaeebad2d91c#path:/packages/chapter-hastings':
-    resolution: {gitHosted: true, integrity: sha512-wWpn3pGU+RLvmASysKJn7lcbwXsCF3Pt16gBX53momMcM/4ndUExOpoZSOWJZTC6H+5jayK9Duc70Xh6j6b35A==, path: /packages/chapter-hastings, tarball: https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/94e352ce6f9b9d9a77dfe2c4c17ccaeebad2d91c}
+  '@civ-clone/norman-conquest-hastings@https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/93675e0d188dea9629821a67c8447197cfb1dbeb#path:/packages/chapter-hastings':
+    resolution: {gitHosted: true, integrity: sha512-qajYOHzOQTLLpQX1/wZ6Io3x9Tx3YHwbmmrTg2OXS8mDNi00R2BGYFHKMu+tY2o7V/fci1f5cZ4n5Go5k6Dpkg==, path: /packages/chapter-hastings, tarball: https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/93675e0d188dea9629821a67c8447197cfb1dbeb}
     version: 0.1.2
     peerDependencies:
       '@civ-clone/core-game': ^0.1.20
       '@civ-clone/norman-conquest': ^0.1.2
 
-  '@civ-clone/norman-conquest-senlac@https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/94e352ce6f9b9d9a77dfe2c4c17ccaeebad2d91c#path:/packages/chapter-senlac':
-    resolution: {gitHosted: true, integrity: sha512-wWpn3pGU+RLvmASysKJn7lcbwXsCF3Pt16gBX53momMcM/4ndUExOpoZSOWJZTC6H+5jayK9Duc70Xh6j6b35A==, path: /packages/chapter-senlac, tarball: https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/94e352ce6f9b9d9a77dfe2c4c17ccaeebad2d91c}
+  '@civ-clone/norman-conquest-senlac@https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/93675e0d188dea9629821a67c8447197cfb1dbeb#path:/packages/chapter-senlac':
+    resolution: {gitHosted: true, integrity: sha512-qajYOHzOQTLLpQX1/wZ6Io3x9Tx3YHwbmmrTg2OXS8mDNi00R2BGYFHKMu+tY2o7V/fci1f5cZ4n5Go5k6Dpkg==, path: /packages/chapter-senlac, tarball: https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/93675e0d188dea9629821a67c8447197cfb1dbeb}
     version: 0.1.2
     peerDependencies:
       '@civ-clone/core-game': ^0.1.20
       '@civ-clone/norman-conquest': ^0.1.2
 
-  '@civ-clone/norman-conquest-stamford-bridge@https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/94e352ce6f9b9d9a77dfe2c4c17ccaeebad2d91c#path:/packages/chapter-stamford-bridge':
-    resolution: {gitHosted: true, integrity: sha512-wWpn3pGU+RLvmASysKJn7lcbwXsCF3Pt16gBX53momMcM/4ndUExOpoZSOWJZTC6H+5jayK9Duc70Xh6j6b35A==, path: /packages/chapter-stamford-bridge, tarball: https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/94e352ce6f9b9d9a77dfe2c4c17ccaeebad2d91c}
+  '@civ-clone/norman-conquest-stamford-bridge@https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/93675e0d188dea9629821a67c8447197cfb1dbeb#path:/packages/chapter-stamford-bridge':
+    resolution: {gitHosted: true, integrity: sha512-qajYOHzOQTLLpQX1/wZ6Io3x9Tx3YHwbmmrTg2OXS8mDNi00R2BGYFHKMu+tY2o7V/fci1f5cZ4n5Go5k6Dpkg==, path: /packages/chapter-stamford-bridge, tarball: https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/93675e0d188dea9629821a67c8447197cfb1dbeb}
     version: 0.1.2
     peerDependencies:
       '@civ-clone/core-game': ^0.1.20
       '@civ-clone/norman-conquest': ^0.1.2
 
-  '@civ-clone/norman-conquest@https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/94e352ce6f9b9d9a77dfe2c4c17ccaeebad2d91c#path:/packages/norman-conquest':
-    resolution: {gitHosted: true, integrity: sha512-wWpn3pGU+RLvmASysKJn7lcbwXsCF3Pt16gBX53momMcM/4ndUExOpoZSOWJZTC6H+5jayK9Duc70Xh6j6b35A==, path: /packages/norman-conquest, tarball: https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/94e352ce6f9b9d9a77dfe2c4c17ccaeebad2d91c}
+  '@civ-clone/norman-conquest@https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/93675e0d188dea9629821a67c8447197cfb1dbeb#path:/packages/norman-conquest':
+    resolution: {gitHosted: true, integrity: sha512-qajYOHzOQTLLpQX1/wZ6Io3x9Tx3YHwbmmrTg2OXS8mDNi00R2BGYFHKMu+tY2o7V/fci1f5cZ4n5Go5k6Dpkg==, path: /packages/norman-conquest, tarball: https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/93675e0d188dea9629821a67c8447197cfb1dbeb}
     version: 0.1.2
     peerDependencies:
       '@civ-clone/base-battle': ^0.1.1
@@ -5645,8 +5645,8 @@ packages:
       '@civ-clone/ui-worker-client': '*'
       i18next: '*'
 
-  '@civ-clone/ui-norman-conquest@https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/94e352ce6f9b9d9a77dfe2c4c17ccaeebad2d91c#path:/packages/ui-norman-conquest':
-    resolution: {gitHosted: true, integrity: sha512-wWpn3pGU+RLvmASysKJn7lcbwXsCF3Pt16gBX53momMcM/4ndUExOpoZSOWJZTC6H+5jayK9Duc70Xh6j6b35A==, path: /packages/ui-norman-conquest, tarball: https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/94e352ce6f9b9d9a77dfe2c4c17ccaeebad2d91c}
+  '@civ-clone/ui-norman-conquest@https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/93675e0d188dea9629821a67c8447197cfb1dbeb#path:/packages/ui-norman-conquest':
+    resolution: {gitHosted: true, integrity: sha512-qajYOHzOQTLLpQX1/wZ6Io3x9Tx3YHwbmmrTg2OXS8mDNi00R2BGYFHKMu+tY2o7V/fci1f5cZ4n5Go5k6Dpkg==, path: /packages/ui-norman-conquest, tarball: https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/93675e0d188dea9629821a67c8447197cfb1dbeb}
     version: 0.1.2
     peerDependencies:
       '@civ-clone/base-battle': ^0.1.1
@@ -14282,37 +14282,37 @@ snapshots:
       '@civ-clone/core-world-generator': 0.1.14
       '@civ-clone/core-yield': 0.1.6
 
-  '@civ-clone/norman-conquest-crossing@https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/94e352ce6f9b9d9a77dfe2c4c17ccaeebad2d91c#path:/packages/chapter-crossing(@civ-clone/core-game@0.1.20)(@civ-clone/norman-conquest@https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/94e352ce6f9b9d9a77dfe2c4c17ccaeebad2d91c#path:/packages/norman-conquest(9dac6e6d15c7c8093bf4812a7b1eb588))':
+  '@civ-clone/norman-conquest-crossing@https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/93675e0d188dea9629821a67c8447197cfb1dbeb#path:/packages/chapter-crossing(@civ-clone/core-game@0.1.20)(@civ-clone/norman-conquest@https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/93675e0d188dea9629821a67c8447197cfb1dbeb#path:/packages/norman-conquest(9dac6e6d15c7c8093bf4812a7b1eb588))':
     dependencies:
       '@civ-clone/core-game': 0.1.20
-      '@civ-clone/norman-conquest': https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/94e352ce6f9b9d9a77dfe2c4c17ccaeebad2d91c#path:/packages/norman-conquest(9dac6e6d15c7c8093bf4812a7b1eb588)
+      '@civ-clone/norman-conquest': https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/93675e0d188dea9629821a67c8447197cfb1dbeb#path:/packages/norman-conquest(9dac6e6d15c7c8093bf4812a7b1eb588)
 
-  '@civ-clone/norman-conquest-crown@https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/94e352ce6f9b9d9a77dfe2c4c17ccaeebad2d91c#path:/packages/chapter-crown(@civ-clone/core-game@0.1.20)(@civ-clone/norman-conquest@https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/94e352ce6f9b9d9a77dfe2c4c17ccaeebad2d91c#path:/packages/norman-conquest(9dac6e6d15c7c8093bf4812a7b1eb588))':
+  '@civ-clone/norman-conquest-crown@https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/93675e0d188dea9629821a67c8447197cfb1dbeb#path:/packages/chapter-crown(@civ-clone/core-game@0.1.20)(@civ-clone/norman-conquest@https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/93675e0d188dea9629821a67c8447197cfb1dbeb#path:/packages/norman-conquest(9dac6e6d15c7c8093bf4812a7b1eb588))':
     dependencies:
       '@civ-clone/core-game': 0.1.20
-      '@civ-clone/norman-conquest': https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/94e352ce6f9b9d9a77dfe2c4c17ccaeebad2d91c#path:/packages/norman-conquest(9dac6e6d15c7c8093bf4812a7b1eb588)
+      '@civ-clone/norman-conquest': https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/93675e0d188dea9629821a67c8447197cfb1dbeb#path:/packages/norman-conquest(9dac6e6d15c7c8093bf4812a7b1eb588)
 
-  '@civ-clone/norman-conquest-fulford@https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/94e352ce6f9b9d9a77dfe2c4c17ccaeebad2d91c#path:/packages/chapter-fulford(@civ-clone/core-game@0.1.20)(@civ-clone/norman-conquest@https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/94e352ce6f9b9d9a77dfe2c4c17ccaeebad2d91c#path:/packages/norman-conquest(9dac6e6d15c7c8093bf4812a7b1eb588))':
+  '@civ-clone/norman-conquest-fulford@https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/93675e0d188dea9629821a67c8447197cfb1dbeb#path:/packages/chapter-fulford(@civ-clone/core-game@0.1.20)(@civ-clone/norman-conquest@https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/93675e0d188dea9629821a67c8447197cfb1dbeb#path:/packages/norman-conquest(9dac6e6d15c7c8093bf4812a7b1eb588))':
     dependencies:
       '@civ-clone/core-game': 0.1.20
-      '@civ-clone/norman-conquest': https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/94e352ce6f9b9d9a77dfe2c4c17ccaeebad2d91c#path:/packages/norman-conquest(9dac6e6d15c7c8093bf4812a7b1eb588)
+      '@civ-clone/norman-conquest': https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/93675e0d188dea9629821a67c8447197cfb1dbeb#path:/packages/norman-conquest(9dac6e6d15c7c8093bf4812a7b1eb588)
 
-  '@civ-clone/norman-conquest-hastings@https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/94e352ce6f9b9d9a77dfe2c4c17ccaeebad2d91c#path:/packages/chapter-hastings(@civ-clone/core-game@0.1.20)(@civ-clone/norman-conquest@https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/94e352ce6f9b9d9a77dfe2c4c17ccaeebad2d91c#path:/packages/norman-conquest(9dac6e6d15c7c8093bf4812a7b1eb588))':
+  '@civ-clone/norman-conquest-hastings@https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/93675e0d188dea9629821a67c8447197cfb1dbeb#path:/packages/chapter-hastings(@civ-clone/core-game@0.1.20)(@civ-clone/norman-conquest@https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/93675e0d188dea9629821a67c8447197cfb1dbeb#path:/packages/norman-conquest(9dac6e6d15c7c8093bf4812a7b1eb588))':
     dependencies:
       '@civ-clone/core-game': 0.1.20
-      '@civ-clone/norman-conquest': https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/94e352ce6f9b9d9a77dfe2c4c17ccaeebad2d91c#path:/packages/norman-conquest(9dac6e6d15c7c8093bf4812a7b1eb588)
+      '@civ-clone/norman-conquest': https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/93675e0d188dea9629821a67c8447197cfb1dbeb#path:/packages/norman-conquest(9dac6e6d15c7c8093bf4812a7b1eb588)
 
-  '@civ-clone/norman-conquest-senlac@https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/94e352ce6f9b9d9a77dfe2c4c17ccaeebad2d91c#path:/packages/chapter-senlac(@civ-clone/core-game@0.1.20)(@civ-clone/norman-conquest@https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/94e352ce6f9b9d9a77dfe2c4c17ccaeebad2d91c#path:/packages/norman-conquest(9dac6e6d15c7c8093bf4812a7b1eb588))':
+  '@civ-clone/norman-conquest-senlac@https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/93675e0d188dea9629821a67c8447197cfb1dbeb#path:/packages/chapter-senlac(@civ-clone/core-game@0.1.20)(@civ-clone/norman-conquest@https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/93675e0d188dea9629821a67c8447197cfb1dbeb#path:/packages/norman-conquest(9dac6e6d15c7c8093bf4812a7b1eb588))':
     dependencies:
       '@civ-clone/core-game': 0.1.20
-      '@civ-clone/norman-conquest': https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/94e352ce6f9b9d9a77dfe2c4c17ccaeebad2d91c#path:/packages/norman-conquest(9dac6e6d15c7c8093bf4812a7b1eb588)
+      '@civ-clone/norman-conquest': https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/93675e0d188dea9629821a67c8447197cfb1dbeb#path:/packages/norman-conquest(9dac6e6d15c7c8093bf4812a7b1eb588)
 
-  '@civ-clone/norman-conquest-stamford-bridge@https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/94e352ce6f9b9d9a77dfe2c4c17ccaeebad2d91c#path:/packages/chapter-stamford-bridge(@civ-clone/core-game@0.1.20)(@civ-clone/norman-conquest@https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/94e352ce6f9b9d9a77dfe2c4c17ccaeebad2d91c#path:/packages/norman-conquest(9dac6e6d15c7c8093bf4812a7b1eb588))':
+  '@civ-clone/norman-conquest-stamford-bridge@https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/93675e0d188dea9629821a67c8447197cfb1dbeb#path:/packages/chapter-stamford-bridge(@civ-clone/core-game@0.1.20)(@civ-clone/norman-conquest@https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/93675e0d188dea9629821a67c8447197cfb1dbeb#path:/packages/norman-conquest(9dac6e6d15c7c8093bf4812a7b1eb588))':
     dependencies:
       '@civ-clone/core-game': 0.1.20
-      '@civ-clone/norman-conquest': https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/94e352ce6f9b9d9a77dfe2c4c17ccaeebad2d91c#path:/packages/norman-conquest(9dac6e6d15c7c8093bf4812a7b1eb588)
+      '@civ-clone/norman-conquest': https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/93675e0d188dea9629821a67c8447197cfb1dbeb#path:/packages/norman-conquest(9dac6e6d15c7c8093bf4812a7b1eb588)
 
-  '@civ-clone/norman-conquest@https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/94e352ce6f9b9d9a77dfe2c4c17ccaeebad2d91c#path:/packages/norman-conquest(9dac6e6d15c7c8093bf4812a7b1eb588)':
+  '@civ-clone/norman-conquest@https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/93675e0d188dea9629821a67c8447197cfb1dbeb#path:/packages/norman-conquest(9dac6e6d15c7c8093bf4812a7b1eb588)':
     dependencies:
       '@civ-clone/base-battle': 0.1.1
       '@civ-clone/base-city-lifecycle': 0.1.4
@@ -14886,14 +14886,14 @@ snapshots:
       '@civ-clone/ui-worker-client': link:packages/worker-client
       i18next: 26.7.2(typescript@5.9.3)
 
-  '@civ-clone/ui-norman-conquest@https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/94e352ce6f9b9d9a77dfe2c4c17ccaeebad2d91c#path:/packages/ui-norman-conquest(@civ-clone/base-battle@0.1.1)(@civ-clone/core-player@0.1.10)(@civ-clone/core-scenario@0.1.2)(@civ-clone/core-unit@0.1.43)(@civ-clone/core-world@0.1.29)(@civ-clone/norman-conquest@https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/94e352ce6f9b9d9a77dfe2c4c17ccaeebad2d91c#path:/packages/norman-conquest(9dac6e6d15c7c8093bf4812a7b1eb588))(@civ-clone/ui-assets@packages+assets)(@civ-clone/ui-client@packages+client)(@civ-clone/ui-map@packages+map)(@civ-clone/ui-models-builtin@packages+models-builtin)(@civ-clone/ui-platform@packages+platform)(@civ-clone/ui-protocol@packages+protocol)(@civ-clone/ui-worker-client@packages+worker-client)(i18next@26.7.2(typescript@5.9.3))':
+  '@civ-clone/ui-norman-conquest@https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/93675e0d188dea9629821a67c8447197cfb1dbeb#path:/packages/ui-norman-conquest(@civ-clone/base-battle@0.1.1)(@civ-clone/core-player@0.1.10)(@civ-clone/core-scenario@0.1.2)(@civ-clone/core-unit@0.1.43)(@civ-clone/core-world@0.1.29)(@civ-clone/norman-conquest@https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/93675e0d188dea9629821a67c8447197cfb1dbeb#path:/packages/norman-conquest(9dac6e6d15c7c8093bf4812a7b1eb588))(@civ-clone/ui-assets@packages+assets)(@civ-clone/ui-client@packages+client)(@civ-clone/ui-map@packages+map)(@civ-clone/ui-models-builtin@packages+models-builtin)(@civ-clone/ui-platform@packages+platform)(@civ-clone/ui-protocol@packages+protocol)(@civ-clone/ui-worker-client@packages+worker-client)(i18next@26.7.2(typescript@5.9.3))':
     dependencies:
       '@civ-clone/base-battle': 0.1.1
       '@civ-clone/core-player': 0.1.10
       '@civ-clone/core-scenario': 0.1.2
       '@civ-clone/core-unit': 0.1.43
       '@civ-clone/core-world': 0.1.29
-      '@civ-clone/norman-conquest': https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/94e352ce6f9b9d9a77dfe2c4c17ccaeebad2d91c#path:/packages/norman-conquest(9dac6e6d15c7c8093bf4812a7b1eb588)
+      '@civ-clone/norman-conquest': https://codeload.github.com/civ-clone/plugin-norman-conquest/tar.gz/93675e0d188dea9629821a67c8447197cfb1dbeb#path:/packages/norman-conquest(9dac6e6d15c7c8093bf4812a7b1eb588)
       '@civ-clone/ui-assets': link:packages/assets
       '@civ-clone/ui-client': link:packages/client
       '@civ-clone/ui-map': link:packages/map

@@ -14,7 +14,9 @@ import Unit from '@civ-clone/core-unit/Unit';
 import { instance as engine } from '@civ-clone/core-engine/Engine';
 import pluginSets from '../../src/js/pluginSets';
 import { pluginsFrom } from '@civ-clone/ui-worker-client/Plugins';
+import { instance as ruleRegistryInstance } from '@civ-clone/core-rule/RuleRegistry';
 import { scenarioOptions } from '@civ-clone/ui-protocol/lib/scenario';
+import { EarlTostig, EarlEdwin } from '@civ-clone/norman-conquest/Units';
 import { typeNameOf } from '@civ-clone/core-data-object/DataObject';
 import { instance as unitRegistryInstance } from '@civ-clone/core-unit/UnitRegistry';
 
@@ -143,7 +145,13 @@ const transport: any = {
       .entries()
       .filter((unit: Unit) => kindOf(unit) === type),
   beside = (tile: Tile, unit: Unit): boolean =>
-    tile.getNeighbours().includes(unit.tile());
+    tile.getNeighbours().includes(unit.tile()),
+  stepOf = (unit: Unit) =>
+    unit
+      .tile()
+      .getNeighbours()
+      .flatMap((tile: Tile) => unit.actions(tile))
+      .find((action) => kindOf(action) === 'Move');
 
 (async (): Promise<void> => {
   engine.on('turn:start', () => void turns++);
@@ -220,11 +228,7 @@ const transport: any = {
   edwin.destroy();
   // Sent with whatever is next: another's move.
   const mover = of('EarlMorcar')[0]!,
-    step = mover
-      .tile()
-      .getNeighbours()
-      .flatMap((tile: Tile) => mover.actions(tile))
-      .find((action) => kindOf(action) === 'Move')!;
+    step = stepOf(mover)!;
 
   mover.action(step);
   await new Promise((resolve) => setTimeout(resolve, 50));
@@ -237,16 +241,42 @@ const transport: any = {
     [true, nobody.map(() => 0)]
   );
 
+  // Somebody comes onto the field for each side, as a chapter's later arrivals do.
+  const [norse] = of('NorseWarrior') as [Unit],
+    [stands] = nobody as [Unit];
+
+  new EarlEdwin(null, stands.player(), stands.tile(), ruleRegistryInstance);
+  new EarlTostig(null, norse.player(), norse.tile(), ruleRegistryInstance);
+  // Sent with whatever is next: another soldier's move.
+  const walker = ours.find(
+    (unit) =>
+      unit !== stands &&
+      stepOf(unit) !== undefined &&
+      !beside(stands.tile(), unit)
+  )!;
+
+  walker.action(stepOf(walker)!);
+  await new Promise((resolve) => setTimeout(resolve, 50));
+
+  expect('an earl arrives: a soldier standing there has it', told([stands]), [
+    0.25,
+  ]);
+
+  // Another player's unit comes as a stand-in, with an id of its own.
+  const standIn = (type: string): unknown[] => {
+    const { leads, ...rest } =
+      [...units.values()].find(({ _ }) => _ === type) ?? {};
+
+    return [leads, 'led' in rest, 'sheltered' in rest];
+  };
+
   expect(
     'of the Norse, who leads is told and nothing else',
-    (() => {
-      // Another player's unit comes as a stand-in, with an id of its own.
-      const { leads, ...rest } =
-        [...units.values()].find(({ _ }) => _ === 'NorseWarrior') ?? {};
-
-      return [leads, 'led' in rest, 'sheltered' in rest];
-    })(),
-    [false, false, false]
+    [standIn('EarlTostig'), standIn('NorseWarrior')],
+    [
+      [true, false, false],
+      [false, false, false],
+    ]
   );
 
   finished = true;

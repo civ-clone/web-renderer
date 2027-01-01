@@ -91,7 +91,7 @@ export const shelteredText =
         )
         .map(({ name, share }) =>
           plainText('BattleStanding.sheltered', {
-            formation: plainText(names[name]),
+            formation: plainText(names[name]!),
             share,
           })
         );
