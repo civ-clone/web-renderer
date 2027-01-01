@@ -90,6 +90,39 @@ const agreedAgainst =
       : null;
   };
 
+/**
+ * That a United Nations vote elected nobody, with the votes we had, where we stood, or the most anybody had, where one
+ *  had it alone and the person has met them.
+ */
+const inconclusive = (
+  ctx: NotificationContext,
+  standing: Player[],
+  votes: (Player | null)[]
+): Notification => {
+  const votesFor = (player: Player): number =>
+      votes.filter((vote) => vote === player).length,
+    all = votes.length,
+    us = standing.find((player) => ctx.view.owns(player));
+
+  if (us !== undefined) {
+    return new Notification('Civ3.vote.inconclusive.ours', {
+      all,
+      won: votesFor(us),
+    });
+  }
+
+  const most = Math.max(...standing.map(votesFor)),
+    [first, ...level] = standing.filter((player) => votesFor(player) === most);
+
+  return first !== undefined && level.length === 0 && ctx.hasMet(first)
+    ? new Notification('Civ3.vote.inconclusive.most', {
+        all,
+        player: first,
+        won: most,
+      })
+    : new Notification('Civ3.vote.inconclusive', { all });
+};
+
 // Told quietly, beside the actions, but for what stops play as it does in every game (a city taken, a nuclear attack
 //  stopped) and a war somebody joins against us or by our pact.
 // What Civilization III's rules tell a person of that no other game's have: a golden age, a city that goes over to another
@@ -662,6 +695,7 @@ export const notifications: NotificationTable = [
   ['player:agent-sent', agentNotice],
   ['player:allied-against', agreedAgainst('alliance')],
   ['player:embargoed', agreedAgainst('embargo')],
+  ['united-nations:inconclusive', inconclusive],
   [
     'barbarians:era-uprising',
     () => new Notification('Civ3.uprising', {}, true),

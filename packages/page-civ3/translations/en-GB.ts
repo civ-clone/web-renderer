@@ -12,7 +12,9 @@ i18next.addResources('en-GB', 'science', {
 });
 
 i18next.addResources('en-GB', 'city', {
+  'Improvement.ApolloProgramme.name': 'Apollo Programme',
   'Improvement.CivilDefence.name': 'Civil Defence',
+  'Improvement.StrategicMissileDefence.name': 'Strategic Missile Defence',
 });
 
 i18next.addResources('en-GB', 'wonder', {

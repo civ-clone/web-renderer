@@ -85,6 +85,9 @@ export interface ChoiceWindowOptions {
   typeAhead?: boolean;
 }
 
+// A list shorter than this has no filter box: a question with an answer or two, or three, is read at a glance.
+const FILTER_FROM = 4;
+
 let lists = 0;
 
 // A drawn icon in its picture. One with no text (a sprite, a canvas, a lone glyph) is marked as a picture alone, which
@@ -232,6 +235,8 @@ export class ChoiceWindow extends FilterableWindow {
         canClose,
         modal,
         classes: ['ui-choice-window', ...classes],
+        // One that's for typing in has its box however much it lists.
+        filterFrom: typeAhead ? 1 : FILTER_FROM,
         groupSelector: '.ui-choice-group',
         rowSelector: '.ui-choice-row',
       }

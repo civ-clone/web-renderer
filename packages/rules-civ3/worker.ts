@@ -116,6 +116,18 @@ contribute('@civ-clone/ui-rules-civ3', {
         { ours: true },
       ]
     ),
+    // A player's only city can't be abandoned, so the first says it can be as they have a second.
+    [
+      'city:created',
+      (_viewer, city: City) => {
+        const others = defaultGame.cities
+          .getByPlayer(city.player())
+          .filter((other) => other !== city && !other.destroyed());
+
+        return others.length === 1 ? [others[0]!.tile()] : [];
+      },
+      { ours: true },
+    ],
     ['city:drafted', (_viewer, _city: City, unit: Unit) => [unit.tile()]],
   ],
 });
