@@ -4,6 +4,7 @@
 import './lib/seed';
 import '@civ-clone/ui-worker-client/Client/registerAdditionalData';
 import '@civ-clone/ui-worker-client/Game';
+import Fortify from '@civ-clone/base-unit-action-fortify/Fortify';
 import {
   Airport,
   Library,
@@ -346,12 +347,14 @@ const run = async (): Promise<void> => {
   // Ordered on one that has gone by the time it's sent, both do nothing: nobody else is hit in its place.
   {
     const struck: unknown[] = [],
+      resent: boolean[] = [],
       log = console.log,
       [there] = defaultGame.playerWorlds
         .getByPlayer(us)
         .filter((tile) => tile.tile() === seen.tile()),
       performed = StealthBombard.prototype.perform,
       attacked = StealthAttack.prototype.perform,
+      fortified = Fortify.prototype.perform,
       noted = function (this: object, choice?: unknown): void {
         struck.push([this.constructor.name, choice]);
       },
@@ -364,7 +367,11 @@ const run = async (): Promise<void> => {
           {
             actions: { setUnitWithActions: () => {} },
             notifier: { notify: () => {} },
-            patches: { unit() {}, city() {}, onTiles() {} },
+            patches: {
+              unit: (sent: Unit) => resent.push(sent === unit),
+              city() {},
+              onTiles() {},
+            },
             talks: { talkAfterAction: async () => {} },
             view: { world: () => defaultGame.playerWorlds.getByPlayer(us) },
           } as unknown as ActionContext,
@@ -396,6 +403,14 @@ const run = async (): Promise<void> => {
     await send(stealth, 'StealthAttack', 'Bomber');
     await send(stealth, 'StealthAttack', 'Catapult');
 
+    // And where there is nothing left at all to choose from.
+    stealth.actions = ((to: Tile) => [
+      new Fortify(home.tile(), to, stealth, defaultGame.rules),
+    ]) as never;
+    Fortify.prototype.perform = noted;
+    await send(stealth, 'Fortify', 'Catapult');
+    Fortify.prototype.perform = fortified;
+
     console.log = log;
     StealthBombard.prototype.perform = performed;
     StealthAttack.prototype.perform = attacked;
@@ -403,6 +418,13 @@ const run = async (): Promise<void> => {
     expect('only whom it offers is struck', struck, [
       ['StealthBombard', 'Catapult'],
       ['StealthAttack', 'Catapult'],
+    ]);
+    expect('and the unit is sent again each time', resent, [
+      true,
+      true,
+      true,
+      true,
+      true,
     ]);
   }
 
