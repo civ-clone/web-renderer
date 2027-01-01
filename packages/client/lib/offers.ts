@@ -249,7 +249,7 @@ export const offerLines = (
               answers: [
                 // Not what the Enter that asked for it does, pressed again.
                 { label: t('Offers.send'), does: send, onlyChosen: true },
-                { label: t('Generic.cancel'), cancel: true },
+                { label: t('Offers.cancel'), cancel: true },
               ],
             })
           );

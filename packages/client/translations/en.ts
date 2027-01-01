@@ -232,6 +232,7 @@ i18next.addResources('en', 'default', {
     'If the {{nation}} accept {{offered}}, it breaks our agreement with the {{nations}}. Send the offer?',
   'Offers.breaks_other':
     'If the {{nation}} accept {{offered}}, it breaks our agreements with the {{nations}}. Send the offer?',
+  'Offers.cancel': 'Cancel',
   'Offers.change-deal': 'Change this offer…',
   'Offers.decline': 'Decline',
   'Offers.lapses':
