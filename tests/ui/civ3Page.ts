@@ -192,6 +192,21 @@ const expect = (what: string, actual: unknown, expected: unknown): void => {
     ],
     ['Workers (French)', 'Workers']
   );
+  // A word put in the wrong namespace is never read.
+  expect(
+    'each British word is in place of one of ours',
+    Object.entries(
+      i18next.getDataByLanguage('en-GB') as Record<string, object>
+    ).flatMap(([namespace, words]) => {
+      const ours = i18next.getResourceBundle('en', namespace) ?? {};
+
+      return Object.keys(words)
+        .filter((key) => !(key in ours))
+        .map((key) => `${namespace}:${key}`);
+    }),
+    []
+  );
+
   // The windows the page's own interface would ask in: confirmed at once.
   const ordered: unknown[] = [];
 

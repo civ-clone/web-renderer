@@ -29,9 +29,9 @@ i18next.addResources('en-GB', 'default', {
   'Actions.Mobilise.body':
     'Turn everything to making war? While a city builds a unit that fights, each tile it works that makes shields makes one more. But our cities can start only units and military buildings, and make half the culture. It lasts until we end a war with a peace, or an enemy of ours is destroyed. Mobilise?',
   'Actions.Mobilise.confirm': 'Mobilise',
-  'Civ3.demobilised.title': 'Mobilisation over',
-  'Civ3.demobilised.body':
-    'We are mobilised for war no longer. Our cities can build anything again.',
+  'Agents.civilization': 'Civilisation',
+  'City.people.raze-body':
+    'The city will be gone for good, and any Wonders in it with it. Half its people, rounded down, become captured Workers, and every civilisation that knows us will think less of us. It can be razed only on the turn it was taken. Raze it?',
   'Civilopedia.text.UpgradeUnit_civ3':
     'A unit with moves left can be upgraded in a city of yours that has the building for its kind: a Barracks for land units, a Harbour for ships, an Airport for aircraft. It becomes the best of its line that the city could build, for 3 gold for each shield between the two, or half that for whoever has Leonardo’s Workshop. An Elite unit becomes a Veteran one.',
   'GameOver.culture.body_unknown':
@@ -41,6 +41,9 @@ i18next.addResources('en-GB', 'default', {
 });
 
 i18next.addResources('en-GB', 'notification', {
+  'Civ3.demobilised.title': 'Mobilisation over',
+  'Civ3.demobilised.body':
+    'We are mobilised for war no longer. Our cities can build anything again.',
   'Civ3.colony.unmet.body':
     'The borders of a civilisation we haven’t met have reached one of our colonies, and it is lost.',
   'Unit.nuclear-stopped.missile-defence.body':
