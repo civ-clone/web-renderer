@@ -388,7 +388,7 @@ if (share(2)) {
   );
 
   expect(
-    'farmland over irrigation; a mine, a fortress, an airbase, pollution; its specials but not its river; a hut',
+    'farmland over irrigation; a mine, a fortress, an airbase, pollution; its specials but not its river; a hut; a crater as pollution',
     [
       everything?.irrigation,
       overlayFor(square(['Irrigation']), [])?.irrigation,
@@ -398,6 +398,7 @@ if (share(2)) {
       everything?.pollution,
       everything?.specials,
       everything?.hut,
+      overlayFor(square(['Crater']), [])?.pollution,
     ],
     [
       'farmland',
@@ -407,6 +408,7 @@ if (share(2)) {
       true,
       true,
       [['Hills', 'Coal']],
+      true,
       true,
     ]
   );

@@ -413,7 +413,7 @@ export const notifications: NotificationTable = [
           )
         : null,
   ],
-  // Those who couldn't defend themselves, taken or destroyed: both sides are told, in one notice for them all.
+  // Those who couldn't defend themselves, taken or destroyed: both sides are told, in one notice for those taken and one for the rest.
   [
     'units:captured',
     (
@@ -431,22 +431,30 @@ export const notifications: NotificationTable = [
         return null;
       }
 
-      const units = captured.length > 0 ? captured : destroyed;
-
-      return new Notification(
+      return (
         [
-          'Civ3',
-          captured.length > 0 ? 'captured' : 'overrun',
-          ...(ours ? [] : ['theirs']),
-          ...(units.length > 1 ? ['many'] : []),
-        ].join('.'),
-        {
-          by: { _: by.sourceClass().name },
-          unit: { _: units[0]! },
-          count: units.length,
-        },
-        true
-      );
+          ['captured', captured],
+          ['overrun', destroyed],
+        ] as [string, string[]][]
+      )
+        .filter(([, units]) => units.length > 0)
+        .map(
+          ([what, units]) =>
+            new Notification(
+              [
+                'Civ3',
+                what,
+                ...(ours ? [] : ['theirs']),
+                ...(units.length > 1 ? ['many'] : []),
+              ].join('.'),
+              {
+                by: { _: by.sourceClass().name },
+                unit: { _: units[0]! },
+                count: units.length,
+              },
+              true
+            )
+        );
     },
   ],
   // A great leader of ours, by the win that made one, or by an advance.

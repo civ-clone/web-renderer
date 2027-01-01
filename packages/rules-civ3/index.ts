@@ -141,6 +141,8 @@ export const civ3Rules: WorkerRules = {
       ? beneathForest(action.to(), defaultGame)
       : undefined,
   autoBuild: (cityBuild, rules) => autoBuild(cityBuild, rules),
+  // While mobilized for war, a city makes more of a unit that fights than of anything else.
+  cityBuildYields: true,
   // Those who resist have no mood that counts.
   citizenMoods: (cityGrowth) =>
     citizenSummary(

@@ -142,7 +142,9 @@ const told = async (cause: unknown): Promise<string[]> => {
     },
     cityNews = new CityNewsCollector(() => us, notify),
     [, captured] = notifications.find(([event]) => event === 'city:captured')!,
-    notice = (captured as (...args: unknown[]) => Notification | null)(
+    notice = (
+      captured as (...args: unknown[]) => Notification | Notification[] | null
+    )(
       {
         cityNews,
         view: { owns: (player: Player) => player === us },
@@ -256,10 +258,15 @@ const told = async (cause: unknown): Promise<string[]> => {
 
       return notice === null
         ? 'nothing'
-        : [
-            notice.key(),
-            ...('player' in (notice.data() as object) ? ['named'] : []),
-          ].join(' ');
+        : [notice]
+            .flat()
+            .map((notice) =>
+              [
+                notice.key(),
+                ...('player' in (notice.data() as object) ? ['named'] : []),
+              ].join(' ')
+            )
+            .join(', ');
     },
     unmet = {} as Player,
     tile = { x: () => 5, y: () => 5 },
@@ -303,7 +310,14 @@ const told = async (cause: unknown): Promise<string[]> => {
       ...(
         [
           [us, met, ['Workers'], [], 'Civ3.captured'],
-          [us, met, ['Workers', 'Workers'], ['Catapult'], 'Civ3.captured.many'],
+          [us, met, ['Workers', 'Workers'], [], 'Civ3.captured.many'],
+          [
+            us,
+            met,
+            ['Workers', 'Workers'],
+            ['Catapult'],
+            'Civ3.captured.many, Civ3.overrun',
+          ],
           [met, us, ['Workers'], [], 'Civ3.captured.theirs'],
           [met, us, ['Workers', 'Scout'], [], 'Civ3.captured.theirs.many'],
           [us, met, [], ['Catapult'], 'Civ3.overrun'],
@@ -434,6 +448,14 @@ const told = async (cause: unknown): Promise<string[]> => {
       failures.push(`${event} is told of ${heard}, not ${expected}`);
     }
   });
+  checks++;
+
+  if (civ3Rules.cityBuildYields !== true) {
+    failures.push(
+      'a mobilized city’s figures stay as they were as its build changes'
+    );
+  }
+
   checks++;
 
   if (civ3Rules.cityStyle === undefined) {

@@ -556,7 +556,9 @@ export const overlayFor = (
       mine: hasImprovement(tile, 'Mine'),
       fortress: hasImprovement(tile, 'Fortress'),
       airbase: hasImprovement(tile, 'Airbase'),
-      pollution: hasImprovement(tile, 'Pollution'),
+      // A crater is cleared as pollution is, and looks as spoilt.
+      pollution:
+        hasImprovement(tile, 'Pollution') || hasImprovement(tile, 'Crater'),
       specials: specialsOn(tile).map((feature): [string, string] => [
         tile.terrain._,
         feature,
