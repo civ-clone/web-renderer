@@ -38,6 +38,12 @@ import { cityWindows } from '@civ-clone/ui-client/lib/cityWindows';
 import { MapView2D } from '@civ-clone/ui-game/MapView2D';
 import DebugFlags from '@civ-clone/ui-client/debug/DebugFlags';
 import HaltedUnits from '@civ-clone/ui-client/lib/haltedUnits';
+import { t } from 'i18next';
+import { setHosting } from '@civ-clone/ui-client/lib/hosting';
+import {
+  forgetMap3dHere,
+  map3dHere,
+} from '@civ-clone/ui-client/lib/map3dChoice';
 import Notices from '@civ-clone/ui-client/game/Notices';
 import Notifications from '@civ-clone/ui-hud/components/Notifications';
 import NotificationBar from '@civ-clone/ui-game/app/NotificationBar';
@@ -1161,6 +1167,75 @@ const run = async (): Promise<void> => {
     );
 
     applyInterface('classic', null);
+  }
+
+  // A game whose rules start on the 3D map, started on a page that has drawn the 2D one (`setRuleSetMap`): carried over
+  //  to a page that can draw it, once. Chosen during the game, the map is Options' to carry it over for.
+  {
+    const carried = (map: string, hosted: boolean = false): unknown[] => {
+      const before = sent.length,
+        disposers: (() => void)[] = [];
+
+      forgetMap3dHere();
+      options.set('map', '2d');
+      map3dHere();
+      options.set('map', map);
+      setHosting(
+        hosted
+          ? {
+              guests: () => ['guest'],
+              name: () => '',
+              settingUp: () => {},
+              waiting: () => {},
+            }
+          : null
+      );
+
+      new GameSession({
+        elements,
+        transport,
+        notifications: new Notifications(),
+        notices: new Notices(),
+        haltedUnits: new HaltedUnits(),
+        debugFlags: new DebugFlags(false),
+        notificationBar: new NotificationBar(elements.notificationArea),
+        pendingSave: 'a save',
+        cheatsEnabled: false,
+        setGameStarted: (): void => {},
+        transportDisposers: disposers,
+      }).start(makeMap(1));
+
+      const saves = (): unknown[] =>
+          sent.slice(before).filter(([channel]) => channel === 'save'),
+        early = saves().length;
+
+      deliver('turnStarted', {});
+
+      // Nothing can be done once the save is asked for, as it would be lost with the page.
+      const held = document.body.textContent!.includes(t('Game.carrying-over'));
+
+      options.set('map', '3d');
+      deliver('saveFailed', { message: 'full', handOver: true });
+      deliver('turnStarted', {});
+      setHosting(null);
+      disposers.splice(0).forEach((dispose) => dispose());
+      receivers.splice(0);
+
+      return [early, held, saves()];
+    };
+
+    expect(
+      "a game on another map than the page has drawn is carried over to a new one on its first turn, once, with no orders taken meanwhile, and not from under a host's guests",
+      [carried('3d'), carried('2d'), carried('3d', true)],
+      [
+        [0, true, [['save', { name: 'hand-over', handOver: true }]]],
+        [0, false, []],
+        [0, false, []],
+      ]
+    );
+
+    forgetMap3dHere();
+    options.set('map', '2d');
   }
 
   // A new game opens on the player's start, once (#705), and a loaded one where it is.

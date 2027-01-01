@@ -13,6 +13,7 @@ import { instance as engine } from '@civ-clone/core-engine/Engine';
 import { instance as playerRegistryInstance } from '@civ-clone/core-player/PlayerRegistry';
 
 const receivers = new Map<string, (data: any) => void>(),
+  sent = new Map<string, any>(),
   workerErrors: any[] = [],
   civilizationsBeforeLoad = defaultGame.civilizations.entries().length;
 let loads = 0,
@@ -28,6 +29,8 @@ const transport: any = {
   reply: () => {},
   request: () => new Promise(() => {}),
   send: (channel: string, data: any) => {
+    sent.set(channel, data);
+
     if (channel === 'workerError') {
       workerErrors.push(data);
     }
@@ -42,6 +45,7 @@ new Game(transport, {
       hidden: false,
       offered: true,
       tilesets: [],
+      map: '3d',
       original: null,
       coreAddOns: [],
       defaultAddOns: [],
@@ -80,6 +84,7 @@ Object.entries({
   ],
 }).forEach(([name, value]) => receivers.get('setOption')!({ name, value }));
 
+receivers.get('pluginSets')!([]);
 receivers.get('start')!(null);
 
 const until = async (done: () => boolean): Promise<boolean> => {
@@ -111,6 +116,11 @@ until(() => players.length > 0 || workerErrors.length > 0).then(() => {
     civilizationsBeforeLoad,
     0
   );
+  expect(
+    'the page is told the map its games start on, which it draws before the rules are here',
+    sent.get('pluginSets')?.sets.map(({ id, map }: any) => [id, map]),
+    [['lazy', '3d']]
+  );
   expect('the start loads the rules', loads > 0, true);
   expect(
     'and fills the seats it names, rather than refusing them',
@@ -128,6 +138,6 @@ until(() => players.length > 0 || workerErrors.length > 0).then(() => {
     process.exit(1);
   }
 
-  process.stdout.write('PASS lazyPlugins (4 checks)\n');
+  process.stdout.write('PASS lazyPlugins (5 checks)\n');
   process.exit(0);
 });

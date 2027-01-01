@@ -55,6 +55,7 @@ The project uses generated import lists rather than dynamic runtime discovery in
   - a set's id isn't lower-case letters, digits and hyphens, starting with a letter;
   - a set's `offered` or `hidden` isn't true or false, a set is `hidden` with `offered: false`, or a set New Game
     offers has one it doesn't as its `original`;
+  - a set's `map` (the map its games start on where the player has chosen none) isn't `2d` or `3d`;
   - a set has no `rules`;
   - a set's `tileset` isn't a tileset's id or a non-empty list of them, or a set extends one with a `tileset`
     without naming one itself;

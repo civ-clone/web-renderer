@@ -2,7 +2,7 @@
 //  whether this page draws on it.
 
 import { instance as options } from '@civ-clone/ui-platform/GameOptionsRegistry';
-import { MAP_OPTION, mapFor } from './map3dOptions';
+import { MAP_OPTION, MapChoice, mapFor } from './map3dOptions';
 
 /** Whether the 3D map is chosen now. */
 export const map3dChosen = (
@@ -21,6 +21,28 @@ export const hasWebGL2 = (): boolean => {
     return false;
   }
 };
+
+// The map a game starts on where neither its rules nor the player say.
+let usual: MapChoice = '2d';
+
+/** Has games start on `map`, for a player who has chosen none, where their rules don't name one (`setRuleSetMap`). */
+export const setUsualMap = (map: MapChoice): void => {
+  usual = map;
+  options.defaults({ [MAP_OPTION]: map });
+};
+
+/**
+ * Has the next game start on the map its rule set names, or the usual where it names none (`null`): said before
+ *  anything of it is drawn. What a player has chosen stands, and this isn't kept as their choice. The 3D map only in a
+ *  browser that can draw it (`drawable`).
+ */
+export const setRuleSetMap = (
+  map: MapChoice | null,
+  drawable: () => boolean = hasWebGL2
+): void =>
+  options.defaults({
+    [MAP_OPTION]: map === '3d' && !drawable() ? '2d' : map ?? usual,
+  });
 
 // Whether this page draws on the 3D map, once it's been asked.
 let latched: boolean | null = null;

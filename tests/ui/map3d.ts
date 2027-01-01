@@ -74,6 +74,8 @@ import {
 } from '@civ-clone/ui-client/lib/map3dOptions';
 import {
   map3dChoiceWaits,
+  setRuleSetMap,
+  setUsualMap,
   map3dHere,
   map3dOptionsApply,
 } from '@civ-clone/ui-client/lib/map3dChoice';
@@ -735,6 +737,55 @@ chooseMapTileset('square', '');
       [true, true, false],
       [[false, true], [true, true], false],
     ]
+  );
+}
+
+// A rule set's own map (Civilization IV's is 3D), for a player who has chosen none.
+{
+  const asked = (): unknown => optionsRegistry.get(MAP_OPTION),
+    yes = (): boolean => true,
+    stored = globalThis.localStorage,
+    kept = new Map<string, string>();
+
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: {
+      getItem: (key: string) => kept.get(key) ?? null,
+      setItem: (key: string, value: string) => void kept.set(key, value),
+    },
+  });
+
+  setUsualMap('2d');
+
+  const usual = asked(),
+    its = (setRuleSetMap('3d', yes), asked()),
+    cannot = (setRuleSetMap('3d', () => false), asked()),
+    others = (setRuleSetMap('3d', yes), setRuleSetMap(null), asked()),
+    // A link that asks for the 3D map (`?map=3d`), and rules that don't say.
+    linked = (setUsualMap('3d'), setRuleSetMap(null), asked()),
+    its2d = (setRuleSetMap('2d'), asked()),
+    unkept = kept.size;
+
+  setUsualMap('2d');
+  optionsRegistry.set(MAP_OPTION, '2d');
+
+  const chosen = (setRuleSetMap('3d', yes), asked());
+
+  optionsRegistry.set(MAP_OPTION, '3d');
+
+  const chosen3d = (setRuleSetMap(null), asked());
+
+  kept.clear();
+  setUsualMap('2d');
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: stored,
+  });
+
+  expect(
+    "a game starts on the map its rules name where the player has chosen none and the browser can draw it, and the next on the page's usual again; what a player chose stands, and the rules' isn't kept as their choice",
+    [usual, its, cannot, others, linked, its2d, unkept, chosen, chosen3d],
+    ['2d', '3d', '2d', '2d', '3d', '2d', 0, '2d', '3d']
   );
 }
 

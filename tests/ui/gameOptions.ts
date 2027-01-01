@@ -144,6 +144,14 @@ const memoryStorage = (initial: { [key: string]: string } = {}) => {
     registry.get('mapScale'),
     3
   );
+
+  registry.defaults({ mapScale: 4 });
+
+  expect(
+    'and still does once the option is given another default',
+    registry.get('mapScale'),
+    3
+  );
 }
 
 // Change handlers (#1114): one that throws keeps neither the value from being kept nor the others from hearing, and

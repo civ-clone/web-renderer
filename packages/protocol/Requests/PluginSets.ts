@@ -17,6 +17,11 @@ export type PluginSetOption = {
    */
   tilesets?: string[];
   /**
+   * The map its games start on where the player has chosen none. Left out for a set that starts on the page's usual, and
+   *  by an older worker.
+   */
+  map?: '2d' | '3d';
+  /**
    * The set offered beside it that plays the same game as the original plays it, when this one is that game with its
    *  fixes (#1248): the setup offers the two as one game, with Original and Enhanced rules. Null, or left out by an
    *  older worker, for a set that is a game of its own.

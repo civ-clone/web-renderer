@@ -3,7 +3,7 @@
 //  browser.
 //
 //   sets: { [id]: { plugins: string[], extends?: string, rules?: string, hidden?: boolean, offered?: boolean,
-//    tileset?: string | string[], original?: string, addOns?: string[], defaultAddOns?: string[],
+//    tileset?: string | string[], map?: '2d' | '3d', original?: string, addOns?: string[], defaultAddOns?: string[],
 //    scenario?: { seats: { civilization: string, leader?: string, choosable: boolean }[], topologyId?: string,
 //     listed?: boolean } } }
 //   plugins: [{ name, dependencies: string[], conflicts: string[], importsOnly?: string[], addOn?: { id: string },
@@ -328,18 +328,36 @@ const resolvePluginSets = (
         `set ${seen[seen.length - 1]} extends ${id}, which there isn't`
       );
 
-      return { roots: [], rules: undefined, core: [], defaults: [] };
+      return {
+        roots: [],
+        rules: undefined,
+        map: undefined,
+        core: [],
+        defaults: [],
+      };
     }
 
     if (seen.includes(id)) {
       problems.push(`set ${id} extends itself`);
 
-      return { roots: [], rules: undefined, core: [], defaults: [] };
+      return {
+        roots: [],
+        rules: undefined,
+        map: undefined,
+        core: [],
+        defaults: [],
+      };
     }
 
     const parent =
       set.extends === undefined
-        ? { roots: [], rules: undefined, core: [], defaults: [] }
+        ? {
+            roots: [],
+            rules: undefined,
+            map: undefined,
+            core: [],
+            defaults: [],
+          }
         : named(set.extends, [...seen, id]);
 
     ['addOns', 'defaultAddOns'].forEach((key) => {
@@ -364,13 +382,14 @@ const resolvePluginSets = (
     return {
       roots: [...parent.roots, ...(set.plugins ?? [])],
       rules: set.rules ?? parent.rules,
+      map: set.map ?? parent.map,
       core: [...parent.core, ...idsIn(set.addOns)],
       defaults: [...parent.defaults, ...idsIn(set.defaultAddOns)],
     };
   };
 
   Object.keys(sets).forEach((id) => {
-    const { roots, rules, core, defaults } = named(id),
+    const { roots, rules, map, core, defaults } = named(id),
       { members, visited } = walk(roots);
 
     roots
@@ -404,6 +423,15 @@ const resolvePluginSets = (
 
     if (typeof rules !== 'string') {
       problems.push(`set ${id} has no worker rules (\`rules\`)`);
+    }
+
+    // Which map its games start on where the player has chosen none: its own, or that of the set it extends.
+    if ('map' in sets[id] && !['2d', '3d'].includes(sets[id].map)) {
+      problems.push(
+        `set ${id} has \`map\` ${JSON.stringify(
+          sets[id].map
+        )}, which isn't "2d" or "3d"`
+      );
     }
 
     // Anything but true or false would otherwise read as "offered".
@@ -521,6 +549,7 @@ const resolvePluginSets = (
       hidden: sets[id].hidden === true,
       offered: sets[id].offered !== false,
       tilesets: tilesetsOf(sets[id]) ?? [],
+      map: ['2d', '3d'].includes(map) ? map : null,
       original:
         typeof sets[id].original === 'string' ? sets[id].original : null,
       // The libraries its walk passed through, which a `when` may name as it may a plugin.
