@@ -649,13 +649,14 @@ const run = async (): Promise<void> => {
 
     // Its square is given twice here, for its style and for its age, which the queue sends once.
     expect(
-      "a rival's advance into a new era: its city's stand-in is drawn in it, and goes again with its square",
+      "a rival's advance into a new era: its city's stand-in is drawn in it, and goes again with its square, as its unit's square does",
       [emit('player:research-complete', theirResearch), theirCity.style()],
       [
         [
           `update ${theirCity.id()}`,
           `tile ${tileId(theirs.tile())}`,
           `tile ${tileId(theirs.tile())}`,
+          `tile ${tileId(rivalUnit.tile())}`,
         ],
         { era: 'industrial', people: 'industrial', larger: false },
       ]
@@ -696,7 +697,7 @@ const run = async (): Promise<void> => {
     defaultGame.cityImprovements.register(theirWalls);
 
     expect(
-      "a rival's City Walls: its stand-in is walled, and goes again with its square",
+      "a rival's City Walls: its stand-in is walled, and goes again with its square, as its unit's square does",
       [
         emit('city:building-complete', theirBuild, null),
         theirCity.keys().includes('walled'),
@@ -722,7 +723,7 @@ const run = async (): Promise<void> => {
     defaultGame.wonders.register(greatWall);
 
     expect(
-      "a rival's Great Wall: its other city's stand-in is walled, and goes again with its square",
+      "a rival's Great Wall: its other city's stand-in is walled, and goes again with its square, as its unit's square does",
       [emit('wonder:built', greatWall, theirs), secondStandIn.walled()],
       [[`update ${secondStandIn.id()}`, `tile ${tileId(second.tile())}`], true]
     );

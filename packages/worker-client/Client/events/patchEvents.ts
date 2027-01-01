@@ -965,7 +965,11 @@ export const registerPatchEvents = (
   //  as it was for a view that knows none of its cities.
   const otherTracesAgain = (player: Player): void => {
     const squares = new Set([
-      ...ctx.units.getByPlayer(player).map((unit: Unit) => unit.tile()),
+      // But not one that's hidden from us, which would say where it is.
+      ...ctx.units
+        .getByPlayer(player)
+        .filter((unit: Unit) => !hidden(unit))
+        .map((unit: Unit) => unit.tile()),
       ...ctx.cities
         .entries()
         .filter(
