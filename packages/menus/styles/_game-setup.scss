@@ -317,7 +317,8 @@
 //  (`--setup-personality-room`). They are in a row of their own, so staying put draws them over nothing.
 .setup-personality,
 .setup-personality-code,
-.setup-personality-kept {
+.setup-personality-kept,
+.setup-personality-points {
   box-sizing: border-box;
   left: 0.5rem;
   min-width: min(100%, var(--setup-personality-room, 100%));
@@ -354,6 +355,41 @@
     color: var(--ui-warn);
     grid-column: 2;
     overflow-wrap: anywhere;
+  }
+}
+
+// What the dials cost, whether they're held to what there is to spend, and why one stopped.
+.setup-personality-points {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.5em;
+  padding: 0 0 0.5rem;
+  white-space: normal;
+
+  .spent {
+    font-variant-numeric: tabular-nums;
+    margin-right: 0.5em;
+  }
+
+  .spent[data-over],
+  .problem {
+    color: var(--ui-warn);
+  }
+
+  // The box and what it says, never on two lines.
+  .limit {
+    align-items: center;
+    display: flex;
+    gap: 0.5em;
+  }
+
+  .costs {
+    color: var(--ui-fg-muted);
+  }
+
+  input[type='checkbox'] {
+    margin: 0;
   }
 }
 

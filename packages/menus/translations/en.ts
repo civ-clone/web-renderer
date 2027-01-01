@@ -204,6 +204,8 @@ i18next.addResources('en', 'default', {
   'GameSetup.personality-code': 'Code',
   'GameSetup.personality-code-hint':
     'This personality as text: copy it, or put in another, or a link to one',
+  'GameSetup.personality-code-over':
+    'Costs {{cost}} points, and there are {{budget}}. Untick “Stay within {{budget}}” to use it.',
   'GameSetup.personality-code-unknown': 'Not understood: {{- parts}}',
   'GameSetup.personality-copy': 'Copy link',
   'GameSetup.personality-copied':
@@ -215,6 +217,7 @@ i18next.addResources('en', 'default', {
   'GameSetup.personality-keep': 'Keep',
   'GameSetup.personality-kept': 'Kept',
   'GameSetup.personality-kept-choose': 'Choose one…',
+  'GameSetup.personality-limit': 'Stay within {{budget}}',
   'GameSetup.personality-link': 'Link',
   'GameSetup.personality-name': 'Name',
   'GameSetup.personality-not-deleted':
@@ -225,6 +228,13 @@ i18next.addResources('en', 'default', {
   'GameSetup.personality-leave': 'Leave to its leader',
   'GameSetup.personality-left': 'As its leader',
   'GameSetup.personality-middle': 'In the middle',
+  'GameSetup.personality-points': 'Points: {{cost}}',
+  'GameSetup.personality-points-hint':
+    'Steps from the middle cost {{costs}}. A dial left to its leader is free.',
+  'GameSetup.personality-points-of': 'Points: {{cost}} of {{budget}}',
+  'GameSetup.personality-points-over':
+    'Points: {{cost}} of {{budget}}, {{over}} too many',
+  'GameSetup.personality-points-short': 'Not enough points left for that.',
   'GameSetup.personality-towards': '{{steps}} of {{of}} towards {{- end}}',
   'GameSetup.random': 'Random',
   'GameSetup.remove-city-state': 'Remove this city state',

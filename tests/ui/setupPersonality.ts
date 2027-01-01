@@ -1,7 +1,7 @@
 // A computer seat's personality in the game setup (civ-clone/web-renderer#2361), in both interfaces, built under
 //  linkedom and answered by a fake worker: the button and its dials for a computer's seat only, a dial left alone shown
 //  where the worker says the seat would stand, what Start sends for a dial moved and for one left alone again, and what
-//  a setup made from another keeps.
+//  a setup made from another keeps. And what a personality costs in points, which the dials can be held to.
 
 // Must stay first: `Window.ts` reads `document.body` as it loads.
 import './lib/dom';
@@ -15,6 +15,14 @@ import GameSetup, {
 } from '@civ-clone/ui-client/lib/gameSetup';
 import GameSetupForm from '@civ-clone/ui-interface-modern/components/GameSetupForm';
 import GameSetupWindow from '@civ-clone/ui-interface-classic/components/GameSetupWindow';
+import {
+  affordableSteps,
+  limitPoints,
+  personalityBudget,
+  personalityCost,
+  placeCost,
+  pointsLimited,
+} from '@civ-clone/ui-client/lib/personalityPoints';
 import {
   personalityCode,
   personalityFromCode,
@@ -205,6 +213,57 @@ const run = async (): Promise<void> => {
     resources: {},
   });
   await import('@civ-clone/ui-menus/translations/en');
+
+  // What a personality costs (#2361), and how far a dial reaches with what's left.
+  {
+    const ends = { A: 1, B: -1, C: 1 },
+      held: { [key: string]: string } = {},
+      storage = () => ({
+        getItem: (key: string) => held[key] ?? null,
+        setItem: (key: string, value: string) => void (held[key] = value),
+      }),
+      blocked = () => {
+        throw new Error('blocked, on purpose');
+      };
+
+    expect(
+      'each step from the middle costs as much as the last or more, both ways alike, and three ends are the budget',
+      [
+        [0, 1, 2, 3, 4, 5, -5].map(placeCost),
+        personalityCost(ends),
+        personalityBudget,
+        personalityCost({}),
+        personalityCost({ A: 0, B: 0.2, C: -0.6 }),
+        // Between two steps, as a setup carried over can have it.
+        [0.1, -0.1].map((place) => personalityCost({ A: place })),
+      ],
+      [[0, 1, 2, 4, 6, 9, 9], 27, 27, 0, 5, [1, 1]]
+    );
+    expect(
+      'a dial goes as far as the points reach; with none left it stays in the middle, and one past them comes back',
+      [
+        affordableSteps({}, 'A', 5),
+        affordableSteps({ A: 1, B: 1, C: 0.8 }, 'D', 5),
+        affordableSteps({ A: 1, B: 1, C: 0.8 }, 'D', -3),
+        affordableSteps(ends, 'D', 4),
+        affordableSteps({ ...ends, D: 1 }, 'D', 4),
+        affordableSteps({ ...ends, D: 0.6 }, 'D', 4),
+        affordableSteps({ ...ends, D: 0.6 }, 'D', -2),
+      ],
+      [5, 2, -2, 0, 4, 3, -2]
+    );
+    expect(
+      'nobody is held to the points until they ask, and a browser that keeps nothing doesn’t fail',
+      [
+        pointsLimited(storage),
+        limitPoints(true, storage),
+        pointsLimited(storage),
+        limitPoints(true, blocked),
+        pointsLimited(blocked),
+      ],
+      [false, true, true, false, false]
+    );
+  }
 
   // A worker that can't say what scales there are: the setup still opens, with none to offer.
   const silent = fakeWorker(),
@@ -991,6 +1050,212 @@ const run = async (): Promise<void> => {
     ],
     [undefined, false]
   );
+
+  // Held to the points there are (#2361), with a fourth scale, as three at their ends are all there is to spend.
+  SCALES.push('LearningScale');
+
+  for (const Setup of [GameSetupForm, GameSetupWindow] as Asked[]) {
+    const id = Setup === GameSetupForm ? 'form' : 'window',
+      held: { [key: string]: string } = {};
+
+    (globalThis as { localStorage?: unknown }).localStorage = {
+      getItem: (key: string) => held[key] ?? null,
+      setItem: (key: string, value: string) => void (held[key] = value),
+    };
+
+    const view = await open(Setup);
+
+    click(view.toggles()[0]!);
+    click(view.toggles()[1]!);
+    await settle();
+
+    const part = <T extends Element = HTMLInputElement>(name: string): T =>
+        view.element.querySelector<T>(`[name=personality-${name}]`)!,
+      // What's said of the points, for the first seat with its dials open.
+      said = (): (string | boolean | null)[] => {
+        const points = view.element.querySelector('.setup-personality-points')!,
+          spent = points.querySelector('.spent')!;
+
+        return [
+          spent.textContent,
+          spent.hasAttribute('data-over'),
+          points.querySelector('.problem')!.textContent,
+        ];
+      },
+      dial = (scale: string) =>
+        view.dials().find((each) => each.scale === scale)!,
+      tick = async (on: boolean): Promise<void> => {
+        part('limit').checked = on;
+        part('limit').dispatchEvent(new Event('change', { bubbles: true }));
+        await settle();
+      };
+
+    choose(part('code'), 'Aggression+5 Nerve-5 Boldness+5 Learning+4');
+    await settle();
+
+    // linkedom reads a box's tick from its attribute only, which is how it's drawn.
+    const free = [...said(), part('limit').hasAttribute('checked')];
+
+    await tick(true);
+
+    expect(
+      `${id}: what the dials cost is shown; held to what there is, one already past it says by how much, and keeps its places`,
+      [
+        free,
+        said(),
+        held['civ.personality-limit'],
+        Array.from(
+          view.element.querySelectorAll<HTMLInputElement>(
+            '[name=personality-limit]'
+          )
+        ).map((box) => box.hasAttribute('checked')),
+        view.form.seats()[1]!.personality?.LearningScale,
+      ],
+      [
+        ['Points: 33', false, '', false],
+        ['Points: 33 of 27, 6 too many', true, ''],
+        'true',
+        [true, true],
+        0.8,
+      ]
+    );
+
+    move(dial('BoldnessScale').input, 3);
+    await settle();
+
+    const back = said();
+
+    move(dial('LearningScale').input, 5);
+    await settle();
+
+    expect(
+      `${id}: it comes back within them, and then a dial stops where they run out, and says so`,
+      [
+        back,
+        said(),
+        dial('LearningScale').input.value,
+        dial('LearningScale').input.getAttribute('aria-valuetext'),
+      ],
+      [
+        ['Points: 28 of 27, 1 too many', true, ''],
+        [
+          'Points: 28 of 27, 1 too many',
+          true,
+          'Not enough points left for that.',
+        ],
+        '4',
+        '4 of 5 towards More. Points: 6',
+      ]
+    );
+
+    choose(part('code'), 'Aggression+5 Nerve-5 Boldness+5');
+    await settle();
+    move(dial('LearningScale').input, 2);
+    await settle();
+
+    expect(
+      `${id}: with none left, a dial left to its leader stays so`,
+      [said(), dial('LearningScale').unset, part('code').value],
+      [
+        ['Points: 27 of 27', false, 'Not enough points left for that.'],
+        true,
+        'Aggression+5 Nerve-5 Boldness+5',
+      ]
+    );
+
+    choose(part('code'), 'Aggression+5 Nerve-5 Boldness+5 Learning-1');
+    await settle();
+
+    expect(
+      `${id}: a code that costs more than there is isn't put in, and says what it costs`,
+      [
+        part('code').getAttribute('aria-invalid'),
+        view.element.querySelector('.setup-personality-code .problem')!
+          .textContent,
+        view.form.seats()[1]!.personality?.LearningScale,
+      ],
+      [
+        'true',
+        'Costs 28 points, and there are 27. Untick “Stay within 27” to use it.',
+        undefined,
+      ]
+    );
+
+    await tick(false);
+
+    expect(
+      `${id}: no longer held to them, it is, without putting it in again`,
+      [said(), part('code').value, held['civ.personality-limit']],
+      [
+        ['Points: 28', false, ''],
+        'Aggression+5 Nerve-5 Boldness+5 Learning-1',
+        'false',
+      ]
+    );
+
+    // Hammurabi stands at Friendly, so a dial left to him does, for nothing.
+    choose(
+      view.rows()[1]!.querySelector('select[name=civilization]')!,
+      'Babylonian'
+    );
+    choose(part('code'), 'Nerve-5 Boldness+5 Learning+5');
+    await settle();
+    await tick(true);
+
+    const leader = dial('AggressionScale').input.value;
+
+    move(dial('AggressionScale').input, -4);
+    await settle();
+
+    expect(
+      `${id}: with none left, a dial moved back from where its leader stands goes to the middle, which is free`,
+      [leader, dial('AggressionScale').input.value, part('code').value],
+      ['-5', '0', 'Aggression+0 Nerve-5 Boldness+5 Learning+5']
+    );
+
+    // One kept, and a link, that cost too much: neither is put in, and the list goes back to what the seat has.
+    held['civ.personalities'] = JSON.stringify([
+      { name: 'Dear', code: 'Aggression+1 Nerve-5 Boldness+5 Learning+5' },
+    ]);
+    await tick(true);
+    // With a code already refused in the field, which isn't what the seat has.
+    choose(part('code'), 'Aggression+2 Nerve-5 Boldness+5 Learning+5');
+    await settle();
+    choose(part<HTMLSelectElement>('kept'), 'Dear');
+    await settle();
+
+    const kept = [
+      part<HTMLSelectElement>('kept').value,
+      part('code').value,
+      view.element.querySelector('.setup-personality-code .problem')!
+        .textContent,
+    ];
+
+    choose(
+      part('code'),
+      'https://civ.one/#personality=Aggression%2B1+Nerve-5+Boldness%2B5+Learning%2B5&name=Dearer'
+    );
+    await settle();
+
+    expect(
+      `${id}: nor is one kept put in that costs too much, or one from a link`,
+      [
+        kept,
+        part('code').getAttribute('aria-invalid'),
+        view.form.seats()[1]!.personality?.AggressionScale,
+      ],
+      [
+        [
+          '',
+          'Aggression+0 Nerve-5 Boldness+5 Learning+5',
+          'Costs 28 points, and there are 27. Untick “Stay within 27” to use it.',
+        ],
+        'true',
+        0,
+      ]
+    );
+    await tick(false);
+  }
 
   finished = true;
 
