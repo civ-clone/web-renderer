@@ -156,7 +156,7 @@ const told = async (cause: unknown): Promise<string[]> => {
     );
 
   if (notice !== null) {
-    notify(notice);
+    [notice].flat().forEach(notify);
   }
 
   // As `city:lost` is heard, after the capture's own event and in the same call.
