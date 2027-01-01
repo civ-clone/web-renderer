@@ -1,6 +1,5 @@
 // The title screen's offer of a personality somebody shared (civ-clone/web-renderer#2361): opened from its link, the
-//  page asks whether to keep it, and then says where it's chosen. Not offered yet: only where the page's address asks
-//  for every scale, which the link does.
+//  page asks whether to keep it, and then says where it's chosen.
 
 import {
   freePersonalityName,
@@ -10,7 +9,6 @@ import {
 import { canOpenNewGame } from '@civ-clone/ui-client/lib/mainMenu';
 import { glyph } from '@civ-clone/ui-platform/lib/glyphs';
 import { h } from '@civ-clone/ui-widgets/lib/html';
-import leadersAsked from '@civ-clone/ui-client/lib/leadersAsked';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { s } from '@dom111/element';
 
@@ -28,7 +26,6 @@ const listen = (): void => {
     if (
       canOpenNewGame() &&
       document.querySelector('dialog[open]') === null &&
-      leadersAsked() &&
       personalityFromLink(globalThis.location.hash) !== null
     ) {
       globalThis.location.reload();
@@ -43,7 +40,7 @@ export const sharedPersonalityPrompt = (
     | undefined = globalThis.location,
   history: Pick<History, 'replaceState' | 'state'> = globalThis.history
 ): HTMLElement | null => {
-  if (location === undefined || !leadersAsked(location.search)) {
+  if (location === undefined) {
     return null;
   }
 

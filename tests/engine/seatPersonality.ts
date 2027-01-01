@@ -9,10 +9,6 @@
 //   --scenario refused <set> <file>   start with a scale nobody has
 
 // Must stay first: seeds `Math.random` before any engine module evaluates.
-import {
-  offeredScales,
-  scalesOffered,
-} from '@civ-clone/ui-client/lib/leadersAsked';
 import './lib/seed';
 import './lib/spawnedClients';
 import {
@@ -428,11 +424,6 @@ if (scenario !== null) {
         BoldnessScale: ['AggressionScale'],
         StewardshipScale: ['MilitarismScale', 'AggressionScale'],
       }
-    );
-    expect(
-      `${id}: the scales every setup offers are among them, by the names the rules give`,
-      scalesOffered(none?.scales ?? [], false),
-      offeredScales
     );
     expect(
       `${id}: Genghis Khan's seat, left alone, stands where he does, and what follows a scale follows his`,

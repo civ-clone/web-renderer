@@ -340,17 +340,15 @@ export const personalityControls = (
         'GameSetup.personality'
       )} ${number}" aria-expanded="${open}">${glyph('dials')}</button>`
     ),
-    // The seat's places as a code (#2361), where that's shown: kept to what the dials say.
-    code = setup.personalityCodes()
-      ? s<HTMLInputElement>(
-          '<input type="text" name="personality-code" spellcheck="false" autocomplete="off">'
-        )
-      : null,
+    // The seat's places as a code (#2361): kept to what the dials say.
+    code = s<HTMLInputElement>(
+      '<input type="text" name="personality-code" spellcheck="false" autocomplete="off">'
+    ),
     same = (a: string, b: string): boolean =>
       sameCode(a, b, setup.leaderScales(), STEPS),
     codeProblem = s('<span class="problem" role="status"></span>'),
-    // Those kept, where a code is shown, told what the seat's is.
-    kept = code === null ? null : keptControls(seat, number, redraw, same),
+    // Those kept, told what the seat's is.
+    kept = keptControls(seat, number, redraw, same),
     // Marked while the seat stands anywhere of its own.
     mark = (): void => {
       toggle.toggleAttribute(
@@ -358,16 +356,14 @@ export const personalityControls = (
         Object.keys(setup.personality(seat)).length > 0
       );
 
-      if (code !== null) {
-        code.value = personalityCode(
-          setup.personality(seat),
-          setup.leaderScales(),
-          STEPS
-        );
-        code.removeAttribute('aria-invalid');
-        codeProblem.textContent = '';
-        kept?.show(code.value);
-      }
+      code.value = personalityCode(
+        setup.personality(seat),
+        setup.leaderScales(),
+        STEPS
+      );
+      code.removeAttribute('aria-invalid');
+      codeProblem.textContent = '';
+      kept.show(code.value);
     };
 
   mark();
@@ -521,10 +517,6 @@ export const personalityControls = (
 
   // A code put in: the seat stands as it says, unless part of it names no scale here. Whether it does.
   const applyCode = (): boolean => {
-    if (code === null) {
-      return false;
-    }
-
     // A whole link to one is read too.
     const linked = personalityFromLink(code.value),
       { places, unknown } = personalityFromCode(
@@ -550,7 +542,7 @@ export const personalityControls = (
 
     // By a name that isn't one of your own's, unless it's the same one.
     if (linked !== null && linked.name !== '') {
-      kept?.name(
+      kept.name(
         keptPersonalities().some(
           (one) => one.name === linked.name && same(one.code, linked.code)
         )
@@ -558,17 +550,13 @@ export const personalityControls = (
           : freePersonalityName(linked.name)
       );
       // Of two kept alike, the list says the one of that name.
-      kept?.show(code.value);
+      kept.show(code.value);
     }
 
     return true;
   };
 
-  kept?.onChoose((chosen) => {
-    if (code === null) {
-      return false;
-    }
-
+  kept.onChoose((chosen) => {
     const was = code.value;
 
     code.value = chosen;
@@ -584,9 +572,9 @@ export const personalityControls = (
     return false;
   });
 
-  code?.addEventListener('change', () => applyCode());
+  code.addEventListener('change', () => applyCode());
   // Enter puts the code in, and goes no further: in a setup it would otherwise start the game, the code unread.
-  code?.addEventListener('keydown', (event) => {
+  code.addEventListener('keydown', (event) => {
     if (event.key !== 'Enter' || event.isComposing) {
       return;
     }
@@ -627,24 +615,28 @@ export const personalityControls = (
     )
   );
 
-  if (code !== null) {
-    const label = s<HTMLLabelElement>(
-      `<label for="${elementId(code)}"></label>`
-    );
+  const codeLabel = s<HTMLLabelElement>(
+    `<label for="${elementId(code)}"></label>`
+  );
 
-    label.textContent = plainText('GameSetup.personality-code');
-    code.title = plainText('GameSetup.personality-code-hint');
-    // Which seat's, as its other controls say.
-    code.setAttribute(
-      'aria-label',
-      `${plainText('GameSetup.personality-code')} ${number}`
-    );
-    code.setAttribute('aria-describedby', elementId(codeProblem));
-    cellElement.append(
-      ...(kept === null ? [] : [kept.element]),
-      s('<div class="setup-personality-code"></div>', label, code, codeProblem)
-    );
-  }
+  codeLabel.textContent = plainText('GameSetup.personality-code');
+  code.title = plainText('GameSetup.personality-code-hint');
+  // Which seat's, as its other controls say.
+  code.setAttribute(
+    'aria-label',
+    `${plainText('GameSetup.personality-code')} ${number}`
+  );
+  code.setAttribute('aria-describedby', elementId(codeProblem));
+  cellElement.append(
+    kept.element,
+    s(
+      '<div class="setup-personality-code"></div>',
+      codeLabel,
+      code,
+      codeProblem
+    )
+  );
+
   row.className = 'setup-personality-row';
   row.append(cellElement);
 

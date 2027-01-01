@@ -168,7 +168,7 @@ const run = async (): Promise<void> => {
       link = personalityLink('https://civ.one/play/?civ2=1&x#room=abc', hawk);
 
     expect(
-      'a link asks for every scale and nothing else of the page, says it after the #, and is read back',
+      'a link has nothing else of the page, says it after the #, and is read back',
       [
         link.split('#')[0],
         personalityFromLink(link),
@@ -176,7 +176,7 @@ const run = async (): Promise<void> => {
           personalityLink('https://civ.one/', { ...hawk, name: '' })
         ),
       ],
-      ['https://civ.one/play/?leaders=1', hawk, { name: '', code: hawk.code }]
+      ['https://civ.one/play/', hawk, { name: '', code: hawk.code }]
     );
     expect(
       'what isn’t one is none: no #, no code, a game’s room, markup, and one too long',
@@ -215,13 +215,13 @@ const run = async (): Promise<void> => {
       element.querySelector('span')!.textContent ?? '';
 
   expect(
-    'nothing is offered without a personality in the address, or where every scale isn’t asked for',
-    [at('?leaders=1', ''), at('?leaders=1', '#room=abc'), at('', hash)],
-    [null, null, null]
+    'nothing is offered without a personality in the address',
+    [at('', ''), at('', '#room=abc')],
+    [null, null]
   );
 
   {
-    const prompt = at('?leaders=1', hash)!,
+    const prompt = at('', hash)!,
       host = document.createElement('div');
 
     host.append(prompt);
@@ -247,7 +247,7 @@ const run = async (): Promise<void> => {
         'Kept as “<b>Hawk</b> & co”. To use it, customize a new game and open a computer player’s Personality.',
         1,
         [{ name: '<b>Hawk</b> & co', code: 'Aggression+5' }],
-        ['/?leaders=1', { leaveGuard: true }],
+        ['/', { leaveGuard: true }],
       ]
     );
 
@@ -256,6 +256,7 @@ const run = async (): Promise<void> => {
   }
 
   {
+    // A link from before every page offered them asked for them: it still works, and is left as it was.
     const prompt = at('?leaders=1', '#personality=Army%2B2')!,
       host = document.createElement('div');
 
@@ -284,7 +285,7 @@ const run = async (): Promise<void> => {
     (globalThis as { localStorage?: unknown }).localStorage = blocked;
     replaced.splice(0);
 
-    const prompt = at('?leaders=1', hash)!;
+    const prompt = at('', hash)!;
 
     click(prompt.querySelector('button')!);
 

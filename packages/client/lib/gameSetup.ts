@@ -57,7 +57,6 @@ import {
   rememberNewGame,
 } from './lastNewGame';
 import { preselectedDifficulty, rememberDifficulty } from './difficulty';
-import { leadersAsked, scalesOffered } from './leadersAsked';
 import { t } from 'i18next';
 import { unlessRequestFailed } from './unlessRequestFailed';
 
@@ -204,8 +203,6 @@ export type SetupData = {
   cityStateTypes?: string[];
   /** The scales a computer's seat can be given a place on (civ-clone/web-renderer#2361). None, where it isn't offered. */
   leaderScales?: string[];
-  /** Whether a seat's personality is also shown as a code, to copy or put in (#2361): not offered yet. */
-  personalityCodes?: boolean;
   /** The scales each of those follows while it's left alone (#2361), for those that follow any. */
   leaderFollows?: { [scale: string]: string[] };
   difficulties: DifficultyOption[];
@@ -245,10 +242,7 @@ const isPlace = (place: unknown): place is number =>
 export const requestSetupData = async (
   transport: Transport,
   // The rule sets switched in a setup before this one (#1248): those the rules know are made.
-  ruleSetChoices: RuleSetChoice[] = [],
-  // Whether a computer's seat is offered every scale of a personality, not only the three shown to change a game:
-  //  not yet, unless the page's address asks.
-  leaders: boolean = leadersAsked()
+  ruleSetChoices: RuleSetChoice[] = []
 ): Promise<SetupData> => {
   const [playable, aiClients, difficulties, ruleSets, existing, scales] =
     await Promise.all([
@@ -286,9 +280,8 @@ export const requestSetupData = async (
         ? []
         : await transport.request(new CityStateTypes()),
     // A worker that answers nothing offers none.
-    leaderScales: scalesOffered(scales?.scales ?? [], leaders),
+    leaderScales: scales?.scales ?? [],
     leaderFollows: scales?.follows ?? {},
-    personalityCodes: leaders,
     difficulties,
     existing,
     ruleSets,
@@ -1446,11 +1439,6 @@ export class GameSetup {
           )
         )
       : {};
-  }
-
-  /** Whether a seat's personality is also shown as a code (#2361). */
-  personalityCodes(): boolean {
-    return this.data.personalityCodes === true;
   }
 
   /** Gives `seat` these places and no others: those on a scale offered here, where a place can be. */

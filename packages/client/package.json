@@ -90,7 +90,6 @@
     "./lib/interactionWords": "./lib/interactionWords.ts",
     "./lib/lastNewGame": "./lib/lastNewGame.ts",
     "./lib/mainMenu": "./lib/mainMenu.ts",
-    "./lib/leadersAsked": "./lib/leadersAsked.ts",
     "./lib/map3dChoice": "./lib/map3dChoice.ts",
     "./lib/map3dOptions": "./lib/map3dOptions.ts",
     "./lib/mapMenus": "./lib/mapMenus.ts",
