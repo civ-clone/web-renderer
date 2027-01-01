@@ -8,6 +8,8 @@ import { s } from '@dom111/element';
 import { t } from 'i18next';
 
 export type FilterableWindowOptions = WindowOptions & {
+  // The fewest rows that get a filter box: 1 by default. A list read at a glance has no use for one.
+  filterFrom?: number;
   // Hidden, when none of their rows match: a list's sections, so no heading is left over a list with nothing in it.
   groupSelector?: string;
   // The rows to filter, inside the window's body.
@@ -41,6 +43,7 @@ export class FilterableWindow extends Window {
     `<p class="filter-empty" hidden>${t('Window.filter-empty')}</p>`
   );
   #filter: RowFilter;
+  #filterFrom: number;
   #groupSelector: string | null;
   #input: HTMLInputElement;
   #observer: MutationObserver | null = null;
@@ -49,12 +52,18 @@ export class FilterableWindow extends Window {
   constructor(
     title: string,
     body: string | Node,
-    { groupSelector, rowSelector, ...options }: FilterableWindowOptions
+    {
+      filterFrom = 1,
+      groupSelector,
+      rowSelector,
+      ...options
+    }: FilterableWindowOptions
   ) {
     // Shown here rather than by `Window`, once the box exists for `display()` to put in.
     super(title, body, { ...options, autoDisplay: false });
 
     this.#filter = new RowFilter(rowSelector, groupSelector ?? null);
+    this.#filterFrom = filterFrom;
     this.#groupSelector = groupSelector ?? null;
     this.#rowSelector = rowSelector;
     this.#input = document.createElement('input');
@@ -296,10 +305,10 @@ export class FilterableWindow extends Window {
     const shown = this.#filter.apply(body, this.#input.value);
 
     this.#empty.hidden = shown > 0 || this.#input.value.trim() === '';
-    // Nothing to filter: no rows yet, or none at all.
+    // Nothing to filter: no rows yet, none at all, or too few to need it.
     this.#bar.hidden =
       this.#input.value === '' &&
-      body.querySelector(this.#rowSelector) === null;
+      body.querySelectorAll(this.#rowSelector).length < this.#filterFrom;
     this.element().dispatchEvent(new CustomEvent('filtered'));
   }
 }
