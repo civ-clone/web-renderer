@@ -14,6 +14,8 @@ export class GameOptionsRegistry extends EntityRegistry<GameOption> {
   #storage: () => OptionStorage | null;
   // What's told of each option registered again, by key: by `defaults` or `set`.
   #changeHandlers = new Set<(key: string) => void>();
+  // What the player has set that storage couldn't keep: theirs until the page is reloaded all the same.
+  #unkept = new Map<string, any>();
 
   constructor(
     storage: () => OptionStorage | null = () => globalThis.localStorage ?? null
@@ -69,12 +71,17 @@ export class GameOptionsRegistry extends EntityRegistry<GameOption> {
     };
   }
 
-  /** Registers each option, using the stored value where there is one of the same kind as the default. */
+  /**
+   * Registers each option, using the player's own value where there is one of the same kind as the default. An option
+   *  given another default later keeps what the player chose, whether or not it could be stored.
+   */
   defaults(values: { [key: string]: any }): void {
     const stored = this.#stored();
 
     Object.entries(values).forEach(([key, value]) => {
-      const storedValue = stored[key],
+      const storedValue = this.#unkept.has(key)
+          ? this.#unkept.get(key)
+          : stored[key],
         sameKind =
           storedValue !== undefined &&
           storedValue !== null &&
@@ -145,7 +152,9 @@ export class GameOptionsRegistry extends EntityRegistry<GameOption> {
         storageKey,
         JSON.stringify({ ...this.#stored(), [key]: value })
       );
+      this.#unkept.delete(key);
     } catch {
+      this.#unkept.set(key, value);
       // Storage is blocked or full: the option still applies until the page is reloaded.
     }
   }

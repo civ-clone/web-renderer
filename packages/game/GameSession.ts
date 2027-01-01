@@ -68,6 +68,7 @@ import { activatePlayerAction } from '@civ-clone/ui-client/lib/builtInActions';
 import MapRenderer from '@civ-clone/ui-map/MapRenderer';
 import { makeMapView, map3dReady } from './lib/map3d';
 import { map3dChoiceWaits } from '@civ-clone/ui-client/lib/map3dChoice';
+import { hosting } from '@civ-clone/ui-client/lib/hosting';
 import useDrawnArt from './lib/drawnArt';
 import GameState from '@civ-clone/ui-client/game/GameState';
 import InputController from './InputController';
@@ -350,7 +351,6 @@ export class GameSession {
       this.#showObserverBar(observer);
       this.#receiveDiplomatReports();
       this.#followArt();
-      this.#takeUpMap();
       this.#bindKeyboard();
       // A new game's first objectives are said now that a notice can be shown.
       objectives.begin();
@@ -1024,8 +1024,9 @@ export class GameSession {
       return;
     }
 
-    // Started on a page that had drawn the other map: the game's rules start on this one (`setRuleSetMap`).
-    this.#mapOwed = map3dChoiceWaits();
+    // Started on a page that had drawn the other map: the game's rules start on this one (`setRuleSetMap`). Not where the
+    //  page hosts other people, who'd all lose the game with it: it stays on the map it has.
+    this.#mapOwed = map3dChoiceWaits() && hosting() === null;
 
     provideGameHandOver((): boolean => this.#core.waiting.carryOver());
 
@@ -1104,8 +1105,9 @@ export class GameSession {
     }
   }
 
-  // Carries the game over to a page that can draw it on the map it starts on, where this one has drawn the other, as soon
-  //  as it can be: at once, or on the player's first turn.
+  // Carries the game over to a page that can draw it on the map it starts on, where this one has drawn the other, on the
+  //  player's first turn. Not before it's handed over: that lets the player give orders, which would be lost with this
+  //  page if the save had been made already.
   #takeUpMap(): void {
     if (this.#mapOwed && map3dChoiceWaits() && handOverGame()) {
       this.#mapOwed = false;

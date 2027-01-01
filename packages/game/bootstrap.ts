@@ -271,6 +271,12 @@ export class Renderer {
 
     this.#returning = true;
 
+    // The menu's next game starts on the page's usual map, whatever the one being left started on: a page that has drawn
+    //  the other is no use to it, so it's replaced now, rather than that game carried over as it starts.
+    if (load === null) {
+      setRuleSetMap(null);
+    }
+
     // An interface, or a theme with other art, chosen during the game has been waiting for the next load, which is
     //  this one: it takes a new page, as it always has, with the save handed over to it as before.
     const how = reopening(load, handedOver, this.#needsNewPage());
