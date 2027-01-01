@@ -36,7 +36,7 @@ export type NotificationContext = Pick<
   //  and a defender lost, told once that call is over, with the city that shrank for it (#2288).
   cityNews: Pick<
     CityNewsCollector,
-    'abandoned' | 'lostDefender' | 'shrankFor' | 'told'
+    'abandoned' | 'lostDefender' | 'shrankFor' | 'told' | 'toldGone'
   >;
 };
 

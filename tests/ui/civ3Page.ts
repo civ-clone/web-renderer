@@ -29,10 +29,13 @@ import {
 import type Transport from '@civ-clone/ui-client/Transport';
 import type { ShownLine } from '@civ-clone/ui-client/lib/shownLines';
 import { peopleOrderLines } from '@civ-clone/ui-page-civ3/peopleOrders';
+import { activatePlayerAction } from '@civ-clone/ui-client/lib/playerActionBehaviours';
+import { messages } from '@civ-clone/ui-client/lib/messages';
 import { playerActions } from '@civ-clone/ui-client/lib/playerActions';
 import { attitudeName } from '@civ-clone/ui-client/lib/relations';
 import { noticeText } from '@civ-clone/ui-client/lib/noticeText';
 import { specialistKinds } from '@civ-clone/ui-client/lib/specialists';
+import { unitLabel } from '@civ-clone/ui-client/lib/unitLabel';
 import { unitActionKeys } from '@civ-clone/ui-client/lib/unitActionKeys';
 
 const failures: string[] = [];
@@ -103,6 +106,21 @@ const expect = (what: string, actual: unknown, expected: unknown): void => {
     ['action', { name: 'DraftCitizen', id: 'City-1' }],
   ]);
 
+  expect(
+    'what can become of the city',
+    linesOf({ hurry: null, draft: null, raze: true, abandon: true }).map(
+      ({ label, run }) => {
+        run();
+
+        return [label, (sent.at(-1) as [string, { name: string }])[1].name];
+      }
+    ),
+    [
+      ['Raze the city', 'RazeCity'],
+      ['Abandon the city', 'AbandonCity'],
+    ]
+  );
+
   // What it registers, for its game alone.
   const registered = () => [
     [
@@ -126,9 +144,13 @@ const expect = (what: string, actual: unknown, expected: unknown): void => {
       unitActionKeys.get(name)?.key ?? null,
       orderMarks.get(`civ3-${name}`) !== undefined,
     ]),
-    ['DraftCitizen', 'HurryWithCitizens'].map(
-      (name) => playerActions.get(name)?.panel ?? null
-    ),
+    [
+      'DraftCitizen',
+      'HurryWithCitizens',
+      'RazeCity',
+      'AbandonCity',
+      'Mobilise',
+    ].map((name) => playerActions.get(name)?.panel ?? null),
     citySections.get('people') !== undefined,
     unitActionKeys.get('UpgradeUnit')?.key ?? null,
     ['CivilEngineer', 'Policeman'].map(
@@ -157,10 +179,57 @@ const expect = (what: string, actual: unknown, expected: unknown): void => {
       ['E', true],
       ['F', true],
     ],
-    ['elsewhere', 'elsewhere'],
+    ['elsewhere', 'elsewhere', 'elsewhere', 'elsewhere', 'secondary'],
     true,
     'U',
     [40, 50],
+  ]);
+  expect(
+    'captured Workers are said to be whose they were',
+    [
+      unitLabel({ _: 'Workers', nationality: 'French' } as never),
+      unitLabel({ _: 'Workers', nationality: null } as never),
+    ],
+    ['Workers (French)', 'Workers']
+  );
+  // A word put in the wrong namespace is never read.
+  expect(
+    'each British word is in place of one of ours',
+    Object.entries(
+      i18next.getDataByLanguage('en-GB') as Record<string, object>
+    ).flatMap(([namespace, words]) => {
+      const ours = i18next.getResourceBundle('en', namespace) ?? {};
+
+      return Object.keys(words)
+        .filter((key) => !(key in ours))
+        .map((key) => `${namespace}:${key}`);
+    }),
+    []
+  );
+
+  // The windows the page's own interface would ask in: confirmed at once.
+  const ordered: unknown[] = [];
+
+  messages.provide('windows', {
+    ask: ({ onYes, title }) => {
+      ordered.push(title);
+      onYes();
+
+      return { close: () => {}, on: () => {} };
+    },
+    askText: () => ({ close: () => {}, on: () => {} }),
+    tell: () => ({ close: () => {}, on: () => {} }),
+  });
+  activatePlayerAction({ _: 'Mobilise' } as never, {
+    portal: {} as never,
+    player: { id: 'Player-1' } as never,
+    transport: {
+      send: (...args: unknown[]) => ordered.push(args),
+    } as unknown as Transport,
+  });
+  expect('mobilising is asked about, and says who', ordered, [
+    'Mobilize for war',
+    ['action', { name: 'Mobilise', id: 'Player-1' }],
   ]);
   scope.dispose();
   expect('left with the game', registered(), [
@@ -182,7 +251,7 @@ const expect = (what: string, actual: unknown, expected: unknown): void => {
       [null, false],
       [null, false],
     ],
-    [null, null],
+    [null, null, null, null, null],
     false,
     null,
     [null, null],
@@ -215,6 +284,16 @@ const expect = (what: string, actual: unknown, expected: unknown): void => {
         'zone-shot',
         { by: { _: 'Catapult' }, unit },
         'An enemy Catapult fired on our Tank as it passed.',
+      ],
+      [
+        'zone-shot.city',
+        { city, unit },
+        'The coastal guns of Seoul fired on our Tank as it passed.',
+      ],
+      [
+        'resettled',
+        {},
+        'As the new government begins, many of our people are moved out of our cities.',
       ],
       [
         'retreated.theirs',
@@ -273,6 +352,37 @@ const expect = (what: string, actual: unknown, expected: unknown): void => {
         'enslaved',
         { loser: { _: 'Archer' }, unit: { _: 'Workers' } },
         'From the enemy’s Archer, we have taken a unit to serve us: Workers.',
+      ],
+      [
+        'razed.workers',
+        { city, count: 2 },
+        'Seoul is no more. Workers taken from its people: 2.',
+      ],
+      ['abandoned', { city }, 'Everybody has left Seoul.'],
+      [
+        'demobilised',
+        {},
+        'We are mobilized for war no longer. Our cities can build anything again.',
+      ],
+      [
+        'captured',
+        { unit: { _: 'Workers' } },
+        'With nobody to defend them, we have captured the enemy’s Workers.',
+      ],
+      [
+        'captured.many',
+        { count: 3 },
+        'With nobody to defend them, we have captured 3 enemy units.',
+      ],
+      [
+        'captured.theirs',
+        { by: { _: 'Archer' }, unit: { _: 'Workers' } },
+        'An enemy Archer has captured our Workers, who had nobody to defend them.',
+      ],
+      [
+        'overrun.theirs',
+        { by: { _: 'Archer' }, unit: { _: 'Catapult' } },
+        'An enemy Archer has destroyed our Catapult, which had nobody to defend it.',
       ],
     ] as [string, object, string][]
   ).forEach(([key, data, expected]) =>

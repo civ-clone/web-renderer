@@ -7,10 +7,17 @@ import { rating } from '@civ-clone/civ3/game-end/lib/scoring';
 import { citizenSummary } from '@civ-clone/civ3/city-happiness/lib/calculateCitizenState';
 import { moodsOf } from '@civ-clone/civ3/city-happiness/lib/moods';
 import { handleChooseGovernment, handleRevolution } from './actions/government';
-import { handleDraftCitizen, handleHurryWithCitizens } from './actions/people';
 import {
+  handleAbandonCity,
+  handleDraftCitizen,
+  handleHurryWithCitizens,
+  handleRazeCity,
+} from './actions/people';
+import {
+  AbandonCity,
   DraftCitizen,
   HurryWithCitizens,
+  RazeCity,
 } from '@civ-clone/civ3/city-orders/PlayerActions';
 import {
   actionTargets,
@@ -62,6 +69,8 @@ import SendAgent from '@civ-clone/civ3/espionage/PlayerActions/SendAgent';
 import PlantedSpy from '@civ-clone/civ3/espionage/Records/PlantedSpy';
 import SpiesWatchedFor from '@civ-clone/civ3/espionage/Records/SpiesWatchedFor';
 import { handleSendAgent } from './espionage';
+import { Mobilise } from '@civ-clone/civ3/mobilisation/PlayerActions';
+import { handleMobilise } from './actions/mobilise';
 import autoBuild from '@civ-clone/civ3/city/lib/autoBuild';
 import { civilDisorder } from '@civ-clone/civ3/city-happiness/lib/cityStatus';
 import civilDisorderDeclared from './AdditionalData/civilDisorderDeclared';
@@ -72,6 +81,7 @@ import { levelOf } from '@civ-clone/civ3/difficulty/level';
 import { wonderHistory } from '@civ-clone/civ3/wonder/lib/wonderHistory';
 import turnLimitsData from './AdditionalData/turnLimits';
 import uncollectedGoldData from './AdditionalData/uncollectedGold';
+import nationality from './AdditionalData/nationality';
 import walledData, { walled } from './AdditionalData/walled';
 
 export const civ3Rules: WorkerRules = {
@@ -83,7 +93,10 @@ export const civ3Rules: WorkerRules = {
     [ChooseGovernment, handleChooseGovernment],
     [HurryWithCitizens, handleHurryWithCitizens],
     [DraftCitizen, handleDraftCitizen],
+    [RazeCity, handleRazeCity],
+    [AbandonCity, handleAbandonCity],
     [SendAgent, handleSendAgent],
+    [Mobilise, handleMobilise],
   ],
   // What a computer player took in an exchange of knowledge (#453), which meetings were a Diplomat's audience, which
   //  the meeting clock reads (#1797), who has fought whom and a leader's calls to war (#1788), and the spies planted and
@@ -128,6 +141,8 @@ export const civ3Rules: WorkerRules = {
       ? beneathForest(action.to(), defaultGame)
       : undefined,
   autoBuild: (cityBuild, rules) => autoBuild(cityBuild, rules),
+  // While mobilized for war, a city makes more of a unit that fights than of anything else.
+  cityBuildYields: true,
   // Those who resist have no mood that counts.
   citizenMoods: (cityGrowth) =>
     citizenSummary(
@@ -203,7 +218,8 @@ export const register = (): void => {
     actionTargets(),
     undiscoveredTargets(),
     pillageTargets(),
-    peopleOrders()
+    peopleOrders(),
+    nationality()
   );
   // The tradition each civilization's buildings are built in, for the 3D map.
   registerBuildingStyles();

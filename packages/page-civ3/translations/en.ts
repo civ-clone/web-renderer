@@ -193,6 +193,7 @@ i18next.addResources('en', 'world', {
   'Improvement.BarbarianCamp.name': 'Barbarian Camp',
   'Improvement.Colony.name': 'Colony',
   'Improvement.Barricade.name': 'Barricade',
+  'Improvement.Crater.name': 'Crater',
   'Improvement.Outpost.name': 'Outpost',
   'Improvement.RadarTower.name': 'Radar Tower',
   'Improvement.Airfield.name': 'Airfield',
@@ -318,6 +319,16 @@ i18next.addResources('en', 'default', {
   'City.people.draft-title': 'Draft a citizen',
   'City.people.draft-body':
     'A citizen becomes a {{unit}}, with fewer hit points than one the city builds, and another will be unhappy about it for 20 turns. Draft one?',
+  'Actions.Mobilise.title': 'Mobilize for war',
+  'Actions.Mobilise.body':
+    'Turn everything to making war? While a city builds a unit that fights, each tile it works that makes shields makes one more. But our cities can start only units and military buildings, and make half the culture. It lasts until we end a war with a peace, or an enemy of ours is destroyed. Mobilize?',
+  'Actions.Mobilise.confirm': 'Mobilize',
+  'City.people.raze': 'Raze the city',
+  'City.people.raze-body':
+    'The city will be gone for good, and any Wonders in it with it. Half its people, rounded down, become captured Workers, and every civilization that knows us will think less of us. It can be razed only on the turn it was taken. Raze it?',
+  'City.people.abandon': 'Abandon the city',
+  'City.people.abandon-body':
+    'Everybody will leave, and the city will be gone for good, with all that is built in it. Abandon it?',
   // The Embassies and spies report.
   'Agents.title': 'Embassies and spies',
   'Agents.not-now': 'Agents can only be sent on our own turn.',
@@ -500,6 +511,16 @@ i18next.addResources('en', 'notification', {
         `An enemy ${by} fired on our {{unit, unitName}} as it passed.`,
       ],
       [
+        'zone-shot.city',
+        'Fired upon',
+        'The coastal guns of {{- city, cityName}} fired on our {{unit, unitName}} as it passed.',
+      ],
+      [
+        'resettled',
+        'Forced resettlement',
+        'As the new government begins, many of our people are moved out of our cities.',
+      ],
+      [
         'retreated',
         'Retreat',
         'Our {{unit, unitName}} got away from the battle.',
@@ -516,6 +537,64 @@ i18next.addResources('en', 'notification', {
           'loser',
           'unit'
         )}, we have taken a unit to serve us: {{unit, unitName}}.`,
+      ],
+      ['razed', 'City razed', '{{- city, cityName}} is no more.'],
+      [
+        'razed.workers',
+        'City razed',
+        '{{- city, cityName}} is no more. Workers taken from its people: {{count, number}}.',
+      ],
+      [
+        'razed.theirs',
+        'City razed',
+        `The ${nation(
+          'player'
+        )} have razed {{- city, cityName}}, which they took from us.`,
+      ],
+      [
+        'abandoned',
+        'City abandoned',
+        'Everybody has left {{- city, cityName}}.',
+      ],
+      [
+        'captured',
+        'Captured',
+        'With nobody to defend them, we have captured the enemy’s {{unit, unitName}}.',
+      ],
+      [
+        'captured.many',
+        'Captured',
+        'With nobody to defend them, we have captured {{count, number}} enemy units.',
+      ],
+      [
+        'captured.theirs',
+        'Captured',
+        `An enemy ${by} has captured our {{unit, unitName}}, who had nobody to defend them.`,
+      ],
+      [
+        'captured.theirs.many',
+        'Captured',
+        `With nobody to defend them, {{count, number}} of our units have been captured by an enemy ${by}.`,
+      ],
+      [
+        'overrun',
+        'Destroyed',
+        'With nobody to defend it, we have destroyed the enemy’s {{unit, unitName}}.',
+      ],
+      [
+        'overrun.many',
+        'Destroyed',
+        'With nobody to defend them, we have destroyed {{count, number}} enemy units.',
+      ],
+      [
+        'overrun.theirs',
+        'Destroyed',
+        `An enemy ${by} has destroyed our {{unit, unitName}}, which had nobody to defend it.`,
+      ],
+      [
+        'overrun.theirs.many',
+        'Destroyed',
+        `With nobody to defend them, {{count, number}} of our units have been destroyed by an enemy ${by}.`,
       ],
       [
         'leader.military',
@@ -684,6 +763,9 @@ i18next.addResources('en', 'notification', {
   'Civ3.camp-scattered.body': `We have scattered a barbarian camp, and found {{gold, number}} ${yieldMark(
     'Gold'
   )}gold there.`,
+  'Civ3.demobilised.title': 'Mobilization over',
+  'Civ3.demobilised.body':
+    'We are mobilized for war no longer. Our cities can build anything again.',
   'Civ3.golden-age.title': 'A golden age',
   'Civ3.golden-age.body': `Our golden age begins. For 20 turns, every tile we work that makes ${yieldMark(
     'Production'
@@ -788,6 +870,12 @@ i18next.addResources('en', 'default', {
     '$t({{value._}}.name, { "defaultValue": "{{value._}}", "ns": "science" })',
   'ChoiceWindow.ChooseFromList.research.free-advance.primary':
     'Learn {{- choice}}',
+  'ChooseFromList.city.raze.title': 'City captured',
+  'ChooseFromList.city.raze.body':
+    'We have captured {{- data.city, cityName}}. Do we keep it, or raze it? It can be razed until this turn ends, from its city screen.',
+  'ChooseFromList.city.raze.choice.false': 'Keep the city',
+  'ChooseFromList.city.raze.choice.true': 'Raze it',
+  'ChoiceWindow.ChooseFromList.city.raze.primary': '{{- choice}}',
   'ChooseFromList.united-nations.hold-election.title':
     'Call a United Nations vote?',
   'ChooseFromList.united-nations.hold-election.body':

@@ -90,6 +90,7 @@ const categories: [NoticeCategory, string[]][] = [
       'City.leader-celebration-ended',
       'City.order-restored',
       // Civilization III's Golden Ages, captured citizens and weariness of war (#2548).
+      'Civ3.demobilised',
       'Civ3.golden-age',
       'Civ3.resistance',
       'Civ3.resistance-ended',

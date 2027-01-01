@@ -121,6 +121,8 @@ export const spriteAliasesOfCiv3: SpriteAliases = {
   'improvements/barbariancamp': 'map/hut',
   // So is a colony, until a pack has one.
   'improvements/colony': 'map/hut',
+  // A crater, which Workers clear as they do pollution.
+  'improvements/crater': 'improvements/pollution',
   // And what Workers put up, in a player's own copy that has no picture of it: other packs have ours (`structures.ts`).
   'improvements/airfield': 'improvements/fortress',
   'improvements/barricade': 'improvements/fortress',

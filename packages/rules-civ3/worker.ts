@@ -1,4 +1,6 @@
 import City from '@civ-clone/core-city/City';
+import Player from '@civ-clone/core-player/Player';
+import { defaultGame } from '@civ-clone/core-game/defaultGame';
 import Tile from '@civ-clone/core-world/Tile';
 import Unit from '@civ-clone/core-unit/Unit';
 import { LeonardosWorkshop } from '@civ-clone/civ3/wonder/Wonders';
@@ -70,6 +72,11 @@ contribute('@civ-clone/ui-rules-civ3', {
       { ours: true },
     ],
     [
+      'city:zone-shot',
+      (_viewer, _city: City, unit: Unit) => [unit.tile()],
+      { ours: true },
+    ],
+    [
       'unit:retreated',
       // Where it was is next to where it went.
       (_viewer, _unit: Unit, _opponent: Unit, to: Tile) => [
@@ -79,6 +86,10 @@ contribute('@civ-clone/ui-rules-civ3', {
       { ours: true },
     ],
     ['unit:enslaved', (_viewer, _by: Unit, unit: Unit) => [unit.tile()]],
+    [
+      'units:captured',
+      (_viewer, _by: Unit, _haul: unknown, tile: Tile) => [tile],
+    ],
     [
       'resource:ran-out',
       (_viewer, _resource: unknown, from: Tile, to: Tile | null) =>
@@ -94,6 +105,15 @@ contribute('@civ-clone/ui-rules-civ3', {
       (event): TileChanges => [
         event,
         (_viewer, structure: TileImprovement) => [structure.tile()],
+      ]
+    ),
+    // What a civilization's cities make of their tiles changes as it mobilizes, and again as that ends.
+    ...['player:mobilised', 'player:demobilised'].map(
+      (event): TileChanges => [
+        event,
+        (_viewer, player: Player) =>
+          defaultGame.cities.getByPlayer(player).map((city) => city.tile()),
+        { ours: true },
       ]
     ),
     ['city:drafted', (_viewer, _city: City, unit: Unit) => [unit.tile()]],

@@ -44,6 +44,8 @@ export type CityNews = {
   // Its loss has a notice of its own, so it isn't told as a capture too: it left us for the barbarians, incited or of
   //  its own accord, and is told as declaring independence (#1712), or a rule set's notice says how it went (`told`).
   told: boolean;
+  // Destroyed by its own player's order (Civilization III), which a rule set's notice says (`toldGone`).
+  toldGone: boolean;
 };
 
 // A defender of ours lost to `attack`, and the city that shrank for it, if one has. `tell` words the one notice.
@@ -63,7 +65,10 @@ export const cityNewsNotifications = (
   const notifications: Notification[] = [];
 
   entries.forEach(
-    ([city, { ours, lost, famine, famineUnitLost, abandoned, told }]) => {
+    ([
+      city,
+      { ours, lost, famine, famineUnitLost, abandoned, told, toldGone },
+    ]) => {
       // A loss, which outweighs a famine in the same call.
       if (lost !== null) {
         if (!owns(lost.from)) {
@@ -76,6 +81,10 @@ export const cityNewsNotifications = (
             new Notification('City.abandoned', { city }, true)
           );
 
+          return;
+        }
+
+        if (lost.destroyed && toldGone) {
           return;
         }
 
@@ -186,6 +195,7 @@ export class CityNewsCollector {
         abandoned: false,
         plundered: null,
         told: false,
+        toldGone: false,
       });
     }
 
@@ -220,6 +230,11 @@ export class CityNewsCollector {
   // The loss of `city` in the engine call under way is told by the caller, in words of its own.
   told(city: City): void {
     this.of(city).told = true;
+  }
+
+  // As `told`, for one that is destroyed.
+  toldGone(city: City): void {
+    this.of(city).toldGone = true;
   }
 
   // Whether `city` was abandoned in the engine call under way (#969), without making news of it.

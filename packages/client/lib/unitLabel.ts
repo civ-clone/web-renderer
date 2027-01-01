@@ -2,6 +2,7 @@ import goodsName from './goodsName';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { isPromotion, promotionsOf } from './promotions';
 import { cityName } from '../components/lib/city';
+import { Registry } from '@civ-clone/ui-platform/lib/registry';
 import { Unit } from '@civ-clone/ui-protocol/types';
 
 /** What kind of unit it is, as its type is translated: `Musketman`. */
@@ -45,6 +46,18 @@ export const hiddenMarks: readonly string[] = [
 ];
 
 /**
+ * What else a unit is said to be, after what it is doing and has earned, by a rule set or an add-on: each gives a text,
+ *  or `null` where there is nothing to say of that unit (whose people it was taken from, in Civilization III).
+ */
+export const unitStateTexts = new Registry<
+  (unit: Partial<Unit>) => string | null
+>('unit state text', (text, name): void => {
+  if (typeof text !== 'function') {
+    throw new TypeError(`${name} must be a function of a unit.`);
+  }
+});
+
+/**
  * What the unit is doing and what it has earned, each once (#694): its activity (`Sleeping`, `Building road`), then
  *  its improvements (`Fortified`, `Veteran`), in the order the engine sends them, less the rules' marks
  *  (`hiddenMarks`). A lone promotion (`Promotion` in its class chain, as `Veteran`'s is) is named; more than one, as
@@ -82,6 +95,10 @@ export const unitStates = (
                 ns: 'unit',
               })
         ),
+      ...unitStateTexts
+        .entries()
+        .map(([, text]) => text(unit))
+        .filter((text): text is string => text !== null),
     ];
 
   return states.filter((state, index) => states.indexOf(state) === index);

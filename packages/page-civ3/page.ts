@@ -20,6 +20,8 @@ import {
   unitActionIcons,
 } from '@civ-clone/ui-assets/lib/unitActionIcon';
 import peopleOrdersSection from './peopleOrders';
+import plainText from '@civ-clone/ui-platform/lib/plainText';
+import { unitStateTexts } from '@civ-clone/ui-client/lib/unitLabel';
 import { playerActions } from '@civ-clone/ui-client/lib/playerActions';
 import { unitActionKeys } from '@civ-clone/ui-client/lib/unitActionKeys';
 import drawCulture, {
@@ -31,6 +33,7 @@ import { cityNameText } from '@civ-clone/ui-client/components/lib/city';
 import { citySections } from '@civ-clone/ui-city/components/lib/citySections';
 import culture from '@civ-clone/ui-culture/art/culture.png';
 import espionage from './espionage';
+import mobilise from './mobilise';
 import heldByRows from '@civ-clone/ui-culture/heldBy';
 import { pluginArt, spriteAliases } from '@civ-clone/ui-assets/lib/pluginArt';
 import { playerName } from '@civ-clone/ui-client/lib/interactionLabels';
@@ -59,8 +62,8 @@ export default (scope: GameScope): void => {
   scope.register(citySections, 'culture', cityHeritageSection);
   scope.register(citySections, 'people', peopleOrdersSection);
   // Given there, rather than among the player's own actions.
-  ['DraftCitizen', 'HurryWithCitizens'].forEach((name) =>
-    scope.register(playerActions, name, { panel: 'elsewhere' })
+  ['AbandonCity', 'DraftCitizen', 'HurryWithCitizens', 'RazeCity'].forEach(
+    (name) => scope.register(playerActions, name, { panel: 'elsewhere' })
   );
   scope.register(squareTooltipRows, 'culture', {
     order: 10,
@@ -71,8 +74,19 @@ export default (scope: GameScope): void => {
     sprites: { 'city/culture': culture },
   });
   scope.register(spriteAliases, 'civ3', spriteAliasesOfCiv3);
+  // Whose people a unit taken from another player still is.
+  scope.register(unitStateTexts, 'nationality', (unit) => {
+    const { nationality } = unit as { nationality?: string | null };
+
+    return nationality
+      ? plainText('Generic.civilization-name.name', {
+          civilization: nationality,
+        })
+      : null;
+  });
   upgradeOrder(scope);
   espionage(scope);
+  mobilise(scope);
   // The orders of its guns, ships, aircraft, missiles, leaders and Workers. Those for a tile further off ask where (`distantOrders`).
   (
     [

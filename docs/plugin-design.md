@@ -794,6 +794,8 @@ size})` straight after the unit and its letter, in a square at the tile's top ri
   yield's token on the land and for its `icon` in every screen while that map is in use, kept by a key with its
   `version`, so change the version with the drawing. `EDGE`, `EDGE_WIDTH`, `solid` and `line` in
   `@civ-clone/ui-client/lib/drawnIcons` draw in the built-in tokens' style. A built-in yield keeps its own drawing.
+- **What a unit is said to be.** `unitStateTexts` in `@civ-clone/ui-client/lib/unitLabel` holds functions of a unit, each
+  giving a text to show with its state on its card and in lists, or `null` where there's nothing to say of it.
 - **Specialists.** How the city screen draws each kind of specialist is `specialistKinds` in
   `@civ-clone/ui-client/lib/specialists`, by the engine's class name for it: `{order, icon, womanIcon?, face?, faces?}`.
   `order` places it among the city's specialists, and so which number key picks it: the Entertainer is 10, the Tax
