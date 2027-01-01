@@ -23,6 +23,10 @@ import {
 } from '@civ-clone/ui-reports/components/lib/council';
 import { RequestFailed } from '@civ-clone/core-data-client/AbstractTransport';
 import addFormatters from '@civ-clone/ui-game/app/i18nFormatters';
+import {
+  offersTurnEnded,
+  offersTurnStarted,
+} from '@civ-clone/ui-client/lib/offers';
 import { instance as dataChanges } from '@civ-clone/ui-client/lib/DataChanges';
 import i18next from 'i18next';
 import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
@@ -54,7 +58,7 @@ process.on('exit', (code: number): void => {
   }
 });
 
-// Longer than the window waits after a change, as it's made here.
+// Enough for an answer to be shown, and longer than the window made here waits after a change.
 const wait = (): Promise<void> =>
   new Promise((resolve) => setTimeout(resolve, 20));
 
@@ -128,13 +132,13 @@ const run = async (): Promise<void> => {
 
   expect('a threat, with a city’s name as it’s written', words(threat), [
     'Send more defenders to Ost & West.',
-    'A Catapult of the Greeks is close by. I count 1 defending, and want 2.',
+    'I can see a Catapult of the Greeks close by. I count 1 defending, and want 2.',
     'Go to Ost & West',
   ]);
   expect(
     'and of several',
     words({ ...threat, attackers: 3 })[1],
-    '3 units of the Greeks are close by, a Catapult among them. I count 1 defending, and want 2.'
+    'I can see 3 units of the Greeks close by, a Catapult among them. I count 1 defending, and want 2.'
   );
   expect('an improvement to buy, by its name', words(buy).slice(0, 2), [
     'Buy the City Walls in Ost & West.',
@@ -311,6 +315,12 @@ const run = async (): Promise<void> => {
     },
     said = (): (string | null)[] =>
       [...element.querySelectorAll('.advice')].map((text) => text.textContent);
+  // Until it has asked so many times, however slow the machine: an answer can set its wait going after this one's.
+  const asked = async (times: number): Promise<void> => {
+    for (let tries = 0; requests.length < times && tries < 250; tries++) {
+      await wait();
+    }
+  };
 
   expect('it asks as it opens', requests.length, 1);
 
@@ -320,7 +330,7 @@ const run = async (): Promise<void> => {
   expect('and not again while it waits', requests.length, 1);
 
   requests[0]!.answer(report(threat));
-  await wait();
+  await asked(2);
   expect(
     'it shows each adviser, in their order',
     [said().length, said()[0]],
@@ -347,6 +357,7 @@ const run = async (): Promise<void> => {
 
   changed();
   changed();
+  await asked(3);
   await wait();
   expect('changes together are asked about once', requests.length, 3);
   requests[2]!.answer(report({ adviser: 'war', say: 'quiet' }));
@@ -360,21 +371,30 @@ const run = async (): Promise<void> => {
     })[0]
   );
 
-  // Two cities of one name.
-  player.cities.push({ ...city, id: 'City-2' } as any);
+  // While others take their turns.
+  offersTurnEnded();
   changed();
   await wait();
+  await wait();
+  expect('it doesn’t ask between turns', requests.length, 3);
+  offersTurnStarted();
+  await asked(4);
+  await wait();
+  expect('and asks once as the next starts', requests.length, 4);
+
+  // Two cities of one name.
+  player.cities.push({ ...city, id: 'City-2' } as any);
   requests[3]!.answer(report(threat));
   await wait();
   changed();
-  await wait();
+  await asked(5);
   requests[4]!.answer(report({ ...threat, city: 'City-2' }));
   await wait();
   element.querySelector<HTMLButtonElement>('.act')!.click();
   expect('the button goes to the one meant', opened.splice(0), ['City-2']);
 
   changed();
-  await wait();
+  await asked(6);
   requests[5]!.answer([]);
   await wait();
   expect(
@@ -384,7 +404,7 @@ const run = async (): Promise<void> => {
   );
 
   changed();
-  await wait();
+  await asked(7);
 
   let closed = false;
 

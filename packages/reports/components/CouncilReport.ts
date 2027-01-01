@@ -10,6 +10,7 @@ import { reportOpeners } from '@civ-clone/ui-client/lib/reports';
 import { s } from '@dom111/element';
 import { t } from 'i18next';
 import { unlessRequestFailed } from '@civ-clone/ui-client/lib/unlessRequestFailed';
+import { betweenTurns, redrawWithTurn } from '@civ-clone/ui-client/lib/offers';
 import { instance as dataChanges } from '@civ-clone/ui-client/lib/DataChanges';
 
 // Long enough to gather what one order, or a step of somebody else's turn, changes.
@@ -51,6 +52,9 @@ export class CouncilWindow extends Window {
       this.#askSoon();
     });
 
+    // Not while others take their turns: the worker has those to get on with. It asks once as the player's own starts.
+    redrawWithTurn(this, () => this.#askSoon());
+
     this.on('close', () => {
       this.#closed = true;
       this.#unwatch();
@@ -68,7 +72,10 @@ export class CouncilWindow extends Window {
     if (this.#waiting === null && !this.#closed) {
       this.#waiting = setTimeout(() => {
         this.#waiting = null;
-        this.#ask();
+
+        if (!betweenTurns()) {
+          this.#ask();
+        }
       }, this.#pause);
     }
   }

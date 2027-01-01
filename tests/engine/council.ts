@@ -194,23 +194,48 @@ const run = async (): Promise<void> => {
   );
 
   see(13, 12);
-  expect('seen, it’s what the Marshal asks about', says('war'), {
+  expect(
+    'seen, a stack is the one unit the map draws of it, which one defender is enough for',
+    says('war'),
+    quiet
+  );
+
+  // Another of theirs, and somebody else's, who the Greeks aren't to be charged with.
+  see(13, 11);
+  see(13, 13);
+  put(Warrior, them, 13, 11);
+  put(Warrior, others, 13, 13);
+  expect('with more of them, it’s what the Marshal asks about', says('war'), {
     say: 'threatened',
     city: roma.id(),
     unit: 'Catapult',
     civilization: 'Greek',
     attackers: 2,
     defenders: 1,
-    wanted: 2,
+    // One for each of the three, the other's too.
+    wanted: 3,
   });
 
-  // Somebody else's with them, who the Greeks aren't to be charged with.
-  put(Warrior, others, 13, 12);
+  // What's in their city, which the map doesn't show.
+  const asBefore = JSON.stringify(report()),
+    sparta = new City(them, world.get(7, 10), 'Sparta', rules);
+
+  see(7, 10);
   expect(
-    'only the units of whoever is named are counted',
-    [says('war').civilization, says('war').attackers],
-    ['Greek', 2]
+    'a city of theirs changes nothing',
+    JSON.stringify(report()),
+    asBefore
   );
+
+  const garrison = [put(Catapult, them, 7, 10), put(Catapult, them, 7, 10)];
+
+  expect(
+    'nor what’s in it, which the map doesn’t show',
+    JSON.stringify(report()),
+    asBefore
+  );
+  defaultGame.units.unregister(...garrison);
+  defaultGame.cities.unregister(sparta);
 
   put(Warrior, us, 10, 10);
   put(Warrior, us, 10, 10);
@@ -301,6 +326,19 @@ const run = async (): Promise<void> => {
     [Boolean(limitAt(9)), Boolean(limitAt(10))],
     [false, true]
   );
+
+  // With no tile left to work, the next citizen is an Entertainer, who may keep the rest content.
+  const canWork = defaultGame.workedTiles.tileCanBeWorkedBy;
+
+  grow(veii, fullest);
+  fill(veii);
+  defaultGame.workedTiles.tileCanBeWorkedBy = () => false;
+  expect(
+    'and nobody is warned of a citizen with no tile to work',
+    says('people').say === 'unrest',
+    false
+  );
+  defaultGame.workedTiles.tileCanBeWorkedBy = canWork;
 
   const held = new AdditionalData(CityGrowth, 'limit', () => ({}));
 

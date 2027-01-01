@@ -86,6 +86,11 @@ export type WorkerRules = {
    *  warnings (#2122). `null`, or without it, where the rules don't say: then nobody is warned of it.
    */
   bornContent?: (city: City) => number | null;
+  /**
+   * Whether `player` may ever build `item`, a class of unit, improvement or Wonder: not where it's another
+   *  civilization's own. Without it, they may build anything.
+   */
+  buildableBy?: (item: Function, player: Player) => boolean;
   /** What conquering the world would score `player`, or `null` while it can't. */
   conquestBonus: (
     player: Player,

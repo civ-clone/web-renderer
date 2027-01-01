@@ -11,6 +11,7 @@
 import AdvanceGrade from '@civ-clone/base-leader-personality/Rules/Player/AdvanceGrade';
 import Advance from '@civ-clone/core-science/Advance';
 import City from '@civ-clone/core-city/City';
+import { isAboard } from '../AdditionalData/aboard';
 import CityGrowth from '@civ-clone/core-city-growth/CityGrowth';
 import CityImprovement from '@civ-clone/core-city-improvement/CityImprovement';
 import CivilDisorder from '@civ-clone/core-city-happiness/Rules/CivilDisorder';
@@ -65,7 +66,7 @@ type Strategies = Parameters<typeof defendersWanted>[0];
 
 export type CouncilDependencies = {
   game: Game;
-  /** Whether the player sees `unit`, which isn't theirs, where it is now. */
+  /** Whether the page is sent `unit`, which isn't the player's, where it is now. What the map draws of those is less. */
   sees: (unit: Unit) => boolean;
   /** The Intelligence Report and the Power list, as the player would be shown them. */
   intelligence: () => IntelligenceRow[];
@@ -91,15 +92,59 @@ const LONGEST_WAIT = 30;
 const MOST_GIFTS = 3;
 
 /**
- * The game as the strategies read it, with the units on each tile those the player sees. They have no random numbers to
- *  draw: advice is the same however often it's asked for, and a game's own dice aren't rolled for it.
+ * Whether `unit`, which isn't `player`'s, is one the map draws for them: seen where it is, the one on top of its tile, not
+ *  in somebody else's city, which shows only that there's somebody in it, and not aboard a ship at sea (`unitShown`).
+ *  The page is sent the others too, but never shows them, and the council mustn't either.
+ */
+const shownTo = ({
+  game,
+  sees,
+}: CouncilDependencies): ((player: Player, unit: Unit) => boolean) => {
+  const tops = new Map<Tile, Unit | null>(),
+    top = (player: Player, tile: Tile): Unit | null => {
+      if (game.cities.getByTile(tile) !== null) {
+        return null;
+      }
+
+      return (
+        highest(
+          game.units
+            .getByTile(tile)
+            .filter(
+              (unit) =>
+                unit.player() !== player &&
+                sees(unit) &&
+                !(tile.isWater() && isAboard(unit, game.transports))
+            ),
+          (unit) => unit.defence().value()
+        ) ?? null
+      );
+    };
+
+  return (player, unit) => {
+    const tile = unit.tile();
+
+    if (!tops.has(tile)) {
+      tops.set(tile, top(player, tile));
+    }
+
+    return tops.get(tile) === unit;
+  };
+};
+
+/**
+ * The game as the strategies read it, with the units on each tile those the player is shown. They have no random numbers
+ *  to draw: advice is the same however often it's asked for, and a game's own dice aren't rolled for it.
  */
 const strategiesOf = (
   player: Player,
-  { game, sees }: CouncilDependencies
+  dependencies: CouncilDependencies
 ): Strategies => {
-  const { units } = game,
-    seen = (unit: Unit): boolean => unit.player() === player || sees(unit),
+  const { game } = dependencies,
+    { units } = game,
+    shown = shownTo(dependencies),
+    seen = (unit: Unit): boolean =>
+      unit.player() === player || shown(player, unit),
     unitRegistry = {
       getByTile: (tile: Tile): Unit[] => units.getByTile(tile).filter(seen),
       getByPlayer: (owner: Player): Unit[] =>
@@ -175,6 +220,20 @@ const heldBack = ({ game }: Chamber, city: City): boolean =>
         additional.key() === 'limit' &&
         Boolean(additional.data(game.cityGrowth.getByCity(city)))
     );
+
+// Whether `city` has a tile for its next citizen to work. Without one they're an Entertainer, whose luxuries can keep the
+//  rest content, so nobody is warned of them.
+const hasFreeTile = ({ game, player }: Chamber, city: City): boolean => {
+  const known = game.playerWorlds.getByPlayer(player);
+
+  return city
+    .tiles()
+    .entries()
+    .some(
+      (tile: Tile) =>
+        game.workedTiles.tileCanBeWorkedBy(tile, city) && known.includes(tile)
+    );
+};
 
 // Whether `city`'s next citizen would be born unhappy: where its size has made some so already, or it's at the number
 //  the rules have born content. Not where the rules don't say: no warning is better than a false one.
@@ -346,6 +405,7 @@ const people = (chamber: Chamber): CouncilAdvice | null => {
       ({ city, yields }) =>
         willGrow(strategies, city, yields) &&
         !heldBack(chamber, city) &&
+        hasFreeTile(chamber, city) &&
         nextIsUnhappy(chamber, city, yields) &&
         disorderly(chamber, city, yieldsWithOneMore(chamber, city))
     )
@@ -459,7 +519,7 @@ const science = ({
     judged = (availableWanted.length > 0 ? availableWanted : available).map(
       (AdvanceType) => ({
         AdvanceType,
-        gives: giftsOf(game, AdvanceType),
+        gives: giftsOf(game, player, AdvanceType),
         grades: game.rules.process(AdvanceGrade, player, AdvanceType),
       })
     ),
@@ -484,8 +544,13 @@ const science = ({
 };
 
 // The units, improvements and Wonders `AdvanceType` is needed for, and the governments it brings. Not a Wonder that's been
-//  built, which nobody can build again and the Wonders report shows everyone, nor the Palace, which every player has.
-const giftsOf = (game: Game, AdvanceType: typeof Advance): string[] => {
+//  built, which nobody can build again and the Wonders report shows everyone, nor the Palace, which every player has, nor another
+//  civilization's own unit.
+const giftsOf = (
+  game: Game,
+  player: Player,
+  AdvanceType: typeof Advance
+): string[] => {
   const built = new Set<unknown>(
       game.wonders.entries().map((wonder) => wonder.sourceClass())
     ),
@@ -496,7 +561,10 @@ const giftsOf = (game: Game, AdvanceType: typeof Advance): string[] => {
       .filter(
         (subject) =>
           subject.prototype instanceof Government ||
-          (buildable.has(subject) && !built.has(subject) && subject !== Palace)
+          (buildable.has(subject) &&
+            !built.has(subject) &&
+            subject !== Palace &&
+            (currentWorkerRules()?.buildableBy?.(subject, player) ?? true))
       );
 
   return [

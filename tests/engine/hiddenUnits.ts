@@ -9,7 +9,10 @@ import {
   Destroyer,
   NuclearSubmarine,
   TacticalNuclear,
+  Tank,
+  Transport,
 } from '@civ-clone/civ3/unit/Units';
+import { Roman } from '@civ-clone/civ3/civilization/Civilizations';
 import * as Advances from '@civ-clone/civ3/science/Advances';
 import Advance from '@civ-clone/core-science/Advance';
 import { Contact } from '@civ-clone/civ3/diplomacy/Interactions';
@@ -17,6 +20,7 @@ import City from '@civ-clone/core-city/City';
 import DataTransferClient from '@civ-clone/ui-worker-client/DataTransferClient';
 import FillGenerator from '@civ-clone/simple-world-generator/tests/lib/FillGenerator';
 import { Grassland, Ocean } from '@civ-clone/civ3/world/Terrains';
+import { levelNumbers } from '@civ-clone/civ3/difficulty/level';
 import { Move } from '@civ-clone/library-unit/Actions/Move';
 import Tile from '@civ-clone/core-world/Tile';
 import Unit from '@civ-clone/core-unit/Unit';
@@ -499,6 +503,15 @@ const run = async (): Promise<void> => {
   put(Battleship, them, 7, 1);
   expect('where another ship is one more', counted(), 2);
 
+  // Nor of what's aboard a ship at sea, which the map doesn't draw.
+  const carrier = put(Transport, them, 7, 2) as any,
+    withShip = counted(),
+    cargo = put(Tank, them, 7, 2);
+
+  expect('ashore there, it would be counted', cargo.attack().value() > 0, true);
+  expect('the ship takes it', carrier.stow(cargo), true);
+  expect('and a ship’s cargo isn’t counted', counted(), withShip);
+
   // And Civ3 says how many of a city are born content, for its warning of a first disorder.
   expect(
     'the council can ask how many are born content',
@@ -506,9 +519,33 @@ const run = async (): Promise<void> => {
       currentWorkerRules()?.bornContent?.(
         defaultGame.cities.getByPlayer(us)[0]!
       )
-    ) > 0,
-    true
+    ),
+    levelNumbers(defaultGame.difficulty).bornContent
   );
+
+  // What an advance gives is what this civilization can build of it, not another's own units.
+  const research = defaultGame.playerResearch.getByPlayer(us),
+    { offered } = research,
+    civilizationOf = us.civilization;
+
+  research.offered = () => [Advances.BronzeWorking] as any;
+  us.civilization = () => new Roman();
+
+  const { gives } = councilReport(us, {
+    game: defaultGame,
+    sees: () => false,
+    intelligence: () => [],
+    power: () => [],
+  }).find(({ adviser }) => adviser === 'science') as any;
+
+  expect(
+    'the Scholar names no other civilization’s units',
+    gives.filter((name: string) => ['Hoplite', 'Impi'].includes(name)),
+    []
+  );
+  expect('but names our own', gives.includes('Spearman'), true);
+  research.offered = offered;
+  us.civilization = civilizationOf;
 
   finished = true;
 

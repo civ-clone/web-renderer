@@ -3,6 +3,9 @@
 
 import { answerOrders } from '@civ-clone/civ3/trespass/lib/telling';
 import bornContent from '@civ-clone/base-city-happiness/lib/bornContent';
+import Civilization from '@civ-clone/core-civilization/Civilization';
+import Unit from '@civ-clone/core-unit/Unit';
+import { buildableBy } from '@civ-clone/civ3/unit/lib/civilizationUnits';
 import notifications from './notifications';
 import resisting from '@civ-clone/civ3/culture/lib/resisting';
 import registerBuildingStyles from './buildingStyles';
@@ -155,6 +158,12 @@ export const civ3Rules: WorkerRules = {
   autoBuild: (cityBuild, rules) => autoBuild(cityBuild, rules),
   // While mobilized for war, a city makes more of a unit that fights than of anything else.
   cityBuildYields: true,
+  buildableBy: (item, player) =>
+    !(item.prototype instanceof Unit) ||
+    buildableBy(
+      item as typeof Unit,
+      player.civilization().sourceClass() as typeof Civilization
+    ),
   // Nor do those who resist count against the number born content.
   bornContent: (city) =>
     (bornContent(city, defaultGame.rules) ?? Infinity) +

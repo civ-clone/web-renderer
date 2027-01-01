@@ -22,9 +22,9 @@ i18next.addResources('en', 'default', {
   'Council.war.quiet': 'Our cities are well enough guarded. I ask for nothing.',
   'Council.war.threatened.advice': 'Send more defenders to {{- city}}.',
   'Council.war.threatened.why_one':
-    'A {{- unit}} of the {{- civilization}} is close by. I count {{defenders, number}} defending, and want {{wanted, number}}.',
+    'I can see a {{- unit}} of the {{- civilization}} close by. I count {{defenders, number}} defending, and want {{wanted, number}}.',
   'Council.war.threatened.why_other':
-    '{{count, number}} units of the {{- civilization}} are close by, a {{- unit}} among them. I count {{defenders, number}} defending, and want {{wanted, number}}.',
+    'I can see {{count, number}} units of the {{- civilization}} close by, a {{- unit}} among them. I count {{defenders, number}} defending, and want {{wanted, number}}.',
   'Council.war.undefended.advice': 'Put a defender in {{- city}}.',
   'Council.war.undefended.why':
     'It stands empty. Anyone who walks up to it can take it.',
