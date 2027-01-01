@@ -108,6 +108,7 @@
     "./lib/openCity": "./lib/openCity.ts",
     "./lib/parseBooleanParam": "./lib/parseBooleanParam.ts",
     "./lib/personalityCode": "./lib/personalityCode.ts",
+    "./lib/personalityPoints": "./lib/personalityPoints.ts",
     "./lib/playerActionBehaviours": "./lib/playerActionBehaviours.ts",
     "./lib/playerActions": "./lib/playerActions.ts",
     "./lib/playerStats": "./lib/playerStats.ts",

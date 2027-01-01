@@ -1,5 +1,5 @@
-// A computer seat's personality in the game setup (civ-clone/web-renderer#2361): its dials, those kept in this browser,
-//  and its code. Only the setups load it, as it asks in a window of its own, which needs a page.
+// A computer seat's personality in the game setup (civ-clone/web-renderer#2361): its dials, the points they cost, those
+//  kept in this browser, and its code. Only the setups load it, as it asks in a window of its own, which needs a page.
 
 import { elementId } from '@civ-clone/ui-widgets/lib/html';
 import GameSetup, { SeatState } from '@civ-clone/ui-client/lib/gameSetup';
@@ -19,6 +19,15 @@ import {
   personalityLink,
   personalityNameLength,
 } from '@civ-clone/ui-client/lib/keptPersonalities';
+import {
+  affordableSteps,
+  limitPoints,
+  personalityBudget,
+  personalityCost,
+  personalityStepCosts,
+  placeCost,
+  pointsLimited,
+} from '@civ-clone/ui-client/lib/personalityPoints';
 import { ConfirmationWindow } from '@civ-clone/ui-component-window/ConfirmationWindow';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { s } from '@dom111/element';
@@ -35,8 +44,14 @@ const lastStanding = new WeakMap<SeatState, { [scale: string]: number }>();
 export const showsPersonality = (setup: GameSetup, seat: SeatState): boolean =>
   personalityOpen.has(seat) && setup.hasPersonality(seat);
 
-// A dial has five steps either side of the middle, and a place is a whole number of them.
-const STEPS = 5;
+// A dial has a step either side of the middle for each that can be bought, and a place is a whole number of them.
+const STEPS = personalityStepCosts.length;
+
+// Whether the dials are held to the points there are, which is for every seat: as this browser keeps it, and where it
+//  keeps nothing, for as long as the page is open.
+let limited: boolean | null = null;
+
+const isLimited = (): boolean => (limited ??= pointsLimited());
 
 // A scale's name, and what each of its ends is called: its own words where it has them, and otherwise less and more
 //  of what it's named for.
@@ -349,6 +364,31 @@ export const personalityControls = (
     codeProblem = s('<span class="problem" role="status"></span>'),
     // Those kept, told what the seat's is.
     kept = keptControls(seat, number, redraw, same),
+    limit = s<HTMLInputElement>(
+      `<input type="checkbox" name="personality-limit"${
+        isLimited() ? ' checked' : ''
+      }>`
+    ),
+    spent = s('<span class="spent"></span>'),
+    // Said when a dial stops short, and only then: what a dial costs is said on it as it moves.
+    stopped = s('<span class="problem" role="status"></span>'),
+    // What's spent, of what there is where it's held to that.
+    spentWords = (): string => {
+      const cost = personalityCost(setup.personality(seat));
+
+      return !isLimited()
+        ? plainText('GameSetup.personality-points', { cost })
+        : plainText(
+            cost > personalityBudget
+              ? 'GameSetup.personality-points-over'
+              : 'GameSetup.personality-points-of',
+            {
+              cost,
+              budget: personalityBudget,
+              over: cost - personalityBudget,
+            }
+          );
+    },
     // Marked while the seat stands anywhere of its own.
     mark = (): void => {
       toggle.toggleAttribute(
@@ -364,6 +404,13 @@ export const personalityControls = (
       code.removeAttribute('aria-invalid');
       codeProblem.textContent = '';
       kept.show(code.value);
+      spent.textContent = spentWords();
+      spent.toggleAttribute(
+        'data-over',
+        isLimited() &&
+          personalityCost(setup.personality(seat)) > personalityBudget
+      );
+      stopped.textContent = '';
     };
 
   mark();
@@ -431,7 +478,9 @@ export const personalityControls = (
           input.setAttribute(
             'aria-valuetext',
             own
-              ? towards(steps)
+              ? `${towards(steps)}. ${t('GameSetup.personality-points', {
+                  cost: placeCost(steps),
+                })}`
               : `${t('GameSetup.personality-left')}: ${towards(steps)}`
           );
           element.toggleAttribute('data-unset', !own);
@@ -439,6 +488,7 @@ export const personalityControls = (
         };
 
       label.textContent = name;
+      input.setAttribute('aria-describedby', elementId(spent));
       lowEnd.textContent = low;
       highEnd.textContent = high;
       reset.setAttribute(
@@ -459,12 +509,26 @@ export const personalityControls = (
       refresh();
 
       input.addEventListener('input', () => {
-        const steps = Math.round(Number(input.value));
+        const wanted = Math.round(Number(input.value)),
+          own = setup.personality(seat)[scale],
+          from = own === undefined ? left() : Math.round(own * STEPS),
+          steps = isLimited()
+            ? affordableSteps(setup.personality(seat), scale, wanted)
+            : wanted;
 
-        // A whole number of steps over the steps there are, so a place is exact.
-        setup.setPlace(seat, scale, steps / STEPS);
-        show(steps, true);
+        // Short of where it was asked to go, it goes as far that way as the points reach. One left to its leader stands
+        //  where it does for nothing, so it may not reach any further: then it stays so, rather than going back.
+        if (steps === wanted || (steps - from) * (wanted - from) > 0) {
+          // A whole number of steps over the steps there are, so a place is exact.
+          setup.setPlace(seat, scale, steps / STEPS);
+        }
+
         mark();
+        refresh();
+
+        if (steps !== wanted) {
+          stopped.textContent = plainText('GameSetup.personality-points-short');
+        }
       });
       input.addEventListener('change', () => follow());
       reset.addEventListener('click', () => {
@@ -535,6 +599,18 @@ export const personalityControls = (
       return false;
     }
 
+    const cost = personalityCost(places);
+
+    if (isLimited() && cost > personalityBudget) {
+      code.setAttribute('aria-invalid', 'true');
+      codeProblem.textContent = plainText('GameSetup.personality-code-over', {
+        cost,
+        budget: personalityBudget,
+      });
+
+      return false;
+    }
+
     setup.setPersonality(seat, places);
     dials.forEach(({ refresh }) => refresh());
     mark();
@@ -557,8 +633,6 @@ export const personalityControls = (
   };
 
   kept.onChoose((chosen) => {
-    const was = code.value;
-
     code.value = chosen;
 
     if (applyCode()) {
@@ -566,7 +640,11 @@ export const personalityControls = (
     }
 
     // The seat's own again, with why it couldn't be said under it.
-    code.value = was;
+    code.value = personalityCode(
+      setup.personality(seat),
+      setup.leaderScales(),
+      STEPS
+    );
     code.removeAttribute('aria-invalid');
 
     return false;
@@ -627,7 +705,43 @@ export const personalityControls = (
     `${plainText('GameSetup.personality-code')} ${number}`
   );
   code.setAttribute('aria-describedby', elementId(codeProblem));
+
+  const limitLabel = s<HTMLLabelElement>(
+      `<label for="${elementId(limit)}"></label>`
+    ),
+    costs = s('<span class="costs"></span>');
+
+  limitLabel.textContent = plainText('GameSetup.personality-limit', {
+    budget: personalityBudget,
+  });
+  costs.textContent = plainText('GameSetup.personality-points-hint', {
+    costs: personalityStepCosts.join(', '),
+  });
+  limit.setAttribute(
+    'aria-describedby',
+    `${elementId(spent)} ${elementId(costs)}`
+  );
+  limit.addEventListener('change', () => {
+    limited = limit.checked;
+    limitPoints(limited);
+
+    // A code put in that cost too much, which the seat can have now: it would go as the seats are drawn again.
+    if (!limited && code.hasAttribute('aria-invalid')) {
+      applyCode();
+    }
+
+    // Every seat's dials are held to it, or none are.
+    redraw();
+  });
+
   cellElement.append(
+    s(
+      '<div class="setup-personality-points"></div>',
+      spent,
+      s('<span class="limit"></span>', limit, limitLabel),
+      costs,
+      stopped
+    ),
     kept.element,
     s(
       '<div class="setup-personality-code"></div>',
