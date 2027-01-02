@@ -94,6 +94,8 @@ const venice: ReportedCityState = {
         ? `${line.label}: ${line.value} of ${
             line.most
           }, marked at ${line.marks?.join(', ')}`
+        : line.kind === 'story'
+        ? line.heading
         : 'text' in line
         ? line.text
         : line.kind

@@ -12,6 +12,7 @@ import {
 import { EndedAway } from './gameOver';
 import { GameOverDetails } from '@civ-clone/ui-protocol/reports';
 import { Opened } from '@civ-clone/ui-platform/lib/opened';
+import fetchStoryPictures from './storyPictures';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { returnToMainMenu } from './mainMenu';
 import { tell } from './messages';
@@ -75,6 +76,17 @@ export const openChapterEnding = (
       goToCampaign(place);
       returnToMainMenu();
     };
+
+  // What is told after this, whichever is chosen.
+  fetchStoryPictures(
+    [
+      ...(onward === null
+        ? []
+        : [`campaign/${campaign.id}/${onward.id}/briefing`]),
+      `campaign/${campaign.id}`,
+    ],
+    { soon: true }
+  );
 
   return tell({
     title: chapterText(campaign, chapter, 'title'),

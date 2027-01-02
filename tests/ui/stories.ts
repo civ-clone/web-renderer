@@ -28,6 +28,9 @@ import { readFileSync } from 'fs';
 import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
 import { objectiveStory } from '../../packages/client/lib/objectives';
 import openNotice from '../../packages/client/lib/builtInActions/notice';
+import fetchStoryPictures from '@civ-clone/ui-client/lib/storyPictures';
+import followObjectives from '@civ-clone/ui-client/game/ObjectivesFollow';
+import { openReport } from '@civ-clone/ui-client/lib/reports';
 import storyPanel from '@civ-clone/ui-component-story/storyPanel';
 import { tell } from '@civ-clone/ui-client/lib/messages';
 
@@ -404,6 +407,96 @@ const run = async (): Promise<void> => {
     );
   }
 
+  // Fetched before they're told.
+  {
+    const scope = new GameScope(),
+      make = document.createElement.bind(document),
+      made: HTMLElement[] = [],
+      asked = (): (string | null)[][] =>
+        made
+          .splice(0)
+          .map((image) => [
+            image.getAttribute('src'),
+            image.getAttribute('fetchpriority'),
+          ]);
+
+    scope.register(storyStyles, 'fixture', {
+      topics: ['objective/fetched-'],
+      pictures: Object.fromEntries(
+        ['now', 'now/completed', 'later', 'lost'].map((step) => [
+          `objective/fetched-${step}`,
+          { src: `./${step.replace('/', '-')}.jpg` },
+        ])
+      ),
+    });
+    document.createElement = ((name: string) => {
+      const element = make(name);
+
+      if (name === 'img') {
+        made.push(element);
+      }
+
+      return element;
+    }) as typeof document.createElement;
+
+    let player = {
+        id: 'Player-1',
+        objectives: [
+          objective({ id: 'fetched-later', status: 'locked' }),
+          objective({ id: 'fetched-now' }),
+        ],
+      } as unknown as Player,
+      update = (): void => {};
+
+    const followed = followObjectives(scope, {
+        player: () => player,
+        onUpdated: (listener) => {
+          update = listener;
+
+          return () => {};
+        },
+        notify: () => {},
+        open: () => {},
+        fresh: () => false,
+        observing: false,
+      }),
+      atStart = asked();
+
+    followed.begin();
+    update();
+
+    const again = asked();
+
+    fetchStoryPictures(['objective/fetched-later', 'nothing/of-it']);
+
+    const had = asked();
+
+    // One that couldn't be had is asked for again.
+    fetchStoryPictures(['objective/fetched-lost']);
+    made[0]!.dispatchEvent(new Event('error'));
+    fetchStoryPictures(['objective/fetched-lost']);
+
+    const lost = asked().map(([src]) => src);
+
+    document.createElement = make;
+    followed.dispose();
+    scope.dispose();
+    expect(
+      'a game’s objectives have their pictures fetched as it starts, each once: what there is to do now first, and the rest behind everything else; one that couldn’t be had is asked for again',
+      [atStart, again, had, lost],
+      [
+        [
+          ['dist/now.jpg', 'high'],
+          ['dist/now-completed.jpg', 'high'],
+          ['dist/later.jpg', 'low'],
+        ],
+        [],
+        [],
+        ['dist/lost.jpg', 'dist/lost.jpg'],
+      ]
+    );
+  }
+
   for (const look of ['classic', 'modern']) {
     applyInterface(look, null);
 
@@ -560,6 +653,99 @@ const run = async (): Promise<void> => {
       [['on'], 0]
     );
     scope.dispose();
+
+    // The report it leads to, told the same way.
+    {
+      const game = new GameScope();
+
+      game.register(storyStyles, 'fixture', style);
+      player.objectives = [objective({ parts })];
+
+      const followed = followObjectives(game, {
+          player: () => player,
+          onUpdated: () => () => {},
+          notify: () => {},
+          open: () => {},
+          fresh: () => false,
+          observing: false,
+        }),
+        report = async (): Promise<HTMLElement> => {
+          openReport('objectives', {
+            player,
+            portal: {},
+            transport: {},
+          } as unknown as Parameters<typeof openReport>[1]);
+          await settle();
+
+          return open().pop()!;
+        },
+        shut = (dialog: HTMLElement): void =>
+          dialog.querySelector<HTMLElement>('button.close')?.click(),
+        shown = await report();
+
+      expect(
+        `the Objectives report is in the same style, with the picture, the seal and the list (${look})`,
+        [
+          ['lines-report', 'story-window', 'prose-window', 'story-dressed'].map(
+            (name) => shown.classList.contains(name)
+          ),
+          shown.style.getPropertyValue('--story-paper'),
+          shown.querySelector('.story img')?.getAttribute('src'),
+          said(shown, '.story-seal'),
+          said(shown, '.story-heading'),
+          said(shown, '.story-text p'),
+          said(shown, '.story-checks li'),
+          said(shown, '.story-facts dt'),
+        ],
+        [
+          [true, true, true, true],
+          colours.paper,
+          'dist/siege-A1.jpg',
+          ['魏'],
+          ['Take Ye'],
+          ['The brothers are at war.', 'Take Ye.'],
+          ['1/2 cities'],
+          ['Cities', 'Reward'],
+        ]
+      );
+      shut(shown);
+      player.objectives = [
+        objective(),
+        objective({ id: 'fixture-take-ye/too' }),
+      ];
+
+      const two = await report();
+
+      expect(
+        `two told with the same picture show it once (${look})`,
+        [
+          two.querySelectorAll('.story').length,
+          two.querySelectorAll('.story-picture').length,
+        ],
+        [2, 1]
+      );
+      shut(two);
+      player.objectives = [objective({ status: 'complete', completedTurn: 9 })];
+
+      const done = await report();
+
+      expect(
+        `and still is once there is nothing left to do (${look})`,
+        [
+          done.classList.contains('story-dressed'),
+          said(done, '.story-kicker, .story-text p'),
+          said(done, '.shown-lines > p, .shown-lines > h4'),
+        ],
+        [
+          true,
+          ['Objective completed', 'Ye <i>has</i> fallen.'],
+          ['Every objective is done.', 'Completed'],
+        ]
+      );
+      shut(done);
+      followed.dispose();
+      game.dispose();
+    }
   }
 
   // The style's colours reach everything a window has of its own: what the modern theme works out at the root from a

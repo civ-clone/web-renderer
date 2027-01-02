@@ -7,6 +7,7 @@ import { assetStore } from '@civ-clone/ui-assets/AssetStore';
 import pluginArt, { spriteAliases } from '@civ-clone/ui-assets/lib/pluginArt';
 import { startUiPackages } from './lib/uiPackages';
 import followLandmarks from '@civ-clone/ui-client/game/LandmarksFollow';
+import fetchStoryPictures from '@civ-clone/ui-client/lib/storyPictures';
 import followObjectives from '@civ-clone/ui-client/game/ObjectivesFollow';
 import { s } from '@dom111/element';
 import { t } from 'i18next';
@@ -322,6 +323,18 @@ export class GameSession {
 
       transportDisposers.push(objectives.dispose);
 
+      // How a campaign's chapter may end, whether it's begun here or loaded: behind everything else there is to fetch.
+      const played = this.#chapter();
+
+      if (played !== null) {
+        fetchStoryPictures(
+          ['won', 'lost'].map(
+            (end) =>
+              `campaign/${played.campaign.id}/${played.chapter.id}/${end}`
+          )
+        );
+      }
+
       // The named parts of the map (#2124), where a plugin defines any: which a tile is part of, and a notice as
       //  each is found. What the player knows already is taken note of here, and never said.
       const landmarks = followLandmarks(this.#scope, {
@@ -520,13 +533,11 @@ export class GameSession {
     this.#deps.transportDisposers.push((): void => tips.dispose());
   }
 
-  // Whether the game is a campaign's chapter, as this page has them, for whoever plays it here.
-  #isChapter(): boolean {
+  // The campaign's chapter the game is, as this page has them, for whoever plays it here, or null.
+  #chapter(): ReturnType<typeof chapterPlayed> {
     const data = this.#gameState.data();
 
-    return (
-      chapterPlayed(data?.campaign, data?.player?.civilization?._) !== null
-    );
+    return chapterPlayed(data?.campaign, data?.player?.civilization?._);
   }
 
   // The welcome window, for a new game.
@@ -540,7 +551,7 @@ export class GameSession {
     //  Nor is a campaign's chapter, whose briefing has said who you are and what for.
     if (
       this.#deps.pendingSave === null &&
-      !this.#isChapter() &&
+      this.#chapter() === null &&
       !this.#observing &&
       Number(gameState.data()?.turn?.value ?? 0) <= 1
     ) {
@@ -755,7 +766,7 @@ export class GameSession {
         (): GameMenuItem[] => cheatRows(portal, transport),
         this.#nobodys,
         (): boolean => gameState.data()?.shared === true,
-        (): boolean => this.#isChapter()
+        (): boolean => this.#chapter() !== null
       );
 
     this.#saves = saves;

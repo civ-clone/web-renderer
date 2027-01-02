@@ -154,7 +154,8 @@ export const storyPanel = ({
       frame.remove();
     });
     image.alt = picture.alt ?? '';
-    image.decoding = 'async';
+    // With the rest of it, where it's here already (`fetchStoryPictures`), rather than a moment after.
+    image.decoding = 'sync';
     image.src = picture.src;
     frame.append(image);
     element.append(frame);
@@ -227,15 +228,22 @@ export const storyPanel = ({
   return element;
 };
 
-/** Sets a story, and the window or whatever else holds it, in a style's own colours: `_story.scss` does the rest. */
+/**
+ * Sets a story, and the window or whatever else holds it, in a style's own colours: `_story.scss` does the rest. With
+ *  none, it goes back to the theme's.
+ */
 export const dressStory = (
   holder: HTMLElement,
-  { paper, ink, accent }: StoryPanelColours
+  colours: StoryPanelColours | null
 ): void => {
-  holder.classList.add('story-dressed');
-  holder.style.setProperty('--story-paper', paper);
-  holder.style.setProperty('--story-ink', ink);
-  holder.style.setProperty('--story-accent', accent);
+  holder.classList.toggle('story-dressed', colours !== null);
+  (['paper', 'ink', 'accent'] as const).forEach((part) => {
+    if (colours === null) {
+      holder.style.removeProperty(`--story-${part}`);
+    } else {
+      holder.style.setProperty(`--story-${part}`, colours[part]);
+    }
+  });
 };
 
 export default storyPanel;

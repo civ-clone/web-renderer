@@ -4,13 +4,11 @@ import ActionWindow, {
 import ConfirmationWindow from '@civ-clone/ui-component-window/ConfirmationWindow';
 import { Messages, Notice } from '@civ-clone/ui-client/lib/messages';
 import {
-  dressStory,
-  storyPanel,
-} from '@civ-clone/ui-component-story/storyPanel';
-import { storyPicture, storyStyle } from '@civ-clone/ui-client/lib/stories';
+  dressForStory,
+  drawStory,
+} from '@civ-clone/ui-city/components/lib/drawnStory';
 import NotificationWindow from '@civ-clone/ui-component-window/NotificationWindow';
 import TextQuestionWindow from './TextQuestionWindow';
-import { drawPicture } from '@civ-clone/ui-city/components/lib/drawnLines';
 import { escape } from '@civ-clone/ui-widgets/lib/html';
 import { keyCapNodes } from '@civ-clone/ui-widgets/lib/keyCaps';
 import { s } from '@dom111/element';
@@ -23,46 +21,6 @@ const bodyOf = (text: string | string[]): string | Node => {
   }
 
   return s('<div></div>', ...text.map((line) => s(`<p>${escape(line)}</p>`)));
-};
-
-// A story (#2475), with the picture and the seal its topic has. What kind it is is the window's title, so isn't said
-//  again over its heading.
-const storyOf = (
-  { title, text }: Notice,
-  {
-    topic,
-    heading,
-    checks = [],
-    facts = [],
-    choices = [],
-  }: NonNullable<Notice['story']>,
-  // Closes the window it's told in, before what is chosen is done.
-  close: () => void
-): HTMLElement => {
-  const picture = storyPicture(topic),
-    seal = storyStyle(topic)?.seal;
-
-  return storyPanel({
-    heading: heading ?? title,
-    text: [text].flat(),
-    ...(picture === null ? {} : { picture }),
-    ...(seal === undefined ? {} : { seal }),
-    checks,
-    facts: facts.map(({ label, value, picture: icon }) => ({
-      label,
-      value,
-      ...(icon === undefined ? {} : { icon: drawPicture(icon) }),
-    })),
-    choices: choices.map(({ label, detail, state, does }) => ({
-      label,
-      ...(detail === undefined ? {} : { detail }),
-      state,
-      choose: (): void => {
-        close();
-        does();
-      },
-    })),
-  });
 };
 
 // A tip, with a box to tick for no more of them.
@@ -142,12 +100,10 @@ export const messageWindows: Messages = {
       } = notice,
       // A story has its own heading, so its window is called by what kind it is.
       heading = story?.kicker ?? title,
-      colours =
-        story === undefined ? undefined : storyStyle(story.topic)?.colours,
       // In its style's colours before it's seen.
       dressed = <Shown extends NotificationWindow>(window: Shown): Shown => {
-        if (colours !== undefined) {
-          dressStory(window.element(), colours);
+        if (story !== undefined) {
+          dressForStory(window.element(), story.topic);
         }
 
         return window;
@@ -163,7 +119,16 @@ export const messageWindows: Messages = {
     const body =
         story === undefined
           ? bodyOf(text)
-          : storyOf(notice, story, () => shown?.close()),
+          : drawStory(
+              {
+                ...story,
+                // Its window's title already.
+                kicker: undefined,
+                heading: story.heading ?? title,
+                text: [text].flat(),
+              },
+              () => shown?.close()
+            ),
       named = [
         ...(name === undefined ? [] : [name]),
         ...(story === undefined ? [] : ['story-window']),

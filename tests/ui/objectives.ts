@@ -47,6 +47,7 @@ import noticeText, {
   noticeBody,
   paragraphs,
 } from '@civ-clone/ui-client/lib/noticeText';
+import { ShownLine, ShownStory } from '@civ-clone/ui-client/lib/shownLines';
 import { playerStats } from '@civ-clone/ui-client/lib/playerStats';
 import { pluginReports } from '@civ-clone/ui-client/lib/pluginReports';
 
@@ -112,6 +113,9 @@ const YE = 'three-kingdoms-wei-ye',
   ],
   playerWith = (objectives?: unknown, id = 'Player-1'): Player =>
     ({ id, ...(objectives === undefined ? {} : { objectives }) } as Player);
+
+const storiesOf = (lines: ShownLine[]): ShownStory[] =>
+  lines.filter((line): line is ShownStory => line.kind === 'story');
 
 const run = async (): Promise<void> => {
   await i18next.init({ ...i18nOptions, lng: 'en' });
@@ -239,30 +243,27 @@ const run = async (): Promise<void> => {
     [`Objectives.${RIVER}.story`]: 'The fleet waits.\n\nCross the river.',
   });
   expect(
-    'and the report gives a story’s paragraphs a line each',
-    objectiveLines(story()).slice(0, 3),
-    [
-      { kind: 'heading', text: 'Cross the river' },
-      { kind: 'text', text: 'The fleet waits.' },
-      { kind: 'text', text: 'Cross the river.' },
-    ]
+    'and the report gives a story its paragraphs',
+    storiesOf(objectiveLines(story())).map(({ text }) => text),
+    [['The fleet waits.', 'Cross the river.']]
   );
   i18next.addResources('en', 'default', {
     [`Objectives.${RIVER}.story`]: 'Sun Quan’s fleet waits at the Red Cliffs.',
   });
 
   expect(
-    'the report’s lines say it: the step to do under its title, its story, how far and the reward; that more follow; then those done and failed',
+    'the report’s lines say it: the step to do as its notice tells it, its story, how far and the reward; that more follow; then those done and failed',
     objectiveLines(story()),
     [
-      { kind: 'heading', text: 'Cross the river' },
-      { kind: 'text', text: 'Sun Quan’s fleet waits at the Red Cliffs.' },
-      { kind: 'fact', label: 'Progress', value: '3 of 5' },
       {
-        kind: 'fact',
-        label: 'Reward',
-        value: '1,500 gold',
-        picture: { yield: 'Gold' },
+        kind: 'story',
+        topic: `objective/${RIVER}/story`,
+        heading: 'Cross the river',
+        text: ['Sun Quan’s fleet waits at the Red Cliffs.'],
+        facts: [
+          { label: 'Progress', value: '3 of 5' },
+          { label: 'Reward', value: '1,500 gold', picture: { yield: 'Gold' } },
+        ],
       },
       { kind: 'text', text: '2 more steps follow.' },
       { kind: 'heading', text: 'Completed' },
@@ -309,14 +310,16 @@ const run = async (): Promise<void> => {
   expect(
     'and the report says them under the story, as they are called now: one as City, several as Cities',
     [
-      objectiveLines([north]).filter(({ kind }) => kind === 'fact'),
-      objectiveLines([
-        objective(YE, 'active', { condition: held('City-6', 'Yecheng') }),
-      ]).filter(({ kind }) => kind === 'fact'),
+      storiesOf(objectiveLines([north]))[0]?.facts,
+      storiesOf(
+        objectiveLines([
+          objective(YE, 'active', { condition: held('City-6', 'Yecheng') }),
+        ])
+      )[0]?.facts,
     ],
     [
-      [{ kind: 'fact', label: 'Cities', value: 'Ye, Nanpi' }],
-      [{ kind: 'fact', label: 'City', value: 'Yecheng' }],
+      [{ label: 'Cities', value: 'Ye, Nanpi' }],
+      [{ label: 'City', value: 'Yecheng' }],
     ]
   );
   {
@@ -363,22 +366,22 @@ const run = async (): Promise<void> => {
     expect(
       'the report has the list, and no count beside it; the top bar’s line, the first part still to do',
       [
-        objectiveLines([keep]).filter(({ kind }) =>
-          ['fact', 'checks'].includes(kind)
-        ),
+        storiesOf(objectiveLines([keep])).map(({ facts, checks }) => [
+          facts,
+          checks,
+        ]),
         objectiveFigure([keep])?.detail,
         objectiveFigure([ready])?.detail,
       ],
       [
         [
-          { kind: 'fact', label: 'Cities', value: 'Xuchang, Luoyang, Chenliu' },
-          {
-            kind: 'checks',
-            items: [
+          [
+            [{ label: 'Cities', value: 'Xuchang, Luoyang, Chenliu' }],
+            [
               { text: '2/3 cities', done: false },
               { text: 'Hold until 202 CE', done: false },
             ],
-          },
+          ],
         ],
         '2/3 cities',
         'Hold until 202 CE',
@@ -441,8 +444,8 @@ const run = async (): Promise<void> => {
         objectiveChecks(day, daily)[1]?.text,
         objectiveChecks(day, daily / 24)[1]?.text,
         shownObjectives([day], daily).current[0]?.checks[1]?.text,
-        objectiveLines([day], daily)
-          .flatMap((line) => (line.kind === 'checks' ? line.items : []))
+        storiesOf(objectiveLines([day], daily))
+          .flatMap(({ checks = [] }) => checks)
           .map(({ text }) => text),
         objectiveFigure([day], undefined, daily)?.detail,
         objectiveChecks(ready, 0.5)[1]?.text,
@@ -496,17 +499,46 @@ const run = async (): Promise<void> => {
     ],
     [
       [
-        { kind: 'heading', text: 'Take Ye' },
-        { kind: 'text', text: 'Yuan Shao holds Ye.' },
+        {
+          kind: 'story',
+          topic: `objective/${YE}/story`,
+          heading: 'Take Ye',
+          text: ['Yuan Shao holds Ye.'],
+          facts: [],
+        },
         { kind: 'text', text: 'One more step follows.' },
       ],
       [
+        {
+          kind: 'story',
+          topic: `objective/${YE}/completed`,
+          kicker: 'Objective completed',
+          heading: 'Take Ye',
+          text: ['Ye is ours, & Hebei <falls>.'],
+        },
         { kind: 'text', text: 'Every objective is done.' },
         { kind: 'heading', text: 'Completed' },
         { kind: 'list', items: ['Take Ye'] },
       ],
       [{ kind: 'text', text: 'There are no objectives.' }],
     ]
+  );
+  expect(
+    'with nothing to do now, it is the one done or failed latest that is told, whichever is first in the list',
+    [
+      [
+        objective(YE, 'complete', { completedTurn: 9 }),
+        objective(RIVER, 'failed', { failedTurn: 4 }),
+      ],
+      [
+        objective(YE, 'complete', { completedTurn: 9 }),
+        objective(RIVER, 'failed', { failedTurn: 9 }),
+      ],
+      [objective(YE, 'locked')],
+    ].map((objectives) =>
+      storiesOf(objectiveLines(objectives)).map(({ topic }) => topic)
+    ),
+    [[`objective/${YE}/completed`], [`objective/${RIVER}/failed`], []]
   );
   expect(
     'with the last one failed, it doesn’t say every objective is done',

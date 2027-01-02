@@ -12,6 +12,7 @@ import ReportTable from '@civ-clone/ui-component-report-table/ReportTable';
 import { instance as localeProvider } from '@civ-clone/ui-platform/LocaleProvider';
 import { Opened } from '@civ-clone/ui-platform/lib/opened';
 import checkList from '@civ-clone/ui-widgets/lib/checkList';
+import { drawStory } from './drawnStory';
 import { escape } from '@civ-clone/ui-widgets/lib/html';
 import { button } from '@civ-clone/ui-component-button/button';
 import { progressBar } from '@civ-clone/ui-component-progress-bar/ProgressBar';
@@ -192,7 +193,9 @@ const drawProgress = ({
 const drawLine = (
   line: ShownLine,
   drawEntry: DrawEntry,
-  keep: KeepOpened
+  keep: KeepOpened,
+  // The pictures of the stories above it.
+  shown: Set<string>
 ): HTMLElement => {
   switch (line.kind) {
     case 'heading':
@@ -245,6 +248,9 @@ const drawLine = (
         ...line.items.map((item) => withText(s('<li></li>'), item))
       );
 
+    case 'story':
+      return drawStory(line, undefined, shown);
+
     case 'checks':
       return checkList(line.items);
 
@@ -290,8 +296,11 @@ export const drawLines = (
   lines: ShownLine[],
   drawEntry: DrawEntry,
   keep: KeepOpened
-): HTMLElement =>
-  s(
+): HTMLElement => {
+  const shown = new Set<string>();
+
+  return s(
     '<div class="shown-lines"></div>',
-    ...lines.map((line) => drawLine(line, drawEntry, keep))
+    ...lines.map((line) => drawLine(line, drawEntry, keep, shown))
   );
+};

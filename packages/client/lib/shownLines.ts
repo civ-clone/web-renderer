@@ -92,6 +92,20 @@ export type ShownMeter = {
 /** One thing of several to do, and whether it's done. */
 export type ShownCheck = { text: string; done: boolean };
 
+/**
+ * Something told as a story is (`client/lib/stories`), in the style and with the picture and the seal its `topic` has. A
+ *  report with one is set in the first one's colours throughout.
+ */
+export type ShownStory = {
+  kind: 'story';
+  topic: string;
+  kicker?: string;
+  heading: string;
+  text: string[];
+  checks?: ShownCheck[];
+  facts?: { label: string; value: string; picture?: Picture }[];
+};
+
 export type ShownLine =
   | { kind: 'heading'; text: string }
   | { kind: 'text'; text: string; picture?: Picture }
@@ -107,6 +121,7 @@ export type ShownLine =
   | { kind: 'list'; items: string[] }
   /** What there is to do, each ticked once it's done. For reading: nothing in it can be pressed. */
   | { kind: 'checks'; items: ShownCheck[] }
+  | ShownStory
   | ShownProgress
   | ShownMeter
   | ShownTable

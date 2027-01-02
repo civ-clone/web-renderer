@@ -4,11 +4,13 @@ import {
   objectiveLines,
   objectiveNotices,
   objectiveStory,
+  objectiveTopics,
   objectivesOf,
 } from '../lib/objectives';
 import { GameScope } from '@civ-clone/ui-platform/lib/registry';
 import { Notification } from './NotificationQueue';
-import { Player } from '@civ-clone/ui-protocol/types';
+import { Player, PlayerObjective } from '@civ-clone/ui-protocol/types';
+import fetchStoryPictures from '../lib/storyPictures';
 import noticeLinks from '../lib/noticeLinks';
 import noticeStories from '../lib/noticeStories';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
@@ -68,7 +70,8 @@ export const followObjectives = (
   }: ObjectivesFollowed
 ): { begin: () => void; dispose: () => void } => {
   const watch = new ObjectiveWatch(),
-    openReport = (): void => open(OBJECTIVES_REPORT);
+    openReport = (): void => open(OBJECTIVES_REPORT),
+    pictured = new Set<string>();
   let registered = false,
     begun = false;
 
@@ -86,6 +89,21 @@ export const followObjectives = (
 
         return false;
       }
+    },
+    // The pictures each objective is told with, once for each: first those of what there is to do now.
+    fetchPictures = (objectives: PlayerObjective[]): void => {
+      const unseen = objectives.filter(({ id }) => !pictured.has(id)),
+        fetch = (active: boolean): void =>
+          fetchStoryPictures(
+            unseen
+              .filter(({ status }) => (status === 'active') === active)
+              .flatMap(objectiveTopics),
+            { soon: active }
+          );
+
+      unseen.forEach(({ id }) => pictured.add(id));
+      fetch(true);
+      fetch(false);
     },
     // Once, the first time the player has any: the report, with its key unless a plugin's report has it; the top
     //  bar's line; and Objectives beside the OK of a notice about one.
@@ -164,6 +182,8 @@ export const followObjectives = (
         register();
       }
 
+      fetchPictures(objectives);
+
       const changes = watch.next(current.id, objectives, fresh());
 
       if (!observing) {
@@ -179,6 +199,7 @@ export const followObjectives = (
   // What the game starts with, before anything is drawn from it: registered, and nothing said yet.
   if (objectivesOf(player()).length > 0) {
     register();
+    fetchPictures(objectivesOf(player()));
   }
 
   return {

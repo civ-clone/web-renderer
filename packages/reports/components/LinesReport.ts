@@ -1,10 +1,11 @@
 import { canShowPlaces, showPlace } from '@civ-clone/ui-client/lib/mapPlaces';
 import { escape, h } from '@civ-clone/ui-widgets/lib/html';
 import { OpenedWith } from '@civ-clone/ui-platform/lib/opened';
-import { ShownLine } from '@civ-clone/ui-client/lib/shownLines';
+import { ShownLine, ShownStory } from '@civ-clone/ui-client/lib/shownLines';
 import { ShownReport } from '@civ-clone/ui-client/lib/pluginReports';
 import Window from '@civ-clone/ui-component-window/Window';
 import { button } from '@civ-clone/ui-component-button/button';
+import { dressForStory } from '@civ-clone/ui-city/components/lib/drawnStory';
 import { drawLines } from '@civ-clone/ui-city/components/lib/drawnLines';
 import { s } from '@dom111/element';
 import { shownEntryLink } from './lib/entryLink';
@@ -13,6 +14,10 @@ import { t } from 'i18next';
 /** What a row or a button is about, whatever else it says now: the first cell of a row that has since been chosen still reads the same. */
 const nameOf = (element: Element): string =>
   (element.firstElementChild ?? element).textContent ?? '';
+
+// The story a report tells first, whose style it is in.
+const storyIn = (lines: ShownLine[]): ShownStory | undefined =>
+  lines.find((line): line is ShownStory => line.kind === 'story');
 
 /**
  * A plugin's report that says what it has to as data (#2184), in a window, for both interfaces. One that tells of
@@ -65,9 +70,21 @@ export class LinesReport extends Window {
       { classes: 'lines-report' }
     );
 
+    this.#dress(lines);
     this.#draw = draw;
     this.#drawn = drawn;
     this.on('close', () => asked.end());
+  }
+
+  // As a story's window is, where it tells one, in its style's colours.
+  #dress(lines: ShownLine[]): void {
+    const element = this.element(),
+      story = storyIn(lines);
+
+    ['prose-window', 'story-window'].forEach((name) =>
+      element.classList.toggle(name, story !== undefined)
+    );
+    dressForStory(element, story?.topic ?? null);
   }
 
   /** Says `lines` in place of what it said, where it is and as far down as it was. */
@@ -79,6 +96,7 @@ export class LinesReport extends Window {
 
     this.#drawn.replaceWith(drawn);
     this.#drawn = drawn;
+    this.#dress(lines);
 
     // Whoever goes by the keyboard goes on from what they chose, if it's still there.
     if (focused !== null) {

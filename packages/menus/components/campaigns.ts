@@ -22,6 +22,7 @@ import Transport from '@civ-clone/ui-client/Transport';
 import { askScenarios, everyScenario } from '../lib/scenarios';
 import { gameFailed } from '../lib/pluginSets';
 import { openChoice } from '@civ-clone/ui-client/lib/choiceList';
+import fetchStoryPictures from '@civ-clone/ui-client/lib/storyPictures';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { playScenario } from './scenarios';
 import { playableCampaigns } from '../lib/campaigns';
@@ -104,6 +105,21 @@ export const openChapter = (
     .catch(gameFailed);
 };
 
+// The pictures of the briefings there are to open from here, the next one's first.
+const fetchBriefings = (campaign: CampaignDescription): void => {
+  const topicOf = ({ chapter }: { chapter: CampaignChapter }): string =>
+      `campaign/${campaign.id}/${chapter.id}/briefing`,
+    states = chapterStates(campaign);
+
+  fetchStoryPictures(
+    states.filter(({ state }) => state === 'next').map(topicOf),
+    { soon: true }
+  );
+  fetchStoryPictures(
+    states.filter(({ state }) => state === 'done').map(topicOf)
+  );
+};
+
 /** A campaign: what it's about, and its chapters, each to play or to play again but those still locked. */
 export const openCampaign = (
   transport: Transport,
@@ -113,6 +129,8 @@ export const openCampaign = (
   const states = chapterStates(campaign),
     next = states.find(({ state }) => state === 'next')?.chapter,
     introduction = inParagraphs(campaignText(campaign, 'introduction'));
+
+  fetchBriefings(campaign);
 
   tell({
     title: campaignText(campaign, 'name'),
@@ -158,6 +176,11 @@ export const askCampaign = (
   if (campaigns.length === 0) {
     return;
   }
+
+  campaigns.forEach((campaign) => {
+    fetchStoryPictures([`campaign/${campaign.id}`], { soon: true });
+    fetchBriefings(campaign);
+  });
 
   openChoice(
     t('Campaigns.title'),

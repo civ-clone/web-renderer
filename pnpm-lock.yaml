@@ -1247,6 +1247,9 @@ importers:
       '@civ-clone/ui-component-report-table':
         specifier: workspace:*
         version: link:../component-report-table
+      '@civ-clone/ui-component-story':
+        specifier: workspace:*
+        version: link:../component-story
       '@civ-clone/ui-component-window':
         specifier: workspace:*
         version: link:../component-window
@@ -1420,9 +1423,6 @@ importers:
       '@civ-clone/ui-component-stat-pill':
         specifier: workspace:*
         version: link:../component-stat-pill
-      '@civ-clone/ui-component-story':
-        specifier: workspace:*
-        version: link:../component-story
       '@civ-clone/ui-component-tooltip':
         specifier: workspace:*
         version: link:../component-tooltip

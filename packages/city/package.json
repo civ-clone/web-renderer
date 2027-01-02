@@ -11,6 +11,7 @@
     "@civ-clone/ui-component-choice-window": "workspace:*",
     "@civ-clone/ui-component-progress-bar": "workspace:*",
     "@civ-clone/ui-component-report-table": "workspace:*",
+    "@civ-clone/ui-component-story": "workspace:*",
     "@civ-clone/ui-component-window": "workspace:*",
     "@civ-clone/ui-map": "workspace:*",
     "@civ-clone/ui-platform": "workspace:*",
@@ -27,6 +28,7 @@
     "./components/lib/cityYieldRows": "./components/lib/cityYieldRows.ts",
     "./components/lib/cityYields": "./components/lib/cityYields.ts",
     "./components/lib/drawnLines": "./components/lib/drawnLines.ts",
+    "./components/lib/drawnStory": "./components/lib/drawnStory.ts",
     "./components/lib/yieldText": "./components/lib/yieldText.ts",
     "./components/lib/heritage": "./components/lib/heritage.ts",
     "./components/lib/peopleOrders": "./components/lib/peopleOrders.ts"
