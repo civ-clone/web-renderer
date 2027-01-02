@@ -154,10 +154,14 @@ export const notificationTune = (
 
     // One a missile defence stopped is a nuclear attack all the same (M2b), to everyone but the player who made it.
     case 'Unit.nuclear-attack':
+    case 'Unit.nuclear-attack.unmet':
     case 'Unit.nuclear-stopped':
     case 'Unit.nuclear-stopped.missile-defence':
+    case 'Unit.nuclear-stopped.sdi':
+    case 'Unit.nuclear-stopped.sdi.unmet':
     // A Nuclear Plant's meltdown (M2c) is a nuclear blast over the city.
     case 'City.nuclear-meltdown':
+    case 'City.nuclear-meltdown.accident':
       return tunes.nuclearAttack;
   }
 

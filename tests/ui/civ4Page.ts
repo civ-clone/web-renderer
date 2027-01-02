@@ -199,6 +199,27 @@ const said = (lines: ShownLine[]): unknown[] =>
     []
   );
   expect(
+    'and those of nuclear weapons and a warming world',
+    missing(
+      [
+        'City.nuclear-meltdown.accident',
+        'Unit.nuclear-attack',
+        'Unit.nuclear-attack.unmet',
+        'Unit.nuclear-stopped.sdi',
+        'Unit.nuclear-stopped.sdi.ours',
+        'Unit.nuclear-stopped.sdi.unmet',
+      ]
+        .flatMap((name) => [`${name}.title`, `${name}.body`])
+        .concat(
+          ...['title', 'body_one', 'body_other'].map(
+            (part) => `World.global-warming.ours.${part}`
+          )
+        ),
+      'notification'
+    ),
+    []
+  );
+  expect(
     'a notice names the city and the religion',
     noticeText(
       {
@@ -624,6 +645,7 @@ const said = (lines: ShownLine[]): unknown[] =>
         'SpreadReligion',
         'StartGoldenAge',
         'TradeMission',
+        'NuclearAttack',
       ],
       unnamed = own.filter(
         (name) => !i18next.exists(`Action.${name}.name`, { ns: 'unit' })

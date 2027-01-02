@@ -93,6 +93,12 @@ export const civ4Rules: WorkerRules = {
   untoldActions: [AdoptReligion, DraftCitizen, HurryWithCitizens],
   saveableClasses: [],
   notifications,
+  // Who did it isn't named before they've been met, and what comes of a Nuclear Plant isn't for want of order.
+  replacesNotices: [
+    'city:nuclear-meltdown',
+    'unit:nuclear-detonation',
+    'unit:nuclear-stopped',
+  ],
   // A city is never in disorder as a whole: those who are angry don't work, and the rest carry on.
   civilDisorder: () => false,
   autoBuild: (cityBuild, rules) => {

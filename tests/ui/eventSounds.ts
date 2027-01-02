@@ -275,7 +275,17 @@ expect(
   ],
   [44, 44, 44, 44]
 );
-expect('a nuclear attack', tune('Unit.nuclear-attack'), 42);
+expect(
+  'a nuclear attack, whoever it was and whatever came of it',
+  [
+    'Unit.nuclear-attack',
+    'Unit.nuclear-attack.unmet',
+    'Unit.nuclear-stopped.sdi',
+    'Unit.nuclear-stopped.sdi.unmet',
+    'City.nuclear-meltdown.accident',
+  ].map((key) => tune(key)),
+  [42, 42, 42, 42, 42]
+);
 expect(
   'anything else, and ours with no player to read the theme from: nothing',
   [

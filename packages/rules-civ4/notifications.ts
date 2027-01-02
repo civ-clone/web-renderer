@@ -10,6 +10,10 @@ import {
   unpaidUnit,
   withdrawnUnits,
 } from '@civ-clone/ui-worker-client/Client/notifications/units';
+import {
+  noteNuclearAttackStopped,
+  nuclearAttackStopped,
+} from '@civ-clone/ui-worker-client/Client/notifications/unit';
 import Advance from '@civ-clone/core-science/Advance';
 import CityImprovement from '@civ-clone/core-city-improvement/CityImprovement';
 import City from '@civ-clone/core-city/City';
@@ -18,6 +22,7 @@ import { GreatGeneral } from '@civ-clone/civ4/unit/Units';
 import Player from '@civ-clone/core-player/Player';
 import Project from '@civ-clone/civ4/projects/Project';
 import Tile from '@civ-clone/core-world/Tile';
+import { holderOf } from '@civ-clone/core-territory/TileOwner';
 import Unit from '@civ-clone/core-unit/Unit';
 import Wonder from '@civ-clone/core-wonder/Wonder';
 import { defaultGame } from '@civ-clone/core-game/defaultGame';
@@ -32,6 +37,53 @@ export const notifications: NotificationTable = [
     (ctx: NotificationContext, player: Player) =>
       ctx.view.owns(player)
         ? new Notification('Civ4.anarchy-over', {}, true)
+        : null,
+  ],
+  // A nuclear weapon, and who used it if we've met them.
+  [
+    'unit:nuclear-detonation',
+    (ctx: NotificationContext, unit: Unit) =>
+      ctx.view.owns(unit.player()) || nuclearAttackStopped(unit)
+        ? null
+        : ctx.hasMet(unit.player())
+        ? new Notification('Unit.nuclear-attack', { player: unit.player() })
+        : new Notification('Unit.nuclear-attack.unmet', {}),
+  ],
+  [
+    'unit:nuclear-stopped',
+    (ctx: NotificationContext, unit: Unit) => {
+      noteNuclearAttackStopped(unit);
+
+      return ctx.view.owns(unit.player())
+        ? new Notification('Unit.nuclear-stopped.sdi.ours', { unit })
+        : ctx.hasMet(unit.player())
+        ? new Notification('Unit.nuclear-stopped.sdi', {
+            player: unit.player(),
+          })
+        : new Notification('Unit.nuclear-stopped.sdi.unmet', {});
+    },
+  ],
+  // A little at a time here, and as often as every turn, so it's only for those whose land it is.
+  [
+    'world:global-warming',
+    (ctx: NotificationContext, _warmings: number, changed: Tile[]) => {
+      const ours = changed.filter((tile) => {
+        const holder = holderOf(tile);
+
+        return holder !== null && ctx.view.owns(holder);
+      }).length;
+
+      return ours > 0
+        ? new Notification('World.global-warming.ours', { count: ours }, true)
+        : null;
+    },
+  ],
+  // It's nobody's doing here, where other games have one for a city in disorder.
+  [
+    'city:nuclear-meltdown',
+    (ctx: NotificationContext, city: City) =>
+      ctx.view.owns(city.player())
+        ? new Notification('City.nuclear-meltdown.accident', { city })
         : null,
   ],
   // Whoever finished it is told as of anything a city finishes.

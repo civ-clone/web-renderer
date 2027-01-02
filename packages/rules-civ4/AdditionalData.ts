@@ -15,6 +15,9 @@ import { flightTurns, turnsLeft } from '@civ-clone/civ4/projects/lib/ship';
 import { hasMet } from '@civ-clone/civ4/diplomacy/lib/hasMet';
 import { canDraft } from '@civ-clone/civ4/civics/lib/draft';
 import { citizensToHurry } from '@civ-clone/civ4/civics/lib/hurry';
+import Tile from '@civ-clone/core-world/Tile';
+import Unit from '@civ-clone/core-unit/Unit';
+import { strikeTargets } from '@civ-clone/civ4/nuclear/lib/weapons';
 import { typeNameOf } from '@civ-clone/core-data-object/DataObject';
 import { defaultGame } from '@civ-clone/core-game/defaultGame';
 
@@ -81,11 +84,24 @@ export const flightOf = (
   left: turnsLeft(spaceship, defaultGame),
 });
 
+/** Where a unit can be sent that isn't beside it, by the order's name, or `null` for one with nowhere to be. */
+export const actionTargetsOf = (
+  unit: Unit
+): { [action: string]: Tile[] } | null => {
+  const targets =
+    unit.destroyed() || unit.moves().value() <= 0
+      ? []
+      : strikeTargets(unit, defaultGame);
+
+  return targets.length === 0 ? null : { NuclearAttack: targets };
+};
+
 export const additionalData = (): AdditionalData[] => [
   ...choices(),
   new AdditionalData(City, 'heritage', heritageOf),
   new AdditionalData(City, 'peopleOrders', peopleOrdersOf),
   new AdditionalData(Spaceship, 'flight', flightOf),
+  new AdditionalData(Unit, 'actionTargets', actionTargetsOf),
 ];
 
 export default additionalData;

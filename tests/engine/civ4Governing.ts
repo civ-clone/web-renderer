@@ -23,6 +23,7 @@ import {
   experienceDependencies,
   gainExperience,
 } from '@civ-clone/base-unit-experience/experience';
+import Unit from '@civ-clone/core-unit/Unit';
 import { flightOf } from '@civ-clone/ui-rules-civ4/AdditionalData';
 import { civ4Rules } from '@civ-clone/ui-rules-civ4';
 import Client from '@civ-clone/core-client/Client';
@@ -43,10 +44,13 @@ import PlayerWorld from '@civ-clone/core-player-world/PlayerWorld';
 import { Academy } from '@civ-clone/civ4/buildings/Buildings';
 import { Pyramids } from '@civ-clone/civ4/buildings/Wonders';
 import RuleRegistry from '@civ-clone/core-rule/RuleRegistry';
+import Tile from '@civ-clone/core-world/Tile';
+import { tileOwners } from '@civ-clone/core-territory/TileOwner';
 import { Town } from '@civ-clone/civ4/improvements/TileImprovements';
 import {
   GreatGeneral,
   GreatScientist,
+  Nuclear,
   Warrior,
 } from '@civ-clone/civ4/unit/Units';
 import { ApolloProgramme } from '@civ-clone/civ4/projects/Projects';
@@ -573,6 +577,70 @@ const run = async (): Promise<void> => {
     ]
   );
 
+  // Each at home, as they'd meet on the same tile.
+  const missile = (player: Player) =>
+      new Nuclear(
+        null,
+        player,
+        [home, theirs, far].find((city) => city.player() === player)!.tile(),
+        rules
+      ),
+    stopped = missile(them);
+
+  expect(
+    'a nuclear weapon is told to all but whoever sent it, one that’s stopped to them too, and who it was only if we’ve met',
+    [
+      event('unit:nuclear-detonation', missile(us)),
+      event('unit:nuclear-detonation', missile(them)),
+      event('unit:nuclear-detonation', missile(strangers)),
+      event('unit:nuclear-stopped', missile(us)),
+      event('unit:nuclear-stopped', stopped),
+      event('unit:nuclear-detonation', stopped),
+      event('unit:nuclear-stopped', missile(strangers)),
+      event('city:nuclear-meltdown', home),
+      event('city:nuclear-meltdown', theirs),
+    ],
+    [
+      null,
+      'Unit.nuclear-attack',
+      'Unit.nuclear-attack.unmet',
+      'Unit.nuclear-stopped.sdi.ours',
+      'Unit.nuclear-stopped.sdi',
+      null,
+      'Unit.nuclear-stopped.sdi.unmet',
+      'City.nuclear-meltdown.accident',
+      null,
+    ]
+  );
+
+  expect(
+    'and nobody’s told of any of it twice, by what other games say of them',
+    notifications
+      .map(([name]) => name)
+      .filter((name) => /nuclear/.test(name))
+      .filter((name) => !civ4Rules.replacesNotices?.includes(name)),
+    []
+  );
+
+  const warmed = (...tiles: Tile[]): string | null =>
+      event('world:global-warming', 1, tiles),
+    [ourLand, theirLand] = [home, theirs].map((city) => {
+      const tile = city
+        .tile()
+        .getNeighbours()
+        .find((tile) => tile.isLand())!;
+
+      defaultGame.extension(tileOwners).claim(tile, city);
+
+      return tile;
+    });
+
+  expect(
+    'the world warming is told to those whose land it has changed',
+    [warmed(ourLand, theirLand), warmed(theirLand), warmed()],
+    ['World.global-warming.ours', null, null]
+  );
+
   const launchPad = shipFor(us, defaultGame),
     flightNow = () => flightOf(launchPad);
 
@@ -886,7 +954,42 @@ const run = async (): Promise<void> => {
   setRemembered(defaultGame, them, us, TURNS.war, 100);
   expect('but does later', isTooSoon(), false);
 
+  // Where a nuclear weapon may be sent, as the page is told.
+  const rocket = new Nuclear(null, us, home.tile(), rules),
+    aims = (unit: Unit): { [action: string]: Tile[] } | null =>
+      defaultGame.additionalData
+        .getByType(unit.sourceClass())
+        .filter((data) => data.key() === 'actionTargets')
+        .map((data) => data.data(unit))[0] as {
+        [action: string]: Tile[];
+      } | null,
+    reaches = (unit: Unit, city: City): boolean =>
+      aims(unit)?.NuclearAttack?.includes(city.tile()) ?? false,
+    atWar = [reaches(rocket, theirs), reaches(rocket, home)],
+    swordless = aims(pupils[0]),
+    moves = rocket.moves().value();
+
+  rocket.moves().set(0);
+
+  const spent = aims(rocket),
+    lost = new Nuclear(null, us, home.tile(), rules);
+
+  lost.destroy();
+
+  const gone = aims(lost);
+
+  rocket.moves().set(moves);
   endWar(us, them, defaultGame);
+
+  const atPeace = aims(rocket);
+
+  rocket.destroy();
+  expect(
+    'a nuclear weapon may be sent far off at whoever we’re at war with, while there’s one to send',
+    [...atWar, swordless, spent, gone, atPeace],
+    [true, false, null, null, null, null]
+  );
+
   setRemembered(defaultGame, us, them, TURNS.peace, 1);
   await declareWar(arabian);
   expect(
