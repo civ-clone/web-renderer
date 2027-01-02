@@ -138,11 +138,10 @@ export const civ4Rules: WorkerRules = {
   conquestBonus: () => null,
   scoreContext: () => 'civ4',
   difficultyLevel: (difficulties) => (difficulties.get() ?? Noble).level(),
-  // What a council wants of them, for a game loaded again with that unanswered: whoever is being asked isn't asked twice.
-  //  Saying nothing is an answer too, so their turn doesn't wait for one.
-  turnQuestions: async (player: Player): Promise<void> => {
-    askPerson(player, defaultGame).catch(console.error);
-  },
+  // What a council wants of them: whoever is being asked isn't asked twice, and their turn doesn't end until they've said,
+  //  if only that they abstain.
+  turnQuestions: (player: Player): Promise<void> =>
+    askPerson(player, defaultGame),
   // Its scores are many times any other game's, and it says nothing of what one's as good as: set beside theirs in the
   //  Hall of Fame, as anything with a rating is, one would always come first.
   rating: () => null,

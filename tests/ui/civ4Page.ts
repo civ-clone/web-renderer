@@ -951,12 +951,13 @@ const said = (lines: ShownLine[]): unknown[] =>
   }
 
   const aztecs = { _: 'Player', civilization: { _: 'Aztec' } },
+    romans = { _: 'Player', civilization: { _: 'Roman' } },
     motionOf = (kind: string) => ({
       _: 'Motion',
       city: { name: 'Tenochtitlan', originalPlayer: aztecs },
       council: 'Un',
       kind,
-      other: { _: 'Player', civilization: { _: 'Roman' } },
+      other: romans,
       player: aztecs,
     }),
     asked = (key: string, data: object, values: unknown[]): ListModel =>
@@ -1008,7 +1009,7 @@ const said = (lines: ShownLine[]): unknown[] =>
     'and what to put to it, each in words, with what’s in force marked',
     [
       proposed.title,
-      proposed.rows.filter(({ label }) => /Civ4|\{|Un[A-Z]/.test(label)),
+      proposed.rows.filter(({ label }) => /Civ4|\{|[a-z][A-Z]/.test(label)),
       proposed.rows.filter(({ label }) => /already in force/.test(label))
         .length,
       proposed.rows[proposed.rows.length - 1],
@@ -1052,7 +1053,44 @@ const said = (lines: ShownLine[]): unknown[] =>
     ),
     [
       'United Nations',
-      'Lost, with 5 of the 12 votes it takes. Peace with the Aztecs.',
+      'Lost, with 5 votes, when it takes 12. Peace with the Aztecs.',
+    ]
+  );
+
+  const counted = (key: string, count: number): string =>
+    noticeText(
+      {
+        key: `Civ4.council.${key}`,
+        data: {
+          by: [aztecs, romans],
+          council: 'Un',
+          count,
+          motion: motionOf('NoNukes'),
+          needed: 12,
+          player: aztecs,
+        },
+      } as never,
+      'body',
+      true
+    );
+
+  expect(
+    'nor do they count one vote as several, or leave out any who defy it',
+    [
+      counted('head.chosen', 1),
+      counted('head.short', 1),
+      counted('leader.chosen.ours', 2),
+      counted('carried', 1),
+      counted('defied', 3),
+      counted('cancelled.unmet', 0),
+    ],
+    [
+      'The Aztecs are elected to head it, with 1 vote: they’ll choose what’s put to the vote.',
+      'Nobody is elected to head it. The Aztecs came first, with 1 vote, when it takes 12.',
+      'We’re elected to lead the world, with 2 votes.',
+      'Carried, with 1 vote. No new nuclear weapons, for anybody.',
+      'The Aztecs and Romans defy it, so it fails. No new nuclear weapons, for anybody.',
+      'There’s no longer anything to vote on.',
     ]
   );
 

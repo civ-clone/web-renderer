@@ -174,23 +174,38 @@ export const notifications: NotificationTable = [
             ? 'defied.ours'
             : 'defied'
         }`,
-        { ...told, ...(defiedBy.length > 0 ? { by: defiedBy[0] } : {}) }
+        {
+          ...told,
+          // All of them, where it's more than the one.
+          ...(defiedBy.length > 0 ? { by: defiedBy } : {}),
+        }
       );
     },
   ],
   [
     'council:cancelled',
     (ctx: NotificationContext, motion: Motion, members: Player[]) =>
-      members.some((member) => ctx.view.owns(member))
+      !members.some((member) => ctx.view.owns(member))
+        ? null
+        : // Having never met whom it's about is a reason for it to be called off.
+        [
+            motion.player(),
+            motion.other(),
+            motion.city()?.player() ?? null,
+          ].every(
+            (player) =>
+              player === null || ctx.view.owns(player) || ctx.hasMet(player)
+          )
         ? new Notification(
             'Civ4.council.cancelled',
-            {
-              council: motion.council(),
-              motion,
-            },
+            { council: motion.council(), motion },
             true
           )
-        : null,
+        : new Notification(
+            'Civ4.council.cancelled.unmet',
+            { council: motion.council() },
+            true
+          ),
   ],
   // News to everybody: there are only so many turns left to stop it in.
   [

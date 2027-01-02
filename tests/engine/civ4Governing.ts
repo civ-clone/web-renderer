@@ -646,8 +646,8 @@ const run = async (): Promise<void> => {
     ['World.global-warming.ours', null, null]
   );
 
-  const motion = (kind: string): Motion =>
-      new Motion('Un', kind, 1, { player: them }),
+  const motion = (kind: string, player: Player = them): Motion =>
+      new Motion('Un', kind, 1, { player }),
     decided = (
       kind: string,
       passed: boolean,
@@ -722,8 +722,10 @@ const run = async (): Promise<void> => {
     [
       event('council:cancelled', motion('FreeTrade'), [us, them]),
       event('council:cancelled', motion('FreeTrade'), [them]),
+      // Called off as it's about somebody we've never met: we aren't told whom.
+      event('council:cancelled', motion('ForceWar', strangers), [us, them]),
     ],
-    ['Civ4.council.cancelled', null]
+    ['Civ4.council.cancelled', null, 'Civ4.council.cancelled.unmet']
   );
 
   const launchPad = shipFor(us, defaultGame),
@@ -1254,15 +1256,21 @@ const run = async (): Promise<void> => {
         answers = (): void => resolve(null);
       });
     };
-    await civ4Rules.turnQuestions!(us);
-    await civ4Rules.turnQuestions!(us);
+
+    let settled = 0;
+
+    const questions = [1, 2].map(() =>
+      civ4Rules.turnQuestions!(us).then(() => void settled++)
+    );
+
+    await new Promise((resolve) => setTimeout(resolve, 5));
     expect(
-      'a council’s question is asked as a turn’s handed over, once, and the turn doesn’t wait for it',
-      askedOf,
-      ['council.propose']
+      'a council’s question is asked as a turn’s handed over, once, and the turn waits for it',
+      [askedOf, settled],
+      [['council.propose'], 0]
     );
     answers();
-    await new Promise((resolve) => setTimeout(resolve, 5));
+    await Promise.all(questions);
     await civ4Rules.turnQuestions!(us);
     expect('and not again once it’s answered', askedOf.length, 1);
     seat.destroy();

@@ -4,6 +4,7 @@ import { civilizationPlural } from '@civ-clone/ui-client/lib/names';
 import type { GameScope } from '@civ-clone/ui-platform/lib/registry';
 import i18next from 'i18next';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
+import { instance as localeProvider } from '@civ-clone/ui-platform/LocaleProvider';
 import { registerChoiceSaying } from '@civ-clone/ui-client/lib/choiceSayings';
 
 // What the United Nations and the Apostolic Palace ask of a person: what they say to a motion, and, heading one, what's
@@ -116,6 +117,10 @@ const voteSaying = {
 export const councils = (scope: GameScope): void => {
   // For the notices of what came of it: `{{- motion, councilMotion}}`.
   i18next.services.formatter?.add('councilMotion', motionText);
+  i18next.services.formatter?.add(
+    'councilNations',
+    (players: Player[]): string => localeProvider.list(players.map(nation))
+  );
   registerChoiceSaying(scope, 'council.vote', voteSaying);
   registerChoiceSaying(scope, 'council.propose', proposeSaying);
 };

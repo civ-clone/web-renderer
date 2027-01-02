@@ -649,50 +649,69 @@ i18next.addResources('en', 'notification', {
   'Civ4.council.head.chosen.ours.title':
     '$t(default:Civ4.council.name.{{council}})',
   'Civ4.council.head.chosen.ours.body': `We’re elected to head it, with {{count, number}} votes: we’ll choose what’s put to the vote.`,
+  'Civ4.council.head.chosen.ours.body_one': `We’re elected to head it, with {{count, number}} vote: we’ll choose what’s put to the vote.`,
   'Civ4.council.head.chosen.title': '$t(default:Civ4.council.name.{{council}})',
   'Civ4.council.head.chosen.body': `The ${nation(
     'player'
   )} are elected to head it, with {{count, number}} votes: they’ll choose what’s put to the vote.`,
+  'Civ4.council.head.chosen.body_one': `The ${nation(
+    'player'
+  )} are elected to head it, with {{count, number}} vote: they’ll choose what’s put to the vote.`,
   'Civ4.council.head.short.ours.title':
     '$t(default:Civ4.council.name.{{council}})',
-  'Civ4.council.head.short.ours.body': `Nobody is elected to head it. We came first, with {{count, number}} of the {{needed, number}} votes it takes.`,
+  'Civ4.council.head.short.ours.body': `Nobody is elected to head it. We came first, with {{count, number}} votes, when it takes {{needed, number}}.`,
+  'Civ4.council.head.short.ours.body_one': `Nobody is elected to head it. We came first, with {{count, number}} vote, when it takes {{needed, number}}.`,
   'Civ4.council.head.short.title': '$t(default:Civ4.council.name.{{council}})',
   'Civ4.council.head.short.body': `Nobody is elected to head it. The ${nation(
     'player'
-  )} came first, with {{count, number}} of the {{needed, number}} votes it takes.`,
+  )} came first, with {{count, number}} votes, when it takes {{needed, number}}.`,
+  'Civ4.council.head.short.body_one': `Nobody is elected to head it. The ${nation(
+    'player'
+  )} came first, with {{count, number}} vote, when it takes {{needed, number}}.`,
   'Civ4.council.head.nobody.title': '$t(default:Civ4.council.name.{{council}})',
   'Civ4.council.head.nobody.body': `Nobody is elected to head it, as nobody has any votes.`,
   'Civ4.council.leader.chosen.ours.title':
     '$t(default:Civ4.council.name.{{council}})',
   'Civ4.council.leader.chosen.ours.body': `We’re elected to lead the world, with {{count, number}} votes.`,
+  'Civ4.council.leader.chosen.ours.body_one': `We’re elected to lead the world, with {{count, number}} vote.`,
   'Civ4.council.leader.chosen.title':
     '$t(default:Civ4.council.name.{{council}})',
   'Civ4.council.leader.chosen.body': `The ${nation(
     'player'
   )} are elected to lead the world, with {{count, number}} votes.`,
+  'Civ4.council.leader.chosen.body_one': `The ${nation(
+    'player'
+  )} are elected to lead the world, with {{count, number}} vote.`,
   'Civ4.council.leader.short.ours.title':
     '$t(default:Civ4.council.name.{{council}})',
-  'Civ4.council.leader.short.ours.body': `Nobody is elected to lead the world. We came first, with {{count, number}} of the {{needed, number}} votes it takes.`,
+  'Civ4.council.leader.short.ours.body': `Nobody is elected to lead the world. We came first, with {{count, number}} votes, when it takes {{needed, number}}.`,
+  'Civ4.council.leader.short.ours.body_one': `Nobody is elected to lead the world. We came first, with {{count, number}} vote, when it takes {{needed, number}}.`,
   'Civ4.council.leader.short.title':
     '$t(default:Civ4.council.name.{{council}})',
   'Civ4.council.leader.short.body': `Nobody is elected to lead the world. The ${nation(
     'player'
-  )} came first, with {{count, number}} of the {{needed, number}} votes it takes.`,
+  )} came first, with {{count, number}} votes, when it takes {{needed, number}}.`,
+  'Civ4.council.leader.short.body_one': `Nobody is elected to lead the world. The ${nation(
+    'player'
+  )} came first, with {{count, number}} vote, when it takes {{needed, number}}.`,
   'Civ4.council.leader.nobody.title':
     '$t(default:Civ4.council.name.{{council}})',
   'Civ4.council.leader.nobody.body': `Nobody is elected to lead the world, as nobody has any votes.`,
   'Civ4.council.carried.title': '$t(default:Civ4.council.name.{{council}})',
   'Civ4.council.carried.body': `Carried, with {{count, number}} votes. {{- motion, councilMotion}}.`,
+  'Civ4.council.carried.body_one': `Carried, with {{count, number}} vote. {{- motion, councilMotion}}.`,
   'Civ4.council.lost.title': '$t(default:Civ4.council.name.{{council}})',
-  'Civ4.council.lost.body': `Lost, with {{count, number}} of the {{needed, number}} votes it takes. {{- motion, councilMotion}}.`,
+  'Civ4.council.lost.body': `Lost, with {{count, number}} votes, when it takes {{needed, number}}. {{- motion, councilMotion}}.`,
+  'Civ4.council.lost.body_one': `Lost, with {{count, number}} vote, when it takes {{needed, number}}. {{- motion, councilMotion}}.`,
   'Civ4.council.defied.title': '$t(default:Civ4.council.name.{{council}})',
-  'Civ4.council.defied.body': `The ${nation(
-    'by'
-  )} defy it, so it fails. {{- motion, councilMotion}}.`,
+  'Civ4.council.defied.body': `The {{- by, councilNations}} defy it, so it fails. {{- motion, councilMotion}}.`,
   'Civ4.council.defied.ours.title': '$t(default:Civ4.council.name.{{council}})',
   'Civ4.council.defied.ours.body': `We defied it, so it fails, and our cities are unhappy. {{- motion, councilMotion}}.`,
   'Civ4.council.cancelled.title': '$t(default:Civ4.council.name.{{council}})',
   'Civ4.council.cancelled.body': `There’s no longer anything to vote on. {{- motion, councilMotion}}.`,
+  'Civ4.council.cancelled.unmet.title':
+    '$t(default:Civ4.council.name.{{council}})',
+  'Civ4.council.cancelled.unmet.body': `There’s no longer anything to vote on.`,
   'Civ4.religion-founded.ours.title': 'Religion founded',
   'Civ4.religion-founded.ours.body': `${religion} is founded in {{- city, cityName}}, now its holy city.`,
   'Civ4.religion-founded.theirs.title': 'Religion founded',
@@ -840,6 +859,7 @@ i18next.addResources('en', 'default', {
     'Free trade: trade routes with everybody at peace, borders open or not',
   'Civ4.council.motion.NoNukes': 'No new nuclear weapons, for anybody',
   'Civ4.council.motion.civic': '{{- civic}}, for everybody',
+  'Civ4.council.motion.DefensivePact': 'A defensive pact between all members',
   'Civ4.council.motion.OpenBorders': 'Open borders between all members',
   'Civ4.council.motion.ForcePeace': 'Peace with the {{- nation}}',
   'Civ4.council.motion.ForceNoTrade': 'No trade with the {{- nation}}',
