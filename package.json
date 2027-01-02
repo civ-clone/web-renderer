@@ -660,9 +660,7 @@
           "@civ-clone/base-yield-culture"
         ],
         "tileset": [
-          "iso-pixelart",
-          "civ1-pixelart",
-          "hex-pixelart"
+          "civ1-pixelart"
         ],
         "plugins": [
           "@civ-clone/base-civilization-barbarian",
