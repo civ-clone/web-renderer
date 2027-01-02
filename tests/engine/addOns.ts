@@ -1192,7 +1192,7 @@ if (scenario === 'classes') {
     // --- civ.one's own build -----------------------------------------------------------------------------------------
 
     expect(
-      'civ.one has City states, Civilizations, Culture, Deals, Great people, Natural Wonders, Promotions, Religion, Strategic resources and Upgrades, each offered for every set but Civilization IV, which has Civilizations alone so far, and Civilization III, which has City states, Civilizations, Deals, Natural Wonders and Religion alone so far, with the glue that waits on each',
+      'civ.one has City states, Civilizations, Culture, Deals, Great people, Natural Wonders, Promotions, Religion, Strategic resources and Upgrades, each offered for every set but Civilization IV, which has Civilizations and Deals alone so far, and Civilization III, which has City states, Civilizations, Deals, Natural Wonders and Religion alone so far, with the glue that waits on each',
       [
         pluginSets.addOns.map(({ id, sets }) => [id, sets]),
         pluginSets.also.map(({ name, when }) => [name, when]),
@@ -1226,7 +1226,7 @@ if (scenario === 'classes') {
               ].includes(id)
                 ? ['civ3']
                 : []),
-              ...(id === 'civilizations' ? ['civ4'] : []),
+              ...(['civilizations', 'deals'].includes(id) ? ['civ4'] : []),
             ],
           ]),
         ],
@@ -1300,6 +1300,7 @@ if (scenario === 'classes') {
             ['@civ-clone/deals', '@civ-clone/civ2-diplomacy'],
           ],
           ['@civ-clone/deals-civ3', ['@civ-clone/deals', '@civ-clone/civ3']],
+          ['@civ-clone/deals-civ4', ['@civ-clone/deals', '@civ-clone/civ4']],
           [
             '@civ-clone/great-people-civ1',
             [
@@ -1420,7 +1421,7 @@ if (scenario === 'classes') {
       [true, ['civ3', 'civ4']]
     );
     expect(
-      'so each of its sets is played as itself, but the enhanced ones: each ticks City states and Civilizations for a new game (#2298, #2299), and Civilization III, which ticks Deals',
+      'so each of its sets is played as itself, but the enhanced ones: each ticks City states and Civilizations for a new game (#2298, #2299), and Civilization III and IV, which tick Deals',
       pluginSets.sets.map(({ id }) =>
         (({ addOns, also, manifest }) => [
           addOns,
@@ -1446,6 +1447,8 @@ if (scenario === 'classes') {
             ]
           : id === 'civ3'
           ? [['deals'], ['@civ-clone/deals-civ3'], false]
+          : id === 'civ4'
+          ? [['deals'], ['@civ-clone/deals-civ4'], false]
           : [[], [], true]
       )
     );

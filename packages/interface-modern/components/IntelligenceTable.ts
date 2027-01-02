@@ -400,8 +400,12 @@ export class IntelligenceTable extends FilterableWindow {
   // What can be sent from the details goes as the turn ends, and is asked for afresh as the next starts (#2344): for
   //  every row, whichever's details are shown, as any may be opened then.
   #turnChanged(): void {
-    const sends = ({ offers, talks }: IntelligenceRow): boolean =>
-        Boolean(offers || talks),
+    const sends = ({
+        mayDeclareWar,
+        offers,
+        talks,
+      }: IntelligenceRow): boolean =>
+        Boolean(mayDeclareWar !== undefined || offers || talks),
       row = this.#detailed;
 
     if (!betweenTurns()) {

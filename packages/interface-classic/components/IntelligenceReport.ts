@@ -258,7 +258,12 @@ export class IntelligenceReport extends FilterableWindow {
 
     redrawWithTurn(this, () => {
       // Nothing in it to send, as in a game with no talks and nobody else playing: it stays as it was.
-      if (!this.#rows.some(({ offers, talks }) => offers || talks)) {
+      if (
+        !this.#rows.some(
+          ({ mayDeclareWar, offers, talks }) =>
+            mayDeclareWar !== undefined || offers || talks
+        )
+      ) {
         return;
       }
 

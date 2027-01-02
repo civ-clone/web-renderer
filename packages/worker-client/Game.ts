@@ -1959,16 +1959,17 @@ export class Game implements IGame {
   }
 
   // Whether the turn after `player`'s may be a person's: theirs, or the first of the next round. `player` is still among
-  //  those to move as their turn ends, unless they were defeated in it.
+  //  those to move as their turn ends, unless they were defeated in it. Barbarians have no seat, as the game brings them
+  //  in itself, and nothing is heard as their turn ends: they're looked past, or with them last in a round nothing ever
+  //  would be, not even that the page wants automation stopped.
   #personNext(player: Player): boolean {
     const next = defaultGame.currentPlayers
       .entries()
-      .find((other: Player): boolean => other !== player);
+      .filter((other: Player): boolean => other !== player)
+      .map((other) => this.#seats.get(defaultGame.clients.getByPlayer(other)))
+      .find((seat) => seat !== undefined);
 
-    return (
-      next === undefined ||
-      this.#seats.get(defaultGame.clients.getByPlayer(next))?.kind === 'human'
-    );
+    return next === undefined || next.kind === 'human';
   }
 
   // A person's seat that nobody named, in a game hosted for others (#162), takes the name its player typed: whoever is

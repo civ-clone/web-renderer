@@ -30,6 +30,15 @@ import additionalData from './AdditionalData';
 import draft from '@civ-clone/civ4/civics/lib/draft';
 import { hurryWithCitizens } from '@civ-clone/civ4/civics/lib/hurry';
 import notifications from './notifications';
+import { attitudeLevel } from '@civ-clone/civ4/diplomacy/lib/attitude';
+import { hasDeals } from '@civ-clone/civ4/diplomacy/lib/trading';
+import { hasMet } from '@civ-clone/civ4/diplomacy/lib/hasMet';
+import { isComputer } from '@civ-clone/civ4/diplomacy/lib/isComputer';
+import {
+  goToWar,
+  mayDeclareWar,
+  willTalk,
+} from '@civ-clone/civ4/diplomacy/lib/wars';
 import City from '@civ-clone/core-city/City';
 import CityImprovement from '@civ-clone/core-city-improvement/CityImprovement';
 import CompleteProduction from '@civ-clone/base-treasury/PlayerActions/CompleteProduction';
@@ -121,6 +130,23 @@ export const civ4Rules: WorkerRules = {
   difficultyLevel: (difficulties) => (difficulties.get() ?? Noble).level(),
   rating: (score) => ({ rating: score, famousLeader: null }),
   needsFuel: () => false,
+  // What another person feels isn't the game's to say.
+  attitude: (holder, toward) =>
+    !isComputer(holder, defaultGame) || !hasMet(holder, toward, defaultGame)
+      ? null
+      : attitudeLevel(holder, toward, defaultGame),
+  // Nobody can set foot on the land of somebody at peace who hasn't opened their borders, so war is declared first.
+  mayDeclareWar: (player, other) => mayDeclareWar(player, other, defaultGame),
+  declareWar: (player, other) => goToWar(player, other, defaultGame),
+  // Each leader has its own idea of how long that is. Another person is never said to refuse, nor is anybody where there'd
+  //  be no talking to them later either.
+  tooSoonToTalk: (player, other) =>
+    hasDeals(defaultGame) &&
+    isComputer(other, defaultGame) &&
+    hasMet(player, other, defaultGame) &&
+    !willTalk(other, player, defaultGame),
+  // They meet as their units or borders do, and not by a city on a map somebody gave them.
+  seenCityMeets: false,
   wonderHistory: (wonderRegistry, cityImprovements) =>
     wonderHistory(wonders, wonderRegistry, cityImprovements),
   carryOnUnattendedRule: 'civ4-game-end:game-over/carry-on-unattended',

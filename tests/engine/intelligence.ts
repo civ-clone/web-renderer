@@ -280,6 +280,31 @@ expect(
   );
 }
 
+// Where a rule set has war declared from the report, it is on the player's own turn.
+{
+  setWorkerRules({
+    mayDeclareWar: (player: Player, other: Player) =>
+      player === reader && other === rival,
+  } as WorkerRules);
+
+  const wars = (canSend: boolean): unknown[] =>
+    intelligenceRows(
+      reader,
+      (other) => [rival, metOnly].includes(other),
+      dependencies,
+      canSend
+    ).map(({ mayDeclareWar }) => mayDeclareWar);
+
+  expect(
+    'war may be declared on a player’s own turn, on whoever the rules say',
+    [wars(true), wars(false)],
+    [
+      [true, false],
+      [false, false],
+    ]
+  );
+}
+
 // Under Civ2's rules (M2d, #1007): the treaty between us has a ceasefire and an alliance, a row says how they feel
 //  toward us and what their leader is called, and the embassy's details give their reputation.
 setWorkerRules({ treaty, attitude, reputation, leaderTitle } as WorkerRules);

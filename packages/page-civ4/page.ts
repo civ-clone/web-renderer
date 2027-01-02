@@ -15,6 +15,7 @@ import heldByRows from '@civ-clone/ui-culture/heldBy';
 import improvementLooksOfCiv4 from './improvementLooks';
 import landNotHeld from '@civ-clone/ui-client/lib/landNotHeld';
 import { knownByAll } from '@civ-clone/ui-client/lib/knownByAll';
+import { termContexts } from '@civ-clone/ui-deals/words';
 import orderKeys from './orderKeys';
 import orders from './orders';
 import { playerName } from '@civ-clone/ui-client/lib/interactionLabels';
@@ -61,6 +62,8 @@ export default (scope: GameScope): void => {
   governing(scope);
   // Farms, mines and roads are all somebody's advance here.
   scope.register(knownByAll, 'civ4', () => false);
+  // What one gives the other leave for is its borders, opened both ways.
+  scope.register(termContexts, 'RightOfPassageTerm', 'open-borders');
   orders(scope);
   orderKeys(scope);
   scope.register(citySections, 'culture', cityHeritageSection);

@@ -69,7 +69,11 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 0)),
       sent.push(data);
     },
   } as unknown as Transport,
-  rowWith = (offers: OfferKinds | null): IntelligenceRow => ({
+  rowWith = (
+    offers: OfferKinds | null,
+    mayDeclareWar?: boolean
+  ): IntelligenceRow => ({
+    ...(mayDeclareWar === undefined ? {} : { mayDeclareWar }),
     civilization: 'Mongol',
     colors: null,
     leader: null,
@@ -104,8 +108,11 @@ const run = async (): Promise<void> => {
 
     let changed = 0;
 
-    const shown = (offers: OfferKinds | null): HTMLElement => {
-        const row = rowWith(offers),
+    const shown = (
+        offers: OfferKinds | null,
+        mayDeclareWar?: boolean
+      ): HTMLElement => {
+        const row = rowWith(offers, mayDeclareWar),
           lines = offerLines(row, transport, () => changed++);
 
         return look === 'classic'
@@ -122,6 +129,38 @@ const run = async (): Promise<void> => {
       labels(shown(null)),
       []
     );
+
+    // War is declared on anybody, where the rules have it declared here, and never by one press alone.
+    expect(
+      `war comes after whatever else there is to do (${look})`,
+      [
+        labels(shown(null, true)),
+        labels(shown({ may: ['PeaceTerm'], made: null, put: null }, true)),
+      ],
+      [['Declare war'], ['Offer peace', 'Declare war']]
+    );
+
+    for (const answer of ['Cancel', 'Declare war']) {
+      press('Declare war', shown(null, true));
+      await settle();
+
+      const [asked] = open().slice(-1);
+
+      expect(
+        `and is asked about first (${look})`,
+        [sent.length, asked.textContent?.includes('at war with the Mongols')],
+        [0, true]
+      );
+      press(answer, asked);
+      await settle();
+    }
+
+    expect(
+      `then sent, and the report asked for again (${look})`,
+      [sent.splice(0), changed],
+      [[{ name: 'DeclareWar', civilization: 'Mongol' }], 1]
+    );
+    changed = 0;
 
     const fresh = shown({ may: ['PeaceTerm'], made: null, put: null });
 
@@ -473,6 +512,64 @@ const run = async (): Promise<void> => {
         [],
       ]
     );
+
+    // War declared from it goes with the turn too, where that's all there is to do.
+    const warring = reportOf([[rowWith(null, true)]]),
+      shown = (): (string | undefined)[] => {
+        if (look === 'modern' && buttons(warring).length === 0) {
+          (warring as IntelligenceTable)
+            .table()
+            .element()
+            .querySelector<HTMLElement>('tbody tr')!
+            .click();
+        }
+
+        return buttons(warring);
+      };
+
+    await settle();
+
+    const inTurnToo = shown();
+
+    received.turnEnded!();
+
+    const betweenToo = buttons(warring);
+
+    received.turnStarted!();
+    await settle();
+    expect(
+      `nor is war declared between turns (${look})`,
+      [inTurnToo, betweenToo, shown()],
+      [['Declare war'], [], ['Declare war']]
+    );
+    warring.close();
+
+    // And one opened between turns, which has nothing to do in it yet, has it once the turn starts.
+    received.turnEnded!();
+
+    const early = reportOf([[rowWith(null, false)], [rowWith(null, true)]]);
+
+    await settle();
+
+    if (look === 'modern') {
+      (early as IntelligenceTable)
+        .table()
+        .element()
+        .querySelector<HTMLElement>('tbody tr')!
+        .click();
+    }
+
+    const earlyButtons = buttons(early);
+
+    received.turnStarted!();
+    await settle();
+    expect(
+      `a report opened between turns has war to declare once it’s the player’s (${look})`,
+      [earlyButtons, buttons(early)],
+      [[], ['Declare war']]
+    );
+    early.close();
+    asked = 3;
 
     // One whose answer comes only after the turn has ended has none either; and one that's closed isn't asked about.
     const late = reportOf([[after]]);

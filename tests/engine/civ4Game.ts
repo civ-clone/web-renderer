@@ -180,6 +180,12 @@ const playOn = async (file: string): Promise<void> => {
   foundReligion(player, religionTable[0]!, defaultGame);
   await until(`turn ${TURNS}`, () => turns >= TURNS || failures.length > 20);
 
+  // The computer plays every seat and the barbarians come last, who have none: the page is still heard in every round, or
+  //  it couldn't have any of it stopped.
+  if (turns > TURNS + 3) {
+    failures.push(`nothing was heard from turn ${TURNS} to ${turns}`);
+  }
+
   if (
     !defaultGame.players
       .entries()
