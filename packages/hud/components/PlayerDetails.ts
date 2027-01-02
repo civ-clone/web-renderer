@@ -301,39 +301,46 @@ export class PlayerDetails extends Element {
         (action) => action._ === 'Revolution' && offeredInThisGame(action)
       ),
       transport = this.#transport,
-      governmentName = plainText('PlayerDetails.Government.body', {
-        government: t(`${government.current?._}.name`, {
-          defaultValue: government.current?._,
-          ns: 'government',
-        }),
-        turns: government.anarchyTurns,
-        context:
-          government.anarchyTurns === null ||
-          government.anarchyTurns === undefined
-            ? 'settled'
-            : government.anarchyTurns > 0
-            ? 'anarchy'
-            : 'choosing',
-      }),
+      governmentName =
+        government === null
+          ? null
+          : plainText('PlayerDetails.Government.body', {
+              government: t(`${government.current?._}.name`, {
+                defaultValue: government.current?._,
+                ns: 'government',
+              }),
+              turns: government.anarchyTurns,
+              context:
+                government.anarchyTurns === null ||
+                government.anarchyTurns === undefined
+                  ? 'settled'
+                  : government.anarchyTurns > 0
+                  ? 'anarchy'
+                  : 'choosing',
+            }),
       // Starts a revolution, as its button does, when the engine offers one (#274).
-      governmentStat = statPill({
-        className: 'government',
-        label:
-          revolution && transport
-            ? plainText('PlayerDetails.Government.revolution', {
-                title: plainText('PlayerDetails.Government.title'),
-              })
-            : plainText('PlayerDetails.Government.title'),
-        value: governmentName,
-        onClick:
-          revolution && transport
-            ? () =>
-                confirmRevolution(
-                  revolution.value as PlayerGovernment,
-                  transport
-                )
-            : null,
-      });
+      //  None under rules that have no governments (Civ4's).
+      governmentStat =
+        governmentName === null
+          ? null
+          : statPill({
+              className: 'government',
+              label:
+                revolution && transport
+                  ? plainText('PlayerDetails.Government.revolution', {
+                      title: plainText('PlayerDetails.Government.title'),
+                    })
+                  : plainText('PlayerDetails.Government.title'),
+              value: governmentName,
+              onClick:
+                revolution && transport
+                  ? () =>
+                      confirmRevolution(
+                        revolution.value as PlayerGovernment,
+                        transport
+                      )
+                  : null,
+            });
 
     // Nothing to say of research where there is none: a game with no advance in it, as a battle is.
     const noAdvances =

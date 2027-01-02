@@ -21,7 +21,6 @@ import { instance as additionalDataRegistryInstance } from '@civ-clone/core-data
 import { instance as cityBuildRegistryInstance } from '@civ-clone/core-city-build/CityBuildRegistry';
 import { instance as cityRegistryInstance } from '@civ-clone/core-city/CityRegistry';
 import { ShorterAnarchy } from '@civ-clone/ui-protocol/types';
-import { instance as playerGovernmentRegistryInstance } from '@civ-clone/core-government/PlayerGovernmentRegistry';
 import { instance as playerResearchRegistryInstance } from '@civ-clone/core-science/PlayerResearchRegistry';
 import { instance as playerTreasuryRegistryInstance } from '@civ-clone/core-treasury/PlayerTreasuryRegistry';
 import { instance as unitRegistryInstance } from '@civ-clone/core-unit/UnitRegistry';
@@ -29,6 +28,7 @@ import DataQueue from '@civ-clone/core-data-client/DataQueue';
 import Transport from '@civ-clone/core-data-client/Transport';
 import ActionsState, { diffActions } from './ActionsState';
 import { View } from './View';
+import governmentOf from '../lib/governmentOf';
 import withoutIdleRevolution from '../lib/revolutionChoice';
 import type UnknownCity from '../UnknownObjects/City';
 import { contributedPlayerKeys, plainData } from '../contributions';
@@ -764,11 +764,9 @@ export class PlayerPatches {
     value: ShorterAnarchy | null;
   } | null {
     const player = this.#view().primary(),
-      [government] = playerGovernmentRegistryInstance.filter(
-        (playerGovernment) => playerGovernment.player() === player
-      );
+      government = governmentOf(player);
 
-    if (government === undefined) {
+    if (government === null) {
       return null;
     }
 

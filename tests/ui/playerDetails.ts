@@ -666,6 +666,24 @@ const run = async (): Promise<void> => {
     );
   }
 
+  // Under rules without governments (Civilization IV's, #2604), whose players have civics.
+  {
+    const element = build(
+      { ...player({ actions: [tradeRates] }), government: null } as never,
+      transport
+    );
+
+    expect(
+      'with no government to have, none is shown, and the rest is',
+      [
+        element.querySelector('.government'),
+        element.querySelector('.research') !== null,
+        element.querySelector('.trade-rates') !== null,
+      ],
+      [null, true, true]
+    );
+  }
+
   {
     const element = build(player(), null);
 

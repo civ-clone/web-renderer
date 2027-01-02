@@ -250,7 +250,8 @@ export interface Player extends EntityInstance {
   // How much it knows of every age up to and including its own, from 0 to 1 each, under rules that say: which of its
   //  cities' houses are in which (`lotEraOf` on the 3D map).
   eraShares?: EraShares;
-  government: PlayerGovernment;
+  // None under rules without governments (Civ4's, whose players have civics).
+  government: PlayerGovernment | null;
   mandatoryActions: PlayerAction[];
   research: PlayerResearch;
   spaceship: Spaceship | null;

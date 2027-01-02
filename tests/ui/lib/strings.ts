@@ -9,6 +9,7 @@ import '@civ-clone/ui-interface-modern/translations/en';
 import '@civ-clone/ui-menus/translations/en';
 import '@civ-clone/ui-network/translations/en';
 import '@civ-clone/ui-page-civ3/translations/en';
+import '@civ-clone/ui-page-civ4/translations/en';
 import '@civ-clone/ui-platform/translations/en';
 import '@civ-clone/ui-protocol/translations/en';
 import '@civ-clone/ui-reports/translations/en';

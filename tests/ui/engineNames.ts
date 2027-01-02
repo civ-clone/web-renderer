@@ -49,6 +49,22 @@ import * as Civ3UnitImprovements from '@civ-clone/civ3/unit/UnitImprovements';
 import * as Civ3UnitActions from '@civ-clone/civ3/unit/Actions';
 import * as Civ3Units from '@civ-clone/civ3/unit/Units';
 import * as Civ3Wonders from '@civ-clone/civ3/wonder/Wonders';
+import * as Civ4Advances from '@civ-clone/civ4/science/Advances';
+import * as Civ4Buildings from '@civ-clone/civ4/buildings/Buildings';
+import * as Civ4Civilizations from '@civ-clone/civ4/civilizations/Civilizations';
+import * as Civ4Difficulties from '@civ-clone/civ4/difficulty/Difficulties';
+import * as Civ4GreatPeopleActions from '@civ-clone/civ4/great-people/Actions';
+import * as Civ4Leaders from '@civ-clone/civ4/civilizations/Leaders';
+import * as Civ4NationalWonders from '@civ-clone/civ4/buildings/NationalWonders';
+import * as Civ4Promotions from '@civ-clone/civ4/promotions/Promotions';
+import * as Civ4Resources from '@civ-clone/civ4/resources/Resources';
+import * as Civ4TerrainFeatures from '@civ-clone/civ4/world/TerrainFeatures';
+import * as Civ4Terrains from '@civ-clone/civ4/world/Terrains';
+import * as Civ4TileImprovements from '@civ-clone/civ4/improvements/TileImprovements';
+import * as Civ4UnitActions from '@civ-clone/civ4/unit/Actions';
+import * as Civ4Units from '@civ-clone/civ4/unit/Units';
+import * as Civ4UnitsBusy from '@civ-clone/civ4/unit/Busy';
+import * as Civ4Wonders from '@civ-clone/civ4/buildings/Wonders';
 import * as WorldCivilizations from '@civ-clone/civilizations/Civilizations';
 import * as WorldLeaders from '@civ-clone/civilizations/Leaders';
 import { smallWonderTable } from '@civ-clone/civ3/wonder/smallWonderTable';
@@ -73,6 +89,18 @@ const addOnCivilizations: Classes = Object.fromEntries(
   civ3SmallWonders: Classes = Object.fromEntries(
     smallWonderTable.map(({ building }) => [building.name, building])
   ),
+  // The class each national Wonder is one of isn't one.
+  civ4NationalWonders: Classes = Object.fromEntries(
+    Object.entries(Civ4NationalWonders).filter(
+      ([name]) => name !== 'NationalWonder'
+    )
+  ),
+  // `Buildings` has the Wonders too, which are named apart.
+  civ4Buildings: Classes = Object.fromEntries(
+    Object.entries(Civ4Buildings).filter(
+      ([name]) => name !== 'NationalWonder' && !(name in Civ4Wonders)
+    )
+  ),
   addOnLeaders: Classes = Object.fromEntries(
     catalogue.flatMap(([, leaders]) =>
       leaders.map((Leader) => [Leader.name, Leader])
@@ -91,31 +119,44 @@ const kinds: [string, string, (name: string) => string[], Classes[]][] = [
     'unit',
     'unit',
     (name) => [`${name}.name`],
-    [Civ1Units, Civ2Units, Civ3Units],
+    [Civ1Units, Civ2Units, Civ3Units, Civ4Units],
   ],
   [
     'unit action',
     'unit',
     (name) => [`Action.${name}.name`],
-    [Civ1UnitActions, Civ2UnitActions, Civ3UnitActions],
+    [
+      Civ1UnitActions,
+      Civ2UnitActions,
+      Civ3UnitActions,
+      Civ4UnitActions,
+      Civ4GreatPeopleActions,
+    ],
   ],
   [
     'advance',
     'science',
     (name) => [`${name}.name`],
-    [Civ1Advances, Civ2Advances, Civ3Advances],
+    [Civ1Advances, Civ2Advances, Civ3Advances, Civ4Advances],
   ],
   [
     'improvement',
     'city',
     (name) => [`Improvement.${name}.name`],
-    [Civ1Improvements, Civ2Improvements, Civ3Improvements],
+    [Civ1Improvements, Civ2Improvements, Civ3Improvements, civ4Buildings],
   ],
   [
     'Wonder',
     'wonder',
     (name) => [`${name}.name`],
-    [Civ1Wonders, Civ2Wonders, Civ3Wonders, civ3SmallWonders],
+    [
+      Civ1Wonders,
+      Civ2Wonders,
+      Civ3Wonders,
+      civ3SmallWonders,
+      Civ4Wonders,
+      civ4NationalWonders,
+    ],
   ],
   [
     'government',
@@ -133,31 +174,45 @@ const kinds: [string, string, (name: string) => string[], Classes[]][] = [
       addOnCivilizations,
       Civ2Civilizations,
       Civ3Civilizations,
+      Civ4Civilizations,
     ],
   ],
   [
     'leader',
     'civilization',
     (name) => [`Leader.${name}.name`],
-    [Civ1Leaders, WorldLeaders, addOnLeaders, Civ2Leaders, Civ3Leaders],
+    [
+      Civ1Leaders,
+      WorldLeaders,
+      addOnLeaders,
+      Civ2Leaders,
+      Civ3Leaders,
+      Civ4Leaders,
+    ],
   ],
   [
     'difficulty level',
     'difficulty',
     (name) => [`${name}.name`],
-    [Civ1Difficulties, Civ2Difficulties, Civ3Difficulties],
+    [Civ1Difficulties, Civ2Difficulties, Civ3Difficulties, Civ4Difficulties],
   ],
   [
     'terrain',
     'world',
     (name) => [`${name}.name`],
-    [Civ1Terrains, Civ2Terrains, Civ3Terrains],
+    [Civ1Terrains, Civ2Terrains, Civ3Terrains, Civ4Terrains],
   ],
   [
     'terrain feature',
     'world',
     (name) => [`Feature.${name}.name`],
-    [Civ1TerrainFeatures, Civ2TerrainFeatures, Civ3TerrainFeatures],
+    [
+      Civ1TerrainFeatures,
+      Civ2TerrainFeatures,
+      Civ3TerrainFeatures,
+      Civ4TerrainFeatures,
+      Civ4Resources,
+    ],
   ],
   [
     'tile improvement',
@@ -167,6 +222,7 @@ const kinds: [string, string, (name: string) => string[], Classes[]][] = [
       Civ1TileImprovements,
       Civ2TileImprovements,
       Civ3TileImprovements,
+      Civ4TileImprovements,
       Civ3Camps,
     ],
   ],
@@ -174,7 +230,7 @@ const kinds: [string, string, (name: string) => string[], Classes[]][] = [
     'unit improvement',
     'unit',
     (name) => [`Improvement.${name}.name`],
-    [Civ3UnitImprovements],
+    [Civ3UnitImprovements, Civ4Promotions],
   ],
 ];
 
