@@ -1,3 +1,4 @@
+import type { PutOffer } from '../lib/offerText';
 import {
   TransportHandledAction,
   TransportTranslatedNotice,
@@ -14,6 +15,7 @@ import {
   offersStandWhile,
   offersTurnEnded,
   offersTurnStarted,
+  openSaidOffers,
 } from '../lib/offers';
 
 // What the worker sends during a game, told to the game's parts and to the page in the order they need it (#2176),
@@ -59,7 +61,7 @@ export type GameFeedPage = {
 };
 
 export type GameFeedPorts = {
-  transport: Pick<Transport, 'receive'>;
+  transport: Pick<Transport, 'receive' | 'send'>;
   state: Pick<
     GameState,
     'applyPatches' | 'data' | 'replace' | 'update' | 'waiting'
@@ -204,6 +206,7 @@ export class GameFeed {
       page,
       render,
       state,
+      transport,
       turn,
       units,
       waiting,
@@ -248,6 +251,16 @@ export class GameFeed {
     // Now rather than next frame: the turn's messages follow straight away, and should open over the new turn, not the
     //  last one.
     render.now();
+
+    if (!observing) {
+      openSaidOffers(
+        state
+          .data()
+          .player.actions.filter(({ _ }) => _ === 'AnswerOffer')
+          .map(({ value }) => value as unknown as PutOffer),
+        transport
+      );
+    }
   }
 }
 

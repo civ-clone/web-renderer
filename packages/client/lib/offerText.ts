@@ -1,5 +1,6 @@
 import { civilizationPlural } from './names';
 import { offerDeals } from './offerDeals';
+import { sayingOf } from './offerSayings';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
 import type { OfferTold } from '@civ-clone/ui-protocol/reports';
 import { t } from 'i18next';
@@ -46,8 +47,9 @@ export const offeredNoticeData = (notification: {
     ? { offered: offeredText(notification.data as OfferTold) }
     : {};
 
-/** "The Romans offer us peace". */
+/** "The Romans offer us peace", or what the game has to say of it. */
 export const offerText = ({ civilization, ...offer }: PutOffer): string =>
+  sayingOf({ civilization, ...offer })?.title ??
   plainText('Offers.put', {
     nation: civilizationPlural(civilization),
     offered: offeredText(offer),

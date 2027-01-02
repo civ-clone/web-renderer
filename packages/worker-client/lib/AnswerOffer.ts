@@ -3,7 +3,8 @@ import type { Keyed } from '../Client/refs';
 import Offer from '@civ-clone/base-diplomacy/Offer';
 import PlayerAction from '@civ-clone/core-player/PlayerAction';
 import Term from '@civ-clone/core-deal/Term';
-import { contributedDealTold } from '../contributions';
+import { contributedDealTold, plainData } from '../contributions';
+import { currentWorkerRules } from '../workerRules';
 import { typeNameOf } from '@civ-clone/core-data-object/DataObject';
 
 /** The kinds of term `offer` has, by name, each once: a treaty is signed by both, and is one thing offered. */
@@ -28,6 +29,10 @@ export class PutOffer extends DataObject implements Keyed {
 
     this.#offer = offer;
     this.addKey('civilization', 'deal', 'kinds');
+
+    if (currentWorkerRules()?.offerSaid?.(offer)) {
+      this.addKey('said');
+    }
   }
 
   override id(): string {
@@ -49,6 +54,11 @@ export class PutOffer extends DataObject implements Keyed {
 
   kinds(): string[] {
     return kindsOf(this.#offer);
+  }
+
+  /** What the rules say of it besides (`WorkerRules.offerSaid`): sent only where there's something. */
+  said() {
+    return plainData(currentWorkerRules()?.offerSaid?.(this.#offer) ?? null);
   }
 
   offer(): Offer {

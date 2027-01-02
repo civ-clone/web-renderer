@@ -67,9 +67,15 @@ export type IntelligenceDetails = {
 
 /**
  * An offer, by the name of the kinds of term it has (`PeaceTerm`). `deal` is what the plugin that made it says is on it,
- *  for its page part to word (`Contribution.offers`), or null for a treaty alone.
+ *  for its page part to word (`Contribution.offers`), or null for a treaty alone. `said` is what
+ *  the rules say of it besides (`WorkerRules.offerSaid`), where they do.
  */
-export type OfferTold = { id: string; kinds: string[]; deal?: unknown };
+export type OfferTold = {
+  id: string;
+  kinds: string[];
+  deal?: unknown;
+  said?: unknown;
+};
 
 /** Offers between the player and another person (#1835). */
 export type OfferKinds = {

@@ -48,6 +48,8 @@ import { promotionTable } from '@civ-clone/civ4/promotions/promotionTable';
 import { religionTable } from '@civ-clone/civ4/religion/religionTable';
 import { rowName, rowWords } from '@civ-clone/ui-deals/words';
 
+import { sayingOf } from '@civ-clone/ui-client/lib/offerSayings';
+
 const failures: string[] = [];
 let checks = 0,
   finished = false;
@@ -470,6 +472,81 @@ const said = (lines: ShownLine[]): unknown[] =>
     [before, wordsKnownByAll()],
     [['Irrigation', 'Mining', 'Roads'], []]
   );
+
+  // What a leader comes to the player with, in words.
+  {
+    const said = (why: string, gives: object[], wants: object[]) =>
+        sayingOf({
+          id: 'Approach-1',
+          civilization: 'Aztec',
+          kinds: [],
+          said: { why, gives, wants },
+        })!,
+      writing = { kind: 'advance', name: 'Writing' },
+      gold = { kind: 'gold', amount: 50 },
+      map = { kind: 'MapsTerm' },
+      zulu = { kind: 'against', name: 'Zulu' };
+
+    expect(
+      'each errand has words of its own',
+      [
+        said('AskForHelp', [], [writing]),
+        said('CivicPressure', [], [{ kind: 'civic', name: 'HereditaryRule' }]),
+        said('DemandTribute', [], [gold]),
+        said('GiveHelp', [writing], []),
+        said('JoinWar', [], [zulu]),
+        said(
+          'OpenBorders',
+          [{ kind: 'RightOfPassageTerm' }],
+          [{ kind: 'RightOfPassageTerm' }]
+        ),
+        said('ReligionPressure', [], [{ kind: 'religion', name: 'Buddhism' }]),
+        said('StopTrading', [], [zulu]),
+        said('TradeMap', [map], [map]),
+        said('TradeTech', [writing, gold], [writing]),
+      ].map(({ title }) => title),
+      [
+        'The Aztecs ask us to give them Writing',
+        'The Aztecs ask us to adopt Hereditary Rule',
+        'The Aztecs demand 50 gold from us',
+        'The Aztecs would give us Writing, for nothing in return',
+        'The Aztecs ask us to join their war against the Zulus',
+        'The Aztecs offer to open their borders to us, if we open ours to them',
+        'The Aztecs ask us to make Buddhism our state religion',
+        'The Aztecs ask us to call off all our agreements with the Zulus',
+        'The Aztecs offer us a map of all they know for a map of all we know',
+        'The Aztecs offer us Writing and 50 gold for Writing',
+      ]
+    );
+    expect(
+      'a demand says what may come of refusing it, and that saying nothing refuses it',
+      said('DemandTribute', [], [gold]),
+      {
+        title: 'The Aztecs demand 50 gold from us',
+        text: [
+          'The Aztecs demand 50 gold from us.',
+          'If we refuse, it may come to war.',
+          'If we say nothing by the end of our turn, they’ll take it for a refusal.',
+        ],
+        accept: 'Give in',
+        decline: 'Refuse',
+      }
+    );
+    expect(
+      'a gift says neither',
+      said('GiveHelp', [writing], []).text.slice(1),
+      [i18next.t('Offers.lapses')]
+    );
+    expect(
+      'what brings Anarchy says so',
+      said(
+        'CivicPressure',
+        [],
+        [{ kind: 'civic', name: 'HereditaryRule', anarchy: 2 }]
+      ).text[1],
+      'It would bring us 2 turns of Anarchy.'
+    );
+  }
 
   {
     const passage = {
