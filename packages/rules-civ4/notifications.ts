@@ -5,9 +5,20 @@ import {
   NotificationContext,
   NotificationTable,
 } from '@civ-clone/ui-worker-client/workerRules';
+import {
+  capturedUnits,
+  unpaidUnit,
+  withdrawnUnits,
+} from '@civ-clone/ui-worker-client/Client/notifications/units';
+import Advance from '@civ-clone/core-science/Advance';
+import CityImprovement from '@civ-clone/core-city-improvement/CityImprovement';
 import City from '@civ-clone/core-city/City';
 import FoundedReligion from '@civ-clone/core-religion/FoundedReligion';
+import { GreatGeneral } from '@civ-clone/civ4/unit/Units';
 import Player from '@civ-clone/core-player/Player';
+import Tile from '@civ-clone/core-world/Tile';
+import Unit from '@civ-clone/core-unit/Unit';
+import Wonder from '@civ-clone/core-wonder/Wonder';
 import { defaultGame } from '@civ-clone/core-game/defaultGame';
 import { typeNameOf } from '@civ-clone/core-data-object/DataObject';
 
@@ -75,6 +86,189 @@ export const notifications: NotificationTable = [
             },
             true
           )
+        : null,
+  ],
+  ['unit:unpaid', unpaidUnit],
+  ['units:captured', capturedUnits],
+  ['units:withdrawn', withdrawnUnits],
+  [
+    'unit:pillaged-gold',
+    (ctx: NotificationContext, unit: Unit, _tile: Tile, gold: number) =>
+      ctx.view.owns(unit.player())
+        ? new Notification('Civ4.pillaged', { unit, gold }, true)
+        : null,
+  ],
+  [
+    'city:culture-grown',
+    (ctx: NotificationContext, city: City) =>
+      ctx.view.owns(city.player())
+        ? new Notification('Civ4.culture-grown', { city }, true)
+        : null,
+  ],
+  [
+    'city:unrest',
+    (ctx: NotificationContext, city: City, admired: Player) =>
+      ctx.view.owns(city.player())
+        ? ctx.hasMet(admired)
+          ? new Notification('Civ4.unrest', { city, player: admired })
+          : new Notification('Civ4.unrest.unmet', { city })
+        : ctx.view.owns(admired)
+        ? new Notification(
+            'Civ4.unrest.theirs',
+            { city, player: city.player() },
+            true
+          )
+        : null,
+  ],
+  // Whoever it's preached to is told of it as it spreads.
+  [
+    'religion:mission',
+    (
+      ctx: NotificationContext,
+      unit: Unit,
+      city: City,
+      religion: FoundedReligion,
+      succeeds: boolean
+    ) =>
+      !ctx.view.owns(unit.player()) ||
+      (succeeds && ctx.view.owns(city.player()))
+        ? null
+        : new Notification(
+            `Civ4.mission.${succeeds ? 'done' : 'failed'}`,
+            { city, religion: nameOf(religion) },
+            true
+          ),
+  ],
+  // What great people do is told in the Great People add-on's words, where it's the same.
+  [
+    'great-people:born',
+    (ctx: NotificationContext, unit: Unit, city: City) =>
+      ctx.view.owns(unit.player())
+        ? new Notification(
+            `GreatPeople.${
+              unit instanceof GreatGeneral ? 'generalBorn' : 'born'
+            }`,
+            { unit, city },
+            true
+          )
+        : null,
+  ],
+  [
+    'great-people:hurried',
+    (ctx: NotificationContext, player: Player, city: City, count: number) =>
+      ctx.view.owns(player)
+        ? new Notification('GreatPeople.hurried', { city, count }, true)
+        : null,
+  ],
+  [
+    'great-people:traded',
+    (ctx: NotificationContext, player: Player, city: City, count: number) =>
+      ctx.view.owns(player)
+        ? new Notification('GreatPeople.traded', { city, count }, true)
+        : null,
+  ],
+  [
+    'great-people:joined',
+    (ctx: NotificationContext, unit: Unit, city: City) =>
+      ctx.view.owns(unit.player())
+        ? new Notification(
+            'GreatPeople.joined',
+            { city, kind: unit.sourceClass().name },
+            true
+          )
+        : null,
+  ],
+  [
+    'great-people:great-work-created',
+    (ctx: NotificationContext, player: Player, city: City) =>
+      ctx.view.owns(player)
+        ? new Notification('Civ4.great-work', { city }, true)
+        : null,
+  ],
+  [
+    'city:bombarded',
+    (ctx: NotificationContext, city: City, unit: Unit, left: number) =>
+      ctx.view.owns(unit.player())
+        ? new Notification(
+            'Civ4.bombarded.theirs',
+            { city, unit, left: Math.round(left) },
+            true
+          )
+        : ctx.view.owns(city.player())
+        ? new Notification('Civ4.bombarded.ours', { city, unit })
+        : null,
+  ],
+  [
+    'great-people:constructed',
+    (
+      ctx: NotificationContext,
+      player: Player,
+      city: City,
+      building: typeof CityImprovement
+    ) =>
+      ctx.view.owns(player)
+        ? new Notification(
+            `Civ4.constructed${
+              Object.prototype.isPrototypeOf.call(Wonder, building)
+                ? '.wonder'
+                : ''
+            }`,
+            { city, building: building.name },
+            true
+          )
+        : null,
+  ],
+  // Learnt outright, it's told of as anything learnt is.
+  [
+    'great-people:discovered',
+    (ctx: NotificationContext, player: Player, advance: typeof Advance) =>
+      ctx.view.owns(player) &&
+      !defaultGame.playerResearch.getByPlayer(player).completed(advance)
+        ? new Notification('Civ4.discovered', { advance: advance.name }, true)
+        : null,
+  ],
+  [
+    'great-people:led',
+    (ctx: NotificationContext, player: Player, unit: Unit) =>
+      ctx.view.owns(player)
+        ? new Notification('Civ4.led', { unit }, true)
+        : null,
+  ],
+  [
+    'great-people:first-to-learn',
+    (ctx: NotificationContext, player: Player, advance: typeof Advance) =>
+      ctx.view.owns(player)
+        ? new Notification(
+            'Civ4.first-to-learn',
+            { advance: advance.name },
+            true
+          )
+        : null,
+  ],
+  [
+    'great-people:golden-age-started',
+    (
+      ctx: NotificationContext,
+      player: Player,
+      _cause: string,
+      count: number,
+      extended: boolean
+    ) =>
+      ctx.view.owns(player)
+        ? new Notification(
+            `Civ4.golden-age.${extended ? 'extended' : 'started'}`,
+            { count },
+            true
+          )
+        : ctx.hasMet(player) && !extended
+        ? new Notification('Civ4.golden-age.theirs', { player }, true)
+        : null,
+  ],
+  [
+    'great-people:golden-age-ended',
+    (ctx: NotificationContext, player: Player) =>
+      ctx.view.owns(player)
+        ? new Notification('Civ4.golden-age.ended', {}, true)
         : null,
   ],
 ];

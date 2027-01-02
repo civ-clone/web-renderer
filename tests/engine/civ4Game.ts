@@ -155,7 +155,7 @@ const playOn = async (file: string): Promise<void> => {
     return;
   }
 
-  await ask('choosePluginSet', { id: 'civ4', addOns: [] });
+  await ask('choosePluginSet', { id: 'civ4', addOns: ['civilizations'] });
 
   Object.entries({
     width: 40,
@@ -163,7 +163,8 @@ const playOn = async (file: string): Promise<void> => {
     difficulty: 'Noble',
     seats: [
       { kind: 'human', civilization: 'Roman' },
-      { kind: 'computer' },
+      // The add-on's.
+      { kind: 'computer', civilization: 'Brazilian' },
       { kind: 'computer' },
     ],
   }).forEach(([name, value]) => receivers.get('setOption')!({ name, value }));
@@ -178,6 +179,14 @@ const playOn = async (file: string): Promise<void> => {
   // One to take up, which they may not come by themselves.
   foundReligion(player, religionTable[0]!, defaultGame);
   await until(`turn ${TURNS}`, () => turns >= TURNS || failures.length > 20);
+
+  if (
+    !defaultGame.players
+      .entries()
+      .some((player) => player.civilization().constructor.name === 'Brazilian')
+  ) {
+    failures.push("the add-on's civilization isn't in the game");
+  }
 
   // What the reports ask for.
   for (const question of [

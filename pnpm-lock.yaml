@@ -644,17 +644,20 @@ importers:
         specifier: github:civ-clone/civ4#60278dcdd58abf3768f1c337f99435973b0f251f
         version: https://codeload.github.com/civ-clone/civ4/tar.gz/60278dcdd58abf3768f1c337f99435973b0f251f(072637ebc3ffe549cb77caa2b30d807b)
       '@civ-clone/civilizations':
-        specifier: github:civ-clone/plugin-civilizations#92f4593fc741c572a78abb58ea6eab823f04fc14&path:/packages/civilizations
-        version: https://codeload.github.com/civ-clone/plugin-civilizations/tar.gz/92f4593fc741c572a78abb58ea6eab823f04fc14#path:/packages/civilizations(a1701f7ec69b23f73cd355454de5d7ee)
+        specifier: github:civ-clone/plugin-civilizations#2fec8e891eca1f442053197e860633aca0bb79f8&path:/packages/civilizations
+        version: https://codeload.github.com/civ-clone/plugin-civilizations/tar.gz/2fec8e891eca1f442053197e860633aca0bb79f8#path:/packages/civilizations(a1701f7ec69b23f73cd355454de5d7ee)
       '@civ-clone/civilizations-civ1':
-        specifier: github:civ-clone/plugin-civilizations#92f4593fc741c572a78abb58ea6eab823f04fc14&path:/packages/civilizations-civ1
-        version: https://codeload.github.com/civ-clone/plugin-civilizations/tar.gz/92f4593fc741c572a78abb58ea6eab823f04fc14#path:/packages/civilizations-civ1(b1ead8337f05eb142ad6b6c957943413)
+        specifier: github:civ-clone/plugin-civilizations#2fec8e891eca1f442053197e860633aca0bb79f8&path:/packages/civilizations-civ1
+        version: https://codeload.github.com/civ-clone/plugin-civilizations/tar.gz/2fec8e891eca1f442053197e860633aca0bb79f8#path:/packages/civilizations-civ1(c49e6b36589388d0a260b3bf3d151a38)
       '@civ-clone/civilizations-civ2':
-        specifier: github:civ-clone/plugin-civilizations#92f4593fc741c572a78abb58ea6eab823f04fc14&path:/packages/civilizations-civ2
-        version: https://codeload.github.com/civ-clone/plugin-civilizations/tar.gz/92f4593fc741c572a78abb58ea6eab823f04fc14#path:/packages/civilizations-civ2(26ff664b93c66047782cafdd5b921bb7)
+        specifier: github:civ-clone/plugin-civilizations#2fec8e891eca1f442053197e860633aca0bb79f8&path:/packages/civilizations-civ2
+        version: https://codeload.github.com/civ-clone/plugin-civilizations/tar.gz/2fec8e891eca1f442053197e860633aca0bb79f8#path:/packages/civilizations-civ2(468fae07509c7d3bf82c4ceab0d1988d)
       '@civ-clone/civilizations-civ3':
-        specifier: github:civ-clone/plugin-civilizations#92f4593fc741c572a78abb58ea6eab823f04fc14&path:/packages/civilizations-civ3
-        version: https://codeload.github.com/civ-clone/plugin-civilizations/tar.gz/92f4593fc741c572a78abb58ea6eab823f04fc14#path:/packages/civilizations-civ3(6bd12b1a1f790bb1d9ee4f008b96474c)
+        specifier: github:civ-clone/plugin-civilizations#2fec8e891eca1f442053197e860633aca0bb79f8&path:/packages/civilizations-civ3
+        version: https://codeload.github.com/civ-clone/plugin-civilizations/tar.gz/2fec8e891eca1f442053197e860633aca0bb79f8#path:/packages/civilizations-civ3(5a74fe4bd44cfe913e2071b6fbcdec6a)
+      '@civ-clone/civilizations-civ4':
+        specifier: github:civ-clone/plugin-civilizations#2fec8e891eca1f442053197e860633aca0bb79f8&path:/packages/civilizations-civ4
+        version: https://codeload.github.com/civ-clone/plugin-civilizations/tar.gz/2fec8e891eca1f442053197e860633aca0bb79f8#path:/packages/civilizations-civ4(755c37e35aa26dd4414459f49ea147db)
       '@civ-clone/core-agreement':
         specifier: ^0.1.0
         version: 0.1.0
@@ -836,20 +839,20 @@ importers:
         specifier: github:civ-clone/plugin-deals#3e9a678a0fc127bc64373914735792d67dae2394&path:/packages/deals-civ3
         version: https://codeload.github.com/civ-clone/plugin-deals/tar.gz/3e9a678a0fc127bc64373914735792d67dae2394#path:/packages/deals-civ3(7f8f789d1755a5b6ac6e18c6e46fc8c1)
       '@civ-clone/great-people':
-        specifier: github:civ-clone/plugin-great-people#3fe871faaf0b54d7b2651c6896cdade956cb0f27&path:/packages/great-people
-        version: https://codeload.github.com/civ-clone/plugin-great-people/tar.gz/3fe871faaf0b54d7b2651c6896cdade956cb0f27#path:/packages/great-people(b67186556988fec994bb4ad80fa3359b)
+        specifier: github:civ-clone/plugin-great-people#ea9b36cc67fc326362008b499cc267673720a670&path:/packages/great-people
+        version: https://codeload.github.com/civ-clone/plugin-great-people/tar.gz/ea9b36cc67fc326362008b499cc267673720a670#path:/packages/great-people(b67186556988fec994bb4ad80fa3359b)
       '@civ-clone/great-people-civ1':
-        specifier: github:civ-clone/plugin-great-people#3fe871faaf0b54d7b2651c6896cdade956cb0f27&path:/packages/great-people-civ1
-        version: https://codeload.github.com/civ-clone/plugin-great-people/tar.gz/3fe871faaf0b54d7b2651c6896cdade956cb0f27#path:/packages/great-people-civ1(538511a42636863450c6037943601b92)
+        specifier: github:civ-clone/plugin-great-people#ea9b36cc67fc326362008b499cc267673720a670&path:/packages/great-people-civ1
+        version: https://codeload.github.com/civ-clone/plugin-great-people/tar.gz/ea9b36cc67fc326362008b499cc267673720a670#path:/packages/great-people-civ1(e88821123cb00e3e53b89574e422e5fb)
       '@civ-clone/great-people-civ2':
-        specifier: github:civ-clone/plugin-great-people#3fe871faaf0b54d7b2651c6896cdade956cb0f27&path:/packages/great-people-civ2
-        version: https://codeload.github.com/civ-clone/plugin-great-people/tar.gz/3fe871faaf0b54d7b2651c6896cdade956cb0f27#path:/packages/great-people-civ2(d5259391926bb5efbc8cac528247a359)
+        specifier: github:civ-clone/plugin-great-people#ea9b36cc67fc326362008b499cc267673720a670&path:/packages/great-people-civ2
+        version: https://codeload.github.com/civ-clone/plugin-great-people/tar.gz/ea9b36cc67fc326362008b499cc267673720a670#path:/packages/great-people-civ2(c46ea47a29f35946bfdfe9687061cd92)
       '@civ-clone/great-people-culture':
-        specifier: github:civ-clone/plugin-great-people#3fe871faaf0b54d7b2651c6896cdade956cb0f27&path:/packages/great-people-culture
-        version: https://codeload.github.com/civ-clone/plugin-great-people/tar.gz/3fe871faaf0b54d7b2651c6896cdade956cb0f27#path:/packages/great-people-culture(4c7fe1c8d69211c37ce609fa510b7472)
+        specifier: github:civ-clone/plugin-great-people#ea9b36cc67fc326362008b499cc267673720a670&path:/packages/great-people-culture
+        version: https://codeload.github.com/civ-clone/plugin-great-people/tar.gz/ea9b36cc67fc326362008b499cc267673720a670#path:/packages/great-people-culture(4290d38051c62c826d4b04e6e475e933)
       '@civ-clone/great-people-promotions':
-        specifier: github:civ-clone/plugin-great-people#3fe871faaf0b54d7b2651c6896cdade956cb0f27&path:/packages/great-people-promotions
-        version: https://codeload.github.com/civ-clone/plugin-great-people/tar.gz/3fe871faaf0b54d7b2651c6896cdade956cb0f27#path:/packages/great-people-promotions(47346fb524b225c434c9f553bf42bfa2)
+        specifier: github:civ-clone/plugin-great-people#ea9b36cc67fc326362008b499cc267673720a670&path:/packages/great-people-promotions
+        version: https://codeload.github.com/civ-clone/plugin-great-people/tar.gz/ea9b36cc67fc326362008b499cc267673720a670#path:/packages/great-people-promotions(b538b0ab9a2c56421ff018962c1bc2db)
       '@civ-clone/leonardos-workshop':
         specifier: github:civ-clone/plugin-upgrades#aeda4f327abbb0d7d87d8d30620c0ec702eb5324&path:/packages/leonardos-workshop
         version: https://codeload.github.com/civ-clone/plugin-upgrades/tar.gz/aeda4f327abbb0d7d87d8d30620c0ec702eb5324#path:/packages/leonardos-workshop(f0aaa728874251c5ddeff28560e38df1)
@@ -971,8 +974,8 @@ importers:
         specifier: github:civ-clone/plugin-city-states#69483019686cb68a526c2b9873a95a1bc0b084d6&path:/packages/ui-city-states
         version: https://codeload.github.com/civ-clone/plugin-city-states/tar.gz/69483019686cb68a526c2b9873a95a1bc0b084d6#path:/packages/ui-city-states(659e1e596f48a7ad5f3c403a3f78e186)
       '@civ-clone/ui-civilizations':
-        specifier: github:civ-clone/plugin-civilizations#92f4593fc741c572a78abb58ea6eab823f04fc14&path:/packages/ui-civilizations
-        version: https://codeload.github.com/civ-clone/plugin-civilizations/tar.gz/92f4593fc741c572a78abb58ea6eab823f04fc14#path:/packages/ui-civilizations(4bbd56f0cba14fb34a4f6aa734100613)
+        specifier: github:civ-clone/plugin-civilizations#2fec8e891eca1f442053197e860633aca0bb79f8&path:/packages/ui-civilizations
+        version: https://codeload.github.com/civ-clone/plugin-civilizations/tar.gz/2fec8e891eca1f442053197e860633aca0bb79f8#path:/packages/ui-civilizations(7f436abf4269eaa817cb0ac6600da87a)
       '@civ-clone/ui-client':
         specifier: workspace:*
         version: link:packages/client
@@ -1019,8 +1022,8 @@ importers:
         specifier: workspace:*
         version: link:packages/game
       '@civ-clone/ui-great-people':
-        specifier: github:civ-clone/plugin-great-people#3fe871faaf0b54d7b2651c6896cdade956cb0f27&path:/packages/ui-great-people
-        version: https://codeload.github.com/civ-clone/plugin-great-people/tar.gz/3fe871faaf0b54d7b2651c6896cdade956cb0f27#path:/packages/ui-great-people(513132601bfc633bedfdc84a0fcfb820)
+        specifier: github:civ-clone/plugin-great-people#ea9b36cc67fc326362008b499cc267673720a670&path:/packages/ui-great-people
+        version: https://codeload.github.com/civ-clone/plugin-great-people/tar.gz/ea9b36cc67fc326362008b499cc267673720a670#path:/packages/ui-great-people(2622e29d95393c8c109f2caaac466932)
       '@civ-clone/ui-hud':
         specifier: workspace:*
         version: link:packages/hud
@@ -4843,8 +4846,8 @@ packages:
       '@civ-clone/library-science': ^0.1.1
       '@civ-clone/library-unit': ^0.1.19
 
-  '@civ-clone/civilizations-civ1@https://codeload.github.com/civ-clone/plugin-civilizations/tar.gz/92f4593fc741c572a78abb58ea6eab823f04fc14#path:/packages/civilizations-civ1':
-    resolution: {gitHosted: true, integrity: sha512-+toCu/J9Z6Nvjhk0663AyDyvqTw4MLCP52zRs/k2oIqjA3imLRxokZPEtIP1fC9yn34R99vSzBvTTr91AuyhgQ==, path: /packages/civilizations-civ1, tarball: https://codeload.github.com/civ-clone/plugin-civilizations/tar.gz/92f4593fc741c572a78abb58ea6eab823f04fc14}
+  '@civ-clone/civilizations-civ1@https://codeload.github.com/civ-clone/plugin-civilizations/tar.gz/2fec8e891eca1f442053197e860633aca0bb79f8#path:/packages/civilizations-civ1':
+    resolution: {gitHosted: true, integrity: sha512-HA7jTfAvMQGwNp/47RqB7YGRnfR6lsgY+xX0UeurPHhWU6DCMZm/Fk1fNlrEyyYuJW53mCj7lQp3hKbRjRBDhQ==, path: /packages/civilizations-civ1, tarball: https://codeload.github.com/civ-clone/plugin-civilizations/tar.gz/2fec8e891eca1f442053197e860633aca0bb79f8}
     version: 0.5.0
     peerDependencies:
       '@civ-clone/base-civilizations': ^0.1.2
@@ -4854,8 +4857,8 @@ packages:
       '@civ-clone/core-civilization': ^0.1.9
       '@civ-clone/core-rule': ^0.1.13
 
-  '@civ-clone/civilizations-civ2@https://codeload.github.com/civ-clone/plugin-civilizations/tar.gz/92f4593fc741c572a78abb58ea6eab823f04fc14#path:/packages/civilizations-civ2':
-    resolution: {gitHosted: true, integrity: sha512-+toCu/J9Z6Nvjhk0663AyDyvqTw4MLCP52zRs/k2oIqjA3imLRxokZPEtIP1fC9yn34R99vSzBvTTr91AuyhgQ==, path: /packages/civilizations-civ2, tarball: https://codeload.github.com/civ-clone/plugin-civilizations/tar.gz/92f4593fc741c572a78abb58ea6eab823f04fc14}
+  '@civ-clone/civilizations-civ2@https://codeload.github.com/civ-clone/plugin-civilizations/tar.gz/2fec8e891eca1f442053197e860633aca0bb79f8#path:/packages/civilizations-civ2':
+    resolution: {gitHosted: true, integrity: sha512-HA7jTfAvMQGwNp/47RqB7YGRnfR6lsgY+xX0UeurPHhWU6DCMZm/Fk1fNlrEyyYuJW53mCj7lQp3hKbRjRBDhQ==, path: /packages/civilizations-civ2, tarball: https://codeload.github.com/civ-clone/plugin-civilizations/tar.gz/2fec8e891eca1f442053197e860633aca0bb79f8}
     version: 0.5.0
     peerDependencies:
       '@civ-clone/base-civilizations': ^0.1.2
@@ -4866,8 +4869,8 @@ packages:
       '@civ-clone/core-rule': ^0.1.13
       '@civ-clone/core-world-generator': ^0.1.12
 
-  '@civ-clone/civilizations-civ3@https://codeload.github.com/civ-clone/plugin-civilizations/tar.gz/92f4593fc741c572a78abb58ea6eab823f04fc14#path:/packages/civilizations-civ3':
-    resolution: {gitHosted: true, integrity: sha512-+toCu/J9Z6Nvjhk0663AyDyvqTw4MLCP52zRs/k2oIqjA3imLRxokZPEtIP1fC9yn34R99vSzBvTTr91AuyhgQ==, path: /packages/civilizations-civ3, tarball: https://codeload.github.com/civ-clone/plugin-civilizations/tar.gz/92f4593fc741c572a78abb58ea6eab823f04fc14}
+  '@civ-clone/civilizations-civ3@https://codeload.github.com/civ-clone/plugin-civilizations/tar.gz/2fec8e891eca1f442053197e860633aca0bb79f8#path:/packages/civilizations-civ3':
+    resolution: {gitHosted: true, integrity: sha512-HA7jTfAvMQGwNp/47RqB7YGRnfR6lsgY+xX0UeurPHhWU6DCMZm/Fk1fNlrEyyYuJW53mCj7lQp3hKbRjRBDhQ==, path: /packages/civilizations-civ3, tarball: https://codeload.github.com/civ-clone/plugin-civilizations/tar.gz/2fec8e891eca1f442053197e860633aca0bb79f8}
     version: 0.5.0
     peerDependencies:
       '@civ-clone/base-civilizations': ^0.1.2
@@ -4877,8 +4880,17 @@ packages:
       '@civ-clone/core-government': ^0.1.7
       '@civ-clone/core-science': ^0.1.11
 
-  '@civ-clone/civilizations@https://codeload.github.com/civ-clone/plugin-civilizations/tar.gz/92f4593fc741c572a78abb58ea6eab823f04fc14#path:/packages/civilizations':
-    resolution: {gitHosted: true, integrity: sha512-+toCu/J9Z6Nvjhk0663AyDyvqTw4MLCP52zRs/k2oIqjA3imLRxokZPEtIP1fC9yn34R99vSzBvTTr91AuyhgQ==, path: /packages/civilizations, tarball: https://codeload.github.com/civ-clone/plugin-civilizations/tar.gz/92f4593fc741c572a78abb58ea6eab823f04fc14}
+  '@civ-clone/civilizations-civ4@https://codeload.github.com/civ-clone/plugin-civilizations/tar.gz/2fec8e891eca1f442053197e860633aca0bb79f8#path:/packages/civilizations-civ4':
+    resolution: {gitHosted: true, integrity: sha512-HA7jTfAvMQGwNp/47RqB7YGRnfR6lsgY+xX0UeurPHhWU6DCMZm/Fk1fNlrEyyYuJW53mCj7lQp3hKbRjRBDhQ==, path: /packages/civilizations-civ4, tarball: https://codeload.github.com/civ-clone/plugin-civilizations/tar.gz/2fec8e891eca1f442053197e860633aca0bb79f8}
+    version: 0.5.0
+    peerDependencies:
+      '@civ-clone/base-civilizations': ^0.1.2
+      '@civ-clone/civ4': '*'
+      '@civ-clone/civilizations': ^0.5.0
+      '@civ-clone/core-civilization': ^0.1.9
+
+  '@civ-clone/civilizations@https://codeload.github.com/civ-clone/plugin-civilizations/tar.gz/2fec8e891eca1f442053197e860633aca0bb79f8#path:/packages/civilizations':
+    resolution: {gitHosted: true, integrity: sha512-HA7jTfAvMQGwNp/47RqB7YGRnfR6lsgY+xX0UeurPHhWU6DCMZm/Fk1fNlrEyyYuJW53mCj7lQp3hKbRjRBDhQ==, path: /packages/civilizations, tarball: https://codeload.github.com/civ-clone/plugin-civilizations/tar.gz/2fec8e891eca1f442053197e860633aca0bb79f8}
     version: 0.5.0
     peerDependencies:
       '@civ-clone/base-civilization-american': ^0.1.3
@@ -5299,8 +5311,8 @@ packages:
       '@civ-clone/core-unit': ^0.1.36
       '@civ-clone/library-diplomacy': ^0.1.11
 
-  '@civ-clone/great-people-civ1@https://codeload.github.com/civ-clone/plugin-great-people/tar.gz/3fe871faaf0b54d7b2651c6896cdade956cb0f27#path:/packages/great-people-civ1':
-    resolution: {gitHosted: true, path: /packages/great-people-civ1, tarball: https://codeload.github.com/civ-clone/plugin-great-people/tar.gz/3fe871faaf0b54d7b2651c6896cdade956cb0f27}
+  '@civ-clone/great-people-civ1@https://codeload.github.com/civ-clone/plugin-great-people/tar.gz/ea9b36cc67fc326362008b499cc267673720a670#path:/packages/great-people-civ1':
+    resolution: {gitHosted: true, integrity: sha512-V63PlfivfarqWnIfF04AmbJcwh0//plQF++DnBzc8TQwoRNarpxXKqIGhy5RMlPy1vNtfVr+0zxj9O72Ku/LoQ==, path: /packages/great-people-civ1, tarball: https://codeload.github.com/civ-clone/plugin-great-people/tar.gz/ea9b36cc67fc326362008b499cc267673720a670}
     version: 0.1.3
     peerDependencies:
       '@civ-clone/base-city-happiness': '*'
@@ -5323,8 +5335,8 @@ packages:
       '@civ-clone/great-people': ^0.1.4
       '@civ-clone/library-city': ^0.1.5
 
-  '@civ-clone/great-people-civ2@https://codeload.github.com/civ-clone/plugin-great-people/tar.gz/3fe871faaf0b54d7b2651c6896cdade956cb0f27#path:/packages/great-people-civ2':
-    resolution: {gitHosted: true, path: /packages/great-people-civ2, tarball: https://codeload.github.com/civ-clone/plugin-great-people/tar.gz/3fe871faaf0b54d7b2651c6896cdade956cb0f27}
+  '@civ-clone/great-people-civ2@https://codeload.github.com/civ-clone/plugin-great-people/tar.gz/ea9b36cc67fc326362008b499cc267673720a670#path:/packages/great-people-civ2':
+    resolution: {gitHosted: true, integrity: sha512-V63PlfivfarqWnIfF04AmbJcwh0//plQF++DnBzc8TQwoRNarpxXKqIGhy5RMlPy1vNtfVr+0zxj9O72Ku/LoQ==, path: /packages/great-people-civ2, tarball: https://codeload.github.com/civ-clone/plugin-great-people/tar.gz/ea9b36cc67fc326362008b499cc267673720a670}
     version: 0.1.3
     peerDependencies:
       '@civ-clone/base-city-yield-gold': ^0.1.1
@@ -5348,8 +5360,8 @@ packages:
       '@civ-clone/core-yield': ^0.1.6
       '@civ-clone/great-people': ^0.1.4
 
-  '@civ-clone/great-people-culture@https://codeload.github.com/civ-clone/plugin-great-people/tar.gz/3fe871faaf0b54d7b2651c6896cdade956cb0f27#path:/packages/great-people-culture':
-    resolution: {gitHosted: true, path: /packages/great-people-culture, tarball: https://codeload.github.com/civ-clone/plugin-great-people/tar.gz/3fe871faaf0b54d7b2651c6896cdade956cb0f27}
+  '@civ-clone/great-people-culture@https://codeload.github.com/civ-clone/plugin-great-people/tar.gz/ea9b36cc67fc326362008b499cc267673720a670#path:/packages/great-people-culture':
+    resolution: {gitHosted: true, integrity: sha512-V63PlfivfarqWnIfF04AmbJcwh0//plQF++DnBzc8TQwoRNarpxXKqIGhy5RMlPy1vNtfVr+0zxj9O72Ku/LoQ==, path: /packages/great-people-culture, tarball: https://codeload.github.com/civ-clone/plugin-great-people/tar.gz/ea9b36cc67fc326362008b499cc267673720a670}
     version: 0.1.0
     peerDependencies:
       '@civ-clone/base-golden-age': ^0.1.1
@@ -5368,8 +5380,8 @@ packages:
       '@civ-clone/culture': ^0.1.0
       '@civ-clone/great-people': ^0.1.6
 
-  '@civ-clone/great-people-promotions@https://codeload.github.com/civ-clone/plugin-great-people/tar.gz/3fe871faaf0b54d7b2651c6896cdade956cb0f27#path:/packages/great-people-promotions':
-    resolution: {gitHosted: true, path: /packages/great-people-promotions, tarball: https://codeload.github.com/civ-clone/plugin-great-people/tar.gz/3fe871faaf0b54d7b2651c6896cdade956cb0f27}
+  '@civ-clone/great-people-promotions@https://codeload.github.com/civ-clone/plugin-great-people/tar.gz/ea9b36cc67fc326362008b499cc267673720a670#path:/packages/great-people-promotions':
+    resolution: {gitHosted: true, integrity: sha512-V63PlfivfarqWnIfF04AmbJcwh0//plQF++DnBzc8TQwoRNarpxXKqIGhy5RMlPy1vNtfVr+0zxj9O72Ku/LoQ==, path: /packages/great-people-promotions, tarball: https://codeload.github.com/civ-clone/plugin-great-people/tar.gz/ea9b36cc67fc326362008b499cc267673720a670}
     version: 0.1.0
     peerDependencies:
       '@civ-clone/base-great-general': ^0.1.0
@@ -5382,8 +5394,8 @@ packages:
       '@civ-clone/great-people': ^0.1.0
       '@civ-clone/promotions': ^0.1.0
 
-  '@civ-clone/great-people@https://codeload.github.com/civ-clone/plugin-great-people/tar.gz/3fe871faaf0b54d7b2651c6896cdade956cb0f27#path:/packages/great-people':
-    resolution: {gitHosted: true, path: /packages/great-people, tarball: https://codeload.github.com/civ-clone/plugin-great-people/tar.gz/3fe871faaf0b54d7b2651c6896cdade956cb0f27}
+  '@civ-clone/great-people@https://codeload.github.com/civ-clone/plugin-great-people/tar.gz/ea9b36cc67fc326362008b499cc267673720a670#path:/packages/great-people':
+    resolution: {gitHosted: true, integrity: sha512-V63PlfivfarqWnIfF04AmbJcwh0//plQF++DnBzc8TQwoRNarpxXKqIGhy5RMlPy1vNtfVr+0zxj9O72Ku/LoQ==, path: /packages/great-people, tarball: https://codeload.github.com/civ-clone/plugin-great-people/tar.gz/ea9b36cc67fc326362008b499cc267673720a670}
     version: 0.1.7
     peerDependencies:
       '@civ-clone/base-golden-age': ^0.1.1
@@ -5948,8 +5960,8 @@ packages:
       '@civ-clone/ui-worker-client': '*'
       i18next: '*'
 
-  '@civ-clone/ui-civilizations@https://codeload.github.com/civ-clone/plugin-civilizations/tar.gz/92f4593fc741c572a78abb58ea6eab823f04fc14#path:/packages/ui-civilizations':
-    resolution: {gitHosted: true, integrity: sha512-+toCu/J9Z6Nvjhk0663AyDyvqTw4MLCP52zRs/k2oIqjA3imLRxokZPEtIP1fC9yn34R99vSzBvTTr91AuyhgQ==, path: /packages/ui-civilizations, tarball: https://codeload.github.com/civ-clone/plugin-civilizations/tar.gz/92f4593fc741c572a78abb58ea6eab823f04fc14}
+  '@civ-clone/ui-civilizations@https://codeload.github.com/civ-clone/plugin-civilizations/tar.gz/2fec8e891eca1f442053197e860633aca0bb79f8#path:/packages/ui-civilizations':
+    resolution: {gitHosted: true, integrity: sha512-HA7jTfAvMQGwNp/47RqB7YGRnfR6lsgY+xX0UeurPHhWU6DCMZm/Fk1fNlrEyyYuJW53mCj7lQp3hKbRjRBDhQ==, path: /packages/ui-civilizations, tarball: https://codeload.github.com/civ-clone/plugin-civilizations/tar.gz/2fec8e891eca1f442053197e860633aca0bb79f8}
     version: 0.5.0
     peerDependencies:
       '@civ-clone/base-civilizations': ^0.1.2
@@ -6000,9 +6012,9 @@ packages:
       '@dom111/element': '*'
       i18next: '*'
 
-  '@civ-clone/ui-great-people@https://codeload.github.com/civ-clone/plugin-great-people/tar.gz/3fe871faaf0b54d7b2651c6896cdade956cb0f27#path:/packages/ui-great-people':
-    resolution: {gitHosted: true, path: /packages/ui-great-people, tarball: https://codeload.github.com/civ-clone/plugin-great-people/tar.gz/3fe871faaf0b54d7b2651c6896cdade956cb0f27}
-    version: 0.1.10
+  '@civ-clone/ui-great-people@https://codeload.github.com/civ-clone/plugin-great-people/tar.gz/ea9b36cc67fc326362008b499cc267673720a670#path:/packages/ui-great-people':
+    resolution: {gitHosted: true, integrity: sha512-V63PlfivfarqWnIfF04AmbJcwh0//plQF++DnBzc8TQwoRNarpxXKqIGhy5RMlPy1vNtfVr+0zxj9O72Ku/LoQ==, path: /packages/ui-great-people, tarball: https://codeload.github.com/civ-clone/plugin-great-people/tar.gz/ea9b36cc67fc326362008b499cc267673720a670}
+    version: 0.1.11
     peerDependencies:
       '@civ-clone/base-golden-age': ^0.1.1
       '@civ-clone/base-great-improvement': ^0.1.0
@@ -13854,35 +13866,42 @@ snapshots:
       '@civ-clone/library-science': 0.1.1
       '@civ-clone/library-unit': 0.1.19(@civ-clone/core-unit-promotion@0.1.3(@civ-clone/core-rule@0.1.15)(@civ-clone/core-unit-improvement@0.1.4)(@civ-clone/core-unit@0.1.43)(@civ-clone/core-yield@0.1.6))
 
-  '@civ-clone/civilizations-civ1@https://codeload.github.com/civ-clone/plugin-civilizations/tar.gz/92f4593fc741c572a78abb58ea6eab823f04fc14#path:/packages/civilizations-civ1(b1ead8337f05eb142ad6b6c957943413)':
+  '@civ-clone/civilizations-civ1@https://codeload.github.com/civ-clone/plugin-civilizations/tar.gz/2fec8e891eca1f442053197e860633aca0bb79f8#path:/packages/civilizations-civ1(c49e6b36589388d0a260b3bf3d151a38)':
     dependencies:
       '@civ-clone/base-civilizations': 0.1.3(@civ-clone/base-civilization-american@0.1.3)(@civ-clone/base-civilization-australian@0.1.1)(@civ-clone/base-civilization-babylonian@0.1.2)(@civ-clone/base-civilization-brazilian@0.1.1)(@civ-clone/base-civilization-carthaginian@0.1.0)(@civ-clone/base-civilization-celtic@0.1.0)(@civ-clone/base-civilization-chinese@0.1.3)(@civ-clone/base-civilization-egyptian@0.1.2)(@civ-clone/base-civilization-english@0.1.1)(@civ-clone/base-civilization-ethiopian@0.1.1)(@civ-clone/base-civilization-french@0.1.3)(@civ-clone/base-civilization-german@0.1.2)(@civ-clone/base-civilization-greek@0.1.4)(@civ-clone/base-civilization-indian@0.1.5)(@civ-clone/base-civilization-mongol@0.1.3)(@civ-clone/base-civilization-persian@0.1.0)(@civ-clone/base-civilization-roman@0.1.4)(@civ-clone/base-civilization-russian@0.1.2)(@civ-clone/base-civilization-sioux@0.1.1)(@civ-clone/base-civilization-spanish@0.2.0)(@civ-clone/core-civilization@0.1.11)
       '@civ-clone/civ1-civilization': https://codeload.github.com/civ-clone/civ1-civilization/tar.gz/861eabf5e0fbd527dd829bb10cd38f11a8f42ffc
       '@civ-clone/civ1-earth-generator': https://codeload.github.com/civ-clone/civ1-earth-generator/tar.gz/d1f170866274a2650cc7b35d57804679464e4173
-      '@civ-clone/civilizations': https://codeload.github.com/civ-clone/plugin-civilizations/tar.gz/92f4593fc741c572a78abb58ea6eab823f04fc14#path:/packages/civilizations(a1701f7ec69b23f73cd355454de5d7ee)
+      '@civ-clone/civilizations': https://codeload.github.com/civ-clone/plugin-civilizations/tar.gz/2fec8e891eca1f442053197e860633aca0bb79f8#path:/packages/civilizations(a1701f7ec69b23f73cd355454de5d7ee)
       '@civ-clone/core-civilization': 0.1.11
       '@civ-clone/core-rule': 0.1.15
 
-  '@civ-clone/civilizations-civ2@https://codeload.github.com/civ-clone/plugin-civilizations/tar.gz/92f4593fc741c572a78abb58ea6eab823f04fc14#path:/packages/civilizations-civ2(26ff664b93c66047782cafdd5b921bb7)':
+  '@civ-clone/civilizations-civ2@https://codeload.github.com/civ-clone/plugin-civilizations/tar.gz/2fec8e891eca1f442053197e860633aca0bb79f8#path:/packages/civilizations-civ2(468fae07509c7d3bf82c4ceab0d1988d)':
     dependencies:
       '@civ-clone/base-civilizations': 0.1.3(@civ-clone/base-civilization-american@0.1.3)(@civ-clone/base-civilization-australian@0.1.1)(@civ-clone/base-civilization-babylonian@0.1.2)(@civ-clone/base-civilization-brazilian@0.1.1)(@civ-clone/base-civilization-carthaginian@0.1.0)(@civ-clone/base-civilization-celtic@0.1.0)(@civ-clone/base-civilization-chinese@0.1.3)(@civ-clone/base-civilization-egyptian@0.1.2)(@civ-clone/base-civilization-english@0.1.1)(@civ-clone/base-civilization-ethiopian@0.1.1)(@civ-clone/base-civilization-french@0.1.3)(@civ-clone/base-civilization-german@0.1.2)(@civ-clone/base-civilization-greek@0.1.4)(@civ-clone/base-civilization-indian@0.1.5)(@civ-clone/base-civilization-mongol@0.1.3)(@civ-clone/base-civilization-persian@0.1.0)(@civ-clone/base-civilization-roman@0.1.4)(@civ-clone/base-civilization-russian@0.1.2)(@civ-clone/base-civilization-sioux@0.1.1)(@civ-clone/base-civilization-spanish@0.2.0)(@civ-clone/core-civilization@0.1.11)
       '@civ-clone/civ2-civilization': https://codeload.github.com/civ-clone/civ2-civilization/tar.gz/503d245082742ab769beb5dc52e7828991a515b0
       '@civ-clone/civ2-earth-generator': https://codeload.github.com/civ-clone/civ2-earth-generator/tar.gz/edcfeaa252af489ccfb13b66d619eb426dbe04ee
-      '@civ-clone/civilizations': https://codeload.github.com/civ-clone/plugin-civilizations/tar.gz/92f4593fc741c572a78abb58ea6eab823f04fc14#path:/packages/civilizations(a1701f7ec69b23f73cd355454de5d7ee)
+      '@civ-clone/civilizations': https://codeload.github.com/civ-clone/plugin-civilizations/tar.gz/2fec8e891eca1f442053197e860633aca0bb79f8#path:/packages/civilizations(a1701f7ec69b23f73cd355454de5d7ee)
       '@civ-clone/core-civilization': 0.1.11
       '@civ-clone/core-rule': 0.1.15
       '@civ-clone/core-world-generator': 0.1.14
 
-  '@civ-clone/civilizations-civ3@https://codeload.github.com/civ-clone/plugin-civilizations/tar.gz/92f4593fc741c572a78abb58ea6eab823f04fc14#path:/packages/civilizations-civ3(6bd12b1a1f790bb1d9ee4f008b96474c)':
+  '@civ-clone/civilizations-civ3@https://codeload.github.com/civ-clone/plugin-civilizations/tar.gz/2fec8e891eca1f442053197e860633aca0bb79f8#path:/packages/civilizations-civ3(5a74fe4bd44cfe913e2071b6fbcdec6a)':
     dependencies:
       '@civ-clone/base-civilizations': 0.1.3(@civ-clone/base-civilization-american@0.1.3)(@civ-clone/base-civilization-australian@0.1.1)(@civ-clone/base-civilization-babylonian@0.1.2)(@civ-clone/base-civilization-brazilian@0.1.1)(@civ-clone/base-civilization-carthaginian@0.1.0)(@civ-clone/base-civilization-celtic@0.1.0)(@civ-clone/base-civilization-chinese@0.1.3)(@civ-clone/base-civilization-egyptian@0.1.2)(@civ-clone/base-civilization-english@0.1.1)(@civ-clone/base-civilization-ethiopian@0.1.1)(@civ-clone/base-civilization-french@0.1.3)(@civ-clone/base-civilization-german@0.1.2)(@civ-clone/base-civilization-greek@0.1.4)(@civ-clone/base-civilization-indian@0.1.5)(@civ-clone/base-civilization-mongol@0.1.3)(@civ-clone/base-civilization-persian@0.1.0)(@civ-clone/base-civilization-roman@0.1.4)(@civ-clone/base-civilization-russian@0.1.2)(@civ-clone/base-civilization-sioux@0.1.1)(@civ-clone/base-civilization-spanish@0.2.0)(@civ-clone/core-civilization@0.1.11)
       '@civ-clone/civ3': https://codeload.github.com/civ-clone/civ3/tar.gz/0bfcf962d9351390e6487016390e0ccd11dbedac(7436b72e35db07f4b1d346ad3540d241)
-      '@civ-clone/civilizations': https://codeload.github.com/civ-clone/plugin-civilizations/tar.gz/92f4593fc741c572a78abb58ea6eab823f04fc14#path:/packages/civilizations(a1701f7ec69b23f73cd355454de5d7ee)
+      '@civ-clone/civilizations': https://codeload.github.com/civ-clone/plugin-civilizations/tar.gz/2fec8e891eca1f442053197e860633aca0bb79f8#path:/packages/civilizations(a1701f7ec69b23f73cd355454de5d7ee)
       '@civ-clone/core-civilization': 0.1.11
       '@civ-clone/core-government': 0.1.8
       '@civ-clone/core-science': 0.1.11
 
-  '@civ-clone/civilizations@https://codeload.github.com/civ-clone/plugin-civilizations/tar.gz/92f4593fc741c572a78abb58ea6eab823f04fc14#path:/packages/civilizations(a1701f7ec69b23f73cd355454de5d7ee)':
+  '@civ-clone/civilizations-civ4@https://codeload.github.com/civ-clone/plugin-civilizations/tar.gz/2fec8e891eca1f442053197e860633aca0bb79f8#path:/packages/civilizations-civ4(755c37e35aa26dd4414459f49ea147db)':
+    dependencies:
+      '@civ-clone/base-civilizations': 0.1.3(@civ-clone/base-civilization-american@0.1.3)(@civ-clone/base-civilization-australian@0.1.1)(@civ-clone/base-civilization-babylonian@0.1.2)(@civ-clone/base-civilization-brazilian@0.1.1)(@civ-clone/base-civilization-carthaginian@0.1.0)(@civ-clone/base-civilization-celtic@0.1.0)(@civ-clone/base-civilization-chinese@0.1.3)(@civ-clone/base-civilization-egyptian@0.1.2)(@civ-clone/base-civilization-english@0.1.1)(@civ-clone/base-civilization-ethiopian@0.1.1)(@civ-clone/base-civilization-french@0.1.3)(@civ-clone/base-civilization-german@0.1.2)(@civ-clone/base-civilization-greek@0.1.4)(@civ-clone/base-civilization-indian@0.1.5)(@civ-clone/base-civilization-mongol@0.1.3)(@civ-clone/base-civilization-persian@0.1.0)(@civ-clone/base-civilization-roman@0.1.4)(@civ-clone/base-civilization-russian@0.1.2)(@civ-clone/base-civilization-sioux@0.1.1)(@civ-clone/base-civilization-spanish@0.2.0)(@civ-clone/core-civilization@0.1.11)
+      '@civ-clone/civ4': https://codeload.github.com/civ-clone/civ4/tar.gz/60278dcdd58abf3768f1c337f99435973b0f251f(072637ebc3ffe549cb77caa2b30d807b)
+      '@civ-clone/civilizations': https://codeload.github.com/civ-clone/plugin-civilizations/tar.gz/2fec8e891eca1f442053197e860633aca0bb79f8#path:/packages/civilizations(a1701f7ec69b23f73cd355454de5d7ee)
+      '@civ-clone/core-civilization': 0.1.11
+
+  '@civ-clone/civilizations@https://codeload.github.com/civ-clone/plugin-civilizations/tar.gz/2fec8e891eca1f442053197e860633aca0bb79f8#path:/packages/civilizations(a1701f7ec69b23f73cd355454de5d7ee)':
     dependencies:
       '@civ-clone/base-civilization-american': 0.1.3
       '@civ-clone/base-civilization-australian': 0.1.1
@@ -14601,7 +14620,7 @@ snapshots:
       '@civ-clone/core-unit': 0.1.43
       '@civ-clone/library-diplomacy': 0.1.12
 
-  '@civ-clone/great-people-civ1@https://codeload.github.com/civ-clone/plugin-great-people/tar.gz/3fe871faaf0b54d7b2651c6896cdade956cb0f27#path:/packages/great-people-civ1(538511a42636863450c6037943601b92)':
+  '@civ-clone/great-people-civ1@https://codeload.github.com/civ-clone/plugin-great-people/tar.gz/ea9b36cc67fc326362008b499cc267673720a670#path:/packages/great-people-civ1(e88821123cb00e3e53b89574e422e5fb)':
     dependencies:
       '@civ-clone/base-city-happiness': 0.1.3
       '@civ-clone/base-city-yield-gold': 0.1.1
@@ -14620,10 +14639,10 @@ snapshots:
       '@civ-clone/core-great-person': 0.1.2(@civ-clone/base-civilization-barbarian@0.1.1)(@civ-clone/base-unit-type-land@0.1.0)(@civ-clone/core-city-happiness@0.1.2)(@civ-clone/core-city@0.1.31)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-unit@0.1.43)(@civ-clone/core-yield@0.1.6)
       '@civ-clone/core-rule': 0.1.15
       '@civ-clone/core-yield': 0.1.6
-      '@civ-clone/great-people': https://codeload.github.com/civ-clone/plugin-great-people/tar.gz/3fe871faaf0b54d7b2651c6896cdade956cb0f27#path:/packages/great-people(b67186556988fec994bb4ad80fa3359b)
+      '@civ-clone/great-people': https://codeload.github.com/civ-clone/plugin-great-people/tar.gz/ea9b36cc67fc326362008b499cc267673720a670#path:/packages/great-people(b67186556988fec994bb4ad80fa3359b)
       '@civ-clone/library-city': 0.1.5
 
-  '@civ-clone/great-people-civ2@https://codeload.github.com/civ-clone/plugin-great-people/tar.gz/3fe871faaf0b54d7b2651c6896cdade956cb0f27#path:/packages/great-people-civ2(d5259391926bb5efbc8cac528247a359)':
+  '@civ-clone/great-people-civ2@https://codeload.github.com/civ-clone/plugin-great-people/tar.gz/ea9b36cc67fc326362008b499cc267673720a670#path:/packages/great-people-civ2(c46ea47a29f35946bfdfe9687061cd92)':
     dependencies:
       '@civ-clone/base-city-yield-gold': 0.1.1
       '@civ-clone/base-city-yield-luxuries': 0.1.0
@@ -14644,9 +14663,9 @@ snapshots:
       '@civ-clone/core-rule': 0.1.15
       '@civ-clone/core-unit': 0.1.43
       '@civ-clone/core-yield': 0.1.6
-      '@civ-clone/great-people': https://codeload.github.com/civ-clone/plugin-great-people/tar.gz/3fe871faaf0b54d7b2651c6896cdade956cb0f27#path:/packages/great-people(b67186556988fec994bb4ad80fa3359b)
+      '@civ-clone/great-people': https://codeload.github.com/civ-clone/plugin-great-people/tar.gz/ea9b36cc67fc326362008b499cc267673720a670#path:/packages/great-people(b67186556988fec994bb4ad80fa3359b)
 
-  '@civ-clone/great-people-culture@https://codeload.github.com/civ-clone/plugin-great-people/tar.gz/3fe871faaf0b54d7b2651c6896cdade956cb0f27#path:/packages/great-people-culture(4c7fe1c8d69211c37ce609fa510b7472)':
+  '@civ-clone/great-people-culture@https://codeload.github.com/civ-clone/plugin-great-people/tar.gz/ea9b36cc67fc326362008b499cc267673720a670#path:/packages/great-people-culture(4290d38051c62c826d4b04e6e475e933)':
     dependencies:
       '@civ-clone/base-golden-age': 0.1.1(@civ-clone/base-civilization-barbarian@0.1.1)(@civ-clone/base-terrain-yield-production@0.1.0)(@civ-clone/core-city@0.1.31)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-great-person@0.1.2(@civ-clone/base-civilization-barbarian@0.1.1)(@civ-clone/base-unit-type-land@0.1.0)(@civ-clone/core-city-happiness@0.1.2)(@civ-clone/core-city@0.1.31)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-unit@0.1.43)(@civ-clone/core-yield@0.1.6))(@civ-clone/core-pending-effect@0.1.2)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-world@0.1.29)(@civ-clone/core-yield@0.1.6)
       '@civ-clone/base-unit-action-great-person': 0.1.3(3bcb9422cf65e1a15e2922d8ed215cca)
@@ -14662,9 +14681,9 @@ snapshots:
       '@civ-clone/core-unit': 0.1.43
       '@civ-clone/core-yield': 0.1.6
       '@civ-clone/culture': https://codeload.github.com/civ-clone/plugin-culture/tar.gz/c37c82616526d797e142a5fe735540dc86f3f4ac#path:/packages/culture(ad2097cc57704f4eaab4ea1f2b6e6fe4)
-      '@civ-clone/great-people': https://codeload.github.com/civ-clone/plugin-great-people/tar.gz/3fe871faaf0b54d7b2651c6896cdade956cb0f27#path:/packages/great-people(b67186556988fec994bb4ad80fa3359b)
+      '@civ-clone/great-people': https://codeload.github.com/civ-clone/plugin-great-people/tar.gz/ea9b36cc67fc326362008b499cc267673720a670#path:/packages/great-people(b67186556988fec994bb4ad80fa3359b)
 
-  '@civ-clone/great-people-promotions@https://codeload.github.com/civ-clone/plugin-great-people/tar.gz/3fe871faaf0b54d7b2651c6896cdade956cb0f27#path:/packages/great-people-promotions(47346fb524b225c434c9f553bf42bfa2)':
+  '@civ-clone/great-people-promotions@https://codeload.github.com/civ-clone/plugin-great-people/tar.gz/ea9b36cc67fc326362008b499cc267673720a670#path:/packages/great-people-promotions(b538b0ab9a2c56421ff018962c1bc2db)':
     dependencies:
       '@civ-clone/base-great-general': 0.1.0(@civ-clone/base-civilization-barbarian@0.1.1)(@civ-clone/base-diplomacy@0.1.18)(@civ-clone/base-unit-trait-non-combatant@0.1.0)(@civ-clone/base-unit-type-land@0.1.0)(@civ-clone/core-city@0.1.31)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-great-person@0.1.2(@civ-clone/base-civilization-barbarian@0.1.1)(@civ-clone/base-unit-type-land@0.1.0)(@civ-clone/core-city-happiness@0.1.2)(@civ-clone/core-city@0.1.31)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-unit@0.1.43)(@civ-clone/core-yield@0.1.6))(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-unit@0.1.43)(@civ-clone/core-world@0.1.29)
       '@civ-clone/base-unit-experience': 0.1.0(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-unit-improvement@0.1.4)(@civ-clone/core-unit-promotion@0.1.3(@civ-clone/core-rule@0.1.15)(@civ-clone/core-unit-improvement@0.1.4)(@civ-clone/core-unit@0.1.43)(@civ-clone/core-yield@0.1.6))(@civ-clone/core-unit@0.1.43)
@@ -14673,10 +14692,10 @@ snapshots:
       '@civ-clone/core-rule': 0.1.15
       '@civ-clone/core-unit': 0.1.43
       '@civ-clone/core-unit-promotion': 0.1.3(@civ-clone/core-rule@0.1.15)(@civ-clone/core-unit-improvement@0.1.4)(@civ-clone/core-unit@0.1.43)(@civ-clone/core-yield@0.1.6)
-      '@civ-clone/great-people': https://codeload.github.com/civ-clone/plugin-great-people/tar.gz/3fe871faaf0b54d7b2651c6896cdade956cb0f27#path:/packages/great-people(b67186556988fec994bb4ad80fa3359b)
+      '@civ-clone/great-people': https://codeload.github.com/civ-clone/plugin-great-people/tar.gz/ea9b36cc67fc326362008b499cc267673720a670#path:/packages/great-people(b67186556988fec994bb4ad80fa3359b)
       '@civ-clone/promotions': https://codeload.github.com/civ-clone/plugin-promotions/tar.gz/b2f5d1aa2811781640be2d1bc2e93c147b29d4cc#path:/packages/promotions(63cc66bbf0439020ad0bf0989ea3f751)
 
-  '@civ-clone/great-people@https://codeload.github.com/civ-clone/plugin-great-people/tar.gz/3fe871faaf0b54d7b2651c6896cdade956cb0f27#path:/packages/great-people(b67186556988fec994bb4ad80fa3359b)':
+  '@civ-clone/great-people@https://codeload.github.com/civ-clone/plugin-great-people/tar.gz/ea9b36cc67fc326362008b499cc267673720a670#path:/packages/great-people(b67186556988fec994bb4ad80fa3359b)':
     dependencies:
       '@civ-clone/base-golden-age': 0.1.1(@civ-clone/base-civilization-barbarian@0.1.1)(@civ-clone/base-terrain-yield-production@0.1.0)(@civ-clone/core-city@0.1.31)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-great-person@0.1.2(@civ-clone/base-civilization-barbarian@0.1.1)(@civ-clone/base-unit-type-land@0.1.0)(@civ-clone/core-city-happiness@0.1.2)(@civ-clone/core-city@0.1.31)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-unit@0.1.43)(@civ-clone/core-yield@0.1.6))(@civ-clone/core-pending-effect@0.1.2)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-world@0.1.29)(@civ-clone/core-yield@0.1.6)
       '@civ-clone/base-great-general': 0.1.0(@civ-clone/base-civilization-barbarian@0.1.1)(@civ-clone/base-diplomacy@0.1.18)(@civ-clone/base-unit-trait-non-combatant@0.1.0)(@civ-clone/base-unit-type-land@0.1.0)(@civ-clone/core-city@0.1.31)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-great-person@0.1.2(@civ-clone/base-civilization-barbarian@0.1.1)(@civ-clone/base-unit-type-land@0.1.0)(@civ-clone/core-city-happiness@0.1.2)(@civ-clone/core-city@0.1.31)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-unit@0.1.43)(@civ-clone/core-yield@0.1.6))(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-unit@0.1.43)(@civ-clone/core-world@0.1.29)
@@ -15588,10 +15607,10 @@ snapshots:
       '@civ-clone/ui-worker-client': link:packages/worker-client
       i18next: 26.7.2(typescript@5.9.3)
 
-  '@civ-clone/ui-civilizations@https://codeload.github.com/civ-clone/plugin-civilizations/tar.gz/92f4593fc741c572a78abb58ea6eab823f04fc14#path:/packages/ui-civilizations(4bbd56f0cba14fb34a4f6aa734100613)':
+  '@civ-clone/ui-civilizations@https://codeload.github.com/civ-clone/plugin-civilizations/tar.gz/2fec8e891eca1f442053197e860633aca0bb79f8#path:/packages/ui-civilizations(7f436abf4269eaa817cb0ac6600da87a)':
     dependencies:
       '@civ-clone/base-civilizations': 0.1.3(@civ-clone/base-civilization-american@0.1.3)(@civ-clone/base-civilization-australian@0.1.1)(@civ-clone/base-civilization-babylonian@0.1.2)(@civ-clone/base-civilization-brazilian@0.1.1)(@civ-clone/base-civilization-carthaginian@0.1.0)(@civ-clone/base-civilization-celtic@0.1.0)(@civ-clone/base-civilization-chinese@0.1.3)(@civ-clone/base-civilization-egyptian@0.1.2)(@civ-clone/base-civilization-english@0.1.1)(@civ-clone/base-civilization-ethiopian@0.1.1)(@civ-clone/base-civilization-french@0.1.3)(@civ-clone/base-civilization-german@0.1.2)(@civ-clone/base-civilization-greek@0.1.4)(@civ-clone/base-civilization-indian@0.1.5)(@civ-clone/base-civilization-mongol@0.1.3)(@civ-clone/base-civilization-persian@0.1.0)(@civ-clone/base-civilization-roman@0.1.4)(@civ-clone/base-civilization-russian@0.1.2)(@civ-clone/base-civilization-sioux@0.1.1)(@civ-clone/base-civilization-spanish@0.2.0)(@civ-clone/core-civilization@0.1.11)
-      '@civ-clone/civilizations': https://codeload.github.com/civ-clone/plugin-civilizations/tar.gz/92f4593fc741c572a78abb58ea6eab823f04fc14#path:/packages/civilizations(a1701f7ec69b23f73cd355454de5d7ee)
+      '@civ-clone/civilizations': https://codeload.github.com/civ-clone/plugin-civilizations/tar.gz/2fec8e891eca1f442053197e860633aca0bb79f8#path:/packages/civilizations(a1701f7ec69b23f73cd355454de5d7ee)
       '@civ-clone/core-civilization': 0.1.11
       '@civ-clone/ui-worker-client': link:packages/worker-client
       i18next: 26.7.2(typescript@5.9.3)
@@ -15634,7 +15653,7 @@ snapshots:
       '@dom111/element': 0.2.1
       i18next: 26.7.2(typescript@5.9.3)
 
-  '@civ-clone/ui-great-people@https://codeload.github.com/civ-clone/plugin-great-people/tar.gz/3fe871faaf0b54d7b2651c6896cdade956cb0f27#path:/packages/ui-great-people(513132601bfc633bedfdc84a0fcfb820)':
+  '@civ-clone/ui-great-people@https://codeload.github.com/civ-clone/plugin-great-people/tar.gz/ea9b36cc67fc326362008b499cc267673720a670#path:/packages/ui-great-people(2622e29d95393c8c109f2caaac466932)':
     dependencies:
       '@civ-clone/base-golden-age': 0.1.1(@civ-clone/base-civilization-barbarian@0.1.1)(@civ-clone/base-terrain-yield-production@0.1.0)(@civ-clone/core-city@0.1.31)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-great-person@0.1.2(@civ-clone/base-civilization-barbarian@0.1.1)(@civ-clone/base-unit-type-land@0.1.0)(@civ-clone/core-city-happiness@0.1.2)(@civ-clone/core-city@0.1.31)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-unit@0.1.43)(@civ-clone/core-yield@0.1.6))(@civ-clone/core-pending-effect@0.1.2)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-world@0.1.29)(@civ-clone/core-yield@0.1.6)
       '@civ-clone/base-great-improvement': 0.1.0(@civ-clone/base-civilization-barbarian@0.1.1)(@civ-clone/base-diplomacy@0.1.18)(@civ-clone/base-strategy-terrain-work@0.1.8)(@civ-clone/base-tile-improvement-farmland@0.1.0)(@civ-clone/base-tile-improvement-fortress@0.1.0)(@civ-clone/base-tile-improvement-irrigation@0.1.0)(@civ-clone/base-tile-improvement-mine@0.1.0)(@civ-clone/base-unit-action-fortify@0.1.9)(@civ-clone/base-unit-action-pillage@0.1.10)(@civ-clone/base-unit-improvement-fortified@0.1.0)(@civ-clone/core-city@0.1.31)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-diplomacy@0.1.11)(@civ-clone/core-game@0.1.20)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-terrain@0.1.4)(@civ-clone/core-territory@0.1.3)(@civ-clone/core-tile-improvement@0.1.6)(@civ-clone/core-unit-improvement@0.1.4)(@civ-clone/core-unit@0.1.43)(@civ-clone/core-world@0.1.29)(@civ-clone/core-yield@0.1.6)
@@ -15646,7 +15665,7 @@ snapshots:
       '@civ-clone/core-tile-improvement': 0.1.6
       '@civ-clone/core-unit': 0.1.43
       '@civ-clone/core-world': 0.1.29
-      '@civ-clone/great-people': https://codeload.github.com/civ-clone/plugin-great-people/tar.gz/3fe871faaf0b54d7b2651c6896cdade956cb0f27#path:/packages/great-people(b67186556988fec994bb4ad80fa3359b)
+      '@civ-clone/great-people': https://codeload.github.com/civ-clone/plugin-great-people/tar.gz/ea9b36cc67fc326362008b499cc267673720a670#path:/packages/great-people(b67186556988fec994bb4ad80fa3359b)
       '@civ-clone/ui-assets': link:packages/assets
       '@civ-clone/ui-client': link:packages/client
       '@civ-clone/ui-component-progress-bar': link:packages/component-progress-bar

@@ -88,6 +88,7 @@ import {
 } from '@civ-clone/ui-client/lib/cityOpeners';
 import { ObserverState } from '@civ-clone/ui-protocol/observer';
 import watchedCities from '@civ-clone/ui-client/lib/watchedCities';
+import { wordsKnownByAll } from '@civ-clone/ui-client/lib/knownByAll';
 import {
   followMapArt,
   interfaceArt,
@@ -567,9 +568,7 @@ export class GameSession {
             }),
             plainText('Welcome.your-people-have-knowledge-of', {
               advances: [
-                'Irrigation',
-                'Mining',
-                'Roads',
+                ...wordsKnownByAll(),
                 ...gameState
                   .data()
                   .player.research.complete.map((advance) =>

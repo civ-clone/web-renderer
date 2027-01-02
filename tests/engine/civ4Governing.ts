@@ -11,28 +11,41 @@ import {
   effectsOf,
   religionsTold,
 } from '@civ-clone/ui-rules-civ4/governing';
+import { ConstructBuilding } from '@civ-clone/civ4/great-people/Actions/ConstructBuilding';
+import Contact from '@civ-clone/base-diplomacy-interaction-contact/Contact';
+import { LeadUnit } from '@civ-clone/civ4/great-people/Actions/LeadUnit';
 import City from '@civ-clone/core-city/City';
 import FillGenerator from '@civ-clone/simple-world-generator/tests/lib/FillGenerator';
 import { Grassland } from '@civ-clone/civ4/world/Terrains';
 import Player from '@civ-clone/core-player/Player';
 import PlayerWorld from '@civ-clone/core-player-world/PlayerWorld';
+import { Academy } from '@civ-clone/civ4/buildings/Buildings';
 import { Pyramids } from '@civ-clone/civ4/buildings/Wonders';
 import RuleRegistry from '@civ-clone/core-rule/RuleRegistry';
 import { Town } from '@civ-clone/civ4/improvements/TileImprovements';
-import { Warrior } from '@civ-clone/civ4/unit/Units';
+import {
+  GreatGeneral,
+  GreatScientist,
+  Warrior,
+} from '@civ-clone/civ4/unit/Units';
 import World from '@civ-clone/core-world/World';
 import { advanceOf } from '@civ-clone/civ4/science/advanceTable';
 import { civicOptions } from '@civ-clone/civ4/civics/lib/civics';
 import { civics } from '@civ-clone/civ4/tables/civics';
 import { defaultGame } from '@civ-clone/core-game/defaultGame';
 import { contributedTileChanges } from '@civ-clone/ui-worker-client/contributions';
+import { cultureInCities } from '@civ-clone/civ4/culture/CultureInCity';
+import { cultureOf, shareOf } from '@civ-clone/civ4/culture/lib/cityCulture';
 import { cultureOnTiles } from '@civ-clone/civ4/culture/CultureOnTile';
 import { foundReligion } from '@civ-clone/civ4/religion/lib/found';
 import handleAction from '@civ-clone/ui-worker-client/Client/handleAction';
 import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
 import i18next from 'i18next';
 import notifications from '@civ-clone/ui-rules-civ4/notifications';
-import { peopleOrdersOf } from '@civ-clone/ui-rules-civ4/AdditionalData';
+import {
+  heritageOf,
+  peopleOrdersOf,
+} from '@civ-clone/ui-rules-civ4/AdditionalData';
 import { playerCivics } from '@civ-clone/civ4/civics/PlayerCivics';
 import pluginSets from '../../src/js/pluginSets';
 import { pluginsFrom } from '@civ-clone/ui-worker-client/Plugins';
@@ -391,7 +404,11 @@ const run = async (): Promise<void> => {
   // Who's told.
   const event = (name: string, ...args: unknown[]): string | null => {
       const [, notice] = notifications.find(([event]) => event === name)!,
-        told = (notice as (...args: unknown[]) => { key(): string } | null)(
+        told = (
+          notice as (
+            ...args: unknown[]
+          ) => { key(): string } | { key(): string }[] | null
+        )(
           {
             view: { owns: (player: Player) => player === us },
             hasMet: (player: Player) => player !== strangers,
@@ -399,7 +416,12 @@ const run = async (): Promise<void> => {
           ...args
         );
 
-      return told === null ? null : told.key();
+      return told === null
+        ? null
+        : [told]
+            .flat()
+            .map((each) => each.key())
+            .join();
     },
     founded = (player: Player, city: City, ago = 0) => ({
       founder: () => player,
@@ -441,6 +463,150 @@ const run = async (): Promise<void> => {
       'Civ4.anarchy-over',
       null,
     ]
+  );
+  const general = new GreatGeneral(null, us, world.get(6, 6), rules),
+    scientist = new GreatScientist(null, us, world.get(6, 6), rules),
+    enemy = new Warrior(null, them, world.get(14, 13), rules),
+    haul = {
+      from: them,
+      captured: ['Workers', 'Workers'],
+      destroyed: ['Scout'],
+    },
+    keys = (...args: Parameters<typeof event>): unknown => event(...args);
+
+  expect(
+    'what great people do is told to whose they are',
+    [
+      keys('great-people:born', general, home),
+      keys('great-people:born', scientist, home),
+      keys('great-people:born', enemy, theirs),
+      keys('great-people:joined', scientist, home),
+      keys('great-people:hurried', us, home, 50),
+      keys('great-people:traded', them, home, 50),
+      keys('great-people:constructed', us, home, Pyramids),
+      keys('great-people:constructed', us, home, Academy),
+      // Learnt outright, it's told of as it is anyway.
+      keys('great-people:discovered', us, advanceOf('Rifling'), 10),
+      keys('great-people:discovered', us, advanceOf('Fascism'), 10),
+      keys('great-people:golden-age-started', us, 'GreatPeople', 8, false),
+      keys('great-people:golden-age-started', us, 'GreatPeople', 8, true),
+      keys('great-people:golden-age-started', them, 'GreatPeople', 8, false),
+      keys('great-people:golden-age-started', strangers, 'x', 8, false),
+    ],
+    [
+      'GreatPeople.generalBorn',
+      'GreatPeople.born',
+      null,
+      'GreatPeople.joined',
+      'GreatPeople.hurried',
+      null,
+      'Civ4.constructed.wonder',
+      'Civ4.constructed',
+      null,
+      'Civ4.discovered',
+      'Civ4.golden-age.started',
+      'Civ4.golden-age.extended',
+      'Civ4.golden-age.theirs',
+      null,
+    ]
+  );
+  expect(
+    'and unrest, missions and losses to those they touch',
+    [
+      keys('city:culture-grown', home, 'Fledgling'),
+      keys('city:culture-grown', theirs, 'Fledgling'),
+      keys('city:unrest', home, them),
+      keys('city:unrest', home, strangers),
+      keys('city:unrest', theirs, us),
+      keys('city:unrest', theirs, strangers),
+      keys('religion:mission', general, theirs, founded(us, home), true),
+      keys('religion:mission', general, home, founded(us, home), true),
+      keys('religion:mission', general, theirs, founded(us, home), false),
+      keys('religion:mission', enemy, home, founded(us, home), true),
+      keys('unit:unpaid', general),
+      keys('unit:unpaid', enemy),
+      keys('units:withdrawn', us, them, []),
+      keys('unit:pillaged-gold', general, general.tile(), 5),
+      keys('units:captured', general, haul),
+    ],
+    [
+      'Civ4.culture-grown',
+      null,
+      'Civ4.unrest',
+      'Civ4.unrest.unmet',
+      'Civ4.unrest.theirs',
+      null,
+      'Civ4.mission.done',
+      null,
+      'Civ4.mission.failed',
+      null,
+      'Units.unpaid',
+      null,
+      'Units.withdrawn',
+      'Civ4.pillaged',
+      'Units.captured.many,Units.overrun',
+    ]
+  );
+
+  // A city's culture, as its owner is told of it.
+  defaultGame.extension(cultureInCities).forPlayer(home, them).setCulture(30);
+  defaultGame
+    .extension(cultureInCities)
+    .forPlayer(home, strangers)
+    .setCulture(10);
+  defaultGame.interactions.register(new Contact(us, them, rules));
+
+  const heritage = heritageOf(home)!;
+
+  expect(
+    'a city’s culture is told, and others’ share of it where they’ve met',
+    [
+      heritage.gathered === Math.floor(cultureOf(home, defaultGame)),
+      heritage.next,
+      heritage.shares.map(({ player, percent }) => [
+        player === them,
+        percent === shareOf(home, them, defaultGame) && percent > 0,
+      ]),
+      heritage.unrest,
+    ],
+    [true, 10, [[true, true]], 0]
+  );
+
+  // Whom a Great General may lead, and what there is to build, by what the page sends back.
+  const pupils = [1, 2].map(
+      () => new Warrior(null, us, world.get(7, 7), rules)
+    ),
+    targetsOf = (action: object): unknown =>
+      defaultGame.additionalData
+        .getByType(action.constructor as never)
+        .filter((data) => data.key() === 'targets')
+        .map((data) => data.data(action as never))[0];
+
+  expect(
+    'an order’s choices are told by what’s sent back',
+    [
+      JSON.stringify(
+        targetsOf(
+          new LeadUnit(
+            general.tile(),
+            general.tile(),
+            general,
+            pupils,
+            defaultGame
+          )
+        )
+      ) === JSON.stringify(pupils.map((unit) => unit.id())),
+      targetsOf(
+        new ConstructBuilding(
+          general.tile(),
+          general.tile(),
+          scientist,
+          [Pyramids],
+          defaultGame
+        )
+      ),
+    ],
+    [true, ['Pyramids']]
   );
   expect(
     'it all goes as plain data',

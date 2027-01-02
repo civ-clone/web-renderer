@@ -304,20 +304,6 @@ i18next.addResources('en', 'default', {
   'City.Specialist.Policeman': 'Policeman',
   'City.Specialist.CivilEngineer': 'Civil engineer',
   // The city screen's Culture section.
-  'City.heritage.title': 'Culture',
-  'City.heritage.gathered': `{{gathered, number}} ${yieldMark(
-    'Culture'
-  )}culture gathered`,
-  'City.heritage.next': `{{gathered, number}} ${yieldMark(
-    'Culture'
-  )}culture gathered: borders grow at {{next, number}}`,
-  'City.heritage.foreigners_one': '{{count, number}} citizen of the {{nation}}',
-  'City.heritage.foreigners_other':
-    '{{count, number}} citizens of the {{nation}}',
-  'City.heritage.foreigners_resisting_one':
-    '{{count, number}} citizen of the {{nation}}, resisting',
-  'City.heritage.foreigners_resisting_other':
-    '{{count, number}} citizens of the {{nation}}, {{resisting, number}} resisting',
   // What each part of the score counts, under its rules (`scoreContext`). Each is named before that, those every game
   //  has too: the reports' own text comes after this, and naming a part then would replace what's kept below its name.
   'CivilizationScoreReport.term.land': 'Land',
@@ -639,46 +625,6 @@ i18next.addResources('en', 'notification', {
         'Everybody has left {{- city, cityName}}.',
       ],
       [
-        'captured',
-        'Captured',
-        'With nobody to defend them, we have captured the enemy’s {{unit, unitName}}.',
-      ],
-      [
-        'captured.many',
-        'Captured',
-        'With nobody to defend them, we have captured {{count, number}} enemy units.',
-      ],
-      [
-        'captured.theirs',
-        'Captured',
-        `An enemy ${by} has captured our {{unit, unitName}}, who had nobody to defend them.`,
-      ],
-      [
-        'captured.theirs.many',
-        'Captured',
-        `With nobody to defend them, {{count, number}} of our units have been captured by an enemy ${by}.`,
-      ],
-      [
-        'overrun',
-        'Destroyed',
-        'With nobody to defend it, we have destroyed the enemy’s {{unit, unitName}}.',
-      ],
-      [
-        'overrun.many',
-        'Destroyed',
-        'With nobody to defend them, we have destroyed {{count, number}} enemy units.',
-      ],
-      [
-        'overrun.theirs',
-        'Destroyed',
-        `An enemy ${by} has destroyed our {{unit, unitName}}, which had nobody to defend it.`,
-      ],
-      [
-        'overrun.theirs.many',
-        'Destroyed',
-        `With nobody to defend them, {{count, number}} of our units have been destroyed by an enemy ${by}.`,
-      ],
-      [
         'leader.military',
         'A great leader',
         `Our ${by} has won a battle that people will tell of, and a Military Leader comes forward: they can form an army in one of our cities, or finish what it builds.`,
@@ -807,10 +753,6 @@ i18next.addResources('en', 'notification', {
   'Civ3.trespass.left.body': `The ${nation(
     'player'
   )} have taken every unit that could leave off our land.`,
-  'Civ3.trespass.we-left.title': 'Our units have left',
-  'Civ3.trespass.we-left.body': `Our units have left the land of the ${nation(
-    'player'
-  )}.`,
   'Civ3.colony.ours.title': 'A colony given up',
   'Civ3.colony.ours.body':
     'Our borders have reached one of our colonies, and it isn’t needed any more.',
@@ -842,9 +784,6 @@ i18next.addResources('en', 'notification', {
   'Civ3.ransacked.shields.body': `Barbarians have ransacked {{- city, cityName}}, and wrecked {{shields, number}} ${yieldMark(
     'Production'
   )}shields of what it was building.`,
-  'Civ3.unpaid.title': 'Unit disbanded',
-  'Civ3.unpaid.body':
-    'We could not pay for all of our units, and have lost one: {{gone, unitName}}.',
   'Civ3.camp-scattered.title': 'Barbarian camp',
   'Civ3.camp-scattered.body': `We have scattered a barbarian camp, and found {{gold, number}} ${yieldMark(
     'Gold'

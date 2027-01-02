@@ -514,6 +514,33 @@ i18next.addResources('en', 'notification', {
   'Unit.upgraded.title': 'Units upgraded',
   'Unit.upgraded.wonder.body': `$t({{wonder._}}.name, { "defaultValue": "{{wonder._}}", "ns": "wonder" }) has upgraded our $t({{from._}}.name, { "defaultValue": "{{from._}}", "ns": "unit" }) units to $t({{to._}}.name, { "defaultValue": "{{to._}}", "ns": "unit" }).`,
   'Unit.upgraded.wonder.title': 'Units upgraded',
+  // Units lost or taken out of battle, by rules that have it happen.
+  'Units.captured.title': 'Captured',
+  'Units.captured.body':
+    'With nobody to defend them, we have captured the enemy’s {{unit, unitName}}.',
+  'Units.captured.many.title': 'Captured',
+  'Units.captured.many.body':
+    'With nobody to defend them, we have captured {{count, number}} enemy units.',
+  'Units.captured.theirs.title': 'Captured',
+  'Units.captured.theirs.body': `An enemy $t({{by._}}.name, { "defaultValue": "{{by._}}", "ns": "unit" }) has captured our {{unit, unitName}}, who had nobody to defend them.`,
+  'Units.captured.theirs.many.title': 'Captured',
+  'Units.captured.theirs.many.body': `With nobody to defend them, {{count, number}} of our units have been captured by an enemy $t({{by._}}.name, { "defaultValue": "{{by._}}", "ns": "unit" }).`,
+  'Units.overrun.title': 'Destroyed',
+  'Units.overrun.body':
+    'With nobody to defend it, we have destroyed the enemy’s {{unit, unitName}}.',
+  'Units.overrun.many.title': 'Destroyed',
+  'Units.overrun.many.body':
+    'With nobody to defend them, we have destroyed {{count, number}} enemy units.',
+  'Units.overrun.theirs.title': 'Destroyed',
+  'Units.overrun.theirs.body': `An enemy $t({{by._}}.name, { "defaultValue": "{{by._}}", "ns": "unit" }) has destroyed our {{unit, unitName}}, which had nobody to defend it.`,
+  'Units.overrun.theirs.many.title': 'Destroyed',
+  'Units.overrun.theirs.many.body': `With nobody to defend them, {{count, number}} of our units have been destroyed by an enemy $t({{by._}}.name, { "defaultValue": "{{by._}}", "ns": "unit" }).`,
+  'Units.unpaid.title': 'Unit disbanded',
+  'Units.unpaid.body':
+    'We could not pay for all of our units, and have lost one: {{gone, unitName}}.',
+  'Units.withdrawn.title': 'Our units have left',
+  'Units.withdrawn.body':
+    'Our units have left the land of the $t(Generic.civilization-name.plural, { "civilization": "{{player.civilization._}}", "ns": "default" }).',
   'Wonder.building-complete.other-player.known.body':
     '{{- city, cityName}} has completed work on $t({{build._}}.name, { "defaultValue": "{{build._}}", "ns": "wonder" })!',
   'Wonder.building-complete.other-player.known.title': 'Wonder completed',

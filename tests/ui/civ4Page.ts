@@ -17,6 +17,7 @@ import {
   religionLines,
 } from '@civ-clone/ui-page-civ4/governing';
 import type { City } from '@civ-clone/ui-protocol/types';
+import cityHeritageSection from '@civ-clone/ui-city/components/lib/heritage';
 import { GameScope } from '@civ-clone/ui-platform/lib/registry';
 import type { ShownLine } from '@civ-clone/ui-client/lib/shownLines';
 import type Transport from '@civ-clone/ui-client/Transport';
@@ -24,10 +25,15 @@ import addFormatters from '@civ-clone/ui-game/app/i18nFormatters';
 import { applyInterface } from '@civ-clone/ui-platform/lib/interfaceMode';
 import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
 import i18next from 'i18next';
+import * as greatPeopleActions from '@civ-clone/civ4/great-people/Actions';
+import { keyForAction } from '@civ-clone/ui-client/lib/unitActionKeys';
+import { leadPrompt } from '@civ-clone/ui-page-civ4/orders';
 import { noticeText } from '@civ-clone/ui-client/lib/noticeText';
 import page from '@civ-clone/ui-page-civ4/page';
 import { peopleOrderLines } from '@civ-clone/ui-city/components/lib/peopleOrders';
 import { playerActions } from '@civ-clone/ui-client/lib/playerActions';
+import * as unitActions from '@civ-clone/civ4/unit/Actions';
+import { wordsKnownByAll } from '@civ-clone/ui-client/lib/knownByAll';
 import { religionTable } from '@civ-clone/civ4/religion/religionTable';
 
 const failures: string[] = [];
@@ -155,6 +161,20 @@ const said = (lines: ShownLine[]): unknown[] =>
         'religion-spread',
         'religion-changed',
         'religion-changed.none',
+        'pillaged',
+        'culture-grown',
+        'unrest',
+        'unrest.unmet',
+        'unrest.theirs',
+        'mission.done',
+        'mission.failed',
+        'great-work',
+        'constructed',
+        'discovered',
+        'led',
+        'first-to-learn',
+        'golden-age.theirs',
+        'golden-age.ended',
       ].flatMap((name) => [`Civ4.${name}.title`, `Civ4.${name}.body`]),
       'notification'
     ),
@@ -171,6 +191,34 @@ const said = (lines: ShownLine[]): unknown[] =>
       true
     ),
     'Taoism spreads to Xi’an & co.'
+  );
+
+  expect(
+    'and what was built, learnt and begun',
+    [
+      ['constructed', { city: { name: 'Rome' }, building: 'Academy' }],
+      [
+        'constructed.wonder',
+        { city: { name: 'Rome' }, building: 'TempleOfSolomon' },
+      ],
+      ['discovered', { advance: 'Fascism' }],
+      [
+        'unrest',
+        { city: { name: 'Rome' }, player: { civilization: { _: 'Arabian' } } },
+      ],
+      ['mission.failed', { city: { name: 'Rome' }, religion: 'Taoism' }],
+      ['golden-age.extended', { count: 4 }],
+    ].map(([key, data]) =>
+      noticeText({ key: `Civ4.${key}`, data } as never, 'body', true)
+    ),
+    [
+      'Academy has been built in Rome by a great person.',
+      'Temple of Solomon has been built in Rome by a great person.',
+      'A great person has helped us towards Fascism.',
+      'The people of Rome are in unrest: they would sooner belong to the Arabs.',
+      'Our missionaries could not bring Taoism to Rome.',
+      'Our golden age lasts another 4 turns.',
+    ]
   );
 
   // The civics.
@@ -334,10 +382,114 @@ const said = (lines: ShownLine[]): unknown[] =>
     [true, true]
   );
 
+  const { render } = cityHeritageSection;
+
+  expect(
+    'its culture, whose it is, and its unrest',
+    [
+      ...(
+        render(
+          {
+            heritage: {
+              gathered: 12,
+              next: 100,
+              foreigners: [],
+              shares: [
+                { player: { civilization: { _: 'Arabian' } }, percent: 30 },
+              ],
+              unrest: 2,
+            },
+          } as unknown as City,
+          {} as never
+        ) as HTMLElement
+      ).querySelectorAll('p'),
+    ].map(({ textContent }) =>
+      textContent!.replace(/[\u{E0000}-\u{E007F}]/gu, '')
+    ),
+    [
+      '12 culture gathered: borders grow at 100',
+      '30% of it belongs to the Arabs',
+      'In unrest: it does nothing it’s told for another 2 turns',
+    ]
+  );
+
+  // Whom a Great General leads.
+  const led: unknown[] = [],
+    lead = (choices: object[]): void =>
+      leadPrompt({
+        action: { _: 'LeadUnit', targets: ['U-1', 'U-2'], choices },
+        perform: ({ choice, targets }: { choice: string; targets: string[] }) =>
+          led.push([choice, targets]),
+      } as never),
+    pupils = [
+      { _: 'Warrior', id: 'U-1', hitPoints: { current: 100, max: 100 } },
+      { _: 'Archer', id: 'U-2', hitPoints: { current: 50, max: 100 } },
+    ];
+
+  lead(pupils.slice(0, 1));
+  expect('the only one is led, and named', led.splice(0), [['U-1', []]]);
+  lead(pupils);
+  expect(
+    'else it asks, saying who is hurt',
+    /Warrior/.test(document.body.textContent!) &&
+      /Archer, at 50% of its strength/.test(document.body.textContent!),
+    true
+  );
+  expect('and nobody is led till it’s said whom', led, []);
+  document
+    .querySelectorAll('dialog.window')
+    .forEach((window) => window.remove());
+
   // The windows themselves.
   const scope = new GameScope();
 
+  const before = wordsKnownByAll();
+
   page(scope);
+  expect(
+    'nobody is told they can farm, mine and build roads before they’ve learnt to',
+    [before, wordsKnownByAll()],
+    [['Irrigation', 'Mining', 'Roads'], []]
+  );
+
+  {
+    const own = [
+        ...Object.keys(unitActions).filter((name) =>
+          /^(Build|Remove|Scrub)/.test(name)
+        ),
+        ...Object.keys(greatPeopleActions),
+        'BombardCity',
+        'CreateGreatWork',
+        'HurryBuild',
+        'JoinAsGreatPerson',
+        'SpreadReligion',
+        'StartGoldenAge',
+        'TradeMission',
+      ],
+      unnamed = own.filter(
+        (name) => !i18next.exists(`Action.${name}.name`, { ns: 'unit' })
+      ),
+      // What each unit can be told to, a key answers only the first of.
+      shared = [
+        ['BuildFarm', 'BuildPasture', 'BuildCottage', 'BuildWorkshop'],
+        ['BuildFarm', 'BuildLumbermill', 'BuildForestPreserve', 'BuildFort'],
+        ['BuildWatermill', 'BuildWindmill', 'BuildMine', 'RemoveForest'],
+        [
+          'ConstructBuilding',
+          'StartGoldenAge',
+          'JoinAsGreatPerson',
+          'LeadUnit',
+        ],
+      ].filter((names) => new Set(names.map(keyForAction)).size < names.length);
+
+    expect('each order only these rules have has a name', unnamed, []);
+    expect(
+      'and a key',
+      own.filter((name) => keyForAction(name) === null),
+      []
+    );
+    expect('and no two a unit has at once share one', shared, []);
+  }
   expect(
     'there’s a button for the civics',
     playerActions.get('AdoptCivics')?.panel,

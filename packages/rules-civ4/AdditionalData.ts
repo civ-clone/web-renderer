@@ -1,6 +1,15 @@
 import AdditionalData from '@civ-clone/core-data-object/AdditionalData';
 import City from '@civ-clone/core-city/City';
 import type { PeopleOrders } from '@civ-clone/ui-protocol/peopleOrders';
+import { ConstructBuilding } from '@civ-clone/civ4/great-people/Actions/ConstructBuilding';
+import { LeadUnit } from '@civ-clone/civ4/great-people/Actions/LeadUnit';
+import {
+  cultureOf,
+  nextLevelAt,
+  shareOf,
+  unrestIn,
+} from '@civ-clone/civ4/culture/lib/cityCulture';
+import { hasMet } from '@civ-clone/civ4/diplomacy/lib/hasMet';
 import { canDraft } from '@civ-clone/civ4/civics/lib/draft';
 import { citizensToHurry } from '@civ-clone/civ4/civics/lib/hurry';
 import { defaultGame } from '@civ-clone/core-game/defaultGame';
@@ -19,7 +28,46 @@ export const peopleOrdersOf = (city: City): PeopleOrders | null => {
   };
 };
 
+/** What a city has gathered of culture, when its borders grow, and what those its owner has met have of it. */
+export const heritageOf = (city: City) => {
+  if (city.destroyed()) {
+    return null;
+  }
+
+  const player = city.player();
+
+  return {
+    gathered: Math.floor(cultureOf(city, defaultGame)),
+    next: nextLevelAt(city, defaultGame),
+    foreigners: [],
+    shares: defaultGame.players
+      .entries()
+      .filter((other) => other !== player && hasMet(player, other, defaultGame))
+      .map((other) => ({
+        player: other,
+        percent: shareOf(city, other, defaultGame),
+      }))
+      .filter(({ percent }) => percent > 0),
+    unrest: unrestIn(city, defaultGame),
+  };
+};
+
+/** What there is to choose between for an order that a unit may have for more than one of something. */
+const choices = (): AdditionalData[] => [
+  new AdditionalData(
+    ConstructBuilding,
+    'targets',
+    (action: ConstructBuilding) =>
+      action.choices().map((building) => building.name)
+  ),
+  new AdditionalData(LeadUnit, 'targets', (action: LeadUnit) =>
+    action.choices().map((unit) => unit.id())
+  ),
+];
+
 export const additionalData = (): AdditionalData[] => [
+  ...choices(),
+  new AdditionalData(City, 'heritage', heritageOf),
   new AdditionalData(City, 'peopleOrders', peopleOrdersOf),
 ];
 

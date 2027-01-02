@@ -3,6 +3,25 @@ import i18next from 'i18next';
 import yieldMark from '@civ-clone/ui-protocol/yieldMark';
 
 i18next.addResources('en', 'default', {
+  'City.heritage.title': 'Culture',
+  'City.heritage.gathered': `{{gathered, number}} ${yieldMark(
+    'Culture'
+  )}culture gathered`,
+  'City.heritage.next': `{{gathered, number}} ${yieldMark(
+    'Culture'
+  )}culture gathered: borders grow at {{next, number}}`,
+  'City.heritage.foreigners_one': '{{count, number}} citizen of the {{nation}}',
+  'City.heritage.foreigners_other':
+    '{{count, number}} citizens of the {{nation}}',
+  'City.heritage.foreigners_resisting_one':
+    '{{count, number}} citizen of the {{nation}}, resisting',
+  'City.heritage.foreigners_resisting_other':
+    '{{count, number}} citizens of the {{nation}}, {{resisting, number}} resisting',
+  'City.heritage.share': '{{percent, number}}% of it belongs to the {{nation}}',
+  'City.heritage.unrest_one':
+    'In unrest: it does nothing it’s told for another turn',
+  'City.heritage.unrest_other':
+    'In unrest: it does nothing it’s told for another {{count, number}} turns',
   'CitySquares.action-disabled': '{{- label}}: {{- reason}}',
   // A tile shown beyond the city's own (#1976), which it can't work: `held` says who holds it.
   'CitySquares.beyond': '{{- tile}}, {{- held}}. {{- yields}}',

@@ -1,6 +1,6 @@
-import { OrderMark } from '@civ-clone/ui-assets/lib/unitActionIcon';
+import type { OrderMark } from './unitActionIcon';
 
-// The pictures on the buttons of the orders only Civilization III's units have: the unit, with one of these over it.
+// The pictures on the buttons of the orders only the later games' units have: the unit, with one of these over it.
 
 const colours = { K: '#1b222c', R: '#e2483a', Y: '#f5c542', B: '#3f8fd8' };
 
@@ -280,4 +280,25 @@ export const preciseMark: OrderMark = {
     '....KRK....',
     '....KKK....',
   ],
+};
+
+/** Spreads a religion: a light, and what it gives out. */
+export const spreadMark: OrderMark = {
+  colours,
+  small: ['..K..', '.KYK.', 'KYYYK', '.KYK.', '..K..'],
+  large: [
+    '.....K.....',
+    '.K..KYK..K.',
+    'KYK.KYK.KYK',
+    '.KYKKKKKYK.',
+    '..KKYYYKK..',
+    'KKKYYYYYKKK',
+    'KYKYYYYYKYK',
+    'KKKYYYYYKKK',
+    '..KKYYYKK..',
+    '.KYKKKKKYK.',
+    'KYK.KYK.KYK',
+    '.K..KYK..K.',
+    '.....K.....',
+  ].slice(1, 12),
 };

@@ -55,15 +55,15 @@ expect(
   ),
   []
 );
-// Only `?civ4=1` lists it (`civ4Asked`), and no add-on is fitted to these rules yet.
+// Only `?civ4=1` lists it (`civ4Asked`), and Civilizations is the one add-on fitted to these rules yet.
 expect('New Game doesn’t offer it unasked', set?.offered, false);
 expect('it’s played on the 3D map unless another is chosen', set?.map, '3d');
 expect(
-  'no add-on can be ticked with it',
+  'Civilizations is the one add-on that can be ticked with it',
   pluginSets.addOns
     .filter(({ sets }) => sets.includes('civ4'))
     .map(({ id }) => id),
-  []
+  ['civilizations']
 );
 // One copy of each engine package, or the rules of one are never asked for by the other.
 expect(
