@@ -11,6 +11,7 @@
 // Reaches beyond its canvas where the 2D map does: the `window` `resize` handler and an observer of the canvas's
 //  parent, which size the canvas to it, and the minimap's canvas, which it draws its overview on.
 
+import { drawnWorld } from './drawnWorld';
 import { isSea, isSeen } from '@civ-clone/ui-client/lib/tileFacts';
 import {
   City as CityData,
@@ -812,7 +813,10 @@ export class MapView3D implements MapRenderer {
       ),
     ];
     this.world = deps.world;
-    this.#land = new Land(deps.world);
+    // As the game played has its tiles drawn (`tileLooks` on the page).
+    const drawn = drawnWorld(deps.world, deps.drawnTile ?? ((tile) => tile));
+
+    this.#land = new Land(drawn);
     // A city attacked is laid as it was till the blow, as its marker shows it (`#before`): the first battle there's.
     this.#land.keepCities((x, y) => {
       const square = `${x},${y}`;
@@ -881,7 +885,7 @@ export class MapView3D implements MapRenderer {
       this.#minimap = new Minimap3D(
         deps.minimapCanvas,
         this.#land.layout,
-        deps.world,
+        drawn,
         this.#land.extentV(),
         (u, v) => {
           // Somewhere the player chose: not where the camera was to go once the ring's moved on.

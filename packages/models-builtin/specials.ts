@@ -72,6 +72,11 @@ export const specialTable: { readonly [feature: string]: SpecialLook } = {
   // Dug up.
   Coal: look('rocks', '#26262a', 4),
   Gold: look('rocks', '#d8b13a', 3),
+  Silver: look('rocks', '#c9ced4', 3),
+  Copper: look('rocks', '#b06a3a', 4),
+  Aluminium: look('rocks', '#a9b4bd', 4),
+  Marble: look('rocks', '#ece8e0', 5),
+  Stone: look('rocks', '#8b8880', 6),
   Gems: look('rocks', '#59c2d6', 4, '#b05ad0'),
   Iron: look('rocks', '#8a5a44', 4),
   // No set's own: what a game's plugin has a tile's mark drawn as (`TileMarkLook#special`), as `OilSeep` is.
@@ -79,6 +84,12 @@ export const specialTable: { readonly [feature: string]: SpecialLook } = {
   // Grown.
   Wheat: look('crop', '#d9b84a', 5, '#a88a2c'),
   Spice: look('crop', '#c0452e', 4, '#5d7a2a'),
+  Corn: look('crop', '#e3c443', 5, '#5f8a34'),
+  Rice: look('crop', '#b9c46a', 6, '#6f9440'),
+  Dyes: look('crop', '#8a3fa0', 5, '#4f7a34'),
+  Incense: look('crop', '#d8cfae', 3, '#7d8a4a'),
+  Sugar: look('crop', '#a8b85a', 6, '#6f8a3a'),
+  Banana: look('crop', '#ecd24a', 4, '#3f7a2a'),
   Wine: look('crop', '#6a2c5e', 4, '#5d7a2a'),
   Silk: look('crop', '#e9e2cf', 3, '#4f7a34'),
   Fruit: look('crop', '#e08a2a', 4, '#3f7a2a'),
@@ -89,6 +100,13 @@ export const specialTable: { readonly [feature: string]: SpecialLook } = {
   ]),
   Buffalo: look('ox', '#4a3424', 3, '#2a1e16', '#d8ccb0'),
   Game: look('deer', '#a9835a', 2, '#5a4430', '#ece2cc'),
+  Deer: look('deer', '#a9835a', 2, '#5a4430', '#ece2cc'),
+  Cattle: look('ox', '#7a4a2c', 3, '#3a2618', '#e6dcc4', [
+    '#e8e2d6',
+    '#2e2620',
+  ]),
+  Pig: look('ox', '#d8a090', 3, '#b07a6c', '#d8a090'),
+  Sheep: look('ox', '#ece8dc', 4, '#3a3630', '#ece8dc'),
   // Caribou.
   'Tundra:Game': look('deer', '#7d6c56', 2, '#4a3e30', '#ece6da'),
   Furs: look('fox', '#b0602a', 2, '#2e2218', '#f0e8dc'),
@@ -98,7 +116,11 @@ export const specialTable: { readonly [feature: string]: SpecialLook } = {
   Pheasant: look('bird', '#8a3a22', 3, '#2f5a3a', '#d8b040'),
   // In the sea.
   Fish: look('fish', '#b8c4cc', 5),
+  Clam: look('fish', '#d8cfc4', 4),
+  Crab: look('fish', '#b8563a', 4),
   Whales: look('whale', '#3a4048', 1),
+  // Ice no ship passes, afloat in it.
+  SeaIce: look('rocks', '#eaf3f7', 7),
   // The rest.
   Oil: look('derrick', '#222224', 1, '#121214'),
   OilSeep: look('seep', '#101014', 4, '#4a3824', '#34303f'),

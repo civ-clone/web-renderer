@@ -239,10 +239,13 @@ export const vegetationTable: { readonly [terrain: string]: Growth } = {
   },
 };
 
-/** What grows on `terrain`, or nothing. */
-export const growthOf = (terrain: string): Growth | null =>
-  Object.prototype.hasOwnProperty.call(vegetationTable, terrain)
-    ? vegetationTable[terrain]!
+/** What grows on `terrain`, or nothing: what its cover grows, where it has one of its own (`Hills+Forest`). */
+export const growthOf = (terrain: string): Growth | null => {
+  const cover = terrain.slice(terrain.lastIndexOf('+') + 1);
+
+  return Object.prototype.hasOwnProperty.call(vegetationTable, cover)
+    ? vegetationTable[cover]!
     : null;
+};
 
 export default vegetationTable;

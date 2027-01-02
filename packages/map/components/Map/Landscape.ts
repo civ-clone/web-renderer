@@ -1,3 +1,4 @@
+import { drawnFlat } from '@civ-clone/ui-client/lib/drawnTile';
 import {
   CoastCorner,
   CoastStrip,
@@ -185,7 +186,7 @@ const buildGroundTile = (
  */
 export class Landscape extends TerrainAbstract {
   protected override art(tile: Tile): readonly TileArt[] {
-    return tileArt(tile, this.artView(tile));
+    return tileArt(drawnFlat(tile), this.artView(tile));
   }
 
   protected override drawCoast(

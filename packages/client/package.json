@@ -29,6 +29,7 @@
     "./game/ScreenModel": "./game/ScreenModel.ts",
     "./game/TradeRatesModel": "./game/TradeRatesModel.ts",
     "./game/UnitOrderPrompts": "./game/UnitOrderPrompts.ts",
+    "./lib/drawnTile": "./lib/drawnTile.ts",
     "./lib/askedGame": "./lib/askedGame.ts",
     "./lib/DataChanges": "./lib/DataChanges.ts",
     "./lib/GameMap": "./lib/GameMap.ts",

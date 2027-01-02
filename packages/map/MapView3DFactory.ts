@@ -80,6 +80,9 @@ export type MapView3DDeps = {
   // What the game's plugins' natural wonders are drawn as, filling their squares: the page's `naturalWonderLooks`, read
   //  as each square is laid. Left out, a plugin's natural wonder is drawn as a special the map doesn't know.
   naturalWonderLooks?: PluginNaturalWonderLooks;
+  // What each tile is drawn as, where the game's rules put its land together otherwise than the map does: the page's
+  //  `tileLooks`, read as each tile is laid. Left out, each is drawn as it is.
+  drawnTile?: (tile: Tile) => Tile;
   // A unit picked on the map, or in a city screen's units (the portal's `activate-unit`).
   activateUnit: (unit: Unit, order?: string) => void;
   // The 2D map art, read when asked, which the city screen still draws its map with (§2.1): which set it is, which

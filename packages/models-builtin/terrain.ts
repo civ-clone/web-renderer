@@ -154,8 +154,19 @@ export const terrainTable: { readonly [terrain: string]: TerrainEntry } = {
   },
 };
 
-/** The table's entry for a terrain, `Unknown`'s for one never seen, and `Grassland`'s for one it doesn't know. */
-export const terrainEntry = (terrain: string): TerrainEntry =>
+/**
+ * The table's entry for a terrain, `Unknown`'s for one never seen, and `Grassland`'s for one it doesn't know. One with a
+ *  cover of its own, `Hills+Forest`, has the first's relief and the second's colour and surface.
+ */
+export const terrainEntry = (terrain: string): TerrainEntry => {
+  const [ground, cover] = terrain.split('+') as [string, string | undefined];
+
+  return cover === undefined
+    ? entryFor(ground)
+    : { ...entryFor(cover), relief: entryFor(ground).relief };
+};
+
+const entryFor = (terrain: string): TerrainEntry =>
   terrain === 'Unknown'
     ? unknownTerrain
     : (Object.prototype.hasOwnProperty.call(terrainTable, terrain)
