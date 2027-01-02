@@ -19,6 +19,12 @@ import {
   experienceDependencies,
   gainExperience,
 } from '@civ-clone/base-unit-experience/experience';
+import { civ4Rules } from '@civ-clone/ui-rules-civ4';
+import { endWar } from '@civ-clone/civ4/diplomacy/lib/wars';
+import { areEnemies } from '@civ-clone/civ4/diplomacy/lib/enemies';
+import { handleDeclareWar } from '@civ-clone/ui-worker-client/Client/actions/declareWar';
+import { setRemembered } from '@civ-clone/base-attitude';
+import { TURNS } from '@civ-clone/civ4/diplomacy/lib/attitude';
 import { LeadUnit } from '@civ-clone/civ4/great-people/Actions/LeadUnit';
 import City from '@civ-clone/core-city/City';
 import FillGenerator from '@civ-clone/simple-world-generator/tests/lib/FillGenerator';
@@ -677,6 +683,58 @@ const run = async (): Promise<void> => {
     [discovery?.advance?._, discovery?.amount],
     ['Fascism', 9]
   );
+
+  // What the page is told of other leaders. Nobody here plays for a person, so each is as a leader is.
+  const feels = (): unknown => civ4Rules.attitude!(them, us, {} as never),
+    isTooSoon = (): boolean => civ4Rules.tooSoonToTalk!(us, them);
+
+  setRemembered(defaultGame, them, us, 'DeclaredWar', 50);
+  expect(
+    'a leader’s feelings are told by name, but not a stranger’s',
+    [feels(), civ4Rules.attitude!(strangers, us, {} as never)],
+    ['Furious', null]
+  );
+  setRemembered(defaultGame, them, us, 'DeclaredWar', 0);
+
+  // War as the Foreign Advisor declares it.
+  const declareWar = (civilization: string): Promise<boolean> =>
+    handleDeclareWar(
+      {
+        hasMet: (other: Player) => other !== strangers,
+        player: () => us,
+        players: defaultGame.players,
+      } as never,
+      { civilization }
+    );
+
+  endWar(us, them, defaultGame);
+  setRemembered(defaultGame, us, them, TURNS.peace, 100);
+  await declareWar('Roman');
+  expect(
+    'nobody declares war on those they haven’t met, or aren’t playing',
+    [
+      civ4Rules.mayDeclareWar!(us, strangers),
+      areEnemies(us, them, defaultGame),
+    ],
+    [false, false]
+  );
+  expect(
+    'but may on those they have, once',
+    [
+      civ4Rules.mayDeclareWar!(us, them),
+      await declareWar(them.civilization().sourceClass().name),
+      areEnemies(us, them, defaultGame),
+      civ4Rules.mayDeclareWar!(us, them),
+    ],
+    [true, false, true, false]
+  );
+  expect(
+    'and that it won’t talk in the first turns of a war',
+    isTooSoon(),
+    true
+  );
+  setRemembered(defaultGame, them, us, TURNS.war, 100);
+  expect('but does later', isTooSoon(), false);
 
   // A promotion taken as the page asks for it, by its name.
   const [pupil] = pupils as [Warrior, Warrior];

@@ -69,7 +69,11 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 0)),
       sent.push(data);
     },
   } as unknown as Transport,
-  rowWith = (offers: OfferKinds | null): IntelligenceRow => ({
+  rowWith = (
+    offers: OfferKinds | null,
+    mayDeclareWar = false
+  ): IntelligenceRow => ({
+    mayDeclareWar,
     civilization: 'Mongol',
     colors: null,
     leader: null,
@@ -104,8 +108,11 @@ const run = async (): Promise<void> => {
 
     let changed = 0;
 
-    const shown = (offers: OfferKinds | null): HTMLElement => {
-        const row = rowWith(offers),
+    const shown = (
+        offers: OfferKinds | null,
+        mayDeclareWar = false
+      ): HTMLElement => {
+        const row = rowWith(offers, mayDeclareWar),
           lines = offerLines(row, transport, () => changed++);
 
         return look === 'classic'
@@ -122,6 +129,38 @@ const run = async (): Promise<void> => {
       labels(shown(null)),
       []
     );
+
+    // War is declared on anybody, where the rules have it declared here, and never by one press alone.
+    expect(
+      `war comes after whatever else there is to do (${look})`,
+      [
+        labels(shown(null, true)),
+        labels(shown({ may: ['PeaceTerm'], made: null, put: null }, true)),
+      ],
+      [['Declare war'], ['Offer peace', 'Declare war']]
+    );
+
+    for (const answer of ['Cancel', 'Declare war']) {
+      press('Declare war', shown(null, true));
+      await settle();
+
+      const [asked] = open().slice(-1);
+
+      expect(
+        `and is asked about first (${look})`,
+        [sent.length, asked.textContent?.includes('at war with the Mongols')],
+        [0, true]
+      );
+      press(answer, asked);
+      await settle();
+    }
+
+    expect(
+      `then sent, and the report asked for again (${look})`,
+      [sent.splice(0), changed],
+      [[{ name: 'DeclareWar', civilization: 'Mongol' }], 1]
+    );
+    changed = 0;
 
     const fresh = shown({ may: ['PeaceTerm'], made: null, put: null });
 

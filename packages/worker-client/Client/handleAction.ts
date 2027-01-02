@@ -32,6 +32,7 @@ import {
 } from './actions/city';
 import { ActionContext, ActionHandler } from './actions/ActionContext';
 import handleCarriedOrder from './actions/carriedOrder';
+import handleDeclareWar from './actions/declareWar';
 import handleOpenTalks from './actions/talks';
 import {
   handleAnswerOffer,
@@ -116,6 +117,11 @@ const dispatchAction = (
   // Talks with another civilization, from the Foreign Advisor (M2d).
   if (name === 'OpenTalks') {
     return handleOpenTalks(ctx, action);
+  }
+
+  // War, from there too.
+  if (name === 'DeclareWar') {
+    return handleDeclareWar(ctx, action);
   }
 
   // An offer to another person, and taking one back (#1835).

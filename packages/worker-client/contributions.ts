@@ -274,6 +274,7 @@ let narrowing: ReadonlyMap<string, ForeignNarrowing> | null = null;
 // The actions the client acts on by name before any handler is asked (`dispatchAction` in `Client/handleAction.ts`).
 const byName = [
   'CarriedOrder',
+  'DeclareWar',
   'EndTurn',
   'OpenTalks',
   'ReassignWorkers',

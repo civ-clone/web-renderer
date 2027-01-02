@@ -317,7 +317,7 @@ export const intelligenceRows = (
   reader: Player,
   hasMet: (player: Player) => boolean,
   dependencies: IntelligenceDependencies = defaultDependencies,
-  // Whether it's the reader's turn, the only time an offer can be sent.
+  // Whether it's the reader's turn, the only time an offer can be sent, or war declared.
   canSend: boolean = false
 ): IntelligenceRow[] =>
   dependencies.playerRegistry
@@ -367,6 +367,9 @@ export const intelligenceRows = (
         talks: mayOpenTalks(reader, player, relationRegistries(dependencies)),
         ...(currentWorkerRules()?.tooSoonToTalk?.(reader, player)
           ? { tooSoonToTalk: true }
+          : {}),
+        ...(canSend && currentWorkerRules()?.mayDeclareWar?.(reader, player)
+          ? { mayDeclareWar: true }
           : {}),
         offers: offersTo(
           reader,

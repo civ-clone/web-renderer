@@ -162,25 +162,63 @@ export const answerOffer = (
   );
 };
 
-/** Something that stands between the player and another person, or can be done about it: words, and a button's. */
+/** Something that stands between the player and another civilization, or can be done about it: words, and a button's. */
 export type OfferLine = {
   text: string | null;
   label: string;
   does: () => void;
 };
 
+// War on `civilization`, where the rules have it declared from the report. Asked about first, as there's no taking it back.
+const warLine = (
+  civilization: string,
+  transport: Transport,
+  changed: () => void
+): OfferLine => ({
+  text: null,
+  label: t('DeclareWar.label'),
+  does: () =>
+    withTurn.keep(
+      tell({
+        title: t('DeclareWar.title'),
+        text: plainText('DeclareWar.text', {
+          nation: civilizationPlural(civilization),
+        }),
+        answers: [
+          {
+            label: t('DeclareWar.label'),
+            does: (): void => {
+              transport.send('action', { name: 'DeclareWar', civilization });
+              changed();
+            },
+            // Not what the Enter that asked for it does, pressed again.
+            onlyChosen: true,
+          },
+          { label: t('Offers.cancel'), cancel: true },
+        ],
+      })
+    ),
+});
+
 /**
  * What the Intelligence Report says and does of offers with one civilization: theirs to answer, the player's own to take
- *  back, and what may be offered. None where a person doesn't play them, nor between the player's turns.
+ *  back, and what may be offered, where a person plays them; and war, where the rules have it declared there, whoever
+ *  does. Nothing between the player's turns.
  */
 export const offerLines = (
-  { civilization, offers }: IntelligenceRow,
+  { civilization, mayDeclareWar, offers }: IntelligenceRow,
   transport: Transport,
   // Once something's been done that the report doesn't show yet.
   changed: () => void
 ): OfferLine[] => {
-  if (!offers || turnOver) {
+  if (turnOver) {
     return [];
+  }
+
+  const war = mayDeclareWar ? [warLine(civilization, transport, changed)] : [];
+
+  if (!offers) {
+    return war;
   }
 
   const { breaks = {}, made, may, put } = offers,
@@ -265,5 +303,6 @@ export const offerLines = (
           },
         ]
       : []),
+    ...war,
   ];
 };

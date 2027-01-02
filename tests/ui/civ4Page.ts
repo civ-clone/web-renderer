@@ -46,6 +46,7 @@ import * as unitActions from '@civ-clone/civ4/unit/Actions';
 import { wordsKnownByAll } from '@civ-clone/ui-client/lib/knownByAll';
 import { promotionTable } from '@civ-clone/civ4/promotions/promotionTable';
 import { religionTable } from '@civ-clone/civ4/religion/religionTable';
+import { rowName, rowWords } from '@civ-clone/ui-deals/words';
 
 const failures: string[] = [];
 let checks = 0,
@@ -469,6 +470,22 @@ const said = (lines: ShownLine[]): unknown[] =>
     [before, wordsKnownByAll()],
     [['Irrigation', 'Mining', 'Roads'], []]
   );
+
+  {
+    const passage = {
+      about: {},
+      amount: null,
+      from: 'other' as const,
+      id: 'RightOfPassageTerm:other:',
+      kind: 'RightOfPassageTerm',
+    };
+
+    expect(
+      'leave to cross each other’s land is called open borders',
+      [rowName(passage), rowWords(passage), rowWords(passage, true)],
+      ['Open borders', 'open borders', 'open borders']
+    );
+  }
 
   {
     const own = [

@@ -194,6 +194,12 @@ export type WorkerRules = {
    */
   tooSoonToTalk?: (player: Player, other: Player) => boolean;
   /**
+   * Whether `player` may declare war on `other` from the Foreign Advisor, and doing so, which says whether it was. Not by
+   *  default: in the other games a war starts with an attack, or in talks.
+   */
+  mayDeclareWar?: (player: Player, other: Player) => boolean;
+  declareWar?: (player: Player, other: Player) => boolean;
+  /**
    * Whether having seen a city a player holds or founded counts as meeting them, for naming them (`hasMet`). Yes by
    *  default, as the client has always had it (Civ1); Civ2's rules say no, as the Apollo Program shows every city
    *  without making contact (#1067).

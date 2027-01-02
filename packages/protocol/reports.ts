@@ -113,6 +113,8 @@ export type IntelligenceRow = {
   talks: boolean;
   /** Whether they won't talk only because our war with them has just begun, which the report says. */
   tooSoonToTalk?: boolean;
+  /** Whether the player may declare war on them from the report now, under rules where a person can (Civilization IV's). */
+  mayDeclareWar?: boolean;
   // Offers between the two, where a person plays them too, or `null`.
   offers?: OfferKinds | null;
 };

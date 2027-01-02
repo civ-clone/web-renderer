@@ -402,6 +402,12 @@ i18next.addResources('en', 'yield', {
 });
 
 i18next.addResources('en', 'default', {
+  // How a leader feels about the player.
+  'Attitude.Friendly': 'Friendly',
+  'Attitude.Pleased': 'Pleased',
+  'Attitude.Cautious': 'Cautious',
+  'Attitude.Annoyed': 'Annoyed',
+  'Attitude.Furious': 'Furious',
   // Its citizens who work at something no other game's do.
   'City.Specialist.Artist': 'Artist',
   'City.Specialist.Citizen': 'Citizen',

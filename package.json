@@ -656,7 +656,9 @@
         "rules": "@civ-clone/ui-rules-civ4",
         "offered": false,
         "map": "3d",
-        "defaultAddOns": [],
+        "defaultAddOns": [
+          "deals"
+        ],
         "fromPlugins": [
           "@civ-clone/base-city-improvement-monument",
           "@civ-clone/base-yield-culture"
@@ -758,7 +760,6 @@
       "@civ-clone/civ4": [
         "@civ-clone/city-states",
         "@civ-clone/culture",
-        "@civ-clone/deals",
         "@civ-clone/great-people",
         "@civ-clone/natural-wonders",
         "@civ-clone/promotions",
@@ -995,7 +996,7 @@
     "@civ-clone/civ2-world": "github:civ-clone/civ2-world",
     "@civ-clone/civ3": "github:civ-clone/civ3#0bfcf962d9351390e6487016390e0ccd11dbedac",
     "@civ-clone/civ3-asset-extractor": "github:civ-clone/civ3-asset-extractor",
-    "@civ-clone/civ4": "github:civ-clone/civ4#b442e078b50ae0caf1d51f87951360f000fa5d67",
+    "@civ-clone/civ4": "github:civ-clone/civ4#ae379b3e65cab0bc4d2046761e6fac1156749f2e",
     "@civ-clone/civilizations": "github:civ-clone/plugin-civilizations#2fec8e891eca1f442053197e860633aca0bb79f8&path:/packages/civilizations",
     "@civ-clone/civilizations-civ1": "github:civ-clone/plugin-civilizations#2fec8e891eca1f442053197e860633aca0bb79f8&path:/packages/civilizations-civ1",
     "@civ-clone/civilizations-civ2": "github:civ-clone/plugin-civilizations#2fec8e891eca1f442053197e860633aca0bb79f8&path:/packages/civilizations-civ2",
@@ -1057,10 +1058,11 @@
     "@civ-clone/core-yield": "^0.1.6",
     "@civ-clone/culture": "github:civ-clone/plugin-culture#c37c82616526d797e142a5fe735540dc86f3f4ac&path:/packages/culture",
     "@civ-clone/culture-religion": "github:civ-clone/plugin-culture#c37c82616526d797e142a5fe735540dc86f3f4ac&path:/packages/culture-religion",
-    "@civ-clone/deals": "github:civ-clone/plugin-deals#3e9a678a0fc127bc64373914735792d67dae2394&path:/packages/deals",
-    "@civ-clone/deals-civ1": "github:civ-clone/plugin-deals#3e9a678a0fc127bc64373914735792d67dae2394&path:/packages/deals-civ1",
-    "@civ-clone/deals-civ2": "github:civ-clone/plugin-deals#3e9a678a0fc127bc64373914735792d67dae2394&path:/packages/deals-civ2",
-    "@civ-clone/deals-civ3": "github:civ-clone/plugin-deals#3e9a678a0fc127bc64373914735792d67dae2394&path:/packages/deals-civ3",
+    "@civ-clone/deals": "github:civ-clone/plugin-deals#94a2bebbc8b3b0713fb06285db93cfe388aa07b5&path:/packages/deals",
+    "@civ-clone/deals-civ1": "github:civ-clone/plugin-deals#94a2bebbc8b3b0713fb06285db93cfe388aa07b5&path:/packages/deals-civ1",
+    "@civ-clone/deals-civ2": "github:civ-clone/plugin-deals#94a2bebbc8b3b0713fb06285db93cfe388aa07b5&path:/packages/deals-civ2",
+    "@civ-clone/deals-civ3": "github:civ-clone/plugin-deals#94a2bebbc8b3b0713fb06285db93cfe388aa07b5&path:/packages/deals-civ3",
+    "@civ-clone/deals-civ4": "github:civ-clone/plugin-deals#94a2bebbc8b3b0713fb06285db93cfe388aa07b5&path:/packages/deals-civ4",
     "@civ-clone/great-people": "github:civ-clone/plugin-great-people#ea9b36cc67fc326362008b499cc267673720a670&path:/packages/great-people",
     "@civ-clone/great-people-civ1": "github:civ-clone/plugin-great-people#ea9b36cc67fc326362008b499cc267673720a670&path:/packages/great-people-civ1",
     "@civ-clone/great-people-civ2": "github:civ-clone/plugin-great-people#ea9b36cc67fc326362008b499cc267673720a670&path:/packages/great-people-civ2",
@@ -1120,7 +1122,7 @@
     "@civ-clone/ui-component-tooltip": "workspace:*",
     "@civ-clone/ui-component-window": "workspace:*",
     "@civ-clone/ui-culture": "github:civ-clone/plugin-culture#c37c82616526d797e142a5fe735540dc86f3f4ac&path:/packages/ui-culture",
-    "@civ-clone/ui-deals": "github:civ-clone/plugin-deals#3e9a678a0fc127bc64373914735792d67dae2394&path:/packages/ui-deals",
+    "@civ-clone/ui-deals": "github:civ-clone/plugin-deals#94a2bebbc8b3b0713fb06285db93cfe388aa07b5&path:/packages/ui-deals",
     "@civ-clone/ui-game": "workspace:*",
     "@civ-clone/ui-great-people": "github:civ-clone/plugin-great-people#ea9b36cc67fc326362008b499cc267673720a670&path:/packages/ui-great-people",
     "@civ-clone/ui-hud": "workspace:*",

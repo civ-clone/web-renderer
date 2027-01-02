@@ -456,6 +456,10 @@ declare global {
       id: string;
       treasury: string;
     };
+    // War on another civilization, declared from the Foreign Advisor where the rules let the player (Civilization IV's).
+    DeclareWar: {
+      civilization: string;
+    };
     EndTurn: {};
     InactiveUnit: {
       id: string;
