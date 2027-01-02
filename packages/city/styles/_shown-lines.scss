@@ -58,7 +58,7 @@
     }
 
     // As far in as the lines above and below it.
-    .check-list {
+    > .check-list {
       margin: 0.75em 0.5em;
     }
 
@@ -66,8 +66,34 @@
       margin: 1em 0.5em;
     }
 
-    h4 {
+    > h4 {
       margin-block: 1em 0.5em;
+    }
+  }
+
+  // With a story in it, its picture reaches the window's edges, and what's said after is as far in as its words.
+  .story-window & {
+    margin: 0;
+
+    > :not(.story) {
+      margin-inline: 1.5rem;
+    }
+
+    // As wide as what's between its margins, not as the window.
+    > .ui-report-table {
+      width: calc(100% - 3rem);
+    }
+
+    > .story ~ .story {
+      border-top: 1px solid var(--ui-line);
+    }
+
+    > .story + :not(.story) {
+      margin-top: 0;
+    }
+
+    > :last-child:not(.story) {
+      margin-bottom: 1.25rem;
     }
   }
 }

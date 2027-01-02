@@ -577,8 +577,10 @@ Built so far:
   bar follow), a `seal` of a
   character or two, and `pictures` by topic, each used for the topics under it too. Without a style a story is in the
   interface's own colours. A picture is 5 by 2 (1280 by 512 is plenty) and a `.jpg`, which the build writes as a file
-  of its own, fetched when the story is opened; a `.png` would be put in the game's script for everyone. A story's
-  `choices` are what it leads to, each a button that closes it, ticked where it's done and dead where it's locked. The panel
+  of its own, fetched ahead of the story where the page knows it's coming (`fetchStoryPictures`, in
+  `@civ-clone/ui-client/lib/storyPictures`: an objective's as the game starts, a chapter's from the campaign's menu); a `.png` would be put in the game's script for everyone. A story's
+  `choices` are what it leads to, each a button that closes it, ticked where it's done and dead where it's locked. A
+  report tells one with a line of `kind: 'story'`, and is then set in its colours, as the Objectives report is. The panel
   itself is `storyPanel` in `@civ-clone/ui-component-story`, which knows nothing of the game or of windows, for
   anything else with a story to tell.
 - **What another's city opens.** `cityWindows`, in `@civ-clone/ui-client/lib/cityWindows`: what choosing a city that isn't

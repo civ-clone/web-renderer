@@ -135,6 +135,7 @@
     "./lib/squareTooltipRows": "./lib/squareTooltipRows.ts",
     "./lib/startPreparation": "./lib/startPreparation.ts",
     "./lib/stories": "./lib/stories.ts",
+    "./lib/storyPictures": "./lib/storyPictures.ts",
     "./lib/talks": "./lib/talks.ts",
     "./lib/talksChoices": "./lib/talksChoices.ts",
     "./lib/talksMenu": "./lib/talksMenu.ts",

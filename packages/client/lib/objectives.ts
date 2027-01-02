@@ -2,6 +2,7 @@ import { Player, PlayerObjective } from '@civ-clone/ui-protocol/types';
 import { Notification } from '../game/NotificationQueue';
 import { PlayerStatFigure } from './playerStats';
 import { ShownCheck, ShownLine } from './shownLines';
+import { StoryFact } from './stories';
 import { ToldNotice } from './noticeStories';
 import { paragraphs } from './noticeText';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
@@ -281,6 +282,80 @@ export const shownObjectives = (
   };
 };
 
+// What's said under an objective's story: the cities it asks for, as they are called now (the story is the plugin's,
+//  written before any was renamed), how far along it is and what it's worth.
+const storyFacts = (
+  cities: string[],
+  progress: string | null,
+  gold: number | null
+): StoryFact[] => [
+  ...(cities.length === 0
+    ? []
+    : [
+        {
+          label: plainText('ObjectivesReport.cities-label', {
+            count: cities.length,
+          }),
+          value: cities.join(plainText('ObjectivesReport.cities-between')),
+        },
+      ]),
+  ...(progress === null
+    ? []
+    : [
+        {
+          label: plainText('ObjectivesReport.progress-label'),
+          value: progress,
+        },
+      ]),
+  ...(gold === null
+    ? []
+    : [
+        {
+          label: plainText('ObjectivesReport.reward-label'),
+          value: plainText('ObjectivesReport.gold', { gold }),
+          picture: { yield: 'Gold' },
+        },
+      ]),
+];
+
+const inParagraphs = (text: string): string[] =>
+  [paragraphs(text)].flat().filter((words) => words !== '');
+
+// The objective done or failed latest, the later in the list of two in one turn, as the notice of it told it.
+const lastFinished = (objectives: PlayerObjective[]): ShownLine | null => {
+  const turnOf = ({ completedTurn, failedTurn }: PlayerObjective): number =>
+      Number(completedTurn ?? failedTurn ?? 0),
+    last = objectives
+      .filter(({ status }) => status === 'complete' || status === 'failed')
+      .reduce<PlayerObjective | null>(
+        (latest, objective) =>
+          latest === null || turnOf(objective) >= turnOf(latest)
+            ? objective
+            : latest,
+        null
+      );
+
+  if (last === null) {
+    return null;
+  }
+
+  const part = last.status === 'failed' ? 'failed' : 'completed';
+
+  return {
+    kind: 'story',
+    topic: `objective/${last.id}/${part}`,
+    kicker: plainText(`ObjectivesReport.told-${part}`),
+    heading: objectiveText(last.id, 'title'),
+    text: inParagraphs(objectiveText(last.id, part)),
+  };
+};
+
+/** The topics an objective is told under: as it's set, done and failed. */
+export const objectiveTopics = ({
+  id,
+}: Pick<PlayerObjective, 'id'>): string[] =>
+  Object.values(TOLD).map((part) => `objective/${id}/${part}`);
+
 /** The Objectives report's lines. */
 export const objectiveLines = (
   objectives: PlayerObjective[],
@@ -295,53 +370,22 @@ export const objectiveLines = (
     return [{ kind: 'text', text: plainText('ObjectivesReport.none') }];
   }
 
+  const last = current.length === 0 ? lastFinished(objectives) : null;
+
   return [
-    ...current.flatMap(
-      ({ title, story, progress, checks, reward, cities }): ShownLine[] => [
-        { kind: 'heading', text: title },
-        // A story told over several paragraphs, each as its own line.
-        ...[paragraphs(story)]
-          .flat()
-          .filter((text) => text !== '')
-          .map((text) => ({ kind: 'text' as const, text })),
-        // The cities it asks for, as they are called now: the story is the plugin's, written before any was renamed.
-        ...(cities.length === 0
-          ? []
-          : [
-              {
-                kind: 'fact' as const,
-                label: plainText('ObjectivesReport.cities-label', {
-                  count: cities.length,
-                }),
-                value: cities.join(
-                  plainText('ObjectivesReport.cities-between')
-                ),
-              },
-            ]),
-        ...(checks.length === 0
-          ? []
-          : [{ kind: 'checks' as const, items: checks }]),
-        ...(progress === null
-          ? []
-          : [
-              {
-                kind: 'fact' as const,
-                label: plainText('ObjectivesReport.progress-label'),
-                value: progress,
-              },
-            ]),
-        ...(reward === null
-          ? []
-          : [
-              {
-                kind: 'fact' as const,
-                label: plainText('ObjectivesReport.reward-label'),
-                value: plainText('ObjectivesReport.gold', { gold: reward }),
-                picture: { yield: 'Gold' },
-              },
-            ]),
-      ]
+    ...current.map(
+      ({ id, title, story, progress, checks, reward, cities }): ShownLine => ({
+        kind: 'story',
+        topic: `objective/${id}/story`,
+        heading: title,
+        // A story told over several paragraphs, each its own.
+        text: inParagraphs(story),
+        ...(checks.length === 0 ? {} : { checks }),
+        facts: storyFacts(cities, progress, reward),
+      })
     ),
+    // With nothing to do now, how the last of them went, so that the report is still told in the storyline's style.
+    ...(last === null ? [] : [last]),
     ...(current.length === 0 && hidden === 0 && failed.length === 0
       ? [
           {
@@ -559,34 +603,6 @@ export const objectiveStory = (
     heading,
     text: objectiveText(objective.id, part) || heading,
     ...(checks.length === 0 ? {} : { checks }),
-    facts: [
-      ...(cities.length === 0
-        ? []
-        : [
-            {
-              label: plainText('ObjectivesReport.cities-label', {
-                count: cities.length,
-              }),
-              value: cities.join(plainText('ObjectivesReport.cities-between')),
-            },
-          ]),
-      ...(progress === null
-        ? []
-        : [
-            {
-              label: plainText('ObjectivesReport.progress-label'),
-              value: progress,
-            },
-          ]),
-      ...(gold === null
-        ? []
-        : [
-            {
-              label: plainText('ObjectivesReport.reward-label'),
-              value: plainText('ObjectivesReport.gold', { gold }),
-              picture: { yield: 'Gold' },
-            },
-          ]),
-    ],
+    facts: storyFacts(cities, progress, gold),
   };
 };

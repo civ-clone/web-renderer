@@ -65,10 +65,18 @@
   --ui-check-on: var(--story-accent);
   --ui-check-on-hover: var(--ui-btn-primary-bg-hover);
   --ui-check-mark: var(--story-paper);
+  // Dark enough to read on the paper, as the themes' own are in the light.
+  --ui-positive: #17641b;
+  --ui-negative: #a82929;
+  --ui-btn-danger-fg: var(--ui-negative);
+  --ui-table-rule: var(--ui-line);
   --ui-table-hover: color-mix(in srgb, transparent, var(--story-ink) 8%);
   --ui-kbd-bg: color-mix(in srgb, var(--story-paper), var(--story-ink) 10%);
   --ui-kbd-edge: var(--ui-line);
   --ui-kbd-fg: var(--story-ink);
+
+  // Where there is more than fits, in place of the browser's white.
+  scrollbar-color: var(--ui-fg-muted) var(--story-paper);
 
   // On the title bar, which is the ink's colour, the ring is the paper's.
   > header {

@@ -770,6 +770,30 @@ const ending = (given: Partial<GameOverDetails>): GameOverDetails => ({
     [[], [], false, []]
   );
 
+  // Every picture fetched ahead, rather than as it's told.
+  const fetched: [string | null, string][] = [],
+    make = document.createElement.bind(document);
+
+  document.createElement = ((name: string) => {
+    const element = make(name);
+
+    if (name === 'img') {
+      const set = element.setAttribute.bind(element);
+
+      element.setAttribute = (attribute: string, value: string): void => {
+        set(attribute, value);
+
+        if (attribute === 'fetchpriority') {
+          queueMicrotask(
+            () => void fetched.push([element.getAttribute('src'), value])
+          );
+        }
+      };
+    }
+
+    return element;
+  }) as typeof document.createElement;
+
   for (const interfaceName of ['modern', 'classic']) {
     const what = (description: string): string =>
       `${interfaceName}: ${description}`;
@@ -831,6 +855,18 @@ const ending = (given: Partial<GameOverDetails>): GameOverDetails => ({
             'Open The Fixture & Co',
           ]
         : ['The Fixture & Co (0/3 chapters won)']
+    );
+
+    expect(
+      what('with its picture and the first briefing’s fetched already'),
+      // Once for the page, so as the first interface is shown.
+      fetched.splice(0),
+      interfaceName === 'modern'
+        ? [
+            ['dist/cover.jpg', 'high'],
+            ['dist/landing.jpg', 'high'],
+          ]
+        : []
     );
 
     await chooseFirst(interfaceName);
