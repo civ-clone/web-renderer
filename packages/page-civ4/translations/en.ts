@@ -437,6 +437,36 @@ i18next.addResources('en', 'default', {
 i18next.addResources('en', 'default', {
   'Actions.AdoptCivics.title': 'Change civics',
   'Civ4.lead.title': 'Lead which unit?',
+  // What a leader comes to us with, each by the rules' own name for it.
+  'Civ4.approach.AskForHelp': 'The {{nation}} ask us to give them {{wants}}',
+  'Civ4.approach.CivicPressure': 'The {{nation}} ask us to adopt {{wants}}',
+  'Civ4.approach.DemandTribute': 'The {{nation}} demand {{wants}} from us',
+  'Civ4.approach.GiveHelp':
+    'The {{nation}} would give us {{gives}}, for nothing in return',
+  'Civ4.approach.JoinWar':
+    'The {{nation}} ask us to join their war against the {{wants}}',
+  'Civ4.approach.OpenBorders':
+    'The {{nation}} offer to open their borders to us, if we open ours to them',
+  'Civ4.approach.ReligionPressure':
+    'The {{nation}} ask us to make {{wants}} our state religion',
+  'Civ4.approach.StopTrading':
+    'The {{nation}} ask us to call off all our agreements with the {{wants}}',
+  'Civ4.approach.TradeMap': 'The {{nation}} offer us {{gives}} for {{wants}}',
+  'Civ4.approach.TradeTech': 'The {{nation}} offer us {{gives}} for {{wants}}',
+  'Civ4.approach.item.MapsTerm': 'a map of all they know',
+  'Civ4.approach.item.MapsTerm_ours': 'a map of all we know',
+  'Civ4.approach.item.gold_one': '{{count, number}} gold',
+  'Civ4.approach.item.gold_other': '{{count, number}} gold',
+  'Civ4.approach.anarchy_one':
+    'It would bring us {{count, number}} turn of Anarchy.',
+  'Civ4.approach.anarchy_other':
+    'It would bring us {{count, number}} turns of Anarchy.',
+  'Civ4.approach.give-in': 'Give in',
+  'Civ4.approach.heading': 'A visit from the {{nation}}',
+  'Civ4.approach.may-be-war': 'If we refuse, it may come to war.',
+  'Civ4.approach.refuse': 'Refuse',
+  'Civ4.approach.silence-refuses':
+    'If we say nothing by the end of our turn, they’ll take it for a refusal.',
   'Civ4.lead.hurt': '{{unit}}, at {{left}} of its strength',
   'Civics.title': 'Civics',
   'Civics.civic': 'Civic',

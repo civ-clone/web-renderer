@@ -3,6 +3,7 @@
 //  loaded, alongside the plugins. Everything here is the rule set's own: what every rule set shares, the client acts
 //  on itself.
 
+import type Offer from '@civ-clone/base-diplomacy/Offer';
 import type { ActionHandler } from './Client/actions/ActionContext';
 import type City from '@civ-clone/core-city/City';
 import type CityGrowth from '@civ-clone/core-city-growth/CityGrowth';
@@ -274,6 +275,11 @@ export type WorkerRules = {
     accept: (perpetrator: Player, victim: Player) => void;
     decline: (perpetrator: Player, victim: Player) => void;
   };
+  /**
+   * What the rules say of an offer put to a person besides what's on it, as plain data for the set's page part to word
+   *  (`registerOfferSaying`), or `null`. None by default. Civ4's: why a leader has come to them.
+   */
+  offerSaid?: (offer: Offer) => object | null;
   /**
    * Has `player` asked what the rules are waiting to hear from them, if they aren't being already, and settles once it's all
    *  answered. Called as each of their turns is handed over, whose end waits for it, and so after a load, when nobody is being

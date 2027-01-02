@@ -1,3 +1,4 @@
+import type { PutOffer } from '../lib/offerText';
 import {
   TransportHandledAction,
   TransportTranslatedNotice,
@@ -14,6 +15,7 @@ import {
   offersStandWhile,
   offersTurnEnded,
   offersTurnStarted,
+  openSaidOffers,
 } from '../lib/offers';
 
 // What the worker sends during a game, told to the game's parts and to the page in the order they need it (#2176),
@@ -59,7 +61,7 @@ export type GameFeedPage = {
 };
 
 export type GameFeedPorts = {
-  transport: Pick<Transport, 'receive'>;
+  transport: Pick<Transport, 'receive' | 'send'>;
   state: Pick<
     GameState,
     'applyPatches' | 'data' | 'replace' | 'update' | 'waiting'
@@ -94,6 +96,10 @@ export class GameFeed {
   #opened: boolean = false;
   // Whether the turn has ended and the next hasn't been handed over.
   #turnOver: boolean = false;
+
+  // The offers put to the player as a turn started, which is said again part-way through one where the connection to
+  //  the game went and came back: what's open, or was left for later, isn't asked about again.
+  #asked: Set<string> = new Set();
   #ports: GameFeedPorts;
 
   constructor(ports: GameFeedPorts) {
@@ -204,6 +210,7 @@ export class GameFeed {
       page,
       render,
       state,
+      transport,
       turn,
       units,
       waiting,
@@ -248,6 +255,17 @@ export class GameFeed {
     // Now rather than next frame: the turn's messages follow straight away, and should open over the new turn, not the
     //  last one.
     render.now();
+
+    if (!observing) {
+      const offers = state
+        .data()
+        .player.actions.filter(({ _ }) => _ === 'AnswerOffer')
+        .map(({ value }) => value as unknown as PutOffer)
+        .filter(({ id }) => !this.#asked.has(id));
+
+      offers.forEach(({ id }) => this.#asked.add(id));
+      openSaidOffers(offers, transport);
+    }
   }
 }
 

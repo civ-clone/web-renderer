@@ -1,6 +1,7 @@
 // Civilization IV's worker rules: what the worker client acts on, shows and scores that only its rules have. Imported by
 //  the plugin list once the plugins are in (`package.json`'s `civ-clone.rules`), as the other games' are.
 
+import { approachTold } from './approaches';
 import {
   handleCompleteProduction,
   handleSellImprovement,
@@ -87,6 +88,7 @@ export const civ4Rules: WorkerRules = {
     ],
     [SellImprovement, handleSellImprovement],
   ],
+  offerSaid: approachTold,
   // Its state religion and city windows ask for these.
   untoldActions: [AdoptReligion, DraftCitizen, HurryWithCitizens],
   saveableClasses: [],

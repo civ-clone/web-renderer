@@ -1,3 +1,4 @@
+import approaches from './approaches';
 import { City, Player } from '@civ-clone/ui-protocol/types';
 import drawCulture, {
   CULTURE_DRAWING_VERSION,
@@ -60,6 +61,7 @@ export default (scope: GameScope): void => {
   unitLooksOfCiv4(scope);
   upgradeOrder(scope);
   governing(scope);
+  approaches(scope);
   // Farms, mines and roads are all somebody's advance here.
   scope.register(knownByAll, 'civ4', () => false);
   // What one gives the other leave for is its borders, opened both ways.

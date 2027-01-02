@@ -38,6 +38,9 @@ import IntelligenceReport, {
   renderIntelligenceRow,
 } from '@civ-clone/ui-interface-classic/components/IntelligenceReport';
 
+import { GameScope } from '@civ-clone/ui-platform/lib/registry';
+import { registerOfferSaying } from '@civ-clone/ui-client/lib/offerSayings';
+
 const failures: string[] = [];
 let checks = 0,
   finished = false;
@@ -369,6 +372,140 @@ const run = async (): Promise<void> => {
       [whileItStands, afterTheTurn, await opens(), sent.splice(0)],
       [1, 0, 0, []]
     );
+  }
+
+  // What leaders have come with opens as the turn starts, one at a time, where the game has words for it. What another
+  //  person offers waits to be looked at, and nothing opens for whoever's only watching.
+  {
+    const scope = new GameScope(),
+      actions = [
+        { id: 'Offer-20', kinds: ['PeaceTerm'] },
+        { id: 'Offer-21', kinds: [], said: 'bread' },
+        { id: 'Offer-22', kinds: [], said: 'salt' },
+      ].map((value) => ({
+        _: 'AnswerOffer',
+        value: { ...value, civilization: 'Mongol' },
+      })),
+      heard: { [channel: string]: () => void } = {},
+      feed = (observing: boolean): void => {
+        new GameFeed({
+          transport: {
+            ...transport,
+            receive: (channel: string, handler: () => void) => {
+              heard[channel] = handler;
+
+              return () => {};
+            },
+          },
+          page: {
+            forgetUnitActions: () => {},
+            turnStarted: () => {},
+            openMapAt: () => {},
+            autosave: () => {},
+          },
+          waiting: { turnEnded: () => {}, turnStarted: () => {} },
+          endTurn: { turnStarted: () => {} },
+          render: { now: () => {}, schedule: () => {} },
+          units: { turnStarted: () => {} },
+          turn: () => 5,
+          autosaveChoice: () => 'never',
+          observing,
+          state: {
+            data: () => ({ player: { actions, cities: [], units: [] } }),
+            update: () => {},
+          },
+        } as unknown as GameFeedPorts).start();
+      },
+      texts = (): (boolean | undefined)[][] =>
+        open().map((window) =>
+          ['bread', 'salt'].map((what) =>
+            window.textContent?.includes(`They want ${what}`)
+          )
+        );
+
+    registerOfferSaying(scope, 'test', ({ said }) => ({
+      heading: 'A visit',
+      title: `They want ${said}`,
+      text: [`They want ${said}.`],
+      accept: 'Give in',
+      decline: 'Refuse',
+    }));
+
+    for (const look of ['classic', 'modern'] as const) {
+      applyInterface(look, null);
+      feed(true);
+      heard.turnStarted!();
+      await settle();
+      expect(`a watcher is asked nothing (${look})`, texts(), []);
+
+      feed(false);
+      heard.turnStarted!();
+      await settle();
+      expect(`the first leader is heard (${look})`, texts(), [[true, false]]);
+      // The connection went and came back, which says the turn's started again.
+      heard.turnStarted!();
+      await settle();
+      expect(
+        `it isn't opened twice, nor the next beside it (${look})`,
+        [texts(), open()[0]!.querySelector('h3')?.textContent?.trim()],
+        [[[true, false]], 'A visit']
+      );
+      press('Refuse', open().pop()!);
+      await settle();
+      expect(
+        `then the next, once they've been answered (${look})`,
+        [texts(), sent.splice(0)],
+        [
+          [[false, true]],
+          [{ name: 'AnswerOffer', id: 'Offer-21', accept: false }],
+        ]
+      );
+      press('Later', open().pop()!);
+      await settle();
+      expect(`and then nobody (${look})`, [texts(), sent.splice(0)], [[], []]);
+      heard.turnStarted!();
+      await settle();
+      expect(`nor again for the connection's sake (${look})`, texts(), []);
+
+      feed(false);
+      heard.turnStarted!();
+      await settle();
+      press('Later', open().pop()!);
+      await settle();
+      // They may have been about to end the turn, or to do whatever else Enter does.
+      open()
+        .pop()!
+        .dispatchEvent(
+          new KeyboardEvent('keydown', {
+            bubbles: true,
+            cancelable: true,
+            key: 'Enter',
+          })
+        );
+      await settle();
+      expect(
+        `and an Enter meant for something else says neither yes nor no (${look})`,
+        [texts(), sent.splice(0)],
+        [[], []]
+      );
+
+      // The turn ended with one still open: the next isn't put to them after it.
+      feed(false);
+      heard.turnStarted!();
+      await settle();
+      heard.turnEnded!();
+      await settle();
+      expect(`nor any once the turn has ended (${look})`, texts(), []);
+    }
+
+    // Our turn again, for what follows.
+    received.turnStarted!();
+    expect(
+      'the action that answers one is called by what they want',
+      actionTitle(actions[1] as unknown as PlayerAction),
+      'They want bread'
+    );
+    scope.dispose();
   }
 
   // The report itself, as one is sent: the button pressed goes, so the keyboard is put on what may be done now. The page

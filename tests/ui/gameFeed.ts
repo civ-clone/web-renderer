@@ -52,6 +52,7 @@ const setup = ({
         log.push(detail === '' ? name : `${name}:${detail}`);
       },
     player = {
+      actions: [],
       cities: [{ tile: { id: 'city-tile' } }],
       units: [{ id: 'unit-1', tile: { id: 'unit-tile' } }],
     },

@@ -73,6 +73,34 @@ import pluginSets from '../../src/js/pluginSets';
 import { pluginsFrom } from '@civ-clone/ui-worker-client/Plugins';
 import { religionTable } from '@civ-clone/civ4/religion/religionTable';
 
+import ConvertTerm from '@civ-clone/civ4/approaches/terms/ConvertTerm';
+import RightOfPassageTerm from '@civ-clone/base-deal-term-right-of-passage/RightOfPassageTerm';
+import StopTradingTerm from '@civ-clone/civ4/approaches/terms/StopTradingTerm';
+import { anarchyToConvert } from '@civ-clone/civ4/religion/lib/convert';
+import AdoptCivicTerm from '@civ-clone/civ4/approaches/terms/AdoptCivicTerm';
+import AdvanceTerm from '@civ-clone/base-deal-term-advance/AdvanceTerm';
+import AnswerOffer from '@civ-clone/ui-worker-client/lib/AnswerOffer';
+import Approach, { ApproachKind } from '@civ-clone/civ4/approaches/Approach';
+import Deal from '@civ-clone/core-deal/Deal';
+import GoldTerm from '@civ-clone/base-deal-term-gold/GoldTerm';
+import JoinWarTerm from '@civ-clone/civ4/approaches/terms/JoinWarTerm';
+import MapsTerm from '@civ-clone/base-deal-term-maps/MapsTerm';
+import {
+  OfferRefused,
+  answerOffer,
+  makeOffer,
+  startTurn,
+} from '@civ-clone/base-diplomacy/lib/offers';
+import Term from '@civ-clone/core-deal/Term';
+import { anarchyToAdopt } from '@civ-clone/civ4/civics/lib/revolution';
+import { approachTold } from '@civ-clone/ui-rules-civ4/approaches';
+import { dependenciesOf } from '@civ-clone/civ4/diplomacy/lib/dependencies';
+import reconstituteData from '@civ-clone/core-data-client/reconstituteData';
+import {
+  registerPeopleRules,
+  setMinded,
+} from '@civ-clone/ui-worker-client/lib/people';
+
 const failures: string[] = [];
 let checks = 0,
   finished = false;
@@ -808,6 +836,136 @@ const run = async (): Promise<void> => {
   expect('takes none unless it’s said which', promoted(), []);
   (promoting as PromoteUnit).perform('CombatIPromotion');
   expect('and then that one', promoted(), ['CombatIPromotion']);
+  // What a leader's come to the player with of its own accord is an action of theirs, which says why it's come.
+  {
+    defaultGame.clients.register(new Client(us));
+    registerPeopleRules(defaultGame);
+
+    const dependencies = dependenciesOf(defaultGame),
+      come = async (
+        why: ApproachKind,
+        ...terms: Term[]
+      ): Promise<Approach | OfferRefused> => {
+        const made = makeOffer(
+          dependencies,
+          new Deal(them, us, ...terms),
+          (deal, rules, turn) => new Approach(deal, why, rules, turn)
+        );
+
+        await startTurn(dependencies, us);
+
+        return made as Approach | OfferRefused;
+      },
+      asked = (): AnswerOffer[] =>
+        us
+          .actions()
+          .filter(
+            (action): action is AnswerOffer => action instanceof AnswerOffer
+          ),
+      saidOf = (action: AnswerOffer | undefined): unknown =>
+        reconstituteData(action!.value().toPlainObject() as any).said;
+
+    learn(us, 'Writing', 'Alphabet');
+
+    const demand = (await come(
+      'DemandTribute',
+      new AdvanceTerm(us, them, advanceOf('Writing'))
+    )) as Approach;
+
+    expect('a demand is one to answer', asked().length, 1);
+    expect('with why it was made, and what it’s for', saidOf(asked()[0]), {
+      why: 'DemandTribute',
+      gives: [],
+      wants: [{ kind: 'advance', name: 'Writing' }],
+    });
+    await answerOffer(dependencies, demand, false);
+    expect('and gone once it’s answered', asked().length, 0);
+
+    expect(
+      'what isn’t handed over is named too, and the Anarchy it would bring',
+      approachTold(
+        new Approach(
+          new Deal(
+            them,
+            us,
+            new JoinWarTerm(us, them, strangers),
+            new AdoptCivicTerm(us, them, 'HereditaryRule'),
+            new GoldTerm(them, us, 30),
+            new MapsTerm(them, us)
+          ),
+          'JoinWar',
+          rules,
+          defaultGame.turn
+        )
+      ),
+      {
+        why: 'JoinWar',
+        gives: [{ kind: 'gold', amount: 30 }, { kind: 'MapsTerm' }],
+        wants: [
+          { kind: 'against', name: 'Aztec' },
+          {
+            kind: 'civic',
+            name: 'HereditaryRule',
+            anarchy: anarchyToAdopt(us, ['HereditaryRule'], defaultGame),
+          },
+        ],
+      }
+    );
+    const faith = defaultGame.extension(foundedReligions).entries()[0]!,
+      saidOfTerms = (why: ApproachKind, ...terms: Term[]) =>
+        approachTold(
+          new Approach(
+            new Deal(them, us, ...terms),
+            why,
+            rules,
+            defaultGame.turn
+          )
+        );
+
+    expect(
+      'a religion, an embargo and open borders are named as well',
+      [
+        saidOfTerms('ReligionPressure', new ConvertTerm(us, them, faith)),
+        saidOfTerms('StopTrading', new StopTradingTerm(us, them, strangers)),
+        saidOfTerms(
+          'OpenBorders',
+          new RightOfPassageTerm(them, us),
+          new RightOfPassageTerm(us, them)
+        ),
+      ],
+      [
+        {
+          why: 'ReligionPressure',
+          gives: [],
+          wants: [
+            {
+              kind: 'religion',
+              name: 'Buddhism',
+              anarchy: anarchyToConvert(us, defaultGame),
+            },
+          ],
+        },
+        {
+          why: 'StopTrading',
+          gives: [],
+          wants: [{ kind: 'against', name: 'Aztec' }],
+        },
+        {
+          why: 'OpenBorders',
+          gives: [{ kind: 'RightOfPassageTerm' }],
+          wants: [{ kind: 'RightOfPassageTerm' }],
+        },
+      ]
+    );
+    setMinded(us, true);
+    expect(
+      'nobody comes to a seat the computer is minding',
+      await come('GiveHelp', new AdvanceTerm(them, us, advanceOf('Writing'))),
+      new OfferRefused('may-not-offer')
+    );
+    setMinded(us, false);
+  }
+
   expect(
     'it all goes as plain data',
     [told(), religionsTold(us, true)],

@@ -7,6 +7,7 @@ import {
   closesWithGame,
 } from '@civ-clone/ui-platform/lib/opened';
 import { offerDeals } from './offerDeals';
+import { sayingOf } from './offerSayings';
 import Transport from '../Transport';
 import { civilizationPlural } from './names';
 import { instance as localeProvider } from '@civ-clone/ui-platform/LocaleProvider';
@@ -127,9 +128,41 @@ const openDeal = (
   }
 };
 
+// Asks the player what they say to an offer, in so many words. Leaving it for later sends nothing.
+const askAbout = (
+  offer: PutOffer,
+  transport: Pick<Transport, 'send'>,
+  answered: () => void = () => {}
+): Opened => {
+  const saying = sayingOf(offer),
+    answer = (accept: boolean) => (): void => {
+      transport.send('action', { name: 'AnswerOffer', id: offer.id, accept });
+      answered();
+    },
+    opened = tell({
+      title: saying?.heading ?? t('Offers.title'),
+      text: saying?.text ?? [`${offerText(offer)}.`, t('Offers.lapses')],
+      answers: [
+        {
+          label: saying?.accept ?? t('Offers.accept'),
+          does: answer(true),
+          // What a leader asks may cost the player something, and is put to them unasked: an Enter meant for something
+          //  else mustn't grant it.
+          onlyChosen: saying !== null,
+        },
+        { label: saying?.decline ?? t('Offers.decline'), does: answer(false) },
+        { label: t('Offers.later'), cancel: true },
+      ],
+    });
+
+  withTurn.keep(opened);
+
+  return opened;
+};
+
 /**
- * Asks the player what they say to an offer, in its plugin's window where it's a whole deal. Leaving it for later sends
- *  nothing, and it lapses as their turn ends.
+ * Asks the player what they say to an offer, in its plugin's window where it's a whole deal, or in the game's own words
+ *  where it has something to say of it. Leaving it for later sends nothing, and it lapses as their turn ends.
  */
 export const answerOffer = (
   offer: PutOffer,
@@ -137,6 +170,8 @@ export const answerOffer = (
   answered: () => void = () => {}
 ): void => {
   if (
+    // A leader has said what it wants, and hears nothing but yes or no.
+    sayingOf(offer) === null &&
     offer.deal !== null &&
     offer.deal !== undefined &&
     openDeal(offer.civilization, offer, transport, answered)
@@ -144,22 +179,26 @@ export const answerOffer = (
     return;
   }
 
-  const answer = (accept: boolean) => (): void => {
-    transport.send('action', { name: 'AnswerOffer', id: offer.id, accept });
-    answered();
-  };
+  askAbout(offer, transport, answered);
+};
 
-  withTurn.keep(
-    tell({
-      title: t('Offers.title'),
-      text: [`${offerText(offer)}.`, t('Offers.lapses')],
-      answers: [
-        { label: t('Offers.accept'), does: answer(true) },
-        { label: t('Offers.decline'), does: answer(false) },
-        { label: t('Offers.later'), cancel: true },
-      ],
-    })
+/**
+ * Puts what leaders have come to the player with to them, one at a time, as their turn starts. Any they leave for later is
+ *  among their actions until the turn ends. What another person offers waits there to be looked at.
+ */
+export const openSaidOffers = (
+  offers: PutOffer[],
+  transport: Pick<Transport, 'send'>
+): void => {
+  const [next, ...rest] = offers.filter(
+    (offer) => stands(offer.id) && sayingOf(offer) !== null
   );
+
+  if (next !== undefined) {
+    askAbout(next, transport).on('close', () =>
+      openSaidOffers(rest, transport)
+    );
+  }
 };
 
 /** Something that stands between the player and another civilization, or can be done about it: words, and a button's. */

@@ -63,6 +63,7 @@
     "./unitName": "./unitName.ts",
     "./yieldMark": "./yieldMark.ts",
     "./peopleOrders": "./peopleOrders.ts",
+    "./approaches": "./approaches.ts",
     "./governing": "./governing.ts"
   },
   "peerDependencies": {
