@@ -2,6 +2,7 @@ import {
   armyMark,
   bombardMark,
   finishMark,
+  nuclearMark,
   spreadMark,
 } from '@civ-clone/ui-assets/lib/orderMarks';
 import {
@@ -48,6 +49,7 @@ const jobs: [action: string, key: string, picturedAs?: string][] = [
     ['BombardCity', 'b', bombardMark],
     ['ConstructBuilding', 'B', finishMark],
     ['LeadUnit', 'L', armyMark],
+    ['NuclearAttack', 'N', nuclearMark],
     ['SpreadReligion', 'R', spreadMark],
   ] as const;
 

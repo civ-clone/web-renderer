@@ -24,6 +24,10 @@ i18next.addResources('en-GB', 'default', {
 });
 
 i18next.addResources('en-GB', 'notification', {
+  'Unit.nuclear-attack.unmet.body':
+    'Nuclear weapons have been used by a civilisation we have never met!',
+  'Unit.nuclear-stopped.sdi.unmet.body':
+    'A nuclear attack by a civilisation we have never met was stopped by SDI.',
   'Civ4.project-completed.unmet.body':
     'A civilisation we have never met has completed $t(city:Improvement.{{project}}.name).',
   'Civ4.spaceship-launched.unmet.body_one':

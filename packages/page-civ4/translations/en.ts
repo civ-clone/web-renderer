@@ -256,6 +256,9 @@ i18next.addResources('en', 'city', {
   'Improvement.IndustrialPark.name': 'Industrial Park',
   // A project, as the Apollo Programme is, which Civilization III has a building for.
   'Improvement.Internet.name': 'The Internet',
+  // Other games have it too, as a wonder: the same words, as these come first.
+  'Improvement.ManhattanProject.name': 'Manhattan Project',
+  'Improvement.StrategicDefenceInitiative.name': 'SDI',
   'Improvement.Ironworks.name': 'Ironworks',
   'Improvement.IslamicMonastery.name': 'Islamic Monastery',
   'Improvement.IslamicMosque.name': 'Islamic Mosque',
@@ -703,6 +706,27 @@ i18next.addResources('en', 'notification', {
     'A great person has helped us towards $t({{advance}}.name, { "defaultValue": "{{advance}}", "ns": "science" }).',
   'Civ4.led.title': 'A Great General',
   'Civ4.led.body': 'A Great General now leads our {{unit, unitName}}.',
+  'Unit.nuclear-attack.unmet.title': 'Nuclear attack!',
+  'Unit.nuclear-attack.unmet.body':
+    'Nuclear weapons have been used by a civilization we have never met!',
+  'Unit.nuclear-stopped.sdi.title': 'Nuclear attack stopped',
+  'Unit.nuclear-stopped.sdi.body': `A nuclear attack by the ${nation(
+    'player'
+  )} was stopped by SDI.`,
+  'Unit.nuclear-stopped.sdi.unmet.title': 'Nuclear attack stopped',
+  'Unit.nuclear-stopped.sdi.unmet.body':
+    'A nuclear attack by a civilization we have never met was stopped by SDI.',
+  'Unit.nuclear-stopped.sdi.ours.title': 'Nuclear attack stopped',
+  'Unit.nuclear-stopped.sdi.ours.body':
+    'Our {{unit, unitName}} was stopped by SDI and lost.',
+  'World.global-warming.ours.title': 'Global warming',
+  'World.global-warming.ours.body_one':
+    'The world is growing warmer: a tile of our land has lost what grew on it, or turned to desert.',
+  'World.global-warming.ours.body_other':
+    'The world is growing warmer: {{count, number}} tiles of our land have lost what grew on them, or turned to desert.',
+  'City.nuclear-meltdown.accident.title': 'Nuclear meltdown!',
+  'City.nuclear-meltdown.accident.body':
+    'The Nuclear Plant in {{- city, cityName}} has melted down! The city and the land around it are laid waste.',
   'Civ4.project-completed.title': 'A great undertaking',
   'Civ4.project-completed.body': `${done} is the work of the ${nation(
     'player'
