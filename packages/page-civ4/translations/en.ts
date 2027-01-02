@@ -77,6 +77,8 @@ i18next.addResources('en', 'unit', {
   'Action.BuildWorkshop.name': 'Build a workshop',
   'Action.ConstructBuilding.name': 'Construct a building',
   'Action.DiscoverAdvance.name': 'Discover an advance',
+  'Action.DiscoverAdvance.label':
+    'Discover $t({{action.advance._}}.name, { "defaultValue": "{{action.advance._}}", "ns": "science" })',
   'Action.LeadUnit.name': 'Lead a unit',
   'Action.RemoveForest.name': 'Chop down the forest',
   'Action.RemoveJungle.name': 'Clear the jungle',
@@ -638,7 +640,7 @@ i18next.addResources('en', 'notification', {
     'A Great Work has been created in {{- city, cityName}}, for its culture and all about it.',
   'Civ4.bombarded.ours.title': '{{- city, cityName}}',
   'Civ4.bombarded.ours.body':
-    "{{- city, cityName}}'s defences are under fire from a {{unit, unitName}}.",
+    "{{unit, unitName}} fire is wearing down {{- city, cityName}}'s defences.",
   'Civ4.bombarded.theirs.title': '{{- city, cityName}}',
   'Civ4.bombarded.theirs.body':
     "Our {{unit, unitName}} has worn down {{- city, cityName}}'s defences: what's left adds {{left}}% to whoever holds it.",

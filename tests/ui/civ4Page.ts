@@ -19,6 +19,7 @@ import {
 import type { City, Unit, UnitAction } from '@civ-clone/ui-protocol/types';
 import {
   actionLabel,
+  buttonActions,
   neighbourOrderActions,
 } from '@civ-clone/ui-client/lib/unitActions';
 import cityHeritageSection from '@civ-clone/ui-city/components/lib/heritage';
@@ -32,12 +33,18 @@ import i18next from 'i18next';
 import * as greatPeopleActions from '@civ-clone/civ4/great-people/Actions';
 import { keyForAction } from '@civ-clone/ui-client/lib/unitActionKeys';
 import { leadPrompt } from '@civ-clone/ui-page-civ4/orders';
+import {
+  type UnitActionPromptContext,
+  unitActionPrompts,
+} from '@civ-clone/ui-client/lib/unitActionPrompts';
+import { unitActionIcons } from '@civ-clone/ui-assets/lib/unitActionIcon';
 import { noticeText } from '@civ-clone/ui-client/lib/noticeText';
 import page from '@civ-clone/ui-page-civ4/page';
 import { peopleOrderLines } from '@civ-clone/ui-city/components/lib/peopleOrders';
 import { playerActions } from '@civ-clone/ui-client/lib/playerActions';
 import * as unitActions from '@civ-clone/civ4/unit/Actions';
 import { wordsKnownByAll } from '@civ-clone/ui-client/lib/knownByAll';
+import { promotionTable } from '@civ-clone/civ4/promotions/promotionTable';
 import { religionTable } from '@civ-clone/civ4/religion/religionTable';
 
 const failures: string[] = [];
@@ -212,6 +219,11 @@ const said = (lines: ShownLine[]): unknown[] =>
       ],
       ['mission.failed', { city: { name: 'Rome' }, religion: 'Taoism' }],
       ['golden-age.extended', { count: 4 }],
+      ['bombarded.ours', { city: { name: 'Rome' }, unit: { _: 'Artillery' } }],
+      [
+        'bombarded.theirs',
+        { city: { name: 'Rome' }, unit: { _: 'Artillery' }, left: 30 },
+      ],
     ].map(([key, data]) =>
       noticeText({ key: `Civ4.${key}`, data } as never, 'body', true)
     ),
@@ -222,6 +234,8 @@ const said = (lines: ShownLine[]): unknown[] =>
       'The people of Rome are in unrest: they would sooner belong to the Arabs.',
       'Our missionaries could not bring Taoism to Rome.',
       'Our golden age lasts another 4 turns.',
+      "Artillery fire is wearing down Rome's defences.",
+      "Our Artillery has worn down Rome's defences: what's left adds 30% to whoever holds it.",
     ]
   );
 
@@ -462,10 +476,12 @@ const said = (lines: ShownLine[]): unknown[] =>
           /^(Build|Remove|Scrub)/.test(name)
         ),
         ...Object.keys(greatPeopleActions),
+        'BoardShip',
         'BombardCity',
         'CreateGreatWork',
         'HurryBuild',
         'JoinAsGreatPerson',
+        'PromoteUnit',
         'SpreadReligion',
         'StartGoldenAge',
         'TradeMission',
@@ -484,6 +500,8 @@ const said = (lines: ShownLine[]): unknown[] =>
           'JoinAsGreatPerson',
           'LeadUnit',
         ],
+        ['BoardShip', 'PromoteUnit', 'BombardCity', 'LeadUnit'],
+        ['BoardShip', 'BuildFarm', 'BuildMine', 'BuildFort'],
         // A great person's, by what each kind can do besides discovering something.
         ...['HurryBuild', 'TradeMission', 'CreateGreatWork'].map((name) => [
           'DiscoverAdvance',
@@ -498,6 +516,11 @@ const said = (lines: ShownLine[]): unknown[] =>
     expect(
       'and a key',
       own.filter((name) => keyForAction(name) === null),
+      []
+    );
+    expect(
+      'and a picture',
+      own.filter((name) => !unitActionIcons.has(name)),
       []
     );
     expect('and no two a unit has at once share one', shared, []);
@@ -517,20 +540,72 @@ const said = (lines: ShownLine[]): unknown[] =>
 
     expect(
       'a city beside a unit is bombarded by a button and a key, not only attacked',
-      neighbourOrderActions(catapult).map(({ _ }) => _),
-      ['BombardCity']
+      [
+        neighbourOrderActions(catapult),
+        buttonActions({ ...catapult, tile: {} } as unknown as Unit),
+      ].map((each) => each.map(({ _ }) => _)),
+      [['BombardCity'], ['BombardCity']]
     );
     expect(
       'a button’s label says it all: which religion a missionary spreads too',
       [
         actionLabel(towards('SpreadReligion', { religion: 'Buddhism' })),
+        actionLabel(
+          towards('DiscoverAdvance', { advance: { _: 'Fascism' }, amount: 9 })
+        ),
         ...own
-          .filter((name) => name !== 'SpreadReligion')
+          .filter(
+            (name) => name !== 'SpreadReligion' && name !== 'DiscoverAdvance'
+          )
           .map((name) => actionLabel(towards(name)))
           .filter((label) => /\{\{|\.name|\$t/.test(label)),
       ],
-      ['Spread Buddhism']
+      ['Spread Buddhism', 'Discover Fascism']
     );
+
+    expect(
+      'each promotion has a name',
+      promotionTable
+        .map(({ promotion }) => `Improvement.${promotion.name}.name`)
+        .filter((key) => !i18next.exists(key, { ns: 'unit' })),
+      []
+    );
+
+    // A promotion is chosen in a window, though there's only one.
+    const taken: unknown[] = [],
+      promote = (...targets: string[]): string => {
+        unitActionPrompts.get('PromoteUnit')!.prompt({
+          action: { _: 'PromoteUnit', targets },
+          perform: (action: object) => {
+            taken.push(action);
+
+            return Promise.resolve([]);
+          },
+          unit: { id: `U-${targets.length}` },
+        } as unknown as UnitActionPromptContext);
+
+        return [
+          ...document.querySelectorAll('dialog.promotions .ui-choice-row'),
+        ]
+          .map((row) => row.textContent!.trim())
+          .join();
+      };
+
+    expect(
+      'promotions are offered by name',
+      promote('CombatIPromotion', 'CityRaiderIPromotion'),
+      'Combat I,City Raider I'
+    );
+    document
+      .querySelectorAll('dialog.window')
+      .forEach((window) => window.remove());
+    expect('and so is the only one', promote('CoverPromotion'), 'Cover');
+    document
+      .querySelector('dialog.promotions .ui-choice-row')!
+      .dispatchEvent(new Event('dblclick', { bubbles: true }));
+    expect('which is sent with the order', taken, [
+      { _: 'PromoteUnit', targets: [], choice: 'CoverPromotion' },
+    ]);
   }
   expect(
     'there’s a button for the civics',

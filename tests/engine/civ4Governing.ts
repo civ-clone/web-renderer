@@ -13,6 +13,12 @@ import {
 } from '@civ-clone/ui-rules-civ4/governing';
 import { ConstructBuilding } from '@civ-clone/civ4/great-people/Actions/ConstructBuilding';
 import Contact from '@civ-clone/base-diplomacy-interaction-contact/Contact';
+import { DiscoverAdvance } from '@civ-clone/civ4/great-people/Actions/DiscoverAdvance';
+import PromoteUnit from '@civ-clone/base-unit-action-promote/PromoteUnit';
+import {
+  experienceDependencies,
+  gainExperience,
+} from '@civ-clone/base-unit-experience/experience';
 import { LeadUnit } from '@civ-clone/civ4/great-people/Actions/LeadUnit';
 import City from '@civ-clone/core-city/City';
 import FillGenerator from '@civ-clone/simple-world-generator/tests/lib/FillGenerator';
@@ -651,6 +657,49 @@ const run = async (): Promise<void> => {
     ),
     'Buddhism'
   );
+
+  // What its button says it discovers, as the page is sent it.
+  const discovery = Object.values(
+    (
+      new DiscoverAdvance(
+        general.tile(),
+        general.tile(),
+        scientist,
+        advanceOf('Fascism')!,
+        9,
+        defaultGame
+      ).toPlainObject() as unknown as { objects: Record<string, any> }
+    ).objects
+  ).find((each) => each._ === 'DiscoverAdvance');
+
+  expect(
+    'an order to discover says what',
+    [discovery?.advance?._, discovery?.amount],
+    ['Fascism', 9]
+  );
+
+  // A promotion taken as the page asks for it, by its name.
+  const [pupil] = pupils as [Warrior, Warrior];
+
+  gainExperience(pupil, 2, 'battle', experienceDependencies(defaultGame));
+
+  const promoting = pupil
+      .actions()
+      .find((action) => action instanceof PromoteUnit)!,
+    promoted = (): string[] =>
+      defaultGame.unitImprovements
+        .getByUnit(pupil)
+        .map((improvement) => improvement.constructor.name);
+
+  expect(
+    'a unit owed a level is offered promotions by name',
+    (targetsOf(promoting) as string[]).includes('CombatIPromotion'),
+    true
+  );
+  promoting.perform();
+  expect('takes none unless it’s said which', promoted(), []);
+  (promoting as PromoteUnit).perform('CombatIPromotion');
+  expect('and then that one', promoted(), ['CombatIPromotion']);
   expect(
     'it all goes as plain data',
     [told(), religionsTold(us, true)],

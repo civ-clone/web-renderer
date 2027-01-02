@@ -12,7 +12,10 @@ import {
 import type { GameScope } from '@civ-clone/ui-platform/lib/registry';
 import greatPeopleOrders from '@civ-clone/ui-great-people/orders';
 import jobMarks from './jobMarks';
+import boardMark from './boardMark';
 import { neighbourOrders } from '@civ-clone/ui-client/lib/unitActions';
+import promoteOrder from '@civ-clone/ui-promotions/order';
+import { t } from 'i18next';
 import { unitActionGroups } from '@civ-clone/ui-client/lib/unitCard';
 import { unitActionKeys } from '@civ-clone/ui-client/lib/unitActionKeys';
 
@@ -41,6 +44,7 @@ const jobs: [action: string, key: string, picturedAs?: string][] = [
     ['ScrubFallout', 'p', 'CleanPollution'],
   ],
   marked = [
+    ['BoardShip', 'U', boardMark],
     ['BombardCity', 'b', bombardMark],
     ['ConstructBuilding', 'B', finishMark],
     ['LeadUnit', 'L', armyMark],
@@ -80,6 +84,14 @@ export const orderKeys = (scope: GameScope): void => {
   marked.forEach(([name, key, mark]) => {
     scope.register(unitActionKeys, name, { key });
     markedWith(scope, name, mark);
+  });
+  // As the Promotions add-on has it, with the game's own promotions.
+  promoteOrder(scope, {
+    name: (promotion) =>
+      t(`Improvement.${promotion}.name`, {
+        ns: 'unit',
+        defaultValue: promotion,
+      }),
   });
   // A city beside the unit, which it would attack if it were moved that way.
   scope.register(neighbourOrders, 'BombardCity', true);
