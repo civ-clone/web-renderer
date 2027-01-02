@@ -17,7 +17,8 @@
     "./RemoteSeatTransport": "./RemoteSeatTransport.ts",
     "./answer": "./answer.ts",
     "./contributions": "./contributions.ts",
-    "./workerRules": "./workerRules.ts"
+    "./workerRules": "./workerRules.ts",
+    "./Client/actions/people": "./Client/actions/people.ts"
   },
   "peerDependencies": {
     "@civ-clone/base-city-state": "^0.1.0",

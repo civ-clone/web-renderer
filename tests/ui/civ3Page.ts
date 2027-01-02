@@ -51,7 +51,7 @@ import {
 } from '@civ-clone/ui-page-civ3/espionage';
 import type Transport from '@civ-clone/ui-client/Transport';
 import type { ShownLine } from '@civ-clone/ui-client/lib/shownLines';
-import { peopleOrderLines } from '@civ-clone/ui-page-civ3/peopleOrders';
+import { peopleOrderLines } from '@civ-clone/ui-city/components/lib/peopleOrders';
 import { activatePlayerAction } from '@civ-clone/ui-client/lib/playerActionBehaviours';
 import { messages } from '@civ-clone/ui-client/lib/messages';
 import { choiceList } from '@civ-clone/ui-client/lib/choiceList';
@@ -107,9 +107,13 @@ const expect = (what: string, actual: unknown, expected: unknown): void => {
       send: (...args: unknown[]) => sent.push(args),
     } as never,
     linesOf = (peopleOrders?: unknown) =>
-      peopleOrderLines({ id: 'City-1', peopleOrders } as unknown as City, {
-        transport,
-      }) as { label: string; confirm: { body: string }; run: () => void }[],
+      peopleOrderLines(
+        { id: 'City-1', peopleOrders } as unknown as City,
+        {
+          transport,
+        },
+        'civ3'
+      ) as { label: string; confirm: { body: string }; run: () => void }[],
     both = linesOf({ hurry: 2, draft: { _: 'Rifleman' } });
 
   expect(

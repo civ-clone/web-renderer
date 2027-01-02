@@ -20,7 +20,7 @@ import {
   orderMarks,
   unitActionIcons,
 } from '@civ-clone/ui-assets/lib/unitActionIcon';
-import peopleOrdersSection from './peopleOrders';
+import peopleOrdersSection from '@civ-clone/ui-city/components/lib/peopleOrders';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { unitStateTexts } from '@civ-clone/ui-client/lib/unitLabel';
 import { playerActions } from '@civ-clone/ui-client/lib/playerActions';
@@ -70,7 +70,7 @@ export default (scope: GameScope): void => {
     drawn: { version: CULTURE_DRAWING_VERSION, draw: drawCulture },
   });
   scope.register(citySections, 'culture', cityHeritageSection);
-  scope.register(citySections, 'people', peopleOrdersSection);
+  scope.register(citySections, 'people', peopleOrdersSection('civ3'));
   // A city works only what its civilization's borders hold.
   scope.register(cityMapExtents, 'borders', {
     order: 10,

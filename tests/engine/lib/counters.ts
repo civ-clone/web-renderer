@@ -34,6 +34,33 @@ import { instance as tileImprovementRegistryInstance } from '@civ-clone/core-til
 import { instance as traitRegistryInstance } from '@civ-clone/core-civilization/TraitRegistry';
 import { instance as unitRegistryInstance } from '@civ-clone/core-unit/UnitRegistry';
 
+// What workers make of a tile so that it's worth more to a city, in any of the games: Civilization IV's
+//  (#2604) with the rest.
+const worked = [
+  'Irrigation',
+  'Mine',
+  'Farmland',
+  'Camp',
+  'Cottage',
+  'Farm',
+  'FishingBoats',
+  'ForestPreserve',
+  'Hamlet',
+  'Lumbermill',
+  'OffshorePlatform',
+  'Pasture',
+  'Plantation',
+  'Quarry',
+  'Town',
+  'Village',
+  'Watermill',
+  'Well',
+  'WhalingBoats',
+  'Windmill',
+  'Winery',
+  'Workshop',
+];
+
 /** By the name of a class in the prototype chain, as the arena tells unit types apart. */
 const isA = (value: unknown, name: string): boolean => {
   for (
@@ -599,9 +626,7 @@ export const startCounting = (): Counting => {
                 tileImprovementRegistryInstance
                   .getByTile(tile)
                   .some((improvement) =>
-                    ['Irrigation', 'Mine', 'Farmland'].some((name) =>
-                      isA(improvement, name)
-                    )
+                    worked.some((name) => isA(improvement, name))
                   ),
               false
             )

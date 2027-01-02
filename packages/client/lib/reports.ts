@@ -9,6 +9,7 @@ import Transport from '../Transport';
 import { GameScope, Registry } from '@civ-clone/ui-platform/lib/registry';
 import reportEntries, { ReportEntry } from './reportEntries';
 import { ShownReport, shownReport } from './pluginReports';
+import { ShownLine } from './shownLines';
 import CivilopediaModel from '../game/CivilopediaModel';
 import { CivilopediaKind } from '@civ-clone/ui-protocol/civilopedia';
 import { entryNamed, loadCivilopedia } from './civilopedia';
@@ -40,7 +41,10 @@ export interface Reports {
   /** What `model` has, drawn again as it says. */
   civilopedia(model: CivilopediaModel): OpenedCivilopedia;
   /** A plugin's, which says what it has to as data (#2184). */
-  lines(report: ShownReport): Opened;
+  lines(report: ShownReport): Opened & {
+    /** Says something else in its place, which one can't say that isn't drawn so: it's then closed and opened again. */
+    redraw?(lines: ShownLine[]): void;
+  };
 }
 
 export const reports = defineSlot<Reports>('reports');

@@ -7,14 +7,21 @@
 import './lib/seed';
 import './lib/spawnedClients';
 import { mkdtempSync, readFileSync, writeFileSync } from 'fs';
+import GameState from '@civ-clone/ui-client/game/GameState';
+import { foundReligion } from '@civ-clone/civ4/religion/lib/found';
 import { join } from 'path';
+import { religionTable } from '@civ-clone/civ4/religion/religionTable';
 import { spawnSync } from 'child_process';
 import { tmpdir } from 'os';
 import Game from '@civ-clone/ui-worker-client/Game';
+import DataObject from '@civ-clone/core-data-object/DataObject';
 import { defaultGame } from '@civ-clone/core-game/defaultGame';
 import { instance as engine } from '@civ-clone/core-engine/Engine';
 import pluginSets from '../../src/js/pluginSets';
 import { pluginsFrom } from '@civ-clone/ui-worker-client/Plugins';
+
+// As `postMessage` would have it.
+const asSent = (data: unknown): any => JSON.parse(JSON.stringify(data));
 
 const turnsAt = process.argv.indexOf('--turns'),
   TURNS = turnsAt === -1 ? 60 : Number(process.argv[turnsAt + 1]),
@@ -38,12 +45,32 @@ const turnsAt = process.argv.indexOf('--turns'),
       sent.set(channel, (sent.get(channel) ?? 0) + 1);
       last.set(channel, data);
 
+      // What the page makes of it, as `GameSession` does: a ref to something it was never sent is said as an error.
+      if (channel === 'gameData') {
+        const { hierarchy, objects } = asSent(
+          data instanceof DataObject ? data.toPlainObject() : data
+        );
+
+        page = new GameState(
+          { hierarchy, objects },
+          {
+            tiles: { queueTile: () => {}, setTiles: () => {} },
+          }
+        );
+      }
+
+      if (channel === 'gameDataPatch' && page !== null) {
+        page.applyPatches(asSent(data));
+        page.update();
+      }
+
       if (channel === 'workerError') {
         failures.push(`the worker failed: ${JSON.stringify(data)}`);
       }
     },
   };
-let finished = false,
+let page: GameState | null = null,
+  finished = false,
   ids = 0,
   turns = 0;
 
@@ -142,11 +169,15 @@ const playOn = async (file: string): Promise<void> => {
   }).forEach(([name, value]) => receivers.get('setOption')!({ name, value }));
 
   receivers.get('start')!(null);
-  await until(`turn ${TURNS}`, () => turns >= TURNS || failures.length > 20);
+  await until('turn 30', () => turns >= 30 || failures.length > 20);
 
   const player = defaultGame.players
     .entries()
     .find((player) => player.civilization().constructor.name === 'Roman')!;
+
+  // One to take up, which they may not come by themselves.
+  foundReligion(player, religionTable[0]!, defaultGame);
+  await until(`turn ${TURNS}`, () => turns >= TURNS || failures.length > 20);
 
   // What the reports ask for.
   for (const question of [

@@ -7,6 +7,9 @@ import { GameScope } from '@civ-clone/ui-platform/lib/registry';
 import { cityMapExtents } from '@civ-clone/ui-client/lib/cityMapTiles';
 import { cityNameText } from '@civ-clone/ui-client/components/lib/city';
 import culture from '@civ-clone/ui-culture/art/culture.png';
+import { citySections } from '@civ-clone/ui-city/components/lib/citySections';
+import governing from './governing';
+import peopleOrdersSection from '@civ-clone/ui-city/components/lib/peopleOrders';
 import heldByRows from '@civ-clone/ui-culture/heldBy';
 import improvementLooksOfCiv4 from './improvementLooks';
 import landNotHeld from '@civ-clone/ui-client/lib/landNotHeld';
@@ -51,6 +54,8 @@ export default (scope: GameScope): void => {
   improvementLooksOfCiv4(scope);
   unitLooksOfCiv4(scope);
   upgradeOrder(scope);
+  governing(scope);
+  scope.register(citySections, 'people', peopleOrdersSection('civ4'));
   // Who works at something, by the nearest of those every pack has a picture of.
   (
     [

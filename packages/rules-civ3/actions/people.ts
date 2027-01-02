@@ -9,38 +9,20 @@ import {
 } from '@civ-clone/civ3/city-orders/PlayerActions';
 import { abandon, raze } from '@civ-clone/civ3/city-orders/lib/raze';
 import { ActionHandler } from '@civ-clone/ui-worker-client/Client/actions/ActionContext';
+import {
+  handleDraftWith,
+  handleHurryWith,
+} from '@civ-clone/ui-worker-client/Client/actions/people';
 import { defaultGame } from '@civ-clone/core-game/defaultGame';
 import draft from '@civ-clone/civ3/city-orders/lib/draft';
 import hurryWithCitizens from '@civ-clone/civ3/city-orders/lib/hurry';
 
-export const handleHurryWithCitizens: ActionHandler<HurryWithCitizens> = async (
-  ctx,
-  _action,
-  playerAction
-) => {
-  const city = playerAction.value();
+export const handleHurryWithCitizens: ActionHandler<HurryWithCitizens> =
+  handleHurryWith((city) => hurryWithCitizens(city, defaultGame));
 
-  if (hurryWithCitizens(city, defaultGame)) {
-    ctx.patches.city(city);
-  }
-
-  return false;
-};
-
-export const handleDraftCitizen: ActionHandler<DraftCitizen> = async (
-  ctx,
-  _action,
-  playerAction
-) => {
-  const city = playerAction.value();
-
-  if (draft(city, defaultGame) !== null) {
-    ctx.patches.city(city);
-    ctx.patches.onTiles(city.tile());
-  }
-
-  return false;
-};
+export const handleDraftCitizen: ActionHandler<DraftCitizen> = handleDraftWith(
+  (city) => draft(city, defaultGame)
+);
 
 // What becomes of the city and its people goes to the page as the engine says it.
 export const handleRazeCity: ActionHandler<RazeCity> = async (

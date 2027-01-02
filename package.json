@@ -343,6 +343,8 @@
     "test:civ3-set": "node tools/run-suite.js engine civ3Set",
     "test:civ4-game": "node tools/run-suite.js engine civ4Game",
     "test:civ4-set": "node tools/run-suite.js engine civ4Set",
+    "test:civ4-governing": "node tools/run-suite.js engine civ4Governing",
+    "test:civ4-page": "node tools/run-suite.js ui civ4Page",
     "test:civ3-free-advance": "node tools/run-suite.js engine civ3FreeAdvance",
     "test:civ3-espionage": "node tools/run-suite.js engine civ3Espionage",
     "test:civ3-orders": "node tools/run-suite.js engine civ3Orders",

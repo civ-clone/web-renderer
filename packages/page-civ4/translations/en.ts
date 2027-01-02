@@ -1,5 +1,10 @@
 import i18next from 'i18next';
 
+// A nation by the plural of its civilization, `player` being where it's found in what the text is given.
+const nation = (path: string): string =>
+    `$t(Generic.civilization-name.plural, { "civilization": "{{${path}.civilization._}}", "ns": "default" })`,
+  religion = '$t(default:Religion.name.{{religion}})';
+
 // What Civilization IV has that no game here had before it, by class name.
 
 // Units, what only they can be told to do, what they’re doing then, and their promotions.
@@ -416,4 +421,190 @@ i18next.addResources('en', 'default', {
   'CivilizationScoreReport.term.wonders': 'Wonders',
   'CivilizationScoreReport.term.wonders.detail_civ4':
     'Your share of every Wonder there is, national ones included: 1,000 for them all',
+});
+
+// How a player governs: the Civics and State religion windows, and the orders a city's people are given.
+i18next.addResources('en', 'default', {
+  'Actions.AdoptCivics.title': 'Change civics',
+  'Civics.title': 'Civics',
+  'Civics.civic': 'Civic',
+  'Civics.does': 'What it does',
+  'Civics.upkeep': 'Upkeep',
+  'Civics.gold': '{{count, number}} gold',
+  'Civics.standing': 'Standing',
+  'Civics.now': 'In force',
+  'Civics.chosen': 'Chosen',
+  'Civics.going': 'Would end',
+  'Civics.needs': 'Needs {{advance}}',
+  'Civics.about':
+    'Choose a civic to take up in place of the one in force. Several changed at once make one revolution.',
+  'Civics.total': 'Upkeep each turn',
+  'Civics.nothing': 'Nothing in particular',
+  'Civics.not-now': 'This can only be changed on our own turn.',
+  'Civics.anarchy_one':
+    'Our people are in Anarchy for {{count, number}} more turn.',
+  'Civics.anarchy_other':
+    'Our people are in Anarchy for {{count, number}} more turns.',
+  'Civics.settling_one': 'We can change this again next turn.',
+  'Civics.settling_other':
+    'We can change this again in {{count, number}} turns.',
+  'Civics.revolt': 'Start a revolution',
+  'Civics.revolt-title': 'Start a revolution?',
+  'Civics.revolt-body_zero': 'We take up {{civics}}, with no Anarchy.',
+  'Civics.revolt-body_one':
+    'We take up {{civics}}. There will be {{count, number}} turn of Anarchy, when our cities make nothing.',
+  'Civics.revolt-body_other':
+    'We take up {{civics}}. There will be {{count, number}} turns of Anarchy, when our cities make nothing.',
+  'Civics.changed': 'What we could choose has changed since. Choose again.',
+  'Civics.kind.Government': 'Government',
+  'Civics.kind.Legal': 'Legal',
+  'Civics.kind.Labor': 'Labor',
+  'Civics.kind.Economy': 'Economy',
+  'Civics.kind.Religion': 'Religion',
+  'Civics.name.Despotism': 'Despotism',
+  'Civics.name.HereditaryRule': 'Hereditary Rule',
+  'Civics.name.Representation': 'Representation',
+  'Civics.name.PoliceState': 'Police State',
+  'Civics.name.UniversalSuffrage': 'Universal Suffrage',
+  'Civics.name.Barbarism': 'Barbarism',
+  'Civics.name.Vassalage': 'Vassalage',
+  'Civics.name.Bureaucracy': 'Bureaucracy',
+  'Civics.name.Nationhood': 'Nationhood',
+  'Civics.name.FreeSpeech': 'Free Speech',
+  'Civics.name.Tribalism': 'Tribalism',
+  'Civics.name.Slavery': 'Slavery',
+  'Civics.name.Serfdom': 'Serfdom',
+  'Civics.name.CasteSystem': 'Caste System',
+  'Civics.name.Emancipation': 'Emancipation',
+  'Civics.name.Decentralization': 'Decentralization',
+  'Civics.name.Mercantilism': 'Mercantilism',
+  'Civics.name.FreeMarket': 'Free Market',
+  'Civics.name.StateProperty': 'State Property',
+  'Civics.name.Environmentalism': 'Environmentalism',
+  'Civics.name.Paganism': 'Paganism',
+  'Civics.name.OrganizedReligion': 'Organized Religion',
+  'Civics.name.Theocracy': 'Theocracy',
+  'Civics.name.Pacifism': 'Pacifism',
+  'Civics.name.FreeReligion': 'Free Religion',
+  // Each thing a civic does, by the tables' name for it.
+  'Civics.effect.happyPerMilitaryUnit':
+    '+{{amount}} happiness for each military unit in a city',
+  'Civics.effect.largestCityHappiness':
+    '+{{amount}} happiness in our largest cities',
+  'Civics.effect.specialistExtraCommerces.research':
+    '+{{amount}} research from each specialist',
+  'Civics.effect.militaryProductionModifier':
+    '{{amount}}% faster military units',
+  'Civics.effect.warWearinessModifier': '{{amount}}% war weariness',
+  'Civics.effect.hurrys.Gold': 'Builds can be finished with gold',
+  'Civics.effect.hurrys.Population': 'Builds can be finished with citizens',
+  'Civics.effect.improvementYieldChanges.Town.production':
+    '+{{amount}} production from each Town',
+  'Civics.effect.improvementYieldChanges.Town.commerce':
+    '+{{amount}} commerce from each Town',
+  'Civics.effect.improvementYieldChanges.Workshop.production':
+    '+{{amount}} production from each Workshop',
+  'Civics.effect.improvementYieldChanges.Workshop.food':
+    '+{{amount}} food from each Workshop',
+  'Civics.effect.improvementYieldChanges.Watermill.food':
+    '+{{amount}} food from each Watermill',
+  'Civics.effect.improvementYieldChanges.ForestPreserve.commerce':
+    '+{{amount}} commerce from each Forest Preserve',
+  'Civics.effect.improvementYieldChanges.Windmill.commerce':
+    '+{{amount}} commerce from each Windmill',
+  'Civics.effect.freeExperience': 'New units start with {{amount}} experience',
+  'Civics.effect.baseFreeUnits': '{{amount}} more units free of upkeep',
+  'Civics.effect.freeUnitsPopulationPercent':
+    'And {{amount}} more for every 100 citizens',
+  'Civics.effect.capitalYieldModifiers.production':
+    '+{{amount}}% production in the capital',
+  'Civics.effect.capitalYieldModifiers.commerce':
+    '+{{amount}}% commerce in the capital',
+  'Civics.effect.maxConscript': 'Up to {{amount}} citizens drafted each turn',
+  'Civics.effect.commerceModifiers.espionage': '+{{amount}}% espionage',
+  'Civics.effect.commerceModifiers.culture': '+{{amount}}% culture',
+  'Civics.effect.commerceModifiers.research': '+{{amount}}% research',
+  'Civics.effect.buildingHappinessChanges.Barracks':
+    '+{{amount}} happiness from Barracks',
+  'Civics.effect.workerSpeedModifier': 'Workers build {{amount}}% faster',
+  'Civics.effect.specialistValids.Artist': 'Any number of Artists',
+  'Civics.effect.specialistValids.Scientist': 'Any number of Scientists',
+  'Civics.effect.specialistValids.Merchant': 'Any number of Merchants',
+  'Civics.effect.improvementUpgradeRateModifier':
+    'Cottages, Hamlets and Villages grow {{amount}}% faster',
+  'Civics.effect.civicPercentAnger':
+    'People of civilizations without it are unhappy',
+  'Civics.effect.freeSpecialist': '{{amount}} free specialist in each city',
+  'Civics.effect.noForeignTrade': 'No trade routes with other civilizations',
+  'Civics.effect.tradeRoutes': '+{{amount}} trade route in each city',
+  'Civics.effect.distanceMaintenanceModifier':
+    '{{amount}}% maintenance for distance from the capital',
+  'Civics.effect.yieldModifiers.production': '+{{amount}}% production',
+  'Civics.effect.extraHealth': '+{{amount}} health in each city',
+  'Civics.effect.buildingHealthChanges.PublicTransportation':
+    '+{{amount}} health from Public Transportation',
+  'Civics.effect.stateReligion': 'Has a state religion',
+  'Civics.effect.stateReligionBuildingProductionModifier':
+    'Buildings {{amount}}% faster in cities with the state religion',
+  'Civics.effect.specialBuildingNotRequireds.Monastery':
+    'Missionaries can be trained without a Monastery',
+  'Civics.effect.noNonStateReligionSpread':
+    'No religion but the state’s spreads in our cities',
+  'Civics.effect.stateReligionFreeExperience':
+    'New units start with {{amount}} experience in cities with the state religion',
+  'Civics.effect.stateReligionGreatPeopleRateModifier':
+    'Great people {{amount}}% sooner in cities with the state religion',
+  'Civics.effect.goldPerMilitaryUnit':
+    '{{amount}} gold of upkeep for each military unit',
+  'Civics.effect.nonStateReligionHappiness':
+    '+{{amount}} happiness for each religion in a city',
+  // The state's religion.
+  'StateReligion.title': 'State religion',
+  'StateReligion.religion': 'Religion',
+  'StateReligion.cities': 'Our cities with it',
+  'StateReligion.state': 'Our state’s religion',
+  'StateReligion.none': 'None',
+  'StateReligion.about':
+    'A city with our state’s religion is happier. Leaders think better of those who share theirs, and worse of those who don’t.',
+  'StateReligion.not-allowed': 'Our civics have no state religion.',
+  'StateReligion.nowhere': 'There is no religion in any of our cities yet.',
+  'StateReligion.drop': 'Have no state religion',
+  'StateReligion.confirm': 'Change it',
+  'StateReligion.adopt-title': 'Take up {{religion}}?',
+  'StateReligion.drop-title': 'Have no state religion?',
+  'StateReligion.change-body_zero': 'There will be no Anarchy.',
+  'StateReligion.change-body_one':
+    'There will be {{count, number}} turn of Anarchy, when our cities make nothing.',
+  'StateReligion.change-body_other':
+    'There will be {{count, number}} turns of Anarchy, when our cities make nothing.',
+  'City.people.hurry-body_civ4_one':
+    'A citizen will be lost for good, and another will be unhappy about it for about 10 turns. Finish the build?',
+  'City.people.hurry-body_civ4_other':
+    '{{count, number}} citizens will be lost for good, and another will be unhappy about it for about 10 turns. Finish the build?',
+  'City.people.draft-body_civ4':
+    'The city loses people to make a {{unit}}, and some of the rest will be unhappy about it for about 10 turns. Draft one?',
+});
+
+// What its rules tell a player (`rules-civ4`'s notifications).
+i18next.addResources('en', 'notification', {
+  'Civ4.anarchy-over.title': 'Anarchy over',
+  'Civ4.anarchy-over.body': 'Our people are governed again.',
+  'Civ4.religion-founded.ours.title': 'Religion founded',
+  'Civ4.religion-founded.ours.body': `${religion} is founded in {{- city, cityName}}, now its holy city.`,
+  'Civ4.religion-founded.theirs.title': 'Religion founded',
+  'Civ4.religion-founded.theirs.body': `The ${nation(
+    'player'
+  )} found ${religion}.`,
+  'Civ4.religion-founded.unmet.title': 'Religion founded',
+  'Civ4.religion-founded.unmet.body': `${religion} is founded in a distant land.`,
+  'Civ4.religion-spread.title': 'Religion spreads',
+  'Civ4.religion-spread.body': `${religion} spreads to {{- city, cityName}}.`,
+  'Civ4.religion-changed.title': 'State religion',
+  'Civ4.religion-changed.body': `The ${nation(
+    'player'
+  )} take up ${religion} as their state religion.`,
+  'Civ4.religion-changed.none.title': 'State religion',
+  'Civ4.religion-changed.none.body': `The ${nation(
+    'player'
+  )} no longer have a state religion.`,
 });

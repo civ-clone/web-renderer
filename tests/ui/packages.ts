@@ -640,12 +640,12 @@ expect(
   []
 );
 expect(
-  'which depend on nothing else, and only the plugin list imports them',
+  'which depend on nothing else but the protocol, and only the plugin list imports them',
   [
     names
       .filter((name) => name.startsWith('rules-'))
       .flatMap((name) => dependsOn(name))
-      .filter((name) => name !== 'worker-client'),
+      .filter((name) => !['worker-client', 'protocol'].includes(name)),
     outside
       .filter((path) =>
         importsOf(path).some((target) =>
