@@ -410,7 +410,7 @@ const run = async (): Promise<void> => {
     ]
   );
 
-  const rated = civ2Rules.rating(1000, 5);
+  const rated = civ2Rules.rating(1000, 5)!;
 
   expect(
     'the rating is civ2-score’s, with the title it earns among our 24, and the game-over window says so',
@@ -424,7 +424,7 @@ const run = async (): Promise<void> => {
         rating: rated.rating,
         title: t(`RatingTitle.${rated.title}`),
       }),
-      civ2Rules.rating(0, 0).title,
+      civ2Rules.rating(0, 0)!.title,
     ],
     [
       // 13 × 1000 / 100 on Deity; the largest i − 1 with i² / 3 at most 130.

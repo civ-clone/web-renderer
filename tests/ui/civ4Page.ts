@@ -48,6 +48,10 @@ import { promotionTable } from '@civ-clone/civ4/promotions/promotionTable';
 import { religionTable } from '@civ-clone/civ4/religion/religionTable';
 import { rowName, rowWords } from '@civ-clone/ui-deals/words';
 
+import { choiceModel } from '@civ-clone/ui-client/lib/choiceModel';
+import type { ListModel } from '@civ-clone/ui-client/lib/choiceModel';
+import { votes } from '@civ-clone/civ4/tables/votes';
+import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { sayingOf } from '@civ-clone/ui-client/lib/offerSayings';
 
 const failures: string[] = [];
@@ -945,6 +949,177 @@ const said = (lines: ShownLine[]): unknown[] =>
     );
     windows().forEach((window) => window.remove());
   }
+
+  const aztecs = { _: 'Player', civilization: { _: 'Aztec' } },
+    romans = { _: 'Player', civilization: { _: 'Roman' } },
+    motionOf = (kind: string) => ({
+      _: 'Motion',
+      city: { name: 'Tenochtitlan', originalPlayer: aztecs },
+      council: 'Un',
+      kind,
+      other: romans,
+      player: aztecs,
+    }),
+    asked = (key: string, data: object, values: unknown[]): ListModel =>
+      choiceModel({
+        key,
+        data,
+        choices: values.map((value, index) => ({ id: `${index}`, value })),
+      }) as ListModel,
+    vote = asked(
+      'council.vote',
+      {
+        council: 'Un',
+        motion: motionOf('UnForceWar'),
+        needed: 12,
+        possible: 20,
+        votes: 1,
+      },
+      ['yes', 'never', aztecs]
+    );
+
+  expect(
+    'a council asks for a vote in its own words',
+    [
+      vote.title,
+      vote.body,
+      vote.rows.map(({ label, primary }) => [label, primary]),
+    ],
+    [
+      'United Nations',
+      'This is put to the vote: War on the Aztecs. We have 1 vote of 20, and it takes 12.',
+      [
+        ['Yes', 'Vote yes'],
+        [
+          'Never: if it has the votes, it fails, and our cities are unhappy for a while',
+          'Defy it',
+        ],
+        ['The Aztecs', 'Vote for the Aztecs'],
+      ],
+    ]
+  );
+
+  const proposed = asked(
+    'council.propose',
+    { council: 'Pope', inForce: ['FreeTrade'] },
+    [...votes.map(({ key }) => motionOf(key)), null]
+  );
+
+  expect(
+    'and what to put to it, each in words, with what’s in force marked',
+    [
+      proposed.title,
+      proposed.rows.filter(({ label }) => /Civ4|\{|[a-z][A-Z]/.test(label)),
+      proposed.rows.filter(({ label }) => /already in force/.test(label))
+        .length,
+      proposed.rows[proposed.rows.length - 1],
+      proposed.rows.some(
+        ({ label }) =>
+          label === 'Tenochtitlan to go from the Aztecs to the Romans'
+      ),
+      proposed.rows.some(
+        ({ label }) => label === 'Emancipation, for everybody'
+      ),
+    ],
+    [
+      'Apostolic Palace',
+      [],
+      1,
+      {
+        label: 'Nothing this time',
+        value: `${votes.length}`,
+        primary: 'Put nothing',
+      },
+      true,
+      true,
+    ]
+  );
+  expect(
+    'its notices say what was voted on',
+    (['title', 'body'] as const).map((part) =>
+      noticeText(
+        {
+          key: 'Civ4.council.lost',
+          data: {
+            council: 'Un',
+            count: 5,
+            motion: motionOf('UnForcePeace'),
+            needed: 12,
+          },
+        } as never,
+        part,
+        true
+      )
+    ),
+    [
+      'United Nations',
+      'Lost, with 5 votes, when it takes 12. Peace with the Aztecs.',
+    ]
+  );
+
+  const counted = (key: string, count: number): string =>
+    noticeText(
+      {
+        key: `Civ4.council.${key}`,
+        data: {
+          by: [aztecs, romans],
+          council: 'Un',
+          count,
+          motion: motionOf('NoNukes'),
+          needed: 12,
+          player: aztecs,
+        },
+      } as never,
+      'body',
+      true
+    );
+
+  expect(
+    'nor do they count one vote as several, or leave out any who defy it',
+    [
+      counted('head.chosen', 1),
+      counted('head.short', 1),
+      counted('leader.chosen.ours', 2),
+      counted('carried', 1),
+      counted('defied', 3),
+      counted('cancelled.unmet', 0),
+    ],
+    [
+      'The Aztecs are elected to head it, with 1 vote: they’ll choose what’s put to the vote.',
+      'Nobody is elected to head it. The Aztecs came first, with 1 vote, when it takes 12.',
+      'We’re elected to lead the world, with 2 votes.',
+      'Carried, with 1 vote. No new nuclear weapons, for anybody.',
+      'The Aztecs and Romans defy it, so it fails. No new nuclear weapons, for anybody.',
+      'There’s no longer anything to vote on.',
+    ]
+  );
+
+  const ending = (reason: string, context: string): string =>
+    plainText(`GameOver.${reason}.body`, {
+      context,
+      leader: 'Caesar',
+      nation: 'Romans',
+      winner: 'Aztecs',
+      year: 'AD 1950',
+    });
+
+  expect(
+    'whom a council chooses ends the game in words of that council’s',
+    ['diplomacy', 'faith'].flatMap((reason) => [
+      plainText(`GameOver.${reason}.title`),
+      ...['you', 'known', 'unknown'].map((context) => ending(reason, context)),
+    ]),
+    [
+      'The United Nations vote',
+      'The nations of the world elect Caesar of the Romans to lead them, in AD 1950.',
+      'The nations of the world elect the leader of the Aztecs, in AD 1950.',
+      'The nations of the world elect a leader you never met, in AD 1950.',
+      'A leader of the faithful',
+      'The Apostolic Palace elects Caesar of the Romans to lead the faithful, in AD 1950.',
+      'The Apostolic Palace elects the leader of the Aztecs to lead the faithful, in AD 1950.',
+      'The Apostolic Palace elects a leader you never met to lead the faithful, in AD 1950.',
+    ]
+  );
 
   // A watcher isn't answered.
   answer = null;

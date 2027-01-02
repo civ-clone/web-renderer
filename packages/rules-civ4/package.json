@@ -22,6 +22,7 @@
   "peerDependencies": {
     "@civ-clone/base-city-auto-build": "^0.1.0",
     "@civ-clone/base-city-lifecycle": "^0.1.10",
+    "@civ-clone/base-council": "^0.1.0",
     "@civ-clone/base-deal-term-advance": "^0.1.0",
     "@civ-clone/base-deal-term-gold": "^0.1.0",
     "@civ-clone/base-diplomacy": "^0.1.19",

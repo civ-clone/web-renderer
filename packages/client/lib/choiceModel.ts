@@ -17,6 +17,7 @@ import {
   difficultyName,
   preselectedDifficulty,
 } from './difficulty';
+import { sayingFor } from './choiceSayings';
 import { speakerOf } from './interactionLabels';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { t } from 'i18next';
@@ -134,22 +135,27 @@ export const choiceModel = (
         : []),
       ...choices.map(({ id, value }, index) => {
         const label =
-          levelLabels?.[index]?.label ?? chooseFromListChoice(key, value);
+          levelLabels?.[index]?.label ?? chooseFromListChoice(key, value, data);
 
         return {
           label,
           value: id,
-          primary: plainText(`ChoiceWindow.ChooseFromList.${key}.primary`, {
-            // "Play at Prince level", "Play as the Romans".
-            choice: levels
-              ? difficultyName(nameOf(value))
-              : key === 'choose-civilization'
-              ? t('Generic.civilization-name.plural', {
-                  civilization: nameOf(value),
-                })
-              : label,
-            defaultValue: t('ChoiceWindow.choose'),
-          }),
+          primary: sayingFor(
+            key,
+            (saying) => saying.primary?.(value, data),
+            () =>
+              plainText(`ChoiceWindow.ChooseFromList.${key}.primary`, {
+                // "Play at Prince level", "Play as the Romans".
+                choice: levels
+                  ? difficultyName(nameOf(value))
+                  : key === 'choose-civilization'
+                  ? t('Generic.civilization-name.plural', {
+                      civilization: nameOf(value),
+                    })
+                  : label,
+                defaultValue: t('ChoiceWindow.choose'),
+              })
+          ),
         };
       }),
     ],

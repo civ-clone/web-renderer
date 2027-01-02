@@ -108,12 +108,17 @@ export type WorkerRules = {
   difficultyLevel: (difficulties: GameDifficultyRegistry) => number;
   /**
    * The rating a final score gives at a difficulty level, and the famous leader it compares with (`null`: none), or the
-   *  title it earns (a `RatingTitle.` key) under rules that rank by titles.
+   *  title it earns (a `RatingTitle.` key) under rules that rank by titles. `null` under rules that don't rate one: then it
+   *  isn't entered in the Hall of Fame either.
    */
   rating: (
     score: number,
     level: number
-  ) => { rating: number; famousLeader: string | null; title?: string | null };
+  ) => {
+    rating: number;
+    famousLeader: string | null;
+    title?: string | null;
+  } | null;
   /**
    * Whether `unit`, short of the `cost` in moves of a step, is certain to make it all the same, whatever the rules' draw
    *  (#968): asked of the rules' own function, without spending any moves. Certain where the rules don't say.
