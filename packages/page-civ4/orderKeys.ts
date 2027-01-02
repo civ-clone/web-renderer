@@ -12,6 +12,7 @@ import {
 import type { GameScope } from '@civ-clone/ui-platform/lib/registry';
 import greatPeopleOrders from '@civ-clone/ui-great-people/orders';
 import jobMarks from './jobMarks';
+import { neighbourOrders } from '@civ-clone/ui-client/lib/unitActions';
 import { unitActionGroups } from '@civ-clone/ui-client/lib/unitCard';
 import { unitActionKeys } from '@civ-clone/ui-client/lib/unitActionKeys';
 
@@ -58,7 +59,14 @@ const markedWith = (scope: GameScope, name: string, mark: OrderMark): void => {
 /** The keys and pictures of the orders Civilization IV's units have that other games' don't. */
 export const orderKeys = (scope: GameScope): void => {
   // Much as the Great People add-on's are, which can't be in a game of this too.
-  greatPeopleOrders(scope, { CompleteResearch: 'DiscoverAdvance' });
+  greatPeopleOrders(scope);
+  // Most of them can discover something here, so that has a key of its own: G is for what each kind does besides.
+  scope.register(unitActionKeys, 'DiscoverAdvance', { key: 'R' });
+  scope.register(
+    unitActionIcons,
+    'DiscoverAdvance',
+    unitActionIcons.get('CompleteResearch')!
+  );
   jobs.forEach(([name, key, picturedAs]) => {
     scope.register(unitActionKeys, name, { key });
     scope.register(unitActionGroups, name, { group: 'terrain' });
@@ -73,6 +81,8 @@ export const orderKeys = (scope: GameScope): void => {
     scope.register(unitActionKeys, name, { key });
     markedWith(scope, name, mark);
   });
+  // A city beside the unit, which it would attack if it were moved that way.
+  scope.register(neighbourOrders, 'BombardCity', true);
 };
 
 export default orderKeys;

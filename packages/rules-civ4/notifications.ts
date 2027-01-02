@@ -112,7 +112,8 @@ export const notifications: NotificationTable = [
         ? ctx.hasMet(admired)
           ? new Notification('Civ4.unrest', { city, player: admired })
           : new Notification('Civ4.unrest.unmet', { city })
-        : ctx.view.owns(admired)
+        : // Nor is anybody told of a city they can't have heard of.
+        ctx.view.owns(admired) && ctx.hasMet(city.player())
         ? new Notification(
             'Civ4.unrest.theirs',
             { city, player: city.player() },

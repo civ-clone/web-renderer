@@ -37,6 +37,8 @@ import { contributedTileChanges } from '@civ-clone/ui-worker-client/contribution
 import { cultureInCities } from '@civ-clone/civ4/culture/CultureInCity';
 import { cultureOf, shareOf } from '@civ-clone/civ4/culture/lib/cityCulture';
 import { cultureOnTiles } from '@civ-clone/civ4/culture/CultureOnTile';
+import SpreadReligion from '@civ-clone/core-religion/SpreadReligion';
+import { foundedReligions } from '@civ-clone/core-religion/FoundedReligion';
 import { foundReligion } from '@civ-clone/civ4/religion/lib/found';
 import handleAction from '@civ-clone/ui-worker-client/Client/handleAction';
 import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
@@ -492,6 +494,14 @@ const run = async (): Promise<void> => {
       keys('great-people:golden-age-started', us, 'GreatPeople', 8, true),
       keys('great-people:golden-age-started', them, 'GreatPeople', 8, false),
       keys('great-people:golden-age-started', strangers, 'x', 8, false),
+      keys('great-people:golden-age-ended', us),
+      keys('great-people:golden-age-ended', them),
+      keys('great-people:great-work-created', us, home),
+      keys('great-people:great-work-created', them, theirs),
+      keys('great-people:led', us, general),
+      keys('great-people:led', them, enemy),
+      keys('great-people:first-to-learn', us, advanceOf('Fascism')),
+      keys('great-people:first-to-learn', them, advanceOf('Fascism')),
     ],
     [
       'GreatPeople.generalBorn',
@@ -508,6 +518,14 @@ const run = async (): Promise<void> => {
       'Civ4.golden-age.extended',
       'Civ4.golden-age.theirs',
       null,
+      'Civ4.golden-age.ended',
+      null,
+      'Civ4.great-work',
+      null,
+      'Civ4.led',
+      null,
+      'Civ4.first-to-learn',
+      null,
     ]
   );
   expect(
@@ -519,6 +537,11 @@ const run = async (): Promise<void> => {
       keys('city:unrest', home, strangers),
       keys('city:unrest', theirs, us),
       keys('city:unrest', theirs, strangers),
+      // Ours is admired somewhere we've never heard of.
+      keys('city:unrest', { player: () => strangers }, us),
+      keys('city:bombarded', theirs, general, 20),
+      keys('city:bombarded', home, enemy, 20),
+      keys('city:bombarded', theirs, enemy, 20),
       keys('religion:mission', general, theirs, founded(us, home), true),
       keys('religion:mission', general, home, founded(us, home), true),
       keys('religion:mission', general, theirs, founded(us, home), false),
@@ -535,6 +558,10 @@ const run = async (): Promise<void> => {
       'Civ4.unrest',
       'Civ4.unrest.unmet',
       'Civ4.unrest.theirs',
+      null,
+      null,
+      'Civ4.bombarded.theirs',
+      'Civ4.bombarded.ours',
       null,
       'Civ4.mission.done',
       null,
@@ -576,11 +603,12 @@ const run = async (): Promise<void> => {
   const pupils = [1, 2].map(
       () => new Warrior(null, us, world.get(7, 7), rules)
     ),
-    targetsOf = (action: object): unknown =>
+    toldOf = (action: object, key: string): unknown =>
       defaultGame.additionalData
         .getByType(action.constructor as never)
-        .filter((data) => data.key() === 'targets')
-        .map((data) => data.data(action as never))[0];
+        .filter((data) => data.key() === key)
+        .map((data) => data.data(action as never))[0],
+    targetsOf = (action: object): unknown => toldOf(action, 'targets');
 
   expect(
     'an order’s choices are told by what’s sent back',
@@ -607,6 +635,21 @@ const run = async (): Promise<void> => {
       ),
     ],
     [true, ['Pyramids']]
+  );
+  expect(
+    'and a missionary’s says which religion it spreads',
+    toldOf(
+      new SpreadReligion(
+        home.tile(),
+        home.tile(),
+        pupils[0]!,
+        home,
+        defaultGame.extension(foundedReligions).byReligion(buddhism.religion)!,
+        rules
+      ),
+      'religion'
+    ),
+    'Buddhism'
   );
   expect(
     'it all goes as plain data',

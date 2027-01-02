@@ -16,7 +16,11 @@ import {
   openStateReligion,
   religionLines,
 } from '@civ-clone/ui-page-civ4/governing';
-import type { City } from '@civ-clone/ui-protocol/types';
+import type { City, Unit, UnitAction } from '@civ-clone/ui-protocol/types';
+import {
+  actionLabel,
+  neighbourOrderActions,
+} from '@civ-clone/ui-client/lib/unitActions';
 import cityHeritageSection from '@civ-clone/ui-city/components/lib/heritage';
 import { GameScope } from '@civ-clone/ui-platform/lib/registry';
 import type { ShownLine } from '@civ-clone/ui-client/lib/shownLines';
@@ -480,6 +484,14 @@ const said = (lines: ShownLine[]): unknown[] =>
           'JoinAsGreatPerson',
           'LeadUnit',
         ],
+        // A great person's, by what each kind can do besides discovering something.
+        ...['HurryBuild', 'TradeMission', 'CreateGreatWork'].map((name) => [
+          'DiscoverAdvance',
+          name,
+          'ConstructBuilding',
+          'StartGoldenAge',
+          'JoinAsGreatPerson',
+        ]),
       ].filter((names) => new Set(names.map(keyForAction)).size < names.length);
 
     expect('each order only these rules have has a name', unnamed, []);
@@ -489,6 +501,36 @@ const said = (lines: ShownLine[]): unknown[] =>
       []
     );
     expect('and no two a unit has at once share one', shared, []);
+
+    const towards = (name: string, more: object = {}) =>
+        ({
+          _: name,
+          to: { id: 'tile-east' },
+          ...more,
+        } as unknown as UnitAction),
+      catapult = {
+        actions: [],
+        actionsForNeighbours: {
+          e: [towards('Attack'), towards('BombardCity')],
+        },
+      } as unknown as Unit;
+
+    expect(
+      'a city beside a unit is bombarded by a button and a key, not only attacked',
+      neighbourOrderActions(catapult).map(({ _ }) => _),
+      ['BombardCity']
+    );
+    expect(
+      'a button’s label says it all: which religion a missionary spreads too',
+      [
+        actionLabel(towards('SpreadReligion', { religion: 'Buddhism' })),
+        ...own
+          .filter((name) => name !== 'SpreadReligion')
+          .map((name) => actionLabel(towards(name)))
+          .filter((label) => /\{\{|\.name|\$t/.test(label)),
+      ],
+      ['Spread Buddhism']
+    );
   }
   expect(
     'there’s a button for the civics',

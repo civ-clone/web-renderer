@@ -2,6 +2,7 @@ import AdditionalData from '@civ-clone/core-data-object/AdditionalData';
 import City from '@civ-clone/core-city/City';
 import type { PeopleOrders } from '@civ-clone/ui-protocol/peopleOrders';
 import { ConstructBuilding } from '@civ-clone/civ4/great-people/Actions/ConstructBuilding';
+import SpreadReligion from '@civ-clone/core-religion/SpreadReligion';
 import { LeadUnit } from '@civ-clone/civ4/great-people/Actions/LeadUnit';
 import {
   cultureOf,
@@ -12,6 +13,7 @@ import {
 import { hasMet } from '@civ-clone/civ4/diplomacy/lib/hasMet';
 import { canDraft } from '@civ-clone/civ4/civics/lib/draft';
 import { citizensToHurry } from '@civ-clone/civ4/civics/lib/hurry';
+import { typeNameOf } from '@civ-clone/core-data-object/DataObject';
 import { defaultGame } from '@civ-clone/core-game/defaultGame';
 
 /** What a city's people can be ordered to do now, for its own player's city screen. */
@@ -62,6 +64,10 @@ const choices = (): AdditionalData[] => [
   ),
   new AdditionalData(LeadUnit, 'targets', (action: LeadUnit) =>
     action.choices().map((unit) => unit.id())
+  ),
+  // Its button says which.
+  new AdditionalData(SpreadReligion, 'religion', (action: SpreadReligion) =>
+    typeNameOf(action.religion().religion())
   ),
 ];
 
