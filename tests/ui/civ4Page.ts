@@ -500,8 +500,8 @@ const said = (lines: ShownLine[]): unknown[] =>
           'JoinAsGreatPerson',
           'LeadUnit',
         ],
-        ['BoardShip', 'PromoteUnit', 'BombardCity', 'LeadUnit'],
-        ['BoardShip', 'BuildFarm', 'BuildMine', 'BuildFort'],
+        ['BoardShip', 'UpgradeUnit', 'PromoteUnit', 'BombardCity', 'LeadUnit'],
+        ['BoardShip', 'UpgradeUnit', 'BuildFarm', 'BuildMine', 'BuildFort'],
         // A great person's, by what each kind can do besides discovering something.
         ...['HurryBuild', 'TradeMission', 'CreateGreatWork'].map((name) => [
           'DiscoverAdvance',

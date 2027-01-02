@@ -44,7 +44,7 @@ const jobs: [action: string, key: string, picturedAs?: string][] = [
     ['ScrubFallout', 'p', 'CleanPollution'],
   ],
   marked = [
-    ['BoardShip', 'U', boardMark],
+    ['BoardShip', 'E', boardMark],
     ['BombardCity', 'b', bombardMark],
     ['ConstructBuilding', 'B', finishMark],
     ['LeadUnit', 'L', armyMark],
