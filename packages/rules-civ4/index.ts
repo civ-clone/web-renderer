@@ -14,6 +14,22 @@ import {
   setWorkerRules,
   WorkerRules,
 } from '@civ-clone/ui-worker-client/workerRules';
+import {
+  AdoptCivics,
+  DraftCitizen,
+  HurryWithCitizens,
+} from '@civ-clone/civ4/civics/PlayerActions';
+import { handleAdoptCivics, handleAdoptReligion } from './governing';
+import {
+  handleDraftWith,
+  handleHurryWith,
+} from '@civ-clone/ui-worker-client/Client/actions/people';
+import { AdoptReligion } from '@civ-clone/civ4/religion/PlayerActions';
+import { instance as additionalDataRegistryInstance } from '@civ-clone/core-data-object/AdditionalDataRegistry';
+import additionalData from './AdditionalData';
+import draft from '@civ-clone/civ4/civics/lib/draft';
+import { hurryWithCitizens } from '@civ-clone/civ4/civics/lib/hurry';
+import notifications from './notifications';
 import City from '@civ-clone/core-city/City';
 import CityImprovement from '@civ-clone/core-city-improvement/CityImprovement';
 import CompleteProduction from '@civ-clone/base-treasury/PlayerActions/CompleteProduction';
@@ -52,10 +68,20 @@ const angryIn = (city: City): number => {
 
 export const civ4Rules: WorkerRules = {
   actionHandlers: [
+    [AdoptCivics, handleAdoptCivics],
+    [AdoptReligion, handleAdoptReligion],
     [CompleteProduction, handleCompleteProduction],
+    [DraftCitizen, handleDraftWith((city) => draft(city, defaultGame))],
+    [
+      HurryWithCitizens,
+      handleHurryWith((city) => hurryWithCitizens(city, defaultGame)),
+    ],
     [SellImprovement, handleSellImprovement],
   ],
+  // Its state religion and city windows ask for these.
+  untoldActions: [AdoptReligion, DraftCitizen, HurryWithCitizens],
   saveableClasses: [],
+  notifications,
   // A city is never in disorder as a whole: those who are angry don't work, and the rest carry on.
   civilDisorder: () => false,
   autoBuild: (cityBuild, rules) => {
@@ -101,5 +127,6 @@ export const civ4Rules: WorkerRules = {
 };
 
 setWorkerRules(civ4Rules);
+additionalDataRegistryInstance.register(...additionalData());
 
 export default civ4Rules;

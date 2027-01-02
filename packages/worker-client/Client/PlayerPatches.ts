@@ -29,7 +29,7 @@ import Transport from '@civ-clone/core-data-client/Transport';
 import ActionsState, { diffActions } from './ActionsState';
 import { View } from './View';
 import governmentOf from '../lib/governmentOf';
-import withoutIdleRevolution from '../lib/revolutionChoice';
+import toldActions from '../lib/toldActions';
 import type UnknownCity from '../UnknownObjects/City';
 import { contributedPlayerKeys, plainData } from '../contributions';
 import hostPlayerKeys, { SEEN_PLAYER_KEYS } from '../lib/hostPlayerKeys';
@@ -343,11 +343,9 @@ export class PlayerPatches {
       this.#view().primary().id(),
       () => {
         const held = this.#actions.held,
-          // In a scenario's game, without a revolution that would leave nothing to choose (#2353).
-          actions = withoutIdleRevolution(
-            this.#view().primary().actions(),
-            this.#view().primary()
-          ).map((action) => held?.get(actionKey(action)) ?? action),
+          actions = toldActions(this.#view().primary()).map(
+            (action) => held?.get(actionKey(action)) ?? action
+          ),
           mandatory = actions.filter(
             (action) => action instanceof MandatoryPlayerAction
           ),

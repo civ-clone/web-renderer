@@ -3,25 +3,22 @@ import type {
   CitySectionEntry,
 } from '@civ-clone/ui-client/lib/citySections';
 import type { City } from '@civ-clone/ui-protocol/types';
+import type { PeopleOrders } from '@civ-clone/ui-protocol/peopleOrders';
 import type { ShownLine } from '@civ-clone/ui-client/lib/shownLines';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { t } from 'i18next';
 
-// As `@civ-clone/ui-rules-civ3` sends it with each of the player's cities (`peopleOrders`).
-type PeopleOrders = {
-  hurry: number | null;
-  draft: { _: string } | null;
-  raze?: boolean;
-  abandon?: boolean;
-};
-
 const ordersOf = (city: City): PeopleOrders | null =>
   (city as { peopleOrders?: PeopleOrders | null }).peopleOrders ?? null;
 
-/** The orders themselves, each asked about first, as neither a citizen spent nor a city comes back. */
+/**
+ * The orders themselves, each asked about first, as neither a citizen spent nor a city comes back. `rules` is the
+ *  context of the words for what each costs, which each game's own text has.
+ */
 export const peopleOrderLines = (
   city: City,
-  { transport }: Pick<CitySectionContext, 'transport'>
+  { transport }: Pick<CitySectionContext, 'transport'>,
+  rules: string
 ): ShownLine[] => {
   const {
       hurry = null,
@@ -46,7 +43,10 @@ export const peopleOrderLines = (
             label: plainText('City.people.hurry', { count: hurry }),
             confirm: {
               title: plainText('City.people.hurry-title'),
-              body: plainText('City.people.hurry-body', { count: hurry }),
+              body: plainText('City.people.hurry-body', {
+                context: rules,
+                count: hurry,
+              }),
             },
             run: () => send('HurryWithCitizens'),
           },
@@ -59,7 +59,10 @@ export const peopleOrderLines = (
             label: plainText('City.people.draft', { unit }),
             confirm: {
               title: plainText('City.people.draft-title'),
-              body: plainText('City.people.draft-body', { unit }),
+              body: plainText('City.people.draft-body', {
+                context: rules,
+                unit,
+              }),
             },
             run: () => send('DraftCitizen'),
           },
@@ -84,11 +87,13 @@ export const peopleOrderLines = (
 };
 
 /** The city screen's section for what its people can be ordered to do: there only while there's something. */
-export const peopleOrdersSection: Omit<CitySectionEntry, 'render'> = {
+export const peopleOrdersSection = (
+  rules: string
+): Omit<CitySectionEntry, 'render'> => ({
   column: 'production',
   order: 20,
   title: () => t('City.people.title'),
-  lines: peopleOrderLines,
-};
+  lines: (city, context) => peopleOrderLines(city, context, rules),
+});
 
 export default peopleOrdersSection;

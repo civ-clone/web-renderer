@@ -13,6 +13,7 @@
     }
   },
   "dependencies": {
+    "@civ-clone/ui-protocol": "workspace:*",
     "@civ-clone/ui-worker-client": "workspace:*"
   },
   "exports": {

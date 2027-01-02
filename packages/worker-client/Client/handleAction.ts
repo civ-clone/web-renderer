@@ -80,7 +80,8 @@ export const findPlayerAction = (
   const [playerAction] = actions.filter(
     (action: PlayerAction): boolean =>
       action.constructor.name === name &&
-      id === (action.value() ? action.value().id() : undefined)
+      // One that's about several things, as the civics there are to take up, has no id of its own.
+      id === action.value()?.id?.()
   );
 
   return playerAction;

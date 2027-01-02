@@ -70,6 +70,11 @@ export type WonderStatus = {
 export type WorkerRules = {
   /** The rule set's own player actions and what acts on each, tried after the ones every rule set shares. */
   actionHandlers: [PlayerActionType, ActionHandler<any>][];
+  /**
+   * Those of the player's actions the page isn't sent: given only from a window that asks what there is as it's opened.
+   *  What one acts on needn't then be something the page holds, as all else it's told of an action is a ref (#411).
+   */
+  untoldActions?: PlayerActionType[];
   /** The classes of the rule set's own that a save can name, registered with the shared ones. */
   saveableClasses: SaveableClass[];
   /** Whether the rules have declared `city` in civil disorder, which only changes at the start of a turn. */

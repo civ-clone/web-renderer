@@ -1,0 +1,469 @@
+// How a player governs Civilization IV (#2604), as its civics and state religion windows are told and as they ask for it:
+//  what each civic does, what may be taken up, that the page's word is taken for nothing, and who is told of what. And
+//  the orders a city's people are given.
+
+import './lib/seed';
+import '@civ-clone/ui-worker-client/Client/registerAdditionalData';
+import '@civ-clone/ui-worker-client/Game';
+import { Arabian, Roman } from '@civ-clone/civ4/civilizations/Civilizations';
+import {
+  civicsTold,
+  effectsOf,
+  religionsTold,
+} from '@civ-clone/ui-rules-civ4/governing';
+import City from '@civ-clone/core-city/City';
+import FillGenerator from '@civ-clone/simple-world-generator/tests/lib/FillGenerator';
+import { Grassland } from '@civ-clone/civ4/world/Terrains';
+import Player from '@civ-clone/core-player/Player';
+import PlayerWorld from '@civ-clone/core-player-world/PlayerWorld';
+import { Pyramids } from '@civ-clone/civ4/buildings/Wonders';
+import RuleRegistry from '@civ-clone/core-rule/RuleRegistry';
+import { Town } from '@civ-clone/civ4/improvements/TileImprovements';
+import { Warrior } from '@civ-clone/civ4/unit/Units';
+import World from '@civ-clone/core-world/World';
+import { advanceOf } from '@civ-clone/civ4/science/advanceTable';
+import { civicOptions } from '@civ-clone/civ4/civics/lib/civics';
+import { civics } from '@civ-clone/civ4/tables/civics';
+import { defaultGame } from '@civ-clone/core-game/defaultGame';
+import { contributedTileChanges } from '@civ-clone/ui-worker-client/contributions';
+import { cultureOnTiles } from '@civ-clone/civ4/culture/CultureOnTile';
+import { foundReligion } from '@civ-clone/civ4/religion/lib/found';
+import handleAction from '@civ-clone/ui-worker-client/Client/handleAction';
+import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
+import i18next from 'i18next';
+import notifications from '@civ-clone/ui-rules-civ4/notifications';
+import { peopleOrdersOf } from '@civ-clone/ui-rules-civ4/AdditionalData';
+import { playerCivics } from '@civ-clone/civ4/civics/PlayerCivics';
+import pluginSets from '../../src/js/pluginSets';
+import { pluginsFrom } from '@civ-clone/ui-worker-client/Plugins';
+import { religionTable } from '@civ-clone/civ4/religion/religionTable';
+
+const failures: string[] = [];
+let checks = 0,
+  finished = false;
+
+const expect = (description: string, actual: unknown, expected: unknown) => {
+  checks++;
+
+  const [a, e] = [actual, expected].map((value) => JSON.stringify(value));
+
+  if (a !== e) {
+    failures.push(`${description}\n    expected: ${e}\n    actual:   ${a}`);
+  }
+};
+
+// A run that stops before it reports has checked nothing (#473).
+process.on('exit', (code: number): void => {
+  if (code === 0 && !finished) {
+    process.stderr.write('FAIL civ4Governing: stopped before the checks ran\n');
+    process.exitCode = 1;
+  }
+});
+
+const size = 20;
+
+class Map extends FillGenerator {
+  generate() {
+    return Promise.resolve(
+      Array.from({ length: size * size }, () => new Grassland())
+    );
+  }
+}
+
+const run = async (): Promise<void> => {
+  await pluginsFrom(pluginSets)
+    .sets.find(({ id }) => id === 'civ4')!
+    .load();
+
+  const { rules } = defaultGame,
+    // Laid without the game's rules, which would put villages on it, and has them from then on.
+    bare = new RuleRegistry(),
+    world = await new World(
+      new Map(size, size, Grassland),
+      bare,
+      defaultGame.landMasses
+    ).build();
+
+  bare.register(...rules.entries());
+
+  const [us, them, strangers] = [Roman, Arabian, Arabian].map(
+      (Civilization) => {
+        const player = new Player(rules),
+          known = new PlayerWorld(player, world, rules);
+
+        player.setCivilization(new Civilization());
+        defaultGame.players.register(player);
+        known.register(...world.entries());
+        defaultGame.playerWorlds.register(known);
+
+        return player;
+      }
+    ) as [Player, Player, Player],
+    found = (player: Player, x: number, y: number): City =>
+      new City(
+        player,
+        world.get(x, y),
+        `${x}-${y}`,
+        rules,
+        defaultGame.workedTiles
+      ),
+    learn = (player: Player, ...advances: string[]): void =>
+      advances.forEach((advance) =>
+        defaultGame.playerResearch
+          .getByPlayer(player)
+          .addAdvance(advanceOf(advance))
+      ),
+    grow = (city: City, to: number): void => {
+      const growth = defaultGame.cityGrowth.getByCity(city);
+
+      while (growth.size() < to) {
+        growth.grow();
+      }
+    },
+    home = found(us, 5, 5),
+    theirs = found(them, 14, 14),
+    far = found(strangers, 14, 5),
+    sent: string[] = [],
+    send = async (order: object): Promise<void> => {
+      // As the page's order comes, through what finds which action it is.
+      await handleAction(
+        {
+          player: () => us,
+          patches: {
+            cities: (player: Player) =>
+              sent.push(
+                ...defaultGame.cities
+                  .getByPlayer(player)
+                  .map((city) => `city ${city.name()}`)
+              ),
+            city: (city: City) => sent.push(`city ${city.name()}`),
+            onTiles: () => sent.push('tiles'),
+            player: () => sent.push('player'),
+            playerState: () => 'before',
+            playerStateChanged: (before: string) => sent.push(before),
+          },
+        } as never,
+        order as never
+      );
+    },
+    told = (...chosen: string[]) => civicsTold(us, true, chosen),
+    nowOf = (kind: string): string | undefined =>
+      told()
+        .kinds.find(({ name }) => name === kind)!
+        .civics.find(({ isNow }) => isNow)?.name,
+    offered = (): string[] =>
+      told().kinds.flatMap(({ civics }) =>
+        civics.filter(({ isOffered }) => isOffered).map(({ name }) => name)
+      ),
+    settle = (): void => {
+      const own = defaultGame.extension(playerCivics).getByPlayer(us)!;
+
+      own.change(own.civics(), 0, 0);
+    };
+
+  // What it's told.
+  expect(
+    'every civic is told of, by its kind, with one of each in force',
+    told().kinds.map(({ name, civics }) => [
+      name,
+      civics.length,
+      civics.filter(({ isNow }) => isNow).length,
+    ]),
+    civicOptions.map((name) => [name, 5, 1])
+  );
+  expect('none is offered before its advance', offered(), []);
+  expect(
+    'and says which that is, by the name its words go by',
+    ['Representation', 'PoliceState', 'StateProperty'].map(
+      (name) =>
+        told()
+          .kinds.flatMap(({ civics }) => civics)
+          .find((civic) => civic.name === name)?.needs
+    ),
+    ['Constitution', 'Fascism', 'Communism']
+  );
+  expect(
+    'each but the first of its kind does something',
+    civics
+      .filter((civic) => effectsOf(civic).length === 0)
+      .map(({ key }) => key),
+    told()
+      .kinds.map(({ civics }) => civics[0]!)
+      .filter(({ effects }) => effects.length === 0)
+      .map(({ name }) => name)
+  );
+  expect(
+    'what one does to an improvement, and to a yield, is named by both',
+    effectsOf(civics.find(({ key }) => key === 'StateProperty')!).filter(
+      ({ does }) => does.startsWith('improvementYieldChanges')
+    ),
+    [
+      { does: 'improvementYieldChanges.Workshop.food', amount: 1 },
+      { does: 'improvementYieldChanges.Watermill.food', amount: 1 },
+    ]
+  );
+
+  await i18next.init({ ...i18nOptions, lng: 'en' });
+  await import('../../src/js/translations');
+  expect(
+    'and the page has words for every civic, its kind and each thing it does',
+    civics
+      .flatMap((entry) => [
+        `Civics.name.${entry.key}`,
+        `Civics.kind.${entry.civicOptionType}`,
+        ...effectsOf(entry).map(({ does }) => `Civics.effect.${does}`),
+      ])
+      .filter((key) => !i18next.exists(key)),
+    []
+  );
+
+  learn(us, 'Monarchy', 'BronzeWorking');
+  expect('those it may have are offered', offered(), [
+    'HereditaryRule',
+    'Slavery',
+  ]);
+  expect(
+    'more changed at once cost more, and what may not be had nothing',
+    [
+      told().cost,
+      told('HereditaryRule').cost > 0,
+      told('HereditaryRule', 'Slavery').cost >= told('HereditaryRule').cost,
+      told('Representation', 'nonsense').cost,
+    ],
+    [0, true, true, 0]
+  );
+
+  // Nothing the page makes up is done.
+  for (const civics of [
+    'HereditaryRule',
+    ['Representation'],
+    ['nonsense'],
+    [null],
+    { length: 1, 0: 'Slavery' },
+    undefined,
+  ]) {
+    await send({ name: 'AdoptCivics', civics });
+  }
+
+  expect(
+    'nothing made up',
+    [nowOf('Government'), nowOf('Labor'), told().anarchy],
+    ['Despotism', 'Tribalism', 0]
+  );
+
+  const { cost } = told('HereditaryRule', 'Slavery');
+
+  sent.length = 0;
+  await send({ name: 'AdoptCivics', civics: ['HereditaryRule', 'Slavery'] });
+  expect(
+    'a revolution, for as long as it was said to take',
+    [nowOf('Government'), nowOf('Labor'), told().anarchy, offered(), sent],
+    ['HereditaryRule', 'Slavery', cost, [], ['before', 'player']]
+  );
+  new Pyramids(home, rules);
+  expect(
+    'in Anarchy too, one a wonder shows them how to have needs no advance',
+    ['Representation', 'StateProperty'].map(
+      (name) =>
+        told()
+          .kinds.flatMap(({ civics }) => civics)
+          .find((civic) => civic.name === name)?.needs
+    ),
+    [null, 'Communism']
+  );
+  settle();
+
+  // The state's religion.
+  const [buddhism, judaism] = ['Buddhism', 'Judaism'].map(
+    (name) => religionTable.find(({ entry }) => entry.key === name)!
+  ) as [(typeof religionTable)[number], (typeof religionTable)[number]];
+
+  expect(
+    'no religion yet, and none to go back from',
+    (({ isAllowed, now, religions }) => [isAllowed, now, religions])(
+      religionsTold(us, true)
+    ),
+    [true, null, []]
+  );
+
+  foundReligion(us, buddhism, defaultGame);
+  foundReligion(them, judaism, defaultGame);
+
+  const known = religionsTold(us, true).religions;
+
+  expect(
+    'only those in its own cities',
+    known.map(({ name, cities, isOffered }) => [name, cities, isOffered]),
+    [['Buddhism', 1, true]]
+  );
+  await send({ name: 'AdoptReligion', id: 'nonsense' });
+  expect('none made up', religionsTold(us, true).now, null);
+  sent.length = 0;
+  await send({ name: 'AdoptReligion', id: known[0]!.id });
+  expect(
+    'one taken up',
+    [religionsTold(us, true).now, sent],
+    ['Buddhism', ['before', 'player']]
+  );
+
+  // A city's people.
+  grow(home, 8);
+  expect('nothing to hurry with money', peopleOrdersOf(theirs)?.hurry, null);
+
+  settle();
+  defaultGame.cityBuilds.getByCity(home).build(Warrior as never);
+
+  const hurry = peopleOrdersOf(home)?.hurry ?? null,
+    before = defaultGame.cityGrowth.getByCity(home).size();
+
+  expect('under Slavery its people can finish a build', hurry !== null, true);
+  sent.length = 0;
+  await send({ name: 'HurryWithCitizens', id: home.id() });
+  expect(
+    'and do, as many as was said',
+    [before - defaultGame.cityGrowth.getByCity(home).size(), sent],
+    [hurry, ['city 5-5']]
+  );
+  expect(
+    'none is drafted without Nationhood',
+    peopleOrdersOf(home)?.draft,
+    null
+  );
+  sent.length = 0;
+  await send({ name: 'DraftCitizen', id: home.id() });
+  expect('nor when asked', sent, []);
+
+  // The land their civics change what it yields: a Town of theirs near the city, and no other land.
+  const town = world.get(5, 6),
+    changed = (name: string, viewer = us): string[] =>
+      contributedTileChanges()
+        .filter(([event]) => event === name)
+        .flatMap(([, tiles]) =>
+          tiles({ owns: (player: Player) => player === viewer } as never, us)
+        )
+        .map((tile) => `${tile.x()},${tile.y()}`);
+
+  defaultGame.tileImprovements.register(new Town(town, rules));
+  expect(
+    'a change of civics sends each city’s tile and the improved land it holds',
+    [changed('player:civics-changed'), changed('player:religion-changed')],
+    [['5,5', '5,6'], ['5,5']]
+  );
+  expect(
+    'and nobody else, for whom it yields what it did',
+    [
+      changed('player:civics-changed', them),
+      changed('player:religion-changed', them),
+    ],
+    [[], []]
+  );
+
+  learn(us, 'Nationalism', 'Gunpowder', 'Rifling');
+  await send({ name: 'AdoptCivics', civics: ['Nationhood'] });
+  settle();
+
+  // A world this small lets a player draft one in a turn, wherever it is.
+  const second = found(us, 5, 12);
+
+  [home, second].forEach((city) => {
+    grow(city, 12);
+    defaultGame.extension(cultureOnTiles).add(city.tile(), us, 1000);
+  });
+
+  const draftable = (): unknown[] =>
+    [home, second].map((city) => peopleOrdersOf(city)?.draft ?? null);
+
+  expect('under Nationhood any city can draft', draftable(), [
+    { _: 'Rifleman' },
+    { _: 'Rifleman' },
+  ]);
+  sent.length = 0;
+  await send({ name: 'DraftCitizen', id: home.id() });
+  expect(
+    'once it has, no other can this turn, and the page is sent each of them',
+    [draftable(), sent],
+    [
+      [null, null],
+      ['city 5-5', 'city 5-12', 'tiles'],
+    ]
+  );
+
+  // Who's told.
+  const event = (name: string, ...args: unknown[]): string | null => {
+      const [, notice] = notifications.find(([event]) => event === name)!,
+        told = (notice as (...args: unknown[]) => { key(): string } | null)(
+          {
+            view: { owns: (player: Player) => player === us },
+            hasMet: (player: Player) => player !== strangers,
+          },
+          ...args
+        );
+
+      return told === null ? null : told.key();
+    },
+    founded = (player: Player, city: City, ago = 0) => ({
+      founder: () => player,
+      holyCity: () => city,
+      religion: () => buddhism.religion,
+      turn: () => defaultGame.turn.value() - ago,
+    });
+
+  expect(
+    'a religion is told of by who founded it, and where only if it’s ours',
+    [
+      event('religion:founded', founded(us, home)),
+      event('religion:founded', founded(them, theirs)),
+      event('religion:founded', founded(strangers, far)),
+      // To where it was founded, as it's founded and when it comes back there.
+      event('religion:spread', home, founded(us, home)),
+      event('religion:spread', home, founded(us, home, 5)),
+      event('religion:spread', home, founded(them, theirs)),
+      event('religion:spread', theirs, founded(them, theirs)),
+      event('player:religion-changed', us, founded(us, home)),
+      event('player:religion-changed', them, founded(us, home)),
+      event('player:religion-changed', them, null),
+      event('player:religion-changed', strangers, null),
+      event('player:anarchy-over', us),
+      event('player:anarchy-over', them),
+    ],
+    [
+      'Civ4.religion-founded.ours',
+      'Civ4.religion-founded.theirs',
+      'Civ4.religion-founded.unmet',
+      null,
+      'Civ4.religion-spread',
+      'Civ4.religion-spread',
+      null,
+      null,
+      'Civ4.religion-changed',
+      'Civ4.religion-changed.none',
+      null,
+      'Civ4.anarchy-over',
+      null,
+    ]
+  );
+  expect(
+    'it all goes as plain data',
+    [told(), religionsTold(us, true)],
+    JSON.parse(JSON.stringify([told(), religionsTold(us, true)]))
+  );
+
+  finished = true;
+
+  if (failures.length > 0) {
+    process.stderr.write(
+      `FAIL civ4Governing (${failures.length} of ${checks})\n  ${failures.join(
+        '\n  '
+      )}\n`
+    );
+    process.exit(1);
+  }
+
+  process.stdout.write(`PASS civ4Governing (${checks} checks)\n`);
+  process.exit(0);
+};
+
+run().catch((error) => {
+  process.stderr.write(`FAIL civ4Governing: ${error?.stack ?? error}\n`);
+  process.exit(1);
+});

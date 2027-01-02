@@ -61,7 +61,9 @@
     "./topology": "./topology.ts",
     "./types": "./types.d.ts",
     "./unitName": "./unitName.ts",
-    "./yieldMark": "./yieldMark.ts"
+    "./yieldMark": "./yieldMark.ts",
+    "./peopleOrders": "./peopleOrders.ts",
+    "./governing": "./governing.ts"
   },
   "peerDependencies": {
     "@civ-clone/core-client": "^0.1.4",

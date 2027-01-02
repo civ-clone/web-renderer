@@ -353,19 +353,12 @@ i18next.addResources('en', 'default', {
       ]
     )
   ),
-  // What a city's people can be ordered to do.
-  'City.people.title': 'People',
-  'City.people.hurry_one': 'Finish this build with a citizen',
-  'City.people.hurry_other':
-    'Finish this build with {{count, number}} citizens',
-  'City.people.hurry-title': 'Spend citizens',
-  'City.people.hurry-body_one':
+  // What ordering a city's people to do something costs, here.
+  'City.people.hurry-body_civ3_one':
     'A citizen will be lost for good, and another will be unhappy about it for 20 turns. Finish the build?',
-  'City.people.hurry-body_other':
+  'City.people.hurry-body_civ3_other':
     '{{count, number}} citizens will be lost for good, and as many of the rest will be unhappy about it, one fewer every 20 turns. Finish the build?',
-  'City.people.draft': 'Draft a citizen ({{unit}})',
-  'City.people.draft-title': 'Draft a citizen',
-  'City.people.draft-body':
+  'City.people.draft-body_civ3':
     'A citizen becomes a {{unit}}, with fewer hit points than one the city builds, and another will be unhappy about it for 20 turns. Draft one?',
   'Actions.Mobilise.title': 'Mobilize for war',
   'Actions.Mobilise.body':

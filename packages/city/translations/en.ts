@@ -99,4 +99,12 @@ i18next.addResources('en', 'default', {
   'City.next': 'Next city',
   'City.previous': 'Previous city',
   'City.rename': 'Rename',
+  // What a city's people can be ordered to do. What each costs is the rules' own text, by their context.
+  'City.people.title': 'People',
+  'City.people.hurry_one': 'Finish this build with a citizen',
+  'City.people.hurry_other':
+    'Finish this build with {{count, number}} citizens',
+  'City.people.hurry-title': 'Spend citizens',
+  'City.people.draft': 'Draft a citizen ({{unit}})',
+  'City.people.draft-title': 'Draft a citizen',
 });

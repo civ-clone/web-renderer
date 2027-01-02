@@ -1,0 +1,542 @@
+// What Civilization IV's page part (#2604) adds for how its player governs: the windows for its civics and its state's
+//  religion, what its city screen offers to do with a city's people, and the words of all that and of its notices.
+
+// Must stay first: modules read `document` as they load.
+import './lib/dom';
+import './lib/interfaces';
+
+import '@civ-clone/ui-tileset-civ1';
+import type {
+  ToldCivics,
+  ToldReligions,
+} from '@civ-clone/ui-protocol/governing';
+import {
+  civicsLines,
+  openCivics,
+  openStateReligion,
+  religionLines,
+} from '@civ-clone/ui-page-civ4/governing';
+import type { City } from '@civ-clone/ui-protocol/types';
+import { GameScope } from '@civ-clone/ui-platform/lib/registry';
+import type { ShownLine } from '@civ-clone/ui-client/lib/shownLines';
+import type Transport from '@civ-clone/ui-client/Transport';
+import addFormatters from '@civ-clone/ui-game/app/i18nFormatters';
+import { applyInterface } from '@civ-clone/ui-platform/lib/interfaceMode';
+import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
+import i18next from 'i18next';
+import { noticeText } from '@civ-clone/ui-client/lib/noticeText';
+import page from '@civ-clone/ui-page-civ4/page';
+import { peopleOrderLines } from '@civ-clone/ui-city/components/lib/peopleOrders';
+import { playerActions } from '@civ-clone/ui-client/lib/playerActions';
+import { religionTable } from '@civ-clone/civ4/religion/religionTable';
+
+const failures: string[] = [];
+let checks = 0,
+  finished = false;
+
+process.on('exit', (code: number): void => {
+  if (code === 0 && !finished) {
+    process.stderr.write('FAIL civ4Page: stopped before the checks ran\n');
+    process.exitCode = 1;
+  }
+});
+
+const expect = (what: string, actual: unknown, expected: unknown): void => {
+  const [was, wanted] = [actual, expected].map((value) =>
+    JSON.stringify(value)
+  );
+
+  checks++;
+
+  if (was !== wanted) {
+    failures.push(`${what}: ${was}, not ${wanted}`);
+  }
+};
+
+const civic = (name: string, of: object = {}) => ({
+    name,
+    effects: [],
+    upkeep: 0,
+    needs: null,
+    isNow: false,
+    isOffered: false,
+    ...of,
+  }),
+  told: ToldCivics = {
+    isOnTurn: true,
+    anarchy: 0,
+    settling: 0,
+    cost: 2,
+    kinds: [
+      {
+        name: 'Government',
+        civics: [
+          civic('Despotism', { isNow: true, upkeep: 1 }),
+          civic('HereditaryRule', {
+            isOffered: true,
+            upkeep: 3,
+            effects: [{ does: 'happyPerMilitaryUnit', amount: 1 }],
+          }),
+          civic('PoliceState', {
+            needs: 'Fascism',
+            effects: [
+              { does: 'militaryProductionModifier', amount: 25 },
+              { does: 'warWearinessModifier', amount: -50 },
+            ],
+          }),
+        ],
+      },
+      {
+        name: 'Labor',
+        civics: [
+          civic('Tribalism', { isNow: true, upkeep: 1 }),
+          civic('Slavery', { isOffered: true, upkeep: 2 }),
+        ],
+      },
+    ],
+  },
+  religions: ToldReligions = {
+    isOnTurn: true,
+    anarchy: 0,
+    settling: 0,
+    cost: 1,
+    isAllowed: true,
+    now: 'Buddhism',
+    mayHaveNone: true,
+    religions: [
+      { id: 'R-1', name: 'Buddhism', cities: 2, isOffered: false },
+      { id: 'R-2', name: 'Judaism', cities: 1, isOffered: true },
+    ],
+  };
+
+// What lines say, each on its own.
+const said = (lines: ShownLine[]): unknown[] =>
+  lines.map((line) =>
+    line.kind === 'table'
+      ? line.rows.map(({ cells, open, own }) => [
+          ...cells.map((cell) =>
+            Array.isArray(cell) ? cell.map(({ text }) => text).join() : cell
+          ),
+          ...(own ? ['own'] : []),
+          ...(open ? ['opens'] : []),
+        ])
+      : line.kind === 'command'
+      ? `[${line.label}]`
+      : line.kind === 'fact'
+      ? `${line.label}: ${line.value}`
+      : 'text' in line
+      ? line.text
+      : line.kind
+  );
+
+(async () => {
+  await i18next.init({ ...i18nOptions, lng: 'en' });
+  addFormatters(i18next);
+  await import('../../src/js/translations');
+
+  const nothing = (): void => {},
+    missing = (keys: string[], ns?: string): string[] =>
+      keys.filter((key) => !i18next.exists(key, { ns }));
+
+  // The words.
+  expect(
+    'every religion has a name',
+    missing(religionTable.map(({ entry }) => `Religion.name.${entry.key}`)),
+    []
+  );
+  expect(
+    'and every notice, a title and a body',
+    missing(
+      [
+        'anarchy-over',
+        'religion-founded.ours',
+        'religion-founded.theirs',
+        'religion-founded.unmet',
+        'religion-spread',
+        'religion-changed',
+        'religion-changed.none',
+      ].flatMap((name) => [`Civ4.${name}.title`, `Civ4.${name}.body`]),
+      'notification'
+    ),
+    []
+  );
+  expect(
+    'a notice names the city and the religion',
+    noticeText(
+      {
+        key: 'Civ4.religion-spread',
+        data: { city: { name: 'Xi’an & co' }, religion: 'Taoism' },
+      } as never,
+      'body',
+      true
+    ),
+    'Taoism spreads to Xi’an & co.'
+  );
+
+  // The civics.
+  expect(
+    'each civic says what it does, costs and needs',
+    said(civicsLines(told, new Map(), nothing, nothing)),
+    [
+      'Choose a civic to take up in place of the one in force. Several changed at once make one revolution.',
+      'Upkeep each turn: 2 gold',
+      'Government',
+      [
+        ['Despotism', 'Nothing in particular', 1, 'In force', 'own', 'opens'],
+        [
+          'Hereditary Rule',
+          '+1 happiness for each military unit in a city',
+          3,
+          null,
+          'opens',
+        ],
+        [
+          'Police State',
+          '25% faster military units. -50% war weariness',
+          0,
+          'Needs Fascism',
+        ],
+      ],
+      'Labor',
+      [
+        ['Tribalism', 'Nothing in particular', 1, 'In force', 'own', 'opens'],
+        ['Slavery', 'Nothing in particular', 2, null, 'opens'],
+      ],
+    ]
+  );
+
+  const picked = said(
+    civicsLines(
+      told,
+      new Map([['Government', 'HereditaryRule']]),
+      nothing,
+      nothing
+    )
+  ) as any[];
+
+  expect(
+    'one picked is marked, counted in what they cost, and can be taken up',
+    [picked[1], picked[2], picked[4][0].slice(3), picked[4][1].slice(3)],
+    [
+      'Upkeep each turn: 4 gold',
+      '[Start a revolution]',
+      [i18next.t('Civics.going'), 'opens'],
+      [i18next.t('Civics.chosen'), 'own', 'opens'],
+    ]
+  );
+
+  const picks: unknown[] = [];
+
+  (
+    civicsLines(
+      told,
+      new Map([['Labor', 'Slavery']]),
+      (...args) => picks.push(args),
+      nothing
+    ).filter(({ kind }) => kind === 'table') as Extract<
+      ShownLine,
+      { kind: 'table' }
+    >[]
+  ).forEach(({ rows }) => rows.forEach(({ open }) => open?.()));
+  expect('choosing one picks it, and choosing it again goes back', picks, [
+    ['Government', null],
+    ['Government', 'HereditaryRule'],
+    ['Labor', null],
+    ['Labor', null],
+  ]);
+
+  for (const held of [{ isOnTurn: false }, { anarchy: 2 }, { settling: 3 }]) {
+    const lines = said(
+      civicsLines(
+        {
+          ...told,
+          ...held,
+          kinds: told.kinds.map((kind) => ({
+            ...kind,
+            civics: kind.civics.map((civic) => ({
+              ...civic,
+              isOffered: 'isOnTurn' in held && civic.isOffered,
+            })),
+          })),
+        },
+        new Map(),
+        nothing,
+        nothing
+      )
+    );
+
+    expect(
+      `nothing can be chosen, and it says why: ${JSON.stringify(held)}`,
+      [
+        typeof lines[0] === 'string' &&
+          !/^(Choose|Upkeep|Civics\.)/.test(lines[0]),
+        JSON.stringify(lines).includes('opens'),
+      ],
+      [true, false]
+    );
+  }
+
+  // The state's religion.
+  const adopted: unknown[] = [],
+    religious = religionLines(religions, (religion) =>
+      adopted.push(religion?.name ?? null)
+    );
+
+  expect(
+    'the state’s religion, and those it could be',
+    said(religious).filter((line) => line !== i18next.t('StateReligion.about')),
+    [
+      'Our state’s religion: Buddhism',
+      [
+        ['Buddhism', 2, 'own'],
+        ['Judaism', 1, 'opens'],
+      ],
+      '[Have no state religion]',
+    ]
+  );
+  religious.forEach((line) =>
+    line.kind === 'table'
+      ? line.rows.forEach(({ open }) => open?.())
+      : line.kind === 'command' && line.run()
+  );
+  expect('each of which can be had', adopted, ['Judaism', null]);
+  expect(
+    'none where the civics have none, and none offered out of turn',
+    [
+      said(religionLines({ ...religions, isAllowed: false }, nothing)),
+      JSON.stringify(
+        said(religionLines({ ...religions, isOnTurn: false }, nothing))
+      ).match(/opens|\[Have/),
+      said(
+        religionLines({ ...religions, now: null, religions: [] }, nothing)
+      ).slice(-1),
+    ],
+    [
+      ['Our civics have no state religion.'],
+      null,
+      ['There is no religion in any of our cities yet.'],
+    ]
+  );
+
+  // A city's people.
+  expect(
+    'its city screen asks in its own words',
+    (
+      peopleOrderLines(
+        {
+          id: 'City-1',
+          peopleOrders: { hurry: 2, draft: { _: 'Rifleman' } },
+        } as unknown as City,
+        { transport: {} as never },
+        'civ4'
+      ) as { confirm: { body: string } }[]
+    ).map(({ confirm: { body } }) => /about 10 turns/.test(body)),
+    [true, true]
+  );
+
+  // The windows themselves.
+  const scope = new GameScope();
+
+  page(scope);
+  expect(
+    'there’s a button for the civics',
+    playerActions.get('AdoptCivics')?.panel,
+    'secondary'
+  );
+
+  const given: unknown[] = [];
+  let answer: unknown = told;
+  const transport = {
+      request: async () => answer,
+      send: (_: string, data: unknown): void => void given.push(data),
+    } as unknown as Transport,
+    settle = (): Promise<void> =>
+      new Promise((resolve) => setTimeout(resolve, 0)),
+    windows = (): HTMLElement[] =>
+      Array.from(
+        document.querySelectorAll<HTMLElement>(
+          'dialog.window:not(.ui-window-ghost)'
+        )
+      ),
+    press = (text: string): void => {
+      const top = windows().pop()!,
+        row = Array.from(top.querySelectorAll<HTMLElement>('tbody tr')).find(
+          (row) => row.textContent!.includes(text)
+        );
+
+      (
+        row?.querySelector<HTMLElement>('button') ??
+        row ??
+        Array.from(top.querySelectorAll<HTMLElement>('button')).find((button) =>
+          button.textContent!.includes(text)
+        )!
+      ).click();
+    };
+
+  for (const look of ['classic', 'modern']) {
+    applyInterface(look, null);
+    answer = told;
+    await openCivics(transport);
+    // Opened twice, it's still there once.
+    await openCivics(transport);
+
+    const [first] = windows();
+
+    // By the keyboard: the row that has the focus is drawn anew with each pick, and its words change.
+    const rowOf = (text: string): HTMLElement =>
+        Array.from(first.querySelectorAll<HTMLElement>('tbody tr')).find(
+          (row) => row.textContent!.includes(text)
+        )!,
+      focusIn = (row: HTMLElement): HTMLElement =>
+        row.querySelector<HTMLElement>('button') ?? row;
+    let active: HTMLElement = focusIn(rowOf('Hereditary Rule'));
+    const before = active,
+      held = ['activeElement', 'focus'].map((name) =>
+        Object.getOwnPropertyDescriptor(
+          name === 'focus' ? HTMLElement.prototype : document,
+          name
+        )
+      );
+
+    Object.defineProperty(document, 'activeElement', {
+      configurable: true,
+      get: () => active,
+    });
+    Object.defineProperty(HTMLElement.prototype, 'focus', {
+      configurable: true,
+      value(this: HTMLElement) {
+        active = this;
+      },
+    });
+
+    press('Hereditary Rule');
+    expect(
+      `the row chosen keeps the focus (${look})`,
+      [active !== before, active === focusIn(rowOf('Hereditary Rule'))],
+      [true, true]
+    );
+
+    if (held[0]) {
+      Object.defineProperty(document, 'activeElement', held[0]);
+    } else {
+      delete (document as unknown as { activeElement?: unknown }).activeElement;
+    }
+
+    if (held[1]) {
+      Object.defineProperty(HTMLElement.prototype, 'focus', held[1]);
+    } else {
+      delete (HTMLElement.prototype as unknown as { focus?: unknown }).focus;
+    }
+
+    press('Slavery');
+
+    // And it's the same one, where it was, with each pick.
+    const open = windows().filter((window) => window === first).length;
+
+    press('Start a revolution');
+    await settle();
+
+    const question = windows().pop()!.textContent!;
+
+    press('Start a revolution');
+    expect(
+      `several civics make one revolution, asked about first (${look})`,
+      [
+        open,
+        /Hereditary Rule and Slavery/.test(question),
+        /2 turns of Anarchy/.test(question),
+        given.splice(0),
+      ],
+      [
+        1,
+        true,
+        true,
+        [{ name: 'AdoptCivics', civics: ['HereditaryRule', 'Slavery'] }],
+      ]
+    );
+    windows().forEach((window) => window.remove());
+
+    // The turn ended while it was open.
+    answer = told;
+    await openCivics(transport);
+    press('Slavery');
+    answer = { ...told, isOnTurn: false };
+    press('Start a revolution');
+    await settle();
+    expect(
+      `and none is asked for that can’t be any more (${look})`,
+      [
+        given.splice(0),
+        windows().map(({ textContent }) =>
+          textContent!.includes(i18next.t('Civics.changed'))
+        ),
+      ],
+      [[], [true]]
+    );
+    windows().forEach((window) => window.remove());
+
+    answer = religions;
+    await openStateReligion(transport);
+    press('Judaism');
+    await settle();
+    press('Change it');
+    await openStateReligion(transport);
+    press('Have no state religion');
+    await settle();
+    press('Change it');
+    expect(`a religion taken up, and dropped (${look})`, given.splice(0), [
+      { name: 'AdoptReligion', id: 'R-2' },
+      { name: 'AdoptReligion' },
+    ]);
+    windows().forEach((window) => window.remove());
+
+    // What it costs is as it is now, and one gone from every city since can't be had.
+    await openStateReligion(transport);
+    answer = { ...religions, cost: 3 };
+    press('Judaism');
+    await settle();
+
+    const cost = windows().pop()!.textContent!;
+
+    press('Cancel');
+    answer = { ...religions, religions: religions.religions.slice(0, 1) };
+    press('Judaism');
+    await settle();
+    expect(
+      `its cost is asked as it’s chosen, and none that can’t be had any more (${look})`,
+      [
+        /3 turns of Anarchy/.test(cost),
+        given.splice(0),
+        windows().map(({ textContent }) =>
+          textContent!.includes(i18next.t('Civics.changed'))
+        ),
+      ],
+      [true, [], [true]]
+    );
+    windows().forEach((window) => window.remove());
+  }
+
+  // A watcher isn't answered.
+  answer = null;
+  await openCivics(transport);
+  await openStateReligion(transport);
+  expect('with no answer, nothing opens', windows().length, 0);
+  scope.dispose();
+
+  finished = true;
+
+  if (failures.length > 0) {
+    process.stderr.write(
+      `FAIL civ4Page (${
+        failures.length
+      } of ${checks} checks)\n  ${failures.join('\n  ')}\n`
+    );
+    process.exit(1);
+  }
+
+  process.stdout.write(`PASS civ4Page (${checks} checks)\n`);
+  process.exit(0);
+})().catch((error) => {
+  process.stderr.write(`FAIL civ4Page: ${error?.stack ?? error}\n`);
+  process.exit(1);
+});
