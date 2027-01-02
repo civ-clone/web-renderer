@@ -16,6 +16,7 @@ import City from '@civ-clone/core-city/City';
 import FoundedReligion from '@civ-clone/core-religion/FoundedReligion';
 import { GreatGeneral } from '@civ-clone/civ4/unit/Units';
 import Player from '@civ-clone/core-player/Player';
+import Project from '@civ-clone/civ4/projects/Project';
 import Tile from '@civ-clone/core-world/Tile';
 import Unit from '@civ-clone/core-unit/Unit';
 import Wonder from '@civ-clone/core-wonder/Wonder';
@@ -32,6 +33,38 @@ export const notifications: NotificationTable = [
       ctx.view.owns(player)
         ? new Notification('Civ4.anarchy-over', {}, true)
         : null,
+  ],
+  // Whoever finished it is told as of anything a city finishes.
+  [
+    'project:completed',
+    (ctx: NotificationContext, project: Project, city: City) => {
+      const player = project.player(),
+        name = typeNameOf(project.constructor as typeof Project);
+
+      return ctx.view.owns(player)
+        ? null
+        : ctx.hasMet(player)
+        ? new Notification(
+            'Civ4.project-completed',
+            { player, city, project: name },
+            true
+          )
+        : new Notification(
+            'Civ4.project-completed.unmet',
+            { project: name },
+            true
+          );
+    },
+  ],
+  // News to everybody: there are only so many turns left to stop it in.
+  [
+    'player:spaceship:launched',
+    (ctx: NotificationContext, player: Player, year: number, count: number) =>
+      ctx.view.owns(player)
+        ? new Notification('Civ4.spaceship-launched.ours', { count, year })
+        : ctx.hasMet(player)
+        ? new Notification('Civ4.spaceship-launched', { player, count, year })
+        : new Notification('Civ4.spaceship-launched.unmet', { count, year }),
   ],
   [
     'religion:founded',

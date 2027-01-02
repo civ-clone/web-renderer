@@ -189,6 +189,8 @@ const said = (lines: ShownLine[]): unknown[] =>
         'first-to-learn',
         'golden-age.theirs',
         'golden-age.ended',
+        'project-completed',
+        'project-completed.unmet',
       ].flatMap((name) => [`Civ4.${name}.title`, `Civ4.${name}.body`]),
       'notification'
     ),
@@ -227,6 +229,21 @@ const said = (lines: ShownLine[]): unknown[] =>
         'bombarded.theirs',
         { city: { name: 'Rome' }, unit: { _: 'Artillery' }, left: 30 },
       ],
+      [
+        'project-completed',
+        {
+          city: { name: 'Xi’an & co' },
+          player: { civilization: { _: 'Arabian' } },
+          project: 'ApolloProgramme',
+        },
+      ],
+      ['project-completed.unmet', { project: 'Internet' }],
+      ['spaceship-launched.ours', { count: 10, year: 1985 }],
+      [
+        'spaceship-launched',
+        { count: 1, year: 1985, player: { civilization: { _: 'Arabian' } } },
+      ],
+      ['spaceship-launched.unmet', { count: 12, year: 1985 }],
     ].map(([key, data]) =>
       noticeText({ key: `Civ4.${key}`, data } as never, 'body', true)
     ),
@@ -239,6 +256,31 @@ const said = (lines: ShownLine[]): unknown[] =>
       'Our golden age lasts another 4 turns.',
       "Artillery fire is wearing down Rome's defences.",
       "Our Artillery has worn down Rome's defences: what's left adds 30% to whoever holds it.",
+      'Apollo Program is the work of the Arabs, in Xi’an & co.',
+      'A civilization we have never met has completed The Internet.',
+      'Our spaceship is on its way to Alpha Centauri, and arrives in 10 turns, in 1985. It’s lost if our capital is.',
+      'The spaceship of the Arabs arrives at Alpha Centauri in 1 turn, in 1985. Only the loss of their capital will stop it.',
+      'The spaceship of a civilization we have never met arrives at Alpha Centauri in 12 turns, in 1985.',
+    ]
+  );
+  expect(
+    'a city says what it has carried out, and built for the ship',
+    [
+      ['other', 'ApolloProgramme'],
+      ['spaceship-part', 'SpaceshipCockpit'],
+    ].map(([kind, name]) =>
+      noticeText(
+        {
+          key: `City.building-complete.${kind}`,
+          data: { cityBuild: { city: { name: 'Rome' } }, build: { _: name } },
+        } as never,
+        'body',
+        true
+      )
+    ),
+    [
+      'Rome has completed work on Apollo Program!',
+      'Rome has completed work on SS Cockpit!',
     ]
   );
 

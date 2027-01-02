@@ -136,7 +136,7 @@ i18next.addResources('en', 'notification', {
     '{{- city, cityName}} is building $t({{replacement._}}.name, { "defaultValue": "{{replacement._}}", "ns": "unit" }) now that $t({{item._}}.name, { "defaultValue": "{{item._}}", "ns": "unit" }) is obsolete.',
   'City.building-replaced.title': 'Production changed',
   'City.building-complete.other.body':
-    '{{- cityBuild.city, cityName}} has completed work on its build project!',
+    '{{- cityBuild.city, cityName}} has completed work on $t(Improvement.{{build._}}.name, { "defaultValue": "{{build._}}", "ns": "city" })!',
   'City.building-complete.other.title': 'Building complete!',
   'City.captured-by-us.body':
     'We have captured {{- city, cityName}} from $t({{originalPlayer.civilization._}}.nation, { "defaultValue": "{{originalPlayer.civilization._}}", "ns": "civilization" })',

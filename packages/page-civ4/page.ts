@@ -20,6 +20,7 @@ import { termContexts } from '@civ-clone/ui-deals/words';
 import orderKeys from './orderKeys';
 import orders from './orders';
 import { playerName } from '@civ-clone/ui-client/lib/interactionLabels';
+import { spaceshipLooks } from '@civ-clone/ui-client/lib/spaceship';
 import { specialistKinds } from '@civ-clone/ui-client/lib/specialists';
 import spriteAliasesOfCiv4 from './spriteAliases';
 import { squareTooltipRows } from '@civ-clone/ui-hud/components/Map/squareTooltipRows';
@@ -68,6 +69,18 @@ export default (scope: GameScope): void => {
   scope.register(termContexts, 'RightOfPassageTerm', 'open-borders');
   orders(scope);
   orderKeys(scope);
+  scope.register(spaceshipLooks, 'civ4', {
+    parts: [
+      'SpaceshipCockpit',
+      'SpaceshipLifeSupport',
+      'SpaceshipStasisChamber',
+      'SpaceshipDockingBay',
+      'SpaceshipEngine',
+      'SpaceshipThrusters',
+      'SpaceshipCasing',
+    ],
+    facts: ['chance-of-success', 'flight-time', 'has-launched'],
+  });
   scope.register(citySections, 'culture', cityHeritageSection);
   scope.register(citySections, 'people', peopleOrdersSection('civ4'));
   // Who works at something, by the nearest of those every pack has a picture of.

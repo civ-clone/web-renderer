@@ -675,6 +675,9 @@ export interface Spaceship extends EntityInstance<'Spaceship'> {
   // Under rules whose parts carry no energy or life support yields (Civ2's, M2e), the ship's supplies as fractions
   //  from 0 to 1, and the mass of every part built.
   supply?: { lifeSupport: number; energy: number; fuel: number; mass: number };
+  // Under rules that count a flight in turns (Civilization IV's), how many it takes, and how many are left of one that has
+  //  begun: `null` for one that hasn't.
+  flight?: { turns: number; left: number | null };
   yields: Yield[];
 }
 

@@ -36,6 +36,7 @@
     "@civ-clone/core-player": "^0.1.10",
     "@civ-clone/core-religion": "*",
     "@civ-clone/core-science": "^0.1.11",
+    "@civ-clone/core-spaceship": "^0.1.12",
     "@civ-clone/core-territory": "^0.1.3",
     "@civ-clone/core-unit": "^0.1.43",
     "@civ-clone/core-wonder": "^0.1.5",

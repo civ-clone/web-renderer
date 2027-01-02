@@ -69,7 +69,7 @@
     "@civ-clone/core-player-world": "^0.1.16",
     "@civ-clone/core-rule": "^0.1.15",
     "@civ-clone/core-science": "^0.1.11",
-    "@civ-clone/core-spaceship": "^0.1.11",
+    "@civ-clone/core-spaceship": "^0.1.12",
     "@civ-clone/core-terrain": "^0.1.4",
     "@civ-clone/core-tile-improvement": "^0.1.6",
     "@civ-clone/core-trade-rate": "^0.1.7",

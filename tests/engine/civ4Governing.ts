@@ -23,6 +23,7 @@ import {
   experienceDependencies,
   gainExperience,
 } from '@civ-clone/base-unit-experience/experience';
+import { flightOf } from '@civ-clone/ui-rules-civ4/AdditionalData';
 import { civ4Rules } from '@civ-clone/ui-rules-civ4';
 import Client from '@civ-clone/core-client/Client';
 import Effect from '@civ-clone/core-rule/Effect';
@@ -48,6 +49,9 @@ import {
   GreatScientist,
   Warrior,
 } from '@civ-clone/civ4/unit/Units';
+import { ApolloProgramme } from '@civ-clone/civ4/projects/Projects';
+import { partTable } from '@civ-clone/civ4/projects/projectTable';
+import { shipFor } from '@civ-clone/civ4/projects/lib/ship';
 import World from '@civ-clone/core-world/World';
 import { advanceOf } from '@civ-clone/civ4/science/advanceTable';
 import { civicOptions } from '@civ-clone/civ4/civics/lib/civics';
@@ -512,6 +516,48 @@ const run = async (): Promise<void> => {
       null,
     ]
   );
+  const apollo = (city: City) => new ApolloProgramme(city.player());
+
+  expect(
+    'a project is told to those who didn’t carry it out, and a ship’s leaving to everybody',
+    [
+      event('project:completed', apollo(home), home),
+      event('project:completed', apollo(theirs), theirs),
+      event('project:completed', apollo(far), far),
+      event('player:spaceship:launched', us, 1985, 10),
+      event('player:spaceship:launched', them, 1985, 10),
+      event('player:spaceship:launched', strangers, 1985, 10),
+    ],
+    [
+      null,
+      'Civ4.project-completed',
+      'Civ4.project-completed.unmet',
+      'Civ4.spaceship-launched.ours',
+      'Civ4.spaceship-launched',
+      'Civ4.spaceship-launched.unmet',
+    ]
+  );
+
+  const launchPad = shipFor(us, defaultGame),
+    flightNow = () => flightOf(launchPad);
+
+  partTable.forEach(({ item, least }) =>
+    Array.from({ length: least }, () => launchPad.add(new item(home, rules)))
+  );
+
+  const onTheGround = flightNow();
+
+  launchPad.launch();
+  expect(
+    'a ship’s flight is told in turns, and what’s left of it once it has gone',
+    [
+      onTheGround.left,
+      flightNow().left === onTheGround.turns,
+      onTheGround.turns > 10,
+    ],
+    [null, true, true]
+  );
+
   const general = new GreatGeneral(null, us, world.get(6, 6), rules),
     scientist = new GreatScientist(null, us, world.get(6, 6), rules),
     enemy = new Warrior(null, them, world.get(14, 13), rules),

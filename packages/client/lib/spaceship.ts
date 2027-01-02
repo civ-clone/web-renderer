@@ -73,7 +73,7 @@ const made = ({ yields }: Spaceship, name: string): [number, number] =>
     );
 
 const factsOf = (spaceship: Spaceship): ShownSpaceship['facts'] => {
-  const { supply } = spaceship,
+  const { flight, supply } = spaceship,
     percent = (value: number): string => localeProviderInstance.percent(value),
     fact = (name: string, value: string) => ({
       name,
@@ -89,14 +89,25 @@ const factsOf = (spaceship: Spaceship): ShownSpaceship['facts'] => {
 
   return [
     fact('chance-of-success', percent(spaceship.chanceOfSuccess)),
-    fact(
-      'flight-time',
-      localeProviderInstance.number(spaceship.flightTime, {
-        style: 'unit',
-        unit: 'year',
-        unitDisplay: 'long',
-      })
-    ),
+    // In years, but for a game that counts a flight in turns: what's left of it, once the ship has gone.
+    flight === undefined
+      ? fact(
+          'flight-time',
+          localeProviderInstance.number(spaceship.flightTime, {
+            style: 'unit',
+            unit: 'year',
+            unitDisplay: 'long',
+          })
+        )
+      : {
+          ...fact(
+            'flight-time',
+            plainText('Progress.turns', { count: flight.left ?? flight.turns })
+          ),
+          ...(flight.left === null
+            ? {}
+            : { label: plainText('Actions.Spaceship.arrives-in') }),
+        },
     fact(
       'has-launched',
       plainText(spaceship.launched ? 'Generic.yes' : 'Generic.no')

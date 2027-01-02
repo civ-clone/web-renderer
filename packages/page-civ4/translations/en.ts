@@ -4,7 +4,8 @@ import yieldMark from '@civ-clone/ui-protocol/yieldMark';
 // A nation by the plural of its civilization, `player` being where it's found in what the text is given.
 const nation = (path: string): string =>
     `$t(Generic.civilization-name.plural, { "civilization": "{{${path}.civilization._}}", "ns": "default" })`,
-  religion = '$t(default:Religion.name.{{religion}})';
+  religion = '$t(default:Religion.name.{{religion}})',
+  done = '$t(city:Improvement.{{project}}.name)';
 
 // What Civilization IV has that no game here had before it, by class name.
 
@@ -252,6 +253,8 @@ i18next.addResources('en', 'city', {
   'Improvement.Hippodrome.name': 'Hippodrome',
   'Improvement.Ikhanda.name': 'Ikhanda',
   'Improvement.IndustrialPark.name': 'Industrial Park',
+  // A project, as the Apollo Programme is, which Civilization III has a building for.
+  'Improvement.Internet.name': 'The Internet',
   'Improvement.Ironworks.name': 'Ironworks',
   'Improvement.IslamicMonastery.name': 'Islamic Monastery',
   'Improvement.IslamicMosque.name': 'Islamic Mosque',
@@ -691,6 +694,29 @@ i18next.addResources('en', 'notification', {
     'A great person has helped us towards $t({{advance}}.name, { "defaultValue": "{{advance}}", "ns": "science" }).',
   'Civ4.led.title': 'A Great General',
   'Civ4.led.body': 'A Great General now leads our {{unit, unitName}}.',
+  'Civ4.project-completed.title': 'A great undertaking',
+  'Civ4.project-completed.body': `${done} is the work of the ${nation(
+    'player'
+  )}, in {{- city, cityName}}.`,
+  'Civ4.project-completed.unmet.title': 'A great undertaking',
+  'Civ4.project-completed.unmet.body': `A civilization we have never met has completed ${done}.`,
+  'Civ4.spaceship-launched.ours.title': 'Our spaceship has left',
+  'Civ4.spaceship-launched.ours.body_one':
+    'Our spaceship is on its way to Alpha Centauri, and arrives in {{count, number}} turn, in {{year, number(useGrouping: false)}}.',
+  'Civ4.spaceship-launched.ours.body_other':
+    'Our spaceship is on its way to Alpha Centauri, and arrives in {{count, number}} turns, in {{year, number(useGrouping: false)}}. It’s lost if our capital is.',
+  'Civ4.spaceship-launched.title': 'A spaceship has left',
+  'Civ4.spaceship-launched.body_one': `The spaceship of the ${nation(
+    'player'
+  )} arrives at Alpha Centauri in {{count, number}} turn, in {{year, number(useGrouping: false)}}. Only the loss of their capital will stop it.`,
+  'Civ4.spaceship-launched.body_other': `The spaceship of the ${nation(
+    'player'
+  )} arrives at Alpha Centauri in {{count, number}} turns, in {{year, number(useGrouping: false)}}. Only the loss of their capital will stop it.`,
+  'Civ4.spaceship-launched.unmet.title': 'A spaceship has left',
+  'Civ4.spaceship-launched.unmet.body_one':
+    'The spaceship of a civilization we have never met arrives at Alpha Centauri in {{count, number}} turn, in {{year, number(useGrouping: false)}}.',
+  'Civ4.spaceship-launched.unmet.body_other':
+    'The spaceship of a civilization we have never met arrives at Alpha Centauri in {{count, number}} turns, in {{year, number(useGrouping: false)}}.',
   'Civ4.first-to-learn.title': 'First in the world',
   'Civ4.first-to-learn.body':
     'We are the first in the world to learn $t({{advance}}.name, { "defaultValue": "{{advance}}", "ns": "science" }).',
