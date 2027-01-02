@@ -462,6 +462,7 @@ i18next.addResources('en', 'default', {
   'Civ4.approach.anarchy_other':
     'It would bring us {{count, number}} turns of Anarchy.',
   'Civ4.approach.give-in': 'Give in',
+  'Civ4.approach.heading': 'A visit from the {{nation}}',
   'Civ4.approach.may-be-war': 'If we refuse, it may come to war.',
   'Civ4.approach.refuse': 'Refuse',
   'Civ4.approach.silence-refuses':

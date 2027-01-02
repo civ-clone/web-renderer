@@ -59,6 +59,9 @@ export const approachSaying = (offer: PutOffer): OfferSaying => {
     isDemand = why === 'DemandTribute';
 
   return {
+    heading: plainText('Civ4.approach.heading', {
+      nation: civilizationPlural(offer.civilization),
+    }),
     title,
     text: [
       `${title}.`,

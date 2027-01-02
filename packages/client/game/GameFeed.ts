@@ -96,6 +96,10 @@ export class GameFeed {
   #opened: boolean = false;
   // Whether the turn has ended and the next hasn't been handed over.
   #turnOver: boolean = false;
+
+  // The offers put to the player as a turn started, which is said again part-way through one where the connection to
+  //  the game went and came back: what's open, or was left for later, isn't asked about again.
+  #asked: Set<string> = new Set();
   #ports: GameFeedPorts;
 
   constructor(ports: GameFeedPorts) {
@@ -253,13 +257,14 @@ export class GameFeed {
     render.now();
 
     if (!observing) {
-      openSaidOffers(
-        state
-          .data()
-          .player.actions.filter(({ _ }) => _ === 'AnswerOffer')
-          .map(({ value }) => value as unknown as PutOffer),
-        transport
-      );
+      const offers = state
+        .data()
+        .player.actions.filter(({ _ }) => _ === 'AnswerOffer')
+        .map(({ value }) => value as unknown as PutOffer)
+        .filter(({ id }) => !this.#asked.has(id));
+
+      offers.forEach(({ id }) => this.#asked.add(id));
+      openSaidOffers(offers, transport);
     }
   }
 }

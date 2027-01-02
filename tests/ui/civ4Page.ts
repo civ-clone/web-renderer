@@ -522,6 +522,7 @@ const said = (lines: ShownLine[]): unknown[] =>
       'a demand says what may come of refusing it, and that saying nothing refuses it',
       said('DemandTribute', [], [gold]),
       {
+        heading: 'A visit from the Aztecs',
         title: 'The Aztecs demand 50 gold from us',
         text: [
           'The Aztecs demand 50 gold from us.',

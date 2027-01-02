@@ -73,6 +73,10 @@ import pluginSets from '../../src/js/pluginSets';
 import { pluginsFrom } from '@civ-clone/ui-worker-client/Plugins';
 import { religionTable } from '@civ-clone/civ4/religion/religionTable';
 
+import ConvertTerm from '@civ-clone/civ4/approaches/terms/ConvertTerm';
+import RightOfPassageTerm from '@civ-clone/base-deal-term-right-of-passage/RightOfPassageTerm';
+import StopTradingTerm from '@civ-clone/civ4/approaches/terms/StopTradingTerm';
+import { anarchyToConvert } from '@civ-clone/civ4/religion/lib/convert';
 import AdoptCivicTerm from '@civ-clone/civ4/approaches/terms/AdoptCivicTerm';
 import AdvanceTerm from '@civ-clone/base-deal-term-advance/AdvanceTerm';
 import AnswerOffer from '@civ-clone/ui-worker-client/lib/AnswerOffer';
@@ -906,6 +910,52 @@ const run = async (): Promise<void> => {
           },
         ],
       }
+    );
+    const faith = defaultGame.extension(foundedReligions).entries()[0]!,
+      saidOfTerms = (why: ApproachKind, ...terms: Term[]) =>
+        approachTold(
+          new Approach(
+            new Deal(them, us, ...terms),
+            why,
+            rules,
+            defaultGame.turn
+          )
+        );
+
+    expect(
+      'a religion, an embargo and open borders are named as well',
+      [
+        saidOfTerms('ReligionPressure', new ConvertTerm(us, them, faith)),
+        saidOfTerms('StopTrading', new StopTradingTerm(us, them, strangers)),
+        saidOfTerms(
+          'OpenBorders',
+          new RightOfPassageTerm(them, us),
+          new RightOfPassageTerm(us, them)
+        ),
+      ],
+      [
+        {
+          why: 'ReligionPressure',
+          gives: [],
+          wants: [
+            {
+              kind: 'religion',
+              name: 'Buddhism',
+              anarchy: anarchyToConvert(us, defaultGame),
+            },
+          ],
+        },
+        {
+          why: 'StopTrading',
+          gives: [],
+          wants: [{ kind: 'against', name: 'Aztec' }],
+        },
+        {
+          why: 'OpenBorders',
+          gives: [{ kind: 'RightOfPassageTerm' }],
+          wants: [{ kind: 'RightOfPassageTerm' }],
+        },
+      ]
     );
     setMinded(us, true);
     expect(

@@ -140,7 +140,7 @@ const askAbout = (
       answered();
     },
     opened = tell({
-      title: t('Offers.title'),
+      title: saying?.heading ?? t('Offers.title'),
       text: saying?.text ?? [`${offerText(offer)}.`, t('Offers.lapses')],
       answers: [
         {

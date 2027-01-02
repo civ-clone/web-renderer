@@ -17,6 +17,9 @@ export const kindsOf = (offer: Offer): string[] => [
   ),
 ];
 
+// Those the rules have failed to say anything of, which is reported once each.
+const unsaid: WeakSet<Offer> = new WeakSet();
+
 /**
  * An offer as the player it's put to is sent it: who it's from and what it names, and nothing else of either. It has the
  *  offer's own id, for the answer to name.
@@ -30,7 +33,7 @@ export class PutOffer extends DataObject implements Keyed {
     this.#offer = offer;
     this.addKey('civilization', 'deal', 'kinds');
 
-    if (currentWorkerRules()?.offerSaid?.(offer)) {
+    if (this.said() !== null) {
       this.addKey('said');
     }
   }
@@ -40,7 +43,13 @@ export class PutOffer extends DataObject implements Keyed {
   }
 
   actionKey(): string {
-    return `${this.id()} ${JSON.stringify(this.deal())}`;
+    const said = this.said();
+
+    return [
+      this.id(),
+      JSON.stringify(this.deal()),
+      ...(said === null ? [] : [JSON.stringify(said)]),
+    ].join(' ');
   }
 
   civilization(): string {
@@ -58,7 +67,16 @@ export class PutOffer extends DataObject implements Keyed {
 
   /** What the rules say of it besides (`WorkerRules.offerSaid`): sent only where there's something. */
   said() {
-    return plainData(currentWorkerRules()?.offerSaid?.(this.#offer) ?? null);
+    try {
+      return plainData(currentWorkerRules()?.offerSaid?.(this.#offer) ?? null);
+    } catch (error) {
+      if (!unsaid.has(this.#offer)) {
+        unsaid.add(this.#offer);
+        console.error("The rules couldn't say why an offer was made:", error);
+      }
+
+      return null;
+    }
   }
 
   offer(): Offer {

@@ -6,6 +6,8 @@ import type { PutOffer } from './offerText';
 
 /** What's said of one: as text, not HTML. */
 export type OfferSaying = {
+  /** Over the window it's asked in: "A visit from the Aztecs". */
+  heading: string;
   /** In a few words, for the button that answers it: "The Aztecs demand 50 gold". */
   title: string;
   text: string[];

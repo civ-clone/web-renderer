@@ -424,6 +424,7 @@ const run = async (): Promise<void> => {
         );
 
     registerOfferSaying(scope, 'test', ({ said }) => ({
+      heading: 'A visit',
       title: `They want ${said}`,
       text: [`They want ${said}.`],
       accept: 'Give in',
@@ -441,6 +442,14 @@ const run = async (): Promise<void> => {
       heard.turnStarted!();
       await settle();
       expect(`the first leader is heard (${look})`, texts(), [[true, false]]);
+      // The connection went and came back, which says the turn's started again.
+      heard.turnStarted!();
+      await settle();
+      expect(
+        `it isn't opened twice, nor the next beside it (${look})`,
+        [texts(), open()[0]!.querySelector('h3')?.textContent?.trim()],
+        [[[true, false]], 'A visit']
+      );
       press('Refuse', open().pop()!);
       await settle();
       expect(
@@ -454,7 +463,11 @@ const run = async (): Promise<void> => {
       press('Later', open().pop()!);
       await settle();
       expect(`and then nobody (${look})`, [texts(), sent.splice(0)], [[], []]);
+      heard.turnStarted!();
+      await settle();
+      expect(`nor again for the connection's sake (${look})`, texts(), []);
 
+      feed(false);
       heard.turnStarted!();
       await settle();
       press('Later', open().pop()!);
@@ -477,6 +490,7 @@ const run = async (): Promise<void> => {
       );
 
       // The turn ended with one still open: the next isn't put to them after it.
+      feed(false);
       heard.turnStarted!();
       await settle();
       heard.turnEnded!();
