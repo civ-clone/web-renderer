@@ -92,6 +92,17 @@ export const terrainTable: { readonly [terrain: string]: TerrainEntry } = {
     colour: '#33505f',
     surface: 'sand',
   },
+  // Shallower water, where a game has terrains of its own for it: its floor is by distance from land all the same.
+  Sea: {
+    relief: { base: seaFloor.deep, roughness: 0.003, shape: 'rolling' },
+    colour: '#3a5a69',
+    surface: 'sand',
+  },
+  Coast: {
+    relief: { base: seaFloor.deep, roughness: 0.003, shape: 'rolling' },
+    colour: '#426674',
+    surface: 'sand',
+  },
   Grassland: grassland,
   Plains: {
     relief: { base: 0.025, roughness: 0.01, shape: 'rolling' },

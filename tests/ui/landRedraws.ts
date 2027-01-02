@@ -13,6 +13,8 @@ import Landscape from '@civ-clone/ui-map/components/Map/Landscape';
 import { Tile } from '@civ-clone/ui-protocol/types';
 import World from '@civ-clone/ui-client/lib/World';
 import { mapTileset } from '@civ-clone/ui-assets/lib/tilesets';
+import { tileLooks } from '@civ-clone/ui-client/lib/drawnTile';
+import tileLookOfCiv4 from '@civ-clone/ui-page-civ4/tileLook';
 import { setSprites } from '@civ-clone/ui-assets/lib/getPreloadedImage';
 
 const failures: string[] = [];
@@ -379,6 +381,66 @@ const { error } = console;
     );
   })
 );
+
+// Where a game puts its land together otherwise than the map does (`tileLooks`), each tile and its neighbours are drawn
+//  as it has them, and drawn again when what covers one goes.
+grids.forEach((grid) => {
+  seed = 11;
+
+  const features = (...names: string[]) => names.map((_) => ({ _ })),
+    ours = worldOf(grid),
+    theirs = worldOf(grid),
+    each = (
+      terrain: (x: number, y: number) => object,
+      world: World,
+      tiles = world.tiles()
+    ): void =>
+      tiles.forEach((tile) =>
+        Object.assign(tile, {
+          terrain: terrain(tile.x, tile.y),
+          isWater: false,
+          isLand: true,
+          isCoast: false,
+          goodyHut: null,
+          improvements: [],
+        })
+      ),
+    wooded = (x: number, y: number): boolean => (x * 7 + y * 3) % 5 < 3;
+
+  each(
+    (x, y) => ({
+      _: 'Plains',
+      features: wooded(x, y) ? features('Hill', 'Forest') : features('Hill'),
+    }),
+    ours
+  );
+  each(
+    (x, y) => ({ _: wooded(x, y) ? 'Forest' : 'Hills', features: [] }),
+    theirs
+  );
+
+  const stop = tileLooks.register('civ4', tileLookOfCiv4),
+    { layer, pixels } = drawn('Landscape', ours, [0, 0]),
+    as = (world: World): number => wrong('Landscape', world, [0, 0], pixels());
+
+  expect(
+    `${grid}: wooded hills are drawn as woods, and bare as hills`,
+    as(theirs),
+    0
+  );
+
+  const cleared = ours.get(2, 2);
+
+  each(() => ({ _: 'Plains', features: features('Hill') }), ours, [cleared]);
+  each(() => ({ _: 'Hills', features: [] }), theirs, [theirs.get(2, 2)]);
+  layer.update([cleared]);
+
+  expect(`${grid}: and a wood cleared is drawn as its hill`, as(theirs), 0);
+
+  stop();
+
+  expect(`${grid}: which they aren't without it`, as(ours) > 0, true);
+});
 
 // One that couldn't be drawn is tried again by its next update, though its land hasn't changed since.
 grids.forEach((grid) => {

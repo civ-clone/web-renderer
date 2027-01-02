@@ -141,14 +141,16 @@ export const plantModelOf = (
   terrain: string,
   kind: PlantKind
 ): string | null => {
-  const base = PLANT_BASE[kind];
+  const base = PLANT_BASE[kind],
+    // What grows on a wooded hill, `Hills+Forest`, is the wood's.
+    ground = terrain.slice(terrain.lastIndexOf('+') + 1);
 
   return (
-    models.get(`${terrain}:${kind}`) ??
+    models.get(`${ground}:${kind}`) ??
     models.get(kind) ??
     (base === undefined
       ? undefined
-      : models.get(`${terrain}:${base}`) ?? models.get(base)) ??
+      : models.get(`${ground}:${base}`) ?? models.get(base)) ??
     null
   );
 };

@@ -24,6 +24,8 @@ export type SpecialShape =
   // In the sea, at its surface: a shoal, or a whale's back.
   | 'fish'
   | 'whale'
+  // Slabs of ice, afloat.
+  | 'floes'
   // An oil well's derrick.
   | 'derrick'
   // Oil come up through the ground: black pools, a big one and small ones round it.
@@ -120,7 +122,7 @@ export const specialTable: { readonly [feature: string]: SpecialLook } = {
   Crab: look('fish', '#b8563a', 4),
   Whales: look('whale', '#3a4048', 1),
   // Ice no ship passes, afloat in it.
-  SeaIce: look('rocks', '#eaf3f7', 7),
+  SeaIce: look('floes', '#eaf3f7', 6, '#cfe3ec'),
   // The rest.
   Oil: look('derrick', '#222224', 1, '#121214'),
   OilSeep: look('seep', '#101014', 4, '#4a3824', '#34303f'),
@@ -131,6 +133,10 @@ export const specialTable: { readonly [feature: string]: SpecialLook } = {
 
 /** The cairn a feature the table doesn't know is drawn as. */
 export const unknownSpecial: SpecialLook = look('cairn', '#9a9690', 5);
+
+/** Whether a special's in the sea, at its surface, rather than on the land. */
+export const isAfloat = ({ shape }: SpecialLook): boolean =>
+  shape === 'fish' || shape === 'whale' || shape === 'floes';
 
 /**
  * What the feature `feature` looks like on a square of `terrain`: the table's entry for the two, or for the feature,

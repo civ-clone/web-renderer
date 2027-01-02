@@ -12,8 +12,12 @@ const improvementsAs: { [name: string]: string } = {
   // What covers the ground, or shapes it, and so isn't drawn on it as a resource is.
   ground = ['Hill', 'Forest', 'Jungle', 'FloodPlains', 'Fallout', 'River'],
   // A river runs along the edge between two tiles, both of which have it: it's drawn through the one to its north or
-  //  west alone, or it would be two.
-  drawnFrom = ['e', 's', 'se', 'sw'];
+  //  west alone, or it would be two. But where it turns round a tile's north-west corner, those to its north and west
+  //  touch only at that corner, so the tile inside the bend joins them.
+  isDrawnThrough = (edges: readonly string[]): boolean =>
+    edges.includes('e') ||
+    edges.includes('s') ||
+    (edges.includes('n') && edges.includes('w'));
 
 /**
  * How Civilization IV's land is drawn: its hills, woods and jungle are features of its terrains, where the maps have a
@@ -39,9 +43,7 @@ export const tileLookOfCiv4: TileLook = ({ terrain, improvements }) => {
       ...(terrain.features as readonly { _: string; edges?: string[] }[])
         .filter(
           ({ _, edges }) =>
-            _ === 'River' &&
-            (edges === undefined ||
-              edges.some((edge) => drawnFrom.includes(edge)))
+            _ === 'River' && (edges === undefined || isDrawnThrough(edges))
         )
         .map(({ _ }) => _),
     ],
