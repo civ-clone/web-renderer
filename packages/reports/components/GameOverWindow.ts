@@ -47,7 +47,7 @@ export class GameOverWindow extends Window {
           : [
               s(
                 `<h3>${t('GameOver.score', {
-                  score: score.total.toLocaleString(),
+                  score: score.total,
                 })}</h3>`
               ),
               scoreTable(score),

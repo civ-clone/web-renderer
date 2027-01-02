@@ -84,6 +84,24 @@ const run = async (): Promise<void> => {
   );
 
   none.close();
+
+  const scored = new GameOverWindow({
+    ...ending([]),
+    score: {
+      terms: [{ term: 'citizens', value: 3154 }],
+      bonus: null,
+      total: 3154,
+      scoringComplete: false,
+    },
+  });
+
+  expect(
+    'a score of a thousand or more is told in full',
+    scored.element().querySelector('.content h3')?.textContent,
+    'Civilization Score: 3,154'
+  );
+
+  scored.close();
 };
 
 run().then(
