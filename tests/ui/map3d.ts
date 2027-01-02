@@ -10,6 +10,7 @@
 //    map's package imports three.js or that package.
 
 // Must stay first: it gives the map a `document`.
+import { drawnTile } from '@civ-clone/ui-client/lib/drawnTile';
 import './lib/dom';
 import './lib/interfaces';
 import './lib/grids';
@@ -1722,7 +1723,8 @@ chooseMapTileset('square', '');
     let mode: UnitMarkerMode = 'blink',
       colour = '#e0b85a',
       tick = (): void => {},
-      stopped = false;
+      stopped = false,
+      drawnAs = 0;
     const ringed = new Map<string, TileMarker | null>(),
       shown: [string, boolean][] = [],
       walking: (TileMarker | null)[] = [],
@@ -1731,6 +1733,11 @@ chooseMapTileset('square', '');
           ...given!,
           unitMarker: () => mode,
           unitRing: () => colour,
+          drawnTile: (tile) => {
+            drawnAs++;
+
+            return tile;
+          },
           blinkEvery: (each) => {
             tick = each;
 
@@ -1760,6 +1767,12 @@ chooseMapTileset('square', '');
     blinking.queueTile(town);
     blinking.releaseTiles();
     blinking.setActiveUnit(warriors as unknown as Unit);
+
+    expect(
+      'the page gives the 3D map what its tiles are drawn as (#2604), and its land is made from that',
+      [given!.drawnTile === drawnTile, drawnAs > 0],
+      [true, true]
+    );
 
     const blinkAlone = [ring(), ticks(3)];
 

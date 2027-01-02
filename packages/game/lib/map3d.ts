@@ -7,6 +7,7 @@
 //  failing anything, the map is 2D, and the player is told why once, in a window, as the map's art falling back is
 //  (`sayMapArtFellBack`).
 
+import { drawnTile } from '@civ-clone/ui-client/lib/drawnTile';
 import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { t } from 'i18next';
 import { beginProgress } from '@civ-clone/ui-platform/lib/progress';
@@ -453,6 +454,7 @@ export const makeMapView = (
       landmarkLooks: (type: string) => landmarkLooks.get(type),
       improvementLooks: (type: string) => improvementLooks.get(type),
       naturalWonderLooks: (type: string) => naturalWonderLooks.get(type),
+      drawnTile,
       art: {
         id: () => tileset().id,
         scale: () => scaleOfZoom(zoom()),

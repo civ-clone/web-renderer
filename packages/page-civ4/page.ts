@@ -8,11 +8,14 @@ import { cityMapExtents } from '@civ-clone/ui-client/lib/cityMapTiles';
 import { cityNameText } from '@civ-clone/ui-client/components/lib/city';
 import culture from '@civ-clone/ui-culture/art/culture.png';
 import heldByRows from '@civ-clone/ui-culture/heldBy';
+import improvementLooksOfCiv4 from './improvementLooks';
 import landNotHeld from '@civ-clone/ui-client/lib/landNotHeld';
 import { playerName } from '@civ-clone/ui-client/lib/interactionLabels';
 import { specialistKinds } from '@civ-clone/ui-client/lib/specialists';
 import spriteAliasesOfCiv4 from './spriteAliases';
 import { squareTooltipRows } from '@civ-clone/ui-hud/components/Map/squareTooltipRows';
+import tileLookOfCiv4 from './tileLook';
+import { tileLooks } from '@civ-clone/ui-client/lib/drawnTile';
 import unitLooksOfCiv4 from './unitLooks';
 import upgradeOrder from '@civ-clone/ui-upgrades/order';
 import { yieldKinds } from '@civ-clone/ui-assets/lib/yieldKinds';
@@ -44,6 +47,8 @@ export default (scope: GameScope): void => {
     sprites: { 'city/culture': culture },
   });
   scope.register(spriteAliases, 'civ4', spriteAliasesOfCiv4);
+  scope.register(tileLooks, 'civ4', tileLookOfCiv4);
+  improvementLooksOfCiv4(scope);
   unitLooksOfCiv4(scope);
   upgradeOrder(scope);
   // Who works at something, by the nearest of those every pack has a picture of.

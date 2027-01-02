@@ -92,6 +92,17 @@ export const terrainTable: { readonly [terrain: string]: TerrainEntry } = {
     colour: '#33505f',
     surface: 'sand',
   },
+  // Shallower water, where a game has terrains of its own for it: its floor is by distance from land all the same.
+  Sea: {
+    relief: { base: seaFloor.deep, roughness: 0.003, shape: 'rolling' },
+    colour: '#3a5a69',
+    surface: 'sand',
+  },
+  Coast: {
+    relief: { base: seaFloor.deep, roughness: 0.003, shape: 'rolling' },
+    colour: '#426674',
+    surface: 'sand',
+  },
   Grassland: grassland,
   Plains: {
     relief: { base: 0.025, roughness: 0.01, shape: 'rolling' },
@@ -154,8 +165,19 @@ export const terrainTable: { readonly [terrain: string]: TerrainEntry } = {
   },
 };
 
-/** The table's entry for a terrain, `Unknown`'s for one never seen, and `Grassland`'s for one it doesn't know. */
-export const terrainEntry = (terrain: string): TerrainEntry =>
+/**
+ * The table's entry for a terrain, `Unknown`'s for one never seen, and `Grassland`'s for one it doesn't know. One with a
+ *  cover of its own, `Hills+Forest`, has the first's relief and the second's colour and surface.
+ */
+export const terrainEntry = (terrain: string): TerrainEntry => {
+  const [ground, cover] = terrain.split('+') as [string, string | undefined];
+
+  return cover === undefined
+    ? entryFor(ground)
+    : { ...entryFor(cover), relief: entryFor(ground).relief };
+};
+
+const entryFor = (terrain: string): TerrainEntry =>
   terrain === 'Unknown'
     ? unknownTerrain
     : (Object.prototype.hasOwnProperty.call(terrainTable, terrain)

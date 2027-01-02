@@ -1,3 +1,4 @@
+import { drawnFlat } from '@civ-clone/ui-client/lib/drawnTile';
 import { isSea } from '@civ-clone/ui-client/lib/tileFacts';
 import { Tile } from '@civ-clone/ui-protocol/types';
 
@@ -32,7 +33,7 @@ export const landColour = '#58a038',
 
 /** The colour an overview draws `tile` in. */
 export const terrainColour = (tile: Tile): string =>
-  terrainColours[tile.terrain._] ??
+  terrainColours[drawnFlat(tile).terrain._] ??
   // Terrains come from a registry that plugins extend, so anything the
   // table does not know still gets land or water rather than a hole.
   (isSea(tile) ? waterColour : landColour);

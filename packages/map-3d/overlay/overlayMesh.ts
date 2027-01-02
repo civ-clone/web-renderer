@@ -33,6 +33,7 @@ import {
 } from 'three';
 import {
   SpecialLook,
+  isAfloat,
   specialLook,
 } from '@civ-clone/ui-models-builtin/specials';
 import { seaFloor } from '@civ-clone/ui-models-builtin/terrain';
@@ -9007,6 +9008,8 @@ const SPECIAL_REACH: { readonly [shape in SpecialLook['shape']]?: number } = {
   fish: 0.08 + 0.0325,
   // Its flukes, behind its back.
   whale: Math.hypot(0.13 + 0.0175, 0.0475),
+  // A slab's corner, the widest of them.
+  floes: 0.075 + Math.hypot(0.06, 0.051),
   // Its base's corner.
   derrick: Math.SQRT1_2 * 0.11,
   // Its stained ground.
@@ -9355,7 +9358,7 @@ const specialModels = (
     default:
   }
 
-  const afloat = look.shape === 'fish' || look.shape === 'whale',
+  const afloat = isAfloat(look),
     count = Math.min(look.count, SPECIAL_MODEL_COUNT[look.shape] ?? Infinity),
     f = Math.min(1, room / (specialReach(look) ?? room)),
     // An oasis's palms round its pool's edge, as the built-in set's are.
@@ -9745,7 +9748,7 @@ const special = (
     (look.shape === 'fish' ? 0.08 : 0.075) * f,
     n
   ).forEach(([u, v, angle], index) => {
-    const afloat = look.shape === 'fish' || look.shape === 'whale',
+    const afloat = isAfloat(look),
       y = layer.ground(u, v, afloat),
       turn = fraction(seed, n * 31 + index + 17) * Math.PI * 2;
 
@@ -9824,6 +9827,19 @@ const special = (
           [ahead(0.06)[0], y + 0.12, ahead(0.06)[1]],
           [0.06 * f, 0.03, 0.06 * f],
           SPOUT
+        );
+        break;
+      }
+      case 'floes': {
+        // Flat slabs of all sizes, just out of the water.
+        const wide = 0.8 + 0.4 * fraction(seed, n * 31 + index + 53);
+
+        layer.solid(
+          box,
+          [u, y + 0.008, v],
+          [0.1 * wide * f, 0.022, 0.085 * wide * f],
+          index % 2 === 1 ? detail : look.colour,
+          [0, turn, 0]
         );
         break;
       }
@@ -12071,7 +12087,7 @@ export const layOverlay = (
 
       // On the land, where there's land for it: one that stands on it is drawn nowhere at sea, so on a tile by the
       //  shore it would be lost (a mark's, with no badge, #2112).
-      const atSea = look.shape === 'fish' || look.shape === 'whale',
+      const atSea = isAfloat(look),
         [u, v, room] =
           (atSea
             ? null

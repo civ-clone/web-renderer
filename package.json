@@ -311,6 +311,7 @@
     "test:yield-marks": "node tools/run-suite.js ui yieldMarks",
     "test:yields-3d": "node tools/run-suite.js ui yields3d",
     "test:drawn-art": "node tools/run-suite.js ui drawnArt",
+    "test:drawn-tile": "node tools/run-suite.js ui drawnTile",
     "test:zoom": "node tools/run-suite.js ui zoom",
     "test:saved-game": "node tools/saved-game.js",
     "test:browser-saves": "node tools/saved-game.js browserSaves",
@@ -659,9 +660,7 @@
           "@civ-clone/base-yield-culture"
         ],
         "tileset": [
-          "iso-pixelart",
-          "civ1-pixelart",
-          "hex-pixelart"
+          "civ1-pixelart"
         ],
         "plugins": [
           "@civ-clone/base-civilization-barbarian",

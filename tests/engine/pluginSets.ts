@@ -2228,13 +2228,14 @@ if (scenario !== null) {
           ['civ2', 'iso-pixelart', 'civ1-pixelart', 'hex-pixelart'],
         ],
         ['civ3', ['civ3', 'iso-pixelart', 'civ1-pixelart', 'hex-pixelart']],
-        ['civ4', ['iso-pixelart', 'civ1-pixelart', 'hex-pixelart']],
+        // Its world is laid out on squares alone, so other grids' art would start a game it refuses.
+        ['civ4', ['civ1-pixelart']],
         ...DECLARED_SETS.map((id) => [id, []]),
       ],
       [
         ['civ2', null, null],
-        ['iso-pixelart', 'iso-pixelart', 'iso-pixelart'],
-        ['civ2', 'iso-pixelart', 'iso-pixelart'],
+        ['iso-pixelart', 'iso-pixelart', 'civ1-pixelart'],
+        ['civ2', 'iso-pixelart', null],
       ].map(([civ2, civ3, civ4]) => [
         ['civ1', null],
         ['civ1-enhanced', null],

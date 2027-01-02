@@ -1,3 +1,4 @@
+import { drawnFlat } from '@civ-clone/ui-client/lib/drawnTile';
 import {
   CoastQuartersArt,
   CoastStripArt,
@@ -95,7 +96,7 @@ export abstract class TerrainAbstract extends Map implements IMap {
       tileset,
       directions: topology.directions(),
       edgeDirections: topology.edgeDirections(),
-      neighbour: (direction) => world.getNeighbour(tile, direction),
+      neighbour: (direction) => drawnFlat(world.getNeighbour(tile, direction)),
       hasSprite: (name) => hasPreloadedImage(name, tileset),
       mark: () => tileMarksDrawn(tile, tileset).sprite,
     };

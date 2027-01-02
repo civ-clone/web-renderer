@@ -484,6 +484,11 @@ const manifestOf = (special: unknown): unknown => ({
         }
       }
 
+      // Ice, afloat on the deepest sea, where nothing that stands on its floor would be seen.
+      if (lay('Ocean', 'SeaIce', null, -0.2).positions.length === 0) {
+        faults.push(`${way}: no ice on the deep sea`);
+      }
+
       // A whale, at sea, at the water's surface; and without models, the built-in set's whale.
       {
         const laid = lay('Ocean', 'Whales', whale, -0.2),

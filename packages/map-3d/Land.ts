@@ -35,7 +35,7 @@ import {
 import { Stage } from './stage';
 import { Ground } from './water';
 import type { Ground as Draping } from './terrain/ribbons';
-import World from '@civ-clone/ui-client/lib/World';
+import type { LandWorld } from './drawnWorld';
 import { Tile } from '@civ-clone/ui-protocol/types';
 import { seaFloor } from '@civ-clone/ui-models-builtin/terrain';
 import { PLANT_BASE, PlantKind } from '@civ-clone/ui-models-builtin/vegetation';
@@ -141,14 +141,16 @@ export const plantModelOf = (
   terrain: string,
   kind: PlantKind
 ): string | null => {
-  const base = PLANT_BASE[kind];
+  const base = PLANT_BASE[kind],
+    // What grows on a wooded hill, `Hills+Forest`, is the wood's.
+    ground = terrain.slice(terrain.lastIndexOf('+') + 1);
 
   return (
-    models.get(`${terrain}:${kind}`) ??
+    models.get(`${ground}:${kind}`) ??
     models.get(kind) ??
     (base === undefined
       ? undefined
-      : models.get(`${terrain}:${base}`) ?? models.get(base)) ??
+      : models.get(`${ground}:${base}`) ?? models.get(base)) ??
     null
   );
 };
@@ -180,7 +182,7 @@ class Land {
   //  their middles, a point's normal reads the land either side of it, and a point's height is read from the land's
   //  points round it.
   #overhang: number;
-  #world: World;
+  #world: LandWorld;
   // The chunks whose overlays are to be made again, and which squares' middles each has, worked out once.
   #overlaysDue = new Set<string>();
   // The chunk whose overlay's being made, a few squares a frame: which, its squares, how many are laid, and what so far.
@@ -266,7 +268,7 @@ class Land {
   #radius: number;
   #inner: number;
 
-  constructor(world: World) {
+  constructor(world: LandWorld) {
     this.#world = world;
 
     const topology = world.topology(),
@@ -2041,7 +2043,7 @@ class Land {
             ? around.some((neighbour) => isSeen(neighbour) && !isSea(neighbour))
             : false,
           quay: quays.has(key),
-          hill: terrain === 'Hills',
+          hill: terrain.split('+')[0] === 'Hills',
           river: hasRiver(tile),
           // Not a natural wonder, which isn't drawn as a special: it takes the tile. Nor a mark's, which may come
           //  once the Wonder stands.
