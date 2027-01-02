@@ -52,6 +52,10 @@ import {
 import { ApolloProgramme } from '@civ-clone/civ4/projects/Projects';
 import { partTable } from '@civ-clone/civ4/projects/projectTable';
 import { shipFor } from '@civ-clone/civ4/projects/lib/ship';
+import {
+  buildListDetails,
+  inBuildListOrder,
+} from '@civ-clone/ui-worker-client/lib/buildList';
 import World from '@civ-clone/core-world/World';
 import { advanceOf } from '@civ-clone/civ4/science/advanceTable';
 import { civicOptions } from '@civ-clone/civ4/civics/lib/civics';
@@ -453,7 +457,21 @@ const run = async (): Promise<void> => {
     ]
   );
 
-  // Who's told.
+  expect(
+    'what a city can build that’s neither unit, building, part nor Wonder is a project, listed last',
+    [
+      buildListDetails(ApolloProgramme, rules).group,
+      inBuildListOrder(
+        [ApolloProgramme, Pyramids, Warrior] as Function[],
+        (Item) => Item
+      ).map(({ name }) => name),
+    ],
+    ['project', ['Warrior', 'Pyramids', 'ApolloProgramme']]
+  );
+
+  // Who's told. `unseen` is a city we've never seen.
+  let unseen: City | null = null;
+
   const event = (name: string, ...args: unknown[]): string | null => {
       const [, notice] = notifications.find(([event]) => event === name)!,
         told = (
@@ -464,6 +482,7 @@ const run = async (): Promise<void> => {
           {
             view: { owns: (player: Player) => player === us },
             hasMet: (player: Player) => player !== strangers,
+            hasSeen: (tile: unknown) => tile !== unseen?.tile(),
           },
           ...args
         );
@@ -524,17 +543,33 @@ const run = async (): Promise<void> => {
       event('project:completed', apollo(home), home),
       event('project:completed', apollo(theirs), theirs),
       event('project:completed', apollo(far), far),
+      (() => {
+        unseen = theirs;
+
+        try {
+          return event('project:completed', apollo(theirs), theirs);
+        } finally {
+          unseen = null;
+        }
+      })(),
       event('player:spaceship:launched', us, 1985, 10),
       event('player:spaceship:launched', them, 1985, 10),
       event('player:spaceship:launched', strangers, 1985, 10),
+      event('player:spaceship:lost', strangers, true),
+      event('player:spaceship:lost', strangers, false),
+      event('player:spaceship:lost', them, true),
     ],
     [
       null,
       'Civ4.project-completed',
       'Civ4.project-completed.unmet',
+      'Civ4.project-completed.unseen',
       'Civ4.spaceship-launched.ours',
       'Civ4.spaceship-launched',
       'Civ4.spaceship-launched.unmet',
+      'Civ4.spaceship-lost.unmet',
+      null,
+      null,
     ]
   );
 

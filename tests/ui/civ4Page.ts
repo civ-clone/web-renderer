@@ -191,6 +191,8 @@ const said = (lines: ShownLine[]): unknown[] =>
         'golden-age.ended',
         'project-completed',
         'project-completed.unmet',
+        'project-completed.unseen',
+        'spaceship-lost.unmet',
       ].flatMap((name) => [`Civ4.${name}.title`, `Civ4.${name}.body`]),
       'notification'
     ),
@@ -259,7 +261,7 @@ const said = (lines: ShownLine[]): unknown[] =>
       'Apollo Program is the work of the Arabs, in Xi’an & co.',
       'A civilization we have never met has completed The Internet.',
       'Our spaceship is on its way to Alpha Centauri, and arrives in 10 turns, in 1985. It’s lost if our capital is.',
-      'The spaceship of the Arabs arrives at Alpha Centauri in 1 turn, in 1985. Only the loss of their capital will stop it.',
+      'The spaceship of the Arabs arrives at Alpha Centauri in 1 turn, in 1985. Taking their capital would stop it.',
       'The spaceship of a civilization we have never met arrives at Alpha Centauri in 12 turns, in 1985.',
     ]
   );

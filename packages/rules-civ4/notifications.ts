@@ -44,11 +44,18 @@ export const notifications: NotificationTable = [
       return ctx.view.owns(player)
         ? null
         : ctx.hasMet(player)
-        ? new Notification(
-            'Civ4.project-completed',
-            { player, city, project: name },
-            true
-          )
+        ? // Where, only if it's a city we've seen.
+          ctx.hasSeen(city.tile())
+          ? new Notification(
+              'Civ4.project-completed',
+              { player, city, project: name },
+              true
+            )
+          : new Notification(
+              'Civ4.project-completed.unseen',
+              { player, project: name },
+              true
+            )
         : new Notification(
             'Civ4.project-completed.unmet',
             { project: name },
@@ -65,6 +72,14 @@ export const notifications: NotificationTable = [
         : ctx.hasMet(player)
         ? new Notification('Civ4.spaceship-launched', { player, count, year })
         : new Notification('Civ4.spaceship-launched.unmet', { count, year }),
+  ],
+  // Those who have met its owner are told as in any game. The others have been told that it's on its way.
+  [
+    'player:spaceship:lost',
+    (ctx: NotificationContext, player: Player, launched: boolean) =>
+      launched && !ctx.view.owns(player) && !ctx.hasMet(player)
+        ? new Notification('Civ4.spaceship-lost.unmet', {})
+        : null,
   ],
   [
     'religion:founded',

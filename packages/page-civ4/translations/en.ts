@@ -234,6 +234,7 @@ i18next.addResources('en', 'city', {
   'Improvement.ConfucianMonastery.name': 'Confucian Monastery',
   'Improvement.ConfucianTemple.name': 'Confucian Temple',
   'Improvement.Cothon.name': 'Cothon',
+  'Improvement.CultureProcess.name': 'Culture',
   'Improvement.CustomsHouse.name': 'Customs House',
   'Improvement.Dike.name': 'Dike',
   'Improvement.Drydock.name': 'Drydock',
@@ -282,6 +283,7 @@ i18next.addResources('en', 'city', {
   'Improvement.Rathaus.name': 'Rathaus',
   'Improvement.RedCross.name': 'Red Cross',
   'Improvement.ResearchInstitute.name': 'Research Institute',
+  'Improvement.ResearchProcess.name': 'Research',
   'Improvement.SacrificialAltar.name': 'Sacrificial Altar',
   'Improvement.Salon.name': 'Salon',
   'Improvement.ScotlandYard.name': 'Scotland Yard',
@@ -405,6 +407,13 @@ i18next.addResources('en', 'yield', {
 });
 
 i18next.addResources('en', 'default', {
+  // What a city makes into something else for as long as it's left to it.
+  'City.Build.Held.waiting.civ4-processes.city.hold.capitalization':
+    'For as long as you like',
+  'City.Build.Held.cannot-complete.civ4-processes.city.hold.capitalization':
+    'Never completes: it goes on for as long as you like',
+  'City.Build.Held.purchase.civ4-processes.city.hold.capitalization':
+    '{{- item}} never completes, so it can’t be bought.',
   // How a leader feels about the player.
   'Attitude.Friendly': 'Friendly',
   'Attitude.Pleased': 'Pleased',
@@ -698,25 +707,32 @@ i18next.addResources('en', 'notification', {
   'Civ4.project-completed.body': `${done} is the work of the ${nation(
     'player'
   )}, in {{- city, cityName}}.`,
+  'Civ4.project-completed.unseen.title': 'A great undertaking',
+  'Civ4.project-completed.unseen.body': `${done} is the work of the ${nation(
+    'player'
+  )}.`,
   'Civ4.project-completed.unmet.title': 'A great undertaking',
   'Civ4.project-completed.unmet.body': `A civilization we have never met has completed ${done}.`,
   'Civ4.spaceship-launched.ours.title': 'Our spaceship has left',
   'Civ4.spaceship-launched.ours.body_one':
-    'Our spaceship is on its way to Alpha Centauri, and arrives in {{count, number}} turn, in {{year, number(useGrouping: false)}}.',
+    'Our spaceship is on its way to Alpha Centauri, and arrives in {{count, number}} turn, in {{year, number(useGrouping: false)}}. It’s lost if our capital is.',
   'Civ4.spaceship-launched.ours.body_other':
     'Our spaceship is on its way to Alpha Centauri, and arrives in {{count, number}} turns, in {{year, number(useGrouping: false)}}. It’s lost if our capital is.',
   'Civ4.spaceship-launched.title': 'A spaceship has left',
   'Civ4.spaceship-launched.body_one': `The spaceship of the ${nation(
     'player'
-  )} arrives at Alpha Centauri in {{count, number}} turn, in {{year, number(useGrouping: false)}}. Only the loss of their capital will stop it.`,
+  )} arrives at Alpha Centauri in {{count, number}} turn, in {{year, number(useGrouping: false)}}. Taking their capital would stop it.`,
   'Civ4.spaceship-launched.body_other': `The spaceship of the ${nation(
     'player'
-  )} arrives at Alpha Centauri in {{count, number}} turns, in {{year, number(useGrouping: false)}}. Only the loss of their capital will stop it.`,
+  )} arrives at Alpha Centauri in {{count, number}} turns, in {{year, number(useGrouping: false)}}. Taking their capital would stop it.`,
   'Civ4.spaceship-launched.unmet.title': 'A spaceship has left',
   'Civ4.spaceship-launched.unmet.body_one':
     'The spaceship of a civilization we have never met arrives at Alpha Centauri in {{count, number}} turn, in {{year, number(useGrouping: false)}}.',
   'Civ4.spaceship-launched.unmet.body_other':
     'The spaceship of a civilization we have never met arrives at Alpha Centauri in {{count, number}} turns, in {{year, number(useGrouping: false)}}.',
+  'Civ4.spaceship-lost.unmet.title': 'A spaceship is lost',
+  'Civ4.spaceship-lost.unmet.body':
+    'The spaceship of a civilization we have never met will not reach Alpha Centauri.',
   'Civ4.first-to-learn.title': 'First in the world',
   'Civ4.first-to-learn.body':
     'We are the first in the world to learn $t({{advance}}.name, { "defaultValue": "{{advance}}", "ns": "science" }).',

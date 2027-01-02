@@ -30,6 +30,7 @@ i18next.addResources('en', 'default', {
   'City.Build.change-loses_other':
     '{{- label}} – changing loses {{count, number}} shields',
   'City.Build.group.improvement': 'City Improvements',
+  'City.Build.group.project': 'Projects',
   'City.Build.group.spaceship': 'Spaceship Parts',
   'City.Build.group.unit': 'Units (A/D/M/V)',
   'City.Build.group.wonder': 'Wonders of the World',

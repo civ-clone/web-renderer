@@ -142,7 +142,7 @@ export interface BuildItem extends EntityInstance<'BuildItem'> {
   item: Entity;
   cost: ItemCost;
   // Only in a city's build list (`CityBuildAvailable`): the item's section (#432) and a unit's numbers (#381).
-  group?: 'unit' | 'improvement' | 'spaceship' | 'wonder' | null;
+  group?: 'unit' | 'improvement' | 'spaceship' | 'wonder' | 'project' | null;
   stats?: {
     attack: number;
     defence: number;

@@ -5,10 +5,10 @@ import { kindOf, unitStats } from './civilopedia';
 import { CivilopediaKind, UnitStats } from '@civ-clone/ui-protocol/civilopedia';
 import { RuleRegistry } from '@civ-clone/core-rule/RuleRegistry';
 
-export type BuildGroup = Extract<
-  CivilopediaKind,
-  'unit' | 'improvement' | 'spaceship' | 'wonder'
->;
+export type BuildGroup =
+  | Extract<CivilopediaKind, 'unit' | 'improvement' | 'spaceship' | 'wonder'>
+  // What is none of them: something the player undertakes, and no city has.
+  | 'project';
 
 /** The sections, in the order the picker shows them. */
 export const buildGroups: BuildGroup[] = [
@@ -16,28 +16,27 @@ export const buildGroups: BuildGroup[] = [
   'improvement',
   'spaceship',
   'wonder',
+  'project',
 ];
 
 export interface BuildListDetails {
-  /** The item's section, or `null` for an item no section is for. */
-  group: BuildGroup | null;
+  /** The item's section. */
+  group: BuildGroup;
   /** A unit's attack, defence, movement and visibility; `null` for anything else. */
   stats: UnitStats | null;
 }
 
 type Class = Function & { name: string };
 
-const groupOf = (Item: Class): BuildGroup | null => {
+const groupOf = (Item: Class): BuildGroup => {
   const kind = kindOf(Item);
 
-  return buildGroups.includes(kind as BuildGroup) ? (kind as BuildGroup) : null;
+  return buildGroups.includes(kind as BuildGroup)
+    ? (kind as BuildGroup)
+    : 'project';
 };
 
-const rank = (Item: Class): number => {
-  const group = groupOf(Item);
-
-  return group === null ? buildGroups.length : buildGroups.indexOf(group);
-};
+const rank = (Item: Class): number => buildGroups.indexOf(groupOf(Item));
 
 /** `items` by section, each section in the order it was given in. */
 export const inBuildListOrder = <T>(
