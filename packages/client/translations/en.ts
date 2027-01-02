@@ -230,11 +230,12 @@ i18next.addResources('en', 'default', {
   'ObjectivesReport.told-completed': 'Objective completed',
   'ObjectivesReport.told-failed': 'Objective failed',
   'ObjectivesReport.told-story': 'New objective',
-  // Offers between people (#1835), each kind by its term's name.
+  // War declared from the Intelligence Report.
   'DeclareWar.label': 'Declare war',
   'DeclareWar.text':
     'We will be at war with the {{nation}} at once. They and their friends will hold it against us.',
   'DeclareWar.title': 'Declare war?',
+  // Offers between people (#1835), each kind by its term's name.
   'Offers.accept': 'Accept',
   'Offers.answer': 'Answer',
   'Offers.breaks_one':

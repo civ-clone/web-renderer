@@ -513,6 +513,38 @@ const run = async (): Promise<void> => {
       ]
     );
 
+    // War declared from it goes with the turn too, where that's all there is to do.
+    const warring = reportOf([[rowWith(null, true)]]),
+      shown = (): (string | undefined)[] => {
+        if (look === 'modern' && buttons(warring).length === 0) {
+          (warring as IntelligenceTable)
+            .table()
+            .element()
+            .querySelector<HTMLElement>('tbody tr')!
+            .click();
+        }
+
+        return buttons(warring);
+      };
+
+    await settle();
+
+    const inTurnToo = shown();
+
+    received.turnEnded!();
+
+    const betweenToo = buttons(warring);
+
+    received.turnStarted!();
+    await settle();
+    expect(
+      `nor is war declared between turns (${look})`,
+      [inTurnToo, betweenToo, shown()],
+      [['Declare war'], [], ['Declare war']]
+    );
+    warring.close();
+    asked = 3;
+
     // One whose answer comes only after the turn has ended has none either; and one that's closed isn't asked about.
     const late = reportOf([[after]]);
 

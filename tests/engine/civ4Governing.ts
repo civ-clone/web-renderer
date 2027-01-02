@@ -5,7 +5,11 @@
 import './lib/seed';
 import '@civ-clone/ui-worker-client/Client/registerAdditionalData';
 import '@civ-clone/ui-worker-client/Game';
-import { Arabian, Roman } from '@civ-clone/civ4/civilizations/Civilizations';
+import {
+  Arabian,
+  Aztec,
+  Roman,
+} from '@civ-clone/civ4/civilizations/Civilizations';
 import {
   civicsTold,
   effectsOf,
@@ -20,6 +24,10 @@ import {
   gainExperience,
 } from '@civ-clone/base-unit-experience/experience';
 import { civ4Rules } from '@civ-clone/ui-rules-civ4';
+import Client from '@civ-clone/core-client/Client';
+import Effect from '@civ-clone/core-rule/Effect';
+import MayOpenTalks from '@civ-clone/base-diplomacy/Rules/MayOpenTalks';
+import War from '@civ-clone/base-diplomacy-declaration-war/War';
 import { endWar } from '@civ-clone/civ4/diplomacy/lib/wars';
 import { areEnemies } from '@civ-clone/civ4/diplomacy/lib/enemies';
 import { handleDeclareWar } from '@civ-clone/ui-worker-client/Client/actions/declareWar';
@@ -113,19 +121,17 @@ const run = async (): Promise<void> => {
 
   bare.register(...rules.entries());
 
-  const [us, them, strangers] = [Roman, Arabian, Arabian].map(
-      (Civilization) => {
-        const player = new Player(rules),
-          known = new PlayerWorld(player, world, rules);
+  const [us, them, strangers] = [Roman, Arabian, Aztec].map((Civilization) => {
+      const player = new Player(rules),
+        known = new PlayerWorld(player, world, rules);
 
-        player.setCivilization(new Civilization());
-        defaultGame.players.register(player);
-        known.register(...world.entries());
-        defaultGame.playerWorlds.register(known);
+      player.setCivilization(new Civilization());
+      defaultGame.players.register(player);
+      known.register(...world.entries());
+      defaultGame.playerWorlds.register(known);
 
-        return player;
-      }
-    ) as [Player, Player, Player],
+      return player;
+    }) as [Player, Player, Player],
     found = (player: Player, x: number, y: number): City =>
       new City(
         player,
@@ -697,9 +703,16 @@ const run = async (): Promise<void> => {
   setRemembered(defaultGame, them, us, 'DeclaredWar', 0);
 
   // War as the Foreign Advisor declares it.
+  let talking = false;
+
   const declareWar = (civilization: string): Promise<boolean> =>
     handleDeclareWar(
       {
+        talks: {
+          get underWay(): boolean {
+            return talking;
+          },
+        },
         hasMet: (other: Player) => other !== strangers,
         player: () => us,
         players: defaultGame.players,
@@ -709,14 +722,28 @@ const run = async (): Promise<void> => {
 
   endWar(us, them, defaultGame);
   setRemembered(defaultGame, us, them, TURNS.peace, 100);
+
+  const warsBegun = (): unknown[] =>
+      defaultGame.interactions
+        .getByPlayer(us)
+        .filter((interaction) => interaction instanceof War),
+    warsBefore = warsBegun().length,
+    arabian = them.civilization().sourceClass().name;
+
   await declareWar('Roman');
+  await declareWar('Aztec');
+  await declareWar('Nobody');
+  talking = true;
+  await declareWar(arabian);
+  talking = false;
   expect(
-    'nobody declares war on those they haven’t met, or aren’t playing',
+    'nobody declares war on themselves, those they haven’t met, or aren’t playing, nor in the middle of talks',
     [
       civ4Rules.mayDeclareWar!(us, strangers),
+      warsBegun().length - warsBefore,
       areEnemies(us, them, defaultGame),
     ],
-    [false, false]
+    [false, 0, false]
   );
   expect(
     'but may on those they have, once',
@@ -728,13 +755,36 @@ const run = async (): Promise<void> => {
     ],
     [true, false, true, false]
   );
+  expect('nothing is said of talks in a game without them', isTooSoon(), false);
+  rules.register(new MayOpenTalks(new Effect((): boolean => true)));
   expect(
     'and that it won’t talk in the first turns of a war',
     isTooSoon(),
     true
   );
+  expect(
+    'though not that a stranger won’t, as there’s no talking to them yet',
+    civ4Rules.tooSoonToTalk!(us, strangers),
+    false
+  );
+
+  const person = defaultGame.clients.entries().length;
+
+  defaultGame.clients.register(new Client(them));
+  expect('nor that another person won’t', isTooSoon(), false);
+  defaultGame.clients.unregister(defaultGame.clients.entries()[person]!);
+  expect('which goes with them', isTooSoon(), true);
   setRemembered(defaultGame, them, us, TURNS.war, 100);
   expect('but does later', isTooSoon(), false);
+
+  endWar(us, them, defaultGame);
+  setRemembered(defaultGame, us, them, TURNS.peace, 1);
+  await declareWar(arabian);
+  expect(
+    'nor is a war begun again as soon as it’s over',
+    areEnemies(us, them, defaultGame),
+    false
+  );
 
   // A promotion taken as the page asks for it, by its name.
   const [pupil] = pupils as [Warrior, Warrior];
