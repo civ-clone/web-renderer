@@ -646,6 +646,53 @@ i18next.addResources('en', 'default', {
 i18next.addResources('en', 'notification', {
   'Civ4.anarchy-over.title': 'Anarchy over',
   'Civ4.anarchy-over.body': 'Our people are governed again.',
+  'Civ4.council.head.chosen.ours.title':
+    '$t(default:Civ4.council.name.{{council}})',
+  'Civ4.council.head.chosen.ours.body': `We’re elected to head it, with {{count, number}} votes: we’ll choose what’s put to the vote.`,
+  'Civ4.council.head.chosen.title': '$t(default:Civ4.council.name.{{council}})',
+  'Civ4.council.head.chosen.body': `The ${nation(
+    'player'
+  )} are elected to head it, with {{count, number}} votes: they’ll choose what’s put to the vote.`,
+  'Civ4.council.head.short.ours.title':
+    '$t(default:Civ4.council.name.{{council}})',
+  'Civ4.council.head.short.ours.body': `Nobody is elected to head it. We came first, with {{count, number}} of the {{needed, number}} votes it takes.`,
+  'Civ4.council.head.short.title': '$t(default:Civ4.council.name.{{council}})',
+  'Civ4.council.head.short.body': `Nobody is elected to head it. The ${nation(
+    'player'
+  )} came first, with {{count, number}} of the {{needed, number}} votes it takes.`,
+  'Civ4.council.head.nobody.title': '$t(default:Civ4.council.name.{{council}})',
+  'Civ4.council.head.nobody.body': `Nobody is elected to head it, as nobody has any votes.`,
+  'Civ4.council.leader.chosen.ours.title':
+    '$t(default:Civ4.council.name.{{council}})',
+  'Civ4.council.leader.chosen.ours.body': `We’re elected to lead the world, with {{count, number}} votes.`,
+  'Civ4.council.leader.chosen.title':
+    '$t(default:Civ4.council.name.{{council}})',
+  'Civ4.council.leader.chosen.body': `The ${nation(
+    'player'
+  )} are elected to lead the world, with {{count, number}} votes.`,
+  'Civ4.council.leader.short.ours.title':
+    '$t(default:Civ4.council.name.{{council}})',
+  'Civ4.council.leader.short.ours.body': `Nobody is elected to lead the world. We came first, with {{count, number}} of the {{needed, number}} votes it takes.`,
+  'Civ4.council.leader.short.title':
+    '$t(default:Civ4.council.name.{{council}})',
+  'Civ4.council.leader.short.body': `Nobody is elected to lead the world. The ${nation(
+    'player'
+  )} came first, with {{count, number}} of the {{needed, number}} votes it takes.`,
+  'Civ4.council.leader.nobody.title':
+    '$t(default:Civ4.council.name.{{council}})',
+  'Civ4.council.leader.nobody.body': `Nobody is elected to lead the world, as nobody has any votes.`,
+  'Civ4.council.carried.title': '$t(default:Civ4.council.name.{{council}})',
+  'Civ4.council.carried.body': `Carried, with {{count, number}} votes. {{- motion, councilMotion}}.`,
+  'Civ4.council.lost.title': '$t(default:Civ4.council.name.{{council}})',
+  'Civ4.council.lost.body': `Lost, with {{count, number}} of the {{needed, number}} votes it takes. {{- motion, councilMotion}}.`,
+  'Civ4.council.defied.title': '$t(default:Civ4.council.name.{{council}})',
+  'Civ4.council.defied.body': `The ${nation(
+    'by'
+  )} defy it, so it fails. {{- motion, councilMotion}}.`,
+  'Civ4.council.defied.ours.title': '$t(default:Civ4.council.name.{{council}})',
+  'Civ4.council.defied.ours.body': `We defied it, so it fails, and our cities are unhappy. {{- motion, councilMotion}}.`,
+  'Civ4.council.cancelled.title': '$t(default:Civ4.council.name.{{council}})',
+  'Civ4.council.cancelled.body': `There’s no longer anything to vote on. {{- motion, councilMotion}}.`,
   'Civ4.religion-founded.ours.title': 'Religion founded',
   'Civ4.religion-founded.ours.body': `${religion} is founded in {{- city, cityName}}, now its holy city.`,
   'Civ4.religion-founded.theirs.title': 'Religion founded',
@@ -777,4 +824,70 @@ i18next.addResources('en', 'notification', {
   )}.`,
   'Civ4.golden-age.ended.title': 'A golden age',
   'Civ4.golden-age.ended.body': 'Our golden age is over.',
+});
+
+// The United Nations and the Apostolic Palace (`councils.ts`).
+i18next.addResources('en', 'default', {
+  'Civ4.council.name.Un': 'United Nations',
+  'Civ4.council.name.Pope': 'Apostolic Palace',
+  'Civ4.council.motion.SecretaryGeneral': 'Elect a Secretary-General',
+  'Civ4.council.motion.Pope': 'Elect who heads the Apostolic Palace',
+  'Civ4.council.motion.Victory': 'Elect a leader of the world',
+  'Civ4.council.motion.ReligiousVictory': 'Elect a leader of the faithful',
+  'Civ4.council.motion.SingleCurrency':
+    'A single currency: one more trade route for every city',
+  'Civ4.council.motion.FreeTrade':
+    'Free trade: trade routes with everybody at peace, borders open or not',
+  'Civ4.council.motion.NoNukes': 'No new nuclear weapons, for anybody',
+  'Civ4.council.motion.civic': '{{- civic}}, for everybody',
+  'Civ4.council.motion.OpenBorders': 'Open borders between all members',
+  'Civ4.council.motion.ForcePeace': 'Peace with the {{- nation}}',
+  'Civ4.council.motion.ForceNoTrade': 'No trade with the {{- nation}}',
+  'Civ4.council.motion.ForceWar': 'War on the {{- nation}}',
+  'Civ4.council.motion.AssignCity':
+    '{{- city}} to go from the {{- nation}} to the {{- other}}',
+  'Civ4.council.vote.motion': 'This is put to the vote: {{- motion}}.',
+  'Civ4.council.vote.SecretaryGeneral':
+    'The United Nations elects a Secretary-General, who’ll choose what’s put to the vote. Whom do we vote for?',
+  'Civ4.council.vote.Pope':
+    'The Apostolic Palace elects who heads it, and they’ll choose what’s put to the vote. Whom do we vote for?',
+  'Civ4.council.vote.Victory':
+    'Whoever is elected leader of the world wins the game. Whom do we vote for?',
+  'Civ4.council.vote.ReligiousVictory':
+    'Whoever is elected leader of the faithful wins the game. Whom do we vote for?',
+  'Civ4.council.vote.count_one':
+    'We have {{count, number}} vote of {{possible, number}}, and it takes {{needed, number}}.',
+  'Civ4.council.vote.count_other':
+    'We have {{count, number}} votes of {{possible, number}}, and it takes {{needed, number}}.',
+  'Civ4.council.choice.nation': 'The {{- nation}}',
+  'Civ4.council.choice.yes': 'Yes',
+  'Civ4.council.choice.no': 'No',
+  'Civ4.council.choice.never':
+    'Never: if it has the votes, it fails, and our cities are unhappy for a while',
+  'Civ4.council.choice.abstain': 'Abstain',
+  'Civ4.council.cast.nation': 'Vote for the {{- nation}}',
+  'Civ4.council.cast.yes': 'Vote yes',
+  'Civ4.council.cast.no': 'Vote no',
+  'Civ4.council.cast.never': 'Defy it',
+  'Civ4.council.cast.abstain': 'Abstain',
+  'Civ4.council.propose.body':
+    'We head the {{- council}}. What do we put to the vote? We vote for whatever we put.',
+  'Civ4.council.propose.in-force':
+    'What’s already in force ends if it’s voted on again and lost.',
+  'Civ4.council.propose.choice': '{{- motion}}',
+  'Civ4.council.propose.choice_again': '{{- motion}} (already in force)',
+  'Civ4.council.propose.nothing': 'Nothing this time',
+  'Civ4.council.propose.put': 'Put it to the vote',
+  'Civ4.council.propose.put-nothing': 'Put nothing',
+});
+
+// How a game of it ends. The United Nations' choice has Civilization III's words, which say the same.
+i18next.addResources('en', 'default', {
+  'GameOver.faith.title': 'A leader of the faithful',
+  'GameOver.faith.body_you':
+    'The Apostolic Palace elects {{leader}} of the {{nation}} to lead the faithful, in {{year}}.',
+  'GameOver.faith.body_known':
+    'The Apostolic Palace elects the leader of the {{winner}} to lead the faithful, in {{year}}.',
+  'GameOver.faith.body_unknown':
+    'The Apostolic Palace elects a leader you never met to lead the faithful, in {{year}}.',
 });

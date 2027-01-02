@@ -53,6 +53,7 @@
     "./lib/carriedOrder": "./lib/carriedOrder.ts",
     "./lib/chapterEnding": "./lib/chapterEnding.ts",
     "./lib/choiceList": "./lib/choiceList.ts",
+    "./lib/choiceSayings": "./lib/choiceSayings.ts",
     "./lib/choices": "./lib/choices.ts",
     "./lib/citizens": "./lib/citizens.ts",
     "./lib/cityKeys": "./lib/cityKeys.ts",

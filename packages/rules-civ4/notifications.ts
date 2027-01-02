@@ -19,12 +19,15 @@ import CityImprovement from '@civ-clone/core-city-improvement/CityImprovement';
 import City from '@civ-clone/core-city/City';
 import FoundedReligion from '@civ-clone/core-religion/FoundedReligion';
 import { GreatGeneral } from '@civ-clone/civ4/unit/Units';
+import Motion from '@civ-clone/base-council/Motion';
+import { Outcome } from '@civ-clone/civ4/councils/lib/sessions';
 import Player from '@civ-clone/core-player/Player';
 import Project from '@civ-clone/civ4/projects/Project';
 import Tile from '@civ-clone/core-world/Tile';
 import { holderOf } from '@civ-clone/core-territory/TileOwner';
 import Unit from '@civ-clone/core-unit/Unit';
 import Wonder from '@civ-clone/core-wonder/Wonder';
+import { voteCalled } from '@civ-clone/civ4/councils/lib/inForce';
 import { defaultGame } from '@civ-clone/core-game/defaultGame';
 import { typeNameOf } from '@civ-clone/core-data-object/DataObject';
 
@@ -114,6 +117,80 @@ export const notifications: NotificationTable = [
             true
           );
     },
+  ],
+  // What a council a person sits in has made of a motion. They've met everybody who sits there.
+  [
+    'council:decided',
+    (
+      ctx: NotificationContext,
+      motion: Motion,
+      { defiedBy, needed, passed, votes, winner }: Outcome,
+      members: Player[]
+    ) => {
+      if (!members.some((member) => ctx.view.owns(member))) {
+        return null;
+      }
+
+      const entry = voteCalled(motion.kind()),
+        gained = votes.reduce(
+          (total, { choice, votes: count }) =>
+            total +
+            (choice ===
+            (entry.secretaryGeneral || entry.victory ? winner : 'yes')
+              ? count
+              : 0),
+          0
+        ),
+        told = {
+          council: motion.council(),
+          count: gained,
+          motion,
+          needed,
+        };
+
+      if (entry.secretaryGeneral || entry.victory) {
+        const election = `Civ4.council.${entry.victory ? 'leader' : 'head'}`;
+
+        // Nobody has stood, or nobody has voted for anybody.
+        return winner === null
+          ? new Notification(`${election}.nobody`, told)
+          : new Notification(
+              `${election}.${passed ? 'chosen' : 'short'}${
+                ctx.view.owns(winner) ? '.ours' : ''
+              }`,
+              { ...told, player: winner }
+            );
+      }
+
+      const ours = defiedBy.some((player) => ctx.view.owns(player));
+
+      return new Notification(
+        `Civ4.council.${
+          passed
+            ? 'carried'
+            : defiedBy.length === 0
+            ? 'lost'
+            : ours
+            ? 'defied.ours'
+            : 'defied'
+        }`,
+        { ...told, ...(defiedBy.length > 0 ? { by: defiedBy[0] } : {}) }
+      );
+    },
+  ],
+  [
+    'council:cancelled',
+    (ctx: NotificationContext, motion: Motion, members: Player[]) =>
+      members.some((member) => ctx.view.owns(member))
+        ? new Notification(
+            'Civ4.council.cancelled',
+            {
+              council: motion.council(),
+              motion,
+            },
+            true
+          )
+        : null,
   ],
   // News to everybody: there are only so many turns left to stop it in.
   [

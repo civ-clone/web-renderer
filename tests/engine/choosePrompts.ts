@@ -834,6 +834,8 @@ const captureWithTalks = async (): Promise<void> => {
           asks(['Writing', 'Pottery', 'Alphabet'], 'research.free-advance'),
           asks([false, true], 'united-nations.hold-election'),
           asks(['Rome', 'Greece', null], 'united-nations.vote'),
+          asks(['yes', 'no', 'abstain'], 'council.vote'),
+          asks(['FreeTrade', null], 'council.propose'),
         ];
 
         goes();
@@ -850,14 +852,25 @@ const captureWithTalks = async (): Promise<void> => {
       };
 
     expect(
-      'waited for outside their own turn, talks are left as theirs to leave or no step taken, an offer is let pass, the Palace is moved, the first advance taken, no election called and nobody voted for',
+      'waited for outside their own turn, talks are left as theirs to leave or no step taken, an offer is let pass, the Palace is moved, the first advance taken, no election called and nobody voted for, and nothing said or put to a council',
       await gone(() => humanClient!.wait(() => false)),
-      ['Terminate', undefined, false, false, true, 'Writing', null, null]
+      [
+        'Terminate',
+        undefined,
+        false,
+        false,
+        true,
+        'Writing',
+        null,
+        null,
+        'abstain',
+        null,
+      ]
     );
     expect(
       'waited for in their own turn, what they are asked waits for them',
       await gone(() => humanClient!.wait(() => true)),
-      Array(8).fill('unsettled')
+      Array(10).fill('unsettled')
     );
 
     humanClient!.wait(() => false);
@@ -887,9 +900,9 @@ const captureWithTalks = async (): Promise<void> => {
       ['Terminate', undefined]
     );
     expect(
-      'and no election is called, nor anybody voted for',
-      played.slice(-2),
-      [null, null]
+      'and no election is called, nor anybody voted for, nor anything said to a council',
+      played.slice(-4),
+      [null, null, 'abstain', null]
     );
   }
 

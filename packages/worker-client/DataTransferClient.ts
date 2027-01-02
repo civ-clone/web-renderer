@@ -664,6 +664,16 @@ export class DataTransferClient extends Client implements IClient {
       return Promise.resolve(null as Answer);
     }
 
+    // What to say to what a council votes on, and what to put to it (Civilization IV): nothing, as either could lose them
+    //  the game, and they're asked again about the next.
+    if (key === 'council.vote') {
+      return Promise.resolve('abstain' as Answer);
+    }
+
+    if (key === 'council.propose') {
+      return Promise.resolve(null as Answer);
+    }
+
     // Which advance to take for nothing (Civilization III): the rules put what they are learning first, then the dearest.
     if (key === 'research.free-advance') {
       return Promise.resolve(meta.choices()[0]!.value() as Answer);

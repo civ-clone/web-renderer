@@ -42,8 +42,13 @@ import { Grassland } from '@civ-clone/civ4/world/Terrains';
 import Player from '@civ-clone/core-player/Player';
 import PlayerWorld from '@civ-clone/core-player-world/PlayerWorld';
 import { Academy } from '@civ-clone/civ4/buildings/Buildings';
-import { Pyramids } from '@civ-clone/civ4/buildings/Wonders';
+import { Pyramids, UnitedNations } from '@civ-clone/civ4/buildings/Wonders';
 import RuleRegistry from '@civ-clone/core-rule/RuleRegistry';
+import { Motion, motions } from '@civ-clone/base-council/Motion';
+import ChoiceMeta from '@civ-clone/core-client/ChoiceMeta';
+import { councils } from '@civ-clone/base-council/Council';
+import { PROPOSE } from '@civ-clone/civ4/councils/lib/kinds';
+import type { Outcome } from '@civ-clone/civ4/councils/lib/sessions';
 import Tile from '@civ-clone/core-world/Tile';
 import { tileOwners } from '@civ-clone/core-territory/TileOwner';
 import { Town } from '@civ-clone/civ4/improvements/TileImprovements';
@@ -641,6 +646,86 @@ const run = async (): Promise<void> => {
     ['World.global-warming.ours', null, null]
   );
 
+  const motion = (kind: string): Motion =>
+      new Motion('Un', kind, 1, { player: them }),
+    decided = (
+      kind: string,
+      passed: boolean,
+      choices: [Player, any, number][],
+      winner: Player | null = null,
+      members = [us, them]
+    ): string | null =>
+      event(
+        'council:decided',
+        motion(kind),
+        {
+          defiedBy: choices
+            .filter(([, choice]) => choice === 'never')
+            .map(([voter]) => voter),
+          needed: 10,
+          passed,
+          possible: 20,
+          votes: choices.map(([voter, choice, votes]) => ({
+            choice,
+            voter,
+            votes,
+          })),
+          winner,
+        } as Outcome,
+        members
+      );
+
+  expect(
+    'what a council has made of a motion is told to those who sit in it',
+    [
+      decided('FreeTrade', true, [[us, 'yes', 12]]),
+      decided('FreeTrade', false, [[us, 'yes', 5]]),
+      decided('FreeTrade', false, [
+        [us, 'yes', 12],
+        [them, 'never', 5],
+      ]),
+      decided('FreeTrade', false, [
+        [them, 'yes', 12],
+        [us, 'never', 5],
+      ]),
+      decided('FreeTrade', true, [[them, 'yes', 12]], null, [them]),
+    ],
+    [
+      'Civ4.council.carried',
+      'Civ4.council.lost',
+      'Civ4.council.defied',
+      'Civ4.council.defied.ours',
+      null,
+    ]
+  );
+  expect(
+    'and whom it has chosen, or nearly',
+    [
+      decided('SecretaryGeneral', true, [[us, us, 12]], us),
+      decided('SecretaryGeneral', true, [[us, them, 12]], them),
+      decided('SecretaryGeneral', false, [[us, us, 2]], us),
+      decided('SecretaryGeneral', false, [[us, them, 2]], them),
+      decided('SecretaryGeneral', false, []),
+      decided('Victory', false, [[us, us, 2]], us),
+    ],
+    [
+      'Civ4.council.head.chosen.ours',
+      'Civ4.council.head.chosen',
+      'Civ4.council.head.short.ours',
+      'Civ4.council.head.short',
+      'Civ4.council.head.nobody',
+      'Civ4.council.leader.short.ours',
+    ]
+  );
+  expect(
+    'and that there’s nothing to vote on any more',
+    [
+      event('council:cancelled', motion('FreeTrade'), [us, them]),
+      event('council:cancelled', motion('FreeTrade'), [them]),
+    ],
+    ['Civ4.council.cancelled', null]
+  );
+
   const launchPad = shipFor(us, defaultGame),
     flightNow = () => flightOf(launchPad);
 
@@ -1148,6 +1233,39 @@ const run = async (): Promise<void> => {
       new OfferRefused('may-not-offer')
     );
     setMinded(us, false);
+
+    // What a council has asked of somebody, in a game loaded with that unanswered.
+    const seat = new UnitedNations(home, rules),
+      council = defaultGame.extension(councils).entries()[0]!,
+      question = new Motion('Un', PROPOSE, defaultGame.turn.value(), {
+        player: us,
+      }),
+      client = defaultGame.clients.getByPlayer(us)!,
+      askedOf: string[] = [];
+
+    let answers = (): void => {};
+
+    council.setHead(us);
+    defaultGame.extension(motions).register(question);
+    (client as any).chooseFromList = (meta: ChoiceMeta<any>) => {
+      askedOf.push(meta.key());
+
+      return new Promise((resolve) => {
+        answers = (): void => resolve(null);
+      });
+    };
+    await civ4Rules.turnQuestions!(us);
+    await civ4Rules.turnQuestions!(us);
+    expect(
+      'a council’s question is asked as a turn’s handed over, once, and the turn doesn’t wait for it',
+      askedOf,
+      ['council.propose']
+    );
+    answers();
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    await civ4Rules.turnQuestions!(us);
+    expect('and not again once it’s answered', askedOf.length, 1);
+    seat.destroy();
   }
 
   expect(

@@ -34,6 +34,7 @@ import notifications from './notifications';
 import { attitudeLevel } from '@civ-clone/civ4/diplomacy/lib/attitude';
 import { hasDeals } from '@civ-clone/civ4/diplomacy/lib/trading';
 import { hasMet } from '@civ-clone/civ4/diplomacy/lib/hasMet';
+import { askPerson } from '@civ-clone/civ4/councils/lib/sessions';
 import { isComputer } from '@civ-clone/civ4/diplomacy/lib/isComputer';
 import {
   goToWar,
@@ -43,6 +44,7 @@ import {
 import City from '@civ-clone/core-city/City';
 import CityImprovement from '@civ-clone/core-city-improvement/CityImprovement';
 import CompleteProduction from '@civ-clone/base-treasury/PlayerActions/CompleteProduction';
+import Player from '@civ-clone/core-player/Player';
 import SellImprovement from '@civ-clone/base-treasury/PlayerActions/SellImprovement';
 import Unit from '@civ-clone/core-unit/Unit';
 import Wonder from '@civ-clone/core-wonder/Wonder';
@@ -136,7 +138,14 @@ export const civ4Rules: WorkerRules = {
   conquestBonus: () => null,
   scoreContext: () => 'civ4',
   difficultyLevel: (difficulties) => (difficulties.get() ?? Noble).level(),
-  rating: (score) => ({ rating: score, famousLeader: null }),
+  // What a council wants of them, for a game loaded again with that unanswered: whoever is being asked isn't asked twice.
+  //  Saying nothing is an answer too, so their turn doesn't wait for one.
+  turnQuestions: async (player: Player): Promise<void> => {
+    askPerson(player, defaultGame).catch(console.error);
+  },
+  // Its scores are many times any other game's, and it says nothing of what one's as good as: set beside theirs in the
+  //  Hall of Fame, as anything with a rating is, one would always come first.
+  rating: () => null,
   needsFuel: () => false,
   // What another person feels isn't the game's to say.
   attitude: (holder, toward) =>
