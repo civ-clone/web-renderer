@@ -18,6 +18,7 @@ i18next.addResources('en', 'default', {
   'ChoiceWindow.Build.gold-per-turn': 'Gold per turn',
   'ChoiceWindow.Build.defence': 'Defense',
   'ChoiceWindow.Build.group.improvement': 'City Improvements',
+  'ChoiceWindow.Build.group.project': 'Projects',
   'ChoiceWindow.Build.group.spaceship': 'Spaceship Parts',
   'ChoiceWindow.Build.group.unit': 'Units',
   'ChoiceWindow.Build.group.wonder': 'Wonders of the World',

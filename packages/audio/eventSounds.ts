@@ -148,6 +148,7 @@ export const notificationTune = (
     case 'City.building-complete.unit':
     case 'City.building-complete.unit-again':
     case 'City.building-complete.city-improvement':
+    case 'City.building-complete.other':
     case 'City.building-complete.spaceship-part':
       return tunes.buildingComplete;
 

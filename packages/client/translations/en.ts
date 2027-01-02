@@ -514,6 +514,7 @@ i18next.addResources('en', 'default', {
     'Choose your government again? You chose it this turn, so you can change your mind at once, with no Anarchy.',
   'Actions.Revolution.title': 'Revolution',
   'Actions.ShowCity.label': '$t(Generic.view-city)',
+  'Actions.Spaceship.arrives-in': 'Arrives in',
   'Actions.Spaceship.chance-of-success': 'Chance of success',
   'Actions.Spaceship.energy': 'Energy',
   'Actions.Spaceship.flight-time': 'Flight time',

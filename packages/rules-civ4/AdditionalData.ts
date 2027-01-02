@@ -2,6 +2,7 @@ import AdditionalData from '@civ-clone/core-data-object/AdditionalData';
 import City from '@civ-clone/core-city/City';
 import type { PeopleOrders } from '@civ-clone/ui-protocol/peopleOrders';
 import { ConstructBuilding } from '@civ-clone/civ4/great-people/Actions/ConstructBuilding';
+import Spaceship from '@civ-clone/core-spaceship/Spaceship';
 import SpreadReligion from '@civ-clone/core-religion/SpreadReligion';
 import { LeadUnit } from '@civ-clone/civ4/great-people/Actions/LeadUnit';
 import {
@@ -10,6 +11,7 @@ import {
   shareOf,
   unrestIn,
 } from '@civ-clone/civ4/culture/lib/cityCulture';
+import { flightTurns, turnsLeft } from '@civ-clone/civ4/projects/lib/ship';
 import { hasMet } from '@civ-clone/civ4/diplomacy/lib/hasMet';
 import { canDraft } from '@civ-clone/civ4/civics/lib/draft';
 import { citizensToHurry } from '@civ-clone/civ4/civics/lib/hurry';
@@ -71,10 +73,19 @@ const choices = (): AdditionalData[] => [
   ),
 ];
 
+/** A ship's flight, in turns. */
+export const flightOf = (
+  spaceship: Spaceship
+): { turns: number; left: number | null } => ({
+  turns: flightTurns(spaceship),
+  left: turnsLeft(spaceship, defaultGame),
+});
+
 export const additionalData = (): AdditionalData[] => [
   ...choices(),
   new AdditionalData(City, 'heritage', heritageOf),
   new AdditionalData(City, 'peopleOrders', peopleOrdersOf),
+  new AdditionalData(Spaceship, 'flight', flightOf),
 ];
 
 export default additionalData;

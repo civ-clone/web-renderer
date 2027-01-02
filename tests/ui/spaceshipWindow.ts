@@ -151,6 +151,29 @@ const run = async (): Promise<void> => {
     ]
   );
 
+  // Civilization IV's.
+  const flights = [
+    { turns: 12, left: null },
+    { turns: 12, left: 1 },
+  ].map((flight) => {
+    const opened = openSpaceshipWindow(
+        ship({ flight, launched: flight.left !== null }),
+        transport,
+        true
+      ),
+      [, facts] = lists(opened.element());
+
+    opened.close();
+
+    return facts![1];
+  });
+
+  expect(
+    'a flight that’s counted in turns says how many it takes, and then how many are left',
+    flights,
+    ['Flight time: 12 turns', 'Arrives in: 1 turn']
+  );
+
   launch(civ1Element).click();
 
   expect('and with the action offered, Launch sends it', sent, [
