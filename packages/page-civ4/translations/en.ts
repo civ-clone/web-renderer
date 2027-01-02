@@ -721,15 +721,15 @@ i18next.addResources('en', 'notification', {
   'Civ4.spaceship-launched.title': 'A spaceship has left',
   'Civ4.spaceship-launched.body_one': `The spaceship of the ${nation(
     'player'
-  )} arrives at Alpha Centauri in {{count, number}} turn, in {{year, number(useGrouping: false)}}. Taking their capital would stop it.`,
+  )} is due at Alpha Centauri in {{count, number}} turn, in {{year, number(useGrouping: false)}}. Taking their capital would stop it.`,
   'Civ4.spaceship-launched.body_other': `The spaceship of the ${nation(
     'player'
-  )} arrives at Alpha Centauri in {{count, number}} turns, in {{year, number(useGrouping: false)}}. Taking their capital would stop it.`,
+  )} is due at Alpha Centauri in {{count, number}} turns, in {{year, number(useGrouping: false)}}. Taking their capital would stop it.`,
   'Civ4.spaceship-launched.unmet.title': 'A spaceship has left',
   'Civ4.spaceship-launched.unmet.body_one':
-    'The spaceship of a civilization we have never met arrives at Alpha Centauri in {{count, number}} turn, in {{year, number(useGrouping: false)}}.',
+    'The spaceship of a civilization we have never met is due at Alpha Centauri in {{count, number}} turn, in {{year, number(useGrouping: false)}}.',
   'Civ4.spaceship-launched.unmet.body_other':
-    'The spaceship of a civilization we have never met arrives at Alpha Centauri in {{count, number}} turns, in {{year, number(useGrouping: false)}}.',
+    'The spaceship of a civilization we have never met is due at Alpha Centauri in {{count, number}} turns, in {{year, number(useGrouping: false)}}.',
   'Civ4.spaceship-lost.unmet.title': 'A spaceship is lost',
   'Civ4.spaceship-lost.unmet.body':
     'The spaceship of a civilization we have never met will not reach Alpha Centauri.',

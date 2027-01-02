@@ -27,9 +27,9 @@ i18next.addResources('en-GB', 'notification', {
   'Civ4.project-completed.unmet.body':
     'A civilisation we have never met has completed $t(city:Improvement.{{project}}.name).',
   'Civ4.spaceship-launched.unmet.body_one':
-    'The spaceship of a civilisation we have never met arrives at Alpha Centauri in {{count, number}} turn, in {{year, number(useGrouping: false)}}.',
+    'The spaceship of a civilisation we have never met is due at Alpha Centauri in {{count, number}} turn, in {{year, number(useGrouping: false)}}.',
   'Civ4.spaceship-launched.unmet.body_other':
-    'The spaceship of a civilisation we have never met arrives at Alpha Centauri in {{count, number}} turns, in {{year, number(useGrouping: false)}}.',
+    'The spaceship of a civilisation we have never met is due at Alpha Centauri in {{count, number}} turns, in {{year, number(useGrouping: false)}}.',
   'Civ4.spaceship-lost.unmet.body':
     'The spaceship of a civilisation we have never met will not reach Alpha Centauri.',
 });

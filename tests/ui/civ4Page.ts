@@ -261,8 +261,8 @@ const said = (lines: ShownLine[]): unknown[] =>
       'Apollo Program is the work of the Arabs, in Xi’an & co.',
       'A civilization we have never met has completed The Internet.',
       'Our spaceship is on its way to Alpha Centauri, and arrives in 10 turns, in 1985. It’s lost if our capital is.',
-      'The spaceship of the Arabs arrives at Alpha Centauri in 1 turn, in 1985. Taking their capital would stop it.',
-      'The spaceship of a civilization we have never met arrives at Alpha Centauri in 12 turns, in 1985.',
+      'The spaceship of the Arabs is due at Alpha Centauri in 1 turn, in 1985. Taking their capital would stop it.',
+      'The spaceship of a civilization we have never met is due at Alpha Centauri in 12 turns, in 1985.',
     ]
   );
   expect(
