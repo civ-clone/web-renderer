@@ -127,12 +127,13 @@ const report = (game: string): void => {
         ruled = (open: (typeof Interim)[]): Game =>
           ({
             rules: defaultGame.rules,
-            playerGovernments: {
-              getByPlayer: () => ({
+            playerGovernments: [
+              {
                 available: () => open,
                 is: (Item: unknown) => Item === Current,
-              }),
-            },
+                player: () => person,
+              },
+            ],
           } as unknown as Game),
         // The action as the page knows it, by its class's name.
         actions = [
