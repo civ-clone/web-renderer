@@ -16,6 +16,9 @@ importers:
       '@civ-clone/base-agreement-ends-at-war':
         specifier: ^0.1.0
         version: 0.1.0
+      '@civ-clone/base-attitude':
+        specifier: ^0.1.0
+        version: 0.1.0
       '@civ-clone/base-barbarians':
         specifier: ^0.1.2
         version: 0.1.2
@@ -638,8 +641,8 @@ importers:
         specifier: github:civ-clone/civ3-asset-extractor
         version: https://codeload.github.com/civ-clone/civ3-asset-extractor/tar.gz/e9e596d32392c8c6c02c00f4beaa6f05f5d53a66
       '@civ-clone/civ4':
-        specifier: github:civ-clone/civ4#736b34d9a1eaa675b27e31b81f67128085531f8c
-        version: https://codeload.github.com/civ-clone/civ4/tar.gz/736b34d9a1eaa675b27e31b81f67128085531f8c(c4586526b3fd91a85585249949b2d76b)
+        specifier: github:civ-clone/civ4#60278dcdd58abf3768f1c337f99435973b0f251f
+        version: https://codeload.github.com/civ-clone/civ4/tar.gz/60278dcdd58abf3768f1c337f99435973b0f251f(072637ebc3ffe549cb77caa2b30d807b)
       '@civ-clone/civilizations':
         specifier: github:civ-clone/plugin-civilizations#92f4593fc741c572a78abb58ea6eab823f04fc14&path:/packages/civilizations
         version: https://codeload.github.com/civ-clone/plugin-civilizations/tar.gz/92f4593fc741c572a78abb58ea6eab823f04fc14#path:/packages/civilizations(a1701f7ec69b23f73cd355454de5d7ee)
@@ -1815,6 +1818,9 @@ packages:
 
   '@civ-clone/base-agreement-ends-at-war@0.1.0':
     resolution: {integrity: sha512-Vc65uY4zQ513Qf3uUtqSip8JLhQ68fJa8AzMqTeKX+VLKA223EccRZzjYbHZUqZhsKqwJcCmhJLHjuzvYSsReA==}
+
+  '@civ-clone/base-attitude@0.1.0':
+    resolution: {integrity: sha512-cTOypMbexU4IUOUeUEtamFTd9JeIGSFkG4svjFDUDudbkdvwIKBFAlom0eM/+w5SnXpr47xfmEcmC5BzJsQC/w==}
 
   '@civ-clone/base-barbarians@0.1.2':
     resolution: {integrity: sha512-6iCvDaRxLPL47O6A1RoAz62m41kCkF5UpAy0Prp44jvKvnUFbG7UHlIK1mJg0xUThMHYKc0O5M7cpeMg44IFRA==}
@@ -4528,10 +4534,12 @@ packages:
       '@civ-clone/library-unit': ^0.1.19
       '@civ-clone/library-world': ^0.1.0
 
-  '@civ-clone/civ4@https://codeload.github.com/civ-clone/civ4/tar.gz/736b34d9a1eaa675b27e31b81f67128085531f8c':
-    resolution: {gitHosted: true, integrity: sha512-Ey8NzH4I6zcnv9ES+F0K4R8CFAp3g7VxhNoX0wNmrYCFmN68hQP99miXFytan/f4u5uqmCxAgge2sD7CweuStg==, tarball: https://codeload.github.com/civ-clone/civ4/tar.gz/736b34d9a1eaa675b27e31b81f67128085531f8c}
+  '@civ-clone/civ4@https://codeload.github.com/civ-clone/civ4/tar.gz/60278dcdd58abf3768f1c337f99435973b0f251f':
+    resolution: {gitHosted: true, integrity: sha512-RB3S2Hf6NaIsI88Y8Pq+NhVDy6ABQ2GxAWZA6rpYQXj+k0q0aGxHfD4k7Hmcpk23E9Zz50HjPGn7JNOOd2wj8Q==, tarball: https://codeload.github.com/civ-clone/civ4/tar.gz/60278dcdd58abf3768f1c337f99435973b0f251f}
     version: 0.1.0
     peerDependencies:
+      '@civ-clone/base-agreement-ends-at-war': ^0.1.0
+      '@civ-clone/base-attitude': ^0.1.0
       '@civ-clone/base-barbarians': ^0.1.2
       '@civ-clone/base-city-auto-build': ^0.1.0
       '@civ-clone/base-city-happiness-status': ^0.1.1
@@ -4774,6 +4782,7 @@ packages:
       '@civ-clone/base-wonder-unitednations': ^0.1.0
       '@civ-clone/base-world-start': ^0.1.2
       '@civ-clone/base-yield-culture': ^0.1.0
+      '@civ-clone/core-agreement': ^0.1.0
       '@civ-clone/core-ai-client': ^0.1.3
       '@civ-clone/core-city': ^0.1.31
       '@civ-clone/core-city-build': ^0.1.29
@@ -4783,6 +4792,7 @@ packages:
       '@civ-clone/core-civilization': ^0.1.11
       '@civ-clone/core-client': ^0.1.4
       '@civ-clone/core-data-object': ^0.1.20
+      '@civ-clone/core-deal': ^0.1.2
       '@civ-clone/core-difficulty': ^0.1.0
       '@civ-clone/core-diplomacy': ^0.1.11
       '@civ-clone/core-engine': ^0.1.6
@@ -7095,6 +7105,14 @@ snapshots:
       '@civ-clone/core-game': 0.1.20
       '@civ-clone/core-player': 0.1.10
       '@civ-clone/core-rule': 0.1.15
+
+  '@civ-clone/base-attitude@0.1.0':
+    dependencies:
+      '@civ-clone/core-diplomacy': 0.1.11
+      '@civ-clone/core-game': 0.1.20
+      '@civ-clone/core-player': 0.1.10
+      '@civ-clone/core-rule': 0.1.15
+      '@civ-clone/core-turn-based-game': 0.1.11
 
   '@civ-clone/base-barbarians@0.1.2':
     dependencies:
@@ -13529,8 +13547,10 @@ snapshots:
       '@civ-clone/library-unit': 0.1.19(@civ-clone/core-unit-promotion@0.1.3(@civ-clone/core-rule@0.1.15)(@civ-clone/core-unit-improvement@0.1.4)(@civ-clone/core-unit@0.1.43)(@civ-clone/core-yield@0.1.6))
       '@civ-clone/library-world': 0.1.0
 
-  '@civ-clone/civ4@https://codeload.github.com/civ-clone/civ4/tar.gz/736b34d9a1eaa675b27e31b81f67128085531f8c(c4586526b3fd91a85585249949b2d76b)':
+  '@civ-clone/civ4@https://codeload.github.com/civ-clone/civ4/tar.gz/60278dcdd58abf3768f1c337f99435973b0f251f(072637ebc3ffe549cb77caa2b30d807b)':
     dependencies:
+      '@civ-clone/base-agreement-ends-at-war': 0.1.0
+      '@civ-clone/base-attitude': 0.1.0
       '@civ-clone/base-barbarians': 0.1.2
       '@civ-clone/base-city-auto-build': 0.1.0
       '@civ-clone/base-city-happiness-status': 0.1.1
@@ -13773,6 +13793,7 @@ snapshots:
       '@civ-clone/base-wonder-unitednations': 0.1.1
       '@civ-clone/base-world-start': 0.1.2
       '@civ-clone/base-yield-culture': https://codeload.github.com/civ-clone/plugin-culture/tar.gz/c37c82616526d797e142a5fe735540dc86f3f4ac#path:/packages/base-yield-culture(@civ-clone/core-city@0.1.31)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-yield@0.1.6)
+      '@civ-clone/core-agreement': 0.1.0
       '@civ-clone/core-ai-client': 0.1.3
       '@civ-clone/core-city': 0.1.31
       '@civ-clone/core-city-build': 0.1.29
@@ -13782,6 +13803,7 @@ snapshots:
       '@civ-clone/core-civilization': 0.1.11
       '@civ-clone/core-client': 0.1.4
       '@civ-clone/core-data-object': 0.1.20
+      '@civ-clone/core-deal': 0.1.2
       '@civ-clone/core-difficulty': 0.1.0
       '@civ-clone/core-diplomacy': 0.1.11
       '@civ-clone/core-engine': 0.1.6

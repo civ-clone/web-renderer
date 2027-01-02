@@ -5,6 +5,15 @@
 import { advanceTable } from '@civ-clone/civ4/science/advanceTable';
 import Attack from '@civ-clone/base-unit-action-attack/Attack';
 import { Attack as RulesAttack } from '@civ-clone/civ4/unit/Actions';
+import { Aztec, Roman } from '@civ-clone/civ4/civilizations/Civilizations';
+import { Forum, Marketplace } from '@civ-clone/civ4/buildings/Buildings';
+import {
+  JaguarWarrior,
+  Praetorian,
+  Swordman,
+  Warrior,
+} from '@civ-clone/civ4/unit/Units';
+import { defaultGame } from '@civ-clone/core-game/defaultGame';
 import { civ4Rules } from '@civ-clone/ui-rules-civ4';
 import { pluginSets } from '../../src/js/pluginSets';
 
@@ -67,6 +76,62 @@ expect(
   civ4Rules.difficultyLevel?.({ get: () => null } as never),
   3
 );
+
+{
+  const by = (Civilization: new () => unknown) =>
+      ({ civilization: () => new Civilization() } as never),
+    may = (player: never, ...items: unknown[]): boolean[] =>
+      items.map((item) => civ4Rules.buildableBy!(item as never, player));
+
+  expect(
+    'each civilization has its own units and buildings, in place of everybody’s, and nobody else’s',
+    [
+      may(
+        by(Roman),
+        Praetorian,
+        Swordman,
+        JaguarWarrior,
+        Warrior,
+        Forum,
+        Marketplace
+      ),
+      may(
+        by(Aztec),
+        Praetorian,
+        Swordman,
+        JaguarWarrior,
+        Warrior,
+        Forum,
+        Marketplace
+      ),
+    ],
+    [
+      [true, false, false, true, true, false],
+      [false, false, true, true, false, true],
+    ]
+  );
+}
+
+{
+  // Five people, two of them specialists, and a third specialist who's none of them.
+  const city = {
+      ruleRegistry: () => ({ process: () => [1] }),
+      yields: () => [],
+    },
+    growth = { city: () => city, size: () => 5 };
+
+  defaultGame.cityGrowth.getByCity = () => growth as never;
+  expect(
+    'whoever a city has besides its own people takes nobody from those content',
+    civ4Rules.citizenMoods(
+      growth as never,
+      {
+        getByCity: () => [{}, {}, {}],
+      } as never
+    ),
+    [0, 3, 0]
+  );
+}
 
 finished = true;
 

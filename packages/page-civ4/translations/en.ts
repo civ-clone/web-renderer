@@ -401,3 +401,19 @@ i18next.addResources('en', 'default', {
   'City.Specialist.Priest': 'Priest',
   'City.Specialist.SpySpecialist': 'Spy',
 });
+
+// What each part of the score counts, under its rules (`scoreContext`), each named before that as `page-civ3`'s are.
+i18next.addResources('en', 'default', {
+  'CivilizationScoreReport.term.citizens': 'Citizens',
+  'CivilizationScoreReport.term.citizens.detail_civ4':
+    'Your share of all the people the world could feed: 5,000 for the whole of it',
+  'CivilizationScoreReport.term.land': 'Land',
+  'CivilizationScoreReport.term.land.detail_civ4':
+    'Your share of all the land there is: 2,000 for the whole of it',
+  'CivilizationScoreReport.term.advances': 'Advances',
+  'CivilizationScoreReport.term.advances.detail_civ4':
+    'Your share of all there is to learn, later advances counting for more: 2,000 for the whole of it',
+  'CivilizationScoreReport.term.wonders': 'Wonders',
+  'CivilizationScoreReport.term.wonders.detail_civ4':
+    'Your share of every Wonder there is, national ones included: 1,000 for them all',
+});

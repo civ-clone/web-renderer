@@ -81,17 +81,19 @@ const renderDetails = ({
           city: t('Generic.city-name', capital),
         })
   ),
-  line(
-    t('IntelligenceReport.government', {
-      government:
-        government === null
-          ? t('IntelligenceReport.unknown')
-          : t(`${government}.name`, {
+  // None where the rules have no governments, as Civilization IV has civics instead.
+  ...(government === null
+    ? []
+    : [
+        line(
+          t('IntelligenceReport.government', {
+            government: t(`${government}.name`, {
               defaultValue: government,
               ns: 'government',
             }),
-    })
-  ),
+          })
+        ),
+      ]),
   // The Gold icon after the amount, rather than a `$` (#683).
   s(`<p>${t('IntelligenceReport.treasury', { gold })} </p>`, yieldIcon('Gold')),
   line(t('IntelligenceReport.military', { count: units })),

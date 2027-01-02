@@ -787,6 +787,7 @@
   },
   "dependencies": {
     "@civ-clone/base-agreement-ends-at-war": "^0.1.0",
+    "@civ-clone/base-attitude": "^0.1.0",
     "@civ-clone/base-barbarians": "^0.1.2",
     "@civ-clone/base-battle": "^0.1.1",
     "@civ-clone/base-city-auto-build": "^0.1.0",
@@ -994,7 +995,7 @@
     "@civ-clone/civ2-world": "github:civ-clone/civ2-world",
     "@civ-clone/civ3": "github:civ-clone/civ3#0bfcf962d9351390e6487016390e0ccd11dbedac",
     "@civ-clone/civ3-asset-extractor": "github:civ-clone/civ3-asset-extractor",
-    "@civ-clone/civ4": "github:civ-clone/civ4#736b34d9a1eaa675b27e31b81f67128085531f8c",
+    "@civ-clone/civ4": "github:civ-clone/civ4#60278dcdd58abf3768f1c337f99435973b0f251f",
     "@civ-clone/civilizations": "github:civ-clone/plugin-civilizations#92f4593fc741c572a78abb58ea6eab823f04fc14&path:/packages/civilizations",
     "@civ-clone/civilizations-civ1": "github:civ-clone/plugin-civilizations#92f4593fc741c572a78abb58ea6eab823f04fc14&path:/packages/civilizations-civ1",
     "@civ-clone/civilizations-civ2": "github:civ-clone/plugin-civilizations#92f4593fc741c572a78abb58ea6eab823f04fc14&path:/packages/civilizations-civ2",

@@ -64,6 +64,7 @@ import * as Civ4TileImprovements from '@civ-clone/civ4/improvements/TileImprovem
 import * as Civ4UnitActions from '@civ-clone/civ4/unit/Actions';
 import * as Civ4Units from '@civ-clone/civ4/unit/Units';
 import * as Civ4UnitsBusy from '@civ-clone/civ4/unit/Busy';
+import { TERMS as SCORE_TERMS } from '@civ-clone/civ4/score/lib/score';
 import * as Civ4Wonders from '@civ-clone/civ4/buildings/Wonders';
 import * as WorldCivilizations from '@civ-clone/civilizations/Civilizations';
 import * as WorldLeaders from '@civ-clone/civilizations/Leaders';
@@ -203,6 +204,12 @@ const kinds: [string, string, (name: string) => string[], Classes[]][] = [
     [Civ1Terrains, Civ2Terrains, Civ3Terrains, Civ4Terrains],
   ],
   [
+    'what a unit is at',
+    'unit',
+    (name) => [`Busy.${name}.name`],
+    [Civ4UnitsBusy],
+  ],
+  [
     'terrain feature',
     'world',
     (name) => [`Feature.${name}.name`],
@@ -270,17 +277,24 @@ const kinds: [string, string, (name: string) => string[], Classes[]][] = [
     );
   });
 
-  // Each part of Civilization III's score has a name, and its own account of what it counts.
-  ['land', 'citizens', 'future-technology', 'victory'].forEach((term) =>
-    ['', '.detail_civ3'].forEach((ending) => {
-      const key = `CivilizationScoreReport.term.${term}${ending}`;
+  // Each part of Civilization III's and IV's scores has a name, and its own account of what it counts.
+  (
+    [
+      ['civ3', ['land', 'citizens', 'future-technology', 'victory']],
+      ['civ4', SCORE_TERMS],
+    ] as [string, readonly string[]][]
+  ).forEach(([set, terms]) =>
+    terms.forEach((term) =>
+      ['', `.detail_${set}`].forEach((ending) => {
+        const key = `CivilizationScoreReport.term.${term}${ending}`;
 
-      checks++;
+        checks++;
 
-      if (!i18next.exists(key, { ns: 'default', lng: 'en' })) {
-        failures.push(`score's ${term}: no default:${key} in en`);
-      }
-    })
+        if (!i18next.exists(key, { ns: 'default', lng: 'en' })) {
+          failures.push(`score's ${term}: no default:${key} in en`);
+        }
+      })
+    )
   );
 
   finished = true;

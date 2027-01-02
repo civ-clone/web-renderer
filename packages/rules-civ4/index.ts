@@ -15,11 +15,20 @@ import {
   WorkerRules,
 } from '@civ-clone/ui-worker-client/workerRules';
 import City from '@civ-clone/core-city/City';
+import CityImprovement from '@civ-clone/core-city-improvement/CityImprovement';
 import CompleteProduction from '@civ-clone/base-treasury/PlayerActions/CompleteProduction';
 import SellImprovement from '@civ-clone/base-treasury/PlayerActions/SellImprovement';
+import Unit from '@civ-clone/core-unit/Unit';
 import Wonder from '@civ-clone/core-wonder/Wonder';
-import { buildingTable } from '@civ-clone/civ4/buildings/buildingTable';
+import {
+  buildingTable,
+  knownBuilding,
+} from '@civ-clone/civ4/buildings/buildingTable';
 import { defaultGame } from '@civ-clone/core-game/defaultGame';
+import { freeSpecialists } from '@civ-clone/base-city-lifecycle/lib/assignWorkers';
+import { knownUnit } from '@civ-clone/civ4/unit/unitTable';
+import { unitFor } from '@civ-clone/civ4/unit/lib/training';
+import { versionFor } from '@civ-clone/civ4/buildings/lib/buildings';
 import { Noble } from '@civ-clone/civ4/difficulty/Difficulties';
 import { reduceYield } from '@civ-clone/core-yield/lib/reduceYields';
 import { wonderHistory } from '@civ-clone/base-wonder/lib/wonderHistory';
@@ -52,8 +61,18 @@ export const civ4Rules: WorkerRules = {
   autoBuild: (cityBuild, rules) => {
     autoBuild(cityBuild, rules, improvementsOnly);
   },
+  // Each civilization has its own version of a unit or two, and of a building, in place of everybody's.
+  buildableBy: (item, player) => {
+    const unit = knownUnit(item as typeof Unit),
+      building = knownBuilding(item as typeof CityImprovement);
+
+    return unit !== null
+      ? unitFor(player, unit.entry.class) === unit
+      : building === null || versionFor(player, building.kind) === building;
+  },
   citizenMoods: (cityGrowth, specialists) => {
-    const angry = angryIn(cityGrowth.city());
+    const city = cityGrowth.city(),
+      angry = angryIn(city);
 
     return [
       angry,
@@ -61,7 +80,11 @@ export const civ4Rules: WorkerRules = {
         0,
         cityGrowth.size() -
           angry -
-          specialists.getByCity(cityGrowth.city()).length
+          // Those a civic or a wonder gives it are none of its people.
+          Math.max(
+            0,
+            specialists.getByCity(city).length - freeSpecialists(city)
+          )
       ),
       0,
     ];
