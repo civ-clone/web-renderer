@@ -11,6 +11,7 @@ import Player from '@civ-clone/core-player/Player';
 import PlayerAction from '@civ-clone/core-player/PlayerAction';
 import { defaultGame } from '@civ-clone/core-game/defaultGame';
 import { isScenarioGame } from './scenarioGame';
+import { governmentOf } from './governmentOf';
 import playerStandIn from './playerStandIn';
 import { revolutionTerms } from '@civ-clone/base-government-change/lib/terms';
 
@@ -23,16 +24,14 @@ export const hasGovernmentToChoose = (
   game: Game = defaultGame
 ): boolean => {
   const Interim = revolutionTerms(game.rules)?.Interim,
-    government = game.playerGovernments.getByPlayer(player);
+    government = governmentOf(player, game.playerGovernments);
 
-  return government
-    .available()
-    .some(
-      (Available) =>
-        !government.is(Available) &&
-        Available !== Interim &&
-        !(Interim !== undefined && Available.prototype instanceof Interim)
-    );
+  return (government?.available() ?? []).some(
+    (Available) =>
+      !government!.is(Available) &&
+      Available !== Interim &&
+      !(Interim !== undefined && Available.prototype instanceof Interim)
+  );
 };
 
 // Whether `action` is the one that starts a revolution, by its class's name or that of one it is made from, as the

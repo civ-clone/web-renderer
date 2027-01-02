@@ -219,7 +219,9 @@ export class UIStressRunner {
   }
 
   private chooseGovernment(action: PlayerAction, turn: number): boolean {
-    const playerGovernment = action.value as GameData['player']['government'];
+    const playerGovernment = action.value as NonNullable<
+      GameData['player']['government']
+    >;
 
     if (!playerGovernment.available.length) {
       return false;
@@ -240,7 +242,7 @@ export class UIStressRunner {
   private startRevolution(action: PlayerAction): boolean {
     this.#transport.send('action', {
       name: 'Revolution',
-      id: (action.value as GameData['player']['government']).id,
+      id: (action.value as NonNullable<GameData['player']['government']>).id,
     });
 
     return true;

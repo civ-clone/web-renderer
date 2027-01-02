@@ -32,6 +32,7 @@ import {
   PopulationUnhappiness,
   Production,
 } from '@civ-clone/library-city/Yields';
+import { governmentOf } from './governmentOf';
 import { Despotism } from '@civ-clone/library-government/Governments';
 import Game from '@civ-clone/core-game/Game';
 import Government from '@civ-clone/core-government/Government';
@@ -328,10 +329,11 @@ const betterGovernment = ({
   strategies,
 }: Chamber): typeof Government | null => {
   const terms = revolutionTerms(game.rules),
-    playerGovernment = game.playerGovernments.getByPlayer(player);
+    playerGovernment = governmentOf(player, game.playerGovernments);
 
   if (
     terms === null ||
+    playerGovernment === null ||
     playerGovernment.is(terms.Interim) ||
     pendingRevolution(terms.key, playerGovernment, game.pendingEffects) !== null
   ) {

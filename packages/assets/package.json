@@ -12,6 +12,7 @@
     "./AssetStore": "./AssetStore.ts",
     "./components/lib/buildingIcon": "./components/lib/buildingIcon.ts",
     "./components/lib/corruptionIcon": "./components/lib/corruptionIcon.ts",
+    "./lib/aliasRows": "./lib/aliasRows.ts",
     "./lib/citySprite": "./lib/citySprite.ts",
     "./lib/drawnArea": "./lib/drawnArea.ts",
     "./lib/getPreloadedImage": "./lib/getPreloadedImage.ts",

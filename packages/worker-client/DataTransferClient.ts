@@ -24,6 +24,7 @@ import { instance as additionalDataRegistryInstance } from '@civ-clone/core-data
 import Government from '@civ-clone/core-government/Government';
 import PlayerGovernment from '@civ-clone/core-government/PlayerGovernment';
 import { revolutionTerms } from '@civ-clone/base-government-change/lib/terms';
+import { governmentOf } from './lib/governmentOf';
 import { defaultTopCitiesLimit } from './lib/topCities';
 import {
   TopCitiesRow,
@@ -171,16 +172,18 @@ export class DataTransferClient extends Client implements IClient {
           return terms !== null && government instanceof terms.Interim;
         },
         governmentChoiceDue: (player: Player): boolean => {
-          const playerGovernment =
-            playerGovernmentRegistryInstance.getByPlayer(player);
+          const playerGovernment = governmentOf(player);
 
-          return additionalDataRegistryInstance
-            .getByType(PlayerGovernment)
-            .some(
-              (additionalData) =>
-                additionalData.key() === 'anarchyTurns' &&
-                additionalData.data(playerGovernment) === 0
-            );
+          return (
+            playerGovernment !== null &&
+            additionalDataRegistryInstance
+              .getByType(PlayerGovernment)
+              .some(
+                (additionalData) =>
+                  additionalData.key() === 'anarchyTurns' &&
+                  additionalData.data(playerGovernment) === 0
+              )
+          );
         },
         civilizationScore: () => this.civilizationScore(),
         handleAction: (...args: any[]) => this.handleAction(...args),

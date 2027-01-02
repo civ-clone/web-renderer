@@ -1,3 +1,7 @@
+import {
+  aliasesFor,
+  groundAliasesFor,
+} from '@civ-clone/ui-assets/lib/aliasRows';
 import { SpriteAliases } from '@civ-clone/ui-assets/lib/pluginArt';
 
 // What stands in for the units and resources of Civilization III that a pack has no picture of, until its own art is
@@ -63,60 +67,12 @@ const units: [string, ...string[]][] = [
   ground: [string, ...string[]][] = [
     ['desert', 'FloodPlain'],
     ['mountains', 'Volcano'],
-  ],
-  // Each grid's edges, and what its packs put between two of them.
-  grids: [string[], string][] = [
-    [['n', 'e', 's', 'w'], ''],
-    [['ne', 'se', 'sw', 'nw'], '-'],
-    [['ne', 'e', 'se', 'sw', 'w', 'nw'], '-'],
-  ],
-  // Every choice of `edges`, in order.
-  choices = (edges: string[]): string[][] =>
-    edges.reduce<string[][]>(
-      (chosen, edge) => [...chosen, ...chosen.map((some) => [...some, edge])],
-      [[]]
-    ),
-  // The end of the name of each picture of a terrain.
-  endings = [
-    ...new Set([
-      ...grids.flatMap(([edges, join]) =>
-        choices(edges).map((some) =>
-          some.length === 0 ? '' : `_${some.join(join)}`
-        )
-      ),
-      '_v1',
-      '_v2',
-      '_flavour_1',
-      '_flavour_2',
-    ]),
   ];
-
-const aliasesFor = (
-  directory: string,
-  rows: [string, ...string[]][]
-): SpriteAliases =>
-  Object.fromEntries(
-    rows.flatMap(([target, ...names]) =>
-      names.map((name) => [
-        `${directory}/${name.toLowerCase()}`,
-        `${directory}/${target}`,
-      ])
-    )
-  );
 
 export const spriteAliasesOfCiv3: SpriteAliases = {
   ...aliasesFor('units', units),
   ...aliasesFor('terrain', terrain),
-  ...Object.fromEntries(
-    ground.flatMap(([target, ...names]) =>
-      names.flatMap((name) =>
-        endings.map((ending) => [
-          `terrain/${name.toLowerCase()}${ending}`,
-          `terrain/${target}${ending}`,
-        ])
-      )
-    )
-  ),
+  ...groundAliasesFor(ground),
   // The barbarians' camp, as a village's hut.
   'improvements/barbariancamp': 'map/hut',
   // So is a colony, until a pack has one.

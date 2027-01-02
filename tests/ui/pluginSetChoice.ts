@@ -47,6 +47,7 @@ import Request from '@civ-clone/core-data-client/Request';
 import Transport from '@civ-clone/ui-client/Transport';
 import setupSwitch from '@civ-clone/ui-menus/lib/setupSwitch';
 import civ3Asked from '@civ-clone/ui-client/lib/civ3';
+import civ4Asked from '@civ-clone/ui-client/lib/civ4';
 import { instance as optionsRegistry } from '@civ-clone/ui-platform/GameOptionsRegistry';
 import i18next from 'i18next';
 import {
@@ -792,6 +793,20 @@ const civ2Metadata: PackMetadata = {
         civ3Asked
       ),
       [true, true, false, false, false, false]
+    );
+    expect(
+      'and for Civilization IV with `civ4=1`, one or both',
+      ['?civ4=1', '?civ3=1&civ4=1', '?civ3=1', '?civ4=0', '?civ4', ''].map(
+        (address) => [civ3Asked(address), civ4Asked(address)]
+      ),
+      [
+        [false, true],
+        [true, true],
+        [true, false],
+        [false, false],
+        [false, false],
+        [false, false],
+      ]
     );
 
     // One that is an offered game's rules played another way names that game as its original, which stays a game.

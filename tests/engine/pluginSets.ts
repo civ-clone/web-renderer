@@ -562,8 +562,15 @@ const CHAPTERS: { [id: string]: [string, string][] } = {
 // The sets civ.one's installed plugins declare (#2352), after the root's: the campaign's chapters and the Three Kingdoms
 //  scenario, none of which New Game offers.
 const DECLARED_SETS = [...Object.keys(CHAPTERS), 'three-kingdoms'];
-// Every set New Game doesn't offer: Civilization III's, the root's own (#2548), until it is ready, and those.
-const UNOFFERED_SETS = ['civ3', ...DECLARED_SETS];
+// Every set New Game doesn't offer: Civilization III's and Civilization IV's, the root's own (#2548, #2604), until they're
+//  ready, and those.
+const UNOFFERED_SETS = ['civ3', 'civ4', ...DECLARED_SETS];
+
+// What Civilization IV's own rules register from the plugins' repositories (#2604).
+const CIV4_FROM_PLUGINS = [
+  '@civ-clone/base-city-improvement-monument',
+  '@civ-clone/base-yield-culture',
+];
 
 // A test-only set (#2352), as a plugin would declare one: Civ1's own plugins and a plugin of its own, which New Game
 //  doesn't offer. Beside civ.one's sets only here, never in the build.
@@ -2127,12 +2134,20 @@ if (scenario !== null) {
     civ3Only = pluginSets.sets
       .find(({ id }) => id === 'civ3')!
       .plugins.filter((name) => !civ1.plugins.includes(name)),
+    // And what only Civilization IV's has (#2604), but for what it shares with that one.
+    civ4Only = pluginSets.sets
+      .find(({ id }) => id === 'civ4')!
+      .plugins.filter(
+        (name) => !civ1.plugins.includes(name) && !civ3Only.includes(name)
+      ),
     // What a set has of its own and an add-on brings to the others: Leonardo's Workshop, Civ2's and Upgrades', and
     //  what knows a city state.
     sharedWithAddOns = [
       ...CIV2_CITY_STATES,
       '@civ-clone/base-yield-culture',
       '@civ-clone/leonardos-workshop',
+      // Civilization IV's Monument (#2604), which is Culture's.
+      ...CIV4_FROM_PLUGINS,
     ],
     // civ2-enhanced is the civ2-enhanced set's own, as civ1-enhanced is civ1-enhanced's.
     civ2SetOnly = [
@@ -2158,7 +2173,7 @@ if (scenario !== null) {
     ]
   );
   expect(
-    "New Game offers what it did before a plugin declared a set, each the root's: none of the plugins' sets is offered, nor is Civilization III (#2548)",
+    "New Game offers what it did before a plugin declared a set, each the root's: none of the plugins' sets is offered, nor are Civilization III (#2548) and Civilization IV (#2604)",
     [
       pluginSets.sets
         .filter(({ offered }) => offered !== false)
@@ -2213,19 +2228,21 @@ if (scenario !== null) {
           ['civ2', 'iso-pixelart', 'civ1-pixelart', 'hex-pixelart'],
         ],
         ['civ3', ['civ3', 'iso-pixelart', 'civ1-pixelart', 'hex-pixelart']],
+        ['civ4', ['iso-pixelart', 'civ1-pixelart', 'hex-pixelart']],
         ...DECLARED_SETS.map((id) => [id, []]),
       ],
       [
-        ['civ2', null],
-        ['iso-pixelart', 'iso-pixelart'],
-        ['civ2', 'iso-pixelart'],
-      ].map(([civ2, civ3]) => [
+        ['civ2', null, null],
+        ['iso-pixelart', 'iso-pixelart', 'iso-pixelart'],
+        ['civ2', 'iso-pixelart', 'iso-pixelart'],
+      ].map(([civ2, civ3, civ4]) => [
         ['civ1', null],
         ['civ1-enhanced', null],
         ['civ2', civ2],
         ['civ2-enhanced', civ2],
         // Told to a page with some of its art, as Civ2's are, and listed by none unasked.
         ...(civ3 === null ? [] : [['civ3', civ3]]),
+        ...(civ4 === null ? [] : [['civ4', civ4]]),
         ...DECLARED_SETS.map((id) => [id, null]),
       ]),
     ]
@@ -2250,7 +2267,7 @@ if (scenario !== null) {
     77
   );
   expect(
-    "a set loads a package from a plugin's repository only where it says so, by name: Civ2's Leonardo's Workshop, which is the Upgrades plugin's, and Civilization III's culture yield, which is the Culture plugin's",
+    "a set loads a package from a plugin's repository only where it says so, by name: Civ2's Leonardo's Workshop, which is the Upgrades plugin's, Civilization III's culture yield, which is the Culture plugin's, and Civilization IV's, with its Monument",
     pluginSets.sets.map(({ id }) => [id, fromPluginsOf(id)]),
     [
       ['civ1', []],
@@ -2258,12 +2275,13 @@ if (scenario !== null) {
       ['civ2', ['@civ-clone/leonardos-workshop']],
       ['civ2-enhanced', ['@civ-clone/leonardos-workshop']],
       ['civ3', ['@civ-clone/base-yield-culture']],
+      ['civ4', CIV4_FROM_PLUGINS],
       // A plugin's set is made of its own repository's packages, which it doesn't name twice (#2352).
       ...DECLARED_SETS.map((id) => [id, []]),
     ]
   );
   expect(
-    "and each it names is from a plugin's repository, one of its plugins, and, but for Leonardo's Workshop and the culture yield, nothing only an add-on brings: its own package, a package it depends on, its glue or its UI worker",
+    "and each it names is from a plugin's repository, one of its plugins, and, but for Leonardo's Workshop, the culture yield and the Monument, nothing only an add-on brings: its own package, a package it depends on, its glue or its UI worker",
     pluginSets.sets.flatMap(({ id, plugins }) =>
       fromPluginsOf(id)
         .filter(
@@ -2343,7 +2361,7 @@ if (scenario !== null) {
     ['scenario: @o/stray', 'sequel: @o/stray', 'rooted: @s/units']
   );
   expect(
-    'civ1-enhanced is every plugin installed but the civ2 packages, the traits only Civ2 uses, what only Civilization III has and what only add-ons bring, as every game was played with before there were sets',
+    'civ1-enhanced is every plugin installed but the civ2 packages, the traits only Civ2 uses, what only Civilization III and Civilization IV have and what only add-ons bring, as every game was played with before there were sets',
     enhanced.plugins,
     installed
       .filter(
@@ -2351,7 +2369,8 @@ if (scenario !== null) {
           !civ2Only.includes(name) &&
           !addOnOnly.includes(name) &&
           !declaredSetOnly.includes(name) &&
-          !civ3Only.includes(name)
+          !civ3Only.includes(name) &&
+          !civ4Only.includes(name)
       )
       .sort(byPackageName)
   );
@@ -2418,17 +2437,24 @@ if (scenario !== null) {
     [[], []]
   );
   expect(
-    'and no other game has what only Civilization III does',
-    pluginSets.sets
-      .filter(({ id }) => id !== 'civ3')
-      .flatMap(({ id, plugins }) =>
-        plugins
-          .filter((name) =>
-            ['@civ-clone/civ3', '@civ-clone/base-golden-age'].includes(name)
-          )
-          .map((name) => `${id}: ${name}`)
-      ),
-    []
+    'and no other game has what only Civilization III and Civilization IV do',
+    pluginSets.sets.flatMap(({ id, plugins }) =>
+      plugins
+        .filter((name) =>
+          [
+            '@civ-clone/civ3',
+            '@civ-clone/civ4',
+            '@civ-clone/base-golden-age',
+          ].includes(name)
+        )
+        .map((name) => `${id}: ${name}`)
+    ),
+    [
+      'civ3: @civ-clone/base-golden-age',
+      'civ3: @civ-clone/civ3',
+      'civ4: @civ-clone/base-golden-age',
+      'civ4: @civ-clone/civ4',
+    ]
   );
   expect(
     'each civ2 plugin conflicts with its Civ1 twin (`civ-clone.conflicts`), so a set with both is refused',
@@ -2446,10 +2472,10 @@ if (scenario !== null) {
         .flatMap((name) => [name, name.replace('/civ2-', '/civ1-')])
         .map((name) => plugin(name)),
       () => null,
-      // Theirs alone: Civilization III's name add-ons, which aren't among these plugins.
+      // Theirs alone: Civilization III's and IV's name add-ons, which aren't among these plugins.
       Object.fromEntries(
         Object.entries(config.conflicts).filter(
-          ([name]) => name !== '@civ-clone/civ3'
+          ([name]) => !['@civ-clone/civ3', '@civ-clone/civ4'].includes(name)
         )
       ) as { [name: string]: string[] }
     ).problems,

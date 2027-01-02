@@ -63,6 +63,7 @@ import {
 } from '@civ-clone/ui-menus/lib/savedGame';
 import { hasGameLink, openGameLink } from '@civ-clone/ui-network/lib/gameLink';
 import civ3Asked from '@civ-clone/ui-client/lib/civ3';
+import civ4Asked from '@civ-clone/ui-client/lib/civ4';
 import multiplayerAsked from '@civ-clone/ui-client/lib/multiplayer';
 import { refusalIn } from '@civ-clone/ui-network/lib/refusals';
 import prepareStart from '@civ-clone/ui-client/lib/startPreparation';
@@ -95,9 +96,10 @@ setInstalledAddOns(installedAddOns);
 setDefaultPluginSet(defaultSet);
 setUnofferedSets(unofferedSets);
 
-if (civ3Asked(window.location.search)) {
-  setAskedForSets(['civ3']);
-}
+setAskedForSets([
+  ...(civ3Asked(window.location.search) ? ['civ3'] : []),
+  ...(civ4Asked(window.location.search) ? ['civ4'] : []),
+]);
 // And the scenarios among those (#2353): the main menu offers Scenarios while there is one this page can draw.
 setScenarios(scenarios);
 // What the UI packages bring to the page (#1823), started in each game that has them.

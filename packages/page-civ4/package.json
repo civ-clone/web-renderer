@@ -1,0 +1,29 @@
+{
+  "name": "@civ-clone/ui-page-civ4",
+  "version": "0.1.0",
+  "private": true,
+  "description": "What the page shows only in a game of Civilization IV: the city's culture, who holds a tile, the names of its units, buildings and advances, and the pictures that stand in for those no pack has.",
+  "license": "MIT",
+  "civ-clone": {
+    "when": [
+      "@civ-clone/civ4"
+    ],
+    "ui": {
+      "page": "./page.ts"
+    }
+  },
+  "dependencies": {
+    "@civ-clone/ui-assets": "workspace:*",
+    "@civ-clone/ui-client": "workspace:*",
+    "@civ-clone/ui-hud": "workspace:*",
+    "@civ-clone/ui-map": "workspace:*",
+    "@civ-clone/ui-models-builtin": "workspace:*",
+    "@civ-clone/ui-platform": "workspace:*",
+    "@civ-clone/ui-protocol": "workspace:*"
+  },
+  "peerDependencies": {
+    "@civ-clone/ui-culture": "*",
+    "@civ-clone/ui-upgrades": "*",
+    "i18next": "^26.4.3"
+  }
+}
