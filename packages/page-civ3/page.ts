@@ -15,7 +15,7 @@ import {
   rebaseMark,
   scienceMark,
   stealthMark,
-} from './orders';
+} from '@civ-clone/ui-assets/lib/orderMarks';
 import {
   orderMarks,
   unitActionIcons,
@@ -29,7 +29,7 @@ import drawCulture, {
   CULTURE_DRAWING_VERSION,
 } from '@civ-clone/ui-culture/drawCulture';
 import { GameScope } from '@civ-clone/ui-platform/lib/registry';
-import cityHeritageSection from './CityHeritage';
+import cityHeritageSection from '@civ-clone/ui-city/components/lib/heritage';
 import { cityNameText } from '@civ-clone/ui-client/components/lib/city';
 import { cityMapExtents } from '@civ-clone/ui-client/lib/cityMapTiles';
 import landNotHeld from '@civ-clone/ui-client/lib/landNotHeld';

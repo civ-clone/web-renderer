@@ -117,6 +117,27 @@ const run = async (): Promise<void> => {
     keptNotice({ key: 'Some.thing', bubble: 'yes' }),
     { bubble: false, data: null, key: 'Some.thing' }
   );
+  expect(
+    'one from an older save is called what it is now',
+    [
+      'Civ3.captured',
+      'Civ3.captured.theirs.many',
+      'Civ3.overrun.many',
+      'Civ3.unpaid',
+      'Civ3.trespass.we-left',
+      'Civ3.trespass',
+      'Civ3.capturedElsewhere',
+    ].map((key) => keptNotice({ key })?.key),
+    [
+      'Units.captured',
+      'Units.captured.theirs.many',
+      'Units.overrun.many',
+      'Units.unpaid',
+      'Units.withdrawn',
+      'Civ3.trespass',
+      'Civ3.capturedElsewhere',
+    ]
+  );
 
   expect(
     'a notice as a save keeps it is its two parts, and nothing beside them',

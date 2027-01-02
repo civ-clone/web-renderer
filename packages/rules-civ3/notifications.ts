@@ -1,6 +1,11 @@
 import { defaultGame } from '@civ-clone/core-game/defaultGame';
 import isHuman from '@civ-clone/civ3/difficulty/isHuman';
 import {
+  capturedUnits,
+  unpaidUnit,
+  withdrawnUnits,
+} from '@civ-clone/ui-worker-client/Client/notifications/units';
+import {
   Notification,
   NotificationContext,
   NotificationTable,
@@ -308,14 +313,8 @@ export const notifications: NotificationTable = [
       );
     },
   ],
-  [
-    // The treasury keeps units here, so no city says it.
-    'unit:unpaid',
-    (ctx: NotificationContext, unit: Unit) =>
-      ctx.view.owns(unit.player())
-        ? new Notification('Civ3.unpaid', { gone: unit }, true)
-        : null,
-  ],
+  // The treasury keeps units here, so no city says it.
+  ['unit:unpaid', unpaidUnit],
   [
     'barbarians:camp-scattered',
     (ctx: NotificationContext, player: Player, tile: Tile, gold: number) =>
@@ -456,9 +455,7 @@ export const notifications: NotificationTable = [
     (ctx: NotificationContext, player: Player, holder: Player) =>
       ctx.view.owns(holder)
         ? new Notification('Civ3.trespass.left', { player }, true)
-        : ctx.view.owns(player)
-        ? new Notification('Civ3.trespass.we-left', { player: holder }, true)
-        : null,
+        : withdrawnUnits(ctx, player, holder),
   ],
   [
     'player:resettled',
@@ -498,50 +495,7 @@ export const notifications: NotificationTable = [
           )
         : null,
   ],
-  // Those who couldn't defend themselves, taken or destroyed: both sides are told, in one notice for those taken and one for the rest.
-  [
-    'units:captured',
-    (
-      ctx: NotificationContext,
-      by: Unit,
-      {
-        from,
-        captured,
-        destroyed,
-      }: { from: Player; captured: string[]; destroyed: string[] }
-    ) => {
-      const ours = ctx.view.owns(by.player());
-
-      if (!ours && !ctx.view.owns(from)) {
-        return null;
-      }
-
-      return (
-        [
-          ['captured', captured],
-          ['overrun', destroyed],
-        ] as [string, string[]][]
-      )
-        .filter(([, units]) => units.length > 0)
-        .map(
-          ([what, units]) =>
-            new Notification(
-              [
-                'Civ3',
-                what,
-                ...(ours ? [] : ['theirs']),
-                ...(units.length > 1 ? ['many'] : []),
-              ].join('.'),
-              {
-                by: { _: by.sourceClass().name },
-                unit: { _: units[0]! },
-                count: units.length,
-              },
-              true
-            )
-        );
-    },
-  ],
+  ['units:captured', capturedUnits],
   // A great leader of ours, by the win that made one, or by an advance.
   [
     'unit:leader',

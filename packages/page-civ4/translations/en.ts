@@ -1,4 +1,5 @@
 import i18next from 'i18next';
+import yieldMark from '@civ-clone/ui-protocol/yieldMark';
 
 // A nation by the plural of its civilization, `player` being where it's found in what the text is given.
 const nation = (path: string): string =>
@@ -57,6 +58,7 @@ i18next.addResources('en', 'unit', {
   'Wolf.name': 'Wolf',
   'WorkBoat.name': 'Work Boat',
   'Action.BoardShip.name': 'Board a ship',
+  'Action.BombardCity.name': 'Bombard the walls',
   'Action.BuildCottage.name': 'Build a cottage',
   'Action.BuildFarm.name': 'Build a farm',
   'Action.BuildFishingBoats.name': 'Work the fishing grounds',
@@ -75,6 +77,8 @@ i18next.addResources('en', 'unit', {
   'Action.BuildWorkshop.name': 'Build a workshop',
   'Action.ConstructBuilding.name': 'Construct a building',
   'Action.DiscoverAdvance.name': 'Discover an advance',
+  'Action.DiscoverAdvance.label':
+    'Discover $t({{action.advance._}}.name, { "defaultValue": "{{action.advance._}}", "ns": "science" })',
   'Action.LeadUnit.name': 'Lead a unit',
   'Action.RemoveForest.name': 'Chop down the forest',
   'Action.RemoveJungle.name': 'Clear the jungle',
@@ -426,6 +430,8 @@ i18next.addResources('en', 'default', {
 // How a player governs: the Civics and State religion windows, and the orders a city's people are given.
 i18next.addResources('en', 'default', {
   'Actions.AdoptCivics.title': 'Change civics',
+  'Civ4.lead.title': 'Lead which unit?',
+  'Civ4.lead.hurt': '{{unit}}, at {{left}} of its strength',
   'Civics.title': 'Civics',
   'Civics.civic': 'Civic',
   'Civics.does': 'What it does',
@@ -607,4 +613,66 @@ i18next.addResources('en', 'notification', {
   'Civ4.religion-changed.none.body': `The ${nation(
     'player'
   )} no longer have a state religion.`,
+  'Civ4.pillaged.title': 'Plunder',
+  'Civ4.pillaged.body': `Our {{unit, unitName}} has found {{gold, number}} ${yieldMark(
+    'Gold'
+  )}gold in what it pillaged.`,
+  'Civ4.culture-grown.title': 'Borders grow',
+  'Civ4.culture-grown.body':
+    'The culture of {{- city, cityName}} has grown, and its borders with it.',
+  'Civ4.unrest.title': 'Unrest',
+  'Civ4.unrest.body': `The people of {{- city, cityName}} are in unrest: they would sooner belong to the ${nation(
+    'player'
+  )}.`,
+  'Civ4.unrest.unmet.title': 'Unrest',
+  'Civ4.unrest.unmet.body':
+    'The people of {{- city, cityName}} are in unrest: they would sooner belong to others.',
+  'Civ4.unrest.theirs.title': 'Unrest',
+  'Civ4.unrest.theirs.body': `The people of {{- city, cityName}} are in unrest against the ${nation(
+    'player'
+  )}: they would sooner belong to us.`,
+  'Civ4.mission.done.title': 'Religion spreads',
+  'Civ4.mission.done.body': `Our missionaries have brought ${religion} to {{- city, cityName}}.`,
+  'Civ4.mission.failed.title': 'Nobody listens',
+  'Civ4.mission.failed.body': `Our missionaries could not bring ${religion} to {{- city, cityName}}.`,
+  'Civ4.great-work.title': 'A Great Work',
+  'Civ4.great-work.body':
+    'A Great Work has been created in {{- city, cityName}}, for its culture and all about it.',
+  'Civ4.bombarded.ours.title': '{{- city, cityName}}',
+  'Civ4.bombarded.ours.body':
+    "{{unit, unitName}} fire is wearing down {{- city, cityName}}'s defences.",
+  'Civ4.bombarded.theirs.title': '{{- city, cityName}}',
+  'Civ4.bombarded.theirs.body':
+    "Our {{unit, unitName}} has worn down {{- city, cityName}}'s defences: what's left adds {{left}}% to whoever holds it.",
+  'Civ4.constructed.title': '{{- city, cityName}}',
+  'Civ4.constructed.body':
+    '$t(Improvement.{{building}}.name, { "defaultValue": "{{building}}", "ns": "city" }) has been built in {{- city, cityName}} by a great person.',
+  'Civ4.constructed.wonder.title': '{{- city, cityName}}',
+  'Civ4.constructed.wonder.body':
+    '$t({{building}}.name, { "defaultValue": "{{building}}", "ns": "wonder" }) has been built in {{- city, cityName}} by a great person.',
+  'Civ4.discovered.title': 'Research',
+  'Civ4.discovered.body':
+    'A great person has helped us towards $t({{advance}}.name, { "defaultValue": "{{advance}}", "ns": "science" }).',
+  'Civ4.led.title': 'A Great General',
+  'Civ4.led.body': 'A Great General now leads our {{unit, unitName}}.',
+  'Civ4.first-to-learn.title': 'First in the world',
+  'Civ4.first-to-learn.body':
+    'We are the first in the world to learn $t({{advance}}.name, { "defaultValue": "{{advance}}", "ns": "science" }).',
+  'Civ4.golden-age.started.title': 'A golden age',
+  'Civ4.golden-age.started.body_one': `Our golden age begins. For a turn, every tile we work that makes ${yieldMark(
+    'Production'
+  )}production or ${yieldMark('Trade')}commerce makes one more.`,
+  'Civ4.golden-age.started.body_other': `Our golden age begins. For {{count, number}} turns, every tile we work that makes ${yieldMark(
+    'Production'
+  )}production or ${yieldMark('Trade')}commerce makes one more.`,
+  'Civ4.golden-age.extended.title': 'A golden age',
+  'Civ4.golden-age.extended.body_one': 'Our golden age lasts another turn.',
+  'Civ4.golden-age.extended.body_other':
+    'Our golden age lasts another {{count, number}} turns.',
+  'Civ4.golden-age.theirs.title': 'A golden age',
+  'Civ4.golden-age.theirs.body': `A golden age begins for the ${nation(
+    'player'
+  )}.`,
+  'Civ4.golden-age.ended.title': 'A golden age',
+  'Civ4.golden-age.ended.body': 'Our golden age is over.',
 });

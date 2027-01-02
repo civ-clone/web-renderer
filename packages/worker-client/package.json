@@ -12,6 +12,7 @@
     "./Client/actions/ActionContext": "./Client/actions/ActionContext.ts",
     "./Client/actions/city": "./Client/actions/city.ts",
     "./Client/notifications/unit": "./Client/notifications/unit.ts",
+    "./Client/notifications/units": "./Client/notifications/units.ts",
     "./Game": "./Game.ts",
     "./Plugins": "./Plugins.ts",
     "./RemoteSeatTransport": "./RemoteSeatTransport.ts",

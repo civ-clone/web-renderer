@@ -315,21 +315,21 @@ const told = async (cause: unknown): Promise<string[]> => {
       ['city:deserted', [{}, met], 'nothing'],
       ...(
         [
-          [us, met, ['Workers'], [], 'Civ3.captured'],
-          [us, met, ['Workers', 'Workers'], [], 'Civ3.captured.many'],
+          [us, met, ['Workers'], [], 'Units.captured'],
+          [us, met, ['Workers', 'Workers'], [], 'Units.captured.many'],
           [
             us,
             met,
             ['Workers', 'Workers'],
             ['Catapult'],
-            'Civ3.captured.many, Civ3.overrun',
+            'Units.captured.many, Units.overrun',
           ],
-          [met, us, ['Workers'], [], 'Civ3.captured.theirs'],
-          [met, us, ['Workers', 'Scout'], [], 'Civ3.captured.theirs.many'],
-          [us, met, [], ['Catapult'], 'Civ3.overrun'],
-          [us, met, [], ['Catapult', 'Cannon'], 'Civ3.overrun.many'],
-          [met, us, [], ['Catapult'], 'Civ3.overrun.theirs'],
-          [met, us, [], ['Catapult', 'Cannon'], 'Civ3.overrun.theirs.many'],
+          [met, us, ['Workers'], [], 'Units.captured.theirs'],
+          [met, us, ['Workers', 'Scout'], [], 'Units.captured.theirs.many'],
+          [us, met, [], ['Catapult'], 'Units.overrun'],
+          [us, met, [], ['Catapult', 'Cannon'], 'Units.overrun.many'],
+          [met, us, [], ['Catapult'], 'Units.overrun.theirs'],
+          [met, us, [], ['Catapult', 'Cannon'], 'Units.overrun.theirs.many'],
           [met, unmet, ['Workers'], [], 'nothing'],
         ] as [Player, Player, string[], string[], string][]
       ).map(([taker, from, captured, destroyed, key]): any => [
@@ -342,7 +342,7 @@ const told = async (cause: unknown): Promise<string[]> => {
       ['player:told-to-leave', [us, met, true], 'nothing'],
       ['player:told-to-leave', [met, us, false], 'nothing'],
       ['units:withdrawn', [met, us], 'Civ3.trespass.left named'],
-      ['units:withdrawn', [us, met], 'Civ3.trespass.we-left named'],
+      ['units:withdrawn', [us, met], 'Units.withdrawn named'],
       ['units:withdrawn', [met, unmet], 'nothing'],
       [
         'player:declaration-expired',

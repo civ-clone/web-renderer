@@ -24,6 +24,8 @@
   },
   "peerDependencies": {
     "@civ-clone/ui-culture": "*",
+    "@civ-clone/ui-great-people": "*",
+    "@civ-clone/ui-promotions": "*",
     "@civ-clone/ui-upgrades": "*",
     "i18next": "^26.4.3"
   }

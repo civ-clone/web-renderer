@@ -13,7 +13,7 @@ import { heldBy } from '@civ-clone/core-territory/TileOwner';
 //  each tile again as who holds it changes, or as what their cities make does, with their civics, their religion and the
 //  end of Anarchy.
 contribute('@civ-clone/ui-rules-civ4', {
-  ownerOnly: { City: ['peopleOrders'] },
+  ownerOnly: { City: ['heritage', 'peopleOrders'] },
   requests: {
     'civ4:civics': (chosen, { isOnTurn, player }) =>
       civicsTold(

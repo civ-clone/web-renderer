@@ -6,6 +6,7 @@ import { pluginArt, spriteAliases } from '@civ-clone/ui-assets/lib/pluginArt';
 import { GameScope } from '@civ-clone/ui-platform/lib/registry';
 import { cityMapExtents } from '@civ-clone/ui-client/lib/cityMapTiles';
 import { cityNameText } from '@civ-clone/ui-client/components/lib/city';
+import cityHeritageSection from '@civ-clone/ui-city/components/lib/heritage';
 import culture from '@civ-clone/ui-culture/art/culture.png';
 import { citySections } from '@civ-clone/ui-city/components/lib/citySections';
 import governing from './governing';
@@ -13,6 +14,9 @@ import peopleOrdersSection from '@civ-clone/ui-city/components/lib/peopleOrders'
 import heldByRows from '@civ-clone/ui-culture/heldBy';
 import improvementLooksOfCiv4 from './improvementLooks';
 import landNotHeld from '@civ-clone/ui-client/lib/landNotHeld';
+import { knownByAll } from '@civ-clone/ui-client/lib/knownByAll';
+import orderKeys from './orderKeys';
+import orders from './orders';
 import { playerName } from '@civ-clone/ui-client/lib/interactionLabels';
 import { specialistKinds } from '@civ-clone/ui-client/lib/specialists';
 import spriteAliasesOfCiv4 from './spriteAliases';
@@ -55,6 +59,11 @@ export default (scope: GameScope): void => {
   unitLooksOfCiv4(scope);
   upgradeOrder(scope);
   governing(scope);
+  // Farms, mines and roads are all somebody's advance here.
+  scope.register(knownByAll, 'civ4', () => false);
+  orders(scope);
+  orderKeys(scope);
+  scope.register(citySections, 'culture', cityHeritageSection);
   scope.register(citySections, 'people', peopleOrdersSection('civ4'));
   // Who works at something, by the nearest of those every pack has a picture of.
   (

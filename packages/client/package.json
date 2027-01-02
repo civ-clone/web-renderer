@@ -37,6 +37,7 @@
     "./lib/World": "./lib/World.ts",
     "./lib/advances": "./lib/advances.ts",
     "./lib/keptPersonalities": "./lib/keptPersonalities.ts",
+    "./lib/knownByAll": "./lib/knownByAll.ts",
     "./lib/landmarkLabels": "./lib/landmarkLabels.ts",
     "./lib/landmarkNames": "./lib/landmarkNames.ts",
     "./lib/landmarks": "./lib/landmarks.ts",

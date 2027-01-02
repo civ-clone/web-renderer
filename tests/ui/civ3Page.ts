@@ -557,11 +557,6 @@ const expect = (what: string, actual: unknown, expected: unknown): void => {
         'Barbarians have ransacked Seoul, and found nothing worth taking.',
       ],
       [
-        'unpaid',
-        { gone: { _: 'Archer' } },
-        'We could not pay for all of our units, and have lost one: Archer.',
-      ],
-      [
         'unit-disease',
         { by },
         'Our Bomber has been lost to disease from the land it was dug in on.',
@@ -588,15 +583,22 @@ const expect = (what: string, actual: unknown, expected: unknown): void => {
         'The Koreans have taken every unit that could leave off our land.',
       ],
       [
-        'trespass.we-left',
-        { player: { civilization: { _: 'Korean' } } },
-        'Our units have left the land of the Koreans.',
-      ],
-      [
         'demobilised',
         {},
         'We are mobilized for war no longer. Our cities can build anything again.',
       ],
+    ] as [string, object, string][]
+  ).forEach(([key, data, expected]) =>
+    expect(
+      key,
+      noticeText({ key: `Civ3.${key}`, data } as never, 'body', true),
+      expected
+    )
+  );
+
+  // What other games' rules have happen too.
+  (
+    [
       [
         'captured',
         { unit: { _: 'Workers' } },
@@ -617,11 +619,21 @@ const expect = (what: string, actual: unknown, expected: unknown): void => {
         { by: { _: 'Archer' }, unit: { _: 'Catapult' } },
         'An enemy Archer has destroyed our Catapult, which had nobody to defend it.',
       ],
+      [
+        'unpaid',
+        { gone: { _: 'Archer' } },
+        'We could not pay for all of our units, and have lost one: Archer.',
+      ],
+      [
+        'withdrawn',
+        { player: { civilization: { _: 'Korean' } } },
+        'Our units have left the land of the Koreans.',
+      ],
     ] as [string, object, string][]
   ).forEach(([key, data, expected]) =>
     expect(
-      key,
-      noticeText({ key: `Civ3.${key}`, data } as never, 'body', true),
+      `Units.${key}`,
+      noticeText({ key: `Units.${key}`, data } as never, 'body', true),
       expected
     )
   );
@@ -825,15 +837,15 @@ const expect = (what: string, actual: unknown, expected: unknown): void => {
   expect(
     'what its notices are about',
     [
-      'ransacked.gold',
-      'unpaid',
-      'resistance',
-      'aid.ours',
-      'alliance.theirs',
-      'embargo.against-us',
-      'vote.inconclusive',
-      'colony.ours',
-    ].map((key) => noticeCategory(`Civ3.${key}`)),
+      'Civ3.ransacked.gold',
+      'Units.unpaid',
+      'Civ3.resistance',
+      'Civ3.aid.ours',
+      'Civ3.alliance.theirs',
+      'Civ3.embargo.against-us',
+      'Civ3.vote.inconclusive',
+      'Civ3.colony.ours',
+    ].map((key) => noticeCategory(key)),
     [
       'military',
       'gold',

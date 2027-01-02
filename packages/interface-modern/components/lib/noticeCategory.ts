@@ -22,12 +22,12 @@ const categories: [NoticeCategory, string[]][] = [
       'City.plundered-by-us-in-revolt',
       'City.plundered-in-revolt',
       'City.improvement-unsupported',
-      // Civilization III's treasury keeps its units (#2548).
-      'Civ3.unpaid',
       'GoodyHut.action-performed.Gold',
       'Unit.trade-route-delivered',
       'Unit.trade-route-established',
       'Unit.trade-route-received',
+      // Where the treasury keeps units (#2548).
+      'Units.unpaid',
     ],
   ],
   [

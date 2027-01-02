@@ -1,13 +1,17 @@
-import { CitySection } from '@civ-clone/ui-city/components/lib/citySections';
+import { CitySection } from './citySections';
 import { Player } from '@civ-clone/ui-protocol/types';
 import { civilizationPlural } from '@civ-clone/ui-client/lib/names';
 import { t } from 'i18next';
 
-// As `@civ-clone/civ3` sends it with each of the player's cities (`heritage`).
+// As the rules that have culture send it with each of the player's cities (`heritage`).
 type Heritage = {
   gathered: number;
   next: number | null;
   foreigners: { player: Player; citizens: number; resisting: number }[];
+  /** What others have gathered there, as a share of it all, in percent. */
+  shares?: { player: Player; percent: number }[];
+  /** The turns left until it does as it's told. */
+  unrest?: number;
 };
 
 const heritageOf = (city: object): Heritage | null => {
@@ -19,7 +23,10 @@ const heritageOf = (city: object): Heritage | null => {
     : null;
 };
 
-/** The city screen's Culture section: what the city has gathered, when its borders grow, and who of another people lives there. */
+/**
+ * The city screen's Culture section: what the city has gathered, when its borders grow, who of another people lives there
+ *  and what others have of it, and how long it's yet in unrest.
+ */
 export const cityHeritageSection: CitySection = {
   column: 'yields',
   order: 72,
@@ -61,6 +68,20 @@ export const cityHeritageSection: CitySection = {
         })
       )
     );
+
+    heritage.shares?.forEach(({ percent, player }) =>
+      line(
+        t('City.heritage.share', {
+          nation: civilizationPlural(player.civilization._),
+          percent,
+          interpolation: { escapeValue: false },
+        })
+      )
+    );
+
+    if (heritage.unrest) {
+      line(t('City.heritage.unrest', { count: heritage.unrest }));
+    }
 
     return section;
   },

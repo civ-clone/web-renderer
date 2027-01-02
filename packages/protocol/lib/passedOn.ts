@@ -24,6 +24,12 @@ export const opensAs = (
 /** A notice as the page reads one: what it is about, by key, and what its text is filled in with. */
 export type KeptNotice = { bubble: boolean; data: unknown; key: string };
 
+/** What a notice kept in an older save is called now: these were Civilization III's alone. */
+const keyNow = (key: string): string =>
+  key
+    .replace(/^Civ3\.(captured|overrun|unpaid)(?=$|\.)/, 'Units.$1')
+    .replace(/^Civ3\.trespass\.we-left$/, 'Units.withdrawn');
+
 /**
  * `value` as a notice, or null where it isn't one: only what a notice has, so nothing else a file or another page put
  *  beside it goes any further.
@@ -38,7 +44,7 @@ export const keptNotice = (value: unknown): KeptNotice | null => {
   // A key as the worker's are, words joined by dots: one that named a namespace of its own (`other:Key`) would have
   //  its text from anywhere in the page's strings.
   return typeof key === 'string' && /^[\w.-]+$/.test(key)
-    ? { bubble: bubble === true, data: data ?? null, key }
+    ? { bubble: bubble === true, data: data ?? null, key: keyNow(key) }
     : null;
 };
 
