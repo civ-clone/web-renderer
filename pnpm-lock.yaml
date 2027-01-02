@@ -16,6 +16,9 @@ importers:
       '@civ-clone/base-agreement-ends-at-war':
         specifier: ^0.1.0
         version: 0.1.0
+      '@civ-clone/base-alliance':
+        specifier: ^0.1.1
+        version: 0.1.1
       '@civ-clone/base-attitude':
         specifier: ^0.1.0
         version: 0.1.0
@@ -217,6 +220,9 @@ importers:
       '@civ-clone/base-great-improvement':
         specifier: ^0.1.0
         version: 0.1.0(@civ-clone/base-civilization-barbarian@0.1.1)(@civ-clone/base-diplomacy@0.1.19)(@civ-clone/base-strategy-terrain-work@0.1.8)(@civ-clone/base-tile-improvement-farmland@0.1.0)(@civ-clone/base-tile-improvement-fortress@0.1.0)(@civ-clone/base-tile-improvement-irrigation@0.1.0)(@civ-clone/base-tile-improvement-mine@0.1.0)(@civ-clone/base-unit-action-fortify@0.1.9)(@civ-clone/base-unit-action-pillage@0.1.10)(@civ-clone/base-unit-improvement-fortified@0.1.0)(@civ-clone/core-city@0.1.31)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-diplomacy@0.1.11)(@civ-clone/core-game@0.1.20)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-terrain@0.1.4)(@civ-clone/core-territory@0.1.3)(@civ-clone/core-tile-improvement@0.1.6)(@civ-clone/core-unit-improvement@0.1.4)(@civ-clone/core-unit@0.1.43)(@civ-clone/core-world@0.1.29)(@civ-clone/core-yield@0.1.6)
+      '@civ-clone/base-held-token':
+        specifier: ^0.1.1
+        version: 0.1.1
       '@civ-clone/base-leader-personality':
         specifier: ^0.1.10
         version: 0.1.10
@@ -250,6 +256,9 @@ importers:
       '@civ-clone/base-natural-wonder-uluru':
         specifier: github:civ-clone/plugin-natural-wonders#9b4e4827f7882b1babff96e9ca9b7e89d823cb66&path:/packages/base-natural-wonder-uluru
         version: https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/9b4e4827f7882b1babff96e9ca9b7e89d823cb66#path:/packages/base-natural-wonder-uluru(@civ-clone/base-terrain-desert@0.1.0)(@civ-clone/base-terrain-plains@0.1.0)(@civ-clone/base-terrain-yield-food@0.1.0)(@civ-clone/core-game@0.1.20)(@civ-clone/core-natural-wonder@https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/9b4e4827f7882b1babff96e9ca9b7e89d823cb66#path:/packages/core-natural-wonder(@civ-clone/base-civilization-barbarian@0.1.1)(@civ-clone/base-global-warming@0.1.0)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-goody-hut@0.1.7)(@civ-clone/core-player-world@0.1.16)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-terrain-feature@0.1.5)(@civ-clone/core-terrain@0.1.4)(@civ-clone/core-tile-improvement@0.1.6)(@civ-clone/core-world-generator@0.1.14)(@civ-clone/core-world@0.1.29)(@civ-clone/core-yield@0.1.6))
+      '@civ-clone/base-officer':
+        specifier: ^0.1.2
+        version: 0.1.2
       '@civ-clone/base-pantheon-beliefs':
         specifier: github:civ-clone/plugin-religion#2177b7dc805bcc19a0a9bb5ecf32be243323fd74&path:/packages/base-pantheon-beliefs
         version: https://codeload.github.com/civ-clone/plugin-religion/tar.gz/2177b7dc805bcc19a0a9bb5ecf32be243323fd74#path:/packages/base-pantheon-beliefs(@civ-clone/core-game@0.1.20)(@civ-clone/core-religion@https://codeload.github.com/civ-clone/plugin-religion/tar.gz/2177b7dc805bcc19a0a9bb5ecf32be243323fd74#path:/packages/core-religion(@civ-clone/core-city-build@0.1.29)(@civ-clone/core-city@0.1.31)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-unit@0.1.43)(@civ-clone/core-world@0.1.29))
@@ -295,6 +304,9 @@ importers:
       '@civ-clone/base-strategy-victory':
         specifier: ^0.1.1
         version: 0.1.1
+      '@civ-clone/base-supply':
+        specifier: ^0.1.2
+        version: 0.1.2
       '@civ-clone/base-terrain-properties':
         specifier: ^0.1.0
         version: 0.1.0
@@ -965,8 +977,8 @@ importers:
         specifier: github:civ-clone/plugin-strategic-resources#7736821ac74f9472bdfbad629c396011c4c49a39&path:/packages/strategic-resources-table
         version: https://codeload.github.com/civ-clone/plugin-strategic-resources/tar.gz/7736821ac74f9472bdfbad629c396011c4c49a39#path:/packages/strategic-resources-table(8adabb1c078a88d616677b7e56e9db31)
       '@civ-clone/three-kingdoms':
-        specifier: github:civ-clone/plugin-three-kingdoms#fcfba618be588a8f6fcf630976e7853dc1828e50&path:/packages/three-kingdoms
-        version: https://codeload.github.com/civ-clone/plugin-three-kingdoms/tar.gz/fcfba618be588a8f6fcf630976e7853dc1828e50#path:/packages/three-kingdoms(048255cfeaeaeb64c42bfd5172961834)
+        specifier: github:civ-clone/plugin-three-kingdoms#72ec2b5dc4f7a9bafd1ee73daf41d7665f7275e7&path:/packages/three-kingdoms
+        version: https://codeload.github.com/civ-clone/plugin-three-kingdoms/tar.gz/72ec2b5dc4f7a9bafd1ee73daf41d7665f7275e7#path:/packages/three-kingdoms(ac354824ea3787e26cf922d0b6b141f8)
       '@civ-clone/ui-assets':
         specifier: workspace:*
         version: link:packages/assets
@@ -1106,8 +1118,8 @@ importers:
         specifier: github:civ-clone/plugin-strategic-resources#7736821ac74f9472bdfbad629c396011c4c49a39&path:/packages/ui-strategic-resources
         version: https://codeload.github.com/civ-clone/plugin-strategic-resources/tar.gz/7736821ac74f9472bdfbad629c396011c4c49a39#path:/packages/ui-strategic-resources(@civ-clone/base-science-advance-horsebackriding@0.1.0)(@civ-clone/base-science-advance-refining@0.1.0)(@civ-clone/base-strategic-resources@0.1.0)(@civ-clone/core-game@0.1.20)(@civ-clone/core-player@0.1.10)(@civ-clone/core-resource@0.1.2)(@civ-clone/core-science@0.1.11)(@civ-clone/core-world@0.1.29)(@civ-clone/strategic-resources@https://codeload.github.com/civ-clone/plugin-strategic-resources/tar.gz/7736821ac74f9472bdfbad629c396011c4c49a39#path:/packages/strategic-resources(2144a882e6480b04f6560d39915a00b3))(@civ-clone/ui-assets@packages+assets)(@civ-clone/ui-client@packages+client)(@civ-clone/ui-component-stat-pill@packages+component-stat-pill)(@civ-clone/ui-component-tooltip@packages+component-tooltip)(@civ-clone/ui-hud@packages+hud)(@civ-clone/ui-map@packages+map)(@civ-clone/ui-platform@packages+platform)(@civ-clone/ui-protocol@packages+protocol)(@civ-clone/ui-reports@packages+reports)(@civ-clone/ui-worker-client@packages+worker-client)(i18next@26.7.2(typescript@5.9.3))
       '@civ-clone/ui-three-kingdoms':
-        specifier: github:civ-clone/plugin-three-kingdoms#fcfba618be588a8f6fcf630976e7853dc1828e50&path:/packages/ui-three-kingdoms
-        version: https://codeload.github.com/civ-clone/plugin-three-kingdoms/tar.gz/fcfba618be588a8f6fcf630976e7853dc1828e50#path:/packages/ui-three-kingdoms(@civ-clone/core-civilization@0.1.11)(@civ-clone/three-kingdoms@https://codeload.github.com/civ-clone/plugin-three-kingdoms/tar.gz/fcfba618be588a8f6fcf630976e7853dc1828e50#path:/packages/three-kingdoms(048255cfeaeaeb64c42bfd5172961834))(@civ-clone/ui-assets@packages+assets)(@civ-clone/ui-client@packages+client)(@civ-clone/ui-map@packages+map)(@civ-clone/ui-models-builtin@packages+models-builtin)(@civ-clone/ui-platform@packages+platform)(@civ-clone/ui-worker-client@packages+worker-client)(i18next@26.7.2(typescript@5.9.3))
+        specifier: github:civ-clone/plugin-three-kingdoms#72ec2b5dc4f7a9bafd1ee73daf41d7665f7275e7&path:/packages/ui-three-kingdoms
+        version: https://codeload.github.com/civ-clone/plugin-three-kingdoms/tar.gz/72ec2b5dc4f7a9bafd1ee73daf41d7665f7275e7#path:/packages/ui-three-kingdoms(4727542d08c4bb1a63d7e6e973f2b9eb)
       '@civ-clone/ui-tileset-civ1':
         specifier: workspace:*
         version: link:packages/tileset-civ1
@@ -1834,6 +1846,9 @@ packages:
   '@civ-clone/base-agreement-ends-at-war@0.1.0':
     resolution: {integrity: sha512-Vc65uY4zQ513Qf3uUtqSip8JLhQ68fJa8AzMqTeKX+VLKA223EccRZzjYbHZUqZhsKqwJcCmhJLHjuzvYSsReA==}
 
+  '@civ-clone/base-alliance@0.1.1':
+    resolution: {integrity: sha512-g46cReO/ZmQ+uAouzDL7woIJGbcaMkPjYT33vYgTs4uyMP/jLMdE7/ijyoqpALooJ7CrPDzGWUAqz49ujGnwEQ==}
+
   '@civ-clone/base-attitude@0.1.0':
     resolution: {integrity: sha512-cTOypMbexU4IUOUeUEtamFTd9JeIGSFkG4svjFDUDudbkdvwIKBFAlom0eM/+w5SnXpr47xfmEcmC5BzJsQC/w==}
 
@@ -2453,6 +2468,9 @@ packages:
       '@civ-clone/core-world': ^0.1.27
       '@civ-clone/core-yield': ^0.1.6
 
+  '@civ-clone/base-held-token@0.1.1':
+    resolution: {integrity: sha512-kJFnC6Vo/vjeiFl/cd79Oh1xYzt3rdnjhWMD/XQo1bkl0A/c5hzxc+lNWYHw4V9/gc6OjROdMXnqdBPlAgEPtw==}
+
   '@civ-clone/base-leader-personality@0.1.10':
     resolution: {integrity: sha512-8fB6JNGtXQs7VQoLGWCA9ysfSgbyZqs58akm9IWjSCNAZ/ypkTYRqQRUncpnR9ie9KftYoCZopTUGLTFsL0Ktw==}
 
@@ -2549,6 +2567,9 @@ packages:
       '@civ-clone/base-terrain-yield-food': ^0.1.0
       '@civ-clone/core-game': ^0.1.20
       '@civ-clone/core-natural-wonder': ^0.1.0
+
+  '@civ-clone/base-officer@0.1.2':
+    resolution: {integrity: sha512-w+nGtfAe4ASmPP5X15E9uXVYrGUY0yjfUatabs7yY03ZiGyhlpP1ojxtBeu/j/P0GRVFNX7hgIB8DGB2rZ9vdA==}
 
   '@civ-clone/base-pantheon-beliefs@https://codeload.github.com/civ-clone/plugin-religion/tar.gz/2177b7dc805bcc19a0a9bb5ecf32be243323fd74#path:/packages/base-pantheon-beliefs':
     resolution: {gitHosted: true, integrity: sha512-LWO7LeangB3Mgel9CC3sZljUdN61/hoNz/yCWMfFrrv+bFcAOm/WK8BJWwr5JHoNxZLtlE8KW4flW/2VMLaWuw==, path: /packages/base-pantheon-beliefs, tarball: https://codeload.github.com/civ-clone/plugin-religion/tar.gz/2177b7dc805bcc19a0a9bb5ecf32be243323fd74}
@@ -2992,6 +3013,9 @@ packages:
 
   '@civ-clone/base-strategy-victory@0.1.1':
     resolution: {integrity: sha512-RJzgDwsIU2dUg839X7TJii2GPQt8HOTXCa858rvSDS64GP4umIhW2SlAuGrphlVNxLHv8Vwey2OBJKhOC+SG6A==}
+
+  '@civ-clone/base-supply@0.1.2':
+    resolution: {integrity: sha512-+HeJplgQdZudJALgydwfgHEI/ue1DHA47vOTJUtsYtOS1L5fN65T9PxaGaHclmV/UegdJYYq+wVbHeKopIO3gA==}
 
   '@civ-clone/base-terrain-arctic@0.1.0':
     resolution: {integrity: sha512-fOwqdm8HygnhfmWi4BJVqvmwuKWfiw9l15s5kZJUuDx2r+TcVY3g92nLsvzl8PgEgTCOuOBgr3IQTF0KdgjjRA==}
@@ -5913,17 +5937,22 @@ packages:
       '@civ-clone/core-world': ^0.1.27
       '@civ-clone/core-yield': ^0.1.6
 
-  '@civ-clone/three-kingdoms@https://codeload.github.com/civ-clone/plugin-three-kingdoms/tar.gz/fcfba618be588a8f6fcf630976e7853dc1828e50#path:/packages/three-kingdoms':
-    resolution: {gitHosted: true, path: /packages/three-kingdoms, tarball: https://codeload.github.com/civ-clone/plugin-three-kingdoms/tar.gz/fcfba618be588a8f6fcf630976e7853dc1828e50}
+  '@civ-clone/three-kingdoms@https://codeload.github.com/civ-clone/plugin-three-kingdoms/tar.gz/72ec2b5dc4f7a9bafd1ee73daf41d7665f7275e7#path:/packages/three-kingdoms':
+    resolution: {gitHosted: true, integrity: sha512-sPhTUnDuK76758k4w63pFwk8l2LwVfSLCcffA7cXR5RnGadrWLn0514kZpmscxPPPciL/ryeeftjpx0qO2mLpQ==, path: /packages/three-kingdoms, tarball: https://codeload.github.com/civ-clone/plugin-three-kingdoms/tar.gz/72ec2b5dc4f7a9bafd1ee73daf41d7665f7275e7}
     version: 0.1.0
     peerDependencies:
+      '@civ-clone/base-alliance': ^0.1.1
+      '@civ-clone/base-civilization-barbarian': ^0.1.1
       '@civ-clone/base-diplomacy': ^0.1.15
       '@civ-clone/base-diplomacy-interaction-contact': ^0.1.3
       '@civ-clone/base-government-unit-support': ^0.1.0
+      '@civ-clone/base-held-token': ^0.1.1
       '@civ-clone/base-leader-trait-aggression': ^0.1.1
       '@civ-clone/base-leader-trait-development': ^0.1.1
       '@civ-clone/base-leader-trait-militarism': ^0.1.1
+      '@civ-clone/base-officer': ^0.1.2
       '@civ-clone/base-strategy-ai': ^0.1.5
+      '@civ-clone/base-supply': ^0.1.2
       '@civ-clone/base-terrain-desert': ^0.1.0
       '@civ-clone/base-terrain-forest': ^0.1.0
       '@civ-clone/base-terrain-grassland': ^0.1.0
@@ -5959,6 +5988,7 @@ packages:
       '@civ-clone/core-city-build': ^0.1.28
       '@civ-clone/core-city-improvement': ^0.1.9
       '@civ-clone/core-civilization': ^0.1.10
+      '@civ-clone/core-deal': ^0.1.2
       '@civ-clone/core-game': ^0.1.20
       '@civ-clone/core-landmark': ^0.1.0
       '@civ-clone/core-objective': ^0.1.1
@@ -5973,6 +6003,8 @@ packages:
       '@civ-clone/core-unit-transport': ^0.1.10
       '@civ-clone/core-wonder': ^0.1.5
       '@civ-clone/core-world': ^0.1.28
+      '@civ-clone/core-yield': ^0.1.6
+      '@civ-clone/library-city': ^0.1.5
 
   '@civ-clone/ui-city-states@https://codeload.github.com/civ-clone/plugin-city-states/tar.gz/69483019686cb68a526c2b9873a95a1bc0b084d6#path:/packages/ui-city-states':
     resolution: {gitHosted: true, integrity: sha512-x1x/oZ6uaHet6v2bOi9u+vSZ/MIRt1vIv/juGCUkMBZUWXs4hhIIvJCQi3yDAx0zZ49MvDmECLD8R8mvAld3hw==, path: /packages/ui-city-states, tarball: https://codeload.github.com/civ-clone/plugin-city-states/tar.gz/69483019686cb68a526c2b9873a95a1bc0b084d6}
@@ -6182,17 +6214,32 @@ packages:
       '@civ-clone/ui-worker-client': '*'
       i18next: '*'
 
-  '@civ-clone/ui-three-kingdoms@https://codeload.github.com/civ-clone/plugin-three-kingdoms/tar.gz/fcfba618be588a8f6fcf630976e7853dc1828e50#path:/packages/ui-three-kingdoms':
-    resolution: {gitHosted: true, path: /packages/ui-three-kingdoms, tarball: https://codeload.github.com/civ-clone/plugin-three-kingdoms/tar.gz/fcfba618be588a8f6fcf630976e7853dc1828e50}
+  '@civ-clone/ui-three-kingdoms@https://codeload.github.com/civ-clone/plugin-three-kingdoms/tar.gz/72ec2b5dc4f7a9bafd1ee73daf41d7665f7275e7#path:/packages/ui-three-kingdoms':
+    resolution: {gitHosted: true, integrity: sha512-sPhTUnDuK76758k4w63pFwk8l2LwVfSLCcffA7cXR5RnGadrWLn0514kZpmscxPPPciL/ryeeftjpx0qO2mLpQ==, path: /packages/ui-three-kingdoms, tarball: https://codeload.github.com/civ-clone/plugin-three-kingdoms/tar.gz/72ec2b5dc4f7a9bafd1ee73daf41d7665f7275e7}
     version: 0.1.0
     peerDependencies:
+      '@civ-clone/base-alliance': '*'
+      '@civ-clone/base-diplomacy-declaration-alliance': '*'
+      '@civ-clone/base-diplomacy-declaration-peace': '*'
+      '@civ-clone/base-held-token': '*'
+      '@civ-clone/base-officer': '*'
+      '@civ-clone/base-supply': '*'
+      '@civ-clone/civ1-treasury': '*'
+      '@civ-clone/core-city': '*'
       '@civ-clone/core-civilization': '*'
+      '@civ-clone/core-data-object': '*'
+      '@civ-clone/core-game': '*'
+      '@civ-clone/core-player': '*'
+      '@civ-clone/core-player-world': '*'
+      '@civ-clone/core-unit': '*'
+      '@civ-clone/core-world': '*'
       '@civ-clone/three-kingdoms': ^0.1.0
       '@civ-clone/ui-assets': '*'
       '@civ-clone/ui-client': '*'
       '@civ-clone/ui-map': '*'
       '@civ-clone/ui-models-builtin': '*'
       '@civ-clone/ui-platform': '*'
+      '@civ-clone/ui-protocol': '*'
       '@civ-clone/ui-worker-client': '*'
       i18next: '*'
 
@@ -7158,6 +7205,23 @@ snapshots:
       '@civ-clone/core-game': 0.1.20
       '@civ-clone/core-player': 0.1.10
       '@civ-clone/core-rule': 0.1.15
+
+  '@civ-clone/base-alliance@0.1.1':
+    dependencies:
+      '@civ-clone/base-deal-term-end-treaty': 0.1.0
+      '@civ-clone/base-diplomacy': 0.1.19
+      '@civ-clone/base-diplomacy-declaration-alliance': 0.1.0
+      '@civ-clone/base-diplomacy-declaration-peace': 0.1.0
+      '@civ-clone/core-city': 0.1.31
+      '@civ-clone/core-data-object': 0.1.20
+      '@civ-clone/core-deal': 0.1.2
+      '@civ-clone/core-diplomacy': 0.1.11
+      '@civ-clone/core-game': 0.1.20
+      '@civ-clone/core-player': 0.1.10
+      '@civ-clone/core-registry': 0.1.6
+      '@civ-clone/core-rule': 0.1.15
+      '@civ-clone/core-unit': 0.1.43
+      '@civ-clone/library-diplomacy': 0.1.12
 
   '@civ-clone/base-attitude@0.1.0':
     dependencies:
@@ -8292,6 +8356,16 @@ snapshots:
       '@civ-clone/core-world': 0.1.29
       '@civ-clone/core-yield': 0.1.6
 
+  '@civ-clone/base-held-token@0.1.1':
+    dependencies:
+      '@civ-clone/core-city': 0.1.31
+      '@civ-clone/core-data-object': 0.1.20
+      '@civ-clone/core-game': 0.1.20
+      '@civ-clone/core-player': 0.1.10
+      '@civ-clone/core-registry': 0.1.6
+      '@civ-clone/core-rule': 0.1.15
+      '@civ-clone/core-unit': 0.1.43
+
   '@civ-clone/base-leader-personality@0.1.10':
     dependencies:
       '@civ-clone/core-civilization': 0.1.11
@@ -8387,6 +8461,19 @@ snapshots:
       '@civ-clone/base-terrain-yield-food': 0.1.0
       '@civ-clone/core-game': 0.1.20
       '@civ-clone/core-natural-wonder': https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/9b4e4827f7882b1babff96e9ca9b7e89d823cb66#path:/packages/core-natural-wonder(@civ-clone/base-civilization-barbarian@0.1.1)(@civ-clone/base-global-warming@0.1.0)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-goody-hut@0.1.7)(@civ-clone/core-player-world@0.1.16)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-terrain-feature@0.1.5)(@civ-clone/core-terrain@0.1.4)(@civ-clone/core-tile-improvement@0.1.6)(@civ-clone/core-world-generator@0.1.14)(@civ-clone/core-world@0.1.29)(@civ-clone/core-yield@0.1.6)
+
+  '@civ-clone/base-officer@0.1.2':
+    dependencies:
+      '@civ-clone/base-deal-term-city': 0.1.1
+      '@civ-clone/core-city': 0.1.31
+      '@civ-clone/core-data-object': 0.1.20
+      '@civ-clone/core-game': 0.1.20
+      '@civ-clone/core-player': 0.1.10
+      '@civ-clone/core-registry': 0.1.6
+      '@civ-clone/core-rule': 0.1.15
+      '@civ-clone/core-unit': 0.1.43
+      '@civ-clone/core-world': 0.1.29
+      '@civ-clone/core-yield': 0.1.6
 
   '@civ-clone/base-pantheon-beliefs@https://codeload.github.com/civ-clone/plugin-religion/tar.gz/2177b7dc805bcc19a0a9bb5ecf32be243323fd74#path:/packages/base-pantheon-beliefs(@civ-clone/core-game@0.1.20)(@civ-clone/core-religion@https://codeload.github.com/civ-clone/plugin-religion/tar.gz/2177b7dc805bcc19a0a9bb5ecf32be243323fd74#path:/packages/core-religion(@civ-clone/core-city-build@0.1.29)(@civ-clone/core-city@0.1.31)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.15)(@civ-clone/core-unit@0.1.43)(@civ-clone/core-world@0.1.29))':
     dependencies:
@@ -9116,6 +9203,21 @@ snapshots:
       '@civ-clone/core-unit': 0.1.43
       '@civ-clone/core-world': 0.1.29
       '@civ-clone/core-world-path': 0.1.5
+
+  '@civ-clone/base-supply@0.1.2':
+    dependencies:
+      '@civ-clone/base-unit-action-move': 0.1.2
+      '@civ-clone/base-unit-action-pillage': 0.1.10
+      '@civ-clone/core-city': 0.1.31
+      '@civ-clone/core-data-object': 0.1.20
+      '@civ-clone/core-game': 0.1.20
+      '@civ-clone/core-player': 0.1.10
+      '@civ-clone/core-registry': 0.1.6
+      '@civ-clone/core-rule': 0.1.15
+      '@civ-clone/core-strategy': 0.1.6
+      '@civ-clone/core-tile-improvement': 0.1.6
+      '@civ-clone/core-unit': 0.1.43
+      '@civ-clone/core-world': 0.1.29
 
   '@civ-clone/base-terrain-arctic@0.1.0':
     dependencies:
@@ -15594,15 +15696,20 @@ snapshots:
       '@civ-clone/core-world': 0.1.29
       '@civ-clone/core-yield': 0.1.6
 
-  '@civ-clone/three-kingdoms@https://codeload.github.com/civ-clone/plugin-three-kingdoms/tar.gz/fcfba618be588a8f6fcf630976e7853dc1828e50#path:/packages/three-kingdoms(048255cfeaeaeb64c42bfd5172961834)':
+  '@civ-clone/three-kingdoms@https://codeload.github.com/civ-clone/plugin-three-kingdoms/tar.gz/72ec2b5dc4f7a9bafd1ee73daf41d7665f7275e7#path:/packages/three-kingdoms(ac354824ea3787e26cf922d0b6b141f8)':
     dependencies:
+      '@civ-clone/base-alliance': 0.1.1
+      '@civ-clone/base-civilization-barbarian': 0.1.1
       '@civ-clone/base-diplomacy': 0.1.19
       '@civ-clone/base-diplomacy-interaction-contact': 0.1.3
       '@civ-clone/base-government-unit-support': 0.1.0
+      '@civ-clone/base-held-token': 0.1.1
       '@civ-clone/base-leader-trait-aggression': 0.1.2
       '@civ-clone/base-leader-trait-development': 0.1.2
       '@civ-clone/base-leader-trait-militarism': 0.1.2
+      '@civ-clone/base-officer': 0.1.2
       '@civ-clone/base-strategy-ai': 0.1.11
+      '@civ-clone/base-supply': 0.1.2
       '@civ-clone/base-terrain-desert': 0.1.0
       '@civ-clone/base-terrain-forest': 0.1.0
       '@civ-clone/base-terrain-grassland': 0.1.0
@@ -15638,6 +15745,7 @@ snapshots:
       '@civ-clone/core-city-build': 0.1.29
       '@civ-clone/core-city-improvement': 0.1.9
       '@civ-clone/core-civilization': 0.1.11
+      '@civ-clone/core-deal': 0.1.2
       '@civ-clone/core-game': 0.1.20
       '@civ-clone/core-landmark': 0.1.1
       '@civ-clone/core-objective': 0.1.3
@@ -15652,6 +15760,8 @@ snapshots:
       '@civ-clone/core-unit-transport': 0.1.10
       '@civ-clone/core-wonder': 0.1.5
       '@civ-clone/core-world': 0.1.29
+      '@civ-clone/core-yield': 0.1.6
+      '@civ-clone/library-city': 0.1.5
 
   '@civ-clone/ui-city-states@https://codeload.github.com/civ-clone/plugin-city-states/tar.gz/69483019686cb68a526c2b9873a95a1bc0b084d6#path:/packages/ui-city-states(a640f8c21d1cb4db0ddb073463644fb8)':
     dependencies:
@@ -15841,15 +15951,30 @@ snapshots:
       '@civ-clone/ui-worker-client': link:packages/worker-client
       i18next: 26.7.2(typescript@5.9.3)
 
-  '@civ-clone/ui-three-kingdoms@https://codeload.github.com/civ-clone/plugin-three-kingdoms/tar.gz/fcfba618be588a8f6fcf630976e7853dc1828e50#path:/packages/ui-three-kingdoms(@civ-clone/core-civilization@0.1.11)(@civ-clone/three-kingdoms@https://codeload.github.com/civ-clone/plugin-three-kingdoms/tar.gz/fcfba618be588a8f6fcf630976e7853dc1828e50#path:/packages/three-kingdoms(048255cfeaeaeb64c42bfd5172961834))(@civ-clone/ui-assets@packages+assets)(@civ-clone/ui-client@packages+client)(@civ-clone/ui-map@packages+map)(@civ-clone/ui-models-builtin@packages+models-builtin)(@civ-clone/ui-platform@packages+platform)(@civ-clone/ui-worker-client@packages+worker-client)(i18next@26.7.2(typescript@5.9.3))':
+  '@civ-clone/ui-three-kingdoms@https://codeload.github.com/civ-clone/plugin-three-kingdoms/tar.gz/72ec2b5dc4f7a9bafd1ee73daf41d7665f7275e7#path:/packages/ui-three-kingdoms(4727542d08c4bb1a63d7e6e973f2b9eb)':
     dependencies:
+      '@civ-clone/base-alliance': 0.1.1
+      '@civ-clone/base-diplomacy-declaration-alliance': 0.1.0
+      '@civ-clone/base-diplomacy-declaration-peace': 0.1.0
+      '@civ-clone/base-held-token': 0.1.1
+      '@civ-clone/base-officer': 0.1.2
+      '@civ-clone/base-supply': 0.1.2
+      '@civ-clone/civ1-treasury': https://codeload.github.com/civ-clone/civ1-treasury/tar.gz/11784482e2d7419f27dc6d1400d8888398ce49f9
+      '@civ-clone/core-city': 0.1.31
       '@civ-clone/core-civilization': 0.1.11
-      '@civ-clone/three-kingdoms': https://codeload.github.com/civ-clone/plugin-three-kingdoms/tar.gz/fcfba618be588a8f6fcf630976e7853dc1828e50#path:/packages/three-kingdoms(048255cfeaeaeb64c42bfd5172961834)
+      '@civ-clone/core-data-object': 0.1.20
+      '@civ-clone/core-game': 0.1.20
+      '@civ-clone/core-player': 0.1.10
+      '@civ-clone/core-player-world': 0.1.16
+      '@civ-clone/core-unit': 0.1.43
+      '@civ-clone/core-world': 0.1.29
+      '@civ-clone/three-kingdoms': https://codeload.github.com/civ-clone/plugin-three-kingdoms/tar.gz/72ec2b5dc4f7a9bafd1ee73daf41d7665f7275e7#path:/packages/three-kingdoms(ac354824ea3787e26cf922d0b6b141f8)
       '@civ-clone/ui-assets': link:packages/assets
       '@civ-clone/ui-client': link:packages/client
       '@civ-clone/ui-map': link:packages/map
       '@civ-clone/ui-models-builtin': link:packages/models-builtin
       '@civ-clone/ui-platform': link:packages/platform
+      '@civ-clone/ui-protocol': link:packages/protocol
       '@civ-clone/ui-worker-client': link:packages/worker-client
       i18next: 26.7.2(typescript@5.9.3)
 

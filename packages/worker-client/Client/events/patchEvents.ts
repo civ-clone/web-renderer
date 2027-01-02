@@ -32,6 +32,7 @@ import { ClientContext, Disposer, Registries } from '../ClientContext';
 import { filterToReference, filterToReferenceAllExcept } from '../refs';
 import { knownUnknownCity } from '../standIns';
 import {
+  contributedForeignCityChanges,
   contributedForeignCityNarrowing,
   contributedForeignUnitEvents,
   contributedTileChanges,
@@ -256,6 +257,35 @@ export const registerPatchEvents = (
         ctx.patches.tile(playerTile);
       }
     })
+  );
+
+  // What a plugin says changes what others see of a city (`ForeignCityField.changedBy`), something kept there gone to
+  //  another, say: its stand-in is read again, and goes to the other players who know of it.
+  contributedForeignCityChanges().forEach(([event, cities]) =>
+    on(event, (...args: unknown[]) =>
+      cities(...args).forEach((city) => {
+        const unknownCity = city.destroyed()
+          ? undefined
+          : knownUnknownCity(city);
+
+        if (unknownCity === undefined) {
+          return;
+        }
+
+        // Every client's, so read again whether or not this one knows of it: it may come to.
+        unknownCity.update(city);
+
+        if (
+          ctx.view.owns(city.player()) ||
+          (ctx.view.tile(city.tile()) === null &&
+            !wasSentTo(unknownCity, ctx.view))
+        ) {
+          return;
+        }
+
+        ctx.patches.rivalCity(unknownCity);
+      })
+    )
   );
 
   // What a plugin says changes what we're sent of some tiles, an advance of ours that shows what's on them, say: those we

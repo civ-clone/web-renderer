@@ -40,7 +40,7 @@ export class Notifier {
   }
 
   notify(given: Notification): void {
-    if (isUntold(given.key())) {
+    if (isUntold(given)) {
       return;
     }
 

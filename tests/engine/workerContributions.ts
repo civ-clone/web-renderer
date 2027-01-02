@@ -38,6 +38,7 @@ import {
   answerPluginRequest,
   offersDeals,
   contribute,
+  contributedForeignCityChanges,
   contributedForeignCityNarrowing,
   contributedOwnerOnlyUnitKeys,
   contributions,
@@ -750,6 +751,12 @@ const run = async (): Promise<void> => {
       () => contribute(other, { foreign: { Unit: null as any } }),
       () => contribute(other, { foreign: { Unit: { changedBy: 'x' as any } } }),
       () => contribute(other, { foreign: { Unit: { changedBy: [''] } } }),
+      () =>
+        contribute(other, {
+          foreign: {
+            City: { fixtureNew: { read: () => 1, changedBy: ['x'] as any } },
+          },
+        }),
     ].map(refusal);
 
   expect(
@@ -785,6 +792,7 @@ const run = async (): Promise<void> => {
       "@civ-clone/ui-other must say which of another player's unit's improvements are shown with a function of each.",
       '@civ-clone/ui-other must name the events that change what another player sees of a unit.',
       '@civ-clone/ui-other must name the events that change what another player sees of a unit.',
+      "@civ-clone/ui-other must give what changes 'fixtureNew' of another player's city as events, each with which cities it changes.",
     ]
   );
 
@@ -1712,10 +1720,10 @@ const run = async (): Promise<void> => {
         } as any,
         (() => (value: unknown) => value) as any
       ),
-      tell = (): string[] => {
+      tell = (data: { [key: string]: unknown } = {}): string[] => {
         ['Fixture.lost', 'Fixture.won'].forEach((is) =>
           notifier.notify(
-            Object.assign(new Notification(is, {}, true), {
+            Object.assign(new Notification(is, data, true), {
               toPlainObject: () => ({ is }),
             }) as any
           )
@@ -1732,12 +1740,32 @@ const run = async (): Promise<void> => {
       [before, tell()],
       [['Fixture.lost', 'Fixture.won'], ['Fixture.won']]
     );
+    contribute('@civ-clone/ui-untold-some', {
+      untold: [
+        () => {
+          throw new Error('untold');
+        },
+        (notice) => notice.key() === 'Fixture.won' && notice.data().small,
+      ],
+    });
+
+    const error = console.error;
+    let failed = 0;
+
+    console.error = () => void failed++;
+
+    const some = [tell(), tell({ small: true })];
+
+    console.error = error;
     expect(
-      'and each is named by its key',
-      refusal(() =>
-        contribute('@civ-clone/ui-x', { untold: [Notification as any] })
-      ),
-      "@civ-clone/ui-x's untold notices must each be a notice's key."
+      'nor one a plugin says its game does without, and one that can’t say is logged, and does without none',
+      [some, failed > 0],
+      [[['Fixture.won'], []], true]
+    );
+    expect(
+      'and each is named by its key, or said by a function',
+      refusal(() => contribute('@civ-clone/ui-x', { untold: [1 as any] })),
+      "@civ-clone/ui-x's untold notices must each be a notice's key, or a function that says which are."
     );
   }
 
@@ -1773,6 +1801,54 @@ const run = async (): Promise<void> => {
     'and without the plugins, the client acts on what it did',
     actionHandlers().some(([action]) => action === FixtureBlessCity),
     false
+  );
+
+  // What a plugin says changes a city to others: cities alone, and a failure to say is its own.
+  clearContributions();
+  contribute('@civ-clone/ui-changing', {
+    foreign: {
+      City: {
+        fixtureKept: {
+          read: () => 1,
+          changedBy: [
+            ['none', () => null as any],
+            ['odd', () => ['Babylon'] as any],
+            [
+              'broken',
+              () => {
+                throw new Error('no cities');
+              },
+            ],
+          ],
+        },
+      },
+    },
+  });
+
+  const logged: unknown[] = [],
+    log = console.error;
+
+  console.error = (...args: unknown[]) => logged.push(args[0]);
+
+  const changedCities = contributedForeignCityChanges().map(
+    ([event, cities]) => [event, cities()]
+  );
+
+  console.error = log;
+  expect(
+    'a plugin that can’t say which cities an event changes, or says something else, changes none, and is logged',
+    [changedCities, logged],
+    [
+      [
+        ['none', []],
+        ['odd', []],
+        ['broken', []],
+      ],
+      [
+        "A plugin couldn't say of which cities 'none' changes 'fixtureKept':",
+        "A plugin couldn't say of which cities 'broken' changes 'fixtureKept':",
+      ],
+    ]
   );
 
   finished = true;

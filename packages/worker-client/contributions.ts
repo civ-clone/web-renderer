@@ -75,7 +75,19 @@ export type ForeignCityField =
        *  change. A rival's territory holding the tile, say.
        */
       onTile?: (value: ForeignValue, x: number, y: number) => boolean;
+      /**
+       * Engine events after which the value may be another with nothing else about the city having changed, each with
+       *  the cities it may be another of, from what the event was raised with: it is read of them again, and every
+       *  other player who knows one is sent it. Something that is kept in one city and then another, say.
+       */
+      changedBy?: readonly ForeignCityChange[];
     };
+
+/** An event, and which cities it changes what others see of (`ForeignCityField.changedBy`). */
+export type ForeignCityChange = [
+  event: string,
+  cities: (...args: any[]) => readonly City[]
+];
 
 /** A narrowed field's narrowing, and what says which tiles it's about. */
 export type ForeignNarrowing = {
@@ -162,10 +174,11 @@ export type Contribution = {
   notifications?: NotificationTable;
   /**
    * The notices its game does without, by their keys (`Unit.defeated`), whoever would have given them: what the map
-   *  already shows as it happens, say, in a battle that would otherwise have a notice for every soldier lost. For a
-   *  plugin whose game is all its own, as a scenario's is: an add-on beside others leaves them be.
+   *  already shows as it happens, say, in a battle that would otherwise have a notice for every soldier lost. Where only
+   *  some of a key's are, a function says of each whether it is: an alliance's end, say, which the plugin tells of itself,
+   *  and not a peace's. For a plugin whose game is all its own, as a scenario's is: an add-on beside others leaves them be.
    */
-  untold?: readonly string[];
+  untold?: readonly (string | ((notice: Notification) => boolean))[];
   /**
    * Its own Civilopedia entries (#1821), asked for each time the Civilopedia is: each class, the kind it's listed under
    *  (a built-in kind, `concept`, or its own), and the classes its page links to. A class that already has an entry
@@ -430,14 +443,17 @@ export const contribute = (name: string, given: Contribution): void => {
       }
     ),
     untoldKeys = Array.from((given.untold ?? []) as Iterable<unknown>).map(
-      (key): string => {
-        if (typeof key !== 'string' || key === '') {
+      (notice): string | ((notice: Notification) => boolean) => {
+        if (
+          typeof notice !== 'function' &&
+          (typeof notice !== 'string' || notice === '')
+        ) {
           throw new TypeError(
-            `${name}'s untold notices must each be a notice's key.`
+            `${name}'s untold notices must each be a notice's key, or a function that says which are.`
           );
         }
 
-        return key;
+        return notice as string | ((notice: Notification) => boolean);
       }
     ),
     fields = Object.entries({ ...(given.foreign?.City ?? {}) }),
@@ -617,6 +633,27 @@ export const contribute = (name: string, given: Contribution): void => {
       );
     }
 
+    const changedBy =
+      typeof field === 'object'
+        ? (field as { changedBy?: unknown }).changedBy
+        : undefined;
+
+    if (
+      changedBy !== undefined &&
+      (!Array.isArray(changedBy) ||
+        changedBy.some(
+          (change) =>
+            !Array.isArray(change) ||
+            typeof change[0] !== 'string' ||
+            change[0] === '' ||
+            typeof change[1] !== 'function'
+        ))
+    ) {
+      throw new TypeError(
+        `${name} must give what changes '${key}' of another player's city as events, each with which cities it changes.`
+      );
+    }
+
     const owner = others.find(
       ([, other]) => key in (other.foreign?.City ?? {})
     );
@@ -772,9 +809,23 @@ export const contributedActionHandlers = (): [
 export const contributedUnitOrders = (): [PlayerActionType, UnitActionType][] =>
   contributions().flatMap(({ unitOrders }) => unitOrders ?? []);
 
-/** Whether a plugin's game does without the notice of this key (`Contribution.untold`). */
-export const isUntold = (key: string): boolean =>
-  contributions().some(({ untold }) => untold?.includes(key));
+/** Whether a plugin's game does without this notice (`Contribution.untold`). One that can't say doesn't. */
+export const isUntold = (notice: Notification): boolean =>
+  contributions().some(({ untold }) =>
+    untold?.some((which): boolean => {
+      if (typeof which === 'string') {
+        return which === notice.key();
+      }
+
+      try {
+        return which(notice) === true;
+      } catch (error) {
+        console.error(error);
+
+        return false;
+      }
+    })
+  );
 
 /**
  * The plugins' own notices. A plugin's failure to tell one is its own: nothing is told, and the engine goes on as if
@@ -921,6 +972,31 @@ export const contributedForeignUnitEvents = (): string[] => [
     contributions().flatMap(({ foreign }) => foreign?.Unit?.changedBy ?? [])
   ),
 ];
+
+/**
+ * What changes what another player's city shows, of every plugin's (`ForeignCityField.changedBy`). A plugin's failure to
+ *  say which cities is its own: none go again, and it's logged.
+ */
+export const contributedForeignCityChanges = (): ForeignCityChange[] =>
+  Object.entries(contributedForeignCityFields()).flatMap(([key, field]) =>
+    (typeof field === 'function' ? [] : field.changedBy ?? []).map(
+      ([event, cities]): ForeignCityChange => [
+        event,
+        (...args) => {
+          try {
+            return [...cities(...args)].filter((city) => city instanceof City);
+          } catch (error) {
+            console.error(
+              `A plugin couldn't say of which cities '${event}' changes '${key}':`,
+              error
+            );
+
+            return [];
+          }
+        },
+      ]
+    )
+  );
 
 /** What only a city's own player is sent of it, of every plugin's. */
 export const contributedOwnerOnlyCityKeys = (): string[] => [

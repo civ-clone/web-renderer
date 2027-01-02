@@ -37,7 +37,6 @@ import {
 } from '@civ-clone/ui-client/lib/landmarkNames';
 import LandmarkNames from '@civ-clone/ui-map/components/Map/LandmarkNames';
 import { onLandmarksChanged } from '@civ-clone/ui-client/lib/landmarks';
-import { tileMarksFor } from '@civ-clone/ui-client/lib/tileMarks';
 import UnitMarker from '@civ-clone/ui-map/components/Map/UnitMarker';
 import {
   UnitMarkerMode,
@@ -243,11 +242,10 @@ export class MapView2D implements MapRenderer {
     this.#citiesUnderUnits = tileset.cities.mode === 'styles';
     this.world = world;
     this.#intervalHandler = intervalHandler;
-    // Every mark's badge, or only those of the marks drawn no other way, as `v` or Options changes it.
+    // Every mark's badge, or only those of the marks drawn no other way, as `v` or Options changes it. Every tile, as a
+    //  mark may be there only while they're shown, so a tile with none now may have had one.
     this.#stopTileIcons = onTileIconsChanged((): void => {
-      portal
-        .getLayer(TileMarks)!
-        .update(world.tiles().filter((tile) => tileMarksFor(tile).length > 0));
+      portal.getLayer(TileMarks)!.update(world.tiles());
       portal.render();
     });
     // The landmarks' names: written again as one is found or more of one is seen, and shown or hidden as `n` or
