@@ -71,9 +71,9 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 0)),
   } as unknown as Transport,
   rowWith = (
     offers: OfferKinds | null,
-    mayDeclareWar = false
+    mayDeclareWar?: boolean
   ): IntelligenceRow => ({
-    mayDeclareWar,
+    ...(mayDeclareWar === undefined ? {} : { mayDeclareWar }),
     civilization: 'Mongol',
     colors: null,
     leader: null,
@@ -110,7 +110,7 @@ const run = async (): Promise<void> => {
 
     const shown = (
         offers: OfferKinds | null,
-        mayDeclareWar = false
+        mayDeclareWar?: boolean
       ): HTMLElement => {
         const row = rowWith(offers, mayDeclareWar),
           lines = offerLines(row, transport, () => changed++);
@@ -543,6 +543,32 @@ const run = async (): Promise<void> => {
       [['Declare war'], [], ['Declare war']]
     );
     warring.close();
+
+    // And one opened between turns, which has nothing to do in it yet, has it once the turn starts.
+    received.turnEnded!();
+
+    const early = reportOf([[rowWith(null, false)], [rowWith(null, true)]]);
+
+    await settle();
+
+    if (look === 'modern') {
+      (early as IntelligenceTable)
+        .table()
+        .element()
+        .querySelector<HTMLElement>('tbody tr')!
+        .click();
+    }
+
+    const earlyButtons = buttons(early);
+
+    received.turnStarted!();
+    await settle();
+    expect(
+      `a report opened between turns has war to declare once it’s the player’s (${look})`,
+      [earlyButtons, buttons(early)],
+      [[], ['Declare war']]
+    );
+    early.close();
     asked = 3;
 
     // One whose answer comes only after the turn has ended has none either; and one that's closed isn't asked about.

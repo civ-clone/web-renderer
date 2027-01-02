@@ -299,8 +299,8 @@ expect(
     'war may be declared on a player’s own turn, on whoever the rules say',
     [wars(true), wars(false)],
     [
-      [true, undefined],
-      [undefined, undefined],
+      [true, false],
+      [false, false],
     ]
   );
 }

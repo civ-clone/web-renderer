@@ -404,7 +404,8 @@ export class IntelligenceTable extends FilterableWindow {
         mayDeclareWar,
         offers,
         talks,
-      }: IntelligenceRow): boolean => Boolean(mayDeclareWar || offers || talks),
+      }: IntelligenceRow): boolean =>
+        Boolean(mayDeclareWar !== undefined || offers || talks),
       row = this.#detailed;
 
     if (!betweenTurns()) {

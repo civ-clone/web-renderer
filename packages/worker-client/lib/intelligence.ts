@@ -368,8 +368,12 @@ export const intelligenceRows = (
         ...(currentWorkerRules()?.tooSoonToTalk?.(reader, player)
           ? { tooSoonToTalk: true }
           : {}),
-        ...(canSend && currentWorkerRules()?.mayDeclareWar?.(reader, player)
-          ? { mayDeclareWar: true }
+        // Said between turns too, so that the page knows to ask again as the next one starts.
+        ...(currentWorkerRules()?.mayDeclareWar
+          ? {
+              mayDeclareWar:
+                canSend && currentWorkerRules()!.mayDeclareWar!(reader, player),
+            }
           : {}),
         offers: offersTo(
           reader,
